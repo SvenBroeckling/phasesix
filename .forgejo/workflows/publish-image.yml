@@ -1,0 +1,31 @@
+name: Publish container image
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  publish:
+    runs-on: docker
+    env:
+      REGISTRY: ${{ forgejo.server_url }}
+      IMAGE_NAME: ${{ forgejo.repository }}
+    steps:
+      - name: Check out the repository
+        uses: https://data.forgejo.org/actions/checkout@v6
+
+      - name: Build and push the container image
+        env:
+          REGISTRY_USERNAME: ${{ forgejo.actor }}
+          REGISTRY_PASSWORD: ${{ forgejo.token }}
+          GIT_COMMIT_HASH: ${{ forgejo.sha }}
+        run: |
+          registry_host="${REGISTRY#https://}"
+          registry_host="${registry_host#http://}"
+          image="${registry_host}/${IMAGE_NAME}"
+
+          echo "$REGISTRY_PASSWORD" | docker login "$registry_host" --username "$REGISTRY_USERNAME" --password-stdin
+          docker build --build-arg "GIT_COMMIT_HASH=$GIT_COMMIT_HASH" --tag "$image:latest" --tag "$image:$GIT_COMMIT_HASH" .
+          docker push "$image:latest"
+          docker push "$image:$GIT_COMMIT_HASH"
