@@ -17,8 +17,8 @@ jobs:
 
       - name: Build and push the container image
         env:
-          REGISTRY_USERNAME: ${{ forgejo.actor }}
-          REGISTRY_PASSWORD: ${{ forgejo.token }}
+          REGISTRY_USERNAME: ${{ forgejo.repository_owner }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_TOKEN }}
           GIT_COMMIT_HASH: ${{ forgejo.sha }}
         run: |
           registry_host="${REGISTRY#https://}"
