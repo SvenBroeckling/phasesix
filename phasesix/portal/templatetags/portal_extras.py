@@ -3,7 +3,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import format_html
 
-from characters.utils import is_tirakan_world, phasesix_character_creation_url
+from characters.utils import phasesix_character_creation_url
 
 register = Library()
 
@@ -99,9 +99,6 @@ def create_character_url(context):
         world = context["request"].world
     except AttributeError:
         world = None
-
-    if is_tirakan_world(world):
-        return reverse("characters:choose_character_ruleset")
 
     return phasesix_character_creation_url(world)
 

@@ -188,8 +188,7 @@ msgstr "Legendär"
 #: body_modifications/models.py:28 body_modifications/models.py:111
 #: campaigns/models.py:65 campaigns/models.py:395 campaigns/models.py:417
 #: characters/models.py:71 characters/models.py:108 characters/models.py:1838
-#: essential_characters/models.py:44 essential_characters/models.py:86
-#: essential_characters/models.py:365 forum/models.py:38 forum/models.py:60
+#: forum/models.py:38 forum/models.py:60
 #: horror/models.py:13 horror/models.py:40 magic/models.py:19
 #: magic/models.py:32 magic/models.py:45 magic/models.py:68 magic/models.py:167
 #: magic/models.py:226 magic/models.py:250 pantheon/models.py:23
@@ -213,7 +212,7 @@ msgstr "Name"
 #: armory/models.py:418 armory/models.py:479 armory/models.py:517
 #: armory/models.py:562 body_modifications/models.py:112
 #: campaigns/models.py:429 characters/models.py:79 characters/models.py:109
-#: essential_characters/models.py:52 horror/models.py:46 pantheon/models.py:24
+#: horror/models.py:46 pantheon/models.py:24
 #: pantheon/models.py:64 plots/models.py:238 plots/models.py:253
 #: potions/models.py:36 potions/models.py:74 rules/models.py:297
 #: rules/models.py:369 rules/models.py:446 rules/models.py:465
@@ -247,12 +246,6 @@ msgstr "Braueffekt des Gegenstands"
 msgid "item brewing effects"
 msgstr "Gegenstandsbraueffekte"
 
-#: armory/models.py:93 armory/models.py:263 armory/models.py:563
-#: magic/models.py:69 magic/models.py:126 rules/models.py:370
-#: rules/models.py:593
-msgid "essential enabled"
-msgstr "Essential aktiviert"
-
 #: armory/models.py:95 armory/models.py:279 armory/models.py:577
 #: body_modifications/models.py:66 magic/models.py:147 rules/models.py:292
 #: rules/models.py:805 worlds/models.py:431
@@ -284,8 +277,8 @@ msgstr "Verborgenheit"
 
 #: armory/models.py:107 armory/models.py:287 armory/models.py:556
 #: body_modifications/models.py:121 campaigns/models.py:100
-#: characters/models.py:158 essential_characters/models.py:47
-#: essential_characters/models.py:101 magic/models.py:124 pantheon/models.py:45
+#: characters/models.py:158
+#: magic/models.py:124 pantheon/models.py:45
 #: pantheon/models.py:88 plots/models.py:81 potions/models.py:81
 #: rules/models.py:365 rules/models.py:613 rules/models.py:796
 #: worlds/models.py:44 worlds/models.py:231 worlds/models.py:366
@@ -329,7 +322,7 @@ msgstr "Zeigt einen Button an wenn der Wert gefüllt ist."
 msgid "item"
 msgstr "Gegenstand"
 
-#: armory/models.py:153 essential_characters/models.py:181
+#: armory/models.py:153
 msgid "items"
 msgstr "Gegenstände"
 
@@ -389,27 +382,11 @@ msgstr "Ist Nahkampfwaffe"
 msgid "is throwing weapon"
 msgstr "Ist Wurfwaffe"
 
-#: armory/models.py:265
-msgid "essential damage"
-msgstr "Essential Schaden"
-
-#: armory/models.py:268
-msgid "essential range"
-msgstr "Essential Reichweite"
-
-#: armory/models.py:271
-msgid "essential grip"
-msgstr "Essential Griff"
-
-#: armory/models.py:274 armory/models.py:574
-msgid "essential properties"
-msgstr "Essential Eigenschaften"
-
 #: armory/models.py:295 vehicles/models.py:123
 msgid "weapon"
 msgstr "Waffe"
 
-#: armory/models.py:296 essential_characters/models.py:183
+#: armory/models.py:296
 msgid "weapons"
 msgstr "Waffen"
 
@@ -510,18 +487,6 @@ msgstr "Schutztypen"
 #: armory/models.py:516
 msgid "is shield"
 msgstr "Ist Schild"
-
-#: armory/models.py:565
-msgid "essential protection"
-msgstr "Essential Schutz"
-
-#: armory/models.py:568
-msgid "essential load"
-msgstr "Essential Last"
-
-#: armory/models.py:571
-msgid "essential sealing"
-msgstr "Essential Versiegelung"
 
 #: armory/models.py:580
 msgid "shield cover"
@@ -642,7 +607,6 @@ msgstr "Hinzugefügt"
 #: characters/templates/characters/fragments/gear.html:27
 #: characters/templates/characters/fragments/gear.html:43
 #: characters/templates/characters/sidebar/reputation.html:53
-#: essential_characters/templates/essential_characters/widgets/searchable_item_select.html:25
 #: plots/templates/plots/_plot_element.html:114
 #: plots/templates/plots/_plot_element.html:157
 #: plots/templates/plots/_plot_element.html:200
@@ -689,7 +653,6 @@ msgstr "Schablonen"
 #: armory/templates/armory/material_overview.html:60 armory/views.py:38
 #: characters/templates/base.html:168
 #: characters/templates/characters/fragments/gear.html:36
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:311
 #: phasesix/settings.py:322 rulebook/appendixes.py:81
 msgid "Items"
 msgstr "Gegenstände"
@@ -699,7 +662,6 @@ msgstr "Gegenstände"
 #: characters/templates/base.html:167
 #: characters/templates/characters/fragments/gear.html:20
 #: curators_desk/views.py:77
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:267
 #: phasesix/settings.py:332 rulebook/appendixes.py:52
 msgid "Weapons"
 msgstr "Waffen"
@@ -714,7 +676,6 @@ msgstr "Rüstung"
 #: armory/templates/armory/_navigation.html:87
 #: armory/templates/armory/material_overview.html:106
 #: characters/templates/base.html:169 curators_desk/views.py:78
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:367
 #: phasesix/settings.py:366 rulebook/appendixes.py:90
 #: worlds/templates/worlds/wiki_page_detail.html:93
 msgid "Spells"
@@ -769,8 +730,6 @@ msgid "Character options"
 msgstr "Charakteroptionen"
 
 #: armory/templates/armory/material_overview.html:59
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:253
-#: essential_characters/views.py:69 essential_characters/views.py:591
 msgid "Equipment"
 msgstr "Ausrüstung"
 
@@ -784,9 +743,6 @@ msgstr "Rüstkammer"
 #: characters/templates/characters/pdf/cards/gear/armour.html:8
 #: characters/templates/characters/pdf/cards/overview/protection.html:4
 #: characters/templates/characters/sidebar/riot_gear.html:88
-#: essential_characters/forms.py:708
-#: essential_characters/templates/essential_characters/_equipment_summary.html:17
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:299
 #: rulebook/templates/rulebook/pdf/appendix/riot_gear.html:23
 msgid "Protection"
 msgstr "Schutz"
@@ -815,8 +771,7 @@ msgstr "Waffen und ihre Eigenschaften"
 
 #: armory/views.py:26 characters/templates/characters/fragments/gear.html:6
 #: curators_desk/forms.py:31
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:289
-#: essential_characters/views.py:316 rulebook/appendixes.py:72
+#: rulebook/appendixes.py:72
 msgid "Armor"
 msgstr "Rüstung"
 
@@ -995,37 +950,18 @@ msgstr ""
 msgid "Extensions"
 msgstr "Erweiterungen"
 
-#: campaigns/models.py:51
-#: campaigns/templates/campaigns/choose_campaign_ruleset.html:24
-#: characters/templates/characters/choose_character_ruleset.html:24
-#: plots/models.py:38
-msgid "PhaseSix"
-msgstr "Phase Six"
-
-#: campaigns/models.py:52
-#: campaigns/templates/campaigns/choose_campaign_ruleset.html:16
-#: characters/templates/characters/_essential_ruleset_mark.html:4
-#: characters/templates/characters/choose_character_ruleset.html:16
-#: plots/models.py:39
-msgid "Tirakan Essential"
-msgstr "Tirakan Essential"
-
 #: campaigns/models.py:57 campaigns/models.py:411 characters/models.py:1841
-#: essential_characters/models.py:93 forum/models.py:33 phasesix/models.py:48
+#: forum/models.py:33 phasesix/models.py:48
 #: plots/models.py:52 plots/models.py:240 plots/models.py:255
 #: portal/models.py:21 worlds/models.py:198 worlds/models.py:348
 msgid "image"
 msgstr "Bild"
 
 #: campaigns/models.py:64 characters/models.py:107
-#: essential_characters/models.py:85 portal/models.py:12 rules/models.py:803
+#: portal/models.py:12 rules/models.py:803
 #: worlds/models.py:61 worlds/models.py:242 worlds/models.py:370
 msgid "slug"
 msgstr "Slug"
-
-#: campaigns/models.py:68 plots/models.py:43
-msgid "ruleset"
-msgstr "Regelsatz"
 
 #: campaigns/models.py:71
 msgid "in game act date"
@@ -1063,7 +999,7 @@ msgstr "Zusammenfassung"
 
 #: campaigns/models.py:102 campaigns/models.py:427 characters/models.py:1278
 #: characters/models.py:1437 characters/models.py:1484
-#: characters/models.py:1819 essential_characters/models.py:104
+#: characters/models.py:1819
 #: forum/models.py:21 forum/models.py:27 forum/models.py:31 forum/models.py:37
 #: forum/models.py:55 forum/models.py:119 phasesix/models.py:30
 #: portal/models.py:14
@@ -1071,12 +1007,11 @@ msgid "created at"
 msgstr "Erzeugt am"
 
 #: campaigns/models.py:103 characters/models.py:165
-#: essential_characters/models.py:106
 msgid "is favorite"
 msgstr "Ist Favorit"
 
 #: campaigns/models.py:107 characters/models.py:171
-#: essential_characters/models.py:109 plots/models.py:75
+#: plots/models.py:75
 msgid "cloned from"
 msgstr "Geklont von"
 
@@ -1146,7 +1081,6 @@ msgstr "Startkapital"
 
 #: campaigns/models.py:169 characters/models.py:192
 #: curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:10
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:97
 #: partypad/models.py:27 portal/templates/portal/sidebar/search_results.html:30
 #: worlds/templates/worlds/_add_to_campaign.html:7
 msgid "Campaign"
@@ -1157,15 +1091,6 @@ msgstr "Kampagne"
 msgid "Campaigns"
 msgstr "Kampagnen"
 
-#: campaigns/models.py:184 plots/models.py:107
-msgid "Tirakan Essential requires the Tirakan world."
-msgstr "Tirakan Essential benötigt eine Tirakan Welt."
-
-#: campaigns/models.py:205
-msgid "The ruleset cannot be changed after content was assigned."
-msgstr ""
-"Der Regelsatz kann nicht geändert werden, nachdem Inhalte verändert wurden."
-
 #: campaigns/models.py:379 characters/models.py:216 characters/models.py:1835
 #: rules/models.py:811 worlds/models.py:434
 msgid "health"
@@ -1175,10 +1100,6 @@ msgstr "Lebenspunkte"
 #: worlds/models.py:260
 msgid "text"
 msgstr "Text"
-
-#: campaigns/models.py:401 plots/models.py:313
-msgid "essential NPCs"
-msgstr "Essential NSC"
 
 #: campaigns/models.py:428
 msgid "header"
@@ -1315,8 +1236,6 @@ msgid "Dice Log"
 msgstr "Würfe"
 
 #: campaigns/templates/campaigns/campaign_form.html:4
-#: campaigns/templates/campaigns/choose_campaign_ruleset.html:4
-#: campaigns/templates/campaigns/choose_campaign_ruleset.html:5
 #: campaigns/templates/campaigns/create_campaign.html:4
 #: campaigns/templates/campaigns/create_campaign_epoch.html:4
 #: campaigns/templates/campaigns/create_campaign_extensions.html:4
@@ -1338,18 +1257,6 @@ msgstr ""
 #: characters/templates/_main_nav.html:135
 msgid "Create campaign"
 msgstr "Kampagne erstellen"
-
-#: campaigns/templates/campaigns/choose_campaign_ruleset.html:6
-msgid "Choose the rules for your campaign"
-msgstr "Wähle die Regeln für deine Kampagne"
-
-#: campaigns/templates/campaigns/choose_campaign_ruleset.html:17
-msgid "Create a campaign using the streamlined Tirakan rules."
-msgstr "Erstelle eine Kampagne mit den vereinfachten Tirakan Regeln."
-
-#: campaigns/templates/campaigns/choose_campaign_ruleset.html:25
-msgid "Create a campaign using the full PhaseSix rules."
-msgstr "Erstelle eine Kampagne mit den vollständigen PhaseSix Regeln."
 
 #: campaigns/templates/campaigns/create_campaign.html:5
 #: campaigns/templates/campaigns/create_campaign.html:9
@@ -1440,7 +1347,6 @@ msgstr "Besetzung der Kampagne"
 #: campaigns/templates/campaigns/fragments/dramaturgy.html:29
 #: campaigns/templates/campaigns/plot/_plot_element.html:95
 #: characters/templates/characters/_character_list_widget.html:27
-#: essential_characters/templates/essential_characters/_essential_character_list_widget.html:35
 #: plots/templates/plots/_plot_element.html:149
 #: portal/templates/portal/_navigation.html:24
 msgid "NPC"
@@ -1495,7 +1401,6 @@ msgid "Create Item"
 msgstr "Gegenstand erstellen"
 
 #: campaigns/templates/campaigns/fragments/homebrew.html:28
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:110
 msgid "Create custom item"
 msgstr "Individuellen Gegenstand erstellen"
 
@@ -1504,7 +1409,6 @@ msgid "Create Weapon"
 msgstr "Waffe erstellen"
 
 #: campaigns/templates/campaigns/fragments/homebrew.html:36
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:124
 msgid "Create custom weapon"
 msgstr "Individuelle Waffe erstellen"
 
@@ -1513,7 +1417,6 @@ msgid "Create Armor"
 msgstr "Rüstung anlegen"
 
 #: campaigns/templates/campaigns/fragments/homebrew.html:44
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:121
 msgid "Create custom armor"
 msgstr "Individuelle Rüstung erstellen"
 
@@ -1626,9 +1529,6 @@ msgstr "Würfe auf dieser Plattform anzeigen"
 
 #: campaigns/templates/campaigns/fragments/settings.html:85
 #: campaigns/templates/campaigns/fragments/settings.html:110
-#: essential_characters/templates/essential_characters/_supernatural_summary.html:17
-#: essential_characters/templates/essential_characters/_supernatural_summary.html:18
-#: essential_characters/templates/essential_characters/_supernatural_summary.html:19
 #: portal/admin.py:20
 msgid "Yes"
 msgstr "Ja"
@@ -1775,7 +1675,6 @@ msgstr "Abenteuer entfernen"
 #: characters/templates/characters/modals/edit_description.html:9
 #: characters/templates/characters/modals/edit_foe.html:10
 #: curators_desk/templates/curators_desk/fragments/review_homebrew_form.html:51
-#: essential_characters/templates/essential_characters/_edit_section_form.html:44
 #: plots/templates/plots/xhr_handout_modal.html:44
 #: plots/templates/plots/xhr_handout_modal.html:106
 #: plots/templates/plots/xhr_location_modal.html:44
@@ -1951,8 +1850,6 @@ msgstr "Gehe zur Wikiseite"
 #: campaigns/templates/campaigns/sidebar/plot_foe.html:27
 #: characters/templates/characters/fragments/combat.html:9
 #: characters/templates/characters/sidebar/foe.html:27
-#: essential_characters/templates/essential_characters/_detail_info.html:37
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:183
 msgid "Initiative"
 msgstr "Initiative"
 
@@ -2022,10 +1919,6 @@ msgstr ""
 "beizutreten.\n"
 "            "
 
-#: campaigns/templates/campaigns/sidebar/join.html:13
-msgid "Create a new Essential character"
-msgstr "Erstelle einen neuen Essential Charakter"
-
 #: campaigns/templates/campaigns/sidebar/join.html:16
 msgid "Create a new character"
 msgstr "Erstelle einen neuen Charakter"
@@ -2091,12 +1984,6 @@ msgstr "Suchen"
 msgid "No rolls yet."
 msgstr "Noch keine Würfe."
 
-#: campaigns/views.py:213
-msgid "Selected plot does not match the chosen world, epoch, or ruleset."
-msgstr ""
-"Das ausgewählte Abenteuer passt nicht zur gewählten Welt, Epoche oder zum "
-"Regelsatz."
-
 #: campaigns/views.py:244 plots/views.py:280
 msgid "How to edit this plot"
 msgstr "So bearbeitest du dieses Abenteuer"
@@ -2154,8 +2041,7 @@ msgid "Phase Six latest updates"
 msgstr "Phase Six letzte Aktualisierungen"
 
 #: characters/forms.py:74 characters/views.py:849
-#: essential_characters/forms.py:585 essential_characters/forms.py:687
-#: essential_characters/forms.py:698 forum/forms.py:6
+#: forum/forms.py:6
 #: plots/templates/plots/_plot_element.html:51
 #: plots/templates/plots/fragments/properties.html:47
 msgid "Name"
@@ -2455,7 +2341,6 @@ msgid "Show profile"
 msgstr "Profil anzeigen"
 
 #: characters/templates/_main_nav.html:127
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:189
 msgid "Create character"
 msgstr "Charakter erstellen"
 
@@ -2511,7 +2396,6 @@ msgid "Free online pen and paper rpg"
 msgstr "Freies online Pen'n'Paper Rollenspiel"
 
 #: characters/templates/base.html:127
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:28
 msgid "Open image"
 msgstr "Bild öffnen"
 
@@ -2536,8 +2420,6 @@ msgstr "- keine Bonuswürfel -"
 #: characters/templates/characters/pdf/cards/overview/game_values.html:6
 #: characters/templates/characters/sidebar/spell.html:78
 #: curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:12
-#: essential_characters/templates/essential_characters/_supernatural_summary.html:15
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:378
 #: magic/models.py:13 magic/templates/magic/_basespell_widget.html:33
 #: magic/templates/magic/basespell_detail.html:55
 #: rulebook/templates/rulebook/pdf/appendix/spells.html:26
@@ -2564,7 +2446,6 @@ msgstr "Mindestwurf"
 
 #: characters/templates/characters/_navigation.html:33
 #: characters/templates/characters/pdf/cards/story/story.html:4
-#: essential_characters/forms.py:587 essential_characters/forms.py:700
 msgid "Description"
 msgstr "Beschreibung"
 
@@ -2606,8 +2487,6 @@ msgstr "Werdegang"
 #: characters/templates/characters/_navigation.html:172
 #: characters/templates/characters/fragments/combat.html:27
 #: characters/templates/characters/pdf/cards/story/supplement.html:25
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:394
-#: essential_characters/views.py:593
 msgid "Notes"
 msgstr "Notizen"
 
@@ -2671,8 +2550,6 @@ msgstr ""
 #: characters/templates/characters/character_form.html:5
 #: characters/templates/characters/character_form.html:15
 #: characters/templates/characters/character_form.html:67
-#: characters/templates/characters/choose_character_ruleset.html:4
-#: characters/templates/characters/choose_character_ruleset.html:5
 #: characters/templates/characters/create_character.html:4
 #: characters/templates/characters/create_character.html:5
 #: characters/templates/characters/create_character.html:9
@@ -2696,7 +2573,6 @@ msgid "Give your character a name and some more information."
 msgstr "Gib deinem Charakter einen Namen und einige weitere Informationen."
 
 #: characters/templates/characters/character_form.html:33
-#: essential_characters/views.py:587
 msgid "Identity"
 msgstr "Identität"
 
@@ -2725,18 +2601,6 @@ msgstr "Deine Abstammung kann eine anfängliche Schablone mit Bonuswerten und -f
 #: rules/templates/rules/templatecategory_list.html:25
 msgid "Back to the material page"
 msgstr "Zurück zur Materialseite"
-
-#: characters/templates/characters/choose_character_ruleset.html:6
-msgid "Choose the rules for your character"
-msgstr "Wähle die Regeln für deinen Charakter"
-
-#: characters/templates/characters/choose_character_ruleset.html:17
-msgid "Create a character using the streamlined Tirakan rules."
-msgstr "Erstelle einen Charakter mit den vereinfachten Tirakan Regeln."
-
-#: characters/templates/characters/choose_character_ruleset.html:25
-msgid "Create a character using the full PhaseSix rules."
-msgstr "Erstelle einen Charakter mit den vollständigen PhaseSix Regeln."
 
 #: characters/templates/characters/create_character.html:46
 msgctxt "character creation card CTA"
@@ -3038,11 +2902,6 @@ msgstr "Kap."
 #: characters/templates/characters/includes/character_spell_cards.html:32
 #: characters/templates/characters/pdf/cards/magic/spells.html:27
 #: characters/templates/characters/sidebar/spell.html:68
-#: essential_characters/forms.py:706
-#: essential_characters/templates/essential_characters/_equipment_summary.html:12
-#: essential_characters/templates/essential_characters/_supernatural_summary.html:14
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:278
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:377
 #: magic/models.py:12 magic/templates/magic/_basespell_widget.html:32
 #: magic/templates/magic/basespell_detail.html:52
 #: rulebook/templates/rulebook/pdf/appendix/spells.html:23
@@ -3540,8 +3399,6 @@ msgstr "Rezepte sind für diesen Charakter nicht aktiviert."
 #: characters/templates/characters/fragments/status.html:9
 #: characters/templates/characters/modals/rest.html:10
 #: characters/templates/characters/pdf/cards/overview/wounds.html:4
-#: essential_characters/templates/essential_characters/_detail_info.html:10
-#: essential_characters/templatetags/essential_extras.py:33
 #: rules/templates/rules/_foe_stat_block.html:5
 msgid "Wounds"
 msgstr "Wunden"
@@ -3600,8 +3457,6 @@ msgid "Click to add armour"
 msgstr "Klicke, um Rüstung hinzuzufügen"
 
 #: characters/templates/characters/includes/character_spell_cards.html:19
-#: essential_characters/templates/essential_characters/_supernatural_summary.html:18
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:385
 #: magic/templates/magic/_basespell_widget.html:39
 msgid "Ritual"
 msgstr "Ritual"
@@ -3620,8 +3475,6 @@ msgstr "Form"
 
 #: characters/templates/characters/includes/character_spell_cards.html:36
 #: characters/templates/characters/sidebar/spell.html:84
-#: essential_characters/templates/essential_characters/_supernatural_summary.html:7
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:370
 #: magic/templates/magic/_basespell_widget.html:28
 #: magic/templates/magic/basespell_detail.html:56
 #: rulebook/templates/rulebook/pdf/appendix/spells.html:28
@@ -3630,7 +3483,6 @@ msgstr "Sofort"
 
 #: characters/templates/characters/includes/character_spell_cards.html:37
 #: characters/templates/characters/sidebar/spell.html:83
-#: essential_characters/templates/essential_characters/_supernatural_summary.html:16
 #: magic/templates/magic/_basespell_widget.html:34
 #: magic/templates/magic/basespell_detail.html:57
 #: rulebook/templates/rulebook/pdf/appendix/spells.html:29
@@ -3639,8 +3491,6 @@ msgstr "Dauer"
 
 #: characters/templates/characters/includes/character_spell_cards.html:40
 #: characters/templates/characters/sidebar/spell.html:87
-#: essential_characters/templates/essential_characters/_supernatural_summary.html:17
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:384
 #: magic/templates/magic/_basespell_widget.html:40
 #: magic/templates/magic/basespell_detail.html:60
 #: rulebook/templates/rulebook/pdf/appendix/spells.html:33
@@ -3686,11 +3536,7 @@ msgstr "Wissen"
 #: characters/templates/characters/includes/practical_skill_table.html:6
 #: characters/templates/characters/pdf/cards/overview/mind_skills.html:5
 #: characters/templates/characters/pdf/cards/overview/practical_skills.html:5
-#: curators_desk/views.py:76 essential_characters/forms.py:592
-#: essential_characters/templates/essential_characters/_detail_mark_info.html:14
-#: essential_characters/templates/essential_characters/_mark_summary.html:41
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:231
-#: essential_characters/views.py:68 essential_characters/views.py:590
+#: curators_desk/views.py:76
 msgid "Skills"
 msgstr "Fertigkeiten"
 
@@ -3925,7 +3771,7 @@ msgid "Items on body"
 msgstr "Gegenstände am Körper"
 
 #: characters/templates/characters/pdf/cards/gear/weapons.html:7
-#: curators_desk/forms.py:29 essential_characters/views.py:315
+#: curators_desk/forms.py:29
 msgid "Weapon"
 msgstr "Waffe"
 
@@ -4098,15 +3944,12 @@ msgstr "Einschalten"
 #: characters/templates/characters/sidebar/template.html:13
 #: characters/templates/characters/sidebar/weapon.html:63
 #: characters/templates/characters/sidebar/weapon.html:143
-#: essential_characters/templates/essential_characters/widgets/ajax_search_select_multiple.html:6
-#: essential_characters/templates/essential_characters/widgets/searchable_item_select.html:4
 #: plots/templates/plots/xhr_plot_foe_modal.html:15
 msgid "Remove"
 msgstr "Entfernen"
 
 #: characters/templates/characters/sidebar/body_modification.html:152
 #: characters/templates/characters/sidebar/item.html:161
-#: essential_characters/forms.py:704
 msgid "Type"
 msgstr "Typ"
 
@@ -4329,9 +4172,6 @@ msgstr ""
 #: characters/templates/characters/sidebar/riot_gear.html:11
 #: characters/templates/characters/sidebar/weapon.html:34
 #: characters/templates/characters/sidebar/wounds.html:10
-#: essential_characters/forms.py:705
-#: essential_characters/templates/essential_characters/_equipment_summary.html:11
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:277
 msgid "Damage"
 msgstr "Schaden"
 
@@ -5231,8 +5071,6 @@ msgid "Template Skills"
 msgstr "Schablonenfertigkeiten"
 
 #: curators_desk/views.py:73
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:207
-#: essential_characters/views.py:66 essential_characters/views.py:589
 msgid "Attributes"
 msgstr "Attribute"
 
@@ -5240,8 +5078,7 @@ msgstr "Attribute"
 msgid "OpenAI API key is not configured."
 msgstr "OpenAI-API-Schlüssel ist nicht konfiguriert."
 
-#: curators_desk/views.py:692 essential_characters/views.py:210
-#: essential_characters/views.py:379
+#: curators_desk/views.py:692
 msgid "Translation failed. Please try again."
 msgstr "Übersetzung fehlgeschlagen. Bitte versuche es erneut."
 
@@ -5249,781 +5086,49 @@ msgstr "Übersetzung fehlgeschlagen. Bitte versuche es erneut."
 msgid "Image generation failed. Please try again."
 msgstr "Bildgenerierung fehlgeschlagen. Bitte versuche es erneut."
 
-#: essential_characters/forms.py:32
 #: rules/templates/rules/_foe_stat_block.html:41
 msgid "Mind"
 msgstr "Geist"
 
-#: essential_characters/forms.py:33
-msgid "Will"
-msgstr "Wille"
-
-#: essential_characters/forms.py:34
-msgid "Instinct"
-msgstr "Instinkt"
-
-#: essential_characters/forms.py:35
 #: rules/templates/rules/_foe_stat_block.html:36
 msgid "Dexterity"
 msgstr "Gewandtheit"
 
-#: essential_characters/forms.py:36
-msgid "Body"
-msgstr "Körper"
-
-#: essential_characters/forms.py:37
-msgid "Presence"
-msgstr "Erscheinung"
-
-#: essential_characters/forms.py:38
-msgid "Gift"
-msgstr "Gabe"
-
-#: essential_characters/forms.py:39
-msgid "Perception"
-msgstr "Wahrnehmung"
-
-#: essential_characters/forms.py:192 essential_characters/forms.py:468
-msgid "Free text. Tirakan month names are available as suggestions."
-msgstr "Freitext, Tirakan Monatsnamen sind als Vorschläge verfügbar."
-
-#: essential_characters/forms.py:219
-msgid "Choose exactly one attribute at 3, two at 2, three at 1, and two at 0."
-msgstr "Wähle exakt ein Attribut auf 3, zwei auf 2, drei auf 1 und zwei auf 0."
-
-#: essential_characters/forms.py:273 essential_characters/forms.py:653
-#, python-format
-msgid "Skill %(number)s"
-msgstr "Fertigkeit %(number)s"
-
-#: essential_characters/forms.py:277 essential_characters/forms.py:657
-#: essential_characters/forms.py:689
-msgid "Rank"
-msgstr "Rang"
-
-#: essential_characters/forms.py:292 essential_characters/forms.py:674
-msgid "Enter all nine skills."
-msgstr "Gib alle neun Fertigkeiten ein."
-
-#: essential_characters/forms.py:294 essential_characters/forms.py:500
-#: essential_characters/forms.py:676
-msgid "Skills must be unique."
-msgstr "Fertigkeiten müssen einmalig sein."
-
-#: essential_characters/forms.py:300
-msgid ""
-"Choose exactly one skill at rank 3, three at rank 2, and all remaining "
-"skills at rank 1."
-msgstr ""
-"Wähle exakt eine Fertigkeit auf Rang 3, drei auf Rang 2, und alle weiteren "
-"Fertigkeiten auf Rang 1."
-
-#: essential_characters/forms.py:368
-#, python-format
-msgid "Magic aspect %(number)s"
-msgstr "Magieaspekt %(number)s"
-
-#: essential_characters/forms.py:385
-#, python-format
-msgid "Spell %(number)s"
-msgstr "Zauber %(number)s"
-
-#: essential_characters/forms.py:388
-#: essential_characters/templates/essential_characters/widgets/searchable_spell_select.html:15
-#: essential_characters/templates/essential_characters/widgets/searchable_spell_select.html:16
-msgid "Search spells"
-msgstr "Zauber suchen"
-
-#: essential_characters/forms.py:412
-msgid "Supernatural selections must be unique."
-msgstr "Übernatürliche Auswahlen dürfen nicht mehrfach gewählt werden."
-
-#: essential_characters/forms.py:415 essential_characters/forms.py:515
-#: essential_characters/forms.py:799
-msgid "Selected spells must belong to a selected magic aspect."
-msgstr "Gewählte Zauber müssen einem der gewählten Aspekte entsprechen."
-
-#: essential_characters/forms.py:492
-msgid "Skill ranks must be numbers."
-msgstr "Fertigkeitsränge müssen Zahlen sein."
-
-#: essential_characters/forms.py:496
-msgid "Skills require one rank 3, three rank 2, and all remaining ranks at 1."
-msgstr ""
-"Fertigkeiten benötigen eine auf Rang 3, drei auf Rang 2, und alle übrigen "
-"auf Rang 1."
-
-#: essential_characters/forms.py:507 essential_characters/forms.py:640
-#: essential_characters/forms.py:795 essential_characters/models.py:258
-msgid "The supernatural selections exceed the slots granted by Gift."
-msgstr ""
-"Die übernatürlichen Auswahlen dürfen nicht die durch Gabe erlaubte Anzahl "
-"übersteigen."
-
-#: essential_characters/forms.py:589
-#: essential_characters/templates/essential_characters/_detail_mark_info.html:9
-#: essential_characters/templates/essential_characters/_detail_mark_info.html:10
-#: essential_characters/templates/essential_characters/_mark_summary.html:11
-#: essential_characters/templates/essential_characters/_mark_summary.html:17
-msgid "Benefit"
-msgstr "Vorteil"
-
-#: essential_characters/forms.py:590
-#: essential_characters/templates/essential_characters/_detail_mark_info.html:11
-#: essential_characters/templates/essential_characters/_detail_mark_info.html:12
-#: essential_characters/templates/essential_characters/_mark_summary.html:23
-#: essential_characters/templates/essential_characters/_mark_summary.html:29
-msgid "Vulnerability"
-msgstr "Verwundbarkeit"
-
-#: essential_characters/forms.py:595
-msgid "Comma-separated skill suggestions."
-msgstr "Kommagetrennte Fertigkeitsvorschläge."
-
-#: essential_characters/forms.py:597
-#: essential_characters/templates/essential_characters/_detail_mark_info.html:13
-#: essential_characters/templates/essential_characters/_mark_summary.html:35
-msgid "Path facet"
-msgstr "Wegfacette"
-
-#: essential_characters/forms.py:599 essential_characters/forms.py:713
-msgid "Translate German and English with OpenAI"
-msgstr "Übersetze deutsch und englisch mit OpenAI."
-
-#: essential_characters/forms.py:707
-#: essential_characters/templates/essential_characters/_equipment_summary.html:13
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:279
-msgid "Grip"
-msgstr "Griff"
-
-#: essential_characters/forms.py:709
-#: essential_characters/templates/essential_characters/_equipment_summary.html:18
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:300
-msgid "Load"
-msgstr "Last"
-
-#: essential_characters/forms.py:710
-#: essential_characters/templates/essential_characters/_equipment_summary.html:19
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:301
-msgid "Sealing"
-msgstr "Versiegelung"
-
-#: essential_characters/forms.py:711
-#: essential_characters/templates/essential_characters/_equipment_summary.html:27
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:283
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:305
-msgid "Properties"
-msgstr "Eigenschaften"
-
-#: essential_characters/models.py:53
-msgid "benefit"
-msgstr "Vorteil"
-
-#: essential_characters/models.py:54
-msgid "vulnerability"
-msgstr "Verwundbarkeit"
-
-#: essential_characters/models.py:87
-msgid "birth date"
-msgstr "Geburtsdatum"
-
-#: essential_characters/models.py:88
-msgid "century"
-msgstr "Jahrhundert"
-
-#: essential_characters/models.py:89
-msgid "concept"
-msgstr "Konzept"
-
-#: essential_characters/models.py:90
-msgid "oath or debt"
-msgstr "Eid oder Schuld"
-
-#: essential_characters/models.py:91
-msgid "notes"
-msgstr "Notizen"
-
-#: essential_characters/models.py:105 phasesix/models.py:31
+#: phasesix/models.py:31
 msgid "modified at"
 msgstr "Modifiziert am"
 
-#: essential_characters/models.py:117 plots/models.py:85
+#: plots/models.py:85
 msgid "campaign"
 msgstr "Kampagne"
 
-#: essential_characters/models.py:124
-msgid "NPC campaign"
-msgstr "Kampagne NPC"
-
-#: essential_characters/models.py:132 plots/models.py:96
+#: plots/models.py:96
 msgid "plot"
 msgstr "Abenteuer"
 
-#: essential_characters/models.py:140
-msgid "ancestry"
-msgstr "Abstammung"
-
-#: essential_characters/models.py:147
-msgid "path"
-msgstr "Weg"
-
-#: essential_characters/models.py:154
-msgid "bond"
-msgstr "Bindung"
-
-#: essential_characters/models.py:159 rules/models.py:462 rules/models.py:816
+#: rules/models.py:462 rules/models.py:816
 msgid "mind"
 msgstr "geistig"
 
-#: essential_characters/models.py:160
-msgid "will"
-msgstr "Wille"
-
-#: essential_characters/models.py:161
-msgid "instinct"
-msgstr "Instinkt"
-
-#: essential_characters/models.py:162 rules/models.py:815
+#: rules/models.py:815
 msgid "dexterity"
 msgstr "Gewandtheit"
 
-#: essential_characters/models.py:163
-msgid "body"
-msgstr "Körper"
-
-#: essential_characters/models.py:164
-msgid "presence"
-msgstr "Erscheinung"
-
-#: essential_characters/models.py:165
-msgid "gift"
-msgstr "Gabe"
-
-#: essential_characters/models.py:166 worlds/models.py:438
+#: worlds/models.py:438
 msgid "perception"
 msgstr "Wahrnehmung"
 
-#: essential_characters/models.py:167
-msgid "wounds"
-msgstr "Wunden"
-
-#: essential_characters/models.py:168
-msgid "burden"
-msgstr "Bürde"
-
-#: essential_characters/models.py:169
-msgid "omen"
-msgstr "Omen"
-
-#: essential_characters/models.py:170
-msgid "arkana"
-msgstr "Arkana"
-
-#: essential_characters/models.py:171
-msgid "favor"
-msgstr "Gunst"
-
-#: essential_characters/models.py:172
-msgid "corruption"
-msgstr "Verderbnis"
-
-#: essential_characters/models.py:173
-msgid "focus"
-msgstr "Fokus"
-
-#: essential_characters/models.py:174
-msgid "regeneration ritual"
-msgstr "Regenerationsritual"
-
-#: essential_characters/models.py:176
-msgid "magic aspects"
-msgstr "Magische Aspekte"
-
-#: essential_characters/models.py:179
-msgid "spells"
-msgstr "Zauber"
-
-#: essential_characters/models.py:186 vehicles/models.py:254
+#: vehicles/models.py:254
 msgid "armor"
 msgstr "Rüstung"
 
-#: essential_characters/models.py:202
-msgid "Century must be between 1 and 10."
-msgstr "Das Jahrhundert muss zwischen 1 und 10 liegen."
-
-#: essential_characters/models.py:205
-msgid "Attributes must use the Essential starting distribution."
-msgstr "Attribute müssen die Essential Startverteilung benutzen."
-
-#: essential_characters/models.py:209
-msgid "Select a mark."
-msgstr "Wähle eine Prägung."
-
-#: essential_characters/models.py:212
-msgid "A character cannot be both a PC and NPC in a campaign."
-msgstr "Ein Charakter kann nicht zugleich SC und NSC in einer Kampagne sein."
-
-#: essential_characters/models.py:220
-msgid "Character plot and campaign assignments must match."
-msgstr "Charakterplot und Kampagnenzuordnung müssen zusammenpassen."
-
-#: essential_characters/models.py:228
-msgid "Essential characters may only join Tirakan Essential campaigns."
-msgstr "Essential Charaktere dürfen nur Essential Kampagnen beitreten."
-
-#: essential_characters/models.py:235
-msgid "Essential characters may only join Tirakan Essential plots."
-msgstr "Essential Charaktere dürfen nur Essential Plots beitreten."
-
-#: essential_characters/models.py:249
-msgid ""
-"Skills must contain one rank 3, three rank 2, and all remaining skills at "
-"rank 1."
-msgstr ""
-"Fertigkeiten müssen einen Rang 3, drei Rang 2 und alle übrigen Rang 1 "
-"beinhalten."
-
-#: essential_characters/models.py:363 worlds/models.py:204
+#: worlds/models.py:204
 msgid "character"
 msgstr "Charakter"
 
-#: essential_characters/models.py:366
-msgid "rank"
-msgstr "Rang"
-
-#: essential_characters/templates/essential_characters/_add_skill_form.html:11
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:66
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:68
-msgid "Add skill"
-msgstr "Fertigkeit hinzufügen"
-
-#: essential_characters/templates/essential_characters/_custom_equipment_form.html:11
-#: essential_characters/templates/essential_characters/_custom_mark_form.html:12
-msgid "OpenAI translation is unavailable because no API key is configured."
-msgstr ""
-"OpenAI Übersetzung ist nicht verfügbar, weil kein API Schlüssel konfiguriert "
-"ist."
-
-#: essential_characters/templates/essential_characters/_custom_equipment_form.html:16
-#, python-format
-msgid "Create %(equipment)s"
-msgstr "Erstelle %(equipment)s"
-
-#: essential_characters/templates/essential_characters/_custom_mark_form.html:17
-#, python-format
-msgid "Create %(mark)s"
-msgstr "Erstelle %(mark)s"
-
-#: essential_characters/templates/essential_characters/_detail_info.html:4
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:146
-#: essential_characters/views.py:92 essential_characters/views.py:148
-msgid "Ancestry"
-msgstr "Abstammung"
-
-#: essential_characters/templates/essential_characters/_detail_info.html:5
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:147
-#: essential_characters/views.py:93 essential_characters/views.py:149
-msgid "Path"
-msgstr "Weg"
-
-#: essential_characters/templates/essential_characters/_detail_info.html:6
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:148
-#: essential_characters/views.py:94 essential_characters/views.py:150
-msgid "Bond"
-msgstr "Bindung"
-
-#: essential_characters/templates/essential_characters/_detail_info.html:11
-msgid "Physical harm. The maximum is 3 plus Body."
-msgstr "Physischer Schaden. Das Maximum ist Körper plus 3."
-
-#: essential_characters/templates/essential_characters/_detail_info.html:14
-#: essential_characters/templatetags/essential_extras.py:39
-msgid "Burden"
-msgstr "Bürde"
-
-#: essential_characters/templates/essential_characters/_detail_info.html:15
-msgid ""
-"Exhaustion and mental strain. The maximum is 5 plus half Will, rounded down."
-msgstr ""
-"Erschöpfung und geistige Belastung. Dein Maximum beträgt 5 + die Hälfte "
-"deines Willens (abgerundet)."
-
-#: essential_characters/templates/essential_characters/_detail_info.html:18
-#: essential_characters/templatetags/essential_extras.py:45
-msgid "Omen"
-msgstr "Omen"
-
-#: essential_characters/templates/essential_characters/_detail_info.html:19
-msgid ""
-"A reserve for influencing fate. The maximum is 2 plus half the Faith level, "
-"rounded down."
-msgstr ""
-"Eine Reserve, um das Schicksal zu beeinflussen. Das Maximum beträgt 2 plus "
-"die Hälfte des Glaubensniveaus, abgerundet."
-
-#: essential_characters/templates/essential_characters/_detail_info.html:22
-#: essential_characters/templatetags/essential_extras.py:51
-msgid "Arkana"
-msgstr "Arkana"
-
-#: essential_characters/templates/essential_characters/_detail_info.html:23
-msgid "Arcane power available for magic. The maximum is 3 plus Mind."
-msgstr ""
-"Arkane Macht, die für Magie zur Verfügung steht. Das Maximum beträgt 3 plus "
-"Geist."
-
-#: essential_characters/templates/essential_characters/_detail_info.html:26
-#: essential_characters/templatetags/essential_extras.py:57
-msgid "Favor"
-msgstr "Gunst"
-
-#: essential_characters/templates/essential_characters/_detail_info.html:27
-msgid "Divine favor available for invocations. The maximum is 3 plus Will."
-msgstr "Göttliche Gunst für Anrufungen. Das Maximum beträgt 3 plus Wille."
-
-#: essential_characters/templates/essential_characters/_detail_info.html:30
-#: essential_characters/templatetags/essential_extras.py:63
-msgid "Corruption"
-msgstr "Verderbnis"
-
-#: essential_characters/templates/essential_characters/_detail_info.html:31
-msgid ""
-"Lasting spiritual corruption accumulated through dark influences and "
-"transgressions."
-msgstr ""
-"Anhaltende spirituelle Verderbnis, die durch dunkle Einflüsse und "
-"Verfehlungen angesammelt wird."
-
-#: essential_characters/templates/essential_characters/_detail_info.html:38
-#, python-format
-msgid "30 + Dexterity × 10. Current Dexterity: %(dexterity)s."
-msgstr ""
-"30 + Geschick × 10. Dein aktueller Geschickswert beträgt %(dexterity)s."
-
-#: essential_characters/templates/essential_characters/_detail_info.html:41
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:187
-msgid "Faith level"
-msgstr "Glaubensniveau"
-
-#: essential_characters/templates/essential_characters/_detail_info.html:42
-#, python-format
-msgid "Faith level granted by century %(century)s."
-msgstr "Durch das Jahrhundert %(century)s gewährtes Glaubensniveau."
-
-#: essential_characters/templates/essential_characters/_detail_info.html:45
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:191
-msgid "Magic level"
-msgstr "Magieniveau"
-
-#: essential_characters/templates/essential_characters/_detail_info.html:46
-#, python-format
-msgid "Magic level granted by century %(century)s."
-msgstr "Magieniveau, der durch das Jahrhundert %(century)s gewährt wird."
-
-#: essential_characters/templates/essential_characters/_detail_info.html:49
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:195
-msgid "Invocation"
-msgstr "Anrufung"
-
-#: essential_characters/templates/essential_characters/_detail_info.html:50
-msgid ""
-"Faith level plus the rank of the first skill containing “Ritus” in its name."
-msgstr ""
-"Glaubenswert plus der Rang der ersten Fertigkeit, deren Name „Ritus“ enthält."
-
-#: essential_characters/templates/essential_characters/_detail_info.html:53
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:199
-msgid "Favor limit"
-msgstr "Gunstgrenze"
-
-#: essential_characters/templates/essential_characters/_detail_info.html:54
-#, python-format
-msgid "1 plus half Will, rounded down. Current Will: %(will)s."
-msgstr "1 plus die Hälfte des Willens, abgerundet. Aktueller Wille: %(will)s."
-
-#: essential_characters/templates/essential_characters/_equipment_summary.html:33
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:136
-msgid "Choose equipment to see its details."
-msgstr "Wähle eine Ausrüstung, um ihre Details zu sehen."
-
-#: essential_characters/templates/essential_characters/_essential_character_list_widget.html:19
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:32
-msgid "No character image"
-msgstr "Kein Charakterbild"
-
-#: essential_characters/templates/essential_characters/_mark_summary.html:47
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:94
-msgid "Choose a mark to see its details."
-msgstr "Wähle ein Merkmal, um seine Details zu sehen."
-
-#: essential_characters/templates/essential_characters/_readonly_rank_row.html:5
-msgid "Target"
-msgstr "Ziel"
-
-#: essential_characters/templates/essential_characters/_supernatural_summary.html:11
 #: magic/templates/magic/basespell_detail.html:47
 msgid "Origin"
 msgstr "Ursprung"
-
-#: essential_characters/templates/essential_characters/_supernatural_summary.html:12
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:375
-msgid "Spell point cost"
-msgstr "Zauberpunktkosten"
-
-#: essential_characters/templates/essential_characters/_supernatural_summary.html:13
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:376
-msgid "Arcana cost"
-msgstr "Arkanakosten"
-
-#: essential_characters/templates/essential_characters/_supernatural_summary.html:19
-msgid "Essential enabled"
-msgstr "Für Essential aktiviert"
-
-#: essential_characters/templates/essential_characters/_supernatural_summary.html:22
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:158
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:171
-msgid "Choose a supernatural option to see its details."
-msgstr "Wähle eine übernatürliche Option, um ihre Details zu sehen."
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:44
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:45
-msgid "Upload image"
-msgstr "Bild hochladen"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:60
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:61
-msgid "Remove image"
-msgstr "Bild entfernen"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:63
-msgid "Remove image?"
-msgstr "Bild entfernen?"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:80
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:82
-msgid "Edit identity"
-msgstr "Identität editieren"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:88
-msgid "Birth date"
-msgstr "Geburtsdatum"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:92
-msgid "Century"
-msgstr "Jahrhundert"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:111
-msgid "Player"
-msgstr "Spieler"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:116
-msgid "Oath or debt"
-msgstr "Eid oder Schuld"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:125
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:129
-#: essential_characters/views.py:67 essential_characters/views.py:588
-msgid "Marks"
-msgstr "Prägungen"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:131
-msgid "About marks"
-msgstr "Über Prägungen"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:138
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:140
-msgid "Edit marks"
-msgstr "Prägungen editieren"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:153
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:157
-msgid "Conditions"
-msgstr "Zustände"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:159
-msgid "About conditions"
-msgstr "Über Zustände"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:170
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:174
-msgid "Derived values"
-msgstr "Abgeleitete Werte"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:176
-msgid "About derived values"
-msgstr "Über abgeleitete Werte"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:212
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:214
-msgid "Edit attributes"
-msgstr "Attribute editieren"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:236
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:239
-msgid "Edit skills"
-msgstr "Fertigkeiten editieren"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:258
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:261
-msgid "Edit equipment"
-msgstr "Ausrüstung editieren"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:321
-#: essential_characters/views.py:592
-msgid "Magic and belief"
-msgstr "Magie und Glaube"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:326
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:329
-msgid "Edit magic and belief"
-msgstr "Magie und Glaube editieren"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:338
-msgid "Focus"
-msgstr "Fokus"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:345
-msgid "Regeneration ritual"
-msgstr "Regenerationsritual"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:352
-msgid "Magic aspects"
-msgstr "Magische Aspekte"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:399
-#: essential_characters/templates/essential_characters/essentialcharacter_detail.html:401
-msgid "Edit notes"
-msgstr "Notizen editieren"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_form.html:3
-#: essential_characters/templates/essential_characters/essentialcharacter_form.html:8
-msgid "Tirakan Essential character"
-msgstr "Tirakan Essential Charakter"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_form.html:9
-msgid ""
-"Concept, attributes, marks, skills, oath or debt, equipment, and "
-"supernatural access are validated when the character is saved."
-msgstr ""
-"Konzept, Attribute, Male, Fertigkeiten, Eid oder Schuld, Ausrüstung sowie "
-"übernatürlicher Zugang werden beim Speichern des Charakters überprüft."
-
-#: essential_characters/templates/essential_characters/essentialcharacter_form.html:11
-msgid "Save character"
-msgstr "Charakter speichern"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:3
-msgid "Create Tirakan Essential character"
-msgstr "Tirakan Essential Character erstellen"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:11
-msgid "Creation progress"
-msgstr "Erstellungsfortschritt"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:23
-#, python-format
-msgid "Step %(step_number)s of %(total_steps)s"
-msgstr "Schritt %(step_number)s von %(total_steps)s"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:40
-msgid "Please check your selection"
-msgstr "Bitte überprüfe deine Auswahl."
-
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:50
-msgid "Randomize"
-msgstr "Zufall"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:67
-msgid "All skill rows already have a name. Edit a row directly to replace it."
-msgstr ""
-"Alle Fertigkeitszeilen haben bereits einen Namen. Bearbeite eine Zeile "
-"direkt, um sie zu ersetzen."
-
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:84
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:85
-#, python-format
-msgid "Create custom %(mark)s"
-msgstr "Eigene %(mark)s erstellen"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:92
-msgid "Could not load mark details."
-msgstr "Die Details des Merkmals konnten nicht geladen werden."
-
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:111
-msgid "Create item"
-msgstr "Gegenstand erstellen"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:134
-msgid "Could not load equipment details."
-msgstr "Konnte Ausrüstungsdetails nicht laden."
-
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:156
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:169
-msgid "Could not load supernatural details."
-msgstr "Details zum übernatürlichen Zugang konnten nicht geladen werden."
-
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:186
-msgid "Back"
-msgstr "Zurück"
-
-#: essential_characters/templates/essential_characters/essentialcharacter_wizard.html:189
-msgid "Continue"
-msgstr "Fortfahren"
-
-#: essential_characters/templates/essential_characters/widgets/ajax_search_select_multiple.html:17
-#: essential_characters/templates/essential_characters/widgets/ajax_search_select_multiple.html:18
-msgid "Search and add"
-msgstr "Suchen und hinzufügen"
-
-#: essential_characters/templates/essential_characters/widgets/searchable_item_select.html:18
-#: essential_characters/templates/essential_characters/widgets/searchable_item_select.html:19
-msgid "Search items"
-msgstr "Gegenstände suchen"
-
-#: essential_characters/views.py:65
-msgid "Concept"
-msgstr "Konzept"
-
-#: essential_characters/views.py:70
-msgid "Supernatural access"
-msgstr "Übernatürlicher Zugang"
-
-#: essential_characters/views.py:74
-msgid ""
-"Give your character a name, concept, oath or debt, birth date, and century."
-msgstr ""
-"Gib deinem Charakter einen Namen, ein Konzept, eine Schuld oder einen Eid, "
-"ein Geburtsdatum und ein Jahrhundert. "
-
-#: essential_characters/views.py:76
-msgid "Choose one attribute at 3, two at 2, three at 1, and two at 0."
-msgstr "Wähle ein Attribut auf 3, zwei auf 2, drei auf 1 und zwei auf 0."
-
-#: essential_characters/views.py:77
-msgid "Choose ancestry, path, and bond."
-msgstr "Wähle Abstammung, Weg und Bindung"
-
-#: essential_characters/views.py:78
-msgid "Choose one skill at rank 3, three at rank 2, and five at rank 1."
-msgstr ""
-"Wähle eine Fertigkeit auf Rang 3, drei auf Rang 2 und alle Übrigen auf Rang "
-"1."
-
-#: essential_characters/views.py:79
-msgid "Choose equipment enabled for Tirakan Essential."
-msgstr "Wähle Ausrüstung"
-
-#: essential_characters/views.py:80
-msgid "Choose the supernatural access granted by Gift."
-msgstr "Wähle übernatürlichen Zugang basierend auf Gabe."
-
-#: essential_characters/views.py:224
-msgid "A mark with this name already exists."
-msgstr "Eine Prägung mit dem Namen existiert bereits."
-
-#: essential_characters/views.py:317
-msgid "Item"
-msgstr "Gegenstand"
 
 #: eventstream/apps.py:9
 msgid "Eventstream"
@@ -6233,12 +5338,6 @@ msgstr "Eigenart hinzufügen"
 msgid "Casting"
 msgstr "Zauber ausführen"
 
-#: magic/admin.py:57 rules/admin.py:155 rules/admin.py:278
-#, fuzzy
-#| msgid "Tirakan Essential character"
-msgid "Essential character"
-msgstr "Tirakan Essential Charakter"
-
 #: magic/models.py:24
 msgid "spell variant"
 msgstr "Zaubervariante"
@@ -6266,10 +5365,6 @@ msgstr "Zaubertyp"
 #: magic/models.py:61
 msgid "spell types"
 msgstr "Zaubertypen"
-
-#: magic/models.py:71 rules/models.py:372 rules/models.py:595
-msgid "essential description"
-msgstr "Essential Beschreibung"
 
 #: magic/models.py:81
 msgid "spell origin"
@@ -6639,10 +5734,6 @@ msgstr "SL Beschreibung"
 #: plots/models.py:97
 msgid "plots"
 msgstr "Abenteuer"
-
-#: plots/models.py:111
-msgid "Plot and campaign rulesets must match."
-msgstr "Abenteuer und Kampagnenregelsatz müssen übereinstimmen."
 
 #: plots/models.py:281
 msgid "player summary"
@@ -7402,18 +6493,6 @@ msgstr "Erweiterung"
 msgid "extensions"
 msgstr "Erweiterungen"
 
-#: rules/models.py:375 rules/models.py:598
-msgid "essential benefit"
-msgstr "Essential Vorteil"
-
-#: rules/models.py:378 rules/models.py:601
-msgid "essential vulnerability"
-msgstr "Essential Verwundbarkeit"
-
-#: rules/models.py:381 rules/models.py:607
-msgid "essential skills"
-msgstr "Essential Fertigkeiten"
-
 #: rules/models.py:397
 msgid "base actions"
 msgstr "Basisaktionen"
@@ -7537,10 +6616,6 @@ msgstr "Schablonenkategorie"
 #: rules/models.py:550
 msgid "template categories"
 msgstr "Schablonenkategorien"
-
-#: rules/models.py:604
-msgid "essential facet"
-msgstr "Essential Facette"
 
 #: rules/models.py:623
 msgid "Show rules in combat"
@@ -10209,3 +9284,7 @@ msgstr "Du hast nicht die Berechtigung, diese Welt zu editieren."
 
 #~ msgid "gifts"
 #~ msgstr "Gaben"
+
+#: campaigns/views.py:177
+msgid "Selected plot does not match the chosen world or epoch."
+msgstr "Das ausgewählte Abenteuer passt nicht zur gewählten Welt oder Epoche."

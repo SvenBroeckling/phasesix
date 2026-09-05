@@ -35,7 +35,6 @@ class WeaponAdmin(ModelAdmin):
         "name_de",
         "name_en",
         "price",
-        "essential_enabled",
     )
     list_filter = (
         ShortDescriptionListFilter,
@@ -43,7 +42,6 @@ class WeaponAdmin(ModelAdmin):
         "is_homebrew",
         "type",
         "extensions",
-        "essential_enabled",
     )
     search_fields = "name_en", "name_de"
     inlines = [WeaponKeywordInline]
@@ -67,13 +65,6 @@ class WeaponAdmin(ModelAdmin):
                         "description_en",
                     ),
                     ("image", "image_copyright", "image_copyright_url"),
-                    (
-                        "essential_enabled",
-                        "essential_damage",
-                        "essential_range",
-                        "essential_grip",
-                    ),
-                    "essential_properties",
                 )
             },
         ),
@@ -110,8 +101,20 @@ class ProtectionTypeAdmin(ModelAdmin):
     )
     list_editable = ("ordering", "color_class", "icon_class", "letter_de", "letter_en")
     fieldsets = [
-        (None, {"fields": (("name_de", "name_en"), ("description_de", "description_en"))}),
-        (_("Display"), {"fields": (("letter_de", "letter_en"), ("color_class", "icon_class"), "ordering")}),
+        (
+            None,
+            {"fields": (("name_de", "name_en"), ("description_de", "description_en"))},
+        ),
+        (
+            _("Display"),
+            {
+                "fields": (
+                    ("letter_de", "letter_en"),
+                    ("color_class", "icon_class"),
+                    "ordering",
+                )
+            },
+        ),
     ]
 
 
@@ -134,7 +137,6 @@ class RiotGearAdmin(ModelAdmin):
         "concealment",
         "shield_cover",
         "weight",
-        "essential_enabled",
     )
     list_editable = (
         "weight",
@@ -147,7 +149,6 @@ class RiotGearAdmin(ModelAdmin):
     list_filter = (
         ShortDescriptionListFilter,
         "is_homebrew",
-        "essential_enabled",
         "extensions",
         "type",
     )
@@ -164,13 +165,6 @@ class RiotGearAdmin(ModelAdmin):
                     ("shield_cover",),
                     ("concealment", "encumbrance"),
                     ("description_de", "description_en"),
-                    (
-                        "essential_enabled",
-                        "essential_protection",
-                        "essential_load",
-                        "essential_sealing",
-                    ),
-                    "essential_properties",
                 )
             },
         ),
@@ -198,7 +192,18 @@ class RiotGearAdmin(ModelAdmin):
 class ItemTypeAdmin(ModelAdmin):
     list_display = ("name_en", "name_de", "ordering")
     list_editable = ("ordering",)
-    fieldsets = [(None, {"fields": (("name_de", "name_en"), ("description_de", "description_en"), "ordering")})]
+    fieldsets = [
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    ("description_de", "description_en"),
+                    "ordering",
+                )
+            },
+        )
+    ]
 
 
 @admin.register(ItemBrewingEffect)
@@ -220,7 +225,6 @@ class ItemAdmin(ModelAdmin):
         "skill",
         "concealment",
         "usable_in_combat",
-        "essential_enabled",
     )
     list_editable = (
         "concealment",
@@ -232,7 +236,6 @@ class ItemAdmin(ModelAdmin):
     )
     list_filter = (
         ShortDescriptionListFilter,
-        "essential_enabled",
         "type",
         "extensions",
     )
@@ -253,7 +256,6 @@ class ItemAdmin(ModelAdmin):
                     "brewing_effects",
                     "dice_roll_string",
                     ("image", "image_copyright", "image_copyright_url"),
-                    "essential_enabled",
                 ),
             },
         ),
@@ -281,20 +283,53 @@ class ItemAdmin(ModelAdmin):
 class WeaponTypeAdmin(ModelAdmin):
     list_display = ("name_en", "name_de", "ordering")
     list_editable = ("ordering",)
-    fieldsets = [(None, {"fields": (("name_de", "name_en"), ("description_de", "description_en"), "ordering")})]
+    fieldsets = [
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    ("description_de", "description_en"),
+                    "ordering",
+                )
+            },
+        )
+    ]
 
 
 @admin.register(RiotGearType)
 class RiotGearTypeAdmin(ModelAdmin):
     list_display = ("name_en", "name_de", "ordering")
     list_editable = ("ordering",)
-    fieldsets = [(None, {"fields": (("name_de", "name_en"), ("description_de", "description_en"), ("is_shield", "ordering"))})]
+    fieldsets = [
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    ("description_de", "description_en"),
+                    ("is_shield", "ordering"),
+                )
+            },
+        )
+    ]
 
 
 @admin.register(WeaponModificationType)
 class WeaponModificationTypeAdmin(ModelAdmin):
     list_display = ("name_de", "name_en", "unique_equip")
-    fieldsets = [(None, {"fields": (("name_de", "name_en"), ("description_de", "description_en"), "unique_equip")})]
+    fieldsets = [
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    ("description_de", "description_en"),
+                    "unique_equip",
+                )
+            },
+        )
+    ]
 
 
 class WeapomModificationKeywordInline(TabularInline):
@@ -333,7 +368,12 @@ class WeaponModificationAdmin(ModelAdmin):
 class AttackModeAdmin(ModelAdmin):
     list_display = ("name_de", "name_en", "dice_bonus")
     list_editable = ("dice_bonus",)
-    fieldsets = [(None, {"fields": (("name_de", "name_en"), ("dice_bonus", "capacity_consumed"))})]
+    fieldsets = [
+        (
+            None,
+            {"fields": (("name_de", "name_en"), ("dice_bonus", "capacity_consumed"))},
+        )
+    ]
 
 
 class CurrencyMapUnitInline(TabularInline):
@@ -360,7 +400,20 @@ class CurrencyMapUnitAdmin(ModelAdmin):
     )
     list_editable = ("name_en", "ordering", "is_common", "value")
     list_filter = ("currency_map", "is_common")
-    fieldsets = [(None, {"fields": ("currency_map", ("name_de", "name_en"), ("value", "ordering"), ("is_common", "color_class"), "fa_icon_class")})]
+    fieldsets = [
+        (
+            None,
+            {
+                "fields": (
+                    "currency_map",
+                    ("name_de", "name_en"),
+                    ("value", "ordering"),
+                    ("is_common", "color_class"),
+                    "fa_icon_class",
+                )
+            },
+        )
+    ]
 
 
 @admin.register(Keyword)
@@ -375,6 +428,24 @@ class KeywordAdmin(ModelAdmin):
     )
     list_editable = ("ordering", "is_rare", "is_evergreen", "show_in_summary")
     fieldsets = [
-        (None, {"fields": (("name_de", "name_en"), "identifier", ("description_de", "description_en"))}),
-        (_("Display"), {"fields": (("is_rare", "is_evergreen"), ("show_in_dice_rolls", "show_in_summary"), "ordering")}),
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    "identifier",
+                    ("description_de", "description_en"),
+                )
+            },
+        ),
+        (
+            _("Display"),
+            {
+                "fields": (
+                    ("is_rare", "is_evergreen"),
+                    ("show_in_dice_rolls", "show_in_summary"),
+                    "ordering",
+                )
+            },
+        ),
     ]

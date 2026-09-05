@@ -147,11 +147,6 @@ urlpatterns = [
         name="recipe_ingredient_action",
     ),
     # new character
-    path(
-        "new/ruleset/",
-        views.ChooseCharacterRulesetView.as_view(),
-        name="choose_character_ruleset",
-    ),
     path("new/", views.CreateCharacterView.as_view(), name="create_character"),
     path(
         "new/<int:world_pk>/",

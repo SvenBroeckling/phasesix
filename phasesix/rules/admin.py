@@ -106,9 +106,18 @@ class TemplateCategoryAdmin(ModelAdmin):
     search_fields = ("name_de", "name_en", "description_de", "description_en")
     list_filter = ("allow_for_reputation", "allow_at_character_creation")
     fieldsets = [
-        (None, {"fields": (("name_de", "name_en"), ("description_de", "description_en"))}),
-        (_("Presentation"), {"fields": (("bg_color_class", "fg_color_class"), "sort_order")}),
-        (_("Availability"), {"fields": (("allow_for_reputation", "allow_at_character_creation"),)}),
+        (
+            None,
+            {"fields": (("name_de", "name_en"), ("description_de", "description_en"))},
+        ),
+        (
+            _("Presentation"),
+            {"fields": (("bg_color_class", "fg_color_class"), "sort_order")},
+        ),
+        (
+            _("Availability"),
+            {"fields": (("allow_for_reputation", "allow_at_character_creation"),)},
+        ),
     ]
 
 
@@ -119,7 +128,6 @@ class TemplateAdmin(ModelAdmin):
     filter_horizontal = ("extensions",)
     list_display = (
         "name",
-        "essential_enabled",
         "cost",
         "category",
         "has_rules",
@@ -128,7 +136,7 @@ class TemplateAdmin(ModelAdmin):
         "has_quote",
     )
     list_editable = ("category", "cost", "show_rules_in_combat", "is_mastery")
-    list_filter = ("essential_enabled", "extensions", "category", "extensions")
+    list_filter = ("extensions", "category", "extensions")
     save_as = True
     fieldsets = [
         (
@@ -152,20 +160,6 @@ class TemplateAdmin(ModelAdmin):
             },
         ),
         (
-            _("Essential character"),
-            {
-                "fields": (
-                    "essential_enabled",
-                    ("essential_description_de", "essential_description_en"),
-                    ("essential_benefit_de", "essential_benefit_en"),
-                    ("essential_vulnerability_de", "essential_vulnerability_en"),
-                    ("essential_facet_de", "essential_facet_en"),
-                    ("essential_skills_de", "essential_skills_en"),
-                ),
-                "classes": ("collapse",),
-            },
-        ),
-        (
             _("Homebrew"),
             {
                 "fields": (
@@ -183,10 +177,26 @@ class TemplateAdmin(ModelAdmin):
 class AttributeAdmin(ModelAdmin):
     list_display = ("name_de", "name_en", "kind")
     list_editable = ("kind",)
-    search_fields = ("name_de", "name_en", "identifier", "description_de", "description_en")
+    search_fields = (
+        "name_de",
+        "name_en",
+        "identifier",
+        "description_de",
+        "description_en",
+    )
     list_filter = ("kind",)
     fieldsets = [
-        (None, {"fields": (("name_de", "name_en"), "identifier", "kind", ("description_de", "description_en"))}),
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    "identifier",
+                    "kind",
+                    ("description_de", "description_en"),
+                )
+            },
+        ),
     ]
 
 
@@ -204,7 +214,18 @@ class SkillAdmin(ModelAdmin):
     list_filter = ("kind", "is_magical", "extensions")
     filter_horizontal = ("extensions",)
     fieldsets = [
-        (None, {"fields": (("name_de", "name_en"), ("description_de", "description_en"), ("kind", "is_magical"), ("reference_attribute_1", "reference_attribute_2"), "extensions")}),
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    ("description_de", "description_en"),
+                    ("kind", "is_magical"),
+                    ("reference_attribute_1", "reference_attribute_2"),
+                    "extensions",
+                )
+            },
+        ),
     ]
 
 
@@ -216,7 +237,17 @@ class KnowledgeAdmin(ModelAdmin):
     list_filter = ("skill", "extensions")
     filter_horizontal = ("extensions",)
     fieldsets = [
-        (None, {"fields": (("name_de", "name_en"), ("description_de", "description_en"), "skill", "extensions")}),
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    ("description_de", "description_en"),
+                    "skill",
+                    "extensions",
+                )
+            },
+        ),
     ]
 
 
@@ -226,12 +257,11 @@ class LineageAdmin(ModelAdmin):
     list_display = (
         "name_de",
         "name_en",
-        "essential_enabled",
         "template_points",
         "template",
         "base_max_stress",
     )
-    list_editable = ("essential_enabled", "base_max_stress")
+    list_editable = ("base_max_stress",)
     fieldsets = [
         (
             None,
@@ -275,19 +305,6 @@ class LineageAdmin(ModelAdmin):
             },
         ),
         (
-            _("Essential character"),
-            {
-                "fields": (
-                    "essential_enabled",
-                    ("essential_description_de", "essential_description_en"),
-                    ("essential_benefit_de", "essential_benefit_en"),
-                    ("essential_vulnerability_de", "essential_vulnerability_en"),
-                    ("essential_skills_de", "essential_skills_en"),
-                ),
-                "classes": ("collapse",),
-            },
-        ),
-        (
             _("Homebrew"),
             {
                 "fields": (
@@ -309,7 +326,18 @@ class StatusEffectAdmin(ModelAdmin):
     list_filter = ("is_active", "color_class", "extensions")
     filter_horizontal = ("extensions",)
     fieldsets = [
-        (None, {"fields": (("name_de", "name_en"), ("rules_de", "rules_en"), ("is_active", "ordering"), ("fa_icon_class", "color_class"), "extensions")}),
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    ("rules_de", "rules_en"),
+                    ("is_active", "ordering"),
+                    ("fa_icon_class", "color_class"),
+                    "extensions",
+                )
+            },
+        ),
     ]
 
 

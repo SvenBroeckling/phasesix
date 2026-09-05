@@ -3,7 +3,6 @@ from django.db.models.signals import m2m_changed, post_save, pre_delete
 from django.dispatch import receiver
 
 from characters.models import Character
-from essential_characters.models import EssentialCharacter
 from plots.models import Handout, Location, Plot, PlotElement
 from rules.models import Foe, FoeAction
 
@@ -28,7 +27,6 @@ def bump_element_plot_version(sender, instance, **kwargs):
 
 
 @receiver(m2m_changed, sender=PlotElement.npc.through)
-@receiver(m2m_changed, sender=PlotElement.essential_npc.through)
 @receiver(m2m_changed, sender=PlotElement.foes.through)
 @receiver(m2m_changed, sender=PlotElement.locations.through)
 @receiver(m2m_changed, sender=PlotElement.handouts.through)
@@ -53,12 +51,6 @@ def bump_handout_plot_versions(sender, instance, **kwargs):
 @receiver(pre_delete, sender=Character)
 def bump_character_plot_versions(sender, instance, **kwargs):
     bump_export_versions(related_plot_ids(instance, "plotelement_set"))
-
-
-@receiver(post_save, sender=EssentialCharacter)
-@receiver(pre_delete, sender=EssentialCharacter)
-def bump_essential_character_plot_versions(sender, instance, **kwargs):
-    bump_export_versions(related_plot_ids(instance, "essential_plot_elements"))
 
 
 @receiver(post_save, sender=Foe)

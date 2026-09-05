@@ -8,13 +8,8 @@
     </p>
 
     {% if user.is_authenticated %}
-      {% if object.ruleset == "tirakan_essential" %}
-      <a href="{{ campaign_character_creation_url }}"
-         class="btn btn-primary">{% trans 'Create a new Essential character' %}</a>
-      {% else %}
       <a href="{{ campaign_character_creation_url }}"
          class="btn btn-primary">{% trans 'Create a new character' %}</a>
-      {% endif %}
     {% else %}
       <p>
         {% blocktrans with t_login=campaign_character_login_url t_register=campaign_character_registration_url %}

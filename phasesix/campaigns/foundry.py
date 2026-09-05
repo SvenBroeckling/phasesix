@@ -6,7 +6,7 @@ from io import BytesIO
 import markdown
 from django.utils.text import slugify
 
-MODULE_FORMAT_VERSION = 5
+MODULE_FORMAT_VERSION = 6
 
 
 def module_id(campaign):
@@ -74,7 +74,6 @@ class FoundryModule:
         elements = list(
             self.plot.plotelement_set.prefetch_related(
                 "npc",
-                "essential_npc",
                 "foes__resistances",
                 "foes__weaknesses",
                 "foes__foeaction_set",
@@ -138,31 +137,6 @@ class FoundryModule:
                             markdown.markdown(npc.description or ""),
                             self.asset_path(npc.image, "npc", npc.pk),
                             {"health": npc.health, "stress": npc.stress},
-                        )
-                    )
-            for npc in element.essential_npc.all():
-                source = f"essential-{npc.pk}"
-                if source not in seen["actors"]:
-                    seen["actors"].add(source)
-                    payload["actors"].append(
-                        self.actor(
-                            "P6C",
-                            npc.pk,
-                            npc.name,
-                            "character",
-                            markdown.markdown(
-                                "\n\n".join(
-                                    part
-                                    for part in (
-                                        npc.concept,
-                                        npc.oath_or_debt,
-                                        npc.notes,
-                                    )
-                                    if part
-                                )
-                            ),
-                            self.asset_path(npc.image, "character", npc.pk),
-                            {"mind": npc.mind, "will": npc.will, "body": npc.body},
                         )
                     )
             for foe in element.foes.all():

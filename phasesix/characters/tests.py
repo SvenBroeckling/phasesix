@@ -13,7 +13,7 @@ from armory.models import CurrencyMap, Item, ItemType
 from characters.forms import AddCharacterToStartPageForm
 from characters.models import Character, CharacterItem, CharacterRecipe, Pronoun
 from characters.openai import CharacterLeadImageService
-from characters.views import ChooseCharacterRulesetView, CreateCharacterInfoView
+from characters.views import CreateCharacterInfoView
 from portal.templatetags.portal_extras import create_character_url
 from potions.models import (
     Recipe,
@@ -26,7 +26,7 @@ from rules.models import Extension, Lineage
 from worlds.models import World
 
 
-class CharacterRulesetSelectionTests(SimpleTestCase):
+class CharacterCreationRoutingTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
 
@@ -50,13 +50,32 @@ class CharacterRulesetSelectionTests(SimpleTestCase):
             scss_file_static="/static/theme/tirakan.scss",
         )
 
-    def test_shared_creation_link_opens_ruleset_choice_for_tirakan(self):
-        request = self.factory.get("/")
-        request.world = self.world()
-
-        url = create_character_url(Context({"request": request}))
-
-        self.assertEqual(url, reverse("characters:choose_character_ruleset"))
+    def test_shared_creation_link_uses_world_defaults(self):
+        for world, route, kwargs in (
+            (None, "characters:create_character", {}),
+            (
+                self.world(),
+                "characters:create_character_data",
+                {"world_pk": 10, "epoch_pk": 20},
+            ),
+            (
+                self.world(fixed_epoch=False),
+                "characters:create_character_epoch",
+                {"world_pk": 10},
+            ),
+            (
+                self.world(has_fixed_extensions=False),
+                "characters:create_character_extensions",
+                {"world_pk": 10, "epoch_pk": 20},
+            ),
+        ):
+            with self.subTest(route=route):
+                request = self.factory.get("/", {"ruleset": "tirakan_essential"})
+                request.world = world
+                self.assertEqual(
+                    create_character_url(Context({"request": request})),
+                    reverse(route, kwargs=kwargs),
+                )
 
     def test_shared_creation_link_keeps_direct_wizard_for_other_worlds(self):
         request = self.factory.get("/")
@@ -70,41 +89,6 @@ class CharacterRulesetSelectionTests(SimpleTestCase):
                 "characters:create_character_data",
                 kwargs={"world_pk": 10, "epoch_pk": 20},
             ),
-        )
-
-    def test_ruleset_choice_links_to_both_character_wizards(self):
-        request = self.factory.get(reverse("characters:choose_character_ruleset"))
-        request.world = self.world()
-        request.user = AnonymousUser()
-        request.resolver_match = resolve(request.path)
-
-        response = ChooseCharacterRulesetView.as_view()(request)
-        response.render()
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, reverse("essential_characters:create"))
-        self.assertEqual(
-            response.context_data["phasesix_creation_url"],
-            reverse(
-                "characters:create_character_data",
-                kwargs={"world_pk": 10, "epoch_pk": 20},
-            ),
-        )
-        self.assertContains(response, response.context_data["phasesix_creation_url"])
-
-    def test_ruleset_choice_redirects_for_other_worlds(self):
-        request = self.factory.get(reverse("characters:choose_character_ruleset"))
-        request.world = self.world(identifier="nexus")
-
-        response = ChooseCharacterRulesetView.as_view()(request)
-
-        self.assertRedirects(
-            response,
-            reverse(
-                "characters:create_character_data",
-                kwargs={"world_pk": 10, "epoch_pk": 20},
-            ),
-            fetch_redirect_response=False,
         )
 
 

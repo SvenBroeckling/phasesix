@@ -6,11 +6,6 @@ from campaigns import views
 app_name = "campaigns"
 
 urlpatterns = [
-    path(
-        "new/ruleset/",
-        login_required(views.ChooseCampaignRulesetView.as_view()),
-        name="choose_ruleset",
-    ),
     path("new/", login_required(views.CreateCampaignView.as_view()), name="create"),
     path(
         "new/world/",
@@ -104,8 +99,6 @@ urlpatterns = [
         views.XhrSwitchCharacterNPCView.as_view(),
         name="xhr_switch_npc",
     ),
-    path("remove_essential_character/<int:pk>/<int:character_pk>", views.XhrRemoveEssentialCharacterView.as_view(), name="xhr_remove_essential_character"),
-    path("switch_essential_npc/<int:pk>/<int:character_pk>", views.XhrSwitchEssentialCharacterNPCView.as_view(), name="xhr_switch_essential_npc"),
     path(
         "add_foe/<int:pk>/<int:foe_pk>",
         views.XhrAddFoeToCampaignView.as_view(),

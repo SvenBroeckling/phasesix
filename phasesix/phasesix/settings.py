@@ -70,7 +70,6 @@ INSTALLED_APPS = [
     "django_registration",
     "django_extensions",
     "django_bootstrap5",
-    "formtools",
     "cachalot",
     "bootyprint",
     "reversion",
@@ -80,7 +79,7 @@ INSTALLED_APPS = [
     "eventstream",
     "modals_sidebars",
     "characters",
-    "essential_characters",
+    "essential_characters",  # Migration-only shell for the retired mechanic.
     "rulebook",
     "forum",
     "portal",

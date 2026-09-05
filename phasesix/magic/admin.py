@@ -28,7 +28,6 @@ class BaseSpellAdmin(ModelAdmin):
         "origin",
         "type",
         "variant",
-        "essential_enabled",
     )
     list_editable = (
         "spell_point_cost",
@@ -48,14 +47,45 @@ class BaseSpellAdmin(ModelAdmin):
         "spell_point_cost",
         "actions",
         "arcana_cost",
-        "essential_enabled",
     )
     fieldsets = [
-        (None, {"fields": (("name_de", "name_en"), ("origin", "type", "variant", "shape"), ("spell_point_cost", "arcana_cost", "range"), "is_ritual")}),
-        (_("Casting"), {"fields": (("actions", "duration_de", "duration_en", "duration_unit", "needs_concentration"),)}),
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    ("origin", "type", "variant", "shape"),
+                    ("spell_point_cost", "arcana_cost", "range"),
+                    "is_ritual",
+                )
+            },
+        ),
+        (
+            _("Casting"),
+            {
+                "fields": (
+                    (
+                        "actions",
+                        "duration_de",
+                        "duration_en",
+                        "duration_unit",
+                        "needs_concentration",
+                    ),
+                )
+            },
+        ),
         (_("Rules"), {"fields": (("rules_de", "rules_en"), ("quote", "quote_author"))}),
-        (_("Essential character"), {"fields": ("essential_enabled",), "classes": ("collapse",)}),
-        (_("Homebrew"), {"fields": (("is_homebrew", "keep_as_homebrew"), "created_by", "homebrew_campaign"), "classes": ("collapse",)}),
+        (
+            _("Homebrew"),
+            {
+                "fields": (
+                    ("is_homebrew", "keep_as_homebrew"),
+                    "created_by",
+                    "homebrew_campaign",
+                ),
+                "classes": ("collapse",),
+            },
+        ),
     ]
 
 
@@ -82,8 +112,27 @@ class SpellTypeAdmin(ModelAdmin):
     list_editable = ("reference_attribute",)
     search_fields = ("name_de", "name_en")
     fieldsets = [
-        (None, {"fields": (("name_de", "name_en"), "reference_attribute", "fa_icon_class")} ),
-        (_("Image"), {"fields": ("image", ("image_copyright", "image_copyright_url"), ("image_focal_x", "image_focal_y")), "classes": ("collapse",)}),
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    "reference_attribute",
+                    "fa_icon_class",
+                )
+            },
+        ),
+        (
+            _("Image"),
+            {
+                "fields": (
+                    "image",
+                    ("image_copyright", "image_copyright_url"),
+                    ("image_focal_x", "image_focal_y"),
+                ),
+                "classes": ("collapse",),
+            },
+        ),
     ]
 
 
@@ -95,12 +144,21 @@ class BaseSpellInline(TabularInline):
 
 @admin.register(SpellOrigin)
 class SpellOriginAdmin(ModelAdmin):
-    list_display = ("name_de", "name_en", "essential_enabled")
-    list_editable = ("essential_enabled",)
-    search_fields = ("name_de", "name_en", "essential_description")
+    list_display = ("name_de", "name_en")
+    search_fields = ("name_de", "name_en")
     fieldsets = [
-        (None, {"fields": (("name_de", "name_en"), "fa_icon_class", "essential_enabled", "essential_description")}),
-        (_("Image"), {"fields": ("image", ("image_copyright", "image_copyright_url"), ("image_focal_x", "image_focal_y")), "classes": ("collapse",)}),
+        (None, {"fields": (("name_de", "name_en"), "fa_icon_class")}),
+        (
+            _("Image"),
+            {
+                "fields": (
+                    "image",
+                    ("image_copyright", "image_copyright_url"),
+                    ("image_focal_x", "image_focal_y"),
+                ),
+                "classes": ("collapse",),
+            },
+        ),
     ]
     inlines = [BaseSpellInline]
 

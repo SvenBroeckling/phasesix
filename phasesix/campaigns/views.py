@@ -31,15 +31,12 @@ from campaigns.foundry import FoundryModule
 from characters.forms import CreateCharacterExtensionsForm
 from characters.models import Character, Contact
 from characters.utils import is_tirakan_world
-from essential_characters.models import EssentialCharacter
 from plots.models import Plot, PlotElement, Handout, Location, _copy_field_file
 from rules.models import Extension, Foe
 from worlds.models import WikiPage
 
 
 def campaign_character_creation_url(campaign):
-    if campaign.ruleset == Campaign.RULESET_ESSENTIAL:
-        return f"{reverse('essential_characters:create')}?campaign={campaign.id}"
     return reverse(
         "characters:create_character_data",
         kwargs={
@@ -52,31 +49,8 @@ def campaign_character_creation_url(campaign):
     )
 
 
-def campaign_creation_ruleset(request):
-    if (
-        is_tirakan_world(request.world)
-        and request.GET.get("ruleset") == Campaign.RULESET_ESSENTIAL
-    ):
-        return Campaign.RULESET_ESSENTIAL
-    return Campaign.RULESET_PHASESIX
-
-
-class ChooseCampaignRulesetView(TemplateView):
-    template_name = "campaigns/choose_campaign_ruleset.html"
-
-    def get(self, request, *args, **kwargs):
-        if not is_tirakan_world(request.world):
-            return HttpResponseRedirect(reverse("campaigns:create"))
-        return super().get(request, *args, **kwargs)
-
-
 class CreateCampaignView(TemplateView):
     template_name = "campaigns/create_campaign_start.html"
-
-    def get(self, request, *args, **kwargs):
-        if is_tirakan_world(request.world) and "ruleset" not in request.GET:
-            return HttpResponseRedirect(reverse("campaigns:choose_ruleset"))
-        return super().get(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -87,14 +61,12 @@ class CreateCampaignView(TemplateView):
         plots = Plot.objects.filter(
             cloned_from__isnull=True,
             campaign__isnull=True,
-            ruleset=campaign_creation_ruleset(self.request),
         )
         if world_extension:
             plots = plots.filter(world_extension=world_extension)
             if world_extension.fixed_epoch:
                 plots = plots.filter(epoch_extension=world_extension.fixed_epoch)
         context["plots"] = plots.order_by("name")
-        context["ruleset"] = campaign_creation_ruleset(self.request)
         context["world_extension"] = world_extension
         if world_extension:
             if world_extension.fixed_epoch:
@@ -129,7 +101,6 @@ class CreateCampaignWorldView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["ruleset"] = campaign_creation_ruleset(self.request)
         context["extensions"] = (
             Extension.objects.exclude(is_mandatory=True)
             .exclude(type__in=["e", "x"])
@@ -143,7 +114,6 @@ class CreateCampaignEpochView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["ruleset"] = campaign_creation_ruleset(self.request)
         context["world_pk"] = self.kwargs["world_pk"]
         context["extensions"] = (
             Extension.objects.exclude(is_mandatory=True)
@@ -159,7 +129,6 @@ class CreateCampaignExtensionsView(FormView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["ruleset"] = campaign_creation_ruleset(self.request)
         context["world_pk"] = self.kwargs["world_pk"]
         context["epoch_pk"] = self.kwargs["epoch_pk"]
         context["extensions"] = (
@@ -182,8 +151,6 @@ class CreateCampaignDataView(CreateView):
 
     def get_form(self, form_class=None):
         form = super().get_form(form_class)
-        if campaign_creation_ruleset(self.request) == Campaign.RULESET_ESSENTIAL:
-            form.fields.pop("starting_template_points", None)
         if is_tirakan_world(self.request.world):
             form.fields.pop("currency_map", None)
         return form
@@ -193,7 +160,6 @@ class CreateCampaignDataView(CreateView):
         obj.created_by = self.request.user
         obj.epoch_extension = Extension.objects.get(pk=self.kwargs["epoch_pk"])
         obj.world_extension = Extension.objects.get(pk=self.kwargs["world_pk"])
-        obj.ruleset = campaign_creation_ruleset(self.request)
         if is_tirakan_world(self.request.world):
             obj.currency_map = self.request.world.extension.currency_map
         plot_pk = self.request.GET.get("plot_pk")
@@ -205,13 +171,10 @@ class CreateCampaignDataView(CreateView):
             if (
                 plot.world_extension_id != obj.world_extension_id
                 or plot.epoch_extension_id != obj.epoch_extension_id
-                or plot.ruleset != obj.ruleset
             ):
                 form.add_error(
                     None,
-                    _(
-                        "Selected plot does not match the chosen world, epoch, or ruleset."
-                    ),
+                    _("Selected plot does not match the chosen world or epoch."),
                 )
                 return self.form_invalid(form)
             if plot.image:
@@ -236,7 +199,6 @@ class CreateCampaignDataView(CreateView):
                 world_extension=obj.world_extension,
                 created_by=self.request.user,
                 campaign=obj,
-                ruleset=obj.ruleset,
             )
             plot.extensions.set(obj.extensions.all())
             PlotElement.objects.create(
@@ -368,7 +330,6 @@ class XhrCampaignFragmentView(DetailView):
                 epoch_extension=self.object.epoch_extension,
                 cloned_from__isnull=True,
                 campaign__isnull=True,
-                ruleset=self.object.ruleset,
             ).order_by("name")
         return context
 
@@ -384,8 +345,6 @@ class XhrCampaignPlotPreviewView(View):
         plot = get_object_or_404(Plot, id=kwargs["plot_pk"])
         if plot.campaign_id and plot.campaign_id != campaign.id:
             raise PermissionDenied()
-        if plot.ruleset != campaign.ruleset:
-            raise PermissionDenied()
         return render(
             request,
             "campaigns/modals/plot_preview.html",
@@ -400,8 +359,6 @@ class XhrAssignCampaignPlotView(View):
             raise PermissionDenied()
         plot = get_object_or_404(Plot, id=kwargs["plot_pk"])
         if plot.cloned_from_id or plot.campaign_id:
-            raise PermissionDenied()
-        if plot.ruleset != campaign.ruleset:
             raise PermissionDenied()
         existing_plot = Plot.objects.filter(campaign=campaign).first()
         if existing_plot:
@@ -420,9 +377,6 @@ class XhrRemoveCampaignPlotView(View):
             Handout.objects.filter(plotelement__plot=plot).delete()
             Location.objects.filter(plotelement__plot=plot).delete()
             Character.objects.filter(plotelement__plot=plot).delete()
-            EssentialCharacter.objects.filter(
-                essential_plot_elements__plot=plot
-            ).delete()
             plot.delete()
         return JsonResponse({"status": "ok"})
 
@@ -466,30 +420,6 @@ class XhrRemoveCharacterView(View):
         campaign = Campaign.objects.get(id=kwargs["pk"])
         if campaign.may_edit(request.user):
             character = Character.objects.get(id=kwargs["character_pk"])
-            character.campaign = None
-            character.npc_campaign = None
-            character.save()
-        return JsonResponse({"status": "ok"})
-
-
-class XhrSwitchEssentialCharacterNPCView(View):
-    def post(self, request, *args, **kwargs):
-        campaign = get_object_or_404(
-            Campaign, id=kwargs["pk"], ruleset=Campaign.RULESET_ESSENTIAL
-        )
-        if campaign.may_edit(request.user):
-            character = get_object_or_404(EssentialCharacter, id=kwargs["character_pk"])
-            character.switch_pc_npc_campaign()
-        return JsonResponse({"status": "ok"})
-
-
-class XhrRemoveEssentialCharacterView(View):
-    def post(self, request, *args, **kwargs):
-        campaign = get_object_or_404(
-            Campaign, id=kwargs["pk"], ruleset=Campaign.RULESET_ESSENTIAL
-        )
-        if campaign.may_edit(request.user):
-            character = get_object_or_404(EssentialCharacter, id=kwargs["character_pk"])
             character.campaign = None
             character.npc_campaign = None
             character.save()
@@ -561,21 +491,6 @@ class XhrSidebarView(BaseSidebarView):
         if self.kwargs["sidebar_template"] == "npc":
             plot = Plot.objects.filter(campaign=self.object).first()
             if plot:
-                model = (
-                    EssentialCharacter
-                    if self.object.ruleset == Campaign.RULESET_ESSENTIAL
-                    else Character
-                )
-                element_relation = (
-                    "essential_plot_elements__plot"
-                    if model is EssentialCharacter
-                    else "plotelement__plot"
-                )
-                visibility_relation = (
-                    "essential_plot_elements__npc_visibility__in"
-                    if model is EssentialCharacter
-                    else "plotelement__npc_visibility__in"
-                )
                 visible_to = (
                     ("G", "P", "A")
                     if self.object.may_edit(self.request.user)
@@ -586,8 +501,9 @@ class XhrSidebarView(BaseSidebarView):
                     )
                 )
                 context["characters"] = (
-                    model.objects.filter(
-                        **{element_relation: plot, visibility_relation: visible_to}
+                    Character.objects.filter(
+                        plotelement__plot=plot,
+                        plotelement__npc_visibility__in=visible_to,
                     )
                     .distinct()
                     .order_by("name")
@@ -769,14 +685,9 @@ class XhrSelectNPCView(DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        if self.object.ruleset == Campaign.RULESET_ESSENTIAL:
-            context["characters"] = EssentialCharacter.objects.filter(
-                created_by=self.request.user
-            ).exclude(id__in=self.object.essential_npc_set.all())
-        else:
-            context["characters"] = Character.objects.filter(
-                created_by=self.request.user
-            ).exclude(id__in=self.object.npc_set.all())
+        context["characters"] = Character.objects.filter(
+            created_by=self.request.user
+        ).exclude(id__in=self.object.npc_set.all())
         context["campaign"] = self.object
         return context
 
@@ -787,26 +698,15 @@ class CloneNPCView(View):
         if not campaign.may_edit(request.user):
             raise PermissionDenied()
 
-        model = (
-            EssentialCharacter
-            if campaign.ruleset == Campaign.RULESET_ESSENTIAL
-            else Character
-        )
-        character = get_object_or_404(model, pk=kwargs["character_pk"])
+        character = get_object_or_404(Character, pk=kwargs["character_pk"])
         character.clone(new_npc_campaign=campaign)
         return render(
             request,
             "campaigns/fragments/select_npc.html",
             {
-                "characters": model.objects.filter(
+                "characters": Character.objects.filter(
                     created_by=self.request.user
-                ).exclude(
-                    id__in=(
-                        campaign.essential_npc_set.all()
-                        if model is EssentialCharacter
-                        else campaign.npc_set.all()
-                    )
-                ),
+                ).exclude(id__in=campaign.npc_set.all()),
                 "campaign": campaign,
             },
         )
@@ -818,14 +718,7 @@ class AssignNPCView(View):
         if not campaign.may_edit(request.user):
             raise PermissionDenied()
 
-        model = (
-            EssentialCharacter
-            if campaign.ruleset == Campaign.RULESET_ESSENTIAL
-            else Character
-        )
-        character = get_object_or_404(model, pk=kwargs["character_pk"])
-        if model is EssentialCharacter and character.campaign_id:
-            raise PermissionDenied()
+        character = get_object_or_404(Character, pk=kwargs["character_pk"])
         character.npc_campaign = campaign
         character.save()
         messages.success(request, _("NPC assigned to this campaign."))
@@ -833,15 +726,9 @@ class AssignNPCView(View):
             request,
             "campaigns/fragments/select_npc.html",
             {
-                "characters": model.objects.filter(
+                "characters": Character.objects.filter(
                     created_by=self.request.user
-                ).exclude(
-                    id__in=(
-                        campaign.essential_npc_set.all()
-                        if model is EssentialCharacter
-                        else campaign.npc_set.all()
-                    )
-                ),
+                ).exclude(id__in=campaign.npc_set.all()),
                 "campaign": campaign,
             },
         )

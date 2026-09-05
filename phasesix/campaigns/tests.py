@@ -1,27 +1,33 @@
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from django.contrib.auth.models import AnonymousUser
 from django.forms import modelform_factory
 from django.template import Context
 from django.template.loader import get_template
-from django.test import RequestFactory, SimpleTestCase
-from django.urls import resolve, reverse
+from django.test import (
+    RequestFactory,
+    SimpleTestCase,
+    TestCase,
+    TransactionTestCase,
+    override_settings,
+)
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.urls import Resolver404, resolve, reverse
 
 from campaigns.models import Campaign
 from campaigns.foundry import FoundryModule
 from campaigns.templatetags.campaign_extras import create_campaign_url
 from campaigns.views import (
     CampaignDetailView,
-    ChooseCampaignRulesetView,
     CreateCampaignDataView,
     CreateCampaignView,
-    campaign_creation_ruleset,
 )
 
 
-class CampaignRulesetSelectionTests(SimpleTestCase):
+class CampaignCreationTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
 
@@ -44,78 +50,40 @@ class CampaignRulesetSelectionTests(SimpleTestCase):
             scss_file_static="/static/theme/tirakan.scss",
         )
 
-    def test_shared_creation_link_opens_ruleset_choice_for_tirakan(self):
-        request = self.factory.get("/")
+    def test_shared_creation_link_uses_campaign_start_for_all_brands(self):
+        for world in (None, self.world(), self.world(identifier="nexus")):
+            with self.subTest(world=world):
+                request = self.factory.get("/")
+                request.world = world
+                self.assertEqual(
+                    create_campaign_url(Context({"request": request})),
+                    reverse("campaigns:create"),
+                )
+
+    def test_campaign_start_ignores_obsolete_ruleset_query(self):
+        request = self.factory.get(
+            reverse("campaigns:create"), {"ruleset": "tirakan_essential"}
+        )
         request.world = self.world()
-
-        self.assertEqual(
-            create_campaign_url(Context({"request": request})),
-            reverse("campaigns:choose_ruleset"),
+        with patch("campaigns.views.Plot.objects") as plots:
+            response = CreateCampaignView.as_view()(request)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("ruleset", response.context_data)
+        plots.filter.assert_called_once_with(
+            cloned_from__isnull=True, campaign__isnull=True
         )
 
-    def test_shared_creation_link_keeps_campaign_start_for_other_worlds(self):
-        request = self.factory.get("/")
-        request.world = self.world(identifier="nexus")
-
-        self.assertEqual(
-            create_campaign_url(Context({"request": request})),
-            reverse("campaigns:create"),
-        )
-
-    def test_campaign_start_redirects_to_ruleset_choice_for_tirakan(self):
-        request = self.factory.get(reverse("campaigns:create"))
-        request.world = self.world()
-
-        response = CreateCampaignView.as_view()(request)
-
-        self.assertRedirects(
-            response,
-            reverse("campaigns:choose_ruleset"),
-            fetch_redirect_response=False,
-        )
-
-    def test_ruleset_choice_links_to_both_campaign_flows(self):
-        request = self.factory.get(reverse("campaigns:choose_ruleset"))
-        request.world = self.world()
-        request.user = AnonymousUser()
-        request.resolver_match = resolve(request.path)
-
-        response = ChooseCampaignRulesetView.as_view()(request)
-        response.render()
-
-        self.assertContains(
-            response,
-            f"{reverse('campaigns:create')}?ruleset={Campaign.RULESET_ESSENTIAL}",
-        )
-        self.assertContains(
-            response,
-            f"{reverse('campaigns:create')}?ruleset={Campaign.RULESET_PHASESIX}",
-        )
-
-    def test_ruleset_choice_redirects_for_other_worlds(self):
-        request = self.factory.get(reverse("campaigns:choose_ruleset"))
-        request.world = self.world(identifier="nexus")
-
-        response = ChooseCampaignRulesetView.as_view()(request)
-
-        self.assertRedirects(
-            response,
-            reverse("campaigns:create"),
-            fetch_redirect_response=False,
-        )
-
-    def test_essential_ruleset_is_only_selected_on_tirakan(self):
-        tirakan_request = self.factory.get("/", {"ruleset": Campaign.RULESET_ESSENTIAL})
-        tirakan_request.world = self.world()
-        nexus_request = self.factory.get("/", {"ruleset": Campaign.RULESET_ESSENTIAL})
-        nexus_request.world = self.world(identifier="nexus")
-
-        self.assertEqual(
-            campaign_creation_ruleset(tirakan_request), Campaign.RULESET_ESSENTIAL
-        )
-        self.assertEqual(
-            campaign_creation_ruleset(nexus_request), Campaign.RULESET_PHASESIX
-        )
+    def test_removed_routes_are_unavailable(self):
+        for url in (
+            "/essential/new/",
+            "/api/characters/essential/old-hash",
+            "/new/ruleset/",
+            "/campaigns/new/ruleset/",
+            "/campaigns/remove_essential_character/1/2",
+            "/campaigns/switch_essential_npc/1/2",
+        ):
+            with self.subTest(url=url), self.assertRaises(Resolver404):
+                resolve(url)
 
     def test_campaign_data_form_does_not_expose_ruleset(self):
         self.assertNotIn("ruleset", CreateCampaignDataView.fields)
@@ -132,22 +100,8 @@ class CampaignRulesetSelectionTests(SimpleTestCase):
         self.assertNotIn("npc_visibility", campaign_fields)
         self.assertNotIn("foe_visibility", campaign_fields)
 
-    def test_essential_campaign_form_hides_currency_and_career_points(self):
-        request = self.factory.get("/", {"ruleset": Campaign.RULESET_ESSENTIAL})
-        request.world = self.world()
-        view = CreateCampaignDataView()
-        view.request = request
-        view.kwargs = {"world_pk": 10, "epoch_pk": 20}
-        view.object = None
-        form_class = modelform_factory(Campaign, fields=CreateCampaignDataView.fields)
-
-        form = view.get_form(form_class)
-
-        self.assertNotIn("currency_map", form.fields)
-        self.assertNotIn("starting_template_points", form.fields)
-
-    def test_tirakan_phasesix_campaign_form_keeps_career_points(self):
-        request = self.factory.get("/", {"ruleset": Campaign.RULESET_PHASESIX})
+    def test_tirakan_campaign_form_keeps_career_points(self):
+        request = self.factory.get("/", {"ruleset": "tirakan_essential"})
         request.world = self.world()
         view = CreateCampaignDataView()
         view.request = request
@@ -214,7 +168,7 @@ class CampaignRulesetSelectionTests(SimpleTestCase):
         )
         manifest = module.manifest()
 
-        self.assertEqual(manifest["version"], "5.0.7")
+        self.assertEqual(manifest["version"], "6.0.7")
         self.assertEqual(manifest["title"], "The Glass Road")
         self.assertEqual(manifest["compatibility"]["minimum"], "14")
         self.assertIn("phasesix", manifest["documentTypes"]["Actor"])
@@ -251,9 +205,7 @@ class CampaignRulesetSelectionTests(SimpleTestCase):
         campaign = SimpleNamespace(
             id=1,
             plot=SimpleNamespace(id=1, player_abstract="", root_elements=[]),
-            ruleset=Campaign.RULESET_PHASESIX,
             character_set=empty_relation,
-            essentialcharacter_set=empty_relation,
         )
 
         content = get_template("campaigns/fragments/dramaturgy.html").render(
@@ -273,9 +225,7 @@ class CampaignRulesetSelectionTests(SimpleTestCase):
         campaign = SimpleNamespace(
             id=1,
             plot=None,
-            ruleset=Campaign.RULESET_PHASESIX,
             character_set=empty_relation,
-            essentialcharacter_set=empty_relation,
         )
 
         content = get_template("campaigns/fragments/dramaturgy.html").render(
@@ -306,3 +256,531 @@ class CampaignRulesetSelectionTests(SimpleTestCase):
 
         self.assertIn('hx-get="/plots/xhr_campaign_plot_view/1/1"', content)
         self.assertIn('hx-trigger="load"', content)
+
+
+@override_settings(
+    COMPRESS_ENABLED=False, ALLOWED_HOSTS=["testserver", "tr.test", "nx.test"]
+)
+class CampaignCharacterIntegrationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+        from armory.models import CurrencyMap
+        from characters.models import Character, Pronoun
+        from rules.models import Extension, Lineage
+        from plots.models import Plot, PlotElement
+        from worlds.models import World
+        from portal.models import Profile
+
+        cls.owner = User.objects.create_user(username="campaign-owner")
+        Profile.objects.get_or_create(user=cls.owner)
+        cls.player = User.objects.create_user(username="campaign-player")
+        cls.visitor = User.objects.create_user(username="campaign-visitor")
+        currency = CurrencyMap.objects.create(name="Test coins")
+        epoch = Extension.objects.create(
+            name_de="Test epoch",
+            name_en="Test epoch",
+            identifier="test-epoch",
+            type="e",
+        )
+        cls.world_extension = Extension.objects.create(
+            name_de="Tirakan",
+            name_en="Tirakan",
+            identifier="tirakan",
+            type="w",
+            fixed_epoch=epoch,
+            currency_map=currency,
+        )
+        cls.world_extension.fixed_extensions.add(epoch)
+        cls.world = World.objects.create(
+            name_de="Tirakan",
+            name_en="Tirakan",
+            slug="test-tirakan",
+            brand_name_de="Tirakan",
+            brand_name_en="Tirakan",
+            extension=cls.world_extension,
+            dns_domain_name="tr.test",
+            brand_logo="brand_logos/tirakan.png",
+            scss_file="theme/tirakan.scss",
+        )
+        nexus_extension = Extension.objects.create(
+            name_de="Nexus",
+            name_en="Nexus",
+            identifier="nexus",
+            type="w",
+            fixed_epoch=epoch,
+            currency_map=currency,
+        )
+        World.objects.create(
+            name_de="Nexus",
+            name_en="Nexus",
+            slug="test-nexus",
+            brand_name_de="Nexus",
+            brand_name_en="Nexus",
+            extension=nexus_extension,
+            dns_domain_name="nx.test",
+            brand_logo="brand_logos/nexus.png",
+            scss_file="theme/nexus.scss",
+        )
+        lineage = Lineage.objects.create(name_de="Test lineage", name_en="Test lineage")
+        pronoun = Pronoun.objects.create(
+            nominative_de="they",
+            dative_de="them",
+            possessive_de="their",
+            copula_verb_de="are",
+        )
+        cls.campaign = Campaign.objects.create(
+            name="Test campaign",
+            created_by=cls.owner,
+            world_extension=cls.world_extension,
+            epoch_extension=epoch,
+            currency_map=currency,
+        )
+        cls.plot = Plot.objects.create(
+            name="Test plot",
+            player_abstract="Public story",
+            gm_description="Secret story",
+            created_by=cls.owner,
+            campaign=cls.campaign,
+            world_extension=cls.world_extension,
+            epoch_extension=epoch,
+        )
+        cls.element = PlotElement.objects.create(
+            plot=cls.plot, name="Opening", npc_visibility="P", player_summary="A road"
+        )
+        cls.character = Character.objects.create(
+            name="Player character",
+            created_by=cls.player,
+            campaign=cls.campaign,
+            lineage=lineage,
+            pronoun=pronoun,
+            currency_map=currency,
+        )
+        cls.npc = Character.objects.create(
+            name="Guide",
+            created_by=cls.owner,
+            npc_campaign=cls.campaign,
+            plot=cls.plot,
+            lineage=lineage,
+            pronoun=pronoun,
+            currency_map=currency,
+        )
+        cls.npc.extensions.add(cls.world_extension, epoch)
+        cls.element.npc.add(cls.npc)
+        cls.scene = cls.campaign.scene_set.create(
+            name="Meeting", text="Keep these notes"
+        )
+        cls.scene.npc.add(cls.npc)
+
+    @patch(
+        "campaigns.models.get_thumbnail",
+        return_value=SimpleNamespace(url="/static/campaign.png"),
+    )
+    def test_pages_render_across_all_brands_without_ruleset_selection(self, thumbnail):
+        self.client.force_login(self.owner)
+        for host in ("testserver", "tr.test", "nx.test"):
+            for url in (
+                reverse("characters:create_character"),
+                reverse("campaigns:create"),
+                self.owner.profile.get_absolute_url(),
+                self.campaign.get_absolute_url(),
+            ):
+                with self.subTest(host=host, url=url):
+                    response = self.client.get(url, HTTP_HOST=host)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertNotContains(response, "Tirakan Essential")
+                    self.assertNotContains(response, "/new/ruleset/")
+
+    def test_campaign_clone_keeps_ordinary_npcs_and_plot_content(self):
+        clone = self.campaign.clone()
+        self.assertNotEqual(clone.pk, self.campaign.pk)
+        self.assertEqual(clone.plot.gm_description, "Secret story")
+        npc = clone.npc_set.get()
+        self.assertNotEqual(npc.pk, self.npc.pk)
+        self.assertEqual(clone.scene_set.get().npc.get(), npc)
+        self.assertEqual(clone.plot.plotelement_set.get().npc.get(), npc)
+
+    def test_npc_sidebar_retains_player_visibility(self):
+        from campaigns.views import XhrSidebarView
+
+        for user, expected in (
+            (self.owner, [self.npc]),
+            (self.player, [self.npc]),
+            (self.visitor, []),
+            (AnonymousUser(), []),
+        ):
+            with self.subTest(user=str(user)):
+                request = RequestFactory().get("/")
+                request.user = user
+                view = XhrSidebarView()
+                view.setup(request, sidebar_template="npc")
+                view.object = self.campaign
+                self.assertEqual(list(view.get_context_data()["characters"]), expected)
+        self.assertTrue(self.campaign.is_player(self.player))
+        self.assertFalse(self.campaign.is_player(self.visitor))
+
+    def test_foundry_export_contains_ordinary_npc(self):
+        module = FoundryModule(self.campaign, "/manifest", "/download")
+        documents = module.documents()
+        self.assertEqual([actor["name"] for actor in documents["actors"]], ["Guide"])
+        self.assertEqual(documents["actors"][0]["system"]["category"], "npc")
+        self.assertTrue(module.version.startswith("6.0."))
+
+    def test_plot_npc_assignment_preserves_ownership_and_plot_scoping(self):
+        from django.core.exceptions import PermissionDenied
+        from plots.models import PlotElement
+        from plots.views import AssignPlotNpcView, DeletePlotNpcView
+
+        target = PlotElement.objects.create(plot=self.plot, name="Next scene")
+        request = RequestFactory().post("/")
+        request.user = self.visitor
+        with self.assertRaises(PermissionDenied):
+            AssignPlotNpcView.as_view()(request, pk=target.pk, character_pk=self.npc.pk)
+        request.user = self.owner
+        other_target = PlotElement.objects.create(
+            plot=self.plot.clone(), name="Other plot"
+        )
+        with self.assertRaises(PermissionDenied):
+            AssignPlotNpcView.as_view()(
+                request, pk=other_target.pk, character_pk=self.npc.pk
+            )
+        response = AssignPlotNpcView.as_view()(
+            request, pk=target.pk, character_pk=self.npc.pk
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(target.npc.get(), self.npc)
+        response = DeletePlotNpcView.as_view()(
+            request, plot_element_pk=target.pk, pk=self.npc.pk
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(target.npc.exists())
+        self.assertTrue(self.element.npc.filter(pk=self.npc.pk).exists())
+
+
+class EssentialRemovalMigrationTests(TransactionTestCase):
+    """Exercise the deployed schema and data, not just the current models."""
+
+    previous = {
+        "campaigns": "0033_campaign_foundry_token",
+        "plots": "0023_plot_export_version",
+        "essential_characters": "0005_alter_essentialcharacterskill_options_and_more",
+        "armory": "0040_remove_item_brewing_effect",
+        "magic": "0015_spellorigin_image_focal_x_spellorigin_image_focal_y_and_more",
+        "rules": "0027_lineage_created_by_lineage_homebrew_campaign_and_more",
+    }
+
+    def test_removal_preserves_campaigns_plots_and_shared_content(self):
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        previous = [
+            (app, self.previous.get(app, migration)) for app, migration in latest
+        ]
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
+        executor.migrate(previous)
+        old = executor.loader.project_state(previous).apps
+
+        def create(app, model_name, **fields):
+            return old.get_model(app, model_name).objects.create(**fields)
+
+        owner = create("auth", "User", username="removal-owner")
+        currency = create("armory", "CurrencyMap", name="Coins")
+        epoch = create(
+            "rules",
+            "Extension",
+            name_de="Medieval",
+            identifier="removal-epoch",
+            type="e",
+        )
+        world = create(
+            "rules", "Extension", name_de="Tirakan", identifier="tirakan", type="w"
+        )
+        lineage = create(
+            "rules",
+            "Lineage",
+            name_de="Human",
+            essential_enabled=True,
+            essential_benefit_de="Old benefit",
+        )
+        category = create("rules", "TemplateCategory", name_de="Careers")
+        path = create(
+            "rules",
+            "Template",
+            name_de="Scout",
+            category=category,
+            essential_enabled=True,
+            essential_facet_de="Old facet",
+        )
+        lineage.extensions.add(world)
+        path.extensions.add(world)
+        pronoun = create(
+            "characters",
+            "Pronoun",
+            nominative_de="they",
+            dative_de="them",
+            possessive_de="their",
+            copula_verb_de="are",
+        )
+        campaign = create(
+            "campaigns",
+            "Campaign",
+            name="Keep this campaign",
+            slug="keep-this-campaign",
+            created_by=owner,
+            world_extension=world,
+            epoch_extension=epoch,
+            currency_map=currency,
+            ruleset="tirakan_essential",
+        )
+        regular_campaign = create(
+            "campaigns",
+            "Campaign",
+            name="Regular campaign",
+            slug="regular-campaign",
+            created_by=owner,
+            world_extension=world,
+            epoch_extension=epoch,
+            currency_map=currency,
+        )
+        plot = create(
+            "plots",
+            "Plot",
+            name="Keep this plot",
+            player_abstract="Public story",
+            gm_description="Secret story",
+            created_by=owner,
+            campaign=campaign,
+            world_extension=world,
+            epoch_extension=epoch,
+            ruleset="tirakan_essential",
+        )
+        standalone = create(
+            "plots",
+            "Plot",
+            name="Standalone plot",
+            player_abstract="Standalone story",
+            gm_description="",
+            created_by=owner,
+            world_extension=world,
+            epoch_extension=epoch,
+            ruleset="tirakan_essential",
+        )
+        element = create("plots", "PlotElement", plot=plot, name="Opening scene")
+        scene = create(
+            "campaigns",
+            "Scene",
+            campaign=campaign,
+            name="Keep scene",
+            text="Scene notes",
+        )
+        handout = create("plots", "Handout", name="Keep handout")
+        element.handouts.add(handout)
+        character = create(
+            "characters",
+            "Character",
+            name="Regular character",
+            slug="regular-character",
+            created_by=owner,
+            campaign=campaign,
+            lineage=lineage,
+            pronoun=pronoun,
+            currency_map=currency,
+        )
+        element.npc.add(character)
+        scene.npc.add(character)
+        bond = create(
+            "essential_characters",
+            "EssentialBond",
+            name_de="Retired bond",
+            created_by=owner,
+            homebrew_campaign=campaign,
+        )
+        essential = create(
+            "essential_characters",
+            "EssentialCharacter",
+            slug="retired-character",
+            name="Retired character",
+            created_by=owner,
+            campaign=campaign,
+            ancestry=lineage,
+            path=path,
+            bond=bond,
+        )
+        npc = create(
+            "essential_characters",
+            "EssentialCharacter",
+            slug="retired-npc",
+            name="Retired NPC",
+            created_by=owner,
+            npc_campaign=campaign,
+            plot=plot,
+        )
+        create(
+            "essential_characters",
+            "EssentialCharacterSkill",
+            character=essential,
+            name_de="Retired skill",
+            rank=2,
+        )
+        scene.essential_npc.add(npc)
+        element.essential_npc.add(npc)
+        item_type = create("armory", "ItemType", name_de="Gear")
+        item = create(
+            "armory",
+            "Item",
+            name_de="Rope",
+            type=item_type,
+            weight=1,
+            price=2,
+            essential_enabled=True,
+        )
+        weapon_type = create("armory", "WeaponType", name_de="Swords")
+        weapon = create(
+            "armory",
+            "Weapon",
+            name_de="Sword",
+            type=weapon_type,
+            weight=1,
+            price=5,
+            essential_enabled=True,
+            essential_damage="2",
+        )
+        armor_type = create("armory", "RiotGearType", name_de="Armor")
+        armor = create(
+            "armory",
+            "RiotGear",
+            name_de="Mail",
+            type=armor_type,
+            weight=2,
+            price=10,
+            essential_enabled=True,
+            essential_protection="2",
+        )
+        origin = create(
+            "magic",
+            "SpellOrigin",
+            name_de="Arcane",
+            essential_enabled=True,
+            essential_description="Old magic",
+        )
+        attribute = create(
+            "rules", "Attribute", name_de="Mind", identifier="mind", kind="p"
+        )
+        spell_type = create(
+            "magic", "SpellType", name_de="Spell", reference_attribute=attribute
+        )
+        variant = create("magic", "SpellVariant", name_de="Basic")
+        spell = create(
+            "magic",
+            "BaseSpell",
+            name_de="Light",
+            rules_de="Glows",
+            type=spell_type,
+            variant=variant,
+            origin=origin,
+            spell_point_cost=1,
+            essential_enabled=True,
+        )
+        essential.items.add(item)
+        essential.weapons.add(weapon)
+        essential.armor.add(armor)
+        essential.magic_aspects.add(origin)
+        essential.spells.add(spell)
+        content_type = create(
+            "contenttypes",
+            "ContentType",
+            app_label="essential_characters",
+            model="essentialcharacter",
+        )
+        permission = create(
+            "auth",
+            "Permission",
+            content_type=content_type,
+            codename="view_essentialcharacter",
+            name="View retired character",
+        )
+        owner.user_permissions.add(permission)
+        regular_type = old.get_model("contenttypes", "ContentType").objects.get(
+            app_label="characters", model="character"
+        )
+        regular_permission = old.get_model("auth", "Permission").objects.get(
+            content_type=regular_type, codename="view_character"
+        )
+        owner.user_permissions.add(regular_permission)
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(latest)
+        current = executor.loader.project_state(latest).apps
+        preserved = (
+            campaign,
+            regular_campaign,
+            plot,
+            standalone,
+            scene,
+            element,
+            handout,
+            character,
+            lineage,
+            path,
+            item,
+            weapon,
+            armor,
+            origin,
+            spell,
+        )
+        for record in preserved:
+            with self.subTest(model=record._meta.label):
+                model = current.get_model(
+                    record._meta.app_label, record._meta.model_name
+                )
+                saved = model.objects.get(pk=record.pk)
+                name_field = "name_de" if hasattr(record, "name_de") else "name"
+                self.assertEqual(
+                    getattr(saved, name_field), getattr(record, name_field)
+                )
+                with connection.cursor() as cursor:
+                    columns = connection.introspection.get_table_description(
+                        cursor, model._meta.db_table
+                    )
+                self.assertFalse(
+                    any(
+                        column.name.startswith("essential_") or column.name == "ruleset"
+                        for column in columns
+                    )
+                )
+        self.assertFalse(
+            any(
+                "essential" in table for table in connection.introspection.table_names()
+            )
+        )
+        saved_plot = current.get_model("plots", "Plot").objects.get(pk=plot.pk)
+        self.assertEqual(saved_plot.campaign_id, campaign.pk)
+        self.assertEqual(saved_plot.player_abstract, "Public story")
+        self.assertEqual(saved_plot.gm_description, "Secret story")
+        saved_element = current.get_model("plots", "PlotElement").objects.get(
+            pk=element.pk
+        )
+        self.assertEqual(
+            list(saved_element.npc.values_list("pk", flat=True)), [character.pk]
+        )
+        self.assertEqual(
+            list(saved_element.handouts.values_list("pk", flat=True)), [handout.pk]
+        )
+        saved_scene = current.get_model("campaigns", "Scene").objects.get(pk=scene.pk)
+        self.assertEqual(
+            list(saved_scene.npc.values_list("pk", flat=True)), [character.pk]
+        )
+        self.assertFalse(
+            current.get_model("contenttypes", "ContentType")
+            .objects.filter(app_label="essential_characters")
+            .exists()
+        )
+        self.assertFalse(
+            current.get_model("auth", "Permission")
+            .objects.filter(pk=permission.pk)
+            .exists()
+        )
+        saved_owner = current.get_model("auth", "User").objects.get(pk=owner.pk)
+        self.assertEqual(
+            list(saved_owner.user_permissions.values_list("pk", flat=True)),
+            [regular_permission.pk],
+        )

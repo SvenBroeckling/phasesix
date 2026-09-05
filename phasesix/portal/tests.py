@@ -29,50 +29,25 @@ class IndexTitleTests(TestCase):
         self.assertNotContains(response, " - None")
 
 
-class ProfileEssentialCharacterContextTests(SimpleTestCase):
-    def setUp(self):
-        self.factory = RequestFactory()
-        self.user = Mock()
-        self.profile = Mock(user=self.user)
-
-    def get_context(self, world_identifier):
-        request = self.factory.get("/portal/profile/sven")
-        request.user = self.user
-        request.world = SimpleNamespace(
-            extension=SimpleNamespace(identifier=world_identifier)
-        )
-        view = ProfileView()
-        view.setup(request)
-        view.object = self.profile
-        with (
-            patch("portal.views.ProfileSettingsForm"),
-            patch("portal.views.EssentialCharacter.objects") as objects,
-        ):
-            characters = objects.filter.return_value
-            characters.pc.return_value = ["essential-pc"]
-            characters.npc.return_value = ["essential-npc"]
-            context = view.get_context_data()
-        return context, objects
-
-    def test_tirakan_profile_includes_essential_characters(self):
-        context, objects = self.get_context("tirakan")
-
-        objects.filter.assert_called_once_with(created_by=self.user)
-        self.assertEqual(context["essential_pc_characters"], ["essential-pc"])
-        self.assertEqual(context["essential_npc_characters"], ["essential-npc"])
-
-    def test_other_world_profile_excludes_essential_characters(self):
-        context, objects = self.get_context("nexus")
-
-        objects.filter.assert_not_called()
-        self.assertEqual(
-            context["essential_pc_characters"],
-            objects.none.return_value.pc.return_value,
-        )
-        self.assertEqual(
-            context["essential_npc_characters"],
-            objects.none.return_value.npc.return_value,
-        )
+class ProfileContextTests(SimpleTestCase):
+    def test_profile_context_has_no_retired_character_collections(self):
+        for identifier in ("tirakan", "nexus", None):
+            with self.subTest(world=identifier):
+                user = Mock()
+                request = RequestFactory().get("/portal/profile/sven")
+                request.user = user
+                request.world = (
+                    SimpleNamespace(extension=SimpleNamespace(identifier=identifier))
+                    if identifier
+                    else None
+                )
+                view = ProfileView()
+                view.setup(request)
+                view.object = Mock(user=user)
+                with patch("portal.views.ProfileSettingsForm"):
+                    context = view.get_context_data()
+                self.assertTrue(context["may_edit"])
+                self.assertFalse(any(key.startswith("essential_") for key in context))
 
 
 class RegistrationCompleteViewTests(SimpleTestCase):

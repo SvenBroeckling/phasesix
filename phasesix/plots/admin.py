@@ -9,14 +9,38 @@ from plots.models import Plot, PlotElement, Location, Handout
 class LocationAdmin(ModelAdmin):
     list_display = ("name", "description")
     search_fields = ("name", "description")
-    fieldsets = [(None, {"fields": ("name", "description", "image", ("image_focal_x", "image_focal_y"))})]
+    fieldsets = [
+        (
+            None,
+            {
+                "fields": (
+                    "name",
+                    "description",
+                    "image",
+                    ("image_focal_x", "image_focal_y"),
+                )
+            },
+        )
+    ]
 
 
 @admin.register(Handout)
 class HandoutAdmin(ModelAdmin):
     list_display = ("name", "description")
     search_fields = ("name", "description")
-    fieldsets = [(None, {"fields": ("name", "description", "image", ("image_focal_x", "image_focal_y"))})]
+    fieldsets = [
+        (
+            None,
+            {
+                "fields": (
+                    "name",
+                    "description",
+                    "image",
+                    ("image_focal_x", "image_focal_y"),
+                )
+            },
+        )
+    ]
 
 
 class PlotElementInline(StackedInline):
@@ -27,15 +51,45 @@ class PlotElementInline(StackedInline):
 class PlotAdmin(ModelAdmin):
     list_display = ["name", "world_extension", "cloned_from", "campaign"]
     list_editable = ("world_extension",)
-    list_filter = ("ruleset", "language", "world_extension", "epoch_extension")
+    list_filter = ("language", "world_extension", "epoch_extension")
     search_fields = ("name", "player_abstract", "gm_description")
     inlines = [PlotElementInline]
     filter_horizontal = ("extensions",)
     fieldsets = [
-        (None, {"fields": ("name", ("ruleset", "language"), ("epoch_extension", "world_extension"), "extensions", ("campaign", "created_by", "cloned_from"))}),
+        (
+            None,
+            {
+                "fields": (
+                    "name",
+                    ("language"),
+                    ("epoch_extension", "world_extension"),
+                    "extensions",
+                    ("campaign", "created_by", "cloned_from"),
+                )
+            },
+        ),
         (_("Content"), {"fields": ("player_abstract", "gm_description")}),
-        (_("Image"), {"fields": ("image", ("image_copyright", "image_copyright_url"), ("image_focal_x", "image_focal_y")), "classes": ("collapse",)}),
-        (_("Homebrew"), {"fields": (("is_homebrew", "keep_as_homebrew"), ("homebrew_campaign", "homebrew_character")), "classes": ("collapse",)}),
+        (
+            _("Image"),
+            {
+                "fields": (
+                    "image",
+                    ("image_copyright", "image_copyright_url"),
+                    ("image_focal_x", "image_focal_y"),
+                ),
+                "classes": ("collapse",),
+            },
+        ),
+        (
+            _("Homebrew"),
+            {
+                "fields": (
+                    ("is_homebrew", "keep_as_homebrew"),
+                    ("homebrew_campaign", "homebrew_character"),
+                ),
+                "classes": ("collapse",),
+            },
+        ),
     ]
 
 
@@ -45,5 +99,21 @@ class PlotElementAdmin(ModelAdmin):
     list_editable = ("parent",)
     list_filter = ("plot",)
     search_fields = ("name", "gm_notes", "player_summary")
-    filter_horizontal = ("npc", "essential_npc", "foes", "handouts", "locations")
-    fieldsets = [(None, {"fields": (("plot", "parent", "ordering"), "name", "gm_notes", "player_summary", "npc", "essential_npc", "foes", "handouts", "locations")})]
+    filter_horizontal = ("npc", "foes", "handouts", "locations")
+    fieldsets = [
+        (
+            None,
+            {
+                "fields": (
+                    ("plot", "parent", "ordering"),
+                    "name",
+                    "gm_notes",
+                    "player_summary",
+                    "npc",
+                    "foes",
+                    "handouts",
+                    "locations",
+                )
+            },
+        )
+    ]
