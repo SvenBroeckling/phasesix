@@ -5,14 +5,7 @@ FROM python:3.14-trixie AS builder
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-# Install system dependencies
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-    postgresql-client \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN curl --proto '=https' --tlsv1.2 -LsSf https://github.com/astral-sh/uv/releases/download/0.6.12/uv-installer.sh | sh
+COPY --from=ghcr.io/astral-sh/uv:0.12.17 /uv /bin/uv
 
 # Set work directory
 WORKDIR /app
@@ -20,7 +13,7 @@ WORKDIR /app
 # Install Python dependencies
 COPY phasesix/pyproject.toml /app/
 COPY phasesix/uv.lock /app/
-RUN /root/.local/bin/uv sync
+RUN uv sync --frozen --no-dev
 
 ARG GIT_COMMIT_HASH
 RUN echo $GIT_COMMIT_HASH > /app/git_commit_hash.txt

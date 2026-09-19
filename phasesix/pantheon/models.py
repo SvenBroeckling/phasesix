@@ -1,25 +1,14 @@
-from django.db import models
 from django.conf import settings
-from django.db.models import Q
+from django.db import models
 from django.utils.translation import gettext_lazy as _
 from transmeta import TransMeta
 
 from homebrew.models import HomebrewModel
 from phasesix.models import ModelWithImage, PhaseSixModel
-from rules.models import ExtensionSelectQuerySet, Extension
-
-
-class EntityCategoryQuerySet(models.QuerySet):
-    def for_extensions(self, extension_rm):
-        return self.filter(
-            Q(item__extensions__id__in=extension_rm.all())
-            | Q(item__extensions__id__in=Extension.objects.filter(is_mandatory=True))
-        ).distinct()
+from rules.models import ExtensionSelectQuerySet
 
 
 class EntityCategory(PhaseSixModel, metaclass=TransMeta):
-    objects = EntityCategoryQuerySet.as_manager()
-
     name = models.CharField(_("name"), max_length=100)
     description = models.TextField(_("description"), blank=True, null=True)
     ordering = models.IntegerField(_("ordering"), default=10)

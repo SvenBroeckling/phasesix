@@ -2,18 +2,18 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from armory.models import (
-    WeaponKeyword,
-    Weapon,
-    RiotGearProtection,
-    RiotGear,
-    Item,
     AttackMode,
+    Item,
+    RiotGear,
+    RiotGearProtection,
+    Weapon,
+    WeaponKeyword,
 )
 from body_modifications.models import BodyModification, BodyModificationSocketLocation
 from horror.models import Quirk, QuirkModifier
 from magic.models import BaseSpell
 from potions.models import Recipe
-from rules.models import Template, TemplateModifier, FoeAction, Foe
+from rules.models import Foe, FoeAction, Template, TemplateModifier
 from worlds.models import Language
 
 

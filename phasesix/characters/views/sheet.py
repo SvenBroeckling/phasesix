@@ -1,0 +1,369 @@
+"""The character sheet: detail page, sidebars, fragments, notes, contacts and PDF."""
+
+from pathlib import Path
+
+from bootyprint.views import PDFTemplateResponse
+from django.contrib import messages
+from django.contrib.staticfiles import finders
+from django.core.exceptions import PermissionDenied
+from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
+from django.shortcuts import get_object_or_404
+from django.urls import reverse
+from django.utils.translation import gettext
+from django.utils.translation import gettext_lazy as _
+from django.views import View
+from django.views.generic import DetailView, FormView, ListView, UpdateView
+
+from armory.models import ProtectionType
+from campaigns.models import Roll
+from characters.forms import (
+    AddCharacterToStartPageForm,
+    CharacterImageForm,
+    ContactForm,
+)
+from characters.models import (
+    Character,
+    CharacterAttribute,
+    CharacterBodyModification,
+    CharacterFoe,
+    CharacterItem,
+    CharacterNote,
+    CharacterQuirk,
+    CharacterRecipe,
+    CharacterRiotGear,
+    CharacterSkill,
+    CharacterSpell,
+    CharacterTemplate,
+    CharacterWeapon,
+)
+from characters.openai import CharacterLeadImageService, CharacterRandomFillService
+from characters.views.base import CharacterEditView
+from pantheon.models import PriestAction
+from portal.models import user_may_use_ai
+from rules.models import Knowledge, StatusEffect, Template
+from worlds.models import World
+
+
+class CharacterDetailView(DetailView):
+    model = Character
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["may_edit"] = self.object.may_edit(self.request.user)
+        return context
+
+
+class AddCharacterToStartPageView(FormView):
+    template_name = "characters/add_to_start_page.html"
+    form_class = AddCharacterToStartPageForm
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_superuser:
+            raise PermissionDenied()
+        self.character = get_object_or_404(Character, slug=kwargs["slug"])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["character"] = self.character
+        return context
+
+    def form_valid(self, form):
+        try:
+            CharacterLeadImageService(
+                character=self.character, world=form.cleaned_data["world"]
+            ).create()
+        except ValueError as exc:
+            form.add_error(None, gettext(str(exc)))
+            return self.form_invalid(form)
+        except Exception:
+            messages.error(
+                self.request,
+                _("The start page image could not be created. Please try again later."),
+            )
+            return HttpResponseRedirect(self.character.get_absolute_url())
+
+        messages.success(self.request, _("The character was added to the start page."))
+        return HttpResponseRedirect(self.character.get_absolute_url())
+
+
+class CloneCharacterView(View):
+    def post(self, request, *args, **kwargs):
+        character = get_object_or_404(Character, slug=kwargs["slug"])
+        if not character.may_edit(request.user):
+            raise PermissionDenied()
+
+        clone = character.clone()
+        messages.success(
+            request,
+            _("Character cloned. You are now viewing the duplicate."),
+        )
+        return HttpResponseRedirect(clone.get_absolute_url())
+
+
+class CharacterFillRandomView(View):
+    def post(self, request, *args, **kwargs):
+        character = get_object_or_404(Character, pk=kwargs["pk"])
+        if not character.may_edit(request.user):
+            raise PermissionDenied()
+        if not user_may_use_ai(request.user):
+            raise PermissionDenied()
+
+        try:
+            added = CharacterRandomFillService(character).fill_randomly_from_openai()
+        except ValueError as exc:
+            messages.error(request, gettext(str(exc)))
+            return HttpResponseRedirect(character.get_absolute_url())
+        except Exception:
+            messages.error(request, _("Random fill failed. Please try again later."))
+            return HttpResponseRedirect(character.get_absolute_url())
+
+        summary = ", ".join(f"{key}: {value}" for key, value in added.items() if value)
+        if summary:
+            messages.success(
+                request,
+                _("Random fill complete. Added: %(summary)s") % {"summary": summary},
+            )
+        else:
+            messages.info(request, _("Random fill complete. No changes were added."))
+        return HttpResponseRedirect(character.get_absolute_url())
+
+
+class XhrDiceLogView(ListView):
+    template_name = "characters/dice_log.html"
+    paginate_by = 8
+
+    def get_queryset(self):
+        character = Character.objects.get(id=self.kwargs["pk"])
+        if character.campaign:
+            return Roll.objects.filter(campaign=character.campaign)
+        return Roll.objects.filter(character=character)
+
+
+class XhrDeleteCharacterView(View):
+    def post(self, request, *args, **kwargs):
+        obj = Character.objects.get(id=kwargs["pk"])
+        if obj.created_by == self.request.user:
+            messages.info(request, _("Character deleted."))
+            obj.delete()
+        if request.htmx:
+            response = HttpResponse(status=204)
+            response["HX-Redirect"] = reverse("index")
+            return response
+        return HttpResponseRedirect(reverse("index"))
+
+
+class XhrSidebarView(DetailView):
+    # Mapping from sidebar_template to model
+    template_model_map = {
+        "attribute": CharacterAttribute,
+        "body_modification": CharacterBodyModification,
+        "biostrain": Character,
+        "character": Character,
+        "combat": Character,
+        "create_note": Character,
+        "currency": Character,
+        "dice": Character,
+        "magic": Character,
+        "grace": Character,
+        "horror": Character,
+        "quirk": CharacterQuirk,
+        "item": CharacterItem,
+        "knowledge": Character,  # Context depends on knowledge_pk
+        "note": CharacterNote,
+        "priest_action": Character,  # Context depends on priest_action_pk
+        "protection": Character,
+        "reputation": Character,
+        "foe": CharacterFoe,
+        "riot_gear": CharacterRiotGear,
+        "skill": CharacterSkill,
+        "spell": CharacterSpell,
+        "template": CharacterTemplate,
+        "template_shadow": Template,
+        "weapon": CharacterWeapon,
+        "weaponless": Character,
+        "wounds": Character,
+        "recipe": CharacterRecipe,
+    }
+
+    def get_model(self):
+        sidebar_template = self.kwargs.get("sidebar_template")
+        model = self.template_model_map.get(sidebar_template)
+        if not model:
+            raise Http404("Invalid sidebar template")
+        return model
+
+    def get_queryset(self):
+        return self.get_model().objects.all()
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        sidebar_template = self.kwargs.get("sidebar_template")
+
+        # Common context
+        try:
+            context["may_edit"] = self.object.may_edit(self.request.user)
+        except AttributeError:
+            context["may_edit"] = False
+
+        # Additional context for specific templates
+        if sidebar_template == "character":
+            context["character_form"] = CharacterImageForm(instance=self.object)
+        elif sidebar_template == "wounds":
+            context["status_effects"] = StatusEffect.objects.filter(
+                is_active=True
+            ).order_by("ordering")
+        elif sidebar_template == "protection":
+            context["protection_types"] = ProtectionType.objects.all()
+        elif sidebar_template == "knowledge":
+            context["knowledge"] = Knowledge.objects.get(id=self.kwargs["knowledge_pk"])
+        elif sidebar_template == "priest_action":
+            context["priest_action"] = PriestAction.objects.get(
+                id=self.kwargs["priest_action_pk"]
+            )
+        return context
+
+    def get_template_names(self):
+        sidebar_template = self.kwargs.get("sidebar_template")
+        return [f"characters/sidebar/{sidebar_template}.html"]
+
+
+class XhrDetailFragmentView(DetailView):
+    model = Character
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["fragment_template"] = self.kwargs["fragment_template"]
+        context["may_edit"] = self.object.may_edit(self.request.user)
+        return context
+
+    def get_template_names(self):
+        return ["characters/fragments/" + self.kwargs["fragment_template"] + ".html"]
+
+
+class ChangeImageView(View):
+    def post(self, request, *args, **kwargs):
+        character = Character.objects.get(id=kwargs["pk"])
+        if not character.may_edit(request.user):
+            return HttpResponseRedirect(character.get_absolute_url())
+        if not request.user.is_authenticated:  # anonymous users may not upload images
+            return HttpResponseRedirect(character.get_absolute_url())
+        form = CharacterImageForm(request.POST, instance=character, files=request.FILES)
+        if form.is_valid():
+            form.save()
+        return HttpResponseRedirect(character.get_absolute_url())
+
+
+class XhrCreateNoteView(CharacterEditView):
+    def edit(self, request, character, **kwargs):
+        character.characternote_set.create(
+            is_private=request.POST.get("private", "off") == "on",
+            subject=request.POST.get("subject", None),
+            text=request.POST.get("text", None),
+        )
+        return HttpResponseRedirect(character.get_absolute_url())
+
+
+class XhrUpdateNoteView(View):
+    def post(self, request, *args, **kwargs):
+        note = CharacterNote.objects.get(id=kwargs["note_pk"])
+
+        if not note.may_edit(request.user):
+            raise PermissionDenied()
+
+        note.is_private = request.POST.get("private", "off") == "on"
+        note.subject = request.POST.get("subject", None)
+        note.text = request.POST.get("text", None)
+        note.save()
+        return HttpResponseRedirect(note.character.get_absolute_url())
+
+
+class XhrDeleteNoteView(View):
+    def post(self, request, *args, **kwargs):
+        note = CharacterNote.objects.get(id=kwargs["note_pk"])
+        character = note.character
+
+        if not character.may_edit(request.user):
+            raise PermissionDenied()
+
+        note.delete()
+        return HttpResponseRedirect(character.get_absolute_url())
+
+
+class CharacterPDFView(DetailView):
+    model = Character
+    response_class = PDFTemplateResponse
+    template_name = "characters/pdf/character_pdf.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        campaign = self.object.effective_campaign
+        world = None
+
+        if campaign is not None:
+            world = World.objects.filter(extension=campaign.world_extension).first()
+
+        pdf_background = (
+            world.pdf_background
+            if world is not None
+            else "img/pdf_backgrounds/phasesix-background.png"
+        )
+        background_path = finders.find(pdf_background)
+        context["pdf_background_url"] = (
+            Path(background_path).as_uri() if background_path else pdf_background
+        )
+        context["pdf_notes"] = self.object.characternote_set.filter(is_private=False)
+        return context
+
+
+class XhrEditCharacterDescriptionView(UpdateView):
+    template_name = "characters/modals/edit_description.html"
+    fields = ["description"]
+    model = Character
+
+    def get_object(self, queryset=None):
+        character = super().get_object(queryset)
+        if not character.may_edit(self.request.user):
+            raise PermissionDenied()
+        return character
+
+
+class XhrToggleFavoriteView(View):
+    def post(self, request, *args, **kwargs):
+        character = get_object_or_404(Character, pk=kwargs["pk"])
+        if not character.may_edit(request.user):
+            raise PermissionDenied
+
+        character.is_favorite = not character.is_favorite
+        character.save()
+
+        icon_class = "fas" if character.is_favorite else "far"
+        return HttpResponse(f'<i class="{icon_class} fa-star fa-2x text-warning"></i>')
+
+
+class XhrContactView(DetailView):
+    model = Character
+    template_name = "characters/modals/contacts.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["form"] = ContactForm(character=self.object)
+        return context
+
+    def post(self, request, *args, **kwargs):
+        character = self.get_object()
+        if not character.may_edit(request.user):
+            return JsonResponse({"status": "forbidden"})
+        form = ContactForm(request.POST, character=character)
+        if form.is_valid():
+            form.save()
+        return HttpResponseRedirect(character.get_absolute_url())
+
+    def delete(self, request, *args, **kwargs):
+        character = self.get_object()
+        if not character.may_edit(request.user):
+            return JsonResponse({"status": "forbidden"})
+        get_object_or_404(
+            character.contact_set, id=request.GET.get("contact_id")
+        ).delete()
+        return HttpResponseRedirect(character.get_absolute_url())

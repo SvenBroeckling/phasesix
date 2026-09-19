@@ -1,8 +1,7 @@
-from django.views.generic import DetailView, TemplateView
 from django.utils.translation import gettext_lazy as _
+from django.views.generic import TemplateView
 
-from armory.models import Item
-from characters.character_objects import WeaponObject, RiotGearObject, ItemObject
+from characters.character_objects import ItemObject, RiotGearObject, WeaponObject
 
 
 class WeaponListView(TemplateView):

@@ -1,22 +1,22 @@
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
-from unfold.admin import ModelAdmin, TabularInline, StackedInline
+from unfold.admin import ModelAdmin, StackedInline, TabularInline
 
-from portal.admin import ShortShortDescriptionListFilter
+from phasesix.admin_filters import ShortShortDescriptionListFilter
 from rules.models import (
-    Skill,
+    Attribute,
     Extension,
+    Foe,
+    FoeAction,
+    FoeType,
     Knowledge,
+    Lineage,
+    Skill,
+    StatusEffect,
     Template,
+    TemplateCategory,
     TemplateModifier,
     TemplateRequirement,
-    TemplateCategory,
-    Lineage,
-    StatusEffect,
-    Attribute,
-    Foe,
-    FoeType,
-    FoeAction,
 )
 
 

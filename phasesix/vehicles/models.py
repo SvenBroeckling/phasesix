@@ -1,14 +1,12 @@
 from django.db import models
-from django.utils.translation import gettext_lazy as _
 from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
 
-from characters.utils import static_thumbnail
 from homebrew.models import HomebrewModel, HomebrewQuerySet
 from phasesix.models import ModelWithImage, PhaseSixModel
-from rules.models import Extension, ModifierBase
-from armory.models import Weapon, Item
+from phasesix.utils import static_thumbnail
 
 
 class VehicleTypeQuerySet(HomebrewQuerySet):
@@ -170,7 +168,7 @@ class VehicleMachinery(
             ).url
 
         return static_thumbnail(
-            f"img/silhouette.png",
+            "img/silhouette.png",
             geometry_string=geometry,
             crop=crop,
         )
@@ -344,7 +342,7 @@ class Vehicle(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta)
             ).url
 
         return static_thumbnail(
-            f"img/silhouette.png",
+            "img/silhouette.png",
             geometry_string=geometry,
             crop=crop,
         )

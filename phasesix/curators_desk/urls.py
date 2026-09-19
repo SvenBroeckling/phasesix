@@ -9,17 +9,17 @@ urlpatterns = [
     path("", staff_member_required(views.DashboardView.as_view()), name="dashboard"),
     path(
         "roll_statistics/",
-        views.RollStatisticsView.as_view(),
+        staff_member_required(views.RollStatisticsView.as_view()),
         name="roll_statistics",
     ),
     path(
         "template_statistics/",
-        views.TemplateStatisticsView.as_view(),
+        staff_member_required(views.TemplateStatisticsView.as_view()),
         name="template_statistics",
     ),
     path(
         "templates_by_id/",
-        views.TemplatesByIdView.as_view(),
+        staff_member_required(views.TemplatesByIdView.as_view()),
         name="templates_by_id",
     ),
     path(
@@ -29,12 +29,12 @@ urlpatterns = [
     ),
     path(
         "translation_status/",
-        views.TranslationStatusView.as_view(),
+        staff_member_required(views.TranslationStatusView.as_view()),
         name="translation_status",
     ),
     path(
         "review_homebrew/",
-        views.ReviewHomebrewView.as_view(),
+        staff_member_required(views.ReviewHomebrewView.as_view()),
         name="review_homebrew",
     ),
     path(

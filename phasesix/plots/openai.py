@@ -1,13 +1,12 @@
 import json
 import logging
-import re
 from collections import defaultdict
 
 from django.conf import settings
 from django.db import transaction
-from openai import OpenAI
 
-from plots.models import PlotElement, Handout, Location
+from phasesix.ai import get_client, parse_json_object, response_text
+from plots.models import Handout, Location, PlotElement
 
 logger = logging.getLogger(__name__)
 
@@ -15,36 +14,6 @@ logger = logging.getLogger(__name__)
 class PlotOpenAIService:
     def __init__(self, plot):
         self.plot = plot
-
-    @staticmethod
-    def _parse_json_response(text):
-        def extract_json_payload(raw_text):
-            fenced_match = re.search(r"```(?:json)?\s*(.*?)```", raw_text, re.DOTALL)
-            if fenced_match:
-                raw_text = fenced_match.group(1)
-            start = raw_text.find("{")
-            end = raw_text.rfind("}")
-            if start == -1 or end == -1 or end <= start:
-                return None
-            return raw_text[start : end + 1]
-
-        def remove_trailing_commas(raw_text):
-            return re.sub(r",\s*([}\]])", r"\1", raw_text)
-
-        payload = extract_json_payload(text)
-        if not payload:
-            raise ValueError("Invalid JSON response")
-
-        try:
-            return json.loads(payload)
-        except json.JSONDecodeError:
-            cleaned = remove_trailing_commas(payload)
-            return json.loads(cleaned)
-
-    def _client(self):
-        if not settings.OPENAI_API_KEY:
-            raise ValueError("OpenAI API key is not configured.")
-        return OpenAI(api_key=settings.OPENAI_API_KEY)
 
     def _model(self):
         return getattr(settings, "OPENAI_PLOT_MODEL", settings.OPENAI_TRANSLATION_MODEL)
@@ -137,7 +106,7 @@ class PlotOpenAIService:
         )
 
     def _openai_json(self, prompt, attempt_repair=True):
-        client = self._client()
+        client = get_client()
         model = self._model()
         logger.info("OpenAI plot request model=%s prompt_length=%s", model, len(prompt))
         try:
@@ -162,16 +131,14 @@ class PlotOpenAIService:
                 model=model,
                 input=prompt,
             )
-        output_text = getattr(response, "output_text", None)
-        if not output_text and getattr(response, "output", None):
-            output_text = response.output[0].content[0].text
+        output_text = response_text(response)
         logger.info(
             "OpenAI plot response received model=%s output_length=%s",
             model,
             len(output_text or ""),
         )
         try:
-            return self._parse_json_response(output_text or "")
+            return parse_json_object(output_text or "", tolerant=True)
         except Exception:
             if not attempt_repair:
                 raise

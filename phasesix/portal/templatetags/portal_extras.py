@@ -1,6 +1,5 @@
 from django.template import Library
 from django.template.loader import render_to_string
-from django.urls import reverse
 from django.utils.html import format_html
 
 from characters.utils import phasesix_character_creation_url

@@ -1,1 +1,1 @@
-{% load i18n %}{% blocktrans with brand=email_brand_name %}Welcome to {{ brand }}{% endblocktrans %}
+{% load i18n %}{% autoescape off %}{% blocktrans with brand=email_brand_name %}Welcome to {{ brand }}{% endblocktrans %}{% endautoescape %}

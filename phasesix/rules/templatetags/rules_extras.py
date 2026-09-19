@@ -46,10 +46,8 @@ def basespell_widget(context, basespell, character=None):
 
 @register.filter
 def to_first_linebreak(value):
-    try:
-        return value.splitlines()[0]
-    except IndexError:
-        return ""
+    lines = (value or "").splitlines()
+    return lines[0] if lines else ""
 
 
 @register.filter
@@ -120,9 +118,9 @@ def resolve_rulebook_chapter_links(value, mode="web"):
             try:
                 obj = Chapter.objects.get(identifier=tag)
             except Chapter.DoesNotExist:
-                return "{}".format(text)
-            return '<a href="{}">{}</a>'.format(obj.get_absolute_url(), text)
-        return '<a href="#{}">{}</a>'.format(tag, text)
+                return f"{text}"
+            return f'<a href="{obj.get_absolute_url()}">{text}</a>'
+        return f'<a href="#{tag}">{text}</a>'
 
     tags_re = re.compile(r"\[\[([^\[])+\]\]", flags=re.UNICODE)
     value = re.sub(tags_re, _repl_links, value)
@@ -148,7 +146,7 @@ def replace_wiki_tags(value, world):
         except WikiPage.DoesNotExist:
             return text
 
-        return '<a href="{}">{}</a>'.format(obj.get_absolute_url(), text)
+        return f'<a href="{obj.get_absolute_url()}">{text}</a>'
 
     def _repl_image_tags(match_object):
         formatters = ""

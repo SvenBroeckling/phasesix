@@ -1,0 +1,75 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  test:
+    runs-on: docker
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: phasesix
+          POSTGRES_PASSWORD: phasesix
+          POSTGRES_DB: phasesix
+      redis:
+        image: redis:7
+    defaults:
+      run:
+        working-directory: phasesix
+    env:
+      BASE_URL: http://localhost:8000
+      SECRET_KEY: ci-only-not-secret
+      DEBUG: "False"
+      ALLOWED_HOSTS: localhost,127.0.0.1,testserver,phasesix.org
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      DATABASE_ENGINE: django.db.backends.postgresql
+      DATABASE_NAME: phasesix
+      DATABASE_USER: phasesix
+      DATABASE_PASSWORD: phasesix
+      DATABASE_HOST: postgres
+      DATABASE_PORT: "5432"
+      DEFAULT_FROM_EMAIL: ci@example.com
+      EMAIL_HOST: localhost
+      EMAIL_PASSWORD: unused
+      EMAIL_USER: ci@example.com
+      EMAIL_PORT: "25"
+      EMAIL_USE_TLS: "False"
+    steps:
+      - name: Check out the repository
+        uses: https://data.forgejo.org/actions/checkout@v6
+
+      - name: Install system libraries
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            libpango-1.0-0 libpangoft2-1.0-0 libmagic1 poppler-utils
+
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Check formatting
+        run: uv run ruff format --check .
+
+      # Advisory until ty understands Django models; it never fails the build.
+      - name: Type check (advisory)
+        run: uv run ty check --exit-zero
+
+      - name: Check for missing migrations
+        run: uv run manage.py makemigrations --check --dry-run
+
+      - name: Run tests
+        run: uv run manage.py test --noinput

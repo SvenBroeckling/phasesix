@@ -1,71 +1,37 @@
+import logging
+
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponseRedirect, JsonResponse
 from django.db import transaction
 from django.db.models import F, Q
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
-from django.views import View
-from django.views.generic import CreateView, DetailView, UpdateView, FormView
 from django.utils.translation import gettext as _
-import logging
+from django.views import View
+from django.views.generic import CreateView, DetailView, FormView, UpdateView
 
+from campaigns.models import Campaign
+from characters.models import Character
 from plots.forms import (
-    PlotForm,
-    PlotElementForm,
     HandoutForm,
     LocationForm,
-    PlotNpcForm,
+    PlotElementForm,
+    PlotForm,
     PlotFromDescriptionForm,
+    PlotNpcForm,
 )
-from plots.models import Plot, PlotElement, Handout, Location
-from plots.signals import bump_export_versions
-from campaigns.models import Campaign
+from plots.models import Handout, Location, Plot, PlotElement
 from plots.openai import PlotOpenAIService
-from characters.models import Character
-from rules.models import Foe, Extension
+from plots.signals import bump_export_versions
+from plots.visibility import (
+    PLOT_ELEMENT_VISIBILITY_FIELDS,
+    prepare_campaign_plot_elements,
+)
+from portal.models import user_may_use_ai
+from rules.models import Extension, Foe
 
 logger = logging.getLogger(__name__)
-
-PLOT_ELEMENT_VISIBILITY_FIELDS = (
-    "player_summary_visibility",
-    "gm_notes_visibility",
-    "npc_visibility",
-    "handouts_visibility",
-    "foes_visibility",
-    "locations_visibility",
-)
-
-
-def prepare_campaign_plot_elements(elements, campaign, user):
-    for element in elements:
-        for field in PLOT_ELEMENT_VISIBILITY_FIELDS:
-            setattr(
-                element,
-                f"may_view_{field.removesuffix('_visibility')}",
-                element.may_view(user, campaign, field),
-            )
-        children = list(element.children.all())
-        prepare_campaign_plot_elements(children, campaign, user)
-        element.may_view_any = campaign.may_edit(user) or any(
-            (
-                bool(element.player_summary) and element.may_view_player_summary,
-                bool(element.gm_notes) and element.may_view_gm_notes,
-                element.npc.exists() and element.may_view_npc,
-                element.foes.exists() and element.may_view_foes,
-                element.handouts.exists() and element.may_view_handouts,
-                element.locations.exists() and element.may_view_locations,
-            )
-        )
-
-
-def user_may_use_ai(user):
-    return bool(
-        user
-        and user.is_authenticated
-        and hasattr(user, "profile")
-        and user.profile.may_use_ai
-    )
 
 
 class XhrReorderPlotElementView(View):
@@ -123,7 +89,7 @@ class XhrCampaignPlotViewFragment(View):
         )
 
     def _set_element_visibility(self, plot, campaign, user):
-        root_elements = plot.root_elements
+        root_elements = list(plot.root_elements)
         prepare_campaign_plot_elements(root_elements, campaign, user)
         return root_elements
 

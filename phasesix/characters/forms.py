@@ -3,10 +3,10 @@ from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from armory.models import CurrencyMap
-from characters.models import Character, Pronoun, Contact, CharacterFoe
+from characters.models import Character, CharacterFoe, Contact, Pronoun
 from pantheon.models import Entity
 from portal.widgets import BootstrapTextarea
-from rules.models import Lineage, Extension
+from rules.models import Extension, Lineage
 from worlds.models import World
 
 
@@ -88,19 +88,17 @@ class CreateCharacterDataForm(forms.Form):
         label=_("Seed Money"), min_value=0, max_value=100000, initial=2000
     )
     epoch = forms.ModelChoiceField(
-        queryset=Extension.objects.filter(type="e", is_mandatory=False, is_active=True),
+        queryset=Extension.objects.selectable(Extension.TYPE_EPOCH),
         label=_("Epoch"),
         widget=forms.HiddenInput(),
     )
     world = forms.ModelChoiceField(
-        queryset=Extension.objects.filter(type="w", is_mandatory=False, is_active=True),
+        queryset=Extension.objects.selectable(Extension.TYPE_WORLD),
         label=_("Epoch"),
         widget=forms.HiddenInput(),
     )
     extensions = forms.ModelMultipleChoiceField(
-        queryset=Extension.objects.filter(
-            type__in=["x"], is_mandatory=False, is_active=True
-        ),
+        queryset=Extension.objects.selectable(Extension.TYPE_EXTENSION),
         label=_("Extensions"),
         required=False,
         widget=forms.SelectMultiple(attrs={"style": "display: none"}),

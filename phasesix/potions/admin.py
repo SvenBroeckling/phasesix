@@ -4,10 +4,10 @@ from unfold.admin import ModelAdmin, TabularInline
 
 from potions.models import (
     Recipe,
-    RecipeDifficulty,
-    RecipeIngredientUnit,
-    RecipeIngredient,
     RecipeCategory,
+    RecipeDifficulty,
+    RecipeIngredient,
+    RecipeIngredientUnit,
 )
 
 
@@ -36,7 +36,18 @@ class RecipeCategoryAdmin(ModelAdmin):
     list_display = ("name_de", "name_en", "ordering")
     list_editable = ("ordering",)
     search_fields = ("name_de", "name_en", "description_de", "description_en")
-    fieldsets = [(None, {"fields": (("name_de", "name_en"), ("description_de", "description_en"), "ordering")})]
+    fieldsets = [
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    ("description_de", "description_en"),
+                    "ordering",
+                )
+            },
+        )
+    ]
 
 
 @admin.register(Recipe)
@@ -48,6 +59,26 @@ class RecipeAdmin(ModelAdmin):
     list_filter = ("category", "difficulty", "extensions", "is_homebrew")
     inlines = [RecipeIngredientInline]
     fieldsets = [
-        (None, {"fields": (("name_de", "name_en"), ("description_de", "description_en"), ("category", "difficulty", "expected_amount"), "extensions")}),
-        (_("Homebrew"), {"fields": (("is_homebrew", "keep_as_homebrew"), "created_by", ("homebrew_campaign", "homebrew_character")), "classes": ("collapse",)}),
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    ("description_de", "description_en"),
+                    ("category", "difficulty", "expected_amount"),
+                    "extensions",
+                )
+            },
+        ),
+        (
+            _("Homebrew"),
+            {
+                "fields": (
+                    ("is_homebrew", "keep_as_homebrew"),
+                    "created_by",
+                    ("homebrew_campaign", "homebrew_character"),
+                ),
+                "classes": ("collapse",),
+            },
+        ),
     ]

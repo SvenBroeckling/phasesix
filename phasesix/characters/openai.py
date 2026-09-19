@@ -8,13 +8,13 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Q
-from openai import OpenAI
 
 from armory.models import Item, RiotGear, Weapon
 from body_modifications.models import BodyModification
 from curators_desk.utils import get_homebrew_models
 from horror.models import Quirk
 from magic.models import BaseSpell
+from phasesix.ai import get_client, parse_json_object, response_text
 from potions.models import Recipe
 from rules.models import Extension, Foe, Template
 from worlds.models import Language, WorldLeadImage
@@ -32,10 +32,7 @@ class CharacterLeadImageService:
     def create(self):
         if not self.character.image:
             raise ValueError("This character does not have an image.")
-        if not settings.OPENAI_API_KEY:
-            raise ValueError("OpenAI API key is not configured.")
-
-        client = OpenAI(api_key=settings.OPENAI_API_KEY)
+        client = get_client()
         try:
             self.character.image.open("rb")
             response = client.images.edit(
@@ -76,14 +73,6 @@ class CharacterLeadImageService:
 class CharacterRandomFillService:
     def __init__(self, character):
         self.character = character
-
-    @staticmethod
-    def _parse_json_response(text):
-        start = text.find("{")
-        end = text.rfind("}")
-        if start == -1 or end == -1 or end <= start:
-            raise ValueError("Invalid JSON response")
-        return json.loads(text[start : end + 1])
 
     def _qs_for_extensions(self, model):
         if hasattr(model.objects, "for_extensions"):
@@ -385,19 +374,14 @@ class CharacterRandomFillService:
         return added
 
     def fill_randomly_from_openai(self):
-        if not settings.OPENAI_API_KEY:
-            raise ValueError("OpenAI API key is not configured.")
-
-        client = OpenAI(api_key=settings.OPENAI_API_KEY)
+        client = get_client()
         prompt = self._openai_random_fill_prompt()
         try:
             response = client.responses.create(
                 model=settings.OPENAI_TRANSLATION_MODEL,
                 input=prompt,
             )
-            output_text = getattr(response, "output_text", None)
-            if not output_text and getattr(response, "output", None):
-                output_text = response.output[0].content[0].text
+            output_text = response_text(response)
             if not output_text:
                 raise ValueError("OpenAI did not return any content.")
         except Exception:
@@ -407,5 +391,5 @@ class CharacterRandomFillService:
             )
             raise
 
-        data = self._parse_json_response(output_text)
+        data = parse_json_object(output_text)
         return self._apply_openai_random_fill(data)

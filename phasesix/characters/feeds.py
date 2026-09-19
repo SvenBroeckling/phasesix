@@ -5,18 +5,18 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from armory.models import (
-    ItemType,
     Item,
-    WeaponType,
-    Weapon,
+    ItemType,
     RiotGear,
+    Weapon,
     WeaponModification,
+    WeaponType,
 )
 from body_modifications.models import BodyModification
 from horror.models import Quirk
 from magic.models import BaseSpell
 from potions.models import Recipe
-from rules.models import Knowledge, Extension, Template, Lineage, Foe
+from rules.models import Extension, Foe, Knowledge, Lineage, Template
 from worlds.models import Language
 
 
@@ -51,13 +51,13 @@ class LatestNewAdmin(Feed):
 
     def item_link(self, item):
         url = reverse(
-            "admin:{}_{}_change".format(item._meta.app_label, item._meta.model_name),
+            f"admin:{item._meta.app_label}_{item._meta.model_name}_change",
             args=(item.id,),
         )
         return "http://phasesix.org" + url
 
     def item_title(self, item):
-        return "{}: {}".format(item.__class__.__name__, item)
+        return f"{item.__class__.__name__}: {item}"
 
     def item_pubdate(self, item):
         return item.created_at

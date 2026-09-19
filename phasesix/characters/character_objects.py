@@ -1,45 +1,52 @@
-from abc import abstractmethod
 from decimal import Decimal
 
+from django.http import Http404
 from django.utils.translation import get_language
 
-from armory.models import Weapon, WeaponType, ItemType, Item, RiotGearType, RiotGear
+from armory.models import Item, ItemType, RiotGear, RiotGearType, Weapon, WeaponType
 from body_modifications.models import (
-    BodyModificationType,
     BodyModification,
-    SocketLocation,
     BodyModificationSocketLocation,
+    BodyModificationType,
+    SocketLocation,
 )
-from characters.templatetags.characters_extras import for_extensions
 from homebrew.forms import (
-    CreateWeaponKeywordFormSet,
-    CreateWeaponForm,
-    CreateItemForm,
-    CreateRiotGearForm,
-    CreateRiotGearProtectionFormSet,
     CreateBaseSpellForm,
     CreateBodyModificationForm,
     CreateBodyModificationLocationFormSet,
-    CreateTemplateForm,
-    CreateTemplateModifierFormSet,
+    CreateFoeActionFormSet,
+    CreateFoeForm,
+    CreateItemForm,
+    CreateLanguageForm,
     CreateQuirkForm,
     CreateQuirkModifierFormSet,
-    CreateLanguageForm,
-    CreateFoeForm,
-    CreateFoeActionFormSet,
     CreateRecipeForm,
+    CreateRiotGearForm,
+    CreateRiotGearProtectionFormSet,
+    CreateTemplateForm,
+    CreateTemplateModifierFormSet,
+    CreateWeaponForm,
+    CreateWeaponKeywordFormSet,
 )
-from horror.models import QuirkCategory, Quirk
-from magic.models import SpellOrigin, BaseSpell
-from potions.models import RecipeCategory, Recipe
-from rules.models import TemplateCategory, Template, Extension, FoeType, Foe
-from worlds.models import LanguageGroup, Language
+from horror.models import Quirk, QuirkCategory
+from magic.models import BaseSpell, SpellOrigin
+from potions.models import Recipe, RecipeCategory
+from rules.models import (
+    Extension,
+    Foe,
+    FoeType,
+    Template,
+    TemplateCategory,
+    filter_for_extensions,
+)
+from worlds.models import Language, LanguageGroup
 
 
 def get_character_object_class(object_type):
-    return filter(
-        lambda x: x.object_type == object_type, CharacterObject.__subclasses__()
-    ).__next__()
+    for cls in CharacterObject.__subclasses__():
+        if cls.object_type == object_type:
+            return cls
+    raise Http404(f"Unknown object type: {object_type}")
 
 
 class CharacterObject:
@@ -81,7 +88,7 @@ class CharacterObject:
             id__in=[
                 category.id
                 for category in qs
-                if for_extensions(
+                if filter_for_extensions(
                     category.child_item_qs(), self.get_extension_qs()
                 ).exists()
             ]
@@ -99,11 +106,9 @@ class CharacterObject:
             return Extension.objects.for_world(self.request.world)
         return self.character_or_campaign.extensions.all()
 
-    @abstractmethod
     def remove(self, pk):
         raise NotImplementedError("Remove method not implemented")
 
-    @abstractmethod
     def add(self, pk):
         raise NotImplementedError("Add method not implemented")
 

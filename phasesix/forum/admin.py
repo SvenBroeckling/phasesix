@@ -1,7 +1,7 @@
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 
-from forum.models import Board, Thread, Post
+from forum.models import Board, Post, Thread
 
 admin.site.register(Board, ModelAdmin)
 admin.site.register(Thread, ModelAdmin)

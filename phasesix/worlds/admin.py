@@ -3,17 +3,17 @@ from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 
 from worlds.models import (
-    World,
-    WikiPage,
-    WikiPageImage,
-    WikiPageFoeType,
-    WikiPageFoeResistanceOrWeakness,
-    WikiPageGameValues,
-    WikiPageGameAction,
-    WorldLeadImage,
-    WikiPageEmbedding,
     Language,
     LanguageGroup,
+    WikiPage,
+    WikiPageEmbedding,
+    WikiPageFoeResistanceOrWeakness,
+    WikiPageFoeType,
+    WikiPageGameAction,
+    WikiPageGameValues,
+    WikiPageImage,
+    World,
+    WorldLeadImage,
 )
 
 

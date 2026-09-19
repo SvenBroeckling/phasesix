@@ -11,7 +11,6 @@ from django.core.asgi import get_asgi_application
 
 import campaigns.routing
 
-
 application = ProtocolTypeRouter(
     {
         "http": get_asgi_application(),

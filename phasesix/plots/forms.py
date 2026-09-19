@@ -1,8 +1,8 @@
-from plots.models import Plot, PlotElement, Handout, Location
-from characters.models import Character
 from django import forms
 from django.utils.translation import gettext as _
 
+from characters.models import Character
+from plots.models import Handout, Location, Plot, PlotElement
 from portal.widgets import BootstrapTextarea
 
 

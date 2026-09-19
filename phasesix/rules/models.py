@@ -2,17 +2,18 @@ import itertools
 
 from django.conf import settings
 from django.contrib import admin
+from django.core.exceptions import FieldError
 from django.db import models
 from django.db.models import Q, Sum
 from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
-from transmeta import TransMeta, get_real_fieldname
+from transmeta import TransMeta
 
 from armory.choices import COLOR_CLASS_CHOICES
 from armory.mixins import SearchableCardListMixin
-from characters.utils import static_thumbnail
 from homebrew.models import HomebrewModel, HomebrewQuerySet
 from phasesix.models import ModelWithImage, PhaseSixModel
+from phasesix.utils import static_thumbnail
 from worlds.models import World
 from worlds.unique_slugify import unique_slugify
 
@@ -229,14 +230,30 @@ class ModifierBase(models.Model, metaclass=TransMeta):
         abstract = True
 
 
+def extension_q(extensions, prefix=""):
+    """Match objects in ``extensions`` or in any mandatory (core) extension.
+
+    ``prefix`` reaches the extensions through a relation, e.g. ``"item__"``.
+    """
+    lookup = f"{prefix}extensions__id__in"
+    return Q(**{lookup: extensions.all()}) | Q(
+        **{lookup: Extension.objects.filter(is_mandatory=True)}
+    )
+
+
+def filter_for_extensions(queryset, extensions):
+    """Apply ``extension_q`` to any queryset; models without extensions pass through."""
+    try:
+        return queryset.filter(extension_q(extensions))
+    except FieldError:
+        return queryset
+
+
 class ExtensionSelectQuerySet(models.QuerySet):
     def for_extensions(self, extension_rm):
         if isinstance(extension_rm, Extension):
             extension_rm = Extension.objects.filter(pk=extension_rm.pk)
-        return self.filter(
-            Q(extensions__id__in=extension_rm.all())
-            | Q(extensions__id__in=Extension.objects.filter(is_mandatory=True))
-        )
+        return self.filter(extension_q(extension_rm))
 
     def for_world(self, world):
         core = Extension.objects.filter(is_mandatory=True)
@@ -269,6 +286,10 @@ class ExtensionQuerySet(models.QuerySet):
             q |= Q(pk=world.extension.fixed_epoch.pk)
         return self.active().filter(q)
 
+    def selectable(self, extension_type):
+        """Active, optional extensions of one type, as offered by the creation wizards."""
+        return self.active().filter(is_mandatory=False, type=extension_type)
+
     def first_class_extensions(self):
         return self.filter(Q(type="e") | Q(is_mandatory=True)).filter(is_active=True)
 
@@ -278,10 +299,13 @@ class Extension(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     A PhaseSix source book extension
     """
 
+    TYPE_EXTENSION = "x"
+    TYPE_EPOCH = "e"
+    TYPE_WORLD = "w"
     EXTENSION_TYPE_CHOICES = (
-        ("x", _("Extension")),
-        ("e", _("Epoch")),
-        ("w", _("World")),
+        (TYPE_EXTENSION, _("Extension")),
+        (TYPE_EPOCH, _("Epoch")),
+        (TYPE_WORLD, _("World")),
     )
     objects = ExtensionQuerySet.as_manager()
     image_upload_to = "extension_images"
@@ -552,12 +576,12 @@ class TemplateCategory(SearchableCardListMixin, models.Model, metaclass=TransMet
 
     def get_bg_color_class(self):
         if self.bg_color_class:
-            return "bg-{}".format(self.bg_color_class)
+            return f"bg-{self.bg_color_class}"
         return ""
 
     def get_fg_color_class(self):
         if self.fg_color_class:
-            return "text-{}".format(self.fg_color_class)
+            return f"text-{self.fg_color_class}"
         return ""
 
 
@@ -825,7 +849,7 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             ).url
 
         return static_thumbnail(
-            f"img/silhouette.png",
+            "img/silhouette.png",
             geometry_string=geometry,
             crop=crop,
         )

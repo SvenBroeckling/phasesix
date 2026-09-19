@@ -1,18 +1,21 @@
 import json
+import logging
 
 import requests
 from asgiref.sync import async_to_sync
 from channels.generic.websocket import WebsocketConsumer
 from channels.layers import get_channel_layer
-from django.conf import settings
 from django.template.loader import render_to_string
 
 from campaigns.models import Campaign, Roll
-from characters.models import Character
 from campaigns.templatetags.campaign_extras import int_with_sign
+from campaigns.ws_rooms import is_valid_room_name
 from characters.dice import roll
+from characters.models import Character
 from plots.models import Handout, Location
 from rules.models import Foe
+
+logger = logging.getLogger(__name__)
 
 
 def _send_roll_link_to_channel(ctx, roll_string, header):
@@ -77,10 +80,8 @@ def _send_to_discord(roll_obj, character_name, character=None, campaign=None):
     try:
         response = requests.post(url, json=json_data, headers=headers, timeout=10)
         response.raise_for_status()
-    except requests.exceptions.RequestException as e:
-        print(f"Error sending to Discord: {e}")
-    except Exception as e:
-        print(f"Error sending to Discord: {e}")
+    except Exception:
+        logger.exception("Error sending to Discord")
 
 
 def _get_roll_context(character_id, campaign_id, minimum_roll):
@@ -166,6 +167,9 @@ class DiceConsumer(WebsocketConsumer):
 
     def connect(self):
         self.room_name = self.scope["url_route"]["kwargs"]["room_name"]
+        if not is_valid_room_name(self.room_name):
+            self.close()
+            return
         async_to_sync(self.channel_layer.group_add)(self.room_name, self.channel_name)
         self.accept()
 
@@ -181,6 +185,8 @@ class DiceConsumer(WebsocketConsumer):
         if message_type == "dice_roll" or (
             message_type is None and data.get("roll") is not None
         ):
+            if not self.roll_target_in_room(data):
+                return
             roll_and_send(
                 data.get("character", None),
                 data["roll"],
@@ -202,6 +208,17 @@ class DiceConsumer(WebsocketConsumer):
 
         if message_type in self.reveal_models:
             self.show_plot_item(message_type, data)
+
+    def roll_target_in_room(self, data):
+        """Only allow rolls for the character or campaign of this room."""
+        try:
+            if data.get("character"):
+                target = Character.objects.filter(id=data["character"]).first()
+            else:
+                target = Campaign.objects.filter(id=data.get("campaign")).first()
+        except (TypeError, ValueError):
+            return False
+        return target is not None and target.ws_room_name == self.room_name
 
     def show_plot_item(self, message_type, data):
         campaign = Campaign.objects.filter(id=data.get("campaign")).first()
@@ -237,23 +254,9 @@ class DiceConsumer(WebsocketConsumer):
     def plot_item_reveal(self, event):
         self.send(text_data=json.dumps({"type": "plot_item_reveal", **event}))
 
-    def pad_object_create(self, event):
+    def pad_object_event(self, event):
         self.send(
-            text_data=json.dumps(
-                {"type": "pad_object_create", "payload": event["message"]}
-            )
+            text_data=json.dumps({"type": event["type"], "payload": event["message"]})
         )
 
-    def pad_object_update(self, event):
-        self.send(
-            text_data=json.dumps(
-                {"type": "pad_object_update", "payload": event["message"]}
-            )
-        )
-
-    def pad_object_delete(self, event):
-        self.send(
-            text_data=json.dumps(
-                {"type": "pad_object_delete", "payload": event["message"]}
-            )
-        )
+    pad_object_create = pad_object_update = pad_object_delete = pad_object_event

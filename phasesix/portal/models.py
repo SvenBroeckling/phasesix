@@ -3,9 +3,18 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
 
-from characters.utils import static_thumbnail
 from phasesix.models import ModelWithImage, image_upload_path
+from phasesix.utils import static_thumbnail
 from worlds.unique_slugify import unique_slugify
+
+
+def user_may_use_ai(user):
+    return bool(
+        user
+        and user.is_authenticated
+        and hasattr(user, "profile")
+        and user.profile.may_use_ai
+    )
 
 
 class Profile(ModelWithImage):
@@ -109,7 +118,7 @@ class Profile(ModelWithImage):
             ).url
 
         return static_thumbnail(
-            f"img/silhouette.png",
+            "img/silhouette.png",
             geometry_string=geometry,
             crop=crop,
         )
@@ -123,7 +132,7 @@ class Profile(ModelWithImage):
                 quality=99,
             ).url
         return static_thumbnail(
-            f"img/header-background.png",
+            "img/header-background.png",
             geometry_string=geometry,
             crop=crop,
         )

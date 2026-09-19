@@ -19,7 +19,7 @@ from rules.models import Extension
 class DumpApiViewRecipeTests(TestCase):
     def test_recipes_dump_uses_recursive_natural_keys_and_extension_filtering(self):
         user = User.objects.create_user(username="dump-user")
-        Profile.objects.create(user=user, slug="dump-user", api_key="secret")
+        Profile.objects.filter(user=user).update(api_key="secret")
 
         core = Extension.objects.create(
             name_de="Kern",
@@ -41,11 +41,14 @@ class DumpApiViewRecipeTests(TestCase):
             type="w",
         )
 
-        category = RecipeCategory.objects.create(
-            name_de="Traenke",
+        # potions migration 0005 already seeds the "Potions" category.
+        category, _ = RecipeCategory.objects.update_or_create(
             name_en="Potions",
-            description_de="Gebräue",
-            description_en="Brewed concoctions",
+            defaults={
+                "name_de": "Traenke",
+                "description_de": "Gebräue",
+                "description_en": "Brewed concoctions",
+            },
         )
         difficulty = RecipeDifficulty.objects.create(
             name_de="Einfach",
@@ -99,8 +102,7 @@ class DumpApiViewRecipeTests(TestCase):
 
         response = self.client.get(
             reverse("api:dump_api", kwargs={"model": "recipes"}),
-            HTTP_AUTHORIZATION="secret",
-            HTTP_ACCEPT_LANGUAGE="en",
+            headers={"authorization": "secret", "accept-language": "en"},
         )
 
         self.assertEqual(response.status_code, 200)

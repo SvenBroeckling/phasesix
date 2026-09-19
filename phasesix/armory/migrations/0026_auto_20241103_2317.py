@@ -13,6 +13,10 @@ def forwards_func(apps, schema_editor):
     Extension = apps.get_model("rules", "Extension")
     ProtectionType = apps.get_model("armory", "ProtectionType")
 
+    # Seed data only exists in populated databases; skip on a fresh one.
+    if not ProtectionType.objects.filter(name_de="Normaler Schutz").exists():
+        return
+
     protection_type_map = {
         "n": ProtectionType.objects.get(name_de="Normaler Schutz"),
         "c": ProtectionType.objects.get(name_de="Schutz vor kritischen Treffern"),

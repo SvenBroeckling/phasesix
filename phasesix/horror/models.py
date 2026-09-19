@@ -6,7 +6,6 @@ from armory.mixins import SearchableCardListMixin
 from homebrew.models import HomebrewModel, HomebrewQuerySet
 from phasesix.models import PhaseSixModel
 from rules.models import ModifierBase, modifiers_for_qs
-from rules.models import Skill, Attribute, Knowledge
 
 
 class QuirkCategory(SearchableCardListMixin, models.Model, metaclass=TransMeta):

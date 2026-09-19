@@ -1,6 +1,5 @@
 from django.conf import settings
 from django.template import Library
-from django.template.loader import render_to_string
 from django.urls import reverse
 
 from campaigns.models import Campaign
@@ -23,7 +22,7 @@ def ws_room_url(room_name):
 
 @register.filter
 def int_with_sign(value):
-    return "{:+}".format(int(value))
+    return f"{int(value):+}"
 
 
 @register.simple_tag(takes_context=True)

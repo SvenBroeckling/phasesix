@@ -1,10 +1,10 @@
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import include
-from django.urls import path, re_path
+from django.urls import include, path, re_path
 from django.views.generic import TemplateView
 from django.views.static import serve
+
 from characters.feeds import LatestModifiedAdmin, LatestNewAdmin
 from portal.forms import CustomRegistrationForm
 from portal.views import (
@@ -26,7 +26,6 @@ urlpatterns = [
     path(
         "contact/", TemplateView.as_view(template_name="contact.html"), name="contact"
     ),
-    path("events/", include("eventstream.urls", namespace="eventstream")),
     path("campaigns/", include("campaigns.urls", namespace="campaigns")),
     path("magic/", include("magic.urls", namespace="magic")),
     path("forum/", include("forum.urls", namespace="forum")),

@@ -1,48 +1,53 @@
-import base64
-import json
 import logging
 from functools import reduce
 from operator import or_
 
 from django.conf import settings
-from django.db import models
-from django.db.models import Q, Sum, Count, Max, Min
-from django.http import HttpResponse
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
+from django.db import models
+from django.db.models import Count, Max, Min, Q, Sum
+from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import TemplateView
-from openai import OpenAI
+
+from armory.models import Item, RiotGear, Weapon, WeaponModification
+from campaigns.models import Roll
+from curators_desk.ai import generate_square_image, translate_to_english
+from curators_desk.forms import get_homebrew_review_form_class
+from curators_desk.utils import (
+    get_homebrew_model,
+    get_homebrew_models,
+    get_models_with_translations,
+)
+from magic.models import BaseSpell
+from portal.models import user_may_use_ai
+from rules.models import (
+    CHARACTER_ASPECT_CHOICES,
+    Attribute,
+    Extension,
+    Foe,
+    Lineage,
+    Skill,
+    Template,
+    TemplateModifier,
+)
 
 logger = logging.getLogger(__name__)
 
 
-def user_may_use_ai(user):
-    return bool(
-        user
-        and user.is_authenticated
-        and hasattr(user, "profile")
-        and user.profile.may_use_ai
+def render_review_form(request, obj, form):
+    """Render the review form fragment for one homebrew object."""
+    obj.review_form = form
+    obj.has_image_field = "image" in form.base_fields
+    return render(
+        request,
+        "curators_desk/fragments/review_homebrew_form.html",
+        {"object": obj, "model_name": type(obj).__name__},
     )
-
-from armory.models import Weapon, Item, WeaponModification, RiotGear
-from campaigns.models import Roll
-from curators_desk.forms import get_homebrew_review_form_class
-from curators_desk.utils import get_models_with_translations, get_homebrew_models
-from magic.models import BaseSpell
-from rules.models import (
-    Attribute,
-    Skill,
-    CHARACTER_ASPECT_CHOICES,
-    Extension,
-    Template,
-    Lineage,
-    TemplateModifier,
-    Foe,
-)
 
 
 class DashboardView(TemplateView):
@@ -181,7 +186,7 @@ class TemplateStatisticsView(TemplateView):
                 )
 
             if not max_min_queries:
-                for item_id, item_obj in all_items_map.items():
+                for item_obj in all_items_map.values():
                     if item_obj not in stats_sum:
                         stats_sum[item_obj] = [0, []]
                         stats_pos_sum[item_obj] = [0, []]
@@ -398,8 +403,8 @@ class TranslationStatusView(TemplateView):
         context["translation_models"] = [
             {
                 "name": model._meta.verbose_name,
-                "id": model.__mro__[0].__name__,
-                "admin_url_name": f"admin:{model._meta.app_label}_{model.__mro__[0].__name__.lower()}_change",
+                "id": model.__name__,
+                "admin_url_name": f"admin:{model._meta.app_label}_{model.__name__.lower()}_change",
                 "qs": model.objects.all(),
                 "translatable_fields": [
                     field for field in model._meta.translatable_fields
@@ -504,18 +509,11 @@ class AcceptHomebrewView(View):
 
 
 class UpdateHomebrewView(View):
-    @staticmethod
-    def _get_model(model_name):
-        for model in get_homebrew_models():
-            if model.__name__ == model_name:
-                return model
-        return None
-
     def post(self, request, *args, **kwargs):
         model_name = request.POST.get("model_name")
         object_id = request.POST.get("object_id")
 
-        model = self._get_model(model_name)
+        model = get_homebrew_model(model_name)
         if not model:
             return HttpResponse("Model not found", status=400)
 
@@ -548,24 +546,12 @@ class UpdateHomebrewView(View):
                 obj.save(update_fields=["keep_as_homebrew"])
             if not post_save_action:
                 refreshed_form = form_class(instance=obj, prefix=prefix)
-                obj.review_form = refreshed_form
-                obj.has_image_field = "image" in form_class.base_fields
-                return render(
-                    request,
-                    "curators_desk/fragments/review_homebrew_form.html",
-                    {"object": obj, "model_name": model.__name__},
-                )
+                return render_review_form(request, obj, refreshed_form)
             bound_form = None
             bound_object_id = None
         else:
             if not post_save_action:
-                obj.review_form = form
-                obj.has_image_field = "image" in form_class.base_fields
-                return render(
-                    request,
-                    "curators_desk/fragments/review_homebrew_form.html",
-                    {"object": obj, "model_name": model.__name__},
-                )
+                return render_review_form(request, obj, form)
             bound_form = form
             bound_object_id = obj.id
 
@@ -583,13 +569,6 @@ class UpdateHomebrewView(View):
 
 class TranslateHomebrewView(View):
     @staticmethod
-    def _get_model(model_name):
-        for model in get_homebrew_models():
-            if model.__name__ == model_name:
-                return model
-        return None
-
-    @staticmethod
     def _extract_translation_payload(form):
         payload = {}
         for field_name in form.fields:
@@ -603,19 +582,11 @@ class TranslateHomebrewView(View):
                 payload[field_name] = value
         return payload
 
-    @staticmethod
-    def _parse_json_response(text):
-        start = text.find("{")
-        end = text.rfind("}")
-        if start == -1 or end == -1 or end <= start:
-            raise ValueError("Invalid JSON response")
-        return json.loads(text[start : end + 1])
-
     def post(self, request, *args, **kwargs):
         model_name = request.POST.get("model_name")
         object_id = request.POST.get("object_id")
 
-        model = self._get_model(model_name)
+        model = get_homebrew_model(model_name)
         if not model:
             return HttpResponse("Model not found", status=400)
 
@@ -639,64 +610,20 @@ class TranslateHomebrewView(View):
 
         if not settings.OPENAI_API_KEY:
             form.add_error(None, _("OpenAI API key is not configured."))
-            obj.review_form = form
-            obj.has_image_field = "image" in form_class.base_fields
-            return render(
-                request,
-                "curators_desk/fragments/review_homebrew_form.html",
-                {"object": obj, "model_name": model.__name__},
-            )
+            return render_review_form(request, obj, form)
 
         payload = self._extract_translation_payload(form)
         if not payload:
-            obj.review_form = form
-            obj.has_image_field = "image" in form_class.base_fields
-            return render(
-                request,
-                "curators_desk/fragments/review_homebrew_form.html",
-                {"object": obj, "model_name": model.__name__},
-            )
-
-        client = OpenAI(api_key=settings.OPENAI_API_KEY)
-        prompt = (
-            "Translate the following German text values into English. "
-            "Return ONLY a JSON object mapping the same keys to English translations. "
-            "Preserve meaning and formatting.\n\n"
-            f"{json.dumps(payload, ensure_ascii=False)}"
-        )
-        logger.info(
-            "OpenAI translate request model=%s payload_keys=%s prompt_length=%s",
-            settings.OPENAI_TRANSLATION_MODEL,
-            list(payload.keys()),
-            len(prompt),
-        )
+            return render_review_form(request, obj, form)
 
         try:
-            response = client.responses.create(
-                model=settings.OPENAI_TRANSLATION_MODEL,
-                input=prompt,
-            )
-            output_text = getattr(response, "output_text", None)
-            if not output_text and getattr(response, "output", None):
-                output_text = response.output[0].content[0].text
-            logger.info(
-                "OpenAI translate response received model=%s output_length=%s",
-                settings.OPENAI_TRANSLATION_MODEL,
-                len(output_text or ""),
-            )
-            translations = self._parse_json_response(output_text or "")
+            translations = translate_to_english(payload)
         except Exception:
             logger.exception(
                 "OpenAI translate failed model=%s", settings.OPENAI_TRANSLATION_MODEL
             )
             form.add_error(None, _("Translation failed. Please try again."))
-            obj.review_form = form
-            obj.has_image_field = "image" in form_class.base_fields
-            return render(
-                request,
-                "curators_desk/fragments/review_homebrew_form.html",
-                {"object": obj, "model_name": model.__name__},
-            )
+            return render_review_form(request, obj, form)
 
         for de_field, translation in translations.items():
             english_field = f"{de_field[:-3]}_en"
@@ -710,23 +637,10 @@ class TranslateHomebrewView(View):
             instance=obj,
             prefix=prefix,
         )
-        obj.review_form = updated_form
-        obj.has_image_field = "image" in form_class.base_fields
-        return render(
-            request,
-            "curators_desk/fragments/review_homebrew_form.html",
-            {"object": obj, "model_name": model.__name__},
-        )
+        return render_review_form(request, obj, updated_form)
 
 
 class GenerateHomebrewImageView(View):
-    @staticmethod
-    def _get_model(model_name):
-        for model in get_homebrew_models():
-            if model.__name__ == model_name:
-                return model
-        return None
-
     @staticmethod
     def _build_image_prompt(form):
         values = []
@@ -754,7 +668,7 @@ class GenerateHomebrewImageView(View):
         model_name = request.POST.get("model_name")
         object_id = request.POST.get("object_id")
 
-        model = self._get_model(model_name)
+        model = get_homebrew_model(model_name)
         if not model:
             return HttpResponse("Model not found", status=400)
 
@@ -780,35 +694,12 @@ class GenerateHomebrewImageView(View):
 
         if not settings.OPENAI_API_KEY:
             form.add_error(None, _("OpenAI API key is not configured."))
-            obj.review_form = form
-            obj.has_image_field = "image" in form_class.base_fields
-            return render(
-                request,
-                "curators_desk/fragments/review_homebrew_form.html",
-                {"object": obj, "model_name": model.__name__},
-            )
+            return render_review_form(request, obj, form)
 
         prompt = self._build_image_prompt(form)
-        client = OpenAI(api_key=settings.OPENAI_API_KEY)
 
         try:
-            logger.info(
-                "OpenAI image request model=%s size=1024x1024 prompt_length=%s",
-                settings.OPENAI_IMAGE_MODEL,
-                len(prompt),
-            )
-            response = client.images.generate(
-                model=settings.OPENAI_IMAGE_MODEL,
-                prompt=prompt,
-                size="1024x1024",
-            )
-            image_b64 = response.data[0].b64_json
-            logger.info(
-                "OpenAI image response received model=%s b64_length=%s",
-                settings.OPENAI_IMAGE_MODEL,
-                len(image_b64 or ""),
-            )
-            image_bytes = base64.b64decode(image_b64)
+            image_bytes = generate_square_image(prompt)
             filename = f"{model.__name__.lower()}_{obj.id}_generated.png"
             obj.image.save(filename, ContentFile(image_bytes), save=True)
         except Exception:
@@ -816,19 +707,7 @@ class GenerateHomebrewImageView(View):
                 "OpenAI image generation failed model=%s", settings.OPENAI_IMAGE_MODEL
             )
             form.add_error(None, _("Image generation failed. Please try again."))
-            obj.review_form = form
-            obj.has_image_field = "image" in form_class.base_fields
-            return render(
-                request,
-                "curators_desk/fragments/review_homebrew_form.html",
-                {"object": obj, "model_name": model.__name__},
-            )
+            return render_review_form(request, obj, form)
 
         refreshed_form = form_class(instance=obj, prefix=prefix)
-        obj.review_form = refreshed_form
-        obj.has_image_field = "image" in form_class.base_fields
-        return render(
-            request,
-            "curators_desk/fragments/review_homebrew_form.html",
-            {"object": obj, "model_name": model.__name__},
-        )
+        return render_review_form(request, obj, refreshed_form)

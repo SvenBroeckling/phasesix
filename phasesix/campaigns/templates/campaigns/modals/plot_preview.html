@@ -25,7 +25,7 @@
        --plot-same-level-label: '{% trans "Same Level" %}';
        --plot-drop-children-label: '{% trans "Drop here for children" %}';">
   <div class="sortable py-3" data-parent-id="root">
-    {% for element in plot.root_elements %}
+    {% for element in root_elements %}
       {% include 'campaigns/plot/_plot_element.html' with element=element object=campaign may_edit=True %}
     {% empty %}
       <div class="text-muted fst-italic">{% trans 'No plot elements yet.' %}</div>

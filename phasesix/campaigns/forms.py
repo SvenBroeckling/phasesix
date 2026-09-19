@@ -1,7 +1,7 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
-from campaigns.models import Scene, Campaign
+from campaigns.models import Campaign, Scene
 from rules.models import Extension
 
 

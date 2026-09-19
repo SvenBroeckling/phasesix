@@ -1,12 +1,9 @@
 import json
-import os
 import uuid
 
 from django.conf import settings
-from django.core.files.storage import FileSystemStorage
-from django.http import Http404, JsonResponse
-from django.shortcuts import get_object_or_404, redirect, render
-from django.utils.text import get_valid_filename
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect
 from django.views import View
 from django.views.generic import TemplateView
 

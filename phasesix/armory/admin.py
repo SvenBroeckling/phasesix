@@ -3,26 +3,26 @@ from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
 
 from armory.models import (
-    WeaponType,
-    Weapon,
-    WeaponModificationType,
-    WeaponModification,
-    RiotGear,
-    ItemType,
-    Item,
     AttackMode,
     CurrencyMap,
     CurrencyMapUnit,
-    RiotGearType,
-    Keyword,
-    WeaponKeyword,
-    WeaponModificationKeyword,
-    RiotGearProtection,
-    ProtectionType,
-    RiotGearModifier,
+    Item,
     ItemBrewingEffect,
+    ItemType,
+    Keyword,
+    ProtectionType,
+    RiotGear,
+    RiotGearModifier,
+    RiotGearProtection,
+    RiotGearType,
+    Weapon,
+    WeaponKeyword,
+    WeaponModification,
+    WeaponModificationKeyword,
+    WeaponModificationType,
+    WeaponType,
 )
-from portal.admin import ShortDescriptionListFilter, ShortRulesListFilter
+from phasesix.admin_filters import ShortDescriptionListFilter, ShortRulesListFilter
 
 
 class WeaponKeywordInline(TabularInline):

@@ -7,7 +7,7 @@
      hx-swap="outerHTML">
   <div class="plot-bar d-flex align-items-center justify-content-between">
     <div class="d-flex align-items-center gap-2">
-      {% if element.children.exists %}
+      {% if element.prepared_children %}
         <button type="button"
                 class="btn btn-sm btn-link p-0 text-muted toggle-children"
                 data-plot-children-toggle
@@ -59,7 +59,7 @@
         </div>
       {% endif %}
 
-      {% if element.handouts.exists and element.may_view_handouts %}
+      {% if element.handouts.all and element.may_view_handouts %}
         <div class="mb-3">
           <div class="d-flex align-items-center gap-2 fw-semibold text-uppercase text-muted mb-1"><span>{% trans 'Handouts' %}</span>{% if may_edit %}{% include 'campaigns/plot/_visibility_control.html' with visibility_field='handouts_visibility' visibility=element.handouts_visibility visibility_label=element.get_handouts_visibility_display %}{% endif %}</div>
           <div class="d-flex flex-wrap gap-2">
@@ -89,7 +89,7 @@
         </div>
       {% endif %}
 
-      {% if element.npc.exists %}
+      {% if element.npc.all %}
         {% if element.may_view_npc %}
           <div class="mb-3">
             <div class="d-flex align-items-center gap-2 fw-semibold text-uppercase text-muted mb-1"><span>{% trans 'NPC' %}</span>{% if may_edit %}{% include 'campaigns/plot/_visibility_control.html' with visibility_field='npc_visibility' visibility=element.npc_visibility visibility_label=element.get_npc_visibility_display %}{% endif %}</div>
@@ -121,7 +121,7 @@
         {% endif %}
       {% endif %}
 
-      {% if element.foes.exists %}
+      {% if element.foes.all %}
         {% if element.may_view_foes %}
           <div class="mb-3">
             <div class="d-flex align-items-center gap-2 fw-semibold text-uppercase text-muted mb-1"><span>{% trans 'Foes' %}</span>{% if may_edit %}{% include 'campaigns/plot/_visibility_control.html' with visibility_field='foes_visibility' visibility=element.foes_visibility visibility_label=element.get_foes_visibility_display %}{% endif %}</div>
@@ -146,7 +146,7 @@
         {% endif %}
       {% endif %}
 
-      {% if element.locations.exists and element.may_view_locations %}
+      {% if element.locations.all and element.may_view_locations %}
         <div>
           <div class="d-flex align-items-center gap-2 fw-semibold text-uppercase text-muted mb-1"><span>{% trans 'Locations' %}</span>{% if may_edit %}{% include 'campaigns/plot/_visibility_control.html' with visibility_field='locations_visibility' visibility=element.locations_visibility visibility_label=element.get_locations_visibility_display %}{% endif %}</div>
           <div class="d-flex flex-wrap gap-2">
@@ -178,10 +178,10 @@
     </div>
   </div>
 
-  {% if element.children.exists %}
+  {% if element.prepared_children %}
     <div id="children-{{ element.id }}" class="collapse show pt-2" data-plot-children-collapse>
       <div class="sortable" data-parent-id="{{ element.id }}">
-        {% for child in element.children.all %}
+        {% for child in element.prepared_children %}
           {% include 'campaigns/plot/_plot_element.html' with element=child %}
         {% endfor %}
       </div>
@@ -189,7 +189,7 @@
   {% endif %}
 </div>
 {% else %}
-  {% for child in element.children.all %}
+  {% for child in element.prepared_children %}
     {% include 'campaigns/plot/_plot_element.html' with element=child %}
   {% endfor %}
 {% endif %}

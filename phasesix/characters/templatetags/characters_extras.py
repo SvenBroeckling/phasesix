@@ -1,11 +1,8 @@
-from django.core.exceptions import FieldError
-from django.db.models import Q
 from django.template import Library
-from django.template.loader import render_to_string
 from django.utils.safestring import mark_safe
 
 from armory.models import WeaponModificationType
-from rules.models import Extension
+from rules.models import filter_for_extensions
 
 register = Library()
 
@@ -105,16 +102,12 @@ def color_value_span(value, max_value, invert=False, algebraic_sign=False):
             break
     else:
         color_class = 0
-    color_class = (
-        "p{}".format(color_class) if p >= 0 else "n{}".format(abs(color_class))
-    )
+    color_class = f"p{color_class}" if p >= 0 else f"n{abs(color_class)}"
 
     if algebraic_sign and value > 0:
-        display_value = "+{}".format(display_value)
+        display_value = f"+{display_value}"
 
-    return mark_safe(
-        '<span class="color-{}">{}</span>'.format(color_class, display_value)
-    )
+    return mark_safe(f'<span class="color-{color_class}">{display_value}</span>')
 
 
 @register.filter
@@ -148,13 +141,7 @@ def has_extensions(template, extensions):
 
 @register.filter
 def for_extensions(queryset, extension_queryset):
-    try:
-        return queryset.filter(
-            Q(extensions__id__in=extension_queryset.all())
-            | Q(extensions__id__in=Extension.objects.filter(is_mandatory=True))
-        )
-    except FieldError:  # queryset without extensions
-        return queryset
+    return filter_for_extensions(queryset, extension_queryset)
 
 
 @register.simple_tag

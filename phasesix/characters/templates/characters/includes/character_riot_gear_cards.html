@@ -2,7 +2,7 @@
 {% load armory_extras %}
 {% load characters_extras %}
 {% load i18n %}
-{% for r in character.characterriotgear_set.all %}
+{% for r in character.characterriotgear_set.with_gear %}
   <div class="card mb-4 position-relative"
        data-sidebar-right-title="{{ r.riot_gear }}"
        data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=r.id sidebar_template="riot_gear" %}">

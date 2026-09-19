@@ -1,4 +1,4 @@
-{% load i18n %}{% trans 'Hello,' %}
+{% load i18n %}{% autoescape off %}{% trans 'Hello,' %}
 {% blocktrans with user_t=post.created_by thread_t=post.thread.name %}
 {{ user_t }} wrote a post in the thread {{ thread_t }}. Use the link
 below the message text to answer the post.
@@ -11,4 +11,4 @@ below the message text to answer the post.
 {% blocktrans %}
 Unsubscribe the threads or boards in the phase six forums to unsubscribe
 from this emails.
-{% endblocktrans %}
+{% endblocktrans %}{% endautoescape %}

@@ -33,7 +33,7 @@
       {{ world.description_2|phasesix_markup|replace_wiki_tags:world }}
       {{ world.description_3|phasesix_markup|replace_wiki_tags:world }}
 
-      {% include "worlds/_wiki_page_index.html" with pages=world.wikipage_set.get_top_level %}
+      {% include "worlds/_wiki_page_index.html" with pages=world.wikipage_set.get_top_level.with_world %}
     </div>
   </div>
 

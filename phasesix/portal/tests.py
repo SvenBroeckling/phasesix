@@ -2,19 +2,19 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from django.contrib.auth.models import User
+from django.contrib.sessions.middleware import SessionMiddleware
 from django.core import mail, signing
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django_registration.backends.activation import REGISTRATION_SALT
 
-from portal.models import Profile
 from portal.email import activation_url, email_brand_context
+from portal.models import Profile
 from portal.views import (
-    ActivationView,
     ActivationCompleteView,
+    ActivationView,
     PasswordResetView,
     ProfileView,
     RegistrationCompleteView,
@@ -23,7 +23,7 @@ from portal.views import (
 
 class IndexTitleTests(TestCase):
     def test_default_domain_index_title_does_not_include_none(self):
-        response = self.client.get(reverse("index"), HTTP_HOST="phasesix.org")
+        response = self.client.get(reverse("index"), headers={"host": "phasesix.org"})
 
         self.assertContains(response, "<title>Phase Six</title>", html=True)
         self.assertNotContains(response, " - None")
@@ -217,6 +217,13 @@ class ImageFocalPointHelperTests(SimpleTestCase):
         self.assertEqual(profile.get_image_crop(field_name="backdrop_image"), "10% 90%")
 
 
+class ProfileCreationTests(TestCase):
+    def test_new_user_gets_a_profile(self):
+        user = User.objects.create_user("fresh-user")
+
+        self.assertTrue(Profile.objects.filter(user=user).exists())
+
+
 class ImageFocalPointTests(TestCase):
     image = SimpleUploadedFile(
         "focus.gif",
@@ -229,7 +236,7 @@ class ImageFocalPointTests(TestCase):
     def setUp(self):
         self.staff = User.objects.create_user("staff", is_staff=True)
         self.user = User.objects.create_user("user")
-        self.profile = Profile.objects.get(user=self.staff)
+        self.profile, _ = Profile.objects.get_or_create(user=self.staff)
         self.profile.image = self.image
         self.profile.save()
         self.url = reverse("portal:update_image_focal_point")
@@ -282,7 +289,7 @@ class RegistrationContinuationTests(TestCase):
                 "email2": "",
                 "next": self.target_url,
             },
-            HTTP_HOST="phasesix.org",
+            headers={"host": "phasesix.org"},
         )
 
         self.assertRedirects(
@@ -302,7 +309,7 @@ class RegistrationContinuationTests(TestCase):
         response = self.client.post(
             reverse("django_registration_activate"),
             {"activation_key": activation_key, "next": self.target_url},
-            HTTP_HOST="phasesix.org",
+            headers={"host": "phasesix.org"},
         )
 
         self.assertRedirects(response, self.target_url, fetch_redirect_response=False)

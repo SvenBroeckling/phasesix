@@ -11,18 +11,18 @@ from django.views.decorators.csrf import csrf_exempt
 from pdf2image import convert_from_path
 
 from armory.models import (
-    WeaponType,
-    RiotGearType,
     ItemType,
+    RiotGearType,
     WeaponModificationType,
+    WeaponType,
 )
 from body_modifications.models import BodyModificationType
 from horror.models import QuirkCategory
 from magic.models import SpellOrigin, SpellTemplateCategory
 from portal.models import Profile
 from potions.models import RecipeCategory
-from rulebook.models import WorldBook, BOOK_VARIANTS
-from rules.models import TemplateCategory, FoeType, Extension
+from rulebook.models import BOOK_VARIANTS, WorldBook
+from rules.models import Extension, FoeType, TemplateCategory
 from worlds.models import World
 
 

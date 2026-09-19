@@ -1,11 +1,12 @@
+import os
+import uuid
+
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import models, transaction
 from django.utils.translation import gettext as _
 from transmeta import TransMeta
-import os
-import uuid
 
 from homebrew.models import HomebrewModel
 from phasesix.models import ImageFocalPointMixin, ModelWithImage, PhaseSixModel

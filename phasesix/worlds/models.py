@@ -7,7 +7,6 @@ from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
 
-from characters.utils import static_thumbnail
 from homebrew.models import HomebrewModel, HomebrewQuerySet
 from phasesix.models import (
     ImageFocalPointMixin,
@@ -15,6 +14,7 @@ from phasesix.models import (
     PhaseSixModel,
     image_upload_path,
 )
+from phasesix.utils import static_thumbnail
 from worlds.unique_slugify import unique_slugify
 
 
@@ -168,7 +168,7 @@ class World(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             ).url
 
         return static_thumbnail(
-            f"img/silhouette.png",
+            "img/silhouette.png",
             geometry_string=geometry,
             crop=crop,
         )
@@ -210,6 +210,10 @@ class WorldLeadImage(ImageFocalPointMixin):
 
 
 class WikiPageQuerySet(models.QuerySet):
+    def with_world(self):
+        """Load the world with each page; page indexes link and tag through it."""
+        return self.select_related("world")
+
     def get_top_level(self):
         return self.filter(parent=None)
 
@@ -306,7 +310,7 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             ).url
 
         return static_thumbnail(
-            f"img/silhouette.png",
+            "img/silhouette.png",
             geometry_string=geometry,
             crop=crop,
         )
@@ -382,7 +386,7 @@ class WikiPageImage(ModelWithImage, PhaseSixModel):
         super().save(**kwargs)
 
     def get_wiki_tag(self):
-        return "{{%s|image-end}}" % self.slug
+        return f"{{{{{self.slug}|image-end}}}}"
 
     def may_edit(self, user):
         return user.is_superuser or user == self.wiki_page.created_by

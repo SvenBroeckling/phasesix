@@ -2,11 +2,10 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
 from django.http import (
-    JsonResponse,
     HttpResponse,
     HttpResponseRedirect,
+    JsonResponse,
     StreamingHttpResponse,
 )
 from django.shortcuts import get_object_or_404, render
@@ -14,26 +13,26 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import (
-    ListView,
     CreateView,
     DetailView,
-    TemplateView,
     FormView,
+    ListView,
+    TemplateView,
     UpdateView,
 )
 
 from campaigns.forms import (
-    CampaignSettingsIntegrationForm,
     CampaignSettingsGameForm,
+    CampaignSettingsIntegrationForm,
 )
-from campaigns.models import Campaign, CampaignFoe, Roll
 from campaigns.foundry import FoundryModule
+from campaigns.models import Campaign, CampaignFoe, Roll
 from characters.forms import CreateCharacterExtensionsForm
 from characters.models import Character, Contact
 from characters.utils import is_tirakan_world
-from plots.models import Plot, PlotElement, Handout, Location, _copy_field_file
+from plots.models import Handout, Location, Plot, PlotElement, _copy_field_file
+from plots.visibility import prepare_campaign_plot_elements
 from rules.models import Extension, Foe
-from worlds.models import WikiPage
 
 
 def campaign_character_creation_url(campaign):
@@ -101,11 +100,7 @@ class CreateCampaignWorldView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["extensions"] = (
-            Extension.objects.exclude(is_mandatory=True)
-            .exclude(type__in=["e", "x"])
-            .exclude(is_active=False)
-        )
+        context["extensions"] = Extension.objects.selectable(Extension.TYPE_WORLD)
         return context
 
 
@@ -115,11 +110,7 @@ class CreateCampaignEpochView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["world_pk"] = self.kwargs["world_pk"]
-        context["extensions"] = (
-            Extension.objects.exclude(is_mandatory=True)
-            .exclude(type__in=["x", "w"])
-            .exclude(is_active=False)
-        )
+        context["extensions"] = Extension.objects.selectable(Extension.TYPE_EPOCH)
         return context
 
 
@@ -131,11 +122,7 @@ class CreateCampaignExtensionsView(FormView):
         context = super().get_context_data(**kwargs)
         context["world_pk"] = self.kwargs["world_pk"]
         context["epoch_pk"] = self.kwargs["epoch_pk"]
-        context["extensions"] = (
-            Extension.objects.exclude(is_mandatory=True)
-            .exclude(type__in=["e", "w"])
-            .exclude(is_active=False)
-        )
+        context["extensions"] = Extension.objects.selectable(Extension.TYPE_EXTENSION)
         return context
 
 
@@ -256,16 +243,23 @@ class CampaignDetailView(DetailView):
         return context
 
 
+def _foundry_module(request, campaign, slug, token):
+    url_kwargs = {"slug": slug, "token": token}
+    return FoundryModule(
+        campaign,
+        request.build_absolute_uri(
+            reverse("campaigns:foundry_manifest", kwargs=url_kwargs)
+        ),
+        request.build_absolute_uri(
+            reverse("campaigns:foundry_download", kwargs=url_kwargs)
+        ),
+    )
+
+
 class FoundryManifestView(View):
     def get(self, request, slug, token, *args, **kwargs):
         campaign = get_object_or_404(Campaign, slug=slug, foundry_token=token)
-        manifest_url = request.build_absolute_uri(
-            reverse("campaigns:foundry_manifest", kwargs={"slug": slug, "token": token})
-        )
-        download_url = request.build_absolute_uri(
-            reverse("campaigns:foundry_download", kwargs={"slug": slug, "token": token})
-        )
-        module = FoundryModule(campaign, manifest_url, download_url)
+        module = _foundry_module(request, campaign, slug, token)
         return JsonResponse(module.manifest())
 
 
@@ -274,13 +268,7 @@ class FoundryDownloadView(View):
         campaign = get_object_or_404(
             Campaign.objects.select_related("plot"), slug=slug, foundry_token=token
         )
-        manifest_url = request.build_absolute_uri(
-            reverse("campaigns:foundry_manifest", kwargs={"slug": slug, "token": token})
-        )
-        download_url = request.build_absolute_uri(
-            reverse("campaigns:foundry_download", kwargs={"slug": slug, "token": token})
-        )
-        module = FoundryModule(campaign, manifest_url, download_url)
+        module = _foundry_module(request, campaign, slug, token)
         archive = module.archive()
 
         def chunks():
@@ -345,10 +333,12 @@ class XhrCampaignPlotPreviewView(View):
         plot = get_object_or_404(Plot, id=kwargs["plot_pk"])
         if plot.campaign_id and plot.campaign_id != campaign.id:
             raise PermissionDenied()
+        root_elements = list(plot.root_elements)
+        prepare_campaign_plot_elements(root_elements, campaign, request.user)
         return render(
             request,
             "campaigns/modals/plot_preview.html",
-            {"campaign": campaign, "plot": plot},
+            {"campaign": campaign, "plot": plot, "root_elements": root_elements},
         )
 
 
@@ -410,7 +400,9 @@ class XhrSwitchCharacterNPCView(View):
     def post(self, request, *args, **kwargs):
         campaign = Campaign.objects.get(id=kwargs["pk"])
         if campaign.may_edit(request.user):
-            character = Character.objects.get(id=kwargs["character_pk"])
+            character = get_object_or_404(
+                campaign.characters(), id=kwargs["character_pk"]
+            )
             character.switch_pc_npc_campaign()
         return JsonResponse({"status": "ok"})
 
@@ -419,7 +411,9 @@ class XhrRemoveCharacterView(View):
     def post(self, request, *args, **kwargs):
         campaign = Campaign.objects.get(id=kwargs["pk"])
         if campaign.may_edit(request.user):
-            character = Character.objects.get(id=kwargs["character_pk"])
+            character = get_object_or_404(
+                campaign.characters(), id=kwargs["character_pk"]
+            )
             character.campaign = None
             character.npc_campaign = None
             character.save()
@@ -446,6 +440,12 @@ class XhrRemoveFoeView(View):
 class XhrCampaignSettingsView(UpdateView):
     model = Campaign
     template_name = "campaigns/modals/settings.html"
+
+    def get_object(self, queryset=None):
+        campaign = super().get_object(queryset)
+        if not campaign.may_edit(self.request.user):
+            raise PermissionDenied()
+        return campaign
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -513,15 +513,6 @@ class XhrSidebarView(BaseSidebarView):
         return context
 
 
-class XhrSettingsSidebarView(BaseSidebarView):
-    model = Campaign
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["form"] = SettingsForm(instance=self.object)
-        return context
-
-
 class XhrCharacterSidebarView(BaseSidebarView):
     model = Character
 
@@ -539,7 +530,9 @@ class XhrCharacterSidebarView(BaseSidebarView):
                 visible_to = (
                     ("G", "P", "A")
                     if campaign.may_edit(self.request.user)
-                    else ("P", "A") if campaign.is_player(self.request.user) else ("A",)
+                    else ("P", "A")
+                    if campaign.is_player(self.request.user)
+                    else ("A",)
                 )
                 context["may_view"] = PlotElement.objects.filter(
                     plot=self.object.plot,
@@ -718,7 +711,9 @@ class AssignNPCView(View):
         if not campaign.may_edit(request.user):
             raise PermissionDenied()
 
-        character = get_object_or_404(Character, pk=kwargs["character_pk"])
+        character = get_object_or_404(
+            Character, pk=kwargs["character_pk"], created_by=request.user
+        )
         character.npc_campaign = campaign
         character.save()
         messages.success(request, _("NPC assigned to this campaign."))

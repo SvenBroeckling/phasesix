@@ -6,4 +6,4 @@ class BaseConfig(AppConfig):
     name = "portal"
 
     def ready(self):
-        pass
+        from portal import signals  # noqa: F401

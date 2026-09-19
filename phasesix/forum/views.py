@@ -6,8 +6,8 @@ from django.views import View
 from django.views.generic import DetailView
 from django.views.generic.edit import FormMixin
 
-from .forms import NewThreadForm, NewPostForm
-from .models import Board, Thread, Post
+from .forms import NewPostForm, NewThreadForm
+from .models import Board, Post, Thread
 
 
 class BoardDetailView(FormMixin, DetailView):

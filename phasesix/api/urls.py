@@ -1,8 +1,8 @@
 from django.urls import path
 
-app_name = "api"
-
 from . import views
+
+app_name = "api"
 
 urlpatterns = [
     path("dump/<str:model>", views.DumpApiView.as_view(), name="dump_api"),

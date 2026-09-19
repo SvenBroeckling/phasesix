@@ -3,7 +3,7 @@
 {% load characters_extras %}
 {% load i18n %}
 
-{% for character_weapon in object.characterweapon_set.all %}
+{% for character_weapon in object.characterweapon_set.with_weapon %}
   <div class="weapon-sortable"
        data-url="{% url 'characters:xhr_update_item_sort_order' pk=character.id %}">
     <div class="catalog-card mb-4"

@@ -110,7 +110,7 @@
         {% endfor %}
       {% endif %}
 
-      {% include "worlds/_wiki_page_index.html" with pages=object.wikipage_set.all %}
+      {% include "worlds/_wiki_page_index.html" with pages=object.wikipage_set.with_world %}
     </div>
   </div>
 

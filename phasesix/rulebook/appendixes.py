@@ -1,13 +1,12 @@
 from django.utils.translation import gettext_lazy as _
 
-from armory.models import Weapon, RiotGear, WeaponModification, Item
+from armory.models import Item, RiotGear, Weapon, WeaponModification
 from body_modifications.models import BodyModification
-from characters.models import CharacterTemplate
 from horror.models import Quirk
 from magic.models import BaseSpell, SpellTemplate
 from rulebook.models import Chapter
-from rules.models import Template as CharacterTemplate, Foe
-from worlds.models import WikiPage
+from rules.models import Foe
+from rules.models import Template as CharacterTemplate
 
 
 def get_appendix_class(name):

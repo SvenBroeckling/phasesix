@@ -1,8 +1,8 @@
+import os
+
 from django.core.management.base import BaseCommand
 
 from worlds.models import World
-
-import os
 
 
 class Command(BaseCommand):

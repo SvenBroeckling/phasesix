@@ -9,6 +9,10 @@ def forward(apps, schema_editor):
     Extension = apps.get_model("rules", "Extension")
     Language = apps.get_model("worlds", "Language")
 
+    # Seed data only exists in populated databases; skip on a fresh one.
+    if not Extension.objects.filter(identifier="tirakan").exists():
+        return
+
     tirakan = Extension.objects.get(identifier="tirakan")
     for language in get_tirakan_languages():
         l = Language.objects.create(

@@ -9,6 +9,10 @@ def forward(apps, schema_editor):
     Language = apps.get_model("worlds", "Language")
     LanguageGroup = apps.get_model("worlds", "LanguageGroup")
 
+    # Seed data only exists in populated databases; skip on a fresh one.
+    if not Extension.objects.filter(identifier="modern").exists():
+        return
+
     modern = Extension.objects.get(identifier="modern")
     cold_war = Extension.objects.get(identifier="cw")
     imp = Extension.objects.get(identifier="imp")

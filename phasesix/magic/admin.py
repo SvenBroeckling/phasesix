@@ -12,7 +12,7 @@ from magic.models import (
     SpellType,
     SpellVariant,
 )
-from portal.admin import ShortRulesListFilter
+from phasesix.admin_filters import ShortRulesListFilter
 
 
 @admin.register(BaseSpell)

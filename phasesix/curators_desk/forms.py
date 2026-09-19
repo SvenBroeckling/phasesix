@@ -2,20 +2,19 @@ from django import forms
 from django.core.exceptions import FieldDoesNotExist
 from django.utils.translation import gettext_lazy as _
 
-from armory.models import Weapon, RiotGear
+from armory.models import RiotGear, Weapon
 from homebrew.forms import (
-    CreateItemForm,
-    CreateRiotGearForm,
-    CreateWeaponForm,
     CreateBaseSpellForm,
     CreateBodyModificationForm,
-    CreateTemplateForm,
-    CreateQuirkForm,
-    CreateLanguageForm,
     CreateFoeForm,
+    CreateItemForm,
+    CreateLanguageForm,
+    CreateQuirkForm,
     CreateRecipeForm,
+    CreateRiotGearForm,
+    CreateTemplateForm,
+    CreateWeaponForm,
 )
-from rulebook.models import Chapter
 
 COVER_CHOICES = (
     (7, _("no cover")),

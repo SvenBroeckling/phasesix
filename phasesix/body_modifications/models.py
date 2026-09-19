@@ -6,7 +6,7 @@ from transmeta import TransMeta
 from armory.models import RARITY_CHOICES
 from homebrew.models import HomebrewModel, HomebrewQuerySet
 from phasesix.models import ModelWithImage, PhaseSixModel
-from rules.models import ModifierBase, modifiers_for_qs, ExtensionSelectQuerySet
+from rules.models import ExtensionSelectQuerySet, ModifierBase, modifiers_for_qs
 
 
 class SocketLocation(models.Model, metaclass=TransMeta):
@@ -55,7 +55,9 @@ class BodyModificationQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
     pass
 
 
-class BodyModification(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
+class BodyModification(
+    HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta
+):
     ACTIVATION_TYPES = (
         ("a", _("active")),
         ("p", _("passive")),

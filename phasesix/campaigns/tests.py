@@ -1,8 +1,11 @@
+import json
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from django.contrib.auth.models import AnonymousUser
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 from django.forms import modelform_factory
 from django.template import Context
 from django.template.loader import get_template
@@ -13,12 +16,10 @@ from django.test import (
     TransactionTestCase,
     override_settings,
 )
-from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
 from django.urls import Resolver404, resolve, reverse
 
-from campaigns.models import Campaign
 from campaigns.foundry import FoundryModule
+from campaigns.models import Campaign
 from campaigns.templatetags.campaign_extras import create_campaign_url
 from campaigns.views import (
     CampaignDetailView,
@@ -265,12 +266,13 @@ class CampaignCharacterIntegrationTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         from django.contrib.auth.models import User
+
         from armory.models import CurrencyMap
         from characters.models import Character, Pronoun
-        from rules.models import Extension, Lineage
         from plots.models import Plot, PlotElement
-        from worlds.models import World
         from portal.models import Profile
+        from rules.models import Extension, Lineage
+        from worlds.models import World
 
         cls.owner = User.objects.create_user(username="campaign-owner")
         Profile.objects.get_or_create(user=cls.owner)
@@ -386,7 +388,7 @@ class CampaignCharacterIntegrationTests(TestCase):
                 self.campaign.get_absolute_url(),
             ):
                 with self.subTest(host=host, url=url):
-                    response = self.client.get(url, HTTP_HOST=host)
+                    response = self.client.get(url, headers={"host": host})
                     self.assertEqual(response.status_code, 200)
                     self.assertNotContains(response, "Tirakan Essential")
                     self.assertNotContains(response, "/new/ruleset/")
@@ -428,6 +430,7 @@ class CampaignCharacterIntegrationTests(TestCase):
 
     def test_plot_npc_assignment_preserves_ownership_and_plot_scoping(self):
         from django.core.exceptions import PermissionDenied
+
         from plots.models import PlotElement
         from plots.views import AssignPlotNpcView, DeletePlotNpcView
 
@@ -783,4 +786,296 @@ class EssentialRemovalMigrationTests(TransactionTestCase):
         self.assertEqual(
             list(saved_owner.user_permissions.values_list("pk", flat=True)),
             [regular_permission.pk],
+        )
+
+
+class CampaignPermissionTests(TestCase):
+    """Campaign owners may only manage their own campaigns and characters."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from armory.models import CurrencyMap
+        from characters.models import Character, Pronoun
+        from rules.models import Extension, Lineage
+
+        cls.game_master = User.objects.create_user("game-master")
+        cls.player = User.objects.create_user("player")
+        currency = CurrencyMap.objects.create(name="Coins")
+        epoch = Extension.objects.create(name_de="Epoch", identifier="epoch", type="e")
+        world = Extension.objects.create(name_de="World", identifier="world", type="w")
+        cls.campaign = Campaign.objects.create(
+            name="Stranger campaign",
+            created_by=cls.game_master,
+            world_extension=world,
+            epoch_extension=epoch,
+            currency_map=currency,
+            discord_webhook_url="https://discord.example/secret",
+        )
+        cls.other_campaign = Campaign.objects.create(
+            name="Player campaign",
+            created_by=cls.player,
+            world_extension=world,
+            epoch_extension=epoch,
+            currency_map=currency,
+        )
+        pronoun = Pronoun.objects.create(
+            nominative_de="they",
+            dative_de="them",
+            possessive_de="their",
+            copula_verb_de="are",
+        )
+        cls.player_character = Character.objects.create(
+            name="Player character",
+            slug="player-character",
+            pronoun=pronoun,
+            lineage=Lineage.objects.create(name_de="Human"),
+            currency_map=currency,
+            created_by=cls.player,
+            campaign=cls.other_campaign,
+        )
+
+    def test_anonymous_cannot_read_campaign_settings(self):
+        response = self.client.get(
+            reverse(
+                "campaigns:xhr_campaign_settings",
+                kwargs={"pk": self.campaign.pk, "mode": "integration"},
+            )
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_game_master_cannot_remove_character_from_another_campaign(self):
+        self.client.force_login(self.game_master)
+
+        self.client.post(
+            reverse(
+                "campaigns:xhr_remove_character",
+                kwargs={
+                    "pk": self.campaign.pk,
+                    "character_pk": self.player_character.pk,
+                },
+            )
+        )
+
+        self.player_character.refresh_from_db()
+        self.assertEqual(self.player_character.campaign, self.other_campaign)
+
+    def test_owner_can_open_campaign_settings(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(
+            reverse(
+                "campaigns:xhr_campaign_settings",
+                kwargs={"pk": self.campaign.pk, "mode": "integration"},
+            )
+        )
+
+        self.assertContains(response, "discord.example/secret")
+
+    def test_stranger_cannot_change_campaign_settings(self):
+        self.client.force_login(self.player)
+
+        response = self.client.post(
+            reverse(
+                "campaigns:xhr_campaign_settings",
+                kwargs={"pk": self.campaign.pk, "mode": "integration"},
+            ),
+            {"discord_webhook_url": "https://evil.example/hook"},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.campaign.refresh_from_db()
+        self.assertEqual(
+            self.campaign.discord_webhook_url, "https://discord.example/secret"
+        )
+
+    def test_owner_can_remove_own_campaign_character(self):
+        self.player_character.campaign = self.campaign
+        self.player_character.save()
+        self.client.force_login(self.game_master)
+
+        self.client.post(
+            reverse(
+                "campaigns:xhr_remove_character",
+                kwargs={
+                    "pk": self.campaign.pk,
+                    "character_pk": self.player_character.pk,
+                },
+            )
+        )
+
+        self.player_character.refresh_from_db()
+        self.assertIsNone(self.player_character.campaign)
+
+    def test_game_master_cannot_switch_character_of_another_campaign(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(
+            reverse(
+                "campaigns:xhr_switch_npc",
+                kwargs={
+                    "pk": self.campaign.pk,
+                    "character_pk": self.player_character.pk,
+                },
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.player_character.refresh_from_db()
+        self.assertEqual(self.player_character.campaign, self.other_campaign)
+        self.assertIsNone(self.player_character.npc_campaign)
+
+    def test_game_master_cannot_assign_someone_elses_character_as_npc(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(
+            reverse(
+                "campaigns:assign_npc",
+                kwargs={
+                    "pk": self.campaign.pk,
+                    "character_pk": self.player_character.pk,
+                },
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.player_character.refresh_from_db()
+        self.assertIsNone(self.player_character.npc_campaign)
+
+
+class WebsocketRoomTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from armory.models import CurrencyMap
+        from characters.models import Character, Pronoun
+        from rules.models import Extension, Lineage
+
+        owner = User.objects.create_user("room-owner")
+        currency = CurrencyMap.objects.create(name="Coins")
+        epoch = Extension.objects.create(name_de="Epoch", identifier="epoch", type="e")
+        world = Extension.objects.create(name_de="World", identifier="world", type="w")
+        cls.campaign, cls.other_campaign = (
+            Campaign.objects.create(
+                name=name,
+                created_by=owner,
+                world_extension=world,
+                epoch_extension=epoch,
+                currency_map=currency,
+            )
+            for name in ("Room campaign", "Other campaign")
+        )
+        cls.character = Character.objects.create(
+            name="Loner",
+            slug="loner",
+            pronoun=Pronoun.objects.create(
+                nominative_de="they",
+                dative_de="them",
+                possessive_de="their",
+                copula_verb_de="are",
+            ),
+            lineage=Lineage.objects.create(name_de="Human"),
+            currency_map=currency,
+            created_by=owner,
+        )
+
+    def consumer(self, room_name):
+        from campaigns.consumers import DiceConsumer
+
+        consumer = DiceConsumer()
+        consumer.scope = {"url_route": {"kwargs": {"room_name": room_name}}}
+        consumer.channel_layer = Mock()
+        consumer.channel_name = "test-channel"
+        consumer.accept = Mock()
+        consumer.close = Mock()
+        consumer.room_name = room_name
+        return consumer
+
+    def test_room_names_carry_a_valid_token(self):
+        from campaigns.ws_rooms import is_valid_room_name
+
+        for room in (self.campaign.ws_room_name, self.character.ws_room_name):
+            with self.subTest(room=room):
+                self.assertTrue(is_valid_room_name(room))
+
+    def test_guessable_or_tampered_room_names_are_invalid(self):
+        from campaigns.ws_rooms import is_valid_room_name
+
+        tampered = self.campaign.ws_room_name[:-1] + "x"
+        for room in (f"campaign-{self.campaign.id}", tampered, "campaign-x-y", "x"):
+            with self.subTest(room=room):
+                self.assertFalse(is_valid_room_name(room))
+
+    def test_party_pad_uuid_rooms_are_valid(self):
+        from campaigns.ws_rooms import is_valid_room_name
+
+        self.assertTrue(is_valid_room_name(str(uuid4())))
+
+    def test_connect_rejects_invalid_room(self):
+        consumer = self.consumer(f"campaign-{self.campaign.id}")
+
+        consumer.connect()
+
+        consumer.close.assert_called_once_with()
+        consumer.accept.assert_not_called()
+
+    @patch("campaigns.consumers.async_to_sync")
+    def test_connect_accepts_valid_room(self, async_to_sync):
+        consumer = self.consumer(self.campaign.ws_room_name)
+
+        consumer.connect()
+
+        consumer.accept.assert_called_once_with()
+        consumer.close.assert_not_called()
+
+    @patch("campaigns.consumers.roll_and_send")
+    def test_roll_for_campaign_of_this_room_is_sent(self, roll_and_send):
+        consumer = self.consumer(self.campaign.ws_room_name)
+
+        consumer.receive(
+            text_data=json.dumps(
+                {
+                    "type": "dice_roll",
+                    "roll": "2d6",
+                    "header": "Hit",
+                    "campaign": self.campaign.id,
+                }
+            )
+        )
+
+        roll_and_send.assert_called_once()
+
+    @patch("campaigns.consumers.roll_and_send")
+    def test_roll_for_another_room_is_ignored(self, roll_and_send):
+        consumer = self.consumer(self.campaign.ws_room_name)
+
+        for target in (
+            {"campaign": self.other_campaign.id},
+            {"character": self.character.id},
+            {"character": "not-a-number"},
+        ):
+            with self.subTest(target=target):
+                consumer.receive(
+                    text_data=json.dumps(
+                        {"type": "dice_roll", "roll": "2d6", "header": "Hit", **target}
+                    )
+                )
+
+        roll_and_send.assert_not_called()
+
+    def test_pad_events_are_forwarded_with_their_type(self):
+        consumer = self.consumer(str(uuid4()))
+        consumer.send = Mock()
+
+        consumer.pad_object_update(
+            {"type": "pad_object_update", "message": {"id": "abc"}}
+        )
+
+        consumer.send.assert_called_once_with(
+            text_data=json.dumps(
+                {"type": "pad_object_update", "payload": {"id": "abc"}}
+            )
         )

@@ -1,14 +1,14 @@
 from decimal import Decimal
 
 from django.db.models import (
-    Q,
-    DecimalField,
     Case,
-    When,
-    F,
-    Value,
+    DecimalField,
     ExpressionWrapper,
+    F,
+    Q,
     QuerySet,
+    Value,
+    When,
 )
 from django.db.models.functions import Length
 from django.template import Library
@@ -80,12 +80,14 @@ def translation_field_badge(obj, field_name):
 
 @register.filter
 def model_name(value: QuerySet):
-    return value.model.__mro__[0].__name__
+    return value.model.__name__
 
 
 @register.simple_tag
 def admin_url_for_qs_model(value: QuerySet, pk: int):
-    pattern = f"admin:{value.model._meta.app_label}_{value.model.__mro__[0].__name__.lower()}_change"
+    pattern = (
+        f"admin:{value.model._meta.app_label}_{value.model.__name__.lower()}_change"
+    )
     return reverse(pattern, args=[pk])
 
 

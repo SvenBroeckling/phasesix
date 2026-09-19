@@ -1,7 +1,7 @@
 from django.views.generic import ListView
 
-from characters.character_objects import TemplateObject, FoeObject
-from rules.models import TemplateCategory, FoeType
+from characters.character_objects import FoeObject, TemplateObject
+from rules.models import FoeType, TemplateCategory
 
 
 class TemplateListView(ListView):

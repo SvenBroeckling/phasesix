@@ -4,15 +4,15 @@ import reversion
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
-from django.http import JsonResponse, HttpResponseRedirect
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 from django.views import View
-from django.views.generic import DetailView, TemplateView, ListView, CreateView
+from django.views.generic import CreateView, DetailView, ListView, TemplateView
 
 from worlds.forms import WikiPageForm, WikiPageTextForm
-from worlds.models import World, WikiPage
+from worlds.models import WikiPage, World
 
 
 class WorldListView(ListView):
@@ -97,7 +97,9 @@ class XhrCreateWikiPageView(CreateView):
     def form_valid(self, form):
         world = get_object_or_404(World, id=self.kwargs["world_pk"])
         if not world.may_edit(self.request.user):
-            messages.error(_("You do not have permission to edit this world."))
+            messages.error(
+                self.request, _("You do not have permission to edit this world.")
+            )
             return HttpResponseRedirect(world.get_absolute_url())
 
         parent = None
@@ -122,12 +124,12 @@ class XhrSidebarView(DetailView):
             context["may_edit"] = self.object.may_edit(self.request.user)
         except AttributeError:
             context["may_edit"] = False
-        context[
-            "image_copyright_default"
-        ] = self.request.user.profile.last_wiki_image_copyright
-        context[
-            "image_copyright_url_default"
-        ] = self.request.user.profile.last_wiki_image_copyright_url
+        context["image_copyright_default"] = (
+            self.request.user.profile.last_wiki_image_copyright
+        )
+        context["image_copyright_url_default"] = (
+            self.request.user.profile.last_wiki_image_copyright_url
+        )
         return context
 
     def get_template_names(self):

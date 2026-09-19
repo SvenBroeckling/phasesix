@@ -1,5 +1,5 @@
-from django.template import Library
 from django.db.models import Q
+from django.template import Library
 
 from worlds.models import WikiPageGameAction
 

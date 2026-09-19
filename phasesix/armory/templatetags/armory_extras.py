@@ -1,11 +1,12 @@
-from django.template import Library, Template, Context
+from django.template import Context, Library, Template
 
 from armory.models import Item, RiotGear, Weapon
 from body_modifications.models import BodyModification
 from horror.models import Quirk
 from magic.models import BaseSpell
 from potions.models import Recipe
-from rules.models import Template as PhaseSixTemplate, Foe
+from rules.models import Foe
+from rules.models import Template as PhaseSixTemplate
 from worlds.models import Language
 
 register = Library()

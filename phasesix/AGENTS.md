@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-PhaseSix is a Django 5 project. Project configuration lives in `phasesix/`.
+PhaseSix is a Django 6 project. Project configuration lives in `phasesix/`.
 Domain features are root-level Django apps such as `characters/`, `campaigns/`,
 `worlds/`, `plots/`, and `rules/`. Keep models, views, URLs, migrations,
 templates, and tests inside the app that owns the behavior.
@@ -17,20 +17,22 @@ directory; collected static files and uploads are stored in `static_files/` and
 
 - `cp .env.example .env`: create local configuration; SQLite is used when
   `DATABASE_ENGINE` is unset.
-- `uv sync --dev`: install Python 3.13 dependencies and development tools.
+- `uv sync --dev`: install Python 3.14 dependencies and development tools.
 - `uv run manage.py migrate`: apply database migrations.
 - `uv run manage.py runserver`: start the local Django server.
 - `uv run manage.py test`: run the complete Django test suite.
 - `uv run manage.py makemigrations --check --dry-run`: verify model changes have
   matching migrations.
-- `git diff --relative --name-only --diff-filter=ACMR -- '*.py' | xargs -r -n1 env UV_CACHE_DIR=/tmp/uv-cache uv run --no-sync black --fast --target-version py313`:
-  format changed Python files. Keep `xargs -n1`; passing multiple files to Black
-  can hang after formatting when its process pool shuts down in restricted
-  automation environments. Ruff is not installed in this project.
+- `uv run ruff check --fix . && uv run ruff format .`: lint and format Python
+  files. The configuration lives in `pyproject.toml`; migrations are excluded.
+- `uv run ty check`: type check. Advisory only; it reports many false positives
+  on Django model attributes.
+- `uv run pre-commit run --all-files`: run every commit hook (ruff,
+  django-upgrade, shellcheck, YAML and whitespace checks).
 
 ## Coding Style & Naming Conventions
 
-Use four spaces for Python and Black's default formatting. Use two spaces in
+Use four spaces for Python and Ruff's (Black-compatible) formatting. Use two spaces in
 Django templates, matching the `djLint` configuration in `pyproject.toml`.
 Follow Django conventions: `snake_case` for functions and fields, `PascalCase`
 for classes, and descriptive URL names. Avoid coupling unrelated apps.

@@ -14,14 +14,13 @@ OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENAI_TRANSLATION_MODEL = os.environ.get("OPENAI_TRANSLATION_MODEL", "gpt-4o-mini")
 OPENAI_IMAGE_MODEL = os.environ.get("OPENAI_IMAGE_MODEL", "gpt-image-1")
 
-ADMINS = [("Sven", "sven@broeckling.de")]
+ADMINS = ["sven@broeckling.de"]
 
 DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 365  # 1 year
 
-DEBUG = True if os.environ["DEBUG"] == "True" else False
-DEBUG_TOOLBAR = True if os.environ.get("DEBUG_TOOLBAR", "False") == "True" else False
-DEBUG_DISCORD = False
+DEBUG = os.environ["DEBUG"] == "True"
+DEBUG_TOOLBAR = os.environ.get("DEBUG_TOOLBAR", "False") == "True"
 
 ALLOWED_HOSTS = os.environ["ALLOWED_HOSTS"].split(",")
 CSRF_TRUSTED_ORIGINS = [f"https://{a}" for a in ALLOWED_HOSTS]
@@ -76,7 +75,6 @@ INSTALLED_APPS = [
     "django_htmx",
     "sorl.thumbnail",
     "compressor",
-    "eventstream",
     "modals_sidebars",
     "characters",
     "essential_characters",  # Migration-only shell for the retired mechanic.
@@ -137,7 +135,6 @@ if DEBUG:
 
 ROOT_URLCONF = "phasesix.urls"
 
-EVENT_SOURCE_URL = os.environ.get("EVENT_SOURCE_URL", "/events/")
 
 TEMPLATES = [
     {
@@ -152,17 +149,10 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
-                "eventstream.context_processors.event_source_url",
                 "worlds.context_processors.brand_information",
             ],
         },
     },
-]
-
-STATICFILE_FINDERS = [
-    "django.contrib.staticfiles.finders.FileSystemFinder",
-    "django.contrib.staticfiles.finders.AppDirectoriesFinder",
-    "compressor.finders.CompressorFinder",
 ]
 
 BOOTYPRINT = {
@@ -188,6 +178,7 @@ BOOTYPRINT = {
 }
 
 WSGI_APPLICATION = "phasesix.wsgi.application"
+TEST_RUNNER = "phasesix.test_runner.PhaseSixTestRunner"
 
 if os.environ.get("DATABASE_ENGINE", None) is None:
     DATABASES = {
@@ -235,7 +226,11 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-gettext = lambda s: s  # dummy ugettext function, as django's docs say
+
+def gettext(s):
+    """Mark strings for makemessages; settings cannot use the real gettext."""
+    return s
+
 
 LANGUAGE_CODE = "de"
 LANGUAGES = (
@@ -283,7 +278,7 @@ UNFOLD = {
     "SITE_TITLE": "Phase Six",
     "SITE_HEADER": "Phase Six",
     "SITE_ICON": {
-        "light": "/static/img/phsaesix_logo_2.png",
+        "light": "/static/img/phasesix_logo_2.png",
         "dark": "/static/img/phasesix_logo_2.png",
     },
     "SIDEBAR": {

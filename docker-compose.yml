@@ -9,7 +9,7 @@ services:
   db:
     image: postgres
     volumes:
-      - postgres-data:/var/lib/postgres/data
+      - postgres-data:/var/lib/postgresql
     environment:
       - POSTGRES_DB=postgres
       - POSTGRES_USER=postgres
@@ -20,7 +20,7 @@ services:
       - media-files:/app/media_files
       - static-files:/app/static_files
     ports:
-      - "8000:8080"
+      - "8000:4444"
     env_file:
       - .env.docker
     depends_on:

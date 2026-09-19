@@ -1,22 +1,21 @@
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from transmeta import TransMeta
 
 from armory.choices import (
     COLOR_CLASS_CHOICES,
-    PROTECTION_FA_ICON_CLASS_CHOICES,
     CURRENCY_FA_ICON_CLASS_CHOICES,
+    PROTECTION_FA_ICON_CLASS_CHOICES,
 )
 from armory.mixins import SearchableCardListMixin
-from characters.utils import strip_newlines
 from homebrew.models import HomebrewModel, HomebrewQuerySet
 from phasesix.models import ModelWithImage, PhaseSixModel
+from phasesix.utils import strip_newlines
 from rules.models import (
     ExtensionSelectQuerySet,
-    Extension,
     ModifierBase,
+    extension_q,
     modifiers_for_qs,
 )
 
@@ -31,10 +30,7 @@ RARITY_CHOICES = (
 
 class ItemTypeQuerySet(models.QuerySet):
     def for_extensions(self, extension_rm):
-        return self.filter(
-            Q(item__extensions__id__in=extension_rm.all())
-            | Q(item__extensions__id__in=Extension.objects.filter(is_mandatory=True))
-        ).distinct()
+        return self.filter(extension_q(extension_rm, "item__")).distinct()
 
 
 class ItemType(SearchableCardListMixin, PhaseSixModel, metaclass=TransMeta):
@@ -179,10 +175,7 @@ class Item(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
 class WeaponTypeQuerySet(models.QuerySet):
     def for_extensions(self, extension_rm):
-        return self.filter(
-            Q(weapon__extensions__id__in=extension_rm.all())
-            | Q(weapon__extensions__id__in=Extension.objects.filter(is_mandatory=True))
-        ).distinct()
+        return self.filter(extension_q(extension_rm, "weapon__")).distinct()
 
 
 class WeaponType(SearchableCardListMixin, PhaseSixModel, metaclass=TransMeta):
@@ -349,14 +342,7 @@ class WeaponKeyword(models.Model):
 
 class WeaponModificationTypeQuerySet(models.QuerySet):
     def for_extensions(self, extension_rm):
-        return self.filter(
-            Q(weaponmodification__extensions__id__in=extension_rm.all())
-            | Q(
-                weaponmodification__extensions__id__in=Extension.objects.filter(
-                    is_mandatory=True
-                )
-            )
-        ).distinct()
+        return self.filter(extension_q(extension_rm, "weaponmodification__")).distinct()
 
 
 class WeaponModificationType(models.Model, metaclass=TransMeta):
@@ -488,12 +474,7 @@ class ProtectionType(models.Model, metaclass=TransMeta):
 
 class RiotGearTypeQuerySet(HomebrewQuerySet):
     def for_extensions(self, extension_qs):
-        return self.filter(
-            Q(riotgear__extensions__id__in=extension_qs.all())
-            | Q(
-                riotgear__extensions__id__in=Extension.objects.filter(is_mandatory=True)
-            )
-        ).distinct()
+        return self.filter(extension_q(extension_qs, "riotgear__")).distinct()
 
 
 class RiotGearType(SearchableCardListMixin, models.Model, metaclass=TransMeta):

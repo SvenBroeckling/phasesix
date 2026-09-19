@@ -1,15 +1,15 @@
 [project]
 name = "phasesix"
 version = "0.1.0"
-description = "Add your description here"
+description = "PhaseSix: a toolkit for tabletop RPG characters, campaigns and worlds"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 dependencies = [
     "bleach>=6.2.0",
     "channels>=4.2.0",
     "channels-redis>=4.2.1",
     "daphne>=4.1.2",
-    "django>=5.1.7",
+    "django>=6.1",
     "django-bootstrap5>=25.1",
     "django-bootyprint>=0.0.1",
     "django-cachalot>=2.7.0",
@@ -25,11 +25,9 @@ dependencies = [
     "markdown>=3.7",
     "pillow>=11.1.0",
     "psycopg[binary]>=3.2.6",
-    "pymemcache>=4.0.0",
     "python-dotenv>=1.0.1",
     "requests>=2.32.3",
     "sorl-thumbnail>=12.11.0",
-    "uvicorn>=0.34.0",
     "weasyprint>=65.0",
     "pdf2image>=1.17.0",
     "openai>=2.14.0",
@@ -38,13 +36,12 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "black>=25.12.0",
     "django-debug-toolbar>=5.1.0",
     "ipython>=9.1.0",
     "pre-commit>=4.2.0",
-    "psycopg>=3.3.3",
     "pudb>=2024.1.3",
-    "pyrefly>=1.0.0",
+    "ruff>=0.16.8",
+    "ty>=0.0.82",
 ]
 
 [tool.uv.sources]
@@ -53,3 +50,27 @@ django-transmeta = { git = "https://github.com/SvenBroeckling/django-transmeta.g
 [tool.djlint]
 indent = 2
 preserve_blank_lines = true
+
+[tool.ruff]
+# The project requires Python 3.14, but a py314 target makes the formatter
+# rewrite `except (A, B):` as the new unparenthesized `except A, B:` form.
+target-version = "py313"
+extend-exclude = ["*/migrations/*", "characters/static/vendor"]
+
+[tool.ruff.lint]
+select = ["F", "E4", "E7", "E9", "W", "I", "UP", "B", "DJ"]
+ignore = [
+    "DJ001",  # null=True on text fields; changing it needs data migrations
+    "DJ008",  # models without __str__; adding one changes admin labels
+    "DJ012",  # model body ordering; cosmetic
+]
+
+[tool.ruff.lint.per-file-ignores]
+"manage.py" = ["F401", "B904"]  # Django's generated ImportError check
+"phasesix/asgi.py" = ["E402"]  # django.setup() must run before the imports
+
+[tool.ty.environment]
+python-version = "3.14"
+
+[tool.ty.src]
+exclude = ["**/migrations", "characters/static/vendor"]

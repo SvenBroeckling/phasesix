@@ -4,7 +4,8 @@ from django.conf import settings
 from django.db import models
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils.translation import gettext_lazy as gt, activate
+from django.utils.translation import activate
+from django.utils.translation import gettext_lazy as gt
 from pdf2image import convert_from_path
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
@@ -104,7 +105,7 @@ class WorldBook(models.Model, metaclass=TransMeta):
         """
         Create preview images for the online variant of this rulebook.
         """
-        for language_code, language_description in settings.LANGUAGES:
+        for language_code, _description in settings.LANGUAGES:
             pdf = getattr(self, f"pdf_online_{language_code}")
             if pdf:
                 buf = io.BytesIO()
@@ -119,7 +120,7 @@ class WorldBook(models.Model, metaclass=TransMeta):
         languages = [(language, language)] if language else settings.LANGUAGES
         variants = [variant] if variant else BOOK_VARIANTS
 
-        for language_code, language_description in languages:
+        for language_code, _description in languages:
             activate(language_code)
             for variant in variants:
                 if settings.DEBUG:

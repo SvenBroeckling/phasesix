@@ -17,7 +17,7 @@ def bump_export_versions(plot_ids):
 
 
 def related_plot_ids(instance, relation_name):
-    return instance.__getattribute__(relation_name).values_list("plot_id", flat=True)
+    return getattr(instance, relation_name).values_list("plot_id", flat=True)
 
 
 @receiver(post_save, sender=PlotElement)

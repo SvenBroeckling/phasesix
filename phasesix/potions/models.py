@@ -1,8 +1,7 @@
-from django.db import models
-from transmeta import TransMeta
-
 from django.conf import settings
+from django.db import models
 from django.utils.translation import gettext_lazy as _
+from transmeta import TransMeta
 
 from armory.mixins import SearchableCardListMixin
 from homebrew.models import HomebrewModel, HomebrewQuerySet

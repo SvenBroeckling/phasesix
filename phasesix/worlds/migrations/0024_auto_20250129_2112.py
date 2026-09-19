@@ -9,6 +9,10 @@ def forward(apps, schema_editor):
     Extension = apps.get_model("rules", "Extension")
     Language = apps.get_model("worlds", "Language")
 
+    # Seed data only exists in populated databases; skip on a fresh one.
+    if not Extension.objects.filter(identifier="modern").exists():
+        return
+
     modern = Extension.objects.get(identifier="modern")
     cold_war = Extension.objects.get(identifier="cw")
     imp = Extension.objects.get(identifier="imp")

@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, StackedInline
 
-from plots.models import Plot, PlotElement, Location, Handout
+from plots.models import Handout, Location, Plot, PlotElement
 
 
 @admin.register(Location)

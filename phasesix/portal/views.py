@@ -7,18 +7,18 @@ from django.contrib.auth.views import PasswordResetView as BasePasswordResetView
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
 from django.db import models
-from django.db.models import Q, Count
-from django.db.models.functions import Trunc, Length
+from django.db.models import Count, Q
+from django.db.models.functions import Length, Trunc
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
-from django.urls import reverse_lazy
 from django.templatetags.static import static
+from django.urls import reverse_lazy
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
-from django.utils import timezone
 from django.views import View
-from django.views.generic import TemplateView, DetailView
+from django.views.generic import DetailView, TemplateView
 from django.views.generic.edit import FormView
 from django_registration.backends.activation.views import (
     ActivationView as BaseActivationView,
@@ -27,12 +27,12 @@ from django_registration.backends.activation.views import (
     RegistrationView as BaseRegistrationView,
 )
 
-from campaigns.models import Roll, Campaign
+from campaigns.models import Campaign, Roll
 from characters.models import Character
-from portal.forms import ProfileSettingsForm
 from portal.email import activation_url, email_brand_context, send_templated_email
+from portal.forms import ProfileSettingsForm
 from portal.models import Profile
-from worlds.models import WikiPage, WorldLeadImage, World
+from worlds.models import WikiPage, World, WorldLeadImage
 
 
 class RegistrationView(BaseRegistrationView):

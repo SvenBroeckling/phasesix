@@ -12,8 +12,6 @@ class Command(BaseCommand):
                 print(
                     "{} {}".format(
                         t,
-                        "http://phasesix.org/admin/rules/template/{}/change".format(
-                            t.id
-                        ),
+                        f"http://phasesix.org/admin/rules/template/{t.id}/change",
                     )
                 )

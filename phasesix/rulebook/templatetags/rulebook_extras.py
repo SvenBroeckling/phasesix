@@ -1,5 +1,5 @@
 from django.contrib.staticfiles import finders
-from django.template import Library, Template, Context
+from django.template import Context, Library, Template
 from django.template.loader import render_to_string
 
 from rulebook.appendixes import get_appendix_class

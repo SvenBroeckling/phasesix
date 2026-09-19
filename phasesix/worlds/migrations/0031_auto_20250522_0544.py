@@ -12,6 +12,10 @@ def forward(apps, schema_editor):
     Entity = apps.get_model("pantheon", "Entity")
     World = apps.get_model("worlds", "World")
 
+    # Seed data only exists in populated databases; skip on a fresh one.
+    if not WikiPage.objects.filter(slug="gottgleiche-wesen").exists():
+        return
+
     parent = WikiPage.objects.get(slug="gottgleiche-wesen")
     world = World.objects.get(slug="nexus-origins")
 

@@ -1,8 +1,8 @@
-{% load i18n %}{% trans 'Hello' %} {{ user }},
+{% load i18n %}{% autoescape off %}{% trans 'Hello' %} {{ user }},
 {% blocktrans with brand=email_brand_name %}
 welcome to {{ brand }}! To activate your account and create characters use the following link:
 {% endblocktrans %}
 {{ activation_url }}
 {% blocktrans with t_days=expiration_days %}
 The link will expire in {{ t_days }} days.
-{% endblocktrans %}
+{% endblocktrans %}{% endautoescape %}

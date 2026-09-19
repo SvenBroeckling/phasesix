@@ -2,18 +2,18 @@ import hashlib
 import os
 import uuid
 
+from django.apps import apps
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import models, transaction
-from django.apps import apps
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
 
-from characters.utils import static_thumbnail
+from campaigns.ws_rooms import room_name
 from phasesix.models import ModelWithImage, image_upload_path
-from rules.models import Extension
+from phasesix.utils import static_thumbnail
 from worlds.unique_slugify import unique_slugify
 
 
@@ -179,6 +179,12 @@ class Campaign(ModelWithImage):
             return True
         return False
 
+    def characters(self):
+        """Player characters and NPCs that belong to this campaign."""
+        return self.character_set.model.objects.filter(
+            models.Q(campaign=self) | models.Q(npc_campaign=self)
+        )
+
     def is_player(self, user):
         if not user or not user.is_authenticated:
             return False
@@ -191,9 +197,7 @@ class Campaign(ModelWithImage):
     @property
     def campaign_hash(self):
         return hashlib.sha256(
-            "{}{}{}{}".format(
-                self.id, self.created_at, self.name, self.created_by.id
-            ).encode("utf-8")
+            f"{self.id}{self.created_at}{self.name}{self.created_by.id}".encode()
         ).hexdigest()
 
     @property
@@ -209,7 +213,7 @@ class Campaign(ModelWithImage):
             ).url
 
         return static_thumbnail(
-            f"img/silhouette.png",
+            "img/silhouette.png",
             geometry_string=geometry,
             crop=crop,
         )
@@ -308,7 +312,7 @@ class Campaign(ModelWithImage):
     @property
     def ws_room_name(self) -> str:
         """Websocket room name"""
-        return f"campaign-{self.id}"
+        return room_name("campaign", self.id)
 
 
 class CampaignFoe(models.Model):
