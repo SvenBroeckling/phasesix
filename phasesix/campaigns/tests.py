@@ -15,6 +15,7 @@ from django.test import (
     TestCase,
     TransactionTestCase,
     override_settings,
+    tag,
 )
 from django.urls import Resolver404, resolve, reverse
 
@@ -462,6 +463,7 @@ class CampaignCharacterIntegrationTests(TestCase):
         self.assertTrue(self.element.npc.filter(pk=self.npc.pk).exists())
 
 
+@tag("slow")
 class EssentialRemovalMigrationTests(TransactionTestCase):
     """Exercise the deployed schema and data, not just the current models."""
 

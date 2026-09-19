@@ -20,7 +20,12 @@ directory; collected static files and uploads are stored in `static_files/` and
 - `uv sync --dev`: install Python 3.14 dependencies and development tools.
 - `uv run manage.py migrate`: apply database migrations.
 - `uv run manage.py runserver`: start the local Django server.
-- `uv run manage.py test`: run the complete Django test suite.
+- `uv run manage.py test --keepdb --parallel auto --exclude-tag slow`: fast
+  test run for day-to-day work (about 9s instead of 70s). `--keepdb` reuses the
+  test database and only applies new migrations, so drop it after editing an
+  existing migration. `--exclude-tag slow` skips the migration round-trip test.
+- `uv run manage.py test --keepdb --parallel auto`: run the complete Django
+  test suite, including `slow` tests.
 - `uv run manage.py makemigrations --check --dry-run`: verify model changes have
   matching migrations.
 - `uv run ruff check --fix . && uv run ruff format .`: lint and format Python
@@ -141,7 +146,9 @@ Tests use Django's test runner and are currently organized as `<app>/tests.py`.
 Name test methods `test_<expected_behavior>` and use Django `TestCase` or the
 closest existing local pattern. Add focused regression tests for changed views,
 models, permissions, and campaign/world scoping. Run the affected app tests,
-then the full suite before opening a pull request.
+then the full suite before opening a pull request. Mark tests that take several
+seconds, such as migration round trips, with `@tag("slow")` so the fast run
+can skip them.
 
 ## Commit & Pull Request Guidelines
 
