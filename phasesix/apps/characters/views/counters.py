@@ -1,0 +1,271 @@
+"""Character sheet counters: health, dice, stress, protection, money, rest and foes."""
+
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponseRedirect, JsonResponse
+from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
+from django.views import View
+from django.views.generic import TemplateView, UpdateView
+
+from apps.armory.models import CurrencyMapUnit, ProtectionType
+from apps.campaigns.consumers import roll_and_send
+from apps.characters.forms import CharacterFoeForm
+from apps.characters.models import (
+    Character,
+    CharacterAttribute,
+    CharacterFoe,
+    CharacterRiotGearProtectionUsed,
+    CharacterStatusEffect,
+)
+from apps.characters.utils import crit_successes
+from apps.characters.views.base import OK, CharacterEditView
+from apps.rules.models import StatusEffect
+
+
+class XhrCharacterRestView(CharacterEditView, TemplateView):
+    template_name = "characters/modals/rest.html"
+
+    def get_context_data(self, **kwargs):
+        character = Character.objects.get(id=kwargs["pk"])
+        context = super().get_context_data(**kwargs)
+        context["object"] = character
+        return context
+
+    def edit(self, request, character, **kwargs):
+        minimum_roll = character.minimum_roll + character.get_aspect_modifier(
+            "base_rest_minimum_roll"
+        )
+
+        character.bonus_dice_used = 0
+        character.destiny_dice_used = 0
+        character.rerolls_used = 0
+
+        rest_wound_roll = roll_and_send(
+            character.id,
+            f"{character.rest_wound_dice}d6",
+            gettext("Rest wound roll"),
+            gettext("Wound roll"),
+            minimum_roll=minimum_roll,
+        )
+
+        for d in filter(lambda x: x >= minimum_roll, rest_wound_roll):
+            for _extra in range(crit_successes(d) + 1):
+                if character.health < character.max_health:
+                    character.health += 1
+
+        character.boost = 0
+
+        if "magic" in character.extension_enabled:
+            rest_arcana_roll = roll_and_send(
+                character.id,
+                f"{character.rest_arcana_dice}d6",
+                gettext("Rest arcana roll"),
+                gettext("Arcana roll"),
+                minimum_roll=minimum_roll,
+            )
+
+            for d in filter(lambda x: x >= minimum_roll, rest_arcana_roll):
+                for _extra in range(crit_successes(d) + 1):
+                    if character.arcana < character.max_arcana:
+                        character.arcana += 1
+
+        if "horror" in character.extension_enabled:
+            if character.is_consumed_by_dread:
+                rest_stress_roll = roll_and_send(
+                    character.id,
+                    f"{character.rest_stress_dice}d6",
+                    gettext("Rest resolve dread"),
+                    gettext("Resolve dread roll"),
+                    minimum_roll=minimum_roll,
+                )
+
+                if not len(list(filter(lambda x: x >= minimum_roll, rest_stress_roll))):
+                    character.base_stress += 1
+                    character.quirks_gained += 1
+
+            character.stress = character.calculated_base_stress
+
+        character.save()
+        return HttpResponseRedirect(character.get_absolute_url())
+
+
+class XhrCharacterStatusEffectsChangeView(CharacterEditView):
+    forbidden_response = {"status": "forbidden", "value": 0}
+
+    def edit(self, request, character, **kwargs):
+        status_effect = get_object_or_404(StatusEffect, id=kwargs["status_effect_pk"])
+        obj, created = CharacterStatusEffect.objects.get_or_create(
+            character=character, status_effect=status_effect
+        )
+
+        if kwargs["mode"] == "decrease":
+            if obj.base_value > 0:
+                obj.base_value -= 1
+                obj.save()
+            if obj.base_value <= 0:
+                obj.delete()
+        if kwargs["mode"] == "increase":
+            obj.base_value += 1
+            obj.save()
+
+        return JsonResponse(OK)
+
+
+class CharacterModifyAttributeView(View):
+    def post(self, request, *args, **kwargs):
+        character_attribute = CharacterAttribute.objects.get(
+            id=kwargs["character_attribute_pk"]
+        )
+        if character_attribute.character.may_edit(request.user):
+            if self.kwargs["mode"] == "bonus":
+                character_attribute.modifier += 1
+            elif self.kwargs["mode"] == "malus":
+                character_attribute.modifier -= 1
+            elif self.kwargs["mode"] == "set_zero":
+                character_attribute.modifier = 0
+            character_attribute.save()
+        return JsonResponse({"status": "ok"})
+
+
+class CharacterModifyStressView(CharacterEditView):
+    forbidden_response = OK
+
+    def edit(self, request, character, **kwargs):
+        character.modify_stress(kwargs["kind"], kwargs["mode"])
+        return JsonResponse(OK)
+
+
+class CharacterModifyDiceView(CharacterEditView):
+    forbidden_response = OK
+
+    def edit(self, request, character, **kwargs):
+        character.modify_dice(kwargs["mode"])
+        return JsonResponse(OK)
+
+
+class CharacterSpendProtectionView(CharacterEditView):
+    forbidden_response = OK
+
+    def edit(self, request, character, **kwargs):
+        protection_type = ProtectionType.objects.get(id=kwargs["protection_type_pk"])
+        qs = CharacterRiotGearProtectionUsed.objects.filter(
+            character_riot_gear__riot_gear=kwargs["riot_gear_pk"],
+            character_riot_gear__character=character,
+            protection_type=protection_type,
+        )
+        if qs.exists():
+            obj = qs.first()
+            obj.value += 1
+            obj.save()
+        else:
+            character_riot_gear = character.characterriotgear_set.filter(
+                riot_gear=kwargs["riot_gear_pk"]
+            ).first()
+            CharacterRiotGearProtectionUsed.objects.create(
+                character_riot_gear=character_riot_gear,
+                protection_type=protection_type,
+                value=1,
+            )
+        return JsonResponse(OK)
+
+
+class CharacterUnspendProtectionView(CharacterEditView):
+    forbidden_response = OK
+
+    def edit(self, request, character, **kwargs):
+        protection_type = ProtectionType.objects.get(id=kwargs["protection_type_pk"])
+        obj = CharacterRiotGearProtectionUsed.objects.filter(
+            character_riot_gear__riot_gear=kwargs["riot_gear_pk"],
+            character_riot_gear__character=character,
+            protection_type=protection_type,
+        ).first()
+        if obj is not None:
+            if obj.value > 1:
+                obj.value -= 1
+                obj.save()
+            else:
+                obj.delete()
+        return JsonResponse(OK)
+
+
+class CharacterRestoreAllProtectionView(CharacterEditView):
+    forbidden_response = OK
+
+    def edit(self, request, character, **kwargs):
+        CharacterRiotGearProtectionUsed.objects.filter(
+            character_riot_gear__character=character
+        ).delete()
+        return JsonResponse(OK)
+
+
+class CharacterModifyHealthView(CharacterEditView):
+    forbidden_response = OK
+
+    def edit(self, request, character, **kwargs):
+        character.modify_health(kwargs["mode"])
+        return JsonResponse(OK)
+
+
+class XhrCharacterModifyReputationView(CharacterEditView):
+    def edit(self, request, character, **kwargs):
+        if request.POST.get("operation", "noop") == "add":
+            try:
+                character.reputation += int(request.POST.get("reputation", 0))
+                character.save()
+            except ValueError:
+                pass
+        return HttpResponseRedirect(character.get_absolute_url())
+
+
+class XhrModifyCurrencyView(CharacterEditView):
+    def edit(self, request, character, **kwargs):
+        for k, v in request.POST.items():
+            unit_id = k.split("-")[-1]
+            qs = character.charactercurrency_set.filter(currency_map_unit__id=unit_id)
+            if qs.exists():
+                qs.update(quantity=int(v))
+            else:
+                character.charactercurrency_set.create(
+                    currency_map_unit=CurrencyMapUnit.objects.get(id=unit_id),
+                    quantity=v,
+                )
+        return HttpResponseRedirect(character.get_absolute_url())
+
+
+class CharacterModifyGraceView(CharacterEditView):
+    forbidden_response = OK
+
+    def edit(self, request, character, **kwargs):
+        character.modify_grace(kwargs["mode"])
+        return JsonResponse(OK)
+
+
+class CharacterModifyAttitudeView(CharacterEditView):
+    forbidden_response = OK
+
+    def edit(self, request, character, **kwargs):
+        character.modify_attitude(kwargs["mode"])
+        return JsonResponse(OK)
+
+
+class XhrEditFoeView(UpdateView):
+    form_class = CharacterFoeForm
+    template_name = "characters/modals/edit_foe.html"
+    model = CharacterFoe
+
+    def get_object(self, queryset=None):
+        foe = super().get_object(queryset)
+        if not foe.may_edit(self.request.user):
+            raise PermissionDenied()
+        return foe
+
+    def get_success_url(self):
+        return self.object.character.get_absolute_url()
+
+
+class CharacterFoeModifyHealthView(View):
+    def post(self, request, *args, **kwargs):
+        foe = get_object_or_404(CharacterFoe, id=kwargs["pk"])
+        if foe.may_edit(request.user):
+            foe.modify_health(kwargs["mode"])
+        return JsonResponse(OK)

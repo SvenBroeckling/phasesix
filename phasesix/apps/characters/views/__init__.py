@@ -1,0 +1,71 @@
+"""Character views, split by area and re-exported for ``characters.urls``."""
+
+from apps.characters.views.base import FORBIDDEN, OK, CharacterEditView  # noqa: F401
+from apps.characters.views.counters import (  # noqa: F401
+    CharacterFoeModifyHealthView,
+    CharacterModifyAttitudeView,
+    CharacterModifyAttributeView,
+    CharacterModifyDiceView,
+    CharacterModifyGraceView,
+    CharacterModifyHealthView,
+    CharacterModifyStressView,
+    CharacterRestoreAllProtectionView,
+    CharacterSpendProtectionView,
+    CharacterUnspendProtectionView,
+    XhrCharacterModifyReputationView,
+    XhrCharacterRestView,
+    XhrCharacterStatusEffectsChangeView,
+    XhrEditFoeView,
+    XhrModifyCurrencyView,
+)
+from apps.characters.views.creation import (  # noqa: F401
+    CreateCharacterConstructedView,
+    CreateCharacterDataView,
+    CreateCharacterEpochView,
+    CreateCharacterExtensionsView,
+    CreateCharacterInfoView,
+    CreateCharacterView,
+    CreateRandomNPCView,
+    XhrConstructedAddTemplateView,
+    XhrConstructedRemoveTemplateView,
+    XhrCreateCharacterPreviewView,
+)
+from apps.characters.views.gear import (  # noqa: F401
+    CharacterAttackView,
+    CharacterReloadView,
+    ConditionView,
+    XhrAddWeaponModificationView,
+    XhrCharacterObjectsView,
+    XhrModifyBodyModificationView,
+    XhrModifyItemView,
+    XhrPutIntoView,
+    XhrRemoveWeaponModificationView,
+    XhrRiotGearConditionView,
+    XhrToggleRiotGearEquippedView,
+    XhrUpdateItemSortOrderView,
+    XhrWeaponConditionView,
+)
+from apps.characters.views.magic import (  # noqa: F401
+    CharacterCastSpellView,
+    CharacterModifyArcanaView,
+    CharacterRecipeActionView,
+    XhrAddSpellTemplateView,
+)
+from apps.characters.views.sheet import (  # noqa: F401
+    AddCharacterToStartPageView,
+    ChangeImageView,
+    CharacterDetailView,
+    CharacterFillRandomView,
+    CharacterPDFView,
+    CloneCharacterView,
+    XhrContactView,
+    XhrCreateNoteView,
+    XhrDeleteCharacterView,
+    XhrDeleteNoteView,
+    XhrDetailFragmentView,
+    XhrDiceLogView,
+    XhrEditCharacterDescriptionView,
+    XhrSidebarView,
+    XhrToggleFavoriteView,
+    XhrUpdateNoteView,
+)

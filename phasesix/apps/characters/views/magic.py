@@ -1,0 +1,100 @@
+"""Arcana, spells and recipes."""
+
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.http import Http404, HttpResponseRedirect, JsonResponse
+from django.shortcuts import get_object_or_404
+from django.views import View
+from django.views.generic import TemplateView
+
+from apps.campaigns.consumers import roll_and_send
+from apps.characters.models import CharacterRecipe, CharacterSpell
+from apps.characters.views.base import OK, CharacterEditView
+from apps.magic.models import SpellTemplate, SpellTemplateCategory
+from apps.potions.models import RecipeIngredient
+
+
+class CharacterModifyArcanaView(CharacterEditView):
+    forbidden_response = OK
+
+    def edit(self, request, character, **kwargs):
+        character.modify_arcana(kwargs["mode"])
+        return JsonResponse(OK)
+
+
+class CharacterCastSpellView(View):
+    def post(self, request, *args, **kwargs):
+        character_spell = CharacterSpell.objects.get(id=kwargs["pk"])
+        character = character_spell.character
+        if not character.may_edit(request.user):
+            raise PermissionDenied()
+        if character_spell.arcana_cost <= character.arcana:
+            character.arcana -= character_spell.arcana_cost
+            roll_and_send(
+                character.id,
+                f"{character_spell.dice_value}d6",
+                header=character_spell.spell.name,
+                description=f"{character_spell.spell.rules}",
+                minimum_roll=character.minimum_roll,
+            )
+            character.save()
+        return HttpResponseRedirect(character.get_absolute_url())
+
+
+class XhrAddSpellTemplateView(CharacterEditView, TemplateView):
+    template_name = "characters/modals/add_spell_template.html"
+
+    def get_context_data(self, **kwargs):
+        character_spell = CharacterSpell.objects.get(id=kwargs["pk"])
+        character = character_spell.character
+
+        context = super().get_context_data(**kwargs)
+        context["character"] = character
+        context["character_spell"] = character_spell
+        context["spell_template_categories"] = SpellTemplateCategory.objects.all()
+        return context
+
+    def edit(self, request, character, **kwargs):
+        spell_template = SpellTemplate.objects.get(id=request.POST["spell_template_pk"])
+        character_spell = get_object_or_404(
+            character.characterspell_set, id=request.POST["character_spell_pk"]
+        )
+        character_spell.characterspelltemplate_set.create(spell_template=spell_template)
+        return HttpResponseRedirect(character.get_absolute_url())
+
+
+class CharacterRecipeActionView(View):
+    def post(self, request, *args, **kwargs):
+        character_recipe = get_object_or_404(CharacterRecipe, id=kwargs["pk"])
+        if not character_recipe.may_edit(request.user):
+            raise PermissionDenied()
+
+        mode = kwargs["mode"]
+        if mode == "brew":
+            with transaction.atomic():
+                character_recipe = CharacterRecipe.objects.select_for_update().get(
+                    id=character_recipe.id
+                )
+                if not character_recipe.brew():
+                    return JsonResponse({"status": "not_possible"}, status=400)
+        elif mode == "use":
+            if not character_recipe.use_prepared():
+                return JsonResponse({"status": "not_possible"}, status=400)
+        else:
+            ingredient = get_object_or_404(
+                RecipeIngredient,
+                id=kwargs["ingredient_pk"],
+                recipe=character_recipe.recipe,
+            )
+            if mode == "add_ingredient":
+                character_recipe.add_ingredient(ingredient)
+            elif mode == "remove_ingredient":
+                character_recipe.remove_ingredient(ingredient)
+            elif mode == "fill_ingredient":
+                character_recipe.fill_ingredient(ingredient)
+            elif mode == "empty_ingredient":
+                character_recipe.empty_ingredient(ingredient)
+            else:
+                raise Http404("Invalid recipe action")
+
+        return JsonResponse({"status": "ok"})

@@ -75,31 +75,31 @@ INSTALLED_APPS = [
     "django_htmx",
     "sorl.thumbnail",
     "compressor",
-    "modals_sidebars",
-    "characters",
-    "essential_characters",  # Migration-only shell for the retired mechanic.
-    "rulebook",
-    "forum",
-    "portal",
-    "curators_desk",
-    "armory",
-    "worlds",
-    "homebrew",
-    "rules",
-    "magic",
-    "horror",
-    "pantheon",
-    "body_modifications",
-    "vehicles",
-    "campaigns",
-    "plots",
-    "potions",
-    "api",
+    "apps.modals_sidebars",
+    "apps.characters",
+    "apps.essential_characters",  # Migration-only shell for the retired mechanic.
+    "apps.rulebook",
+    "apps.forum",
+    "apps.portal",
+    "apps.curators_desk",
+    "apps.armory",
+    "apps.worlds",
+    "apps.homebrew",
+    "apps.rules",
+    "apps.magic",
+    "apps.horror",
+    "apps.pantheon",
+    "apps.body_modifications",
+    "apps.vehicles",
+    "apps.campaigns",
+    "apps.plots",
+    "apps.potions",
+    "apps.api",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    "worlds.middleware.WorldFromDomainNameMiddleware",
+    "apps.worlds.middleware.WorldFromDomainNameMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -148,7 +148,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
-                "worlds.context_processors.brand_information",
+                "apps.worlds.context_processors.brand_information",
             ],
         },
     },
@@ -269,7 +269,7 @@ MEDIA_ROOT = os.path.join(
     BASE_DIR, os.environ.get("MEDIA_ROOT_RELATIVE", "media_files")
 )
 
-RULEBOOK_ROOT = os.path.join(BASE_DIR, "rulebook", "static", "rulebook")
+RULEBOOK_ROOT = os.path.join(BASE_DIR, "apps", "rulebook", "static", "rulebook")
 
 LOGIN_REDIRECT_URL = "/"
 

@@ -1,0 +1,272 @@
+from django.template import Library
+from django.utils.safestring import mark_safe
+
+from apps.armory.models import WeaponModificationType
+from apps.rules.models import filter_for_extensions
+
+register = Library()
+
+
+@register.inclusion_tag("characters/_arcana_display.html")
+def arcana_display(character):
+    return {"character": character}
+
+
+@register.inclusion_tag("characters/_dice_display.html")
+def dice_display(character):
+    return {"character": character}
+
+
+@register.inclusion_tag("characters/_wound_display.html")
+def wound_display(character):
+    return {"character": character}
+
+
+def _use_protection_icons(context):
+    request = context.get("request")
+    user = getattr(request, "user", None) if request else None
+    if user and getattr(user, "is_authenticated", False):
+        try:
+            return user.profile.settings_protection_display == "G"
+        except Exception:
+            return False
+    return False
+
+
+def _render_protection_symbol(show_icon, icon_class, color_class, letter, title, size):
+    base_classes = f"{size} {color_class}".strip()
+    if show_icon:
+        return mark_safe(f'<i class="{base_classes} {icon_class}" title="{title}"></i>')
+    return mark_safe(
+        f'<span class="{base_classes} fw-bold align-middle" title="{title}">{letter}</span>'
+    )
+
+
+@register.simple_tag(takes_context=True)
+def protection_type_symbol(
+    context, protection_type, size_class="fs-2", color_class=None
+):
+    show_icon = _use_protection_icons(context)
+    letter = (protection_type.letter or protection_type.name[:1]).upper()
+    return _render_protection_symbol(
+        show_icon,
+        protection_type.icon_class,
+        color_class or protection_type.color_class,
+        letter,
+        protection_type.name,
+        size_class,
+    )
+
+
+@register.simple_tag(takes_context=True)
+def protection_symbol(
+    context, icon_class, color_class, letter="P", title="", size_class="fs-2"
+):
+    """
+    Generic symbol renderer for protection that does not come from ProtectionType (e.g., base protection).
+    """
+    show_icon = _use_protection_icons(context)
+    return _render_protection_symbol(
+        show_icon, icon_class, color_class, letter.upper(), title, size_class
+    )
+
+
+@register.inclusion_tag("characters/_protection_display.html", takes_context=True)
+def protection_display(context, character):
+    context.update({"character": character})
+    return context
+
+
+@register.simple_tag
+def color_value_span(value, max_value, invert=False, algebraic_sign=False):
+    try:
+        value = int(value)
+        max_value = int(max_value)
+    except (TypeError, ValueError):
+        return mark_safe(value)
+    color_classes = [80, 60, 40, 20, 0, -20, -40, -60]
+    display_value = value
+
+    if invert:
+        value = max_value - value
+
+    try:
+        p = (value * 100) / max_value
+    except ZeroDivisionError:  # max_value == 0
+        p = 0
+
+    p = 100 if p > 100 else p
+
+    for color_class in color_classes:
+        if p >= color_class:
+            break
+    else:
+        color_class = 0
+    color_class = f"p{color_class}" if p >= 0 else f"n{abs(color_class)}"
+
+    if algebraic_sign and value > 0:
+        display_value = f"+{display_value}"
+
+    return mark_safe(f'<span class="color-{color_class}">{display_value}</span>')
+
+
+@register.filter
+def value_for_attack_mode(character_weapon, attack_mode):
+    return character_weapon.value_for_attack_mode(attack_mode)
+
+
+@register.simple_tag
+def display_modifications(character_weapon, identifier):
+    if isinstance(character_weapon, FillProxyModel):
+        return ""
+    res = ""
+    try:
+        keyword = character_weapon.modified_keywords[identifier]
+        res += "<span title='{}' class='text-success'>{}</span>".format(
+            keyword["name"],
+            keyword["value"],
+        )
+    except KeyError:
+        return mark_safe(res)
+    return mark_safe(res)
+
+
+@register.simple_tag
+def has_extensions(template, extensions):
+    for e in template.extensions.all():
+        if e in extensions or e.is_mandatory:
+            return True
+    return False
+
+
+@register.filter
+def for_extensions(queryset, extension_queryset):
+    return filter_for_extensions(queryset, extension_queryset)
+
+
+@register.simple_tag
+def weaponmodification_type_valid_for_weapon(wmt, weapon):
+    for wm in wmt.weaponmodification_set.all():
+        if weapon.type in wm.available_for_weapon_types.all():
+            return True
+    return False
+
+
+@register.simple_tag
+def has_valid_weaponmodifications(weapon, character):
+    for wmt in WeaponModificationType.objects.for_extensions(character.extensions):
+        for wm in wmt.weaponmodification_set.all():
+            if weapon.type in wm.available_for_weapon_types.all():
+                return True
+    return False
+
+
+@register.simple_tag
+def template_category_string(character, template_category, end="<br>"):
+    tc = character.charactertemplate_set.filter(
+        template__category__id=template_category
+    ).order_by("template__cost")[:3]
+    if tc.exists():
+        return mark_safe(
+            "<small><span>{}</span></small>{}".format(
+                ", ".join([str(t.template) for t in tc]), end
+            )
+        )
+    return ""
+
+
+@register.filter
+def to_range(value):
+    if value:
+        return range(int(value))
+    return []
+
+
+@register.filter
+def status_effect_value(status_effect, character):
+    from apps.characters.models import CharacterStatusEffect
+
+    try:
+        obj = CharacterStatusEffect.objects.get(
+            character=character, status_effect=status_effect
+        )
+        return obj.value
+    except CharacterStatusEffect.DoesNotExist:
+        return 0
+
+
+@register.simple_tag
+def character_knowledge_skill_value(character, knowledge):
+    from apps.characters.models import CharacterSkill
+
+    try:
+        return character.characterskill_set.get(skill=knowledge.skill).value
+    except (CharacterSkill.DoesNotExist, AttributeError):
+        return 0
+
+
+@register.simple_tag
+def character_knowledge_value(character, knowledge):
+    cnd = character.knowledge_dict().get(knowledge, None)
+    if cnd is None:
+        return None
+    return character.characterskill_set.get(skill=knowledge.skill).value + cnd
+
+
+@register.simple_tag
+def character_attribute_value(character, attribute):
+    return character.characterattribute_set.get(attribute=attribute).value
+
+
+@register.simple_tag
+def character_skill_value(character, skill):
+    return character.characterskill_set.get(skill=skill).value
+
+
+@register.filter
+def currency_quantity(object, currency_map_unit):
+    return object.currency_quantity(currency_map_unit)
+
+
+@register.simple_tag
+def character_notes(character, user):
+    if character.may_edit(user):
+        return character.characternote_set.all()
+    return character.characternote_set.filter(is_private=False)
+
+
+@register.filter
+def has_knowledge(character, knowledge):
+    return character.knowledge_dict().get(knowledge, None) is not None
+
+
+@register.filter
+def for_world(qs, world):
+    return qs.for_world(world)
+
+
+# Character Sheet PDF
+
+
+class FillProxyModel:
+    def __getitem__(self, item):
+        return "⠀"  # Unicode U+2800 invisible space
+
+    def __getattr__(self, item):
+        return "⠀"  # Unicode U+2800 invisible space
+
+
+@register.filter
+def cap_and_fill_queryset_to(qs, max_length):
+    result = list(qs)[:max_length]
+    while len(result) < max_length:
+        result.append(FillProxyModel())
+    return result
+
+
+@register.filter
+def fill_queryset_to(qs, max_length):
+    result = list(qs)
+    while len(result) < max_length:
+        result.append(FillProxyModel())
+    return result

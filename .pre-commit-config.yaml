@@ -19,4 +19,4 @@ repos:
     hooks:
     -   id: django-upgrade
         args: [--target-version, "6.1"]
-exclude: ^phasesix/characters/static/vendor
+exclude: ^phasesix/apps/characters/static/vendor

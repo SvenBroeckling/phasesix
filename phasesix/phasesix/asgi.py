@@ -9,13 +9,13 @@ from channels.auth import AuthMiddlewareStack
 from channels.routing import ProtocolTypeRouter, URLRouter
 from django.core.asgi import get_asgi_application
 
-import campaigns.routing
+import apps.campaigns.routing
 
 application = ProtocolTypeRouter(
     {
         "http": get_asgi_application(),
         "websocket": AuthMiddlewareStack(
-            URLRouter(campaigns.routing.websocket_urlpatterns)
+            URLRouter(apps.campaigns.routing.websocket_urlpatterns)
         ),
     }
 )

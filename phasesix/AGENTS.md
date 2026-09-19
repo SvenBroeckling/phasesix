@@ -3,12 +3,17 @@
 ## Project Structure & Module Organization
 
 PhaseSix is a Django 6 project. Project configuration lives in `phasesix/`.
-Domain features are root-level Django apps such as `characters/`, `campaigns/`,
-`worlds/`, `plots/`, and `rules/`. Keep models, views, URLs, migrations,
-templates, and tests inside the app that owns the behavior.
+Domain features are Django apps inside the `apps/` package, such as
+`apps/characters/`, `apps/campaigns/`, `apps/worlds/`, `apps/plots/`, and
+`apps/rules/`. Keep models, views, URLs, migrations, templates, and tests
+inside the app that owns the behavior. Import them by their full dotted path
+(`from apps.rules.models import Extension`); their Django app labels stay
+unprefixed (`rules`, `characters`, ...), so model references, migration
+dependencies, `apps.get_model()` calls, template names, `{% load %}` tags and
+admin URL names are unaffected by the package nesting.
 
 Shared templates live in `templates/`; app-specific templates belong under
-`<app>/templates/<app>/`. Source assets belong in each app's `static/`
+`apps/<app>/templates/<app>/`. Source assets belong in each app's `static/`
 directory; collected static files and uploads are stored in `static_files/` and
 `media_files/`. German translations live in
 `locale/de/LC_MESSAGES/`.
@@ -55,7 +60,7 @@ sidebars. Reuse the shared components instead of creating unrelated Bootstrap
 card or navigation variants.
 
 - Use the `catalog-card` classes from
-  `characters/static/theme/_catalog_cards.scss` for reusable content cards such
+  `apps/characters/static/theme/_catalog_cards.scss` for reusable content cards such
   as weapons, armor, spells, and character templates. Cards should have a
   framed visual header, an overlaid type and title, a readable body, and a
   compact metadata band.
@@ -90,20 +95,20 @@ card or navigation variants.
 - Use bundled Font Awesome 5 names (`fas`, `far`) and verify new Game Icon
   classes exist locally. Preserve accessible labels and mark decorative icons
   with `aria-hidden="true"` where appropriate.
-- Put shared SCSS partials under `characters/static/theme/` and import them from
+- Put shared SCSS partials under `apps/characters/static/theme/` and import them from
   `generic.scss`. Do not add template-local `<style>` blocks.
 
 ### Brand Themes
 
 The default PhaseSix brand is served when no world matches the request domain.
-`worlds/middleware.py` selects configured world brands, including Tirakan and
+`apps/worlds/middleware.py` selects configured world brands, including Tirakan and
 Nexus, from their database-backed domain names. Shared atmospheric components
 must work for all three brands, while each theme entrypoint may add restrained
 brand-specific overrides.
 
-- Treat `characters/static/theme/phasesix.scss`,
-  `characters/static/theme/nexus.scss`, and
-  `characters/static/theme/tirakan.scss` as the source of truth for each
+- Treat `apps/characters/static/theme/phasesix.scss`,
+  `apps/characters/static/theme/nexus.scss`, and
+  `apps/characters/static/theme/tirakan.scss` as the source of truth for each
   brand's Bootstrap palette and brand-specific presentation. Use Bootstrap CSS
   variables in shared partials so changing a theme palette updates all
   atmospheric elements.
@@ -119,7 +124,7 @@ brand-specific overrides.
   secondary colors. Avoid saturated orange embers and broadly brown-tinted
   panels.
 - Put Tirakan-only presentation overrides in
-  `characters/static/theme/_tirakan_brand.scss`. Do not hard-code Tirakan
+  `apps/characters/static/theme/_tirakan_brand.scss`. Do not hard-code Tirakan
   colors into shared component partials.
 - Tirakan ornaments should be slim, lightly curved linework derived from the
   primary color. Keep them subtle and sparse; avoid thick corner blocks,
@@ -136,13 +141,13 @@ brand-specific overrides.
 
 After UI style changes, compile all three active themes:
 
-- `uv run python -c "import sass; sass.compile(filename='characters/static/theme/tirakan.scss', include_paths=['characters/static/theme'])"`
-- `uv run python -c "import sass; sass.compile(filename='characters/static/theme/phasesix.scss', include_paths=['characters/static/theme'])"`
-- `uv run python -c "import sass; sass.compile(filename='characters/static/theme/nexus.scss', include_paths=['characters/static/theme'])"`
+- `uv run python -c "import sass; sass.compile(filename='apps/characters/static/theme/tirakan.scss', include_paths=['apps/characters/static/theme'])"`
+- `uv run python -c "import sass; sass.compile(filename='apps/characters/static/theme/phasesix.scss', include_paths=['apps/characters/static/theme'])"`
+- `uv run python -c "import sass; sass.compile(filename='apps/characters/static/theme/nexus.scss', include_paths=['apps/characters/static/theme'])"`
 
 ## Testing Guidelines
 
-Tests use Django's test runner and are currently organized as `<app>/tests.py`.
+Tests use Django's test runner and are currently organized as `apps/<app>/tests.py`.
 Name test methods `test_<expected_behavior>` and use Django `TestCase` or the
 closest existing local pattern. Add focused regression tests for changed views,
 models, permissions, and campaign/world scoping. Run the affected app tests,

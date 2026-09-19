@@ -5,9 +5,9 @@ from django.urls import include, path, re_path
 from django.views.generic import TemplateView
 from django.views.static import serve
 
-from characters.feeds import LatestModifiedAdmin, LatestNewAdmin
-from portal.forms import CustomRegistrationForm
-from portal.views import (
+from apps.characters.feeds import LatestModifiedAdmin, LatestNewAdmin
+from apps.portal.forms import CustomRegistrationForm
+from apps.portal.views import (
     ActivationCompleteView,
     ActivationView,
     IndexView,
@@ -20,26 +20,28 @@ urlpatterns = [
     path("", IndexView.as_view(), name="index"),
     path("feeds/new_admin/", LatestNewAdmin()),
     path("feeds/modified_admin/", LatestModifiedAdmin()),
-    path("api/", include("api.urls", namespace="api")),
-    path("", include("characters.urls", namespace="characters")),
+    path("api/", include("apps.api.urls", namespace="api")),
+    path("", include("apps.characters.urls", namespace="characters")),
     path("admin/", admin.site.urls),
     path(
         "contact/", TemplateView.as_view(template_name="contact.html"), name="contact"
     ),
-    path("campaigns/", include("campaigns.urls", namespace="campaigns")),
-    path("magic/", include("magic.urls", namespace="magic")),
-    path("forum/", include("forum.urls", namespace="forum")),
-    path("rulebook/", include("rulebook.urls", namespace="rulebook")),
-    path("homebrew/", include("homebrew.urls", namespace="homebrew")),
-    path("rules/", include("rules.urls", namespace="rules")),
-    path("armory/", include("armory.urls", namespace="armory")),
+    path("campaigns/", include("apps.campaigns.urls", namespace="campaigns")),
+    path("magic/", include("apps.magic.urls", namespace="magic")),
+    path("forum/", include("apps.forum.urls", namespace="forum")),
+    path("rulebook/", include("apps.rulebook.urls", namespace="rulebook")),
+    path("homebrew/", include("apps.homebrew.urls", namespace="homebrew")),
+    path("rules/", include("apps.rules.urls", namespace="rules")),
+    path("armory/", include("apps.armory.urls", namespace="armory")),
     path(
         "body_modifications/",
-        include("body_modifications.urls", namespace="body_modifications"),
+        include("apps.body_modifications.urls", namespace="body_modifications"),
     ),
-    path("world/", include("worlds.urls", namespace="world")),
-    path("curators_desk/", include("curators_desk.urls", namespace="curators_desk")),
-    path("plots/", include("plots.urls", namespace="plots")),
+    path("world/", include("apps.worlds.urls", namespace="world")),
+    path(
+        "curators_desk/", include("apps.curators_desk.urls", namespace="curators_desk")
+    ),
+    path("plots/", include("apps.plots.urls", namespace="plots")),
     path(
         "accounts/password_reset/",
         PasswordResetView.as_view(),
@@ -68,7 +70,7 @@ urlpatterns = [
     ),
     path("accounts/", include("django_registration.backends.activation.urls")),
     path("i18n/", include("django.conf.urls.i18n")),
-    path("portal/", include("portal.urls", namespace="portal")),
+    path("portal/", include("apps.portal.urls", namespace="portal")),
 ]
 
 if settings.DEBUG:
