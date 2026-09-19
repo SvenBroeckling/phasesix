@@ -1,6 +1,6 @@
 from django.contrib.auth.models import User
 from django.db import connection
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
@@ -28,7 +28,6 @@ class WikiPagePermissionTests(TestCase):
         self.assertFalse(WikiPage.objects.filter(world=self.world).exists())
 
 
-@override_settings(CACHALOT_ENABLED=False)
 class WikiPageQueryTests(TestCase):
     def setUp(self):
         owner = User.objects.create_user("wiki-owner")

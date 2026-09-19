@@ -115,6 +115,7 @@ class CampaignCreationTests(SimpleTestCase):
         self.assertNotIn("currency_map", form.fields)
         self.assertIn("starting_template_points", form.fields)
 
+    @override_settings(ALLOWED_HOSTS=["tr.localhost"])
     def test_campaign_invite_link_uses_the_request_host(self):
         request = self.factory.get("/", secure=True, HTTP_HOST="tr.localhost:8000")
         request.user = AnonymousUser()
@@ -135,6 +136,7 @@ class CampaignCreationTests(SimpleTestCase):
             "https://tr.localhost:8000/campaigns/la-dame-blanche-2/invite/invite-hash",
         )
 
+    @override_settings(ALLOWED_HOSTS=["tr.localhost"])
     def test_campaign_detail_exposes_a_foundry_manifest_for_attached_plots(self):
         request = self.factory.get("/", secure=True, HTTP_HOST="tr.localhost:8000")
         request.user = AnonymousUser()

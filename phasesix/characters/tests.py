@@ -1156,7 +1156,6 @@ class CharacterCloneTests(TestCase):
         self.assertEqual(clone.characterfoe_set.get().health, 3)
 
 
-@override_settings(CACHALOT_ENABLED=False)
 class CharacterSheetQueryTests(TestCase):
     """The sheet must not issue extra queries per carried object."""
 
