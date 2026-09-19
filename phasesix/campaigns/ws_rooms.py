@@ -1,12 +1,10 @@
 """Unguessable websocket room names.
 
 Rooms stay open to anonymous users, so the room name itself is the secret:
-campaign and character rooms carry an HMAC token derived from SECRET_KEY,
-and party pad rooms use the pad's random UUID.
+campaign and character rooms carry an HMAC token derived from SECRET_KEY.
 """
 
 import hmac
-import uuid
 
 from django.utils.crypto import salted_hmac
 
@@ -21,11 +19,7 @@ def room_name(kind, pk):
 
 def is_valid_room_name(name):
     kind, _, rest = name.partition("-")
-    if kind in ROOM_KINDS:
-        pk = rest.partition("-")[0]
-        return pk.isdigit() and hmac.compare_digest(name, room_name(kind, pk))
-    try:
-        uuid.UUID(name)
-    except ValueError:
+    if kind not in ROOM_KINDS:
         return False
-    return True
+    pk = rest.partition("-")[0]
+    return pk.isdigit() and hmac.compare_digest(name, room_name(kind, pk))

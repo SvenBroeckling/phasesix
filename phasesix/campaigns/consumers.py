@@ -153,11 +153,6 @@ def roll_and_send(
 
 
 class DiceConsumer(WebsocketConsumer):
-    pad_message_types = {
-        "pad_object_create",
-        "pad_object_update",
-        "pad_object_delete",
-    }
     reveal_models = {
         "show_npc": Character,
         "show_handout": Handout,
@@ -196,15 +191,6 @@ class DiceConsumer(WebsocketConsumer):
                 data.get("save_to", None),
             )
             return
-
-        if message_type in self.pad_message_types:
-            async_to_sync(self.channel_layer.group_send)(
-                self.room_name,
-                {
-                    "type": message_type,
-                    "message": data.get("payload", {}),
-                },
-            )
 
         if message_type in self.reveal_models:
             self.show_plot_item(message_type, data)
@@ -253,10 +239,3 @@ class DiceConsumer(WebsocketConsumer):
 
     def plot_item_reveal(self, event):
         self.send(text_data=json.dumps({"type": "plot_item_reveal", **event}))
-
-    def pad_object_event(self, event):
-        self.send(
-            text_data=json.dumps({"type": event["type"], "payload": event["message"]})
-        )
-
-    pad_object_create = pad_object_update = pad_object_delete = pad_object_event

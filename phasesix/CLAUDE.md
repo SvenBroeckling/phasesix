@@ -59,7 +59,7 @@ the Channels layer both use Redis, so a local Redis server is expected.
 - **OpenAI:** `phasesix/ai.py` holds the client and response parsing; prompts stay in each app's `openai.py`/`ai.py`.
 - **Realtime:** The app runs under ASGI/daphne (`phasesix/asgi.py`). Campaign WebSockets are in `campaigns/consumers.py`
   and `campaigns/routing.py`. Campaign and character room names carry an HMAC token (`campaigns/ws_rooms.py`) so
-  rooms stay anonymous but unguessable; party pad rooms use the pad UUID.
+  rooms stay anonymous but unguessable.
 - **Styles:** SCSS is compiled by `django-compressor` + `django-libsass`. Compression is enabled only when
   `DEBUG=False`. The theme entrypoints and partials are in `characters/static/theme/`.
 - **Retired app:** `essential_characters` stays in `INSTALLED_APPS` only so its migrations keep working. Do not add

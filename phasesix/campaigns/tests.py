@@ -1009,14 +1009,15 @@ class WebsocketRoomTests(TestCase):
         from campaigns.ws_rooms import is_valid_room_name
 
         tampered = self.campaign.ws_room_name[:-1] + "x"
-        for room in (f"campaign-{self.campaign.id}", tampered, "campaign-x-y", "x"):
+        for room in (
+            f"campaign-{self.campaign.id}",
+            tampered,
+            "campaign-x-y",
+            "x",
+            str(uuid4()),
+        ):
             with self.subTest(room=room):
                 self.assertFalse(is_valid_room_name(room))
-
-    def test_party_pad_uuid_rooms_are_valid(self):
-        from campaigns.ws_rooms import is_valid_room_name
-
-        self.assertTrue(is_valid_room_name(str(uuid4())))
 
     def test_connect_rejects_invalid_room(self):
         consumer = self.consumer(f"campaign-{self.campaign.id}")
@@ -1069,17 +1070,3 @@ class WebsocketRoomTests(TestCase):
                 )
 
         roll_and_send.assert_not_called()
-
-    def test_pad_events_are_forwarded_with_their_type(self):
-        consumer = self.consumer(str(uuid4()))
-        consumer.send = Mock()
-
-        consumer.pad_object_update(
-            {"type": "pad_object_update", "message": {"id": "abc"}}
-        )
-
-        consumer.send.assert_called_once_with(
-            text_data=json.dumps(
-                {"type": "pad_object_update", "payload": {"id": "abc"}}
-            )
-        )

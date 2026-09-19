@@ -1081,7 +1081,7 @@ msgstr "Startkapital"
 
 #: campaigns/models.py:169 characters/models.py:192
 #: curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:10
-#: partypad/models.py:27 portal/templates/portal/sidebar/search_results.html:30
+#: portal/templates/portal/sidebar/search_results.html:30
 #: worlds/templates/worlds/_add_to_campaign.html:7
 msgid "Campaign"
 msgstr "Kampagne"
@@ -3808,7 +3808,6 @@ msgid "Birthdate"
 msgstr "Geburtsdatum"
 
 #: characters/templates/characters/pdf/cards/story/story.html:18
-#: partypad/models.py:71
 msgid "Height"
 msgstr "Höhe"
 
@@ -5042,7 +5041,6 @@ msgid "Save and keep as Homebrew"
 msgstr "Speichern und als Homebrew belassen"
 
 #: curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:11
-#: partypad/models.py:19 partypad/models.py:60
 msgid "Created by"
 msgstr "Erzeugt von"
 
@@ -5594,58 +5592,6 @@ msgstr "Priesteraktion Wurf"
 #: pantheon/models.py:133
 msgid "priest action rolls"
 msgstr "Priesteraktion Würfe"
-
-#: partypad/models.py:10 partypad/models.py:50
-msgid "ID"
-msgstr "ID"
-
-#: partypad/models.py:12 partypad/models.py:55
-msgid "Created at"
-msgstr "Erzeugt am"
-
-#: partypad/models.py:53
-msgid "Object type"
-msgstr "Objekttyp"
-
-#: partypad/models.py:66
-msgid "Pad"
-msgstr "Pad"
-
-#: partypad/models.py:68
-msgid "X position"
-msgstr "X Position"
-
-#: partypad/models.py:69
-msgid "Y position"
-msgstr "Y Position"
-
-#: partypad/models.py:70
-msgid "Width"
-msgstr "Breite"
-
-#: partypad/models.py:72
-msgid "Rotation"
-msgstr "Rotation"
-
-#: partypad/models.py:77
-msgid "File"
-msgstr "Datei"
-
-#: partypad/models.py:79
-msgid "Playing"
-msgstr "Spielt"
-
-#: partypad/models.py:80
-msgid "Loop"
-msgstr "Wiedergabeschleife"
-
-#: partypad/templates/partypad/index.html:10
-msgid "A shared canvas for your campaign sessions."
-msgstr "Eine gemeinsame Spielfläche für deine Kampagnensitzungen."
-
-#: partypad/templates/partypad/index.html:14
-msgid "Create Party Pad"
-msgstr "Party Pad erstellen"
 
 #: phasesix/models.py:9
 msgid "image focal point x"
