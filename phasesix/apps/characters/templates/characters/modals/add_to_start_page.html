@@ -1,0 +1,23 @@
+{% load i18n django_bootstrap5 %}
+
+<form action="{% url 'characters:add_to_start_page' slug=character.slug %}"
+      data-fetch-form="true"
+      data-fetch-form-close="modal"
+      method="post">
+  {% csrf_token %}
+  <p>
+    {% blocktrans with character=character %}Should <strong>{{ character }}</strong> be shown on the start page?{% endblocktrans %}
+  </p>
+  <p class="text-secondary">
+    {% trans "Choose the world where this character should appear on the start page. The character image will be processed to remove its background." %}
+  </p>
+  {% bootstrap_form form %}
+  <div class="d-flex justify-content-end gap-2">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+    <button type="submit" class="btn btn-primary">
+      <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+      <i class="fas fa-magic" aria-hidden="true"></i>
+      {% trans "Add to start page" %}
+    </button>
+  </div>
+</form>

@@ -44,7 +44,7 @@ from apps.potions.models import (
     RecipeIngredientUnit,
 )
 from apps.rules.models import Extension, Lineage
-from apps.worlds.models import World
+from apps.worlds.models import World, WorldLeadImage
 
 
 class CharacterCreationRoutingTests(SimpleTestCase):
@@ -348,9 +348,24 @@ class CharacterStartPageImageTests(TestCase):
                 content_type="image/gif",
             ),
         )
+        self.character.extensions.add(
+            Extension.objects.create(
+                name_de="Epoch", identifier="start-page-epoch", type="e"
+            )
+        )
         self.world = World.objects.create(name_de="Tirakan", brand_name_de="Tirakan")
         self.url = reverse(
             "characters:add_to_start_page", kwargs={"slug": self.character.slug}
+        )
+        self.remove_url = reverse(
+            "characters:remove_from_start_page", kwargs={"slug": self.character.slug}
+        )
+
+    def create_lead_image(self):
+        return WorldLeadImage.objects.create(
+            world=self.world,
+            character=self.character,
+            image=SimpleUploadedFile("lead.gif", b"GIF89a", content_type="image/gif"),
         )
 
     def test_only_superusers_can_open_start_page_action(self):
@@ -373,6 +388,58 @@ class CharacterStartPageImageTests(TestCase):
         )
         service.assert_called_once_with(character=self.character, world=self.world)
         service.return_value.create.assert_called_once_with()
+
+    def test_detail_page_offers_adding_while_the_character_is_not_on_a_start_page(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(self.character.get_absolute_url())
+
+        self.assertContains(response, self.url)
+        self.assertNotContains(response, self.remove_url)
+
+    def test_detail_page_offers_removal_while_the_character_is_on_a_start_page(self):
+        self.create_lead_image()
+        self.client.force_login(self.admin)
+
+        response = self.client.get(self.character.get_absolute_url())
+
+        self.assertContains(response, self.remove_url)
+        self.assertNotContains(response, self.url)
+
+    def test_only_superusers_can_open_the_removal_action(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.remove_url)
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_removal_confirmation_lists_the_affected_worlds(self):
+        self.create_lead_image()
+        self.client.force_login(self.admin)
+
+        response = self.client.get(self.remove_url)
+
+        self.assertContains(response, str(self.world))
+
+    def test_removal_deletes_the_lead_images_of_the_character(self):
+        self.create_lead_image()
+        other_lead_image = WorldLeadImage.objects.create(
+            world=self.world,
+            image=SimpleUploadedFile("other.gif", b"GIF89a", content_type="image/gif"),
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.post(self.remove_url)
+
+        self.assertRedirects(
+            response,
+            self.character.get_absolute_url(),
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(
+            WorldLeadImage.objects.filter(character=self.character).exists()
+        )
+        self.assertTrue(WorldLeadImage.objects.filter(pk=other_lead_image.pk).exists())
 
     def test_inactive_default_world_is_available_for_the_start_page(self):
         default_world = World.objects.create(

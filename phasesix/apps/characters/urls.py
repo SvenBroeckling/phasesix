@@ -12,6 +12,11 @@ urlpatterns = [
         name="add_to_start_page",
     ),
     path(
+        "character/<slug:slug>/remove-from-start-page",
+        views.RemoveCharacterFromStartPageView.as_view(),
+        name="remove_from_start_page",
+    ),
+    path(
         "character/<slug:slug>/clone",
         views.CloneCharacterView.as_view(),
         name="clone",

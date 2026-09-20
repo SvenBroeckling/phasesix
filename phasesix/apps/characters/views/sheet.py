@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.staticfiles import finders
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -41,7 +41,7 @@ from apps.characters.views.base import CharacterEditView
 from apps.pantheon.models import PriestAction
 from apps.portal.models import user_may_use_ai
 from apps.rules.models import Knowledge, StatusEffect, Template
-from apps.worlds.models import World
+from apps.worlds.models import World, WorldLeadImage
 
 
 class CharacterDetailView(DetailView):
@@ -50,18 +50,28 @@ class CharacterDetailView(DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["may_edit"] = self.object.may_edit(self.request.user)
+        if self.request.user.is_superuser:
+            context["start_page_lead_images"] = list(
+                WorldLeadImage.objects.filter(character=self.object).select_related(
+                    "world"
+                )
+            )
         return context
 
 
-class AddCharacterToStartPageView(FormView):
-    template_name = "characters/add_to_start_page.html"
-    form_class = AddCharacterToStartPageForm
+class CharacterStartPageView(View):
+    """Shared superuser check and character lookup for the start page actions."""
 
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_superuser:
             raise PermissionDenied()
         self.character = get_object_or_404(Character, slug=kwargs["slug"])
         return super().dispatch(request, *args, **kwargs)
+
+
+class AddCharacterToStartPageView(CharacterStartPageView, FormView):
+    template_name = "characters/modals/add_to_start_page.html"
+    form_class = AddCharacterToStartPageForm
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -84,6 +94,32 @@ class AddCharacterToStartPageView(FormView):
             return HttpResponseRedirect(self.character.get_absolute_url())
 
         messages.success(self.request, _("The character was added to the start page."))
+        return HttpResponseRedirect(self.character.get_absolute_url())
+
+
+class RemoveCharacterFromStartPageView(CharacterStartPageView):
+    template_name = "characters/modals/remove_from_start_page.html"
+
+    def get_lead_images(self):
+        return WorldLeadImage.objects.filter(character=self.character).select_related(
+            "world"
+        )
+
+    def get(self, request, *args, **kwargs):
+        return render(
+            request,
+            self.template_name,
+            {"character": self.character, "lead_images": self.get_lead_images()},
+        )
+
+    def post(self, request, *args, **kwargs):
+        deleted, _ignored = self.get_lead_images().delete()
+        if deleted:
+            messages.success(
+                request, _("The character was removed from the start page.")
+            )
+        else:
+            messages.info(request, _("The character is not on any start page."))
         return HttpResponseRedirect(self.character.get_absolute_url())
 
 

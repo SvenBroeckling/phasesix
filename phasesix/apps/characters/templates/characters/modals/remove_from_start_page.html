@@ -1,0 +1,32 @@
+{% load i18n %}
+
+<form action="{% url 'characters:remove_from_start_page' slug=character.slug %}"
+      data-fetch-form="true"
+      data-fetch-form-close="modal"
+      method="post">
+  {% csrf_token %}
+  <p>
+    {% blocktrans with character=character %}Should <strong>{{ character }}</strong> no longer be shown on the start page?{% endblocktrans %}
+  </p>
+  {% if lead_images %}
+    <p class="text-secondary">
+      {% trans "The start page image will be deleted for these worlds:" %}
+    </p>
+    <ul class="list-unstyled mb-3">
+      {% for lead_image in lead_images %}
+        <li>
+          <i class="fas fa-globe fa-fw text-secondary" aria-hidden="true"></i>
+          {{ lead_image.world }}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  <div class="d-flex justify-content-end gap-2">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+    <button type="submit" class="btn btn-danger">
+      <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+      <i class="fas fa-trash" aria-hidden="true"></i>
+      {% trans "Remove from start page" %}
+    </button>
+  </div>
+</form>

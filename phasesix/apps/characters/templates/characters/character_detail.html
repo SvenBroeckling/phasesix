@@ -33,11 +33,25 @@
           </button>
         {% endif %}
         {% if user.is_superuser %}
-          <a class="btn btn-outline-primary btn-sm"
-             href="{% url 'characters:add_to_start_page' slug=object.slug %}">
-            <i class="fas fa-home" aria-hidden="true"></i>
-            {% trans "Add to start page" %}
-          </a>
+          {% if start_page_lead_images %}
+            <button type="button"
+                    class="btn btn-outline-danger btn-sm"
+                    data-modal-url="{% url 'characters:remove_from_start_page' slug=object.slug %}"
+                    data-modal-title="{% trans 'Remove from start page' %}"
+                    data-modal-refresh-after="true">
+              <i class="fas fa-home" aria-hidden="true"></i>
+              {% trans "Remove from start page" %}
+            </button>
+          {% else %}
+            <button type="button"
+                    class="btn btn-outline-primary btn-sm"
+                    data-modal-url="{% url 'characters:add_to_start_page' slug=object.slug %}"
+                    data-modal-title="{% trans 'Add to start page' %}"
+                    data-modal-refresh-after="true">
+              <i class="fas fa-home" aria-hidden="true"></i>
+              {% trans "Add to start page" %}
+            </button>
+          {% endif %}
         {% endif %}
       </nav>
     </div>

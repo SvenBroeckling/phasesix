@@ -18,6 +18,7 @@ from django.test import (
     tag,
 )
 from django.urls import Resolver404, resolve, reverse
+from django.utils.translation import gettext
 
 from apps.campaigns.foundry import FoundryModule
 from apps.campaigns.models import Campaign
@@ -200,7 +201,7 @@ class CampaignCreationTests(SimpleTestCase):
             {"request": request, "object": campaign, "may_edit": False}
         )
 
-        self.assertIn("No homebrew exists for this campaign yet.", content)
+        self.assertIn(gettext("No homebrew exists for this campaign yet."), content)
 
     def test_attached_plot_shows_npc_list_to_anonymous_visitors(self):
         request = self.factory.get("/")
