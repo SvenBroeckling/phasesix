@@ -1,9 +1,12 @@
 from types import SimpleNamespace
+from unittest.mock import patch
 
-from django.test import SimpleTestCase, TestCase
+from django.conf import settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import Resolver404, resolve, reverse
 
 from apps.plots.models import Plot, PlotElement
+from apps.plots.openai import PlotOpenAIService
 
 
 class PlotElementVisibilityTests(SimpleTestCase):
@@ -148,3 +151,23 @@ class CampaignPlotViewTests(TestCase):
         )
 
         self.assertContains(response, "GM secret")
+
+
+@override_settings(OPENAI_API_KEY="test-key")
+class PlotOpenAIServiceTests(SimpleTestCase):
+    def test_json_requests_use_the_responses_api_text_format(self):
+        service = PlotOpenAIService(plot=None)
+
+        with patch("phasesix.ai.OpenAI") as openai:
+            openai.return_value.responses.create.return_value = SimpleNamespace(
+                output_text='{"elements": []}'
+            )
+            data = service._openai_json("Return JSON")
+
+        create = openai.return_value.responses.create
+        self.assertEqual(create.call_count, 1)
+        self.assertEqual(
+            create.call_args.kwargs["text"], {"format": {"type": "json_object"}}
+        )
+        self.assertEqual(create.call_args.kwargs["model"], settings.OPENAI_PLOT_MODEL)
+        self.assertEqual(data, {"elements": []})

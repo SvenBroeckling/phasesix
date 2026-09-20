@@ -80,7 +80,10 @@ class HomebrewAIViewTests(TestCase):
         )
 
     def test_failed_translation_shows_form_error(self):
-        with patch("phasesix.ai.OpenAI") as openai:
+        with (
+            patch("phasesix.ai.OpenAI") as openai,
+            self.assertLogs("apps.curators_desk.views", level="ERROR") as logs,
+        ):
             openai.return_value.responses.create.return_value = SimpleNamespace(
                 output_text="no json"
             )
@@ -89,6 +92,7 @@ class HomebrewAIViewTests(TestCase):
             )
 
         self.assertContains(response, "Translation failed")
+        self.assertIn("OpenAI translate failed", logs.output[0])
 
     def test_generated_image_is_saved_on_the_object(self):
         png = b"\x89PNG\r\n\x1a\ngenerated"

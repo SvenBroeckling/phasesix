@@ -16,7 +16,7 @@ class PlotOpenAIService:
         self.plot = plot
 
     def _model(self):
-        return getattr(settings, "OPENAI_PLOT_MODEL", settings.OPENAI_TRANSLATION_MODEL)
+        return settings.OPENAI_PLOT_MODEL
 
     def _plot_context(self, language=None):
         extensions = [ext.name for ext in self.plot.extensions.all()]
@@ -113,20 +113,10 @@ class PlotOpenAIService:
             response = client.responses.create(
                 model=model,
                 input=prompt,
-                response_format={"type": "json_object"},
-            )
-        except TypeError:
-            logger.warning(
-                "OpenAI response_format json_object not supported by SDK, retrying plain text"
-            )
-            response = client.responses.create(
-                model=model,
-                input=prompt,
+                text={"format": {"type": "json_object"}},
             )
         except Exception:
-            logger.exception(
-                "OpenAI response_format json_object failed, retrying plain text"
-            )
+            logger.exception("OpenAI json_object format failed, retrying plain text")
             response = client.responses.create(
                 model=model,
                 input=prompt,
