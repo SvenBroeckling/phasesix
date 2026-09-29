@@ -1,6 +1,7 @@
 """Small helpers shared by several apps."""
 
 import os
+import re
 
 from django.conf import settings
 from django.contrib.staticfiles import finders
@@ -11,6 +12,22 @@ def strip_newlines(value):
     if value is not None:
         return value.replace("\n", "").replace("\r", "")
     return value
+
+
+WIKI_LINK_RE = re.compile(r"\[\[([^\[\]|]+)(?:\|([^\[\]]*))?\]\]")
+WIKI_IMAGE_RE = re.compile(r"\{\{[^{}]*\}\}")
+
+
+def strip_wiki_tags(value):
+    """Replace wiki links with their label and drop wiki image tags.
+
+    Plain-text consumers such as the rulebook dump cannot resolve
+    ``[[slug|Label]]`` or ``{{image-slug|css}}``.
+    """
+    if not isinstance(value, str):
+        return value
+    value = WIKI_LINK_RE.sub(lambda m: m.group(2) or m.group(1), value)
+    return WIKI_IMAGE_RE.sub("", value)
 
 
 def static_thumbnail(image_file, geometry_string, crop="center", quality=99):

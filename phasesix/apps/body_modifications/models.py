@@ -4,7 +4,11 @@ from django.utils.translation import gettext_lazy as _
 from transmeta import TransMeta
 
 from apps.armory.models import RARITY_CHOICES
-from apps.homebrew.models import HomebrewModel, HomebrewQuerySet
+from apps.homebrew.models import (
+    HomebrewModel,
+    HomebrewQuerySet,
+    exclude_homebrew,
+)
 from apps.rules.models import ExtensionSelectQuerySet, ModifierBase, modifiers_for_qs
 from phasesix.models import ModelWithImage, PhaseSixModel
 
@@ -46,7 +50,10 @@ class BodyModificationType(ModelWithImage, metaclass=TransMeta):
         return {
             "name": self.name,
             "objects": [
-                obj.as_dict() for obj in self.child_item_qs(extension_qs=extension_qs)
+                obj.as_dict()
+                for obj in exclude_homebrew(
+                    self.child_item_qs(extension_qs=extension_qs)
+                )
             ],
         }
 

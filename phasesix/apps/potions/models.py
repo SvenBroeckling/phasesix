@@ -4,7 +4,11 @@ from django.utils.translation import gettext_lazy as _
 from transmeta import TransMeta
 
 from apps.armory.mixins import SearchableCardListMixin
-from apps.homebrew.models import HomebrewModel, HomebrewQuerySet
+from apps.homebrew.models import (
+    HomebrewModel,
+    HomebrewQuerySet,
+    exclude_homebrew,
+)
 from apps.rules.models import ExtensionSelectQuerySet
 from phasesix.models import PhaseSixModel
 
@@ -54,7 +58,10 @@ class RecipeCategory(SearchableCardListMixin, PhaseSixModel, metaclass=TransMeta
             "name": self.name,
             "description": self.description,
             "objects": [
-                obj.as_dict() for obj in self.child_item_qs(extension_qs=extension_qs)
+                obj.as_dict()
+                for obj in exclude_homebrew(
+                    self.child_item_qs(extension_qs=extension_qs)
+                )
             ],
         }
 

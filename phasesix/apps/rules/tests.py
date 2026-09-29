@@ -1,7 +1,7 @@
 from django.test import SimpleTestCase, TestCase
 
 from apps.rules.models import Extension, Lineage
-from apps.rules.templatetags.rules_extras import to_first_linebreak
+from apps.rules.templatetags.rules_extras import replace_wiki_tags, to_first_linebreak
 from apps.worlds.models import World
 
 
@@ -109,3 +109,11 @@ class ToFirstLinebreakTests(SimpleTestCase):
         for value in (None, ""):
             with self.subTest(value=value):
                 self.assertEqual(to_first_linebreak(value), "")
+
+
+class ReplaceWikiTagsTests(SimpleTestCase):
+    def test_without_world_shows_link_label_as_text(self):
+        self.assertEqual(
+            replace_wiki_tags("Tiere der [[die-stamme-der-barbaren|Barbaren]]", None),
+            "Tiere der Barbaren",
+        )

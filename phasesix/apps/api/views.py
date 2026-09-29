@@ -24,6 +24,7 @@ from apps.potions.models import RecipeCategory
 from apps.rulebook.models import BOOK_VARIANTS, WorldBook
 from apps.rules.models import Extension, FoeType, TemplateCategory
 from apps.worlds.models import World
+from phasesix.utils import strip_wiki_tags
 
 
 class ApiKeyView(View):
@@ -36,6 +37,14 @@ class ApiKeyView(View):
             raise PermissionDenied()
         activate(request.headers.get("Accept-Language") or "en")
         return super().dispatch(request, *args, **kwargs)
+
+
+def _strip_wiki_tags_recursive(value):
+    if isinstance(value, dict):
+        return {k: _strip_wiki_tags_recursive(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_strip_wiki_tags_recursive(v) for v in value]
+    return strip_wiki_tags(value)
 
 
 class DumpApiView(ApiKeyView):
@@ -53,16 +62,29 @@ class DumpApiView(ApiKeyView):
             "foes": FoeType,
             "recipes": RecipeCategory,
         }
+        if kwargs["model"] not in model_map:
+            return JsonResponse(
+                {"error": f"Unknown model '{kwargs['model']}'"}, status=404
+            )
         qs = model_map[kwargs["model"]].objects.all()
 
-        world_name = request.GET.get("world", None)
-        if world_name is not None and world_name in ["nexus", "tirakan"]:
-            extensions = Extension.objects.for_world_identifier(world_name)
+        # The PhaseSix rulebook is the generic book and contains everything.
+        world_identifier = request.GET.get("world") or "phasesix"
+        if world_identifier == "phasesix":
+            extensions = Extension.objects.active()
         else:
-            extensions = Extension.objects.exclude(type="w")
-        return JsonResponse(
-            [t.as_dict(extension_qs=extensions) for t in qs], safe=False
-        )
+            try:
+                world = World.objects.get(extension__identifier=world_identifier)
+            except World.DoesNotExist:
+                return JsonResponse(
+                    {"error": f"World '{world_identifier}' not found"}, status=404
+                )
+            extensions = Extension.objects.for_world(world)
+
+        categories = [
+            _strip_wiki_tags_recursive(t.as_dict(extension_qs=extensions)) for t in qs
+        ]
+        return JsonResponse([c for c in categories if c["objects"]], safe=False)
 
 
 class UploadRulebooksView(ApiKeyView):

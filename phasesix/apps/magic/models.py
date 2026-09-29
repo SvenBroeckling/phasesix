@@ -4,7 +4,11 @@ from django.utils.translation import gettext_lazy as _
 from transmeta import TransMeta
 
 from apps.armory.mixins import SearchableCardListMixin
-from apps.homebrew.models import HomebrewModel, HomebrewQuerySet
+from apps.homebrew.models import (
+    HomebrewModel,
+    HomebrewQuerySet,
+    exclude_homebrew,
+)
 from phasesix.models import ModelWithImage, PhaseSixModel
 
 SPELL_ATTRIBUTE_CHOICES = (
@@ -93,7 +97,10 @@ class SpellOrigin(SearchableCardListMixin, ModelWithImage, metaclass=TransMeta):
             "image_copyright": self.image_copyright,
             "image_copyright_url": self.image_copyright_url,
             "objects": [
-                obj.as_dict() for obj in self.child_item_qs(extension_qs=extension_qs)
+                obj.as_dict()
+                for obj in exclude_homebrew(
+                    self.child_item_qs(extension_qs=extension_qs)
+                )
             ],
         }
 
@@ -237,7 +244,10 @@ class SpellTemplateCategory(models.Model, metaclass=TransMeta):
         return {
             "name": self.name,
             "objects": [
-                obj.as_dict() for obj in self.child_item_qs(extension_qs=extension_qs)
+                obj.as_dict()
+                for obj in exclude_homebrew(
+                    self.child_item_qs(extension_qs=extension_qs)
+                )
             ],
         }
 

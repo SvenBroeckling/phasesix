@@ -9,7 +9,11 @@ from apps.armory.choices import (
     PROTECTION_FA_ICON_CLASS_CHOICES,
 )
 from apps.armory.mixins import SearchableCardListMixin
-from apps.homebrew.models import HomebrewModel, HomebrewQuerySet
+from apps.homebrew.models import (
+    HomebrewModel,
+    HomebrewQuerySet,
+    exclude_homebrew,
+)
 from apps.rules.models import (
     ExtensionSelectQuerySet,
     ModifierBase,
@@ -59,7 +63,10 @@ class ItemType(SearchableCardListMixin, PhaseSixModel, metaclass=TransMeta):
             "name": self.name,
             "description": self.description,
             "objects": [
-                obj.as_dict() for obj in self.child_item_qs(extension_qs=extension_qs)
+                obj.as_dict()
+                for obj in exclude_homebrew(
+                    self.child_item_qs(extension_qs=extension_qs)
+                )
             ],
         }
 
@@ -207,7 +214,10 @@ class WeaponType(SearchableCardListMixin, PhaseSixModel, metaclass=TransMeta):
             "name": self.name,
             "description": self.description,
             "objects": [
-                obj.as_dict() for obj in self.child_item_qs(extension_qs=extension_qs)
+                obj.as_dict()
+                for obj in exclude_homebrew(
+                    self.child_item_qs(extension_qs=extension_qs)
+                )
             ],
         }
 
@@ -377,7 +387,10 @@ class WeaponModificationType(models.Model, metaclass=TransMeta):
             "description": self.description,
             "unique_equip": self.unique_equip,
             "objects": [
-                obj.as_dict() for obj in self.child_item_qs(extension_qs=extension_qs)
+                obj.as_dict()
+                for obj in exclude_homebrew(
+                    self.child_item_qs(extension_qs=extension_qs)
+                )
             ],
         }
 
@@ -505,7 +518,10 @@ class RiotGearType(SearchableCardListMixin, models.Model, metaclass=TransMeta):
                 [f"{p.letter} - {p.name}" for p in ProtectionType.objects.all()]
             ),
             "objects": [
-                obj.as_dict() for obj in self.child_item_qs(extension_qs=extension_qs)
+                obj.as_dict()
+                for obj in exclude_homebrew(
+                    self.child_item_qs(extension_qs=extension_qs)
+                )
             ],
         }
 

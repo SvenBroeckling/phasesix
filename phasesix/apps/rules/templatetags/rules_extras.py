@@ -141,6 +141,9 @@ def replace_wiki_tags(value, world):
             except ValueError:
                 tag = text = tag
 
+        if not world:
+            return text
+
         try:
             obj = WikiPage.objects.get(world=world, slug=tag)
         except WikiPage.DoesNotExist:

@@ -13,7 +13,8 @@ from apps.potions.models import (
     RecipeIngredient,
     RecipeIngredientUnit,
 )
-from apps.rules.models import Extension
+from apps.rules.models import Extension, Foe, FoeType
+from apps.worlds.models import World
 
 
 class DumpApiViewRecipeTests(TestCase):
@@ -38,7 +39,7 @@ class DumpApiViewRecipeTests(TestCase):
             name_de="Andere",
             name_en="Other",
             identifier="other",
-            type="w",
+            is_active=False,
         )
 
         # potions migration 0005 already seeds the "Potions" category.
@@ -140,3 +141,119 @@ class DumpApiViewRecipeTests(TestCase):
                 }
             ],
         )
+
+
+class DumpApiViewWikiTagTests(TestCase):
+    def test_dump_replaces_wiki_links_with_labels_and_drops_wiki_images(self):
+        user = User.objects.create_user(username="dump-user")
+        Profile.objects.filter(user=user).update(api_key="secret")
+        core = Extension.objects.create(
+            name_de="Kern",
+            name_en="Core",
+            identifier="core",
+            is_mandatory=True,
+        )
+        item_type = ItemType.objects.create(
+            name_de="Reittier",
+            name_en="Mount",
+            description_de="Tiere der [[die-stamme-der-barbaren|Barbaren]]",
+            description_en="Animals of the [[die-stamme-der-barbaren|barbarians]]",
+        )
+        item = Item.objects.create(
+            name_de="Streifenpferd",
+            name_en="Striped horse",
+            description_de="Gezüchtet in [[ostmark]].{{streifenpferd|float-end}}",
+            description_en="Bred in [[ostmark]].{{streifenpferd|float-end}}",
+            type=item_type,
+            weight=Decimal("400.00"),
+            price=Decimal("300.00"),
+        )
+        item.extensions.add(core)
+
+        response = self.client.get(
+            reverse("api:dump_api", kwargs={"model": "items"}),
+            headers={"authorization": "secret", "accept-language": "en"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        dumped_type = next(t for t in response.json() if t["name"] == "Mount")
+        self.assertEqual(dumped_type["description"], "Animals of the barbarians")
+        self.assertEqual(
+            [o["description"] for o in dumped_type["objects"]], ["Bred in ostmark."]
+        )
+
+
+class DumpApiViewWorldScopingTests(TestCase):
+    def setUp(self):
+        user = User.objects.create_user(username="dump-user")
+        Profile.objects.filter(user=user).update(api_key="secret")
+        self.core = Extension.objects.create(
+            name_en="Core", identifier="core", is_mandatory=True
+        )
+        self.tirakan = Extension.objects.create(
+            name_en="Tirakan", identifier="tirakan", type="w"
+        )
+        self.nexus = Extension.objects.create(
+            name_en="Nexus", identifier="nexus", type="w"
+        )
+        self.horror = Extension.objects.create(name_en="Horror", identifier="horror")
+        self.disabled = Extension.objects.create(
+            name_en="Disabled", identifier="disabled", is_active=False
+        )
+        World.objects.create(name_en="Tirakan", slug="tirakan", extension=self.tirakan)
+        World.objects.create(name_en="Nexus", slug="nexus", extension=self.nexus)
+
+        self.beasts = FoeType.objects.create(name_en="Beasts")
+        self.robots = FoeType.objects.create(name_en="Robots")
+        for name, foe_type, extension in [
+            ("Rat", self.beasts, self.core),
+            ("Striped horse", self.beasts, self.tirakan),
+            ("Drone", self.robots, self.nexus),
+            ("Ghoul", self.beasts, self.horror),
+            ("Forgotten", self.beasts, self.disabled),
+        ]:
+            Foe.objects.create(name_en=name, type=foe_type).extensions.add(extension)
+        Foe.objects.create(
+            name_en="Homebrew rat", type=self.beasts, is_homebrew=True
+        ).extensions.add(self.core)
+
+    def dump(self, world=None):
+        params = {"world": world} if world else {}
+        return self.client.get(
+            reverse("api:dump_api", kwargs={"model": "foes"}),
+            params,
+            headers={"authorization": "secret", "accept-language": "en"},
+        )
+
+    def foe_names(self, response):
+        self.assertEqual(response.status_code, 200)
+        return {
+            category["name"]: sorted(foe["name"] for foe in category["objects"])
+            for category in response.json()
+        }
+
+    def test_phasesix_dump_contains_foes_of_all_active_extensions(self):
+        expected = {
+            "Beasts": ["Ghoul", "Rat", "Striped horse"],
+            "Robots": ["Drone"],
+        }
+        self.assertEqual(self.foe_names(self.dump("phasesix")), expected)
+        self.assertEqual(self.foe_names(self.dump()), expected)
+
+    def test_world_dump_contains_world_and_core_foes_only(self):
+        self.assertEqual(
+            self.foe_names(self.dump("tirakan")),
+            {"Beasts": ["Rat", "Striped horse"]},
+        )
+        self.assertEqual(
+            self.foe_names(self.dump("nexus")),
+            {"Beasts": ["Rat"], "Robots": ["Drone"]},
+        )
+
+    def test_unknown_world_or_model_returns_not_found(self):
+        self.assertEqual(self.dump("atlantis").status_code, 404)
+        response = self.client.get(
+            reverse("api:dump_api", kwargs={"model": "dragons"}),
+            headers={"authorization": "secret"},
+        )
+        self.assertEqual(response.status_code, 404)

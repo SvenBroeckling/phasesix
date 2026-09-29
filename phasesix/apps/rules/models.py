@@ -11,7 +11,11 @@ from transmeta import TransMeta
 
 from apps.armory.choices import COLOR_CLASS_CHOICES
 from apps.armory.mixins import SearchableCardListMixin
-from apps.homebrew.models import HomebrewModel, HomebrewQuerySet
+from apps.homebrew.models import (
+    HomebrewModel,
+    HomebrewQuerySet,
+    exclude_homebrew,
+)
 from apps.worlds.models import World
 from apps.worlds.unique_slugify import unique_slugify
 from phasesix.models import ModelWithImage, PhaseSixModel
@@ -570,7 +574,10 @@ class TemplateCategory(SearchableCardListMixin, models.Model, metaclass=TransMet
             "name": self.name,
             "description": self.description,
             "objects": [
-                obj.as_dict() for obj in self.child_item_qs(extension_qs=extension_qs)
+                obj.as_dict()
+                for obj in exclude_homebrew(
+                    self.child_item_qs(extension_qs=extension_qs)
+                )
             ],
         }
 
@@ -751,7 +758,10 @@ class FoeType(models.Model, metaclass=TransMeta):
         return {
             "name": self.name,
             "objects": [
-                obj.as_dict() for obj in self.child_item_qs(extension_qs=extension_qs)
+                obj.as_dict()
+                for obj in exclude_homebrew(
+                    self.child_item_qs(extension_qs=extension_qs)
+                )
             ],
         }
 

@@ -17,6 +17,13 @@ class HomebrewQuerySet(models.QuerySet):
         return self.filter(is_homebrew=False)
 
 
+def exclude_homebrew(queryset):
+    """Drop homebrew objects; querysets of models without homebrew pass through."""
+    if issubclass(queryset.model, HomebrewModel):
+        return queryset.filter(is_homebrew=False)
+    return queryset
+
+
 class HomebrewModel(models.Model):
     is_homebrew = models.BooleanField(gt("is homebrew"), default=False)
     keep_as_homebrew = models.BooleanField(

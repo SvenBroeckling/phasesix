@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n rules_extras %}
 <div class="mb-3">
   <div class="d-flex justify-content-start mb-2 gap-1">
 
@@ -22,7 +22,7 @@
 
   {% if foe.short_description and show_description %}
     <p class="text-muted">
-      {{ foe.short_description }}
+      {{ foe.short_description|escape|replace_wiki_tags:request.world }}
     </p>
   {% endif %}
 
