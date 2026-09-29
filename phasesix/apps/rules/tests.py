@@ -117,3 +117,24 @@ class ReplaceWikiTagsTests(SimpleTestCase):
             replace_wiki_tags("Tiere der [[die-stamme-der-barbaren|Barbaren]]", None),
             "Tiere der Barbaren",
         )
+
+
+class FoeWidgetRenderingTests(TestCase):
+    def test_object_widget_renders_foe_description_without_request(self):
+        from django.contrib.auth.models import AnonymousUser
+        from django.template import Context, Template
+
+        from apps.rules.models import Foe, FoeType
+
+        foe = Foe.objects.create(
+            name_de="Streifenpferd",
+            short_description_de="Geritten von [[die-stamme-der-barbaren|Barbaren]]",
+            type=FoeType.objects.create(name_de="Tiere"),
+        )
+
+        html = Template("{% load armory_extras %}{% object_widget foe %}").render(
+            Context({"foe": foe, "user": AnonymousUser()})
+        )
+
+        self.assertIn("Geritten von Barbaren", html)
+        self.assertNotIn("[[", html)

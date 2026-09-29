@@ -22,7 +22,7 @@
 
   {% if foe.short_description and show_description %}
     <p class="text-muted">
-      {{ foe.short_description|escape|replace_wiki_tags:request.world }}
+      {% wiki_text foe.short_description %}
     </p>
   {% endif %}
 

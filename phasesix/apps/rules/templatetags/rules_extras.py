@@ -3,6 +3,7 @@ import re
 import bleach
 import markdown
 from django.template import Library
+from django.utils.html import conditional_escape
 from django.utils.safestring import mark_safe
 from sorl.thumbnail import get_thumbnail
 
@@ -181,6 +182,18 @@ def replace_wiki_tags(value, world):
     value = re.sub(image_tags_re, _repl_image_tags, value)
 
     return mark_safe(value)
+
+
+@register.simple_tag(takes_context=True)
+def wiki_text(context, value):
+    """Escape plain text and link its wiki tags for the world in the context.
+
+    Widgets rendered through ``object_widget`` get ``world`` but no ``request``.
+    """
+    world = context.get("world")
+    if world is None:
+        world = getattr(context.get("request"), "world", None)
+    return replace_wiki_tags(conditional_escape(value), world)
 
 
 @register.simple_tag
