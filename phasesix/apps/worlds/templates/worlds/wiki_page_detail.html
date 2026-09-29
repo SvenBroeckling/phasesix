@@ -65,8 +65,7 @@
             <div class="collapse" id="game-values-collapse">
               <div class="card world-lore-panel">
                 <div class="card-body">
-                  {% include 'rules/_foe_stat_block.html' with foe=object.foe show_description=False %}
-                  {% include 'rules/_foe_actions_block.html' with foe=object.foe %}
+                  {% include 'rules/_foe_card_stat_block.html' with foe=object.foe hide_description=True %}
                   {% include 'worlds/_add_to_campaign.html' %}
                 </div>
               </div>
@@ -75,8 +74,7 @@
           <div class="d-none d-lg-block float-end ms-3 mb-2" style="width: 35%;">
             <div class="card world-lore-panel">
               <div class="card-body">
-                {% include 'rules/_foe_stat_block.html' with foe=object.foe show_description=False %}
-                {% include 'rules/_foe_actions_block.html' with foe=object.foe %}
+                {% include 'rules/_foe_card_stat_block.html' with foe=object.foe hide_description=True %}
                 {% include 'worlds/_add_to_campaign.html' %}
               </div>
             </div>

@@ -8054,12 +8054,6 @@ msgstr "Gib deine E-Mail Adresse ein, um dein Passwort zurückzusetzen."
 #~ msgid "Quickness"
 #~ msgstr "Schnelligkeit"
 
-#~ msgid "Resistances"
-#~ msgstr "Widerstände"
-
-#~ msgid "Weaknesses"
-#~ msgstr "Schwächen"
-
 #~ msgid "Animals, enemies, magical creatures to befriend or attack"
 #~ msgstr ""
 #~ "Tiere, Gegner, magische Wesen, die man angreifen kann oder mit denen man "
@@ -9213,3 +9207,12 @@ msgstr "Gib deine E-Mail Adresse ein, um dein Passwort zurückzusetzen."
 
 #~ msgid "gifts"
 #~ msgstr "Gaben"
+
+msgid "Actions per round"
+msgstr "Aktionen pro Runde"
+
+msgid "Resistances"
+msgstr "Widerstände"
+
+msgid "Weaknesses"
+msgstr "Schwächen"

@@ -1,0 +1,79 @@
+{% load i18n rules_extras %}
+<div class="foe-statblock">
+  {% if foe.short_description and not hide_description %}
+    <p class="foe-statblock-lore">{% wiki_text foe.short_description %}</p>
+    <hr class="foe-statblock-rule">
+  {% endif %}
+
+  <dl class="foe-statblock-stats">
+    <div>
+      <dt>{% trans "Wounds" %}</dt>
+      <dd>{{ foe.health }}</dd>
+    </div>
+    <div>
+      <dt>{% trans "Movement" %}</dt>
+      <dd>{{ foe.movement }}</dd>
+    </div>
+    <div>
+      <dt>{% trans "Stress" %}</dt>
+      <dd>
+        {% if foe.stress_test_succeeded_stress or foe.stress_test_failed_stress %}
+          {{ foe.stress_test_succeeded_stress }}<span class="foe-statblock-divider">/</span>{{ foe.stress_test_failed_stress }}
+        {% else %}
+          &ndash;
+        {% endif %}
+      </dd>
+    </div>
+    <div>
+      <dt>{% trans "Strength" %}</dt>
+      <dd>{{ foe.strength }}</dd>
+    </div>
+    <div>
+      <dt>{% trans "Dexterity" %}</dt>
+      <dd>{{ foe.dexterity }}</dd>
+    </div>
+    <div>
+      <dt>{% trans "Mind" %}</dt>
+      <dd>{{ foe.mind }}</dd>
+    </div>
+  </dl>
+
+  {% with resistances=foe.resistances.all weaknesses=foe.weaknesses.all %}
+    {% if resistances or weaknesses or foe.actions != 2 %}
+      <hr class="foe-statblock-rule">
+      <dl class="foe-statblock-traits">
+        {% if foe.actions != 2 %}
+          <div>
+            <dt>{% trans "Actions per round" %}</dt>
+            <dd>{{ foe.actions }}</dd>
+          </div>
+        {% endif %}
+        {% if resistances %}
+          <div>
+            <dt>{% trans "Resistances" %}</dt>
+            <dd>{{ resistances|join:", " }}</dd>
+          </div>
+        {% endif %}
+        {% if weaknesses %}
+          <div>
+            <dt>{% trans "Weaknesses" %}</dt>
+            <dd>{{ weaknesses|join:", " }}</dd>
+          </div>
+        {% endif %}
+      </dl>
+    {% endif %}
+  {% endwith %}
+
+  {% with actions=foe.foeaction_set.all %}
+    {% if actions %}
+      <h4 class="foe-statblock-heading">{% trans "Actions" %}</h4>
+      {% for action in actions %}
+        <div class="foe-statblock-action">
+          <span class="foe-statblock-action-name">{{ action.name }}</span>
+          <span class="foe-statblock-skill" title="{% trans "Skill" %}">{{ action.skill }}</span>
+          <div class="foe-statblock-action-effect">{{ action.effect|phasesix_markup }}</div>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+</div>

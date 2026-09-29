@@ -213,13 +213,156 @@
 .foe-card-body {
   padding: 1.25rem;
 
-  > .mb-3:first-of-type {
-    padding-bottom: 0.25rem;
-    border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.16);
-  }
-
   .badge {
     --bs-badge-font-weight: 500;
+  }
+}
+
+/* Bestiary card stat block: lore, stat grid, traits and actions separated by
+   tapering accent rules, following the foes appendix of the PDF rulebook. */
+
+.foe-statblock {
+  --foe-statblock-accent: rgba(var(--bs-primary-rgb), 0.9);
+}
+
+.foe-statblock-lore {
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.92rem;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.foe-statblock-rule {
+  height: 2px;
+  margin: 0.85rem 0;
+  border: 0;
+  opacity: 1;
+  background: linear-gradient(
+    90deg,
+    rgba(var(--bs-primary-rgb), 0.75),
+    rgba(var(--bs-primary-rgb), 0.3) 65%,
+    transparent
+  );
+}
+
+.foe-statblock-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 0.7rem;
+  margin: 0;
+  text-align: center;
+
+  > div:not(:nth-child(3n)) {
+    border-right: 1px solid rgba(var(--bs-primary-rgb), 0.16);
+  }
+
+  dt {
+    color: var(--foe-statblock-accent);
+    font-family: $headings-font-family;
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+
+  dd {
+    margin: 0.15rem 0 0;
+    color: var(--bs-emphasis-color);
+    font-size: 1.45rem;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.foe-statblock-divider {
+  margin: 0 0.15em;
+  color: var(--bs-secondary-color);
+  font-weight: 400;
+}
+
+.foe-statblock-traits {
+  margin: 0;
+  font-size: 0.9rem;
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+  }
+
+  > div + div {
+    margin-top: 0.2rem;
+  }
+
+  dt {
+    color: var(--foe-statblock-accent);
+    font-family: $headings-font-family;
+    font-weight: 700;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.foe-statblock-heading {
+  margin: 1.1rem 0 0.6rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+  color: var(--foe-statblock-accent);
+  font-family: $headings-font-family;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.foe-statblock-action {
+  margin-bottom: 0.45rem;
+  padding-left: 1rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-indent: -1rem;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.foe-statblock-action-name {
+  color: var(--bs-emphasis-color);
+  font-weight: 700;
+}
+
+.foe-statblock-skill {
+  display: inline-block;
+  min-width: 1.6rem;
+  margin: 0 0.35rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.2rem;
+  background: var(--bs-primary);
+  color: var(--bs-body-bg);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  text-indent: 0;
+}
+
+.foe-statblock-action-effect {
+  display: inline;
+
+  p {
+    display: inline;
+    margin: 0;
+  }
+
+  p + p::before {
+    content: " ";
   }
 }
 
