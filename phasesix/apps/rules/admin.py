@@ -205,12 +205,19 @@ class SkillAdmin(ModelAdmin):
     list_display = (
         "name_de",
         "name_en",
+        "identifier",
         "kind",
         "reference_attribute_1",
         "reference_attribute_2",
     )
     list_editable = ("kind", "reference_attribute_1", "reference_attribute_2")
-    search_fields = ("name_de", "name_en", "description_de", "description_en")
+    search_fields = (
+        "name_de",
+        "name_en",
+        "identifier",
+        "description_de",
+        "description_en",
+    )
     list_filter = ("kind", "is_magical", "extensions")
     filter_horizontal = ("extensions",)
     fieldsets = [
@@ -219,6 +226,7 @@ class SkillAdmin(ModelAdmin):
             {
                 "fields": (
                     ("name_de", "name_en"),
+                    "identifier",
                     ("description_de", "description_en"),
                     ("kind", "is_magical"),
                     ("reference_attribute_1", "reference_attribute_2"),

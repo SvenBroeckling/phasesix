@@ -473,6 +473,7 @@ class Skill(models.Model, metaclass=TransMeta):
         ("m", _("mind")),
     )
     name = models.CharField(_("name"), max_length=120)
+    identifier = models.SlugField(_("identifier"), max_length=120, unique=True)
     description = models.TextField(_("description"), blank=True, null=True)
     kind = models.CharField(_("kind"), max_length=1, choices=KIND_CHOICES)
     extensions = models.ManyToManyField("rules.Extension")

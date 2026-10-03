@@ -4,11 +4,7 @@
 
 <div class="row mb-3">
   <div class="col-12 text-center">
-    <span class="fs-1">
-      {% color_value_span object.base_value 5 %} +
-      {% color_value_span object.modifier 2 %} =
-      {% color_value_span object.value 5 %}
-    </span>
+    <span class="fs-1">{% color_value_span object.value 5 %}</span>
   </div>
 </div>
 
@@ -27,9 +23,6 @@
 
 <div class="row">
   <div class="col-12 {% if may_edit %}mt-3{% endif %}">
-    <div class="text-muted mb-2">
-      <b>{% trans "Attribute" %}</b>: {{ object.skill.reference_attribute_1 }}
-    </div>
     {{ object.skill.description|phasesix_markup }}
   </div>
 </div>

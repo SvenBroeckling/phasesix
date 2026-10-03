@@ -16,6 +16,14 @@ class CharacterSkillQuerySet(models.QuerySet):
     def for_extensions(self, extension_rm):
         return self.filter(extension_q(extension_rm, "skill__"))
 
+    def granted(self, character):
+        """Skills granted by a skill modifier of one of the character's templates."""
+        return self.filter(
+            skill__in=TemplateModifier.objects.for_character(character)
+            .filter(skill__isnull=False)
+            .values("skill")
+        )
+
     def mind_skills(self):
         return self.filter(skill__kind="m").order_by(f"skill__name_{get_language()}")
 
@@ -23,19 +31,19 @@ class CharacterSkillQuerySet(models.QuerySet):
         return self.filter(skill__kind="p").order_by(f"skill__name_{get_language()}")
 
     def ranged_combat_skill(self):
-        return self.get(skill__name_en="Shooting")
+        return self.get(skill__identifier="shooting")
 
     def hand_to_hand_combat_skill(self):
-        return self.get(skill__name_en="Hand to Hand Combat")
+        return self.get(skill__identifier="hand_to_hand_combat")
 
     def throwing_combat_skill(self):
-        return self.get(skill__name_en="Throwing")
+        return self.get(skill__identifier="throwing")
 
     def evasion_skill(self):
-        return self.get(skill__name_en="Acrobatics")
+        return self.get(skill__identifier="acrobatics")
 
     def spell_casting_skill(self):
-        return self.get(skill__name_en="Spell Casting")
+        return self.get(skill__identifier="spell_casting")
 
 
 class CharacterLanguage(models.Model):
@@ -184,6 +192,12 @@ class CharacterSkill(models.Model):
 
     @property
     def value(self):
+        return self.base_value
+
+    @property
+    def legacy_value(self):
+        # Stopgap: attack and spell dice still add the reference attribute until
+        # the derived calculations get their own rule.
         return self.base_value + self.modifier
 
 

@@ -90,7 +90,7 @@ class CharacterWeapon(models.Model):
             skill = self.character.characterskill_set.hand_to_hand_combat_skill()
         if self.weapon.is_throwing_weapon:
             skill = self.character.characterskill_set.throwing_combat_skill()
-        return skill.value + attack_mode.dice_bonus + self.damage_potential
+        return skill.legacy_value + attack_mode.dice_bonus + self.damage_potential
 
     @property
     def roll_info_display(self):

@@ -32,7 +32,7 @@ class CharacterSpell(models.Model):
             da = 0
 
         try:
-            sc = self.character.characterskill_set.spell_casting_skill().value
+            sc = self.character.characterskill_set.spell_casting_skill().legacy_value
         except CharacterSkill.DoesNotExist:
             sc = 0
 

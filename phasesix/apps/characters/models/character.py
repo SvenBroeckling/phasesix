@@ -621,7 +621,7 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def skills(self):
-        return self.characterskill_set.for_extensions(self.extensions)
+        return self.characterskill_set.for_extensions(self.extensions).granted(self)
 
     def currency_quantity(self, currency_map_unit):
         qs = self.charactercurrency_set.filter(currency_map_unit=currency_map_unit)
@@ -1239,7 +1239,7 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
     @property
     def weaponless_attack_dice(self):
         bonus = 1 if self.get_attribute_value("quickness") > 2 else 0
-        return self.characterskill_set.hand_to_hand_combat_skill().value + bonus
+        return self.characterskill_set.hand_to_hand_combat_skill().legacy_value + bonus
 
     @property
     def weaponless_piercing(self):

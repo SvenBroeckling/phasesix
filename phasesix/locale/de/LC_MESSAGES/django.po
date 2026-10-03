@@ -3595,12 +3595,16 @@ msgstr "Eigenart"
 
 #: apps/characters/templates/characters/modals/add_spell_template.html:32
 #: apps/characters/templates/characters/pdf/cards/background/background.html:24
-#: apps/characters/templates/characters/sidebar/skill.html:31
 #: apps/characters/templates/characters/sidebar/template.html:41
 #: apps/rulebook/templates/rulebook/pdf/appendix/spell_templates.html:23
 #: apps/rules/templates/rules/_modifier_widget.html:13
 msgid "Attribute"
 msgstr "Attribut"
+
+#: apps/characters/templates/characters/includes/mind_skill_table.html:20
+#: apps/characters/templates/characters/includes/practical_skill_table.html:20
+msgid "No skills from templates yet"
+msgstr "Noch keine Fertigkeiten aus Schablonen"
 
 #: apps/characters/templates/characters/modals/add_spell_template.html:40
 #: apps/characters/templates/characters/modals/add_spell_template.html:41

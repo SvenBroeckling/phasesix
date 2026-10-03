@@ -11,9 +11,13 @@
     <tr data-sidebar-right-title="{{ skill.skill }}"
         data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=skill.id sidebar_template="skill" %}">
       <td>
-        {{ skill.skill }} <small class="text-muted text-tiny">({{ skill.skill.reference_attribute_1.name }})</small>
+        {{ skill.skill }}
       </td>
       <td class="text-end">{% color_value_span skill.value 7 %}</td>
+    </tr>
+  {% empty %}
+    <tr>
+      <td colspan="2" class="text-muted">{% trans 'No skills from templates yet' %}</td>
     </tr>
   {% endfor %}
 </table>

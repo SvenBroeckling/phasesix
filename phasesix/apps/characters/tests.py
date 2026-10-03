@@ -1274,3 +1274,112 @@ class CharacterSheetQueryTests(TestCase):
             second = character.extension_enabled
 
         self.assertIs(first, second)
+
+
+class CharacterTemplateSkillTests(TestCase):
+    def setUp(self):
+        from apps.rules.models import Attribute, Skill, Template, TemplateCategory
+
+        self.owner = User.objects.create_user("skilled")
+        self.character = make_character(self.owner)
+        core = Extension.objects.create(
+            name_de="Core", identifier="core-skills", is_mandatory=True
+        )
+        self.quickness = Attribute.objects.create(
+            name_de="Schnelligkeit", identifier="quickness", kind="phy"
+        )
+        self.character.characterattribute_set.create(
+            attribute=self.quickness, modifier=2
+        )
+        self.shooting = Skill.objects.create(
+            name_de="Schießen",
+            name_en="Shooting",
+            identifier="shooting",
+            kind="p",
+            reference_attribute_1=self.quickness,
+            reference_attribute_2=self.quickness,
+        )
+        self.shooting.extensions.add(core)
+        self.character.characterskill_set.create(skill=self.shooting)
+        category = TemplateCategory.objects.create(name_de="Training")
+        self.template = Template.objects.create(name_de="Marksman", category=category)
+        self.template.templatemodifier_set.create(skill=self.shooting, skill_modifier=2)
+
+    def test_character_without_templates_has_no_skills(self):
+        self.assertFalse(self.character.skills.exists())
+
+    def test_template_grants_skill_with_template_value(self):
+        self.character.charactertemplate_set.create(template=self.template)
+
+        skill = self.character.skills.get()
+
+        self.assertEqual(skill.skill, self.shooting)
+        self.assertEqual(skill.value, 2)
+
+    def test_removing_template_hides_skill(self):
+        character_template = self.character.charactertemplate_set.create(
+            template=self.template
+        )
+        character_template.delete()
+
+        self.assertFalse(self.character.skills.exists())
+
+    def test_weapon_attack_dice_still_add_reference_attribute(self):
+        from apps.armory.models import AttackMode, Weapon, WeaponType
+        from apps.characters.models import CharacterWeapon
+
+        self.character.charactertemplate_set.create(template=self.template)
+        weapon = Weapon.objects.create(
+            name_de="Bow",
+            type=WeaponType.objects.create(name_de="Bows"),
+            weight=1,
+            price=1,
+        )
+        character_weapon = CharacterWeapon.objects.create(
+            character=self.character, weapon=weapon
+        )
+        attack_mode = AttackMode.objects.create(name_de="Single", dice_bonus=1)
+
+        # Template +2, quickness 1 + 2, attack mode +1.
+        self.assertEqual(character_weapon.value_for_attack_mode(attack_mode), 6)
+
+    def test_combat_skill_lookup_survives_renaming(self):
+        self.shooting.name_en = "Marksmanship"
+        self.shooting.save()
+
+        self.assertEqual(
+            self.character.characterskill_set.ranged_combat_skill().skill,
+            self.shooting,
+        )
+
+
+class SkillIdentifierMigrationTests(SimpleTestCase):
+    def setUp(self):
+        from importlib import import_module
+
+        self.skill_identifiers = import_module(
+            "apps.rules.migrations.0030_skill_identifier_backfill"
+        ).skill_identifiers
+
+    def test_slugifies_english_name_with_underscores(self):
+        skills = [
+            SimpleNamespace(pk=1, name_en="Hand to Hand Combat", name_de="Nahkampf"),
+            SimpleNamespace(pk=2, name_en="", name_de="Täuschen und Betrügen"),
+        ]
+
+        self.assertEqual(
+            self.skill_identifiers(skills),
+            {1: "hand_to_hand_combat", 2: "tauschen_und_betrugen"},
+        )
+
+    def test_falls_back_to_pk_and_deduplicates(self):
+        skills = [
+            SimpleNamespace(pk=3, name_en="Shooting", name_de=""),
+            SimpleNamespace(pk=4, name_en="shooting", name_de=""),
+            SimpleNamespace(pk=5, name_en=None, name_de="!!!"),
+        ]
+
+        self.assertEqual(
+            self.skill_identifiers(skills),
+            {3: "shooting", 4: "shooting_2", 5: "skill_5"},
+        )
