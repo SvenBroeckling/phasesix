@@ -2,7 +2,7 @@ $font-size-base: 1.05rem;
 $font-family-sans-serif: "Noto Sans", -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !default;
 $headings-font-family: 'Oxanium', system-ui;
 
-// Theme build marker: 2026-09-29 foe card stat block
+// Theme build marker: 2026-10-04 toolbar priority navigation
 
 $blue: #267e89;
 $red: #af5fb6;
@@ -32,11 +32,6 @@ $body-tertiary-bg-dark: #0E1113;
   }
 }
 
-.material-back-link,
-.material-back-link i {
-  clip-path: polygon(0.45rem 0, 100% 0, 100% calc(100% - 0.45rem), calc(100% - 0.45rem) 100%, 0 100%, 0 0.45rem);
-}
-
 .in-page-header {
   .in-page-header-content {
     border-left-width: 1px;
@@ -46,4 +41,8 @@ $body-tertiary-bg-dark: #0E1113;
   .in-page-header-image {
     clip-path: polygon(0.7rem 0, 100% 0, 100% calc(100% - 0.7rem), calc(100% - 0.7rem) 100%, 0 100%, 0 0.7rem);
   }
+}
+
+.page-toolbar .atmospheric-tabs .nav-link.active::after {
+    box-shadow: 0 0 0.6rem rgba(var(--bs-primary-rgb), 0.8);
 }

@@ -11,7 +11,7 @@ $font-family-sans-serif:
     sans-serif !default;
 $headings-font-family: "Morris Roman", system-ui;
 
-// Theme build marker: 2026-09-29 foe card stat block
+// Theme build marker: 2026-10-04 toolbar priority navigation
 
 $primary: #9f784f;
 $secondary: #66615b;
@@ -64,14 +64,6 @@ $link-hover-color-dark: #d6b98f;
         bottom: 0.7rem;
         transform: rotate(177deg);
     }
-}
-
-.material-back-link {
-    border-radius: 1.5rem 0.35rem;
-}
-
-.material-back-link i {
-    border-radius: 1rem 0.25rem;
 }
 
 .in-page-header {
@@ -313,4 +305,9 @@ h3 a::first-letter,
 h4 a::first-letter,
 h5 a::first-letter {
     color: var(--bs-primary);
+}
+
+.page-toolbar .atmospheric-tabs .nav-link::after {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--bs-primary), transparent);
 }

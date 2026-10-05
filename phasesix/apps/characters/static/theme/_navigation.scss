@@ -352,8 +352,7 @@
   }
 }
 
-.modal-content.atmospheric-modal,
-.page-modal .modal-content {
+.modal-content.atmospheric-modal {
   border: 1px solid rgba(var(--bs-primary-rgb), 0.38);
   background:
     linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.05), transparent 40%),

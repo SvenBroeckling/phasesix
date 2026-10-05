@@ -1,0 +1,12 @@
+{% load i18n %}
+{% for board in boards %}
+  {% if user.is_staff or not board.is_staff_only %}
+    <li class="nav-item">
+      <a class="nav-link{% if board == current_board %} active{% endif %}" href="{% url "forum:board_detail" pk=board.id %}"
+         {% if board == object %}aria-current="page"{% elif board == current_board %}aria-current="true"{% endif %}>
+        <i class="fas {% if board.is_staff_only %}fa-lock{% else %}fa-comments{% endif %}" aria-hidden="true"></i>
+        <span>{{ board }}</span>
+      </a>
+    </li>
+  {% endif %}
+{% endfor %}

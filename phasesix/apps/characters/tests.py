@@ -1274,3 +1274,76 @@ class CharacterSheetQueryTests(TestCase):
             second = character.extension_enabled
 
         self.assertIs(first, second)
+
+
+class CharacterDetailTabsTests(TestCase):
+    """The detail page groups module fragments into tabs shown only when enabled."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user("tabs-owner")
+        self.character = make_character(self.owner)
+        self.character.extensions.add(
+            Extension.objects.create(name_de="Epoch", identifier="tabs-epoch", type="e")
+        )
+        self.url = reverse("characters:detail", kwargs={"slug": self.character.slug})
+        self.client.force_login(self.owner)
+
+    def fragment_url(self, name):
+        return reverse(
+            "characters:xhr_detail_fragment",
+            kwargs={"pk": self.character.pk, "fragment_template": name},
+        )
+
+    def enable(self, *identifiers):
+        for identifier in identifiers:
+            self.character.extensions.add(
+                Extension.objects.create(name_de=identifier, identifier=identifier)
+            )
+
+    def test_core_tabs_render_and_sheet_is_active(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(
+            response, 'class="tab-pane fade show active" id="v-sheet"', html=False
+        )
+        for pane in ("v-combat", "v-gear", "v-story", "v-notes"):
+            self.assertContains(response, f'id="{pane}"')
+
+    def test_module_tabs_are_hidden_without_their_extensions(self):
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, 'id="v-magic"')
+        self.assertNotContains(response, 'id="v-body-mind"')
+        self.assertNotContains(response, 'id="v-recipes"')
+
+    def test_horror_alone_fills_the_body_and_mind_tab(self):
+        self.enable("horror")
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'id="v-body-mind"')
+        self.assertContains(response, self.fragment_url("horror"))
+        self.assertNotContains(response, self.fragment_url("body_modifications"))
+
+    def test_body_modifications_and_horror_share_one_tab(self):
+        self.enable("bodymod", "horror")
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'id="tab-body-mind"', count=1)
+        self.assertContains(response, self.fragment_url("body_modifications"))
+        self.assertContains(response, self.fragment_url("horror"))
+
+    def test_pantheon_opens_the_magic_tab_without_magic(self):
+        self.enable("pantheon")
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'id="v-magic"')
+        self.assertContains(response, self.fragment_url("pantheon"))
+        self.assertNotContains(response, self.fragment_url("magic"))
+
+    def test_note_creation_is_not_nested_in_the_tab_list(self):
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, "create_note")

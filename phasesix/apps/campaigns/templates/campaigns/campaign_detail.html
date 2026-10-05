@@ -7,56 +7,8 @@
 {% block in_page_subtitle %}{% trans 'A campaign by' %} {{ object.created_by }}{% endblock %}
 
 {% block page_actions %}
-  {% if may_edit or may_join %}
-    <div class="page-actions-bar">
-      <div class="container py-2">
-        <nav class="page-actions-nav" aria-label="{% trans 'Page actions' %}">
-          {% if may_join %}
-            <button type="button"
-                    class="btn btn-success btn-sm"
-                    data-modal-title="{% trans 'Join campaign' %}"
-                    data-modal-url="{% url 'campaigns:xhr_sidebar' pk=object.id sidebar_template="join" %}">
-              <i class="fas fa-dice-five" aria-hidden="true"></i>
-              {% trans 'Join campaign' %}
-            </button>
-
-            <span class="d-none"
-                  data-modal-auto-show
-                  data-modal-title="{% trans 'Join campaign' %}"
-                  data-modal-url="{% url 'campaigns:xhr_sidebar' pk=object.id sidebar_template="join" %}"></span>
-          {% endif %}
-
-           {% if may_edit %}
-           {% if foundry_manifest_link %}
-           <a href="{{ foundry_manifest_link }}"
-              class="btn btn-outline-primary btn-sm campaign-link"
-              data-title="{% trans 'Foundry compendia' %}"
-              data-msg="{% trans 'Copied' %}">
-             <i class="fas fa-book-open invite-icon" aria-hidden="true"></i>
-             <span class="invite-text" aria-live="polite">{% trans 'Foundry compendia' %}</span>
-           </a>
-           {% endif %}
-
-           <a href="{{ invite_link }}"
-             class="btn btn-outline-primary btn-sm campaign-link"
-             data-title="{% trans 'Invite Player' %}"
-             data-msg="{% trans 'Invite link copied' %}">
-            <i class="fas fa-user-plus invite-icon" aria-hidden="true"></i>
-            <span class="invite-text" aria-live="polite">{% trans 'Invite Player' %}</span>
-          </a>
-
-          <button type="button"
-                  class="btn btn-primary btn-sm"
-                  data-sidebar-right-title="{{ object }}"
-                  data-sidebar-right-url="{% url 'campaigns:xhr_sidebar' pk=object.id sidebar_template="roll" %}">
-            <i class="fas fa-fw fa-dice-d6" aria-hidden="true"></i>
-            {% trans "Roll dice" %}
-          </button>
-          {% endif %}
-        </nav>
-      </div>
-    </div>
-  {% endif %}
+  {% trans "Campaign sections" as toolbar_label %}
+  {% include "shared/page_toolbar.html" with tabs_template="campaigns/_tabs.html" actions_template="campaigns/_actions.html" toolbar_label=toolbar_label hash_tabs=True %}
 {% endblock %}
 
 {% block opengraph %}
@@ -71,56 +23,35 @@
   {% endif %}
 {% endblock %}
 
-{% block bottom_nav %}
-  {% bottom_navigation_button "campaigns/_navigation.html" %}
-{% endblock %}
-
 {% block content %}
-  <div id="dice-log-toggle"
-       class="btn btn-outline-primary d-flex align-items-center"
-       hx-get="{% url 'campaigns:xhr_dice_log' pk=object.id %}"
-       hx-target="#dice-log-entries"
-       onclick="toggleDiceLog()">
-    <i class="gi gi-delapouite-dice-six-faces-five me-2"></i>
-    {% trans "Dice Log" %}
-  </div>
-
-  <div id="dice-log" class="card shadow-sm mb-4">
-    <div id="dice-log-entries" class="card-body"></div>
-  </div>
-
   <div class="d-none" id="room-url">{% ws_room_url object.ws_room_name %}</div>
   <audio class="d-none" id="room-audio" src="{% static 'roll.mp3' %}"></audio>
 
-  <div data-app="campaigns" class="row mt-4 campaign-sheet">
-    <div class="col-12 col-xl-3 d-none d-xl-block">
-      {% include 'campaigns/_navigation.html' with object=object may_edit=may_edit %}
-    </div>
-
-    <div class="col-12 col-xl-9 campaign-sheet-content">
+  <div data-app="campaigns" class="campaign-sheet">
+    <div class="campaign-sheet-content">
       <div class="tab-content">
-        <div class="tab-pane fade active show" id="v-overview" role="tabpanel">
+        <div class="tab-pane fade active show" id="v-overview" role="tabpanel" aria-labelledby="tab-dramaturgy" tabindex="0">
           <div
             hx-trigger="intersect,refresh-fragments from:document,refresh-campaign-dramaturgy from:document"
             hx-get="{% url 'campaigns:xhr_campaign_fragment' pk=object.id fragment_template="dramaturgy" %}">
           </div>
         </div>
 
-        <div class="tab-pane fade" id="v-homebrew" role="tabpanel">
+        <div class="tab-pane fade" id="v-homebrew" role="tabpanel" aria-labelledby="tab-homebrew" tabindex="0">
           <div
             hx-trigger="intersect,refresh-fragments from:document,refresh-campaign-homebrew from:document"
             hx-get="{% url 'campaigns:xhr_campaign_fragment' pk=object.id fragment_template="homebrew" %}">
           </div>
         </div>
 
-        <div class="tab-pane fade" id="v-statistics" role="tabpanel">
+        <div class="tab-pane fade" id="v-statistics" role="tabpanel" aria-labelledby="tab-statistics" tabindex="0">
           <div
             hx-trigger="intersect,refresh-fragments from:document,refresh-campaign-statistics from:document"
             hx-get="{% url 'campaigns:xhr_campaign_fragment' pk=object.id fragment_template="statistics" %}">
           </div>
         </div>
 
-        <div class="tab-pane fade" id="v-settings" role="tabpanel">
+        <div class="tab-pane fade" id="v-settings" role="tabpanel" aria-labelledby="tab-settings" tabindex="0">
           <div
             hx-trigger="intersect,refresh-fragments from:document,refresh-campaign-settings from:document"
             hx-get="{% url 'campaigns:xhr_campaign_fragment' pk=object.id fragment_template="settings" %}">

@@ -1,0 +1,43 @@
+{% load i18n %}
+{% comment %}
+  Sticky page toolbar below the in-page header: section tabs on the left, page actions on the right.
+
+  Include it inside {% block page_actions %} with:
+    tabs_template     template rendering <li class="nav-item"> entries (Bootstrap tab toggles or links)
+    link_tabs         the tabs are page links (with aria-current="page"), not tab toggles
+    actions_template  template rendering the action buttons
+    toolbar_label     accessible name of the tab list (optional)
+    hash_tabs         keep the active tab toggle in the URL hash (tabs need data-hash="name")
+    index_label       label of the button that opens the shared/page_index.html rail as an offcanvas below lg
+{% endcomment %}
+<div class="page-toolbar-sentinel" aria-hidden="true"></div>
+<div class="page-toolbar sticky-top" data-page-toolbar>
+  <div class="container page-toolbar-inner">
+    {% if index_label %}
+      <button type="button" class="btn btn-outline-primary btn-sm page-toolbar-index-toggle d-lg-none"
+              data-bs-toggle="offcanvas" data-bs-target="#page-index" aria-controls="page-index">
+        <i class="fas fa-list" aria-hidden="true"></i>
+        {{ index_label }}
+      </button>
+    {% endif %}
+    {% if tabs_template %}
+      <nav class="page-toolbar-tabs" aria-label="{{ toolbar_label|default:_('Sections') }}">
+        <ul class="nav atmospheric-tabs"{% if not link_tabs %} role="tablist"{% endif %}{% if hash_tabs %} data-tab-hash{% endif %}>
+          {% include tabs_template %}
+        </ul>
+        {# Filled by page_toolbar.js with the tabs that do not fit into the row #}
+        <div class="dropdown page-toolbar-more" hidden>
+          <button type="button" class="nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+            {% trans "More" %}
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end"></ul>
+        </div>
+      </nav>
+    {% endif %}
+    {% if actions_template %}
+      <div class="page-actions-nav" role="group" aria-label="{% trans 'Page actions' %}">
+        {% include actions_template %}
+      </div>
+    {% endif %}
+  </div>
+</div>

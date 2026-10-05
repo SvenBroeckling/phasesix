@@ -1,5 +1,4 @@
 from django.template import Library
-from django.template.loader import render_to_string
 from django.utils.html import format_html
 
 from apps.characters.utils import phasesix_character_creation_url
@@ -100,12 +99,6 @@ def create_character_url(context):
         world = None
 
     return phasesix_character_creation_url(world)
-
-
-@register.simple_tag(takes_context=True)
-def bottom_navigation_button(context, template_include):
-    context.update({"template_include": template_include})
-    return render_to_string("portal/_bottom_navigation_button.html", context.flatten())
 
 
 @register.filter

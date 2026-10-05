@@ -1,36 +1,38 @@
 {% load characters_extras %}
 {% load i18n %}
-<div class="row">
-  <div class="col-md-4 mb-3">
-    <div class="card h-100"
-         data-sidebar-right-title="{% trans 'Wounds' %}"
-         data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="wounds" %}">
-      <div class="card-body">
-        <h5>{% trans "Wounds" %}</h5>
-        {% wound_display object %}
-      </div>
-    </div>
+<div class="character-vitals">
+  <button type="button" class="character-vital character-vital-wounds"
+          data-sidebar-right-title="{% trans 'Wounds' %}"
+          data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="wounds" %}">
+    <span class="character-vital-label">{% trans "Wounds" %}</span>
+    <span class="character-vital-value">{% wound_display object %}</span>
+  </button>
+
+  <button type="button" class="character-vital"
+          data-sidebar-right-title="{% trans 'Protection' %}"
+          data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="protection" %}">
+    <span class="character-vital-label">{% trans "Protection" %}</span>
+    <span class="character-vital-value">{% protection_display object %}</span>
+  </button>
+
+  <div class="character-vital character-vital-combat">
+    <span class="character-vital-label">{% trans "Combat" %}</span>
+    <span class="character-vital-value">
+      <span class="character-vital-stat" title="{% trans 'The amount of actions you can use in combat.' %}">
+        <span class="character-vital-number">{% color_value_span object.actions 4 %}</span>
+        {% trans "Actions" %}
+      </span>
+      <span class="character-vital-stat">
+        <span class="character-vital-number">{% color_value_span object.minimum_roll 5 invert=True %}+</span>
+        {% trans "Minimum Roll" %}
+      </span>
+    </span>
   </div>
 
-  <div class="col-md-4 mb-3">
-    <div class="card h-100"
-         data-sidebar-right-title="{% trans 'Protection' %}"
-         data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="protection" %}">
-      <div class="card-body">
-        <h5>{% trans "Protection" %}</h5>
-        {% protection_display object %}
-      </div>
-    </div>
-  </div>
-
-  <div class="col-md-4 mb-3">
-    <div class="card h-100"
-         data-sidebar-right-title="{% trans 'Dice' %}"
-         data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="dice" %}">
-      <div class="card-body">
-        <h5>{% trans "Dice" %} / {% trans "Custom roll" %}</h5>
-        {% dice_display object %}
-      </div>
-    </div>
-  </div>
+  <button type="button" class="character-vital"
+          data-sidebar-right-title="{% trans 'Dice' %}"
+          data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="dice" %}">
+    <span class="character-vital-label">{% trans "Dice" %} / {% trans "Custom roll" %}</span>
+    <span class="character-vital-value">{% dice_display object %}</span>
+  </button>
 </div>

@@ -9216,3 +9216,39 @@ msgstr "Widerstände"
 
 msgid "Weaknesses"
 msgstr "Schwächen"
+
+msgid "Sheet"
+msgstr "Bogen"
+
+msgid "Story"
+msgstr "Geschichte"
+
+msgid "Magic & Faith"
+msgstr "Magie & Glaube"
+
+msgid "Body & Mind"
+msgstr "Körper & Geist"
+
+msgid "Sections"
+msgstr "Bereiche"
+
+msgid "More actions"
+msgstr "Weitere Aktionen"
+
+msgid "Character sections"
+msgstr "Charakterbereiche"
+
+msgid "Campaign sections"
+msgstr "Kampagnenbereiche"
+
+msgid "Profile sections"
+msgstr "Profilbereiche"
+
+msgid "World sections"
+msgstr "Weltbereiche"
+
+msgid "Forum boards"
+msgstr "Forenbereiche"
+
+msgid "Chapters"
+msgstr "Kapitel"

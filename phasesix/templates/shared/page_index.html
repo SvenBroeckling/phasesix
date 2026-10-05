@@ -1,0 +1,17 @@
+{% load i18n %}
+{% comment %}
+  Sticky index rail for pages with long section lists. It is an offcanvas below lg,
+  opened by the page toolbar button (index_label). Include it as the first column of a row with:
+    index_template  template rendering the list-group navigation
+    index_title     heading shown in the offcanvas
+{% endcomment %}
+<aside class="page-index offcanvas-lg offcanvas-start" tabindex="-1" id="page-index" aria-labelledby="page-index-title">
+  <div class="offcanvas-header">
+    <h2 class="offcanvas-title h5" id="page-index-title">{{ index_title }}</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#page-index"
+            aria-label="{% trans 'Close' %}"></button>
+  </div>
+  <div class="offcanvas-body">
+    {% include index_template %}
+  </div>
+</aside>

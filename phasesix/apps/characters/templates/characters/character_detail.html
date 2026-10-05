@@ -15,47 +15,8 @@
 {% endblock %}
 
 {% block page_actions %}
-  <div class="page-actions-bar">
-    <div class="container py-2">
-      <nav class="page-actions-nav" aria-label="{% trans 'Page actions' %}">
-        <a class="btn btn-outline-primary btn-sm"
-           href="{% url 'characters:pdf' slug=object.slug %}">
-          <i class="fas fa-file-pdf" aria-hidden="true"></i>
-          {% trans "Download PDF" %}
-        </a>
-        {% if may_edit %}
-          <button type="button"
-                  class="btn btn-primary btn-sm"
-                  data-sidebar-right-title="{% trans 'Edit character' %}"
-                  data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="character" %}">
-            <i class="gi gi-lorc-fountain-pen" aria-hidden="true"></i>
-            {% trans "Edit character" %}
-          </button>
-        {% endif %}
-        {% if user.is_superuser %}
-          {% if start_page_lead_images %}
-            <button type="button"
-                    class="btn btn-outline-danger btn-sm"
-                    data-modal-url="{% url 'characters:remove_from_start_page' slug=object.slug %}"
-                    data-modal-title="{% trans 'Remove from start page' %}"
-                    data-modal-refresh-after="true">
-              <i class="fas fa-home" aria-hidden="true"></i>
-              {% trans "Remove from start page" %}
-            </button>
-          {% else %}
-            <button type="button"
-                    class="btn btn-outline-primary btn-sm"
-                    data-modal-url="{% url 'characters:add_to_start_page' slug=object.slug %}"
-                    data-modal-title="{% trans 'Add to start page' %}"
-                    data-modal-refresh-after="true">
-              <i class="fas fa-home" aria-hidden="true"></i>
-              {% trans "Add to start page" %}
-            </button>
-          {% endif %}
-        {% endif %}
-      </nav>
-    </div>
-  </div>
+  {% trans "Character sections" as toolbar_label %}
+  {% include "shared/page_toolbar.html" with tabs_template="characters/_tabs.html" actions_template="characters/_actions.html" toolbar_label=toolbar_label hash_tabs=True %}
 {% endblock %}
 
 {% block opengraph %}
@@ -67,124 +28,115 @@
   <script src="{% static 'js/campaign_socket.js' %}"></script>
 {% endblock %}
 
-{% block bottom_nav %}
-  {% bottom_navigation_button "characters/_navigation.html" %}
-{% endblock %}
-
 {% block content %}
-  <div class="d-flex align-items-center mb-3">
-    <button id="dice-log-toggle"
-            class="btn btn-outline-primary d-flex align-items-center"
-            hx-get="{% url 'characters:xhr_dice_log' pk=object.id %}"
-            hx-target="#dice-log-entries"
-            onclick="toggleDiceLog()">
-      <i class="gi gi-delapouite-dice-six-faces-five me-2"></i>
-      {% trans "Dice Log" %}
-    </button>
-  </div>
-
-  <div id="dice-log" class="card shadow-sm mb-4">
-    <div class="card-body" id="dice-log-entries"></div>
-  </div>
-
   <div class="d-none" id="room-url">{% ws_room_url object.ws_room_name %}</div>
   <audio class="d-none" id="room-audio" src="{% static 'roll.mp3' %}"></audio>
 
-  <div data-app="characters" class="row character-sheet">
-    <div class="col-12 col-xl-3 d-none d-xl-block">
-      {% include 'characters/_navigation.html' with object=object may_edit=may_edit %}
+  <div data-app="characters" class="character-sheet character-sheet-content">
+    {% if not object.created_by %}
+      <div class="alert alert-danger" role="alert">
+        {% trans 'This character was created while not being logged in. It will be deleted by tomorrow.' %}
+      </div>
+    {% endif %}
+
+    <div
+      hx-trigger="intersect,refresh-fragments from:document,refresh-character-status from:document"
+      hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="status" %}">
     </div>
 
-    <div class="col-12 col-xl-9 character-sheet-content">
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="v-sheet" role="tabpanel" aria-labelledby="tab-sheet" tabindex="0">
+        <div
+          hx-trigger="intersect,refresh-fragments from:document,refresh-character-character from:document"
+          hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="character" %}">
+        </div>
+      </div>
 
-      {% if not object.created_by %}
-        <div class="alert alert-danger" role="alert">
-          {% trans 'This character was created while not being logged in. It will be deleted by tomorrow.' %}
+      <div class="tab-pane fade" id="v-combat" role="tabpanel" aria-labelledby="tab-combat" tabindex="0">
+        <div
+          hx-trigger="intersect,refresh-fragments from:document,refresh-character-combat from:document"
+          hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="combat" %}">
+        </div>
+      </div>
+
+      <div class="tab-pane fade" id="v-gear" role="tabpanel" aria-labelledby="tab-gear" tabindex="0">
+        <div
+          hx-trigger="intersect,refresh-fragments from:document,refresh-character-gear from:document"
+          hx-on::after-request="this.dispatchEvent(new CustomEvent('attach-sortables', { bubbles: true }))"
+          hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="gear" %}">
+        </div>
+      </div>
+
+      {% if show_magic or show_pantheon %}
+        <div class="tab-pane fade" id="v-magic" role="tabpanel" aria-labelledby="tab-magic" tabindex="0">
+          {% if show_magic %}
+            <section class="character-sheet-module">
+              <div
+                hx-trigger="intersect,refresh-fragments from:document,refresh-character-magic from:document"
+                hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="magic" %}">
+              </div>
+            </section>
+          {% endif %}
+          {% if show_pantheon %}
+            <section class="character-sheet-module">
+              <div
+                hx-trigger="intersect,refresh-fragments from:document,refresh-character-pantheon from:document"
+                hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="pantheon" %}">
+              </div>
+            </section>
+          {% endif %}
         </div>
       {% endif %}
 
-      <div
-        hx-trigger="intersect,refresh-fragments from:document,refresh-character-status from:document"
-        hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="status" %}">
-      </div>
-
-      <div class="tab-content">
-        <div class="tab-pane fade show active" id="v-description" role="tabpanel">
-          <div
-            hx-trigger="intersect,refresh-fragments from:document,refresh-character-description from:document"
-            hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="description" %}">
-          </div>
+      {% if show_body_modifications or show_horror %}
+        <div class="tab-pane fade" id="v-body-mind" role="tabpanel" aria-labelledby="tab-body-mind" tabindex="0">
+          {% if show_body_modifications %}
+            <section class="character-sheet-module">
+              <div
+                hx-trigger="intersect,refresh-fragments from:document,refresh-character-body_modifications from:document"
+                hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="body_modifications" %}">
+              </div>
+            </section>
+          {% endif %}
+          {% if show_horror %}
+            <section class="character-sheet-module">
+              <div
+                hx-trigger="intersect,refresh-fragments from:document,refresh-character-horror from:document"
+                hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="horror" %}">
+              </div>
+            </section>
+          {% endif %}
         </div>
+      {% endif %}
 
-        <div class="tab-pane fade" id="v-character" role="tabpanel">
-          <div
-            hx-trigger="intersect,refresh-fragments from:document,refresh-character-character from:document"
-            hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="character" %}">
-          </div>
-        </div>
-
-        <div class="tab-pane fade" id="v-gear" role="tabpanel">
-          <div
-            hx-trigger="intersect,refresh-fragments from:document,refresh-character-gear from:document"
-            hx-on::after-request="this.dispatchEvent(new CustomEvent('attach-sortables', { bubbles: true }))"
-            hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="gear" %}">
-          </div>
-        </div>
-
-        <div class="tab-pane fade" id="v-recipes" role="tabpanel">
+      {% if show_recipes %}
+        <div class="tab-pane fade" id="v-recipes" role="tabpanel" aria-labelledby="tab-recipes" tabindex="0">
           <div
             hx-trigger="intersect,refresh-fragments from:document,refresh-character-recipes from:document"
             hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="recipes" %}">
           </div>
         </div>
+      {% endif %}
 
-        <div class="tab-pane fade" id="v-body-modifications" role="tabpanel">
+      <div class="tab-pane fade" id="v-story" role="tabpanel" aria-labelledby="tab-story" tabindex="0">
+        <section class="character-sheet-module">
           <div
-            hx-trigger="intersect,refresh-fragments from:document,refresh-character-body_modifications from:document"
-            hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="body_modifications" %}">
+            hx-trigger="intersect,refresh-fragments from:document,refresh-character-description from:document"
+            hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="description" %}">
           </div>
-        </div>
-
-        <div class="tab-pane fade" id="v-combat" role="tabpanel">
-          <div
-            hx-trigger="intersect,refresh-fragments from:document,refresh-character-combat from:document"
-            hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="combat" %}">
-          </div>
-        </div>
-
-        <div class="tab-pane fade" id="v-magic" role="tabpanel">
-          <div
-            hx-trigger="intersect,refresh-fragments from:document,refresh-character-magic from:document"
-            hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="magic" %}">
-          </div>
-        </div>
-
-        <div class="tab-pane fade" id="v-pantheon" role="tabpanel">
-          <div
-            hx-trigger="intersect,refresh-fragments from:document,refresh-character-pantheon from:document"
-            hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="pantheon" %}">
-          </div>
-        </div>
-
-        <div class="tab-pane fade" id="v-horror" role="tabpanel">
-          <div
-            hx-trigger="intersect,refresh-fragments from:document,refresh-character-horror from:document"
-            hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="horror" %}">
-          </div>
-        </div>
-
-        <div class="tab-pane fade" id="v-background" role="tabpanel">
+        </section>
+        <section class="character-sheet-module">
           <div
             hx-trigger="intersect,refresh-fragments from:document,refresh-character-advancement from:document"
             hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="advancement" %}">
           </div>
-        </div>
+        </section>
+      </div>
 
-        <div class="tab-pane fade" id="v-notes" role="tabpanel">
-          <div
-            hx-trigger="intersect,refresh-fragments from:document,refresh-character-notes from:document"
-            hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="notes" %}">
-          </div>
+      <div class="tab-pane fade" id="v-notes" role="tabpanel" aria-labelledby="tab-notes" tabindex="0">
+        <div
+          hx-trigger="intersect,refresh-fragments from:document,refresh-character-notes from:document"
+          hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="notes" %}">
         </div>
       </div>
     </div>

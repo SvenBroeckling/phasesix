@@ -1,0 +1,50 @@
+{% load i18n %}
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link active" id="tab-roll-statistics" data-hash="roll-statistics"
+          data-tab-refresh-event="refresh-curators-desk-roll-statistics"
+          data-bs-toggle="tab" data-bs-target="#v-roll-statistics" role="tab"
+          aria-controls="v-roll-statistics" aria-selected="true">
+    <i class="fas fa-dice" aria-hidden="true"></i>
+    <span>{% trans "Roll statistics" %}</span>
+  </button>
+</li>
+
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-template-statistics" data-hash="template-statistics"
+          data-tab-refresh-event="refresh-curators-desk-template-statistics"
+          data-bs-toggle="tab" data-bs-target="#v-template-statistics" role="tab"
+          aria-controls="v-template-statistics" aria-selected="false">
+    <i class="fas fa-chart-bar" aria-hidden="true"></i>
+    <span>{% trans "Template statistics" %}</span>
+  </button>
+</li>
+
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-review-homebrew" data-hash="review-homebrew"
+          data-tab-refresh-event="refresh-curators-desk-review-homebrew"
+          data-bs-toggle="tab" data-bs-target="#v-review-homebrew" role="tab"
+          aria-controls="v-review-homebrew" aria-selected="false">
+    <i class="fas fa-flask" aria-hidden="true"></i>
+    <span>{% trans "Review Homebrew" %}</span>
+  </button>
+</li>
+
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-extension-grid" data-hash="extension-grid"
+          data-tab-refresh-event="refresh-curators-desk-extension-grid"
+          data-bs-toggle="tab" data-bs-target="#v-extension-grid" role="tab"
+          aria-controls="v-extension-grid" aria-selected="false">
+    <i class="fas fa-th" aria-hidden="true"></i>
+    <span>{% trans "Extension Grid" %}</span>
+  </button>
+</li>
+
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-translation-status" data-hash="translation-status"
+          data-tab-refresh-event="refresh-curators-desk-translation-status"
+          data-bs-toggle="tab" data-bs-target="#v-translation-status" role="tab"
+          aria-controls="v-translation-status" aria-selected="false">
+    <i class="fas fa-language" aria-hidden="true"></i>
+    <span>{% trans "Translation status" %}</span>
+  </button>
+</li>

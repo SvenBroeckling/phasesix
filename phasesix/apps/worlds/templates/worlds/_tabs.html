@@ -1,0 +1,20 @@
+{% load i18n world_extras %}
+<li class="nav-item">
+  <a class="nav-link{% if object.is_world %} active{% endif %}" href="{{ object.world.get_absolute_url }}"
+     {% if object.is_world %}aria-current="page"{% endif %}>
+    <i class="fas fa-globe" aria-hidden="true"></i>
+    <span>{% trans "World" %}</span>
+  </a>
+</li>
+
+{% for page in object.world.wikipage_set.get_top_level %}
+  {% with in_section=object|is_subpage_of:page %}
+    <li class="nav-item">
+      <a class="nav-link{% if in_section %} active{% endif %}"
+         href="{% url "world:wiki_page" world_slug=object.world.slug slug=page.slug %}"
+         {% if object == page %}aria-current="page"{% elif in_section %}aria-current="true"{% endif %}>
+        <span>{{ page }}</span>
+      </a>
+    </li>
+  {% endwith %}
+{% endfor %}

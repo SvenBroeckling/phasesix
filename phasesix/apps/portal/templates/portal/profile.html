@@ -28,24 +28,21 @@
   {% endif %}
 {% endblock %}
 
-{% block bottom_nav %}
-  {% bottom_navigation_button "portal/_navigation.html" %}
+{% block page_actions %}
+  {% trans "Profile sections" as toolbar_label %}
+  {% include "shared/page_toolbar.html" with tabs_template="portal/_tabs.html" toolbar_label=toolbar_label hash_tabs=True %}
 {% endblock %}
 
 {% block content %}
-  <div class="row profile-sheet">
-    <div class="col-12 col-xl-3 d-none d-xl-block">
-      {% include "portal/_navigation.html" with object=object %}
-    </div>
-
-    <div class="col-12 col-xl-9 profile-sheet-content">
+  <div class="profile-sheet">
+    <div class="profile-sheet-content">
       <div class="tab-content">
 
-        <div class="tab-pane fade show active" id="characters-tab-pane" role="tabpanel" tabindex="0">
+        <div class="tab-pane fade show active" id="characters-tab-pane" role="tabpanel" aria-labelledby="tab-characters" tabindex="0">
           <div class="row character-list">
 
             {% if may_edit %}
-              <div class="col-12 col-sm-6 col-md-4 mb-3">
+              <div class="col-12 col-sm-6 col-lg-4 col-xl-3 mb-3">
                 {% create_character_url as create_url %}
                 <a href="{{ create_url }}">
                   <div class="card d-flex justify-content-center align-items-center mb-2 h-100 profile-create-card">
@@ -57,29 +54,29 @@
             {% endif %}
 
             {% for character in object.user.character_set.pc|for_world:request.world %}
-              <div class="col-12 col-sm-6 col-md-4 mb-3">
+              <div class="col-12 col-sm-6 col-lg-4 col-xl-3 mb-3">
                 {% include 'characters/_character_list_widget.html' with character=character %}
               </div>
             {% endfor %}
           </div>
         </div>
 
-        <div class="tab-pane fade" id="npc-tab-pane" role="tabpanel" tabindex="0">
+        <div class="tab-pane fade" id="npc-tab-pane" role="tabpanel" aria-labelledby="tab-npc" tabindex="0">
           <div class="row character-list">
             {% for character in object.user.character_set.npc|for_world:request.world %}
-              <div class="col-12 col-sm-6 col-md-4 mb-3">
+              <div class="col-12 col-sm-6 col-lg-4 col-xl-3 mb-3">
                 {% include 'characters/_character_list_widget.html' with character=character %}
               </div>
             {% endfor %}
           </div>
         </div>
 
-        <div class="tab-pane fade" id="gm-campaigns-tab-pane" role="tabpanel" tabindex="0">
+        <div class="tab-pane fade" id="gm-campaigns-tab-pane" role="tabpanel" aria-labelledby="tab-campaigns" tabindex="0">
           <div class="row campaign-list">
 
             {% if may_edit %}
               {% create_campaign_url as create_url %}
-              <div class="col-12 col-md-6 mb-3">
+              <div class="col-12 col-md-6 col-xl-4 mb-3">
                 <a href="{{ create_url }}">
                   <div class="card d-flex justify-content-center align-items-center mb-2 h-100 profile-create-card">
                     <i class="fas fa-plus fa-2x"></i>
@@ -90,36 +87,38 @@
             {% endif %}
 
             {% for campaign in object.user.campaign_set.all|for_world:request.world %}
-              <div class="col-12 col-md-6 mb-3">
+              <div class="col-12 col-md-6 col-xl-4 mb-3">
                 {% include 'campaigns/_campaign_list_widget.html' with campaign=campaign %}
               </div>
             {% endfor %}
           </div>
         </div>
 
-        <div class="tab-pane fade" id="settings-tab-pane" role="tabpanel" tabindex="0">
+        <div class="tab-pane fade" id="settings-tab-pane" role="tabpanel" aria-labelledby="tab-settings" tabindex="0">
           <div class="row profile-settings">
-            <div class="card mb-4 profile-settings-card">
-              <div class="card-body py-4">
-                <h3 class="mb-2">{% trans "Profile Settings" %}</h3>
-                <form method="post" enctype="multipart/form-data">
-                  {% csrf_token %}
+            <div class="col-12 col-lg-8">
+              <div class="card mb-4 profile-settings-card">
+                <div class="card-body py-4">
+                  <h3 class="mb-2">{% trans "Profile Settings" %}</h3>
+                  <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
 
-                  {% bootstrap_form form layout="floating" %}
+                    {% bootstrap_form form layout="floating" %}
 
-                  <div class="mt-4">
-                    <button type="submit" class="btn btn-primary">{% trans "Save Settings" %}</button>
-                  </div>
-                </form>
+                    <div class="mt-4">
+                      <button type="submit" class="btn btn-primary">{% trans "Save Settings" %}</button>
+                    </div>
+                  </form>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="tab-pane fade" id="more-tab-pane" role="tabpanel" tabindex="0">
+        <div class="tab-pane fade" id="more-tab-pane" role="tabpanel" aria-labelledby="tab-more" tabindex="0">
           <div class="row profile-more">
 
-            <div class="col-12 col-md-6 mb-3">
+            <div class="col-12 col-md-6 col-xl-4 mb-3">
               <a href="{% url "portal:wrapup" pk=object.user.id year=2025 %}" class="no-decoration">
                 <div class="position-relative profile-cta atmospheric-profile-cta">
                   <div class="ratio ratio-16x9">
@@ -131,7 +130,7 @@
               </a>
             </div>
 
-            <div class="col-12 col-md-6 mb-3">
+            <div class="col-12 col-md-6 col-xl-4 mb-3">
               <a href="{% url "portal:wrapup" pk=object.user.id year=2024 %}" class="no-decoration">
                 <div class="position-relative profile-cta atmospheric-profile-cta">
                   <div class="ratio ratio-16x9">
@@ -143,7 +142,7 @@
               </a>
             </div>
 
-            <div class="col-12 col-md-6 mb-3">
+            <div class="col-12 col-md-6 col-xl-4 mb-3">
               <a href="{% url "portal:wrapup" pk=object.user.id year=2023 %}" class="no-decoration">
                 <div class="position-relative profile-cta atmospheric-profile-cta">
                   <div class="ratio ratio-16x9">

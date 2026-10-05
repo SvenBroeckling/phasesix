@@ -202,6 +202,12 @@
 
 /* Long-form world and wiki pages */
 
+/* Without a side navigation the article keeps a readable measure in the page center. */
+.world-sheet > .wiki-page {
+  max-width: 64rem;
+  margin-inline: auto;
+}
+
 .atmospheric-world-content {
   --world-border: rgba(var(--bs-primary-rgb), 0.24);
   --world-border-strong: rgba(var(--bs-primary-rgb), 0.55);

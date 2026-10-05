@@ -199,6 +199,114 @@
   }
 }
 
+/* Vitals band above the tabs: wounds, protection, combat values, dice (fragments/status.html) */
+
+.character-vitals {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  margin-bottom: 1.75rem;
+  border: 1px solid var(--character-sheet-border);
+  background:
+    linear-gradient(145deg, var(--character-sheet-surface), transparent 48%),
+    var(--bs-tertiary-bg);
+  box-shadow: 0 0.55rem 1.5rem rgba(var(--bs-black-rgb), 0.18);
+}
+
+.character-vital {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  color: inherit;
+  text-align: left;
+  border: 0;
+  border-left: 1px solid rgba(var(--bs-primary-rgb), 0.16);
+  border-radius: 0;
+  background: transparent;
+
+  &:first-child {
+    border-left: 0;
+  }
+
+  &[data-sidebar-right-url] {
+    cursor: pointer;
+    transition: background-color 160ms ease;
+
+    &:hover {
+      background: rgba(var(--bs-primary-rgb), 0.08);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: -2px;
+  }
+}
+
+.character-vital-label {
+  color: var(--bs-secondary-color);
+  font-family: $headings-font-family;
+  font-size: 0.85rem;
+}
+
+.character-vital-value {
+  font-size: 1.05rem;
+  line-height: 1.5;
+
+  br:last-child {
+    display: none;
+  }
+}
+
+.character-vital-combat .character-vital-value {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+}
+
+.character-vital-number {
+  margin-right: 0.2rem;
+  font-family: $headings-font-family;
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+/* Tabs that combine two modules (magic & faith, body & mind, story) */
+.character-sheet-module + .character-sheet-module {
+  margin-top: 2.5rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--character-sheet-border);
+}
+
+@media (max-width: 991.98px) {
+  .character-vitals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .character-vital {
+    &:nth-child(odd) {
+      border-left: 0;
+    }
+
+    &:nth-child(n + 3) {
+      border-top: 1px solid rgba(var(--bs-primary-rgb), 0.16);
+    }
+  }
+}
+
+@media (max-width: 575.98px) {
+  .character-vital {
+    padding: 0.6rem 0.75rem;
+  }
+
+  .character-vital-value {
+    font-size: 0.95rem;
+  }
+}
+
 #dice-log {
   border: 1px solid rgba(var(--bs-primary-rgb), 0.4);
   border-radius: 0;
@@ -206,18 +314,6 @@
     linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.06), transparent 45%),
     var(--bs-body-bg);
   box-shadow: 0 0.75rem 2.25rem rgba(var(--bs-black-rgb), 0.45);
-}
-
-#dice-log-toggle {
-  color: var(--bs-body-color);
-  border-color: rgba(var(--bs-primary-rgb), 0.55);
-  border-radius: 0;
-  background: var(--bs-body-bg);
-
-  &:hover {
-    border-color: var(--bs-primary);
-    background: rgba(var(--bs-primary-rgb), 0.12);
-  }
 }
 
 #dice-log-entries::-webkit-scrollbar-thumb {

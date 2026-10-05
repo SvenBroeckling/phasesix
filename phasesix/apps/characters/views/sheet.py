@@ -50,6 +50,12 @@ class CharacterDetailView(DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["may_edit"] = self.object.may_edit(self.request.user)
+        enabled = self.object.extension_enabled
+        context["show_magic"] = bool(enabled.get("magic") and self.object.is_magical)
+        context["show_pantheon"] = bool(enabled.get("pantheon"))
+        context["show_body_modifications"] = bool(enabled.get("bodymod"))
+        context["show_horror"] = bool(enabled.get("horror"))
+        context["show_recipes"] = bool(enabled.get("potions"))
         if self.request.user.is_superuser:
             context["start_page_lead_images"] = list(
                 WorldLeadImage.objects.filter(character=self.object).select_related(

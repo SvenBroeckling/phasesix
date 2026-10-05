@@ -12,7 +12,7 @@ $font-family-sans-serif:
 $headings-font-family: $font-family-sans-serif;
 $headings-font-weight: 650;
 
-// Theme build marker: 2026-09-29 foe card stat block
+// Theme build marker: 2026-10-04 toolbar priority navigation
 
 $primary: #4f8fdb;
 $secondary: #74859a;
@@ -47,11 +47,6 @@ $border-radius-lg: 0.65rem;
 .lightbox {
     --lightbox-frame-radius: #{$border-radius-lg};
     --lightbox-control-radius: #{$border-radius};
-}
-
-.material-back-link,
-.material-back-link i {
-    border-radius: $border-radius;
 }
 
 .in-page-header {
@@ -132,7 +127,6 @@ $phasesix-panel-cards:
 .offcanvas .nav-tabs,
 .offcanvas .nav-pills,
 .modal-content.atmospheric-modal,
-.page-modal .modal-content,
 .offcanvas.atmospheric-modal {
     border-radius: $border-radius-lg;
     background:
@@ -166,6 +160,16 @@ $phasesix-panel-cards:
     .nav-link {
         border-radius: $border-radius-sm;
     }
+}
+
+.page-toolbar .atmospheric-tabs .nav-link,
+.page-toolbar-more .dropdown-toggle {
+    border-radius: $border-radius-sm $border-radius-sm 0 0;
+}
+
+.character-vitals {
+    overflow: hidden;
+    border-radius: $border-radius-lg;
 }
 
 .atmospheric-index-hero {
