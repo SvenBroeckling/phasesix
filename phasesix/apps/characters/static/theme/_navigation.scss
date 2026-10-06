@@ -2,7 +2,8 @@
 
 .atmospheric-main-navigation {
   position: relative;
-  z-index: 10;
+  // Above the sticky page toolbar (.sticky-top, 1020) so open menus overlay it; below offcanvas and modals
+  z-index: $zindex-fixed;
   padding: 0 0.75rem;
   border-right: 1px solid rgba(var(--bs-primary-rgb), 0.22);
   border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.34);
