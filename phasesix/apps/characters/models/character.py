@@ -869,6 +869,14 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
         )
         return self.reputation - self.lineage.template_points - campaign_points
 
+    def award_reputation(self, amount, reason="", awarded_by=None):
+        """Add (or, with a negative amount, correct) reputation and log the award."""
+        self.reputation += amount
+        self.save(update_fields=["reputation"])
+        return self.reputation_awards.create(
+            amount=amount, reason=reason, awarded_by=awarded_by
+        )
+
     def set_initial_reputation(self, initial_reputation=None):
         self.reputation = (
             self.reputation_spent if initial_reputation is None else initial_reputation

@@ -203,7 +203,7 @@
 
 .character-vitals {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr));
   margin-bottom: 1.75rem;
   border: 1px solid var(--character-sheet-border);
   background:
@@ -286,12 +286,17 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  // Wounds take the full first row, the other four vitals form a 2x2 grid
   .character-vital {
-    &:nth-child(odd) {
+    &:first-child {
+      grid-column: 1 / -1;
+    }
+
+    &:nth-child(even) {
       border-left: 0;
     }
 
-    &:nth-child(n + 3) {
+    &:nth-child(n + 2) {
       border-top: 1px solid rgba(var(--bs-primary-rgb), 0.16);
     }
   }

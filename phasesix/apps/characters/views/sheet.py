@@ -351,7 +351,7 @@ class CharacterPDFView(DetailView):
 
 class XhrEditCharacterDescriptionView(UpdateView):
     template_name = "characters/modals/edit_description.html"
-    fields = ["description"]
+    fields = ["description", "size", "weight", "date_of_birth"]
     model = Character
 
     def get_object(self, queryset=None):

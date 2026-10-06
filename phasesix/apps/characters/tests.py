@@ -1288,6 +1288,172 @@ class CharacterSheetQueryTests(TestCase):
         self.assertIs(first, second)
 
 
+class CharacterStoryFragmentTests(TestCase):
+    """The background tab invites owners to fill in an empty character."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user("story-owner")
+        self.stranger = User.objects.create_user("story-stranger")
+        self.character = make_character(self.owner)
+
+    def get_description(self, user):
+        self.client.force_login(user)
+        return self.client.get(
+            reverse(
+                "characters:xhr_detail_fragment",
+                kwargs={"pk": self.character.pk, "fragment_template": "description"},
+            )
+        )
+
+    def test_owner_sees_story_hooks_without_description(self):
+        response = self.get_description(self.owner)
+
+        self.assertContains(response, 'class="story-hooks"')
+
+    def test_viewer_sees_no_story_hooks(self):
+        response = self.get_description(self.stranger)
+
+        self.assertNotContains(response, 'class="story-hooks"')
+        self.assertContains(response, "story-empty")
+
+    def test_description_replaces_story_hooks(self):
+        self.character.description = "Born under a red moon."
+        self.character.save()
+
+        response = self.get_description(self.owner)
+
+        self.assertNotContains(response, 'class="story-hooks"')
+        self.assertContains(response, "Born under a red moon.")
+
+    def test_open_contact_slots_fill_up_to_the_maximum(self):
+        self.character.contact_set.create(name="Informant")
+
+        with patch.object(
+            Character, "max_contacts", new_callable=PropertyMock, return_value=3
+        ):
+            response = self.get_description(self.owner)
+
+        add_contact_url = reverse(
+            "characters:xhr_contact", kwargs={"pk": self.character.pk}
+        )
+        self.assertContains(response, f'data-modal-url="{add_contact_url}"', count=2)
+
+    def test_unknown_facts_open_the_edit_modal_for_the_owner(self):
+        response = self.get_description(self.owner)
+
+        self.assertContains(response, 'class="character-fact is-unknown"', count=3)
+        self.assertContains(
+            response,
+            reverse(
+                "characters:xhr_edit_description", kwargs={"pk": self.character.pk}
+            ),
+        )
+
+    def test_owner_can_set_size_weight_and_birthdate(self):
+        self.client.force_login(self.owner)
+
+        self.client.post(
+            reverse(
+                "characters:xhr_edit_description", kwargs={"pk": self.character.pk}
+            ),
+            {"description": "", "size": 180, "weight": 75, "date_of_birth": "Spring"},
+        )
+
+        self.character.refresh_from_db()
+        self.assertEqual(
+            (self.character.size, self.character.weight, self.character.date_of_birth),
+            (180, 75, "Spring"),
+        )
+
+
+class CharacterReputationTests(TestCase):
+    """Reputation is awarded from the sidebar and logged as a chronicle."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user("reputation-owner")
+        self.stranger = User.objects.create_user("reputation-stranger")
+        self.character = make_character(self.owner, reputation=10)
+        self.url = reverse(
+            "characters:xhr_modify_reputation", kwargs={"pk": self.character.pk}
+        )
+
+    def test_award_adds_reputation_and_logs_the_reason(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            self.url, {"amount": "3", "reason": "Saved the mill"}
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.character.refresh_from_db()
+        self.assertEqual(self.character.reputation, 13)
+        award = self.character.reputation_awards.get()
+        self.assertEqual(
+            (award.amount, award.reason, award.awarded_by),
+            (3, "Saved the mill", self.owner),
+        )
+
+    def test_negative_amount_corrects_reputation(self):
+        self.client.force_login(self.owner)
+
+        self.client.post(self.url, {"amount": "-2"})
+
+        self.character.refresh_from_db()
+        self.assertEqual(self.character.reputation, 8)
+        self.assertEqual(self.character.reputation_awards.get().amount, -2)
+
+    def test_invalid_or_zero_amount_changes_nothing(self):
+        self.client.force_login(self.owner)
+
+        self.client.post(self.url, {"amount": "lots"})
+        self.client.post(self.url, {"amount": "0"})
+
+        self.character.refresh_from_db()
+        self.assertEqual(self.character.reputation, 10)
+        self.assertFalse(self.character.reputation_awards.exists())
+
+    def test_stranger_cannot_award_reputation(self):
+        self.client.force_login(self.stranger)
+
+        response = self.client.post(self.url, {"amount": "5"})
+
+        self.assertEqual(response.status_code, 403)
+        self.character.refresh_from_db()
+        self.assertEqual(self.character.reputation, 10)
+
+    def test_sidebar_lists_the_chronicle(self):
+        self.character.award_reputation(2, "Found the lost relic", self.owner)
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse(
+                "characters:xhr_sidebar",
+                kwargs={"pk": self.character.pk, "sidebar_template": "reputation"},
+            )
+        )
+
+        self.assertContains(response, "Found the lost relic")
+        self.assertContains(response, 'name="amount"')
+
+    def test_status_band_highlights_unspent_reputation_for_the_owner(self):
+        self.client.force_login(self.owner)
+        url = reverse(
+            "characters:xhr_detail_fragment",
+            kwargs={"pk": self.character.pk, "fragment_template": "status"},
+        )
+
+        with patch.object(
+            Character, "reputation_available", new_callable=PropertyMock, return_value=4
+        ):
+            owner_response = self.client.get(url)
+            self.client.force_login(self.stranger)
+            stranger_response = self.client.get(url)
+
+        self.assertContains(owner_response, "has-unspent")
+        self.assertNotContains(stranger_response, "has-unspent")
+        self.assertContains(stranger_response, "character-vital-reputation")
+
+
 class CharacterDetailTabsTests(TestCase):
     """The detail page groups module fragments into tabs shown only when enabled."""
 

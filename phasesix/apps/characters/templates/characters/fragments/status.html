@@ -35,4 +35,18 @@
     <span class="character-vital-label">{% trans "Dice" %} / {% trans "Custom roll" %}</span>
     <span class="character-vital-value">{% dice_display object %}</span>
   </button>
+
+  <button type="button" class="character-vital character-vital-reputation{% if may_edit and object.reputation_available > 0 %} has-unspent{% endif %}"
+          data-sidebar-right-title="{% trans 'Reputation' %}"
+          data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="reputation" %}">
+    <span class="character-vital-label">{% trans "Reputation" %}</span>
+    <span class="character-vital-value">
+      <span class="character-vital-number">{{ object.reputation_available }}</span>
+      {% if may_edit and object.reputation_available > 0 %}
+        <span class="character-vital-hint">{% trans "ready to spend" %}</span>
+      {% else %}
+        <span class="character-vital-hint">{% trans "available" %}</span>
+      {% endif %}
+    </span>
+  </button>
 </div>
