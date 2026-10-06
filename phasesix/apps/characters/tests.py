@@ -3,6 +3,7 @@ import inspect
 import os
 import textwrap
 from base64 import b64encode
+from decimal import Decimal
 from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import Mock, PropertyMock, patch
@@ -1165,9 +1166,129 @@ class CharacterObjectsTests(TestCase):
         self.assertEqual(self.character.charactercurrency_set.get().quantity, 2)
 
     def test_buying_without_money_adds_nothing(self):
-        self.buy(self.tool)
+        response = self.buy(self.tool)
 
+        self.assertEqual(response.status_code, 400)
         self.assertFalse(self.character.characteritem_set.exists())
+
+    def test_modal_shows_money_and_marks_items_that_are_too_expensive(self):
+        self.character.charactercurrency_set.create(
+            currency_map_unit=CurrencyMapUnit.objects.get(name_de="Copper"),
+            quantity=7,
+        )
+        expensive = Item.objects.create(
+            name_de="Golden tool", type=self.tool.type, weight=1, price=50
+        )
+        expensive.extensions.add(*self.tool.extensions.all())
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse(
+                "characters:xhr_character_objects",
+                kwargs={"pk": self.character.pk, "object_type": "item"},
+            )
+        )
+
+        self.assertContains(response, 'data-budget-available="7"')
+        self.assertContains(response, 'data-budget-spend-action="buy"')
+        self.assertContains(response, 'data-budget-cost="50"')
+        self.assertContains(response, "searchable-object-card is-unaffordable", count=1)
+        # Items can still be added for free, so their cards are not faded out.
+        self.assertNotContains(response, "blocks-when-unaffordable")
+
+    def test_currency_cost_is_charged_in_whole_common_units(self):
+        request = RequestFactory().get("/")
+        item_object = self.item_object(request, self.character)
+
+        self.assertEqual(item_object.get_cost(Mock(price=Decimal("2.5"))), 3)
+        self.assertEqual(item_object.get_cost(Mock(price=0)), 0)
+
+    def test_templates_are_budgeted_with_available_reputation(self):
+        from apps.characters.character_objects import TemplateObject
+
+        request = RequestFactory().get("/")
+        with patch.object(
+            Character, "reputation_available", new_callable=PropertyMock, return_value=4
+        ):
+            template_object = TemplateObject(request, self.character)
+            budget = template_object.budget
+
+        self.assertEqual((budget.available, budget.spend_action), (4, "add"))
+        self.assertTrue(budget.blocks_card)
+        self.assertEqual(template_object.get_cost(Mock(cost=6)), 6)
+
+    def test_spells_cannot_exceed_the_spell_points(self):
+        from apps.characters.character_objects import SpellObject
+
+        request = RequestFactory().get("/")
+        spell_object = SpellObject(request, self.character)
+        with (
+            patch.object(
+                Character,
+                "spell_points_available",
+                new_callable=PropertyMock,
+                return_value=1,
+            ),
+            patch(
+                "apps.characters.character_objects.BaseSpell.objects.get",
+                return_value=Mock(spell_point_cost=2),
+            ),
+            self.assertRaises(ValueError),
+        ):
+            spell_object.add(1)
+
+    def test_items_can_be_added_more_than_once(self):
+        self.client.force_login(self.owner)
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": "item"},
+        )
+
+        self.client.post(url, {"action": "add", "object_id": self.tool.pk})
+        response = self.client.post(url, {"action": "add", "object_id": self.tool.pk})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.character.characteritem_set.get().quantity, 2)
+        self.assertNotContains(self.client.get(url), "data-unique-objects")
+
+    def test_owned_languages_are_marked_and_cannot_be_added_again(self):
+        from apps.worlds.models import Language, LanguageGroup
+
+        language = Language.objects.create(
+            name_de="Elvish",
+            country_name_de="Elves",
+            amount_of_people_speaking=10,
+            group=LanguageGroup.objects.create(name_de="Old tongues"),
+        )
+        language.extensions.add(*self.tool.extensions.all())
+        self.character.characterlanguage_set.create(language=language)
+        self.client.force_login(self.owner)
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": "language"},
+        )
+
+        page = self.client.get(url)
+        response = self.client.post(url, {"object_id": language.pk})
+
+        self.assertContains(page, "data-unique-objects")
+        self.assertContains(page, "searchable-object-card is-owned", count=1)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.character.characterlanguage_set.count(), 1)
+
+    def test_owned_templates_and_quirks_are_reported(self):
+        from apps.characters.character_objects import QuirkObject, TemplateObject
+
+        request = RequestFactory().get("/")
+
+        self.assertEqual(TemplateObject(request, self.character).owned_ids, set())
+        self.assertEqual(QuirkObject(request, self.character).owned_ids, set())
+        self.assertFalse(TemplateObject(request, self.character).is_owned("nonsense"))
+
+    def test_campaign_modal_has_no_budget(self):
+        request = RequestFactory().get("/")
+
+        self.assertIsNone(self.item_object(request, None).budget)
 
 
 class CharacterCloneTests(TestCase):

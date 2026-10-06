@@ -108,19 +108,41 @@
           {% trans 'Add' %}
         </button>
         <ul class="dropdown-menu" aria-labelledby="socket-dropdown-{{ body_modification.id }}">
-          {% for sl in body_modification.bodymodificationsocketlocation_set.all %}
-            <li>
-              <form action="{% url 'characters:xhr_character_objects' pk=character.id object_type='body_modification' %}"
-                    data-fetch-form="true"
-                    data-fetch-form-event-after="refresh-character-body_modifications"
-                    method="post">
-                {% csrf_token %}
-                <input type="hidden" name="object_id" value="{{ body_modification.id }}">
-                <input type="hidden" name="socket_location_pk" value="{{ sl.socket_location.id }}">
-                <button class="dropdown-item" type="submit">{{ sl.socket_location }}</button>
-              </form>
-            </li>
-          {% endfor %}
+          {% with socket_locations=body_modification.bodymodificationsocketlocation_set.all %}
+            <li><h6 class="dropdown-header">{% trans 'Add' %}</h6></li>
+            {% for sl in socket_locations %}
+              <li>
+                <form action="{% url 'characters:xhr_character_objects' pk=character.id object_type='body_modification' %}"
+                      data-fetch-form="true"
+                      data-fetch-form-event-after="refresh-character-body_modifications"
+                      method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="object_id" value="{{ body_modification.id }}">
+                  <input type="hidden" name="socket_location_pk" value="{{ sl.socket_location.id }}">
+                  <input type="hidden" name="action" value="add">
+                  <button class="dropdown-item" type="submit">{{ sl.socket_location }}</button>
+                </form>
+              </li>
+            {% endfor %}
+            {% if body_modification.price %}
+              <li><hr class="dropdown-divider"></li>
+              <li><h6 class="dropdown-header">{% trans 'Buy' %} ({{ body_modification.price|floatformat:0 }})</h6></li>
+              {% for sl in socket_locations %}
+                <li>
+                  <form action="{% url 'characters:xhr_character_objects' pk=character.id object_type='body_modification' %}"
+                        data-fetch-form="true"
+                        data-fetch-form-event-after="refresh-character-body_modifications,refresh-character-gear"
+                        method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="object_id" value="{{ body_modification.id }}">
+                    <input type="hidden" name="socket_location_pk" value="{{ sl.socket_location.id }}">
+                    <input type="hidden" name="action" value="buy">
+                    <button class="dropdown-item" type="submit">{{ sl.socket_location }}</button>
+                  </form>
+                </li>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
         </ul>
       </div>
     {% endif %}

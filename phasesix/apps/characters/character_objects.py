@@ -1,9 +1,14 @@
+import math
+from dataclasses import dataclass
 from decimal import Decimal
+from functools import cached_property
 
 from django.http import Http404
 from django.utils.translation import get_language
+from django.utils.translation import gettext_lazy as _
 
 from apps.armory.models import (
+    CurrencyMapUnit,
     Item,
     ItemType,
     RiotGear,
@@ -49,6 +54,27 @@ from apps.rules.models import (
 from apps.worlds.models import Language, LanguageGroup
 
 
+@dataclass
+class Budget:
+    """What a character can spend in the object modal, e.g. reputation or money.
+
+    ``spend_action`` is the POST ``action`` that costs something ("add" for
+    templates, "buy" for gear, where "add" stays free). ``blocks_card`` dims the
+    whole card when it is unaffordable, which only makes sense when the card has
+    no free way to add the object.
+    """
+
+    available: int
+    label: str
+    unit: str
+    icon: str
+    unaffordable_label: str
+    # "{missing}" is replaced in the browser by the missing amount and unit.
+    missing_template: str
+    spend_action: str = "add"
+    blocks_card: bool = True
+
+
 def get_character_object_class(object_type):
     for cls in CharacterObject.__subclasses__():
         if cls.object_type == object_type:
@@ -66,6 +92,40 @@ class CharacterObject:
     def get_price(self, pk):
         """Default price for non-priced objects is 0."""
         return 0
+
+    def get_budget(self):
+        """The resource the character spends on these objects, or None."""
+        return None
+
+    def get_cost(self, obj):
+        """What ``obj`` costs in units of the budget."""
+        return 0
+
+    @cached_property
+    def budget(self):
+        if self.character is None:
+            return None
+        return self.get_budget()
+
+    def get_owned_ids(self):
+        """Ids of the objects the character already has, for types that can be
+        added only once (templates, quirks, ...). None means "add as often as you like".
+        """
+        return None
+
+    @cached_property
+    def owned_ids(self):
+        if self.character is None:
+            return None
+        return self.get_owned_ids()
+
+    def is_owned(self, pk):
+        if self.owned_ids is None:
+            return False
+        try:
+            return int(pk) in self.owned_ids
+        except (TypeError, ValueError):
+            return False
 
     def __init__(self, request, character, campaign=None, omit_category_qs=False):
         self.character = character
@@ -138,7 +198,49 @@ class CharacterObject:
         return self.homebrew_formset_class()
 
 
-class WeaponObject(CharacterObject):
+class CurrencyBudgetMixin:
+    """Gear that can be bought with the character's money or added for free."""
+
+    @cached_property
+    def common_currency_unit(self):
+        try:
+            return self.character.common_currency_unit
+        except CurrencyMapUnit.DoesNotExist:
+            return None
+
+    def get_budget(self):
+        unit = self.common_currency_unit
+        if unit is None:
+            return None
+        total = sum(
+            (
+                Decimal(cc.quantity) * cc.currency_map_unit.value
+                for cc in self.character.charactercurrency_set.select_related(
+                    "currency_map_unit"
+                )
+            ),
+            Decimal(0),
+        )
+        return Budget(
+            available=math.floor(total / unit.value),
+            label=_("Money"),
+            unit=unit.name,
+            icon=f"{unit.fa_icon_class} {unit.color_class}",
+            unaffordable_label=_("Too expensive"),
+            missing_template=_("Not enough money: {missing} missing"),
+            spend_action="buy",
+            blocks_card=False,
+        )
+
+    def get_cost(self, obj):
+        unit = self.common_currency_unit
+        if unit is None or not obj.price:
+            return 0
+        # Character.subtract_currency charges whole common units.
+        return math.ceil(obj.price / unit.value)
+
+
+class WeaponObject(CurrencyBudgetMixin, CharacterObject):
     object_type = "weapon"
     model = WeaponType
     child_model = Weapon
@@ -156,7 +258,7 @@ class WeaponObject(CharacterObject):
         self.character.characterweapon_set.create(weapon=obj)
 
 
-class ItemObject(CharacterObject):
+class ItemObject(CurrencyBudgetMixin, CharacterObject):
     object_type = "item"
     model = ItemType
     child_model = Item
@@ -189,7 +291,7 @@ class ItemObject(CharacterObject):
             self.character.characteritem_set.create(item=item)
 
 
-class RiotGearObject(CharacterObject):
+class RiotGearObject(CurrencyBudgetMixin, CharacterObject):
     object_type = "riot_gear"
     model = RiotGearType
     child_model = RiotGear
@@ -214,6 +316,19 @@ class SpellObject(CharacterObject):
     homebrew_form_class = CreateBaseSpellForm
     homebrew_formset_class = None
 
+    def get_budget(self):
+        return Budget(
+            available=self.character.spell_points_available,
+            label=_("Spell points"),
+            unit="",
+            icon="gi gi-delapouite-book-cover",
+            unaffordable_label=_("Not enough spell points"),
+            missing_template=_("Not enough spell points: {missing} missing"),
+        )
+
+    def get_cost(self, obj):
+        return obj.spell_point_cost
+
     def get_category_qs(self):
         if self.character:
             return self.character.unlocked_spell_origins
@@ -224,6 +339,8 @@ class SpellObject(CharacterObject):
 
     def add(self, pk):
         obj = BaseSpell.objects.get(id=pk)
+        if obj.spell_point_cost > self.character.spell_points_available:
+            raise ValueError()
         self.character.characterspell_set.create(spell=obj)
 
 
@@ -236,6 +353,24 @@ class TemplateObject(CharacterObject):
 
     def get_category_qs(self):
         return super().get_category_qs().filter(allow_for_reputation=True)
+
+    def get_budget(self):
+        return Budget(
+            available=self.character.reputation_available,
+            label=_("Reputation"),
+            unit="",
+            icon="gi gi-lorc-laurel-crown",
+            unaffordable_label=_("Not enough reputation"),
+            missing_template=_("Not enough reputation: {missing} missing"),
+        )
+
+    def get_cost(self, obj):
+        return obj.cost
+
+    def get_owned_ids(self):
+        return set(
+            self.character.charactertemplate_set.values_list("template_id", flat=True)
+        )
 
     def remove(self, pk):
         self.character.charactertemplate_set.filter(id=pk).delete()
@@ -255,6 +390,9 @@ class QuirkObject(CharacterObject):
     homebrew_form_class = CreateQuirkForm
     homebrew_formset_class = CreateQuirkModifierFormSet
 
+    def get_owned_ids(self):
+        return set(self.character.characterquirk_set.values_list("quirk_id", flat=True))
+
     def remove(self, pk):
         # pk refers to CharacterQuirk.id
         self.character.characterquirk_set.filter(id=pk).delete()
@@ -270,6 +408,11 @@ class LanguageObject(CharacterObject):
     child_model = Language
     homebrew_form_class = CreateLanguageForm
     homebrew_formset_class = None
+
+    def get_owned_ids(self):
+        return set(
+            self.character.characterlanguage_set.values_list("language_id", flat=True)
+        )
 
     def get_category_qs(self):
         """The world extension overides the epoch extensions, if present."""
@@ -287,12 +430,15 @@ class LanguageObject(CharacterObject):
         self.character.characterlanguage_set.get_or_create(language=language)
 
 
-class BodyModificationObject(CharacterObject):
+class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
     object_type = "body_modification"
     model = BodyModificationType
     child_model = BodyModification
     homebrew_form_class = CreateBodyModificationForm
     homebrew_formset_class = CreateBodyModificationLocationFormSet
+
+    def get_price(self, pk):
+        return BodyModification.objects.get(id=pk).price
 
     def remove(self, pk):
         self.character.characterbodymodification_set.filter(id=pk).delete()
@@ -335,6 +481,11 @@ class RecipeObject(CharacterObject):
     model = RecipeCategory
     child_model = Recipe
     homebrew_form_class = CreateRecipeForm
+
+    def get_owned_ids(self):
+        return set(
+            self.character.characterrecipe_set.values_list("recipe_id", flat=True)
+        )
 
     def get_price(self, pk):
         return Decimal(0)

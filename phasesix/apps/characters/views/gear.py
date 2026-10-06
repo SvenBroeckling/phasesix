@@ -262,6 +262,10 @@ class XhrCharacterObjectsView(TemplateView):
         object_id = request.POST.get("object_id")
         action = request.POST.get("action", "add")
 
+        if self.character_object.is_owned(object_id):
+            self.error_message = _("Already added.")
+            return self.render_to_response(self.get_context_data(), status=400)
+
         if action == "buy" and self.character is not None:
             try:
                 price = self.character_object.get_price(object_id)
@@ -271,10 +275,10 @@ class XhrCharacterObjectsView(TemplateView):
                 # Refund the price when adding the object fails.
                 with transaction.atomic():
                     if price and not self.character.subtract_currency(price):
-                        return HttpResponseRedirect(self.character.get_absolute_url())
+                        raise ValueError(_("Not enough money."))
                     self.character_object.add(object_id)
-            except ValueError:
-                self.error_message = _("Not possible.")
+            except ValueError as e:
+                self.error_message = e.args[0] if e.args else _("Not possible.")
                 return self.render_to_response(self.get_context_data(), status=400)
             return HttpResponseRedirect(self.character.get_absolute_url())
 

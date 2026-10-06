@@ -71,9 +71,11 @@ document.addEventListener("submit", (event) => {
             .then((response) => {
                 if (response.status === 302 || response.status === 0) {
                     flashMessageOnButton("success");
+                    form.dispatchEvent(new CustomEvent("fetch-form:success", { bubbles: true }));
                     return null; // Django View success_url redirect
                 }
                 flashMessageOnButton("danger");
+                form.dispatchEvent(new CustomEvent("fetch-form:error", { bubbles: true }));
                 return response.text();
             })
             .then((text) => {

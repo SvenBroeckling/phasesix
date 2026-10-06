@@ -9416,3 +9416,36 @@ msgstr "Reputationsvergaben"
 
 msgid "Choose templates"
 msgstr "Schablonen wählen"
+
+msgid "Money"
+msgstr "Geld"
+
+msgid "Too expensive"
+msgstr "Zu teuer"
+
+msgid "Not enough money: {missing} missing"
+msgstr "Nicht genug Geld: Es fehlen {missing}"
+
+msgid "Not enough money."
+msgstr "Nicht genug Geld."
+
+msgid "Not enough spell points"
+msgstr "Zu wenig Zauberpunkte"
+
+msgid "Not enough spell points: {missing} missing"
+msgstr "Zu wenig Zauberpunkte: Es fehlen {missing}"
+
+msgid "Not enough reputation"
+msgstr "Zu wenig Reputation"
+
+msgid "Not enough reputation: {missing} missing"
+msgstr "Zu wenig Reputation: Es fehlen {missing}"
+
+msgid "Bought"
+msgstr "Gekauft"
+
+msgid "Already added"
+msgstr "Bereits vorhanden"
+
+msgid "Already added."
+msgstr "Bereits vorhanden."
