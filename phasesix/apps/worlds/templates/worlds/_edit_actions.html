@@ -18,14 +18,14 @@
             class="dropdown-item"
             data-sidebar-right-url="{% url 'worlds:xhr_sidebar' slug=object.slug sidebar_template="images" %}"
             data-sidebar-right-title="{% trans 'Page images' %}">
-      <i class="fas fa-image fa-fw me-2" aria-hidden="true"></i>
+      <i class="fas fa-image" aria-hidden="true"></i>
       {% trans 'Images' %}
     </button>
     <button type="button"
             class="dropdown-item"
             data-sidebar-right-url="{% url 'worlds:xhr_sidebar' slug=object.slug sidebar_template="links" %}"
             data-sidebar-right-title="{% trans 'Insert Link' %}">
-      <i class="fas fa-link fa-fw me-2" aria-hidden="true"></i>
+      <i class="fas fa-link" aria-hidden="true"></i>
       {% trans 'Insert Link' %}
     </button>
     <div class="dropdown-divider"></div>
@@ -34,21 +34,21 @@
        data-status-text="{% trans 'Creating links..' %}"
        data-url="{% url 'worlds:xhr_auto_tag' pk=object.id %}"
        class="dropdown-item autotag-link">
-      <i class="fas fa-magic fa-fw me-2" aria-hidden="true"></i>
+      <i class="fas fa-magic" aria-hidden="true"></i>
       {% trans 'Create Links automatically' %}
     </a>
     <a href=""
        data-message="{% trans 'Copied' %}"
        data-language="de"
        class="dropdown-item copy-text-without-links">
-      <i class="fas fa-copy fa-fw me-2" aria-hidden="true"></i>
+      <i class="fas fa-copy" aria-hidden="true"></i>
       {% trans 'Copy german text without links' %}
     </a>
     <a href=""
        data-message="{% trans 'Copied' %}"
        data-language="en"
        class="dropdown-item copy-text-without-links">
-      <i class="fas fa-copy fa-fw me-2" aria-hidden="true"></i>
+      <i class="fas fa-copy" aria-hidden="true"></i>
       {% trans 'Copy english text without links' %}
     </a>
   </div>

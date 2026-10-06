@@ -96,16 +96,26 @@
       outline-offset: -2px;
     }
   }
+}
 
+/* Overflowing tabs and the page actions menu */
+.page-toolbar-more,
+.page-actions-nav {
   .dropdown-item {
     display: flex;
     align-items: center;
     gap: 0.6rem;
 
-    i {
+    // Font Awesome's JavaScript replaces <i> with <svg>
+    i,
+    svg {
       width: 1.1rem;
       color: rgba(var(--bs-primary-rgb), 0.8);
       text-align: center;
+    }
+
+    &.text-danger :is(i, svg) {
+      color: inherit;
     }
 
     .badge {

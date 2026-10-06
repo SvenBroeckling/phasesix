@@ -14,48 +14,64 @@
         data-modal-url="{% url 'campaigns:xhr_sidebar' pk=object.id sidebar_template="join" %}"></span>
 {% endif %}
 
-<button type="button"
-        class="btn btn-outline-primary btn-sm"
-        title="{% trans 'Dice Log' %}"
-        aria-controls="dice-log"
-        aria-expanded="false"
-        hx-get="{% url 'campaigns:xhr_dice_log' pk=object.id %}"
-        hx-target="#dice-log-entries"
-        onclick="toggleDiceLog()">
-  <i class="gi gi-delapouite-dice-six-faces-five" aria-hidden="true"></i>
-  <span class="page-action-label">{% trans "Dice Log" %}</span>
-</button>
-
-{% if may_edit %}
-  {% if foundry_manifest_link %}
-    <a href="{{ foundry_manifest_link }}"
-       class="btn btn-outline-primary btn-sm campaign-link"
-       title="{% trans 'Foundry compendia' %}"
-       data-title="{% trans 'Foundry compendia' %}"
-       data-msg="{% trans 'Copied' %}">
-      <i class="fas fa-book-open invite-icon" aria-hidden="true"></i>
-      <span class="invite-text page-action-label" aria-live="polite">{% trans 'Foundry compendia' %}</span>
-    </a>
-  {% endif %}
-
-  <a href="{{ invite_link }}"
-     class="btn btn-outline-primary btn-sm campaign-link"
-     title="{% trans 'Invite Player' %}"
-     data-title="{% trans 'Invite Player' %}"
-     data-msg="{% trans 'Invite link copied' %}">
-    <i class="fas fa-user-plus invite-icon" aria-hidden="true"></i>
-    <span class="invite-text page-action-label" aria-live="polite">{% trans 'Invite Player' %}</span>
-  </a>
-
+<div class="dropdown">
   <button type="button"
-          class="btn btn-primary btn-sm"
-          title="{% trans 'Roll dice' %}"
-          data-sidebar-right-title="{{ object }}"
-          data-sidebar-right-url="{% url 'campaigns:xhr_sidebar' pk=object.id sidebar_template="roll" %}">
-    <i class="fas fa-fw fa-dice-d6" aria-hidden="true"></i>
-    <span class="page-action-label">{% trans "Roll dice" %}</span>
+          class="btn btn-outline-primary btn-sm dropdown-toggle"
+          data-bs-toggle="dropdown"
+          aria-expanded="false"
+          title="{% trans 'Actions' %}">
+    <i class="gi gi-lorc-gears" aria-hidden="true"></i>
+    <span class="page-action-label">{% trans 'Actions' %}</span>
   </button>
-{% endif %}
+  <ul class="dropdown-menu dropdown-menu-end">
+    {% if may_edit %}
+      <li>
+        <button type="button"
+                class="dropdown-item"
+                data-sidebar-right-title="{{ object }}"
+                data-sidebar-right-url="{% url 'campaigns:xhr_sidebar' pk=object.id sidebar_template="roll" %}">
+          <i class="fas fa-dice-d6" aria-hidden="true"></i>
+          {% trans "Roll dice" %}
+        </button>
+      </li>
+    {% endif %}
+    <li>
+      <button type="button"
+              class="dropdown-item"
+              aria-controls="dice-log"
+              aria-expanded="false"
+              hx-get="{% url 'campaigns:xhr_dice_log' pk=object.id %}"
+              hx-target="#dice-log-entries"
+              onclick="toggleDiceLog()">
+        <i class="gi gi-delapouite-dice-six-faces-five" aria-hidden="true"></i>
+        {% trans "Dice Log" %}
+      </button>
+    </li>
+    {% if may_edit %}
+      <li><hr class="dropdown-divider"></li>
+      <li>
+        <a href="{{ invite_link }}"
+           class="dropdown-item campaign-link"
+           data-title="{% trans 'Invite Player' %}"
+           data-msg="{% trans 'Invite link copied' %}">
+          <i class="fas fa-user-plus invite-icon" aria-hidden="true"></i>
+          <span class="invite-text">{% trans 'Invite Player' %}</span>
+        </a>
+      </li>
+      {% if foundry_manifest_link %}
+        <li>
+          <a href="{{ foundry_manifest_link }}"
+             class="dropdown-item campaign-link"
+             data-title="{% trans 'Foundry compendia' %}"
+             data-msg="{% trans 'Copied' %}">
+            <i class="fas fa-book-open invite-icon" aria-hidden="true"></i>
+            <span class="invite-text">{% trans 'Foundry compendia' %}</span>
+          </a>
+        </li>
+      {% endif %}
+    {% endif %}
+  </ul>
+</div>
 
 <div id="dice-log" class="card">
   <div id="dice-log-entries" class="card-body"></div>

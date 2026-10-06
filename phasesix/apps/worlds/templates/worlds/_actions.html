@@ -35,7 +35,7 @@
                 data-sidebar-right-url="{% url 'worlds:xhr_world_sort_sidebar' slug=world.slug sidebar_template="sort_sub_pages" %}"
                 data-sidebar-right-event-show="attach-sortables"
                 data-sidebar-right-title="{% trans 'Sort Subpages' %}">
-          <i class="fas fa-sort fa-fw me-2" aria-hidden="true"></i>
+          <i class="fas fa-sort" aria-hidden="true"></i>
           {% trans 'Sort Subpages' %}
         </button>
       {% else %}
@@ -45,7 +45,7 @@
            data-modal-refresh-after="true"
            data-modal-title="{% trans 'Create Wiki Page' %}"
            href="">
-          <i class="fas fa-plus fa-fw me-2" aria-hidden="true"></i>
+          <i class="fas fa-plus" aria-hidden="true"></i>
           {% trans 'Create Subpage' %}
         </a>
         <button type="button"
@@ -53,12 +53,12 @@
                 data-sidebar-right-url="{% url 'worlds:xhr_wiki_page_sort_sidebar' slug=object.slug sidebar_template="sort_sub_pages" %}"
                 data-sidebar-right-event-show="attach-sortables"
                 data-sidebar-right-title="{% trans 'Sort Subpages' %}">
-          <i class="fas fa-sort fa-fw me-2" aria-hidden="true"></i>
+          <i class="fas fa-sort" aria-hidden="true"></i>
           {% trans 'Sort Subpages' %}
         </button>
         {% if user.is_superuser %}
           <a class="dropdown-item" href="{% url 'admin:worlds_wikipage_change' object.id %}">
-            <i class="fas fa-lock fa-fw me-2" aria-hidden="true"></i>
+            <i class="fas fa-lock" aria-hidden="true"></i>
             {% trans 'Admin' %}
           </a>
         {% endif %}

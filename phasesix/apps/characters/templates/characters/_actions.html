@@ -1,48 +1,52 @@
 {% load i18n %}
-<button type="button"
-        class="btn btn-outline-primary btn-sm"
-        title="{% trans 'Dice Log' %}"
-        aria-controls="dice-log"
-        aria-expanded="false"
-        hx-get="{% url 'characters:xhr_dice_log' pk=object.id %}"
-        hx-target="#dice-log-entries"
-        onclick="toggleDiceLog()">
-  <i class="gi gi-delapouite-dice-six-faces-five" aria-hidden="true"></i>
-  <span class="page-action-label">{% trans "Dice Log" %}</span>
-</button>
-
-<a class="btn btn-outline-primary btn-sm"
-   href="{% url 'characters:pdf' slug=object.slug %}"
-   title="{% trans 'Download PDF' %}">
-  <i class="fas fa-file-pdf" aria-hidden="true"></i>
-  <span class="page-action-label">{% trans "Download PDF" %}</span>
-</a>
-
-{% if may_edit %}
+<div class="dropdown">
   <button type="button"
-          class="btn btn-primary btn-sm"
-          title="{% trans 'Edit character' %}"
-          data-sidebar-right-title="{% trans 'Edit character' %}"
-          data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="character" %}">
-    <i class="gi gi-lorc-fountain-pen" aria-hidden="true"></i>
-    <span class="page-action-label">{% trans "Edit character" %}</span>
+          class="btn btn-outline-primary btn-sm dropdown-toggle"
+          data-bs-toggle="dropdown"
+          aria-expanded="false"
+          title="{% trans 'Actions' %}">
+    <i class="gi gi-lorc-gears" aria-hidden="true"></i>
+    <span class="page-action-label">{% trans 'Actions' %}</span>
   </button>
-{% endif %}
-
-{% if user.is_superuser %}
-  <div class="dropdown">
-    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="dropdown"
-            aria-expanded="false" aria-label="{% trans 'More actions' %}" title="{% trans 'More actions' %}">
-      <i class="fas fa-ellipsis-h" aria-hidden="true"></i>
-    </button>
-    <ul class="dropdown-menu dropdown-menu-end">
+  <ul class="dropdown-menu dropdown-menu-end">
+    {% if may_edit %}
+      <li>
+        <button type="button"
+                class="dropdown-item"
+                data-sidebar-right-title="{% trans 'Edit character' %}"
+                data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="character" %}">
+          <i class="gi gi-lorc-fountain-pen" aria-hidden="true"></i>
+          {% trans "Edit character" %}
+        </button>
+      </li>
+    {% endif %}
+    <li>
+      <button type="button"
+              class="dropdown-item"
+              aria-controls="dice-log"
+              aria-expanded="false"
+              hx-get="{% url 'characters:xhr_dice_log' pk=object.id %}"
+              hx-target="#dice-log-entries"
+              onclick="toggleDiceLog()">
+        <i class="gi gi-delapouite-dice-six-faces-five" aria-hidden="true"></i>
+        {% trans "Dice Log" %}
+      </button>
+    </li>
+    <li>
+      <a class="dropdown-item" href="{% url 'characters:pdf' slug=object.slug %}">
+        <i class="fas fa-file-pdf" aria-hidden="true"></i>
+        {% trans "Download PDF" %}
+      </a>
+    </li>
+    {% if user.is_superuser %}
+      <li><hr class="dropdown-divider"></li>
       <li>
         {% if start_page_lead_images %}
           <button type="button" class="dropdown-item text-danger"
                   data-modal-url="{% url 'characters:remove_from_start_page' slug=object.slug %}"
                   data-modal-title="{% trans 'Remove from start page' %}"
                   data-modal-refresh-after="true">
-            <i class="fas fa-fw fa-home" aria-hidden="true"></i>
+            <i class="fas fa-home" aria-hidden="true"></i>
             {% trans "Remove from start page" %}
           </button>
         {% else %}
@@ -50,14 +54,14 @@
                   data-modal-url="{% url 'characters:add_to_start_page' slug=object.slug %}"
                   data-modal-title="{% trans 'Add to start page' %}"
                   data-modal-refresh-after="true">
-            <i class="fas fa-fw fa-home" aria-hidden="true"></i>
+            <i class="fas fa-home" aria-hidden="true"></i>
             {% trans "Add to start page" %}
           </button>
         {% endif %}
       </li>
-    </ul>
-  </div>
-{% endif %}
+    {% endif %}
+  </ul>
+</div>
 
 <div id="dice-log" class="card">
   <div class="card-body" id="dice-log-entries"></div>
