@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
@@ -13,6 +14,7 @@ from apps.potions.models import (
     RecipeIngredient,
     RecipeIngredientUnit,
 )
+from apps.rulebook.models import Book, WorldBook
 from apps.rules.models import Extension, Foe, FoeType
 from apps.worlds.models import World
 
@@ -257,3 +259,54 @@ class DumpApiViewWorldScopingTests(TestCase):
             headers={"authorization": "secret"},
         )
         self.assertEqual(response.status_code, 404)
+
+
+class UploadRulebooksViewTests(TestCase):
+    def setUp(self):
+        user = User.objects.create_user(username="upload-user")
+        Profile.objects.filter(user=user).update(api_key="secret")
+        extension = Extension.objects.create(
+            name_en="Tirakan", identifier="tirakan", type="w"
+        )
+        world = World.objects.create(
+            name_en="Tirakan", slug="tirakan", extension=extension
+        )
+        self.world_book = WorldBook.objects.create(
+            world=world,
+            book=Book.objects.create(name_en="Rules"),
+            book_title_en="Tirakan",
+            book_claim_en="Claim",
+        )
+
+    def upload(self, **data):
+        return self.client.post(
+            reverse("api:upload_rulebook"),
+            {
+                "world_identifier": "tirakan",
+                "language": "de",
+                "file": SimpleUploadedFile(
+                    "sheet.pdf", b"%PDF-1.7", content_type="application/pdf"
+                ),
+                **data,
+            },
+            headers={"authorization": "secret"},
+        )
+
+    def test_stores_the_character_sheet_per_language(self):
+        response = self.upload(document="character_sheet")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["field_updated"], "character_sheet_pdf_de")
+        self.world_book.refresh_from_db()
+        with self.world_book.character_sheet_pdf_de.open("rb") as sheet:
+            self.assertEqual(sheet.read(), b"%PDF-1.7")
+        self.assertFalse(self.world_book.pdf_online_de)
+
+    def test_rejects_an_unknown_document(self):
+        self.assertEqual(self.upload(document="poster").status_code, 400)
+
+    def test_rulebook_upload_still_requires_a_variant(self):
+        response = self.upload()
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"], "Missing field: variant")

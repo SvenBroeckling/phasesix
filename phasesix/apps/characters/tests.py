@@ -3,11 +3,13 @@ import inspect
 import os
 import textwrap
 from base64 import b64encode
+from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import Mock, PropertyMock, patch
 from uuid import uuid4
 
 from django.contrib.auth.models import User
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.template import Context
@@ -15,6 +17,14 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.text import slugify
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import (
+    ArrayObject,
+    DictionaryObject,
+    FloatObject,
+    NameObject,
+    TextStringObject,
+)
 
 from apps.armory.models import (
     CurrencyMap,
@@ -34,6 +44,7 @@ from apps.characters.models import (
     Pronoun,
 )
 from apps.characters.openai import CharacterLeadImageService
+from apps.characters.sheet_pdf import fill_character_sheet
 from apps.characters.views import CreateCharacterInfoView
 from apps.portal.templatetags.portal_extras import create_character_url
 from apps.potions.models import (
@@ -43,6 +54,7 @@ from apps.potions.models import (
     RecipeIngredient,
     RecipeIngredientUnit,
 )
+from apps.rulebook.models import Book, WorldBook
 from apps.rules.models import Extension, Lineage
 from apps.worlds.models import World, WorldLeadImage
 
@@ -1343,7 +1355,142 @@ class CharacterDetailTabsTests(TestCase):
         self.assertContains(response, self.fragment_url("pantheon"))
         self.assertNotContains(response, self.fragment_url("magic"))
 
+    def test_panes_load_when_their_tab_is_shown(self):
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, "intersect")
+        self.assertContains(response, 'hx-trigger="pane-shown, refresh-fragments')
+        self.assertContains(response, "data-pane-loader", count=6)
+
     def test_note_creation_is_not_nested_in_the_tab_list(self):
         response = self.client.get(self.url)
 
         self.assertNotContains(response, "create_note")
+
+
+def make_form_pdf(fields):
+    """Build a one-page PDF with AcroForm widgets: ``[(name, "/Tx" | "/Btn", width)]``."""
+    writer = PdfWriter()
+    page = writer.add_blank_page(595, 842)
+    widgets = ArrayObject()
+    for y, (name, field_type, width) in enumerate(fields):
+        widget = DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Annot"),
+                NameObject("/Subtype"): NameObject("/Widget"),
+                NameObject("/FT"): NameObject(field_type),
+                NameObject("/T"): TextStringObject(name),
+                NameObject("/Rect"): ArrayObject(
+                    [
+                        FloatObject(10),
+                        FloatObject(800 - 20 * y),
+                        FloatObject(10 + width),
+                        FloatObject(815 - 20 * y),
+                    ]
+                ),
+                NameObject("/DA"): TextStringObject("/Helv 9 Tf 0 g"),
+            }
+        )
+        widgets.append(writer._add_object(widget))
+    page[NameObject("/Annots")] = widgets
+    helvetica = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        }
+    )
+    writer._root_object[NameObject("/AcroForm")] = DictionaryObject(
+        {
+            NameObject("/Fields"): ArrayObject(widgets),
+            NameObject("/DR"): DictionaryObject(
+                {
+                    NameObject("/Font"): DictionaryObject(
+                        {NameObject("/Helv"): writer._add_object(helvetica)}
+                    )
+                }
+            ),
+            NameObject("/DA"): TextStringObject("/Helv 9 Tf 0 g"),
+        }
+    )
+    output = BytesIO()
+    writer.write(output)
+    output.seek(0)
+    return output
+
+
+class FillCharacterSheetTests(SimpleTestCase):
+    def fill(self, values):
+        sheet = make_form_pdf(
+            [
+                ("name", "/Tx", 200),
+                ("skill-acrobatics", "/Tx", 20),
+                ("description-1", "/Tx", 100),
+                ("description-2", "/Tx", 100),
+                ("condition-dying", "/Btn", 10),
+                ("condition-burning", "/Btn", 10),
+            ]
+        )
+        return PdfReader(BytesIO(fill_character_sheet(sheet, values))).get_fields()
+
+    def test_fills_text_fields_and_ignores_unknown_ones(self):
+        fields = self.fill({"name": "Grimm", "skill-acrobatics": 3, "unknown": "x"})
+
+        self.assertEqual(fields["name"]["/V"], "Grimm")
+        self.assertEqual(fields["skill-acrobatics"]["/V"], "3")
+        self.assertNotIn("unknown", fields)
+
+    def test_cuts_text_that_overflows_the_field(self):
+        fields = self.fill({"name": "A very long name " * 10})
+
+        self.assertTrue(fields["name"]["/V"].endswith("..."))
+        self.assertLess(len(fields["name"]["/V"]), 50)
+
+    def test_spreads_the_description_over_its_lines(self):
+        fields = self.fill({"description": "word " * 30})
+
+        self.assertTrue(fields["description-1"]["/V"].startswith("word"))
+        self.assertTrue(fields["description-2"]["/V"].endswith("..."))
+
+    def test_checks_checkboxes_for_true_values(self):
+        fields = self.fill({"condition-dying": True, "condition-burning": False})
+
+        self.assertEqual(fields["condition-dying"]["/V"], "/Yes")
+        self.assertNotEqual(fields["condition-burning"].get("/V"), "/Yes")
+
+
+class CharacterPDFViewTests(TestCase):
+    def setUp(self):
+        self.character = make_character(User.objects.create_user("pdf-owner"))
+        self.url = reverse("characters:pdf", kwargs={"slug": self.character.slug})
+
+    def test_returns_404_without_an_uploaded_sheet(self):
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+
+    def test_returns_the_filled_sheet_of_the_phasesix_world_book(self):
+        extension = Extension.objects.create(
+            name_en="PhaseSix", identifier="phasesix", type="w"
+        )
+        world = World.objects.create(name_en="PhaseSix", slug="ps", extension=extension)
+        world_book = WorldBook.objects.create(
+            world=world,
+            book=Book.objects.create(name_en="Rules"),
+            book_title_en="PhaseSix",
+            book_claim_en="Claim",
+        )
+        sheet = make_form_pdf([("name", "/Tx", 200)])
+        world_book.character_sheet_pdf_en.save(
+            "sheet_en.pdf", ContentFile(sheet.read())
+        )
+
+        with patch(
+            "apps.characters.sheet_pdf.character_sheet_values",
+            return_value={"name": "Grimm"},
+        ) as values:
+            response = self.client.get(self.url, headers={"accept-language": "en"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        values.assert_called_once_with(self.character, "en")
+        fields = PdfReader(BytesIO(response.content)).get_fields()
+        self.assertEqual(fields["name"]["/V"], "Grimm")

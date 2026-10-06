@@ -52,6 +52,18 @@ class WorldBook(models.Model, metaclass=TransMeta):
     pdf_print_en = models.FileField(
         gt("PDF english print"), upload_to="rulebook_pdf", blank=True, null=True
     )
+    character_sheet_pdf_de = models.FileField(
+        gt("character sheet PDF german"),
+        upload_to="character_sheet_pdf",
+        blank=True,
+        null=True,
+    )
+    character_sheet_pdf_en = models.FileField(
+        gt("character sheet PDF english"),
+        upload_to="character_sheet_pdf",
+        blank=True,
+        null=True,
+    )
     preview_image_de = models.ImageField(
         gt("preview image german"),
         upload_to="rulebook_preview_images",

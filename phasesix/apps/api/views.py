@@ -87,10 +87,20 @@ class DumpApiView(ApiKeyView):
         return JsonResponse([c for c in categories if c["objects"]], safe=False)
 
 
+UPLOAD_DOCUMENTS = ("rulebook", "character_sheet")
+
+
 class UploadRulebooksView(ApiKeyView):
+    """Store a PDF built by the rulebook project on the world's WorldBook.
+
+    ``document`` is ``rulebook`` (the default; needs ``variant``) or
+    ``character_sheet`` (one sheet per language, no variant).
+    """
+
     @method_decorator(csrf_exempt)
     def post(self, request, *args, **kwargs):
         world_identifier = request.POST.get("world_identifier")
+        document = request.POST.get("document") or "rulebook"
         variant = request.POST.get("variant")
         language = request.POST.get("language")
         upload = request.FILES.get("file")
@@ -99,7 +109,15 @@ class UploadRulebooksView(ApiKeyView):
             return JsonResponse(
                 {"error": "Missing field: world_identifier"}, status=400
             )
-        if not variant:
+        if document not in UPLOAD_DOCUMENTS:
+            return JsonResponse(
+                {
+                    "error": f"Invalid document '{document}'. Must be one of {list(UPLOAD_DOCUMENTS)}"
+                },
+                status=400,
+            )
+        is_rulebook = document == "rulebook"
+        if is_rulebook and not variant:
             return JsonResponse({"error": "Missing field: variant"}, status=400)
         if not language:
             return JsonResponse({"error": "Missing field: language"}, status=400)
@@ -109,7 +127,7 @@ class UploadRulebooksView(ApiKeyView):
             )
 
         valid_variants = set(BOOK_VARIANTS)
-        if variant not in valid_variants:
+        if is_rulebook and variant not in valid_variants:
             return JsonResponse(
                 {
                     "error": f"Invalid variant '{variant}'. Must be one of {sorted(valid_variants)}"
@@ -141,7 +159,10 @@ class UploadRulebooksView(ApiKeyView):
                 status=404,
             )
 
-        pdf_field_name = f"pdf_{variant}_{language}"
+        if is_rulebook:
+            pdf_field_name = f"pdf_{variant}_{language}"
+        else:
+            pdf_field_name = f"character_sheet_pdf_{language}"
         if not hasattr(world_book, pdf_field_name):
             return JsonResponse(
                 {"error": f"Unsupported field '{pdf_field_name}' on WorldBook"},
@@ -150,6 +171,16 @@ class UploadRulebooksView(ApiKeyView):
 
         getattr(world_book, pdf_field_name).save(upload.name, upload)
         world_book.save()
+
+        if not is_rulebook:
+            return JsonResponse(
+                {
+                    "ok": True,
+                    "world": world_identifier,
+                    "book": str(world_book.book),
+                    "field_updated": pdf_field_name,
+                }
+            )
 
         try:
             pdf_path = getattr(world_book, pdf_field_name).path

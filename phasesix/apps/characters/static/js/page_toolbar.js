@@ -86,19 +86,38 @@ document.addEventListener("DOMContentLoaded", function () {
         tabList.addEventListener("shown.bs.tab", layoutTabs);
     }
 
-    // Tabs can ask their pane to reload whenever they are shown.
-    toolbar.addEventListener("shown.bs.tab", (event) => {
-        const refreshEvent = event.target.dataset.tabRefreshEvent;
-        if (refreshEvent) document.dispatchEvent(new CustomEvent(refreshEvent));
+    // Tab panes load their [data-pane-loader] elements each time the tab is shown. Refresh events only
+    // reach loaders that were shown before, so an edit does not fetch panes nobody opened.
+    function loadPane(tab) {
+        const pane = tab && document.querySelector(tab.dataset.bsTarget);
+        if (!pane) return;
+        pane.querySelectorAll("[data-pane-loader]").forEach((loader) => {
+            loader.dataset.paneLoaded = "";
+            htmx.trigger(loader, "pane-shown");
+        });
+    }
+
+    document.addEventListener("htmx:confirm", (event) => {
+        const loader = event.detail.elt;
+        if (loader.matches("[data-pane-loader]:not([data-pane-loaded])")
+            && event.detail.triggeringEvent?.type !== "pane-shown") {
+            event.preventDefault();
+        }
     });
 
+    toolbar.addEventListener("shown.bs.tab", (event) => loadPane(event.target));
+
+    let shownFromHash = false;
     toolbar.querySelectorAll("[data-tab-hash]").forEach((tabList) => {
         const findTab = (name) => tabList.querySelector(`[data-hash="${CSS.escape(name)}"]`);
 
+        // Returns whether the hash switched to another tab (which then loads through shown.bs.tab).
         function showTabFromHash() {
             const name = decodeURIComponent(window.location.hash.slice(1));
             const tab = name && findTab(name);
-            if (tab) bootstrap.Tab.getOrCreateInstance(tab).show();
+            if (!tab || tab.classList.contains("active")) return false;
+            bootstrap.Tab.getOrCreateInstance(tab).show();
+            return true;
         }
 
         tabList.addEventListener("shown.bs.tab", (event) => {
@@ -111,6 +130,8 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
         window.addEventListener("hashchange", showTabFromHash);
-        showTabFromHash();
+        shownFromHash = showTabFromHash() || shownFromHash;
     });
+
+    if (!shownFromHash) loadPane(toolbar.querySelector('[data-bs-toggle="tab"].active'));
 });

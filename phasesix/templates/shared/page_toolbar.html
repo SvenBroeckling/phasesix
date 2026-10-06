@@ -9,6 +9,9 @@
     toolbar_label     accessible name of the tab list (optional)
     hash_tabs         keep the active tab toggle in the URL hash (tabs need data-hash="name")
     index_label       label of the button that opens the shared/page_index.html rail as an offcanvas below lg
+
+  Tab panes load lazily: give their htmx loaders data-pane-loader and hx-trigger="pane-shown, ...".
+  page_toolbar.js fires pane-shown when the tab is shown (and for the active tab on page load).
 {% endcomment %}
 <div class="page-toolbar-sentinel" aria-hidden="true"></div>
 <div class="page-toolbar sticky-top" data-page-toolbar>

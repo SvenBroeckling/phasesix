@@ -1,15 +1,12 @@
 """The character sheet: detail page, sidebars, fragments, notes, contacts and PDF."""
 
-from pathlib import Path
-
-from bootyprint.views import PDFTemplateResponse
+from django.conf import settings
 from django.contrib import messages
-from django.contrib.staticfiles import finders
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
-from django.utils.translation import gettext
+from django.utils.translation import get_language, gettext
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import DetailView, FormView, ListView, UpdateView
@@ -37,11 +34,12 @@ from apps.characters.models import (
     CharacterWeapon,
 )
 from apps.characters.openai import CharacterLeadImageService, CharacterRandomFillService
+from apps.characters.sheet_pdf import render_character_sheet
 from apps.characters.views.base import CharacterEditView
 from apps.pantheon.models import PriestAction
 from apps.portal.models import user_may_use_ai
 from apps.rules.models import Knowledge, StatusEffect, Template
-from apps.worlds.models import World, WorldLeadImage
+from apps.worlds.models import WorldLeadImage
 
 
 class CharacterDetailView(DetailView):
@@ -333,29 +331,22 @@ class XhrDeleteNoteView(View):
 
 
 class CharacterPDFView(DetailView):
+    """The character sheet PDF of the rulebook project, filled with the character."""
+
     model = Character
-    response_class = PDFTemplateResponse
-    template_name = "characters/pdf/character_pdf.html"
 
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        campaign = self.object.effective_campaign
-        world = None
-
-        if campaign is not None:
-            world = World.objects.filter(extension=campaign.world_extension).first()
-
-        pdf_background = (
-            world.pdf_background
-            if world is not None
-            else "img/pdf_backgrounds/phasesix-background.png"
-        )
-        background_path = finders.find(pdf_background)
-        context["pdf_background_url"] = (
-            Path(background_path).as_uri() if background_path else pdf_background
-        )
-        context["pdf_notes"] = self.object.characternote_set.filter(is_private=False)
-        return context
+    def get(self, request, *args, **kwargs):
+        character = self.get_object()
+        language_codes = [code for code, _name in settings.LANGUAGES]
+        language = get_language()
+        if language not in language_codes:
+            language = settings.LANGUAGE_CODE
+        pdf = render_character_sheet(character, language)
+        if pdf is None:
+            raise Http404("No character sheet PDF has been uploaded.")
+        response = HttpResponse(pdf, content_type="application/pdf")
+        response["Content-Disposition"] = f'inline; filename="{character.slug}.pdf"'
+        return response
 
 
 class XhrEditCharacterDescriptionView(UpdateView):

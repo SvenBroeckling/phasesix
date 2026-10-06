@@ -16,20 +16,22 @@
 {% endblock %}
 
 {% block content %}
-  {# Panes reload when their tab is shown (data-tab-refresh-event in _tabs.html). #}
+  {# Panes load whenever their tab is shown (data-pane-loader, see page_toolbar.js). #}
   <div data-app="curators_desk">
     <div class="tab-content">
       <div class="tab-pane fade show active" id="v-roll-statistics" role="tabpanel"
            aria-labelledby="tab-roll-statistics" tabindex="0">
         <div
-          hx-trigger="load,refresh-curators-desk-roll-statistics from:document"
+          data-pane-loader
+          hx-trigger="pane-shown, refresh-curators-desk-roll-statistics from:document"
           hx-get="{% url "curators_desk:roll_statistics" %}">
         </div>
       </div>
       <div class="tab-pane fade" id="v-template-statistics" role="tabpanel"
            aria-labelledby="tab-template-statistics" tabindex="0">
         <div
-          hx-trigger="refresh-curators-desk-template-statistics from:document"
+          data-pane-loader
+          hx-trigger="pane-shown, refresh-curators-desk-template-statistics from:document"
           hx-get="{% url "curators_desk:template_statistics" %}">
           <div class="d-flex justify-content-center mt-5">
             <div class="spinner-border" style="width: 3rem; height: 3rem;" role="status">
@@ -41,7 +43,8 @@
       <div class="tab-pane fade" id="v-extension-grid" role="tabpanel"
            aria-labelledby="tab-extension-grid" tabindex="0">
         <div
-          hx-trigger="refresh-curators-desk-extension-grid from:document"
+          data-pane-loader
+          hx-trigger="pane-shown, refresh-curators-desk-extension-grid from:document"
           hx-get="{% url "curators_desk:extension_grid" type="template" %}">
           <div class="d-flex justify-content-center mt-5">
             <div class="spinner-border" style="width: 3rem; height: 3rem;" role="status">
@@ -53,14 +56,16 @@
       <div class="tab-pane fade" id="v-review-homebrew" role="tabpanel"
            aria-labelledby="tab-review-homebrew" tabindex="0">
         <div
-          hx-trigger="refresh-curators-desk-review-homebrew from:document"
+          data-pane-loader
+          hx-trigger="pane-shown, refresh-curators-desk-review-homebrew from:document"
           hx-get="{% url "curators_desk:review_homebrew" %}">
         </div>
       </div>
       <div class="tab-pane fade" id="v-translation-status" role="tabpanel"
            aria-labelledby="tab-translation-status" tabindex="0">
         <div
-          hx-trigger="refresh-curators-desk-translation-status from:document"
+          data-pane-loader
+          hx-trigger="pane-shown, refresh-curators-desk-translation-status from:document"
           hx-get="{% url "curators_desk:translation_status" %}">
         </div>
       </div>

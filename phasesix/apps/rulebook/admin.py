@@ -88,6 +88,7 @@ class WorldBookAdmin(ModelAdmin):
                 "fields": (
                     ("pdf_online_de", "pdf_online_en"),
                     ("pdf_print_de", "pdf_print_en"),
+                    ("character_sheet_pdf_de", "character_sheet_pdf_en"),
                     ("preview_image_de", "preview_image_en"),
                 ),
                 "classes": ("collapse",),

@@ -40,28 +40,31 @@
     {% endif %}
 
     <div
-      hx-trigger="intersect,refresh-fragments from:document,refresh-character-status from:document"
+      hx-trigger="load, refresh-fragments from:document, refresh-character-status from:document"
       hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="status" %}">
     </div>
 
     <div class="tab-content">
       <div class="tab-pane fade show active" id="v-sheet" role="tabpanel" aria-labelledby="tab-sheet" tabindex="0">
         <div
-          hx-trigger="intersect,refresh-fragments from:document,refresh-character-character from:document"
+          data-pane-loader
+          hx-trigger="pane-shown, refresh-fragments from:document, refresh-character-character from:document"
           hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="character" %}">
         </div>
       </div>
 
       <div class="tab-pane fade" id="v-combat" role="tabpanel" aria-labelledby="tab-combat" tabindex="0">
         <div
-          hx-trigger="intersect,refresh-fragments from:document,refresh-character-combat from:document"
+          data-pane-loader
+          hx-trigger="pane-shown, refresh-fragments from:document, refresh-character-combat from:document"
           hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="combat" %}">
         </div>
       </div>
 
       <div class="tab-pane fade" id="v-gear" role="tabpanel" aria-labelledby="tab-gear" tabindex="0">
         <div
-          hx-trigger="intersect,refresh-fragments from:document,refresh-character-gear from:document"
+          data-pane-loader
+          hx-trigger="pane-shown, refresh-fragments from:document, refresh-character-gear from:document"
           hx-on::after-request="this.dispatchEvent(new CustomEvent('attach-sortables', { bubbles: true }))"
           hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="gear" %}">
         </div>
@@ -72,7 +75,8 @@
           {% if show_magic %}
             <section class="character-sheet-module">
               <div
-                hx-trigger="intersect,refresh-fragments from:document,refresh-character-magic from:document"
+                data-pane-loader
+                hx-trigger="pane-shown, refresh-fragments from:document, refresh-character-magic from:document"
                 hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="magic" %}">
               </div>
             </section>
@@ -80,7 +84,8 @@
           {% if show_pantheon %}
             <section class="character-sheet-module">
               <div
-                hx-trigger="intersect,refresh-fragments from:document,refresh-character-pantheon from:document"
+                data-pane-loader
+                hx-trigger="pane-shown, refresh-fragments from:document, refresh-character-pantheon from:document"
                 hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="pantheon" %}">
               </div>
             </section>
@@ -93,7 +98,8 @@
           {% if show_body_modifications %}
             <section class="character-sheet-module">
               <div
-                hx-trigger="intersect,refresh-fragments from:document,refresh-character-body_modifications from:document"
+                data-pane-loader
+                hx-trigger="pane-shown, refresh-fragments from:document, refresh-character-body_modifications from:document"
                 hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="body_modifications" %}">
               </div>
             </section>
@@ -101,7 +107,8 @@
           {% if show_horror %}
             <section class="character-sheet-module">
               <div
-                hx-trigger="intersect,refresh-fragments from:document,refresh-character-horror from:document"
+                data-pane-loader
+                hx-trigger="pane-shown, refresh-fragments from:document, refresh-character-horror from:document"
                 hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="horror" %}">
               </div>
             </section>
@@ -112,7 +119,8 @@
       {% if show_recipes %}
         <div class="tab-pane fade" id="v-recipes" role="tabpanel" aria-labelledby="tab-recipes" tabindex="0">
           <div
-            hx-trigger="intersect,refresh-fragments from:document,refresh-character-recipes from:document"
+            data-pane-loader
+            hx-trigger="pane-shown, refresh-fragments from:document, refresh-character-recipes from:document"
             hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="recipes" %}">
           </div>
         </div>
@@ -121,13 +129,15 @@
       <div class="tab-pane fade" id="v-story" role="tabpanel" aria-labelledby="tab-story" tabindex="0">
         <section class="character-sheet-module">
           <div
-            hx-trigger="intersect,refresh-fragments from:document,refresh-character-description from:document"
+            data-pane-loader
+            hx-trigger="pane-shown, refresh-fragments from:document, refresh-character-description from:document"
             hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="description" %}">
           </div>
         </section>
         <section class="character-sheet-module">
           <div
-            hx-trigger="intersect,refresh-fragments from:document,refresh-character-advancement from:document"
+            data-pane-loader
+            hx-trigger="pane-shown, refresh-fragments from:document, refresh-character-advancement from:document"
             hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="advancement" %}">
           </div>
         </section>
@@ -135,7 +145,8 @@
 
       <div class="tab-pane fade" id="v-notes" role="tabpanel" aria-labelledby="tab-notes" tabindex="0">
         <div
-          hx-trigger="intersect,refresh-fragments from:document,refresh-character-notes from:document"
+          data-pane-loader
+          hx-trigger="pane-shown, refresh-fragments from:document, refresh-character-notes from:document"
           hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="notes" %}">
         </div>
       </div>
