@@ -1,0 +1,47 @@
+{% load i18n %}
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link active" id="tab-characters" data-hash="characters"
+          data-bs-toggle="tab" data-bs-target="#characters-tab-pane" role="tab"
+          aria-controls="characters-tab-pane" aria-selected="true">
+    <i class="fas fa-user-shield" aria-hidden="true"></i>
+    <span>{% trans "Characters" %}</span>
+  </button>
+</li>
+
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-npc" data-hash="npc"
+          data-bs-toggle="tab" data-bs-target="#npc-tab-pane" role="tab"
+          aria-controls="npc-tab-pane" aria-selected="false">
+    <i class="fas fa-users" aria-hidden="true"></i>
+    <span>{% trans "NPC" %}</span>
+  </button>
+</li>
+
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-campaigns" data-hash="campaigns"
+          data-bs-toggle="tab" data-bs-target="#gm-campaigns-tab-pane" role="tab"
+          aria-controls="gm-campaigns-tab-pane" aria-selected="false">
+    <i class="fas fa-dungeon" aria-hidden="true"></i>
+    <span>{% trans "Campaigns" %}</span>
+  </button>
+</li>
+
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-more" data-hash="more"
+          data-bs-toggle="tab" data-bs-target="#more-tab-pane" role="tab"
+          aria-controls="more-tab-pane" aria-selected="false">
+    <i class="fas fa-scroll" aria-hidden="true"></i>
+    <span>{% trans "More" %}</span>
+  </button>
+</li>
+
+{% if may_edit %}
+  <li class="nav-item" role="presentation">
+    <button type="button" class="nav-link" id="tab-settings" data-hash="settings"
+            data-bs-toggle="tab" data-bs-target="#settings-tab-pane" role="tab"
+            aria-controls="settings-tab-pane" aria-selected="false">
+      <i class="fas fa-cog" aria-hidden="true"></i>
+      <span>{% trans "Settings" %}</span>
+    </button>
+  </li>
+{% endif %}

@@ -1,0 +1,346 @@
+/* Searchable object modal: added/bought feedback and the budget (reputation, money or spell points)
+   (portal/_searchable_object_card_list.html, js/object_modal.js) */
+
+.object-budget {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.32);
+  background:
+    linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.1), transparent 60%),
+    var(--bs-tertiary-bg);
+
+  &.is-denied {
+    animation: object-budget-denied 700ms ease;
+  }
+}
+
+.object-budget-label {
+  color: var(--bs-secondary-color);
+  font-family: $headings-font-family;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.object-budget-value {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+
+  > i {
+    color: rgba(var(--bs-primary-rgb), 0.85);
+  }
+}
+
+.object-budget-available {
+  font-family: $headings-font-family;
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.object-budget-unit {
+  color: var(--bs-secondary-color);
+}
+
+.object-budget-delta {
+  position: absolute;
+  top: -0.2rem;
+  right: 0;
+  color: var(--bs-primary);
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+
+  &.is-visible {
+    animation: object-budget-delta 1400ms ease-out;
+  }
+}
+
+.object-budget-message {
+  color: var(--bs-warning);
+  font-size: 0.85rem;
+
+  &:empty {
+    display: none;
+  }
+}
+
+/* Cards */
+
+.searchable-object-card[data-budget-cost] {
+  position: relative;
+
+  &.is-denied {
+    animation: object-budget-shake 450ms ease;
+  }
+}
+
+.object-budget-flag {
+  position: absolute;
+  z-index: 3;
+  top: 0.6rem;
+  right: 0.6rem;
+  display: none;
+  padding: 0.15rem 0.5rem;
+  color: var(--bs-warning);
+  font-size: 0.75rem;
+  border: 1px solid rgba(var(--bs-warning-rgb), 0.55);
+  background: rgba(var(--bs-body-bg-rgb), 0.88);
+  pointer-events: none;
+
+  .is-unaffordable > & {
+    display: block;
+  }
+
+  .is-denied > & {
+    animation: object-budget-flag 700ms ease;
+  }
+}
+
+// Without a free way to add the object (templates, spells) the whole card fades.
+.searchable-object-card.is-unaffordable.blocks-when-unaffordable > :not(.object-budget-flag, .object-owned-flag, .object-card-stamp, .object-card-tally) {
+  opacity: 0.5;
+  filter: grayscale(0.6);
+  transition: opacity 200ms ease, filter 200ms ease;
+}
+
+.searchable-object-card.is-unaffordable.blocks-when-unaffordable:hover > :not(.object-budget-flag, .object-owned-flag, .object-card-stamp, .object-card-tally) {
+  opacity: 0.75;
+}
+
+// Spending buttons look unavailable but stay clickable, so a click can explain why.
+.searchable-object-card-list[data-budget-spend-action="add"] .is-unaffordable form [type="submit"],
+.searchable-object-card-list[data-budget-spend-action="buy"]
+  .is-unaffordable
+  form:has(input[name="action"][value="buy"])
+  [type="submit"] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Objects a character can have only once (templates, quirks, languages, recipes) */
+
+.object-owned-flag {
+  position: absolute;
+  z-index: 3;
+  top: 0.6rem;
+  right: 0.6rem;
+  display: none;
+  padding: 0.15rem 0.5rem;
+  color: var(--bs-success);
+  font-size: 0.75rem;
+  border: 1px solid rgba(var(--bs-success-rgb), 0.55);
+  background: rgba(var(--bs-body-bg-rgb), 0.88);
+  pointer-events: none;
+
+  .is-owned > & {
+    display: block;
+  }
+
+  .is-denied > & {
+    animation: object-budget-flag 700ms ease;
+  }
+}
+
+.searchable-object-card.is-owned {
+  // Owning beats affording: only one flag in the corner.
+  > .object-budget-flag {
+    display: none;
+  }
+
+  // The delay lets the "added" stamp play before the card fades.
+  > :not(.object-budget-flag, .object-owned-flag, .object-card-stamp, .object-card-tally) {
+    opacity: 0.5;
+    filter: grayscale(0.6);
+    transition: opacity 300ms ease 1200ms, filter 300ms ease 1200ms;
+  }
+
+  &:hover > :not(.object-budget-flag, .object-owned-flag, .object-card-stamp, .object-card-tally) {
+    opacity: 0.75;
+    transition-delay: 0s;
+  }
+}
+
+.searchable-object-card-list[data-unique-objects] {
+  .is-owned form [type="submit"] {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  // The owned flag already says it was added; a ×1 tally would repeat it.
+  .object-card-tally {
+    display: none;
+  }
+}
+
+/* Added or bought */
+
+.searchable-object-card {
+  position: relative;
+
+  &.is-added > :not(.object-budget-flag, .object-owned-flag, .object-card-stamp, .object-card-tally) {
+    animation: object-card-added 1200ms ease-out;
+  }
+}
+
+.object-card-stamp {
+  position: absolute;
+  z-index: 4;
+  top: 3.5rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.9rem;
+  color: var(--bs-success);
+  font-family: $headings-font-family;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid var(--bs-success);
+  background: rgba(var(--bs-body-bg-rgb), 0.92);
+  box-shadow: 0 0 1.25rem rgba(var(--bs-success-rgb), 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+
+  > i {
+    display: grid;
+    width: 1.6rem;
+    height: 1.6rem;
+    place-items: center;
+    color: var(--bs-body-bg);
+    border-radius: 50%;
+    background: var(--bs-success);
+  }
+
+  &.is-visible {
+    animation: object-card-stamp 1800ms ease forwards;
+  }
+}
+
+.object-card-tally {
+  position: absolute;
+  z-index: 3;
+  top: 0.6rem;
+  left: 0.6rem;
+  padding: 0.1rem 0.45rem;
+  color: var(--bs-success);
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid rgba(var(--bs-success-rgb), 0.55);
+  background: rgba(var(--bs-body-bg-rgb), 0.88);
+  pointer-events: none;
+}
+
+@keyframes object-card-added {
+  0% {
+    box-shadow: 0 0 0 2px var(--bs-success), 0 0 1.5rem rgba(var(--bs-success-rgb), 0.45);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(var(--bs-success-rgb), 0), 0 0 0 rgba(var(--bs-success-rgb), 0);
+  }
+}
+
+@keyframes object-card-stamp {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(1.6) rotate(-6deg);
+  }
+
+  15% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1) rotate(-3deg);
+  }
+
+  75% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1) rotate(-3deg);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-0.75rem) scale(0.95) rotate(-3deg);
+  }
+}
+
+@keyframes object-budget-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  20%,
+  60% {
+    transform: translateX(-0.35rem);
+  }
+
+  40%,
+  80% {
+    transform: translateX(0.35rem);
+  }
+}
+
+@keyframes object-budget-denied {
+  0%,
+  100% {
+    border-color: rgba(var(--bs-primary-rgb), 0.32);
+  }
+
+  30% {
+    border-color: var(--bs-warning);
+    box-shadow: 0 0 0.9rem rgba(var(--bs-warning-rgb), 0.35);
+  }
+}
+
+@keyframes object-budget-flag {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  35% {
+    transform: scale(1.15);
+  }
+}
+
+@keyframes object-budget-delta {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-1.2rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .object-budget.is-denied,
+  .searchable-object-card[data-budget-cost].is-denied,
+  .is-denied > .object-budget-flag,
+  .object-budget-delta.is-visible,
+  .searchable-object-card.is-added > * {
+    animation-duration: 1ms;
+  }
+
+  // Keep the stamp readable for a moment instead of flashing it away.
+  .object-card-stamp.is-visible {
+    animation: object-card-stamp-static 1800ms step-end forwards;
+  }
+
+  @keyframes object-card-stamp-static {
+    0% {
+      opacity: 1;
+      transform: translateX(-50%);
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+}

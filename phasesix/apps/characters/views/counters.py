@@ -3,6 +3,7 @@
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.utils.translation import gettext
 from django.views import View
 from django.views.generic import TemplateView, UpdateView
@@ -207,14 +208,25 @@ class CharacterModifyHealthView(CharacterEditView):
 
 
 class XhrCharacterModifyReputationView(CharacterEditView):
+    """Award reputation with an optional reason, logged in the character's chronicle."""
+
     def edit(self, request, character, **kwargs):
-        if request.POST.get("operation", "noop") == "add":
-            try:
-                character.reputation += int(request.POST.get("reputation", 0))
-                character.save()
-            except ValueError:
-                pass
-        return HttpResponseRedirect(character.get_absolute_url())
+        try:
+            amount = int(request.POST.get("amount", 0))
+        except ValueError:
+            amount = 0
+        if amount:
+            character.award_reputation(
+                amount,
+                reason=request.POST.get("reason", "").strip()[:200],
+                awarded_by=request.user,
+            )
+        return HttpResponseRedirect(
+            reverse(
+                "characters:xhr_sidebar",
+                kwargs={"pk": character.pk, "sidebar_template": "reputation"},
+            )
+        )
 
 
 class XhrModifyCurrencyView(CharacterEditView):

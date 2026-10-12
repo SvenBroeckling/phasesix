@@ -2,11 +2,24 @@ from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
 
-from apps.characters.models import Character, CharacterTemplate, Pronoun
+from apps.characters.models import (
+    Character,
+    CharacterReputationAward,
+    CharacterTemplate,
+    Pronoun,
+)
 
 
 class CharacterTemplateInline(TabularInline):
     model = CharacterTemplate
+
+
+class CharacterReputationAwardInline(TabularInline):
+    model = CharacterReputationAward
+    fields = ("amount", "reason", "awarded_by", "created_at")
+    readonly_fields = ("created_at",)
+    raw_id_fields = ("awarded_by",)
+    extra = 0
 
 
 @admin.register(Pronoun)
@@ -51,7 +64,7 @@ class CharacterAdmin(ModelAdmin):
     list_editable = ("may_appear_on_start_page",)
     list_filter = "campaign", "extensions", "plot", "npc_campaign", "created_by"
     search_fields = ("name",)
-    inlines = [CharacterTemplateInline]
+    inlines = [CharacterTemplateInline, CharacterReputationAwardInline]
     filter_horizontal = ("extensions",)
     fieldsets = [
         (

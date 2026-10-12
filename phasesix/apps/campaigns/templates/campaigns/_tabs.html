@@ -1,0 +1,32 @@
+{% load i18n %}
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link active" id="tab-dramaturgy" data-hash="dramaturgy"
+          data-bs-toggle="tab" data-bs-target="#v-overview" role="tab" aria-controls="v-overview" aria-selected="true">
+    <i class="fas fa-user-alt" aria-hidden="true"></i>
+    <span>{% trans "Dramaturgy" %}</span>
+  </button>
+</li>
+
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-homebrew" data-hash="homebrew"
+          data-bs-toggle="tab" data-bs-target="#v-homebrew" role="tab" aria-controls="v-homebrew" aria-selected="false">
+    <i class="fas fa-box" aria-hidden="true"></i>
+    <span>{% trans "Homebrew" %}</span>
+  </button>
+</li>
+
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-statistics" data-hash="statistics"
+          data-bs-toggle="tab" data-bs-target="#v-statistics" role="tab" aria-controls="v-statistics" aria-selected="false">
+    <i class="fas fa-chart-bar" aria-hidden="true"></i>
+    <span>{% trans "Statistics" %}</span>
+  </button>
+</li>
+
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-settings" data-hash="settings"
+          data-bs-toggle="tab" data-bs-target="#v-settings" role="tab" aria-controls="v-settings" aria-selected="false">
+    <i class="fas fa-edit" aria-hidden="true"></i>
+    <span>{% trans "Settings" %}</span>
+  </button>
+</li>

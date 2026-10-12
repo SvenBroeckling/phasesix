@@ -1,239 +1,311 @@
 {% load humanize %}
 {% load rules_extras %}
 {% load portal_extras %}
+{% load characters_extras %}
 {% load i18n %}
-<div class="row">
-  <div class="col-12 col-md-6">
-    {% blocktrans with t_name=object.name t_created_by=object.created_by|capfirst t_created_by_url=object.created_by.profile.get_absolute_url t_pronoun=object.pronoun.nominative|capfirst t_copula_verb=object.pronoun.copula_verb %}
-      <b>{{ t_name }}</b> is a character created by <a href="{{ t_created_by_url }}">{{ t_created_by }}</a>.
-    {% endblocktrans %}
+{% url "characters:xhr_edit_description" pk=object.id as edit_description_url %}
+{% trans "Edit backstory" as edit_description_title %}
+{% with world=object.world.world_set.first language_count=object.characterlanguage_set.count contact_count=object.contact_set.count %}
 
-    {% if object.weight and object.size %}
-      {% blocktrans with t_copula_verb=object.pronoun.copula_verb t_pronoun=object.pronoun.nominative|capfirst t_size=object.size t_weight=object.weight t_size_unit=object.world_extension.world_set.first.info_name_cm|default:"cm" t_weight_unit=object.world.world_set.first.info_name_kg|default:"kg" %}
-        {{ t_pronoun }} {{ t_copula_verb }} <b>{{ t_size }}</b>&nbsp;{{ t_size_unit }} tall and weigh
-        <b>{{ t_weight }}</b>&nbsp;{{ t_weight_unit }}.
-      {% endblocktrans %}
-    {% endif %}
+  <div class="row g-3 mb-4">
+    {# Dossier: who the character is at a glance #}
+    <div class="col-12 col-lg-4">
+      <section class="card character-dossier h-100" aria-label="{% trans 'Dossier' %}">
+        <div class="card-body">
+          <div class="d-flex gap-3 align-items-center mb-3">
+            <div class="character-dossier-portrait">
+              {% if object.image %}
+                <img src="{% image_url object "160x160" %}" alt="{% blocktrans with t_name=object.name %}Portrait of {{ t_name }}{% endblocktrans %}" width="160" height="160">
+              {% else %}
+                <span class="character-dossier-sigil"><i class="gi gi-delapouite-person" aria-hidden="true"></i></span>
+              {% endif %}
+            </div>
+            <div class="story-shrink">
+              <h2 class="character-dossier-name">{{ object.name }}</h2>
+              <p class="character-dossier-subtitle mb-0">
+                {{ object.lineage }}
+                {% if object.pc_or_npc_campaign %}
+                  <br><a href="{{ object.pc_or_npc_campaign.get_absolute_url }}">{{ object.pc_or_npc_campaign }}</a>
+                {% endif %}
+                {% if object.created_by %}
+                  <br>{% blocktrans with t_created_by=object.created_by|capfirst t_created_by_url=object.created_by.profile.get_absolute_url %}by <a href="{{ t_created_by_url }}">{{ t_created_by }}</a>{% endblocktrans %}
+                {% endif %}
+              </p>
+            </div>
+          </div>
 
-    {% if object.date_of_birth %}
-      {% blocktrans with t_possessive=object.pronoun.possessive|capfirst t_birthday=object.date_of_birth %}
-        {{ t_possessive }} birthdate is <b>{{ t_birthday }}</b>.
-      {% endblocktrans %}
-    {% endif %}
+          <ul class="character-facts">
+            {% trans "Size" as fact_label %}
+            {% if object.size %}
+              <li class="character-fact"><span class="character-fact-label">{{ fact_label }}</span> {{ object.size }}&nbsp;{{ world.info_name_cm|default:"cm" }}</li>
+            {% else %}
+              {% include "characters/fragments/_unknown_fact.html" %}
+            {% endif %}
 
-    <div id="character-description" class="mt-3">
-      <div class="card mt-3">
-        {% image_url object "800x800" as image %}
-        <img src="{{ image }}" class="card-img-top img-fluid" alt="{% trans "Character Image" %}">
-        <div class="card-body position-relative">
-          {% if may_edit %}
-            <div class="top-0 end-0 mt-2 me-2 z-1 position-absolute d-flex gap-2 justify-content-end">
-              <button
-                class="btn btn-sm btn-secondary rounded-circle d-flex align-items-center justify-content-center"
-                data-modal-event-after="refresh-character-description"
-                data-modal-url="{% url "characters:xhr_edit_description" pk=object.id %}"
-                data-modal-title="{% trans 'Edit Description' %}"
-                style="width: 2rem; height: 2rem"
-                title="{% trans "Edit" %}">
-                <i class="fas fa-pen"></i>
+            {% trans "Weight" as fact_label %}
+            {% if object.weight %}
+              <li class="character-fact"><span class="character-fact-label">{{ fact_label }}</span> {{ object.weight }}&nbsp;{{ world.info_name_kg|default:"kg" }}</li>
+            {% else %}
+              {% include "characters/fragments/_unknown_fact.html" %}
+            {% endif %}
+
+            {% trans "Born" as fact_label %}
+            {% if object.date_of_birth %}
+              <li class="character-fact"><span class="character-fact-label">{{ fact_label }}</span> {{ object.date_of_birth }}</li>
+            {% else %}
+              {% include "characters/fragments/_unknown_fact.html" %}
+            {% endif %}
+
+            <li class="character-fact"><span class="character-fact-label">{% trans "Pronouns" %}</span> {{ object.pronoun }}</li>
+          </ul>
+
+          <h3 class="story-subheading">
+            <i class="gi gi-delapouite-hieroglyph-y" aria-hidden="true"></i>
+            {% trans "Languages" %}
+            <span class="story-slot-count">{{ language_count }}/{{ object.max_languages }}</span>
+          </h3>
+          <ul class="story-languages">
+            {% for character_language in object.characterlanguage_set.all %}
+              <li class="story-language"
+                  {% if character_language.language.amount_of_people_speaking > 0 %}
+                    title="{% blocktrans trimmed with t_amount=character_language.language.amount_of_people_speaking|intword %}Spoken by {{ t_amount }} individuals{% endblocktrans %}"
+                  {% endif %}>
+                {{ character_language.language }}
+                {% if may_edit %}
+                  <button type="button"
+                          class="story-language-remove"
+                          aria-label="{% blocktrans with t_name=character_language.language %}Remove {{ t_name }}{% endblocktrans %}"
+                          data-action-trigger-method="DELETE"
+                          data-action-trigger-event-after="refresh-character-description"
+                          data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="language" %}?object_id={{ character_language.id }}">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                  </button>
+                {% endif %}
+              </li>
+            {% endfor %}
+            {% for slot in object.max_languages|open_slots:language_count %}
+              {% if may_edit %}
+                <li>
+                  <button type="button"
+                          class="story-language story-slot"
+                          data-modal-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="language" %}"
+                          data-modal-size-class="modal-xl"
+                          data-modal-event-after="refresh-character-description"
+                          data-modal-title="{% trans 'Learn a language' %}">
+                    <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Learn a language" %}
+                  </button>
+                </li>
+              {% else %}
+                <li class="story-language story-slot">{% trans "Unlearned language" %}</li>
+              {% endif %}
+            {% empty %}
+              {% if not language_count %}
+                <li class="story-empty">{% trans "No languages yet." %}</li>
+              {% endif %}
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    {# Backstory #}
+    <div class="col-12 col-lg-8">
+      <section class="card story-legend h-100" aria-labelledby="story-legend-title">
+        <div class="card-header d-flex align-items-center gap-2">
+          <i class="gi gi-lorc-scroll-unfurled fs-4" aria-hidden="true"></i>
+          <h3 class="h4 mb-0 flex-grow-1" id="story-legend-title">{% trans "Backstory" %}</h3>
+          {% if may_edit and object.description %}
+            <button type="button"
+                    class="btn btn-sm btn-secondary rounded-circle story-icon-button"
+                    data-modal-event-after="refresh-character-description"
+                    data-modal-url="{{ edit_description_url }}"
+                    data-modal-title="{{ edit_description_title }}"
+                    aria-label="{{ edit_description_title }}"
+                    title="{{ edit_description_title }}">
+              <i class="fas fa-pen" aria-hidden="true"></i>
+            </button>
+          {% endif %}
+        </div>
+        <div class="card-body">
+          {% if object.description %}
+            <div class="story-legend-text">
+              {{ object.description|phasesix_markup }}
+            </div>
+          {% elif may_edit %}
+            <div class="story-hooks">
+              <p class="story-hooks-intro">
+                {% trans "Every hero has a past. A few lines are enough to start; the table will fill in the rest." %}
+              </p>
+              <ul class="story-hooks-list">
+                <li>{% trans "Where do you come from, and why did you leave?" %}</li>
+                <li>{% trans "What do you want more than anything?" %}</li>
+                <li>{% trans "What do you fear?" %}</li>
+                <li>{% trans "Who do you owe, and who owes you?" %}</li>
+                <li>{% trans "What would you never do?" %}</li>
+              </ul>
+              <button type="button"
+                      class="btn btn-primary"
+                      data-modal-event-after="refresh-character-description"
+                      data-modal-url="{{ edit_description_url }}"
+                      data-modal-title="{{ edit_description_title }}">
+                <i class="gi gi-lorc-quill-ink me-1" aria-hidden="true"></i>
+                {% trans "Write your backstory" %}
               </button>
             </div>
-          {% endif %}
-          {% if object.description %}
-            {{ object.description|phasesix_markup }}
           {% else %}
-            {% trans "This character has no description yet." %}
+            <p class="story-empty mb-0">
+              <i class="gi gi-lorc-quill-ink me-2" aria-hidden="true"></i>
+              {% trans "This story has not been told yet." %}
+            </p>
           {% endif %}
         </div>
-      </div>
+      </section>
     </div>
   </div>
 
-  <div class="col-12 col-md-6">
+  {# Contacts #}
+  <section class="mb-4" aria-labelledby="story-contacts-title">
+    <h2 class="h4 d-flex align-items-center gap-2" id="story-contacts-title">
+      <i class="gi gi-delapouite-three-friends" aria-hidden="true"></i>
+      {% trans "Contacts" %}
+      <span class="story-slot-count">{{ contact_count }}/{{ object.max_contacts }}</span>
+    </h2>
 
-    <div class="list-group">
-      <div class="list-group-item d-flex align-items-center">
-
-        <i class="fs-4 me-3 gi gi-delapouite-hieroglyph-y"></i>
-
-        <div class="flex-grow-1 d-flex gap-2 align-items-center">
-          <h4 class="mb-0">{% trans "Languages" %}</h4>
-          {{ object.characterlanguage_set.count }}/{{ object.max_languages }}
-        </div>
-
-        {% if may_edit %}
-          <button
-            class="btn btn-sm btn-secondary rounded-circle d-flex align-items-center justify-content-center"
-            title="{% trans "Add contact" %}"
-            data-modal-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="language" %}"
-            data-modal-size-class="modal-xl"
-            data-modal-event-after="refresh-character-description"
-            data-modal-title="{% trans 'Add Language' %}"
-            style="width: 2rem; height: 2rem;">
-            <i class="fas fa-plus"></i>
-          </button>
-        {% endif %}
-      </div>
-
-      {% if not object.characterlanguage_set.exists %}
-        <div class="list-group-item text-center text-muted">
-          {% trans "No languages yet." %}
-        </div>
-      {% endif %}
-
-      {% for character_language in object.characterlanguage_set.all %}
-        <div class="list-group-item d-flex align-items-center py-3">
-          <div class="flex-grow-1">
-            <div class="d-flex align-items-center">
-              <h5 class="mb-0">{{ character_language.language }}</h5>
-              <span class="badge bg-secondary ms-2">{{ character_language.language.country_name }}</span>
-            </div>
-            {% if character_language.language.amount_of_people_speaking > 0 %}
-              <small class="text-muted">
-                {% blocktrans with t_amount=character_language.language.amount_of_people_speaking|intword %}
-                  Spoken by {{ t_amount }} individuals
-                {% endblocktrans %}
-              </small>
-            {% endif %}
-            {% include "homebrew/_made_by_label.html" with creator=character_language.language.created_by %}
-          </div>
-
-          {% if may_edit %}
-            <a
-              class="btn btn-sm btn-secondary rounded-circle d-flex align-items-center justify-content-center"
-              style="width: 2rem; height: 2rem;"
-              data-action-trigger-method="DELETE"
-              data-action-trigger-event-after="refresh-character-description"
-              data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="language" %}?object_id={{ character_language.id }}">
-              <i class="far fa-trash-alt fa-fw"></i>
-            </a>
-          {% endif %}
-        </div>
-      {% endfor %}
-    </div>
-
-    <div class="list-group mt-3">
-      <div class="list-group-item d-flex align-items-center">
-        <i class="fs-4 me-3 gi gi-delapouite-three-friends"></i>
-
-        <div class="flex-grow-1 d-flex gap-2 align-items-center">
-          <h4 class="mb-0">{% trans "Contacts" %}</h4>
-          {{ object.contact_set.count }}/{{ object.max_contacts }}
-        </div>
-
-        {% if may_edit %}
-          <button
-            class="btn btn-sm btn-secondary rounded-circle d-flex align-items-center justify-content-center"
-            title="{% trans "Add contact" %}"
-            data-modal-event-after="refresh-character-description"
-            data-modal-url="{% url "characters:xhr_contact" pk=object.id %}"
-            data-modal-title="{% trans 'Add Contact' %}"
-            style="width: 2rem; height: 2rem;">
-            <i class="fas fa-plus"></i>
-          </button>
-        {% endif %}
-      </div>
-
-      {% if not object.contact_set.exists %}
-        <div class="list-group-item text-center text-muted">
-          {% trans "No contacts yet." %}
-        </div>
-      {% endif %}
-
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
       {% for contact in object.contact_set.all %}
-        <div class="list-group-item d-flex align-items-start py-3">
-          <div class="flex-grow-1">
-            <div class="d-flex align-items-center">
-              <h5 class="mb-0">{{ contact.name }}</h5>
-              {% if contact.occupation %}
-                <span class="badge bg-secondary ms-2">{{ contact.occupation }}</span>
+        <div class="col">
+          <article class="card story-contact h-100">
+            <div class="card-body">
+              <div class="d-flex align-items-start gap-2">
+                <div class="flex-grow-1 story-shrink">
+                  <h3 class="h5 mb-1">{{ contact.name }}</h3>
+                  {% if contact.occupation %}
+                    <span class="badge bg-secondary">{{ contact.occupation }}</span>
+                  {% endif %}
+                </div>
+                {% if may_edit %}
+                  <button type="button"
+                          class="btn btn-sm btn-secondary rounded-circle story-icon-button"
+                          aria-label="{% blocktrans with t_name=contact.name %}Remove {{ t_name }}{% endblocktrans %}"
+                          data-action-trigger-method="DELETE"
+                          data-action-trigger-event-after="refresh-character-description"
+                          data-action-trigger-url="{% url "characters:xhr_contact" pk=object.id %}?contact_id={{ contact.id }}">
+                    <i class="far fa-trash-alt fa-fw" aria-hidden="true"></i>
+                  </button>
+                {% endif %}
+              </div>
+              {% if contact.description %}
+                {% if contact.description|wordcount > 40 %}
+                  <div class="story-contact-text collapse show" id="contact-{{ contact.id }}-short">
+                    {{ contact.description|truncatewords:40 }}
+                  </div>
+                  <div class="story-contact-text collapse" id="contact-{{ contact.id }}-full">
+                    {{ contact.description|phasesix_markup }}
+                  </div>
+                  <button type="button"
+                          class="btn btn-link btn-sm p-0 story-more"
+                          data-bs-toggle="collapse"
+                          data-bs-target="#contact-{{ contact.id }}-short, #contact-{{ contact.id }}-full"
+                          aria-expanded="false"
+                          aria-controls="contact-{{ contact.id }}-short contact-{{ contact.id }}-full">
+                    <span class="story-more-closed">{% trans "More" %}</span>
+                    <span class="story-more-open">{% trans "Less" %}</span>
+                  </button>
+                {% else %}
+                  <div class="story-contact-text">{{ contact.description|phasesix_markup }}</div>
+                {% endif %}
               {% endif %}
             </div>
-            {% if contact.description %}
-              <p>
-                {{ contact.description|phasesix_markup }}
-              </p>
-            {% endif %}
-          </div>
-          {% if may_edit %}
-            <a
-              class="btn btn-sm btn-secondary rounded-circle d-flex align-items-center justify-content-center"
-              style="width: 2rem; height: 2rem;"
-              data-action-trigger-method="DELETE"
-              data-action-trigger-event-after="refresh-character-description"
-              data-action-trigger-url="{% url "characters:xhr_contact" pk=object.id %}?contact_id={{ contact.id }}">
-              <i class="far fa-trash-alt fa-fw"></i>
-            </a>
-          {% endif %}
+          </article>
         </div>
       {% endfor %}
-    </div>
 
-    <div class="list-group mt-3">
-      <div class="list-group-item d-flex align-items-center">
-        <i class="fs-4 me-3 fas fa-cat"></i>
-
-        <div class="flex-grow-1 d-flex gap-2 align-items-center">
-          <h4 class="mb-0">{% trans "Pets" %}</h4>
+      {% for slot in object.max_contacts|open_slots:contact_count %}
+        <div class="col">
+          {% if may_edit %}
+            <button type="button"
+                    class="story-slot story-slot-card"
+                    data-modal-url="{% url "characters:xhr_contact" pk=object.id %}"
+                    data-modal-event-after="refresh-character-description"
+                    data-modal-title="{% trans 'Add a contact' %}">
+              <i class="fas fa-plus" aria-hidden="true"></i>
+              {% trans "Add a contact" %}
+            </button>
+          {% else %}
+            <div class="story-slot story-slot-card">{% trans "Open contact" %}</div>
+          {% endif %}
         </div>
+      {% empty %}
+        {% if not contact_count %}
+          <div class="col"><p class="story-empty mb-0">{% trans "No contacts yet." %}</p></div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </section>
+
+  {# Pets: only shown when there is one or the viewer can add one #}
+  {% if may_edit or object.characterfoe_set.exists %}
+    <section class="mb-2" aria-labelledby="story-pets-title">
+      <h2 class="h4 d-flex align-items-center gap-2" id="story-pets-title">
+        <i class="gi gi-lorc-cat" aria-hidden="true"></i>
+        {% trans "Pets" %}
+      </h2>
+
+      <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+        {% for foe in object.characterfoe_set.all %}
+          <div class="col">
+            <article class="card story-contact h-100">
+              <div class="card-body d-flex gap-2 align-items-start">
+                <div class="flex-grow-1 d-flex gap-2 align-items-start story-shrink"
+                     data-sidebar-right-title="{{ foe }}"
+                     data-sidebar-right-url="{% url "characters:xhr_sidebar" pk=foe.id sidebar_template="foe" %}">
+                  <img class="rounded" src="{% image_url foe geometry="80x80" %}" alt="" width="56" height="56">
+                  <div class="story-shrink">
+                    <h3 class="h5 mb-1">{{ foe }}</h3>
+                    {% include "homebrew/_made_by_label.html" with creator=foe.created_by %}
+                    {% include "characters/_wound_display.html" with character=foe %}
+                    {% if foe.is_familiar %}
+                      <span class="badge bg-warning text-dark">{% trans "Is familiar" %}</span>
+                    {% endif %}
+                  </div>
+                </div>
+                {% if may_edit %}
+                  <button type="button"
+                          class="btn btn-sm btn-secondary rounded-circle story-icon-button"
+                          aria-label="{% trans 'Edit pet' %}"
+                          data-modal-url="{% url "characters:xhr_edit_foe" pk=foe.id %}"
+                          data-modal-event-after="refresh-character-description"
+                          data-modal-title="{% trans 'Edit pet' %}">
+                    <i class="fas fa-pencil-alt fa-fw" aria-hidden="true"></i>
+                  </button>
+                  <button type="button"
+                          class="btn btn-sm btn-secondary rounded-circle story-icon-button"
+                          aria-label="{% blocktrans with t_name=foe %}Remove {{ t_name }}{% endblocktrans %}"
+                          data-action-trigger-method="DELETE"
+                          data-action-trigger-event-after="refresh-character-description"
+                          data-action-trigger-url="{% url "characters:xhr_character_objects" pk=object.id object_type="foe" %}?object_id={{ foe.id }}">
+                    <i class="far fa-trash-alt fa-fw" aria-hidden="true"></i>
+                  </button>
+                {% endif %}
+              </div>
+            </article>
+          </div>
+        {% endfor %}
 
         {% if may_edit %}
-          <button
-            class="btn btn-sm btn-secondary rounded-circle d-flex align-items-center justify-content-center"
-            title="{% trans "Add pet" %}"
-            data-modal-url="{% url "characters:xhr_character_objects" pk=object.id object_type="foe" %}"
-            data-modal-size-class="modal-xl"
-            data-modal-event-after="refresh-character-description"
-            data-modal-title="{% trans 'Add pet' %}"
-            style="width: 2rem; height: 2rem;">
-            <i class="fas fa-plus"></i>
-          </button>
+          <div class="col">
+            <button type="button"
+                    class="story-slot story-slot-card"
+                    data-modal-url="{% url "characters:xhr_character_objects" pk=object.id object_type="foe" %}"
+                    data-modal-size-class="modal-xl"
+                    data-modal-event-after="refresh-character-description"
+                    data-modal-title="{% trans 'Add pet' %}">
+              <i class="fas fa-plus" aria-hidden="true"></i>
+              {% trans "Add pet" %}
+            </button>
+          </div>
         {% endif %}
       </div>
-
-      {% if not object.characterfoe_set.exists %}
-        <div class="list-group-item text-center text-muted">
-          {% trans "No pets yet." %}
-        </div>
-      {% endif %}
-
-      {% for foe in object.characterfoe_set.all %}
-        <div class="list-group-item d-flex align-items-start py-3">
-          <div class="flex-grow-1 d-flex gap-2 align-items-start"
-               data-sidebar-right-title="{{ foe }}"
-               data-sidebar-right-url="{% url "characters:xhr_sidebar" pk=foe.id sidebar_template="foe" %}">
-            <img class="rounded" src="{% image_url foe geometry="80x80" %}" alt="img-fluid">
-            <div>
-              <div>{{ foe }}</div>
-              {% include "homebrew/_made_by_label.html" with creator=foe.created_by %}
-              {% include "characters/_wound_display.html" with character=foe %}
-              {% if foe.is_familiar %}
-                {% trans "Is familiar" %}
-              {% endif %}
-            </div>
-          </div>
-
-          {% if may_edit %}
-            <button
-              class="btn btn-sm btn-secondary rounded-circle d-flex align-items-center justify-content-center me-2"
-              data-modal-url="{% url "characters:xhr_edit_foe" pk=foe.id %}"
-              data-modal-event-after="refresh-character-description"
-              data-modal-title="{% trans 'Edit pet' %}"
-              style="width: 2rem; height: 2rem;">
-              <i class="fas fa-pencil-alt fa-fw"></i>
-            </button>
-            <a
-              class="btn btn-sm btn-secondary rounded-circle d-flex align-items-center justify-content-center"
-              style="width: 2rem; height: 2rem;"
-              data-action-trigger-method="DELETE"
-              data-action-trigger-event-after="refresh-character-description"
-              data-action-trigger-url="{% url "characters:xhr_character_objects" pk=object.id object_type="foe" %}?object_id={{ foe.id }}">
-              <i class="far fa-trash-alt fa-fw"></i>
-            </a>
-          {% endif %}
-        </div>
-      {% endfor %}
-    </div>
-
-  </div>
-</div>
+    </section>
+  {% endif %}
+{% endwith %}

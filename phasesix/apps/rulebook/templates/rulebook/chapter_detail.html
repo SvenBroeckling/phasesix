@@ -11,18 +11,19 @@
   {% include "shared/opengraph.html" with og_title=object.name og_description=object.text|to_first_linebreak|default:object.book.name|default:brand_description|striptags|truncatechars:200 og_image_path=image %}
 {% endblock %}
 
-{% block bottom_nav %}
-  {% bottom_navigation_button "rulebook/_navigation.html" %}
+{% block page_actions %}
+  {% trans "Chapters" as index_label %}
+  {% include "shared/page_toolbar.html" with actions_template="rulebook/_actions.html" index_label=index_label %}
 {% endblock %}
 
 {% block content %}
   <div class="row">
-
-    <div class="col-12 col-xl-3 d-none d-xl-block">
-      {% include 'rulebook/_navigation.html' with object=object may_edit=may_edit %}
+    <div class="col-12 col-lg-4 col-xl-3">
+      {% trans "Chapters" as index_title %}
+      {% include "shared/page_index.html" with index_template="rulebook/_navigation.html" index_title=index_title %}
     </div>
 
-    <div class="col-12 col-xl-9">
+    <div class="col-12 col-lg-8 col-xl-9">
       <div class="rules">
         {% with world=request.world %}
           {{ object.text|render_book_as_template:world|phasesix_markup:False|resolve_rulebook_chapter_links }}

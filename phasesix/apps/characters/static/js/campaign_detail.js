@@ -7,6 +7,7 @@ document.addEventListener("DOMContentLoaded", function () {
         let icon = elem.find(".invite-icon");
         let origText = text.data("original-text") || text.text();
         let origIcon = icon.data("original-icon") || icon.attr("class");
+        let isButton = elem.hasClass("btn");
 
         e.preventDefault();
         copyTextToClipboard(elem.attr("href"));
@@ -16,7 +17,7 @@ document.addEventListener("DOMContentLoaded", function () {
         icon.data("original-icon", origIcon);
         text.text(elem.data("msg"));
         icon.attr("class", "fas fa-check invite-icon");
-        elem.removeClass("btn-outline-primary").addClass("btn-success");
+        if (isButton) elem.removeClass("btn-outline-primary").addClass("btn-success");
 
         Toast.setPlacement(TOAST_PLACEMENT.BOTTOM_LEFT);
         Toast.setMaxCount(5);
@@ -32,7 +33,7 @@ document.addEventListener("DOMContentLoaded", function () {
             setTimeout(() => {
                 text.text(origText);
                 icon.attr("class", origIcon);
-                elem.removeClass("btn-success").addClass("btn-outline-primary");
+                if (isButton) elem.removeClass("btn-success").addClass("btn-outline-primary");
             }, 2500),
         );
 

@@ -99,17 +99,6 @@ span.background-image-copyright {
   }
 }
 
-.page-actions-bar {
-  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.24);
-  background:
-    linear-gradient(90deg, rgba(var(--bs-primary-rgb), 0.08), transparent 38%),
-    var(--bs-tertiary-bg);
-
-  + main {
-    padding-top: 2rem !important;
-  }
-}
-
 .page-actions-nav {
   display: flex;
   flex-wrap: wrap;
@@ -120,17 +109,6 @@ span.background-image-copyright {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-  }
-}
-
-@media (max-width: 767px) {
-  .page-actions-bar .container {
-    overflow-x: auto;
-  }
-
-  .page-actions-nav {
-    flex-wrap: nowrap;
-    min-width: max-content;
   }
 }
 

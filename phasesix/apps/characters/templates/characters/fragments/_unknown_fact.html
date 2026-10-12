@@ -1,0 +1,15 @@
+{% load i18n %}
+{% if may_edit %}
+  <li>
+    <button type="button"
+            class="character-fact is-unknown"
+            data-modal-event-after="refresh-character-description"
+            data-modal-url="{{ edit_description_url }}"
+            data-modal-title="{{ edit_description_title }}"
+            aria-label="{% blocktrans %}Set {{ fact_label }}{% endblocktrans %}">
+      <span class="character-fact-label">{{ fact_label }}</span> ?
+    </button>
+  </li>
+{% else %}
+  <li class="character-fact is-unknown"><span class="character-fact-label">{{ fact_label }}</span> ?</li>
+{% endif %}

@@ -1,0 +1,33 @@
+{% load i18n %}
+{% comment %}
+  Board and thread actions. thread is set on thread pages, where subscribing to the board covers the thread.
+{% endcomment %}
+{% if user.is_authenticated %}
+  <div class="form-check form-switch page-toolbar-switch">
+    <input type="checkbox"
+           role="switch"
+           class="form-check-input"
+           id="switch-subscribe"
+           {% if is_subscribed %}checked{% endif %}
+           {% if is_subscribed_to_board %}disabled{% endif %}
+           data-url="{% if thread %}{% url 'forum:subscribe' mode="thread" %}{% else %}{% url 'forum:subscribe' mode="board" %}{% endif %}"
+           data-object="{{ object.id }}">
+    <label class="form-check-label" for="switch-subscribe"
+           title="{% if is_subscribed_to_board %}{% trans 'You are subscribed to the board' %}{% else %}{% trans 'Subscribe' %}{% endif %}">
+      <i class="fas fa-bell" aria-hidden="true"></i>
+      <span class="page-action-label">
+        {% if is_subscribed_to_board %}{% trans 'You are subscribed to the board' %}{% else %}{% trans 'Subscribe' %}{% endif %}
+      </span>
+    </label>
+  </div>
+
+  <button type="button"
+          class="btn btn-primary btn-sm"
+          data-bs-toggle="collapse"
+          data-bs-target="#new-thread-collapse"
+          aria-controls="new-thread-collapse"
+          aria-expanded="false">
+    <i class="fas {% if thread %}fa-reply{% else %}fa-plus{% endif %}" aria-hidden="true"></i>
+    {% if thread %}{% trans 'Answer Thread' %}{% else %}{% trans 'Create Thread' %}{% endif %}
+  </button>
+{% endif %}

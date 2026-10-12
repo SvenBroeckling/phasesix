@@ -7,11 +7,8 @@
 {% block in_page_subtitle %}{{ object.text|to_first_linebreak|replace_wiki_tags:object.world }}{% endblock %}
 
 {% block page_actions %}
-  {% include 'worlds/_page_actions.html' with object=object may_edit=may_edit %}
-{% endblock %}
-
-{% block bottom_nav %}
-  {% bottom_navigation_button "worlds/_navigation.html" %}
+  {% trans "World sections" as toolbar_label %}
+  {% include "shared/page_toolbar.html" with tabs_template="worlds/_tabs.html" actions_template="worlds/_actions.html" toolbar_label=toolbar_label link_tabs=True %}
 {% endblock %}
 
 {% block opengraph %}
@@ -25,12 +22,8 @@
 {% endblock %}
 
 {% block content %}
-  <div data-app="worlds" class="row world-sheet">
-    <div class="col-12 col-xl-3 d-none d-xl-block">
-      {% include 'worlds/_navigation.html' with object=object may_edit=may_edit %}
-    </div>
-
-    <div class="col-12 col-xl-9 wiki-page atmospheric-world-content">
+  <div data-app="worlds" class="world-sheet">
+    <div class="wiki-page atmospheric-world-content">
       <nav aria-label="breadcrumbs" style="--bs-breadcrumb-divider: '>';">
         <ol class="breadcrumb">
           {% breadcrumbs object as crumbs %}

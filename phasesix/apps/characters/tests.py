@@ -3,11 +3,14 @@ import inspect
 import os
 import textwrap
 from base64 import b64encode
+from decimal import Decimal
+from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import Mock, PropertyMock, patch
 from uuid import uuid4
 
 from django.contrib.auth.models import User
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.template import Context
@@ -15,6 +18,14 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.text import slugify
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import (
+    ArrayObject,
+    DictionaryObject,
+    FloatObject,
+    NameObject,
+    TextStringObject,
+)
 
 from apps.armory.models import (
     CurrencyMap,
@@ -34,6 +45,7 @@ from apps.characters.models import (
     Pronoun,
 )
 from apps.characters.openai import CharacterLeadImageService
+from apps.characters.sheet_pdf import fill_character_sheet
 from apps.characters.views import CreateCharacterInfoView
 from apps.portal.templatetags.portal_extras import create_character_url
 from apps.potions.models import (
@@ -43,6 +55,7 @@ from apps.potions.models import (
     RecipeIngredient,
     RecipeIngredientUnit,
 )
+from apps.rulebook.models import Book, WorldBook
 from apps.rules.models import Extension, Lineage
 from apps.worlds.models import World, WorldLeadImage
 
@@ -1153,9 +1166,129 @@ class CharacterObjectsTests(TestCase):
         self.assertEqual(self.character.charactercurrency_set.get().quantity, 2)
 
     def test_buying_without_money_adds_nothing(self):
-        self.buy(self.tool)
+        response = self.buy(self.tool)
 
+        self.assertEqual(response.status_code, 400)
         self.assertFalse(self.character.characteritem_set.exists())
+
+    def test_modal_shows_money_and_marks_items_that_are_too_expensive(self):
+        self.character.charactercurrency_set.create(
+            currency_map_unit=CurrencyMapUnit.objects.get(name_de="Copper"),
+            quantity=7,
+        )
+        expensive = Item.objects.create(
+            name_de="Golden tool", type=self.tool.type, weight=1, price=50
+        )
+        expensive.extensions.add(*self.tool.extensions.all())
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse(
+                "characters:xhr_character_objects",
+                kwargs={"pk": self.character.pk, "object_type": "item"},
+            )
+        )
+
+        self.assertContains(response, 'data-budget-available="7"')
+        self.assertContains(response, 'data-budget-spend-action="buy"')
+        self.assertContains(response, 'data-budget-cost="50"')
+        self.assertContains(response, "searchable-object-card is-unaffordable", count=1)
+        # Items can still be added for free, so their cards are not faded out.
+        self.assertNotContains(response, "blocks-when-unaffordable")
+
+    def test_currency_cost_is_charged_in_whole_common_units(self):
+        request = RequestFactory().get("/")
+        item_object = self.item_object(request, self.character)
+
+        self.assertEqual(item_object.get_cost(Mock(price=Decimal("2.5"))), 3)
+        self.assertEqual(item_object.get_cost(Mock(price=0)), 0)
+
+    def test_templates_are_budgeted_with_available_reputation(self):
+        from apps.characters.character_objects import TemplateObject
+
+        request = RequestFactory().get("/")
+        with patch.object(
+            Character, "reputation_available", new_callable=PropertyMock, return_value=4
+        ):
+            template_object = TemplateObject(request, self.character)
+            budget = template_object.budget
+
+        self.assertEqual((budget.available, budget.spend_action), (4, "add"))
+        self.assertTrue(budget.blocks_card)
+        self.assertEqual(template_object.get_cost(Mock(cost=6)), 6)
+
+    def test_spells_cannot_exceed_the_spell_points(self):
+        from apps.characters.character_objects import SpellObject
+
+        request = RequestFactory().get("/")
+        spell_object = SpellObject(request, self.character)
+        with (
+            patch.object(
+                Character,
+                "spell_points_available",
+                new_callable=PropertyMock,
+                return_value=1,
+            ),
+            patch(
+                "apps.characters.character_objects.BaseSpell.objects.get",
+                return_value=Mock(spell_point_cost=2),
+            ),
+            self.assertRaises(ValueError),
+        ):
+            spell_object.add(1)
+
+    def test_items_can_be_added_more_than_once(self):
+        self.client.force_login(self.owner)
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": "item"},
+        )
+
+        self.client.post(url, {"action": "add", "object_id": self.tool.pk})
+        response = self.client.post(url, {"action": "add", "object_id": self.tool.pk})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.character.characteritem_set.get().quantity, 2)
+        self.assertNotContains(self.client.get(url), "data-unique-objects")
+
+    def test_owned_languages_are_marked_and_cannot_be_added_again(self):
+        from apps.worlds.models import Language, LanguageGroup
+
+        language = Language.objects.create(
+            name_de="Elvish",
+            country_name_de="Elves",
+            amount_of_people_speaking=10,
+            group=LanguageGroup.objects.create(name_de="Old tongues"),
+        )
+        language.extensions.add(*self.tool.extensions.all())
+        self.character.characterlanguage_set.create(language=language)
+        self.client.force_login(self.owner)
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": "language"},
+        )
+
+        page = self.client.get(url)
+        response = self.client.post(url, {"object_id": language.pk})
+
+        self.assertContains(page, "data-unique-objects")
+        self.assertContains(page, "searchable-object-card is-owned", count=1)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.character.characterlanguage_set.count(), 1)
+
+    def test_owned_templates_and_quirks_are_reported(self):
+        from apps.characters.character_objects import QuirkObject, TemplateObject
+
+        request = RequestFactory().get("/")
+
+        self.assertEqual(TemplateObject(request, self.character).owned_ids, set())
+        self.assertEqual(QuirkObject(request, self.character).owned_ids, set())
+        self.assertFalse(TemplateObject(request, self.character).is_owned("nonsense"))
+
+    def test_campaign_modal_has_no_budget(self):
+        request = RequestFactory().get("/")
+
+        self.assertIsNone(self.item_object(request, None).budget)
 
 
 class CharacterCloneTests(TestCase):
@@ -1274,3 +1407,377 @@ class CharacterSheetQueryTests(TestCase):
             second = character.extension_enabled
 
         self.assertIs(first, second)
+
+
+class CharacterStoryFragmentTests(TestCase):
+    """The background tab invites owners to fill in an empty character."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user("story-owner")
+        self.stranger = User.objects.create_user("story-stranger")
+        self.character = make_character(self.owner)
+
+    def get_description(self, user):
+        self.client.force_login(user)
+        return self.client.get(
+            reverse(
+                "characters:xhr_detail_fragment",
+                kwargs={"pk": self.character.pk, "fragment_template": "description"},
+            )
+        )
+
+    def test_owner_sees_story_hooks_without_description(self):
+        response = self.get_description(self.owner)
+
+        self.assertContains(response, 'class="story-hooks"')
+
+    def test_viewer_sees_no_story_hooks(self):
+        response = self.get_description(self.stranger)
+
+        self.assertNotContains(response, 'class="story-hooks"')
+        self.assertContains(response, "story-empty")
+
+    def test_description_replaces_story_hooks(self):
+        self.character.description = "Born under a red moon."
+        self.character.save()
+
+        response = self.get_description(self.owner)
+
+        self.assertNotContains(response, 'class="story-hooks"')
+        self.assertContains(response, "Born under a red moon.")
+
+    def test_open_contact_slots_fill_up_to_the_maximum(self):
+        self.character.contact_set.create(name="Informant")
+
+        with patch.object(
+            Character, "max_contacts", new_callable=PropertyMock, return_value=3
+        ):
+            response = self.get_description(self.owner)
+
+        add_contact_url = reverse(
+            "characters:xhr_contact", kwargs={"pk": self.character.pk}
+        )
+        self.assertContains(response, f'data-modal-url="{add_contact_url}"', count=2)
+
+    def test_unknown_facts_open_the_edit_modal_for_the_owner(self):
+        response = self.get_description(self.owner)
+
+        self.assertContains(response, 'class="character-fact is-unknown"', count=3)
+        self.assertContains(
+            response,
+            reverse(
+                "characters:xhr_edit_description", kwargs={"pk": self.character.pk}
+            ),
+        )
+
+    def test_owner_can_set_size_weight_and_birthdate(self):
+        self.client.force_login(self.owner)
+
+        self.client.post(
+            reverse(
+                "characters:xhr_edit_description", kwargs={"pk": self.character.pk}
+            ),
+            {"description": "", "size": 180, "weight": 75, "date_of_birth": "Spring"},
+        )
+
+        self.character.refresh_from_db()
+        self.assertEqual(
+            (self.character.size, self.character.weight, self.character.date_of_birth),
+            (180, 75, "Spring"),
+        )
+
+
+class CharacterReputationTests(TestCase):
+    """Reputation is awarded from the sidebar and logged as a chronicle."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user("reputation-owner")
+        self.stranger = User.objects.create_user("reputation-stranger")
+        self.character = make_character(self.owner, reputation=10)
+        self.url = reverse(
+            "characters:xhr_modify_reputation", kwargs={"pk": self.character.pk}
+        )
+
+    def test_award_adds_reputation_and_logs_the_reason(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            self.url, {"amount": "3", "reason": "Saved the mill"}
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.character.refresh_from_db()
+        self.assertEqual(self.character.reputation, 13)
+        award = self.character.reputation_awards.get()
+        self.assertEqual(
+            (award.amount, award.reason, award.awarded_by),
+            (3, "Saved the mill", self.owner),
+        )
+
+    def test_negative_amount_corrects_reputation(self):
+        self.client.force_login(self.owner)
+
+        self.client.post(self.url, {"amount": "-2"})
+
+        self.character.refresh_from_db()
+        self.assertEqual(self.character.reputation, 8)
+        self.assertEqual(self.character.reputation_awards.get().amount, -2)
+
+    def test_invalid_or_zero_amount_changes_nothing(self):
+        self.client.force_login(self.owner)
+
+        self.client.post(self.url, {"amount": "lots"})
+        self.client.post(self.url, {"amount": "0"})
+
+        self.character.refresh_from_db()
+        self.assertEqual(self.character.reputation, 10)
+        self.assertFalse(self.character.reputation_awards.exists())
+
+    def test_stranger_cannot_award_reputation(self):
+        self.client.force_login(self.stranger)
+
+        response = self.client.post(self.url, {"amount": "5"})
+
+        self.assertEqual(response.status_code, 403)
+        self.character.refresh_from_db()
+        self.assertEqual(self.character.reputation, 10)
+
+    def test_sidebar_lists_the_chronicle(self):
+        self.character.award_reputation(2, "Found the lost relic", self.owner)
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse(
+                "characters:xhr_sidebar",
+                kwargs={"pk": self.character.pk, "sidebar_template": "reputation"},
+            )
+        )
+
+        self.assertContains(response, "Found the lost relic")
+        self.assertContains(response, 'name="amount"')
+
+    def test_status_band_highlights_unspent_reputation_for_the_owner(self):
+        self.client.force_login(self.owner)
+        url = reverse(
+            "characters:xhr_detail_fragment",
+            kwargs={"pk": self.character.pk, "fragment_template": "status"},
+        )
+
+        with patch.object(
+            Character, "reputation_available", new_callable=PropertyMock, return_value=4
+        ):
+            owner_response = self.client.get(url)
+            self.client.force_login(self.stranger)
+            stranger_response = self.client.get(url)
+
+        self.assertContains(owner_response, "has-unspent")
+        self.assertNotContains(stranger_response, "has-unspent")
+        self.assertContains(stranger_response, "character-vital-reputation")
+
+
+class CharacterDetailTabsTests(TestCase):
+    """The detail page groups module fragments into tabs shown only when enabled."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user("tabs-owner")
+        self.character = make_character(self.owner)
+        self.character.extensions.add(
+            Extension.objects.create(name_de="Epoch", identifier="tabs-epoch", type="e")
+        )
+        self.url = reverse("characters:detail", kwargs={"slug": self.character.slug})
+        self.client.force_login(self.owner)
+
+    def fragment_url(self, name):
+        return reverse(
+            "characters:xhr_detail_fragment",
+            kwargs={"pk": self.character.pk, "fragment_template": name},
+        )
+
+    def enable(self, *identifiers):
+        for identifier in identifiers:
+            self.character.extensions.add(
+                Extension.objects.create(name_de=identifier, identifier=identifier)
+            )
+
+    def test_core_tabs_render_and_sheet_is_active(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(
+            response, 'class="tab-pane fade show active" id="v-sheet"', html=False
+        )
+        for pane in ("v-combat", "v-gear", "v-story", "v-notes"):
+            self.assertContains(response, f'id="{pane}"')
+
+    def test_module_tabs_are_hidden_without_their_extensions(self):
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, 'id="v-magic"')
+        self.assertNotContains(response, 'id="v-body-mind"')
+        self.assertNotContains(response, 'id="v-recipes"')
+
+    def test_horror_alone_fills_the_body_and_mind_tab(self):
+        self.enable("horror")
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'id="v-body-mind"')
+        self.assertContains(response, self.fragment_url("horror"))
+        self.assertNotContains(response, self.fragment_url("body_modifications"))
+
+    def test_body_modifications_and_horror_share_one_tab(self):
+        self.enable("bodymod", "horror")
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'id="tab-body-mind"', count=1)
+        self.assertContains(response, self.fragment_url("body_modifications"))
+        self.assertContains(response, self.fragment_url("horror"))
+
+    def test_pantheon_opens_the_magic_tab_without_magic(self):
+        self.enable("pantheon")
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'id="v-magic"')
+        self.assertContains(response, self.fragment_url("pantheon"))
+        self.assertNotContains(response, self.fragment_url("magic"))
+
+    def test_panes_load_when_their_tab_is_shown(self):
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, "intersect")
+        self.assertContains(response, 'hx-trigger="pane-shown, refresh-fragments')
+        self.assertContains(response, "data-pane-loader", count=6)
+
+    def test_note_creation_is_not_nested_in_the_tab_list(self):
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, "create_note")
+
+
+def make_form_pdf(fields):
+    """Build a one-page PDF with AcroForm widgets: ``[(name, "/Tx" | "/Btn", width)]``."""
+    writer = PdfWriter()
+    page = writer.add_blank_page(595, 842)
+    widgets = ArrayObject()
+    for y, (name, field_type, width) in enumerate(fields):
+        widget = DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Annot"),
+                NameObject("/Subtype"): NameObject("/Widget"),
+                NameObject("/FT"): NameObject(field_type),
+                NameObject("/T"): TextStringObject(name),
+                NameObject("/Rect"): ArrayObject(
+                    [
+                        FloatObject(10),
+                        FloatObject(800 - 20 * y),
+                        FloatObject(10 + width),
+                        FloatObject(815 - 20 * y),
+                    ]
+                ),
+                NameObject("/DA"): TextStringObject("/Helv 9 Tf 0 g"),
+            }
+        )
+        widgets.append(writer._add_object(widget))
+    page[NameObject("/Annots")] = widgets
+    helvetica = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        }
+    )
+    writer._root_object[NameObject("/AcroForm")] = DictionaryObject(
+        {
+            NameObject("/Fields"): ArrayObject(widgets),
+            NameObject("/DR"): DictionaryObject(
+                {
+                    NameObject("/Font"): DictionaryObject(
+                        {NameObject("/Helv"): writer._add_object(helvetica)}
+                    )
+                }
+            ),
+            NameObject("/DA"): TextStringObject("/Helv 9 Tf 0 g"),
+        }
+    )
+    output = BytesIO()
+    writer.write(output)
+    output.seek(0)
+    return output
+
+
+class FillCharacterSheetTests(SimpleTestCase):
+    def fill(self, values):
+        sheet = make_form_pdf(
+            [
+                ("name", "/Tx", 200),
+                ("skill-acrobatics", "/Tx", 20),
+                ("description-1", "/Tx", 100),
+                ("description-2", "/Tx", 100),
+                ("condition-dying", "/Btn", 10),
+                ("condition-burning", "/Btn", 10),
+            ]
+        )
+        return PdfReader(BytesIO(fill_character_sheet(sheet, values))).get_fields()
+
+    def test_fills_text_fields_and_ignores_unknown_ones(self):
+        fields = self.fill({"name": "Grimm", "skill-acrobatics": 3, "unknown": "x"})
+
+        self.assertEqual(fields["name"]["/V"], "Grimm")
+        self.assertEqual(fields["skill-acrobatics"]["/V"], "3")
+        self.assertNotIn("unknown", fields)
+
+    def test_cuts_text_that_overflows_the_field(self):
+        fields = self.fill({"name": "A very long name " * 10})
+
+        self.assertTrue(fields["name"]["/V"].endswith("..."))
+        self.assertLess(len(fields["name"]["/V"]), 50)
+
+    def test_spreads_the_description_over_its_lines(self):
+        fields = self.fill({"description": "word " * 30})
+
+        self.assertTrue(fields["description-1"]["/V"].startswith("word"))
+        self.assertTrue(fields["description-2"]["/V"].endswith("..."))
+
+    def test_checks_checkboxes_for_true_values(self):
+        fields = self.fill({"condition-dying": True, "condition-burning": False})
+
+        self.assertEqual(fields["condition-dying"]["/V"], "/Yes")
+        self.assertNotEqual(fields["condition-burning"].get("/V"), "/Yes")
+
+
+class CharacterPDFViewTests(TestCase):
+    def setUp(self):
+        self.character = make_character(User.objects.create_user("pdf-owner"))
+        self.url = reverse("characters:pdf", kwargs={"slug": self.character.slug})
+
+    def test_returns_404_without_an_uploaded_sheet(self):
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+
+    def test_returns_the_filled_sheet_of_the_phasesix_world_book(self):
+        extension = Extension.objects.create(
+            name_en="PhaseSix", identifier="phasesix", type="w"
+        )
+        world = World.objects.create(name_en="PhaseSix", slug="ps", extension=extension)
+        world_book = WorldBook.objects.create(
+            world=world,
+            book=Book.objects.create(name_en="Rules"),
+            book_title_en="PhaseSix",
+            book_claim_en="Claim",
+        )
+        sheet = make_form_pdf([("name", "/Tx", 200)])
+        world_book.character_sheet_pdf_en.save(
+            "sheet_en.pdf", ContentFile(sheet.read())
+        )
+
+        with patch(
+            "apps.characters.sheet_pdf.character_sheet_values",
+            return_value={"name": "Grimm"},
+        ) as values:
+            response = self.client.get(self.url, headers={"accept-language": "en"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        values.assert_called_once_with(self.character, "en")
+        fields = PdfReader(BytesIO(response.content)).get_fields()
+        self.assertEqual(fields["name"]["/V"], "Grimm")

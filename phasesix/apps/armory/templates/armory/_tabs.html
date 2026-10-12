@@ -1,0 +1,69 @@
+{% load i18n world_extras %}
+<li class="nav-item">
+  <a class="nav-link" href="{% url "armory:material_overview" %}">
+    <i class="fas fa-th-large" aria-hidden="true"></i>
+    <span>{% trans "Material" %}</span>
+  </a>
+</li>
+
+<li class="nav-item">
+  <a class="nav-link{% if navigation == "foe_list" %} active{% endif %}" href="{% url "rules:foe_list" %}"
+     {% if navigation == "foe_list" %}aria-current="page"{% endif %}>
+    <i class="gi gi-cathelineau-polar-bear" aria-hidden="true"></i>
+    <span>{% trans "Foes" %}</span>
+  </a>
+</li>
+
+<li class="nav-item">
+  <a class="nav-link{% if navigation == "template_list" %} active{% endif %}" href="{% url "rules:template_list" %}"
+     {% if navigation == "template_list" %}aria-current="page"{% endif %}>
+    <i class="fas fa-book" aria-hidden="true"></i>
+    <span>{% trans "Templates" %}</span>
+  </a>
+</li>
+
+<li class="nav-item">
+  <a class="nav-link{% if navigation == "item_list" %} active{% endif %}" href="{% url "armory:item_list" %}"
+     {% if navigation == "item_list" %}aria-current="page"{% endif %}>
+    <i class="fas fa-box" aria-hidden="true"></i>
+    <span>{% trans "Items" %}</span>
+  </a>
+</li>
+
+<li class="nav-item">
+  <a class="nav-link{% if navigation == "weapon_list" %} active{% endif %}" href="{% url "armory:weapon_list" %}"
+     {% if navigation == "weapon_list" %}aria-current="page"{% endif %}>
+    <i class="fas fa-khanda" aria-hidden="true"></i>
+    <span>{% trans "Weapons" %}</span>
+  </a>
+</li>
+
+<li class="nav-item">
+  <a class="nav-link{% if navigation == "riot_gear_list" %} active{% endif %}" href="{% url "armory:riot_gear_list" %}"
+     {% if navigation == "riot_gear_list" %}aria-current="page"{% endif %}>
+    <i class="fas fa-shield-alt" aria-hidden="true"></i>
+    <span>{% trans "Armour" %}</span>
+  </a>
+</li>
+
+{% if request.world|world_has_extension:"magic" %}
+  <li class="nav-item">
+    {# Spell detail pages belong to this section too, so the link stays active but is not the current page there. #}
+    <a class="nav-link{% if navigation == "spell_origin_list" %} active{% endif %}" href="{% url "magic:spell_origin_list" %}"
+       {% if navigation == "spell_origin_list" %}aria-current="{% if object %}true{% else %}page{% endif %}"{% endif %}>
+      <i class="gi gi-lorc-fairy-wand" aria-hidden="true"></i>
+      <span>{% trans "Spells" %}</span>
+    </a>
+  </li>
+{% endif %}
+
+{% if request.world|world_has_extension:"body_modifications" %}
+  <li class="nav-item">
+    <a class="nav-link{% if navigation == "body_modification_type_list" %} active{% endif %}"
+       href="{% url "body_modifications:body_modification_type_list" %}"
+       {% if navigation == "body_modification_type_list" %}aria-current="page"{% endif %}>
+      <i class="gi gi-lorc-power-lightning" aria-hidden="true"></i>
+      <span>{% trans "Body Modifications" %}</span>
+    </a>
+  </li>
+{% endif %}

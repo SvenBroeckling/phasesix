@@ -1,0 +1,91 @@
+{% load i18n %}
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link active" id="tab-sheet" data-hash="sheet"
+          data-bs-toggle="tab" data-bs-target="#v-sheet" role="tab" aria-controls="v-sheet" aria-selected="true">
+    <i class="gi gi-delapouite-person" aria-hidden="true"></i>
+    <span>{% trans "Sheet" %}</span>
+  </button>
+</li>
+
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-combat" data-hash="combat"
+          data-bs-toggle="tab" data-bs-target="#v-combat" role="tab" aria-controls="v-combat" aria-selected="false">
+    <i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i>
+    <span>{% trans "Combat" %}</span>
+  </button>
+</li>
+
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-gear" data-hash="gear"
+          data-bs-toggle="tab" data-bs-target="#v-gear" role="tab" aria-controls="v-gear" aria-selected="false">
+    <i class="gi gi-lorc-battle-gear" aria-hidden="true"></i>
+    <span>{% trans "Gear" %}</span>
+  </button>
+</li>
+
+{% if show_magic or show_pantheon %}
+  <li class="nav-item" role="presentation">
+    <button type="button" class="nav-link" id="tab-magic" data-hash="magic"
+            data-bs-toggle="tab" data-bs-target="#v-magic" role="tab" aria-controls="v-magic" aria-selected="false">
+      {% if show_magic %}
+        <i class="gi gi-lorc-fairy-wand" aria-hidden="true"></i>
+      {% else %}
+        <i class="gi gi-lorc-ankh" aria-hidden="true"></i>
+      {% endif %}
+      <span>
+        {% if show_magic and show_pantheon %}{% trans "Magic & Faith" %}{% elif show_magic %}{% trans "Magic" %}{% else %}{% trans "Belief" %}{% endif %}
+      </span>
+      {% if show_magic and object.spell_points_available %}
+        <span class="badge" title="{% trans 'Spell points' %}">{{ object.spell_points_available }}</span>
+      {% endif %}
+      {% if show_pantheon and object.grace %}
+        <span class="badge" title="{% trans 'Grace' %}">{{ object.grace }}</span>
+      {% endif %}
+    </button>
+  </li>
+{% endif %}
+
+{% if show_body_modifications or show_horror %}
+  <li class="nav-item" role="presentation">
+    <button type="button" class="nav-link" id="tab-body-mind" data-hash="body-mind"
+            data-bs-toggle="tab" data-bs-target="#v-body-mind" role="tab" aria-controls="v-body-mind" aria-selected="false">
+      {% if show_body_modifications %}
+        <i class="gi gi-delapouite-cyber-eye" aria-hidden="true"></i>
+      {% else %}
+        <i class="gi gi-lorc-monster-grasp" aria-hidden="true"></i>
+      {% endif %}
+      <span>
+        {% if show_body_modifications and show_horror %}{% trans "Body & Mind" %}{% elif show_body_modifications %}{% trans "Body Modifications" %}{% else %}{% trans "Horror" %}{% endif %}
+      </span>
+      {% if show_horror and object.stress %}
+        <span class="badge" title="{% trans 'Stress' %}">{{ object.stress }}</span>
+      {% endif %}
+    </button>
+  </li>
+{% endif %}
+
+{% if show_recipes %}
+  <li class="nav-item" role="presentation">
+    <button type="button" class="nav-link" id="tab-recipes" data-hash="recipes"
+            data-bs-toggle="tab" data-bs-target="#v-recipes" role="tab" aria-controls="v-recipes" aria-selected="false">
+      <i class="gi gi-lorc-potion-ball" aria-hidden="true"></i>
+      <span>{% trans "Recipes" %}</span>
+    </button>
+  </li>
+{% endif %}
+
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-story" data-hash="story"
+          data-bs-toggle="tab" data-bs-target="#v-story" role="tab" aria-controls="v-story" aria-selected="false">
+    <i class="gi gi-lorc-bookmark" aria-hidden="true"></i>
+    <span>{% trans "Background" %}</span>
+  </button>
+</li>
+
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-notes" data-hash="notes"
+          data-bs-toggle="tab" data-bs-target="#v-notes" role="tab" aria-controls="v-notes" aria-selected="false">
+    <i class="gi gi-delapouite-bookshelf" aria-hidden="true"></i>
+    <span>{% trans "Notes" %}</span>
+  </button>
+</li>

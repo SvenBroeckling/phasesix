@@ -1,7 +1,7 @@
 $(function () {
     let body = $("body");
 
-    body.on("click", "[data-app='worlds'] a.autotag-link", function (event) {
+    body.on("click", "a.autotag-link", function (event) {
         let elem = $(this);
         let oldtext = elem.text();
         elem.text(elem.data("status-text"));
@@ -22,7 +22,7 @@ $(function () {
 
     body.on(
         "click",
-        "[data-app='worlds'] a.copy-text-without-links",
+        "a.copy-text-without-links",
         function (event) {
             const regex = /\[\[[^\]]+\|(.+?)\]\]/g;
             const elem = $(this);

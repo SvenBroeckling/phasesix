@@ -11,17 +11,11 @@
   {% include "shared/opengraph.html" with og_title=title og_description=sub_title|default:brand_description|striptags|truncatechars:200 %}
 {% endblock %}
 
-{% block bottom_nav %}
-  {% bottom_navigation_button "armory/_navigation.html" %}
+{% block page_actions %}
+  {% trans "Material" as toolbar_label %}
+  {% include "shared/page_toolbar.html" with tabs_template="armory/_tabs.html" toolbar_label=toolbar_label link_tabs=True %}
 {% endblock %}
 
 {% block content %}
-  <div data-app="characters" class="material-page-actions">
-    <a href="{% url "armory:material_overview" %}"
-       class="material-back-link">
-      <i class="fas fa-arrow-left" aria-hidden="true"></i>
-      <span>{% trans "Back to the material page" %}</span>
-    </a>
-  </div>
   {% searchable_object_card_list character_object %}
 {% endblock %}

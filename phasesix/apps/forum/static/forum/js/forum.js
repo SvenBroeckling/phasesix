@@ -52,7 +52,7 @@ $(function () {
         },
     );
 
-    $("[data-app='forum'] #switch-subscribe").on("change", function (e) {
+    $("#switch-subscribe").on("change", function (e) {
         $.post(
             $(this).data("url"),
             {

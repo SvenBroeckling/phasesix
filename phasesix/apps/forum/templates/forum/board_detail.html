@@ -11,17 +11,14 @@
   {% include "shared/opengraph.html" with og_title=board og_description=board.description|default:brand_description|striptags|truncatechars:200 %}
 {% endblock %}
 
-{% block bottom_nav %}
-  {% bottom_navigation_button "forum/_navigation.html" %}
+{% block page_actions %}
+  {% trans "Forum boards" as toolbar_label %}
+  {% include "shared/page_toolbar.html" with tabs_template="forum/_tabs.html" actions_template="forum/_actions.html" toolbar_label=toolbar_label link_tabs=True current_board=object %}
 {% endblock %}
 
 {% block content %}
-  <div data-app="forum" class="row">
-    <div class="col-12 col-xl-3 d-none d-xl-block">
-      {% include 'forum/_navigation.html' %}
-    </div>
-
-    <div class="col-12 col-xl-9">
+  <div data-app="forum" class="row justify-content-center">
+    <div class="col-12 col-xl-10">
       {% if user.is_authenticated %}
         <div class="collapse card mb-4" id="new-thread-collapse">
           <div class="card-body">

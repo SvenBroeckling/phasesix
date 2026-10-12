@@ -28,6 +28,23 @@ The response of the `POST` call is loaded into the `.fetch-form-container` eleme
 Django's redirect. This applies both to the error case, where Django renders the form with error messages, and to the
 success case, where the call specified by `success_url` is inserted.
 
+After the response arrives, the `form` itself dispatches a bubbling `fetch-form:success` (redirect) or
+`fetch-form:error` (any other response) event, so components can react to the result of one specific form.
+
+### Budgets in the object modal
+
+The searchable object modal (`portal/_searchable_object_card_list.html`) shows what the character can spend when the
+`CharacterObject` in `apps/characters/character_objects.py` returns a `Budget` from `get_budget()` and prices objects
+with `get_cost()` (reputation for templates, money for gear, spell points for spells). Cards the character cannot
+afford get `is-unaffordable`. `js/object_modal.js` blocks submits of spending forms on those cards with visual
+feedback and lowers the shown budget after each `fetch-form:success`. A spending form is one whose `action` input
+(default `add`) equals `Budget.spend_action`, so free "add" forms next to "buy" forms stay usable.
+Every successful add or buy on a card, with or without a budget, plays a short "added"/"bought" stamp on the card
+and keeps a `×N` tally of what was added while the modal is open.
+Types a character can have only once (templates, quirks, languages, recipes) return the ids it already has from
+`get_owned_ids()`. Those cards get `is-owned`, adding them again is blocked in the browser and refused by the view, and a
+card becomes `is-owned` as soon as it was added.
+
 ### Example
 
 ```html

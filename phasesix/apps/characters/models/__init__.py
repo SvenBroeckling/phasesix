@@ -30,6 +30,7 @@ from apps.characters.models.recipes import (  # noqa: F401
     CharacterRecipe,
     CharacterRecipeQuerySet,
 )
+from apps.characters.models.reputation import CharacterReputationAward  # noqa: F401
 from apps.characters.models.traits import (  # noqa: F401
     CharacterAttribute,
     CharacterAttributeQuerySet,

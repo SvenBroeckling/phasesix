@@ -9216,3 +9216,236 @@ msgstr "Widerstände"
 
 msgid "Weaknesses"
 msgstr "Schwächen"
+
+msgid "Sheet"
+msgstr "Bogen"
+
+msgid "Story"
+msgstr "Geschichte"
+
+msgid "Magic & Faith"
+msgstr "Magie & Glaube"
+
+msgid "Body & Mind"
+msgstr "Körper & Geist"
+
+msgid "Sections"
+msgstr "Bereiche"
+
+msgid "More actions"
+msgstr "Weitere Aktionen"
+
+msgid "Character sections"
+msgstr "Charakterbereiche"
+
+msgid "Campaign sections"
+msgstr "Kampagnenbereiche"
+
+msgid "Profile sections"
+msgstr "Profilbereiche"
+
+msgid "World sections"
+msgstr "Weltbereiche"
+
+msgid "Forum boards"
+msgstr "Forenbereiche"
+
+msgid "Chapters"
+msgstr "Kapitel"
+
+
+msgid "Dossier"
+msgstr "Dossier"
+
+#, python-format
+msgid "Portrait of %(t_name)s"
+msgstr "Porträt von %(t_name)s"
+
+#, python-format
+msgid "by <a href=\"%(t_created_by_url)s\">%(t_created_by)s</a>"
+msgstr "von <a href=\"%(t_created_by_url)s\">%(t_created_by)s</a>"
+
+msgid "Born"
+msgstr "Geboren"
+
+
+msgid ""
+"Every hero has a past. A few lines are enough to start; the table will fill "
+"in the rest."
+msgstr ""
+"Jede Heldin und jeder Held hat eine Vergangenheit. Ein paar Zeilen genügen "
+"für den Anfang, den Rest erzählt der Spieltisch."
+
+msgid "Where do you come from, and why did you leave?"
+msgstr "Woher kommst du, und warum bist du fortgegangen?"
+
+msgid "What do you want more than anything?"
+msgstr "Was willst du mehr als alles andere?"
+
+msgid "What do you fear?"
+msgstr "Wovor fürchtest du dich?"
+
+msgid "Who do you owe, and who owes you?"
+msgstr "Wem schuldest du etwas, und wer schuldet dir etwas?"
+
+msgid "What would you never do?"
+msgstr "Was würdest du niemals tun?"
+
+
+
+#, python-format
+msgid "Spoken by %(t_amount)s individuals"
+msgstr "Wird von %(t_amount)s Individuen gesprochen"
+
+#, python-format
+msgid "Remove %(t_name)s"
+msgstr "%(t_name)s entfernen"
+
+msgid "Unlearned language"
+msgstr "Noch nicht gelernte Sprache"
+
+msgid "Learn a language"
+msgstr "Sprache lernen"
+
+msgid "Open contact"
+msgstr "Freier Kontakt"
+
+msgid "Add a contact"
+msgstr "Kontakt hinzufügen"
+
+
+#, python-format
+msgid "Set %(fact_label)s"
+msgstr "%(fact_label)s festlegen"
+
+msgid "How does reputation work?"
+msgstr "Wie funktioniert Reputation?"
+
+msgid "Gained"
+msgstr "Erhalten"
+
+msgid "Spent on templates"
+msgstr "Für Schablonen ausgegeben"
+
+msgid "Edit backstory"
+msgstr "Vorgeschichte bearbeiten"
+
+msgid "Backstory"
+msgstr "Vorgeschichte"
+
+msgid "Write your backstory"
+msgstr "Schreibe deine Vorgeschichte"
+
+msgid "This story has not been told yet."
+msgstr "Diese Geschichte wurde noch nicht erzählt."
+
+msgid "Career"
+msgstr "Laufbahn"
+
+#, python-format
+msgid "%(t_points)s reputation available"
+msgstr "%(t_points)s Reputation verfügbar"
+
+
+
+msgid "ready to spend"
+msgstr "zum Ausgeben bereit"
+
+msgid "available"
+msgstr "verfügbar"
+
+msgid "Award reputation"
+msgstr "Reputation vergeben"
+
+msgid "What for?"
+msgstr "Wofür?"
+
+msgid "e.g. Session 12: saved the mill from the flood"
+msgstr "z. B. Sitzung 12: Die Mühle vor der Flut gerettet"
+
+msgid "Amount"
+msgstr "Menge"
+
+msgid "Awarded"
+msgstr "Vergeben"
+
+msgid "Award"
+msgstr "Vergeben"
+
+
+msgid "Use a negative amount to correct a mistake."
+msgstr "Mit einer negativen Menge lassen sich Fehler korrigieren."
+
+msgid "Chronicle"
+msgstr "Chronik"
+
+msgid "No reason given"
+msgstr "Ohne Anlass"
+
+msgid "No reputation awarded yet. Awards will be listed here."
+msgstr "Noch keine Reputation vergeben. Vergaben erscheinen hier."
+
+msgid ""
+"Reputation represents the characters degree of popularity. Reputation may be "
+"spent to get new character templates."
+msgstr ""
+"Reputation stellt die Bekanntheit eines Charakters dar. Reputation kann für "
+"neue Charakterschablonen ausgegeben werden."
+
+msgid ""
+"The game master distributes reputation after each game session and for "
+"special events."
+msgstr ""
+"Die Spielleitung vergibt Reputation nach jeder Spielsitzung und bei "
+"besonderen Ereignissen."
+
+msgid "amount"
+msgstr "Menge"
+
+msgid "reason"
+msgstr "Anlass"
+
+msgid "awarded by"
+msgstr "vergeben von"
+
+msgid "Reputation award"
+msgstr "Reputationsvergabe"
+
+msgid "Reputation awards"
+msgstr "Reputationsvergaben"
+
+msgid "Choose templates"
+msgstr "Schablonen wählen"
+
+msgid "Money"
+msgstr "Geld"
+
+msgid "Too expensive"
+msgstr "Zu teuer"
+
+msgid "Not enough money: {missing} missing"
+msgstr "Nicht genug Geld: Es fehlen {missing}"
+
+msgid "Not enough money."
+msgstr "Nicht genug Geld."
+
+msgid "Not enough spell points"
+msgstr "Zu wenig Zauberpunkte"
+
+msgid "Not enough spell points: {missing} missing"
+msgstr "Zu wenig Zauberpunkte: Es fehlen {missing}"
+
+msgid "Not enough reputation"
+msgstr "Zu wenig Reputation"
+
+msgid "Not enough reputation: {missing} missing"
+msgstr "Zu wenig Reputation: Es fehlen {missing}"
+
+msgid "Bought"
+msgstr "Gekauft"
+
+msgid "Already added"
+msgstr "Bereits vorhanden"
+
+msgid "Already added."
+msgstr "Bereits vorhanden."

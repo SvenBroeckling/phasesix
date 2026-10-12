@@ -2,16 +2,13 @@
 {% load portal_extras %}
 {% load static i18n characters_extras rules_extras thumbnail %}
 
-{% block bottom_nav %}
-  {% bottom_navigation_button "worlds/_navigation.html" %}
-{% endblock %}
-
 {% block title %}{{ world }} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{{ world }}{% endblock %}
 {% block in_page_subtitle %}{% endblock %}
 
 {% block page_actions %}
-  {% include 'worlds/_page_actions.html' with object=object may_edit=may_edit %}
+  {% trans "World sections" as toolbar_label %}
+  {% include "shared/page_toolbar.html" with tabs_template="worlds/_tabs.html" actions_template="worlds/_actions.html" toolbar_label=toolbar_label link_tabs=True %}
 {% endblock %}
 
 {% block opengraph %}
@@ -23,12 +20,8 @@
 {% endblock %}
 
 {% block content %}
-  <div data-app="worlds" class="row world-sheet">
-    <div class="col-12 col-xl-3 d-none d-xl-block">
-      {% include 'worlds/_navigation.html' with object=object may_edit=may_edit %}
-    </div>
-
-    <div class="col-12 col-xl-9 wiki-page atmospheric-world-content">
+  <div data-app="worlds" class="world-sheet">
+    <div class="wiki-page atmospheric-world-content">
       {{ world.description_1|phasesix_markup|replace_wiki_tags:world }}
       {{ world.description_2|phasesix_markup|replace_wiki_tags:world }}
       {{ world.description_3|phasesix_markup|replace_wiki_tags:world }}

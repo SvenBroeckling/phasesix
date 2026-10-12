@@ -17,13 +17,6 @@ $(document).ready(function () {
 
     $("table.table-sortable").tablesorter();
 
-    $(".navigation-link").on("click", function (e) {
-        const myModal = bootstrap.Modal.getInstance(
-            document.getElementById("bottom-nav-modal"),
-        );
-        if (myModal) myModal.hide();
-    });
-
     $(".language-link").on("click", function (event) {
         $.post(
             $(this).attr("href"),
@@ -59,5 +52,9 @@ $(document).ready(function () {
 
 function toggleDiceLog() {
     const diceLog = document.getElementById("dice-log");
-    if (diceLog) diceLog.classList.toggle("show");
+    if (!diceLog) return;
+    const shown = diceLog.classList.toggle("show");
+    document.querySelectorAll('[aria-controls="dice-log"]').forEach((toggle) => {
+        toggle.setAttribute("aria-expanded", shown);
+    });
 }

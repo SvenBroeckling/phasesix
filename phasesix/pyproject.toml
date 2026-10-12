@@ -32,6 +32,7 @@ dependencies = [
     "pdf2image>=1.17.0",
     "openai>=2.14.0",
     "django-ratelimit>=4.1.0",
+    "pypdf>=6.19.0",
 ]
 
 [dependency-groups]

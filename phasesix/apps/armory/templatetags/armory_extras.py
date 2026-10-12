@@ -101,6 +101,14 @@ def searchable_object_card_list(
     }
 
 
+@register.simple_tag
+def budget_cost(character_object, obj):
+    """What ``obj`` costs from the budget of the object modal, 0 without a budget."""
+    if character_object.budget is None:
+        return 0
+    return character_object.get_cost(obj)
+
+
 @register.filter
 def replace_keyword_value(description, value):
     return description.replace("{X}", str(value))

@@ -841,6 +841,26 @@ class CampaignPermissionTests(TestCase):
             campaign=cls.other_campaign,
         )
 
+    def test_detail_panes_load_when_their_tab_is_shown(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        # The page header needs a backdrop; the test world extension has no image.
+        self.campaign.backdrop_image = SimpleUploadedFile(
+            "backdrop.gif",
+            b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!"
+            b"\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00"
+            b"\x00\x02\x02D\x01\x00;",
+            content_type="image/gif",
+        )
+        self.campaign.save()
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(self.campaign.get_absolute_url())
+
+        self.assertNotContains(response, "intersect")
+        self.assertContains(response, "data-pane-loader", count=4)
+        self.assertContains(response, 'hx-trigger="pane-shown, refresh-fragments')
+
     def test_anonymous_cannot_read_campaign_settings(self):
         response = self.client.get(
             reverse(

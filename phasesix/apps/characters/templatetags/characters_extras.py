@@ -183,6 +183,15 @@ def to_range(value):
 
 
 @register.filter
+def open_slots(maximum, used):
+    """Range over the unused slots, e.g. contacts still available to a character."""
+    try:
+        return range(max(int(maximum) - int(used), 0))
+    except (TypeError, ValueError):
+        return []
+
+
+@register.filter
 def status_effect_value(status_effect, character):
     from apps.characters.models import CharacterStatusEffect
 
