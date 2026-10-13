@@ -1,0 +1,6 @@
+{% comment %}
+  Heading of a material_cards section in shared/material_detail.html:
+  <section class="material-detail-card">{% include "shared/_material_card_title.html" with title=.. icon=.. %}...</section>
+  Add material-detail-card-wide to the section for long lists (spans the full row, multi-column).
+{% endcomment %}
+<h2 class="material-detail-card-title">{% if icon %}<i class="{{ icon }}" aria-hidden="true"></i>{% endif %}{{ title }}</h2>

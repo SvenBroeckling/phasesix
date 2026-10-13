@@ -5,6 +5,32 @@
 
 {% block material_type %}{{ object.type }} · {{ object.get_rarity_display }}{% endblock %}
 
+{% block material_meta %}
+  {% if object.activation == "a" %}
+    <span title="{% trans 'Must be activated' %}"><i class="gi gi-guard13007-play-button" aria-hidden="true"></i>{% trans "Active" %}</span>
+  {% else %}
+    <span><i class="gi gi-guard13007-play-button" aria-hidden="true"></i>{% trans "Passive" %}</span>
+  {% endif %}
+  {% if object.usable_in_combat %}
+    <span><i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i>{% trans "Usable in combat" %}</span>
+  {% endif %}
+{% endblock %}
+
+{% block material_stats %}
+  {% trans "Price" as label %}{% include "shared/_material_stat.html" with label=label value=object.price|floatformat:0 icon="fas fa-coins" %}
+  <div class="material-detail-stat" title="{% energy_display object.energy_consumption_ma %}">
+    <span class="material-detail-stat-label">
+      <i class="gi gi-lorc-power-lightning" aria-hidden="true"></i>
+      {% if object.energy_consumption_ma < 0 %}{% trans "Energy output" %}{% else %}{% trans "Energy use" %}{% endif %}
+    </span>
+    <span class="material-detail-stat-value">{% if object.energy_consumption_ma < 0 %}{{ object.energy_consumption_ma|stringformat:"d"|slice:"1:" }}{% else %}{{ object.energy_consumption_ma }}{% endif %}<small>mA</small></span>
+  </div>
+  {% trans "Biostrain" as label %}{% include "shared/_material_stat.html" with label=label value=object.bio_strain icon="gi gi-lorc-broken-heart" %}
+  {% if object.charges %}
+    {% trans "Charges" as label %}{% include "shared/_material_stat.html" with label=label value=object.charges icon="gi gi-lorc-bolt-shield" %}
+  {% endif %}
+{% endblock %}
+
 {% block material_main %}
   <div class="material-detail-description">{{ object.description|phasesix_markup }}</div>
   {% if object.rules %}
@@ -21,24 +47,10 @@
   {% endif %}
 {% endblock %}
 
-{% block material_meta %}
-  <span title="{% trans 'Price' %}"><i class="fas fa-coins" aria-hidden="true"></i>{{ object.price|floatformat:0 }}</span>
-  <span title="{% trans 'Energy' %}"><i class="gi gi-lorc-power-lightning text-warning" aria-hidden="true"></i>{% energy_display object.energy_consumption_ma %}</span>
-  <span title="{% trans 'Biostrain' %}"><i class="gi gi-lorc-broken-heart text-danger" aria-hidden="true"></i>{% bio_strain_display object.bio_strain %}</span>
-  {% if object.charges %}
-    <span title="{% trans 'Charges' %}"><i class="gi gi-lorc-bolt-shield text-info" aria-hidden="true"></i>{{ object.charges }}</span>
-  {% endif %}
-  {% if object.activation == "a" %}
-    <span title="{% trans 'Must be activated' %}"><i class="gi gi-guard13007-play-button text-success" aria-hidden="true"></i>{% trans "Active" %}</span>
-  {% else %}
-    <span><i class="gi gi-guard13007-play-button" aria-hidden="true"></i>{% trans "Passive" %}</span>
-  {% endif %}
-{% endblock %}
-
-{% block material_properties %}
+{% block material_cards %}
   {% if object.bodymodificationsocketlocation_set.exists %}
-    <section class="material-detail-section">
-      <h2>{% trans "Socket locations" %}</h2>
+    <section class="material-detail-card">
+      {% trans "Socket locations" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-plug" %}
       <dl class="material-detail-list">
         {% for sl in object.bodymodificationsocketlocation_set.all %}
           <dt><i class="{{ sl.socket_location.gi_icon_class|default:'gi gi-delapouite-plug' }} me-1" aria-hidden="true"></i>{{ sl.socket_location }}</dt>
@@ -49,11 +61,11 @@
   {% endif %}
 
   {% if object.bodymodificationmodifier_set.exists %}
-    <section class="material-detail-section">
-      <h2>{% trans "Modifiers" %}</h2>
+    <section class="material-detail-card">
+      {% trans "Modifiers" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-sliders-h" %}
       {% modifier_widget object.bodymodificationmodifier_set.all %}
     </section>
   {% endif %}
 
-  {% include "armory/_usage_section.html" %}
+  {% include "armory/_usage_card.html" %}
 {% endblock %}

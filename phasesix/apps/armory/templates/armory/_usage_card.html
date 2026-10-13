@@ -1,11 +1,8 @@
 {% load i18n %}
-{% if object.usable_in_combat or object.attribute or object.skill or object.knowledge or object.dice_roll_string %}
-  <section class="material-detail-section">
-    <h2>{% trans "Usage" %}</h2>
+{% if object.attribute or object.skill or object.knowledge or object.dice_roll_string %}
+  <section class="material-detail-card">
+    {% trans "Usage" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-hand-paper" %}
     <dl class="material-detail-list">
-      {% if object.usable_in_combat %}
-        <dt><i class="gi gi-lorc-crossed-swords me-1" aria-hidden="true"></i>{% trans "Usable in combat" %}</dt>
-      {% endif %}
       {% if object.attribute %}
         <dt>{% trans "Attribute" %}</dt>
         <dd>{{ object.attribute.name }}</dd>
