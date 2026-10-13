@@ -1,9 +1,9 @@
-from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
-from django.views.generic import DetailView, ListView
+from django.views.generic import ListView
 
 from apps.characters.character_objects import FoeObject, TemplateObject
-from apps.rules.models import Extension, Foe, FoeType, Template, TemplateCategory
+from apps.rules.models import Foe, FoeType, Template, TemplateCategory
+from phasesix.views import MaterialDetailView
 
 
 class TemplateListView(ListView):
@@ -26,57 +26,11 @@ class FoeListView(ListView):
         return context
 
 
-class RulesDetailView(DetailView):
-    """Full page for one foe or template, scoped like the list pages.
-
-    Only content of the current world's extensions is shown, never homebrew.
-    """
-
-    navigation = None
-    list_url_name = None
-    list_title = None
-    related_field = None
-    related_limit = 12
-
-    @property
-    def extensions(self):
-        return Extension.objects.for_world(self.request.world)
-
-    def get_queryset(self):
-        return (
-            self.model.objects.without_homebrew()
-            .for_extensions(self.extensions)
-            .distinct()
-        )
-
-    def get_related_objects(self):
-        """Other objects of the same type or category."""
-        return (
-            self.get_queryset()
-            .filter(**{self.related_field: getattr(self.object, self.related_field)})
-            .exclude(pk=self.object.pk)
-            .order_by("name")[: self.related_limit]
-        )
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        opts = self.object._meta
-        context["navigation"] = self.navigation
-        context["list_url"] = reverse(self.list_url_name)
-        context["list_title"] = self.list_title
-        context["related_objects"] = self.get_related_objects()
-        context["admin_url"] = reverse(
-            f"admin:{opts.app_label}_{opts.model_name}_change", args=[self.object.pk]
-        )
-        return context
-
-
-class FoeDetailView(RulesDetailView):
+class FoeDetailView(MaterialDetailView):
     model = Foe
     navigation = "foe_list"
     list_url_name = "rules:foe_list"
     list_title = _("Foes")
-    related_field = "type"
 
     def get_queryset(self):
         return (
@@ -87,7 +41,7 @@ class FoeDetailView(RulesDetailView):
         )
 
 
-class TemplateDetailView(RulesDetailView):
+class TemplateDetailView(MaterialDetailView):
     model = Template
     navigation = "template_list"
     list_url_name = "rules:template_list"

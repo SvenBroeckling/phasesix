@@ -390,17 +390,11 @@
   }
 }
 
-.foe-card-title-link {
-  color: inherit;
-  text-decoration: none;
-
-  &:hover,
-  &:focus-visible {
-    color: inherit;
-    text-decoration: underline;
-    text-decoration-color: rgba(var(--bs-primary-rgb), 0.85);
-    text-underline-offset: 0.2em;
-  }
+/* Keep the card's own controls above the stretched title link of list pages */
+.foe-card-lore-link,
+.foe-card-action {
+  position: relative;
+  z-index: 3;
 }
 
 .foe-detail-statblock + .foe-card-lore-link {
@@ -409,7 +403,7 @@
 
 .foe-card-admin {
   position: absolute;
-  z-index: 3;
+  z-index: 4;
   right: 0.65rem;
   bottom: 0.35rem;
   font-size: 0.65rem;

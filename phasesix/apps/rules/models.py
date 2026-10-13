@@ -19,7 +19,7 @@ from apps.homebrew.models import (
 )
 from apps.worlds.models import World
 from apps.worlds.unique_slugify import unique_slugify
-from phasesix.models import ModelWithImage, PhaseSixModel
+from phasesix.models import MaterialDetailMixin, ModelWithImage, PhaseSixModel
 from phasesix.utils import static_thumbnail
 
 CHARACTER_ASPECT_CHOICES = (
@@ -597,12 +597,13 @@ class TemplateQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
     pass
 
 
-class Template(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
+class Template(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     """
     A character creation template
     """
 
     objects = TemplateQuerySet.as_manager()
+    detail_url_name = "rules:template_detail"
 
     name = models.CharField(_("name"), max_length=120)
 
@@ -648,9 +649,6 @@ class Template(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
 
     def __str__(self):
         return self.name
-
-    def get_absolute_url(self):
-        return reverse("rules:template_detail", kwargs={"pk": self.pk})
 
     @admin.display(boolean=True)
     def has_quote(self):

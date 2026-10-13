@@ -170,6 +170,7 @@ class RulesDetailViewTests(TestCase):
             slug="tirakan",
             extension=tirakan,
             dns_domain_name="tirakan.test",
+            brand_logo="brand_logos/tirakan.png",
         )
         World.objects.create(
             name_de="Nexus",
@@ -177,6 +178,7 @@ class RulesDetailViewTests(TestCase):
             slug="nexus",
             extension=nexus,
             dns_domain_name="nexus.test",
+            brand_logo="brand_logos/nexus.png",
         )
 
         beasts = FoeType.objects.create(name_de="Tiere")

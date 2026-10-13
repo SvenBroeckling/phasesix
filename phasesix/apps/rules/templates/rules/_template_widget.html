@@ -19,7 +19,7 @@
       <span class="catalog-card-type">{{ template.category }}</span>
       <h3>
         {% if link_to_detail and not template.is_homebrew %}
-          <a class="catalog-card-title-link" href="{{ template.get_absolute_url }}">{{ template }}</a>
+          <a class="catalog-card-title-link stretched-link" href="{{ template.get_absolute_url }}">{{ template }}</a>
         {% else %}
           {{ template }}
         {% endif %}
