@@ -8,5 +8,5 @@
   {% if owned_ids is not None %}
     <span class="object-owned-flag"><i class="fas fa-check" aria-hidden="true"></i> {% trans "Already added" %}</span>
   {% endif %}
-  {% object_widget object character=character_object.character add_button=add_button %}
+  {% object_widget object character=character_object.character add_button=add_button link_to_detail=link_to_detail %}
 </div>

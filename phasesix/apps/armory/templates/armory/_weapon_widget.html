@@ -13,7 +13,13 @@
     <span class="catalog-card-shade"></span>
     <div class="catalog-card-heading">
       <span class="catalog-card-type">{{ weapon.type }}</span>
-      <h3>{{ weapon }}</h3>
+      <h3>
+        {% if link_to_detail and not weapon.is_homebrew %}
+          <a class="catalog-card-title-link stretched-link" href="{{ weapon.get_absolute_url }}">{{ weapon }}</a>
+        {% else %}
+          {{ weapon }}
+        {% endif %}
+      </h3>
     </div>
   </div>
 

@@ -19,7 +19,13 @@
       <span class="body-modification-card-type">
         {{ body_modification.type }} · {{ body_modification.get_rarity_display }}
       </span>
-      <h3>{{ body_modification }}</h3>
+      <h3>
+        {% if link_to_detail and not body_modification.is_homebrew %}
+          <a class="catalog-card-title-link stretched-link" href="{{ body_modification.get_absolute_url }}">{{ body_modification }}</a>
+        {% else %}
+          {{ body_modification }}
+        {% endif %}
+      </h3>
     </div>
   </div>
 

@@ -1,0 +1,27 @@
+{% load i18n %}
+{% if object.usable_in_combat or object.attribute or object.skill or object.knowledge or object.dice_roll_string %}
+  <section class="material-detail-section">
+    <h2>{% trans "Usage" %}</h2>
+    <dl class="material-detail-list">
+      {% if object.usable_in_combat %}
+        <dt><i class="gi gi-lorc-crossed-swords me-1" aria-hidden="true"></i>{% trans "Usable in combat" %}</dt>
+      {% endif %}
+      {% if object.attribute %}
+        <dt>{% trans "Attribute" %}</dt>
+        <dd>{{ object.attribute.name }}</dd>
+      {% endif %}
+      {% if object.skill %}
+        <dt>{% trans "Skill" %}</dt>
+        <dd>{{ object.skill.name }}</dd>
+      {% endif %}
+      {% if object.knowledge %}
+        <dt>{% trans "Knowledge" %}</dt>
+        <dd>{{ object.knowledge.name }}</dd>
+      {% endif %}
+      {% if object.dice_roll_string %}
+        <dt>{% trans "Roll" %}</dt>
+        <dd>{{ object.dice_roll_string }}</dd>
+      {% endif %}
+    </dl>
+  </section>
+{% endif %}

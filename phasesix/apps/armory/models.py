@@ -20,7 +20,7 @@ from apps.rules.models import (
     extension_q,
     modifiers_for_qs,
 )
-from phasesix.models import ModelWithImage, PhaseSixModel
+from phasesix.models import MaterialDetailMixin, ModelWithImage, PhaseSixModel
 from phasesix.utils import strip_newlines
 
 RARITY_CHOICES = (
@@ -87,9 +87,16 @@ class ItemBrewingEffect(models.Model, metaclass=TransMeta):
         return self.name
 
 
-class Item(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
+class Item(
+    MaterialDetailMixin,
+    HomebrewModel,
+    ModelWithImage,
+    PhaseSixModel,
+    metaclass=TransMeta,
+):
     objects = ItemQuerySet.as_manager()
     image_upload_to = "item_images/"
+    detail_url_name = "armory:item_detail"
 
     name = models.CharField(_("name"), max_length=256)
     description = models.TextField(_("description"), blank=True, null=True)
@@ -250,9 +257,16 @@ class WeaponQuerySet(ExtensionSelectQuerySet, HomebrewQuerySet):
     pass
 
 
-class Weapon(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
+class Weapon(
+    MaterialDetailMixin,
+    HomebrewModel,
+    ModelWithImage,
+    PhaseSixModel,
+    metaclass=TransMeta,
+):
     objects = WeaponQuerySet.as_manager()
     image_upload_to = "weapon_images/"
+    detail_url_name = "armory:weapon_detail"
 
     extensions = models.ManyToManyField("rules.Extension")
     is_hand_to_hand_weapon = models.BooleanField(
@@ -530,8 +544,9 @@ class RiotGearQuerySet(ExtensionSelectQuerySet, HomebrewQuerySet):
     pass
 
 
-class RiotGear(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
+class RiotGear(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     objects = RiotGearQuerySet.as_manager()
+    detail_url_name = "armory:riot_gear_detail"
 
     extensions = models.ManyToManyField("rules.Extension")
 

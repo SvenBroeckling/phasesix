@@ -1,0 +1,59 @@
+{% extends "shared/material_detail.html" %}
+{% load i18n rules_extras body_modification_extras %}
+
+{% block material_sigil %}<i class="gi gi-lorc-mechanical-arm"></i>{% endblock %}
+
+{% block material_type %}{{ object.type }} · {{ object.get_rarity_display }}{% endblock %}
+
+{% block material_main %}
+  <div class="material-detail-description">{{ object.description|phasesix_markup }}</div>
+  {% if object.rules %}
+    <section class="material-detail-rules">
+      <h2>{% trans "Rules" %}</h2>
+      {{ object.rules|phasesix_markup }}
+    </section>
+  {% endif %}
+  {% if object.quote %}
+    <blockquote class="material-detail-quote">
+      {{ object.quote }}
+      {% if object.quote_author %}<footer>{{ object.quote_author }}</footer>{% endif %}
+    </blockquote>
+  {% endif %}
+{% endblock %}
+
+{% block material_meta %}
+  <span title="{% trans 'Price' %}"><i class="fas fa-coins" aria-hidden="true"></i>{{ object.price|floatformat:0 }}</span>
+  <span title="{% trans 'Energy' %}"><i class="gi gi-lorc-power-lightning text-warning" aria-hidden="true"></i>{% energy_display object.energy_consumption_ma %}</span>
+  <span title="{% trans 'Biostrain' %}"><i class="gi gi-lorc-broken-heart text-danger" aria-hidden="true"></i>{% bio_strain_display object.bio_strain %}</span>
+  {% if object.charges %}
+    <span title="{% trans 'Charges' %}"><i class="gi gi-lorc-bolt-shield text-info" aria-hidden="true"></i>{{ object.charges }}</span>
+  {% endif %}
+  {% if object.activation == "a" %}
+    <span title="{% trans 'Must be activated' %}"><i class="gi gi-guard13007-play-button text-success" aria-hidden="true"></i>{% trans "Active" %}</span>
+  {% else %}
+    <span><i class="gi gi-guard13007-play-button" aria-hidden="true"></i>{% trans "Passive" %}</span>
+  {% endif %}
+{% endblock %}
+
+{% block material_properties %}
+  {% if object.bodymodificationsocketlocation_set.exists %}
+    <section class="material-detail-section">
+      <h2>{% trans "Socket locations" %}</h2>
+      <dl class="material-detail-list">
+        {% for sl in object.bodymodificationsocketlocation_set.all %}
+          <dt><i class="{{ sl.socket_location.gi_icon_class|default:'gi gi-delapouite-plug' }} me-1" aria-hidden="true"></i>{{ sl.socket_location }}</dt>
+          <dd>{% trans "Sockets" %}: {{ sl.socket_amount }}</dd>
+        {% endfor %}
+      </dl>
+    </section>
+  {% endif %}
+
+  {% if object.bodymodificationmodifier_set.exists %}
+    <section class="material-detail-section">
+      <h2>{% trans "Modifiers" %}</h2>
+      {% modifier_widget object.bodymodificationmodifier_set.all %}
+    </section>
+  {% endif %}
+
+  {% include "armory/_usage_section.html" %}
+{% endblock %}
