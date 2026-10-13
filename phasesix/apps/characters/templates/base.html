@@ -36,7 +36,7 @@
     <meta property="og:title" content="{{ brand_name }}"/>
     <meta property="og:type" content="website"/>
     <meta property="og:url" content="https://{{ brand_domain_name }}{{ request.path }}"/>
-    {% image_url object as image %}
+    {% image_url object "1200x630" as image %}
     {% if image %}
       <meta property="og:image" content="https://{{ brand_domain_name }}{{ image }}"/>
     {% else %}
