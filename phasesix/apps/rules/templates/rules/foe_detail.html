@@ -19,7 +19,7 @@
     {% trans "Stress test succeeded / failed" as hint %}
     <div class="material-detail-stat" title="{{ hint }}">
       <span class="material-detail-stat-label"><i class="gi gi-lorc-brain-freeze" aria-hidden="true"></i>{% trans "Stress" %}</span>
-      <span class="material-detail-stat-value">{{ object.stress_test_succeeded_stress }}<small>/</small>{{ object.stress_test_failed_stress }}</span>
+      <span class="material-detail-stat-value">{{ object.stress_test_succeeded_stress }} / {{ object.stress_test_failed_stress }}</span>
     </div>
   {% endif %}
 {% endblock %}

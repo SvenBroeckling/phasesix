@@ -76,20 +76,6 @@
 {% endblock %}
 
 {% block material_cards %}
-  <section class="material-detail-card">
-    {% trans "Spell type" as title %}{% include "shared/_material_card_title.html" with title=title icon=object.type.fa_icon_class %}
-    <dl class="material-detail-list">
-      <dt>{{ object.type }}</dt>
-      <dd>{% trans "Spell Casting" %}: {{ object.type.reference_attribute.name }}</dd>
-      <dt>{% trans "Variant" %}</dt>
-      <dd>{{ object.variant }}</dd>
-      {% if object.shape %}
-        <dt>{% trans "Shape" %}</dt>
-        <dd>{{ object.shape }}</dd>
-      {% endif %}
-    </dl>
-  </section>
-
   {% if object.origin %}
     <section class="material-detail-card">
       {% trans "Origin" as title %}{% include "shared/_material_card_title.html" with title=title icon=object.origin.fa_icon_class %}
