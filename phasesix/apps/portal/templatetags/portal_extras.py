@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from django.template import Library
 from django.utils.html import format_html
 
@@ -52,6 +54,23 @@ def image_url(obj, geometry="100x100", crop="center"):
         if hasattr(obj, "get_image_crop") and getattr(obj, "image", None):
             crop = obj.get_image_crop(crop)
         return obj.get_image_url(geometry, crop)
+
+
+@register.filter
+def absolute_url(url, domain_name):
+    """Prefix relative URLs with the brand domain, keep absolute URLs as they are.
+
+    MEDIA_URL and STATIC_URL may already be absolute (for example on a separate media
+    host), so blindly prepending the domain would double it.
+    """
+    if not url:
+        return url
+    url = str(url)
+    if url.startswith("//"):
+        return f"https:{url}"
+    if urlsplit(url).scheme:
+        return url
+    return f"https://{domain_name}/{url.lstrip('/')}"
 
 
 @register.simple_tag

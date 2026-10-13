@@ -10,6 +10,7 @@ from django.contrib.sessions.middleware import SessionMiddleware
 from django.core import mail, signing
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -17,6 +18,7 @@ from django_registration.backends.activation import REGISTRATION_SALT
 
 from apps.portal.email import activation_url, email_brand_context
 from apps.portal.models import Profile
+from apps.portal.templatetags.portal_extras import absolute_url
 from apps.portal.views import (
     ActivationCompleteView,
     ActivationView,
@@ -417,3 +419,67 @@ class ClearUnusedImagesTests(TestCase):
         self.assertIn("worlds.WikiPage.image", output)
         self.assertIn("worlds.WikiPageImage.image", output)
         self.assertIn("rulebook.WorldBook.pdf_print_en", output)
+
+
+class AbsoluteUrlFilterTests(SimpleTestCase):
+    def test_relative_url_gets_brand_domain(self):
+        self.assertEqual(
+            absolute_url("/media/cache/a.jpg", "phasesix.org"),
+            "https://phasesix.org/media/cache/a.jpg",
+        )
+
+    def test_absolute_url_is_unchanged(self):
+        url = "https://media.example.org/media/cache/a.jpg"
+        self.assertEqual(absolute_url(url, "phasesix.org"), url)
+
+    def test_protocol_relative_url_gets_https(self):
+        self.assertEqual(
+            absolute_url("//media.example.org/a.jpg", "phasesix.org"),
+            "https://media.example.org/a.jpg",
+        )
+
+    def test_empty_url_stays_empty(self):
+        self.assertEqual(absolute_url("", "phasesix.org"), "")
+
+
+class OpenGraphTemplateTests(SimpleTestCase):
+    def render(self, **context):
+        request = RequestFactory().get("/page")
+        request.world = None
+        return render_to_string(
+            "shared/opengraph.html",
+            {
+                "brand_domain_name": "phasesix.org",
+                "og_title": "Title",
+                "og_description": "Description",
+                **context,
+            },
+            request=request,
+        )
+
+    def test_relative_image_path_is_prefixed_with_brand_domain(self):
+        html = self.render(og_image_path="/media/cache/a.jpg")
+
+        self.assertIn(
+            '<meta property="og:image" content="https://phasesix.org/media/cache/a.jpg"/>',
+            html,
+        )
+
+    def test_absolute_image_path_is_not_prefixed(self):
+        html = self.render(og_image_path="https://media.example.org/media/cache/a.jpg")
+
+        self.assertIn(
+            '<meta property="og:image" content="https://media.example.org/media/cache/a.jpg"/>',
+            html,
+        )
+        self.assertNotIn("phasesix.orghttps", html)
+
+    @override_settings(STATIC_URL="https://static.example.org/static/")
+    def test_absolute_static_default_image_is_not_prefixed(self):
+        html = self.render()
+
+        self.assertIn(
+            'content="https://static.example.org/static/img/default-background.jpg"',
+            html,
+        )
+        self.assertNotIn("phasesix.orghttps", html)

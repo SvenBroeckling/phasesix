@@ -1,4 +1,4 @@
-{% load static %}
+{% load static portal_extras %}
 <meta property="og:title" content="{{ og_title|default:brand_name }}"/>
 <meta property="og:type" content="{{ og_type|default:"website" }}"/>
 {% if og_url %}
@@ -9,9 +9,10 @@
 {% if og_image %}
   <meta property="og:image" content="{{ og_image }}"/>
 {% elif og_image_path %}
-  <meta property="og:image" content="https://{{ brand_domain_name }}{{ og_image_path }}"/>
+  <meta property="og:image" content="{{ og_image_path|absolute_url:brand_domain_name }}"/>
 {% else %}
-  <meta property="og:image" content="https://{{ brand_domain_name }}{% static 'img/default-background.jpg' %}"/>
+  {% static 'img/default-background.jpg' as default_og_image %}
+  <meta property="og:image" content="{{ default_og_image|absolute_url:brand_domain_name }}"/>
 {% endif %}
 <meta property="og:description" content="{{ og_description|default:brand_description }}"/>
 <meta name="description" content="{{ og_description|default:brand_description }}"/>

@@ -11,7 +11,10 @@
 
 {% block opengraph %}
   {% if lead_image %}
-    {% include "shared/opengraph.html" with og_title=brand_name og_description=brand_description og_image_path=lead_image.image.url %}
+    {% focal_crop lead_image as crop %}
+    {% thumbnail lead_image.image "1200x630" crop=crop as image %}
+      {% include "shared/opengraph.html" with og_title=brand_name og_description=brand_description og_image_path=image.url %}
+    {% endthumbnail %}
   {% else %}
     {% include "shared/opengraph.html" with og_title=brand_name og_description=brand_description %}
   {% endif %}

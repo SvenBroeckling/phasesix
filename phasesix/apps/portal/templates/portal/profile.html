@@ -20,7 +20,7 @@
 {% block opengraph %}
   {% latest_user_image object.user as image %}
   {% if image %}
-    {% thumbnail image "600x600" as im %}
+    {% thumbnail image "1200x630" crop="center" as im %}
       {% include "shared/opengraph.html" with og_title=object.user.username|capfirst og_description=object.bio|default:brand_description|striptags|truncatechars:200 og_image_path=im.url %}
     {% endthumbnail %}
   {% else %}
