@@ -7,6 +7,7 @@ from django.utils import translation
 from apps.armory.models import (
     Item,
     ItemType,
+    Keyword,
     RiotGear,
     RiotGearType,
     Weapon,
@@ -108,6 +109,27 @@ class WeaponDetailTests(MaterialWorldMixin, TestCase):
 
         self.assertEqual(list(response.context["related_objects"]), [self.sibling])
         self.assertContains(response, self.sibling.get_absolute_url())
+
+    def test_detail_page_shows_keyword_values_as_stat_tiles(self):
+        piercing = Keyword.objects.create(
+            identifier="test-piercing", name_de="Testdurchschlag", name_en="Piercing"
+        )
+        bleeding = Keyword.objects.create(
+            identifier="test-bleeding",
+            name_de="Testblutung",
+            name_en="Bleeding",
+            is_rare=True,
+        )
+        self.weapon.weaponkeyword_set.create(keyword=piercing, value=2)
+        self.weapon.weaponkeyword_set.create(keyword=bleeding, value=1)
+
+        response = self.get_world(self.weapon.get_absolute_url())
+
+        tiles = response.content.decode().split('class="material-detail-stats"')[1]
+        tiles = tiles.split('class="material-detail-text"')[0]
+        self.assertIn("Testdurchschlag", tiles)
+        self.assertNotIn("Testblutung", tiles)
+        self.assertContains(response, "Testblutung")
 
     def test_detail_page_lists_compatible_modifications(self):
         modification = WeaponModification.objects.create(

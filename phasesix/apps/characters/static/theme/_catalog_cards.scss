@@ -348,11 +348,16 @@
 }
 
 .material-detail-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(#{"min(100%, 18rem)"}, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
-  align-items: start;
+  align-items: flex-start;
   margin-top: 2rem;
+
+  > * {
+    flex: 1 1 18rem;
+    min-width: 0;
+  }
 
   &:not(:has(*)) {
     display: none;
@@ -367,8 +372,8 @@
     var(--bs-tertiary-bg);
 }
 
-.material-detail-card-wide {
-  grid-column: 1 / -1;
+.material-detail-cards > .material-detail-card-wide {
+  flex-basis: 100%;
 
   .material-detail-list {
     columns: 18rem 3;
