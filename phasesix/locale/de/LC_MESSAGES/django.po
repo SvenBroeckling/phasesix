@@ -9492,3 +9492,12 @@ msgstr "Passiv"
 
 msgid "Socket locations"
 msgstr "Einbauorte"
+
+#: apps/rules/templates/rules/_foe_widget.html
+#: apps/rules/templates/rules/foe_detail.html
+msgid "World description"
+msgstr "Weltbeschreibung"
+
+#: apps/rules/templates/rules/template_detail.html
+msgid "Requirements"
+msgstr "Voraussetzungen"

@@ -1,0 +1,61 @@
+{% extends "shared/material_detail.html" %}
+{% load i18n rules_extras %}
+
+{% block opengraph %}
+  {% include "shared/opengraph.html" with og_title=object og_description=object.rules|default:brand_description|striptags|truncatechars:200 %}
+{% endblock %}
+
+{% block material_type %}{{ object.category }}{% endblock %}
+
+{% block material_sigil %}
+  {% if object.is_magic_template %}
+    <i class="gi gi-lorc-magic-swirl"></i>
+  {% elif object.is_mastery %}
+    <i class="gi gi-lorc-crossed-swords"></i>
+  {% else %}
+    <i class="gi gi-delapouite-book-cover"></i>
+  {% endif %}
+{% endblock %}
+
+{% block material_main %}
+  {% if object.rules %}
+    <div class="material-detail-description">{{ object.rules|phasesix_markup }}</div>
+  {% endif %}
+  {% if object.has_allows_priest_action %}
+    <p class="text-success">{% trans "Allows to perform the acts of a priest." %}</p>
+  {% endif %}
+  {% if object.quote %}
+    <blockquote class="material-detail-quote">
+      <p>{{ object.quote }}</p>
+      {% if object.quote_author %}<footer>{{ object.quote_author }}</footer>{% endif %}
+    </blockquote>
+  {% endif %}
+{% endblock %}
+
+{% block material_meta %}
+  <span title="{% trans 'cost' %}"><i class="fas fa-star" aria-hidden="true"></i>{{ object.cost }}</span>
+  {% if object.is_mastery %}<span><i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i>{% trans "is mastery" %}</span>{% endif %}
+  {% if object.is_magic_template %}<span><i class="gi gi-lorc-fairy-wand" aria-hidden="true"></i>{% trans "Magic" %}</span>{% endif %}
+{% endblock %}
+
+{% block material_properties %}
+  {% with modifiers=object.templatemodifier_set.all %}
+    {% if modifiers %}
+      <section class="material-detail-section">
+        <h2>{% trans "Modifiers" %}</h2>
+        {% modifier_widget modifiers %}
+      </section>
+    {% endif %}
+  {% endwith %}
+
+  {% if required_templates %}
+    <section class="material-detail-section">
+      <h2>{% trans "Requirements" %}</h2>
+      <ul class="list-group atmospheric-navigation material-detail-related">
+        {% for required in required_templates %}
+          <li class="list-group-item"><a href="{{ required.get_absolute_url }}">{{ required }}</a></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+{% endblock %}

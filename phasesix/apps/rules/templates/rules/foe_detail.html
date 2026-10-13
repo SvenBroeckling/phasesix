@@ -1,0 +1,27 @@
+{% extends "shared/material_detail.html" %}
+{% load i18n portal_extras rules_extras %}
+
+{% block opengraph %}
+  {% if object.image %}{% image_url object "1200x630" as og_image %}{% endif %}
+  {% include "shared/opengraph.html" with og_title=object og_description=object.short_description|default:brand_description|striptags|truncatechars:200 og_image_path=og_image %}
+{% endblock %}
+
+{% block material_sigil %}<i class="gi gi-lorc-monster-grasp"></i>{% endblock %}
+
+{% block material_main %}
+  <div class="foe-detail-statblock">
+    {% include "rules/_foe_card_stat_block.html" with foe=object %}
+  </div>
+  {% if object.wiki_page %}
+    <a class="foe-card-lore-link" href="{{ object.wiki_page.get_absolute_url }}">
+      <span>{% trans "World description" %}</span>
+      <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
+    </a>
+  {% endif %}
+{% endblock %}
+
+{% block material_meta %}
+  <span title="{% trans 'Wounds' %}"><i class="gi gi-skoll-hearts" aria-hidden="true"></i>{{ object.health }}</span>
+  <span title="{% trans 'Movement' %}"><i class="gi gi-lorc-run" aria-hidden="true"></i>{{ object.movement }}</span>
+  <span title="{% trans 'Actions per round' %}"><i class="gi gi-lorc-hourglass" aria-hidden="true"></i>{{ object.actions }}</span>
+{% endblock %}

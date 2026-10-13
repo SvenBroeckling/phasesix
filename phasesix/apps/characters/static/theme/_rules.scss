@@ -390,9 +390,20 @@
   }
 }
 
+/* Keep the card's own controls above the stretched title link of list pages */
+.foe-card-lore-link,
+.foe-card-action {
+  position: relative;
+  z-index: 3;
+}
+
+.foe-detail-statblock + .foe-card-lore-link {
+  margin-top: 1.5rem;
+}
+
 .foe-card-admin {
   position: absolute;
-  z-index: 3;
+  z-index: 4;
   right: 0.65rem;
   bottom: 0.35rem;
   font-size: 0.65rem;

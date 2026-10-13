@@ -17,7 +17,13 @@
     <span class="catalog-card-shade"></span>
     <div class="catalog-card-heading">
       <span class="catalog-card-type">{{ template.category }}</span>
-      <h3>{{ template }}</h3>
+      <h3>
+        {% if link_to_detail and not template.is_homebrew %}
+          <a class="catalog-card-title-link stretched-link" href="{{ template.get_absolute_url }}">{{ template }}</a>
+        {% else %}
+          {{ template }}
+        {% endif %}
+      </h3>
     </div>
   </div>
 
