@@ -8145,9 +8145,6 @@ msgstr "Gib deine E-Mail Adresse ein, um dein Passwort zurückzusetzen."
 #~ msgid "Is ritual"
 #~ msgstr "Ist Ritual"
 
-#~ msgid "Keywords"
-#~ msgstr "Schlüsselworte"
-
 #~ msgid "Spell Rules"
 #~ msgstr "Zauberregeln"
 
@@ -9449,3 +9446,49 @@ msgstr "Bereits vorhanden"
 
 msgid "Already added."
 msgstr "Bereits vorhanden."
+
+msgid "More of this type"
+msgstr "Mehr von dieser Art"
+
+#, python-format
+msgid "Back to %(title)s"
+msgstr "Zurück zu %(title)s"
+
+msgid "Melee weapon"
+msgstr "Nahkampfwaffe"
+
+msgid "Throwing weapon"
+msgstr "Wurfwaffe"
+
+msgid "Keywords"
+msgstr "Schlüsselworte"
+
+msgid "Attack modes"
+msgstr "Angriffsmodi"
+
+msgid "Dice bonus"
+msgstr "Würfelbonus"
+
+msgid "Capacity consumed"
+msgstr "Benutzte Kapazität"
+
+msgid "Modifiers"
+msgstr "Modifikatoren"
+
+msgid "Usage"
+msgstr "Verwendung"
+
+msgid "Usable in combat"
+msgstr "Im Kampf nutzbar"
+
+msgid "Container"
+msgstr "Behälter"
+
+msgid "Brewing effects"
+msgstr "Braueffekte"
+
+msgid "Passive"
+msgstr "Passiv"
+
+msgid "Socket locations"
+msgstr "Einbauorte"

@@ -24,7 +24,7 @@
 
 <li class="nav-item">
   <a class="nav-link{% if navigation == "item_list" %} active{% endif %}" href="{% url "armory:item_list" %}"
-     {% if navigation == "item_list" %}aria-current="page"{% endif %}>
+     {% if navigation == "item_list" %}aria-current="{% if object %}true{% else %}page{% endif %}"{% endif %}>
     <i class="fas fa-box" aria-hidden="true"></i>
     <span>{% trans "Items" %}</span>
   </a>
@@ -32,7 +32,7 @@
 
 <li class="nav-item">
   <a class="nav-link{% if navigation == "weapon_list" %} active{% endif %}" href="{% url "armory:weapon_list" %}"
-     {% if navigation == "weapon_list" %}aria-current="page"{% endif %}>
+     {% if navigation == "weapon_list" %}aria-current="{% if object %}true{% else %}page{% endif %}"{% endif %}>
     <i class="fas fa-khanda" aria-hidden="true"></i>
     <span>{% trans "Weapons" %}</span>
   </a>
@@ -40,7 +40,7 @@
 
 <li class="nav-item">
   <a class="nav-link{% if navigation == "riot_gear_list" %} active{% endif %}" href="{% url "armory:riot_gear_list" %}"
-     {% if navigation == "riot_gear_list" %}aria-current="page"{% endif %}>
+     {% if navigation == "riot_gear_list" %}aria-current="{% if object %}true{% else %}page{% endif %}"{% endif %}>
     <i class="fas fa-shield-alt" aria-hidden="true"></i>
     <span>{% trans "Armour" %}</span>
   </a>
@@ -61,7 +61,7 @@
   <li class="nav-item">
     <a class="nav-link{% if navigation == "body_modification_type_list" %} active{% endif %}"
        href="{% url "body_modifications:body_modification_type_list" %}"
-       {% if navigation == "body_modification_type_list" %}aria-current="page"{% endif %}>
+       {% if navigation == "body_modification_type_list" %}aria-current="{% if object %}true{% else %}page{% endif %}"{% endif %}>
       <i class="gi gi-lorc-power-lightning" aria-hidden="true"></i>
       <span>{% trans "Body Modifications" %}</span>
     </a>

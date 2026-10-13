@@ -1,6 +1,8 @@
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import TemplateView
 
+from apps.armory.views import MaterialDetailView
+from apps.body_modifications.models import BodyModification
 from apps.characters.character_objects import BodyModificationObject
 
 
@@ -16,3 +18,10 @@ class BodyModificationTypeListView(TemplateView):
             self.request, character=None
         )
         return context
+
+
+class BodyModificationDetailView(MaterialDetailView):
+    model = BodyModification
+    navigation = "body_modification_type_list"
+    list_url_name = "body_modifications:body_modification_type_list"
+    list_title = _("Body Modifications")

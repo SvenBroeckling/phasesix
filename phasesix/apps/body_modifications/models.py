@@ -10,7 +10,7 @@ from apps.homebrew.models import (
     exclude_homebrew,
 )
 from apps.rules.models import ExtensionSelectQuerySet, ModifierBase, modifiers_for_qs
-from phasesix.models import ModelWithImage, PhaseSixModel
+from phasesix.models import MaterialDetailMixin, ModelWithImage, PhaseSixModel
 
 
 class SocketLocation(models.Model, metaclass=TransMeta):
@@ -63,7 +63,11 @@ class BodyModificationQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
 
 
 class BodyModification(
-    HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta
+    MaterialDetailMixin,
+    HomebrewModel,
+    ModelWithImage,
+    PhaseSixModel,
+    metaclass=TransMeta,
 ):
     ACTIVATION_TYPES = (
         ("a", _("active")),
@@ -71,6 +75,7 @@ class BodyModification(
     )
     objects = BodyModificationQuerySet.as_manager()
     image_upload_to = "body_modification_images"
+    detail_url_name = "body_modifications:body_modification_detail"
     type = models.ForeignKey(
         BodyModificationType, verbose_name=_("type"), on_delete=models.CASCADE
     )

@@ -4,7 +4,7 @@
 {% load armory_extras %}
 {% load i18n static %}
 
-{% with category_qs_exists=character_object.category_qs.exists homebrew_qs_exists=character_object.get_homebrew_qs.exists budget=character_object.budget owned_ids=character_object.owned_ids %}
+{% with link_to_detail=character_object.character_or_campaign|yesno:",True" category_qs_exists=character_object.category_qs.exists homebrew_qs_exists=character_object.get_homebrew_qs.exists budget=character_object.budget owned_ids=character_object.owned_ids %}
   <div class="row searchable-object-card-list"
        data-added-label="{% trans 'Added' %}"
        data-bought-label="{% trans 'Bought' %}"
