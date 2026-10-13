@@ -87,7 +87,7 @@
       {% if related_objects %}
         <nav class="material-detail-related" aria-label="{% trans "More of this type" %}">
           <h2>{% trans "More of this type" %}</h2>
-          <ul>
+          <ul class="material-detail-link-chips">
             {% for related in related_objects %}
               <li><a href="{{ related.get_absolute_url }}">{{ related }}</a></li>
             {% endfor %}
