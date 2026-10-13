@@ -5,25 +5,31 @@
 
 {% block material_meta %}
   <span title="{% trans 'Rarity' %}"><i class="gi gi-lorc-gem-pendant" aria-hidden="true"></i>{{ object.get_rarity_display }}</span>
-  <span title="{% trans 'Weight' %}"><i class="fas fa-weight-hanging" aria-hidden="true"></i>{{ object.weight|floatformat:-2 }}</span>
-  <span title="{% trans 'Price' %}"><i class="fas fa-coins" aria-hidden="true"></i>{{ object.price|floatformat:0 }}</span>
-  {% if object.concealment %}
-    <span title="{% trans 'Concealment' %}"><i class="fas fa-eye-slash" aria-hidden="true"></i>{{ object.concealment }}</span>
-  {% endif %}
-  {% if object.charges %}
-    <span title="{% trans 'Charges' %}"><i class="gi gi-lorc-bolt-shield" aria-hidden="true"></i>{{ object.charges }}</span>
-  {% endif %}
   {% if object.is_container %}
     <span><i class="fas fa-box-open" aria-hidden="true"></i>{% trans "Container" %}</span>
   {% endif %}
+  {% if object.usable_in_combat %}
+    <span><i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i>{% trans "Usable in combat" %}</span>
+  {% endif %}
 {% endblock %}
 
-{% block material_properties %}
-  {% include "armory/_usage_section.html" %}
+{% block material_stats %}
+  {% trans "Weight" as label %}{% include "shared/_material_stat.html" with label=label value=object.weight|floatformat:-2 icon="fas fa-weight-hanging" %}
+  {% trans "Price" as label %}{% include "shared/_material_stat.html" with label=label value=object.price|floatformat:0 icon="fas fa-coins" %}
+  {% if object.concealment %}
+    {% trans "Concealment" as label %}{% include "shared/_material_stat.html" with label=label value=object.concealment icon="fas fa-eye-slash" %}
+  {% endif %}
+  {% if object.charges %}
+    {% trans "Charges" as label %}{% include "shared/_material_stat.html" with label=label value=object.charges icon="gi gi-lorc-bolt-shield" %}
+  {% endif %}
+{% endblock %}
+
+{% block material_cards %}
+  {% include "armory/_usage_card.html" %}
 
   {% if object.brewing_effects.exists %}
-    <section class="material-detail-section">
-      <h2>{% trans "Brewing effects" %}</h2>
+    <section class="material-detail-card">
+      {% trans "Brewing effects" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-flask" %}
       <div class="d-flex flex-wrap gap-1">
         {% for effect in object.brewing_effects.all %}
           <span class="badge text-body-secondary bg-primary-subtle">{{ effect }}</span>

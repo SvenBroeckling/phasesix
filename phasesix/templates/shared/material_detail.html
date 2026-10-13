@@ -1,11 +1,18 @@
 {% extends 'base.html' %}
 {% load i18n portal_extras rules_extras %}
 {% comment %}
-  Shared detail page for material objects (weapons, armor, items, body modifications, ...).
+  Shared detail page for material objects (weapons, armor, items, body modifications, foes, ...).
   Views subclass phasesix.views.MaterialDetailView, which provides navigation, list_url,
-  list_title, related_objects and admin_url. Type templates extend this one and fill
-  material_sigil, material_type, material_meta, material_main and material_properties;
-  material_visual and opengraph can be replaced as a whole.
+  list_title, related_objects and admin_url.
+
+  Type templates extend this one and fill these blocks:
+  - material_type: header subtitle (default: object.type)
+  - material_sigil: Game Icon <i> shown instead of the artwork when there is no image
+  - material_meta: header chips for categorical values, <span><i aria-hidden="true"></i>text</span>
+  - material_stats: game-value tiles, see shared/_material_stat.html
+  - material_main: description column (default: object.description)
+  - material_cards: one <section class="material-detail-card"> per topic, see shared/_material_card_title.html
+  material_visual, material_related and opengraph can be replaced as a whole.
 {% endcomment %}
 
 {% block title %}{{ object }} - {{ block.super }}{% endblock %}
@@ -16,13 +23,36 @@
 {% endblock %}
 
 {% block header %}
-  <header class="in-page-header">
+  <header class="in-page-header material-detail-header">
     <div class="in-page-header-shade" aria-hidden="true"></div>
     <div class="container in-page-header-container">
       <div class="in-page-header-content">
         <h1>{{ object }}</h1>
         <div class="in-page-header-subtitle">{% block material_type %}{{ object.type }}{% endblock %}</div>
+        <div class="material-detail-chips">
+          {% block material_meta %}{% endblock %}
+          {% for extension in object.extensions.all %}
+            <span class="material-detail-extension" title="{% trans "Extension" %}">
+              <i class="{{ extension.fa_icon_class }}" aria-hidden="true"></i>{{ extension }}
+            </span>
+          {% endfor %}
+        </div>
       </div>
+
+      {% block material_visual %}
+        {% if object.image %}
+          <a class="in-page-header-image material-detail-artwork toggle-lightbox"
+             href="{% image_url object "1400" %}"
+             data-caption="{{ object }}"
+             aria-label="{% trans "Open image" %}">
+            <img src="{% image_url object "400x400" %}" alt="{{ object }}" width="400" height="400" {% focal_image_attrs object %}>
+          </a>
+        {% else %}
+          <span class="in-page-header-image material-detail-artwork material-detail-sigil" aria-hidden="true">
+            {% block material_sigil %}<i class="gi gi-lorc-knapsack"></i>{% endblock %}
+          </span>
+        {% endif %}
+      {% endblock %}
     </div>
   </header>
 {% endblock %}
@@ -34,72 +64,46 @@
 
 {% block content %}
   <article class="material-detail">
-    <div class="row g-4">
-      <div class="col-12 col-lg-8">
-        {% block material_visual %}
-          <figure class="material-detail-visual">
-            {% if object.image %}
-              <a class="toggle-lightbox" href="{% image_url object "1400" %}" data-caption="{{ object }}"
-                 aria-label="{% trans "Open image" %}">
-                <img src="{% image_url object "1200x630" %}" alt="{{ object }}" width="1200" height="630" {% focal_image_attrs object %}>
-              </a>
-            {% else %}
-              <span class="material-detail-sigil" aria-hidden="true">{% block material_sigil %}<i class="gi gi-lorc-knapsack"></i>{% endblock %}</span>
-            {% endif %}
-          </figure>
-        {% endblock %}
-
-        <div class="material-detail-text">
-          {% include "homebrew/_made_by_label.html" with creator=object.created_by extra_class="mb-3" %}
-          {% block material_main %}
-            {% if object.description %}
-              <div class="material-detail-description">{{ object.description|phasesix_markup }}</div>
-            {% endif %}
-          {% endblock %}
-        </div>
-      </div>
-
-      <aside class="col-12 col-lg-4">
-        <div class="material-detail-panel">
-          <div class="material-detail-meta">
-            {% block material_meta %}{% endblock %}
-          </div>
-
-          {% block material_properties %}{% endblock %}
-
-          {% if object.extensions.exists %}
-            <section class="material-detail-section">
-              <h2>{% trans "Extensions" %}</h2>
-              <div class="d-flex flex-wrap gap-1">
-                {% for extension in object.extensions.all %}
-                  <span class="badge text-body-secondary bg-primary-subtle">
-                    <i class="me-1 {{ extension.fa_icon_class }}" aria-hidden="true"></i>{{ extension }}
-                  </span>
-                {% endfor %}
-              </div>
-            </section>
-          {% endif %}
-
-          {% if related_objects %}
-            <section class="material-detail-section">
-              <h2>{% trans "More of this type" %}</h2>
-              <ul class="list-group atmospheric-navigation material-detail-related">
-                {% for related in related_objects %}
-                  <li class="list-group-item"><a href="{{ related.get_absolute_url }}">{{ related }}</a></li>
-                {% endfor %}
-              </ul>
-            </section>
-          {% endif %}
-
-          <a class="btn btn-outline-primary btn-sm w-100 mt-4" href="{{ list_url }}">
-            <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>
-            {% blocktrans with title=list_title %}Back to {{ title }}{% endblocktrans %}
-          </a>
-          {% if user.is_superuser %}
-            <a class="d-block mt-2 small text-body-secondary" href="{{ admin_url }}">admin</a>
-          {% endif %}
-        </div>
-      </aside>
+    <div class="material-detail-stats">
+      {% block material_stats %}{% endblock %}
     </div>
+
+    <div class="material-detail-text">
+      {% include "homebrew/_made_by_label.html" with creator=object.created_by extra_class="mb-3" %}
+      {% block material_main %}
+        {% if object.description %}
+          <div class="material-detail-description">{{ object.description|phasesix_markup }}</div>
+        {% endif %}
+      {% endblock %}
+    </div>
+
+    <div class="material-detail-cards">
+      {% block material_cards %}{% endblock %}
+      {# Deprecated: pages written for the old sidebar layout; move their sections to material_cards. #}
+      <div class="material-detail-card material-detail-card-wide material-detail-legacy">{% block material_properties %}{% endblock %}</div>
+    </div>
+
+    {% block material_related %}
+      {% if related_objects %}
+        <nav class="material-detail-related" aria-label="{% trans "More of this type" %}">
+          <h2>{% trans "More of this type" %}</h2>
+          <ul>
+            {% for related in related_objects %}
+              <li><a href="{{ related.get_absolute_url }}">{{ related }}</a></li>
+            {% endfor %}
+          </ul>
+        </nav>
+      {% endif %}
+    {% endblock %}
+
+    <footer class="material-detail-footer">
+      <a class="btn btn-outline-primary btn-sm" href="{{ list_url }}">
+        <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>
+        {% blocktrans with title=list_title %}Back to {{ title }}{% endblocktrans %}
+      </a>
+      {% if user.is_superuser %}
+        <a class="small text-body-secondary" href="{{ admin_url }}">admin</a>
+      {% endif %}
+    </footer>
   </article>
 {% endblock %}

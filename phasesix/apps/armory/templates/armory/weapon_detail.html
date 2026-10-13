@@ -4,8 +4,6 @@
 {% block material_sigil %}<i class="gi gi-delapouite-axe-sword"></i>{% endblock %}
 
 {% block material_meta %}
-  <span title="{% trans 'Weight' %}"><i class="fas fa-weight-hanging" aria-hidden="true"></i>{{ object.weight|floatformat:-2 }}</span>
-  <span title="{% trans 'Price' %}"><i class="fas fa-coins" aria-hidden="true"></i>{{ object.price|floatformat:0 }}</span>
   {% if object.is_hand_to_hand_weapon %}
     <span><i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i>{% trans "Melee weapon" %}</span>
   {% endif %}
@@ -14,22 +12,23 @@
   {% endif %}
 {% endblock %}
 
-{% block material_properties %}
-  {% if object.weaponkeyword_set.exists %}
-    <section class="material-detail-section">
-      <h2>{% trans "Keywords" %}</h2>
-      <dl class="material-detail-list">
-        {% for kw in object.weaponkeyword_set.all %}
-          <dt class="{% if kw.keyword.is_rare %}text-primary{% endif %}">{{ kw.keyword.name }} {% color_value_span kw.value 6 %}</dt>
-          <dd>{{ kw.keyword.description|replace_keyword_value:kw.value }}</dd>
-        {% endfor %}
-      </dl>
-    </section>
-  {% endif %}
+{% block material_stats %}
+  {% for kw in object.weaponkeyword_set.all %}
+    {% if not kw.keyword.is_rare %}
+      <div class="material-detail-stat" title="{{ kw.keyword.description|replace_keyword_value:kw.value|striptags }}">
+        <span class="material-detail-stat-label">{{ kw.keyword.name }}</span>
+        <span class="material-detail-stat-value">{% color_value_span kw.value 6 %}</span>
+      </div>
+    {% endif %}
+  {% endfor %}
+  {% trans "Weight" as label %}{% include "shared/_material_stat.html" with label=label value=object.weight|floatformat:-2 icon="fas fa-weight-hanging" %}
+  {% trans "Price" as label %}{% include "shared/_material_stat.html" with label=label value=object.price|floatformat:0 icon="fas fa-coins" %}
+{% endblock %}
 
+{% block material_cards %}
   {% if object.attack_modes.exists %}
-    <section class="material-detail-section">
-      <h2>{% trans "Attack modes" %}</h2>
+    <section class="material-detail-card">
+      {% trans "Attack modes" as title %}{% include "shared/_material_card_title.html" with title=title icon="gi gi-lorc-crossed-swords" %}
       <dl class="material-detail-list">
         {% for mode in object.attack_modes.all %}
           <dt>{{ mode.name }}</dt>
@@ -39,13 +38,27 @@
     </section>
   {% endif %}
 
+  <section class="material-detail-card">
+    {% trans "Keywords" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-tags" %}
+    <dl class="material-detail-list">
+      {% for kw in object.weaponkeyword_set.all %}
+        <dt class="{% if kw.keyword.is_rare %}text-primary{% endif %}">{{ kw.keyword.name }} {% color_value_span kw.value 6 %}</dt>
+        <dd>{{ kw.keyword.description|replace_keyword_value:kw.value }}</dd>
+      {% empty %}
+        <dd>{% trans "No keywords" %}</dd>
+      {% endfor %}
+    </dl>
+  </section>
+
   {% if weapon_modifications %}
-    <section class="material-detail-section">
-      <h2>{% trans "Weapon Modifications" %}</h2>
+    <section class="material-detail-card material-detail-card-wide">
+      {% trans "Weapon Modifications" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-tools" %}
       <dl class="material-detail-list">
         {% for modification in weapon_modifications %}
-          <dt>{{ modification.name }} <small class="text-body-secondary">{{ modification.type }}</small></dt>
-          <dd>{{ modification.description|default:modification.rules|default:""|phasesix_markup }}</dd>
+          <div class="material-detail-list-item">
+            <dt>{{ modification.name }} <small class="text-body-secondary fw-normal">{{ modification.type }}</small></dt>
+            <dd>{{ modification.description|default:modification.rules|default:""|striptags|truncatewords:30 }}</dd>
+          </div>
         {% endfor %}
       </dl>
     </section>
