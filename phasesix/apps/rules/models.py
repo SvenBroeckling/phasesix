@@ -5,6 +5,7 @@ from django.contrib import admin
 from django.core.exceptions import FieldError
 from django.db import models
 from django.db.models import Q, Sum
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
@@ -648,6 +649,9 @@ class Template(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     def __str__(self):
         return self.name
 
+    def get_absolute_url(self):
+        return reverse("rules:template_detail", kwargs={"pk": self.pk})
+
     @admin.display(boolean=True)
     def has_quote(self):
         if self.quote:
@@ -851,6 +855,9 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
     def may_edit(self, user):
         return user.is_superuser or user == self.created_by
+
+    def get_absolute_url(self):
+        return reverse("rules:foe_detail", kwargs={"slug": self.slug})
 
     def get_image_url(self, geometry="180", crop="center"):
         if self.image:

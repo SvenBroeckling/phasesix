@@ -12,7 +12,13 @@
     <span class="foe-card-shade"></span>
     <div class="foe-card-heading">
       <span class="foe-card-type">{{ foe.type }}</span>
-      <h3>{{ foe }}</h3>
+      <h3>
+        {% if link_to_detail and not foe.is_homebrew %}
+          <a class="foe-card-title-link" href="{{ foe.get_absolute_url }}">{{ foe }}</a>
+        {% else %}
+          {{ foe }}
+        {% endif %}
+      </h3>
     </div>
   </div>
 
@@ -22,7 +28,7 @@
 
     {% if foe.wiki_page %}
       <a class="foe-card-lore-link" href="{{ foe.wiki_page.get_absolute_url }}">
-        <span>{% trans "Discover" %}</span>
+        <span>{% trans "World description" %}</span>
         <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
       </a>
     {% endif %}
