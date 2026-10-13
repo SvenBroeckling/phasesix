@@ -16,7 +16,13 @@
     <span class="item-card-shade"></span>
     <div class="item-card-heading">
       <span class="item-card-type">{{ item.type }}</span>
-      <h3>{{ item }}</h3>
+      <h3>
+        {% if link_to_detail and not item.is_homebrew %}
+          <a class="catalog-card-title-link stretched-link" href="{{ item.get_absolute_url }}">{{ item }}</a>
+        {% else %}
+          {{ item }}
+        {% endif %}
+      </h3>
     </div>
   </div>
 

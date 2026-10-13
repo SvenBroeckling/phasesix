@@ -32,45 +32,56 @@ def riot_gear_protection_display(context, riot_gear):
 
 
 @register.inclusion_tag("armory/_item_widget.html", takes_context=True)
-def item_widget(context, item, character=None):
+def item_widget(context, item, character=None, link_to_detail=False):
     context.update(
         {
             "item": item,
             "character": character,
+            "link_to_detail": link_to_detail,
         }
     )
     return context
 
 
 @register.inclusion_tag("armory/_weapon_widget.html", takes_context=True)
-def weapon_widget(context, weapon, character=None, add_button=False):
-    context.update({"weapon": weapon, "character": character, "add_button": add_button})
+def weapon_widget(
+    context, weapon, character=None, add_button=False, link_to_detail=False
+):
+    context.update(
+        {
+            "weapon": weapon,
+            "character": character,
+            "add_button": add_button,
+            "link_to_detail": link_to_detail,
+        }
+    )
     return context
 
 
 @register.inclusion_tag("armory/_riot_gear_widget.html", takes_context=True)
-def riot_gear_widget(context, riot_gear, character=None):
+def riot_gear_widget(context, riot_gear, character=None, link_to_detail=False):
     context.update(
         {
             "riot_gear": riot_gear,
             "character": character,
+            "link_to_detail": link_to_detail,
         }
     )
     return context
 
 
 @register.simple_tag(takes_context=True)
-def object_widget(context, obj, character=None, add_button=False):
+def object_widget(context, obj, character=None, add_button=False, link_to_detail=False):
     mapping = {
-        Weapon: "{% load armory_extras %}{% weapon_widget obj character=character add_button=add_button %}",
-        RiotGear: "{% load armory_extras %}{% riot_gear_widget obj character=character %}",
-        Item: "{% load armory_extras %}{% item_widget obj character=character %}",
+        Weapon: "{% load armory_extras %}{% weapon_widget obj character=character add_button=add_button link_to_detail=link_to_detail %}",
+        RiotGear: "{% load armory_extras %}{% riot_gear_widget obj character=character link_to_detail=link_to_detail %}",
+        Item: "{% load armory_extras %}{% item_widget obj character=character link_to_detail=link_to_detail %}",
         BaseSpell: "{% load rules_extras %}{% basespell_widget obj character=character %}",
         PhaseSixTemplate: "{% load rules_extras %}{% template_widget obj character=character add_button=add_button %}",
         Foe: "{% load rules_extras %}{% foe_widget obj character=character add_button=add_button %}",
         Quirk: "{% load horror_extras %}{% quirk_widget obj character=character add_button=add_button %}",
         Language: "{% load world_extras %}{% language_widget obj character=character add_button=add_button %}",
-        BodyModification: "{% load body_modification_extras %}{% body_modification_widget obj character=character add_button=add_button %}",
+        BodyModification: "{% load body_modification_extras %}{% body_modification_widget obj character=character add_button=add_button link_to_detail=link_to_detail %}",
         Recipe: "{% load potions_extras %}{% recipe_widget obj character=character add_button=add_button %}",
     }
 
@@ -80,6 +91,7 @@ def object_widget(context, obj, character=None, add_button=False):
                 "obj": obj,
                 "character": character,
                 "add_button": add_button,
+                "link_to_detail": link_to_detail,
                 "world": context.get("world", None),
                 "user": context["user"],
             }

@@ -1,7 +1,9 @@
 import posixpath
 
 from django.db import models
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
+from sorl.thumbnail import get_thumbnail
 
 
 class ImageFocalPointMixin(models.Model):
@@ -60,3 +62,23 @@ class ModelWithImage(ImageFocalPointMixin):
 
     class Meta:
         abstract = True
+
+
+class MaterialDetailMixin:
+    """URL and artwork of a game object that has its own material detail page.
+
+    Subclasses set ``detail_url_name``. ``get_image_url`` returns None without an
+    image, so detail pages and og tags can fall back to a sigil or default image.
+    """
+
+    detail_url_name = None
+
+    def get_absolute_url(self):
+        return reverse(self.detail_url_name, kwargs={"pk": self.pk})
+
+    def get_image_url(self, geometry="180", crop="center"):
+        if not getattr(self, "image", None):
+            return None
+        return get_thumbnail(
+            self.image, geometry, crop=self.get_image_crop(crop), quality=99
+        ).url
