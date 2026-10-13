@@ -5,7 +5,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.http import JsonResponse
 from django.utils.decorators import method_decorator
-from django.utils.translation import activate
+from django.utils.translation import override
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 from pdf2image import convert_from_path
@@ -35,8 +35,9 @@ class ApiKeyView(View):
             Q(api_key=api_key) & Q(api_key__isnull=False)
         ).exists():
             raise PermissionDenied()
-        activate(request.headers.get("Accept-Language") or "en")
-        return super().dispatch(request, *args, **kwargs)
+        # override() restores the previous language, so it does not leak past the request.
+        with override(request.headers.get("Accept-Language") or "en"):
+            return super().dispatch(request, *args, **kwargs)
 
 
 def _strip_wiki_tags_recursive(value):

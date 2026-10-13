@@ -2,6 +2,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.template import Context, Template
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
 
 from apps.armory.models import (
     Item,
@@ -203,9 +204,10 @@ class ItemDetailTests(MaterialWorldMixin, TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_cards_outside_list_pages_do_not_link_to_detail_pages(self):
-        rendered = Template("{% load armory_extras %}{% object_widget item %}").render(
-            Context({"item": self.item, "user": AnonymousUser()})
-        )
+        with translation.override("de"):
+            rendered = Template(
+                "{% load armory_extras %}{% object_widget item %}"
+            ).render(Context({"item": self.item, "user": AnonymousUser()}))
 
         self.assertIn("Seil", rendered)
         self.assertNotIn(self.item.get_absolute_url(), rendered)

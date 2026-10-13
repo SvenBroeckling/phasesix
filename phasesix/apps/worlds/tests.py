@@ -64,6 +64,9 @@ class WikiPageQueryTests(TestCase):
 
     def test_child_page_index_queries_do_not_grow_with_children(self):
         self.add_children(1)
+        # The first request in a process fills process-wide caches (e.g. content
+        # types), so it can be heavier depending on which tests ran before it.
+        self.page_queries()
         baseline = self.page_queries()
         self.add_children(5)
 
