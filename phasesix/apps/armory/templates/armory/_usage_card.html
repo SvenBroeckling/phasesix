@@ -1,0 +1,24 @@
+{% load i18n %}
+{% if object.attribute or object.skill or object.knowledge or object.dice_roll_string %}
+  <section class="material-detail-card">
+    {% trans "Usage" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-hand-paper" %}
+    <dl class="material-detail-list">
+      {% if object.attribute %}
+        <dt>{% trans "Attribute" %}</dt>
+        <dd>{{ object.attribute.name }}</dd>
+      {% endif %}
+      {% if object.skill %}
+        <dt>{% trans "Skill" %}</dt>
+        <dd>{{ object.skill.name }}</dd>
+      {% endif %}
+      {% if object.knowledge %}
+        <dt>{% trans "Knowledge" %}</dt>
+        <dd>{{ object.knowledge.name }}</dd>
+      {% endif %}
+      {% if object.dice_roll_string %}
+        <dt>{% trans "Roll" %}</dt>
+        <dd>{{ object.dice_roll_string }}</dd>
+      {% endif %}
+    </dl>
+  </section>
+{% endif %}

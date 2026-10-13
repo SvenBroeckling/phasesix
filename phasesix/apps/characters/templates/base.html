@@ -36,11 +36,12 @@
     <meta property="og:title" content="{{ brand_name }}"/>
     <meta property="og:type" content="website"/>
     <meta property="og:url" content="https://{{ brand_domain_name }}{{ request.path }}"/>
-    {% image_url object as image %}
+    {% image_url object "1200x630" as image %}
     {% if image %}
-      <meta property="og:image" content="https://{{ brand_domain_name }}{{ image }}"/>
+      <meta property="og:image" content="{{ image|absolute_url:brand_domain_name }}"/>
     {% else %}
-      <meta property="og:image" content="https://{{ brand_domain_name }}{% static 'img/default-background.jpg' %}"/>
+      {% static 'img/default-background.jpg' as default_og_image %}
+      <meta property="og:image" content="{{ default_og_image|absolute_url:brand_domain_name }}"/>
     {% endif %}
     <meta property="og:description" content="{{ brand_description }}"/>
   {% endblock %}

@@ -8145,9 +8145,6 @@ msgstr "Gib deine E-Mail Adresse ein, um dein Passwort zurückzusetzen."
 #~ msgid "Is ritual"
 #~ msgstr "Ist Ritual"
 
-#~ msgid "Keywords"
-#~ msgstr "Schlüsselworte"
-
 #~ msgid "Spell Rules"
 #~ msgstr "Zauberregeln"
 
@@ -9449,3 +9446,88 @@ msgstr "Bereits vorhanden"
 
 msgid "Already added."
 msgstr "Bereits vorhanden."
+
+msgid "More of this type"
+msgstr "Mehr von dieser Art"
+
+#, python-format
+msgid "Back to %(title)s"
+msgstr "Zurück zu %(title)s"
+
+msgid "Melee weapon"
+msgstr "Nahkampfwaffe"
+
+msgid "Throwing weapon"
+msgstr "Wurfwaffe"
+
+msgid "Keywords"
+msgstr "Schlüsselworte"
+
+msgid "Attack modes"
+msgstr "Angriffsmodi"
+
+msgid "Dice bonus"
+msgstr "Würfelbonus"
+
+msgid "Capacity consumed"
+msgstr "Benutzte Kapazität"
+
+msgid "Modifiers"
+msgstr "Modifikatoren"
+
+msgid "Usage"
+msgstr "Verwendung"
+
+msgid "Usable in combat"
+msgstr "Im Kampf nutzbar"
+
+msgid "Container"
+msgstr "Behälter"
+
+msgid "Brewing effects"
+msgstr "Braueffekte"
+
+msgid "Passive"
+msgstr "Passiv"
+
+msgid "Socket locations"
+msgstr "Einbauorte"
+
+#: apps/rules/templates/rules/_foe_widget.html
+#: apps/rules/templates/rules/foe_detail.html
+msgid "World description"
+msgstr "Weltbeschreibung"
+
+#: apps/rules/templates/rules/template_detail.html
+msgid "Requirements"
+msgstr "Voraussetzungen"
+
+msgid "No keywords"
+msgstr "Keine Schlüsselworte"
+
+msgid "Energy use"
+msgstr "Energieverbrauch"
+
+msgid "Energy output"
+msgstr "Energieerzeugung"
+
+msgid "Priest"
+msgstr "Priester"
+
+msgid "Combat action"
+msgstr "Kampfaktion"
+
+msgid "Reputation cost"
+msgstr "Reputationskosten"
+
+msgid "Unlocks"
+msgstr "Schaltet frei"
+
+msgid "Resistances and weaknesses"
+msgstr "Resistenzen und Schwächen"
+
+msgid "Stress test succeeded / failed"
+msgstr "Stressprobe bestanden / misslungen"
+
+msgid "Unlocked by these character templates:"
+msgstr "Freigeschaltet durch diese Charakterschablonen:"

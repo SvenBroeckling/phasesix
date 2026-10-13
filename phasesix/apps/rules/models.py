@@ -5,6 +5,7 @@ from django.contrib import admin
 from django.core.exceptions import FieldError
 from django.db import models
 from django.db.models import Q, Sum
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
@@ -18,7 +19,7 @@ from apps.homebrew.models import (
 )
 from apps.worlds.models import World
 from apps.worlds.unique_slugify import unique_slugify
-from phasesix.models import ModelWithImage, PhaseSixModel
+from phasesix.models import MaterialDetailMixin, ModelWithImage, PhaseSixModel
 from phasesix.utils import static_thumbnail
 
 CHARACTER_ASPECT_CHOICES = (
@@ -596,12 +597,13 @@ class TemplateQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
     pass
 
 
-class Template(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
+class Template(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     """
     A character creation template
     """
 
     objects = TemplateQuerySet.as_manager()
+    detail_url_name = "rules:template_detail"
 
     name = models.CharField(_("name"), max_length=120)
 
@@ -851,6 +853,9 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
     def may_edit(self, user):
         return user.is_superuser or user == self.created_by
+
+    def get_absolute_url(self):
+        return reverse("rules:foe_detail", kwargs={"slug": self.slug})
 
     def get_image_url(self, geometry="180", crop="center"):
         if self.image:

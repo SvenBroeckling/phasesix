@@ -1,14 +1,10 @@
-{% extends 'base.html' %}
-{% load portal_extras %}
-{% load static i18n characters_extras rules_extras thumbnail %}
-
-{% block title %}{{ object }} - {{ block.super }}{% endblock %}
-{% block in_page_title %}{{ object }}{% endblock %}
-{% block in_page_subtitle %}{{ object.type }} ({{ object.variant }}) - {{ object.origin }}{% endblock %}
+{% extends "shared/material_detail.html" %}
+{% load i18n portal_extras characters_extras rules_extras thumbnail %}
 
 {% block opengraph %}
   {% if object.origin.image %}
-    {% thumbnail object.origin.image '600' as image %}
+    {% focal_crop object.origin as crop %}
+    {% thumbnail object.origin.image "1200x630" crop=crop as image %}
       {% include "shared/opengraph.html" with og_title=object og_description=object.rules|default:brand_description|striptags|truncatechars:200 og_image_path=image.url %}
     {% endthumbnail %}
   {% else %}
@@ -16,47 +12,82 @@
   {% endif %}
 {% endblock %}
 
-{% block page_actions %}
-  {% trans "Material" as toolbar_label %}
-  {% include "shared/page_toolbar.html" with tabs_template="armory/_tabs.html" toolbar_label=toolbar_label link_tabs=True %}
+{% block material_type %}{{ object.type }} ({{ object.variant }}){% if object.origin %} · {{ object.origin }}{% endif %}{% endblock %}
+
+{% block material_visual %}
+  {% if object.origin.image %}
+    {% focal_crop object.origin as crop %}
+    {% thumbnail object.origin.image "1400" as large %}
+      <a class="in-page-header-image material-detail-artwork toggle-lightbox"
+         href="{{ large.url }}"
+         data-caption="{{ object.origin }}"
+         aria-label="{% trans "Open image" %}">
+        {% thumbnail object.origin.image "400x400" crop=crop as thumb %}
+          <img src="{{ thumb.url }}" alt="{{ object.origin }}" width="400" height="400">
+        {% endthumbnail %}
+      </a>
+    {% endthumbnail %}
+  {% else %}
+    <span class="in-page-header-image material-detail-artwork material-detail-sigil" aria-hidden="true">
+      <i class="gi gi-lorc-magic-swirl"></i>
+    </span>
+  {% endif %}
 {% endblock %}
 
-{% block content %}
-  <div class="row justify-content-center">
-    <div class="col-12 col-xl-10">
-      <div class="row">
-        <div class="col-12 col-sm-4 col-md-3">
-          <div class="card">
-            {% thumbnail object.origin.image '1024' as im %}
-              <img class="card-img-top rounded" src="{{ im.url }}" alt="{{ object }}"/>
-            {% endthumbnail %}
-          </div>
-        </div>
+{% block material_meta %}
+  {% if object.is_ritual %}<span><i class="fas fa-book-open" aria-hidden="true"></i>{% trans "Ritual" %}</span>{% endif %}
+  {% if object.needs_concentration %}<span><i class="fas fa-eye" aria-hidden="true"></i>{% trans "Needs concentration" %}</span>{% endif %}
+{% endblock %}
 
-        <div class="col-12 col-sm-8 col-md-9">
-          <div class="col-12 mb-3">
-            {{ object.rules|phasesix_markup }}
-            {% trans 'Spell Point Cost' %}: {% color_value_span object.spell_point_cost 8 invert=True %}<br>
-          </div>
-
-          <div class="col-12">
-            <i class="fas fa-book-open fa-fw"></i> {% trans 'Origin' %}: {{ object.origin }}<br>
-            <i
-              class="fas fa-dice-five fa-fw"></i> {% trans 'Spell Casting' %}: {{ object.type.reference_attribute.name }}<br>
-            <i class="gi gi-lorc-fairy-wand fa-fw"></i> {% trans 'Arcana' %}:
-            {% for a in object.arcana_cost|to_range %}<i class="gi gi-lorc-fairy-wand text-warning"></i>{% endfor %}<br>
-            <i class="fas fa-arrows-alt-h fa-fw"></i> {% trans 'Range' %}: {% color_value_span object.range 4 %}<br>
-            <i class="fas fa-circle fa-fw"></i> {% trans 'Shape' %}: {{ object.shape|default:"-" }}<br>
-            <i
-              class="fas fa-hourglass fa-fw"></i> {% trans 'Actions' %}: {% color_value_span object.actions 3 invert=True %}<br>
-            {% trans "Instant" as t_duration %}
-            <i class="fas fa-hourglass fa-fw"></i> {% trans 'Duration' %}: {{ object.duration|default:t_duration }}
-            {% if object.duration %}{{ object.get_duration_unit_display }}{% endif %}
-            {% if object.needs_concentration %}
-              <small><i>({% trans "Needs concentration" %})</i></small>{% endif %}<br>
-          </div>
-        </div>
-      </div>
-    </div>
+{% block material_stats %}
+  {% trans "Spell Casting" as label %}{% include "shared/_material_stat.html" with label=label value=object.type.reference_attribute.name icon="fas fa-dice-five" %}
+  {% trans "Arcana" as label %}{% include "shared/_material_stat.html" with label=label value=object.arcana_cost icon="gi gi-lorc-fairy-wand" %}
+  <div class="material-detail-stat">
+    <span class="material-detail-stat-label"><i class="fas fa-arrows-alt-h" aria-hidden="true"></i>{% trans "Range" %}</span>
+    <span class="material-detail-stat-value">{% color_value_span object.range 4 %}</span>
   </div>
+  <div class="material-detail-stat">
+    <span class="material-detail-stat-label"><i class="fas fa-hourglass" aria-hidden="true"></i>{% trans "Actions" %}</span>
+    <span class="material-detail-stat-value">{% color_value_span object.actions 3 invert=True %}</span>
+  </div>
+  <div class="material-detail-stat">
+    <span class="material-detail-stat-label"><i class="far fa-clock" aria-hidden="true"></i>{% trans "Duration" %}</span>
+    <span class="material-detail-stat-value">
+      {% if object.duration %}{{ object.duration }} <small>{{ object.get_duration_unit_display }}</small>{% else %}{% trans "Instant" %}{% endif %}
+    </span>
+  </div>
+  <div class="material-detail-stat">
+    <span class="material-detail-stat-label"><i class="gi gi-delapouite-book-cover" aria-hidden="true"></i>{% trans "Spell Point Cost" %}</span>
+    <span class="material-detail-stat-value">{% color_value_span object.spell_point_cost 8 invert=True %}</span>
+  </div>
+  {% if object.shape %}
+    {% trans "Shape" as label %}{% include "shared/_material_stat.html" with label=label value=object.shape icon="fas fa-circle" %}
+  {% endif %}
+{% endblock %}
+
+{% block material_main %}
+  <div class="material-detail-description">{{ object.rules|phasesix_markup }}</div>
+  {% if object.quote %}
+    <blockquote class="material-detail-quote">
+      <p>{{ object.quote }}</p>
+      {% if object.quote_author %}<footer>{{ object.quote_author }}</footer>{% endif %}
+    </blockquote>
+  {% endif %}
+{% endblock %}
+
+{% block material_cards %}
+  {% if object.origin %}
+    <section class="material-detail-card">
+      {% trans "Origin" as title %}{% include "shared/_material_card_title.html" with title=title icon=object.origin.fa_icon_class %}
+      <p class="mb-2"><a href="{{ list_url }}">{{ object.origin }}</a></p>
+      {% if unlocking_templates %}
+        <p class="small text-body-secondary mb-2">{% trans "Unlocked by these character templates:" %}</p>
+        <ul class="material-detail-link-chips">
+          {% for template in unlocking_templates %}
+            <li><a href="{{ template.get_absolute_url }}">{{ template }}</a></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </section>
+  {% endif %}
 {% endblock %}

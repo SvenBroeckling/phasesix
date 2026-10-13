@@ -1,3 +1,7 @@
+import shutil
+import tempfile
+from io import StringIO
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -5,6 +9,8 @@ from django.contrib.auth.models import User
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.core import mail, signing
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -12,6 +18,7 @@ from django_registration.backends.activation import REGISTRATION_SALT
 
 from apps.portal.email import activation_url, email_brand_context
 from apps.portal.models import Profile
+from apps.portal.templatetags.portal_extras import absolute_url
 from apps.portal.views import (
     ActivationCompleteView,
     ActivationView,
@@ -19,6 +26,8 @@ from apps.portal.views import (
     ProfileView,
     RegistrationCompleteView,
 )
+from apps.rulebook.models import Book, WorldBook
+from apps.worlds.models import WikiPage, WikiPageImage, World
 
 
 class IndexTitleTests(TestCase):
@@ -320,3 +329,157 @@ class RegistrationContinuationTests(TestCase):
         user.refresh_from_db()
         self.assertTrue(user.is_active)
         self.assertEqual(str(user.pk), self.client.session["_auth_user_id"])
+
+
+class ClearUnusedImagesTests(TestCase):
+    def setUp(self):
+        self.media_root = tempfile.mkdtemp(prefix="clear-unused-images-")
+        self.addCleanup(shutil.rmtree, self.media_root, ignore_errors=True)
+        override = override_settings(MEDIA_ROOT=self.media_root)
+        override.enable()
+        self.addCleanup(override.disable)
+
+        world = World.objects.create(
+            name_de="Media", brand_name_de="Media", slug="media"
+        )
+        WorldBook.objects.create(
+            world=world,
+            book=Book.objects.create(name_en="Rules"),
+            book_title_en="Media",
+            book_claim_en="Claim",
+            book_title_image="rulebook_title_images/title.png",
+            pdf_print_en="rulebook_pdf/print_en.pdf",
+        )
+        page = WikiPage.objects.create(
+            name_de="Page",
+            slug="media-page",
+            world=world,
+            image="wiki_page_images/page.png",
+        )
+        WikiPageImage.objects.create(
+            wiki_page=page, image="wiki_page_images/gallery.png"
+        )
+
+        for path in (
+            "rulebook_pdf/print_en.pdf",
+            "rulebook_pdf/orphan.pdf",
+            "wiki_page_images/page.png",
+            "wiki_page_images/gallery.png",
+            "wiki_page_images/orphan.png",
+            "cache/ab/cd/thumbnail.jpg",
+            "legacy_images/old.png",
+        ):
+            self.write_file(path)
+
+    def write_file(self, path):
+        full_path = Path(self.media_root, path)
+        full_path.parent.mkdir(parents=True, exist_ok=True)
+        full_path.write_bytes(b"data")
+
+    def exists(self, path):
+        return Path(self.media_root, path).exists()
+
+    def run_command(self, *args):
+        out = StringIO()
+        call_command("clear_unused_images", *args, stdout=out, stderr=StringIO())
+        return out.getvalue()
+
+    def test_dry_run_reports_orphans_without_deleting(self):
+        output = self.run_command()
+
+        self.assertIn("Would delete: rulebook_pdf/orphan.pdf", output)
+        self.assertIn("Would delete: wiki_page_images/orphan.png", output)
+        self.assertNotIn("print_en.pdf", output)
+        self.assertNotIn("page.png", output)
+        self.assertNotIn("gallery.png", output)
+        for path in ("rulebook_pdf/orphan.pdf", "wiki_page_images/orphan.png"):
+            self.assertTrue(self.exists(path))
+
+    def test_delete_removes_only_unreferenced_files(self):
+        self.run_command("--delete")
+
+        self.assertFalse(self.exists("rulebook_pdf/orphan.pdf"))
+        self.assertFalse(self.exists("wiki_page_images/orphan.png"))
+        self.assertTrue(self.exists("rulebook_pdf/print_en.pdf"))
+        self.assertTrue(self.exists("wiki_page_images/page.png"))
+        self.assertTrue(self.exists("wiki_page_images/gallery.png"))
+
+    def test_cache_and_unowned_directories_are_left_alone(self):
+        output = self.run_command("--delete")
+
+        self.assertTrue(self.exists("cache/ab/cd/thumbnail.jpg"))
+        self.assertTrue(self.exists("legacy_images/old.png"))
+        self.assertNotIn("thumbnail.jpg", output)
+        self.assertNotIn("old.png", output)
+        self.assertIn("legacy_images", output)
+
+    def test_summary_lists_owning_fields_of_shared_directories(self):
+        output = self.run_command()
+
+        self.assertIn("worlds.WikiPage.image", output)
+        self.assertIn("worlds.WikiPageImage.image", output)
+        self.assertIn("rulebook.WorldBook.pdf_print_en", output)
+
+
+class AbsoluteUrlFilterTests(SimpleTestCase):
+    def test_relative_url_gets_brand_domain(self):
+        self.assertEqual(
+            absolute_url("/media/cache/a.jpg", "phasesix.org"),
+            "https://phasesix.org/media/cache/a.jpg",
+        )
+
+    def test_absolute_url_is_unchanged(self):
+        url = "https://media.example.org/media/cache/a.jpg"
+        self.assertEqual(absolute_url(url, "phasesix.org"), url)
+
+    def test_protocol_relative_url_gets_https(self):
+        self.assertEqual(
+            absolute_url("//media.example.org/a.jpg", "phasesix.org"),
+            "https://media.example.org/a.jpg",
+        )
+
+    def test_empty_url_stays_empty(self):
+        self.assertEqual(absolute_url("", "phasesix.org"), "")
+
+
+class OpenGraphTemplateTests(SimpleTestCase):
+    def render(self, **context):
+        request = RequestFactory().get("/page")
+        request.world = None
+        return render_to_string(
+            "shared/opengraph.html",
+            {
+                "brand_domain_name": "phasesix.org",
+                "og_title": "Title",
+                "og_description": "Description",
+                **context,
+            },
+            request=request,
+        )
+
+    def test_relative_image_path_is_prefixed_with_brand_domain(self):
+        html = self.render(og_image_path="/media/cache/a.jpg")
+
+        self.assertIn(
+            '<meta property="og:image" content="https://phasesix.org/media/cache/a.jpg"/>',
+            html,
+        )
+
+    def test_absolute_image_path_is_not_prefixed(self):
+        html = self.render(og_image_path="https://media.example.org/media/cache/a.jpg")
+
+        self.assertIn(
+            '<meta property="og:image" content="https://media.example.org/media/cache/a.jpg"/>',
+            html,
+        )
+        self.assertNotIn("phasesix.orghttps", html)
+
+    @override_settings(STATIC_URL="https://static.example.org/static/")
+    def test_absolute_static_default_image_is_not_prefixed(self):
+        html = self.render()
+
+        self.assertIn(
+            'content="https://static.example.org/static/img/default-background.jpg"',
+            html,
+        )
+        self.assertNotIn("phasesix.orghttps", html)

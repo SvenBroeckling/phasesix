@@ -1,0 +1,98 @@
+{% extends "shared/material_detail.html" %}
+{% load i18n rules_extras %}
+
+{% block opengraph %}
+  {% include "shared/opengraph.html" with og_title=object og_description=object.rules|default:brand_description|striptags|truncatechars:200 %}
+{% endblock %}
+
+{% block material_type %}{{ object.category }}{% endblock %}
+
+{% block material_sigil %}
+  {% if object.is_magic_template %}
+    <i class="gi gi-lorc-magic-swirl"></i>
+  {% elif object.is_mastery %}
+    <i class="gi gi-lorc-crossed-swords"></i>
+  {% else %}
+    <i class="gi gi-delapouite-book-cover"></i>
+  {% endif %}
+{% endblock %}
+
+{% block material_meta %}
+  {% if object.is_mastery %}<span><i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i>{% trans "is mastery" %}</span>{% endif %}
+  {% if object.is_magic_template %}<span><i class="gi gi-lorc-fairy-wand" aria-hidden="true"></i>{% trans "Magic" %}</span>{% endif %}
+  {% if object.has_allows_priest_action %}<span><i class="gi gi-lorc-holy-symbol" aria-hidden="true"></i>{% trans "Priest" %}</span>{% endif %}
+  {% if object.show_rules_in_combat %}<span><i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i>{% trans "Combat action" %}</span>{% endif %}
+{% endblock %}
+
+{% block material_stats %}
+  {% trans "Reputation cost" as label %}{% include "shared/_material_stat.html" with label=label value=object.cost icon="fas fa-star" %}
+  {% for name, value in modifiers.aspects.items %}
+    {% include "rules/_modifier_stat.html" with icon="fas fa-sun" %}
+  {% endfor %}
+  {% for name, value in modifiers.attributes.items %}
+    {% include "rules/_modifier_stat.html" with icon="fas fa-asterisk" %}
+  {% endfor %}
+  {% for name, value in modifiers.skills.items %}
+    {% include "rules/_modifier_stat.html" with icon="fas fa-hand-scissors" %}
+  {% endfor %}
+  {% for name, value in modifiers.knowledge.items %}
+    {% include "rules/_modifier_stat.html" with icon="fas fa-book" %}
+  {% endfor %}
+{% endblock %}
+
+{% block material_main %}
+  {% if object.rules %}
+    <div class="material-detail-description">{{ object.rules|phasesix_markup }}</div>
+  {% endif %}
+  {% if object.has_allows_priest_action %}
+    <p class="text-success">{% trans "Allows to perform the acts of a priest." %}</p>
+  {% endif %}
+  {% if object.quote %}
+    <blockquote class="material-detail-quote">
+      <p>{{ object.quote }}</p>
+      {% if object.quote_author %}<footer>{{ object.quote_author }}</footer>{% endif %}
+    </blockquote>
+  {% endif %}
+{% endblock %}
+
+{% block material_cards %}
+  {% if required_templates %}
+    <section class="material-detail-card">
+      {% trans "Requirements" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-link" %}
+      <ul class="material-detail-link-chips">
+        {% for required in required_templates %}
+          <li><a href="{{ required.get_absolute_url }}">{{ required }}</a></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if unlocked_templates %}
+    <section class="material-detail-card">
+      {% trans "Unlocks" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-unlock" %}
+      <ul class="material-detail-link-chips">
+        {% for unlocked in unlocked_templates %}
+          <li><a href="{{ unlocked.get_absolute_url }}">{{ unlocked }}</a></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if modifiers.spell_origins %}
+    <section class="material-detail-card">
+      {% trans "Magic Origin" as title %}{% include "shared/_material_card_title.html" with title=title icon="gi gi-lorc-fairy-wand" %}
+      <ul class="material-detail-link-chips">
+        {% for name in modifiers.spell_origins %}
+          <li><a href="{% url "magic:spell_origin_list" %}">{{ name }}</a></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if object.category.description %}
+    <section class="material-detail-card">
+      {% include "shared/_material_card_title.html" with title=object.category icon="fas fa-layer-group" %}
+      <div class="small">{{ object.category.description|phasesix_markup }}</div>
+    </section>
+  {% endif %}
+{% endblock %}

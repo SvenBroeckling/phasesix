@@ -21,16 +21,30 @@ def modifier_widget(qs):
 
 
 @register.inclusion_tag("rules/_template_widget.html", takes_context=True)
-def template_widget(context, template, character=None, add_button=False):
+def template_widget(
+    context, template, character=None, add_button=False, link_to_detail=False
+):
     context.update(
-        {"template": template, "character": character, "add_button": add_button}
+        {
+            "template": template,
+            "character": character,
+            "add_button": add_button,
+            "link_to_detail": link_to_detail,
+        }
     )
     return context
 
 
 @register.inclusion_tag("rules/_foe_widget.html", takes_context=True)
-def foe_widget(context, foe, character=None, add_button=False):
-    context.update({"foe": foe, "character": character, "add_button": add_button})
+def foe_widget(context, foe, character=None, add_button=False, link_to_detail=False):
+    context.update(
+        {
+            "foe": foe,
+            "character": character,
+            "add_button": add_button,
+            "link_to_detail": link_to_detail,
+        }
+    )
     return context
 
 

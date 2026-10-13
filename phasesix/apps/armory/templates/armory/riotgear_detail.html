@@ -1,0 +1,34 @@
+{% extends "shared/material_detail.html" %}
+{% load i18n characters_extras rules_extras armory_extras %}
+
+{% block material_sigil %}
+  {% if object.type.is_shield %}<i class="gi gi-lorc-shield-reflect"></i>{% else %}<i class="gi gi-delapouite-viking-helmet"></i>{% endif %}
+{% endblock %}
+
+{% block material_stats %}
+  {% if not object.type.is_shield %}
+    {% for protection in object.get_protection %}
+      <div class="material-detail-stat" title="{{ protection.protection_type.description|default:''|striptags }}">
+        <span class="material-detail-stat-label">{% protection_type_symbol protection.protection_type size_class="" %}{{ protection.protection_type.name }}</span>
+        <span class="material-detail-stat-value">{{ protection.value }}</span>
+      </div>
+    {% endfor %}
+  {% else %}
+    {% trans "Cover" as label %}{% include "shared/_material_stat.html" with label=label value=object.shield_cover|stringformat:"d+" icon="fas fa-shield-alt" %}
+  {% endif %}
+  {% trans "Encumbrance" as label %}{% include "shared/_material_stat.html" with label=label value=object.encumbrance icon="fas fa-weight" %}
+  {% if object.concealment %}
+    {% trans "Concealment" as label %}{% include "shared/_material_stat.html" with label=label value=object.concealment icon="fas fa-eye-slash" %}
+  {% endif %}
+  {% trans "Weight" as label %}{% include "shared/_material_stat.html" with label=label value=object.weight|floatformat:-2 icon="fas fa-weight-hanging" %}
+  {% trans "Price" as label %}{% include "shared/_material_stat.html" with label=label value=object.price|floatformat:0 icon="fas fa-coins" %}
+{% endblock %}
+
+{% block material_cards %}
+  {% if object.riotgearmodifier_set.exists %}
+    <section class="material-detail-card">
+      {% trans "Modifiers" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-sliders-h" %}
+      {% modifier_widget object.riotgearmodifier_set.all %}
+    </section>
+  {% endif %}
+{% endblock %}

@@ -1,8 +1,22 @@
-from django.test import SimpleTestCase, TestCase
+from django.contrib.auth.models import AnonymousUser
+from django.template import Context, Engine
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 
-from apps.rules.models import Extension, Lineage
+from apps.rules.models import (
+    Attribute,
+    Extension,
+    Foe,
+    FoeAction,
+    FoeType,
+    Lineage,
+    Template,
+    TemplateCategory,
+    TemplateModifier,
+    TemplateRequirement,
+)
 from apps.rules.templatetags.rules_extras import replace_wiki_tags, to_first_linebreak
-from apps.worlds.models import World
+from apps.worlds.models import WikiPage, World
 
 
 class ExtensionScopingTests(TestCase):
@@ -138,3 +152,169 @@ class FoeWidgetRenderingTests(TestCase):
 
         self.assertIn("Geritten von Barbaren", html)
         self.assertNotIn("[[", html)
+
+
+@override_settings(ALLOWED_HOSTS=["*"])
+class RulesDetailViewTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        Extension.objects.all().delete()
+        core = Extension.objects.create(
+            name_de="Core", identifier="core", is_mandatory=True
+        )
+        tirakan = Extension.objects.create(
+            name_de="Tirakan", identifier="tirakan", type="w"
+        )
+        nexus = Extension.objects.create(name_de="Nexus", identifier="nexus", type="w")
+        World.objects.create(
+            name_de="Tirakan",
+            brand_name_de="Tirakan",
+            slug="tirakan",
+            extension=tirakan,
+            dns_domain_name="tirakan.test",
+            brand_logo="brand_logos/tirakan.png",
+        )
+        World.objects.create(
+            name_de="Nexus",
+            brand_name_de="Nexus",
+            slug="nexus",
+            extension=nexus,
+            dns_domain_name="nexus.test",
+            brand_logo="brand_logos/nexus.png",
+        )
+
+        beasts = FoeType.objects.create(name_de="Tiere")
+        cls.wiki_world = World.objects.get(slug="tirakan")
+        wiki_page = WikiPage.objects.create(
+            name_de="Streifenpferd", slug="streifenpferd", world=cls.wiki_world
+        )
+        cls.foe = Foe.objects.create(
+            name_de="Streifenpferd",
+            short_description_de="Ein gestreiftes Pferd.",
+            type=beasts,
+            wiki_page=wiki_page,
+            health=9,
+        )
+        cls.foe.extensions.add(tirakan)
+        FoeAction.objects.create(
+            foe=cls.foe, name_de="Treten", skill=7, effect_de="Tritt kräftig zu."
+        )
+        cls.other_foe = Foe.objects.create(name_de="Ratte", type=beasts)
+        cls.other_foe.extensions.add(core)
+        cls.homebrew_foe = Foe.objects.create(
+            name_de="Hausgebraut", type=beasts, is_homebrew=True
+        )
+        cls.homebrew_foe.extensions.add(core)
+
+        category = TemplateCategory.objects.create(name_de="Kampf")
+        cls.template = Template.objects.create(
+            name_de="Schwertkampf",
+            rules_de="Kämpft mit dem Schwert.",
+            category=category,
+            cost=2,
+        )
+        cls.template.extensions.add(tirakan)
+        cls.requirement = Template.objects.create(
+            name_de="Grundlagen", category=category
+        )
+        cls.requirement.extensions.add(core)
+        TemplateRequirement.objects.create(
+            template=cls.template, required_template=cls.requirement
+        )
+        TemplateModifier.objects.create(
+            template=cls.template,
+            attribute=Attribute.objects.create(
+                name_de="Stärke", identifier="strength", kind="phy"
+            ),
+            attribute_modifier=1,
+        )
+        cls.homebrew_template = Template.objects.create(
+            name_de="Hausregel", category=category, is_homebrew=True
+        )
+        cls.homebrew_template.extensions.add(core)
+
+    def get(self, obj, host="tirakan.test"):
+        return self.client.get(obj.get_absolute_url(), headers={"host": host})
+
+    def test_foe_detail_shows_stat_block_actions_and_world_description_link(self):
+        response = self.get(self.foe)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "rules/foe_detail.html")
+        self.assertEqual(response.context["navigation"], "foe_list")
+        self.assertContains(response, "Ein gestreiftes Pferd.")
+        self.assertContains(response, "Treten")
+        self.assertContains(response, self.foe.wiki_page.get_absolute_url())
+        self.assertContains(response, "Weltbeschreibung")
+        self.assertContains(response, self.other_foe.get_absolute_url())
+
+    def test_foe_detail_has_open_graph_tags(self):
+        response = self.get(self.foe)
+
+        self.assertContains(
+            response, '<meta property="og:title" content="Streifenpferd"/>', html=False
+        )
+        self.assertContains(
+            response,
+            '<meta property="og:description" content="Ein gestreiftes Pferd."/>',
+        )
+
+    def test_foe_of_another_world_is_not_found(self):
+        self.assertEqual(self.get(self.foe, host="nexus.test").status_code, 404)
+
+    def test_homebrew_foe_is_not_found(self):
+        self.assertEqual(self.get(self.homebrew_foe).status_code, 404)
+
+    def test_template_detail_shows_rules_cost_and_requirements(self):
+        response = self.get(self.template)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "rules/template_detail.html")
+        self.assertEqual(response.context["navigation"], "template_list")
+        self.assertContains(response, "Kämpft mit dem Schwert.")
+        self.assertContains(response, self.requirement.get_absolute_url())
+        self.assertContains(
+            response, '<meta property="og:title" content="Schwertkampf"/>'
+        )
+
+    def test_template_detail_shows_modifiers_as_stat_tiles(self):
+        response = self.get(self.template)
+
+        self.assertContains(response, "material-detail-stat")
+        self.assertContains(response, "Stärke")
+        self.assertContains(response, "+1")
+
+    def test_required_template_lists_the_templates_it_unlocks(self):
+        response = self.get(self.requirement)
+
+        self.assertEqual(list(response.context["unlocked_templates"]), [self.template])
+        self.assertContains(response, self.template.get_absolute_url())
+
+    def test_template_of_another_world_is_not_found(self):
+        self.assertEqual(self.get(self.template, host="nexus.test").status_code, 404)
+
+    def test_homebrew_template_is_not_found(self):
+        self.assertEqual(self.get(self.homebrew_template).status_code, 404)
+
+    def test_foe_list_links_to_foe_detail(self):
+        response = self.client.get(
+            reverse("rules:foe_list"), headers={"host": "tirakan.test"}
+        )
+
+        self.assertContains(response, f'href="{self.foe.get_absolute_url()}"')
+
+    def test_template_list_links_to_template_detail(self):
+        response = self.client.get(
+            reverse("rules:template_list"), headers={"host": "tirakan.test"}
+        )
+
+        self.assertContains(response, f'href="{self.template.get_absolute_url()}"')
+
+    def test_foe_widget_without_link_flag_keeps_plain_title(self):
+        html = (
+            Engine.get_default()
+            .from_string("{% load rules_extras %}{% foe_widget foe %}")
+            .render(Context({"foe": self.foe, "user": AnonymousUser()}))
+        )
+
+        self.assertNotIn(self.foe.get_absolute_url(), html)

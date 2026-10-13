@@ -26,13 +26,14 @@ def energy_display(energy):
     "body_modifications/_body_modification_widget.html", takes_context=True
 )
 def body_modification_widget(
-    context, body_modification, character=None, add_button=False
+    context, body_modification, character=None, add_button=False, link_to_detail=False
 ):
     context.update(
         {
             "body_modification": body_modification,
             "character": character,
             "add_button": add_button,
+            "link_to_detail": link_to_detail,
         }
     )
     return context

@@ -13,7 +13,13 @@
     <span class="catalog-card-shade"></span>
     <div class="catalog-card-heading">
       <span class="catalog-card-type">{{ riot_gear.type }}</span>
-      <h3>{{ riot_gear }}</h3>
+      <h3>
+        {% if link_to_detail and not riot_gear.is_homebrew %}
+          <a class="catalog-card-title-link stretched-link" href="{{ riot_gear.get_absolute_url }}">{{ riot_gear }}</a>
+        {% else %}
+          {{ riot_gear }}
+        {% endif %}
+      </h3>
     </div>
   </div>
 

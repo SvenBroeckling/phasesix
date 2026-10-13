@@ -13,9 +13,8 @@
 
 {% block opengraph %}
   {% if object.image %}
-    {% thumbnail object.image '600' as image %}
-      {% include "shared/opengraph.html" with og_title=object og_description=object.text|to_first_linebreak|default:brand_description|striptags|truncatechars:200 og_image_path=image.url %}
-    {% endthumbnail %}
+    {% image_url object "1200x630" as image %}
+    {% include "shared/opengraph.html" with og_title=object og_description=object.text|to_first_linebreak|default:brand_description|striptags|truncatechars:200 og_image_path=image %}
   {% else %}
     {% include "shared/opengraph.html" with og_title=object og_description=object.text|to_first_linebreak|default:brand_description|striptags|truncatechars:200 %}
   {% endif %}

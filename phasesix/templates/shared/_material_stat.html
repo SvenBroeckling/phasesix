@@ -1,0 +1,11 @@
+{% comment %}
+  One game-value tile for the material_stats band of shared/material_detail.html.
+  Pass label and value; optional: icon (classes of an <i>), hint (tooltip) and
+  value_class. For values rendered by a tag, write the markup directly:
+  <div class="material-detail-stat"><span class="material-detail-stat-label">..</span>
+  <span class="material-detail-stat-value">..</span></div>
+{% endcomment %}
+<div class="material-detail-stat"{% if hint %} title="{{ hint }}"{% endif %}>
+  <span class="material-detail-stat-label">{% if icon %}<i class="{{ icon }}" aria-hidden="true"></i>{% endif %}{{ label }}</span>
+  <span class="material-detail-stat-value{% if value_class %} {{ value_class }}{% endif %}">{{ value }}</span>
+</div>

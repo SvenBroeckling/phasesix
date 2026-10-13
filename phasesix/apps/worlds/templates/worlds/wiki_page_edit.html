@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static django_bootstrap5 i18n characters_extras rules_extras thumbnail %}
+{% load static django_bootstrap5 i18n characters_extras rules_extras thumbnail portal_extras %}
 
 {% block title %}{{ object }} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{{ object }}{% endblock %}
@@ -13,9 +13,8 @@
 
 {% block opengraph %}
   {% if object.image %}
-    {% thumbnail object.image '600' as image %}
-      {% include "shared/opengraph.html" with og_title=object og_description=object.text|default:brand_description|striptags|truncatechars:200 og_image_path=image.url %}
-    {% endthumbnail %}
+    {% image_url object "1200x630" as image %}
+    {% include "shared/opengraph.html" with og_title=object og_description=object.text|default:brand_description|striptags|truncatechars:200 og_image_path=image %}
   {% else %}
     {% include "shared/opengraph.html" with og_title=object og_description=object.text|default:brand_description|striptags|truncatechars:200 %}
   {% endif %}
