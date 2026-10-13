@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
 
 from phasesix.ai import parse_json_object
 
@@ -49,6 +50,9 @@ class HomebrewAIViewTests(TestCase):
         from apps.armory.models import Item, ItemType
 
         self.client.force_login(User.objects.create_user("curator", is_staff=True))
+        # The English requests below leave English active in this thread
+        # (LocaleMiddleware does not reset it), so restore the default afterwards.
+        self.addCleanup(translation.deactivate)
         self.item = Item.objects.create(
             name_de="Seil",
             type=ItemType.objects.create(name_de="Gear"),
