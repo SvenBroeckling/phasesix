@@ -1,8 +1,10 @@
+from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import TemplateView
 
 from apps.characters.character_objects import SpellObject
 from apps.magic.models import BaseSpell
+from apps.rules.models import Template
 from phasesix.views import MaterialDetailView
 
 
@@ -30,3 +32,16 @@ class BaseSpellDetailView(MaterialDetailView):
         return BaseSpell.objects.without_homebrew().select_related(
             "type__reference_attribute", "origin", "variant", "shape"
         )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["unlocking_templates"] = (
+            Template.objects.without_homebrew()
+            .for_extensions(self.extensions)
+            .filter(templatemodifier__unlocks_spell_origin=self.object.origin_id)
+            .distinct()
+            .order_by(f"name_{get_language()}")
+            if self.object.origin_id
+            else Template.objects.none()
+        )
+        return context

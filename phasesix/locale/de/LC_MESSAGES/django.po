@@ -8139,9 +8139,6 @@ msgstr "Gib deine E-Mail Adresse ein, um dein Passwort zurückzusetzen."
 #~ msgid "Arcana Cost"
 #~ msgstr "Arkana Kosten"
 
-#~ msgid "Variant"
-#~ msgstr "Variante"
-
 #~ msgid "Is ritual"
 #~ msgstr "Ist Ritual"
 
@@ -9510,3 +9507,30 @@ msgstr "Energieverbrauch"
 
 msgid "Energy output"
 msgstr "Energieerzeugung"
+
+msgid "Priest"
+msgstr "Priester"
+
+msgid "Combat action"
+msgstr "Kampfaktion"
+
+msgid "Reputation cost"
+msgstr "Reputationskosten"
+
+msgid "Unlocks"
+msgstr "Schaltet frei"
+
+msgid "Resistances and weaknesses"
+msgstr "Resistenzen und Schwächen"
+
+msgid "Stress test succeeded / failed"
+msgstr "Stressprobe bestanden / misslungen"
+
+msgid "Spell type"
+msgstr "Zauberart"
+
+msgid "Variant"
+msgstr "Variante"
+
+msgid "Unlocked by these character templates:"
+msgstr "Freigeschaltet durch diese Charakterschablonen:"

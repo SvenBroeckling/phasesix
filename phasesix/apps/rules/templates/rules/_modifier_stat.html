@@ -1,0 +1,5 @@
+{% comment %}A signed modifier ("+1", "-2") as a material_stats tile; expects name, value and icon.{% endcomment %}
+<div class="material-detail-stat">
+  <span class="material-detail-stat-label"><i class="{{ icon }}" aria-hidden="true"></i>{{ name }}</span>
+  <span class="material-detail-stat-value {% if value|slice:":1" == "-" %}text-danger{% else %}text-success{% endif %}">{{ value }}</span>
+</div>

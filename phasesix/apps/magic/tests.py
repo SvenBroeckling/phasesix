@@ -3,7 +3,13 @@ from django.template import Context, Engine
 from django.test import TestCase
 
 from apps.magic.models import BaseSpell, SpellOrigin, SpellType, SpellVariant
-from apps.rules.models import Attribute
+from apps.rules.models import (
+    Attribute,
+    Extension,
+    Template,
+    TemplateCategory,
+    TemplateModifier,
+)
 
 
 class BaseSpellDetailViewTests(TestCase):
@@ -33,6 +39,17 @@ class BaseSpellDetailViewTests(TestCase):
         cls.other_spell = BaseSpell.objects.create(
             name_de="Eislanze", rules_de="Eine Lanze aus Eis.", **spell_fields
         )
+        core = Extension.objects.create(
+            name_de="Kern", identifier="spell-core", is_mandatory=True
+        )
+        cls.unlocking_template = Template.objects.create(
+            name_de="Arkane Studien",
+            category=TemplateCategory.objects.create(name_de="Magie"),
+        )
+        cls.unlocking_template.extensions.add(core)
+        TemplateModifier.objects.create(
+            template=cls.unlocking_template, unlocks_spell_origin=origin
+        )
         cls.homebrew_spell = BaseSpell.objects.create(
             name_de="Hausgebraut",
             rules_de="Nur am eigenen Tisch.",
@@ -56,6 +73,15 @@ class BaseSpellDetailViewTests(TestCase):
 
         self.assertIn(self.other_spell, response.context["related_objects"])
         self.assertNotIn(self.homebrew_spell, response.context["related_objects"])
+
+    def test_spell_detail_shows_stat_tiles_and_unlocking_templates(self):
+        response = self.client.get(self.spell.get_absolute_url())
+
+        self.assertContains(response, 'class="material-detail-stat"', count=6)
+        self.assertEqual(
+            list(response.context["unlocking_templates"]), [self.unlocking_template]
+        )
+        self.assertContains(response, self.unlocking_template.get_absolute_url())
 
     def test_homebrew_spell_is_not_found(self):
         response = self.client.get(self.homebrew_spell.get_absolute_url())

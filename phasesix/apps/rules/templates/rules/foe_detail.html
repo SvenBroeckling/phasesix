@@ -8,20 +8,70 @@
 
 {% block material_sigil %}<i class="gi gi-lorc-monster-grasp"></i>{% endblock %}
 
-{% block material_main %}
-  <div class="foe-detail-statblock">
-    {% include "rules/_foe_card_stat_block.html" with foe=object %}
-  </div>
-  {% if object.wiki_page %}
-    <a class="foe-card-lore-link" href="{{ object.wiki_page.get_absolute_url }}">
-      <span>{% trans "World description" %}</span>
-      <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
-    </a>
+{% block material_stats %}
+  {% trans "Wounds" as label %}{% include "shared/_material_stat.html" with label=label value=object.health icon="gi gi-skoll-hearts" %}
+  {% trans "Movement" as label %}{% include "shared/_material_stat.html" with label=label value=object.movement icon="gi gi-lorc-run" %}
+  {% trans "Actions per round" as label %}{% include "shared/_material_stat.html" with label=label value=object.actions icon="gi gi-lorc-hourglass" %}
+  {% trans "Strength" as label %}{% include "shared/_material_stat.html" with label=label value=object.strength icon="gi gi-lorc-muscle-up" %}
+  {% trans "Dexterity" as label %}{% include "shared/_material_stat.html" with label=label value=object.dexterity icon="gi gi-lorc-feather" %}
+  {% trans "Mind" as label %}{% include "shared/_material_stat.html" with label=label value=object.mind icon="gi gi-lorc-brain" %}
+  {% if object.stress_test_succeeded_stress or object.stress_test_failed_stress %}
+    {% trans "Stress test succeeded / failed" as hint %}
+    <div class="material-detail-stat" title="{{ hint }}">
+      <span class="material-detail-stat-label"><i class="gi gi-lorc-brain-freeze" aria-hidden="true"></i>{% trans "Stress" %}</span>
+      <span class="material-detail-stat-value">{{ object.stress_test_succeeded_stress }}<small>/</small>{{ object.stress_test_failed_stress }}</span>
+    </div>
   {% endif %}
 {% endblock %}
 
-{% block material_meta %}
-  <span title="{% trans 'Wounds' %}"><i class="gi gi-skoll-hearts" aria-hidden="true"></i>{{ object.health }}</span>
-  <span title="{% trans 'Movement' %}"><i class="gi gi-lorc-run" aria-hidden="true"></i>{{ object.movement }}</span>
-  <span title="{% trans 'Actions per round' %}"><i class="gi gi-lorc-hourglass" aria-hidden="true"></i>{{ object.actions }}</span>
+{% block material_main %}
+  {% if object.short_description %}
+    <div class="material-detail-description">{% wiki_text object.short_description %}</div>
+  {% endif %}
+{% endblock %}
+
+{% block material_cards %}
+  {% with actions=object.foeaction_set.all %}
+    {% if actions %}
+      <section class="material-detail-card{% if actions|length > 3 %} material-detail-card-wide{% endif %}">
+        {% trans "Actions" as title %}{% include "shared/_material_card_title.html" with title=title icon="gi gi-lorc-crossed-swords" %}
+        <dl class="material-detail-list">
+          {% for action in actions %}
+            <div class="material-detail-list-item">
+              <dt>{{ action.name }} <span class="foe-statblock-skill" title="{% trans "Skill" %}">{{ action.skill }}</span></dt>
+              <dd>{{ action.effect|phasesix_markup }}</dd>
+            </div>
+          {% endfor %}
+        </dl>
+      </section>
+    {% endif %}
+  {% endwith %}
+
+  {% with resistances=object.resistances.all weaknesses=object.weaknesses.all %}
+    {% if resistances or weaknesses %}
+      <section class="material-detail-card">
+        {% trans "Resistances and weaknesses" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-shield-alt" %}
+        <dl class="material-detail-list">
+          {% if resistances %}
+            <dt>{% trans "Resistances" %}</dt>
+            <dd>{{ resistances|join:", " }}</dd>
+          {% endif %}
+          {% if weaknesses %}
+            <dt>{% trans "Weaknesses" %}</dt>
+            <dd>{{ weaknesses|join:", " }}</dd>
+          {% endif %}
+        </dl>
+      </section>
+    {% endif %}
+  {% endwith %}
+
+  {% if object.wiki_page %}
+    <section class="material-detail-card">
+      {% trans "World description" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-book-open" %}
+      <a class="foe-card-lore-link mt-0" href="{{ object.wiki_page.get_absolute_url }}">
+        <span>{{ object.wiki_page.short_name|default:object.wiki_page.name }}</span>
+        <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
+      </a>
+    </section>
+  {% endif %}
 {% endblock %}

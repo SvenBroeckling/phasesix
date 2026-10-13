@@ -2,7 +2,13 @@ from django.utils.translation import gettext_lazy as _
 from django.views.generic import ListView
 
 from apps.characters.character_objects import FoeObject, TemplateObject
-from apps.rules.models import Foe, FoeType, Template, TemplateCategory
+from apps.rules.models import (
+    Foe,
+    FoeType,
+    Template,
+    TemplateCategory,
+    modifiers_for_qs,
+)
 from phasesix.views import MaterialDetailView
 
 
@@ -56,4 +62,8 @@ class TemplateDetailView(MaterialDetailView):
         context["required_templates"] = self.get_queryset().filter(
             required_template_requirement_set__template=self.object
         )
+        context["unlocked_templates"] = self.get_queryset().filter(
+            templaterequirement__required_template=self.object
+        )
+        context["modifiers"] = modifiers_for_qs(self.object.templatemodifier_set.all())
         return context
