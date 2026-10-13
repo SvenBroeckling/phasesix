@@ -24,8 +24,7 @@
       {% csrf_token %}
       <div class="character-details-panel">
         <div class="visually-hidden">
-          {% bootstrap_field form.epoch show_label=False %}
-          {% bootstrap_field form.world show_label=False %}
+          {% for field in form.hidden_fields %}{{ field }}{% endfor %}
           {% bootstrap_field form.extensions show_label=False %}
         </div>
 
@@ -47,20 +46,22 @@
           </div>
         </section>
 
-        <section class="character-details-section">
-          <h2>{% trans "Starting resources" %}</h2>
-          <div class="character-details-grid">
-            <div>{% bootstrap_field form.currency_map %}</div>
-            <div{% if form.currency_map.is_hidden %} class="character-details-grid-full"{% endif %}>{% bootstrap_field form.seed_money %}</div>
-          </div>
-        </section>
+        {% if not form.currency_map.is_hidden or not form.seed_money.is_hidden %}
+          <section class="character-details-section">
+            <h2>{% trans "Starting resources" %}</h2>
+            <div class="character-details-grid">
+              {% if not form.currency_map.is_hidden %}<div>{% bootstrap_field form.currency_map %}</div>{% endif %}
+              {% if not form.seed_money.is_hidden %}<div{% if form.currency_map.is_hidden %} class="character-details-grid-full"{% endif %}>{% bootstrap_field form.seed_money %}</div>{% endif %}
+            </div>
+          </section>
+        {% endif %}
 
         {% if not form.entity.is_hidden or not form.attitude.is_hidden %}
           <section class="character-details-section character-details-section-optional">
             <h2>{% trans "Optional details" %}</h2>
             <div class="character-details-grid character-details-grid-identity">
-              <div>{% bootstrap_field form.entity %}</div>
-              <div>{% bootstrap_field form.attitude %}</div>
+              {% if not form.entity.is_hidden %}<div>{% bootstrap_field form.entity %}</div>{% endif %}
+              {% if not form.attitude.is_hidden %}<div>{% bootstrap_field form.attitude %}</div>{% endif %}
             </div>
           </section>
         {% endif %}

@@ -1,6 +1,7 @@
 import ast
 import inspect
 import os
+import re
 import textwrap
 from base64 import b64encode
 from decimal import Decimal
@@ -1101,6 +1102,46 @@ class CharacterCreationDataTests(TestCase):
         self.assertEqual(character.characterskill_set.count(), self.skill_count)
         self.assertEqual(character.characterattribute_set.count(), self.attribute_count)
         self.assertEqual(character.charactercurrency_set.get().quantity, 150)
+
+    def test_campaign_invite_form_submits_its_rendered_hidden_fields(self):
+        from apps.campaigns.models import Campaign
+
+        campaign = Campaign.objects.create(
+            name="Invite campaign",
+            created_by=self.user,
+            world_extension=self.world,
+            epoch_extension=self.epoch,
+            currency_map=self.currency_map,
+            seed_money=300,
+        )
+        url = reverse(
+            "characters:create_character_data",
+            kwargs={
+                "epoch_pk": self.epoch.pk,
+                "world_pk": self.world.pk,
+                "campaign_pk": campaign.pk,
+                "hash": campaign.campaign_hash,
+                "type": "pc",
+            },
+        )
+        self.client.force_login(self.user)
+
+        html = self.client.get(url).content.decode()
+        # Post exactly what the page renders as hidden inputs, as a browser would.
+        data = dict(
+            re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)"', html)
+        )
+        data |= {
+            "name": "Invited hero",
+            "pronoun": self.pronoun.pk,
+            "lineage": self.lineage.pk,
+        }
+        response = self.client.post(url, data)
+
+        character = Character.objects.get(name="Invited hero")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(character.campaign, campaign)
+        self.assertEqual(character.charactercurrency_set.get().quantity, 300)
 
 
 class CharacterObjectsTests(TestCase):

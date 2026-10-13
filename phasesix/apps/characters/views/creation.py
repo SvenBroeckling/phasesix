@@ -111,6 +111,12 @@ class CreateCharacterDataView(FormView):
         if (
             not qs.exists()
             and not world.fixed_extensions.filter(identifier="pantheon").exists()
+            and not (
+                self.campaign_to_join
+                and self.campaign_to_join.extensions.filter(
+                    identifier="pantheon"
+                ).exists()
+            )
         ):
             form.fields["entity"].widget = forms.HiddenInput()
             form.fields["attitude"].widget = forms.HiddenInput()
