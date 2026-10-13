@@ -1,8 +1,8 @@
 {% load i18n characters_extras portal_extras rules_extras thumbnail %}
 <article class="catalog-card spell-selection-card mb-3">
 
-  {% if not character %}
-    <a class="stretched-link" href="{% url 'magic:basespell_detail' pk=basespell.id %}"></a>
+  {% if not character and not basespell.is_homebrew %}
+    <a class="stretched-link" href="{{ basespell.get_absolute_url }}" aria-label="{{ basespell }}"></a>
   {% endif %}
 
   <div class="catalog-card-visual">

@@ -4,6 +4,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from apps.rules.models import (
+    Attribute,
     Extension,
     Foe,
     FoeAction,
@@ -11,6 +12,7 @@ from apps.rules.models import (
     Lineage,
     Template,
     TemplateCategory,
+    TemplateModifier,
     TemplateRequirement,
 )
 from apps.rules.templatetags.rules_extras import replace_wiki_tags, to_first_linebreak
@@ -219,6 +221,13 @@ class RulesDetailViewTests(TestCase):
         TemplateRequirement.objects.create(
             template=cls.template, required_template=cls.requirement
         )
+        TemplateModifier.objects.create(
+            template=cls.template,
+            attribute=Attribute.objects.create(
+                name_de="Stärke", identifier="strength", kind="phy"
+            ),
+            attribute_modifier=1,
+        )
         cls.homebrew_template = Template.objects.create(
             name_de="Hausregel", category=category, is_homebrew=True
         )
@@ -267,6 +276,19 @@ class RulesDetailViewTests(TestCase):
         self.assertContains(
             response, '<meta property="og:title" content="Schwertkampf"/>'
         )
+
+    def test_template_detail_shows_modifiers_as_stat_tiles(self):
+        response = self.get(self.template)
+
+        self.assertContains(response, "material-detail-stat")
+        self.assertContains(response, "Stärke")
+        self.assertContains(response, "+1")
+
+    def test_required_template_lists_the_templates_it_unlocks(self):
+        response = self.get(self.requirement)
+
+        self.assertEqual(list(response.context["unlocked_templates"]), [self.template])
+        self.assertContains(response, self.template.get_absolute_url())
 
     def test_template_of_another_world_is_not_found(self):
         self.assertEqual(self.get(self.template, host="nexus.test").status_code, 404)

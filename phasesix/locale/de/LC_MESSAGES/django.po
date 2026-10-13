@@ -9510,3 +9510,24 @@ msgstr "Energieverbrauch"
 
 msgid "Energy output"
 msgstr "Energieerzeugung"
+
+msgid "Priest"
+msgstr "Priester"
+
+msgid "Combat action"
+msgstr "Kampfaktion"
+
+msgid "Reputation cost"
+msgstr "Reputationskosten"
+
+msgid "Unlocks"
+msgstr "Schaltet frei"
+
+msgid "Resistances and weaknesses"
+msgstr "Resistenzen und Schwächen"
+
+msgid "Stress test succeeded / failed"
+msgstr "Stressprobe bestanden / misslungen"
+
+msgid "Unlocked by these character templates:"
+msgstr "Freigeschaltet durch diese Charakterschablonen:"

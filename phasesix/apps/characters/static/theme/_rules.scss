@@ -397,10 +397,6 @@
   z-index: 3;
 }
 
-.foe-detail-statblock + .foe-card-lore-link {
-  margin-top: 1.5rem;
-}
-
 .foe-card-admin {
   position: absolute;
   z-index: 4;
@@ -412,5 +408,33 @@
 @media (max-width: 767px) {
   .foe-card-visual {
     min-height: 11rem;
+  }
+}
+
+/* Linked templates and origins inside the cards of the template and spell detail pages */
+
+.rules-detail-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  a {
+    display: inline-block;
+    padding: 0.3rem 0.65rem;
+    color: var(--bs-body-color);
+    font-size: 0.85rem;
+    text-decoration: none;
+    background: rgba(var(--bs-primary-rgb), 0.08);
+    border: 1px solid rgba(var(--bs-primary-rgb), 0.18);
+    transition: border-color 160ms ease, background-color 160ms ease;
+
+    &:hover,
+    &:focus-visible {
+      background: rgba(var(--bs-primary-rgb), 0.16);
+      border-color: rgba(var(--bs-primary-rgb), 0.55);
+    }
   }
 }

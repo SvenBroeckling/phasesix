@@ -9,7 +9,7 @@ from apps.homebrew.models import (
     HomebrewQuerySet,
     exclude_homebrew,
 )
-from phasesix.models import ModelWithImage, PhaseSixModel
+from phasesix.models import MaterialDetailMixin, ModelWithImage, PhaseSixModel
 
 SPELL_ATTRIBUTE_CHOICES = (
     ("power", _("Power")),
@@ -105,8 +105,9 @@ class SpellOrigin(SearchableCardListMixin, ModelWithImage, metaclass=TransMeta):
         }
 
 
-class BaseSpell(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
+class BaseSpell(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     objects = HomebrewQuerySet.as_manager()
+    detail_url_name = "magic:basespell_detail"
     DURATION_UNITS = (
         ("actions", _("actions")),
         ("rounds", _("rounds")),
