@@ -1,3 +1,7 @@
+import shutil
+import tempfile
+from io import StringIO
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -5,6 +9,7 @@ from django.contrib.auth.models import User
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.core import mail, signing
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -19,6 +24,8 @@ from apps.portal.views import (
     ProfileView,
     RegistrationCompleteView,
 )
+from apps.rulebook.models import Book, WorldBook
+from apps.worlds.models import WikiPage, WikiPageImage, World
 
 
 class IndexTitleTests(TestCase):
@@ -320,3 +327,93 @@ class RegistrationContinuationTests(TestCase):
         user.refresh_from_db()
         self.assertTrue(user.is_active)
         self.assertEqual(str(user.pk), self.client.session["_auth_user_id"])
+
+
+class ClearUnusedImagesTests(TestCase):
+    def setUp(self):
+        self.media_root = tempfile.mkdtemp(prefix="clear-unused-images-")
+        self.addCleanup(shutil.rmtree, self.media_root, ignore_errors=True)
+        override = override_settings(MEDIA_ROOT=self.media_root)
+        override.enable()
+        self.addCleanup(override.disable)
+
+        world = World.objects.create(
+            name_de="Media", brand_name_de="Media", slug="media"
+        )
+        WorldBook.objects.create(
+            world=world,
+            book=Book.objects.create(name_en="Rules"),
+            book_title_en="Media",
+            book_claim_en="Claim",
+            book_title_image="rulebook_title_images/title.png",
+            pdf_print_en="rulebook_pdf/print_en.pdf",
+        )
+        page = WikiPage.objects.create(
+            name_de="Page",
+            slug="media-page",
+            world=world,
+            image="wiki_page_images/page.png",
+        )
+        WikiPageImage.objects.create(
+            wiki_page=page, image="wiki_page_images/gallery.png"
+        )
+
+        for path in (
+            "rulebook_pdf/print_en.pdf",
+            "rulebook_pdf/orphan.pdf",
+            "wiki_page_images/page.png",
+            "wiki_page_images/gallery.png",
+            "wiki_page_images/orphan.png",
+            "cache/ab/cd/thumbnail.jpg",
+            "legacy_images/old.png",
+        ):
+            self.write_file(path)
+
+    def write_file(self, path):
+        full_path = Path(self.media_root, path)
+        full_path.parent.mkdir(parents=True, exist_ok=True)
+        full_path.write_bytes(b"data")
+
+    def exists(self, path):
+        return Path(self.media_root, path).exists()
+
+    def run_command(self, *args):
+        out = StringIO()
+        call_command("clear_unused_images", *args, stdout=out, stderr=StringIO())
+        return out.getvalue()
+
+    def test_dry_run_reports_orphans_without_deleting(self):
+        output = self.run_command()
+
+        self.assertIn("Would delete: rulebook_pdf/orphan.pdf", output)
+        self.assertIn("Would delete: wiki_page_images/orphan.png", output)
+        self.assertNotIn("print_en.pdf", output)
+        self.assertNotIn("page.png", output)
+        self.assertNotIn("gallery.png", output)
+        for path in ("rulebook_pdf/orphan.pdf", "wiki_page_images/orphan.png"):
+            self.assertTrue(self.exists(path))
+
+    def test_delete_removes_only_unreferenced_files(self):
+        self.run_command("--delete")
+
+        self.assertFalse(self.exists("rulebook_pdf/orphan.pdf"))
+        self.assertFalse(self.exists("wiki_page_images/orphan.png"))
+        self.assertTrue(self.exists("rulebook_pdf/print_en.pdf"))
+        self.assertTrue(self.exists("wiki_page_images/page.png"))
+        self.assertTrue(self.exists("wiki_page_images/gallery.png"))
+
+    def test_cache_and_unowned_directories_are_left_alone(self):
+        output = self.run_command("--delete")
+
+        self.assertTrue(self.exists("cache/ab/cd/thumbnail.jpg"))
+        self.assertTrue(self.exists("legacy_images/old.png"))
+        self.assertNotIn("thumbnail.jpg", output)
+        self.assertNotIn("old.png", output)
+        self.assertIn("legacy_images", output)
+
+    def test_summary_lists_owning_fields_of_shared_directories(self):
+        output = self.run_command()
+
+        self.assertIn("worlds.WikiPage.image", output)
+        self.assertIn("worlds.WikiPageImage.image", output)
+        self.assertIn("rulebook.WorldBook.pdf_print_en", output)
