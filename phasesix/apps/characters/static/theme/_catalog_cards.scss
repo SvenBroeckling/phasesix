@@ -441,15 +441,16 @@
     letter-spacing: 0.16em;
     text-transform: uppercase;
   }
+}
 
-  ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
+/* Chip-style link list, used by the related band and inside material detail cards */
+.material-detail-link-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 
   a {
     display: inline-block;

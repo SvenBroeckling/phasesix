@@ -82,7 +82,7 @@
       <p class="mb-2"><a href="{{ list_url }}">{{ object.origin }}</a></p>
       {% if unlocking_templates %}
         <p class="small text-body-secondary mb-2">{% trans "Unlocked by these character templates:" %}</p>
-        <ul class="rules-detail-links">
+        <ul class="material-detail-link-chips">
           {% for template in unlocking_templates %}
             <li><a href="{{ template.get_absolute_url }}">{{ template }}</a></li>
           {% endfor %}
