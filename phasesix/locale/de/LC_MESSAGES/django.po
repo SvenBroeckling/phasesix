@@ -9501,3 +9501,12 @@ msgstr "Weltbeschreibung"
 #: apps/rules/templates/rules/template_detail.html
 msgid "Requirements"
 msgstr "Voraussetzungen"
+
+msgid "No keywords"
+msgstr "Keine Schlüsselworte"
+
+msgid "Energy use"
+msgstr "Energieverbrauch"
+
+msgid "Energy output"
+msgstr "Energieerzeugung"
