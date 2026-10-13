@@ -123,4 +123,6 @@ def budget_cost(character_object, obj):
 
 @register.filter
 def replace_keyword_value(description, value):
+    if not description:
+        return ""
     return description.replace("{X}", str(value))
