@@ -1,4 +1,5 @@
 // @ts-check
+import { serverClock } from "../ServerClock.js";
 import { MediaControls } from "./MediaControls.js";
 import { PlaybackSync, readPlayback } from "./PlaybackSync.js";
 import { TableObject } from "./TableObject.js";
@@ -96,7 +97,8 @@ export class MediaObject extends TableObject {
       ...this._playback,
       position: Math.round(sync.expectedPosition() * 1000) / 1000,
       ...change,
-      updated_at: Date.now(),
+      // The server stamps it again; this keeps the local preview on the same clock.
+      updated_at: serverClock.now(),
     };
     this.emitEdit({ data: { playback } });
   }

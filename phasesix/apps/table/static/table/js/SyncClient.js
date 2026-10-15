@@ -1,5 +1,6 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
+import { serverClock } from "./ServerClock.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
 /** @typedef {import("./types.js").ObjectData} ObjectData */
@@ -58,6 +59,7 @@ export class SyncClient extends Emitter {
       this.emit("status", "open");
     });
     socket.addEventListener("message", (event) => {
+      const receivedAt = Date.now();
       let message;
       try {
         message = JSON.parse(event.data);
@@ -65,6 +67,8 @@ export class SyncClient extends Emitter {
         console.warn("[table] invalid message", event.data);
         return;
       }
+      // The clock offset must be current before the store (and the media) see the new state.
+      if (message && message.type === "state") serverClock.update(message.server_time, receivedAt);
       this.emit("message", message);
       if (message && message.type === "state") this._flushQueue();
     });
@@ -202,7 +206,7 @@ export class SyncClient extends Emitter {
       // ahead by the length of the outage.
       const playback = patch.data && patch.data.playback;
       if (playback && typeof playback === "object") {
-        patch.data = { ...patch.data, playback: { ...playback, updated_at: Date.now() } };
+        patch.data = { ...patch.data, playback: { ...playback, updated_at: serverClock.now() } };
       }
       this._send({ type: "object.update", id, patch });
     }

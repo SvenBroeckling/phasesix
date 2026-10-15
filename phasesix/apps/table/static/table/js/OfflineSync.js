@@ -46,6 +46,8 @@ export class OfflineSync extends Emitter {
     this.emit("status", "offline");
     this._reply({
       type: "state",
+      // Same shape as the server; the in-memory "server" shares the client's clock.
+      server_time: Date.now(),
       me: this.me,
       table: this.table,
       objects: [...this.objects.values()].map((object) => structuredClone(object)),
