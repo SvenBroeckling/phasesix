@@ -26,6 +26,8 @@ from apps.table.uploads import (
     UploadError,
     media_matches_type,
     prepare_image,
+    remove_files_on_error,
+    save_file,
 )
 
 MAX_IMAGE_SIDE = 1024
@@ -78,7 +80,7 @@ class TableCreateView(TableListView):
         if not form.is_valid():
             return self.render_to_response(self.get_context_data(form=form), status=400)
         form.instance.campaign = self.campaign
-        with transaction.atomic():
+        with remove_files_on_error(), transaction.atomic():
             table = form.save()
             seed_default_table(table, request.user)
         return redirect(table)
@@ -100,7 +102,7 @@ class TableOpenView(View):
             and (campaign.may_edit(user) or campaign.is_player(user))
         ):
             raise PermissionDenied
-        with transaction.atomic():
+        with remove_files_on_error(), transaction.atomic():
             # Locking the campaign row serializes concurrent clicks, so only the
             # first one creates a table and the others open it.
             Campaign.objects.select_for_update().filter(pk=campaign.pk).first()
@@ -265,7 +267,8 @@ class TableUploadView(View):
             obj.data = {"playback": protocol.default_playback()}
         # The stored name never comes from the client, so the file is always
         # served with the type that was checked here.
-        obj.file.save(f"{uuid.uuid4().hex}.{extension}", content, save=True)
+        with remove_files_on_error(), transaction.atomic():
+            save_file(obj.file, f"{uuid.uuid4().hex}.{extension}", content)
         protocol.broadcast_upserted(obj, was_hidden=True)
         return JsonResponse(obj.as_dict(), status=201)
 

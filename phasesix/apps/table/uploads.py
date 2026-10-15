@@ -1,13 +1,21 @@
 """Content checks and preparation of files uploaded to a table."""
 
+import contextvars
 import io
+import logging
 import warnings
+from contextlib import contextmanager
 
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.utils.translation import gettext as _
 from PIL import Image, ImageOps
 from PIL.ExifTags import Base
+
+logger = logging.getLogger(__name__)
+
+# Files saved inside ``remove_files_on_error``; None outside of it.
+_saved_files = contextvars.ContextVar("table_saved_files", default=None)
 
 IMAGE_FORMATS = {"PNG": "png", "JPEG": "jpg", "GIF": "gif", "WEBP": "webp"}
 MEDIA_EXTENSIONS = {
@@ -125,14 +133,17 @@ def prepare_image(upload):
             upload.seek(0)
             return IMAGE_FORMATS[image_format], *image.size, upload
         orientation = image.getexif().get(Base.Orientation, 1)
+        upright = orientation in (None, 1)
         limit = settings.TABLE_MAX_IMAGE_PX
-        if orientation in (None, 1) and max(image.size) <= limit:
+        if upright and max(image.size) <= limit:
             upload.seek(0)
             return IMAGE_FORMATS[image_format], *image.size, upload
         if image_format == "JPEG":
             # Let the decoder skip detail the downscale would drop anyway.
             image.draft(image.mode, (limit, limit))
-        image = ImageOps.exif_transpose(image)
+        if not upright:
+            # Transposing copies the whole image, so only when needed.
+            image = ImageOps.exif_transpose(image)
         if image.mode == "P":
             image = image.convert("RGBA" if "transparency" in image.info else "RGB")
         image.thumbnail((limit, limit), Image.Resampling.LANCZOS)
@@ -146,3 +157,40 @@ def prepare_image(upload):
     except Exception as error:
         raise UploadError(unsupported) from error
     return IMAGE_FORMATS[image_format], *image.size, ContentFile(buffer.getvalue())
+
+
+@contextmanager
+def remove_files_on_error():
+    """Delete the files ``save_file`` stored inside this block if it fails.
+
+    Wrap it tightly around the ``transaction.atomic()`` block whose rows
+    refer to the files: an exception that rolls the rows back also removes
+    the files, so no file is left without its row.
+    """
+    saved = []
+    token = _saved_files.set(saved)
+    try:
+        yield
+    except BaseException:
+        for storage, name in saved:
+            try:
+                storage.delete(name)
+            except OSError:
+                logger.warning("Could not remove %s after a failed save", name)
+        raise
+    finally:
+        _saved_files.reset(token)
+
+
+def save_file(field_file, name, content, save=True):
+    """Store ``content`` in ``field_file`` and remember it for a rollback.
+
+    The file is registered before the row is saved, so a failing save of
+    the row still removes it.
+    """
+    field_file.save(name, content, save=False)
+    saved = _saved_files.get()
+    if saved is not None:
+        saved.append((field_file.storage, field_file.name))
+    if save:
+        field_file.instance.save()
