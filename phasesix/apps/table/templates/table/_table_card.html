@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n humanize %}
 <article class="catalog-card h-100">
   <div class="catalog-card-visual">
     {% if backdrop_url %}
@@ -21,7 +21,7 @@
     <div class="catalog-card-meta mt-0">
       <span title="{% trans 'Last change' %}">
         <i class="fas fa-history" aria-hidden="true"></i>
-        {% blocktrans with since=table.modified_at|timesince %}{{ since }} ago{% endblocktrans %}
+        {{ table.modified_at|naturaltime }}
       </span>
     </div>
     <div class="catalog-card-action">
