@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n table_tags %}
 {% if may_join %}
   <button type="button"
           class="btn btn-success btn-sm"
@@ -14,14 +14,7 @@
         data-modal-url="{% url 'campaigns:xhr_sidebar' pk=object.id sidebar_template="join" %}"></span>
 {% endif %}
 
-{% if may_edit or is_player %}
-  <a href="{% url 'table:list' campaign_slug=object.slug %}"
-     class="btn btn-outline-primary btn-sm"
-     title="{% trans 'Tables' %}">
-    <i class="fas fa-chess-board" aria-hidden="true"></i>
-    <span class="page-action-label">{% trans 'Tables' %}</span>
-  </a>
-{% endif %}
+{% campaign_table_action object %}
 
 <div class="dropdown">
   <button type="button"

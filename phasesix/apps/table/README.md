@@ -24,8 +24,10 @@ the client to the backend, T7s hardens the consumer.
   share `protocol.py`, so both validate and broadcast the same way.
 - **One module knows other apps in depth.** `sources.py` lists campaign PCs, NPCs and foes as
   token sources. Outside the app, only settings (`INSTALLED_APPS`, `TABLE_MAX_UPLOAD_MB`),
-  `phasesix/urls.py` (`/table/`), `phasesix/asgi.py` (websocket routes) and the campaign page's
-  "Tables" action refer to it.
+  `phasesix/urls.py` (`/table/`), `phasesix/asgi.py` (websocket routes) and the "Open campaign
+  table" action on the campaign and character pages refer to it. Those pages only load the
+  `table_tags` library (`campaign_table_action`, `character_table_action`), which links to the
+  campaign's most recently modified table.
 - **Origin check.** The websocket route is wrapped in `AllowedHostsOriginValidator`. The socket
   authenticates by session cookie, so without the check a foreign site could open it in a
   logged-in user's name.

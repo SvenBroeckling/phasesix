@@ -10065,3 +10065,19 @@ msgstr "Neuer Spieltisch"
 #: apps/table/templates/table/_table_create_card.html:21
 msgid "Create table"
 msgstr "Spieltisch anlegen"
+
+#: apps/table/templates/table/_open_table_action.html:6
+msgid "No table yet – create one"
+msgstr "Noch kein Spieltisch – jetzt anlegen"
+
+#: apps/table/templates/table/_open_table_action.html:8
+msgid "Open campaign table"
+msgstr "Spieltisch öffnen"
+
+#: apps/table/templates/table/_open_table_action.html:14
+msgid "More tables"
+msgstr "Weitere Spieltische"
+
+#: apps/table/templates/table/_open_table_action.html:20
+msgid "All tables"
+msgstr "Alle Spieltische"
