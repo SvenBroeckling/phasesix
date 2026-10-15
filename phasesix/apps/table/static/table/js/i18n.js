@@ -73,6 +73,7 @@ const ENGLISH = {
   "menu.back": "Send to back",
   "menu.toLayer": "Move to layer: {layer}",
   "menu.delete": "Delete",
+  "menu.addNote": "Add a note here",
   "badge.hidden": "Hidden from players",
   "badge.locked": "Locked",
   "tokens.open": "Tokens",

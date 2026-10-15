@@ -15,6 +15,7 @@ from PIL import Image
 from apps.campaigns.models import Campaign
 from apps.table import protocol
 from apps.table.forms import TableForm
+from apps.table.labels import table_labels
 from apps.table.models import Table, TableObject
 from apps.table.sources import token_sources
 
@@ -103,8 +104,33 @@ class TableDetailView(TemplateView):
             "upload_url": reverse("table:upload", kwargs={"pk": self.table.pk}),
             "sources_url": reverse("table:sources", kwargs={"pk": self.table.pk}),
             "csrf_token": get_token(self.request),
+            "labels": table_labels(),
+            "players": self.players(),
+            "debug": settings.DEBUG,
         }
         return context
+
+    def players(self):
+        """Owners of the campaign's player characters, for ``controlled_by``."""
+        campaign = self.table.campaign
+        characters = (
+            campaign.character_set.exclude(created_by=None)
+            .exclude(created_by_id=campaign.created_by_id)
+            .select_related("created_by")
+            .order_by("created_by__username", "name")
+        )
+        players = {}
+        for character in characters:
+            user = character.created_by
+            player = players.setdefault(user.pk, {"user": user, "characters": []})
+            player["characters"].append(character.name)
+        return [
+            {
+                "user_id": user_id,
+                "name": f"{player['user'].username} ({', '.join(player['characters'])})",
+            }
+            for user_id, player in players.items()
+        ]
 
 
 class TableSourcesView(View):
