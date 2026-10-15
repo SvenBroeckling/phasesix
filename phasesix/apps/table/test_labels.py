@@ -1,0 +1,54 @@
+import json
+import re
+from pathlib import Path
+
+from django.test import SimpleTestCase
+from django.utils import translation
+
+from apps.table.labels import table_labels
+
+I18N_JS = Path(__file__).resolve().parent / "static" / "table" / "js" / "i18n.js"
+
+
+def english_labels() -> dict[str, str]:
+    """The ``ENGLISH`` object of i18n.js as a dict."""
+    source = I18N_JS.read_text(encoding="utf-8")
+    block = re.search(r"const ENGLISH = \{(.*?)\n\};", source, re.DOTALL)
+    assert block, f"ENGLISH not found in {I18N_JS}"
+    pairs = re.findall(
+        r'^\s*("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*"),?\s*$',
+        block.group(1),
+        re.MULTILINE,
+    )
+    entries = [line for line in block.group(1).splitlines() if line.strip()]
+    assert len(pairs) == len(entries), (
+        "every ENGLISH entry must be a one-line string pair"
+    )
+    return {json.loads(key): json.loads(value) for key, value in pairs}
+
+
+class TableLabelsTest(SimpleTestCase):
+    def test_keys_match_the_javascript_labels(self):
+        self.assertEqual(set(table_labels()), set(english_labels()))
+
+    def test_english_texts_match_the_javascript_fallback(self):
+        with translation.override("en"):
+            self.assertEqual(table_labels(), english_labels())
+
+    def test_labels_are_german(self):
+        with translation.override("de"):
+            labels = table_labels()
+        self.assertEqual(labels["table.aria"], "Spieltisch")
+        self.assertEqual(labels["status.open"], "Verbunden")
+        self.assertEqual(labels["map.title"], "Kampfkarte")
+        self.assertEqual(
+            labels["upload.unsupported"], "Nicht unterstützter Dateityp: {type}"
+        )
+
+    def test_every_label_has_a_german_translation(self):
+        english = english_labels()
+        with translation.override("de"):
+            labels = table_labels()
+        same = {key for key, text in labels.items() if text == english[key]}
+        # Words that are the same in German.
+        self.assertEqual(same, {"status.offline", "media.pause", "media.seek"})

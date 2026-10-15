@@ -9531,3 +9531,178 @@ msgstr "Stressprobe bestanden / misslungen"
 
 msgid "Unlocked by these character templates:"
 msgstr "Freigeschaltet durch diese Charakterschablonen:"
+
+#: apps/table/labels.py:13
+msgctxt "table"
+msgid "Table"
+msgstr "Spieltisch"
+
+#: apps/table/labels.py:14
+msgctxt "table"
+msgid "Connecting…"
+msgstr "Verbindung wird aufgebaut…"
+
+#: apps/table/labels.py:15
+msgctxt "table"
+msgid "Connected"
+msgstr "Verbunden"
+
+#: apps/table/labels.py:16
+msgctxt "table"
+msgid "Connection lost – reconnecting…"
+msgstr "Verbindung verloren – verbinde neu…"
+
+#: apps/table/labels.py:17
+msgctxt "table"
+msgid "Offline"
+msgstr "Offline"
+
+#: apps/table/labels.py:19
+msgctxt "table"
+msgid "Not connected – your changes will be sent on reconnect"
+msgstr "Nicht verbunden – deine Änderungen werden gesendet, sobald die Verbindung wieder steht"
+
+#: apps/table/labels.py:21
+msgctxt "table"
+msgid "Zoom in"
+msgstr "Vergrößern"
+
+#: apps/table/labels.py:22
+msgctxt "table"
+msgid "Zoom out"
+msgstr "Verkleinern"
+
+#: apps/table/labels.py:23
+msgctxt "table"
+msgid "Show everything (Home)"
+msgstr "Alles zeigen (Pos1)"
+
+#: apps/table/labels.py:24
+msgctxt "table"
+msgid "Snap to grid"
+msgstr "Am Raster ausrichten"
+
+#: apps/table/labels.py:25
+msgctxt "table"
+msgid "Uploading…"
+msgstr "Wird hochgeladen…"
+
+#: apps/table/labels.py:26
+msgctxt "table"
+msgid "Unsupported file type: {type}"
+msgstr "Nicht unterstützter Dateityp: {type}"
+
+#: apps/table/labels.py:27
+msgctxt "table"
+msgid "The image could not be read"
+msgstr "Das Bild konnte nicht gelesen werden"
+
+#: apps/table/labels.py:28
+msgctxt "table"
+msgid "Rotate (Shift: 15° steps)"
+msgstr "Drehen (Umschalt: 15°-Schritte)"
+
+#: apps/table/labels.py:29
+msgctxt "table"
+msgid "Click to enable sound"
+msgstr "Klicken, um den Ton einzuschalten"
+
+#: apps/table/labels.py:30
+msgctxt "table"
+msgid "Play"
+msgstr "Abspielen"
+
+#: apps/table/labels.py:31
+msgctxt "table"
+msgid "Pause"
+msgstr "Pause"
+
+#: apps/table/labels.py:32
+msgctxt "table"
+msgid "Stop"
+msgstr "Stopp"
+
+#: apps/table/labels.py:33
+msgctxt "table"
+msgid "Loop"
+msgstr "Endlosschleife"
+
+#: apps/table/labels.py:34
+msgctxt "table"
+msgid "Volume"
+msgstr "Lautstärke"
+
+#: apps/table/labels.py:35
+msgctxt "table"
+msgid "Mute for me"
+msgstr "Für mich stummschalten"
+
+#: apps/table/labels.py:36
+msgctxt "table"
+msgid "Unmute"
+msgstr "Ton an"
+
+#: apps/table/labels.py:37
+msgctxt "table"
+msgid "Position"
+msgstr "Position"
+
+#: apps/table/labels.py:38
+msgctxt "table"
+msgid "Untitled"
+msgstr "Ohne Titel"
+
+#: apps/table/labels.py:39
+msgctxt "table"
+msgid "Battlemap"
+msgstr "Kampfkarte"
+
+#: apps/table/labels.py:40
+msgctxt "table"
+msgid "Use as battlemap"
+msgstr "Als Kampfkarte verwenden"
+
+#: apps/table/labels.py:41
+msgctxt "table"
+msgid "Show grid"
+msgstr "Raster anzeigen"
+
+#: apps/table/labels.py:42
+msgctxt "table"
+msgid "Cell size"
+msgstr "Feldgröße"
+
+#: apps/table/labels.py:43
+msgctxt "table"
+msgid "Offset X"
+msgstr "Versatz X"
+
+#: apps/table/labels.py:44
+msgctxt "table"
+msgid "Offset Y"
+msgstr "Versatz Y"
+
+#: apps/table/labels.py:45
+msgctxt "table"
+msgid "Line colour"
+msgstr "Linienfarbe"
+
+#: apps/table/labels.py:46
+msgctxt "table"
+msgid "Opacity"
+msgstr "Deckkraft"
+
+#: apps/table/labels.py:47
+msgctxt "table"
+msgid "Fit grid to a cell"
+msgstr "Raster an ein Feld anpassen"
+
+#: apps/table/labels.py:49
+msgctxt "table"
+msgid "Drag a rectangle over exactly one cell of the map (Esc cancels)"
+msgstr "Zieh ein Rechteck über genau ein Feld der Karte (Esc bricht ab)"
+
+#: apps/table/labels.py:51
+msgctxt "table"
+msgid "Cancel"
+msgstr "Abbrechen"
