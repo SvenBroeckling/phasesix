@@ -291,12 +291,22 @@ the repository:
 
 ```python
 import os
-for key, value in {"BASE_URL": "http://localhost:8000", "SECRET_KEY": "dev", "DEBUG": "True",
-                   "ALLOWED_HOSTS": "localhost,127.0.0.1"}.items():  # plus REDIS_*/EMAIL_* placeholders
+
+for key, value in {
+    "BASE_URL": "http://localhost:8000",
+    "SECRET_KEY": "dev",
+    "DEBUG": "True",
+    "ALLOWED_HOSTS": "localhost,127.0.0.1",
+}.items():  # plus REDIS_*/EMAIL_* placeholders
     os.environ.setdefault(key, value)
 from phasesix.settings import *  # noqa
 
-DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": "/path/to/scratch.sqlite3"}}
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": "/path/to/scratch.sqlite3",
+    }
+}
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 CACHALOT_ENABLED = False
 CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
