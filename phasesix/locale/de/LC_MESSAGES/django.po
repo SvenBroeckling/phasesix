@@ -9970,6 +9970,11 @@ msgctxt "table"
 msgid "Delete"
 msgstr "Löschen"
 
+#: apps/table/labels.py:85
+msgctxt "table"
+msgid "Add a note here"
+msgstr "Notiz hier hinzufügen"
+
 #: apps/table/labels.py:88
 msgctxt "table"
 msgid "Campaign tokens"
@@ -10081,3 +10086,146 @@ msgstr "Weitere Spieltische"
 #: apps/table/templates/table/_open_table_action.html:20
 msgid "All tables"
 msgstr "Alle Spieltische"
+
+#: apps/table/consumers.py:140
+msgid "not a member of this campaign"
+msgstr "Du gehörst nicht mehr zu dieser Kampagne."
+
+#: apps/table/consumers.py:154
+msgid "invalid json"
+msgstr "Ungültiges JSON."
+
+#: apps/table/consumers.py:158
+msgid "unknown message type"
+msgstr "Unbekannter Nachrichtentyp."
+
+#: apps/table/consumers.py:173
+msgid "invalid message"
+msgstr "Ungültige Nachricht."
+
+#: apps/table/consumers.py:180 apps/table/consumers.py:187
+msgid "unknown object"
+msgstr "Unbekanntes Objekt."
+
+#: apps/table/consumers.py:192
+msgid "only the game master may do this"
+msgstr "Das darf nur die Spielleitung."
+
+#: apps/table/consumers.py:198
+msgid "not allowed to move this object"
+msgstr "Du darfst dieses Objekt nicht bewegen."
+
+#: apps/table/consumers.py:225
+msgid "unknown kind"
+msgstr "Unbekannte Objektart."
+
+#: apps/table/consumers.py:266
+msgid "unknown token source"
+msgstr "Unbekannte Vorlage für die Spielfigur."
+
+#: apps/table/protocol.py:59
+#, python-format
+msgid "%(field)s must be a number"
+msgstr "%(field)s muss eine Zahl sein."
+
+#: apps/table/protocol.py:63 apps/table/protocol.py:65 apps/table/protocol.py:75
+#, python-format
+msgid "%(field)s is out of range"
+msgstr "%(field)s liegt außerhalb des erlaubten Bereichs."
+
+#: apps/table/protocol.py:67
+#, python-format
+msgid "%(field)s must be positive"
+msgstr "%(field)s muss größer als null sein."
+
+#: apps/table/protocol.py:73
+#, python-format
+msgid "%(field)s must be an integer"
+msgstr "%(field)s muss eine ganze Zahl sein."
+
+#: apps/table/protocol.py:111
+msgid "playback must be an object"
+msgstr "playback muss ein Objekt sein."
+
+#: apps/table/protocol.py:115
+#, python-format
+msgid "unknown playback field %(field)s"
+msgstr "Unbekanntes Wiedergabefeld %(field)s."
+
+#: apps/table/protocol.py:120
+#, python-format
+msgid "playback %(field)s must be a boolean"
+msgstr "Wiedergabefeld %(field)s muss wahr oder falsch sein."
+
+#: apps/table/protocol.py:128
+#, python-format
+msgid "playback %(field)s must be a number"
+msgstr "Wiedergabefeld %(field)s muss eine Zahl sein."
+
+#: apps/table/protocol.py:132
+#, python-format
+msgid "playback %(field)s is out of range"
+msgstr "Wiedergabefeld %(field)s liegt außerhalb des erlaubten Bereichs."
+
+#: apps/table/protocol.py:142
+msgid "z must be an integer"
+msgstr "z muss eine ganze Zahl sein."
+
+#: apps/table/protocol.py:144
+msgid "z is out of range"
+msgstr "z liegt außerhalb des erlaubten Bereichs."
+
+#: apps/table/protocol.py:148
+msgid "name must be a string"
+msgstr "Der Name muss ein Text sein."
+
+#: apps/table/protocol.py:152
+msgid "data must be an object"
+msgstr "data muss ein Objekt sein."
+
+#: apps/table/protocol.py:154
+msgid "data is nested too deeply"
+msgstr "data ist zu tief verschachtelt."
+
+#: apps/table/protocol.py:160
+#, python-format
+msgid "%(field)s must be a boolean"
+msgstr "%(field)s muss wahr oder falsch sein."
+
+#: apps/table/protocol.py:164
+msgid "unknown layer"
+msgstr "Unbekannte Ebene."
+
+#: apps/table/protocol.py:171
+msgid "controlled_by must be a list of user ids"
+msgstr "controlled_by muss eine Liste von Benutzer-IDs sein."
+
+#: apps/table/protocol.py:173
+msgid "controlled_by may only name campaign members"
+msgstr "controlled_by darf nur Mitglieder der Kampagne enthalten."
+
+#: apps/table/protocol.py:180
+msgid "unknown character"
+msgstr "Unbekannter Charakter."
+
+#: apps/table/protocol.py:187
+msgid "unknown campaign foe"
+msgstr "Unbekannter Gegner der Kampagne."
+
+#: apps/table/protocol.py:189
+#, python-format
+msgid "unknown field %(field)s"
+msgstr "Unbekanntes Feld %(field)s."
+
+#: apps/table/protocol.py:200
+msgid "patch must be an object"
+msgstr "patch muss ein Objekt sein."
+
+#: apps/table/protocol.py:204
+#, python-format
+msgid "not allowed to change %(fields)s"
+msgstr "Du darfst %(fields)s nicht ändern."
+
+#: apps/table/protocol.py:262
+msgid "data is too large"
+msgstr "data ist zu groß."
