@@ -47,6 +47,14 @@
         {% trans "Dice Log" %}
       </button>
     </li>
+    {% if may_edit or is_player %}
+      <li>
+        <a href="{% url 'table:list' campaign_slug=object.slug %}" class="dropdown-item">
+          <i class="fas fa-chess-board" aria-hidden="true"></i>
+          {% trans "Tables" %}
+        </a>
+      </li>
+    {% endif %}
     {% if may_edit %}
       <li><hr class="dropdown-divider"></li>
       <li>

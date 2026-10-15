@@ -1,9 +1,34 @@
 import shutil
 import tempfile
 
+import django
 from cachalot.settings import cachalot_settings
 from django.test import override_settings
-from django.test.runner import DiscoverRunner
+from django.test.runner import DiscoverRunner, ParallelTestSuite
+
+
+def isolation_settings(media_root):
+    return override_settings(
+        MEDIA_ROOT=media_root,
+        CACHES={
+            "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+        },
+        CACHALOT_ENABLED=False,
+    )
+
+
+class PhaseSixParallelTestSuite(ParallelTestSuite):
+    def process_setup(media_root):
+        """Isolate each worker process like the main process.
+
+        Python 3.14 starts workers with forkserver, so they do not inherit the
+        settings the runner overrode and would share the Redis cache (and
+        cachalot's query cache) across workers.
+        """
+        # Runs before the worker's own django.setup(), which then is a no-op.
+        django.setup()
+        isolation_settings(media_root).enable()
+        cachalot_settings.reload()
 
 
 class PhaseSixTestRunner(DiscoverRunner):
@@ -15,18 +40,20 @@ class PhaseSixTestRunner(DiscoverRunner):
     it has to be reloaded here.
     """
 
+    parallel_test_suite = PhaseSixParallelTestSuite
+
     def setup_test_environment(self, **kwargs):
         super().setup_test_environment(**kwargs)
         self._media_root = tempfile.mkdtemp(prefix="phasesix-test-media-")
-        self._override = override_settings(
-            MEDIA_ROOT=self._media_root,
-            CACHES={
-                "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
-            },
-            CACHALOT_ENABLED=False,
-        )
+        self._override = isolation_settings(self._media_root)
         self._override.enable()
         cachalot_settings.reload()
+
+    def build_suite(self, *args, **kwargs):
+        suite = super().build_suite(*args, **kwargs)
+        if isinstance(suite, ParallelTestSuite):
+            suite.process_setup_args = (self._media_root,)
+        return suite
 
     def teardown_test_environment(self, **kwargs):
         self._override.disable()

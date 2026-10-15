@@ -96,6 +96,7 @@ INSTALLED_APPS = [
     "apps.plots",
     "apps.potions",
     "apps.api",
+    "apps.table",
 ]
 
 MIDDLEWARE = [
@@ -269,6 +270,9 @@ MEDIA_URL = os.environ.get("MEDIA_URL", "/media/")
 MEDIA_ROOT = os.path.join(
     BASE_DIR, os.environ.get("MEDIA_ROOT_RELATIVE", "media_files")
 )
+
+# Size limit of files uploaded to a virtual table (apps.table).
+TABLE_MAX_UPLOAD_MB = 50
 
 RULEBOOK_ROOT = os.path.join(BASE_DIR, "apps", "rulebook", "static", "rulebook")
 

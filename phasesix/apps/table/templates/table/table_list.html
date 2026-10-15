@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% load i18n django_bootstrap5 %}
+
+{% block title %}{% trans 'Tables' %} - {{ campaign }} - {{ block.super }}{% endblock %}
+{% block in_page_title %}{% trans 'Tables' %}{% endblock %}
+{% block in_page_subtitle %}<a href="{{ campaign.get_absolute_url }}">{{ campaign }}</a>{% endblock %}
+
+{% block content %}
+  <div class="row g-4">
+    <div class="col-12 col-lg-8">
+      <div class="list-group atmospheric-navigation">
+        {% for table in tables %}
+          <a class="list-group-item list-group-item-action" href="{{ table.get_absolute_url }}">
+            <i class="fas fa-chess-board" aria-hidden="true"></i>
+            {{ table }}
+          </a>
+        {% empty %}
+          <div class="list-group-item text-body-secondary">{% trans 'This campaign has no tables yet.' %}</div>
+        {% endfor %}
+      </div>
+    </div>
+    {% if is_gm %}
+      <div class="col-12 col-lg-4">
+        <form method="post" action="{% url 'table:create' campaign_slug=campaign.slug %}">
+          {% csrf_token %}
+          {% bootstrap_form form %}
+          <button type="submit" class="btn btn-primary">
+            <i class="fas fa-plus" aria-hidden="true"></i>
+            {% trans 'Create table' %}
+          </button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

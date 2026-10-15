@@ -1,0 +1,20 @@
+from django.urls import path
+
+from apps.table import views
+
+app_name = "table"
+
+urlpatterns = [
+    path(
+        "campaign/<slug:campaign_slug>/",
+        views.TableListView.as_view(),
+        name="list",
+    ),
+    path(
+        "campaign/<slug:campaign_slug>/create/",
+        views.TableCreateView.as_view(),
+        name="create",
+    ),
+    path("<int:pk>/", views.TableDetailView.as_view(), name="detail"),
+    path("<int:pk>/upload/", views.TableUploadView.as_view(), name="upload"),
+]
