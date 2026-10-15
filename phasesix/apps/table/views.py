@@ -16,6 +16,7 @@ from apps.campaigns.models import Campaign
 from apps.table import protocol
 from apps.table.forms import TableForm
 from apps.table.models import Table, TableObject
+from apps.table.sources import token_sources
 
 IMAGE_FORMATS = {"PNG": "png", "JPEG": "jpg", "GIF": "gif", "WEBP": "webp"}
 MEDIA_EXTENSIONS = {
@@ -100,9 +101,22 @@ class TableDetailView(TemplateView):
             "table_id": self.table.pk,
             "ws_url": f"{scheme}://{self.request.get_host()}/ws/table/{self.table.pk}/",
             "upload_url": reverse("table:upload", kwargs={"pk": self.table.pk}),
+            "sources_url": reverse("table:sources", kwargs={"pk": self.table.pk}),
             "csrf_token": get_token(self.request),
         }
         return context
+
+
+class TableSourcesView(View):
+    """Token candidates of the table's campaign for the GM's token picker."""
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk):
+        table = get_object_or_404(Table.objects.select_related("campaign"), pk=pk)
+        if not table.is_gm(request.user):
+            raise PermissionDenied
+        return JsonResponse({"sources": token_sources(table.campaign)})
 
 
 class TableUploadView(View):
