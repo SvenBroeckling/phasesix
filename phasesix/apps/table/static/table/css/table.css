@@ -24,8 +24,7 @@
 
 .table-viewport {
   --table-bg: #171b22;
-  --cam-x: 0px;
-  --cam-y: 0px;
+  /* Settled camera scale, written by Camera when it stops moving (not every frame). */
   --cam-scale: 1;
 
   position: absolute;
@@ -37,22 +36,26 @@
   -webkit-user-select: none;
   cursor: default;
   background-color: var(--table-bg);
-  /* A faint dot grid that pans and zooms with the camera, over a soft light pool. */
+  /* A soft light pool; the dot grid that moves with the camera is .table-dots. */
   background-image:
-    radial-gradient(circle, rgba(var(--table-white-rgb), 0.07) 1px, transparent 1.6px),
-    radial-gradient(circle, rgba(var(--table-white-rgb), 0.035) 1px, transparent 1.4px),
     radial-gradient(ellipse 70% 60% at 50% 45%, rgba(var(--table-accent-rgb), 0.07), transparent 70%),
     radial-gradient(ellipse 120% 90% at 50% 40%, rgba(var(--table-white-rgb), 0.04), transparent 75%);
-  background-size:
-    calc(128px * var(--cam-scale)) calc(128px * var(--cam-scale)),
-    calc(32px * var(--cam-scale)) calc(32px * var(--cam-scale)),
-    100% 100%,
-    100% 100%;
-  background-position:
-    var(--cam-x) var(--cam-y),
-    var(--cam-x) var(--cam-y),
-    center,
-    center;
+}
+
+/* The camera moves this layer by transform only and sets its size and background size when it
+   settles, so panning never repaints the viewport. */
+.table-dots {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, rgba(var(--table-white-rgb), 0.07) 1px, transparent 1.6px),
+    radial-gradient(circle, rgba(var(--table-white-rgb), 0.035) 1px, transparent 1.4px);
+  background-size: 128px 128px, 32px 32px;
+  background-position: 0 0;
 }
 
 .table-viewport.is-space-held {

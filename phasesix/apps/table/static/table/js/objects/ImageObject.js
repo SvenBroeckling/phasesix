@@ -4,7 +4,8 @@ import { TableObject } from "./TableObject.js";
 
 /**
  * An uploaded image. With `data.grid` it is a battlemap and draws its grid on top; the grid
- * line width follows the camera scale (`--cam-scale`) so lines stay crisp at every zoom.
+ * line width follows the settled camera scale (`--cam-scale`), so lines are 1 screen px at every
+ * zoom once the camera stops (during a zoom gesture they scale with the world).
  */
 export class ImageObject extends TableObject {
   renderContent() {

@@ -98,7 +98,9 @@ export class Hud {
 
   /** @param {number} scale */
   setZoom(scale) {
-    this.zoom.textContent = `${Math.round(scale * 100)}%`;
+    // Called every camera frame: only touch the DOM when the shown value changes.
+    const text = `${Math.round(scale * 100)}%`;
+    if (this.zoom.textContent !== text) this.zoom.textContent = text;
   }
 
   /**
