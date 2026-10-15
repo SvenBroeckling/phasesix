@@ -45,9 +45,9 @@ const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable
 export class Table {
   /**
    * @param {HTMLElement} root
-   * @param {{sync: Sync, players?: Player[]}} options
+   * @param {{sync: Sync, players?: Player[], maxUploadMb?: number}} options
    */
-  constructor(root, { sync, players = [] }) {
+  constructor(root, { sync, players = [], maxUploadMb }) {
     this.root = root;
     this.sync = sync;
     root.classList.add("table-root");
@@ -133,6 +133,7 @@ export class Table {
       camera: this.camera,
       sync,
       enabled: () => this.store.me.is_gm,
+      maxUploadMb,
       onUploaded: (object) => {
         this.store.upsert(object);
         this.selection.set([object.id]);

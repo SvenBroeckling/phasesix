@@ -9712,6 +9712,11 @@ msgstr "Das Bild konnte nicht gelesen werden"
 
 #: apps/table/labels.py:28
 msgctxt "table"
+msgid "{name} is too large ({size} MB); the limit is {limit} MB"
+msgstr "{name} ist zu groß ({size} MB), erlaubt sind höchstens {limit} MB"
+
+#: apps/table/labels.py:28
+msgctxt "table"
 msgid "Rotate (Shift: 15° steps)"
 msgstr "Drehen (Umschalt: 15°-Schritte)"
 
