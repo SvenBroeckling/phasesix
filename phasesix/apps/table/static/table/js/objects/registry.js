@@ -1,17 +1,21 @@
 // @ts-check
+import { AudioObject } from "./AudioObject.js";
 import { FallbackObject } from "./FallbackObject.js";
 import { ImageObject } from "./ImageObject.js";
 import { NoteObject } from "./NoteObject.js";
+import { VideoObject } from "./VideoObject.js";
 
 /** @typedef {import("../types.js").ObjectData} ObjectData */
 /** @typedef {new (data: ObjectData) => import("./TableObject.js").TableObject} ObjectClass */
 
 /** @type {Map<string, ObjectClass>} */
-const classes = new Map([
+const classes = new Map(/** @type {[string, ObjectClass][]} */ ([
   ["image", ImageObject],
   ["map", ImageObject],
   ["note", NoteObject],
-]);
+  ["audio", AudioObject],
+  ["video", VideoObject],
+]));
 
 /**
  * Register the class that displays a kind, replacing an earlier one.

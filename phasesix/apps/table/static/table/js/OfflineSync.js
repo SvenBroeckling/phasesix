@@ -1,5 +1,6 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
+import { t } from "./i18n.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
 /** @typedef {import("./types.js").ObjectData} ObjectData */
@@ -90,30 +91,32 @@ export class OfflineSync extends Emitter {
   }
 
   /**
-   * Images become objects backed by an object URL; other files are rejected like on the server.
+   * Images, audio and video become objects backed by an object URL; other files are rejected
+   * like on the server.
    * @param {File} file
    * @param {number} x
    * @param {number} y
    * @returns {Promise<ObjectData>}
    */
   async upload(file, x, y) {
-    if (!file.type.startsWith("image/")) {
-      throw new Error(`Unsupported file type: ${file.type || "unknown"}`);
-    }
+    const kind = ["image", "audio", "video"].find((prefix) => file.type.startsWith(`${prefix}/`));
+    if (!kind) throw new Error(t("upload.unsupported", { type: file.type || "?" }));
     const url = URL.createObjectURL(file);
-    const { width, height } = await imageSize(url);
+    const { width, height } =
+      kind === "image" ? await imageSize(url) : kind === "video" ? { width: 480, height: 270 } : { width: 320, height: 112 };
     const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(width, height));
     const w = Math.round(width * scale);
     const h = Math.round(height * scale);
     // Centred on the paste / drop position.
     const object = this._complete({
-      kind: "image",
+      kind,
       name: file.name,
       url,
       x: Math.round(x - w / 2),
       y: Math.round(y - h / 2),
       width: w,
       height: h,
+      data: kind === "image" ? {} : { playback: { playing: false, loop: false, volume: 0.8, position: 0, updated_at: 0 } },
     });
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
@@ -162,7 +165,7 @@ function imageSize(url) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve({ width: img.naturalWidth || 256, height: img.naturalHeight || 256 });
-    img.onerror = () => reject(new Error("The image could not be read"));
+    img.onerror = () => reject(new Error(t("upload.unreadable")));
     img.src = url;
   });
 }

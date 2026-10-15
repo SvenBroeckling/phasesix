@@ -1,10 +1,13 @@
 // @ts-check
+import { t } from "./i18n.js";
+import { readGrid, scaleGrid } from "./objects/grid.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
 /** @typedef {import("./Selection.js").Selection} Selection */
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").Transform} Transform */
+/** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
 
 /** Resize handles as [name, x direction, y direction] in the object's local frame. */
@@ -30,6 +33,7 @@ const DRAG_THRESHOLD = 3;
  * @property {number} startY
  * @property {boolean} started  true once the pointer travelled beyond the threshold
  * @property {Map<string, Transform>} start  transforms at the start, per object id
+ * @property {Map<string, string>} startGrids  JSON of each object's grid at the start
  * @property {(event: PointerEvent) => void} move  computes and applies the new transforms
  */
 
@@ -40,15 +44,18 @@ const DRAG_THRESHOLD = 3;
 export class Transformer {
   /**
    * @param {{overlay: HTMLElement, camera: Camera, store: ObjectStore, selection: Selection,
-   *   sync: Sync, canEdit: (object: TableObject) => boolean}} options
+   *   sync: Sync, canEdit: (object: TableObject) => boolean,
+   *   snap?: (object: TableObject, box: Transform) => {x: number, y: number} | null}} options
    */
-  constructor({ overlay, camera, store, selection, sync, canEdit }) {
+  constructor({ overlay, camera, store, selection, sync, canEdit, snap }) {
     this.overlay = overlay;
     this.camera = camera;
     this.store = store;
     this.selection = selection;
     this.sync = sync;
     this.canEdit = canEdit;
+    /** Snaps a moved object's position, or returns null; Alt while dragging disables it. */
+    this.snap = snap || (() => null);
     /** @type {Map<string, HTMLElement>} */
     this._frames = new Map();
     /** @type {Gesture | null} */
@@ -118,17 +125,29 @@ export class Transformer {
   }
 
   /**
-   * Start moving all selected, editable objects with the pointer.
+   * Start moving all selected, editable objects with the pointer. With snapping, the pressed
+   * object snaps and the others keep their distance to it.
    * @param {PointerEvent} event
+   * @param {string} [primaryId]  the object under the pointer
    */
-  startMove(event) {
+  startMove(event, primaryId) {
     const objects = this._editableSelection();
     if (!objects.length) return;
+    const primary = objects.find((object) => object.id === primaryId) || objects[0];
+    const primaryStart = primary.serializeTransform();
     const origin = this.camera.screenToWorld(event.clientX, event.clientY);
     this._begin(event, objects, (move) => {
       const point = this.camera.screenToWorld(move.clientX, move.clientY);
-      const dx = point.x - origin.x;
-      const dy = point.y - origin.y;
+      let dx = point.x - origin.x;
+      let dy = point.y - origin.y;
+      if (!move.altKey) {
+        const moved = { ...primaryStart, x: primaryStart.x + dx, y: primaryStart.y + dy };
+        const snapped = this.snap(primary, moved);
+        if (snapped) {
+          dx += snapped.x - moved.x;
+          dy += snapped.y - moved.y;
+        }
+      }
       return (start) => ({ x: start.x + dx, y: start.y + dy });
     });
   }
@@ -153,6 +172,8 @@ export class Transformer {
     const ay = cy + sin * ((-hx * start.width) / 2) + cos * ((-hy * start.height) / 2);
     const minSize = object.minSize;
     const aspect = start.width / start.height;
+    // A battlemap grid is scaled along, so it stays aligned with the image.
+    const grid = readGrid(object.data.data);
 
     this._begin(event, [object], (move) => {
       const point = this.camera.screenToWorld(move.clientX, move.clientY);
@@ -181,7 +202,10 @@ export class Transformer {
       const ly = (hy * height) / 2;
       const ncx = ax + cos * lx - sin * ly;
       const ncy = ay + sin * lx + cos * ly;
-      return () => ({ x: ncx - width / 2, y: ncy - height / 2, width, height });
+      /** @type {ObjectPatch} */
+      const patch = { x: ncx - width / 2, y: ncy - height / 2, width, height };
+      if (grid) patch.data = { grid: scaleGrid(grid, width / start.width, height / start.height) };
+      return () => patch;
     });
   }
 
@@ -207,7 +231,7 @@ export class Transformer {
   /**
    * @param {PointerEvent} event
    * @param {TableObject[]} objects
-   * @param {(move: PointerEvent) => (start: Transform) => Partial<Transform>} compute
+   * @param {(move: PointerEvent) => (start: Transform) => ObjectPatch} compute
    */
   _begin(event, objects, compute) {
     event.preventDefault();
@@ -219,12 +243,15 @@ export class Transformer {
       startY: event.clientY,
       started: false,
       start,
+      startGrids: new Map(objects.map((object) => [object.id, JSON.stringify(object.data.data.grid)])),
       move: (move) => {
         const patchFor = compute(move);
         for (const [id, transform] of start) {
           const patch = patchFor(transform);
           this.store.patchLocal(id, patch);
-          this.sync.preview(id, patch);
+          // Previews only carry the transform.
+          const { data: _data, ...preview } = patch;
+          this.sync.preview(id, preview);
         }
       },
     };
@@ -270,11 +297,13 @@ export class Transformer {
         continue;
       }
       const after = object.serializeTransform();
-      /** @type {Partial<Transform>} */
+      /** @type {ObjectPatch} */
       const patch = {};
       for (const key of /** @type {(keyof Transform)[]} */ (Object.keys(after))) {
         if (after[key] !== before[key]) patch[key] = round(after[key]);
       }
+      const grid = object.data.data.grid;
+      if (JSON.stringify(grid) !== gesture.startGrids.get(id)) patch.data = { grid };
       if (Object.keys(patch).length) this.sync.update(id, patch);
     }
   }
@@ -302,7 +331,7 @@ export class Transformer {
     const rotate = document.createElement("div");
     rotate.className = "table-handle table-handle--rotate";
     rotate.dataset.handle = "rotate";
-    rotate.title = "Rotate (Shift: 15° steps)";
+    rotate.title = t("transform.rotate");
     frame.append(rotate);
     return frame;
   }

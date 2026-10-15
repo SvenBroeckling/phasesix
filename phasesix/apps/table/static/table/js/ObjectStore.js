@@ -3,6 +3,8 @@ import { Emitter } from "./Emitter.js";
 import { createObject } from "./objects/registry.js";
 
 /** @typedef {import("./types.js").ObjectData} ObjectData */
+
+const TRANSFORM_KEYS = new Set(["x", "y", "width", "height", "rotation"]);
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
 /** @typedef {import("./types.js").ServerMessage} ServerMessage */
 /** @typedef {import("./types.js").Me} Me */
@@ -135,6 +137,7 @@ export class ObjectStore extends Emitter {
     const object = this.objects.get(id);
     if (!object) return;
     object.applyPatch(patch);
+    if (Object.keys(patch).some((key) => !TRANSFORM_KEYS.has(key))) this.emit("changed", object);
     this.emit("moved", object);
   }
 

@@ -1,13 +1,8 @@
 // @ts-check
+import { t } from "./i18n.js";
 
 /** @typedef {import("./types.js").SyncStatus} SyncStatus */
 
-const STATUS_LABELS = {
-  connecting: "Connecting…",
-  open: "Connected",
-  closed: "Connection lost – reconnecting…",
-  offline: "Offline",
-};
 const TOAST_MS = 4000;
 
 /**
@@ -17,7 +12,8 @@ const TOAST_MS = 4000;
 export class Hud {
   /**
    * @param {HTMLElement} root
-   * @param {{onZoomIn: () => void, onZoomOut: () => void, onFit: () => void}} actions
+   * @param {{onZoomIn: () => void, onZoomOut: () => void, onFit: () => void,
+   *   onToggleSnap: () => void, onEnableSound: () => void}} actions
    */
   constructor(root, actions) {
     this.element = document.createElement("div");
@@ -34,20 +30,31 @@ export class Hud {
     this.zoom = document.createElement("button");
     this.zoom.type = "button";
     this.zoom.className = "table-hud__zoom";
-    this.zoom.title = "Show everything (Home)";
+    this.zoom.title = t("zoom.fit");
     this.zoom.addEventListener("click", actions.onFit);
+    this.snap = button("#", t("snap.toggle"), actions.onToggleSnap);
+    this.snap.classList.add("table-hud__snap");
+    this.snap.setAttribute("aria-pressed", "false");
     bar.append(
       this.status,
-      button("−", "Zoom out", actions.onZoomOut),
+      this.snap,
+      button("−", t("zoom.out"), actions.onZoomOut),
       this.zoom,
-      button("+", "Zoom in", actions.onZoomIn),
+      button("+", t("zoom.in"), actions.onZoomIn),
     );
+
+    this.soundHint = document.createElement("button");
+    this.soundHint.type = "button";
+    this.soundHint.className = "table-hud__sound";
+    this.soundHint.textContent = t("sound.enable");
+    this.soundHint.hidden = true;
+    this.soundHint.addEventListener("click", actions.onEnableSound);
 
     this.toasts = document.createElement("div");
     this.toasts.className = "table-hud__toasts";
     this.toasts.setAttribute("aria-live", "polite");
 
-    this.element.append(this.title, bar, this.toasts);
+    this.element.append(this.title, this.soundHint, bar, this.toasts);
     root.append(this.element);
   }
 
@@ -60,7 +67,18 @@ export class Hud {
   /** @param {SyncStatus} status */
   setStatus(status) {
     this.status.dataset.status = status;
-    this.status.textContent = STATUS_LABELS[status] || status;
+    this.status.textContent = t(`status.${status}`);
+  }
+
+  /** @param {boolean} enabled */
+  setSnap(enabled) {
+    this.snap.setAttribute("aria-pressed", String(enabled));
+    this.snap.classList.toggle("is-active", enabled);
+  }
+
+  /** @param {boolean} visible */
+  setSoundHint(visible) {
+    this.soundHint.hidden = !visible;
   }
 
   /** @param {number} scale */

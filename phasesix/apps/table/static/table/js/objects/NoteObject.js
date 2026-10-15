@@ -12,7 +12,7 @@ export class NoteObject extends TableObject {
     super(data);
     this.editing = false;
     this.element.addEventListener("dblclick", (event) => {
-      if (this.element.classList.contains("is-readonly")) return;
+      if (!this.viewer.canEdit) return;
       event.stopPropagation();
       this.startEditing();
     });
@@ -57,14 +57,7 @@ export class NoteObject extends TableObject {
       this.editing = false;
       this.element.classList.remove("is-editing");
       const value = text.innerText.replace(/\n$/, "");
-      if (value !== (this.data.data.text || "")) {
-        this.element.dispatchEvent(
-          new CustomEvent("table-object-edit", {
-            bubbles: true,
-            detail: { id: this.id, patch: { data: { text: value } } },
-          }),
-        );
-      }
+      if (value !== (this.data.data.text || "")) this.emitEdit({ data: { text: value } });
     };
     text.addEventListener("keydown", onKey);
     text.addEventListener("blur", finish, { once: true });

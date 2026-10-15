@@ -77,6 +77,7 @@
  * @property {string} ws_url
  * @property {string} upload_url
  * @property {string} csrf_token
+ * @property {Record<string, string>} [labels]  translated UI strings, see i18n.js
  */
 
 /**
@@ -92,7 +93,8 @@
  */
 
 /**
- * @typedef {{message: ServerMessage, status: SyncStatus}} SyncEvents
+ * @typedef {{message: ServerMessage, status: SyncStatus, queued: number}} SyncEvents
+ *   `queued`: number of changes waiting for the connection after one was queued
  */
 
 export {};
