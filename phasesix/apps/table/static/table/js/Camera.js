@@ -5,10 +5,22 @@ const MIN_SCALE = 0.1;
 const MAX_SCALE = 6;
 /** Fraction of the remaining zoom distance covered per animation frame. */
 const ZOOM_EASING = 0.35;
+/** Time without camera changes after which the camera counts as settled. */
+const SETTLE_MS = 200;
+/** Period of the coarse background dots in world px; the fine dots use a quarter of it. */
+const DOT_PERIOD = 128;
+/** The dot layer is re-anchored when the zoom since the last anchor leaves this range. */
+const DOT_MIN_FACTOR = 0.5;
+const DOT_MAX_FACTOR = 2;
 
 /**
  * Pan and zoom of the table. The camera owns the world element's CSS transform: a world point
  * `w` is shown at screen point `w * scale + (x, y)` relative to the viewport's top left corner.
+ *
+ * Per frame the camera only changes compositor transforms (world and background dots) and keeps
+ * `will-change: transform` on the world while it moves. The `--cam-scale` custom property, which
+ * keeps grid lines and badges at a constant screen size, is written only when the camera settles:
+ * writing it every frame invalidated the style of every node and re-rasterized the whole world.
  *
  * @extends {Emitter<{change: Camera}>}
  */
@@ -16,11 +28,15 @@ export class Camera extends Emitter {
   /**
    * @param {HTMLElement} viewport  element that receives the input and clips the world
    * @param {HTMLElement} world  element that holds the objects, transformed by the camera
+   * @param {HTMLElement | null} [dots]  background dot layer, moved and scaled with the camera
    */
-  constructor(viewport, world) {
+  constructor(viewport, world, dots = null) {
     super();
     this.viewport = viewport;
     this.world = world;
+    this.dots = dots;
+    /** Camera scale the dot layer's background size was last computed for. */
+    this._dotsScale = 1;
     this.x = 0;
     this.y = 0;
     this.scale = 1;
@@ -38,7 +54,11 @@ export class Camera extends Emitter {
     this._onPanMove = this._onPanMove.bind(this);
     this._onPanEnd = this._onPanEnd.bind(this);
     viewport.addEventListener("wheel", this._onWheel, { passive: false });
+    if (dots && typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(() => this._placeDots(true)).observe(viewport);
+    }
     this.apply();
+    this._settle();
   }
 
   /** @returns {DOMRect} */
@@ -86,6 +106,7 @@ export class Camera extends Emitter {
     this._anchor = { x: screenX, y: screenY };
     if (!animate) {
       this._setScale(this._targetScale);
+      this._settle();
       return;
     }
     if (!this._frame) this._frame = requestAnimationFrame(() => this._animateZoom());
@@ -111,6 +132,7 @@ export class Camera extends Emitter {
     this.x = rect.width / 2 - (bounds.x + bounds.width / 2) * scale;
     this.y = rect.height / 2 - (bounds.y + bounds.height / 2) * scale;
     this.apply();
+    this._settle();
   }
 
   /**
@@ -136,13 +158,10 @@ export class Camera extends Emitter {
     return this._pan !== null;
   }
 
-  /** Write the transform to the DOM and notify listeners. */
+  /** Write the transforms to the DOM and notify listeners; called every frame while moving. */
   apply() {
     this.world.style.transform = `translate(${this.x}px, ${this.y}px) scale(${this.scale})`;
-    const style = this.viewport.style;
-    style.setProperty("--cam-x", `${this.x}px`);
-    style.setProperty("--cam-y", `${this.y}px`);
-    style.setProperty("--cam-scale", String(this.scale));
+    this._placeDots(false);
     this._markMoving();
     this.emit("change", this);
   }
@@ -150,14 +169,49 @@ export class Camera extends Emitter {
   /**
    * `will-change: transform` keeps panning and zooming smooth, but freezes the rasterization
    * scale, so it is only set while the camera moves and dropped once it settles to re-render
-   * the content sharply at the new zoom.
+   * the content sharply at the new zoom. Keep it: without it panning drops to 30 fps.
    */
   _markMoving() {
     this.world.classList.add("is-moving");
     window.clearTimeout(this._settleTimer);
     this._settleTimer = window.setTimeout(() => {
-      if (!this._pan) this.world.classList.remove("is-moving");
-    }, 200);
+      if (!this._pan) this._settle();
+    }, SETTLE_MS);
+  }
+
+  /** The camera stopped: render sharply again and update the scale-dependent sizes once. */
+  _settle() {
+    window.clearTimeout(this._settleTimer);
+    this.world.classList.remove("is-moving");
+    this.viewport.style.setProperty("--cam-scale", String(this.scale));
+    this._placeDots(true);
+  }
+
+  /**
+   * Move the dot layer like the world, by transform only. The layer's background is sized for
+   * `_dotsScale`; in between it is scaled by `scale / _dotsScale` and shifted by less than one
+   * period, so it always covers the viewport. Anchoring (on settle, on resize, or when the zoom
+   * since the last anchor gets too far off) recomputes the background size and layer size.
+   * @param {boolean} anchor
+   */
+  _placeDots(anchor) {
+    const dots = this.dots;
+    if (!dots) return;
+    let factor = this.scale / this._dotsScale;
+    if (anchor || factor < DOT_MIN_FACTOR || factor > DOT_MAX_FACTOR) {
+      this._dotsScale = this.scale;
+      factor = 1;
+      const period = DOT_PERIOD * this.scale;
+      const rect = this.rect;
+      // Covers the viewport plus one period even when scaled down to DOT_MIN_FACTOR.
+      dots.style.width = `${(rect.width + period) / DOT_MIN_FACTOR}px`;
+      dots.style.height = `${(rect.height + period) / DOT_MIN_FACTOR}px`;
+      dots.style.backgroundSize = `${period}px ${period}px, ${period / 4}px ${period / 4}px`;
+    }
+    const period = DOT_PERIOD * this.scale;
+    const offsetX = mod(this.x, period) - period;
+    const offsetY = mod(this.y, period) - period;
+    dots.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${factor})`;
   }
 
   /** @param {number} scale */
@@ -221,4 +275,13 @@ export class Camera extends Emitter {
  */
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * Modulo that is never negative.
+ * @param {number} value
+ * @param {number} period
+ */
+function mod(value, period) {
+  return ((value % period) + period) % period;
 }

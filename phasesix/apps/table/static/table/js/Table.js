@@ -55,6 +55,8 @@ export class Table {
     this.viewport = div("table-viewport");
     this.viewport.tabIndex = 0;
     this.viewport.setAttribute("aria-label", t("table.aria"));
+    /** Background dots: their own compositor layer, moved by the camera like the world. */
+    this.dots = div("table-dots");
     this.world = div("table-world");
     /** @type {Record<string, HTMLElement>} */
     this.layers = {};
@@ -66,10 +68,10 @@ export class Table {
     this.marqueeElement = div("table-marquee");
     this.marqueeElement.hidden = true;
     this.overlay.append(this.marqueeElement);
-    this.viewport.append(this.world, div("table-vignette"), this.overlay);
+    this.viewport.append(this.dots, this.world, div("table-vignette"), this.overlay);
     root.append(this.viewport);
 
-    this.camera = new Camera(this.viewport, this.world);
+    this.camera = new Camera(this.viewport, this.world, this.dots);
     this.store = new ObjectStore();
     this.selection = new Selection();
     this.hud = new Hud(root, {
