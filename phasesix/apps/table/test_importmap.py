@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 import tempfile
@@ -16,7 +17,9 @@ VERSIONED = re.compile(r"^(?P<url>.+\.js)\?v=[0-9a-f]{12}$")
 class ImportMapTest(SimpleTestCase):
     def setUp(self):
         importmap._versions = None
+        importmap._asset_versions.clear()
         self.addCleanup(setattr, importmap, "_versions", None)
+        self.addCleanup(importmap._asset_versions.clear)
 
     def imports(self):
         return importmap.import_map()["imports"]
@@ -93,3 +96,51 @@ class ImportMapTest(SimpleTestCase):
         main = importmap.module_url("table/js/main.js")
         self.assertEqual(json.loads(payload), importmap.import_map())
         self.assertLess(html.index("importmap"), html.index(f'src="{main}"'))
+
+
+class AssetUrlTest(SimpleTestCase):
+    """Non-module assets (the stylesheet) get the same content version as the modules."""
+
+    def setUp(self):
+        importmap._asset_versions.clear()
+        self.addCleanup(importmap._asset_versions.clear)
+
+    @override_settings(STATIC_URL="https://public.example.org/static/")
+    def test_stylesheet_url_carries_its_content_hash(self):
+        from django.contrib.staticfiles import finders
+
+        with open(finders.find("table/css/table.css"), "rb") as file:
+            digest = hashlib.sha256(file.read()).hexdigest()[:12]
+        self.assertEqual(
+            importmap.asset_url("table/css/table.css"),
+            f"https://public.example.org/static/table/css/table.css?v={digest}",
+        )
+
+    def test_version_follows_the_asset_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            asset = Path(directory, "table", "css", "probe.css")
+            asset.parent.mkdir(parents=True)
+            asset.write_text("a { color: red; }\n")
+            with override_settings(STATICFILES_DIRS=[directory], DEBUG=False):
+                first = importmap.asset_url("table/css/probe.css")
+                asset.write_text("a { color: blue; }\n")
+                # Cached per process without DEBUG.
+                self.assertEqual(importmap.asset_url("table/css/probe.css"), first)
+                importmap._asset_versions.clear()
+                second = importmap.asset_url("table/css/probe.css")
+                with override_settings(DEBUG=True):
+                    asset.write_text("a { color: green; }\n")
+                    third = importmap.asset_url("table/css/probe.css")
+        self.assertRegex(first, r"/table/css/probe\.css\?v=[0-9a-f]{12}$")
+        self.assertEqual(len({first, second, third}), 3)
+
+    def test_unknown_asset_is_not_versioned(self):
+        self.assertNotIn("?v=", importmap.asset_url("table/css/missing.css"))
+
+    @override_settings(STATIC_URL="/static/")
+    def test_tag_renders_the_versioned_url(self):
+        html = Template(
+            "{% load table_assets %}{% table_asset_url 'table/css/table.css' %}"
+        ).render(Context())
+        self.assertEqual(html, importmap.asset_url("table/css/table.css"))
+        self.assertRegex(html, r"^/static/table/css/table\.css\?v=[0-9a-f]{12}$")

@@ -20,3 +20,9 @@ def table_import_map():
 @register.simple_tag
 def table_module_url(path):
     return importmap.module_url(path)
+
+
+@register.simple_tag
+def table_asset_url(path):
+    """Versioned URL of a non-module static file such as ``table/css/table.css``."""
+    return importmap.asset_url(path)
