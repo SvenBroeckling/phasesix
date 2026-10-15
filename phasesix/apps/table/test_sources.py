@@ -1,15 +1,18 @@
 import io
+import json
 
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from django.urls import reverse
 from PIL import Image
 
 from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign, CampaignFoe
 from apps.characters.models import Character, Pronoun
 from apps.rules.models import Extension, Foe, FoeType, Lineage
+from apps.table.models import Table
 from apps.table.sources import (
     get_source,
     resolve_source,
@@ -82,6 +85,9 @@ class TokenSourceTests(TestCase):
         cls.other_wolf = CampaignFoe.objects.create(
             campaign=cls.other_campaign, foe=cls.wolf
         )
+        cls.stranger_user = User.objects.create_user("stranger")
+        cls.table = Table.objects.create(campaign=cls.campaign, name="Ruins")
+        cls.sources_url = reverse("table:sources", kwargs={"pk": cls.table.pk})
 
     @classmethod
     def create_character(cls, name, user, campaign=None, npc_campaign=None):
@@ -264,3 +270,52 @@ class TokenSourceTests(TestCase):
     def test_token_defaults_rejects_unknown_kind(self):
         with self.assertRaises(ValueError):
             token_defaults("dragon", self.zora)
+
+    def test_sources_view_is_gm_only(self):
+        for name, user, status in (
+            ("anonymous", None, 403),
+            ("stranger", self.stranger_user, 403),
+            ("player", self.player, 403),
+            ("gm", self.game_master, 200),
+        ):
+            with self.subTest(user=name):
+                self.client.logout()
+                if user:
+                    self.client.force_login(user)
+                self.assertEqual(self.client.get(self.sources_url).status_code, status)
+
+    def test_sources_view_returns_campaign_sources_as_json(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(self.sources_url)
+
+        self.assertEqual(response["Content-Type"], "application/json")
+        self.assertEqual(
+            response.json(),
+            json.loads(json.dumps({"sources": token_sources(self.campaign)})),
+        )
+        self.assertEqual(
+            [s["name"] for s in response.json()["sources"]],
+            ["anton", "Zora", "Innkeeper", "Bär", "Wolf"],
+        )
+
+    def test_sources_view_rejects_post_and_unknown_tables(self):
+        self.client.force_login(self.game_master)
+
+        self.assertEqual(self.client.post(self.sources_url).status_code, 405)
+        unknown_url = reverse("table:sources", kwargs={"pk": self.table.pk + 1000})
+        self.assertEqual(self.client.get(unknown_url).status_code, 404)
+
+    def test_detail_config_contains_sources_url(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(
+            reverse("table:detail", kwargs={"pk": self.table.pk})
+        )
+
+        config = json.loads(
+            response.content.decode()
+            .split('<script id="table-config" type="application/json">')[1]
+            .split("</script>")[0]
+        )
+        self.assertEqual(config["sources_url"], self.sources_url)
