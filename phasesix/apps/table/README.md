@@ -23,8 +23,9 @@ with no framework and no build step.
   token sources. Outside the app, only settings (`INSTALLED_APPS`, `TABLE_MAX_UPLOAD_MB`),
   `phasesix/urls.py` (`/table/`), `phasesix/asgi.py` (websocket routes) and the "Open campaign
   table" action on the campaign and character pages refer to it. Those pages only load the
-  `table_tags` library (`campaign_table_action`, `character_table_action`), which links to the
-  campaign's most recently modified table.
+  `table_tags` library (`campaign_table_action`, `character_table_action`). The action links to
+  the campaign's most recently modified table. Without a table it posts to `table:open`, which
+  creates the first one.
 - **Origin check.** The websocket route is wrapped in `AllowedHostsOriginValidator`. The socket
   authenticates by session cookie, so without the check a foreign site could open it in a
   logged-in user's name.
@@ -148,6 +149,7 @@ Robustness and language:
 |---|---|---|---|
 | `GET /table/campaign/<slug>/` | `table:list` | GM, players | table cards; the GM also gets the create form |
 | `POST /table/campaign/<slug>/create/` | `table:create` | GM | creates a table, redirects to it (400 re-renders the form) |
+| `POST /table/campaign/<slug>/open/` | `table:open` | GM, players | redirects to the newest table (`-modified_at`, `-pk`); without one it creates a table named after the campaign. The campaign row is locked (`select_for_update`), so concurrent clicks create only one table |
 | `GET /table/<id>/` | `table:detail` | GM, players | full-viewport client page |
 | `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y` |
 | `GET /table/<id>/sources/` | `table:sources` | GM | `{"sources": [...]}` for the token picker |
