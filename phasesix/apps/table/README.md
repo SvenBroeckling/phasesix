@@ -5,9 +5,6 @@ battlemap, token, audio, video, note). The GM decides what players see and what 
 The client renders with plain DOM elements and CSS transforms. It is a set of native ES modules
 with no framework and no build step.
 
-Parts marked **(T3)** or **(T7s)** describe work that is reviewed but not on `main` yet: T3 wires
-the client to the backend, T7s hardens the consumer.
-
 ## Architecture
 
 - **Server authoritative.** `consumers.TableConsumer` validates and permission-checks every
@@ -62,18 +59,19 @@ the client to the backend, T7s hardens the consumer.
  "campaign_foe_id": null, "data": {}}
 ```
 
-On `main`, `url` is the uploaded file. **(T7s)** `TableObject.get_url()` also returns the
-character's or foe's image for tokens, and `state` selects those relations along with the objects.
+`url` comes from `TableObject.get_url()`: the uploaded file, or for tokens the image of the
+linked character or foe (`sources.token_image_url`). `state` and the consumer's object lookup
+select those relations along with the objects.
 
 Conventions for `data`. The client reads and validates these, and only `data.playback` is
-checked by the server **(T7s)**:
+checked by the server:
 
 - `grid` `{enabled, size, offsetX, offsetY, color, opacity}` turns an image into a battlemap. The
   grid is measured in the object's unrotated frame. The client default is 64 px, black, 0.4.
 - `playback` `{playing, loop, volume, position, updated_at}` holds the shared audio/video state.
   `updated_at` is a ms epoch, and while playing the current position is `position + elapsed`.
-  **(T7s)** The server validates these keys and always overwrites `updated_at` with its own
-  clock. Uploaded media start with a stopped default playback.
+  The server validates these keys and always overwrites `updated_at` with its own clock.
+  Uploaded media start with a stopped default playback.
 - `border` `{color, width, style: solid|double|dashed|glow, glow}`, `shape` `round|square` and
   `health` `{value, max}` describe tokens.
 - `text` and an optional `color` belong to notes.
@@ -107,12 +105,13 @@ invalid, the whole message is rejected:
 - `data` must be an object of at most 64 KB once merged;
 - `layer` must be one of the three layers;
 - `controlled_by` may only list campaign members (the GM and PC owners);
-- `character_id`/`campaign_foe_id` must belong to the campaign.
+- `character_id`/`campaign_foe_id` must be ints that belong to the campaign;
+- `data` may be nested at most 16 levels deep.
 
 A client-chosen `id` on create is rejected.
 
 `object.create` defaults: note 240×180 on `objects`, token 100×100 on `tokens`, map 1024×1024 on
-`map`, `z` = max + 1. **(T7s)** A token with `character_id` or `campaign_foe_id` is filled from
+`map`, `z` = max + 1. A token with `character_id` or `campaign_foe_id` is filled from
 `sources.resolve_source` + `token_defaults`:
 - name, image, `controlled_by` (the PC's owner) and the default border/shape/health;
 - size: the grid cell of the topmost gridded map under the drop point, else 100;
@@ -124,26 +123,22 @@ Fields in the message override these defaults, and `data` is merged over the def
 
 - `state` on every connect:
   `{"type": "state", "me": {"user_id", "is_gm"}, "table": {"id", "name", "background_color"}, "objects": [...]}`.
-  Players get the list without hidden objects. **(T7s)** It also carries `server_time` (ms) so
-  clients can correct their clock for playback.
+  Players get the list without hidden objects. It also carries `server_time` (ms) so clients
+  can correct their clock for playback.
 - `object.upserted` `{object}` after a create, update or upload.
 - `object.preview` `{id, patch, by}`.
 - `object.deleted` `{id}`.
 - `error` `{message, id?}` for a rejected message. `id` is echoed when the message had a string
-  id. **(T7s)** It is echoed only up to 64 chars. The client then reverts that object to the last
-  state the server confirmed.
+  id of at most 64 chars. The client then reverts that object to the last state the server
+  confirmed.
 
-**(T7s)** Robustness and language:
+Robustness and language:
 - any malformed message gets an `error` and the socket stays open: deep JSON, unhashable or
   non-string `type`, huge ints, non-int source ids, `data` nested deeper than 16 levels;
 - unexpected exceptions are logged and answered with "invalid message", and the database
   change is rolled back;
 - error texts are gettext strings in the viewer's language, taken from the `django_language`
   cookie, then `Accept-Language`, then `LANGUAGE_CODE`.
-
-On `main`, some malformed values (an unhashable `type` or `layer`, huge integers, non-int source
-ids) still raise in the consumer and close the socket. `test_consumer_scenarios.py` marks them
-as known bugs.
 
 ## HTTP endpoints
 
@@ -158,7 +153,7 @@ as known bugs.
 Anyone else gets 403 (404 for unknown tables/campaigns).
 
 The detail page renders `{{ config|json_script:"table-config" }}` with `table_id`, `ws_url`
-(absolute, `wss` behind TLS), `upload_url`, `sources_url` and `csrf_token`. **(T3)** It adds:
+(absolute, `wss` behind TLS), `upload_url`, `sources_url`, `csrf_token` and:
 - `labels` (`table_labels()`);
 - `players` `[{user_id, name}]` (PC owners without the GM);
 - `debug` (`settings.DEBUG`), which exposes the `Table` instance as `#table-root.tableClient` for
@@ -168,8 +163,9 @@ Upload rules:
 - size up to `TABLE_MAX_UPLOAD_MB` (413 above);
 - images must be PNG/JPEG/GIF/WEBP, checked with Pillow (SVG is rejected), and are scaled so
   the longer side is ≤ 1024 world px;
-- video/audio are accepted by a content-type allowlist with default sizes: video 640×360, audio
-  320×96 (**(T7s)**: 480×270 and 320×112);
+- video/audio are accepted by an allowlist of the content type the client declares (the file
+  itself is not sniffed; the stored extension, and so the served type, comes from the
+  allowlist). Default sizes: video 480×270, audio 320×112;
 - the object is centred on `x`/`y`;
 - the stored name is derived from the checked type, never from the client's file name.
 
@@ -183,18 +179,21 @@ for `foe`.
 ## Permissions
 
 - **GM** is `campaign.may_edit(user)`, which means the campaign's creator. **Player** is
-  `campaign.is_player(user)`, which means the user owns a PC in the campaign. Both are decided
-  at connect. The GM may change every field of every object.
+  `campaign.is_player(user)`, which means the user owns a PC in the campaign. The role is
+  decided at connect; player membership is re-checked (see below). The GM may change every
+  field of every object.
 - **A player may update or preview an object** only when it is not hidden, not locked, and the
   player controls it. A player controls an object if they are in `controlled_by` or own the
   token's `character`. They may change transform fields only. To a player, a hidden object is
   the same "unknown object" as an id that doesn't exist.
 - **Create and delete** are GM only. Deleting a hidden object is announced to the GM group only.
-- **Membership re-check (T7s).** A player's membership is checked again when they send a
-  message, at most every 10 s (`MEMBERSHIP_CHECK_SECONDS`). A player who has left gets "not a
-  member of this campaign" and the socket closes. A removed player who only watches keeps
-  receiving broadcasts until they send something or reconnect. On `main`, membership is only
-  checked at connect.
+- **Membership re-check.** The GM role is fixed at connect (the GM is the campaign's creator).
+  A player's membership is checked again before every message they send and every broadcast
+  (`table_message`) their socket would forward, throttled to one query per
+  `MEMBERSHIP_CHECK_SECONDS` (10 s). If the player has left the campaign, the event is dropped,
+  they get "not a member of this campaign" and the socket closes; a `removed` flag drops
+  everything that arrives before the disconnect. So a removed player sees at most 10 s of
+  further changes.
 
 The client mirrors these rules only to hide controls the server would refuse. Players never get
 the `data` editors, the inspector or the map panel.
@@ -239,8 +238,8 @@ the `data` editors, the inspector or the map panel.
   `controlled_by` (from `players`) and the token border editor with live preview. With several
   objects selected, a change applies to all of them, and mixed values show as indeterminate.
 - **`ContextMenu`** is the right-click menu with the same quick actions. It works with the
-  keyboard and closes on Escape, an outside press, wheel or blur. **(T3)** It adds "Add a note
-  here" on the empty table.
+  keyboard and closes on Escape, an outside press, wheel or blur. On the empty table it offers
+  "Add a note here".
 - **`MapPanel`** is the GM panel for a selected image: "Use as battlemap" (map layer plus
   default grid), grid toggle, cell size, offset, colour, opacity, and "fit grid" (drag a
   rectangle over exactly one map cell).
@@ -282,7 +281,8 @@ and fails when the keys or English texts differ, or when German is missing. Keep
 entry a one-line `"key": "text",` pair so the parser can read it.
 
 When you add a client string, add it to `ENGLISH`, `table_labels()` and the `.po` in the same
-change. On `main` the detail page doesn't pass `labels` yet **(T3)**, so the client shows English.
+change. Server error texts (`protocol.py`, `consumers.py`) are plain gettext strings with
+`%(field)s` placeholders; the consumer translates them into the language of each socket.
 
 ## Running it
 
@@ -333,7 +333,9 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   Two helpers are worth knowing. Django runs async test methods through `async_to_sync` and
   never calls `asyncTearDown`, so `@scenario` closes the sockets itself. The same wrapper drops
   `unittest.expectedFailure`, so `@known_bug` runs a scenario from a sync method as an expected
-  failure. Once that bug is fixed, the test reports an unexpected success: remove the marker.
+  failure (no scenario uses it right now). Once such a bug is fixed, the test reports an
+  unexpected success: remove the marker. `tests.py` closes its sockets the same way with the
+  `disconnect_sockets` class decorator.
 - `test_sources.py`: token sources, defaults, query counts and the sources endpoint.
 - `test_labels.py`: labels ↔ `i18n.js`, see above.
 
