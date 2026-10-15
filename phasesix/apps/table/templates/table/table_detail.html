@@ -7,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ table }} - {{ table.campaign }}</title>
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicon/favicon-32x32.png' %}">
-  <link rel="stylesheet" href="{% static 'table/css/table.css' %}">
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/table.css' %}">
 </head>
 <body>
   <a class="table-back-link" href="{{ table.campaign.get_absolute_url }}">&larr; {{ table.campaign }}</a>

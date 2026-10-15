@@ -8,7 +8,8 @@ versioned form. The keys are ``static()`` URLs, so they match the resolved impor
 relative ``STATIC_URL`` as well as for an absolute, cross-origin one.
 
 The versions come from the staticfiles finders, i.e. the source files that collectstatic copies,
-so they are available in every web process without access to ``STATIC_ROOT``.
+so they are available in every web process without access to ``STATIC_ROOT``. Other assets of
+the page (the stylesheet) are versioned the same way with ``asset_url()``.
 """
 
 import hashlib
@@ -26,6 +27,7 @@ SKIPPED_PREFIXES = ("table/js/dev/",)
 HASH_LENGTH = 12
 
 _versions = None
+_asset_versions = {}
 
 
 def _find_modules():
@@ -66,6 +68,27 @@ def module_url(path):
     return f"{url}?v={version}" if version else url
 
 
+def _hash_asset(path):
+    absolute = finders.find(path)
+    if not absolute:
+        return None
+    with open(absolute, "rb") as file:
+        return hashlib.sha256(file.read()).hexdigest()[:HASH_LENGTH]
+
+
+def asset_url(path):
+    """The versioned static URL of any static file, e.g. the table's stylesheet (unversioned if
+    no finder knows it). Cached per process like the module versions."""
+    if settings.DEBUG:
+        version = _hash_asset(path)
+    else:
+        if path not in _asset_versions:
+            _asset_versions[path] = _hash_asset(path)
+        version = _asset_versions[path]
+    url = static(path)
+    return f"{url}?v={version}" if version else url
+
+
 def import_map():
     return {
         "imports": {
@@ -88,3 +111,4 @@ def _reset_versions(*, setting, **kwargs):
     global _versions
     if setting.startswith("STATIC") or setting in ("INSTALLED_APPS", "DEBUG"):
         _versions = None
+        _asset_versions.clear()
