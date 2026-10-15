@@ -18,7 +18,7 @@ from django.test import (
     override_settings,
 )
 from django.urls import reverse
-from PIL import Image
+from PIL import Image, ImageFile
 
 from apps.campaigns.models import Campaign
 from apps.table.consumers import TableConsumer
@@ -344,6 +344,48 @@ class TableViewTests(TestCase):
         response = self.upload(buffer.getvalue(), "anim.gif", "image/gif")
         with self.stored_image(response) as image:
             self.assertEqual((image.size, image.n_frames), ((500, 100), 2))
+
+    def test_decompression_bombs_are_refused_before_decoding(self):
+        self.client.force_login(self.gm)
+        self.client.defaults["HTTP_ACCEPT_LANGUAGE"] = "en"
+        buffer = io.BytesIO()
+        Image.new("1", (12000, 12000)).save(buffer, format="PNG", optimize=True)
+        self.assertLess(len(buffer.getvalue()), 100_000)
+        with (
+            mock.patch("apps.table.uploads.ImageOps.exif_transpose") as transpose,
+            mock.patch.object(ImageFile.ImageFile, "load") as load,
+        ):
+            response = self.upload(buffer.getvalue(), "bomb.png", "image/png")
+            transpose.assert_not_called()
+            load.assert_not_called()
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["error"], "The image has more than 64 megapixels."
+        )
+        self.assertFalse(TableObject.objects.exists())
+
+    @override_settings(TABLE_MAX_IMAGE_PIXELS=100 * 100)
+    def test_pixel_limit_is_inclusive(self):
+        self.client.force_login(self.gm)
+        ok = self.upload(image_bytes((100, 100)), "ok.png", "image/png")
+        self.assertEqual(ok.status_code, 201)
+        too_big = self.upload(image_bytes((101, 100)), "big.png", "image/png")
+        self.assertEqual(too_big.status_code, 400)
+
+    @override_settings(TABLE_MAX_IMAGE_PX=400)
+    def test_large_jpeg_is_decoded_at_reduced_size(self):
+        from PIL.JpegImagePlugin import JpegImageFile
+
+        self.client.force_login(self.gm)
+        with mock.patch.object(
+            JpegImageFile, "draft", autospec=True, side_effect=JpegImageFile.draft
+        ) as draft:
+            response = self.upload(
+                image_bytes((1700, 900), "JPEG"), "a.jpg", "image/jpeg"
+            )
+        draft.assert_called_once()
+        with self.stored_image(response) as image:
+            self.assertEqual((image.format, image.size), ("JPEG", (400, 212)))
 
     def test_exif_orientation_is_applied(self):
         self.client.force_login(self.gm)

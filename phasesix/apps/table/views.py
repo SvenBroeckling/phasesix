@@ -196,8 +196,8 @@ class TableUploadView(View):
             kind = TableObject.KIND_IMAGE
             try:
                 extension, width, height, content = prepare_image(upload)
-            except UploadError:
-                return self.error(_("Unsupported image format."))
+            except UploadError as error:
+                return self.error(str(error))
             scale = min(1, MAX_IMAGE_SIDE / max(width, height, 1))
             width, height = width * scale, height * scale
         elif content_type in MEDIA_EXTENSIONS:

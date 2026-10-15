@@ -1,9 +1,11 @@
 """Content checks and preparation of files uploaded to a table."""
 
 import io
+import warnings
 
 from django.conf import settings
 from django.core.files.base import ContentFile
+from django.utils.translation import gettext as _
 from PIL import Image, ImageOps
 from PIL.ExifTags import Base
 
@@ -25,7 +27,7 @@ MEDIA_EXTENSIONS = {
 
 
 class UploadError(Exception):
-    pass
+    """An upload that can't be stored; the message is shown to the GM."""
 
 
 def _is_iso_media(head):
@@ -100,14 +102,25 @@ def prepare_image(upload):
     ``content`` is the upload itself, or a re-encoded file when the image had
     to be turned upright (EXIF orientation) or was larger than
     ``TABLE_MAX_IMAGE_PX`` on its longest side. Animated images are kept as
-    they are. Raises ``UploadError`` for files Pillow can't read or formats
-    that are not allowed.
+    they are. Raises ``UploadError`` for files Pillow can't read, formats
+    that are not allowed and images with more than ``TABLE_MAX_IMAGE_PIXELS``
+    pixels, which are refused before any pixel is decoded.
     """
+    unsupported = _("Unsupported image format.")
     try:
-        image = Image.open(upload)
+        with warnings.catch_warnings():
+            # The pixel limit below is stricter than Pillow's bomb warning.
+            warnings.simplefilter("ignore", Image.DecompressionBombWarning)
+            image = Image.open(upload)
         image_format = image.format
         if image_format not in IMAGE_FORMATS:
-            raise UploadError
+            raise UploadError(unsupported)
+        width, height = image.size
+        if width * height > settings.TABLE_MAX_IMAGE_PIXELS:
+            raise UploadError(
+                _("The image has more than %(megapixels)s megapixels.")
+                % {"megapixels": settings.TABLE_MAX_IMAGE_PIXELS // 1_000_000}
+            )
         if getattr(image, "is_animated", False):
             upload.seek(0)
             return IMAGE_FORMATS[image_format], *image.size, upload
@@ -116,6 +129,9 @@ def prepare_image(upload):
         if orientation in (None, 1) and max(image.size) <= limit:
             upload.seek(0)
             return IMAGE_FORMATS[image_format], *image.size, upload
+        if image_format == "JPEG":
+            # Let the decoder skip detail the downscale would drop anyway.
+            image.draft(image.mode, (limit, limit))
         image = ImageOps.exif_transpose(image)
         if image.mode == "P":
             image = image.convert("RGBA" if "transparency" in image.info else "RGB")
@@ -128,5 +144,5 @@ def prepare_image(upload):
     except UploadError:
         raise
     except Exception as error:
-        raise UploadError from error
+        raise UploadError(unsupported) from error
     return IMAGE_FORMATS[image_format], *image.size, ContentFile(buffer.getvalue())

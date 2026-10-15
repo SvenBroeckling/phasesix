@@ -10234,3 +10234,12 @@ msgstr "Du darfst %(fields)s nicht ändern."
 #: apps/table/protocol.py:262
 msgid "data is too large"
 msgstr "data ist zu groß."
+
+#: apps/table/views.py:205
+msgid "The file content does not match its type."
+msgstr "Der Inhalt der Datei passt nicht zu ihrem Dateityp."
+
+#: apps/table/uploads.py:121
+#, python-format
+msgid "The image has more than %(megapixels)s megapixels."
+msgstr "Das Bild hat mehr als %(megapixels)s Megapixel."
