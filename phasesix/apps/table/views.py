@@ -106,6 +106,7 @@ class TableDetailView(TemplateView):
             "csrf_token": get_token(self.request),
             "labels": table_labels(),
             "players": self.players(),
+            "debug": settings.DEBUG,
         }
         return context
 
