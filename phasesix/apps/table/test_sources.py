@@ -3,6 +3,7 @@ import json
 
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
@@ -169,6 +170,35 @@ class TokenSourceTests(TestCase):
             self.assertTrue(
                 by_key[key]["image_url"].startswith(settings.MEDIA_URL), key
             )
+
+    def red_share_of_token_image(self, focal_x=None):
+        """Share of red pixels in the token thumbnail of a red|blue image."""
+        image = Image.new("RGB", (600, 300), "blue")
+        image.paste((255, 0, 0), (0, 0, 300, 300))
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+        self.zora.image = SimpleUploadedFile(
+            f"split-{focal_x}.png", buffer.getvalue(), content_type="image/png"
+        )
+        if focal_x is not None:
+            self.zora.image_focal_x = focal_x
+        self.zora.save()
+
+        url = token_defaults("character", self.zora)["url"]
+        self.assertTrue(url.startswith(settings.MEDIA_URL))
+        with default_storage.open(url.removeprefix(settings.MEDIA_URL)) as stored:
+            thumbnail = Image.open(stored).convert("RGB")
+        self.assertEqual(thumbnail.size, (256, 256))
+        pixels = list(thumbnail.getdata())
+        red = sum(1 for r, _g, b in pixels if r > 128 and b < 128)
+        return red / len(pixels)
+
+    def test_token_image_is_cropped_around_the_focal_point(self):
+        self.assertGreater(self.red_share_of_token_image(focal_x=10), 0.8)
+        self.assertLess(self.red_share_of_token_image(focal_x=90), 0.2)
+
+    def test_token_image_without_focal_point_is_cropped_centred(self):
+        self.assertAlmostEqual(self.red_share_of_token_image(), 0.5, delta=0.05)
 
     def test_get_source_finds_campaign_sources(self):
         self.assertEqual(
