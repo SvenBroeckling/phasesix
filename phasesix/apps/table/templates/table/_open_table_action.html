@@ -1,12 +1,26 @@
 {% load i18n %}
 {% if link %}
+  {% if not link.has_table %}
+    {# The submit button stays a direct child of the button group, so it is styled like the link. #}
+    <form id="open-table-{{ link.campaign_id }}" method="post" action="{{ link.open_url }}" hidden>
+      {% csrf_token %}
+    </form>
+  {% endif %}
   <div class="btn-group page-action-primary" role="group">
-    <a href="{{ link.url }}"
-       class="btn btn-primary btn-sm"
-       {% if not link.has_table %}title="{% trans 'No table yet – create one' %}"{% endif %}>
-      <i class="gi gi-delapouite-round-table" aria-hidden="true"></i>
-      <span class="page-action-primary-label">{% trans 'Open campaign table' %}</span>
-    </a>
+    {% if link.has_table %}
+      <a href="{{ link.url }}" class="btn btn-primary btn-sm">
+        <i class="gi gi-delapouite-round-table" aria-hidden="true"></i>
+        <span class="page-action-primary-label">{% trans 'Open campaign table' %}</span>
+      </a>
+    {% else %}
+      <button type="submit"
+              form="open-table-{{ link.campaign_id }}"
+              class="btn btn-primary btn-sm"
+              title="{% trans 'No table yet – create one' %}">
+        <i class="gi gi-delapouite-round-table" aria-hidden="true"></i>
+        <span class="page-action-primary-label">{% trans 'Open campaign table' %}</span>
+      </button>
+    {% endif %}
     <button type="button"
             class="btn btn-primary btn-sm dropdown-toggle dropdown-toggle-split"
             data-bs-toggle="dropdown"

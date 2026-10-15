@@ -15,15 +15,15 @@ register = template.Library()
 def campaign_table_link(campaign, user, gm_only=False):
     """Where the table action of ``campaign`` leads ``user``, or None to hide it.
 
-    Returns ``{"url", "list_url", "has_table"}``. ``url`` is the
-    campaign's most recently modified table; without a table it is the list
-    page for the GM (where the create card is) and the action is hidden for
-    players. ``gm_only`` hides it from players altogether (NPC pages).
+    Returns ``{"url", "open_url", "list_url", "has_table", "campaign_id"}``.
+    ``url`` is the campaign's most recently modified table, or None when the
+    campaign has none yet: then the button posts to ``open_url``, which
+    creates the first table. ``gm_only`` hides the action from players (NPC
+    pages).
     """
     if campaign is None or not user or not user.is_authenticated:
         return None
-    is_gm = campaign.may_edit(user)
-    if not is_gm and (gm_only or not campaign.is_player(user)):
+    if not campaign.may_edit(user) and (gm_only or not campaign.is_player(user)):
         return None
     table_id = (
         Table.objects.filter(campaign=campaign)
@@ -31,15 +31,14 @@ def campaign_table_link(campaign, user, gm_only=False):
         .values_list("pk", flat=True)
         .first()
     )
-    if table_id is None and not is_gm:
-        return None
-    list_url = reverse("table:list", kwargs={"campaign_slug": campaign.slug})
     return {
-        "url": list_url
+        "url": None
         if table_id is None
         else reverse("table:detail", kwargs={"pk": table_id}),
-        "list_url": list_url,
+        "open_url": reverse("table:open", kwargs={"campaign_slug": campaign.slug}),
+        "list_url": reverse("table:list", kwargs={"campaign_slug": campaign.slug}),
         "has_table": table_id is not None,
+        "campaign_id": campaign.pk,
     }
 
 
@@ -55,9 +54,15 @@ def character_table_link(character, user):
 
 @register.inclusion_tag("table/_open_table_action.html", takes_context=True)
 def campaign_table_action(context, campaign):
-    return {"link": campaign_table_link(campaign, context["request"].user)}
+    return {
+        "link": campaign_table_link(campaign, context["request"].user),
+        "csrf_token": context.get("csrf_token"),
+    }
 
 
 @register.inclusion_tag("table/_open_table_action.html", takes_context=True)
 def character_table_action(context, character):
-    return {"link": character_table_link(character, context["request"].user)}
+    return {
+        "link": character_table_link(character, context["request"].user),
+        "csrf_token": context.get("csrf_token"),
+    }

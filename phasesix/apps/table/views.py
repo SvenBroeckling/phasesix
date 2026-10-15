@@ -3,6 +3,7 @@ import uuid
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Max
 from django.http import Http404, JsonResponse
 from django.middleware.csrf import get_token
@@ -40,6 +41,11 @@ def get_campaign(slug):
     return campaign
 
 
+def newest_table(campaign):
+    """The campaign's most recently modified table, or None."""
+    return campaign.table_set.order_by("-modified_at", "-pk").first()
+
+
 class TableListView(TemplateView):
     template_name = "table/table_list.html"
 
@@ -72,6 +78,35 @@ class TableCreateView(TableListView):
             return self.render_to_response(self.get_context_data(form=form), status=400)
         form.instance.campaign = self.campaign
         table = form.save()
+        return redirect(table)
+
+
+class TableOpenView(View):
+    """Open the campaign's newest table, creating the first one if there is none.
+
+    The "Open campaign table" button posts here, for the GM and the players.
+    """
+
+    http_method_names = ["post"]
+
+    def post(self, request, campaign_slug):
+        campaign = get_campaign(campaign_slug)
+        user = request.user
+        if not (
+            user.is_authenticated
+            and (campaign.may_edit(user) or campaign.is_player(user))
+        ):
+            raise PermissionDenied
+        with transaction.atomic():
+            # Locking the campaign row serializes concurrent clicks, so only the
+            # first one creates a table and the others open it.
+            Campaign.objects.select_for_update().filter(pk=campaign.pk).first()
+            table = newest_table(campaign)
+            if table is None:
+                name_length = Table._meta.get_field("name").max_length
+                table = Table.objects.create(
+                    campaign=campaign, name=campaign.name[:name_length]
+                )
         return redirect(table)
 
 

@@ -15,6 +15,11 @@ urlpatterns = [
         views.TableCreateView.as_view(),
         name="create",
     ),
+    path(
+        "campaign/<slug:campaign_slug>/open/",
+        views.TableOpenView.as_view(),
+        name="open",
+    ),
     path("<int:pk>/", views.TableDetailView.as_view(), name="detail"),
     path("<int:pk>/upload/", views.TableUploadView.as_view(), name="upload"),
     path("<int:pk>/sources/", views.TableSourcesView.as_view(), name="sources"),
