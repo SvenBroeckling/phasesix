@@ -74,3 +74,28 @@ To run the local development server, just run the following management command:
 ```
 
 A single threaded server will be available at http://localhost:8000. Note that this server is not suitable for production deployment. There are many ways to [deploy a django project](https://docs.djangoproject.com/en/4.2/howto/deployment/).
+
+### Deployment
+
+The Docker image runs [hypercorn](https://hypercorn.readthedocs.io/) on port 4444 with the settings in
+`phasesix/hypercorn.toml` (websocket pings every 20 seconds, websocket messages up to 256 KiB).
+`entrypoints/migrate.sh` applies migrations, collects the static files (without the virtual table's offline
+dev harness) and compresses the stylesheets. Run it on every deploy.
+
+hypercorn does not serve static files or uploads, and Django serves `/media/` only with `DEBUG=True`. Put a
+reverse proxy in front of the container that
+
+- serves `/static/` from the `static-files` volume and `/media/` from the `media-files` volume, with
+  `X-Content-Type-Options: nosniff` and Range requests (needed to seek in table audio and video),
+- sends `Cache-Control: no-cache` for `/static/table/`: the table's JavaScript modules have no hashed file
+  names, so browsers must revalidate them after a deploy,
+- accepts request bodies of at least 55 MB (table uploads are limited to 50 MB by Django),
+- forwards websocket upgrades on `/ws/` with a read timeout above the 20 second ping interval,
+- sets `Host`/`X-Forwarded-Host` and `X-Forwarded-Proto`, which Django uses for absolute URLs, CSRF checks
+  and the `wss://` URL of the table.
+
+`STATIC_URL` must point to the same origin as the site (for example `/static/`). The table loads its
+JavaScript as ES modules, and browsers block those from another origin unless it sends CORS headers.
+
+`contrib/nginx-phasesix.conf` is an example nginx site with these settings. It is not the configuration the
+public sites run with; adjust server names, certificates, paths and the upstream address.
