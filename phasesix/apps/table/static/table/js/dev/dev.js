@@ -2,7 +2,7 @@
 import { setLabels } from "../i18n.js";
 import { OfflineSync } from "../OfflineSync.js";
 import { Table } from "../Table.js";
-import { demoObjects } from "./demoObjects.js";
+import { demoObjects, demoSources } from "./demoObjects.js";
 
 const params = new URLSearchParams(window.location.search);
 const player = params.has("player");
@@ -15,9 +15,14 @@ const sync = new OfflineSync({
   me: player ? { user_id: 2, is_gm: false } : { user_id: 1, is_gm: true },
   // Players never receive hidden objects; the harness imitates the server filter.
   objects: demoObjects().filter((object) => !(player && object.hidden)),
+  sources: demoSources(),
 });
 const root = /** @type {HTMLElement} */ (document.getElementById("table-root"));
-const table = new Table(root, { sync });
+const players = [
+  { user_id: 2, name: "Mara" },
+  { user_id: 3, name: "Jonas" },
+];
+const table = new Table(root, { sync, players });
 table.start();
 
 Object.assign(window, { table, sync });

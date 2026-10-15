@@ -13,5 +13,5 @@ if (!configElement || !root) {
 /** @type {TableConfig} */
 const config = JSON.parse(configElement.textContent || "{}");
 setLabels(config.labels);
-const table = new Table(root, { sync: new SyncClient(config) });
+const table = new Table(root, { sync: new SyncClient(config), players: config.players || [] });
 table.start();

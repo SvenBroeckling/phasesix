@@ -1,0 +1,83 @@
+// @ts-check
+import { t } from "../i18n.js";
+import { readBorder, readHealth, readShape } from "./token.js";
+import { TableObject } from "./TableObject.js";
+
+/**
+ * A campaign character, NPC or foe: round or square image (cropped to fill), a border in one of
+ * four styles, the name below and an optional health bar.
+ */
+export class TokenObject extends TableObject {
+  renderContent() {
+    const content = this.content;
+    content.classList.add("table-token");
+    if (!this.frame) {
+      this.frame = document.createElement("div");
+      this.frame.className = "table-token__frame";
+      this.label = document.createElement("div");
+      this.label.className = "table-token__name";
+      this.healthBar = document.createElement("div");
+      this.healthBar.className = "table-token__health";
+      this.healthFill = document.createElement("div");
+      this.healthFill.className = "table-token__health-fill";
+      this.healthBar.append(this.healthFill);
+      content.append(this.frame, this.healthBar, this.label);
+    }
+    const frame = this.frame;
+    const { data, url, name } = this.data;
+
+    /** @type {HTMLImageElement | null} */
+    let img = frame.querySelector("img");
+    if (url) {
+      frame.querySelector(".table-token__sigil")?.remove();
+      if (!img) {
+        img = document.createElement("img");
+        img.draggable = false;
+        img.decoding = "async";
+        img.alt = "";
+        frame.append(img);
+      }
+      if (img.getAttribute("src") !== url) img.src = url;
+    } else {
+      img?.remove();
+      if (!frame.querySelector(".table-token__sigil")) {
+        const sigil = document.createElement("span");
+        sigil.className = "table-token__sigil";
+        frame.append(sigil);
+      }
+      const sigil = /** @type {HTMLElement} */ (frame.querySelector(".table-token__sigil"));
+      sigil.textContent = initials(name);
+    }
+
+    const border = readBorder(data);
+    content.dataset.shape = readShape(data);
+    content.dataset.border = border.style;
+    const style = content.style;
+    style.setProperty("--token-color", border.color);
+    style.setProperty("--token-width", `${border.width}px`);
+    style.setProperty("--token-glow", `${border.style === "glow" ? Math.max(border.glow, 8) : border.glow}px`);
+
+    /** @type {HTMLElement} */ (this.label).textContent = name || "";
+    /** @type {HTMLElement} */ (this.label).hidden = !name;
+
+    const health = readHealth(data);
+    const bar = /** @type {HTMLElement} */ (this.healthBar);
+    bar.hidden = !health;
+    if (health) {
+      const ratio = health.value / health.max;
+      bar.title = t("tokens.health", { value: health.value, max: health.max });
+      bar.dataset.level = ratio > 0.5 ? "high" : ratio > 0.25 ? "mid" : "low";
+      /** @type {HTMLElement} */ (this.healthFill).style.width = `${Math.round(ratio * 100)}%`;
+    }
+  }
+
+  get minSize() {
+    return 24;
+  }
+}
+
+/** @param {string} name */
+function initials(name) {
+  const parts = (name || "?").trim().split(/\s+/).filter(Boolean);
+  return parts.slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "?";
+}

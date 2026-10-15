@@ -3,13 +3,13 @@ import { Emitter } from "./Emitter.js";
 import { createObject } from "./objects/registry.js";
 
 /** @typedef {import("./types.js").ObjectData} ObjectData */
-
-const TRANSFORM_KEYS = new Set(["x", "y", "width", "height", "rotation"]);
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
 /** @typedef {import("./types.js").ServerMessage} ServerMessage */
 /** @typedef {import("./types.js").Me} Me */
 /** @typedef {import("./types.js").TableInfo} TableInfo */
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
+
+const TRANSFORM_KEYS = new Set(["x", "y", "width", "height", "rotation"]);
 
 /**
  * @typedef {Object} StoreEvents

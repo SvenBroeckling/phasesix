@@ -1,4 +1,6 @@
 // @ts-check
+import { t } from "../i18n.js";
+import { icon } from "./icons.js";
 
 /** @typedef {import("../types.js").ObjectData} ObjectData */
 /** @typedef {import("../types.js").ObjectPatch} ObjectPatch */
@@ -8,7 +10,8 @@
  * What the local user may do with an object; set by the table.
  * @typedef {Object} Viewer
  * @property {boolean} isGm
- * @property {boolean} canEdit  may move / resize / rotate / edit content
+ * @property {boolean} canEdit  may move / resize / rotate
+ * @property {boolean} canEditContent  may change `data` (note text, grid, playback, ...): GM only
  */
 
 /** Patch keys that only move the element and never require re-rendering its content. */
@@ -31,7 +34,7 @@ export class TableObject {
     this.content.className = "table-object__content";
     this.element.append(this.content);
     /** @type {Viewer} */
-    this.viewer = { isGm: false, canEdit: false };
+    this.viewer = { isGm: false, canEdit: false, canEditContent: false };
     this.render();
   }
 
@@ -52,8 +55,37 @@ export class TableObject {
     this.element.dataset.kind = kind;
     this.element.dataset.layer = layer;
     this.element.title = this.data.name || "";
+    this.renderBadges();
     this.applyTransform();
     this.renderContent();
+  }
+
+  /** Eye-slash (hidden; only the GM ever receives hidden objects) and lock badges. */
+  renderBadges() {
+    const { hidden, locked } = this.data;
+    /** @type {HTMLElement | null} */
+    let badges = this.element.querySelector(":scope > .table-object__badges");
+    if (!hidden && !locked) {
+      badges?.remove();
+      return;
+    }
+    if (!badges) {
+      badges = document.createElement("div");
+      badges.className = "table-object__badges";
+      this.element.append(badges);
+    }
+    badges.replaceChildren();
+    for (const [on, name, label] of /** @type {const} */ ([
+      [hidden, "eyeSlash", "badge.hidden"],
+      [locked, "lock", "badge.locked"],
+    ])) {
+      if (!on) continue;
+      const badge = document.createElement("span");
+      badge.className = `table-object__badge table-object__badge--${name}`;
+      badge.title = t(label);
+      badge.append(icon(name));
+      badges.append(badge);
+    }
   }
 
   /** Subclasses draw their content into `this.content`. */
@@ -61,7 +93,10 @@ export class TableObject {
 
   /** @param {Viewer} viewer */
   setViewer(viewer) {
-    const changed = viewer.isGm !== this.viewer.isGm || viewer.canEdit !== this.viewer.canEdit;
+    const changed =
+      viewer.isGm !== this.viewer.isGm ||
+      viewer.canEdit !== this.viewer.canEdit ||
+      viewer.canEditContent !== this.viewer.canEditContent;
     this.viewer = viewer;
     this.element.classList.toggle("is-readonly", !viewer.canEdit);
     if (changed) this.renderContent();

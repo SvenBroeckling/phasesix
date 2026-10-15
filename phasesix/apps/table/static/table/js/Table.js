@@ -1,18 +1,23 @@
 // @ts-check
 import { Camera } from "./Camera.js";
+import { ContextMenu } from "./ContextMenu.js";
+import { GmActions } from "./GmActions.js";
 import { Hud } from "./Hud.js";
 import { t } from "./i18n.js";
+import { Inspector } from "./Inspector.js";
 import { MapPanel } from "./MapPanel.js";
 import { contains, readGrid, snapPosition } from "./objects/grid.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { Selection } from "./Selection.js";
 import { soundGate } from "./SoundGate.js";
+import { TokenPicker } from "./TokenPicker.js";
 import { Transformer } from "./Transformer.js";
 import { Uploader } from "./Uploader.js";
 
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").Layer} Layer */
 /** @typedef {import("./types.js").Transform} Transform */
+/** @typedef {import("./types.js").Player} Player */
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
 
 /** Layers from bottom to top. */
@@ -40,9 +45,9 @@ const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable
 export class Table {
   /**
    * @param {HTMLElement} root
-   * @param {{sync: Sync}} options
+   * @param {{sync: Sync, players?: Player[]}} options
    */
-  constructor(root, { sync }) {
+  constructor(root, { sync, players = [] }) {
     this.root = root;
     this.sync = sync;
     root.classList.add("table-root");
@@ -73,6 +78,10 @@ export class Table {
       onFit: () => this.fitAll(),
       onToggleSnap: () => this.setSnap(!this.snapEnabled),
       onEnableSound: () => soundGate.unlock(),
+      onToggleTokens: () => {
+        this.tokenPicker.toggle();
+        this.hud.setTokens(this.store.me.is_gm, this.tokenPicker.isOpen);
+      },
     });
     /** Snap moved objects to the grid of the battlemap under them (local preference). */
     this.snapEnabled = readSnapPreference();
@@ -84,6 +93,7 @@ export class Table {
       selection: this.selection,
       sync,
       canEdit: (object) => this.canEdit(object),
+      canEditContent: () => this.canEditContent(),
       snap: (object, box) => this._snap(object, box),
     });
     this.mapPanel = new MapPanel({
@@ -97,6 +107,22 @@ export class Table {
         this.store.patchLocal(id, patch);
         if (final) this.sync.update(id, patch);
       },
+    });
+    this.actions = new GmActions(this.store, sync);
+    this.inspector = new Inspector({
+      root,
+      store: this.store,
+      selection: this.selection,
+      actions: this.actions,
+      players,
+    });
+    this.menu = new ContextMenu(root);
+    this.tokenPicker = new TokenPicker({
+      root,
+      viewport: this.viewport,
+      camera: this.camera,
+      sync,
+      onError: (message) => this.hud.notify(message, "error"),
     });
     /** @type {(() => void) | null} */
     this._busyToast = null;
@@ -169,6 +195,11 @@ export class Table {
     return !hidden && me.user_id !== null && controlledBy.includes(me.user_id);
   }
 
+  /** Only the GM changes `data` (note text, grid, playback, border, ...); the server agrees. */
+  canEditContent() {
+    return this.store.me.is_gm;
+  }
+
   /** Zoom and pan so that every object is visible. */
   fitAll() {
     const objects = this.store.all();
@@ -214,6 +245,8 @@ export class Table {
         this.viewport.style.setProperty("--table-bg", table.background_color);
       }
       for (const object of store.all()) this._applyPermissions(object);
+      if (!this.store.me.is_gm) this.tokenPicker.toggle(false);
+      this.hud.setTokens(this.store.me.is_gm, this.tokenPicker.isOpen);
       if (first) this.fitAll();
     });
     store.on("error", ({ message }) => this.hud.notify(message, "error"));
@@ -235,7 +268,11 @@ export class Table {
 
   /** @param {TableObject} object */
   _applyPermissions(object) {
-    object.setViewer({ isGm: this.store.me.is_gm, canEdit: this.canEdit(object) });
+    object.setViewer({
+      isGm: this.store.me.is_gm,
+      canEdit: this.canEdit(object),
+      canEditContent: this.canEditContent(),
+    });
   }
 
   /**
@@ -267,9 +304,10 @@ export class Table {
     viewport.addEventListener("pointermove", (event) => this._onMarqueeMove(event));
     viewport.addEventListener("pointerup", (event) => this._onMarqueeEnd(event));
     viewport.addEventListener("pointercancel", (event) => this._onMarqueeEnd(event, true));
-    viewport.addEventListener("contextmenu", (event) => event.preventDefault());
+    viewport.addEventListener("contextmenu", (event) => this._onContextMenu(event));
     viewport.addEventListener("table-object-edit", (event) => {
       const { id, patch } = /** @type {CustomEvent} */ (event).detail;
+      if (patch.data && !this.canEditContent()) return;
       this.store.patchLocal(id, patch);
       this.sync.update(id, patch);
     });
@@ -313,6 +351,51 @@ export class Table {
       return;
     }
     this._startMarquee(event, object || null);
+  }
+
+  /**
+   * Right click on an object (GM): quick actions for it, or for the selection it belongs to.
+   * @param {MouseEvent} event
+   */
+  _onContextMenu(event) {
+    event.preventDefault();
+    if (!this.store.me.is_gm) return;
+    const element = /** @type {HTMLElement | null} */ (
+      /** @type {Element} */ (event.target).closest("[data-object-id]")
+    );
+    const object = element ? this.store.get(element.dataset.objectId || "") : undefined;
+    if (!object) return;
+    if (!this.selection.has(object.id)) this.selection.set([object.id]);
+    const ids = [...this.selection.ids];
+    const objects = ids.map((id) => this.store.get(id)).filter(/** @returns {o is TableObject} */ (o) => !!o);
+    const allHidden = objects.every((o) => o.data.hidden);
+    const allLocked = objects.every((o) => o.data.locked);
+    const layers = new Set(objects.map((o) => o.data.layer));
+    const actions = this.actions;
+    /** @type {import("./ContextMenu.js").MenuItem[]} */
+    const items = [
+      { label: t(allHidden ? "menu.show" : "menu.hide"), action: () => actions.setHidden(ids, !allHidden) },
+      { label: t(allLocked ? "menu.unlock" : "menu.lock"), action: () => actions.setLocked(ids, !allLocked) },
+      { label: t("menu.front"), action: () => actions.bringToFront(ids), separator: true },
+      { label: t("menu.back"), action: () => actions.sendToBack(ids) },
+    ];
+    LAYERS.filter((layer) => !(layers.size === 1 && layers.has(layer))).forEach((layer, index) =>
+      items.push({
+        label: t("menu.toLayer", { layer: t(`layer.${layer}`) }),
+        action: () => actions.setLayer(ids, layer),
+        separator: index === 0,
+      }),
+    );
+    items.push({
+      label: t("menu.delete"),
+      danger: true,
+      separator: true,
+      action: () => {
+        actions.delete(ids);
+        this.selection.clear();
+      },
+    });
+    this.menu.open(event.clientX, event.clientY, items);
   }
 
   /**

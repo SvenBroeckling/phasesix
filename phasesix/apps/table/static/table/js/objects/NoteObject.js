@@ -12,7 +12,7 @@ export class NoteObject extends TableObject {
     super(data);
     this.editing = false;
     this.element.addEventListener("dblclick", (event) => {
-      if (!this.viewer.canEdit) return;
+      if (!this.viewer.canEditContent) return;
       event.stopPropagation();
       this.startEditing();
     });

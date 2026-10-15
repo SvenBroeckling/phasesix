@@ -7,6 +7,7 @@ import { Emitter } from "./Emitter.js";
 /** @typedef {import("./types.js").SyncEvents} SyncEvents */
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").TableConfig} TableConfig */
+/** @typedef {import("./types.js").TokenSource} TokenSource */
 
 /** Minimum time between two previews of the same object (~20 per second). */
 const PREVIEW_INTERVAL_MS = 50;
@@ -153,6 +154,21 @@ export class SyncClient extends Emitter {
     return response.json();
   }
 
+  /**
+   * Campaign characters, NPCs and foes that can become tokens (GM only).
+   * @returns {Promise<TokenSource[]>}
+   */
+  async fetchSources() {
+    if (!this.config.sources_url) return [];
+    const response = await fetch(this.config.sources_url, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+    const json = await response.json();
+    return Array.isArray(json.sources) ? json.sources : [];
+  }
+
   _socketUrl() {
     const url = this.config.ws_url;
     if (/^wss?:\/\//.test(url)) return url;
@@ -181,7 +197,15 @@ export class SyncClient extends Emitter {
     this._queuedUpdates.clear();
     for (const message of creates) this._send(message);
     for (const id of deletes) this._send({ type: "object.delete", id });
-    for (const [id, patch] of updates) this._send({ type: "object.update", id, patch });
+    for (const [id, patch] of updates) {
+      // A queued playback change takes effect now: re-base it, or every client would jump
+      // ahead by the length of the outage.
+      const playback = patch.data && patch.data.playback;
+      if (playback && typeof playback === "object") {
+        patch.data = { ...patch.data, playback: { ...playback, updated_at: Date.now() } };
+      }
+      this._send({ type: "object.update", id, patch });
+    }
   }
 
   _flushPreviews() {

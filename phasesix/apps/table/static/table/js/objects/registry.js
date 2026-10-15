@@ -3,6 +3,7 @@ import { AudioObject } from "./AudioObject.js";
 import { FallbackObject } from "./FallbackObject.js";
 import { ImageObject } from "./ImageObject.js";
 import { NoteObject } from "./NoteObject.js";
+import { TokenObject } from "./TokenObject.js";
 import { VideoObject } from "./VideoObject.js";
 
 /** @typedef {import("../types.js").ObjectData} ObjectData */
@@ -15,6 +16,7 @@ const classes = new Map(/** @type {[string, ObjectClass][]} */ ([
   ["note", NoteObject],
   ["audio", AudioObject],
   ["video", VideoObject],
+  ["token", TokenObject],
 ]));
 
 /**
