@@ -1,0 +1,393 @@
+// @ts-check
+import { Camera } from "./Camera.js";
+import { Hud } from "./Hud.js";
+import { ObjectStore } from "./ObjectStore.js";
+import { Selection } from "./Selection.js";
+import { Transformer } from "./Transformer.js";
+import { Uploader } from "./Uploader.js";
+
+/** @typedef {import("./types.js").Sync} Sync */
+/** @typedef {import("./types.js").Layer} Layer */
+/** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
+
+/** Layers from bottom to top. */
+const LAYERS = /** @type {Layer[]} */ (["map", "objects", "tokens"]);
+const CLICK_TOLERANCE = 3;
+const ZOOM_STEP = 1.25;
+
+/**
+ * @typedef {Object} Marquee
+ * @property {number} pointerId
+ * @property {number} startX  client coordinates
+ * @property {number} startY
+ * @property {boolean} additive  shift was held: add to the selection
+ * @property {TableObject | null} clickTarget  locked object under the press, selected on a click
+ * @property {boolean} dragged
+ */
+
+/**
+ * The virtual table: builds the DOM inside the root element and wires camera, store, sync,
+ * selection, transformer and uploader together.
+ */
+export class Table {
+  /**
+   * @param {HTMLElement} root
+   * @param {{sync: Sync}} options
+   */
+  constructor(root, { sync }) {
+    this.root = root;
+    this.sync = sync;
+    root.classList.add("table-root");
+
+    this.viewport = div("table-viewport");
+    this.viewport.tabIndex = 0;
+    this.viewport.setAttribute("aria-label", "Table");
+    this.world = div("table-world");
+    /** @type {Record<string, HTMLElement>} */
+    this.layers = {};
+    for (const layer of LAYERS) {
+      this.layers[layer] = div(`table-layer table-layer--${layer}`);
+      this.world.append(this.layers[layer]);
+    }
+    this.overlay = div("table-overlay");
+    this.marqueeElement = div("table-marquee");
+    this.marqueeElement.hidden = true;
+    this.overlay.append(this.marqueeElement);
+    this.viewport.append(this.world, div("table-vignette"), this.overlay);
+    root.append(this.viewport);
+
+    this.camera = new Camera(this.viewport, this.world);
+    this.store = new ObjectStore();
+    this.selection = new Selection();
+    this.hud = new Hud(root, {
+      onZoomIn: () => this._zoomStep(ZOOM_STEP),
+      onZoomOut: () => this._zoomStep(1 / ZOOM_STEP),
+      onFit: () => this.fitAll(),
+    });
+    this.transformer = new Transformer({
+      overlay: this.overlay,
+      camera: this.camera,
+      store: this.store,
+      selection: this.selection,
+      sync,
+      canEdit: (object) => this.canEdit(object),
+    });
+    /** @type {(() => void) | null} */
+    this._busyToast = null;
+    this.uploader = new Uploader({
+      viewport: this.viewport,
+      camera: this.camera,
+      sync,
+      enabled: () => this.store.me.is_gm,
+      onUploaded: (object) => {
+        this.store.upsert(object);
+        this.selection.set([object.id]);
+      },
+      onError: (message) => this.hud.notify(message, "error"),
+      onBusy: (busy) => {
+        this._busyToast?.();
+        this._busyToast = busy ? this.hud.notify("Uploading…", "info", true) : null;
+      },
+    });
+
+    /** @type {Marquee | null} */
+    this._marquee = null;
+    this._spaceHeld = false;
+
+    this._bindStore();
+    this._bindInput();
+    this.camera.on("change", (camera) => this.hud.setZoom(camera.scale));
+    this.hud.setZoom(this.camera.scale);
+    sync.on("status", (status) => this.hud.setStatus(status));
+    sync.on("message", (message) => this.store.apply(message));
+  }
+
+  /** Open the connection; the server answers with the full state. */
+  start() {
+    this.sync.connect();
+    this.viewport.focus({ preventScroll: true });
+  }
+
+  /**
+   * Whether the local user may move / resize / rotate the object. The server checks again.
+   * @param {TableObject} object
+   */
+  canEdit(object) {
+    const { me } = this.store;
+    const { locked, hidden, controlled_by: controlledBy } = object.data;
+    if (locked) return false;
+    if (me.is_gm) return true;
+    return !hidden && me.user_id !== null && controlledBy.includes(me.user_id);
+  }
+
+  /** Zoom and pan so that every object is visible. */
+  fitAll() {
+    const objects = this.store.all();
+    if (!objects.length) {
+      this.camera.fitTo({ x: -400, y: -300, width: 800, height: 600 });
+      return;
+    }
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const object of objects) {
+      const box = worldBounds(object);
+      minX = Math.min(minX, box.minX);
+      minY = Math.min(minY, box.minY);
+      maxX = Math.max(maxX, box.maxX);
+      maxY = Math.max(maxY, box.maxY);
+    }
+    this.camera.fitTo({ x: minX, y: minY, width: maxX - minX, height: maxY - minY });
+  }
+
+  /** Delete the selected objects (GM only). */
+  deleteSelection() {
+    if (!this.store.me.is_gm) return;
+    for (const id of this.selection.ids) this.sync.delete(id);
+    this.selection.clear();
+  }
+
+  _bindStore() {
+    const store = this.store;
+    store.on("added", (object) => {
+      this._place(object);
+      this._applyPermissions(object);
+    });
+    store.on("changed", (object) => {
+      this._place(object);
+      this._applyPermissions(object);
+    });
+    store.on("removed", (object) => this.selection.remove(object.id));
+    store.on("state", ({ table, first }) => {
+      this.hud.setTitle(table.name);
+      if (table.background_color) {
+        this.viewport.style.setProperty("--table-bg", table.background_color);
+      }
+      for (const object of store.all()) this._applyPermissions(object);
+      if (first) this.fitAll();
+    });
+    store.on("error", ({ message }) => this.hud.notify(message, "error"));
+    this.selection.on("change", (ids) => {
+      for (const object of store.all()) {
+        object.element.classList.toggle("is-selected", ids.includes(object.id));
+      }
+    });
+  }
+
+  /**
+   * Put the element into its layer's container.
+   * @param {TableObject} object
+   */
+  _place(object) {
+    const layer = this.layers[object.data.layer] || this.layers.objects;
+    if (object.element.parentElement !== layer) layer.append(object.element);
+  }
+
+  /** @param {TableObject} object */
+  _applyPermissions(object) {
+    object.element.classList.toggle("is-readonly", !this.canEdit(object));
+  }
+
+  _bindInput() {
+    const viewport = this.viewport;
+    viewport.addEventListener("pointerdown", (event) => this._onPointerDown(event));
+    viewport.addEventListener("pointermove", (event) => this._onMarqueeMove(event));
+    viewport.addEventListener("pointerup", (event) => this._onMarqueeEnd(event));
+    viewport.addEventListener("pointercancel", (event) => this._onMarqueeEnd(event, true));
+    viewport.addEventListener("contextmenu", (event) => event.preventDefault());
+    viewport.addEventListener("table-object-edit", (event) => {
+      const { id, patch } = /** @type {CustomEvent} */ (event).detail;
+      this.store.patchLocal(id, patch);
+      this.sync.update(id, patch);
+    });
+    window.addEventListener("keydown", (event) => this._onKeyDown(event));
+    window.addEventListener("keyup", (event) => {
+      if (event.code === "Space") this._setSpace(false);
+    });
+    window.addEventListener("blur", () => this._setSpace(false));
+  }
+
+  /** @param {PointerEvent} event */
+  _onPointerDown(event) {
+    if (this.transformer.isActive || this.camera.isPanning || this._marquee) return;
+    const target = /** @type {Element} */ (event.target);
+    if (target.closest(".table-hud") || target.closest("[contenteditable='true'], [contenteditable='plaintext-only']")) {
+      return;
+    }
+    const objectElement = /** @type {HTMLElement | null} */ (target.closest("[data-object-id]"));
+    const object = objectElement ? this.store.get(objectElement.dataset.objectId || "") : undefined;
+    const pan = event.button === 1 || (event.button === 0 && this._spaceHeld) || (event.button === 2 && !object);
+    this.viewport.focus({ preventScroll: true });
+
+    if (pan) {
+      event.preventDefault();
+      this.camera.startPan(event);
+      return;
+    }
+    if (event.button !== 0) return;
+
+    const handle = /** @type {HTMLElement | null} */ (target.closest("[data-handle]"));
+    if (handle) {
+      this.transformer.startHandle(event, handle);
+      return;
+    }
+    if (object && !object.data.locked) {
+      if (event.shiftKey) {
+        this.selection.toggle(object.id);
+        return;
+      }
+      if (!this.selection.has(object.id)) this.selection.set([object.id]);
+      this.transformer.startMove(event);
+      return;
+    }
+    this._startMarquee(event, object || null);
+  }
+
+  /**
+   * @param {PointerEvent} event
+   * @param {TableObject | null} clickTarget
+   */
+  _startMarquee(event, clickTarget) {
+    event.preventDefault();
+    this._marquee = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      additive: event.shiftKey,
+      clickTarget,
+      dragged: false,
+    };
+  }
+
+  /** @param {PointerEvent} event */
+  _onMarqueeMove(event) {
+    const marquee = this._marquee;
+    if (!marquee || event.pointerId !== marquee.pointerId) return;
+    const dx = event.clientX - marquee.startX;
+    const dy = event.clientY - marquee.startY;
+    if (!marquee.dragged && Math.hypot(dx, dy) < CLICK_TOLERANCE) return;
+    if (!marquee.dragged) this.viewport.setPointerCapture(event.pointerId);
+    marquee.dragged = true;
+    const rect = this.camera.rect;
+    const element = this.marqueeElement;
+    element.hidden = false;
+    element.style.transform = `translate(${Math.min(marquee.startX, event.clientX) - rect.left}px, ${
+      Math.min(marquee.startY, event.clientY) - rect.top
+    }px)`;
+    element.style.width = `${Math.abs(dx)}px`;
+    element.style.height = `${Math.abs(dy)}px`;
+  }
+
+  /**
+   * @param {PointerEvent} event
+   * @param {boolean} [cancelled]
+   */
+  _onMarqueeEnd(event, cancelled = false) {
+    const marquee = this._marquee;
+    if (!marquee || event.pointerId !== marquee.pointerId) return;
+    this._marquee = null;
+    this.marqueeElement.hidden = true;
+    if (cancelled) return;
+    if (!marquee.dragged) {
+      const target = marquee.clickTarget;
+      if (target && this.store.me.is_gm) {
+        if (marquee.additive) this.selection.toggle(target.id);
+        else this.selection.set([target.id]);
+      } else if (!marquee.additive) {
+        this.selection.clear();
+      }
+      return;
+    }
+    const a = this.camera.screenToWorld(marquee.startX, marquee.startY);
+    const b = this.camera.screenToWorld(event.clientX, event.clientY);
+    const minX = Math.min(a.x, b.x);
+    const maxX = Math.max(a.x, b.x);
+    const minY = Math.min(a.y, b.y);
+    const maxY = Math.max(a.y, b.y);
+    const hits = this.store
+      .all()
+      .filter((object) => {
+        if (object.data.locked) return false;
+        const box = worldBounds(object);
+        return box.minX < maxX && box.maxX > minX && box.minY < maxY && box.maxY > minY;
+      })
+      .map((object) => object.id);
+    if (marquee.additive) this.selection.add(hits);
+    else this.selection.set(hits);
+  }
+
+  /** @param {KeyboardEvent} event */
+  _onKeyDown(event) {
+    if (isEditable(event.target)) return;
+    switch (event.key) {
+      case "Delete":
+      case "Backspace":
+        if (this.selection.size && this.store.me.is_gm) {
+          event.preventDefault();
+          this.deleteSelection();
+        }
+        break;
+      case "Escape":
+        this.selection.clear();
+        break;
+      case "Home":
+        event.preventDefault();
+        this.fitAll();
+        break;
+      case "+":
+      case "=":
+        this._zoomStep(ZOOM_STEP);
+        break;
+      case "-":
+        this._zoomStep(1 / ZOOM_STEP);
+        break;
+      default:
+        if (event.code === "Space" && !event.repeat) {
+          event.preventDefault();
+          this._setSpace(true);
+        }
+    }
+  }
+
+  /** @param {boolean} held */
+  _setSpace(held) {
+    this._spaceHeld = held;
+    this.viewport.classList.toggle("is-space-held", held);
+  }
+
+  /** @param {number} factor */
+  _zoomStep(factor) {
+    const rect = this.camera.rect;
+    this.camera.zoomAt(factor, rect.width / 2, rect.height / 2);
+  }
+}
+
+/** @param {string} className */
+function div(className) {
+  const element = document.createElement("div");
+  element.className = className;
+  return element;
+}
+
+/**
+ * Axis aligned world bounds of an object, including its rotation.
+ * @param {TableObject} object
+ */
+function worldBounds(object) {
+  const { x, y, width, height, rotation } = object.data;
+  const angle = (rotation * Math.PI) / 180;
+  const halfW = (Math.abs(Math.cos(angle)) * width + Math.abs(Math.sin(angle)) * height) / 2;
+  const halfH = (Math.abs(Math.sin(angle)) * width + Math.abs(Math.cos(angle)) * height) / 2;
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+  return { minX: cx - halfW, maxX: cx + halfW, minY: cy - halfH, maxY: cy + halfH };
+}
+
+/** @param {EventTarget | null} target */
+function isEditable(target) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
+}

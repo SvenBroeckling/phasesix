@@ -1,0 +1,98 @@
+// @ts-check
+/**
+ * Shared JSDoc types of the table client. This module exports nothing at runtime.
+ */
+
+/**
+ * @typedef {"image" | "map" | "token" | "audio" | "video" | "note" | string} ObjectKind
+ * @typedef {"map" | "objects" | "tokens"} Layer
+ */
+
+/**
+ * The serialized table object, exactly as the server sends it.
+ * @typedef {Object} ObjectData
+ * @property {string} id
+ * @property {ObjectKind} kind
+ * @property {string} name
+ * @property {number} x
+ * @property {number} y
+ * @property {number} width
+ * @property {number} height
+ * @property {number} rotation  degrees, around the object's centre
+ * @property {number} z
+ * @property {Layer} layer
+ * @property {boolean} hidden
+ * @property {boolean} locked
+ * @property {string | null} url
+ * @property {number[]} controlled_by
+ * @property {number | null} character_id
+ * @property {number | null} campaign_foe_id
+ * @property {Record<string, any>} data
+ */
+
+/**
+ * A partial object change as sent in `object.update` / `object.preview`.
+ * @typedef {Partial<Omit<ObjectData, "id" | "kind" | "url">>} ObjectPatch
+ */
+
+/**
+ * @typedef {Object} Transform
+ * @property {number} x
+ * @property {number} y
+ * @property {number} width
+ * @property {number} height
+ * @property {number} rotation
+ */
+
+/**
+ * @typedef {Object} Me
+ * @property {number | null} user_id
+ * @property {boolean} is_gm
+ */
+
+/**
+ * @typedef {Object} TableInfo
+ * @property {number | string} id
+ * @property {string} name
+ * @property {string} background_color
+ */
+
+/**
+ * Messages the server sends to the client.
+ * @typedef {{type: "state", me: Me, table: TableInfo, objects: ObjectData[]}
+ *   | {type: "object.upserted", object: ObjectData}
+ *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
+ *   | {type: "object.deleted", id: string}
+ *   | {type: "error", message: string, id?: string}} ServerMessage
+ */
+
+/**
+ * @typedef {"connecting" | "open" | "closed" | "offline"} SyncStatus
+ */
+
+/**
+ * Configuration rendered by the server into `#table-config`.
+ * @typedef {Object} TableConfig
+ * @property {number | string} table_id
+ * @property {string} ws_url
+ * @property {string} upload_url
+ * @property {string} csrf_token
+ */
+
+/**
+ * The interface shared by SyncClient (websocket) and OfflineSync (in memory).
+ * @typedef {Object} Sync
+ * @property {() => void} connect
+ * @property {(id: string, patch: ObjectPatch) => void} update  persisted change; cancels a pending preview
+ * @property {(id: string, patch: ObjectPatch) => void} preview  live drag feedback, throttled
+ * @property {(kind: ObjectKind, props: Record<string, any>) => void} create
+ * @property {(id: string) => void} delete
+ * @property {(file: File, x: number, y: number) => Promise<ObjectData>} upload
+ * @property {<K extends keyof SyncEvents>(event: K, handler: (payload: SyncEvents[K]) => void) => () => void} on
+ */
+
+/**
+ * @typedef {{message: ServerMessage, status: SyncStatus}} SyncEvents
+ */
+
+export {};
