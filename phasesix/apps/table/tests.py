@@ -729,7 +729,9 @@ class TableConsumerTests(TransactionTestCase):
     async def test_unexpected_errors_are_reported_not_fatal(self):
         gm, _ = await self.join(self.gm)
         with (
-            mock.patch("apps.table.protocol.apply_patch", side_effect=RuntimeError("boom")),
+            mock.patch(
+                "apps.table.protocol.apply_patch", side_effect=RuntimeError("boom")
+            ),
             self.assertLogs("apps.table.consumers", "ERROR"),
         ):
             await gm.send_json_to(
