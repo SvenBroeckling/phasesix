@@ -10071,6 +10071,22 @@ msgstr "Neuer Spieltisch"
 msgid "Create table"
 msgstr "Spieltisch anlegen"
 
+#: apps/table/templates/table/_open_table_action.html:6
+msgid "No table yet – create one"
+msgstr "Noch kein Spieltisch – jetzt anlegen"
+
+#: apps/table/templates/table/_open_table_action.html:8
+msgid "Open campaign table"
+msgstr "Spieltisch öffnen"
+
+#: apps/table/templates/table/_open_table_action.html:14
+msgid "More tables"
+msgstr "Weitere Spieltische"
+
+#: apps/table/templates/table/_open_table_action.html:20
+msgid "All tables"
+msgstr "Alle Spieltische"
+
 #: apps/table/consumers.py:140
 msgid "not a member of this campaign"
 msgstr "Du gehörst nicht mehr zu dieser Kampagne."

@@ -249,6 +249,34 @@
   padding-block: 0.65rem;
 }
 
+/* The page's main action (e.g. "Open campaign table"): filled, with a soft glow in the primary colour */
+.page-action-primary {
+  flex: none;
+  border-radius: var(--bs-border-radius-sm);
+  box-shadow:
+    0 0 0 1px rgba(var(--bs-primary-rgb), 0.45),
+    0 0 1rem rgba(var(--bs-primary-rgb), 0.35);
+  transition: box-shadow 180ms ease;
+
+  &:hover,
+  &:focus-within {
+    box-shadow:
+      0 0 0 1px rgba(var(--bs-primary-rgb), 0.7),
+      0 0 1.4rem rgba(var(--bs-primary-rgb), 0.55);
+  }
+
+  > .btn:first-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 600;
+  }
+
+  > .dropdown-toggle-split {
+    border-left: 1px solid rgba(var(--bs-black-rgb), 0.25);
+  }
+}
+
 /* Sticky elements inside the page keep clear of the stuck toolbar */
 .page-toolbar ~ main .searchable-object-card-list-filters {
   top: calc(var(--page-toolbar-height, 0px) + 1rem);
@@ -266,6 +294,13 @@
 
   .page-toolbar .page-action-label {
     @include visually-hidden;
+  }
+
+  // The main action keeps its label next to the icon-only actions, unless the screen is very narrow.
+  @media (max-width: 399.98px) {
+    .page-toolbar .page-action-primary-label {
+      @include visually-hidden;
+    }
   }
 
   .page-toolbar .page-actions-nav {
