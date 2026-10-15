@@ -30,10 +30,9 @@ class TableConsumer(WebsocketConsumer):
 
     The role is fixed at connect; the GM is the campaign's creator and stays
     one. A player's membership is checked again (at most every
-    ``MEMBERSHIP_CHECK_SECONDS``) when they send a message, and the socket is
-    closed once their character has left the campaign. A removed player who
-    only watches keeps receiving broadcasts until they send something or
-    reconnect.
+    ``MEMBERSHIP_CHECK_SECONDS``) for every message they send and every
+    broadcast they would receive, and the socket is closed once their
+    character has left the campaign.
     """
 
     def get_language(self):
@@ -75,6 +74,7 @@ class TableConsumer(WebsocketConsumer):
         self.user = user
         self.is_gm = table.is_gm(user)
         self.membership_checked_at = time.monotonic()
+        self.removed = False
         self.group = table.gm_group if self.is_gm else table.players_group
         async_to_sync(self.channel_layer.group_add)(self.group, self.channel_name)
         self.accept()
@@ -119,13 +119,27 @@ class TableConsumer(WebsocketConsumer):
     }
 
     def is_still_member(self):
+        """Check the player's membership again, closing the socket if it ended.
+
+        Throttled to one query per ``MEMBERSHIP_CHECK_SECONDS``, so previews
+        at ~20/s stay cheap. Once removed, everything is dropped until the
+        socket is gone.
+        """
         if self.is_gm:
             return True
+        if self.removed:
+            return False
         now = time.monotonic()
         if now - self.membership_checked_at < MEMBERSHIP_CHECK_SECONDS:
             return True
         self.membership_checked_at = now
-        return self.table.campaign.is_player(self.user)
+        if self.table.campaign.is_player(self.user):
+            return True
+        self.removed = True
+        with translation.override(self.language):
+            self.send_error(_("not a member of this campaign"))
+        self.close()
+        return False
 
     def receive(self, text_data=None, bytes_data=None):
         with translation.override(self.language):
@@ -133,8 +147,6 @@ class TableConsumer(WebsocketConsumer):
 
     def handle(self, text_data):
         if not self.is_still_member():
-            self.send_error(_("not a member of this campaign"))
-            self.close()
             return
         try:
             content = json.loads(text_data or "")
@@ -170,7 +182,7 @@ class TableConsumer(WebsocketConsumer):
         queryset = queryset.filter(table=self.table, pk=object_id)
         if not self.is_gm:
             queryset = queryset.filter(hidden=False)
-        obj = queryset.select_related("table", "character").first()
+        obj = queryset.select_related("table", "character", "campaign_foe__foe").first()
         if obj is None:
             raise ProtocolError(_("unknown object"))
         return obj
@@ -230,7 +242,8 @@ class TableConsumer(WebsocketConsumer):
             created_by=self.user,
             **{**protocol.CREATE_DEFAULTS[kind], **patch},
         )
-        protocol.apply_patch(obj, related)
+        with transaction.atomic():
+            protocol.apply_patch(obj, related)
         protocol.broadcast_upserted(obj, was_hidden=True)
 
     def token_patch(self, patch):
@@ -276,5 +289,7 @@ class TableConsumer(WebsocketConsumer):
 
     def table_message(self, event):
         if event.get("exclude") == self.channel_name:
+            return
+        if not self.is_still_member():
             return
         self.send_json(event["message"])

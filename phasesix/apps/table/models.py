@@ -152,12 +152,12 @@ class TableObject(PhaseSixModel):
             return self.file.url
         if self.kind != self.KIND_TOKEN:
             return None
-        from apps.table.sources import _image_url
+        from apps.table.sources import token_image_url
 
         if self.campaign_foe_id:
-            return _image_url(self.campaign_foe.foe)
+            return token_image_url(self.campaign_foe.foe)
         if self.character_id:
-            return _image_url(self.character)
+            return token_image_url(self.character)
         return None
 
     def as_dict(self):

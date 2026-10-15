@@ -897,7 +897,7 @@ class TableConsumerTests(TransactionTestCase):
         gm, _ = await self.join(self.gm)
         player, _ = await self.join(self.player)
         with mock.patch(
-            "apps.table.sources._image_url", return_value="/media/wolf.png"
+            "apps.table.sources.token_image_url", return_value="/media/wolf.png"
         ):
             message = await self.create(
                 gm,
@@ -922,7 +922,7 @@ class TableConsumerTests(TransactionTestCase):
 
         # The url is derived from the foe, so it also reaches the next state.
         with mock.patch(
-            "apps.table.sources._image_url", return_value="/media/wolf.png"
+            "apps.table.sources.token_image_url", return_value="/media/wolf.png"
         ):
             _, state = await self.join(self.gm)
         urls = {obj["id"]: obj["url"] for obj in state["objects"]}
@@ -1070,3 +1070,26 @@ class TableConsumerTests(TransactionTestCase):
                 await socket.send_json_to({"type": "table.drop"})
                 message = await socket.receive_json_from()
                 self.assertEqual(message["message"], language)
+
+    async def test_player_who_left_the_campaign_stops_receiving_broadcasts(self):
+        gm, _ = await self.join(self.gm)
+        player, _ = await self.join(self.player)
+        await database_sync_to_async(
+            type(self.character).objects.filter(pk=self.character.pk).update
+        )(campaign=None)
+        with mock.patch("apps.table.consumers.MEMBERSHIP_CHECK_SECONDS", 0):
+            for x in (5, 6):
+                await gm.send_json_to(
+                    {
+                        "type": "object.update",
+                        "id": str(self.visible.pk),
+                        "patch": {"x": x},
+                    }
+                )
+                self.assertEqual((await gm.receive_json_from())["object"]["x"], x)
+            self.assertEqual(
+                await player.receive_json_from(),
+                {"type": "error", "message": "not a member of this campaign"},
+            )
+            self.assertEqual((await player.receive_output())["type"], "websocket.close")
+            self.assertTrue(await player.receive_nothing())
