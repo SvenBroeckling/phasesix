@@ -45,4 +45,4 @@ COPY --from=builder /app/git_commit_hash.txt /app/
 EXPOSE 4444
 
 # Run Django server
-CMD ["/app/.venv/bin/hypercorn", "-w", "5", "-b", "0.0.0.0:4444", "phasesix.asgi:application"]
+CMD ["/app/.venv/bin/hypercorn", "-c", "hypercorn.toml", "-w", "5", "-b", "0.0.0.0:4444", "phasesix.asgi:application"]

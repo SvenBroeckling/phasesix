@@ -1,4 +1,4 @@
-{% load static i18n %}
+{% load static i18n table_assets %}
 <!doctype html>
 {% get_current_language as LANGUAGE_CODE %}
 <html lang="{{ LANGUAGE_CODE }}" data-bs-theme="dark">
@@ -7,12 +7,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ table }} - {{ table.campaign }}</title>
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicon/favicon-32x32.png' %}">
-  <link rel="stylesheet" href="{% static 'table/css/table.css' %}">
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/table.css' %}">
 </head>
 <body>
   <a class="table-back-link" href="{{ table.campaign.get_absolute_url }}">&larr; {{ table.campaign }}</a>
   <div id="table-root"></div>
   {{ config|json_script:"table-config" }}
-  <script type="module" src="{% static 'table/js/main.js' %}"></script>
+  {# Versioned module URLs, so a deploy never mixes cached old modules with new ones #}
+  {% table_import_map %}
+  <script type="module" src="{% table_module_url 'table/js/main.js' %}"></script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 // @ts-check
+import { t } from "./i18n.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./types.js").Sync} Sync */
@@ -6,6 +7,13 @@
 
 /** Offset in world px between several files dropped at once. */
 const CASCADE = 32;
+/** Upload limit when the page does not pass one; matches the server's default. */
+export const DEFAULT_MAX_UPLOAD_MB = 50;
+/** File sizes in the page language, e.g. "51,0" in German. */
+const MB_FORMAT = new Intl.NumberFormat(document.documentElement.lang || undefined, {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
 
 /**
  * Turns pasted images (Ctrl+V) and files dropped onto the table into uploads at the world
@@ -15,9 +23,9 @@ export class Uploader {
   /**
    * @param {{viewport: HTMLElement, camera: Camera, sync: Sync, enabled: () => boolean,
    *   onUploaded: (object: ObjectData) => void, onError: (message: string) => void,
-   *   onBusy: (busy: boolean) => void}} options
+   *   onBusy: (busy: boolean) => void, maxUploadMb?: number}} options
    */
-  constructor({ viewport, camera, sync, enabled, onUploaded, onError, onBusy }) {
+  constructor({ viewport, camera, sync, enabled, onUploaded, onError, onBusy, maxUploadMb }) {
     this.viewport = viewport;
     this.camera = camera;
     this.sync = sync;
@@ -25,6 +33,11 @@ export class Uploader {
     this.onUploaded = onUploaded;
     this.onError = onError;
     this.onBusy = onBusy;
+    /** Files above this size are refused before uploading (the server would reject them too). */
+    this.maxUploadMb =
+      typeof maxUploadMb === "number" && Number.isFinite(maxUploadMb) && maxUploadMb > 0
+        ? maxUploadMb
+        : DEFAULT_MAX_UPLOAD_MB;
     /** Last known pointer position (client coordinates), used for pastes. */
     /** @type {{x: number, y: number} | null} */
     this._pointer = null;
@@ -50,8 +63,21 @@ export class Uploader {
    * @param {{x: number, y: number}} at
    */
   async uploadFiles(files, at) {
+    // Same unit as the server: TABLE_MAX_UPLOAD_MB * 1024 * 1024 bytes.
+    const maxBytes = this.maxUploadMb * 1024 * 1024;
+    const accepted = files.filter((file) => {
+      if (file.size <= maxBytes) return true;
+      this.onError(
+        t("upload.tooLarge", {
+          name: file.name,
+          size: MB_FORMAT.format(file.size / 1024 / 1024),
+          limit: this.maxUploadMb,
+        }),
+      );
+      return false;
+    });
     await Promise.all(
-      files.map(async (file, index) => {
+      accepted.map(async (file, index) => {
         this._setPending(1);
         try {
           const object = await this.sync.upload(file, at.x + index * CASCADE, at.y + index * CASCADE);

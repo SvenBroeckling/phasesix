@@ -1,0 +1,10 @@
+# Hypercorn settings for production (Dockerfile: `hypercorn -c hypercorn.toml ...`).
+# Bind address and worker count stay on the command line.
+
+# Ping websocket clients so proxies (nginx proxy_read_timeout, default 60 s)
+# do not close idle virtual table connections.
+websocket_ping_interval = 20
+
+# The table consumer rejects object data over 64 KiB anyway; do not parse
+# messages of up to hypercorn's default 16 MiB first.
+websocket_max_message_size = 262144

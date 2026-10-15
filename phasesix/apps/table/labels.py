@@ -25,6 +25,9 @@ def table_labels() -> dict[str, str]:
         "upload.busy": pgettext("table", "Uploading…"),
         "upload.unsupported": pgettext("table", "Unsupported file type: {type}"),
         "upload.unreadable": pgettext("table", "The image could not be read"),
+        "upload.tooLarge": pgettext(
+            "table", "{name} is too large ({size} MB); the limit is {limit} MB"
+        ),
         "transform.rotate": pgettext("table", "Rotate (Shift: 15° steps)"),
         "sound.enable": pgettext("table", "Click to enable sound"),
         "media.play": pgettext("table", "Play"),
