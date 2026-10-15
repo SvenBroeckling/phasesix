@@ -1,3 +1,5 @@
+from unittest import mock
+
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
@@ -15,7 +17,12 @@ from apps.rules.models import Foe, FoeType
 from apps.table.defaults import MAP_SIDE, seed_default_table
 from apps.table.models import Table, TableObject
 from apps.table.routing import websocket_urlpatterns
-from apps.table.tests import IN_MEMORY_LAYERS, create_table_world, image_bytes
+from apps.table.tests import (
+    IN_MEMORY_LAYERS,
+    create_table_world,
+    image_bytes,
+    stored_table_files,
+)
 
 
 def add_scene(test, backdrop_size=(400, 200)):
@@ -189,6 +196,31 @@ class SeedDefaultTableTests(TestCase):
             reverse("table:open", kwargs={"campaign_slug": self.campaign.slug})
         )
         self.assertEqual(table.tableobject_set.count(), 7)
+
+    def test_failed_seed_leaves_no_file(self):
+        before = stored_table_files()
+        for url, data in (
+            (
+                reverse("table:create", kwargs={"campaign_slug": self.campaign.slug}),
+                {"name": "Fresh"},
+            ),
+            (reverse("table:open", kwargs={"campaign_slug": self.campaign.slug}), {}),
+        ):
+            with self.subTest(url=url):
+                self.table.delete()
+                self.client.force_login(self.gm)
+                with (
+                    mock.patch.object(
+                        TableObject.objects,
+                        "bulk_create",
+                        side_effect=RuntimeError("db"),
+                    ),
+                    self.assertRaises(RuntimeError),
+                ):
+                    self.client.post(url, data)
+                self.assertEqual(stored_table_files(), before)
+                self.assertFalse(Table.objects.filter(campaign=self.campaign).exists())
+                self.table = Table.objects.create(campaign=self.campaign, name="Ruins")
 
     def test_existing_tables_are_left_alone(self):
         self.create_table()

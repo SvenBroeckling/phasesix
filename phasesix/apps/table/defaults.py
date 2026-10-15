@@ -13,7 +13,7 @@ from django.utils.translation import gettext as _
 
 from apps.table import sources
 from apps.table.models import TableObject
-from apps.table.uploads import UploadError, prepare_image
+from apps.table.uploads import UploadError, prepare_image, save_file
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +74,7 @@ def _map_object(table, user):
                 data={"grid": dict(DEFAULT_GRID)},
                 created_by=user,
             )
-            obj.file.save(f"{uuid.uuid4().hex}.{extension}", content, save=False)
+            save_file(obj.file, f"{uuid.uuid4().hex}.{extension}", content, save=False)
     except (OSError, UploadError):
         # A missing or unreadable campaign image must not stop the table.
         logger.warning("Table %s: campaign image not usable as map", table.pk)

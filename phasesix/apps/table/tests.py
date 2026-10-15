@@ -2,6 +2,7 @@ import functools
 import inspect
 import io
 import json
+import os
 import time
 from unittest import mock
 
@@ -9,6 +10,7 @@ from asgiref.sync import sync_to_async
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import (
@@ -80,6 +82,16 @@ def image_bytes(size=(10, 10), image_format="PNG", mode="RGB", **options):
     buffer = io.BytesIO()
     Image.new(mode, size, "red").save(buffer, format=image_format, **options)
     return buffer.getvalue()
+
+
+def stored_table_files():
+    """Every file below MEDIA_ROOT/table, as relative paths."""
+    root = os.path.join(settings.MEDIA_ROOT, "table")
+    return {
+        os.path.relpath(os.path.join(folder, name), root)
+        for folder, _dirs, names in os.walk(root)
+        for name in names
+    }
 
 
 # The first bytes of a real file of each media type.
@@ -383,9 +395,25 @@ class TableViewTests(TestCase):
             response = self.upload(
                 image_bytes((1700, 900), "JPEG"), "a.jpg", "image/jpeg"
             )
-        draft.assert_called_once()
+        # Our call, before Pillow's own thumbnail() may draft again.
+        self.assertEqual(draft.call_args_list[0].args[2], (400, 400))
         with self.stored_image(response) as image:
             self.assertEqual((image.format, image.size), ("JPEG", (400, 212)))
+
+    @override_settings(TABLE_MAX_IMAGE_PX=400)
+    def test_upright_images_are_not_transposed(self):
+        self.client.force_login(self.gm)
+        exif = Image.Exif()
+        exif[0x0112] = 1
+        for content in (
+            image_bytes((800, 100), "JPEG"),
+            image_bytes((800, 100), "JPEG", exif=exif.tobytes()),
+        ):
+            with mock.patch("apps.table.uploads.ImageOps.exif_transpose") as transpose:
+                response = self.upload(content, "map.jpg", "image/jpeg")
+            transpose.assert_not_called()
+            with self.stored_image(response) as image:
+                self.assertEqual(image.size, (400, 50))
 
     def test_exif_orientation_is_applied(self):
         self.client.force_login(self.gm)
@@ -399,6 +427,17 @@ class TableViewTests(TestCase):
         with self.stored_image(response) as image:
             self.assertEqual(image.size, (20, 40))
             self.assertEqual(image.getexif().get(0x0112, 1), 1)
+
+    def test_failed_save_leaves_no_file(self):
+        self.client.force_login(self.gm)
+        before = stored_table_files()
+        with (
+            mock.patch.object(TableObject, "save", side_effect=RuntimeError("db")),
+            self.assertRaises(RuntimeError),
+        ):
+            self.upload(image_bytes(), "a.png", "image/png")
+        self.assertEqual(stored_table_files(), before)
+        self.assertFalse(TableObject.objects.exists())
 
     def test_too_large_upload_is_rejected_before_reading_the_body(self):
         self.client.force_login(self.gm)
