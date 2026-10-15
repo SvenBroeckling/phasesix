@@ -76,10 +76,31 @@ def create_table_world(test):
     test.table = Table.objects.create(campaign=test.campaign, name="Ruins")
 
 
-def image_bytes(size=(10, 10), image_format="PNG"):
+def image_bytes(size=(10, 10), image_format="PNG", mode="RGB", **options):
     buffer = io.BytesIO()
-    Image.new("RGB", size, "red").save(buffer, format=image_format)
+    Image.new(mode, size, "red").save(buffer, format=image_format, **options)
     return buffer.getvalue()
+
+
+# The first bytes of a real file of each media type.
+MEDIA_HEADS = {
+    "video/mp4": b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00",
+    "audio/mp4": b"\x00\x00\x00\x20ftypM4A \x00\x00\x00\x00",
+    "video/webm": b"\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01",
+    "audio/webm": b"\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01",
+    "video/ogg": b"OggS\x00\x02\x00\x00",
+    "audio/ogg": b"OggS\x00\x02\x00\x00",
+    "audio/mpeg": b"ID3\x04\x00\x00\x00\x00",
+    "audio/mp3": b"\xff\xfb\x90\x64\x00",
+    "audio/wav": b"RIFF\x24\x08\x00\x00WAVEfmt ",
+    "audio/x-wav": b"RIFF\x24\x08\x00\x00WAVEfmt ",
+    "audio/flac": b"fLaC\x00\x00\x00\x22",
+    "audio/aac": b"\xff\xf1\x50\x80\x02\x1f\xfc",
+}
+
+
+def media_bytes(content_type):
+    return MEDIA_HEADS[content_type] + b"\x00" * 64
 
 
 class ConsumerLanguageTests(SimpleTestCase):
@@ -185,6 +206,7 @@ class TableViewTests(TestCase):
         self.assertEqual(config["ws_url"], f"ws://testserver/ws/table/{self.table.pk}/")
         self.assertEqual(config["upload_url"], self.upload_url)
         self.assertTrue(config["csrf_token"])
+        self.assertEqual(config["max_upload_mb"], 50)
 
     def test_campaign_page_links_tables_for_members_only(self):
         # The page header needs a backdrop; the test world extension has no image.
@@ -249,16 +271,136 @@ class TableViewTests(TestCase):
             ("audio/mpeg", "audio", ".mp3"),
         ):
             with self.subTest(content_type=content_type):
-                response = self.upload(b"\x00" * 16, "clip.bin", content_type)
+                response = self.upload(
+                    media_bytes(content_type), "clip.bin", content_type
+                )
                 self.assertEqual(response.status_code, 201)
                 self.assertEqual(response.json()["kind"], kind)
                 self.assertTrue(response.json()["url"].endswith(extension))
 
+    def test_media_content_must_match_its_type(self):
+        self.client.force_login(self.gm)
+        for content_type in MEDIA_HEADS:
+            with self.subTest(content_type=content_type):
+                response = self.upload(media_bytes(content_type), "clip", content_type)
+                self.assertEqual(response.status_code, 201)
+        self.assertEqual(TableObject.objects.count(), len(MEDIA_HEADS))
+        for content, content_type in (
+            (b"<html><script>alert(1)</script></html>", "video/mp4"),
+            (media_bytes("audio/ogg"), "video/mp4"),
+            (media_bytes("video/mp4"), "audio/mpeg"),
+            (media_bytes("audio/aac"), "audio/mpeg"),
+            (media_bytes("audio/mp3"), "audio/aac"),
+            (b"RIFF\x24\x08\x00\x00AVI LIST", "audio/wav"),
+            (b"", "audio/flac"),
+        ):
+            with self.subTest(content=content[:12], content_type=content_type):
+                response = self.upload(content, "clip", content_type)
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(TableObject.objects.count(), len(MEDIA_HEADS))
+
+    def stored_image(self, response):
+        self.assertEqual(response.status_code, 201)
+        obj = TableObject.objects.get(pk=response.json()["id"])
+        return Image.open(obj.file.open("rb"))
+
+    @override_settings(TABLE_MAX_IMAGE_PX=400)
+    def test_large_images_are_downscaled_keeping_format(self):
+        self.client.force_login(self.gm)
+        png = self.upload(image_bytes((800, 100), mode="RGBA"), "map.png", "image/png")
+        with self.stored_image(png) as image:
+            self.assertEqual(
+                (image.format, image.mode, image.size), ("PNG", "RGBA", (400, 50))
+            )
+        self.assertEqual((png.json()["width"], png.json()["height"]), (400, 50))
+
+        jpeg = self.upload(image_bytes((100, 1000), "JPEG"), "map.jpg", "image/jpeg")
+        with self.stored_image(jpeg) as image:
+            self.assertEqual((image.format, image.size), ("JPEG", (40, 400)))
+
+        webp = self.upload(image_bytes((500, 500), "WEBP"), "map.webp", "image/webp")
+        with self.stored_image(webp) as image:
+            self.assertEqual((image.format, image.size), ("WEBP", (400, 400)))
+
+        palette = Image.new("P", (600, 300))
+        palette.info["transparency"] = 0
+        buffer = io.BytesIO()
+        palette.save(buffer, format="PNG", transparency=0)
+        response = self.upload(buffer.getvalue(), "p.png", "image/png")
+        with self.stored_image(response) as image:
+            self.assertEqual((image.mode, image.size), ("RGBA", (400, 200)))
+
+    @override_settings(TABLE_MAX_IMAGE_PX=400)
+    def test_small_and_animated_images_are_stored_unchanged(self):
+        self.client.force_login(self.gm)
+        content = image_bytes((300, 200), "JPEG")
+        response = self.upload(content, "small.jpg", "image/jpeg")
+        obj = TableObject.objects.get(pk=response.json()["id"])
+        self.assertEqual(obj.file.open("rb").read(), content)
+
+        frames = [Image.new("RGB", (500, 100), color) for color in ("red", "blue")]
+        buffer = io.BytesIO()
+        frames[0].save(buffer, format="GIF", save_all=True, append_images=frames[1:])
+        response = self.upload(buffer.getvalue(), "anim.gif", "image/gif")
+        with self.stored_image(response) as image:
+            self.assertEqual((image.size, image.n_frames), ((500, 100), 2))
+
+    def test_exif_orientation_is_applied(self):
+        self.client.force_login(self.gm)
+        exif = Image.Exif()
+        exif[0x0112] = 6  # rotated 90° clockwise
+        content = image_bytes((40, 20), "JPEG", exif=exif.tobytes())
+        response = self.upload(content, "photo.jpg", "image/jpeg")
+        self.assertEqual(
+            (response.json()["width"], response.json()["height"]), (20, 40)
+        )
+        with self.stored_image(response) as image:
+            self.assertEqual(image.size, (20, 40))
+            self.assertEqual(image.getexif().get(0x0112, 1), 1)
+
+    def test_too_large_upload_is_rejected_before_reading_the_body(self):
+        self.client.force_login(self.gm)
+        huge = str(60 * 1024 * 1024)
+        with mock.patch(
+            "django.http.request.HttpRequest._load_post_and_files"
+        ) as parse:
+            response = self.client.post(
+                self.upload_url,
+                {"file": SimpleUploadedFile("a.png", image_bytes(), "image/png")},
+                CONTENT_LENGTH=huge,
+            )
+            self.assertEqual(response.status_code, 413)
+            self.assertIn("50", response.json()["error"])
+            parse.assert_not_called()
+        self.client.force_login(self.player)
+        response = self.client.post(self.upload_url, {}, CONTENT_LENGTH=huge)
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(TableObject.objects.exists())
+
+    def test_upload_still_requires_the_csrf_token(self):
+        from django.test import Client
+
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.gm)
+        client.get(self.detail_url)
+        token = client.cookies["csrftoken"].value
+
+        def post(**headers):
+            return client.post(
+                self.upload_url,
+                {"file": SimpleUploadedFile("a.png", image_bytes(), "image/png")},
+                **headers,
+            )
+
+        self.assertEqual(post().status_code, 403)
+        self.assertFalse(TableObject.objects.exists())
+        self.assertEqual(post(HTTP_X_CSRFTOKEN=token).status_code, 201)
+
     def test_uploaded_media_starts_stopped_with_server_stamp(self):
         self.client.force_login(self.gm)
         before = time.time() * 1000
-        video = self.upload(b"\x00" * 16, "clip.webm", "video/webm").json()
-        audio = self.upload(b"\x00" * 16, "drone.ogg", "audio/ogg").json()
+        video = self.upload(media_bytes("video/webm"), "clip.webm", "video/webm").json()
+        audio = self.upload(media_bytes("audio/ogg"), "drone.ogg", "audio/ogg").json()
         image = self.upload(image_bytes(), "a.png", "image/png").json()
         for obj, size in ((video, (480, 270)), (audio, (320, 112))):
             playback = obj["data"]["playback"]
@@ -1093,3 +1235,101 @@ class TableConsumerTests(TransactionTestCase):
             )
             self.assertEqual((await player.receive_output())["type"], "websocket.close")
             self.assertTrue(await player.receive_nothing())
+
+    async def preview(self, socket, obj, **patch):
+        await socket.send_json_to(
+            {"type": "object.preview", "id": str(obj.pk), "patch": patch}
+        )
+
+    async def test_previews_are_throttled_per_object(self):
+        gm, _ = await self.join(self.gm)
+        player, _ = await self.join(self.player)
+        await self.preview(player, self.controlled, x=1)
+        await self.preview(player, self.controlled, x=2)
+        self.assertEqual((await gm.receive_json_from())["patch"], {"x": 1.0})
+        self.assertTrue(await gm.receive_nothing())
+        # Other objects have their own clock.
+        await self.preview(gm, self.visible, x=3)
+        await self.preview(gm, self.hidden, x=4)
+        self.assertEqual((await player.receive_json_from())["patch"], {"x": 3.0})
+
+        with mock.patch("apps.table.consumers.PREVIEW_MIN_INTERVAL", 0):
+            for x in (5, 6, 7):
+                await self.preview(player, self.controlled, x=x)
+            for x in (5, 6, 7):
+                self.assertEqual(
+                    (await gm.receive_json_from())["patch"], {"x": float(x)}
+                )
+
+    async def test_previews_reuse_the_permission_check(self):
+        gm, _ = await self.join(self.gm)
+        player, _ = await self.join(self.player)
+        with (
+            mock.patch("apps.table.consumers.PREVIEW_MIN_INTERVAL", 0),
+            mock.patch.object(
+                TableConsumer,
+                "get_object",
+                autospec=True,
+                side_effect=TableConsumer.get_object,
+            ) as get_object,
+        ):
+            for x in range(5):
+                await self.preview(player, self.controlled, x=x)
+                await gm.receive_json_from()
+            self.assertEqual(get_object.call_count, 1)
+
+            # Refusals are cached too, and still answered every time.
+            for _attempt in range(3):
+                await self.preview(player, self.visible, x=1)
+                self.assertEqual((await player.receive_json_from())["type"], "error")
+            self.assertEqual(get_object.call_count, 2)
+
+    async def test_preview_permission_follows_changes(self):
+        gm, _ = await self.join(self.gm)
+        player, _ = await self.join(self.player)
+        with mock.patch("apps.table.consumers.PREVIEW_MIN_INTERVAL", 0):
+            await self.preview(player, self.controlled, x=1)
+            await gm.receive_json_from()
+
+            await gm.send_json_to(
+                {
+                    "type": "object.update",
+                    "id": str(self.controlled.pk),
+                    "patch": {"locked": True},
+                }
+            )
+            await gm.receive_json_from()
+            await player.receive_json_from()
+            await self.preview(player, self.controlled, x=2)
+            self.assertEqual(
+                (await player.receive_json_from())["message"],
+                "not allowed to move this object",
+            )
+
+            await gm.send_json_to(
+                {
+                    "type": "object.update",
+                    "id": str(self.controlled.pk),
+                    "patch": {"locked": False, "hidden": True},
+                }
+            )
+            await gm.receive_json_from()
+            self.assertEqual(
+                (await player.receive_json_from())["type"], "object.deleted"
+            )
+            await self.preview(player, self.controlled, x=3)
+            self.assertEqual(
+                (await player.receive_json_from())["message"], "unknown object"
+            )
+
+            await gm.send_json_to(
+                {
+                    "type": "object.update",
+                    "id": str(self.controlled.pk),
+                    "patch": {"hidden": False},
+                }
+            )
+            await gm.receive_json_from()
+            await player.receive_json_from()
+            await self.preview(player, self.controlled, x=4)
+            self.assertEqual((await gm.receive_json_from())["patch"], {"x": 4.0})

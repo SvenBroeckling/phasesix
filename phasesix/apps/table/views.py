@@ -8,9 +8,10 @@ from django.http import Http404, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.generic import TemplateView, View
-from PIL import Image
 
 from apps.campaigns.models import Campaign
 from apps.table import protocol
@@ -18,22 +19,13 @@ from apps.table.forms import TableForm
 from apps.table.labels import table_labels
 from apps.table.models import Table, TableObject
 from apps.table.sources import token_sources
+from apps.table.uploads import (
+    MEDIA_EXTENSIONS,
+    UploadError,
+    media_matches_type,
+    prepare_image,
+)
 
-IMAGE_FORMATS = {"PNG": "png", "JPEG": "jpg", "GIF": "gif", "WEBP": "webp"}
-MEDIA_EXTENSIONS = {
-    "video/mp4": "mp4",
-    "video/webm": "webm",
-    "video/ogg": "ogv",
-    "audio/mpeg": "mp3",
-    "audio/mp3": "mp3",
-    "audio/ogg": "ogg",
-    "audio/wav": "wav",
-    "audio/x-wav": "wav",
-    "audio/webm": "weba",
-    "audio/mp4": "m4a",
-    "audio/aac": "aac",
-    "audio/flac": "flac",
-}
 MAX_IMAGE_SIDE = 1024
 DEFAULT_SIZES = {
     TableObject.KIND_VIDEO: (480, 270),
@@ -104,6 +96,7 @@ class TableDetailView(TemplateView):
             "upload_url": reverse("table:upload", kwargs={"pk": self.table.pk}),
             "sources_url": reverse("table:sources", kwargs={"pk": self.table.pk}),
             "csrf_token": get_token(self.request),
+            "max_upload_mb": settings.TABLE_MAX_UPLOAD_MB,
             "labels": table_labels(),
             "players": self.players(),
             "debug": settings.DEBUG,
@@ -145,8 +138,19 @@ class TableSourcesView(View):
         return JsonResponse({"sources": token_sources(table.campaign)})
 
 
+# Room for the multipart boundaries and the x/y fields next to the file.
+MULTIPART_OVERHEAD_BYTES = 64 * 1024
+
+
+@method_decorator(csrf_exempt, name="dispatch")
 class TableUploadView(View):
-    """GM upload of an image, video or audio file as a new table object."""
+    """GM upload of an image, video or audio file as a new table object.
+
+    The CSRF middleware would parse the whole body (and spool the file to
+    disk) before the view runs, so the view is exempt from it: permission
+    and the declared Content-Length are checked first, then the CSRF check
+    runs through ``csrf_protect`` before the body is read.
+    """
 
     http_method_names = ["post"]
 
@@ -154,16 +158,31 @@ class TableUploadView(View):
         table = get_object_or_404(Table.objects.select_related("campaign"), pk=pk)
         if not table.is_gm(request.user):
             raise PermissionDenied
+        try:
+            content_length = int(request.META.get("CONTENT_LENGTH") or 0)
+        except ValueError:
+            content_length = 0
+        if content_length > self.max_bytes() + MULTIPART_OVERHEAD_BYTES:
+            return self.too_large()
+        return csrf_protect(self.upload)(request, table)
 
+    @staticmethod
+    def max_bytes():
+        return settings.TABLE_MAX_UPLOAD_MB * 1024 * 1024
+
+    def too_large(self):
+        return self.error(
+            _("The file is larger than %(size)s MB.")
+            % {"size": settings.TABLE_MAX_UPLOAD_MB},
+            status=413,
+        )
+
+    def upload(self, request, table):
         upload = request.FILES.get("file")
         if upload is None:
             return self.error(_("No file uploaded."))
-        if upload.size > settings.TABLE_MAX_UPLOAD_MB * 1024 * 1024:
-            return self.error(
-                _("The file is larger than %(size)s MB.")
-                % {"size": settings.TABLE_MAX_UPLOAD_MB},
-                status=413,
-            )
+        if upload.size > self.max_bytes():
+            return self.too_large()
         try:
             x = float(request.POST.get("x", 0))
             y = float(request.POST.get("y", 0))
@@ -172,20 +191,18 @@ class TableUploadView(View):
             return self.error(_("Invalid position."))
 
         content_type = (upload.content_type or "").split(";")[0].strip().lower()
+        content = upload
         if content_type.startswith("image/"):
             kind = TableObject.KIND_IMAGE
             try:
-                with Image.open(upload) as image:
-                    extension = IMAGE_FORMATS.get(image.format)
-                    width, height = image.size
-            except Exception:
-                extension = None
-            if extension is None:
+                extension, width, height, content = prepare_image(upload)
+            except UploadError:
                 return self.error(_("Unsupported image format."))
-            upload.seek(0)
             scale = min(1, MAX_IMAGE_SIDE / max(width, height, 1))
             width, height = width * scale, height * scale
         elif content_type in MEDIA_EXTENSIONS:
+            if not media_matches_type(upload, content_type):
+                return self.error(_("The file content does not match its type."))
             kind = content_type.split("/")[0]
             extension = MEDIA_EXTENSIONS[content_type]
             width, height = DEFAULT_SIZES[kind]
@@ -209,7 +226,7 @@ class TableUploadView(View):
             obj.data = {"playback": protocol.default_playback()}
         # The stored name never comes from the client, so the file is always
         # served with the type that was checked here.
-        obj.file.save(f"{uuid.uuid4().hex}.{extension}", upload, save=True)
+        obj.file.save(f"{uuid.uuid4().hex}.{extension}", content, save=True)
         protocol.broadcast_upserted(obj, was_hidden=True)
         return JsonResponse(obj.as_dict(), status=201)
 
