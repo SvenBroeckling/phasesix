@@ -31,7 +31,7 @@ Phase Six relies on a local [redis](https://redis.io/) server. The installation 
 
 #### Python and uv
 
-The supported python versions are 3.10-3.13. A system-wide installed python interpreter is fine, but you want to create a virtualenv. PhaseSix uses `uv` for requirements. This can be done with:
+The supported python version is 3.14. A system-wide installed python interpreter is fine, but you want to create a virtualenv. PhaseSix uses `uv` for requirements. This can be done with:
 
 ```shell
 $ cd phasesix
@@ -77,25 +77,51 @@ A single threaded server will be available at http://localhost:8000. Note that t
 
 ### Deployment
 
-The Docker image runs [hypercorn](https://hypercorn.readthedocs.io/) on port 4444 with the settings in
-`phasesix/hypercorn.toml` (websocket pings every 20 seconds, websocket messages up to 256 KiB).
-`entrypoints/migrate.sh` applies migrations, collects the static files (without the virtual table's offline
-dev harness) and compresses the stylesheets. Run it on every deploy.
+#### Production setup of phasesix.org
 
-hypercorn does not serve static files or uploads, and Django serves `/media/` only with `DEBUG=True`. Put a
-reverse proxy in front of the container that
+The public sites (phasesix.org, tirakans-reiche.de, division-v.de) run as a Docker Swarm stack behind
+[Traefik](https://traefik.io/), which terminates TLS and routes by host name:
 
-- serves `/static/` from the `static-files` volume and `/media/` from the `media-files` volume, with
-  `X-Content-Type-Options: nosniff` and Range requests (needed to seek in table audio and video),
-- sends `Cache-Control: no-cache` for `/static/table/`: the table's JavaScript modules have no hashed file
-  names, so browsers must revalidate them after a deploy,
+- `web`: the Docker image as built, several replicas. Each runs [hypercorn](https://hypercorn.readthedocs.io/)
+  with five workers on port 4444 (Dockerfile `CMD`) and handles all HTTP requests.
+- `ws`: the same image, one replica, started as `daphne -p 4242 -b 0.0.0.0 phasesix.asgi:application`.
+  Traefik sends every request below `/ws` to it (higher router priority, sticky cookie), so all websockets
+  (campaign dice and virtual tables) run in this one daphne process. daphne pings websocket clients every
+  20 seconds by default, which keeps idle connections open; the websocket settings in
+  `phasesix/hypercorn.toml` do not apply there.
+- `nginx`: serves the collected static files and the uploads from a shared data directory on separate
+  hosts (`public.phasesix.org`, `public.tirakans-reiche.de`, `public.division-v.de`). `STATIC_URL` and
+  `MEDIA_URL` point there, so they are on a different origin than the site. nginx echoes
+  `Access-Control-Allow-Origin` for the three site origins, which the virtual table needs: it loads its
+  JavaScript as ES modules, and browsers block those across origins without CORS headers. It sends
+  ETag/Last-Modified and supports Range requests (audio/video seeking).
+- `migrate`: runs `entrypoints/migrate.sh` on deploy (migrations, `collectstatic` without the virtual table's
+  offline dev harness, stylesheet compression).
+- PostgreSQL behind pgbouncer, and Redis for the cache and the Channels layer. Because of the Redis
+  Channels layer, broadcasts reach clients on any process.
+
+Recommended additions for the static/media host, which it does not send today:
+`Cache-Control: no-cache` for `/static/table/` (the table's modules have no hashed file names, so browsers
+must revalidate them after a deploy), `Vary: Origin` (the CORS header depends on the requesting site) and
+`X-Content-Type-Options: nosniff`.
+
+#### Other setups
+
+hypercorn does not serve static files or uploads, and Django serves `/media/` only with `DEBUG=True`. Any
+setup needs a reverse proxy in front of the container that
+
+- serves `/static/` and `/media/` (the `static-files` and `media-files` volumes in `docker-compose.yml`),
+  with Range requests and ideally `X-Content-Type-Options: nosniff`,
+- sends `Cache-Control: no-cache` for `/static/table/`,
 - accepts request bodies of at least 55 MB (table uploads are limited to 50 MB by Django),
-- forwards websocket upgrades on `/ws/` with a read timeout above the 20 second ping interval,
+- forwards websocket upgrades on `/ws/` with a read timeout above the 20 second ping interval (hypercorn
+  pings with the settings in `phasesix/hypercorn.toml`: every 20 seconds, messages up to 256 KiB),
 - sets `Host`/`X-Forwarded-Host` and `X-Forwarded-Proto`, which Django uses for absolute URLs, CSRF checks
   and the `wss://` URL of the table.
 
-`STATIC_URL` must point to the same origin as the site (for example `/static/`). The table loads its
-JavaScript as ES modules, and browsers block those from another origin unless it sends CORS headers.
+`STATIC_URL` must be on the same origin as the site (for example `/static/`), or the static host must send
+CORS headers for the site's origin, as production does.
 
-`contrib/nginx-phasesix.conf` is an example nginx site with these settings. It is not the configuration the
-public sites run with; adjust server names, certificates, paths and the upstream address.
+`contrib/nginx-phasesix.conf` is an example nginx site for a single host serving everything on one origin.
+Production is set up differently (see above); adjust server names, certificates, paths and the upstream
+address before using it.
