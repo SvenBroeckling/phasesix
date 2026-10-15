@@ -5,8 +5,11 @@ import uuid
 
 from asgiref.sync import async_to_sync
 from channels.generic.websocket import WebsocketConsumer
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Max
+from django.utils import translation
+from django.utils.translation import gettext as _
 
 from apps.table import protocol, sources
 from apps.table.models import Table, TableObject
@@ -33,7 +36,30 @@ class TableConsumer(WebsocketConsumer):
     reconnect.
     """
 
+    def get_language(self):
+        """The viewer's language, chosen like LocaleMiddleware does.
+
+        Error messages are shown to the user, but a socket has no request:
+        the language cookie wins, then the Accept-Language header.
+        """
+        code = self.scope.get("cookies", {}).get(settings.LANGUAGE_COOKIE_NAME)
+        headers = dict(self.scope.get("headers", []))
+        accept = headers.get(b"accept-language", b"").decode("latin-1")
+        candidates = [code] if code else []
+        candidates += [
+            lang
+            for lang, _q in translation.trans_real.parse_accept_lang_header(accept)
+            if lang != "*"
+        ]
+        for candidate in candidates:
+            try:
+                return translation.get_supported_language_variant(candidate)
+            except LookupError:
+                continue
+        return settings.LANGUAGE_CODE
+
     def connect(self):
+        self.language = self.get_language()
         self.table = None
         user = self.scope.get("user")
         table = (
@@ -102,18 +128,22 @@ class TableConsumer(WebsocketConsumer):
         return self.table.campaign.is_player(self.user)
 
     def receive(self, text_data=None, bytes_data=None):
+        with translation.override(self.language):
+            self.handle(text_data)
+
+    def handle(self, text_data):
         if not self.is_still_member():
-            self.send_error("not a member of this campaign")
+            self.send_error(_("not a member of this campaign"))
             self.close()
             return
         try:
             content = json.loads(text_data or "")
         except (ValueError, RecursionError):
-            self.send_error("invalid json")
+            self.send_error(_("invalid json"))
             return
         message_type = content.get("type") if isinstance(content, dict) else None
         if not isinstance(message_type, str) or message_type not in self.handlers:
-            self.send_error("unknown message type")
+            self.send_error(_("unknown message type"))
             return
 
         object_id = content.get("id")
@@ -128,32 +158,32 @@ class TableConsumer(WebsocketConsumer):
             logger.exception(
                 "Table %s: failed to handle %s", self.table.pk, message_type
             )
-            self.send_error("invalid message", object_id)
+            self.send_error(_("invalid message"), object_id)
 
     def get_object(self, content, queryset=None):
         """The object named by ``content["id"]`` as far as this user may see it."""
         try:
             object_id = uuid.UUID(str(content.get("id")))
         except ValueError:
-            raise ProtocolError("unknown object") from None
+            raise ProtocolError(_("unknown object")) from None
         queryset = queryset if queryset is not None else TableObject.objects.all()
         queryset = queryset.filter(table=self.table, pk=object_id)
         if not self.is_gm:
             queryset = queryset.filter(hidden=False)
         obj = queryset.select_related("table", "character").first()
         if obj is None:
-            raise ProtocolError("unknown object")
+            raise ProtocolError(_("unknown object"))
         return obj
 
     def require_gm(self):
         if not self.is_gm:
-            raise ProtocolError("only the game master may do this")
+            raise ProtocolError(_("only the game master may do this"))
 
     def check_player_may_move(self, obj):
         if self.is_gm:
             return
         if obj.locked or not obj.is_controlled_by(self.user):
-            raise ProtocolError("not allowed to move this object")
+            raise ProtocolError(_("not allowed to move this object"))
 
     def update_object(self, content):
         fields = protocol.GM_FIELDS if self.is_gm else protocol.PLAYER_FIELDS
@@ -180,7 +210,7 @@ class TableConsumer(WebsocketConsumer):
         self.require_gm()
         kind = content.get("kind")
         if kind not in protocol.CREATE_KINDS:
-            raise ProtocolError("unknown kind")
+            raise ProtocolError(_("unknown kind"))
         values = {
             key: value for key, value in content.items() if key not in ("type", "kind")
         }
@@ -219,8 +249,8 @@ class TableConsumer(WebsocketConsumer):
                     character_id=patch.get("character_id"),
                     campaign_foe_id=patch.get("campaign_foe_id"),
                 )
-            except LookupError as error:
-                raise ProtocolError(str(error)) from None
+            except LookupError:
+                raise ProtocolError(_("unknown token source")) from None
             defaults = sources.token_defaults(source_kind, source)
             defaults.pop("kind")
             defaults.pop("url")

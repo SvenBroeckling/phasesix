@@ -10,6 +10,7 @@ import time
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
+from django.utils.translation import gettext as _
 
 from apps.table.models import TableObject
 
@@ -55,23 +56,23 @@ class ProtocolError(Exception):
 
 def _number(field, value):
     if isinstance(value, bool) or not isinstance(value, int | float):
-        raise ProtocolError(f"{field} must be a number")
+        raise ProtocolError(_("%(field)s must be a number") % {"field": field})
     try:
         value = float(value)
     except OverflowError:
-        raise ProtocolError(f"{field} is out of range") from None
+        raise ProtocolError(_("%(field)s is out of range") % {"field": field}) from None
     if not math.isfinite(value) or abs(value) > MAX_COORDINATE:
-        raise ProtocolError(f"{field} is out of range")
+        raise ProtocolError(_("%(field)s is out of range") % {"field": field})
     if field in ("width", "height") and value <= 0:
-        raise ProtocolError(f"{field} must be positive")
+        raise ProtocolError(_("%(field)s must be positive") % {"field": field})
     return value
 
 
 def _database_id(field, value):
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ProtocolError(f"{field} must be an integer")
+        raise ProtocolError(_("%(field)s must be an integer") % {"field": field})
     if not 0 < value <= MAX_ID:
-        raise ProtocolError(f"unknown {field.removesuffix('_id').replace('_', ' ')}")
+        raise ProtocolError(_("%(field)s is out of range") % {"field": field})
     return value
 
 
@@ -107,21 +108,29 @@ def clean_playback(value):
     passed since ``updated_at``, so the stamp must come from one clock.
     """
     if not isinstance(value, dict):
-        raise ProtocolError("playback must be an object")
+        raise ProtocolError(_("playback must be an object"))
     unknown = set(value) - {*PLAYBACK_FLAGS, "volume", "position", "updated_at"}
     if unknown:
-        raise ProtocolError(f"unknown playback field {sorted(unknown)[0]}")
+        raise ProtocolError(
+            _("unknown playback field %(field)s") % {"field": sorted(unknown)[0]}
+        )
     for flag in PLAYBACK_FLAGS:
         if flag in value and not isinstance(value[flag], bool):
-            raise ProtocolError(f"playback {flag} must be a boolean")
+            raise ProtocolError(
+                _("playback %(field)s must be a boolean") % {"field": flag}
+            )
     for field, upper in (("volume", 1), ("position", MAX_MEDIA_SECONDS)):
         if field not in value:
             continue
         number = value[field]
         if isinstance(number, bool) or not isinstance(number, int | float):
-            raise ProtocolError(f"playback {field} must be a number")
+            raise ProtocolError(
+                _("playback %(field)s must be a number") % {"field": field}
+            )
         if not 0 <= number <= upper:
-            raise ProtocolError(f"playback {field} is out of range")
+            raise ProtocolError(
+                _("playback %(field)s is out of range") % {"field": field}
+            )
     return {**value, "updated_at": server_time()}
 
 
@@ -130,54 +139,54 @@ def _clean_value(table, field, value):
         return _number(field, value)
     if field == "z":
         if isinstance(value, bool) or not isinstance(value, int):
-            raise ProtocolError("z must be an integer")
+            raise ProtocolError(_("z must be an integer"))
         if abs(value) > MAX_Z:
-            raise ProtocolError("z is out of range")
+            raise ProtocolError(_("z is out of range"))
         return value
     if field == "name":
         if not isinstance(value, str):
-            raise ProtocolError("name must be a string")
+            raise ProtocolError(_("name must be a string"))
         return value[: TableObject._meta.get_field("name").max_length]
     if field == "data":
         if not isinstance(value, dict):
-            raise ProtocolError("data must be an object")
+            raise ProtocolError(_("data must be an object"))
         if _too_deep(value):
-            raise ProtocolError("data is nested too deeply")
+            raise ProtocolError(_("data is nested too deeply"))
         if "playback" in value:
             value = {**value, "playback": clean_playback(value["playback"])}
         return value
     if field in ("hidden", "locked"):
         if not isinstance(value, bool):
-            raise ProtocolError(f"{field} must be a boolean")
+            raise ProtocolError(_("%(field)s must be a boolean") % {"field": field})
         return value
     if field == "layer":
         if not isinstance(value, str) or value not in LAYERS:
-            raise ProtocolError("unknown layer")
+            raise ProtocolError(_("unknown layer"))
         return value
     if field == "controlled_by":
         if not isinstance(value, list) or not all(
             isinstance(user_id, int) and not isinstance(user_id, bool)
             for user_id in value
         ):
-            raise ProtocolError("controlled_by must be a list of user ids")
+            raise ProtocolError(_("controlled_by must be a list of user ids"))
         if not set(value) <= participant_ids(table):
-            raise ProtocolError("controlled_by may only name campaign members")
+            raise ProtocolError(_("controlled_by may only name campaign members"))
         return sorted(set(value))
     if field == "character_id":
         if value is None:
             return None
         value = _database_id(field, value)
         if not table.campaign.characters().filter(pk=value).exists():
-            raise ProtocolError("unknown character")
+            raise ProtocolError(_("unknown character"))
         return value
     if field == "campaign_foe_id":
         if value is None:
             return None
         value = _database_id(field, value)
         if not table.campaign.campaignfoe_set.filter(pk=value).exists():
-            raise ProtocolError("unknown campaign foe")
+            raise ProtocolError(_("unknown campaign foe"))
         return value
-    raise ProtocolError(f"unknown field {field}")
+    raise ProtocolError(_("unknown field %(field)s") % {"field": field})
 
 
 def clean_patch(table, patch, allowed_fields):
@@ -188,10 +197,12 @@ def clean_patch(table, patch, allowed_fields):
     partially.
     """
     if not isinstance(patch, dict):
-        raise ProtocolError("patch must be an object")
+        raise ProtocolError(_("patch must be an object"))
     forbidden = sorted(set(patch) - set(allowed_fields))
     if forbidden:
-        raise ProtocolError(f"not allowed to change {', '.join(forbidden)}")
+        raise ProtocolError(
+            _("not allowed to change %(fields)s") % {"fields": ", ".join(forbidden)}
+        )
     return {field: _clean_value(table, field, value) for field, value in patch.items()}
 
 
@@ -248,7 +259,7 @@ def apply_patch(obj, patch):
         if field == "data":
             merged = {**obj.data, **value}
             if len(json.dumps(merged)) > MAX_DATA_BYTES:
-                raise ProtocolError("data is too large")
+                raise ProtocolError(_("data is too large"))
             obj.data = merged
         else:
             setattr(obj, field, value)

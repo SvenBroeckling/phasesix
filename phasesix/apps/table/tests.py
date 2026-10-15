@@ -11,11 +11,17 @@ from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import (
+    SimpleTestCase,
+    TestCase,
+    TransactionTestCase,
+    override_settings,
+)
 from django.urls import reverse
 from PIL import Image
 
 from apps.campaigns.models import Campaign
+from apps.table.consumers import TableConsumer
 from apps.table.models import Table, TableObject
 from apps.table.routing import websocket_urlpatterns
 
@@ -74,6 +80,28 @@ def image_bytes(size=(10, 10), image_format="PNG"):
     buffer = io.BytesIO()
     Image.new("RGB", size, "red").save(buffer, format=image_format)
     return buffer.getvalue()
+
+
+class ConsumerLanguageTests(SimpleTestCase):
+    def language(self, cookies=None, accept=None):
+        consumer = TableConsumer()
+        consumer.scope = {"cookies": cookies or {}, "headers": []}
+        if accept is not None:
+            consumer.scope["headers"].append((b"accept-language", accept))
+        return consumer.get_language()
+
+    @override_settings(LANGUAGE_CODE="de")
+    def test_language_follows_cookie_then_accept_language(self):
+        self.assertEqual(self.language(), "de")
+        self.assertEqual(self.language(accept=b"en-US,en;q=0.9"), "en")
+        self.assertEqual(self.language(accept=b"fr, *;q=0.5"), "de")
+        self.assertEqual(self.language(accept=b"fr, en;q=0.5"), "en")
+        self.assertEqual(
+            self.language(cookies={"django_language": "en"}, accept=b"de"), "en"
+        )
+        self.assertEqual(
+            self.language(cookies={"django_language": "xx"}, accept=b"en"), "en"
+        )
 
 
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
@@ -311,8 +339,11 @@ class TableConsumerTests(TransactionTestCase):
         self.controlled.controlled_by.add(self.player)
         self.sockets = []
 
-    async def connect(self, user, origin=b"http://testserver"):
-        headers = [(b"origin", origin)] if origin else []
+    async def connect(self, user, origin=b"http://testserver", language=b"en"):
+        # Messages are asserted in English, whatever the default language.
+        headers = [(b"accept-language", language)]
+        if origin:
+            headers.append((b"origin", origin))
         socket = WebsocketCommunicator(
             URLRouter(websocket_urlpatterns),
             f"/ws/table/{self.table.pk}/",
@@ -1023,3 +1054,19 @@ class TableConsumerTests(TransactionTestCase):
             {"type": "object.update", "id": str(self.controlled.pk), "patch": {"x": 2}}
         )
         self.assertEqual((await socket.receive_json_from())["type"], "object.upserted")
+
+    async def test_errors_use_the_language_of_the_socket(self):
+        from django.utils import translation
+
+        english, _ = await self.join(self.gm)
+        connected, german = await self.connect(self.player, language=b"de-DE,de")
+        self.assertTrue(connected)
+        await german.receive_json_from()
+        with mock.patch(
+            "apps.table.consumers._",
+            side_effect=lambda text: translation.get_language(),
+        ):
+            for socket, language in ((english, "en"), (german, "de")):
+                await socket.send_json_to({"type": "table.drop"})
+                message = await socket.receive_json_from()
+                self.assertEqual(message["message"], language)
