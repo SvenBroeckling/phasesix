@@ -131,7 +131,10 @@ class TableConsumer(WebsocketConsumer):
     def update_object(self, content):
         fields = protocol.GM_FIELDS if self.is_gm else protocol.PLAYER_FIELDS
         with transaction.atomic():
-            obj = self.get_object(content, TableObject.objects.select_for_update())
+            # Lock only the object row: PostgreSQL refuses FOR UPDATE on the
+            # nullable side of the outer joins select_related adds.
+            locked = TableObject.objects.select_for_update(of=("self",))
+            obj = self.get_object(content, locked)
             self.check_player_may_move(obj)
             patch = protocol.clean_patch(self.table, content.get("patch"), fields)
             was_hidden = obj.hidden
