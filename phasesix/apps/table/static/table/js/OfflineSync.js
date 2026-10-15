@@ -1,6 +1,8 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
+import { contains, readGrid } from "./objects/grid.js";
+import { DEFAULT_BORDER } from "./objects/token.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
 /** @typedef {import("./types.js").ObjectData} ObjectData */
@@ -10,6 +12,7 @@ import { t } from "./i18n.js";
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").Me} Me */
 /** @typedef {import("./types.js").TableInfo} TableInfo */
+/** @typedef {import("./types.js").TokenSource} TokenSource */
 
 const MAX_IMAGE_SIDE = 1024;
 
@@ -22,10 +25,11 @@ const MAX_IMAGE_SIDE = 1024;
  */
 export class OfflineSync extends Emitter {
   /**
-   * @param {{table: TableInfo, me?: Me, objects?: Partial<ObjectData>[]}} options
+   * @param {{table: TableInfo, me?: Me, objects?: Partial<ObjectData>[], sources?: TokenSource[]}} options
    */
-  constructor({ table, me = { user_id: 1, is_gm: true }, objects = [] }) {
+  constructor({ table, me = { user_id: 1, is_gm: true }, objects = [], sources = [] }) {
     super();
+    this.sources = sources;
     this.table = table;
     this.me = me;
     /** @type {Map<string, ObjectData>} */
@@ -79,6 +83,10 @@ export class OfflineSync extends Emitter {
    * @param {Record<string, any>} props
    */
   create(kind, props) {
+    if (kind === "token") {
+      this._createToken(props);
+      return;
+    }
     const object = this._complete({ ...props, kind });
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
@@ -121,6 +129,56 @@ export class OfflineSync extends Emitter {
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
     return structuredClone(object);
+  }
+
+  /** @returns {Promise<TokenSource[]>} */
+  async fetchSources() {
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    return structuredClone(this.sources);
+  }
+
+  /**
+   * Like the server: name, image and health from the source, one grid cell of the map under the
+   * drop point (else 100), centred on it; PCs are controlled by their owner.
+   * @param {Record<string, any>} props
+   */
+  _createToken(props) {
+    const source = this.sources.find((candidate) =>
+      props.campaign_foe_id != null
+        ? candidate.kind === "foe" && candidate.id === props.campaign_foe_id
+        : candidate.kind !== "foe" && candidate.id === props.character_id,
+    );
+    if (!source) {
+      this._reply({ type: "error", message: "Unknown token source" });
+      return;
+    }
+    const x = Number(props.x) || 0;
+    const y = Number(props.y) || 0;
+    let size = 100;
+    const maps = [...this.objects.values()].filter((o) => o.layer === "map").sort((a, b) => b.z - a.z);
+    for (const map of maps) {
+      const grid = readGrid(map.data);
+      if (grid && grid.enabled && contains(map, x, y)) {
+        size = grid.size;
+        break;
+      }
+    }
+    const object = this._complete({
+      kind: "token",
+      name: source.name,
+      url: source.image_url,
+      layer: "tokens",
+      x: x - size / 2,
+      y: y - size / 2,
+      width: size,
+      height: size,
+      character_id: source.kind === "foe" ? null : source.id,
+      campaign_foe_id: source.kind === "foe" ? source.id : null,
+      controlled_by: source.kind === "character" && source.owner_user_id ? [source.owner_user_id] : [],
+      data: { border: { ...DEFAULT_BORDER }, shape: "round", ...(source.health ? { health: source.health } : {}) },
+    });
+    this.objects.set(object.id, object);
+    this._reply({ type: "object.upserted", object: structuredClone(object) });
   }
 
   /** @param {ServerMessage} message */

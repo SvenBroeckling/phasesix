@@ -78,6 +78,25 @@
  * @property {string} upload_url
  * @property {string} csrf_token
  * @property {Record<string, string>} [labels]  translated UI strings, see i18n.js
+ * @property {Player[]} [players]  campaign players, for `controlled_by`
+ * @property {string} [sources_url]  token sources (GET, GM only)
+ */
+
+/**
+ * @typedef {Object} Player
+ * @property {number} user_id
+ * @property {string} name
+ */
+
+/**
+ * A campaign character, NPC or foe that can be placed as a token.
+ * @typedef {Object} TokenSource
+ * @property {"character" | "npc" | "foe"} kind
+ * @property {number} id  Character id (character, npc) or CampaignFoe id (foe)
+ * @property {string} name
+ * @property {string | null} image_url
+ * @property {number | null} owner_user_id
+ * @property {{value: number, max: number} | null} health
  */
 
 /**
@@ -89,6 +108,7 @@
  * @property {(kind: ObjectKind, props: Record<string, any>) => void} create
  * @property {(id: string) => void} delete
  * @property {(file: File, x: number, y: number) => Promise<ObjectData>} upload
+ * @property {() => Promise<TokenSource[]>} fetchSources  campaign token sources (GM only)
  * @property {<K extends keyof SyncEvents>(event: K, handler: (payload: SyncEvents[K]) => void) => () => void} on
  */
 

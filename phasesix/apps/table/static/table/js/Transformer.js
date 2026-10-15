@@ -45,15 +45,18 @@ export class Transformer {
   /**
    * @param {{overlay: HTMLElement, camera: Camera, store: ObjectStore, selection: Selection,
    *   sync: Sync, canEdit: (object: TableObject) => boolean,
+   *   canEditContent?: (object: TableObject) => boolean,
    *   snap?: (object: TableObject, box: Transform) => {x: number, y: number} | null}} options
    */
-  constructor({ overlay, camera, store, selection, sync, canEdit, snap }) {
+  constructor({ overlay, camera, store, selection, sync, canEdit, canEditContent, snap }) {
     this.overlay = overlay;
     this.camera = camera;
     this.store = store;
     this.selection = selection;
     this.sync = sync;
     this.canEdit = canEdit;
+    /** Whether `data` may change (the grid is scaled along on resize): GM only. */
+    this.canEditContent = canEditContent || (() => false);
     /** Snaps a moved object's position, or returns null; Alt while dragging disables it. */
     this.snap = snap || (() => null);
     /** @type {Map<string, HTMLElement>} */
@@ -173,7 +176,7 @@ export class Transformer {
     const minSize = object.minSize;
     const aspect = start.width / start.height;
     // A battlemap grid is scaled along, so it stays aligned with the image.
-    const grid = readGrid(object.data.data);
+    const grid = this.canEditContent(object) ? readGrid(object.data.data) : null;
 
     this._begin(event, [object], (move) => {
       const point = this.camera.screenToWorld(move.clientX, move.clientY);

@@ -2,6 +2,7 @@
 /** Demo content for dev.html: inline SVG artwork plus two tiny media files in dev-media/. */
 
 /** @typedef {import("../types.js").ObjectData} ObjectData */
+/** @typedef {import("../types.js").TokenSource} TokenSource */
 
 /** @param {string} svg */
 function svgUrl(svg) {
@@ -73,6 +74,19 @@ function ruins() {
 /** Playback state as the GM leaves it: stopped. */
 const STOPPED = { playing: false, loop: true, volume: 0.6, position: 0, updated_at: 0 };
 
+/** Campaign characters, NPCs and foes, as the server's sources endpoint returns them. */
+/** @returns {TokenSource[]} */
+export function demoSources() {
+  return [
+    { kind: "character", id: 11, name: "Sir Aldric", image_url: portrait("#6b2b2b", "A"), owner_user_id: 2, health: { value: 9, max: 12 } },
+    { kind: "character", id: 12, name: "Wren Holloway", image_url: portrait("#2b6b4f", "R"), owner_user_id: 3, health: { value: 4, max: 10 } },
+    { kind: "npc", id: 21, name: "Brother Edrin", image_url: portrait("#5b4a7a", "E"), owner_user_id: null, health: null },
+    { kind: "npc", id: 22, name: "The Ferryman", image_url: null, owner_user_id: null, health: null },
+    { kind: "foe", id: 5, name: "Crypt Ghoul", image_url: portrait("#3a4a2a", "G"), owner_user_id: null, health: { value: 14, max: 14 } },
+    { kind: "foe", id: 6, name: "Bone Rat", image_url: null, owner_user_id: null, health: { value: 2, max: 6 } },
+  ];
+}
+
 /** @returns {Partial<ObjectData>[]} */
 export function demoObjects() {
   return [
@@ -106,6 +120,20 @@ export function demoObjects() {
       data: { text: "The bell in the north hall rings only when someone lies.\n\n(double click to edit)" },
     },
     { kind: "note", name: "Secret", hidden: true, x: -860, y: 0, width: 220, height: 140, rotation: 2, z: 4, data: { text: "GM only: the warden is the bell." } },
-    { kind: "token", name: "Unknown kind", layer: "tokens", x: 150, y: 150, width: 96, height: 96, z: 5 },
+    {
+      kind: "token",
+      name: "Sir Aldric",
+      layer: "tokens",
+      url: portrait("#6b2b2b", "A"),
+      x: 128,
+      y: 128,
+      width: 64,
+      height: 64,
+      z: 5,
+      character_id: 11,
+      controlled_by: [2],
+      data: { border: { color: "#c9a227", width: 4, style: "glow", glow: 14 }, shape: "round", health: { value: 9, max: 12 } },
+    },
+    { kind: "lantern", name: "Unknown kind", x: 300, y: 260, width: 96, height: 96, z: 8 },
   ];
 }
