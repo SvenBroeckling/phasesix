@@ -1,0 +1,473 @@
+/* Virtual table. Colours follow the brand theme through Bootstrap variables when the theme is
+   loaded, with PhaseSix-like fallbacks for the standalone dev harness. */
+
+.table-root {
+  --table-accent: var(--bs-primary, #4f8fdb);
+  --table-accent-rgb: var(--bs-primary-rgb, 79, 143, 219);
+  --table-black-rgb: var(--bs-black-rgb, 0, 0, 0);
+  --table-white-rgb: var(--bs-white-rgb, 255, 255, 255);
+  --table-text: var(--bs-body-color, #dee2e6);
+  --table-muted: var(--bs-secondary-color, rgba(222, 226, 230, 0.65));
+  --table-panel-rgb: var(--bs-body-bg-rgb, 22, 26, 34);
+  --table-danger: var(--bs-danger, #dc3545);
+  --table-handle-size: 10px;
+
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--table-text);
+  font-family: var(--bs-body-font-family, system-ui, sans-serif);
+  background: #0c0e12;
+}
+
+/* ---- Surface ---------------------------------------------------------------------------- */
+
+.table-viewport {
+  --table-bg: #171b22;
+  --cam-x: 0px;
+  --cam-y: 0px;
+  --cam-scale: 1;
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  background-color: var(--table-bg);
+  /* A faint dot grid that pans and zooms with the camera, over a soft light pool. */
+  background-image:
+    radial-gradient(circle, rgba(var(--table-white-rgb), 0.07) 1px, transparent 1.6px),
+    radial-gradient(circle, rgba(var(--table-white-rgb), 0.035) 1px, transparent 1.4px),
+    radial-gradient(ellipse 70% 60% at 50% 45%, rgba(var(--table-accent-rgb), 0.07), transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 40%, rgba(var(--table-white-rgb), 0.04), transparent 75%);
+  background-size:
+    calc(128px * var(--cam-scale)) calc(128px * var(--cam-scale)),
+    calc(32px * var(--cam-scale)) calc(32px * var(--cam-scale)),
+    100% 100%,
+    100% 100%;
+  background-position:
+    var(--cam-x) var(--cam-y),
+    var(--cam-x) var(--cam-y),
+    center,
+    center;
+}
+
+.table-viewport.is-space-held {
+  cursor: grab;
+}
+
+.table-viewport.is-panning,
+.table-viewport.is-panning * {
+  cursor: grabbing !important;
+}
+
+.table-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 85% 80% at 50% 50%, transparent 55%, rgba(var(--table-black-rgb), 0.55) 100%),
+    linear-gradient(rgba(var(--table-black-rgb), 0.25), transparent 18%, transparent 82%, rgba(var(--table-black-rgb), 0.3));
+}
+
+.table-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+.table-world.is-moving {
+  will-change: transform;
+}
+
+.table-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.table-layer--map {
+  z-index: 1;
+}
+
+.table-layer--objects {
+  z-index: 2;
+}
+
+.table-layer--tokens {
+  z-index: 3;
+}
+
+/* ---- Objects ---------------------------------------------------------------------------- */
+
+.table-object {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 50% 50%;
+  cursor: grab;
+}
+
+.table-object.is-readonly,
+.table-object.is-locked {
+  cursor: default;
+}
+
+.is-transforming .table-viewport,
+.is-transforming .table-viewport * {
+  cursor: grabbing !important;
+}
+
+.table-object__content {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  box-shadow:
+    0 2px 4px rgba(var(--table-black-rgb), 0.35),
+    0 10px 28px rgba(var(--table-black-rgb), 0.45);
+}
+
+.table-object[data-layer="map"] > .table-object__content {
+  border-radius: 0;
+  box-shadow: 0 0 60px rgba(var(--table-black-rgb), 0.6);
+}
+
+.table-object.is-hidden {
+  opacity: 0.45;
+}
+
+.table-object.is-hidden > .table-object__content {
+  outline: 2px dashed rgba(var(--table-white-rgb), 0.5);
+  outline-offset: -2px;
+}
+
+.table-object__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.table-object__content.is-missing {
+  background: repeating-linear-gradient(45deg, rgba(var(--table-white-rgb), 0.05) 0 10px, transparent 10px 20px),
+    rgba(var(--table-panel-rgb), 0.9);
+}
+
+/* Notes look like a slip of paper. */
+.table-note {
+  --note-color: #e8dcb5;
+
+  display: flex;
+  padding: 14px 16px;
+  overflow: hidden;
+  color: #2b2620;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.25), transparent 30%),
+    var(--note-color);
+  border-radius: 2px;
+}
+
+.table-note__text {
+  flex: 1;
+  overflow: hidden;
+  font-size: 18px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+
+.table-object.is-editing {
+  cursor: text;
+}
+
+.table-object.is-editing .table-note__text {
+  user-select: text;
+  -webkit-user-select: text;
+  overflow: auto;
+}
+
+.table-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  text-align: center;
+  background: rgba(var(--table-panel-rgb), 0.92);
+  border: 1px solid rgba(var(--table-white-rgb), 0.12);
+}
+
+.table-fallback__kind {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--table-muted);
+}
+
+.table-fallback__name {
+  font-size: 16px;
+}
+
+/* ---- Selection and handles (screen space, constant size) -------------------------------- */
+
+.table-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.table-selection {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 50% 50%;
+  border: 1.5px solid var(--table-accent);
+  box-shadow:
+    0 0 0 1px rgba(var(--table-black-rgb), 0.35),
+    0 0 14px rgba(var(--table-accent-rgb), 0.45);
+  box-sizing: border-box;
+}
+
+.table-selection.is-readonly {
+  border-style: dashed;
+  border-color: rgba(var(--table-white-rgb), 0.55);
+  box-shadow: none;
+}
+
+.table-handle {
+  position: absolute;
+  display: none;
+  width: var(--table-handle-size);
+  height: var(--table-handle-size);
+  margin: calc(var(--table-handle-size) / -2) 0 0 calc(var(--table-handle-size) / -2);
+  pointer-events: auto;
+  background: #fff;
+  border: 1.5px solid var(--table-accent);
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(var(--table-black-rgb), 0.5);
+  box-sizing: border-box;
+  touch-action: none;
+}
+
+/* A larger invisible hit area around each handle. */
+.table-handle::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.table-selection.has-handles .table-handle {
+  display: block;
+}
+
+.table-selection.has-handles.is-small .table-handle--n,
+.table-selection.has-handles.is-small .table-handle--e,
+.table-selection.has-handles.is-small .table-handle--s,
+.table-selection.has-handles.is-small .table-handle--w {
+  display: none;
+}
+
+.table-handle--nw { top: 0; left: 0; }
+.table-handle--n { top: 0; left: 50%; }
+.table-handle--ne { top: 0; left: 100%; }
+.table-handle--e { top: 50%; left: 100%; }
+.table-handle--se { top: 100%; left: 100%; }
+.table-handle--s { top: 100%; left: 50%; }
+.table-handle--sw { top: 100%; left: 0; }
+.table-handle--w { top: 50%; left: 0; }
+
+.table-handle--rotate {
+  top: -28px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: var(--table-accent);
+  border-color: #fff;
+  cursor: grab;
+}
+
+/* Stem between the rotate handle and the frame. */
+.table-handle--rotate::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  width: 1.5px;
+  height: 16px;
+  margin-left: -0.75px;
+  background: var(--table-accent);
+}
+
+.table-marquee {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 1px solid rgba(var(--table-accent-rgb), 0.9);
+  background: rgba(var(--table-accent-rgb), 0.12);
+}
+
+.table-viewport.is-drop-target::after {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  z-index: 6;
+  pointer-events: none;
+  border: 2px dashed rgba(var(--table-accent-rgb), 0.8);
+  border-radius: 12px;
+  background: rgba(var(--table-accent-rgb), 0.07);
+}
+
+/* ---- HUD -------------------------------------------------------------------------------- */
+
+.table-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  font-size: 13px;
+}
+
+.table-hud__title,
+.table-hud__bar,
+.table-toast {
+  background: rgba(var(--table-panel-rgb), 0.78);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.25);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(var(--table-black-rgb), 0.4);
+  backdrop-filter: blur(6px);
+}
+
+.table-hud__title {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 6px 16px;
+  overflow: hidden;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.table-hud__bar {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  pointer-events: auto;
+}
+
+.table-hud__bar button {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  color: var(--table-text);
+  font: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.table-hud__bar button:hover,
+.table-hud__bar button:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.2);
+  outline: none;
+}
+
+.table-hud__zoom {
+  min-width: 56px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-hud__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 8px;
+  color: var(--table-muted);
+}
+
+.table-hud__status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--table-muted);
+}
+
+.table-hud__status[data-status="open"]::before {
+  background: var(--bs-success, #198754);
+  box-shadow: 0 0 6px var(--bs-success, #198754);
+}
+
+.table-hud__status[data-status="closed"]::before {
+  background: var(--bs-warning, #ffc107);
+}
+
+.table-hud__status[data-status="offline"]::before {
+  background: var(--table-accent);
+}
+
+.table-hud__toasts {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(480px, calc(100% - 32px));
+  transform: translateX(-50%);
+}
+
+.table-toast {
+  padding: 8px 14px;
+  animation: table-toast-in 0.18s ease-out;
+}
+
+.table-toast--error {
+  border-color: rgba(220, 53, 69, 0.6);
+  border-color: color-mix(in srgb, var(--table-danger) 60%, transparent);
+}
+
+@keyframes table-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (max-width: 576px) {
+  .table-hud__status {
+    display: none;
+  }
+
+  .table-hud__toasts {
+    bottom: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-toast {
+    animation: none;
+  }
+}

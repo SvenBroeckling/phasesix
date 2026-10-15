@@ -1,0 +1,174 @@
+// @ts-check
+import { Emitter } from "./Emitter.js";
+
+/** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
+/** @typedef {import("./types.js").ObjectData} ObjectData */
+/** @typedef {import("./types.js").ObjectKind} ObjectKind */
+/** @typedef {import("./types.js").SyncEvents} SyncEvents */
+/** @typedef {import("./types.js").Sync} Sync */
+/** @typedef {import("./types.js").TableConfig} TableConfig */
+
+/** Minimum time between two previews of the same object (~20 per second). */
+const PREVIEW_INTERVAL_MS = 50;
+const RECONNECT_MIN_MS = 500;
+const RECONNECT_MAX_MS = 15000;
+
+/**
+ * Websocket connection to the table consumer. Reconnects with exponential backoff; the server
+ * sends a full `state` after every (re)connect, which the store uses to re-sync.
+ *
+ * @extends {Emitter<SyncEvents>}
+ * @implements {Sync}
+ */
+export class SyncClient extends Emitter {
+  /** @param {TableConfig} config */
+  constructor(config) {
+    super();
+    this.config = config;
+    /** @type {WebSocket | null} */
+    this.socket = null;
+    this._attempt = 0;
+    this._reconnectTimer = 0;
+    /** Pending preview patches per object id, and the time each object was last sent. */
+    /** @type {Map<string, ObjectPatch>} */
+    this._pendingPreviews = new Map();
+    /** @type {Map<string, number>} */
+    this._lastPreview = new Map();
+    this._previewTimer = 0;
+  }
+
+  connect() {
+    window.clearTimeout(this._reconnectTimer);
+    this.emit("status", "connecting");
+    const socket = new WebSocket(this._socketUrl());
+    this.socket = socket;
+    socket.addEventListener("open", () => {
+      this._attempt = 0;
+      this.emit("status", "open");
+    });
+    socket.addEventListener("message", (event) => {
+      let message;
+      try {
+        message = JSON.parse(event.data);
+      } catch {
+        console.warn("[table] invalid message", event.data);
+        return;
+      }
+      this.emit("message", message);
+    });
+    socket.addEventListener("close", () => {
+      if (this.socket !== socket) return;
+      this.socket = null;
+      this.emit("status", "closed");
+      this._scheduleReconnect();
+    });
+  }
+
+  /**
+   * @param {string} id
+   * @param {ObjectPatch} patch
+   */
+  update(id, patch) {
+    this._pendingPreviews.delete(id);
+    this._send({ type: "object.update", id, patch });
+  }
+
+  /**
+   * Throttled per object: patches arriving within the interval are merged and sent together.
+   * @param {string} id
+   * @param {ObjectPatch} patch
+   */
+  preview(id, patch) {
+    this._pendingPreviews.set(id, { ...this._pendingPreviews.get(id), ...patch });
+    this._flushPreviews();
+  }
+
+  /**
+   * @param {ObjectKind} kind
+   * @param {Record<string, any>} props
+   */
+  create(kind, props) {
+    this._send({ ...props, type: "object.create", kind });
+  }
+
+  /** @param {string} id */
+  delete(id) {
+    this._pendingPreviews.delete(id);
+    this._send({ type: "object.delete", id });
+  }
+
+  /**
+   * Upload a file over HTTP; the server answers with the new object and broadcasts it.
+   * @param {File} file
+   * @param {number} x
+   * @param {number} y
+   * @returns {Promise<ObjectData>}
+   */
+  async upload(file, x, y) {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("x", String(Math.round(x)));
+    body.append("y", String(Math.round(y)));
+    const response = await fetch(this.config.upload_url, {
+      method: "POST",
+      body,
+      credentials: "same-origin",
+      headers: { "X-CSRFToken": this.config.csrf_token },
+    });
+    if (!response.ok) {
+      let message = `${response.status} ${response.statusText}`;
+      try {
+        const json = await response.json();
+        message = json.error || json.message || message;
+      } catch {
+        // not JSON, keep the status line
+      }
+      throw new Error(message);
+    }
+    return response.json();
+  }
+
+  _socketUrl() {
+    const url = this.config.ws_url;
+    if (/^wss?:\/\//.test(url)) return url;
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    return `${protocol}//${window.location.host}${url}`;
+  }
+
+  /** @param {Record<string, any>} message */
+  _send(message) {
+    const socket = this.socket;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+    socket.send(JSON.stringify(message));
+    return true;
+  }
+
+  _flushPreviews() {
+    if (this._previewTimer) return;
+    const now = performance.now();
+    let wait = Infinity;
+    for (const [id, patch] of this._pendingPreviews) {
+      const due = (this._lastPreview.get(id) || 0) + PREVIEW_INTERVAL_MS;
+      if (due <= now) {
+        this._pendingPreviews.delete(id);
+        this._lastPreview.set(id, now);
+        this._send({ type: "object.preview", id, patch });
+      } else {
+        wait = Math.min(wait, due - now);
+      }
+    }
+    if (wait !== Infinity) {
+      this._previewTimer = window.setTimeout(() => {
+        this._previewTimer = 0;
+        this._flushPreviews();
+      }, wait);
+    }
+  }
+
+  _scheduleReconnect() {
+    const base = Math.min(RECONNECT_MAX_MS, RECONNECT_MIN_MS * 2 ** this._attempt);
+    this._attempt += 1;
+    const delay = base * (0.75 + Math.random() * 0.5);
+    this._reconnectTimer = window.setTimeout(() => this.connect(), delay);
+  }
+}
