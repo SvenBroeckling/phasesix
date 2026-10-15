@@ -10243,3 +10243,16 @@ msgstr "Der Inhalt der Datei passt nicht zu ihrem Dateityp."
 #, python-format
 msgid "The image has more than %(megapixels)s megapixels."
 msgstr "Das Bild hat mehr als %(megapixels)s Megapixel."
+
+#: apps/table/defaults.py:135
+msgid "Welcome"
+msgstr "Willkommen"
+
+#: apps/table/defaults.py:165
+msgid "Game master – only visible to you\n\nNPCs and foes wait here hidden. Show them via the right-click menu when they enter the scene."
+msgstr "Spielleitung – nur für dich sichtbar\n\nNSCs und Gegner warten hier verborgen. Zeig sie über das Rechtsklick-Menü, sobald sie die Szene betreten."
+
+#: apps/table/defaults.py:141
+#, python-format
+msgid "Welcome to %(campaign)s!\n\nPaste or drop images, maps, music and videos onto the table. Right-click an object for more options. The Tokens button places characters and foes."
+msgstr "Willkommen bei %(campaign)s!\n\nFüge Bilder, Karten, Musik und Videos ein oder zieh sie auf den Spieltisch. Mit einem Rechtsklick auf ein Objekt findest du weitere Optionen. Über den Knopf „Spielfiguren“ setzt du Charaktere und Gegner auf den Tisch."

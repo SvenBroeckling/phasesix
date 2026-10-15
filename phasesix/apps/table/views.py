@@ -16,6 +16,7 @@ from django.views.generic import TemplateView, View
 
 from apps.campaigns.models import Campaign
 from apps.table import protocol
+from apps.table.defaults import seed_default_table
 from apps.table.forms import TableForm
 from apps.table.labels import table_labels
 from apps.table.models import Table, TableObject
@@ -77,7 +78,9 @@ class TableCreateView(TableListView):
         if not form.is_valid():
             return self.render_to_response(self.get_context_data(form=form), status=400)
         form.instance.campaign = self.campaign
-        table = form.save()
+        with transaction.atomic():
+            table = form.save()
+            seed_default_table(table, request.user)
         return redirect(table)
 
 
@@ -107,6 +110,7 @@ class TableOpenView(View):
                 table = Table.objects.create(
                     campaign=campaign, name=campaign.name[:name_length]
                 )
+                seed_default_table(table, user)
         return redirect(table)
 
 
