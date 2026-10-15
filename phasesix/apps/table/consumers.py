@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 
 from asgiref.sync import async_to_sync
@@ -9,6 +10,8 @@ from django.db.models import Max
 from apps.table import protocol
 from apps.table.models import Table, TableObject
 from apps.table.protocol import ProtocolError
+
+logger = logging.getLogger(__name__)
 
 
 class TableConsumer(WebsocketConsumer):
@@ -55,6 +58,7 @@ class TableConsumer(WebsocketConsumer):
         self.send_json(
             {
                 "type": "state",
+                "server_time": protocol.server_time(),
                 "me": {"user_id": self.user.pk, "is_gm": self.is_gm},
                 "table": self.table.as_dict(),
                 "objects": [obj.as_dict() for obj in objects],
@@ -77,20 +81,27 @@ class TableConsumer(WebsocketConsumer):
     def receive(self, text_data=None, bytes_data=None):
         try:
             content = json.loads(text_data or "")
-        except ValueError:
+        except (ValueError, RecursionError):
             self.send_error("invalid json")
             return
-        if not isinstance(content, dict) or content.get("type") not in self.handlers:
+        message_type = content.get("type") if isinstance(content, dict) else None
+        if not isinstance(message_type, str) or message_type not in self.handlers:
             self.send_error("unknown message type")
             return
 
         object_id = content.get("id")
+        if not isinstance(object_id, str) or len(object_id) > 64:
+            object_id = None
         try:
-            getattr(self, self.handlers[content["type"]])(content)
+            getattr(self, self.handlers[message_type])(content)
         except ProtocolError as error:
-            self.send_error(
-                str(error), object_id if isinstance(object_id, str) else None
+            self.send_error(str(error), object_id)
+        except Exception:
+            # A malformed message must never take the socket down.
+            logger.exception(
+                "Table %s: failed to handle %s", self.table.pk, message_type
             )
+            self.send_error("invalid message", object_id)
 
     def get_object(self, content, queryset=None):
         """The object named by ``content["id"]`` as far as this user may see it."""

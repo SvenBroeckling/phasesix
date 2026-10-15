@@ -1,5 +1,7 @@
 import io
 import json
+import time
+from unittest import mock
 
 from asgiref.sync import sync_to_async
 from channels.db import database_sync_to_async
@@ -221,6 +223,22 @@ class TableViewTests(TestCase):
                 self.assertEqual(response.status_code, 201)
                 self.assertEqual(response.json()["kind"], kind)
                 self.assertTrue(response.json()["url"].endswith(extension))
+
+    def test_uploaded_media_starts_stopped_with_server_stamp(self):
+        self.client.force_login(self.gm)
+        before = time.time() * 1000
+        video = self.upload(b"\x00" * 16, "clip.webm", "video/webm").json()
+        audio = self.upload(b"\x00" * 16, "drone.ogg", "audio/ogg").json()
+        image = self.upload(image_bytes(), "a.png", "image/png").json()
+        for obj, size in ((video, (480, 270)), (audio, (320, 112))):
+            playback = obj["data"]["playback"]
+            self.assertEqual((obj["width"], obj["height"]), size)
+            self.assertEqual(
+                {k: v for k, v in playback.items() if k != "updated_at"},
+                {"playing": False, "loop": False, "volume": 0.8, "position": 0},
+            )
+            self.assertGreaterEqual(playback["updated_at"], before // 1)
+        self.assertEqual(image["data"], {})
 
     def test_upload_rejects_other_files(self):
         self.client.force_login(self.gm)
@@ -631,3 +649,156 @@ class TableConsumerTests(TransactionTestCase):
         self.assertEqual(
             message, {"type": "object.upserted", "object": response.json()}
         )
+
+    async def assert_still_serving(self, socket):
+        await socket.send_json_to(
+            {"type": "object.update", "id": str(self.visible.pk), "patch": {"x": 1}}
+        )
+        message = await socket.receive_json_from()
+        self.assertEqual(message["type"], "object.upserted")
+
+    async def test_malformed_messages_never_close_the_socket(self):
+        gm, _ = await self.join(self.gm)
+        object_id = str(self.visible.pk)
+        for text in (
+            "[" * 100_000 + "]" * 100_000,
+            '{"type": "object.update", "patch": '
+            + '{"a":' * 50_000
+            + "1"
+            + "}" * 50_000
+            + "}",
+            "null",
+            "[]",
+            '"object.update"',
+        ):
+            with self.subTest(text=text[:40]):
+                await gm.send_to(text_data=text)
+                self.assertEqual((await gm.receive_json_from())["type"], "error")
+        for message in (
+            {"type": ["object.update"]},
+            {"type": {"a": 1}},
+            {"type": "object.update", "id": {"a": 1}, "patch": {"x": 1}},
+            {"type": "object.update", "id": 12, "patch": {"x": 1}},
+            {"type": "object.update", "id": None, "patch": {"x": 1}},
+            {"type": "object.update", "id": object_id, "patch": {"x": 10**400}},
+            {"type": "object.update", "id": object_id, "patch": {"z": 10**30}},
+            {"type": "object.update", "id": object_id, "patch": {"layer": ["map"]}},
+            {"type": "object.update", "id": object_id, "patch": {"layer": {"a": 1}}},
+            {"type": "object.update", "id": object_id, "patch": {"name": 5}},
+            {
+                "type": "object.update",
+                "id": object_id,
+                "patch": {"controlled_by": [[1]]},
+            },
+            {
+                "type": "object.update",
+                "id": object_id,
+                "patch": {"controlled_by": [10**30]},
+            },
+            {
+                "type": "object.update",
+                "id": object_id,
+                "patch": {"data": {"a": [[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]}},
+            },
+            {
+                "type": "object.update",
+                "id": object_id,
+                "patch": {"data": {"text": "x" * 70_000}},
+            },
+            {"type": "object.create", "kind": ["note"]},
+            {"type": "object.create", "kind": "token", "character_id": "abc"},
+            {"type": "object.create", "kind": "token", "character_id": {"a": 1}},
+            {"type": "object.create", "kind": "token", "character_id": True},
+            {"type": "object.create", "kind": "token", "character_id": 10**30},
+            {"type": "object.create", "kind": "token", "campaign_foe_id": -1},
+            {"type": "object.create", "kind": "token", "campaign_foe_id": 1.5},
+            {"type": "object.preview", "id": object_id, "patch": None},
+            {"type": "object.delete", "id": ["x"]},
+        ):
+            with self.subTest(message=str(message)[:80]):
+                await gm.send_json_to(message)
+                error = await gm.receive_json_from()
+                self.assertEqual(error["type"], "error")
+                if message.get("id") == object_id:
+                    self.assertEqual(error["id"], object_id)
+                else:
+                    self.assertNotIn("id", error)
+        await self.assert_still_serving(gm)
+        self.assertEqual((await self.get(self.visible)).name, "Visible")
+
+    async def test_unexpected_errors_are_reported_not_fatal(self):
+        gm, _ = await self.join(self.gm)
+        with (
+            mock.patch("apps.table.protocol.apply_patch", side_effect=RuntimeError("boom")),
+            self.assertLogs("apps.table.consumers", "ERROR"),
+        ):
+            await gm.send_json_to(
+                {"type": "object.update", "id": str(self.visible.pk), "patch": {"x": 9}}
+            )
+            self.assertEqual(
+                await gm.receive_json_from(),
+                {
+                    "type": "error",
+                    "message": "invalid message",
+                    "id": str(self.visible.pk),
+                },
+            )
+        await self.assert_still_serving(gm)
+
+    async def test_playback_changes_are_stamped_with_server_time(self):
+        await database_sync_to_async(
+            TableObject.objects.filter(pk=self.visible.pk).update
+        )(kind="audio", data={"title": "Drone"})
+        gm, state = await self.join(self.gm)
+        player, _ = await self.join(self.player)
+        self.assertLessEqual(abs(state["server_time"] - time.time() * 1000), 5000)
+        before = int(time.time() * 1000)
+        await gm.send_json_to(
+            {
+                "type": "object.update",
+                "id": str(self.visible.pk),
+                "patch": {
+                    "data": {
+                        "playback": {
+                            "playing": True,
+                            "loop": True,
+                            "volume": 0.5,
+                            "position": 12.5,
+                            "updated_at": 1,
+                        }
+                    }
+                },
+            }
+        )
+        for socket in (gm, player):
+            data = (await socket.receive_json_from())["object"]["data"]
+            self.assertEqual(data["title"], "Drone")
+            self.assertGreaterEqual(data["playback"]["updated_at"], before)
+            self.assertEqual(data["playback"]["position"], 12.5)
+        stored = (await self.get(self.visible)).data["playback"]
+        self.assertGreaterEqual(stored["updated_at"], before)
+
+        for playback in (
+            "play",
+            {"playing": "yes"},
+            {"volume": 2},
+            {"volume": -0.1},
+            {"position": -1},
+            {"position": True},
+            {"speed": 2},
+        ):
+            with self.subTest(playback=playback):
+                await gm.send_json_to(
+                    {
+                        "type": "object.update",
+                        "id": str(self.visible.pk),
+                        "patch": {"data": {"playback": playback}},
+                    }
+                )
+                self.assertEqual((await gm.receive_json_from())["type"], "error")
+
+        await gm.send_json_to(
+            {"type": "object.create", "kind": "note", "data": {"playback": {}}}
+        )
+        created = (await gm.receive_json_from())["object"]
+        self.assertGreaterEqual(created["data"]["playback"]["updated_at"], before)

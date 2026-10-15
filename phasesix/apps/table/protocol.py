@@ -6,6 +6,7 @@ exactly the same messages and filter hidden objects the same way.
 
 import json
 import math
+import time
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
@@ -41,6 +42,10 @@ CREATE_DEFAULTS = {
 MAX_COORDINATE = 1_000_000
 MAX_Z = 1_000_000_000
 MAX_DATA_BYTES = 64 * 1024
+MAX_DATA_DEPTH = 16
+MAX_ID = 2_147_483_647
+MAX_MEDIA_SECONDS = 1_000_000
+PLAYBACK_FLAGS = ("playing", "loop")
 LAYERS = {layer for layer, _label in TableObject.LAYER_CHOICES}
 
 
@@ -51,12 +56,73 @@ class ProtocolError(Exception):
 def _number(field, value):
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise ProtocolError(f"{field} must be a number")
-    value = float(value)
+    try:
+        value = float(value)
+    except OverflowError:
+        raise ProtocolError(f"{field} is out of range") from None
     if not math.isfinite(value) or abs(value) > MAX_COORDINATE:
         raise ProtocolError(f"{field} is out of range")
     if field in ("width", "height") and value <= 0:
         raise ProtocolError(f"{field} must be positive")
     return value
+
+
+def _database_id(field, value):
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ProtocolError(f"{field} must be an integer")
+    if not 0 < value <= MAX_ID:
+        raise ProtocolError(f"unknown {field.removesuffix('_id').replace('_', ' ')}")
+    return value
+
+
+def _too_deep(value, depth=0):
+    if depth > MAX_DATA_DEPTH:
+        return True
+    if isinstance(value, dict):
+        return any(_too_deep(item, depth + 1) for item in value.values())
+    if isinstance(value, list):
+        return any(_too_deep(item, depth + 1) for item in value)
+    return False
+
+
+def server_time():
+    """Server clock in ms since the epoch, the time base of playback."""
+    return int(time.time() * 1000)
+
+
+def default_playback():
+    return {
+        "playing": False,
+        "loop": False,
+        "volume": 0.8,
+        "position": 0,
+        "updated_at": server_time(),
+    }
+
+
+def clean_playback(value):
+    """Validate ``data.playback`` and stamp it with the server time.
+
+    Clients compute the current position from ``position`` and the time
+    passed since ``updated_at``, so the stamp must come from one clock.
+    """
+    if not isinstance(value, dict):
+        raise ProtocolError("playback must be an object")
+    unknown = set(value) - {*PLAYBACK_FLAGS, "volume", "position", "updated_at"}
+    if unknown:
+        raise ProtocolError(f"unknown playback field {sorted(unknown)[0]}")
+    for flag in PLAYBACK_FLAGS:
+        if flag in value and not isinstance(value[flag], bool):
+            raise ProtocolError(f"playback {flag} must be a boolean")
+    for field, upper in (("volume", 1), ("position", MAX_MEDIA_SECONDS)):
+        if field not in value:
+            continue
+        number = value[field]
+        if isinstance(number, bool) or not isinstance(number, int | float):
+            raise ProtocolError(f"playback {field} must be a number")
+        if not 0 <= number <= upper:
+            raise ProtocolError(f"playback {field} is out of range")
+    return {**value, "updated_at": server_time()}
 
 
 def _clean_value(table, field, value):
@@ -75,13 +141,17 @@ def _clean_value(table, field, value):
     if field == "data":
         if not isinstance(value, dict):
             raise ProtocolError("data must be an object")
+        if _too_deep(value):
+            raise ProtocolError("data is nested too deeply")
+        if "playback" in value:
+            value = {**value, "playback": clean_playback(value["playback"])}
         return value
     if field in ("hidden", "locked"):
         if not isinstance(value, bool):
             raise ProtocolError(f"{field} must be a boolean")
         return value
     if field == "layer":
-        if value not in LAYERS:
+        if not isinstance(value, str) or value not in LAYERS:
             raise ProtocolError("unknown layer")
         return value
     if field == "controlled_by":
@@ -96,12 +166,14 @@ def _clean_value(table, field, value):
     if field == "character_id":
         if value is None:
             return None
+        value = _database_id(field, value)
         if not table.campaign.characters().filter(pk=value).exists():
             raise ProtocolError("unknown character")
         return value
     if field == "campaign_foe_id":
         if value is None:
             return None
+        value = _database_id(field, value)
         if not table.campaign.campaignfoe_set.filter(pk=value).exists():
             raise ProtocolError("unknown campaign foe")
         return value
