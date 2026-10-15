@@ -73,7 +73,7 @@ To run the local development server, just run the following management command:
 (venv) $ python manage.py runserver
 ```
 
-A single threaded server will be available at http://localhost:8000. Note that this server is not suitable for production deployment. There are many ways to [deploy a django project](https://docs.djangoproject.com/en/4.2/howto/deployment/).
+A single threaded server will be available at http://localhost:8000. Note that this server is not suitable for production deployment. There are many ways to [deploy a django project](https://docs.djangoproject.com/en/6.1/howto/deployment/).
 
 ### Deployment
 
@@ -100,10 +100,9 @@ The public sites (phasesix.org, tirakans-reiche.de, division-v.de) run as a Dock
 - PostgreSQL behind pgbouncer, and Redis for the cache and the Channels layer. Because of the Redis
   Channels layer, broadcasts reach clients on any process.
 
-Recommended additions for the static/media host, which it does not send today:
-`Cache-Control: no-cache` for `/static/table/` (the table's modules have no hashed file names, so browsers
-must revalidate them after a deploy), `Vary: Origin` (the CORS header depends on the requesting site) and
-`X-Content-Type-Options: nosniff`.
+Recommended for any static/media host: `Cache-Control: no-cache` for `/static/table/` (the table's
+modules have no hashed file names, so browsers must revalidate them after a deploy), `Vary: Origin` when
+echoing CORS headers (the header depends on the requesting site) and `X-Content-Type-Options: nosniff`.
 
 #### Other setups
 
