@@ -1,0 +1,20 @@
+{% load static i18n %}
+<!doctype html>
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ table }} - {{ table.campaign }}</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicon/favicon-32x32.png' %}">
+  <link rel="stylesheet" href="{% static 'table/css/table.css' %}">
+</head>
+<body>
+  <a class="table-back-link"
+     style="position: fixed; top: .75rem; left: .75rem; z-index: 1000;"
+     href="{{ table.campaign.get_absolute_url }}">&larr; {{ table.campaign }}</a>
+  <div id="table-root"></div>
+  {{ config|json_script:"table-config" }}
+  <script type="module" src="{% static 'table/js/main.js' %}"></script>
+</body>
+</html>

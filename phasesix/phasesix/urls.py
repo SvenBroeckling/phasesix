@@ -42,6 +42,7 @@ urlpatterns = [
         "curators_desk/", include("apps.curators_desk.urls", namespace="curators_desk")
     ),
     path("plots/", include("apps.plots.urls", namespace="plots")),
+    path("table/", include("apps.table.urls", namespace="table")),
     path(
         "accounts/password_reset/",
         PasswordResetView.as_view(),

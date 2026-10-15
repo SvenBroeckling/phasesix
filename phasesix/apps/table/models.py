@@ -1,0 +1,169 @@
+import posixpath
+import uuid
+
+from django.conf import settings
+from django.db import models
+from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
+
+from phasesix.models import PhaseSixModel
+
+
+class Table(PhaseSixModel):
+    campaign = models.ForeignKey(
+        "campaigns.Campaign", on_delete=models.CASCADE, verbose_name=_("campaign")
+    )
+    name = models.CharField(_("name"), max_length=80)
+    background_color = models.CharField(
+        _("background color"), max_length=32, default="#1b1d22"
+    )
+
+    class Meta:
+        ordering = ("name",)
+        verbose_name = _("table")
+        verbose_name_plural = _("tables")
+
+    def __str__(self):
+        return self.name
+
+    def get_absolute_url(self):
+        return reverse("table:detail", kwargs={"pk": self.pk})
+
+    def is_gm(self, user):
+        return bool(user and user.is_authenticated and self.campaign.may_edit(user))
+
+    def may_view(self, user):
+        return self.is_gm(user) or self.campaign.is_player(user)
+
+    @property
+    def gm_group(self):
+        return f"table-{self.pk}-gm"
+
+    @property
+    def players_group(self):
+        return f"table-{self.pk}-players"
+
+    def as_dict(self):
+        return {
+            "id": self.pk,
+            "name": self.name,
+            "background_color": self.background_color,
+        }
+
+
+def table_object_upload_path(instance, filename):
+    return posixpath.join("table", str(instance.table_id), filename)
+
+
+class TableObject(PhaseSixModel):
+    KIND_IMAGE = "image"
+    KIND_MAP = "map"
+    KIND_TOKEN = "token"
+    KIND_AUDIO = "audio"
+    KIND_VIDEO = "video"
+    KIND_NOTE = "note"
+    KIND_CHOICES = (
+        (KIND_IMAGE, _("image")),
+        (KIND_MAP, _("map")),
+        (KIND_TOKEN, _("token")),
+        (KIND_AUDIO, _("audio")),
+        (KIND_VIDEO, _("video")),
+        (KIND_NOTE, _("note")),
+    )
+
+    LAYER_MAP = "map"
+    LAYER_OBJECTS = "objects"
+    LAYER_TOKENS = "tokens"
+    LAYER_CHOICES = (
+        (LAYER_MAP, _("map")),
+        (LAYER_OBJECTS, _("objects")),
+        (LAYER_TOKENS, _("tokens")),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    table = models.ForeignKey(Table, on_delete=models.CASCADE, verbose_name=_("table"))
+    kind = models.CharField(_("kind"), max_length=10, choices=KIND_CHOICES)
+    name = models.CharField(_("name"), max_length=120, blank=True)
+    x = models.FloatField(_("x"), default=0)
+    y = models.FloatField(_("y"), default=0)
+    width = models.FloatField(_("width"), default=100)
+    height = models.FloatField(_("height"), default=100)
+    rotation = models.FloatField(_("rotation"), default=0)
+    z = models.IntegerField(_("z"), default=0)
+    layer = models.CharField(
+        _("layer"), max_length=10, choices=LAYER_CHOICES, default=LAYER_OBJECTS
+    )
+    hidden = models.BooleanField(_("hidden"), default=False)
+    locked = models.BooleanField(_("locked"), default=False)
+    file = models.FileField(
+        _("file"), upload_to=table_object_upload_path, max_length=256, blank=True
+    )
+    controlled_by = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="controlled_table_objects",
+        verbose_name=_("controlled by"),
+    )
+    character = models.ForeignKey(
+        "characters.Character",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("character"),
+    )
+    campaign_foe = models.ForeignKey(
+        "campaigns.CampaignFoe",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("campaign foe"),
+    )
+    data = models.JSONField(_("data"), default=dict, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_table_objects",
+        verbose_name=_("created by"),
+    )
+
+    class Meta:
+        ordering = ("z", "created_at")
+        verbose_name = _("table object")
+        verbose_name_plural = _("table objects")
+
+    def __str__(self):
+        return self.name or f"{self.get_kind_display()} {self.pk}"
+
+    def controller_ids(self):
+        return sorted(user.pk for user in self.controlled_by.all())
+
+    def is_controlled_by(self, user):
+        if not user or not user.is_authenticated:
+            return False
+        if self.character_id and self.character.created_by_id == user.pk:
+            return True
+        return user.pk in self.controller_ids()
+
+    def as_dict(self):
+        """The only shape of a table object the client ever sees."""
+        return {
+            "id": str(self.pk),
+            "kind": self.kind,
+            "name": self.name,
+            "x": self.x,
+            "y": self.y,
+            "width": self.width,
+            "height": self.height,
+            "rotation": self.rotation,
+            "z": self.z,
+            "layer": self.layer,
+            "hidden": self.hidden,
+            "locked": self.locked,
+            "url": self.file.url if self.file else None,
+            "controlled_by": self.controller_ids(),
+            "character_id": self.character_id,
+            "campaign_foe_id": self.campaign_foe_id,
+            "data": self.data,
+        }

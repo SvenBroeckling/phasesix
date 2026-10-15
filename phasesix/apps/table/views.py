@@ -1,0 +1,176 @@
+import posixpath
+import uuid
+
+from django.conf import settings
+from django.core.exceptions import PermissionDenied
+from django.db.models import Max
+from django.http import Http404, JsonResponse
+from django.middleware.csrf import get_token
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
+from django.utils.translation import gettext as _
+from django.views.generic import TemplateView, View
+from PIL import Image
+
+from apps.campaigns.models import Campaign
+from apps.table import protocol
+from apps.table.forms import TableForm
+from apps.table.models import Table, TableObject
+
+IMAGE_FORMATS = {"PNG": "png", "JPEG": "jpg", "GIF": "gif", "WEBP": "webp"}
+MEDIA_EXTENSIONS = {
+    "video/mp4": "mp4",
+    "video/webm": "webm",
+    "video/ogg": "ogv",
+    "audio/mpeg": "mp3",
+    "audio/mp3": "mp3",
+    "audio/ogg": "ogg",
+    "audio/wav": "wav",
+    "audio/x-wav": "wav",
+    "audio/webm": "weba",
+    "audio/mp4": "m4a",
+    "audio/aac": "aac",
+    "audio/flac": "flac",
+}
+MAX_IMAGE_SIDE = 1024
+DEFAULT_SIZES = {
+    TableObject.KIND_VIDEO: (640, 360),
+    TableObject.KIND_AUDIO: (320, 96),
+}
+
+
+def get_campaign(slug):
+    campaign = Campaign.objects.filter(slug=slug).order_by("pk").first()
+    if campaign is None:
+        raise Http404
+    return campaign
+
+
+class TableListView(TemplateView):
+    template_name = "table/table_list.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.campaign = get_campaign(kwargs["campaign_slug"])
+        user = request.user
+        self.is_gm = user.is_authenticated and self.campaign.may_edit(user)
+        if not self.is_gm and not self.campaign.is_player(user):
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["campaign"] = self.campaign
+        context["tables"] = self.campaign.table_set.all()
+        context["is_gm"] = self.is_gm
+        if self.is_gm:
+            context.setdefault("form", TableForm())
+        return context
+
+
+class TableCreateView(TableListView):
+    http_method_names = ["post"]
+
+    def post(self, request, *args, **kwargs):
+        if not self.is_gm:
+            raise PermissionDenied
+        form = TableForm(request.POST)
+        if not form.is_valid():
+            return self.render_to_response(self.get_context_data(form=form), status=400)
+        form.instance.campaign = self.campaign
+        table = form.save()
+        return redirect(table)
+
+
+class TableDetailView(TemplateView):
+    template_name = "table/table_detail.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.table = get_object_or_404(
+            Table.objects.select_related("campaign"), pk=kwargs["pk"]
+        )
+        if not self.table.may_view(request.user):
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        scheme = "wss" if self.request.is_secure() else "ws"
+        context["table"] = self.table
+        context["config"] = {
+            "table_id": self.table.pk,
+            "ws_url": f"{scheme}://{self.request.get_host()}/ws/table/{self.table.pk}/",
+            "upload_url": reverse("table:upload", kwargs={"pk": self.table.pk}),
+            "csrf_token": get_token(self.request),
+        }
+        return context
+
+
+class TableUploadView(View):
+    """GM upload of an image, video or audio file as a new table object."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        table = get_object_or_404(Table.objects.select_related("campaign"), pk=pk)
+        if not table.is_gm(request.user):
+            raise PermissionDenied
+
+        upload = request.FILES.get("file")
+        if upload is None:
+            return self.error(_("No file uploaded."))
+        if upload.size > settings.TABLE_MAX_UPLOAD_MB * 1024 * 1024:
+            return self.error(
+                _("The file is larger than %(size)s MB.")
+                % {"size": settings.TABLE_MAX_UPLOAD_MB},
+                status=413,
+            )
+        try:
+            x = float(request.POST.get("x", 0))
+            y = float(request.POST.get("y", 0))
+            protocol.clean_patch(table, {"x": x, "y": y}, protocol.TRANSFORM_FIELDS)
+        except (ValueError, protocol.ProtocolError):
+            return self.error(_("Invalid position."))
+
+        content_type = (upload.content_type or "").split(";")[0].strip().lower()
+        if content_type.startswith("image/"):
+            kind = TableObject.KIND_IMAGE
+            try:
+                with Image.open(upload) as image:
+                    extension = IMAGE_FORMATS.get(image.format)
+                    width, height = image.size
+            except Exception:
+                extension = None
+            if extension is None:
+                return self.error(_("Unsupported image format."))
+            upload.seek(0)
+            scale = min(1, MAX_IMAGE_SIDE / max(width, height, 1))
+            width, height = width * scale, height * scale
+        elif content_type in MEDIA_EXTENSIONS:
+            kind = content_type.split("/")[0]
+            extension = MEDIA_EXTENSIONS[content_type]
+            width, height = DEFAULT_SIZES[kind]
+        else:
+            return self.error(_("Only images, videos and audio files are allowed."))
+
+        top = table.tableobject_set.aggregate(top=Max("z"))["top"]
+        obj = TableObject(
+            table=table,
+            kind=kind,
+            name=posixpath.splitext(upload.name)[0][:120],
+            # The client sends the drop point, so the object is centred on it.
+            x=x - width / 2,
+            y=y - height / 2,
+            width=width,
+            height=height,
+            z=0 if top is None else top + 1,
+            created_by=request.user,
+        )
+        # The stored name never comes from the client, so the file is always
+        # served with the type that was checked here.
+        obj.file.save(f"{uuid.uuid4().hex}.{extension}", upload, save=True)
+        protocol.broadcast_upserted(obj, was_hidden=True)
+        return JsonResponse(obj.as_dict(), status=201)
+
+    @staticmethod
+    def error(message, status=400):
+        return JsonResponse({"error": message}, status=status)

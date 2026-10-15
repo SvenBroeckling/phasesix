@@ -125,6 +125,7 @@ class CampaignCreationTests(SimpleTestCase):
             slug="la-dame-blanche-2",
             campaign_hash="invite-hash",
             may_edit=Mock(return_value=False),
+            is_player=Mock(return_value=False),
         )
         view = CampaignDetailView()
         view.request = request
@@ -148,6 +149,7 @@ class CampaignCreationTests(SimpleTestCase):
             foundry_token=uuid4(),
             plot=SimpleNamespace(),
             may_edit=Mock(return_value=True),
+            is_player=Mock(return_value=False),
         )
         view = CampaignDetailView()
         view.request = request
