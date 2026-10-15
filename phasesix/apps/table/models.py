@@ -146,6 +146,20 @@ class TableObject(PhaseSixModel):
             return True
         return user.pk in self.controller_ids()
 
+    def get_url(self):
+        """The uploaded file, else the image of a token's character or foe."""
+        if self.file:
+            return self.file.url
+        if self.kind != self.KIND_TOKEN:
+            return None
+        from apps.table.sources import _image_url
+
+        if self.campaign_foe_id:
+            return _image_url(self.campaign_foe.foe)
+        if self.character_id:
+            return _image_url(self.character)
+        return None
+
     def as_dict(self):
         """The only shape of a table object the client ever sees."""
         return {
@@ -161,7 +175,7 @@ class TableObject(PhaseSixModel):
             "layer": self.layer,
             "hidden": self.hidden,
             "locked": self.locked,
-            "url": self.file.url if self.file else None,
+            "url": self.get_url(),
             "controlled_by": self.controller_ids(),
             "character_id": self.character_id,
             "campaign_foe_id": self.campaign_foe_id,

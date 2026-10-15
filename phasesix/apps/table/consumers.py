@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 import uuid
 
 from asgiref.sync import async_to_sync
@@ -7,11 +8,14 @@ from channels.generic.websocket import WebsocketConsumer
 from django.db import transaction
 from django.db.models import Max
 
-from apps.table import protocol
+from apps.table import protocol, sources
 from apps.table.models import Table, TableObject
 from apps.table.protocol import ProtocolError
 
 logger = logging.getLogger(__name__)
+
+# How often a player's campaign membership is checked again while connected.
+MEMBERSHIP_CHECK_SECONDS = 10
 
 
 class TableConsumer(WebsocketConsumer):
@@ -20,6 +24,13 @@ class TableConsumer(WebsocketConsumer):
     Every change is validated, permission checked and persisted here before it
     is broadcast. The GM socket joins the ``gm`` group, player sockets join the
     ``players`` group, which never receives hidden objects.
+
+    The role is fixed at connect; the GM is the campaign's creator and stays
+    one. A player's membership is checked again (at most every
+    ``MEMBERSHIP_CHECK_SECONDS``) when they send a message, and the socket is
+    closed once their character has left the campaign. A removed player who
+    only watches keeps receiving broadcasts until they send something or
+    reconnect.
     """
 
     def connect(self):
@@ -37,6 +48,7 @@ class TableConsumer(WebsocketConsumer):
         self.table = table
         self.user = user
         self.is_gm = table.is_gm(user)
+        self.membership_checked_at = time.monotonic()
         self.group = table.gm_group if self.is_gm else table.players_group
         async_to_sync(self.channel_layer.group_add)(self.group, self.channel_name)
         self.accept()
@@ -52,7 +64,9 @@ class TableConsumer(WebsocketConsumer):
         self.send(text_data=json.dumps(content))
 
     def send_state(self):
-        objects = self.table.tableobject_set.prefetch_related("controlled_by")
+        objects = self.table.tableobject_set.select_related(
+            "character", "campaign_foe__foe"
+        ).prefetch_related("controlled_by")
         if not self.is_gm:
             objects = objects.filter(hidden=False)
         self.send_json(
@@ -78,7 +92,20 @@ class TableConsumer(WebsocketConsumer):
         "object.delete": "delete_object",
     }
 
+    def is_still_member(self):
+        if self.is_gm:
+            return True
+        now = time.monotonic()
+        if now - self.membership_checked_at < MEMBERSHIP_CHECK_SECONDS:
+            return True
+        self.membership_checked_at = now
+        return self.table.campaign.is_player(self.user)
+
     def receive(self, text_data=None, bytes_data=None):
+        if not self.is_still_member():
+            self.send_error("not a member of this campaign")
+            self.close()
+            return
         try:
             content = json.loads(text_data or "")
         except (ValueError, RecursionError):
@@ -158,6 +185,8 @@ class TableConsumer(WebsocketConsumer):
             key: value for key, value in content.items() if key not in ("type", "kind")
         }
         patch = protocol.clean_patch(self.table, values, protocol.CREATE_FIELDS)
+        if kind == TableObject.KIND_TOKEN:
+            patch = self.token_patch(patch)
         # Saved through apply_patch, which also bounds the size of data.
         related = {"data": patch.pop("data", {})}
         if "controlled_by" in patch:
@@ -173,6 +202,38 @@ class TableConsumer(WebsocketConsumer):
         )
         protocol.apply_patch(obj, related)
         protocol.broadcast_upserted(obj, was_hidden=True)
+
+    def token_patch(self, patch):
+        """Fill a token from its campaign source and centre it on x/y.
+
+        The client sends the drop point. The token takes the cell size of the
+        topmost gridded map under that point (else the default size), unless
+        the message names a size itself. Other fields of the message win over
+        the source's defaults; its data is merged over the default data.
+        """
+        defaults = {}
+        if patch.get("character_id") or patch.get("campaign_foe_id"):
+            try:
+                source_kind, source = sources.resolve_source(
+                    self.table.campaign,
+                    character_id=patch.get("character_id"),
+                    campaign_foe_id=patch.get("campaign_foe_id"),
+                )
+            except LookupError as error:
+                raise ProtocolError(str(error)) from None
+            defaults = sources.token_defaults(source_kind, source)
+            defaults.pop("kind")
+            defaults.pop("url")
+        x, y = patch.get("x", 0.0), patch.get("y", 0.0)
+        if "width" not in patch and "height" not in patch:
+            size = protocol.grid_cell_at(self.table, x, y) or sources.TOKEN_SIZE
+            patch["width"] = patch["height"] = size
+        width = patch.get("width", defaults.get("width", sources.TOKEN_SIZE))
+        height = patch.get("height", defaults.get("height", sources.TOKEN_SIZE))
+        data = {**defaults.pop("data", {}), **patch.pop("data", {})}
+        patch = {**defaults, **patch, "data": data}
+        patch["x"], patch["y"] = x - width / 2, y - height / 2
+        return patch
 
     def delete_object(self, content):
         self.require_gm()

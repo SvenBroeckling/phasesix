@@ -195,6 +195,40 @@ def clean_patch(table, patch, allowed_fields):
     return {field: _clean_value(table, field, value) for field, value in patch.items()}
 
 
+def _grid_size(obj):
+    grid = obj.data.get("grid") if isinstance(obj.data, dict) else None
+    if not isinstance(grid, dict) or grid.get("enabled") is False:
+        return None
+    size = grid.get("size")
+    if isinstance(size, bool) or not isinstance(size, int | float):
+        return None
+    if not 0 < size <= MAX_COORDINATE:
+        return None
+    return float(size)
+
+
+def _contains(obj, x, y):
+    """Whether world point x/y lies on ``obj``, taking its rotation into account."""
+    cx, cy = obj.x + obj.width / 2, obj.y + obj.height / 2
+    angle = math.radians(-obj.rotation)
+    dx, dy = x - cx, y - cy
+    local_x = dx * math.cos(angle) - dy * math.sin(angle)
+    local_y = dx * math.sin(angle) + dy * math.cos(angle)
+    return abs(local_x) <= obj.width / 2 and abs(local_y) <= obj.height / 2
+
+
+def grid_cell_at(table, x, y):
+    """Cell size of the topmost gridded map-layer object under x/y, or None."""
+    maps = table.tableobject_set.filter(layer=TableObject.LAYER_MAP).order_by(
+        "-z", "-created_at"
+    )
+    for obj in maps:
+        size = _grid_size(obj)
+        if size and _contains(obj, x, y):
+            return size
+    return None
+
+
 def participant_ids(table):
     campaign = table.campaign
     ids = set(
