@@ -296,14 +296,13 @@ def broadcast_deleted(table, object_id, was_hidden):
         group_send(table.players_group, message)
 
 
-def broadcast_preview(obj, patch, user_id, exclude):
-    table = obj.table
+def broadcast_preview(table, object_id, hidden, patch, user_id, exclude):
     message = {
         "type": "object.preview",
-        "id": str(obj.pk),
+        "id": str(object_id),
         "patch": patch,
         "by": user_id,
     }
     group_send(table.gm_group, message, exclude=exclude)
-    if not obj.hidden:
+    if not hidden:
         group_send(table.players_group, message, exclude=exclude)

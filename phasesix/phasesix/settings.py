@@ -273,6 +273,10 @@ MEDIA_ROOT = os.path.join(
 
 # Size limit of files uploaded to a virtual table (apps.table).
 TABLE_MAX_UPLOAD_MB = 50
+# Uploaded table images are downscaled to this size on their longest side.
+TABLE_MAX_IMAGE_PX = 4096
+# Larger images are refused before decoding (decompression bombs).
+TABLE_MAX_IMAGE_PIXELS = 64_000_000
 
 RULEBOOK_ROOT = os.path.join(BASE_DIR, "apps", "rulebook", "static", "rulebook")
 

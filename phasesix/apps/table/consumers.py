@@ -19,6 +19,13 @@ logger = logging.getLogger(__name__)
 
 # How often a player's campaign membership is checked again while connected.
 MEMBERSHIP_CHECK_SECONDS = 10
+# Previews of one object closer together than this are dropped; the client
+# sends about 20/s and the final object.update is authoritative anyway.
+PREVIEW_MIN_INTERVAL = 0.04
+# How long a preview permission check is reused without asking the database.
+PREVIEW_CACHE_SECONDS = 2
+# Bound for the per-socket preview bookkeeping (ids are client input).
+PREVIEW_CACHE_SIZE = 512
 
 
 class TableConsumer(WebsocketConsumer):
@@ -75,6 +82,10 @@ class TableConsumer(WebsocketConsumer):
         self.is_gm = table.is_gm(user)
         self.membership_checked_at = time.monotonic()
         self.removed = False
+        # object id -> monotonic time of the last accepted preview
+        self.preview_times = {}
+        # object id -> (expires, hidden, error message or None)
+        self.preview_checks = {}
         self.group = table.gm_group if self.is_gm else table.players_group
         async_to_sync(self.channel_layer.group_add)(self.group, self.channel_name)
         self.accept()
@@ -208,15 +219,53 @@ class TableConsumer(WebsocketConsumer):
             patch = protocol.clean_patch(self.table, content.get("patch"), fields)
             was_hidden = obj.hidden
             protocol.apply_patch(obj, patch)
+        self.preview_checks.pop(obj.pk, None)
         protocol.broadcast_upserted(obj, was_hidden=was_hidden)
 
     def preview_object(self, content):
-        obj = self.get_object(content)
-        self.check_player_may_move(obj)
+        """Forward a drag preview, throttled and without a query per message.
+
+        The permission check is cached for ``PREVIEW_CACHE_SECONDS`` and
+        dropped whenever this socket hears that the object changed.
+        """
+        try:
+            object_id = uuid.UUID(str(content.get("id")))
+        except ValueError:
+            raise ProtocolError(_("unknown object")) from None
+        now = time.monotonic()
+        # Refused previews always get their error; only allowed ones are
+        # thinned out.
+        hidden = self.check_preview(object_id, now)
+        last = self.preview_times.get(object_id)
+        if last is not None and now - last < PREVIEW_MIN_INTERVAL:
+            return
         patch = protocol.clean_patch(
             self.table, content.get("patch"), protocol.TRANSFORM_FIELDS
         )
-        protocol.broadcast_preview(obj, patch, self.user.pk, exclude=self.channel_name)
+        if len(self.preview_times) >= PREVIEW_CACHE_SIZE:
+            self.preview_times.clear()
+        self.preview_times[object_id] = now
+        protocol.broadcast_preview(
+            self.table, object_id, hidden, patch, self.user.pk, self.channel_name
+        )
+
+    def check_preview(self, object_id, now):
+        """Whether the object is hidden; raise if this user may not move it."""
+        check = self.preview_checks.get(object_id)
+        if check is None or check[0] < now:
+            try:
+                obj = self.get_object({"id": str(object_id)})
+                self.check_player_may_move(obj)
+                check = (now + PREVIEW_CACHE_SECONDS, obj.hidden, None)
+            except ProtocolError as error:
+                check = (now + PREVIEW_CACHE_SECONDS, False, str(error))
+            if len(self.preview_checks) >= PREVIEW_CACHE_SIZE:
+                self.preview_checks.clear()
+            self.preview_checks[object_id] = check
+        _expires, hidden, error = check
+        if error is not None:
+            raise ProtocolError(error)
+        return hidden
 
     def create_object(self, content):
         self.require_gm()
@@ -292,4 +341,12 @@ class TableConsumer(WebsocketConsumer):
             return
         if not self.is_still_member():
             return
-        self.send_json(event["message"])
+        message = event["message"]
+        changed = None
+        if message["type"] == "object.upserted":
+            changed = message["object"]["id"]
+        elif message["type"] == "object.deleted":
+            changed = message["id"]
+        if changed is not None:
+            self.preview_checks.pop(uuid.UUID(changed), None)
+        self.send_json(message)
