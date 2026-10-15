@@ -14,6 +14,15 @@
         data-modal-url="{% url 'campaigns:xhr_sidebar' pk=object.id sidebar_template="join" %}"></span>
 {% endif %}
 
+{% if may_edit or is_player %}
+  <a href="{% url 'table:list' campaign_slug=object.slug %}"
+     class="btn btn-outline-primary btn-sm"
+     title="{% trans 'Tables' %}">
+    <i class="fas fa-chess-board" aria-hidden="true"></i>
+    <span class="page-action-label">{% trans 'Tables' %}</span>
+  </a>
+{% endif %}
+
 <div class="dropdown">
   <button type="button"
           class="btn btn-outline-primary btn-sm dropdown-toggle"
@@ -47,14 +56,6 @@
         {% trans "Dice Log" %}
       </button>
     </li>
-    {% if may_edit or is_player %}
-      <li>
-        <a href="{% url 'table:list' campaign_slug=object.slug %}" class="dropdown-item">
-          <i class="fas fa-chess-board" aria-hidden="true"></i>
-          {% trans "Tables" %}
-        </a>
-      </li>
-    {% endif %}
     {% if may_edit %}
       <li><hr class="dropdown-divider"></li>
       <li>

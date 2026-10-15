@@ -9532,6 +9532,119 @@ msgstr "Stressprobe bestanden / misslungen"
 msgid "Unlocked by these character templates:"
 msgstr "Freigeschaltet durch diese Charakterschablonen:"
 
+#: apps/table/models.py:18
+msgid "background color"
+msgstr "Hintergrundfarbe"
+
+#: apps/table/models.py:23 apps/table/models.py:84
+msgid "table"
+msgstr "Spieltisch"
+
+#: apps/table/models.py:24
+msgid "tables"
+msgstr "Spieltische"
+
+#: apps/table/models.py:67 apps/table/models.py:78
+msgid "map"
+msgstr "Karte"
+
+#: apps/table/models.py:68
+msgid "token"
+msgstr "Spielfigur"
+
+#: apps/table/models.py:69
+msgid "audio"
+msgstr "Audio"
+
+#: apps/table/models.py:70
+msgid "video"
+msgstr "Video"
+
+#: apps/table/models.py:71
+msgid "note"
+msgstr "Notiz"
+
+#: apps/table/models.py:79
+msgid "objects"
+msgstr "Objekte"
+
+#: apps/table/models.py:80
+msgid "tokens"
+msgstr "Spielfiguren"
+
+#: apps/table/models.py:87
+msgid "x"
+msgstr "x"
+
+#: apps/table/models.py:88
+msgid "y"
+msgstr "y"
+
+#: apps/table/models.py:91
+msgid "rotation"
+msgstr "Drehung"
+
+#: apps/table/models.py:92
+msgid "z"
+msgstr "z"
+
+#: apps/table/models.py:94
+msgid "layer"
+msgstr "Ebene"
+
+#: apps/table/models.py:96
+msgid "hidden"
+msgstr "verborgen"
+
+#: apps/table/models.py:97
+msgid "locked"
+msgstr "gesperrt"
+
+#: apps/table/models.py:99
+msgid "file"
+msgstr "Datei"
+
+#: apps/table/models.py:105
+msgid "controlled by"
+msgstr "gesteuert von"
+
+#: apps/table/models.py:119
+msgid "campaign foe"
+msgstr "Kampagnen-Gegner"
+
+#: apps/table/models.py:121
+msgid "data"
+msgstr "Daten"
+
+#: apps/table/models.py:133
+msgid "table object"
+msgstr "Spieltisch-Objekt"
+
+#: apps/table/models.py:134
+msgid "table objects"
+msgstr "Spieltisch-Objekte"
+
+#: apps/table/views.py:134
+msgid "No file uploaded."
+msgstr "Keine Datei hochgeladen."
+
+#: apps/table/views.py:137
+#, python-format
+msgid "The file is larger than %(size)s MB."
+msgstr "Die Datei ist größer als %(size)s MB."
+
+#: apps/table/views.py:146
+msgid "Invalid position."
+msgstr "Ungültige Position."
+
+#: apps/table/views.py:158
+msgid "Unsupported image format."
+msgstr "Nicht unterstütztes Bildformat."
+
+#: apps/table/views.py:167
+msgid "Only images, videos and audio files are allowed."
+msgstr "Nur Bilder, Videos und Audiodateien sind erlaubt."
+
 #: apps/table/labels.py:13
 msgctxt "table"
 msgid "Table"
@@ -9921,3 +10034,39 @@ msgstr "Lebenspunkte {value} / {max}"
 msgctxt "table"
 msgid "Close"
 msgstr "Schließen"
+
+#: apps/campaigns/templates/campaigns/_actions.html:20 apps/campaigns/templates/campaigns/_actions.html:22 apps/table/templates/table/table_list.html:4 apps/table/templates/table/table_list.html:5
+msgid "Tables"
+msgstr "Spieltische"
+
+#: apps/table/templates/table/table_list.html:23
+msgid "This campaign has no tables yet."
+msgstr "Für diese Kampagne gibt es noch keinen Spieltisch."
+
+#: apps/table/templates/table/table_list.html:26
+msgid "Create a table to lay out maps, tokens, notes and music for your players."
+msgstr "Leg einen Spieltisch an, um Karten, Spielfiguren, Notizen und Musik für deine Spieler bereitzulegen."
+
+#: apps/table/templates/table/table_list.html:28
+msgid "Once your game master sets one up, you will find it here."
+msgstr "Sobald deine Spielleitung einen anlegt, findest du ihn hier."
+
+#: apps/table/templates/table/_table_card.html:22
+msgid "Last change"
+msgstr "Letzte Änderung"
+
+#: apps/table/templates/table/_table_card.html:29
+msgid "Take a seat"
+msgstr "Platz nehmen"
+
+#: apps/table/templates/table/_table_create_card.html:9
+msgid "Game master"
+msgstr "Spielleitung"
+
+#: apps/table/templates/table/_table_create_card.html:10
+msgid "New table"
+msgstr "Neuer Spieltisch"
+
+#: apps/table/templates/table/_table_create_card.html:21
+msgid "Create table"
+msgstr "Spieltisch anlegen"
