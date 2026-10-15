@@ -1,0 +1,370 @@
+# Virtual table (`apps.table`)
+
+A 2D virtual tabletop for a campaign. Everything on a table is a *table object* (image,
+battlemap, token, audio, video, note). The GM decides what players see and what they may move.
+The client renders with plain DOM elements and CSS transforms. It is a set of native ES modules
+with no framework and no build step.
+
+Parts marked **(T3)** or **(T7s)** describe work that is reviewed but not on `main` yet: T3 wires
+the client to the backend, T7s hardens the consumer.
+
+## Architecture
+
+- **Server authoritative.** `consumers.TableConsumer` validates and permission-checks every
+  websocket message, persists it, then broadcasts the result. Clients show changes locally right
+  away and revert an object when the server answers with `error`.
+- **Two groups per table.** A GM socket joins `table-<id>-gm`, a player socket joins
+  `table-<id>-players` (`Table.gm_group` / `players_group`).
+- **Hidden objects never reach players.** The filtering happens on the server, not in CSS:
+  `state` leaves hidden objects out for players, and `protocol.broadcast_*` sends
+  upserts/previews/deletes of hidden objects to the GM group only. When an object becomes
+  hidden, players get `object.deleted`. When it becomes visible again, they get
+  `object.upserted`.
+- **Files go over HTTP, everything else over the websocket.** The upload view and the consumer
+  share `protocol.py`, so both validate and broadcast the same way.
+- **One module knows other apps in depth.** `sources.py` lists campaign PCs, NPCs and foes as
+  token sources. Outside the app, only settings (`INSTALLED_APPS`, `TABLE_MAX_UPLOAD_MB`),
+  `phasesix/urls.py` (`/table/`), `phasesix/asgi.py` (websocket routes) and the campaign page's
+  "Tables" action refer to it.
+- **Origin check.** The websocket route is wrapped in `AllowedHostsOriginValidator`. The socket
+  authenticates by session cookie, so without the check a foreign site could open it in a
+  logged-in user's name.
+
+## Data model
+
+`Table(PhaseSixModel)`: `campaign` FK (cascade), `name`, `background_color` (default
+`#1b1d22`). Ordered by name.
+
+`TableObject(PhaseSixModel)`, ordered by `(z, created_at)`:
+
+| field | notes |
+|---|---|
+| `id` | UUID, assigned by the server; clients never choose ids |
+| `table` | FK, cascade |
+| `kind` | `image`, `map`, `token`, `audio`, `video`, `note` |
+| `name` | up to 120 chars, may be blank |
+| `x`, `y`, `width`, `height`, `rotation` | floats, world px; `x`/`y` is the top-left corner, rotation in degrees |
+| `z` | int, stacking order inside a layer |
+| `layer` | `map` < `objects` < `tokens` (default `objects`) |
+| `hidden`, `locked` | bools |
+| `file` | upload, stored as `table/<table_id>/<uuid4>.<ext>` |
+| `controlled_by` | M2M to users who may move the object |
+| `character`, `campaign_foe` | nullable FKs (set null) for tokens |
+| `data` | JSON dict with kind-specific state, see below |
+| `created_by` | FK user |
+
+`TableObject.as_dict()` is the only shape a client ever sees:
+
+```json
+{"id": "uuid", "kind": "image", "name": "", "x": 0, "y": 0, "width": 100, "height": 100,
+ "rotation": 0, "z": 0, "layer": "objects", "hidden": false, "locked": false,
+ "url": "/media/... or null", "controlled_by": [3, 7], "character_id": null,
+ "campaign_foe_id": null, "data": {}}
+```
+
+On `main`, `url` is the uploaded file. **(T7s)** `TableObject.get_url()` also returns the
+character's or foe's image for tokens, and `state` selects those relations along with the objects.
+
+Conventions for `data`. The client reads and validates these, and only `data.playback` is
+checked by the server **(T7s)**:
+
+- `grid` `{enabled, size, offsetX, offsetY, color, opacity}` turns an image into a battlemap. The
+  grid is measured in the object's unrotated frame. The client default is 64 px, black, 0.4.
+- `playback` `{playing, loop, volume, position, updated_at}` holds the shared audio/video state.
+  `updated_at` is a ms epoch, and while playing the current position is `position + elapsed`.
+  **(T7s)** The server validates these keys and always overwrites `updated_at` with its own
+  clock. Uploaded media start with a stopped default playback.
+- `border` `{color, width, style: solid|double|dashed|glow, glow}`, `shape` `round|square` and
+  `health` `{value, max}` describe tokens.
+- `text` and an optional `color` belong to notes.
+
+## Websocket protocol
+
+URL: `ws(s)://<host>/ws/table/<table_id>/`, authenticated by session. Unknown tables, anonymous
+users, strangers and foreign origins are closed without being accepted.
+
+### Client → server
+
+| type | who | payload |
+|---|---|---|
+| `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace) |
+| `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
+| `object.create` | GM | `kind` (`note`, `token`, `map`) plus any GM field, `character_id`, `campaign_foe_id` |
+| `object.delete` | GM | `id` |
+
+Fields a patch may contain:
+- transform fields: `x y width height rotation`;
+- update fields: the transform fields plus `z name data`;
+- GM-only fields: `hidden locked layer controlled_by`.
+
+Players may send transform fields only.
+
+Validation is all or nothing (`protocol.clean_patch`). If one field is unknown, forbidden or
+invalid, the whole message is rejected:
+- numbers must be finite with |v| ≤ 1e6, and `width`/`height` must be > 0;
+- `z` must be an int with |z| ≤ 1e9;
+- `name` is cut to 120 chars;
+- `data` must be an object of at most 64 KB once merged;
+- `layer` must be one of the three layers;
+- `controlled_by` may only list campaign members (the GM and PC owners);
+- `character_id`/`campaign_foe_id` must belong to the campaign.
+
+A client-chosen `id` on create is rejected.
+
+`object.create` defaults: note 240×180 on `objects`, token 100×100 on `tokens`, map 1024×1024 on
+`map`, `z` = max + 1. **(T7s)** A token with `character_id` or `campaign_foe_id` is filled from
+`sources.resolve_source` + `token_defaults`:
+- name, image, `controlled_by` (the PC's owner) and the default border/shape/health;
+- size: the grid cell of the topmost gridded map under the drop point, else 100;
+- position: centred on `x`/`y`.
+
+Fields in the message override these defaults, and `data` is merged over the default data.
+
+### Server → client
+
+- `state` on every connect:
+  `{"type": "state", "me": {"user_id", "is_gm"}, "table": {"id", "name", "background_color"}, "objects": [...]}`.
+  Players get the list without hidden objects. **(T7s)** It also carries `server_time` (ms) so
+  clients can correct their clock for playback.
+- `object.upserted` `{object}` after a create, update or upload.
+- `object.preview` `{id, patch, by}`.
+- `object.deleted` `{id}`.
+- `error` `{message, id?}` for a rejected message. `id` is echoed when the message had a string
+  id. **(T7s)** It is echoed only up to 64 chars. The client then reverts that object to the last
+  state the server confirmed.
+
+**(T7s)** Robustness and language:
+- any malformed message gets an `error` and the socket stays open: deep JSON, unhashable or
+  non-string `type`, huge ints, non-int source ids, `data` nested deeper than 16 levels;
+- unexpected exceptions are logged and answered with "invalid message", and the database
+  change is rolled back;
+- error texts are gettext strings in the viewer's language, taken from the `django_language`
+  cookie, then `Accept-Language`, then `LANGUAGE_CODE`.
+
+On `main`, some malformed values (an unhashable `type` or `layer`, huge integers, non-int source
+ids) still raise in the consumer and close the socket. `test_consumer_scenarios.py` marks them
+as known bugs.
+
+## HTTP endpoints
+
+| URL | name | who | what |
+|---|---|---|---|
+| `GET /table/campaign/<slug>/` | `table:list` | GM, players | table cards; the GM also gets the create form |
+| `POST /table/campaign/<slug>/create/` | `table:create` | GM | creates a table, redirects to it (400 re-renders the form) |
+| `GET /table/<id>/` | `table:detail` | GM, players | full-viewport client page |
+| `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y` |
+| `GET /table/<id>/sources/` | `table:sources` | GM | `{"sources": [...]}` for the token picker |
+
+Anyone else gets 403 (404 for unknown tables/campaigns).
+
+The detail page renders `{{ config|json_script:"table-config" }}` with `table_id`, `ws_url`
+(absolute, `wss` behind TLS), `upload_url`, `sources_url` and `csrf_token`. **(T3)** It adds:
+- `labels` (`table_labels()`);
+- `players` `[{user_id, name}]` (PC owners without the GM);
+- `debug` (`settings.DEBUG`), which exposes the `Table` instance as `#table-root.tableClient` for
+  console and e2e use.
+
+Upload rules:
+- size up to `TABLE_MAX_UPLOAD_MB` (413 above);
+- images must be PNG/JPEG/GIF/WEBP, checked with Pillow (SVG is rejected), and are scaled so
+  the longer side is ≤ 1024 world px;
+- video/audio are accepted by a content-type allowlist with default sizes: video 640×360, audio
+  320×96 (**(T7s)**: 480×270 and 320×112);
+- the object is centred on `x`/`y`;
+- the stored name is derived from the checked type, never from the client's file name.
+
+The response is 201 with the object JSON, and the object is broadcast as `object.upserted`.
+Errors are `{"error": "..."}`.
+
+Each source is `{kind: character|npc|foe, id, name, image_url, owner_user_id, health}`. Sources
+are sorted by kind, then name. `id` is a Character id for `character`/`npc` and a CampaignFoe id
+for `foe`.
+
+## Permissions
+
+- **GM** is `campaign.may_edit(user)`, which means the campaign's creator. **Player** is
+  `campaign.is_player(user)`, which means the user owns a PC in the campaign. Both are decided
+  at connect. The GM may change every field of every object.
+- **A player may update or preview an object** only when it is not hidden, not locked, and the
+  player controls it. A player controls an object if they are in `controlled_by` or own the
+  token's `character`. They may change transform fields only. To a player, a hidden object is
+  the same "unknown object" as an id that doesn't exist.
+- **Create and delete** are GM only. Deleting a hidden object is announced to the GM group only.
+- **Membership re-check (T7s).** A player's membership is checked again when they send a
+  message, at most every 10 s (`MEMBERSHIP_CHECK_SECONDS`). A player who has left gets "not a
+  member of this campaign" and the socket closes. A removed player who only watches keeps
+  receiving broadcasts until they send something or reconnect. On `main`, membership is only
+  checked at connect.
+
+The client mirrors these rules only to hide controls the server would refuse. Players never get
+the `data` editors, the inspector or the map panel.
+
+## Client (`static/table/`)
+
+`js/main.js` reads `#table-config`, passes `labels` to `i18n.setLabels`, and starts a
+`Table` with a `SyncClient`. Every file is `// @ts-check` with JSDoc types. Shared types live in
+`js/types.js`, which exports nothing at runtime. Styles are in `css/table.css`.
+
+- **`Table`** builds the DOM (viewport, world, one element per layer) and wires the other parts
+  together. It handles pointer input on the empty table (marquee selection, pan) and the
+  keyboard: Delete/Backspace deletes the selection (GM), Escape deselects or cancels "fit grid",
+  Home fits everything into view, `+`/`-` zoom. It also keeps the snap-to-grid preference in
+  `localStorage`.
+- **`Camera`** owns the world element's transform: `screen = world * scale + (x, y)`. It pans
+  with the middle mouse button, space + drag, or right drag on the empty table, and zooms with
+  the wheel around the cursor (scale clamped to 0.1–6, eased; ctrl+wheel pinch included). It provides
+  `screenToWorld`/`worldToScreen` and sets `--cam-scale` for zoom-independent line widths.
+- **`ObjectStore`** maps id → object instance. It applies server messages, keeps the last
+  server-confirmed state per object so it can `revert(id)` on `error`, and holds back remote
+  changes to objects the local user is dragging until release.
+- **`SyncClient`** wraps the websocket. It reconnects with jittered exponential backoff, and every
+  reconnect re-syncs from `state`. It throttles previews to about 20/s per object, and the final
+  update is sent on pointer up. While the socket is down it queues the last merged patch per
+  object, deletions and creations, and flushes them after the resync. Queued playback changes
+  get a fresh `updated_at`.
+- **`OfflineSync`** has the same interface and works in memory. It answers asynchronously like
+  the consumer (including the token sources) and powers `dev.html`.
+- **`Selection`** is the set of selected ids, with a `change` event.
+- **`Transformer`** draws selection frames and handles in screen space, so they keep their size
+  at every zoom. It runs move, 8-handle resize (shift keeps the aspect ratio) and rotate (shift
+  snaps to 15°), with a 3 px drag threshold. It scales a battlemap's grid along with the image.
+- **`Uploader`** turns Ctrl+V images and dropped files into `POST upload_url` at the world
+  position of the cursor or the drop. Several dropped files are offset from each other.
+- **`Hud`** is the minimal chrome: table name, connection status, zoom buttons, snap and sound
+  toggles, the Tokens button, and toast notifications.
+- **`GmActions`** holds the GM operations on one or more objects (hide, lock, layer, z, border,
+  controlled_by, ...). It applies each change locally and sends it as `object.update`. The
+  inspector and the context menu share it.
+- **`Inspector`** is the GM panel for the selection: name, hidden, locked, layer, front/back,
+  `controlled_by` (from `players`) and the token border editor with live preview. With several
+  objects selected, a change applies to all of them, and mixed values show as indeterminate.
+- **`ContextMenu`** is the right-click menu with the same quick actions. It works with the
+  keyboard and closes on Escape, an outside press, wheel or blur. **(T3)** It adds "Add a note
+  here" on the empty table.
+- **`MapPanel`** is the GM panel for a selected image: "Use as battlemap" (map layer plus
+  default grid), grid toggle, cell size, offset, colour, opacity, and "fit grid" (drag a
+  rectangle over exactly one map cell).
+- **`TokenPicker`** is the GM side panel. It loads `sources_url`, groups the sources into PCs,
+  NPCs and foes, and has a search filter. A source dragged onto the table, or clicked to place
+  it at the view centre, sends `object.create` with `kind: "token"` and the source id.
+- **`SoundGate`** collects media whose playback the browser blocked and retries them on the
+  next user gesture. Until then the HUD shows "Click to enable sound".
+- **`Emitter`** is a minimal typed event emitter used by the classes above.
+- **`i18n.js`**: `t(key, vars)` looks up a label set with `setLabels`, falls back to the
+  `ENGLISH` table, and fills `{placeholders}`.
+
+Objects (`js/objects/`):
+- **`TableObject`** is the base class. It owns one element positioned by a CSS transform and an
+  inner element that subclasses render into (`renderContent()`), applies patches, and
+  re-renders only when a non-transform field changes.
+- **`registry.js`** maps a kind to its class. Unknown kinds use `FallbackObject`, which shows the
+  kind and the name.
+- **`ImageObject`** is used for `image` and `map`. If `data.grid` is set, it draws the grid
+  (helpers in `grid.js`: validation, scaling, local/world conversion, snapping).
+- **`NoteObject`** is a sticky note. Double click edits the text, and the change is reported as
+  a bubbling `table-object-edit` event.
+- **`TokenObject`** is a round or square image cropped with `object-fit: cover`, with a border
+  style, the name below and an optional health bar. `token.js` validates the border, shape and
+  health values before they reach CSS.
+- **`MediaObject`** is the base of **`AudioObject`** (a compact player card) and
+  **`VideoObject`** (a native `<video>` with an overlay bar). It uses `MediaControls` for the
+  control bar and **`PlaybackSync`** to keep the element in line with `data.playback`: it
+  re-seeks when the drift exceeds 1 s. Only the GM changes shared playback, and volume (for
+  players) and mute are local.
+
+## i18n
+
+UI strings in the client all go through `t(key)`. `labels.py` `table_labels()` returns the same
+keys as `ENGLISH` in `js/i18n.js`, wrapped in `pgettext("table", ...)` with English source texts
+identical to the JS fallback. German is in `locale/de/LC_MESSAGES/django.po`, and the `.mo` is
+compiled with `msgfmt --check` and committed. `test_labels.py` parses `ENGLISH` out of `i18n.js`
+and fails when the keys or English texts differ, or when German is missing. Keep each `ENGLISH`
+entry a one-line `"key": "text",` pair so the parser can read it.
+
+When you add a client string, add it to `ENGLISH`, `table_labels()` and the `.po` in the same
+change. On `main` the detail page doesn't pass `labels` yet **(T3)**, so the client shows English.
+
+## Running it
+
+**Dev server without the developer's Redis/database.** Use a scratch settings module outside
+the repository:
+
+```python
+import os
+for key, value in {"BASE_URL": "http://localhost:8000", "SECRET_KEY": "dev", "DEBUG": "True",
+                   "ALLOWED_HOSTS": "localhost,127.0.0.1"}.items():  # plus REDIS_*/EMAIL_* placeholders
+    os.environ.setdefault(key, value)
+from phasesix.settings import *  # noqa
+
+DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": "/path/to/scratch.sqlite3"}}
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+CACHALOT_ENABLED = False
+CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+MEDIA_ROOT = "/path/to/scratch/media"
+```
+
+Run `PYTHONPATH=<dir> DJANGO_SETTINGS_MODULE=<module> uv run manage.py migrate`, then
+`... runserver 127.0.0.1:<port>` (daphne serves the websocket). Create a campaign with a GM and
+at least one player who owns a PC, then open `/table/campaign/<slug>/`. The InMemoryChannelLayer
+only works inside one process, which is fine for runserver. Production needs the Redis layer.
+
+The Django dev server doesn't answer HTTP Range requests, so Ogg audio reports an infinite
+duration and its seek bar stays disabled. That only happens in dev.
+
+**Client without a backend.** `static/table/dev.html` runs the real client against
+`OfflineSync` with demo objects: a battlemap, images, notes (one hidden), a token, tiny audio
+and video files in `dev-media/`, and an object of an unknown kind for the fallback. Serve the static directory and open it:
+
+```sh
+cd apps/table/static/table && timeout 600 python -m http.server 8000
+# http://localhost:8000/dev.html          as GM
+# http://localhost:8000/dev.html?player   as a player (hidden objects filtered)
+# http://localhost:8000/dev.html?de       with a few German labels
+```
+
+`window.table` and `window.sync` are exposed there for the console.
+
+## Testing
+
+- `tests.py`: views (access for anonymous, stranger, player and GM; uploads), consumer basics
+  per message type.
+- `test_consumer_scenarios.py`: multi-client flows with a GM, two players and a second GM tab
+  (hide/unhide, hidden previews, controlled_by, lock, delete, reconnect, malformed messages).
+  Two helpers are worth knowing. Django runs async test methods through `async_to_sync` and
+  never calls `asyncTearDown`, so `@scenario` closes the sockets itself. The same wrapper drops
+  `unittest.expectedFailure`, so `@known_bug` runs a scenario from a sync method as an expected
+  failure. Once that bug is fixed, the test reports an unexpected success: remove the marker.
+- `test_sources.py`: token sources, defaults, query counts and the sources endpoint.
+- `test_labels.py`: labels ↔ `i18n.js`, see above.
+
+Tests use the in-memory channel layer (`override_settings(CHANNEL_LAYERS=...)`), and the
+project test runner keeps them off Redis and the real `MEDIA_ROOT`.
+
+```sh
+uv run manage.py test apps.table
+uv run manage.py test --keepdb --parallel auto --exclude-tag slow   # fast suite
+```
+
+Production and CI run on PostgreSQL, so run backend changes against Postgres too. Some bugs
+only show there, for example FOR UPDATE on an outer join, integer overflow, or jsonb behaviour.
+Take the `DATABASE_*` values from the main `.env` for that run only. When several developers or
+agents share one server, give each run its own database name, so the test databases
+(`test_<name>`) don't collide, and pass `--noinput`:
+
+```sh
+env $(grep '^DATABASE_' ../path/to/.env | grep -v DATABASE_NAME | xargs) \
+  DATABASE_NAME=phasesix_<your-name> uv run manage.py test apps.table --noinput
+```
+
+**Browser end-to-end checks.** These are kept out of the repository and use no test framework:
+- the dev server runs with the scratch settings above, plus a seed script that creates the GM,
+  the players, a stranger and session cookies;
+- `chromium --headless=new --remote-debugging-port=<port>` is driven over CDP by a Node script,
+  with one browser context per user (GM, player, German player, stranger);
+- with `debug` on, the script reads `#table-root.tableClient` to inspect the store and set up
+  cases, sends real pointer and keyboard input, compares the state across sessions, collects
+  console errors and takes screenshots.
+
+The same approach works against `dev.html` for client-only changes. Type-check the client with
+`tsc --noEmit --allowJs --checkJs --strict` over `static/table/js`. Run it from a scratch
+directory; the repository has no `package.json`.
