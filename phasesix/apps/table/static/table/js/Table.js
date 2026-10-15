@@ -1,19 +1,27 @@
 // @ts-check
 import { Camera } from "./Camera.js";
 import { Hud } from "./Hud.js";
+import { t } from "./i18n.js";
+import { MapPanel } from "./MapPanel.js";
+import { contains, readGrid, snapPosition } from "./objects/grid.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { Selection } from "./Selection.js";
+import { soundGate } from "./SoundGate.js";
 import { Transformer } from "./Transformer.js";
 import { Uploader } from "./Uploader.js";
 
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").Layer} Layer */
+/** @typedef {import("./types.js").Transform} Transform */
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
 
 /** Layers from bottom to top. */
 const LAYERS = /** @type {Layer[]} */ (["map", "objects", "tokens"]);
 const CLICK_TOLERANCE = 3;
 const ZOOM_STEP = 1.25;
+const SNAP_STORAGE_KEY = "table.snap";
+/** Elements inside the table that handle their own pointer input. */
+const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable='true'], [contenteditable='plaintext-only']";
 
 /**
  * @typedef {Object} Marquee
@@ -41,7 +49,7 @@ export class Table {
 
     this.viewport = div("table-viewport");
     this.viewport.tabIndex = 0;
-    this.viewport.setAttribute("aria-label", "Table");
+    this.viewport.setAttribute("aria-label", t("table.aria"));
     this.world = div("table-world");
     /** @type {Record<string, HTMLElement>} */
     this.layers = {};
@@ -63,7 +71,12 @@ export class Table {
       onZoomIn: () => this._zoomStep(ZOOM_STEP),
       onZoomOut: () => this._zoomStep(1 / ZOOM_STEP),
       onFit: () => this.fitAll(),
+      onToggleSnap: () => this.setSnap(!this.snapEnabled),
+      onEnableSound: () => soundGate.unlock(),
     });
+    /** Snap moved objects to the grid of the battlemap under them (local preference). */
+    this.snapEnabled = readSnapPreference();
+    this.hud.setSnap(this.snapEnabled);
     this.transformer = new Transformer({
       overlay: this.overlay,
       camera: this.camera,
@@ -71,6 +84,19 @@ export class Table {
       selection: this.selection,
       sync,
       canEdit: (object) => this.canEdit(object),
+      snap: (object, box) => this._snap(object, box),
+    });
+    this.mapPanel = new MapPanel({
+      root,
+      viewport: this.viewport,
+      overlay: this.overlay,
+      camera: this.camera,
+      store: this.store,
+      selection: this.selection,
+      onPatch: (id, patch, final) => {
+        this.store.patchLocal(id, patch);
+        if (final) this.sync.update(id, patch);
+      },
     });
     /** @type {(() => void) | null} */
     this._busyToast = null;
@@ -86,7 +112,7 @@ export class Table {
       onError: (message) => this.hud.notify(message, "error"),
       onBusy: (busy) => {
         this._busyToast?.();
-        this._busyToast = busy ? this.hud.notify("Uploading…", "info", true) : null;
+        this._busyToast = busy ? this.hud.notify(t("upload.busy"), "info", true) : null;
       },
     });
 
@@ -98,8 +124,31 @@ export class Table {
     this._bindInput();
     this.camera.on("change", (camera) => this.hud.setZoom(camera.scale));
     this.hud.setZoom(this.camera.scale);
-    sync.on("status", (status) => this.hud.setStatus(status));
+    sync.on("status", (status) => {
+      this.hud.setStatus(status);
+      if (status === "open") this._queuedNotice = false;
+    });
     sync.on("message", (message) => this.store.apply(message));
+    /** Whether the user was told that changes wait for the connection (once per outage). */
+    this._queuedNotice = false;
+    sync.on("queued", () => {
+      if (this._queuedNotice) return;
+      this._queuedNotice = true;
+      this.hud.notify(t("status.queued"));
+    });
+    soundGate.install();
+    soundGate.on("change", (blocked) => this.hud.setSoundHint(blocked));
+  }
+
+  /** @param {boolean} enabled */
+  setSnap(enabled) {
+    this.snapEnabled = enabled;
+    this.hud.setSnap(enabled);
+    try {
+      window.localStorage.setItem(SNAP_STORAGE_KEY, enabled ? "1" : "0");
+    } catch {
+      // storage unavailable: the preference lasts for this page only
+    }
   }
 
   /** Open the connection; the server answers with the full state. */
@@ -186,7 +235,30 @@ export class Table {
 
   /** @param {TableObject} object */
   _applyPermissions(object) {
-    object.element.classList.toggle("is-readonly", !this.canEdit(object));
+    object.setViewer({ isGm: this.store.me.is_gm, canEdit: this.canEdit(object) });
+  }
+
+  /**
+   * Snapped position for a moved object: the grid of the topmost battlemap under its centre.
+   * Battlemaps themselves never snap.
+   * @param {TableObject} object
+   * @param {Transform} box
+   * @returns {{x: number, y: number} | null}
+   */
+  _snap(object, box) {
+    if (!this.snapEnabled || object.data.layer === "map" || readGrid(object.data.data)) return null;
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    const maps = this.store
+      .all()
+      .filter((other) => other !== object && other.data.layer === "map")
+      .sort((a, b) => b.data.z - a.data.z);
+    for (const map of maps) {
+      const grid = readGrid(map.data.data);
+      const mapBox = map.serializeTransform();
+      if (grid && grid.enabled && contains(mapBox, cx, cy)) return snapPosition(mapBox, grid, box);
+    }
+    return null;
   }
 
   _bindInput() {
@@ -212,9 +284,8 @@ export class Table {
   _onPointerDown(event) {
     if (this.transformer.isActive || this.camera.isPanning || this._marquee) return;
     const target = /** @type {Element} */ (event.target);
-    if (target.closest(".table-hud") || target.closest("[contenteditable='true'], [contenteditable='plaintext-only']")) {
-      return;
-    }
+    if (target.closest(INTERACTIVE)) return;
+    if (this.mapPanel.handlePointerDown(event)) return;
     const objectElement = /** @type {HTMLElement | null} */ (target.closest("[data-object-id]"));
     const object = objectElement ? this.store.get(objectElement.dataset.objectId || "") : undefined;
     const pan = event.button === 1 || (event.button === 0 && this._spaceHeld) || (event.button === 2 && !object);
@@ -238,7 +309,7 @@ export class Table {
         return;
       }
       if (!this.selection.has(object.id)) this.selection.set([object.id]);
-      this.transformer.startMove(event);
+      this.transformer.startMove(event, object.id);
       return;
     }
     this._startMarquee(event, object || null);
@@ -329,7 +400,8 @@ export class Table {
         }
         break;
       case "Escape":
-        this.selection.clear();
+        if (this.mapPanel.fitting) this.mapPanel.cancelFit();
+        else this.selection.clear();
         break;
       case "Home":
         event.preventDefault();
@@ -390,4 +462,12 @@ function isEditable(target) {
     target instanceof HTMLElement &&
     (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
   );
+}
+
+function readSnapPreference() {
+  try {
+    return window.localStorage.getItem(SNAP_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
 }

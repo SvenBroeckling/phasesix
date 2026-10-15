@@ -1,4 +1,5 @@
 // @ts-check
+import { setLabels } from "./i18n.js";
 import { SyncClient } from "./SyncClient.js";
 import { Table } from "./Table.js";
 
@@ -11,5 +12,6 @@ if (!configElement || !root) {
 }
 /** @type {TableConfig} */
 const config = JSON.parse(configElement.textContent || "{}");
+setLabels(config.labels);
 const table = new Table(root, { sync: new SyncClient(config) });
 table.start();

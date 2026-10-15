@@ -1,5 +1,5 @@
 // @ts-check
-/** Demo content for dev.html: inline SVG artwork, so the harness needs no files. */
+/** Demo content for dev.html: inline SVG artwork plus two tiny media files in dev-media/. */
 
 /** @typedef {import("../types.js").ObjectData} ObjectData */
 
@@ -57,10 +57,41 @@ function portrait(hue, glyph) {
 </svg>`);
 }
 
+/** A ruin map with its own drawn 50px grid (offset 20/10), for trying "fit grid". */
+function ruins() {
+  const lines = [];
+  for (let x = 20; x < 600; x += 50) lines.push(`M${x} 0V400`);
+  for (let y = 10; y < 400; y += 50) lines.push(`M0 ${y}H600`);
+  return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">
+  <rect width="600" height="400" fill="#4b5a3c"/>
+  <path d="M70 60h230v130H170v120H70z" fill="#8a8170" stroke="#3b3528" stroke-width="8"/>
+  <path d="M370 110h160v210H370z" fill="#8a8170" stroke="#3b3528" stroke-width="8"/>
+  <path d="${lines.join("")}" stroke="#1d2216" stroke-opacity=".55" stroke-width="2"/>
+</svg>`);
+}
+
+/** Playback state as the GM leaves it: stopped. */
+const STOPPED = { playing: false, loop: true, volume: 0.6, position: 0, updated_at: 0 };
+
 /** @returns {Partial<ObjectData>[]} */
 export function demoObjects() {
   return [
-    { kind: "map", name: "Crypt", layer: "map", locked: true, url: battlemap(), x: -512, y: -448, width: 1024, height: 896, z: 0 },
+    {
+      kind: "map",
+      name: "Crypt",
+      layer: "map",
+      locked: true,
+      url: battlemap(),
+      x: -512,
+      y: -448,
+      width: 1024,
+      height: 896,
+      z: 0,
+      data: { grid: { enabled: true, size: 64, offsetX: 0, offsetY: 0, color: "#000000", opacity: 0.35 } },
+    },
+    { kind: "image", name: "Ruins", url: ruins(), x: -512, y: 520, width: 600, height: 400, z: 0 },
+    { kind: "audio", name: "Crypt ambience", url: "dev-media/drone.ogg", x: 600, y: 160, width: 320, height: 112, z: 6, data: { playback: STOPPED } },
+    { kind: "video", name: "Vision", url: "dev-media/scene.webm", x: 600, y: 330, width: 384, height: 218, z: 7, data: { playback: { ...STOPPED, loop: false } } },
     { kind: "image", name: "The Warden", url: portrait("#7a4b2b", "W"), x: 600, y: -380, width: 220, height: 220, rotation: -6, z: 1 },
     { kind: "image", name: "Ashen Hound", url: portrait("#3b5b7a", "H"), x: 640, y: -90, width: 160, height: 160, rotation: 4, z: 2, controlled_by: [2] },
     {

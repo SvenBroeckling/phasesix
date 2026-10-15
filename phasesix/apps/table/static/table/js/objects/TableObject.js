@@ -4,6 +4,13 @@
 /** @typedef {import("../types.js").ObjectPatch} ObjectPatch */
 /** @typedef {import("../types.js").Transform} Transform */
 
+/**
+ * What the local user may do with an object; set by the table.
+ * @typedef {Object} Viewer
+ * @property {boolean} isGm
+ * @property {boolean} canEdit  may move / resize / rotate / edit content
+ */
+
 /** Patch keys that only move the element and never require re-rendering its content. */
 const TRANSFORM_KEYS = new Set(["x", "y", "width", "height", "rotation"]);
 
@@ -23,6 +30,8 @@ export class TableObject {
     this.content = document.createElement("div");
     this.content.className = "table-object__content";
     this.element.append(this.content);
+    /** @type {Viewer} */
+    this.viewer = { isGm: false, canEdit: false };
     this.render();
   }
 
@@ -49,6 +58,24 @@ export class TableObject {
 
   /** Subclasses draw their content into `this.content`. */
   renderContent() {}
+
+  /** @param {Viewer} viewer */
+  setViewer(viewer) {
+    const changed = viewer.isGm !== this.viewer.isGm || viewer.canEdit !== this.viewer.canEdit;
+    this.viewer = viewer;
+    this.element.classList.toggle("is-readonly", !viewer.canEdit);
+    if (changed) this.renderContent();
+  }
+
+  /**
+   * Ask the table to persist a change made inside the object (note text, playback, ...).
+   * @param {ObjectPatch} patch
+   */
+  emitEdit(patch) {
+    this.element.dispatchEvent(
+      new CustomEvent("table-object-edit", { bubbles: true, detail: { id: this.id, patch } }),
+    );
+  }
 
   /** Position, size and rotation; rotation is around the object's centre. */
   applyTransform() {

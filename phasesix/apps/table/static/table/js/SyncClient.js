@@ -35,6 +35,16 @@ export class SyncClient extends Emitter {
     /** @type {Map<string, number>} */
     this._lastPreview = new Map();
     this._previewTimer = 0;
+    /**
+     * Changes made while the socket is down: the last patch per object (merged), deletions and
+     * creations. They are sent after the next `state` resync.
+     * @type {Map<string, ObjectPatch>}
+     */
+    this._queuedUpdates = new Map();
+    /** @type {Set<string>} */
+    this._queuedDeletes = new Set();
+    /** @type {Record<string, any>[]} */
+    this._queuedCreates = [];
   }
 
   connect() {
@@ -55,6 +65,7 @@ export class SyncClient extends Emitter {
         return;
       }
       this.emit("message", message);
+      if (message && message.type === "state") this._flushQueue();
     });
     socket.addEventListener("close", () => {
       if (this.socket !== socket) return;
@@ -70,7 +81,10 @@ export class SyncClient extends Emitter {
    */
   update(id, patch) {
     this._pendingPreviews.delete(id);
-    this._send({ type: "object.update", id, patch });
+    if (this._send({ type: "object.update", id, patch })) return;
+    const queued = this._queuedUpdates.get(id);
+    this._queuedUpdates.set(id, mergePatch(queued, patch));
+    this._emitQueued();
   }
 
   /**
@@ -88,13 +102,24 @@ export class SyncClient extends Emitter {
    * @param {Record<string, any>} props
    */
   create(kind, props) {
-    this._send({ ...props, type: "object.create", kind });
+    const message = { ...props, type: "object.create", kind };
+    if (this._send(message)) return;
+    this._queuedCreates.push(message);
+    this._emitQueued();
   }
 
   /** @param {string} id */
   delete(id) {
     this._pendingPreviews.delete(id);
-    this._send({ type: "object.delete", id });
+    if (this._send({ type: "object.delete", id })) return;
+    this._queuedUpdates.delete(id);
+    this._queuedDeletes.add(id);
+    this._emitQueued();
+  }
+
+  /** Number of changes waiting for the connection. */
+  get queuedCount() {
+    return this._queuedUpdates.size + this._queuedDeletes.size + this._queuedCreates.length;
   }
 
   /**
@@ -143,6 +168,22 @@ export class SyncClient extends Emitter {
     return true;
   }
 
+  _emitQueued() {
+    this.emit("queued", this.queuedCount);
+  }
+
+  /** Send what was queued while offline; called right after the store applied `state`. */
+  _flushQueue() {
+    const creates = this._queuedCreates.splice(0);
+    const deletes = [...this._queuedDeletes];
+    const updates = [...this._queuedUpdates];
+    this._queuedDeletes.clear();
+    this._queuedUpdates.clear();
+    for (const message of creates) this._send(message);
+    for (const id of deletes) this._send({ type: "object.delete", id });
+    for (const [id, patch] of updates) this._send({ type: "object.update", id, patch });
+  }
+
   _flushPreviews() {
     if (this._previewTimer) return;
     const now = performance.now();
@@ -157,6 +198,9 @@ export class SyncClient extends Emitter {
         wait = Math.min(wait, due - now);
       }
     }
+    this._lastPreview.forEach((time, id) => {
+      if (now - time > PREVIEW_INTERVAL_MS && !this._pendingPreviews.has(id)) this._lastPreview.delete(id);
+    });
     if (wait !== Infinity) {
       this._previewTimer = window.setTimeout(() => {
         this._previewTimer = 0;
@@ -171,4 +215,17 @@ export class SyncClient extends Emitter {
     const delay = base * (0.75 + Math.random() * 0.5);
     this._reconnectTimer = window.setTimeout(() => this.connect(), delay);
   }
+}
+
+/**
+ * Merge two patches like the server does: top-level keys replace, `data` merges shallowly.
+ * @param {ObjectPatch | undefined} base
+ * @param {ObjectPatch} patch
+ * @returns {ObjectPatch}
+ */
+function mergePatch(base, patch) {
+  if (!base) return { ...patch };
+  const merged = { ...base, ...patch };
+  if (base.data && patch.data) merged.data = { ...base.data, ...patch.data };
+  return merged;
 }

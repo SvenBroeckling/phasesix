@@ -1,0 +1,129 @@
+// @ts-check
+import { MediaControls } from "./MediaControls.js";
+import { PlaybackSync, readPlayback } from "./PlaybackSync.js";
+import { TableObject } from "./TableObject.js";
+
+/** @typedef {import("./PlaybackSync.js").Playback} Playback */
+
+/**
+ * Base of audio and video objects: a media element kept in sync with `data.playback`, and a
+ * control bar. Only the GM changes the shared playback; volume (for players) and mute are local.
+ */
+export class MediaObject extends TableObject {
+  /**
+   * The media element of this kind; called once.
+   * @returns {HTMLMediaElement}
+   * @abstract
+   */
+  createMedia() {
+    throw new Error("createMedia() not implemented");
+  }
+
+  /**
+   * Arrange the media element and the controls inside `this.content`; called once.
+   * @param {HTMLMediaElement} _media
+   * @param {HTMLElement} _controls
+   */
+  layout(_media, _controls) {}
+
+  renderContent() {
+    // Built lazily: the base constructor renders before subclass constructors run.
+    if (!this.sync) this._build();
+    const media = /** @type {HTMLMediaElement} */ (this.media);
+    const url = this.data.url;
+    if (url && media.getAttribute("src") !== url) media.src = url;
+    if (!url) media.removeAttribute("src");
+    /** @type {PlaybackSync} */ (this.sync).apply(readPlayback(this.data.data.playback));
+  }
+
+  _build() {
+    const media = this.createMedia();
+    media.preload = "auto";
+    this.media = media;
+    this.controls = new MediaControls({
+      onPlayPause: () => this._togglePlay(),
+      onStop: () => this._share({ playing: false, position: 0 }),
+      onLoop: () => this._share({ loop: !this._playback.loop }),
+      onSeek: (position) => this._share({ position }),
+      onVolume: (volume, final) => this._changeVolume(volume, final),
+      onMute: () => {
+        const sync = /** @type {PlaybackSync} */ (this.sync);
+        sync.setMuted(!sync.muted);
+      },
+    });
+    this.sync = new PlaybackSync(media, () => this._updateControls());
+    this.layout(media, this.controls.element);
+  }
+
+  get _playback() {
+    return /** @type {PlaybackSync} */ (this.sync).playback;
+  }
+
+  _togglePlay() {
+    const sync = /** @type {PlaybackSync} */ (this.sync);
+    if (this._playback.playing && sync.shouldPlay) {
+      this._share({ playing: false });
+      return;
+    }
+    const atEnd = !this._playback.loop && sync.duration && sync.expectedPosition() >= sync.duration - 0.05;
+    this._share({ playing: true, position: atEnd ? 0 : sync.expectedPosition() });
+  }
+
+  /**
+   * @param {number} volume
+   * @param {boolean} final
+   */
+  _changeVolume(volume, final) {
+    const sync = /** @type {PlaybackSync} */ (this.sync);
+    if (!this.viewer.isGm) {
+      sync.setLocalVolume(volume);
+      return;
+    }
+    if (final) this._share({ volume });
+    else sync.media.volume = Math.min(1, volume * sync.localVolume);
+  }
+
+  /**
+   * Send a new shared playback state (GM only). The position is re-based to now, so every
+   * client can compute where playback is.
+   * @param {Partial<Playback>} change
+   */
+  _share(change) {
+    if (!this.viewer.isGm) return;
+    const sync = /** @type {PlaybackSync} */ (this.sync);
+    /** @type {Playback} */
+    const playback = {
+      ...this._playback,
+      position: Math.round(sync.expectedPosition() * 1000) / 1000,
+      ...change,
+      updated_at: Date.now(),
+    };
+    this.emitEdit({ data: { playback } });
+  }
+
+  _updateControls() {
+    const sync = this.sync;
+    if (!sync || !this.controls) return;
+    const playing = sync.shouldPlay;
+    this.element.classList.toggle("is-playing", playing);
+    this.controls.update({
+      playing,
+      loop: sync.playback.loop,
+      position: sync.media.readyState ? sync.media.currentTime : sync.expectedPosition(),
+      duration: sync.duration,
+      volume: this.viewer.isGm ? sync.playback.volume : sync.localVolume,
+      muted: sync.muted,
+      isGm: this.viewer.isGm,
+    });
+  }
+
+  destroy() {
+    const media = this.media;
+    if (media) {
+      media.pause();
+      media.removeAttribute("src");
+      media.load();
+    }
+    super.destroy();
+  }
+}
