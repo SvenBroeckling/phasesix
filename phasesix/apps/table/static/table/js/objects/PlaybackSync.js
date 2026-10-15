@@ -1,9 +1,11 @@
 // @ts-check
+import { serverClock } from "../ServerClock.js";
 import { soundGate } from "../SoundGate.js";
 
 /**
- * Shared playback state in `data.playback`. `updated_at` is the ms epoch of the GM's last
- * change; while playing, the current position is `position + elapsed`.
+ * Shared playback state in `data.playback`. `updated_at` is the server's ms epoch of the GM's last
+ * change; while playing, the current position is `position + elapsed`, measured on the server's
+ * clock (`serverClock`), so a client clock that is off does not shift playback.
  * @typedef {Object} Playback
  * @property {boolean} playing
  * @property {boolean} loop
@@ -76,7 +78,7 @@ export class PlaybackSync {
   expectedPosition() {
     const { playing, loop, position, updated_at: updatedAt } = this.playback;
     let expected = position;
-    if (playing && updatedAt) expected += Math.max(0, Date.now() - updatedAt) / 1000;
+    if (playing && updatedAt) expected += Math.max(0, serverClock.now() - updatedAt) / 1000;
     const duration = this.duration;
     if (duration) expected = loop ? expected % duration : Math.min(expected, duration);
     return expected;

@@ -59,7 +59,7 @@
 
 /**
  * Messages the server sends to the client.
- * @typedef {{type: "state", me: Me, table: TableInfo, objects: ObjectData[]}
+ * @typedef {{type: "state", me: Me, table: TableInfo, objects: ObjectData[], server_time?: number}
  *   | {type: "object.upserted", object: ObjectData}
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
  *   | {type: "object.deleted", id: string}
