@@ -27,7 +27,7 @@ DEFAULT_BORDER_COLORS = {
 }
 
 
-def _image_url(obj):
+def token_image_url(obj):
     """Thumbnail URL of the model's own image, or None without an image.
 
     The models' ``get_image_url`` falls back to a silhouette; the table client
@@ -66,13 +66,13 @@ def token_sources(campaign):
             KIND_CHARACTER,
             character.id,
             character.name,
-            _image_url(character),
+            token_image_url(character),
             owner_user_id=character.created_by_id,
         )
         for character in campaign.character_set.all()
     ]
     sources += [
-        _source(KIND_NPC, npc.id, npc.name, _image_url(npc))
+        _source(KIND_NPC, npc.id, npc.name, token_image_url(npc))
         for npc in campaign.npc_set.all()
     ]
     sources += [
@@ -80,7 +80,7 @@ def token_sources(campaign):
             KIND_FOE,
             campaign_foe.id,
             campaign_foe.foe.name,
-            _image_url(campaign_foe.foe),
+            token_image_url(campaign_foe.foe),
             health=_foe_health(campaign_foe),
         )
         for campaign_foe in campaign.campaignfoe_set.select_related("foe")
@@ -155,12 +155,12 @@ def token_defaults(source_kind, obj):
     """
     if source_kind == KIND_FOE:
         name = obj.foe.name
-        image_url = _image_url(obj.foe)
+        image_url = token_image_url(obj.foe)
         health = _foe_health(obj)
         links = {"character_id": None, "campaign_foe_id": obj.id}
     elif source_kind in (KIND_CHARACTER, KIND_NPC):
         name = obj.name
-        image_url = _image_url(obj)
+        image_url = token_image_url(obj)
         health = _character_health(obj)
         links = {"character_id": obj.id, "campaign_foe_id": None}
     else:

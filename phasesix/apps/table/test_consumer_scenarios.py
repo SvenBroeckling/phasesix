@@ -504,39 +504,39 @@ class TableScenarioTests(TransactionTestCase):
         self.assertEqual(await database_sync_to_async(TableObject.objects.count)(), 3)
         await self.assert_alive(gm)
 
-    # Found bugs: unhashable or unconvertible values escape the validation, the
-    # consumer raises instead of sending an error and the socket is closed.
+    # Regressions: unhashable or unconvertible values once escaped the
+    # validation, so the consumer raised and closed the sender's socket.
 
-    # Bug: consumers.receive: `content.get("type") not in self.handlers`
+    # Was: consumers.receive: `content.get("type") not in self.handlers`
     # raises TypeError (unhashable type) for a list or object "type".
-    @known_bug
+    @scenario
     async def test_unhashable_message_type_gets_an_error(self):
         player, _ = await self.join(self.player)
         await player.send_json_to({"type": ["object.update"]})
         await self.assert_error(player)
         await self.assert_alive(player)
 
-    # Bug: protocol._clean_value: `value not in LAYERS` (a set) raises
+    # Was: protocol._clean_value: `value not in LAYERS` (a set) raises
     # TypeError for a list or object layer.
-    @known_bug
+    @scenario
     async def test_unhashable_layer_gets_an_error(self):
         gm, _ = await self.join(self.gm)
         await self.update(gm, self.hero, layer=["map"])
         await self.assert_error(gm, self.hero.pk)
         await self.assert_alive(gm)
 
-    # Bug: protocol._number: float() of a huge JSON integer raises
+    # Was: protocol._number: float() of a huge JSON integer raises
     # OverflowError instead of "x is out of range".
-    @known_bug
+    @scenario
     async def test_huge_integer_coordinate_gets_an_error(self):
         player, _ = await self.join(self.player)
         await self.send_raw_x(player, "1" + "0" * 400)
         await self.assert_error(player, self.hero.pk)
         await self.assert_alive(player)
 
-    # Bug: protocol._clean_value: character_id / campaign_foe_id go to
+    # Was: protocol._clean_value: character_id / campaign_foe_id go to
     # .filter(pk=value) unchecked; a string raises ValueError, a list TypeError.
-    @known_bug
+    @scenario
     async def test_non_integer_related_ids_get_an_error(self):
         gm, _ = await self.join(self.gm)
         for message in (

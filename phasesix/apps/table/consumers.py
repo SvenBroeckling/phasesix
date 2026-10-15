@@ -1,14 +1,24 @@
 import json
+import logging
+import time
 import uuid
 
 from asgiref.sync import async_to_sync
 from channels.generic.websocket import WebsocketConsumer
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Max
+from django.utils import translation
+from django.utils.translation import gettext as _
 
-from apps.table import protocol
+from apps.table import protocol, sources
 from apps.table.models import Table, TableObject
 from apps.table.protocol import ProtocolError
+
+logger = logging.getLogger(__name__)
+
+# How often a player's campaign membership is checked again while connected.
+MEMBERSHIP_CHECK_SECONDS = 10
 
 
 class TableConsumer(WebsocketConsumer):
@@ -17,9 +27,38 @@ class TableConsumer(WebsocketConsumer):
     Every change is validated, permission checked and persisted here before it
     is broadcast. The GM socket joins the ``gm`` group, player sockets join the
     ``players`` group, which never receives hidden objects.
+
+    The role is fixed at connect; the GM is the campaign's creator and stays
+    one. A player's membership is checked again (at most every
+    ``MEMBERSHIP_CHECK_SECONDS``) for every message they send and every
+    broadcast they would receive, and the socket is closed once their
+    character has left the campaign.
     """
 
+    def get_language(self):
+        """The viewer's language, chosen like LocaleMiddleware does.
+
+        Error messages are shown to the user, but a socket has no request:
+        the language cookie wins, then the Accept-Language header.
+        """
+        code = self.scope.get("cookies", {}).get(settings.LANGUAGE_COOKIE_NAME)
+        headers = dict(self.scope.get("headers", []))
+        accept = headers.get(b"accept-language", b"").decode("latin-1")
+        candidates = [code] if code else []
+        candidates += [
+            lang
+            for lang, _q in translation.trans_real.parse_accept_lang_header(accept)
+            if lang != "*"
+        ]
+        for candidate in candidates:
+            try:
+                return translation.get_supported_language_variant(candidate)
+            except LookupError:
+                continue
+        return settings.LANGUAGE_CODE
+
     def connect(self):
+        self.language = self.get_language()
         self.table = None
         user = self.scope.get("user")
         table = (
@@ -34,6 +73,8 @@ class TableConsumer(WebsocketConsumer):
         self.table = table
         self.user = user
         self.is_gm = table.is_gm(user)
+        self.membership_checked_at = time.monotonic()
+        self.removed = False
         self.group = table.gm_group if self.is_gm else table.players_group
         async_to_sync(self.channel_layer.group_add)(self.group, self.channel_name)
         self.accept()
@@ -49,12 +90,15 @@ class TableConsumer(WebsocketConsumer):
         self.send(text_data=json.dumps(content))
 
     def send_state(self):
-        objects = self.table.tableobject_set.prefetch_related("controlled_by")
+        objects = self.table.tableobject_set.select_related(
+            "character", "campaign_foe__foe"
+        ).prefetch_related("controlled_by")
         if not self.is_gm:
             objects = objects.filter(hidden=False)
         self.send_json(
             {
                 "type": "state",
+                "server_time": protocol.server_time(),
                 "me": {"user_id": self.user.pk, "is_gm": self.is_gm},
                 "table": self.table.as_dict(),
                 "objects": [obj.as_dict() for obj in objects],
@@ -74,53 +118,92 @@ class TableConsumer(WebsocketConsumer):
         "object.delete": "delete_object",
     }
 
+    def is_still_member(self):
+        """Check the player's membership again, closing the socket if it ended.
+
+        Throttled to one query per ``MEMBERSHIP_CHECK_SECONDS``, so previews
+        at ~20/s stay cheap. Once removed, everything is dropped until the
+        socket is gone.
+        """
+        if self.is_gm:
+            return True
+        if self.removed:
+            return False
+        now = time.monotonic()
+        if now - self.membership_checked_at < MEMBERSHIP_CHECK_SECONDS:
+            return True
+        self.membership_checked_at = now
+        if self.table.campaign.is_player(self.user):
+            return True
+        self.removed = True
+        with translation.override(self.language):
+            self.send_error(_("not a member of this campaign"))
+        self.close()
+        return False
+
     def receive(self, text_data=None, bytes_data=None):
+        with translation.override(self.language):
+            self.handle(text_data)
+
+    def handle(self, text_data):
+        if not self.is_still_member():
+            return
         try:
             content = json.loads(text_data or "")
-        except ValueError:
-            self.send_error("invalid json")
+        except (ValueError, RecursionError):
+            self.send_error(_("invalid json"))
             return
-        if not isinstance(content, dict) or content.get("type") not in self.handlers:
-            self.send_error("unknown message type")
+        message_type = content.get("type") if isinstance(content, dict) else None
+        if not isinstance(message_type, str) or message_type not in self.handlers:
+            self.send_error(_("unknown message type"))
             return
 
         object_id = content.get("id")
+        if not isinstance(object_id, str) or len(object_id) > 64:
+            object_id = None
         try:
-            getattr(self, self.handlers[content["type"]])(content)
+            getattr(self, self.handlers[message_type])(content)
         except ProtocolError as error:
-            self.send_error(
-                str(error), object_id if isinstance(object_id, str) else None
+            self.send_error(str(error), object_id)
+        except Exception:
+            # A malformed message must never take the socket down.
+            logger.exception(
+                "Table %s: failed to handle %s", self.table.pk, message_type
             )
+            self.send_error(_("invalid message"), object_id)
 
     def get_object(self, content, queryset=None):
         """The object named by ``content["id"]`` as far as this user may see it."""
         try:
             object_id = uuid.UUID(str(content.get("id")))
         except ValueError:
-            raise ProtocolError("unknown object") from None
+            raise ProtocolError(_("unknown object")) from None
         queryset = queryset if queryset is not None else TableObject.objects.all()
         queryset = queryset.filter(table=self.table, pk=object_id)
         if not self.is_gm:
             queryset = queryset.filter(hidden=False)
-        obj = queryset.select_related("table", "character").first()
+        obj = queryset.select_related("table", "character", "campaign_foe__foe").first()
         if obj is None:
-            raise ProtocolError("unknown object")
+            raise ProtocolError(_("unknown object"))
         return obj
 
     def require_gm(self):
         if not self.is_gm:
-            raise ProtocolError("only the game master may do this")
+            raise ProtocolError(_("only the game master may do this"))
 
     def check_player_may_move(self, obj):
         if self.is_gm:
             return
         if obj.locked or not obj.is_controlled_by(self.user):
-            raise ProtocolError("not allowed to move this object")
+            raise ProtocolError(_("not allowed to move this object"))
 
     def update_object(self, content):
         fields = protocol.GM_FIELDS if self.is_gm else protocol.PLAYER_FIELDS
         with transaction.atomic():
-            obj = self.get_object(content, TableObject.objects.select_for_update())
+            # Lock only the object row: PostgreSQL refuses FOR UPDATE on the
+            # nullable side of the outer joins select_related adds.
+            locked = TableObject.objects.select_for_update(of=("self",))
+            obj = self.get_object(content, locked)
             self.check_player_may_move(obj)
             patch = protocol.clean_patch(self.table, content.get("patch"), fields)
             was_hidden = obj.hidden
@@ -139,11 +222,13 @@ class TableConsumer(WebsocketConsumer):
         self.require_gm()
         kind = content.get("kind")
         if kind not in protocol.CREATE_KINDS:
-            raise ProtocolError("unknown kind")
+            raise ProtocolError(_("unknown kind"))
         values = {
             key: value for key, value in content.items() if key not in ("type", "kind")
         }
         patch = protocol.clean_patch(self.table, values, protocol.CREATE_FIELDS)
+        if kind == TableObject.KIND_TOKEN:
+            patch = self.token_patch(patch)
         # Saved through apply_patch, which also bounds the size of data.
         related = {"data": patch.pop("data", {})}
         if "controlled_by" in patch:
@@ -157,8 +242,41 @@ class TableConsumer(WebsocketConsumer):
             created_by=self.user,
             **{**protocol.CREATE_DEFAULTS[kind], **patch},
         )
-        protocol.apply_patch(obj, related)
+        with transaction.atomic():
+            protocol.apply_patch(obj, related)
         protocol.broadcast_upserted(obj, was_hidden=True)
+
+    def token_patch(self, patch):
+        """Fill a token from its campaign source and centre it on x/y.
+
+        The client sends the drop point. The token takes the cell size of the
+        topmost gridded map under that point (else the default size), unless
+        the message names a size itself. Other fields of the message win over
+        the source's defaults; its data is merged over the default data.
+        """
+        defaults = {}
+        if patch.get("character_id") or patch.get("campaign_foe_id"):
+            try:
+                source_kind, source = sources.resolve_source(
+                    self.table.campaign,
+                    character_id=patch.get("character_id"),
+                    campaign_foe_id=patch.get("campaign_foe_id"),
+                )
+            except LookupError:
+                raise ProtocolError(_("unknown token source")) from None
+            defaults = sources.token_defaults(source_kind, source)
+            defaults.pop("kind")
+            defaults.pop("url")
+        x, y = patch.get("x", 0.0), patch.get("y", 0.0)
+        if "width" not in patch and "height" not in patch:
+            size = protocol.grid_cell_at(self.table, x, y) or sources.TOKEN_SIZE
+            patch["width"] = patch["height"] = size
+        width = patch.get("width", defaults.get("width", sources.TOKEN_SIZE))
+        height = patch.get("height", defaults.get("height", sources.TOKEN_SIZE))
+        data = {**defaults.pop("data", {}), **patch.pop("data", {})}
+        patch = {**defaults, **patch, "data": data}
+        patch["x"], patch["y"] = x - width / 2, y - height / 2
+        return patch
 
     def delete_object(self, content):
         self.require_gm()
@@ -171,5 +289,7 @@ class TableConsumer(WebsocketConsumer):
 
     def table_message(self, event):
         if event.get("exclude") == self.channel_name:
+            return
+        if not self.is_still_member():
             return
         self.send_json(event["message"])

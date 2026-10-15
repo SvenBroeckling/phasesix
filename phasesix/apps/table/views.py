@@ -36,8 +36,8 @@ MEDIA_EXTENSIONS = {
 }
 MAX_IMAGE_SIDE = 1024
 DEFAULT_SIZES = {
-    TableObject.KIND_VIDEO: (640, 360),
-    TableObject.KIND_AUDIO: (320, 96),
+    TableObject.KIND_VIDEO: (480, 270),
+    TableObject.KIND_AUDIO: (320, 112),
 }
 
 
@@ -205,6 +205,8 @@ class TableUploadView(View):
             z=0 if top is None else top + 1,
             created_by=request.user,
         )
+        if kind in DEFAULT_SIZES:
+            obj.data = {"playback": protocol.default_playback()}
         # The stored name never comes from the client, so the file is always
         # served with the type that was checked here.
         obj.file.save(f"{uuid.uuid4().hex}.{extension}", upload, save=True)

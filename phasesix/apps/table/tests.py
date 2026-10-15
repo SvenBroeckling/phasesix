@@ -1,5 +1,9 @@
+import functools
+import inspect
 import io
 import json
+import time
+from unittest import mock
 
 from asgiref.sync import sync_to_async
 from channels.db import database_sync_to_async
@@ -7,11 +11,17 @@ from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import (
+    SimpleTestCase,
+    TestCase,
+    TransactionTestCase,
+    override_settings,
+)
 from django.urls import reverse
 from PIL import Image
 
 from apps.campaigns.models import Campaign
+from apps.table.consumers import TableConsumer
 from apps.table.models import Table, TableObject
 from apps.table.routing import websocket_urlpatterns
 
@@ -70,6 +80,28 @@ def image_bytes(size=(10, 10), image_format="PNG"):
     buffer = io.BytesIO()
     Image.new("RGB", size, "red").save(buffer, format=image_format)
     return buffer.getvalue()
+
+
+class ConsumerLanguageTests(SimpleTestCase):
+    def language(self, cookies=None, accept=None):
+        consumer = TableConsumer()
+        consumer.scope = {"cookies": cookies or {}, "headers": []}
+        if accept is not None:
+            consumer.scope["headers"].append((b"accept-language", accept))
+        return consumer.get_language()
+
+    @override_settings(LANGUAGE_CODE="de")
+    def test_language_follows_cookie_then_accept_language(self):
+        self.assertEqual(self.language(), "de")
+        self.assertEqual(self.language(accept=b"en-US,en;q=0.9"), "en")
+        self.assertEqual(self.language(accept=b"fr, *;q=0.5"), "de")
+        self.assertEqual(self.language(accept=b"fr, en;q=0.5"), "en")
+        self.assertEqual(
+            self.language(cookies={"django_language": "en"}, accept=b"de"), "en"
+        )
+        self.assertEqual(
+            self.language(cookies={"django_language": "xx"}, accept=b"en"), "en"
+        )
 
 
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
@@ -222,6 +254,22 @@ class TableViewTests(TestCase):
                 self.assertEqual(response.json()["kind"], kind)
                 self.assertTrue(response.json()["url"].endswith(extension))
 
+    def test_uploaded_media_starts_stopped_with_server_stamp(self):
+        self.client.force_login(self.gm)
+        before = time.time() * 1000
+        video = self.upload(b"\x00" * 16, "clip.webm", "video/webm").json()
+        audio = self.upload(b"\x00" * 16, "drone.ogg", "audio/ogg").json()
+        image = self.upload(image_bytes(), "a.png", "image/png").json()
+        for obj, size in ((video, (480, 270)), (audio, (320, 112))):
+            playback = obj["data"]["playback"]
+            self.assertEqual((obj["width"], obj["height"]), size)
+            self.assertEqual(
+                {k: v for k, v in playback.items() if k != "updated_at"},
+                {"playing": False, "loop": False, "volume": 0.8, "position": 0},
+            )
+            self.assertGreaterEqual(playback["updated_at"], before // 1)
+        self.assertEqual(image["data"], {})
+
     def test_upload_rejects_other_files(self):
         self.client.force_login(self.gm)
         for content, content_type in (
@@ -250,6 +298,31 @@ class TableViewTests(TestCase):
         self.assertFalse(TableObject.objects.exists())
 
 
+def disconnect_sockets(cls):
+    """Close every socket a test opened, even when the test fails.
+
+    Django runs async test methods through async_to_sync and never calls
+    ``asyncTearDown``, so the cleanup has to run inside the test's own loop.
+    """
+
+    def wrap(method):
+        @functools.wraps(method)
+        async def test(self):
+            try:
+                await method(self)
+            finally:
+                for socket in self.sockets:
+                    await socket.disconnect()
+
+        return test
+
+    for name, method in list(vars(cls).items()):
+        if name.startswith("test_") and inspect.iscoroutinefunction(method):
+            setattr(cls, name, wrap(method))
+    return cls
+
+
+@disconnect_sockets
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
 class TableConsumerTests(TransactionTestCase):
     def setUp(self):
@@ -266,12 +339,11 @@ class TableConsumerTests(TransactionTestCase):
         self.controlled.controlled_by.add(self.player)
         self.sockets = []
 
-    async def asyncTearDown(self):
-        for socket in self.sockets:
-            await socket.disconnect()
-
-    async def connect(self, user, origin=b"http://testserver"):
-        headers = [(b"origin", origin)] if origin else []
+    async def connect(self, user, origin=b"http://testserver", language=b"en"):
+        # Messages are asserted in English, whatever the default language.
+        headers = [(b"accept-language", language)]
+        if origin:
+            headers.append((b"origin", origin))
         socket = WebsocketCommunicator(
             URLRouter(websocket_urlpatterns),
             f"/ws/table/{self.table.pk}/",
@@ -631,3 +703,393 @@ class TableConsumerTests(TransactionTestCase):
         self.assertEqual(
             message, {"type": "object.upserted", "object": response.json()}
         )
+
+    async def assert_still_serving(self, socket):
+        await socket.send_json_to(
+            {"type": "object.update", "id": str(self.visible.pk), "patch": {"x": 1}}
+        )
+        message = await socket.receive_json_from()
+        self.assertEqual(message["type"], "object.upserted")
+
+    async def test_malformed_messages_never_close_the_socket(self):
+        gm, _ = await self.join(self.gm)
+        object_id = str(self.visible.pk)
+        for text in (
+            "[" * 100_000 + "]" * 100_000,
+            '{"type": "object.update", "patch": '
+            + '{"a":' * 50_000
+            + "1"
+            + "}" * 50_000
+            + "}",
+            "null",
+            "[]",
+            '"object.update"',
+        ):
+            with self.subTest(text=text[:40]):
+                await gm.send_to(text_data=text)
+                self.assertEqual((await gm.receive_json_from())["type"], "error")
+        for message in (
+            {"type": ["object.update"]},
+            {"type": {"a": 1}},
+            {"type": "object.update", "id": {"a": 1}, "patch": {"x": 1}},
+            {"type": "object.update", "id": 12, "patch": {"x": 1}},
+            {"type": "object.update", "id": None, "patch": {"x": 1}},
+            {"type": "object.update", "id": object_id, "patch": {"x": 10**400}},
+            {"type": "object.update", "id": object_id, "patch": {"z": 10**30}},
+            {"type": "object.update", "id": object_id, "patch": {"layer": ["map"]}},
+            {"type": "object.update", "id": object_id, "patch": {"layer": {"a": 1}}},
+            {"type": "object.update", "id": object_id, "patch": {"name": 5}},
+            {
+                "type": "object.update",
+                "id": object_id,
+                "patch": {"controlled_by": [[1]]},
+            },
+            {
+                "type": "object.update",
+                "id": object_id,
+                "patch": {"controlled_by": [10**30]},
+            },
+            {
+                "type": "object.update",
+                "id": object_id,
+                "patch": {"data": {"a": [[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]}},
+            },
+            {
+                "type": "object.update",
+                "id": object_id,
+                "patch": {"data": {"text": "x" * 70_000}},
+            },
+            {"type": "object.create", "kind": ["note"]},
+            {"type": "object.create", "kind": "token", "character_id": "abc"},
+            {"type": "object.create", "kind": "token", "character_id": {"a": 1}},
+            {"type": "object.create", "kind": "token", "character_id": True},
+            {"type": "object.create", "kind": "token", "character_id": 10**30},
+            {"type": "object.create", "kind": "token", "campaign_foe_id": -1},
+            {"type": "object.create", "kind": "token", "campaign_foe_id": 1.5},
+            {"type": "object.preview", "id": object_id, "patch": None},
+            {"type": "object.delete", "id": ["x"]},
+        ):
+            with self.subTest(message=str(message)[:80]):
+                await gm.send_json_to(message)
+                error = await gm.receive_json_from()
+                self.assertEqual(error["type"], "error")
+                if message.get("id") == object_id:
+                    self.assertEqual(error["id"], object_id)
+                else:
+                    self.assertNotIn("id", error)
+        await self.assert_still_serving(gm)
+        self.assertEqual((await self.get(self.visible)).name, "Visible")
+
+    async def test_unexpected_errors_are_reported_not_fatal(self):
+        gm, _ = await self.join(self.gm)
+        with (
+            mock.patch(
+                "apps.table.protocol.apply_patch", side_effect=RuntimeError("boom")
+            ),
+            self.assertLogs("apps.table.consumers", "ERROR"),
+        ):
+            await gm.send_json_to(
+                {"type": "object.update", "id": str(self.visible.pk), "patch": {"x": 9}}
+            )
+            self.assertEqual(
+                await gm.receive_json_from(),
+                {
+                    "type": "error",
+                    "message": "invalid message",
+                    "id": str(self.visible.pk),
+                },
+            )
+        await self.assert_still_serving(gm)
+
+    async def test_playback_changes_are_stamped_with_server_time(self):
+        await database_sync_to_async(
+            TableObject.objects.filter(pk=self.visible.pk).update
+        )(kind="audio", data={"title": "Drone"})
+        gm, state = await self.join(self.gm)
+        player, _ = await self.join(self.player)
+        self.assertLessEqual(abs(state["server_time"] - time.time() * 1000), 5000)
+        before = int(time.time() * 1000)
+        await gm.send_json_to(
+            {
+                "type": "object.update",
+                "id": str(self.visible.pk),
+                "patch": {
+                    "data": {
+                        "playback": {
+                            "playing": True,
+                            "loop": True,
+                            "volume": 0.5,
+                            "position": 12.5,
+                            "updated_at": 1,
+                        }
+                    }
+                },
+            }
+        )
+        for socket in (gm, player):
+            data = (await socket.receive_json_from())["object"]["data"]
+            self.assertEqual(data["title"], "Drone")
+            self.assertGreaterEqual(data["playback"]["updated_at"], before)
+            self.assertEqual(data["playback"]["position"], 12.5)
+        stored = (await self.get(self.visible)).data["playback"]
+        self.assertGreaterEqual(stored["updated_at"], before)
+
+        for playback in (
+            "play",
+            {"playing": "yes"},
+            {"volume": 2},
+            {"volume": -0.1},
+            {"position": -1},
+            {"position": True},
+            {"speed": 2},
+        ):
+            with self.subTest(playback=playback):
+                await gm.send_json_to(
+                    {
+                        "type": "object.update",
+                        "id": str(self.visible.pk),
+                        "patch": {"data": {"playback": playback}},
+                    }
+                )
+                self.assertEqual((await gm.receive_json_from())["type"], "error")
+
+        await gm.send_json_to(
+            {"type": "object.create", "kind": "note", "data": {"playback": {}}}
+        )
+        created = (await gm.receive_json_from())["object"]
+        self.assertGreaterEqual(created["data"]["playback"]["updated_at"], before)
+
+    async def create(self, socket, **fields):
+        await socket.send_json_to({"type": "object.create", **fields})
+        return await socket.receive_json_from()
+
+    async def test_token_from_player_character(self):
+        gm, _ = await self.join(self.gm)
+        message = await self.create(
+            gm, kind="token", x=500, y=300, character_id=self.character.pk
+        )
+        token = message["object"]
+        self.assertEqual(token["name"], "Player character")
+        self.assertEqual(token["layer"], "tokens")
+        self.assertEqual(token["character_id"], self.character.pk)
+        self.assertIsNone(token["campaign_foe_id"])
+        self.assertEqual(token["controlled_by"], [self.player.pk])
+        self.assertIsNone(token["url"])
+        self.assertEqual((token["width"], token["height"]), (100, 100))
+        self.assertEqual((token["x"], token["y"]), (450, 250))
+        self.assertEqual(token["data"]["shape"], "round")
+        self.assertEqual(token["data"]["border"]["color"], "#3d8bfd")
+        self.assertIn("health", token["data"])
+
+    async def test_token_from_foe_with_overrides_and_image(self):
+        from apps.campaigns.models import CampaignFoe
+        from apps.rules.models import Foe, FoeType
+
+        def create_foe():
+            foe = Foe.objects.create(
+                name_en="Wolf",
+                name_de="Wolf",
+                type=FoeType.objects.create(name_de="Beast"),
+            )
+            return CampaignFoe.objects.create(campaign=self.campaign, foe=foe, health=4)
+
+        campaign_wolf = await database_sync_to_async(create_foe)()
+        gm, _ = await self.join(self.gm)
+        player, _ = await self.join(self.player)
+        with mock.patch(
+            "apps.table.sources.token_image_url", return_value="/media/wolf.png"
+        ):
+            message = await self.create(
+                gm,
+                kind="token",
+                x=0,
+                y=0,
+                campaign_foe_id=campaign_wolf.pk,
+                name="Alpha",
+                hidden=True,
+                data={"shape": "square"},
+            )
+        token = message["object"]
+        self.assertEqual(token["name"], "Alpha")
+        self.assertEqual(token["campaign_foe_id"], campaign_wolf.pk)
+        self.assertIsNone(token["character_id"])
+        self.assertEqual(token["controlled_by"], [])
+        self.assertEqual(token["url"], "/media/wolf.png")
+        self.assertEqual(token["data"]["shape"], "square")
+        self.assertEqual(token["data"]["health"]["value"], 4)
+        self.assertEqual(token["data"]["border"]["color"], "#dc3545")
+        self.assertTrue(await player.receive_nothing())
+
+        # The url is derived from the foe, so it also reaches the next state.
+        with mock.patch(
+            "apps.table.sources.token_image_url", return_value="/media/wolf.png"
+        ):
+            _, state = await self.join(self.gm)
+        urls = {obj["id"]: obj["url"] for obj in state["objects"]}
+        self.assertEqual(urls[token["id"]], "/media/wolf.png")
+
+    async def test_token_takes_grid_cell_of_map_under_drop_point(self):
+        def create_maps():
+            TableObject.objects.create(
+                table=self.table,
+                kind="image",
+                layer="map",
+                z=-5,
+                x=0,
+                y=0,
+                width=1000,
+                height=1000,
+                data={"grid": {"enabled": True, "size": 70}},
+            )
+            TableObject.objects.create(
+                table=self.table,
+                kind="image",
+                layer="map",
+                z=-4,
+                x=0,
+                y=0,
+                width=200,
+                height=200,
+                data={"grid": {"enabled": False, "size": 30}},
+            )
+            # Rotated by 90 degrees: covers x 1450..1550, y 0..400.
+            TableObject.objects.create(
+                table=self.table,
+                kind="image",
+                layer="map",
+                z=-3,
+                x=1300,
+                y=150,
+                width=400,
+                height=100,
+                rotation=90,
+                data={"grid": {"enabled": True, "size": 40}},
+            )
+            # A gridded image outside the map layer does not count.
+            TableObject.objects.create(
+                table=self.table,
+                kind="image",
+                layer="objects",
+                z=9,
+                x=0,
+                y=0,
+                width=1000,
+                height=1000,
+                data={"grid": {"enabled": True, "size": 10}},
+            )
+
+        await database_sync_to_async(create_maps)()
+        gm, _ = await self.join(self.gm)
+        for (x, y), size in (
+            ((500, 500), 70),
+            ((100, 100), 70),
+            ((1500, 350), 40),
+            ((1650, 200), 100),
+            ((5000, 5000), 100),
+        ):
+            with self.subTest(point=(x, y)):
+                token = (
+                    await self.create(
+                        gm, kind="token", x=x, y=y, character_id=self.character.pk
+                    )
+                )["object"]
+                self.assertEqual((token["width"], token["height"]), (size, size))
+                self.assertEqual((token["x"], token["y"]), (x - size / 2, y - size / 2))
+
+        token = (
+            await self.create(gm, kind="token", x=500, y=500, width=30, height=20)
+        )["object"]
+        self.assertEqual((token["width"], token["height"], token["x"]), (30, 20, 485))
+
+    async def test_token_source_must_belong_to_the_campaign(self):
+        from apps.characters.models import Character
+
+        stranger_character = await database_sync_to_async(Character.objects.create)(
+            name="Stranger",
+            created_by=self.stranger,
+            lineage=self.character.lineage,
+            pronoun=self.character.pronoun,
+            currency_map=self.character.currency_map,
+        )
+        gm, _ = await self.join(self.gm)
+        for fields in (
+            {"character_id": stranger_character.pk},
+            {"campaign_foe_id": 999999},
+            {"character_id": self.character.pk, "campaign_foe_id": 1},
+        ):
+            with self.subTest(fields=fields):
+                message = await self.create(gm, kind="token", **fields)
+                self.assertEqual(message["type"], "error")
+        self.assertEqual(
+            await database_sync_to_async(
+                TableObject.objects.filter(kind="token").count
+            )(),
+            1,
+        )
+
+    async def test_player_who_left_the_campaign_is_disconnected(self):
+        player, _ = await self.join(self.player)
+        await self.assert_still_serving_player(player)
+        await database_sync_to_async(
+            type(self.character).objects.filter(pk=self.character.pk).update
+        )(campaign=None)
+        # Within the check interval the cached membership is used.
+        await self.assert_still_serving_player(player)
+        with mock.patch("apps.table.consumers.MEMBERSHIP_CHECK_SECONDS", 0):
+            await player.send_json_to(
+                {
+                    "type": "object.preview",
+                    "id": str(self.controlled.pk),
+                    "patch": {"x": 1},
+                }
+            )
+            self.assertEqual(
+                await player.receive_json_from(),
+                {"type": "error", "message": "not a member of this campaign"},
+            )
+            self.assertEqual((await player.receive_output())["type"], "websocket.close")
+
+    async def assert_still_serving_player(self, socket):
+        await socket.send_json_to(
+            {"type": "object.update", "id": str(self.controlled.pk), "patch": {"x": 2}}
+        )
+        self.assertEqual((await socket.receive_json_from())["type"], "object.upserted")
+
+    async def test_errors_use_the_language_of_the_socket(self):
+        from django.utils import translation
+
+        english, _ = await self.join(self.gm)
+        connected, german = await self.connect(self.player, language=b"de-DE,de")
+        self.assertTrue(connected)
+        await german.receive_json_from()
+        with mock.patch(
+            "apps.table.consumers._",
+            side_effect=lambda text: translation.get_language(),
+        ):
+            for socket, language in ((english, "en"), (german, "de")):
+                await socket.send_json_to({"type": "table.drop"})
+                message = await socket.receive_json_from()
+                self.assertEqual(message["message"], language)
+
+    async def test_player_who_left_the_campaign_stops_receiving_broadcasts(self):
+        gm, _ = await self.join(self.gm)
+        player, _ = await self.join(self.player)
+        await database_sync_to_async(
+            type(self.character).objects.filter(pk=self.character.pk).update
+        )(campaign=None)
+        with mock.patch("apps.table.consumers.MEMBERSHIP_CHECK_SECONDS", 0):
+            for x in (5, 6):
+                await gm.send_json_to(
+                    {
+                        "type": "object.update",
+                        "id": str(self.visible.pk),
+                        "patch": {"x": x},
+                    }
+                )
+                self.assertEqual((await gm.receive_json_from())["object"]["x"], x)
+            self.assertEqual(
+                await player.receive_json_from(),
+                {"type": "error", "message": "not a member of this campaign"},
+            )
+            self.assertEqual((await player.receive_output())["type"], "websocket.close")
+            self.assertTrue(await player.receive_nothing())

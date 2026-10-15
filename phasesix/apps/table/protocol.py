@@ -6,9 +6,11 @@ exactly the same messages and filter hidden objects the same way.
 
 import json
 import math
+import time
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
+from django.utils.translation import gettext as _
 
 from apps.table.models import TableObject
 
@@ -41,6 +43,10 @@ CREATE_DEFAULTS = {
 MAX_COORDINATE = 1_000_000
 MAX_Z = 1_000_000_000
 MAX_DATA_BYTES = 64 * 1024
+MAX_DATA_DEPTH = 16
+MAX_ID = 2_147_483_647
+MAX_MEDIA_SECONDS = 1_000_000
+PLAYBACK_FLAGS = ("playing", "loop")
 LAYERS = {layer for layer, _label in TableObject.LAYER_CHOICES}
 
 
@@ -50,13 +56,82 @@ class ProtocolError(Exception):
 
 def _number(field, value):
     if isinstance(value, bool) or not isinstance(value, int | float):
-        raise ProtocolError(f"{field} must be a number")
-    value = float(value)
+        raise ProtocolError(_("%(field)s must be a number") % {"field": field})
+    try:
+        value = float(value)
+    except OverflowError:
+        raise ProtocolError(_("%(field)s is out of range") % {"field": field}) from None
     if not math.isfinite(value) or abs(value) > MAX_COORDINATE:
-        raise ProtocolError(f"{field} is out of range")
+        raise ProtocolError(_("%(field)s is out of range") % {"field": field})
     if field in ("width", "height") and value <= 0:
-        raise ProtocolError(f"{field} must be positive")
+        raise ProtocolError(_("%(field)s must be positive") % {"field": field})
     return value
+
+
+def _database_id(field, value):
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ProtocolError(_("%(field)s must be an integer") % {"field": field})
+    if not 0 < value <= MAX_ID:
+        raise ProtocolError(_("%(field)s is out of range") % {"field": field})
+    return value
+
+
+def _too_deep(value, depth=0):
+    if depth > MAX_DATA_DEPTH:
+        return True
+    if isinstance(value, dict):
+        return any(_too_deep(item, depth + 1) for item in value.values())
+    if isinstance(value, list):
+        return any(_too_deep(item, depth + 1) for item in value)
+    return False
+
+
+def server_time():
+    """Server clock in ms since the epoch, the time base of playback."""
+    return int(time.time() * 1000)
+
+
+def default_playback():
+    return {
+        "playing": False,
+        "loop": False,
+        "volume": 0.8,
+        "position": 0,
+        "updated_at": server_time(),
+    }
+
+
+def clean_playback(value):
+    """Validate ``data.playback`` and stamp it with the server time.
+
+    Clients compute the current position from ``position`` and the time
+    passed since ``updated_at``, so the stamp must come from one clock.
+    """
+    if not isinstance(value, dict):
+        raise ProtocolError(_("playback must be an object"))
+    unknown = set(value) - {*PLAYBACK_FLAGS, "volume", "position", "updated_at"}
+    if unknown:
+        raise ProtocolError(
+            _("unknown playback field %(field)s") % {"field": sorted(unknown)[0]}
+        )
+    for flag in PLAYBACK_FLAGS:
+        if flag in value and not isinstance(value[flag], bool):
+            raise ProtocolError(
+                _("playback %(field)s must be a boolean") % {"field": flag}
+            )
+    for field, upper in (("volume", 1), ("position", MAX_MEDIA_SECONDS)):
+        if field not in value:
+            continue
+        number = value[field]
+        if isinstance(number, bool) or not isinstance(number, int | float):
+            raise ProtocolError(
+                _("playback %(field)s must be a number") % {"field": field}
+            )
+        if not 0 <= number <= upper:
+            raise ProtocolError(
+                _("playback %(field)s is out of range") % {"field": field}
+            )
+    return {**value, "updated_at": server_time()}
 
 
 def _clean_value(table, field, value):
@@ -64,48 +139,54 @@ def _clean_value(table, field, value):
         return _number(field, value)
     if field == "z":
         if isinstance(value, bool) or not isinstance(value, int):
-            raise ProtocolError("z must be an integer")
+            raise ProtocolError(_("z must be an integer"))
         if abs(value) > MAX_Z:
-            raise ProtocolError("z is out of range")
+            raise ProtocolError(_("z is out of range"))
         return value
     if field == "name":
         if not isinstance(value, str):
-            raise ProtocolError("name must be a string")
+            raise ProtocolError(_("name must be a string"))
         return value[: TableObject._meta.get_field("name").max_length]
     if field == "data":
         if not isinstance(value, dict):
-            raise ProtocolError("data must be an object")
+            raise ProtocolError(_("data must be an object"))
+        if _too_deep(value):
+            raise ProtocolError(_("data is nested too deeply"))
+        if "playback" in value:
+            value = {**value, "playback": clean_playback(value["playback"])}
         return value
     if field in ("hidden", "locked"):
         if not isinstance(value, bool):
-            raise ProtocolError(f"{field} must be a boolean")
+            raise ProtocolError(_("%(field)s must be a boolean") % {"field": field})
         return value
     if field == "layer":
-        if value not in LAYERS:
-            raise ProtocolError("unknown layer")
+        if not isinstance(value, str) or value not in LAYERS:
+            raise ProtocolError(_("unknown layer"))
         return value
     if field == "controlled_by":
         if not isinstance(value, list) or not all(
             isinstance(user_id, int) and not isinstance(user_id, bool)
             for user_id in value
         ):
-            raise ProtocolError("controlled_by must be a list of user ids")
+            raise ProtocolError(_("controlled_by must be a list of user ids"))
         if not set(value) <= participant_ids(table):
-            raise ProtocolError("controlled_by may only name campaign members")
+            raise ProtocolError(_("controlled_by may only name campaign members"))
         return sorted(set(value))
     if field == "character_id":
         if value is None:
             return None
+        value = _database_id(field, value)
         if not table.campaign.characters().filter(pk=value).exists():
-            raise ProtocolError("unknown character")
+            raise ProtocolError(_("unknown character"))
         return value
     if field == "campaign_foe_id":
         if value is None:
             return None
+        value = _database_id(field, value)
         if not table.campaign.campaignfoe_set.filter(pk=value).exists():
-            raise ProtocolError("unknown campaign foe")
+            raise ProtocolError(_("unknown campaign foe"))
         return value
-    raise ProtocolError(f"unknown field {field}")
+    raise ProtocolError(_("unknown field %(field)s") % {"field": field})
 
 
 def clean_patch(table, patch, allowed_fields):
@@ -116,11 +197,47 @@ def clean_patch(table, patch, allowed_fields):
     partially.
     """
     if not isinstance(patch, dict):
-        raise ProtocolError("patch must be an object")
+        raise ProtocolError(_("patch must be an object"))
     forbidden = sorted(set(patch) - set(allowed_fields))
     if forbidden:
-        raise ProtocolError(f"not allowed to change {', '.join(forbidden)}")
+        raise ProtocolError(
+            _("not allowed to change %(fields)s") % {"fields": ", ".join(forbidden)}
+        )
     return {field: _clean_value(table, field, value) for field, value in patch.items()}
+
+
+def _grid_size(obj):
+    grid = obj.data.get("grid") if isinstance(obj.data, dict) else None
+    if not isinstance(grid, dict) or grid.get("enabled") is False:
+        return None
+    size = grid.get("size")
+    if isinstance(size, bool) or not isinstance(size, int | float):
+        return None
+    if not 0 < size <= MAX_COORDINATE:
+        return None
+    return float(size)
+
+
+def _contains(obj, x, y):
+    """Whether world point x/y lies on ``obj``, taking its rotation into account."""
+    cx, cy = obj.x + obj.width / 2, obj.y + obj.height / 2
+    angle = math.radians(-obj.rotation)
+    dx, dy = x - cx, y - cy
+    local_x = dx * math.cos(angle) - dy * math.sin(angle)
+    local_y = dx * math.sin(angle) + dy * math.cos(angle)
+    return abs(local_x) <= obj.width / 2 and abs(local_y) <= obj.height / 2
+
+
+def grid_cell_at(table, x, y):
+    """Cell size of the topmost gridded map-layer object under x/y, or None."""
+    maps = table.tableobject_set.filter(layer=TableObject.LAYER_MAP).order_by(
+        "-z", "-created_at"
+    )
+    for obj in maps:
+        size = _grid_size(obj)
+        if size and _contains(obj, x, y):
+            return size
+    return None
 
 
 def participant_ids(table):
@@ -142,7 +259,7 @@ def apply_patch(obj, patch):
         if field == "data":
             merged = {**obj.data, **value}
             if len(json.dumps(merged)) > MAX_DATA_BYTES:
-                raise ProtocolError("data is too large")
+                raise ProtocolError(_("data is too large"))
             obj.data = merged
         else:
             setattr(obj, field, value)
