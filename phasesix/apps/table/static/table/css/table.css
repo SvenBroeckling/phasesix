@@ -1042,7 +1042,11 @@
 .table-back-link:hover,
 .table-back-link:focus-visible {
   color: var(--bs-primary, #4f8fdb);
-  outline: none;
+}
+
+.table-back-link:focus-visible {
+  outline: 2px solid var(--bs-primary, #4f8fdb);
+  outline-offset: 2px;
 }
 
 body:has(.table-root) {
