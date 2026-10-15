@@ -9916,3 +9916,44 @@ msgstr "Lebenspunkte {value} / {max}"
 msgctxt "table"
 msgid "Close"
 msgstr "Schließen"
+
+#: apps/campaigns/templates/campaigns/_actions.html:20 apps/campaigns/templates/campaigns/_actions.html:22 apps/table/templates/table/table_list.html:4 apps/table/templates/table/table_list.html:5
+msgid "Tables"
+msgstr "Spieltische"
+
+#: apps/table/templates/table/table_list.html:23
+msgid "This campaign has no tables yet."
+msgstr "Für diese Kampagne gibt es noch keinen Spieltisch."
+
+#: apps/table/templates/table/table_list.html:26
+msgid "Create a table to lay out maps, tokens, notes and music for your players."
+msgstr "Leg einen Spieltisch an, um Karten, Spielfiguren, Notizen und Musik für deine Spieler bereitzulegen."
+
+#: apps/table/templates/table/table_list.html:28
+msgid "Once your game master sets one up, you will find it here."
+msgstr "Sobald deine Spielleitung einen anlegt, findest du ihn hier."
+
+#: apps/table/templates/table/_table_card.html:22
+msgid "Last change"
+msgstr "Letzte Änderung"
+
+#: apps/table/templates/table/_table_card.html:24
+#, python-format
+msgid "%(since)s ago"
+msgstr "vor %(since)s"
+
+#: apps/table/templates/table/_table_card.html:29
+msgid "Take a seat"
+msgstr "Platz nehmen"
+
+#: apps/table/templates/table/_table_create_card.html:9
+msgid "Game master"
+msgstr "Spielleitung"
+
+#: apps/table/templates/table/_table_create_card.html:10
+msgid "New table"
+msgstr "Neuer Spieltisch"
+
+#: apps/table/templates/table/_table_create_card.html:21
+msgid "Create table"
+msgstr "Spieltisch anlegen"
