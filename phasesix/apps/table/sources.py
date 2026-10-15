@@ -184,7 +184,7 @@ def token_defaults(source_kind, obj):
                 "color": DEFAULT_BORDER_COLORS[source_kind],
                 "width": 3,
                 "style": "solid",
-                "glow": False,
+                "glow": 0,
             },
             "shape": "round",
             "health": health,

@@ -239,6 +239,8 @@ class TokenSourceTests(TestCase):
         self.assertEqual(
             set(defaults["data"]["border"]), {"color", "width", "style", "glow"}
         )
+        self.assertEqual(defaults["data"]["border"]["style"], "solid")
+        self.assertEqual(defaults["data"]["border"]["glow"], 0)
 
     def test_token_defaults_for_npc_is_not_controlled_by_its_creator(self):
         defaults = token_defaults("npc", self.innkeeper)
