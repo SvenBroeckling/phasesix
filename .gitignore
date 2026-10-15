@@ -8,6 +8,8 @@ Pipfile
 Pipfile.lock
 __pycache__
 db.sqlite3
+# clones created by `manage.py test --parallel --keepdb`
+default_*.sqlite3
 localsettings.py
 media_files
 phasesix.sql.bz2
