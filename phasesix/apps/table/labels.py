@@ -82,6 +82,7 @@ def table_labels() -> dict[str, str]:
         "menu.back": pgettext("table", "Send to back"),
         "menu.toLayer": pgettext("table", "Move to layer: {layer}"),
         "menu.delete": pgettext("table", "Delete"),
+        "menu.addNote": pgettext("table", "Add a note here"),
         "badge.hidden": pgettext("table", "Hidden from players"),
         "badge.locked": pgettext("table", "Locked"),
         "tokens.open": pgettext("table", "Tokens"),

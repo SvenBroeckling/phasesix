@@ -15,3 +15,5 @@ const config = JSON.parse(configElement.textContent || "{}");
 setLabels(config.labels);
 const table = new Table(root, { sync: new SyncClient(config), players: config.players || [] });
 table.start();
+// Debugging handle (browser console, end-to-end checks).
+Object.defineProperty(root, "tableClient", { value: table });

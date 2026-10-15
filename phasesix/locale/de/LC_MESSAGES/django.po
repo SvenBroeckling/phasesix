@@ -9857,6 +9857,11 @@ msgctxt "table"
 msgid "Delete"
 msgstr "Löschen"
 
+#: apps/table/labels.py:85
+msgctxt "table"
+msgid "Add a note here"
+msgstr "Notiz hier hinzufügen"
+
 #: apps/table/labels.py:88
 msgctxt "table"
 msgid "Campaign tokens"

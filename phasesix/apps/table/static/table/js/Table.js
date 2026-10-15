@@ -145,6 +145,9 @@ export class Table {
     /** @type {Marquee | null} */
     this._marquee = null;
     this._spaceHeld = false;
+    /** Right press on the empty table: a click (no pan) opens the table menu on release. */
+    /** @type {{pointerId: number, x: number, y: number} | null} */
+    this._rightPress = null;
 
     this._bindStore();
     this._bindInput();
@@ -302,7 +305,10 @@ export class Table {
     const viewport = this.viewport;
     viewport.addEventListener("pointerdown", (event) => this._onPointerDown(event));
     viewport.addEventListener("pointermove", (event) => this._onMarqueeMove(event));
-    viewport.addEventListener("pointerup", (event) => this._onMarqueeEnd(event));
+    viewport.addEventListener("pointerup", (event) => {
+      this._onMarqueeEnd(event);
+      this._onRightRelease(event);
+    });
     viewport.addEventListener("pointercancel", (event) => this._onMarqueeEnd(event, true));
     viewport.addEventListener("contextmenu", (event) => this._onContextMenu(event));
     viewport.addEventListener("table-object-edit", (event) => {
@@ -331,6 +337,7 @@ export class Table {
 
     if (pan) {
       event.preventDefault();
+      if (event.button === 2) this._rightPress = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
       this.camera.startPan(event);
       return;
     }
@@ -351,6 +358,31 @@ export class Table {
       return;
     }
     this._startMarquee(event, object || null);
+  }
+
+  /**
+   * Right click without dragging on the empty table (GM): add a note there.
+   * @param {PointerEvent} event
+   */
+  _onRightRelease(event) {
+    const press = this._rightPress;
+    if (!press || event.pointerId !== press.pointerId || event.button !== 2) return;
+    this._rightPress = null;
+    if (!this.store.me.is_gm || Math.hypot(event.clientX - press.x, event.clientY - press.y) > CLICK_TOLERANCE) return;
+    const at = this.camera.screenToWorld(event.clientX, event.clientY);
+    this.menu.open(event.clientX, event.clientY, [
+      {
+        label: t("menu.addNote"),
+        action: () =>
+          this.sync.create("note", {
+            x: Math.round(at.x - 120),
+            y: Math.round(at.y - 90),
+            width: 240,
+            height: 180,
+            data: { text: "" },
+          }),
+      },
+    ]);
   }
 
   /**
