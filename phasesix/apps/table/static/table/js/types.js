@@ -80,6 +80,7 @@
  * @property {Record<string, string>} [labels]  translated UI strings, see i18n.js
  * @property {Player[]} [players]  campaign players, for `controlled_by`
  * @property {string} [sources_url]  token sources (GET, GM only)
+ * @property {number} [max_upload_mb]  upload size limit (TABLE_MAX_UPLOAD_MB); 50 when missing
  * @property {boolean} [debug]  settings.DEBUG: expose the client as `#table-root.tableClient`
  */
 

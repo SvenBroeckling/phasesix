@@ -18,6 +18,7 @@ const ENGLISH = {
   "upload.busy": "Uploading…",
   "upload.unsupported": "Unsupported file type: {type}",
   "upload.unreadable": "The image could not be read",
+  "upload.tooLarge": "{name} is too large ({size} MB); the limit is {limit} MB",
   "transform.rotate": "Rotate (Shift: 15° steps)",
   "sound.enable": "Click to enable sound",
   "media.play": "Play",
