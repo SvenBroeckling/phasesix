@@ -113,4 +113,9 @@ def table_labels() -> dict[str, str]:
         "tokens.foes": pgettext("table", "Foes"),
         "tokens.health": pgettext("table", "Health {value} / {max}"),
         "tokens.close": pgettext("table", "Close"),
+        "character.open": pgettext("table", "Open character sheet"),
+        "character.mine": pgettext("table", "My character"),
+        "character.mineTitle": pgettext("table", "Open your character sheet"),
+        "character.close": pgettext("table", "Close character sheet"),
+        "character.frame": pgettext("table", "Character sheet of {name}"),
     }

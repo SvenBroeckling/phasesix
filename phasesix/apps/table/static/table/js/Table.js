@@ -1,6 +1,7 @@
 // @ts-check
 import { AddMenu } from "./AddMenu.js";
 import { Camera } from "./Camera.js";
+import { CharacterPanel } from "./CharacterPanel.js";
 import { ContextMenu } from "./ContextMenu.js";
 import { GmActions } from "./GmActions.js";
 import { Hud } from "./Hud.js";
@@ -20,6 +21,7 @@ import { Uploader } from "./Uploader.js";
 /** @typedef {import("./types.js").Layer} Layer */
 /** @typedef {import("./types.js").Transform} Transform */
 /** @typedef {import("./types.js").Player} Player */
+/** @typedef {import("./types.js").OwnCharacter} OwnCharacter */
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
 
 /** Layers from bottom to top. */
@@ -51,11 +53,14 @@ const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable
 export class Table {
   /**
    * @param {HTMLElement} root
-   * @param {{sync: Sync, players?: Player[], maxUploadMb?: number}} options
+   * @param {{sync: Sync, players?: Player[], maxUploadMb?: number, characterPanelUrl?: string,
+   *   myCharacters?: OwnCharacter[]}} options
    */
-  constructor(root, { sync, players = [], maxUploadMb }) {
+  constructor(root, { sync, players = [], maxUploadMb, characterPanelUrl, myCharacters = [] }) {
     this.root = root;
     this.sync = sync;
+    /** The user's own characters: a player may open only these in the character panel. */
+    this.myCharacters = myCharacters;
     root.classList.add("table-root");
 
     this.viewport = div("table-viewport");
@@ -93,6 +98,7 @@ export class Table {
         this.tokenPicker.toggle();
         this.hud.setTokens(this.store.me.is_gm, this.tokenPicker.isOpen);
       },
+      onToggleCharacter: () => this.toggleMyCharacter(),
     });
     /** Snap moved objects to the grid of the battlemap under them (local preference). */
     this.snapEnabled = readSnapPreference();
@@ -129,6 +135,11 @@ export class Table {
       onError: (message) => this.hud.notify(message, "error"),
     });
     this.menu = new ContextMenu(root);
+    /** The character sheet fly-in; missing in the dev harness, which has no sheet pages. */
+    this.characterPanel = characterPanelUrl
+      ? new CharacterPanel({ root, urlTemplate: characterPanelUrl, onClose: () => this._syncCharacterButton() })
+      : null;
+    this.hud.setCharacter(!!this.characterPanel && myCharacters.length > 0, false);
     this.tokenPicker = new TokenPicker({
       root,
       viewport: this.viewport,
@@ -219,6 +230,45 @@ export class Table {
   /** Only the GM changes `data` (note text, grid, playback, border, ...); the server agrees. */
   canEditContent() {
     return this.store.me.is_gm;
+  }
+
+  /**
+   * Whether the local user may open the object's character in the character panel: the GM any
+   * character token, a player only their own character. The server checks again.
+   * @param {TableObject | undefined} object
+   * @returns {object is TableObject}
+   */
+  canOpenCharacter(object) {
+    if (!this.characterPanel || !object) return false;
+    const characterId = object.data.character_id;
+    if (characterId === null || characterId === undefined) return false;
+    return this.store.me.is_gm || this.myCharacters.some((character) => character.id === characterId);
+  }
+
+  /** @param {TableObject} object */
+  openCharacter(object) {
+    if (!this.canOpenCharacter(object)) return;
+    this.characterPanel?.open(/** @type {number} */ (object.data.character_id), object.data.name);
+    this._syncCharacterButton();
+  }
+
+  /** The HUD's "my character" button: open the first own character, or close the panel. */
+  toggleMyCharacter() {
+    const panel = this.characterPanel;
+    const [character] = this.myCharacters;
+    if (!panel || !character) return;
+    if (panel.isOpen && this.myCharacters.some((own) => own.id === panel.characterId)) {
+      panel.close();
+      return;
+    }
+    panel.open(character.id, character.name);
+    this._syncCharacterButton();
+  }
+
+  _syncCharacterButton() {
+    const panel = this.characterPanel;
+    const ownOpen = !!panel?.isOpen && this.myCharacters.some((own) => own.id === panel.characterId);
+    this.hud.setCharacter(!!panel && this.myCharacters.length > 0, ownOpen);
   }
 
   /** Zoom and pan so that every object is visible. */
@@ -335,6 +385,10 @@ export class Table {
     });
     viewport.addEventListener("pointercancel", (event) => this._onMarqueeEnd(event, true));
     viewport.addEventListener("contextmenu", (event) => this._onContextMenu(event));
+    viewport.addEventListener("dblclick", (event) => {
+      const object = this._objectAt(event);
+      if (this.canOpenCharacter(object)) this.openCharacter(object);
+    });
     viewport.addEventListener("table-object-edit", (event) => {
       const { id, patch } = /** @type {CustomEvent} */ (event).detail;
       if (patch.data && !this.canEditContent()) return;
@@ -431,11 +485,16 @@ export class Table {
    */
   _onContextMenu(event) {
     event.preventDefault();
-    if (!this.store.me.is_gm) return;
-    const element = /** @type {HTMLElement | null} */ (
-      /** @type {Element} */ (event.target).closest("[data-object-id]")
-    );
-    const object = element ? this.store.get(element.dataset.objectId || "") : undefined;
+    const object = this._objectAt(event);
+    /** @type {import("./ContextMenu.js").MenuItem | null} */
+    const openCharacter = this.canOpenCharacter(object)
+      ? { label: t("character.open"), action: () => this.openCharacter(object) }
+      : null;
+    if (!this.store.me.is_gm) {
+      // Players get a menu only on their own character's token.
+      if (openCharacter) this.menu.open(event.clientX, event.clientY, [openCharacter]);
+      return;
+    }
     if (!object) return;
     if (!this.selection.has(object.id)) this.selection.set([object.id]);
     const ids = [...this.selection.ids];
@@ -448,7 +507,12 @@ export class Table {
     const actions = this.actions;
     /** @type {import("./ContextMenu.js").MenuItem[]} */
     const items = [
-      { label: t(allHidden ? "menu.show" : "menu.hide"), action: () => actions.setHidden(ids, !allHidden) },
+      ...(openCharacter ? [openCharacter] : []),
+      {
+        label: t(allHidden ? "menu.show" : "menu.hide"),
+        action: () => actions.setHidden(ids, !allHidden),
+        separator: !!openCharacter,
+      },
       { label: t(allLocked ? "menu.unlock" : "menu.lock"), action: () => actions.setLocked(ids, !allLocked) },
       { label: t("menu.front"), action: () => actions.bringToFront(ids), separator: true },
       { label: t("menu.back"), action: () => actions.sendToBack(ids) },
@@ -470,6 +534,18 @@ export class Table {
       },
     });
     this.menu.open(event.clientX, event.clientY, items);
+  }
+
+  /**
+   * The object under a pointer event, if any.
+   * @param {MouseEvent} event
+   * @returns {TableObject | undefined}
+   */
+  _objectAt(event) {
+    const element = /** @type {HTMLElement | null} */ (
+      /** @type {Element} */ (event.target).closest("[data-object-id]")
+    );
+    return element ? this.store.get(element.dataset.objectId || "") : undefined;
   }
 
   /**

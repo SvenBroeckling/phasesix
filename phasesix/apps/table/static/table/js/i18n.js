@@ -100,6 +100,11 @@ const ENGLISH = {
   "tokens.foes": "Foes",
   "tokens.health": "Health {value} / {max}",
   "tokens.close": "Close",
+  "character.open": "Open character sheet",
+  "character.mine": "My character",
+  "character.mineTitle": "Open your character sheet",
+  "character.close": "Close character sheet",
+  "character.frame": "Character sheet of {name}",
 };
 
 /** @typedef {keyof typeof ENGLISH} LabelKey */

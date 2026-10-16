@@ -1210,6 +1210,93 @@ body:has(.table-root) {
   background: rgba(var(--table-accent-rgb), 0.2) !important;
 }
 
+.table-hud__character.is-active {
+  color: var(--table-accent) !important;
+  background: rgba(var(--table-accent-rgb), 0.2) !important;
+}
+
+/* ---- Character panel: the sheet fly-in on the right (CharacterPanel.js) -------------------- */
+
+.table-root {
+  --table-character-panel-width: 420px;
+}
+
+.table-character-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(var(--table-character-panel-width), 100%);
+  background: rgb(var(--table-panel-rgb));
+  border-left: 1px solid rgba(var(--table-accent-rgb), 0.3);
+  box-shadow: -10px 0 30px rgba(var(--table-black-rgb), 0.45);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition:
+    transform 0.25s ease,
+    visibility 0s linear 0.25s;
+}
+
+.table-character-panel.is-open {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.25s ease;
+}
+
+.table-character-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  font-size: 13px;
+  border-bottom: 1px solid rgba(var(--table-accent-rgb), 0.25);
+}
+
+.table-character-panel__title {
+  flex: 1;
+  overflow: hidden;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.table-character-panel__close {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.table-character-panel__close:hover,
+.table-character-panel__close:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.2);
+  outline: none;
+}
+
+.table-character-panel__frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+}
+
+/* Keep the inspector and the HUD bar beside the open panel. */
+.table-root.has-character-panel .table-inspector,
+.table-root.has-character-panel .table-hud__bar {
+  right: calc(var(--table-character-panel-width) + 16px);
+}
+
 .table-hud__sound {
   position: absolute;
   top: 56px;
@@ -1332,9 +1419,34 @@ body:has(.table-root) {
   }
 }
 
+/* Phones and narrow windows: the panel covers the whole table. */
+@media (max-width: 576px) {
+  .table-character-panel {
+    width: 100%;
+  }
+
+  .table-root.has-character-panel .table-inspector,
+  .table-root.has-character-panel .table-map-panel,
+  body:has(.table-root.has-character-panel) .table-back-link {
+    display: none;
+  }
+}
+
+/* Too narrow for the HUD bar beside the panel: it stays in place, under the panel. */
+@media (max-width: 800px) {
+  .table-root.has-character-panel .table-hud__bar {
+    right: 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .table-toast,
   .is-playing .table-audio__icon {
     animation: none;
+  }
+
+  .table-character-panel,
+  .table-character-panel.is-open {
+    transition: none;
   }
 }
