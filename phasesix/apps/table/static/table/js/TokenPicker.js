@@ -1,5 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { icon } from "./objects/icons.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./types.js").Sync} Sync */
@@ -21,9 +22,11 @@ const GROUPS = /** @type {const} */ ([
 export class TokenPicker {
   /**
    * @param {{root: HTMLElement, viewport: HTMLElement, camera: Camera, sync: Sync,
-   *   onError: (message: string) => void}} options
+   *   onError: (message: string) => void, onShowcase?: (source: TokenSource) => void}} options
    */
-  constructor({ root, viewport, camera, sync, onError }) {
+  constructor({ root, viewport, camera, sync, onError, onShowcase }) {
+    /** Shows the source's image to everyone; the button is left out without it. */
+    this.onShowcase = onShowcase;
     this.root = root;
     this.viewport = viewport;
     this.camera = camera;
@@ -126,7 +129,7 @@ export class TokenPicker {
       heading.className = "table-token-picker__group";
       heading.textContent = t(label);
       this.list.append(heading);
-      for (const source of group) this.list.append(this._item(source));
+      for (const source of group) this.list.append(this._row(source));
     }
   }
 
@@ -141,6 +144,23 @@ export class TokenPicker {
     const position = { x: Math.round(at.x), y: Math.round(at.y) };
     if (source.kind === "foe") this.sync.create("token", { ...position, campaign_foe_id: id });
     else this.sync.create("token", { ...position, character_id: id });
+  }
+
+  /**
+   * The source's item, and next to it the showcase button.
+   * @param {TokenSource} source
+   */
+  _row(source) {
+    const item = this._item(source);
+    const onShowcase = this.onShowcase;
+    if (!onShowcase) return item;
+    const row = document.createElement("div");
+    row.className = "table-token-picker__row";
+    const show = smallButton("", t("tokens.showcase", { name: source.name }), () => onShowcase(source));
+    show.append(icon("image"));
+    show.classList.add("table-token-picker__showcase");
+    row.append(item, show);
+    return row;
   }
 
   /** @param {TokenSource} source */

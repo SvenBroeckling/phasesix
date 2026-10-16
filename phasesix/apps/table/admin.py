@@ -1,7 +1,7 @@
 from django.contrib import admin
 from unfold.admin import ModelAdmin, TabularInline
 
-from apps.table.models import Table, TableObject
+from apps.table.models import DicePreferences, Table, TableObject
 
 
 class TableObjectInline(TabularInline):
@@ -28,3 +28,11 @@ class TableObjectAdmin(ModelAdmin):
     list_select_related = ("table",)
     raw_id_fields = ("table", "character", "campaign_foe", "created_by")
     filter_horizontal = ("controlled_by",)
+
+
+@admin.register(DicePreferences)
+class DicePreferencesAdmin(ModelAdmin):
+    search_fields = ("user__username",)
+    list_display = ("user", "skin", "modified_at")
+    list_select_related = ("user",)
+    raw_id_fields = ("user",)

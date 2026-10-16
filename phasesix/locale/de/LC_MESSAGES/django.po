@@ -10343,3 +10343,18 @@ msgstr "Hintergrundbild…"
 msgctxt "table"
 msgid "Remove image"
 msgstr "Bild entfernen"
+
+#: apps/table/labels.py:115
+msgctxt "table"
+msgid "Show the image of {name} to everyone"
+msgstr "Bild von {name} allen zeigen"
+
+#: apps/table/labels.py:116
+msgctxt "table"
+msgid "Show image to everyone"
+msgstr "Bild allen zeigen"
+
+#: apps/table/labels.py:118
+msgctxt "table"
+msgid "Hide for everyone"
+msgstr "Für alle ausblenden"

@@ -118,4 +118,8 @@ def table_labels() -> dict[str, str]:
         "tokens.foes": pgettext("table", "Foes"),
         "tokens.health": pgettext("table", "Health {value} / {max}"),
         "tokens.close": pgettext("table", "Close"),
+        "tokens.showcase": pgettext("table", "Show the image of {name} to everyone"),
+        "menu.showcase": pgettext("table", "Show image to everyone"),
+        "showcase.close": pgettext("table", "Close"),
+        "showcase.hideAll": pgettext("table", "Hide for everyone"),
     }

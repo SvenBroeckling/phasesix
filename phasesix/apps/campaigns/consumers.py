@@ -14,6 +14,7 @@ from apps.characters.dice import roll
 from apps.characters.models import Character
 from apps.plots.models import Handout, Location
 from apps.rules.models import Foe
+from apps.table.dice import broadcast_roll, campaign_foe_of
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +117,14 @@ def roll_and_send(
     campaign_id=None,
     save_to=None,
     minimum_roll=None,
+    user=None,
+    campaign_foe_id=None,
 ) -> list[int] | None:
+    """Roll, record and announce a roll of a character or a campaign.
+
+    ``user`` is who rolled (their dice skin and effects show on the table),
+    ``campaign_foe_id`` the campaign's foe the roll is for, if any.
+    """
 
     if not character_id and not campaign_id:
         return []
@@ -141,6 +149,11 @@ def roll_and_send(
             ctx["character"].save()
 
         _send_to_channel(ctx, roll_obj)
+        broadcast_roll(
+            roll_obj,
+            user=user,
+            campaign_foe_id=campaign_foe_of(ctx["campaign"], campaign_foe_id),
+        )
         _send_to_discord(
             roll_obj, ctx["character_name"], ctx["character"], ctx["campaign"]
         )
@@ -189,6 +202,8 @@ class DiceConsumer(WebsocketConsumer):
                 data.get("description"),
                 data.get("campaign", None),
                 data.get("save_to", None),
+                user=self.scope.get("user"),
+                campaign_foe_id=data.get("campaign_foe"),
             )
             return
 

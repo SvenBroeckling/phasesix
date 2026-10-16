@@ -12,6 +12,7 @@ import { contains, readGrid, snapPosition } from "./objects/grid.js";
 import { SCENE_KIND } from "./objects/scene.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { Selection } from "./Selection.js";
+import { Showcase } from "./Showcase.js";
 import { soundGate } from "./SoundGate.js";
 import { TokenPicker } from "./TokenPicker.js";
 import { Transformer } from "./Transformer.js";
@@ -136,6 +137,12 @@ export class Table {
       camera: this.camera,
       sync,
       onError: (message) => this.hud.notify(message, "error"),
+      onShowcase: (source) => this.showcaseSource(source),
+    });
+    this.showcase = new Showcase({
+      root,
+      isGm: () => this.store.me.is_gm,
+      onHideAll: () => this.sync.showcase(null),
     });
     /** @type {(() => void) | null} */
     this._busyToast = null;
@@ -178,8 +185,17 @@ export class Table {
       if (status === "open") this._queuedNotice = false;
     });
     sync.on("message", (message) => {
-      if (message?.type === "dice.rolled") this._onDiceRolled(message);
-      else this.store.apply(message);
+      // The showcase and dice rolls are no table objects: they bypass the store.
+      if (message.type === "showcase") {
+        this.showcase.set(message.showcase);
+        return;
+      }
+      if (message.type === "dice.rolled") {
+        this._onDiceRolled(message);
+        return;
+      }
+      this.store.apply(message);
+      if (message.type === "state") this.showcase.set(message.showcase || null);
     });
     /** Whether the user was told that changes wait for the connection (once per outage). */
     this._queuedNotice = false;
@@ -245,6 +261,15 @@ export class Table {
       maxY = Math.max(maxY, box.maxY);
     }
     this.camera.fitTo({ x: minX, y: minY, width: maxX - minX, height: maxY - minY });
+  }
+
+  /**
+   * Show a character's, NPC's or foe's whole image to everyone (GM only).
+   * @param {{kind: string, id: number}} source  a token source (`foe`: a CampaignFoe id)
+   */
+  showcaseSource(source) {
+    if (!this.store.me.is_gm) return;
+    this.sync.showcase(source.kind === "foe" ? { campaign_foe_id: source.id } : { character_id: source.id });
   }
 
   /** Delete the selected objects (GM only). */
@@ -465,6 +490,10 @@ export class Table {
         separator: index === 0,
       }),
     );
+    const source = objects.length === 1 ? showcaseSourceOf(objects[0]) : null;
+    if (source) {
+      items.push({ label: t("menu.showcase"), action: () => this.showcaseSource(source), separator: true });
+    }
     items.push({
       label: t("menu.delete"),
       danger: true,
@@ -626,6 +655,18 @@ function worldBounds(object) {
   const cx = x + width / 2;
   const cy = y + height / 2;
   return { minX: cx - halfW, maxX: cx + halfW, minY: cy - halfH, maxY: cy + halfH };
+}
+
+/**
+ * The campaign source a token was made from, for the showcase, or null.
+ * @param {TableObject} object
+ * @returns {{kind: string, id: number} | null}
+ */
+function showcaseSourceOf(object) {
+  if (object.kind !== "token") return null;
+  if (object.data.campaign_foe_id != null) return { kind: "foe", id: object.data.campaign_foe_id };
+  if (object.data.character_id != null) return { kind: "character", id: object.data.character_id };
+  return null;
 }
 
 /** @param {EventTarget | null} target */

@@ -1543,6 +1543,156 @@ body:has(.table-root) {
   }
 }
 
+/* ---- Image showcase --------------------------------------------------------------------- */
+
+.table-showcase {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px 16px;
+  background: rgba(var(--table-black-rgb), 0.72);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+
+.table-showcase.is-open {
+  opacity: 1;
+}
+
+.table-showcase[hidden] {
+  display: none;
+}
+
+/* Cards are stacked in one grid cell, so a new one crossfades over the old one. */
+.table-showcase__stage {
+  display: grid;
+  place-items: center;
+  max-width: 100%;
+  min-height: 0;
+}
+
+.table-showcase__card {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  margin: 0;
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity 600ms ease,
+    transform 600ms ease;
+}
+
+.table-showcase__card.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.table-showcase__image {
+  display: block;
+  max-width: min(100%, 1100px);
+  max-height: calc(100vh - 190px);
+  max-height: calc(100dvh - 190px);
+  object-fit: contain;
+  border: 1px solid rgba(var(--table-white-rgb), 0.25);
+  border-radius: 8px;
+  box-shadow: 0 20px 70px rgba(var(--table-black-rgb), 0.7);
+}
+
+/* Without an image: the first letter, like the token picker's portraits. */
+.table-showcase__sigil {
+  display: grid;
+  place-items: center;
+  width: min(60vw, 260px);
+  aspect-ratio: 1;
+  color: var(--table-accent);
+  font-size: min(30vw, 130px);
+  font-weight: 600;
+  background: rgba(var(--table-accent-rgb), 0.15);
+  border: 3px solid rgba(var(--table-accent-rgb), 0.55);
+  border-radius: 50%;
+}
+
+.table-showcase__name {
+  max-width: 100%;
+  padding: 4px 16px;
+  overflow: hidden;
+  color: var(--table-text);
+  font-size: clamp(18px, 3vw, 28px);
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: rgba(var(--table-panel-rgb), 0.9);
+  border: 1px solid rgba(var(--table-white-rgb), 0.2);
+  border-radius: 999px;
+}
+
+.table-showcase__controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.table-showcase__button {
+  padding: 6px 14px;
+  color: var(--table-text);
+  font: inherit;
+  background: rgba(var(--table-panel-rgb), 0.92);
+  border: 1px solid rgba(var(--table-white-rgb), 0.25);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.table-showcase__button:hover,
+.table-showcase__button:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.25);
+  outline: none;
+}
+
+.table-showcase__button[hidden] {
+  display: none;
+}
+
+.table-token-picker__row {
+  display: flex;
+  align-items: center;
+}
+
+.table-token-picker__row > .table-token-picker__item {
+  flex: 1;
+  min-width: 0;
+}
+
+.table-token-picker__showcase {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--table-muted);
+}
+
+.table-token-picker__showcase .table-icon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-showcase,
+  .table-showcase__card {
+    transition: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .table-toast,
   .is-playing .table-audio__icon {

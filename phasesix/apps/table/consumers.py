@@ -113,6 +113,7 @@ class TableConsumer(WebsocketConsumer):
                 "me": {"user_id": self.user.pk, "is_gm": self.is_gm},
                 "table": self.table.as_dict(),
                 "objects": [obj.as_dict() for obj in objects],
+                "showcase": protocol.get_showcase(self.table),
             }
         )
 
@@ -127,6 +128,8 @@ class TableConsumer(WebsocketConsumer):
         "object.preview": "preview_object",
         "object.create": "create_object",
         "object.delete": "delete_object",
+        "showcase.show": "show_showcase",
+        "showcase.hide": "hide_showcase",
     }
 
     def is_still_member(self):
@@ -221,10 +224,12 @@ class TableConsumer(WebsocketConsumer):
             before = (obj.x, obj.y, obj.width, obj.height, obj.rotation)
             protocol.apply_patch(obj, patch)
             # Whoever may move a scene moves its contents along, even objects
-            # they couldn't move on their own.
+            # they couldn't move on their own; players only the visible ones.
             carried = []
             if obj.kind == TableObject.KIND_SCENE:
-                carried = protocol.carry_contents(obj, before)
+                carried = protocol.carry_contents(
+                    obj, before, include_hidden=self.is_gm
+                )
         self.preview_checks.pop(obj.pk, None)
         protocol.broadcast_upserted(obj, was_hidden=was_hidden)
         for content_object in carried:
@@ -339,6 +344,29 @@ class TableConsumer(WebsocketConsumer):
         patch = {**defaults, **patch, "data": data}
         patch["x"], patch["y"] = x - width / 2, y - height / 2
         return patch
+
+    def show_showcase(self, content):
+        """Show a campaign source's whole image to everyone (GM only).
+
+        The image is looked up here from ``character_id`` or
+        ``campaign_foe_id`` within the campaign; the client never names a URL.
+        """
+        self.require_gm()
+        ids = {
+            field: content[field]
+            for field in ("character_id", "campaign_foe_id")
+            if content.get(field) is not None
+        }
+        ids = protocol.clean_patch(self.table, ids, ("character_id", "campaign_foe_id"))
+        try:
+            source_kind, source = sources.resolve_source(self.table.campaign, **ids)
+        except LookupError:
+            raise ProtocolError(_("unknown token source")) from None
+        protocol.set_showcase(self.table, sources.showcase(source_kind, source))
+
+    def hide_showcase(self, content):
+        self.require_gm()
+        protocol.set_showcase(self.table, None)
 
     def delete_object(self, content):
         self.require_gm()

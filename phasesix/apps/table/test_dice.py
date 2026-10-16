@@ -1,0 +1,442 @@
+import json
+from unittest.mock import PropertyMock, patch
+
+from django.contrib.auth.models import AnonymousUser, User
+from django.test import TestCase
+from django.urls import reverse
+
+from apps.armory.models import CurrencyMap
+from apps.campaigns.consumers import DiceConsumer, roll_and_send
+from apps.campaigns.models import Campaign, CampaignFoe, Roll
+from apps.characters.models import Character, Pronoun
+from apps.rules.models import Extension, Foe, FoeType, Lineage
+from apps.table import dice
+from apps.table.models import DicePreferences, Table, TableObject
+
+
+def fixed_roll(*values, modifier=0):
+    return patch(
+        "apps.campaigns.consumers.roll",
+        return_value={"list": list(values), "modifier": modifier},
+    )
+
+
+class DieChainTests(TestCase):
+    def test_exploded_values_split_into_their_throws(self):
+        for value, chain in (
+            (1, [1]),
+            (5, [5]),
+            (7, [6, 1]),
+            (11, [6, 5]),
+            (17, [6, 6, 5]),
+            (23, [6, 6, 6, 5]),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(dice.die_chain(value), chain)
+
+    def test_other_dice_keep_their_value(self):
+        self.assertEqual(dice.die_chain(12, sides=20), [12])
+        self.assertEqual(dice.die_chain(12), [12])
+
+
+@patch("apps.campaigns.consumers._send_to_channel")
+@patch("apps.table.protocol.group_send")
+class RollBridgeTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.game_master = User.objects.create_user("game-master")
+        cls.player = User.objects.create_user("player")
+        currency = CurrencyMap.objects.create(name="Coins")
+        epoch = Extension.objects.create(name_de="Epoch", identifier="epoch", type="e")
+        world = Extension.objects.create(name_de="World", identifier="world", type="w")
+        cls.campaign = Campaign.objects.create(
+            name="Campaign",
+            created_by=cls.game_master,
+            world_extension=world,
+            epoch_extension=epoch,
+            currency_map=currency,
+        )
+        cls.other_campaign = Campaign.objects.create(
+            name="Other campaign",
+            created_by=cls.game_master,
+            world_extension=world,
+            epoch_extension=epoch,
+            currency_map=currency,
+        )
+        cls.character = Character.objects.create(
+            name="Zora",
+            pronoun=Pronoun.objects.create(
+                nominative_de="they",
+                dative_de="them",
+                possessive_de="their",
+                copula_verb_de="are",
+            ),
+            lineage=Lineage.objects.create(name_de="Human"),
+            currency_map=currency,
+            created_by=cls.player,
+            campaign=cls.campaign,
+        )
+        foe = Foe.objects.create(
+            name_en="Wolf", type=FoeType.objects.create(name_en="Beasts")
+        )
+        cls.wolf = CampaignFoe.objects.create(campaign=cls.campaign, foe=foe)
+        cls.other_wolf = CampaignFoe.objects.create(
+            campaign=cls.other_campaign, foe=foe
+        )
+        cls.ruins = Table.objects.create(campaign=cls.campaign, name="Ruins")
+        cls.tavern = Table.objects.create(campaign=cls.campaign, name="Tavern")
+        cls.elsewhere = Table.objects.create(campaign=cls.other_campaign, name="Away")
+
+    def sent(self, group_send):
+        return {call.args[0]: call.args[1] for call in group_send.call_args_list}
+
+    def roll(self, *values, modifier=0, **kwargs):
+        kwargs.setdefault("campaign_id", self.campaign.id)
+        with (
+            fixed_roll(*values, modifier=modifier),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            return roll_and_send(
+                kwargs.pop("character_id", None),
+                kwargs.pop("roll_string", f"{len(values)}d6"),
+                "Attack",
+                "Claws",
+                **kwargs,
+            )
+
+    def test_roll_reaches_both_groups_of_every_campaign_table(
+        self, group_send, _send_to_channel
+    ):
+        self.roll(17, 11, 3, modifier=2, user=self.game_master)
+
+        roll = Roll.objects.get()
+        sent = self.sent(group_send)
+        self.assertEqual(
+            set(sent),
+            {
+                self.ruins.gm_group,
+                self.ruins.players_group,
+                self.tavern.gm_group,
+                self.tavern.players_group,
+            },
+        )
+        self.assertEqual(
+            sent[self.ruins.gm_group],
+            {
+                "type": "dice.rolled",
+                "roll_id": roll.pk,
+                "at": int(roll.created_at.timestamp() * 1000),
+                "by_user_id": self.game_master.pk,
+                "character_id": None,
+                "campaign_foe_id": None,
+                "header": "Attack",
+                "description": "Claws",
+                "roll_string": "3d6",
+                "modifier": 2,
+                "minimum_roll": 5,
+                "total": 33,
+                "dice": [
+                    {"value": 17, "chain": [6, 6, 5]},
+                    {"value": 11, "chain": [6, 5]},
+                    {"value": 3, "chain": [3]},
+                ],
+                "skin": dice.DEFAULT_SKIN,
+                "effects": dice.DEFAULT_EFFECTS,
+            },
+        )
+        self.assertEqual(sent[self.ruins.players_group], sent[self.ruins.gm_group])
+
+    def test_skin_and_effects_come_from_the_rolling_user(
+        self, group_send, _send_to_channel
+    ):
+        DicePreferences.objects.create(
+            user=self.player, skin="dark", effects={"megacrit": "shake"}
+        )
+
+        self.roll(4, character_id=self.character.id, user=self.player)
+
+        message = self.sent(group_send)[self.ruins.players_group]
+        self.assertEqual(message["by_user_id"], self.player.pk)
+        self.assertEqual(message["character_id"], self.character.pk)
+        self.assertEqual(message["skin"], "dark")
+        self.assertEqual(message["effects"]["megacrit"], "shake")
+        self.assertEqual(message["effects"]["six"], dice.DEFAULT_EFFECTS["six"])
+
+    def test_anonymous_or_unknown_roller_gets_the_defaults(
+        self, group_send, _send_to_channel
+    ):
+        for user in (None, AnonymousUser()):
+            with self.subTest(user=user):
+                group_send.reset_mock()
+                self.roll(4, user=user)
+                message = self.sent(group_send)[self.ruins.gm_group]
+                self.assertIsNone(message["by_user_id"])
+                self.assertEqual(message["skin"], dice.DEFAULT_SKIN)
+
+    def test_foe_roll_names_the_campaign_foe(self, group_send, _send_to_channel):
+        TableObject.objects.create(
+            table=self.ruins, kind="token", campaign_foe=self.wolf
+        )
+
+        self.roll(5, user=self.game_master, campaign_foe_id=self.wolf.pk)
+
+        sent = self.sent(group_send)
+        self.assertEqual(sent[self.ruins.gm_group]["campaign_foe_id"], self.wolf.pk)
+        self.assertEqual(
+            sent[self.ruins.players_group]["campaign_foe_id"], self.wolf.pk
+        )
+        # The other table has no token of the wolf; nothing to hide there.
+        self.assertEqual(
+            sent[self.tavern.players_group]["campaign_foe_id"], self.wolf.pk
+        )
+
+    def test_foe_of_another_campaign_is_dropped(self, group_send, _send_to_channel):
+        for foe_id in (self.other_wolf.pk, "x", True, 2**40):
+            with self.subTest(foe_id=foe_id):
+                group_send.reset_mock()
+                self.roll(5, user=self.game_master, campaign_foe_id=foe_id)
+                sent = self.sent(group_send)
+                self.assertIsNone(sent[self.ruins.gm_group]["campaign_foe_id"])
+
+    def test_hidden_foe_token_is_not_anchored_for_players(
+        self, group_send, _send_to_channel
+    ):
+        TableObject.objects.create(
+            table=self.ruins, kind="token", campaign_foe=self.wolf, hidden=True
+        )
+        TableObject.objects.create(
+            table=self.tavern, kind="token", campaign_foe=self.wolf, hidden=True
+        )
+        TableObject.objects.create(
+            table=self.tavern, kind="token", campaign_foe=self.wolf
+        )
+
+        self.roll(17, user=self.game_master, campaign_foe_id=self.wolf.pk)
+
+        sent = self.sent(group_send)
+        # GM and players get the roll on both tables ...
+        self.assertEqual(sent[self.ruins.gm_group]["campaign_foe_id"], self.wolf.pk)
+        players = sent[self.ruins.players_group]
+        self.assertIsNone(players["campaign_foe_id"])
+        self.assertEqual(players["dice"], sent[self.ruins.gm_group]["dice"])
+        # ... and a visible token of the same foe may still be the anchor.
+        self.assertEqual(
+            sent[self.tavern.players_group]["campaign_foe_id"], self.wolf.pk
+        )
+
+    def test_hidden_character_token_is_not_anchored_for_players(
+        self, group_send, _send_to_channel
+    ):
+        TableObject.objects.create(
+            table=self.ruins, kind="token", character=self.character, hidden=True
+        )
+
+        self.roll(3, character_id=self.character.id, user=self.game_master)
+
+        sent = self.sent(group_send)
+        self.assertEqual(sent[self.ruins.gm_group]["character_id"], self.character.pk)
+        self.assertIsNone(sent[self.ruins.players_group]["character_id"])
+        self.assertEqual(
+            sent[self.tavern.players_group]["character_id"], self.character.pk
+        )
+
+    def test_campaign_without_tables_rolls_without_error(
+        self, group_send, _send_to_channel
+    ):
+        Table.objects.all().delete()
+
+        self.assertEqual(self.roll(11, 2), [11, 2])
+
+        self.assertEqual(Roll.objects.count(), 1)
+        group_send.assert_not_called()
+
+    def test_roll_without_on_site_rolling_is_not_broadcast(
+        self, group_send, _send_to_channel
+    ):
+        Campaign.objects.filter(pk=self.campaign.pk).update(roll_on_site=False)
+
+        self.roll(4)
+
+        group_send.assert_not_called()
+
+    def test_sheet_roll_over_the_campaign_socket_reaches_the_table(
+        self, group_send, _send_to_channel
+    ):
+        consumer = DiceConsumer()
+        consumer.scope = {"user": self.player}
+        consumer.room_name = self.character.ws_room_name
+
+        with fixed_roll(11), self.captureOnCommitCallbacks(execute=True):
+            consumer.receive(
+                text_data=json.dumps(
+                    {
+                        "type": "dice_roll",
+                        "roll": "1d6",
+                        "header": "Agility",
+                        "character": self.character.id,
+                    }
+                )
+            )
+
+        message = self.sent(group_send)[self.ruins.players_group]
+        self.assertEqual(message["header"], "Agility")
+        self.assertEqual(message["by_user_id"], self.player.pk)
+        self.assertEqual(message["dice"], [{"value": 11, "chain": [6, 5]}])
+
+    def test_campaign_page_foe_roll_reaches_the_table(
+        self, group_send, _send_to_channel
+    ):
+        consumer = DiceConsumer()
+        consumer.scope = {"user": self.game_master}
+        consumer.room_name = self.campaign.ws_room_name
+
+        with fixed_roll(2), self.captureOnCommitCallbacks(execute=True):
+            consumer.receive(
+                text_data=json.dumps(
+                    {
+                        "type": "dice_roll",
+                        "roll": "1d6",
+                        "header": "Wolf",
+                        "campaign": self.campaign.id,
+                        "campaign_foe": self.wolf.pk,
+                    }
+                )
+            )
+
+        message = self.sent(group_send)[self.ruins.gm_group]
+        self.assertEqual(message["campaign_foe_id"], self.wolf.pk)
+        self.assertEqual(message["by_user_id"], self.game_master.pk)
+
+    def test_rest_on_the_sheet_reaches_the_table(self, group_send, _send_to_channel):
+        self.client.force_login(self.player)
+
+        with (
+            patch.object(
+                Character, "rest_wound_dice", new_callable=PropertyMock, return_value=1
+            ),
+            fixed_roll(17),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            response = self.client.post(
+                reverse("characters:xhr_rest", kwargs={"pk": self.character.pk})
+            )
+
+        self.assertEqual(response.status_code, 302)
+        message = self.sent(group_send)[self.tavern.players_group]
+        self.assertEqual(message["character_id"], self.character.pk)
+        self.assertEqual(message["by_user_id"], self.player.pk)
+        self.assertEqual(message["dice"], [{"value": 17, "chain": [6, 6, 5]}])
+
+
+class DicePreferencesViewTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("roller")
+        cls.url = reverse("table:dice_prefs")
+
+    def post(self, data, raw=None):
+        return self.client.post(
+            self.url,
+            raw if raw is not None else json.dumps(data),
+            content_type="application/json",
+        )
+
+    def test_defaults_without_stored_preferences(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {"skin": dice.DEFAULT_SKIN, "effects": dice.DEFAULT_EFFECTS},
+        )
+        self.assertFalse(DicePreferences.objects.exists())
+
+    def test_post_stores_skin_and_changed_effects(self):
+        self.client.force_login(self.user)
+
+        response = self.post({"skin": "dark", "effects": {"one": "shake"}})
+        self.assertEqual(response.status_code, 200)
+        response = self.post({"effects": {"crit": "burst"}})
+
+        self.assertEqual(
+            response.json(),
+            {
+                "skin": "dark",
+                "effects": {**dice.DEFAULT_EFFECTS, "one": "shake", "crit": "burst"},
+            },
+        )
+        prefs = DicePreferences.objects.get(user=self.user)
+        self.assertEqual(prefs.skin, "dark")
+        self.assertEqual(prefs.effects, {"one": "shake", "crit": "burst"})
+        self.assertEqual(self.client.get(self.url).json(), response.json())
+
+    def test_invalid_values_are_refused(self):
+        self.client.force_login(self.user)
+
+        for data in (
+            {"skin": "gold"},
+            {"skin": None},
+            {"effects": {"one": "explode"}},
+            {"effects": {"twelve": "glow"}},
+            {"effects": ["glow"]},
+            {"effects": {"one": ["glow"]}},
+            {"colour": "red"},
+            ["dark"],
+            "dark",
+        ):
+            with self.subTest(data=data):
+                response = self.post(data)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("error", response.json())
+        self.assertEqual(self.post(None, raw="{nope").status_code, 400)
+        self.assertFalse(DicePreferences.objects.exists())
+
+    def test_login_required(self):
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.post({"skin": "dark"}).status_code, 403)
+        self.assertFalse(DicePreferences.objects.exists())
+
+    def test_post_needs_csrf_token(self):
+        self.client.force_login(self.user)
+        self.client.handler.enforce_csrf_checks = True
+
+        response = self.post({"skin": "dark"})
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(DicePreferences.objects.exists())
+
+    def test_invalid_stored_values_fall_back_to_defaults(self):
+        DicePreferences.objects.create(
+            user=self.user, skin="gold", effects={"one": "boom", "x": "glow"}
+        )
+
+        self.assertEqual(
+            dice.dice_preferences(self.user),
+            {"skin": dice.DEFAULT_SKIN, "effects": dice.DEFAULT_EFFECTS},
+        )
+
+    def test_table_config_carries_the_users_preferences(self):
+        game_master = User.objects.create_user("game-master")
+        currency = CurrencyMap.objects.create(name="Coins")
+        campaign = Campaign.objects.create(
+            name="Campaign",
+            created_by=game_master,
+            world_extension=Extension.objects.create(
+                name_de="World", identifier="world", type="w"
+            ),
+            epoch_extension=Extension.objects.create(
+                name_de="Epoch", identifier="epoch", type="e"
+            ),
+            currency_map=currency,
+        )
+        table = Table.objects.create(campaign=campaign, name="Ruins")
+        DicePreferences.objects.create(user=game_master, skin="dark")
+        self.client.force_login(game_master)
+
+        response = self.client.get(table.get_absolute_url())
+
+        config = response.context["config"]
+        self.assertEqual(config["dice_prefs_url"], self.url)
+        self.assertEqual(config["dice_prefs"]["skin"], "dark")

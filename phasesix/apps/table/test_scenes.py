@@ -67,6 +67,11 @@ class SceneConsumerTests(TransactionTestCase):
             {"type": "object.update", "id": str(obj.pk), "patch": patch}
         )
 
+    def names(self, messages):
+        """The scene comes first; its contents follow in lock (pk) order."""
+        names = [m["object"]["name"] for m in messages]
+        return names[0], set(names[1:])
+
     async def positions(self):
         def load():
             return {
@@ -158,18 +163,19 @@ class SceneConsumerTests(TransactionTestCase):
                     self.assertEqual(after[name], (x, y))
 
         self.assertEqual(
-            [m["object"]["name"] for m in gm_messages],
-            ["scene", "map", "note", "secret", "statue", "foe", "hero"],
+            self.names(gm_messages),
+            ("scene", {"map", "note", "secret", "statue", "foe", "hero"}),
         )
         self.assertTrue(all(m["type"] == "object.upserted" for m in gm_messages))
         # The hidden object moved, but the player never hears of it.
         player_messages = await self.drain(player)
         self.assertEqual(
-            [m["object"]["name"] for m in player_messages],
-            ["scene", "map", "note", "statue", "foe", "hero"],
+            self.names(player_messages),
+            ("scene", {"map", "note", "statue", "foe", "hero"}),
         )
         self.assertNotIn(str(self.secret.pk), str(player_messages))
-        self.assertEqual(player_messages[2]["object"]["x"], 1150)
+        note = next(m for m in player_messages if m["object"]["name"] == "note")
+        self.assertEqual(note["object"]["x"], 1150)
 
     async def test_resizing_or_rotating_a_scene_leaves_its_contents(self):
         await database_sync_to_async(self.name_objects)()
@@ -208,20 +214,39 @@ class SceneConsumerTests(TransactionTestCase):
     async def test_controlling_player_moves_scene_with_contents(self):
         await database_sync_to_async(self.scene.controlled_by.add)(self.player)
         await database_sync_to_async(self.name_objects)()
+        gm, _state = await self.join(self.gm)
         player, _state = await self.join(self.player)
 
         await self.move(player, self.scene, x=10, y=20)
-        names = [m["object"]["name"] for m in await self.drain(player)]
+        names = self.names(await self.drain(player))
         # Also objects the player couldn't move alone: locked, not controlled.
-        self.assertEqual(names, ["scene", "map", "note", "statue", "foe", "hero"])
+        self.assertEqual(names, ("scene", {"map", "note", "statue", "foe", "hero"}))
         after = await self.positions()
         self.assertEqual(after["statue"], (310, 320))
-        self.assertEqual(after["secret"], (110, 120))
+        # Hidden GM content stays where it is: the player can't see it.
+        self.assertEqual(after["secret"], (100, 100))
+        gm_names = self.names(await self.drain(gm))
+        self.assertEqual(gm_names, names)
 
         # The player still may not move the foe on its own.
         await self.move(player, self.foe, x=0)
         error = await player.receive_json_from()
         self.assertEqual(error["message"], "not allowed to move this object")
+
+    async def test_carried_objects_stay_inside_the_coordinate_range(self):
+        def near_the_edge():
+            self.scene.x, self.scene.y = 999_000, -999_400
+            self.scene.save()
+            self.note.x, self.note.y = 999_800, -999_000
+            self.note.save()
+
+        await database_sync_to_async(near_the_edge)()
+        gm, _state = await self.join(self.gm)
+        await self.move(gm, self.scene, x=999_500, y=-1_000_000)
+        messages = {m["object"]["id"]: m["object"] for m in await self.drain(gm)}
+        note = await database_sync_to_async(TableObject.objects.get)(pk=self.note.pk)
+        self.assertEqual((note.x, note.y), (1_000_000, -999_600))
+        self.assertEqual(messages[str(self.note.pk)]["x"], 1_000_000)
 
     async def test_other_players_and_locked_scenes_stay_put(self):
         await database_sync_to_async(self.name_objects)()
