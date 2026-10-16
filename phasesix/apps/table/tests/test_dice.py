@@ -11,7 +11,7 @@ from django.utils import translation
 
 from apps.armory.models import CurrencyMap
 from apps.campaigns.consumers import DiceConsumer, roll_and_send, send_roll
-from apps.campaigns.models import Campaign, CampaignFoe, Roll
+from apps.campaigns.models import Campaign, Roll
 from apps.characters.models import Character, CharacterFoe, Pronoun
 from apps.rules.models import Extension, Foe, FoeType, Lineage
 from apps.table import dice
@@ -84,8 +84,6 @@ class RollBridgeTests(TestCase):
             name_en="Wolf", type=FoeType.objects.create(name_en="Beasts")
         )
         cls.foe = foe
-        # The campaign page's foe list; its ids anchor no dice on the table.
-        cls.campaign_wolf = CampaignFoe.objects.create(campaign=cls.campaign, foe=foe)
         cls.ruins = Table.objects.create(campaign=cls.campaign, name="Ruins")
         cls.tavern = Table.objects.create(campaign=cls.campaign, name="Tavern")
         cls.elsewhere = Table.objects.create(campaign=cls.other_campaign, name="Away")
@@ -185,8 +183,7 @@ class RollBridgeTests(TestCase):
     def test_foe_roll_names_the_foe_token(self, group_send, _send_to_channel):
         token = self.foe_token()
 
-        # apps.campaigns passes the foe panel's token as campaign_foe_id.
-        self.roll(5, user=self.game_master, campaign_foe_id=str(token.pk))
+        self.roll(5, user=self.game_master, foe_token_id=str(token.pk))
 
         sent = self.sent(group_send)
         self.assertEqual(sent[self.ruins.gm_group]["foe_token_id"], str(token.pk))
@@ -205,14 +202,15 @@ class RollBridgeTests(TestCase):
             str(foreign.pk),
             str(character_token.pk),
             str(uuid.uuid4()),
-            self.campaign_wolf.pk,
+            # The int id of a former CampaignFoe.
+            1,
             "x",
             True,
             2**40,
         ):
             with self.subTest(token_id=token_id):
                 group_send.reset_mock()
-                self.roll(5, user=self.game_master, campaign_foe_id=token_id)
+                self.roll(5, user=self.game_master, foe_token_id=token_id)
                 sent = self.sent(group_send)
                 self.assertIsNone(sent[self.ruins.gm_group]["foe_token_id"])
 
@@ -223,7 +221,7 @@ class RollBridgeTests(TestCase):
         # Another token of the same foe does not reveal the hidden one.
         self.foe_token()
 
-        self.roll(17, user=self.game_master, campaign_foe_id=str(token.pk))
+        self.roll(17, user=self.game_master, foe_token_id=str(token.pk))
 
         sent = self.sent(group_send)
         self.assertEqual(sent[self.ruins.gm_group]["foe_token_id"], str(token.pk))
@@ -366,7 +364,7 @@ class RollBridgeTests(TestCase):
                         "roll": "1d6",
                         "header": "Wolf",
                         "campaign": self.campaign.id,
-                        "campaign_foe": str(token.pk),
+                        "foe_token": str(token.pk),
                     }
                 )
             )

@@ -62,19 +62,12 @@ def create_table_world(test):
 
 
 def plot_element(campaign, *foes):
-    """A plot of ``campaign`` with one element holding ``foes``."""
-    from apps.plots.models import Plot, PlotElement
+    """An element of ``campaign``'s plot (created if missing) holding ``foes``."""
+    from apps.plots.models import PlotElement
 
-    plot = Plot.objects.create(
-        name="Plot",
-        player_abstract="",
-        gm_description="",
-        epoch_extension=campaign.epoch_extension,
-        world_extension=campaign.world_extension,
-        created_by=campaign.created_by,
-        campaign=campaign,
+    element = PlotElement.objects.create(
+        plot=campaign.get_or_create_plot(), name="Scene"
     )
-    element = PlotElement.objects.create(plot=plot, name="Scene")
     element.foes.set(foes)
     return element
 

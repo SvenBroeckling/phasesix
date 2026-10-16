@@ -38,7 +38,7 @@ class ShowcaseTests(TransactionTestCase):
         self.npc = Character.objects.create(
             name="Innkeeper",
             created_by=self.gm,
-            npc_campaign=self.campaign,
+            plot=self.campaign.get_or_create_plot(),
             lineage=self.character.lineage,
             pronoun=self.character.pronoun,
             currency_map=self.character.currency_map,
@@ -61,7 +61,7 @@ class ShowcaseTests(TransactionTestCase):
         self.foreign_npc = Character.objects.create(
             name="Stranger",
             created_by=self.gm,
-            npc_campaign=other,
+            plot=other.get_or_create_plot(),
             lineage=self.character.lineage,
             pronoun=self.character.pronoun,
             currency_map=self.character.currency_map,

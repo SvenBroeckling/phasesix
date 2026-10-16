@@ -17,7 +17,7 @@ const KEY_MESSAGE = "table-panel-key";
 export class CharacterPanel {
   /**
    * @param {{root: HTMLElement, urlTemplate: string, foeUrlTemplate?: string, onClose?: () => void}} options
-   *   the templates contain `{id}` for the character or CampaignFoe id
+   *   the templates contain `{id}` for the character id or the foe token uuid
    */
   constructor({ root, urlTemplate, foeUrlTemplate, onClose }) {
     this.root = root;

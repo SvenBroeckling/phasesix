@@ -59,6 +59,7 @@ from apps.potions.models import (
 from apps.rulebook.models import Book, WorldBook
 from apps.rules.models import Extension, Lineage
 from apps.worlds.models import World, WorldLeadImage
+from phasesix.migration_testing import MigratedBackTestCase
 
 
 class CharacterCreationRoutingTests(SimpleTestCase):
@@ -1201,11 +1202,17 @@ class CharacterCreationDataTests(TestCase):
         self.assertFalse(Character.objects.filter(name="Plot npc").exists())
 
 
-class BackfillPlotNpcCampaignTests(TestCase):
+class BackfillPlotNpcCampaignTests(MigratedBackTestCase):
+    """characters/0040, run on the schema that still has npc_campaign."""
+
+    migrate_to = [
+        ("characters", "0040_backfill_plot_npc_campaign"),
+        ("plots", "0027_campaign_npcs_and_foes_into_plots"),
+        ("campaigns", "0035_remove_scene_and_handout"),
+    ]
+
     def test_plot_npcs_of_a_campaign_plot_get_the_campaign(self):
         import importlib
-
-        from django.apps import apps
 
         from apps.campaigns.models import Campaign
         from apps.plots.models import Plot
@@ -1254,17 +1261,20 @@ class BackfillPlotNpcCampaignTests(TestCase):
             name="Player", plot=plot, campaign=campaign, **character_fields
         )
         elsewhere = Character.objects.create(
-            name="Elsewhere", plot=plot, npc_campaign=other_campaign, **character_fields
+            name="Elsewhere", plot=plot, **character_fields
+        )
+        OldCharacter = self.old_apps.get_model("characters", "Character")
+        OldCharacter.objects.filter(pk=elsewhere.pk).update(
+            npc_campaign_id=other_campaign.pk
         )
 
-        migration.backfill_plot_npc_campaign(apps, None)
+        migration.backfill_plot_npc_campaign(self.old_apps, None)
 
-        for character in (plot_npc, template_npc, player, elsewhere):
-            character.refresh_from_db()
-        self.assertEqual(plot_npc.npc_campaign, campaign)
-        self.assertIsNone(template_npc.npc_campaign)
-        self.assertIsNone(player.npc_campaign)
-        self.assertEqual(elsewhere.npc_campaign, other_campaign)
+        npc_campaigns = dict(OldCharacter.objects.values_list("pk", "npc_campaign"))
+        self.assertEqual(npc_campaigns[plot_npc.pk], campaign.pk)
+        self.assertIsNone(npc_campaigns[template_npc.pk])
+        self.assertIsNone(npc_campaigns[player.pk])
+        self.assertEqual(npc_campaigns[elsewhere.pk], other_campaign.pk)
 
 
 class CharacterObjectsTests(TestCase):

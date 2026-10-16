@@ -58,14 +58,15 @@ class CharacterAdmin(ModelAdmin):
         "pronoun",
         "plot",
         "campaign",
-        "npc_campaign",
+        "plot_campaign",
         "may_appear_on_start_page",
     )
     list_editable = ("may_appear_on_start_page",)
-    list_filter = "campaign", "extensions", "plot", "npc_campaign", "created_by"
+    list_filter = "campaign", "extensions", "plot", "plot__campaign", "created_by"
     search_fields = ("name",)
     inlines = [CharacterTemplateInline, CharacterReputationAwardInline]
     filter_horizontal = ("extensions",)
+    list_select_related = ("created_by", "pronoun", "plot__campaign", "campaign")
     fieldsets = [
         (
             None,
@@ -76,7 +77,7 @@ class CharacterAdmin(ModelAdmin):
                     "description",
                     ("pronoun", "lineage", "currency_map"),
                     "extensions",
-                    ("campaign", "npc_campaign", "plot"),
+                    ("campaign", "plot"),
                     "may_appear_on_start_page",
                 )
             },
@@ -120,3 +121,7 @@ class CharacterAdmin(ModelAdmin):
             },
         ),
     ]
+
+    @admin.display(description=_("NPC of campaign"), ordering="plot__campaign")
+    def plot_campaign(self, obj):
+        return obj.npc_campaign

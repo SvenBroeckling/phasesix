@@ -720,7 +720,7 @@ class AddPlotNpcView(PlotElementEditMixin, View):
             raise PermissionDenied()
         plot = self.plot
 
-        clone = character.clone(plot=plot, new_npc_campaign=plot.campaign)
+        clone = character.clone(plot=plot)
         plot_element.npc.add(clone)
         return JsonResponse({"status": "ok"})
 
@@ -738,9 +738,6 @@ class AssignPlotNpcView(PlotElementEditMixin, View):
         if not may_manage_plot_npc(request.user, plot, character):
             raise PermissionDenied()
 
-        if plot.campaign_id and not character.campaign_id:
-            character.npc_campaign = plot.campaign
-            character.save(update_fields=["npc_campaign"])
         plot_element.npc.add(character)
         return JsonResponse({"status": "ok"})
 

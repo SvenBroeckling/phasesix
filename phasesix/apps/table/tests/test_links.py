@@ -29,7 +29,7 @@ class TableLinkTests(TestCase):
         self.npc = Character.objects.create(
             name="Innkeeper",
             created_by=self.gm,
-            npc_campaign=self.campaign,
+            plot=self.campaign.get_or_create_plot(),
             lineage=self.character.lineage,
             pronoun=self.character.pronoun,
             currency_map=self.character.currency_map,

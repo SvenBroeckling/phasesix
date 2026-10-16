@@ -4,7 +4,6 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
-from apps.campaigns.models import CampaignFoe
 from apps.characters.models import Character
 from apps.rules.models import Foe, FoeType
 from apps.table import signals
@@ -28,9 +27,6 @@ class TokenHealthSyncTests(TestCase):
             type=FoeType.objects.create(name_en="Beasts"),
         )
         self.foe = foe
-        self.campaign_foe = CampaignFoe.objects.create(
-            campaign=self.campaign, foe=foe, health=4
-        )
         self.token = self.add_token(character=self.character)
         self.character = Character.objects.get(pk=self.character.pk)
 
@@ -97,12 +93,10 @@ class TokenHealthSyncTests(TestCase):
 
     def test_foe_tokens_keep_their_own_health(self):
         foe_token = self.add_token(foe=self.foe, health={"value": 4, "max": 6})
-        campaign_foe = CampaignFoe.objects.get(pk=self.campaign_foe.pk)
-        campaign_foe.health = 1
         foe = Foe.objects.get(pk=self.foe.pk)
         foe.health = 10
 
-        sent = self.committed(lambda: (campaign_foe.save(), foe.save()))
+        sent = self.committed(foe.save)
 
         self.assertEqual(sent, [])
         foe_token.refresh_from_db()

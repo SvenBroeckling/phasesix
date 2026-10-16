@@ -187,11 +187,10 @@ def _hidden_anchors(tables, field, target_id):
 def broadcast_roll(
     roll_obj,
     user=None,
-    campaign_foe_id=None,
+    foe_token_id=None,
     token=None,
     character_foe_id=None,
     batch=None,
-    foe_token_id=None,
 ):
     """Send a saved roll to both groups of every table of its campaign.
 
@@ -201,8 +200,7 @@ def broadcast_roll(
     the dice never point at a hidden token.
 
     ``foe_token_id`` is the foe token a roll of the GM's foe panel is for (see
-    ``foe_token_of``). ``apps.campaigns`` still passes it as
-    ``campaign_foe_id``; both name the same token.
+    ``foe_token_of``).
 
     An initiative roll for ``token`` (a combatant) carries
     ``"initiative": true`` and, on the token's table, its ``token_id``;
@@ -215,7 +213,6 @@ def broadcast_roll(
     tables = list(Table.objects.filter(campaign_id=roll_obj.campaign_id))
     if not tables:
         return
-    foe_token_id = foe_token_id or campaign_foe_id
     message = roll_message(roll_obj, user, foe_token_id, character_foe_id)
     if token is not None:
         message["initiative"] = True
@@ -254,7 +251,7 @@ def foe_token_of(campaign, token_id):
     """``token_id`` as a string if it names a foe token on a table of ``campaign``.
 
     Else None, also for malformed ids (the GM's foe panel sends it as
-    ``campaign_foe`` with its rolls).
+    ``foe_token`` with its rolls).
     """
     if campaign is None or not isinstance(token_id, str):
         return None
@@ -269,7 +266,3 @@ def foe_token_of(campaign, token_id):
         table__campaign=campaign,
     ).exists()
     return str(token_id) if exists else None
-
-
-# The name ``apps.campaigns.consumers`` imports.
-campaign_foe_of = foe_token_of

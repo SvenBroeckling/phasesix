@@ -7,6 +7,7 @@ from django.urls import Resolver404, resolve, reverse
 
 from apps.plots.models import Handout, Location, Plot, PlotElement
 from apps.plots.openai import PlotOpenAIService
+from phasesix.migration_testing import MigratedBackTestCase
 
 
 class PlotElementVisibilityTests(SimpleTestCase):
@@ -227,7 +228,7 @@ class PlotNpcCampaignTests(TestCase):
         clone = self.element.npc.get()
         self.assertNotEqual(clone.pk, own.pk)
         self.assertEqual(clone.npc_campaign, self.campaign)
-        self.assertIn(clone, self.campaign.npc_set.all())
+        self.assertIn(clone, self.Character.objects.npcs_of(self.campaign))
 
     def test_cloning_into_a_foreign_campaign_plot_is_denied(self):
         own = self.character("Own hero", self.other_staff)
@@ -281,9 +282,7 @@ class PlotNpcCampaignTests(TestCase):
         self.assertFalse(self.element.npc.exists())
 
     def test_game_master_removes_a_plot_npc_of_another_author(self):
-        npc = self.character(
-            "Template npc", self.author, plot=self.plot, npc_campaign=self.campaign
-        )
+        npc = self.character("Template npc", self.author, plot=self.plot)
         self.element.npc.add(npc)
 
         response = self.post(
@@ -297,9 +296,7 @@ class PlotNpcCampaignTests(TestCase):
         self.assertFalse(self.element.npc.exists())
 
     def test_removing_from_a_foreign_campaign_plot_is_denied(self):
-        npc = self.character(
-            "Template npc", self.other_staff, plot=self.plot, npc_campaign=self.campaign
-        )
+        npc = self.character("Template npc", self.other_staff, plot=self.plot)
         self.element.npc.add(npc)
 
         response = self.post(
@@ -326,9 +323,7 @@ class PlotNpcCampaignTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
     def test_only_the_game_master_opens_the_npc_editor(self):
-        npc = self.character(
-            "Template npc", self.author, plot=self.plot, npc_campaign=self.campaign
-        )
+        npc = self.character("Template npc", self.author, plot=self.plot)
         self.element.npc.add(npc)
         url = reverse(
             "plots:update_plot_npc",
@@ -433,7 +428,6 @@ class PlotMasterTests(TestCase):
         cls.npc = Character.objects.create(
             name="Guide",
             created_by=cls.author,
-            npc_campaign=cls.campaign,
             plot=cls.plot,
             may_appear_on_start_page=True,
             **character_fields,
@@ -919,7 +913,6 @@ class PlotEditPermissionTests(TestCase):
             name="Innkeeper",
             created_by=cls.game_master,
             plot=cls.plot,
-            npc_campaign=cls.campaign,
             pronoun=Pronoun.objects.create(nominative_de="they", dative_de="them"),
             lineage=Lineage.objects.create(name_de="Human"),
             currency_map=currency,
@@ -1156,98 +1149,114 @@ class PlotEditPermissionTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 200)
 
 
-class CampaignNpcsAndFoesIntoPlotsMigrationTests(TestCase):
-    """plots/0027: campaign NPCs and foes move into the campaign plot."""
+class CampaignNpcsAndFoesIntoPlotsMigrationTests(MigratedBackTestCase):
+    """plots/0027: campaign NPCs and foes move into the campaign plot.
 
-    @classmethod
-    def setUpTestData(cls):
+    It runs on the schema that still has ``Character.npc_campaign``.
+    """
+
+    migrate_to = [
+        ("characters", "0040_backfill_plot_npc_campaign"),
+        ("plots", "0027_campaign_npcs_and_foes_into_plots"),
+        ("campaigns", "0035_remove_scene_and_handout"),
+    ]
+
+    def setUp(self):
+        super().setUp()
         from django.contrib.auth.models import User
 
         from apps.armory.models import CurrencyMap
-        from apps.campaigns.models import Campaign, CampaignFoe
+        from apps.campaigns.models import Campaign
         from apps.characters.models import Character, Pronoun
         from apps.rules.models import Extension, Foe, FoeType, Lineage
 
-        cls.gm = User.objects.create_user("migration-gm")
+        self.gm = User.objects.create_user("migration-gm")
         epoch = Extension.objects.create(
             name_de="Epoch", identifier="m-epoch", type="e"
         )
         world = Extension.objects.create(
             name_de="World", identifier="m-world", type="w"
         )
-        cls.extra = Extension.objects.create(
+        self.extra = Extension.objects.create(
             name_de="Extra", identifier="m-extra", type="x"
         )
         currency_map = CurrencyMap.objects.create(name="Coins")
         campaign_fields = {
-            "created_by": cls.gm,
+            "created_by": self.gm,
             "world_extension": world,
             "epoch_extension": epoch,
             "currency_map": currency_map,
         }
-        cls.unplotted = Campaign.objects.create(name="No plot", **campaign_fields)
-        cls.unplotted.extensions.add(cls.extra)
-        cls.plotted = Campaign.objects.create(name="With plot", **campaign_fields)
-        cls.empty = Campaign.objects.create(name="Empty", **campaign_fields)
-        cls.plot = Plot.objects.create(
+        self.unplotted = Campaign.objects.create(name="No plot", **campaign_fields)
+        self.unplotted.extensions.add(self.extra)
+        self.plotted = Campaign.objects.create(name="With plot", **campaign_fields)
+        self.empty = Campaign.objects.create(name="Empty", **campaign_fields)
+        self.plot = Plot.objects.create(
             name="Existing plot",
             player_abstract="",
             gm_description="",
-            created_by=cls.gm,
-            campaign=cls.plotted,
+            created_by=self.gm,
+            campaign=self.plotted,
             world_extension=world,
             epoch_extension=epoch,
         )
-        cls.scene = PlotElement.objects.create(plot=cls.plot, name="Scene", ordering=3)
+        self.scene = PlotElement.objects.create(
+            plot=self.plot, name="Scene", ordering=3
+        )
 
         lineage = Lineage.objects.create(name_de="Human")
         pronoun = Pronoun.objects.create(nominative_de="they", dative_de="them")
 
-        def character(name, **fields):
-            return Character.objects.create(
+        OldCharacter = self.old_apps.get_model("characters", "Character")
+
+        def character(name, npc_campaign=None, **fields):
+            created = Character.objects.create(
                 name=name,
-                created_by=cls.gm,
+                created_by=self.gm,
                 lineage=lineage,
                 pronoun=pronoun,
                 currency_map=currency_map,
                 **fields,
             )
+            OldCharacter.objects.filter(pk=created.pk).update(
+                npc_campaign_id=npc_campaign.pk if npc_campaign else None
+            )
+            return created
 
-        cls.innkeeper = character("Innkeeper", npc_campaign=cls.unplotted)
-        cls.guard = character("Guard", npc_campaign=cls.unplotted)
-        cls.pc_and_npc = character(
-            "Baba", campaign=cls.unplotted, npc_campaign=cls.unplotted
+        self.innkeeper = character("Innkeeper", npc_campaign=self.unplotted)
+        self.guard = character("Guard", npc_campaign=self.unplotted)
+        self.pc_and_npc = character(
+            "Baba", campaign=self.unplotted, npc_campaign=self.unplotted
         )
-        cls.player = character("Player", campaign=cls.unplotted)
-        cls.ghost = character("Ghost", npc_campaign=cls.plotted, plot=cls.plot)
-        cls.scene.npc.add(cls.ghost)
-        cls.ghost_copy = character("Ghost", npc_campaign=cls.plotted)
-        cls.lantern = character("Lantern", npc_campaign=cls.plotted)
+        self.player = character("Player", campaign=self.unplotted)
+        self.ghost = character("Ghost", npc_campaign=self.plotted, plot=self.plot)
+        self.scene.npc.add(self.ghost)
+        self.ghost_copy = character("Ghost", npc_campaign=self.plotted)
+        self.lantern = character("Lantern", npc_campaign=self.plotted)
 
         beasts = FoeType.objects.create(name_de="Beasts")
-        cls.wolf = Foe.objects.create(name_de="Wolf", type=beasts)
-        cls.bat = Foe.objects.create(name_de="Bat", type=beasts)
-        cls.scene.foes.add(cls.bat)
+        CampaignFoe = self.old_apps.get_model("campaigns", "CampaignFoe")
+        self.wolf = Foe.objects.create(name_de="Wolf", type=beasts)
+        self.bat = Foe.objects.create(name_de="Bat", type=beasts)
+        self.scene.foes.add(self.bat)
         for campaign, foe in (
-            (cls.unplotted, cls.wolf),
-            (cls.unplotted, cls.wolf),
-            (cls.plotted, cls.bat),
-            (cls.plotted, cls.wolf),
+            (self.unplotted, self.wolf),
+            (self.unplotted, self.wolf),
+            (self.plotted, self.bat),
+            (self.plotted, self.wolf),
         ):
-            CampaignFoe.objects.create(campaign=campaign, foe=foe)
+            CampaignFoe.objects.create(campaign_id=campaign.pk, foe_id=foe.pk)
 
     def run_migration(self, direction):
         import importlib
-
-        from django.apps import apps
 
         migration = importlib.import_module(
             "apps.plots.migrations.0027_campaign_npcs_and_foes_into_plots"
         )
         if direction == "forwards":
-            migration.move_campaign_npcs_and_foes_into_plots(apps, None)
+            migration.move_campaign_npcs_and_foes_into_plots(self.old_apps, None)
         else:
-            migration.remove_holding_elements_and_stub_plots(apps, None)
+            migration.remove_holding_elements_and_stub_plots(self.old_apps, None)
         return migration
 
     def holding_element(self, plot):
@@ -1300,7 +1309,7 @@ class CampaignNpcsAndFoesIntoPlotsMigrationTests(TestCase):
         self.assertEqual(list(self.scene.npc.all()), [self.ghost])
 
     def test_running_it_again_changes_nothing(self):
-        from apps.characters.models import Character
+        Character = self.old_apps.get_model("characters", "Character")
 
         self.run_migration("forwards")
         state = (

@@ -21,13 +21,14 @@ from django.urls import Resolver404, resolve, reverse
 from django.utils.translation import gettext
 
 from apps.campaigns.foundry import FoundryModule
-from apps.campaigns.models import Campaign, CampaignFoe
+from apps.campaigns.models import Campaign
 from apps.campaigns.templatetags.campaign_extras import create_campaign_url
 from apps.campaigns.views import (
     CampaignDetailView,
     CreateCampaignDataView,
     CreateCampaignView,
 )
+from apps.characters.models import Character
 
 
 class CampaignCreationTests(SimpleTestCase):
@@ -366,7 +367,6 @@ class CampaignCharacterIntegrationTests(TestCase):
         cls.npc = Character.objects.create(
             name="Guide",
             created_by=cls.owner,
-            npc_campaign=cls.campaign,
             plot=cls.plot,
             lineage=lineage,
             pronoun=pronoun,
@@ -398,27 +398,25 @@ class CampaignCharacterIntegrationTests(TestCase):
         clone = self.campaign.clone()
         self.assertNotEqual(clone.pk, self.campaign.pk)
         self.assertEqual(clone.plot.gm_description, "Secret story")
-        npc = clone.npc_set.get()
+        npc = Character.objects.npcs_of(clone).get()
         self.assertNotEqual(npc.pk, self.npc.pk)
         self.assertEqual(clone.plot.plotelement_set.get().npc.get(), npc)
 
     def test_campaign_clone_gives_plot_npcs_the_cloned_plot(self):
-        loose_plot_npc = self.npc.clone(new_npc_campaign=self.campaign, plot=self.plot)
-        campaign_npc = self.npc.clone(new_npc_campaign=self.campaign)
+        loose_plot_npc = self.npc.clone(plot=self.plot)
 
         clone = self.campaign.clone()
 
         element_npc = clone.plot.plotelement_set.get().npc.get()
         self.assertEqual(element_npc.plot, clone.plot)
         self.assertEqual(element_npc.cloned_from, self.npc)
-        clones = {npc.cloned_from_id: npc for npc in clone.npc_set.all()}
-        self.assertEqual(set(clones), {self.npc.id, loose_plot_npc.id, campaign_npc.id})
+        clone_npcs = Character.objects.npcs_of(clone)
+        clones = {npc.cloned_from_id: npc for npc in clone_npcs}
+        self.assertEqual(set(clones), {self.npc.id, loose_plot_npc.id})
         self.assertEqual(clones[loose_plot_npc.id].plot, clone.plot)
-        self.assertIsNone(clones[campaign_npc.id].plot)
+        self.assertEqual(clones[loose_plot_npc.id].npc_campaign, clone)
         self.assertFalse(
-            clone.npc_set.filter(
-                id__in=[self.npc.id, loose_plot_npc.id, campaign_npc.id]
-            ).exists()
+            clone_npcs.filter(id__in=[self.npc.id, loose_plot_npc.id]).exists()
         )
 
     def test_npc_sidebar_retains_player_visibility(self):
@@ -485,6 +483,7 @@ class EssentialRemovalMigrationTests(TransactionTestCase):
 
     previous = {
         "campaigns": "0033_campaign_foundry_token",
+        "characters": "0040_backfill_plot_npc_campaign",
         "plots": "0023_plot_export_version",
         "essential_characters": "0005_alter_essentialcharacterskill_options_and_more",
         "armory": "0040_remove_item_brewing_effect",
@@ -1088,7 +1087,7 @@ class DiceConsumerAuthorisationTests(TestCase):
 
         from apps.armory.models import CurrencyMap
         from apps.characters.models import Character, Pronoun
-        from apps.rules.models import Extension, Foe, FoeType, Lineage
+        from apps.rules.models import Extension, Lineage
 
         cls.game_master = User.objects.create_user("game-master")
         cls.player = User.objects.create_user("player")
@@ -1124,14 +1123,12 @@ class DiceConsumerAuthorisationTests(TestCase):
             )
 
         cls.player_character = character("Zora", cls.player, campaign=cls.campaign)
-        cls.npc = character("Innkeeper", cls.game_master, npc_campaign=cls.campaign)
-        cls.unowned = character("Wanderer", None)
-        cls.wolf = CampaignFoe.objects.create(
-            campaign=cls.campaign,
-            foe=Foe.objects.create(
-                name_en="Wolf", type=FoeType.objects.create(name_en="Beasts")
-            ),
+        cls.npc = character(
+            "Innkeeper", cls.game_master, plot=cls.campaign.get_or_create_plot()
         )
+        cls.unowned = character("Wanderer", None)
+        # The consumer only passes the foe token on; dice.foe_token_of checks it.
+        cls.foe_token = str(uuid4())
 
     def consumer(self, user, room_name=None):
         from apps.campaigns.consumers import DiceConsumer
@@ -1204,16 +1201,14 @@ class DiceConsumerAuthorisationTests(TestCase):
                 roll_and_send.reset_mock()
                 consumer = self.consumer(user)
 
-                self.roll(
-                    consumer, campaign=self.campaign.pk, campaign_foe=self.wolf.pk
-                )
+                self.roll(consumer, campaign=self.campaign.pk, foe_token=self.foe_token)
 
                 self.assertEqual(roll_and_send.called, allowed)
                 refusals = self.refusals(consumer)
                 self.assertEqual(len(refusals), 0 if allowed else 1)
                 if allowed:
                     self.assertEqual(
-                        roll_and_send.call_args.kwargs["campaign_foe_id"], self.wolf.pk
+                        roll_and_send.call_args.kwargs["foe_token_id"], self.foe_token
                     )
                 else:
                     self.assertTrue(refusals[0]["message"])
@@ -1222,10 +1217,10 @@ class DiceConsumerAuthorisationTests(TestCase):
         consumer = self.consumer(self.player)
 
         self.roll(
-            consumer, character=self.player_character.pk, campaign_foe=self.wolf.pk
+            consumer, character=self.player_character.pk, foe_token=self.foe_token
         )
 
-        self.assertIsNone(roll_and_send.call_args.kwargs["campaign_foe_id"])
+        self.assertIsNone(roll_and_send.call_args.kwargs["foe_token_id"])
 
     def test_rolls_for_other_rooms_are_ignored_without_a_refusal(self, roll_and_send):
         consumer = self.consumer(self.game_master, self.unowned.ws_room_name)
@@ -1785,7 +1780,6 @@ class CampaignPlotContentEntryPointTests(TestCase):
         self.assertEqual(response.status_code, 200)
         element = self.campaign.plot.get_or_create_holding_element()
         self.assertEqual(list(element.foes.all()), [self.wolf])
-        self.assertFalse(self.campaign.campaignfoe_set.exists())
 
     def test_only_the_game_master_may_add_a_foe(self):
         from apps.plots.models import Plot
@@ -1822,7 +1816,6 @@ class CampaignPlotContentEntryPointTests(TestCase):
 
         element = self.campaign.plot.get_or_create_holding_element()
         self.assertEqual(list(element.foes.all()), [foe])
-        self.assertFalse(self.campaign.campaignfoe_set.exists())
 
     def test_campaign_link_no_longer_creates_npcs(self):
         self.client.force_login(self.game_master)

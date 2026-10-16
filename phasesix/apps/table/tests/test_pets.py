@@ -41,7 +41,7 @@ def create_pets(test):
     npc = Character.objects.create(
         name="Innkeeper",
         created_by=test.gm,
-        npc_campaign=test.campaign,
+        plot=test.campaign.get_or_create_plot(),
         lineage=test.character.lineage,
         pronoun=test.character.pronoun,
         currency_map=test.character.currency_map,

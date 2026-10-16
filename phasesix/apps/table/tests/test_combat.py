@@ -37,7 +37,7 @@ def create_combat_world(test):
     test.npc = Character.objects.create(
         name="Ferryman",
         created_by=test.gm,
-        npc_campaign=test.campaign,
+        plot=test.campaign.get_or_create_plot(),
         lineage=character.lineage,
         pronoun=character.pronoun,
         currency_map=character.currency_map,
