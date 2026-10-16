@@ -59,7 +59,9 @@
 
 /**
  * Messages the server sends to the client.
- * @typedef {{type: "state", me: Me, table: TableInfo, objects: ObjectData[], server_time?: number}
+ * @typedef {{type: "state", me: Me, table: TableInfo, objects: ObjectData[], server_time?: number,
+ *     showcase?: ShowcaseData | null}
+ *   | {type: "showcase", showcase: ShowcaseData | null}
  *   | {type: "object.upserted", object: ObjectData}
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
  *   | {type: "object.deleted", id: string}
@@ -75,6 +77,15 @@
 
 /**
  * @typedef {"connecting" | "open" | "closed" | "offline"} SyncStatus
+ */
+
+/**
+ * The image the GM shows everyone (`showcase.show`); the server resolves name and image.
+ * @typedef {Object} ShowcaseData
+ * @property {string} key  new for every showcase
+ * @property {"character" | "npc" | "foe"} kind
+ * @property {string} name
+ * @property {string | null} image_url  the whole image, or null: a name-only card
  */
 
 /**
@@ -122,6 +133,8 @@
  * @property {() => Promise<TokenSource[]>} fetchSources  campaign token sources (GM only)
  * @property {(x: number, y: number) => void} ping  show a world position to everyone else
  * @property {(rect: Rect) => void} pullView  move every player's camera to this rect (GM only)
+ * @property {(source: {character_id?: number, campaign_foe_id?: number} | null) => void} showcase
+ *   show a source's image to everyone, or hide it with null (GM only; dropped while offline)
  * @property {<K extends keyof SyncEvents>(event: K, handler: (payload: SyncEvents[K]) => void) => () => void} on
  */
 

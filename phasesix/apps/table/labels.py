@@ -119,4 +119,8 @@ def table_labels() -> dict[str, str]:
             "table", "Move every player's view to what you see (or Shift+Alt+click)"
         ),
         "pull.done": pgettext("table", "The players now see your view"),
+        "tokens.showcase": pgettext("table", "Show the image of {name} to everyone"),
+        "menu.showcase": pgettext("table", "Show image to everyone"),
+        "showcase.close": pgettext("table", "Close"),
+        "showcase.hideAll": pgettext("table", "Hide for everyone"),
     }

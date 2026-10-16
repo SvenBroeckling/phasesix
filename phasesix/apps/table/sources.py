@@ -7,6 +7,10 @@ models in depth. ``token_sources`` feeds the GM's token picker,
 when it creates the token object.
 """
 
+import uuid
+
+from sorl.thumbnail import get_thumbnail
+
 from apps.campaigns.models import CampaignFoe
 from apps.characters.models import Character
 
@@ -19,6 +23,8 @@ KIND_ORDER = (KIND_CHARACTER, KIND_NPC, KIND_FOE)
 # round or square with object-fit: cover.
 TOKEN_IMAGE_GEOMETRY = "256x256"
 TOKEN_SIZE = 100
+# The showcase shows the whole image, fitted into this box and never enlarged.
+SHOWCASE_IMAGE_GEOMETRY = "1600x1600"
 
 DEFAULT_BORDER_COLORS = {
     KIND_CHARACTER: "#3d8bfd",
@@ -36,6 +42,30 @@ def token_image_url(obj):
     if not obj.image:
         return None
     return obj.get_image_url(geometry=TOKEN_IMAGE_GEOMETRY)
+
+
+def showcase_image_url(obj):
+    """URL of the model's whole image (uncropped, at most 1600 px), or None."""
+    if not obj.image:
+        return None
+    return get_thumbnail(
+        obj.image, SHOWCASE_IMAGE_GEOMETRY, upscale=False, quality=90
+    ).url
+
+
+def showcase(source_kind, obj):
+    """What the GM's image showcase shows of a source from ``resolve_source``.
+
+    ``key`` is new for every showcase, so clients can tell a new one (cross
+    fade, shown again after a local close) from the same one again.
+    """
+    image_owner = obj.foe if source_kind == KIND_FOE else obj
+    return {
+        "key": uuid.uuid4().hex,
+        "kind": source_kind,
+        "name": obj.foe.name if source_kind == KIND_FOE else obj.name,
+        "image_url": showcase_image_url(image_owner),
+    }
 
 
 def foe_health(campaign_foe):

@@ -11,6 +11,7 @@ import time
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
+from django.core.cache import cache
 from django.db.models import F
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -373,6 +374,35 @@ def broadcast_deleted(table, object_id, was_hidden):
     group_send(table.gm_group, message)
     if not was_hidden:
         group_send(table.players_group, message)
+
+
+# A forgotten showcase expires after a long session; reconnects within it see it.
+SHOWCASE_SECONDS = 12 * 60 * 60
+
+
+def _showcase_key(table):
+    return f"table:{table.pk}:showcase"
+
+
+def get_showcase(table):
+    """The image the GM currently shows everyone, or None.
+
+    It lives in the shared cache for ``SHOWCASE_SECONDS``, so every web
+    process and every reconnect sees it; it doesn't need to survive a cache
+    flush.
+    """
+    return cache.get(_showcase_key(table))
+
+
+def set_showcase(table, showcase):
+    """Show ``showcase`` (from ``sources.showcase``) to everyone, or hide it."""
+    if showcase is None:
+        cache.delete(_showcase_key(table))
+    else:
+        cache.set(_showcase_key(table), showcase, timeout=SHOWCASE_SECONDS)
+    message = {"type": "showcase", "showcase": showcase}
+    group_send(table.gm_group, message)
+    group_send(table.players_group, message)
 
 
 def broadcast_preview(table, object_id, hidden, patch, user_id, exclude):

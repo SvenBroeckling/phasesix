@@ -104,6 +104,10 @@ const ENGLISH = {
   "pull.open": "Bring players here",
   "pull.title": "Move every player's view to what you see (or Shift+Alt+click)",
   "pull.done": "The players now see your view",
+  "tokens.showcase": "Show the image of {name} to everyone",
+  "menu.showcase": "Show image to everyone",
+  "showcase.close": "Close",
+  "showcase.hideAll": "Hide for everyone",
 };
 
 /** @typedef {keyof typeof ENGLISH} LabelKey */

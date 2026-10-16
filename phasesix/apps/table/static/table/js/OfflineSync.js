@@ -39,6 +39,8 @@ export class OfflineSync extends Emitter {
       const full = this._complete(object);
       this.objects.set(full.id, full);
     }
+    /** @type {import("./types.js").ShowcaseData | null} */
+    this.currentShowcase = null;
     /** Counters for the dev harness and checks. */
     this.stats = { previews: 0, updates: 0 };
   }
@@ -52,7 +54,31 @@ export class OfflineSync extends Emitter {
       me: this.me,
       table: this.table,
       objects: [...this.objects.values()].map((object) => structuredClone(object)),
+      showcase: this.currentShowcase,
     });
+  }
+
+  /**
+   * Like the consumer, but with the picker's (cropped) image: there is no whole image offline.
+   * @param {{character_id?: number, campaign_foe_id?: number} | null} props
+   */
+  showcase(props) {
+    /** @type {import("./types.js").ShowcaseData | null} */
+    let showcase = null;
+    if (props) {
+      const source = this.sources.find((candidate) =>
+        props.campaign_foe_id != null
+          ? candidate.kind === "foe" && candidate.id === props.campaign_foe_id
+          : candidate.kind !== "foe" && candidate.id === props.character_id,
+      );
+      if (!source) {
+        this._reply({ type: "error", message: "Unknown token source" });
+        return;
+      }
+      showcase = { key: crypto.randomUUID(), kind: source.kind, name: source.name, image_url: source.image_url };
+    }
+    this.currentShowcase = showcase;
+    this._reply({ type: "showcase", showcase });
   }
 
   /**
