@@ -21,7 +21,7 @@ from django.urls import Resolver404, resolve, reverse
 from django.utils.translation import gettext
 
 from apps.campaigns.foundry import FoundryModule
-from apps.campaigns.models import Campaign
+from apps.campaigns.models import Campaign, CampaignFoe
 from apps.campaigns.templatetags.campaign_extras import create_campaign_url
 from apps.campaigns.views import (
     CampaignDetailView,
@@ -1062,6 +1062,7 @@ class WebsocketRoomTests(TestCase):
     @patch("apps.campaigns.consumers.roll_and_send")
     def test_roll_for_campaign_of_this_room_is_sent(self, roll_and_send):
         consumer = self.consumer(self.campaign.ws_room_name)
+        consumer.scope["user"] = self.campaign.created_by
 
         consumer.receive(
             text_data=json.dumps(
@@ -1093,3 +1094,235 @@ class WebsocketRoomTests(TestCase):
                 )
 
         roll_and_send.assert_not_called()
+
+
+@patch("apps.campaigns.consumers.roll_and_send")
+class DiceConsumerAuthorisationTests(TestCase):
+    """Rolls and reveals over the campaign socket follow the edit rights."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.characters.models import Character, Pronoun
+        from apps.rules.models import Extension, Foe, FoeType, Lineage
+
+        cls.game_master = User.objects.create_user("game-master")
+        cls.player = User.objects.create_user("player")
+        cls.other_player = User.objects.create_user("other-player")
+        currency = CurrencyMap.objects.create(name="Coins")
+        cls.campaign = Campaign.objects.create(
+            name="Campaign",
+            created_by=cls.game_master,
+            world_extension=Extension.objects.create(
+                name_de="World", identifier="world", type="w"
+            ),
+            epoch_extension=Extension.objects.create(
+                name_de="Epoch", identifier="epoch", type="e"
+            ),
+            currency_map=currency,
+        )
+        pronoun = Pronoun.objects.create(
+            nominative_de="they",
+            dative_de="them",
+            possessive_de="their",
+            copula_verb_de="are",
+        )
+        lineage = Lineage.objects.create(name_de="Human")
+
+        def character(name, user, **kwargs):
+            return Character.objects.create(
+                name=name,
+                pronoun=pronoun,
+                lineage=lineage,
+                currency_map=currency,
+                created_by=user,
+                **kwargs,
+            )
+
+        cls.player_character = character("Zora", cls.player, campaign=cls.campaign)
+        cls.npc = character("Innkeeper", cls.game_master, npc_campaign=cls.campaign)
+        cls.unowned = character("Wanderer", None)
+        cls.wolf = CampaignFoe.objects.create(
+            campaign=cls.campaign,
+            foe=Foe.objects.create(
+                name_en="Wolf", type=FoeType.objects.create(name_en="Beasts")
+            ),
+        )
+
+    def consumer(self, user, room_name=None):
+        from apps.campaigns.consumers import DiceConsumer
+
+        consumer = DiceConsumer()
+        consumer.scope = {"user": user if user is not None else AnonymousUser()}
+        consumer.room_name = room_name or self.campaign.ws_room_name
+        consumer.channel_layer = Mock()
+        consumer.channel_name = "test-channel"
+        consumer.send = Mock()
+        return consumer
+
+    def roll(self, consumer, **target):
+        consumer.receive(
+            text_data=json.dumps(
+                {"type": "dice_roll", "roll": "2d6", "header": "Hit", **target}
+            )
+        )
+
+    def refusals(self, consumer):
+        return [
+            json.loads(call.kwargs["text_data"])
+            for call in consumer.send.call_args_list
+            if json.loads(call.kwargs["text_data"])["type"] == "refused"
+        ]
+
+    def test_character_rolls_follow_character_edit_rights(self, roll_and_send):
+        for user, character, allowed in (
+            (self.player, self.player_character, True),
+            (self.game_master, self.player_character, True),
+            (self.game_master, self.npc, True),
+            (self.other_player, self.player_character, False),
+            (self.player, self.npc, False),
+            (None, self.player_character, False),
+        ):
+            with self.subTest(user=user, character=character):
+                roll_and_send.reset_mock()
+                consumer = self.consumer(user)
+
+                self.roll(consumer, character=character.pk)
+
+                self.assertEqual(roll_and_send.called, allowed)
+                self.assertEqual(len(self.refusals(consumer)), 0 if allowed else 1)
+                if allowed:
+                    self.assertEqual(
+                        roll_and_send.call_args.kwargs["user"],
+                        user,
+                    )
+
+    def test_anyone_may_roll_for_a_character_nobody_owns(self, roll_and_send):
+        # Like the sheet: a character without owner may be edited by anyone.
+        for user in (None, self.other_player):
+            with self.subTest(user=user):
+                roll_and_send.reset_mock()
+                consumer = self.consumer(user, self.unowned.ws_room_name)
+
+                self.roll(consumer, character=self.unowned.pk)
+
+                roll_and_send.assert_called_once()
+                self.assertEqual(self.refusals(consumer), [])
+
+    def test_campaign_rolls_need_the_game_master(self, roll_and_send):
+        for user, allowed in (
+            (self.game_master, True),
+            (self.player, False),
+            (self.other_player, False),
+            (None, False),
+        ):
+            with self.subTest(user=user):
+                roll_and_send.reset_mock()
+                consumer = self.consumer(user)
+
+                self.roll(
+                    consumer, campaign=self.campaign.pk, campaign_foe=self.wolf.pk
+                )
+
+                self.assertEqual(roll_and_send.called, allowed)
+                refusals = self.refusals(consumer)
+                self.assertEqual(len(refusals), 0 if allowed else 1)
+                if allowed:
+                    self.assertEqual(
+                        roll_and_send.call_args.kwargs["campaign_foe_id"], self.wolf.pk
+                    )
+                else:
+                    self.assertTrue(refusals[0]["message"])
+
+    def test_character_roll_cannot_carry_a_foe(self, roll_and_send):
+        consumer = self.consumer(self.player)
+
+        self.roll(
+            consumer, character=self.player_character.pk, campaign_foe=self.wolf.pk
+        )
+
+        self.assertIsNone(roll_and_send.call_args.kwargs["campaign_foe_id"])
+
+    def test_rolls_for_other_rooms_are_ignored_without_a_refusal(self, roll_and_send):
+        consumer = self.consumer(self.game_master, self.unowned.ws_room_name)
+
+        for target in (
+            {"campaign": self.campaign.pk},
+            {"character": self.npc.pk},
+            {"campaign": "x"},
+            {"character": [1]},
+        ):
+            with self.subTest(target=target):
+                self.roll(consumer, **target)
+
+        roll_and_send.assert_not_called()
+        self.assertEqual(self.refusals(consumer), [])
+
+    def test_reveals_need_the_game_master(self, roll_and_send):
+        for command in ("show_npc", "show_handout", "show_location", "show_foe"):
+            for user, allowed in (
+                (self.game_master, True),
+                (self.player, False),
+                (None, False),
+            ):
+                with self.subTest(command=command, user=user):
+                    consumer = self.consumer(user)
+                    model = consumer.reveal_models[command]
+                    with patch.object(model.objects, "filter") as item_filter:
+                        item_filter.return_value.first.return_value = None
+                        consumer.receive(
+                            text_data=json.dumps(
+                                {
+                                    "type": command,
+                                    "campaign": self.campaign.pk,
+                                    "item": 1,
+                                }
+                            )
+                        )
+
+                    self.assertEqual(item_filter.called, allowed)
+                    self.assertEqual(len(self.refusals(consumer)), 0 if allowed else 1)
+                    consumer.channel_layer.group_send.assert_not_called()
+
+    def test_non_object_messages_are_ignored(self, roll_and_send):
+        consumer = self.consumer(self.game_master)
+
+        consumer.receive(text_data=json.dumps(["dice_roll"]))
+
+        roll_and_send.assert_not_called()
+        consumer.send.assert_not_called()
+
+
+class RollButtonVisibilityTests(TestCase):
+    """Users without edit rights get no roll buttons that would be refused."""
+
+    @classmethod
+    def setUpTestData(cls):
+        DiceConsumerAuthorisationTests.setUpTestData.__func__(cls)
+
+    def sidebar(self, user, url):
+        if user is not None:
+            self.client.force_login(user)
+        else:
+            self.client.logout()
+        return self.client.get(url).content.decode()
+
+    def test_campaign_roll_sidebar(self):
+        url = reverse(
+            "campaigns:xhr_sidebar",
+            kwargs={"pk": self.campaign.pk, "sidebar_template": "roll"},
+        )
+        self.assertIn("dice-roll", self.sidebar(self.game_master, url))
+        self.assertNotIn("dice-roll", self.sidebar(self.player, url))
+
+    def test_character_dice_sidebar(self):
+        url = reverse(
+            "characters:xhr_sidebar",
+            kwargs={"pk": self.player_character.pk, "sidebar_template": "dice"},
+        )
+        self.assertIn("dice-roll", self.sidebar(self.player, url))
+        self.assertIn("dice-roll", self.sidebar(self.game_master, url))
+        self.assertNotIn("dice-roll", self.sidebar(self.other_player, url))
+        self.assertNotIn("dice-roll", self.sidebar(None, url))

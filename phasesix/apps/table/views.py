@@ -1,10 +1,12 @@
 import json
+import logging
 import posixpath
 import uuid
 
 from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Max
 from django.http import Http404, JsonResponse
@@ -17,10 +19,10 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.generic import TemplateView, View
 
-from apps.campaigns.models import Campaign
+from apps.campaigns.models import Campaign, CampaignFoe
 from apps.characters.models import Character
 from apps.characters.views import CharacterDetailView
-from apps.table import dice, protocol
+from apps.table import dice, plot_scenes, protocol
 from apps.table.defaults import seed_default_table
 from apps.table.forms import TableForm
 from apps.table.labels import table_labels
@@ -34,6 +36,8 @@ from apps.table.uploads import (
     remove_files_on_error,
     save_file,
 )
+
+logger = logging.getLogger(__name__)
 
 MAX_IMAGE_SIDE = 1024
 DEFAULT_SIZES = {
@@ -143,10 +147,17 @@ class TableDetailView(TemplateView):
             "scene_image_url": reverse(
                 "table:scene_image", kwargs={"pk": self.table.pk}
             ),
+            "scene_create_url": reverse(
+                "table:scene_create", kwargs={"pk": self.table.pk}
+            ),
+            "plot_url": reverse("table:plot", kwargs={"pk": self.table.pk}),
             "sources_url": reverse("table:sources", kwargs={"pk": self.table.pk}),
             "character_panel_url": reverse(
                 "table:character_panel", kwargs={"pk": 0}
             ).replace("/0/", "/{id}/"),
+            "foe_panel_url": reverse("table:foe_panel", kwargs={"pk": 0}).replace(
+                "/0/", "/{id}/"
+            ),
             "my_characters": self.my_characters(),
             "dice_prefs_url": reverse("table:dice_prefs"),
             "dice_prefs": dice.dice_preferences(self.request.user),
@@ -190,6 +201,13 @@ class TableDetailView(TemplateView):
         ]
 
 
+def room_url(request, room_name):
+    """The campaign socket of a room on the host the page came from, as the table's
+    own socket (the ``ws_room_url`` tag hard-codes one host)."""
+    scheme = "wss" if request.is_secure() else "ws"
+    return f"{scheme}://{request.get_host()}/ws/campaign/{room_name}/"
+
+
 def may_open_character_panel(user, character):
     """The character's editors, among them the GM of its campaign and so of the
     campaign's tables, or the GM of a table of a campaign the character belongs to."""
@@ -223,11 +241,33 @@ class CharacterPanelView(CharacterDetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        scheme = "wss" if self.request.is_secure() else "ws"
-        # The socket of the host the page came from, as the table's own socket.
-        context["room_url"] = (
-            f"{scheme}://{self.request.get_host()}"
-            f"/ws/campaign/{self.object.ws_room_name}/"
+        context["room_url"] = room_url(self.request, self.object.ws_room_name)
+        return context
+
+
+@method_decorator(xframe_options_sameorigin, name="dispatch")
+class FoePanelView(TemplateView):
+    """The GM's compact panel for a foe of the campaign, embedded in the table's fly-in:
+    initiative and action rolls anchored to the foe's tokens, and health ±."""
+
+    template_name = "table/foe_panel.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.campaign_foe = get_object_or_404(
+            CampaignFoe.objects.select_related("campaign", "foe"), pk=kwargs["pk"]
+        )
+        user = request.user
+        if not (user.is_authenticated and self.campaign_foe.campaign.may_edit(user)):
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["object"] = self.campaign_foe
+        context["foe"] = self.campaign_foe.foe
+        context["actions"] = self.campaign_foe.foe.foeaction_set.all()
+        context["room_url"] = room_url(
+            self.request, self.campaign_foe.campaign.ws_room_name
         )
         return context
 
@@ -262,7 +302,8 @@ class DicePreferencesView(LoginRequiredMixin, View):
     def post(self, request):
         try:
             data = json.loads(request.body)
-        except ValueError:
+        except (ValueError, RecursionError):
+            # RecursionError: deeply nested JSON.
             return JsonResponse({"error": _("Invalid JSON.")}, status=400)
         try:
             prefs = dice.save_preferences(request.user, data)
@@ -421,4 +462,93 @@ class TableSceneImageView(TableUploadView):
         try:
             return uuid.UUID(request.POST.get("scene", ""))
         except ValueError:
+            return None
+
+
+class TablePlotView(View):
+    """The campaign plot's elements and locations for the GM's scene picker."""
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk):
+        table = get_object_or_404(Table.objects.select_related("campaign"), pk=pk)
+        if not table.is_gm(request.user):
+            raise PermissionDenied
+        return JsonResponse({"plot": plot_scenes.plot_listing(table.campaign)})
+
+
+class TableSceneCreateView(TableUploadView):
+    """GM: add a scene centred on ``x``/``y``, or the nearest free spot.
+
+    POST ``element`` and ``location`` of the campaign plot (the location's
+    image becomes the background, the element's NPCs and foes hidden tokens
+    inside), or an image ``file``, or neither for an empty scene. Answers
+    201 with the scene; everything is broadcast.
+    """
+
+    def upload(self, request, table):
+        try:
+            x = float(request.POST.get("x", 0))
+            y = float(request.POST.get("y", 0))
+            protocol.clean_patch(table, {"x": x, "y": y}, protocol.TRANSFORM_FIELDS)
+        except (ValueError, protocol.ProtocolError):
+            return self.error(_("Invalid position."))
+        image = None
+        token_sources = []
+        if request.POST.get("location"):
+            try:
+                element, location = plot_scenes.get_plot_location(
+                    table.campaign,
+                    request.POST.get("element"),
+                    request.POST.get("location"),
+                )
+            except LookupError:
+                return self.error(_("Unknown plot location."), status=404)
+            name = location.name or element.name
+            image = self.location_image(table, location)
+        elif "file" in request.FILES:
+            upload = request.FILES["file"]
+            if upload.size > self.max_bytes():
+                return self.too_large()
+            content_type = (upload.content_type or "").split(";")[0].strip().lower()
+            if not content_type.startswith("image/"):
+                return self.error(_("Only images can be a scene background."))
+            try:
+                image = prepare_image(upload)
+            except UploadError as error:
+                return self.error(str(error))
+            name = posixpath.splitext(upload.name)[0]
+        else:
+            name = _("Scene")
+        with remove_files_on_error(), transaction.atomic():
+            if request.POST.get("location"):
+                # Inside the transaction: a CampaignFoe created for a foe of
+                # the element is rolled back with the scene.
+                token_sources = plot_scenes.element_sources(element, table.campaign)
+            scene, tokens = plot_scenes.create_scene(
+                table, request.user, name, x, y, image, token_sources
+            )
+        protocol.broadcast_upserted(scene, was_hidden=True)
+        for token in tokens:
+            protocol.broadcast_upserted(token, was_hidden=True)
+        return JsonResponse(scene.as_dict(), status=201)
+
+    @staticmethod
+    def location_image(table, location):
+        """The location's image through the upload pipeline, or None.
+
+        A missing or unusable image doesn't stop the scene; it just has none.
+        """
+        if not location.image:
+            return None
+        try:
+            with location.image.open("rb") as source:
+                extension, width, height, content = prepare_image(source)
+                # The content may be the source itself, which closes here.
+                content.seek(0)
+                return extension, width, height, ContentFile(content.read())
+        except (OSError, UploadError):
+            logger.warning(
+                "Table %s: image of location %s not usable", table.pk, location.pk
+            )
             return None

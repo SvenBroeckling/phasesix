@@ -2,6 +2,7 @@ import json
 import logging
 import time
 import uuid
+from collections import deque
 
 from asgiref.sync import async_to_sync
 from channels.generic.websocket import WebsocketConsumer
@@ -11,7 +12,7 @@ from django.db.models import Max
 from django.utils import translation
 from django.utils.translation import gettext as _
 
-from apps.table import protocol, sources
+from apps.table import placement, protocol, sources
 from apps.table.models import Table, TableObject
 from apps.table.protocol import ProtocolError
 
@@ -26,6 +27,11 @@ PREVIEW_MIN_INTERVAL = 0.04
 PREVIEW_CACHE_SECONDS = 2
 # Bound for the per-socket preview bookkeeping (ids are client input).
 PREVIEW_CACHE_SIZE = 512
+# At most PING_LIMIT pings per PING_WINDOW seconds and socket; more are dropped.
+PING_LIMIT = 3
+PING_WINDOW = 2
+# Minimum time between two "bring players here" of one GM socket.
+VIEW_PULL_MIN_INTERVAL = 0.5
 
 
 class TableConsumer(WebsocketConsumer):
@@ -86,6 +92,9 @@ class TableConsumer(WebsocketConsumer):
         self.preview_times = {}
         # object id -> (expires, hidden, error message or None)
         self.preview_checks = {}
+        # monotonic times of the last accepted pings
+        self.ping_times = deque(maxlen=PING_LIMIT)
+        self.view_pulled_at = None
         self.group = table.gm_group if self.is_gm else table.players_group
         async_to_sync(self.channel_layer.group_add)(self.group, self.channel_name)
         self.accept()
@@ -128,6 +137,8 @@ class TableConsumer(WebsocketConsumer):
         "object.preview": "preview_object",
         "object.create": "create_object",
         "object.delete": "delete_object",
+        "ping": "ping",
+        "view.pull": "pull_view",
         "showcase.show": "show_showcase",
         "showcase.hide": "hide_showcase",
     }
@@ -310,6 +321,11 @@ class TableConsumer(WebsocketConsumer):
             **{**protocol.CREATE_DEFAULTS[kind], **patch},
         )
         with transaction.atomic():
+            if kind == TableObject.KIND_SCENE:
+                # A new scene never covers what is already on the table.
+                obj.x, obj.y = placement.place_scene(
+                    self.table, obj.x, obj.y, obj.width, obj.height
+                )
             protocol.apply_patch(obj, related)
         protocol.broadcast_upserted(obj, was_hidden=True)
 
@@ -376,6 +392,44 @@ class TableConsumer(WebsocketConsumer):
         if obj.file:
             obj.file.delete(save=False)
         protocol.broadcast_deleted(self.table, object_id, was_hidden)
+
+    def ping(self, content):
+        """Show a world position to everyone, GM and players alike.
+
+        Pings beyond ``PING_LIMIT`` per ``PING_WINDOW`` are dropped without
+        an error, like thinned-out previews; the client throttles the same way.
+        """
+        point = protocol.clean_point(content)
+        now = time.monotonic()
+        if (
+            len(self.ping_times) == PING_LIMIT
+            and now - self.ping_times[0] < PING_WINDOW
+        ):
+            return
+        self.ping_times.append(now)
+        protocol.broadcast_ping(
+            self.table,
+            {
+                **point,
+                "by": self.user.pk,
+                "name": self.user.get_username(),
+                "gm": self.is_gm,
+            },
+            exclude=self.channel_name,
+        )
+
+    def pull_view(self, content):
+        """Bring every player's camera to the rectangle the GM sees."""
+        self.require_gm()
+        rect = protocol.clean_rect(content.get("rect"))
+        now = time.monotonic()
+        if (
+            self.view_pulled_at is not None
+            and now - self.view_pulled_at < VIEW_PULL_MIN_INTERVAL
+        ):
+            return
+        self.view_pulled_at = now
+        protocol.broadcast_view_pull(self.table, rect, self.user.pk)
 
     def table_message(self, event):
         if event.get("exclude") == self.channel_name:

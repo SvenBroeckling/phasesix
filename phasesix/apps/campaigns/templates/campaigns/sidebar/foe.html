@@ -25,7 +25,8 @@
               data-dice-roll="{{ object.foe.dexterity }}d6"
               data-dice-header="{{ object.foe.name }}: {% trans 'Initiative' %}"
               data-dice-description="{% trans 'Initiative (*Dexterity*d6)' %}"
-              data-dice-campaign="{{ object.campaign.id }}">{% trans "Roll Initiative" %}
+              data-dice-campaign="{{ object.campaign.id }}"
+              data-dice-campaign-foe="{{ object.id }}">{% trans "Roll Initiative" %}
         ({{ object.foe.dexterity }}{% trans 'd6' %})
       </button>
     </div>
@@ -51,14 +52,17 @@
         <div class="card-header">{{ action.name }}</div>
         <div class="card-body">
           {{ action.effect }}
-          <br>
-          <button
-            data-dice-roll="{{ action.skill }}d6"
-            data-dice-header="{{ object.foe.name }}: {{ action.name }}"
-            data-dice-description="{{ action.effect }}"
-            data-dice-campaign="{{ object.campaign.id }}"
-            class="btn btn-sm dice-roll btn-primary mt-2">{% trans "Roll" %} ({{ action.skill }}{% trans "d6" %})
-          </button>
+          {% if may_edit %}
+            <br>
+            <button
+              data-dice-roll="{{ action.skill }}d6"
+              data-dice-header="{{ object.foe.name }}: {{ action.name }}"
+              data-dice-description="{{ action.effect }}"
+              data-dice-campaign="{{ object.campaign.id }}"
+              data-dice-campaign-foe="{{ object.id }}"
+              class="btn btn-sm dice-roll btn-primary mt-2">{% trans "Roll" %} ({{ action.skill }}{% trans "d6" %})
+            </button>
+          {% endif %}
         </div>
       </div>
     </div>

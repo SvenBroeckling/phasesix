@@ -13,7 +13,9 @@ import { MapPanel } from "./MapPanel.js";
 import { contains, readGrid, snapPosition } from "./objects/grid.js";
 import { SCENE_KIND } from "./objects/scene.js";
 import { ObjectStore } from "./ObjectStore.js";
+import { pingColor, Pings } from "./Ping.js";
 import { Selection } from "./Selection.js";
+import { ScenePicker } from "./ScenePicker.js";
 import { Showcase } from "./Showcase.js";
 import { soundGate } from "./SoundGate.js";
 import { TokenPicker } from "./TokenPicker.js";
@@ -31,12 +33,17 @@ import { Uploader } from "./Uploader.js";
 /** Layers from bottom to top. */
 const LAYERS = /** @type {Layer[]} */ (["map", "objects", "tokens"]);
 const CLICK_TOLERANCE = 3;
+/** A left press or touch held this long without moving pings its spot. */
+const LONG_PRESS_MS = 500;
+/**
+ * Moving this far (px) cancels a long press: the drag and marquee threshold, so a press either
+ * drags or pings, never both.
+ */
+const LONG_PRESS_TOLERANCE = CLICK_TOLERANCE;
 const ZOOM_STEP = 1.25;
 const SNAP_STORAGE_KEY = "table.snap";
 /** World size of a new note, as the server's default. */
 const NOTE_SIZE = { width: 240, height: 180 };
-/** World size of a new scene: a frame big enough for a battlemap and a few cards. */
-const SCENE_SIZE = { width: 1600, height: 1000 };
 /** Elements inside the table that handle their own pointer input. */
 const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable='true'], [contenteditable='plaintext-only']";
 
@@ -57,12 +64,14 @@ const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable
 export class Table {
   /**
    * @param {HTMLElement} root
-   * @param {{sync: Sync, players?: Player[], maxUploadMb?: number, characterPanelUrl?: string,
+   * @param {{sync: Sync, players?: Player[], maxUploadMb?: number, characterPanelUrl?: string, foePanelUrl?: string,
    *   myCharacters?: OwnCharacter[], dicePrefs?: DicePrefsConfig | null}} options
    */
-  constructor(root, { sync, players = [], maxUploadMb, characterPanelUrl, myCharacters = [], dicePrefs = null }) {
+  constructor(root, { sync, players = [], maxUploadMb, characterPanelUrl, foePanelUrl, myCharacters = [], dicePrefs = null }) {
     this.root = root;
     this.sync = sync;
+    /** Display names of the campaign's players ("mara (Sir Aldric)") for ping labels. */
+    this.playerNames = new Map(players.map((player) => [player.user_id, player.name]));
     /** The user's own characters: a player may open only these in the character panel. */
     this.myCharacters = myCharacters;
     root.classList.add("table-root");
@@ -86,10 +95,13 @@ export class Table {
     this.marqueeElement = div("table-marquee");
     this.marqueeElement.hidden = true;
     this.overlay.append(this.marqueeElement);
+    /** @type {Pings | null} set right after the camera exists */
+    this.pings = null;
     this.viewport.append(this.dots, this.world, div("table-vignette"), this.overlay);
     root.append(this.viewport);
 
     this.camera = new Camera(this.viewport, this.world, this.dots);
+    this.pings = new Pings({ overlay: this.overlay, camera: this.camera });
     this.store = new ObjectStore();
     this.selection = new Selection();
     this.hud = new Hud(root, {
@@ -102,6 +114,7 @@ export class Table {
         this.tokenPicker.toggle();
         this.hud.setTokens(this.store.me.is_gm, this.tokenPicker.isOpen);
       },
+      onPull: () => this.pullPlayers(),
       onToggleCharacter: () => this.toggleMyCharacter(),
     });
     /** Snap moved objects to the grid of the battlemap under them (local preference). */
@@ -141,7 +154,12 @@ export class Table {
     this.menu = new ContextMenu(root);
     /** The character sheet fly-in; missing in the dev harness, which has no sheet pages. */
     this.characterPanel = characterPanelUrl
-      ? new CharacterPanel({ root, urlTemplate: characterPanelUrl, onClose: () => this._syncCharacterButton() })
+      ? new CharacterPanel({
+          root,
+          urlTemplate: characterPanelUrl,
+          foeUrlTemplate: foePanelUrl,
+          onClose: () => this._syncCharacterButton(),
+        })
       : null;
     this.hud.setCharacter(!!this.characterPanel && myCharacters.length > 0, false);
     this.tokenPicker = new TokenPicker({
@@ -151,6 +169,17 @@ export class Table {
       sync,
       onError: (message) => this.hud.notify(message, "error"),
       onShowcase: (source) => this.showcaseSource(source),
+    });
+    this.scenePicker = new ScenePicker({
+      root,
+      sync,
+      maxUploadMb,
+      onError: (message) => this.hud.notify(message, "error"),
+      onCreated: (scene) => {
+        this.store.upsert(scene);
+        this.selection.set([scene.id]);
+        this.glideTo(scene);
+      },
     });
     this.showcase = new Showcase({
       root,
@@ -202,6 +231,20 @@ export class Table {
     /** Right press on the empty table: a click (no pan) opens the table menu on release. */
     /** @type {{pointerId: number, x: number, y: number} | null} */
     this._rightPress = null;
+    /** A press that pings its spot when held (see `_startLongPress`). */
+    /** @type {{pointerId: number, x: number, y: number, timer: number, selection: string[]} | null} */
+    this._longPress = null;
+    /** The ring under the cursor that fills while a press is held. */
+    this.pressRing = div("table-press-ring");
+    this.pressRing.hidden = true;
+    this.pressRing.innerHTML =
+      '<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="table-press-ring__track" cx="18" cy="18" r="15"/>' +
+      '<circle class="table-press-ring__fill" cx="18" cy="18" r="15" pathLength="100"/></svg>';
+    this.overlay.append(this.pressRing);
+    /** When the last long-press ping fired: the browser's touch context menu that follows is ignored. */
+    this._longPressAt = 0;
+    /** Whether the current (or last) press turned into a ping. */
+    this._pressPinged = false;
 
     this._bindStore();
     this._bindInput();
@@ -212,6 +255,7 @@ export class Table {
       if (status === "open") this._queuedNotice = false;
     });
     sync.on("message", (message) => {
+      if (this._onLiveMessage(message)) return;
       // The showcase and dice rolls are no table objects: they bypass the store.
       if (message.type === "showcase") {
         this.showcase.set(message.showcase);
@@ -270,22 +314,26 @@ export class Table {
   }
 
   /**
-   * Whether the local user may open the object's character in the character panel: the GM any
-   * character token, a player only their own character. The server checks again.
+   * Whether the local user may open the object's character or foe in the character panel: the
+   * GM any character or foe token, a player only their own character. The server checks again.
    * @param {TableObject | undefined} object
    * @returns {object is TableObject}
    */
   canOpenCharacter(object) {
     if (!this.characterPanel || !object) return false;
     const characterId = object.data.character_id;
-    if (characterId === null || characterId === undefined) return false;
+    if (characterId === null || characterId === undefined) {
+      return this.store.me.is_gm && this.characterPanel.hasFoes && object.data.campaign_foe_id != null;
+    }
     return this.store.me.is_gm || this.myCharacters.some((character) => character.id === characterId);
   }
 
-  /** @param {TableObject} object */
+  /** @param {TableObject} object  a character or foe token */
   openCharacter(object) {
     if (!this.canOpenCharacter(object)) return;
-    this.characterPanel?.open(/** @type {number} */ (object.data.character_id), object.data.name);
+    const { character_id: characterId, campaign_foe_id: campaignFoeId, name } = object.data;
+    if (characterId != null) this.characterPanel?.open(characterId, name);
+    else if (campaignFoeId != null) this.characterPanel?.openFoe(campaignFoeId, name);
     this._syncCharacterButton();
   }
 
@@ -330,6 +378,51 @@ export class Table {
   }
 
   /**
+   * Ping a world position: shown here at once, and to everyone else through the server. Over the
+   * server's limit (3 per 2 s) nothing happens, as the server would drop it.
+   * @param {{x: number, y: number}} at
+   */
+  ping(at) {
+    if (!this.pings?.take()) return;
+    this.pings.show({ ...at, name: t("ping.you"), userId: this.store.me.user_id });
+    this.sync.ping(Math.round(at.x), Math.round(at.y));
+  }
+
+  /** GM: move every player's camera to the world rectangle shown here. */
+  pullPlayers() {
+    if (!this.store.me.is_gm) return;
+    const rect = this.camera.viewRect();
+    this.sync.pullView({
+      x: round2(rect.x),
+      y: round2(rect.y),
+      width: round2(rect.width),
+      height: round2(rect.height),
+    });
+    this.hud.notify(t("pull.done"));
+  }
+
+  /**
+   * Pings and view pulls pass the store by; they change no object.
+   * @param {import("./types.js").ServerMessage} message
+   * @returns {boolean} whether the message was handled here
+   */
+  _onLiveMessage(message) {
+    if (message.type === "ping") {
+      const name = message.gm
+        ? t("ping.gm", { name: message.name })
+        : this.playerNames.get(message.by) || message.name;
+      this.pings?.show({ x: message.x, y: message.y, name, userId: message.by });
+      return true;
+    }
+    if (message.type === "view.pull") {
+      // The server sends pulls to players only; the GM's own view stays.
+      if (!this.store.me.is_gm) this.camera.flyTo(message.rect);
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * Show a character's, NPC's or foe's whole image to everyone (GM only).
    * @param {{kind: string, id: number}} source  a token source (`foe`: a CampaignFoe id)
    */
@@ -367,6 +460,7 @@ export class Table {
       // The "Add" menu follows the paste/drop rule: whoever may upload may add.
       if (!this.uploader.enabled()) this.addMenu.close();
       this.hud.setAdd(this.uploader.enabled());
+      this.hud.setPull(this.store.me.is_gm);
       if (first) this.fitAll();
     });
     store.on("error", ({ message }) => this.hud.notify(message, "error"));
@@ -424,14 +518,23 @@ export class Table {
   _bindInput() {
     const viewport = this.viewport;
     viewport.addEventListener("pointerdown", (event) => this._onPointerDown(event));
-    viewport.addEventListener("pointermove", (event) => this._onMarqueeMove(event));
+    viewport.addEventListener("pointermove", (event) => {
+      this._onLongPressMove(event);
+      this._onMarqueeMove(event);
+    });
     viewport.addEventListener("pointerup", (event) => {
+      this._cancelLongPress(event.pointerId);
       this._onMarqueeEnd(event);
       this._onRightRelease(event);
     });
-    viewport.addEventListener("pointercancel", (event) => this._onMarqueeEnd(event, true));
+    viewport.addEventListener("pointercancel", (event) => {
+      this._cancelLongPress(event.pointerId);
+      this._onMarqueeEnd(event, true);
+    });
     viewport.addEventListener("contextmenu", (event) => this._onContextMenu(event));
     viewport.addEventListener("dblclick", (event) => {
+      // A double click whose second press was held into a ping opens nothing.
+      if (this._pressPinged) return;
       const object = this._objectAt(event);
       if (this.canOpenCharacter(object)) this.openCharacter(object);
     });
@@ -450,6 +553,8 @@ export class Table {
 
   /** @param {PointerEvent} event */
   _onPointerDown(event) {
+    // A second finger (pinch, two-finger pan) is no long press.
+    if (this._longPress && event.pointerId !== this._longPress.pointerId) this._cancelLongPress();
     if (this.transformer.isActive || this.camera.isPanning || this._marquee) return;
     const target = /** @type {Element} */ (event.target);
     if (target.closest(INTERACTIVE)) return;
@@ -466,6 +571,8 @@ export class Table {
       return;
     }
     if (event.button !== 0) return;
+    // Held still, any left press or touch pings: on the table, objects, handles and scene title bars.
+    if (event.isPrimary) this._startLongPress(event);
 
     const handle = /** @type {HTMLElement | null} */ (target.closest("[data-handle]"));
     if (handle) {
@@ -482,6 +589,66 @@ export class Table {
       return;
     }
     this._startMarquee(event, object || null);
+  }
+
+  /**
+   * Hold a left press or touch still for LONG_PRESS_MS to ping its spot, as in Foundry; a ring
+   * under the cursor fills meanwhile. The normal gesture (select, drag, marquee, scene title bar
+   * drag) starts as usual and takes over once the pointer moves LONG_PRESS_TOLERANCE px. When the
+   * ping fires, that gesture is dropped: the press drags nothing, and the selection is put back
+   * to what it was before the press, so the release neither selects nor deselects.
+   * @param {PointerEvent} event
+   */
+  _startLongPress(event) {
+    this._cancelLongPress();
+    this._pressPinged = false;
+    const press = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      selection: [...this.selection.ids],
+      timer: window.setTimeout(() => this._firePress(press), LONG_PRESS_MS),
+    };
+    this._longPress = press;
+    const rect = this.camera.rect;
+    const ring = this.pressRing;
+    ring.style.transform = `translate(${press.x - rect.left}px, ${press.y - rect.top}px)`;
+    ring.style.setProperty("--ping-color", pingColor(this.store.me.user_id));
+    // Restart the fill animation for this press.
+    ring.hidden = true;
+    void ring.offsetWidth;
+    ring.hidden = false;
+  }
+
+  /** @param {{pointerId: number, x: number, y: number, timer: number, selection: string[]}} press */
+  _firePress(press) {
+    if (this._longPress !== press) return;
+    this._cancelLongPress();
+    this._longPressAt = performance.now();
+    this._pressPinged = true;
+    this.transformer.abandon(press.pointerId);
+    if (this._marquee && this._marquee.pointerId === press.pointerId) {
+      this._marquee = null;
+      this.marqueeElement.hidden = true;
+    }
+    this.selection.set(press.selection);
+    this.ping(this.camera.screenToWorld(press.x, press.y));
+  }
+
+  /** @param {PointerEvent} event */
+  _onLongPressMove(event) {
+    const press = this._longPress;
+    if (!press || event.pointerId !== press.pointerId) return;
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) >= LONG_PRESS_TOLERANCE) this._cancelLongPress();
+  }
+
+  /** @param {number} [pointerId]  only this pointer's press; any press when omitted */
+  _cancelLongPress(pointerId) {
+    const press = this._longPress;
+    if (!press || (pointerId !== undefined && pointerId !== press.pointerId)) return;
+    window.clearTimeout(press.timer);
+    this._longPress = null;
+    this.pressRing.hidden = true;
   }
 
   /**
@@ -514,15 +681,46 @@ export class Table {
   }
 
   /**
-   * Create a scene centred on a world position; the server picks its name and look.
+   * Open the scene picker for a scene centred on a world position (GM). The server moves the
+   * scene next to the existing content when that spot is taken.
    * @param {{x: number, y: number}} at
    */
   addScene(at) {
-    this.sync.create("scene", {
-      x: Math.round(at.x - SCENE_SIZE.width / 2),
-      y: Math.round(at.y - SCENE_SIZE.height / 2),
-      ...SCENE_SIZE,
-    });
+    if (this.store.me.is_gm) this.scenePicker.open(at);
+  }
+
+  /**
+   * Move the camera smoothly so the box is in view, zooming out only if it doesn't fit.
+   * @param {{x: number, y: number, width: number, height: number}} box  world coordinates
+   */
+  glideTo(box) {
+    const camera = this.camera;
+    const rect = camera.rect;
+    if (!rect.width || !rect.height) return;
+    const margin = 80;
+    const fit = Math.min((rect.width - margin * 2) / box.width, (rect.height - margin * 2) / box.height);
+    const scale = Math.max(0.05, Math.min(camera.scale, fit));
+    const target = {
+      scale,
+      x: rect.width / 2 - (box.x + box.width / 2) * scale,
+      y: rect.height / 2 - (box.y + box.height / 2) * scale,
+    };
+    const start = { scale: camera.scale, x: camera.x, y: camera.y };
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const duration = reduced ? 0 : 600;
+    const begin = performance.now();
+    const step = (/** @type {number} */ now) => {
+      const p = duration ? Math.min(1, (now - begin) / duration) : 1;
+      const e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+      // Interpolate the scale logarithmically, so zooming feels even.
+      camera.scale = start.scale * (target.scale / start.scale) ** e;
+      camera._targetScale = camera.scale;
+      camera.x = start.x + (target.x - start.x) * e;
+      camera.y = start.y + (target.y - start.y) * e;
+      camera.apply();
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   /**
@@ -531,10 +729,15 @@ export class Table {
    */
   _onContextMenu(event) {
     event.preventDefault();
+    // Touch browsers open the context menu on a long press, which just pinged.
+    if (performance.now() - this._longPressAt < 1500) return;
     const object = this._objectAt(event);
     /** @type {import("./ContextMenu.js").MenuItem | null} */
     const openCharacter = this.canOpenCharacter(object)
-      ? { label: t("character.open"), action: () => this.openCharacter(object) }
+      ? {
+          label: t(object.data.character_id != null ? "character.open" : "foe.open"),
+          action: () => this.openCharacter(object),
+        }
       : null;
     if (!this.store.me.is_gm) {
       // Players get a menu only on their own character's token.
@@ -726,6 +929,11 @@ export class Table {
     const rect = this.camera.rect;
     this.camera.zoomAt(factor, rect.width / 2, rect.height / 2);
   }
+}
+
+/** @param {number} value */
+function round2(value) {
+  return Math.round(value * 100) / 100;
 }
 
 /** @param {string} className */

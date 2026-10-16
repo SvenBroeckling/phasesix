@@ -724,6 +724,217 @@
   background: rgba(var(--table-accent-rgb), 0.12);
 }
 
+/* ---- Pings (Ping.js) -------------------------------------------------------------------- */
+
+/* Screen-space layer above the world; each ping is placed by transform only. */
+.table-pings {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.table-ping,
+.table-ping-arrow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  animation: table-ping-fade 2.6s ease-in forwards;
+}
+
+.table-ping__ring,
+.table-ping__dot {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.table-ping__ring {
+  top: -36px;
+  left: -36px;
+  width: 72px;
+  height: 72px;
+  border: 3px solid var(--ping-color);
+  box-shadow: 0 0 12px var(--ping-color);
+  opacity: 0;
+  animation: table-ping-ripple 1.1s ease-out 2;
+}
+
+.table-ping__ring + .table-ping__ring {
+  animation-delay: 0.35s;
+}
+
+.table-ping__dot {
+  top: -6px;
+  left: -6px;
+  width: 12px;
+  height: 12px;
+  background: var(--ping-color);
+  box-shadow: 0 0 0 2px rgba(var(--table-black-rgb), 0.5);
+}
+
+.table-ping__label {
+  position: absolute;
+  top: 18px;
+  left: 0;
+  max-width: 160px;
+  padding: 1px 7px;
+  overflow: hidden;
+  color: var(--table-text);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: rgba(var(--table-panel-rgb), 0.85);
+  border-left: 3px solid var(--ping-color);
+  border-radius: 4px;
+  transform: translateX(-50%);
+}
+
+/* The arrow points from the viewport centre towards the ping (--ping-angle). */
+.table-ping-arrow__head {
+  position: absolute;
+  top: -11px;
+  left: -11px;
+  width: 22px;
+  height: 22px;
+  background: var(--ping-color);
+  clip-path: polygon(100% 50%, 0 0, 25% 50%, 0 100%);
+  filter: drop-shadow(0 0 4px rgba(var(--table-black-rgb), 0.6));
+  transform: rotate(var(--ping-angle, 0rad));
+  animation: table-ping-nudge 0.55s ease-in-out 4 alternate;
+}
+
+.table-ping-arrow .table-ping__label {
+  top: -9px;
+  left: 18px;
+  transform: none;
+}
+
+.table-ping-arrow.is-right .table-ping__label {
+  right: 18px;
+  left: auto;
+}
+
+.table-ping-arrow.is-bottom .table-ping__label {
+  top: auto;
+  bottom: -9px;
+}
+
+@keyframes table-ping-ripple {
+  from {
+    opacity: 1;
+    transform: scale(0.15);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes table-ping-fade {
+  0%,
+  75% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes table-ping-nudge {
+  to {
+    translate: calc(cos(var(--ping-angle, 0rad)) * 6px) calc(sin(var(--ping-angle, 0rad)) * 6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-ping__ring {
+    opacity: 0.8;
+    animation: none;
+  }
+
+  .table-ping__ring + .table-ping__ring {
+    display: none;
+  }
+
+  .table-ping-arrow__head {
+    animation: none;
+  }
+}
+
+/* Fills under the cursor while a press is held for a ping (Table._startLongPress). It shows
+   only after a moment, so ordinary clicks and drags never flash it. */
+.table-press-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.table-press-ring svg {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+  width: 40px;
+  height: 40px;
+  opacity: 0;
+  transform: rotate(-90deg);
+  animation: table-press-show 0.1s linear 0.15s forwards;
+}
+
+.table-press-ring circle {
+  fill: none;
+  stroke-width: 3.5;
+}
+
+.table-press-ring__track {
+  stroke: rgba(var(--table-black-rgb), 0.45);
+}
+
+.table-press-ring__fill {
+  stroke: var(--ping-color, var(--table-accent));
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: table-press-fill 0.5s linear forwards;
+}
+
+@keyframes table-press-show {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes table-press-fill {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* The GM's "Bring players here" in the HUD bar. */
+.table-hud__pull::before {
+  content: "◎";
+  content: "◎" / "";
+  margin-right: 4px;
+  color: var(--table-accent);
+}
+
+@media (max-width: 576px) {
+  .table-hud__pull {
+    font-size: 0 !important;
+  }
+
+  .table-hud__pull::before {
+    margin: 0;
+    font-size: 15px;
+  }
+}
+
 .table-viewport.is-drop-target::after {
   content: "";
   position: absolute;
@@ -1989,6 +2200,141 @@ body:has(.table-root) {
 .table-token-picker__showcase .table-icon {
   width: 18px;
   height: 18px;
+}
+
+/* ---- Scene picker ----------------------------------------------------------------------- */
+
+.table-scene-picker {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--table-black-rgb), 0.45);
+}
+
+.table-scene-picker[hidden] {
+  display: none;
+}
+
+.table-scene-picker__dialog {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(560px, 100%);
+  max-height: min(80vh, 720px);
+  max-height: min(80dvh, 720px);
+}
+
+.table-scene-picker__dialog.is-busy {
+  cursor: progress;
+}
+
+.table-scene-picker__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.table-scene-picker__close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 18px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.table-scene-picker__close:hover,
+.table-scene-picker__close:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.2);
+  outline: none;
+}
+
+.table-scene-picker__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.table-scene-picker__quick > .table-panel__button {
+  flex: 1 1 160px;
+}
+
+.table-scene-picker__section {
+  margin-top: 4px;
+  color: var(--table-muted);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.table-scene-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.table-scene-picker__element {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: calc(var(--depth, 0) * 14px);
+}
+
+.table-scene-picker__element-name {
+  font-weight: 600;
+}
+
+.table-scene-picker__location {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+  color: var(--table-text);
+  font: inherit;
+  text-align: left;
+  background: rgba(var(--table-white-rgb), 0.04);
+  border: 1px solid rgba(var(--table-white-rgb), 0.1);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.table-scene-picker__location:hover,
+.table-scene-picker__location:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.18);
+  outline: none;
+}
+
+.table-scene-picker__location:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.table-scene-picker__thumb {
+  flex: none;
+  width: 64px;
+  height: 40px;
+  overflow: hidden;
+  background: rgba(var(--table-accent-rgb), 0.12);
+  border-radius: 4px;
+}
+
+.table-scene-picker__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 @media (prefers-reduced-motion: reduce) {

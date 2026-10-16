@@ -96,6 +96,8 @@ users, strangers and foreign origins are closed without being accepted.
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
 | `object.create` | GM | `kind` (`note`, `token`, `map`, `scene`) plus any GM field, `character_id`, `campaign_foe_id` |
 | `object.delete` | GM | `id` |
+| `ping` | GM, player | `x`, `y` (world); see "Pings and bringing players here" |
+| `view.pull` | GM | `rect` `{x, y, width, height}` (world, width/height > 0) |
 | `showcase.show` | GM | `character_id` or `campaign_foe_id` of this campaign (see "Image showcase") |
 | `showcase.hide` | GM | – |
 
@@ -137,6 +139,9 @@ Fields in the message override these defaults, and `data` is merged over the def
 - `object.upserted` `{object}` after a create, update or upload.
 - `object.preview` `{id, patch, by}`.
 - `object.deleted` `{id}`.
+- `ping` `{x, y, by, name, gm}` to everyone at the table except the pinging socket; `name` is
+  the pinger's username, `gm` whether they are the GM.
+- `view.pull` `{rect, by}` to the players group only.
 - `showcase` `{showcase}` to everyone when the GM shows or hides an image; `state` carries the
   current one as `showcase` (or null).
 - `error` `{message, id?}` for a rejected message. `id` is echoed when the message had a string
@@ -151,6 +156,37 @@ Robustness and language:
 - error texts are gettext strings in the viewer's language, taken from the `django_language`
   cookie, then `Accept-Language`, then `LANGUAGE_CODE`.
 
+### Pings and bringing players here
+
+- **Ping.** Everyone may ping a world position, as in Foundry: hold the left button (or a
+  touch) still for 500 ms, on the empty table, objects, handles or scene title bars. A ring
+  under the cursor fills meanwhile (it appears after 150 ms, so ordinary clicks never show it).
+  The pinger sees a ripple at once, labelled "You"; everyone else gets `ping` and shows the
+  ripple with the pinger's display name: the name from the config's `players` list
+  ("mara (Sir Aldric)"), or "<username> (GM)" when the message has `gm: true`. The colour comes from the user id
+  (`Ping.pingColor`, golden-angle hues), so it is the same on every screen. While the spot is
+  out of view, an arrow at the viewport edge points to it. Both last 2.6 s and follow the camera.
+- **Throttle and validation.** The server accepts 3 pings per 2 s and socket and drops the rest
+  silently; the client counts the same way and shows nothing beyond that. `x`/`y` are checked
+  like object coordinates (finite numbers, |v| ≤ 1e6). A ping carries only a position and who
+  sent it, so it reveals nothing about hidden objects.
+- **Bring players here.** The GM's HUD button sends the
+  world rectangle the GM sees (`Camera.viewRect`). Players are refused with "only the game
+  master may do this", and a GM socket's pulls closer than 0.5 s are dropped. Every player
+  camera `flyTo`s the rectangle: fitted and centred without a margin (the other axis shows
+  more), eased over 700 ms with the zoom interpolated in log space, as compositor transforms
+  only. Reduced motion jumps. A pan, wheel zoom or fit by the player stops the flight. It is
+  one-shot: there is no follow mode, and pulls are not queued while offline.
+- **Gestures.** The press starts its normal gesture (select, drag, marquee, scene title bar
+  drag) as always. Moving 3 px, the drag threshold, cancels the long press, so the gesture
+  takes over and a press either drags or pings, never both. When the ping fires, the press's
+  gesture is dropped (`Transformer.abandon`, the marquee ends) and the selection is restored
+  to what it was before the press: moving on or releasing then drags, selects and deselects
+  nothing, and a double click whose second press became a ping opens no character sheet.
+  Right/middle/space pans never ping. A second finger cancels the long press, and the
+  browser's touch context menu right after a long-press ping is ignored. Alt keeps its meaning
+  from the press on: drag without snapping.
+
 ## HTTP endpoints
 
 | URL | name | who | what |
@@ -161,6 +197,8 @@ Robustness and language:
 | `GET /table/<id>/` | `table:detail` | GM, players | full-viewport client page |
 | `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y` |
 | `POST /table/<id>/scene-image/` | `table:scene_image` | GM | multipart `scene` (id) with an image `file`, or with `clear=1`: sets or removes the scene's background image |
+| `POST /table/<id>/scenes/` | `table:scene_create` | GM | new scene at `x`/`y` (or the nearest free spot): `element` + `location` of the campaign plot, or an image `file`, or neither (empty); 201 with the scene |
+| `GET /table/<id>/plot/` | `table:plot` | GM | `{"plot": {name, elements: [{id, name, depth, npc_count, foe_count, locations: [{id, name, image_url}]}]} or null}` for the scene picker |
 | `GET /table/<id>/sources/` | `table:sources` | GM | `{"sources": [...]}` for the token picker |
 
 Anyone else gets 403 (404 for unknown tables/campaigns).
@@ -202,16 +240,17 @@ After that, `signals.py` keeps it up to date:
   a health field cost no query. Bulk `.update()` and changes to aspect modifiers of
   `max_health` send no signal and are not synced.
 - **Sync.** One query looks for tokens linked to the source; without tokens that is all. With
-  tokens, the new health is computed once, the tokens are locked (`select_for_update`), every
+  tokens, the tokens are locked (`select_for_update`, in `pk` order), the health is read again
+  from the database (so the committed value wins even when syncs run out of order), every
   token whose `data.health` differs gets the new value (other `data` keys are kept), and each
   changed token is broadcast as `object.upserted` with `protocol.broadcast_upserted`: hidden
   tokens reach the GM group only. Tokens on every table of the campaign follow.
 - **GM edits on the table.** The GM may set a token's health by hand through `data`. That value
   stays until the source's health itself changes: then the source wins and overwrites the
   token's `value` and `max`. Saves that leave the source's health alone never touch the token,
-  and a hand edit is never written back to the character or foe. The consumer's own `data`
-  merge does not lock the row, so a GM edit that lands at the same moment as a sync can still
-  lose one of the two writes.
+  and a hand edit is never written back to the character or foe. The consumer and the sync
+  both lock the token row before their read-modify-write of `data`, so neither loses the
+  other's write.
 
 ## Scenes
 
@@ -241,7 +280,25 @@ image, like a frame on a whiteboard. Everything else is placed on it as usual.
 - **Background image.** The inspector's "Background image…" uploads through
   `table:scene_image`, which runs the upload checks and stores the image as the scene's own
   file; it fills the scene (`object-fit: cover`) and is deleted with the scene.
-- **Creating.** The GM's right-click menu on the empty table has "Add a scene here".
+- **Creating.** "Add a scene here" in the right-click menu and "Scene" in the Add menu open the
+  scene picker (`ScenePicker.js`): an empty scene, an own image, or a location of the
+  campaign plot (elements listed as a tree). Every way goes through `table:scene_create`
+  (`plot_scenes.create_scene`), in one transaction:
+  - the scene is named after the location (else the element, the file, or "Scene"); a
+    location's image is copied through the upload pipeline into the table's folder (like
+    the starting scene's map), the scene takes its aspect with a long side of 1600;
+  - for a plot location, every NPC (campaign characters only) and foe of the element gets
+    a hidden token without controllers in rows inside the scene, also when the same NPC or
+    foe is already on the table. A foe uses the campaign's first CampaignFoe of that
+    rules Foe, else a new one with the foe's full health;
+  - elements and locations must belong to the table's campaign plot (else 404).
+  The client then selects the scene and glides the camera to it.
+- **Free placement.** A new scene never covers anything: `placement.place_scene` (also used
+  for `object.create` of a scene) keeps the requested spot when it is free and otherwise
+  takes the nearest spot right of, left of, below or above an existing object, 80 px apart,
+  clamped to the coordinate range. Boxes are visited by distance and pruned, and overlap tests
+  use a grid index, so 2000 crowded objects take about 30 ms.
+  The table row is locked meanwhile, so concurrent creations don't land on each other.
 
 ## Image showcase
 
@@ -294,11 +351,16 @@ the `data` editors, the inspector or the map panel.
   together. It handles pointer input on the empty table (marquee selection, pan) and the
   keyboard: Delete/Backspace deletes the selection (GM), Escape deselects or cancels "fit grid",
   Home fits everything into view, `+`/`-` zoom. It also keeps the snap-to-grid preference in
-  `localStorage`.
+  `localStorage`, turns long presses into pings and handles `ping`/`view.pull`
+  messages, which pass the store by.
 - **`Camera`** owns the world element's transform: `screen = world * scale + (x, y)`. It pans
   with the middle mouse button, space + drag, or right drag on the empty table, and zooms with
   the wheel around the cursor (scale clamped to 0.1–6, eased; ctrl+wheel pinch included). It provides
   `screenToWorld`/`worldToScreen` and sets `--cam-scale` for zoom-independent line widths.
+  `viewRect()` is the world rectangle in view, and `flyTo(rect)` animates there (see "Pings and
+  bringing players here").
+- **`Pings`** (`Ping.js`) draws ping ripples and edge arrows in a screen-space layer of the
+  overlay and keeps the local ping throttle.
 - **`ObjectStore`** maps id → object instance. It applies server messages, keeps the last
   server-confirmed state per object so it can `revert(id)` on `error`, and holds back remote
   changes to objects the local user is dragging until release.
@@ -316,7 +378,7 @@ the `data` editors, the inspector or the map panel.
 - **`Uploader`** turns Ctrl+V images and dropped files into `POST upload_url` at the world
   position of the cursor or the drop. Several dropped files are offset from each other.
 - **`Hud`** is the minimal chrome: table name, connection status, zoom buttons, snap and sound
-  toggles, the Tokens button, and toast notifications.
+  toggles, the Tokens button, the GM's "Bring players here", and toast notifications.
 - **`GmActions`** holds the GM operations on one or more objects (hide, lock, layer, z, border,
   controlled_by, ...). It applies each change locally and sends it as `object.update`. The
   inspector and the context menu share it.
@@ -433,6 +495,7 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   unexpected success: remove the marker. `tests.py` closes its sockets the same way with the
   `disconnect_sockets` class decorator.
 - `test_sources.py`: token sources, defaults, query counts and the sources endpoint.
+- `test_ping.py`: pings and `view.pull` over the socket (routing, validation, throttles, GM only).
 - `test_health_sync.py`: token health following characters and foes, broadcasts and query counts.
 - `test_labels.py`: labels ↔ `i18n.js`, see above.
 
@@ -464,6 +527,16 @@ env $(grep '^DATABASE_' ../path/to/.env | grep -v DATABASE_NAME | xargs) \
   cases, sends real pointer and keyboard input, compares the state across sessions, collects
   console errors and takes screenshots.
 
-The same approach works against `dev.html` for client-only changes. Type-check the client with
-`tsc --noEmit --allowJs --checkJs --strict` over `static/table/js`. Run it from a scratch
-directory; the repository has no `package.json`.
+The same approach works against `dev.html` for client-only changes. Type-check the client from
+`phasesix/` with
+
+```sh
+npx -p typescript@5.6.3 tsc -p apps/table/static/table
+```
+
+It uses `static/table/tsconfig.json` (strict `checkJs`, no output) and prints nothing and exits 0
+when the client is clean. The vendored three.js and cannon-es builds (`js/vendor/`) and the dev
+harness (`js/dev/`) are left out; `DiceTray.js` loads the vendored modules with a dynamic
+`import()` of a URL constant, so they come in as `any`. The repository has no `package.json`;
+`npx` fetches TypeScript into its cache. `collectstatic` skips the config
+(`entrypoints/migrate.sh`).
