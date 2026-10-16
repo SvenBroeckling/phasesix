@@ -10080,6 +10080,26 @@ msgstr "Rotlack"
 
 #: apps/table/labels.py
 msgctxt "table"
+msgid "Frost"
+msgstr "Frost"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Galaxy"
+msgstr "Galaxie"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Lava"
+msgstr "Lava"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Stained glass"
+msgstr "Buntglas"
+
+#: apps/table/labels.py
+msgctxt "table"
 msgid "Effects"
 msgstr "Effekte"
 

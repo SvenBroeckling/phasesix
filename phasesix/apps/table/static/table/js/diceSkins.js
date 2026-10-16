@@ -107,6 +107,60 @@ const SKINS = {
     paint: paintLacquer,
     numeral: leafNumeral,
   },
+  // Clear ice: crystal fractures, frost ferns from the edges, rime; deep navy numerals.
+  frost: {
+    face: "#cfe9f5",
+    edge: "#e6f4fa",
+    pip: "#0f2a4a",
+    oneColor: "#b3122e",
+    roughness: 0.15,
+    metalness: 0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.05,
+    glyph: "numerals",
+    paint: paintFrost,
+    numeral: inkNumeral,
+  },
+  // Deep space: nebula clouds and stars, numerals glowing like starlight.
+  galaxy: {
+    face: "#0a0820",
+    edge: "#030210",
+    pip: "#f4f1ff",
+    oneColor: "#ff6fb0",
+    roughness: 0.25,
+    metalness: 0,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.1,
+    glyph: "numerals",
+    paint: paintGalaxy,
+    numeral: glowNumeral({ "#f4f1ff": "#7fd8ff", "#ff6fb0": "#ff2f8a" }),
+  },
+  // A cooling lava crust with glowing cracks; the numerals still white-hot, the 1 gone cold.
+  molten: {
+    face: "#1d1612",
+    edge: "#0b0806",
+    pip: "#fff2c2",
+    oneColor: "#a9c4dc",
+    roughness: 0.7,
+    metalness: 0,
+    glyph: "numerals",
+    paint: paintMolten,
+    numeral: glowNumeral({ "#fff2c2": "#ff7a1a", "#a9c4dc": "#4f7fae" }),
+  },
+  // Leaded jewel-coloured panes around a pale medallion with the numeral in dark lead.
+  glass: {
+    face: "#e8dcc0",
+    edge: "#2a2620",
+    pip: "#1b1a1f",
+    oneColor: "#7a0f14",
+    roughness: 0.2,
+    metalness: 0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.05,
+    glyph: "numerals",
+    paint: paintGlass,
+    numeral: inkNumeral,
+  },
 };
 
 /** Numerals in a book face, which every system has in some form. */
@@ -623,6 +677,249 @@ function leafNumeral(context, size, text, color) {
     context.beginPath();
     context.moveTo(size * 0.25, y - size * 0.2 + t * size * 0.4);
     context.lineTo(size * 0.75, y - size * 0.25 + t * size * 0.45);
+    context.stroke();
+  }
+}
+
+/**
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {() => number} random
+ */
+function paintFrost(context, size, random) {
+  const base = context.createRadialGradient(size * 0.4, size * 0.35, 0, size / 2, size / 2, size * 0.75);
+  base.addColorStop(0, "#e4f3fa");
+  base.addColorStop(0.55, "#a9d4ea");
+  base.addColorStop(1, "#78b0d2");
+  context.fillStyle = base;
+  context.fillRect(0, 0, size, size);
+  // Deeper ice: a few bluish clouds inside.
+  blots(context, size, random, { count: 6, rgb: "110, 170, 210", alpha: [0.12, 0.25], radius: [0.15, 0.3] });
+  // Crystal fractures: long straight lines, bright with a soft shadow.
+  context.lineCap = "round";
+  for (let i = 0; i < 5; i++) {
+    const angle = random() * Math.PI;
+    const cx = random() * size;
+    const cy = random() * size;
+    const reach = size * (0.3 + random() * 0.5);
+    context.beginPath();
+    context.moveTo(cx - Math.cos(angle) * reach, cy - Math.sin(angle) * reach);
+    context.lineTo(cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach);
+    context.strokeStyle = "rgba(255, 255, 255, 0.55)";
+    context.lineWidth = Math.max(1, size * 0.005);
+    context.stroke();
+  }
+  // Frost ferns: little branching sprays growing in from the edges.
+  context.strokeStyle = "rgba(255, 255, 255, 0.6)";
+  context.lineWidth = Math.max(1, size * 0.004);
+  for (let i = 0; i < 6; i++) {
+    const side = i % 4;
+    const along = size * (0.1 + random() * 0.8);
+    let [x, y] = [[along, 0], [size, along], [along, size], [0, along]][side];
+    let angle = [Math.PI / 2, Math.PI, -Math.PI / 2, 0][side] + (random() - 0.5) * 0.8;
+    for (let step = 0; step < 6; step++) {
+      const nx = x + Math.cos(angle) * size * 0.03;
+      const ny = y + Math.sin(angle) * size * 0.03;
+      context.beginPath();
+      context.moveTo(x, y);
+      context.lineTo(nx, ny);
+      // Side needles at 60°.
+      for (const turn of [-1.05, 1.05]) {
+        const length = size * 0.025 * (1 - step / 7);
+        context.moveTo(nx, ny);
+        context.lineTo(nx + Math.cos(angle + turn) * length, ny + Math.sin(angle + turn) * length);
+      }
+      context.stroke();
+      [x, y] = [nx, ny];
+      angle += (random() - 0.5) * 0.3;
+    }
+  }
+  // Rime: a soft frosted rim, thickest in the corners.
+  const rim = context.createRadialGradient(size / 2, size / 2, size * 0.32, size / 2, size / 2, size * 0.72);
+  rim.addColorStop(0, "rgba(255, 255, 255, 0)");
+  rim.addColorStop(1, "rgba(255, 255, 255, 0.75)");
+  context.fillStyle = rim;
+  context.fillRect(0, 0, size, size);
+  blots(context, size, random, { count: 40, rgb: "255, 255, 255", alpha: [0.2, 0.4], radius: [0.05, 0.1], edgeBias: 1 });
+}
+
+/**
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {() => number} random
+ */
+function paintGalaxy(context, size, random) {
+  context.fillStyle = "#0a0820";
+  context.fillRect(0, 0, size, size);
+  // Nebula: violet, teal and rose clouds.
+  blots(context, size, random, { count: 5, rgb: "120, 60, 200", alpha: [0.25, 0.45], radius: [0.2, 0.45] });
+  blots(context, size, random, { count: 4, rgb: "40, 150, 190", alpha: [0.18, 0.35], radius: [0.15, 0.35] });
+  blots(context, size, random, { count: 3, rgb: "230, 80, 150", alpha: [0.12, 0.25], radius: [0.1, 0.25] });
+  // Dust: a thin bright band across the face.
+  const band = context.createLinearGradient(0, size * (0.2 + random() * 0.2), size, size * (0.6 + random() * 0.2));
+  band.addColorStop(0.35, "rgba(255, 255, 255, 0)");
+  band.addColorStop(0.5, "rgba(210, 200, 255, 0.12)");
+  band.addColorStop(0.65, "rgba(255, 255, 255, 0)");
+  context.fillStyle = band;
+  context.fillRect(0, 0, size, size);
+  // Stars: many faint points, a few bright ones with a cross of light.
+  for (let i = 0; i < size * 0.6; i++) {
+    context.fillStyle = `rgba(255, 255, 255, ${0.25 + random() * 0.6})`;
+    const r = size * (0.002 + random() * 0.004);
+    context.fillRect(random() * size, random() * size, r, r);
+  }
+  for (let i = 0; i < 4; i++) {
+    const x = random() * size;
+    const y = random() * size;
+    const r = size * (0.03 + random() * 0.03);
+    const star = context.createRadialGradient(x, y, 0, x, y, r);
+    star.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+    star.addColorStop(1, "rgba(200, 220, 255, 0)");
+    context.fillStyle = star;
+    context.fillRect(x - r, y - r, r * 2, r * 2);
+    context.fillStyle = "rgba(255, 255, 255, 0.5)";
+    context.fillRect(x - r * 1.6, y - 0.5, r * 3.2, 1);
+    context.fillRect(x - 0.5, y - r * 1.6, 1, r * 3.2);
+  }
+}
+
+/**
+ * A numeral of light: a soft halo in the glow colour around a pale core.
+ * @param {Record<string, string>} glows  glow colour per numeral colour
+ * @returns {(context: CanvasRenderingContext2D, size: number, text: string, color: string) => void}
+ */
+function glowNumeral(glows) {
+  return (context, size, text, color) => {
+    setNumeralFont(context, size);
+    const x = size / 2;
+    const y = size * 0.53;
+    const glow = glows[color] || color;
+    context.shadowColor = glow;
+    context.shadowBlur = size * 0.08;
+    context.fillStyle = glow;
+    context.fillText(text, x, y);
+    context.shadowBlur = size * 0.03;
+    context.fillStyle = color;
+    context.fillText(text, x, y);
+    // A dark rim keeps the glow readable on bright spots.
+    context.shadowColor = "transparent";
+    context.lineJoin = "round";
+    context.strokeStyle = "rgba(0, 0, 0, 0.35)";
+    context.lineWidth = Math.max(1, size * 0.006);
+    context.strokeText(text, x, y);
+  };
+}
+
+/**
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {() => number} random
+ */
+function paintMolten(context, size, random) {
+  context.fillStyle = "#1d1612";
+  context.fillRect(0, 0, size, size);
+  // Rough crust: dark and slightly lighter patches.
+  blots(context, size, random, { count: 14, rgb: "60, 48, 42", alpha: [0.3, 0.6], radius: [0.06, 0.18] });
+  blots(context, size, random, { count: 8, rgb: "5, 3, 2", alpha: [0.3, 0.6], radius: [0.08, 0.2] });
+  // Cracks: a wide hot glow under a narrow white-hot seam.
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  for (let i = 0; i < 6; i++) {
+    wander(context, size, random);
+    context.save();
+    context.shadowColor = "#ff5a0a";
+    context.shadowBlur = size * 0.04;
+    context.strokeStyle = "rgba(255, 100, 20, 0.85)";
+    context.lineWidth = size * (0.012 + random() * 0.012);
+    context.stroke();
+    context.restore();
+    context.strokeStyle = "rgba(255, 220, 120, 0.9)";
+    context.lineWidth = Math.max(1, size * 0.004);
+    context.stroke();
+  }
+  // Heat from below: a faint warm glow at the rim.
+  const heat = context.createRadialGradient(size / 2, size / 2, size * 0.35, size / 2, size / 2, size * 0.75);
+  heat.addColorStop(0, "rgba(255, 90, 20, 0)");
+  heat.addColorStop(1, "rgba(255, 90, 20, 0.22)");
+  context.fillStyle = heat;
+  context.fillRect(0, 0, size, size);
+  // The numeral sits on a darker cooled patch, so the cracks never cross it.
+  const patch = context.createRadialGradient(size / 2, size * 0.53, size * 0.12, size / 2, size * 0.53, size * 0.34);
+  patch.addColorStop(0, "rgba(20, 14, 11, 0.95)");
+  patch.addColorStop(1, "rgba(20, 14, 11, 0)");
+  context.fillStyle = patch;
+  context.fillRect(0, 0, size, size);
+}
+
+/** Jewel colours of the glass panes. */
+const PANES = [
+  [168, 28, 40],
+  [32, 70, 160],
+  [30, 120, 70],
+  [210, 150, 40],
+  [110, 40, 140],
+  [30, 130, 150],
+];
+
+/**
+ * Leaded glass: Voronoi panes in jewel colours, each lit from its centre, with dark lead lines;
+ * a pale round medallion in the middle carries the numeral.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {() => number} random
+ */
+function paintGlass(context, size, random) {
+  /** @type {{x: number, y: number, rgb: number[]}[]} */
+  const cells = [];
+  for (let i = 0; i < 9; i++) {
+    cells.push({ x: random() * size, y: random() * size, rgb: PANES[Math.floor(random() * PANES.length)] });
+  }
+  const image = context.createImageData(size, size);
+  const lead = size * 0.018;
+  const medallion = size * 0.3;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      const dx = x - size / 2;
+      const dy = y - size * 0.53;
+      const ring = Math.hypot(dx, dy) - medallion;
+      let rgb;
+      let light;
+      if (ring < 0) {
+        // The medallion: pale amber glass, brighter in the middle.
+        rgb = [236, 222, 190];
+        light = 1 + ring / medallion * 0.12;
+      } else {
+        let first = Infinity;
+        let second = Infinity;
+        let cell = cells[0];
+        for (const candidate of cells) {
+          const d = Math.hypot(x - candidate.x, y - candidate.y);
+          if (d < first) {
+            second = first;
+            first = d;
+            cell = candidate;
+          } else if (d < second) {
+            second = d;
+          }
+        }
+        if (second - first < lead || ring < lead) {
+          image.data.set([38, 34, 30, 255], i);
+          continue;
+        }
+        rgb = cell.rgb;
+        light = 1.25 - Math.min(1, first / (size * 0.45)) * 0.55;
+      }
+      image.data.set([Math.min(255, rgb[0] * light), Math.min(255, rgb[1] * light), Math.min(255, rgb[2] * light), 255], i);
+    }
+  }
+  context.putImageData(image, 0, 0);
+  // Ripples in the glass.
+  context.lineCap = "round";
+  for (let i = 0; i < 5; i++) {
+    wander(context, size, random);
+    context.strokeStyle = "rgba(255, 255, 255, 0.12)";
+    context.lineWidth = size * 0.01;
     context.stroke();
   }
 }

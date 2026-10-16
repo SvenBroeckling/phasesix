@@ -63,5 +63,7 @@ class TableLabelsTest(SimpleTestCase):
                 "dice.skin.obsidian",
                 "dice.skin.bronze",
                 "dice.skin.jade",
+                "dice.skin.frost",
+                "dice.skin.molten",
             },
         )
