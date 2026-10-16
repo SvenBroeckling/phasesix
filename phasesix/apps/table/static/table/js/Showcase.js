@@ -1,0 +1,161 @@
+// @ts-check
+import { t } from "./i18n.js";
+
+/** @typedef {import("./types.js").ShowcaseData} ShowcaseData */
+
+/** Must match the transition duration of `.table-showcase__card` in table.css. */
+const FADE_MS = 600;
+
+/**
+ * The GM's image showcase: a character's, NPC's or foe's whole image, large and centred above the
+ * table for everyone. It fades in; a new one crossfades over the old one. Players close it for
+ * themselves (button, Escape or a click beside the image) until the GM shows another one; the GM
+ * can also hide it for everyone.
+ */
+export class Showcase {
+  /**
+   * @param {{root: HTMLElement, isGm: () => boolean, onHideAll: () => void}} options
+   */
+  constructor({ root, isGm, onHideAll }) {
+    this.isGm = isGm;
+    /** @type {ShowcaseData | null} */
+    this.current = null;
+    /** Key of the showcase this viewer closed; the same one stays closed after a reconnect. */
+    this.dismissedKey = "";
+    this._hideTimer = 0;
+
+    this.element = document.createElement("div");
+    this.element.className = "table-showcase";
+    this.element.hidden = true;
+    this.element.setAttribute("role", "dialog");
+    this.element.setAttribute("aria-live", "polite");
+    this.element.addEventListener("click", (event) => {
+      if (event.target === this.element) this.close();
+    });
+
+    this.stage = document.createElement("div");
+    this.stage.className = "table-showcase__stage";
+
+    const controls = document.createElement("div");
+    controls.className = "table-showcase__controls";
+    this.hideAllButton = button(t("showcase.hideAll"), () => onHideAll());
+    this.closeButton = button(t("showcase.close"), () => this.close());
+    controls.append(this.hideAllButton, this.closeButton);
+
+    this.element.append(this.stage, controls);
+    root.append(this.element);
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && this.isOpen) {
+        // Handled: layers below (the character panel) stay open.
+        event.preventDefault();
+        event.stopPropagation();
+        this.close();
+      }
+    }, true);
+  }
+
+  get isOpen() {
+    return !this.element.hidden && this.element.classList.contains("is-open");
+  }
+
+  /**
+   * Show the server's current showcase, or hide it with null.
+   * @param {ShowcaseData | null} showcase
+   */
+  set(showcase) {
+    const previous = this.current;
+    this.current = showcase;
+    if (!showcase) {
+      this._hide();
+      return;
+    }
+    if (showcase.key === this.dismissedKey) return;
+    if (previous && previous.key === showcase.key && this.isOpen) return;
+    this.dismissedKey = "";
+    this.hideAllButton.hidden = !this.isGm();
+    this.element.setAttribute("aria-label", showcase.name);
+    this._open();
+    this._addCard(showcase);
+  }
+
+  /** Close it for this viewer only. */
+  close() {
+    if (this.current) this.dismissedKey = this.current.key;
+    this._hide();
+  }
+
+  _open() {
+    if (this.element.hidden) {
+      this.element.hidden = false;
+      // Start from the closed state so the backdrop fades in too.
+      void this.element.offsetWidth;
+    }
+    this.element.classList.add("is-open");
+  }
+
+  _hide() {
+    this.element.classList.remove("is-open");
+    for (const card of this.stage.children) card.classList.remove("is-visible");
+    window.clearTimeout(this._hideTimer);
+    this._hideTimer = window.setTimeout(() => {
+      if (this.element.classList.contains("is-open")) return;
+      this.element.hidden = true;
+      this.stage.replaceChildren();
+    }, FADE_MS);
+  }
+
+  /**
+   * Fade a new card in over the old ones, which fade out and are removed.
+   * @param {ShowcaseData} showcase
+   */
+  async _addCard(showcase) {
+    const card = document.createElement("figure");
+    card.className = "table-showcase__card";
+    card.dataset.key = showcase.key;
+    if (showcase.image_url) {
+      const img = document.createElement("img");
+      img.className = "table-showcase__image";
+      img.alt = showcase.name;
+      img.src = showcase.image_url;
+      card.append(img);
+    } else {
+      const sigil = document.createElement("div");
+      sigil.className = "table-showcase__sigil";
+      sigil.setAttribute("aria-hidden", "true");
+      sigil.textContent = (showcase.name || "?").trim().charAt(0).toUpperCase() || "?";
+      card.append(sigil);
+    }
+    const caption = document.createElement("figcaption");
+    caption.className = "table-showcase__name";
+    caption.textContent = showcase.name;
+    card.append(caption);
+    card.dataset.kind = showcase.kind;
+    this.stage.append(card);
+
+    // Fade in once the image is decoded, so it never pops in half loaded.
+    const img = card.querySelector("img");
+    if (img) await img.decode().catch(() => {});
+    if (this.current?.key !== showcase.key || !card.isConnected) return;
+    void card.offsetWidth;
+    card.classList.add("is-visible");
+    for (const old of [...this.stage.children]) {
+      if (old === card) continue;
+      old.classList.remove("is-visible");
+      window.setTimeout(() => old.remove(), FADE_MS);
+    }
+  }
+}
+
+/**
+ * @param {string} label
+ * @param {() => void} onClick
+ */
+function button(label, onClick) {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.className = "table-showcase__button";
+  element.textContent = label;
+  element.addEventListener("click", onClick);
+  return element;
+}

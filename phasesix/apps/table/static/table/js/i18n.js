@@ -105,6 +105,10 @@ const ENGLISH = {
   "character.mineTitle": "Open your character sheet",
   "character.close": "Close character sheet",
   "character.frame": "Character sheet of {name}",
+  "tokens.showcase": "Show the image of {name} to everyone",
+  "menu.showcase": "Show image to everyone",
+  "showcase.close": "Close",
+  "showcase.hideAll": "Hide for everyone",
 };
 
 /** @typedef {keyof typeof ENGLISH} LabelKey */

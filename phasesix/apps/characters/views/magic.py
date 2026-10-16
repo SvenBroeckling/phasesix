@@ -36,6 +36,7 @@ class CharacterCastSpellView(View):
                 header=character_spell.spell.name,
                 description=f"{character_spell.spell.rules}",
                 minimum_roll=character.minimum_roll,
+                user=request.user,
             )
             character.save()
         return HttpResponseRedirect(character.get_absolute_url())

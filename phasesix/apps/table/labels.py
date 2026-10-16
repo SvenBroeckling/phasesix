@@ -118,4 +118,8 @@ def table_labels() -> dict[str, str]:
         "character.mineTitle": pgettext("table", "Open your character sheet"),
         "character.close": pgettext("table", "Close character sheet"),
         "character.frame": pgettext("table", "Character sheet of {name}"),
+        "tokens.showcase": pgettext("table", "Show the image of {name} to everyone"),
+        "menu.showcase": pgettext("table", "Show image to everyone"),
+        "showcase.close": pgettext("table", "Close"),
+        "showcase.hideAll": pgettext("table", "Hide for everyone"),
     }

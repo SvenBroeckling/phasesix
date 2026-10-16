@@ -47,6 +47,7 @@ class XhrCharacterRestView(CharacterEditView, TemplateView):
             gettext("Rest wound roll"),
             gettext("Wound roll"),
             minimum_roll=minimum_roll,
+            user=request.user,
         )
 
         for d in filter(lambda x: x >= minimum_roll, rest_wound_roll):
@@ -63,6 +64,7 @@ class XhrCharacterRestView(CharacterEditView, TemplateView):
                 gettext("Rest arcana roll"),
                 gettext("Arcana roll"),
                 minimum_roll=minimum_roll,
+                user=request.user,
             )
 
             for d in filter(lambda x: x >= minimum_roll, rest_arcana_roll):
@@ -78,6 +80,7 @@ class XhrCharacterRestView(CharacterEditView, TemplateView):
                     gettext("Rest resolve dread"),
                     gettext("Resolve dread roll"),
                     minimum_roll=minimum_roll,
+                    user=request.user,
                 )
 
                 if not len(list(filter(lambda x: x >= minimum_roll, rest_stress_roll))):

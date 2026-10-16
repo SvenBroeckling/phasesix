@@ -26,6 +26,9 @@ with no framework and no build step.
   `table_tags` library (`campaign_table_action`, `character_table_action`). The action links to
   the campaign's most recently modified table. Without a table it posts to `table:open`, which
   creates the first one.
+- **Token health follows its source.** `signals.py` (connected in `TableConfig.ready`) keeps
+  `data.health` of tokens in step with the linked Character or CampaignFoe, so the characters
+  and campaigns apps know nothing about the table. See "Token health" below.
 - **Origin check.** The websocket route is wrapped in `AllowedHostsOriginValidator`. The socket
   authenticates by session cookie, so without the check a foreign site could open it in a
   logged-in user's name.
@@ -93,6 +96,8 @@ users, strangers and foreign origins are closed without being accepted.
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
 | `object.create` | GM | `kind` (`note`, `token`, `map`, `scene`) plus any GM field, `character_id`, `campaign_foe_id` |
 | `object.delete` | GM | `id` |
+| `showcase.show` | GM | `character_id` or `campaign_foe_id` of this campaign (see "Image showcase") |
+| `showcase.hide` | GM | – |
 
 Fields a patch may contain:
 - transform fields: `x y width height rotation`;
@@ -132,6 +137,8 @@ Fields in the message override these defaults, and `data` is merged over the def
 - `object.upserted` `{object}` after a create, update or upload.
 - `object.preview` `{id, patch, by}`.
 - `object.deleted` `{id}`.
+- `showcase` `{showcase}` to everyone when the GM shows or hides an image; `state` carries the
+  current one as `showcase` (or null).
 - `error` `{message, id?}` for a rejected message. `id` is echoed when the message had a string
   id of at most 64 chars. The client then reverts that object to the last state the server
   confirmed.
@@ -182,20 +189,48 @@ Each source is `{kind: character|npc|foe, id, name, image_url, owner_user_id, he
 are sorted by kind, then name. `id` is a Character id for `character`/`npc` and a CampaignFoe id
 for `foe`.
 
+## Token health
+
+A token's `data.health` is `{value, max}`, filled by `sources.token_defaults` at create:
+`Character.health` / `max_health` for PCs and NPCs, `CampaignFoe.health` / `foe.health` for foes.
+After that, `signals.py` keeps it up to date:
+
+- **When.** A `post_init` hook remembers the health fields of every loaded Character
+  (`health`, `lineage_id`) and CampaignFoe (`health`, `foe_id`). A `post_save` that changed one
+  of them (`modify_health`, the rest view, the admin, ...) schedules a sync with
+  `transaction.on_commit`. Creates, fixture loads, unchanged saves and `update_fields` without
+  a health field cost no query. Bulk `.update()` and changes to aspect modifiers of
+  `max_health` send no signal and are not synced.
+- **Sync.** One query looks for tokens linked to the source; without tokens that is all. With
+  tokens, the new health is computed once, the tokens are locked (`select_for_update`), every
+  token whose `data.health` differs gets the new value (other `data` keys are kept), and each
+  changed token is broadcast as `object.upserted` with `protocol.broadcast_upserted`: hidden
+  tokens reach the GM group only. Tokens on every table of the campaign follow.
+- **GM edits on the table.** The GM may set a token's health by hand through `data`. That value
+  stays until the source's health itself changes: then the source wins and overwrites the
+  token's `value` and `max`. Saves that leave the source's health alone never touch the token,
+  and a hand edit is never written back to the character or foe. The consumer's own `data`
+  merge does not lock the row, so a GM edit that lands at the same moment as a sync can still
+  lose one of the two writes.
+
 ## Scenes
 
 A scene (`kind` `scene`) is a titled frame with a background colour and an optional background
 image, like a frame on a whiteboard. Everything else is placed on it as usual.
 
 - **Carrying.** When a scene moves, its contents move by the same delta: every other object
-  except scenes whose centre lay inside the scene's old (rotated) bounds, hidden and locked
-  ones included. The consumer does this in the scene's transaction
-  (`protocol.carry_contents`, rows locked) and broadcasts every moved object; players still
-  get no message about hidden ones. Resizing or rotating a scene leaves its contents alone,
-  and scenes never carry scenes.
+  except scenes whose centre lay inside the scene's old (rotated) bounds, locked ones
+  included. The consumer does this in the scene's transaction (`protocol.carry_contents`,
+  rows locked in `pk` order so concurrent moves can't deadlock, positions clamped to ±1e6)
+  and broadcasts every moved object; players get no message about hidden ones. Resizing or
+  rotating a scene leaves its contents alone, and scenes never carry scenes.
 - **Permissions.** Whoever may move the scene (the GM, or a player in its `controlled_by`
   while it is neither locked nor hidden) moves its contents too, even objects they could not
-  move on their own.
+  move on their own. **Controlling a scene therefore lets a player move all visible objects
+  inside it**, locked ones and other players' tokens included; give scene control
+  accordingly. Hidden objects move only with the GM's moves: a player never shifts GM content
+  they can't see, and the GM's client doesn't carry hidden objects along with a player's
+  drag preview either.
 - **Client.** Scenes lie in their own container beneath all layers, so a scene never covers
   what it contains, whatever its `layer`; the inspector hides the layer for them. Only the
   title bar takes pointer input; clicks on the area go to the table (marquee, pan, the
@@ -207,6 +242,25 @@ image, like a frame on a whiteboard. Everything else is placed on it as usual.
   `table:scene_image`, which runs the upload checks and stores the image as the scene's own
   file; it fills the scene (`object-fit: cover`) and is deleted with the scene.
 - **Creating.** The GM's right-click menu on the empty table has "Add a scene here".
+
+## Image showcase
+
+The GM shows a character's, NPC's or foe's whole image large to everyone: from a token's
+right-click menu ("Show image to everyone") or the image button next to a source in the token
+picker.
+
+- The client only names `character_id` or `campaign_foe_id`. The consumer looks it up with
+  `sources.resolve_source` inside the table's campaign and sends `sources.showcase()`:
+  `{key, kind, name, image_url}`. `image_url` is a thumbnail of the whole, uncropped image (at
+  most 1600 px, never enlarged), or null: then the client shows a card with the first letter
+  and the name. A URL from the client is never used.
+- The current showcase is kept in the cache (`table:<id>:showcase`, 12 h timeout), so it reaches
+  everyone who connects or reconnects through `state`. It doesn't need to survive a cache flush.
+  `key` is new for every showcase.
+- Client (`Showcase.js`): fades in over 600 ms once the image is decoded (instant with
+  reduced motion). A new showcase crossfades over the old one. Everyone can close it for
+  themselves (button, Escape or a click beside the image); the same showcase then stays closed
+  until the GM shows another one. Only the GM gets "Hide for everyone" (`showcase.hide`).
 
 ## Permissions
 
@@ -379,6 +433,7 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   unexpected success: remove the marker. `tests.py` closes its sockets the same way with the
   `disconnect_sockets` class decorator.
 - `test_sources.py`: token sources, defaults, query counts and the sources endpoint.
+- `test_health_sync.py`: token health following characters and foes, broadcasts and query counts.
 - `test_labels.py`: labels ↔ `i18n.js`, see above.
 
 Tests use the in-memory channel layer (`override_settings(CHANNEL_LAYERS=...)`), and the

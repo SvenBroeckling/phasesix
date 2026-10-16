@@ -46,8 +46,10 @@ export class CharacterPanel {
     this.element.append(header, this.frame);
     root.append(this.element);
 
+    // Escape closes only the topmost layer: the showcase above the panel handles it first
+    // (capture phase) and marks it handled.
     window.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && this.isOpen) this.close();
+      if (event.key === "Escape" && this.isOpen && !event.defaultPrevented) this.close();
     });
   }
 
