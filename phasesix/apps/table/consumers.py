@@ -218,9 +218,20 @@ class TableConsumer(WebsocketConsumer):
             self.check_player_may_move(obj)
             patch = protocol.clean_patch(self.table, content.get("patch"), fields)
             was_hidden = obj.hidden
+            before = (obj.x, obj.y, obj.width, obj.height, obj.rotation)
             protocol.apply_patch(obj, patch)
+            # Whoever may move a scene moves its contents along, even objects
+            # they couldn't move on their own.
+            carried = []
+            if obj.kind == TableObject.KIND_SCENE:
+                carried = protocol.carry_contents(obj, before)
         self.preview_checks.pop(obj.pk, None)
         protocol.broadcast_upserted(obj, was_hidden=was_hidden)
+        for content_object in carried:
+            self.preview_checks.pop(content_object.pk, None)
+            protocol.broadcast_upserted(
+                content_object, was_hidden=content_object.hidden
+            )
 
     def preview_object(self, content):
         """Forward a drag preview, throttled and without a query per message.
@@ -278,6 +289,8 @@ class TableConsumer(WebsocketConsumer):
         patch = protocol.clean_patch(self.table, values, protocol.CREATE_FIELDS)
         if kind == TableObject.KIND_TOKEN:
             patch = self.token_patch(patch)
+        if kind == TableObject.KIND_SCENE and not patch.get("name"):
+            patch["name"] = _("Scene")
         # Saved through apply_patch, which also bounds the size of data.
         related = {"data": patch.pop("data", {})}
         if "controlled_by" in patch:

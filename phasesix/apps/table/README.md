@@ -41,7 +41,7 @@ with no framework and no build step.
 |---|---|
 | `id` | UUID, assigned by the server; clients never choose ids |
 | `table` | FK, cascade |
-| `kind` | `image`, `map`, `token`, `audio`, `video`, `note` |
+| `kind` | `image`, `map`, `token`, `audio`, `video`, `note`, `scene` |
 | `name` | up to 120 chars, may be blank |
 | `x`, `y`, `width`, `height`, `rotation` | floats, world px; `x`/`y` is the top-left corner, rotation in degrees |
 | `z` | int, stacking order inside a layer |
@@ -78,6 +78,7 @@ checked by the server:
 - `border` `{color, width, style: solid|double|dashed|glow, glow}`, `shape` `round|square` and
   `health` `{value, max}` describe tokens.
 - `text` and an optional `color` belong to notes.
+- `background` (`#rrggbb`, checked by the server) is a scene's colour; its image is its `file`.
 
 ## Websocket protocol
 
@@ -90,7 +91,7 @@ users, strangers and foreign origins are closed without being accepted.
 |---|---|---|
 | `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace) |
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
-| `object.create` | GM | `kind` (`note`, `token`, `map`) plus any GM field, `character_id`, `campaign_foe_id` |
+| `object.create` | GM | `kind` (`note`, `token`, `map`, `scene`) plus any GM field, `character_id`, `campaign_foe_id` |
 | `object.delete` | GM | `id` |
 
 Fields a patch may contain:
@@ -114,7 +115,7 @@ invalid, the whole message is rejected:
 A client-chosen `id` on create is rejected.
 
 `object.create` defaults: note 240×180 on `objects`, token 100×100 on `tokens`, map 1024×1024 on
-`map`, `z` = max + 1. A token with `character_id` or `campaign_foe_id` is filled from
+`map`, scene 1600×1000 on `map` named "Scene" (translated), `z` = max + 1. A token with `character_id` or `campaign_foe_id` is filled from
 `sources.resolve_source` + `token_defaults`:
 - name, image, `controlled_by` (the PC's owner) and the default border/shape/health;
 - size: the grid cell of the topmost gridded map under the drop point, else 100;
@@ -152,12 +153,13 @@ Robustness and language:
 | `POST /table/campaign/<slug>/open/` | `table:open` | GM, players | redirects to the newest table (`-modified_at`, `-pk`); without one it creates a table named after the campaign. The campaign row is locked (`select_for_update`), so concurrent clicks create only one table |
 | `GET /table/<id>/` | `table:detail` | GM, players | full-viewport client page |
 | `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y` |
+| `POST /table/<id>/scene-image/` | `table:scene_image` | GM | multipart `scene` (id) with an image `file`, or with `clear=1`: sets or removes the scene's background image |
 | `GET /table/<id>/sources/` | `table:sources` | GM | `{"sources": [...]}` for the token picker |
 
 Anyone else gets 403 (404 for unknown tables/campaigns).
 
 The detail page renders `{{ config|json_script:"table-config" }}` with `table_id`, `ws_url`
-(absolute, `wss` behind TLS), `upload_url`, `sources_url`, `csrf_token` and:
+(absolute, `wss` behind TLS), `upload_url`, `scene_image_url`, `sources_url`, `csrf_token` and:
 - `labels` (`table_labels()`);
 - `players` `[{user_id, name}]` (PC owners without the GM);
 - `debug` (`settings.DEBUG`), which exposes the `Table` instance as `#table-root.tableClient` for
@@ -179,6 +181,32 @@ Errors are `{"error": "..."}`.
 Each source is `{kind: character|npc|foe, id, name, image_url, owner_user_id, health}`. Sources
 are sorted by kind, then name. `id` is a Character id for `character`/`npc` and a CampaignFoe id
 for `foe`.
+
+## Scenes
+
+A scene (`kind` `scene`) is a titled frame with a background colour and an optional background
+image, like a frame on a whiteboard. Everything else is placed on it as usual.
+
+- **Carrying.** When a scene moves, its contents move by the same delta: every other object
+  except scenes whose centre lay inside the scene's old (rotated) bounds, hidden and locked
+  ones included. The consumer does this in the scene's transaction
+  (`protocol.carry_contents`, rows locked) and broadcasts every moved object; players still
+  get no message about hidden ones. Resizing or rotating a scene leaves its contents alone,
+  and scenes never carry scenes.
+- **Permissions.** Whoever may move the scene (the GM, or a player in its `controlled_by`
+  while it is neither locked nor hidden) moves its contents too, even objects they could not
+  move on their own.
+- **Client.** Scenes lie in their own container beneath all layers, so a scene never covers
+  what it contains, whatever its `layer`; the inspector hides the layer for them. Only the
+  title bar takes pointer input; clicks on the area go to the table (marquee, pan, the
+  right-click menu), and a marquee selects a scene only when it encloses it. The dragging
+  client moves the contents locally and sends the scene only; the other clients move the
+  contents along with the scene's previews (`objects/scene.js` holds the shared rule, and
+  `OfflineSync` follows it too).
+- **Background image.** The inspector's "Background image…" uploads through
+  `table:scene_image`, which runs the upload checks and stores the image as the scene's own
+  file; it fills the scene (`object-fit: cover`) and is deleted with the scene.
+- **Creating.** The GM's right-click menu on the empty table has "Add a scene here".
 
 ## Permissions
 

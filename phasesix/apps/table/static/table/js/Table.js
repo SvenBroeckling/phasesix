@@ -8,6 +8,7 @@ import { t } from "./i18n.js";
 import { Inspector } from "./Inspector.js";
 import { MapPanel } from "./MapPanel.js";
 import { contains, readGrid, snapPosition } from "./objects/grid.js";
+import { SCENE_KIND } from "./objects/scene.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { Selection } from "./Selection.js";
 import { soundGate } from "./SoundGate.js";
@@ -65,6 +66,9 @@ export class Table {
     this.world = div("table-world");
     /** @type {Record<string, HTMLElement>} */
     this.layers = {};
+    /** Scenes lie beneath every layer, so they never cover what they contain. */
+    this.scenes = div("table-layer table-layer--scenes");
+    this.world.append(this.scenes);
     for (const layer of LAYERS) {
       this.layers[layer] = div(`table-layer table-layer--${layer}`);
       this.world.append(this.layers[layer]);
@@ -122,6 +126,7 @@ export class Table {
       selection: this.selection,
       actions: this.actions,
       players,
+      onError: (message) => this.hud.notify(message, "error"),
     });
     this.menu = new ContextMenu(root);
     this.tokenPicker = new TokenPicker({
@@ -281,7 +286,8 @@ export class Table {
    * @param {TableObject} object
    */
   _place(object) {
-    const layer = this.layers[object.data.layer] || this.layers.objects;
+    const layer =
+      object.kind === SCENE_KIND ? this.scenes : this.layers[object.data.layer] || this.layers.objects;
     if (object.element.parentElement !== layer) layer.append(object.element);
   }
 
@@ -296,13 +302,15 @@ export class Table {
 
   /**
    * Snapped position for a moved object: the grid of the topmost battlemap under its centre.
-   * Battlemaps themselves never snap.
+   * Battlemaps and scenes themselves never snap.
    * @param {TableObject} object
    * @param {Transform} box
    * @returns {{x: number, y: number} | null}
    */
   _snap(object, box) {
-    if (!this.snapEnabled || object.data.layer === "map" || readGrid(object.data.data)) return null;
+    if (!this.snapEnabled || object.data.layer === "map" || object.kind === SCENE_KIND || readGrid(object.data.data)) {
+      return null;
+    }
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
     const maps = this.store
@@ -388,6 +396,7 @@ export class Table {
     const at = this.camera.screenToWorld(event.clientX, event.clientY);
     this.menu.open(event.clientX, event.clientY, [
       { label: t("menu.addNote"), action: () => this.addNote(at) },
+      { label: t("menu.addScene"), action: () => this.addScene(at) },
     ]);
   }
 
@@ -434,6 +443,8 @@ export class Table {
     const allHidden = objects.every((o) => o.data.hidden);
     const allLocked = objects.every((o) => o.data.locked);
     const layers = new Set(objects.map((o) => o.data.layer));
+    // Scenes always lie beneath the layers.
+    const hasScene = objects.some((o) => o.kind === SCENE_KIND);
     const actions = this.actions;
     /** @type {import("./ContextMenu.js").MenuItem[]} */
     const items = [
@@ -442,7 +453,7 @@ export class Table {
       { label: t("menu.front"), action: () => actions.bringToFront(ids), separator: true },
       { label: t("menu.back"), action: () => actions.sendToBack(ids) },
     ];
-    LAYERS.filter((layer) => !(layers.size === 1 && layers.has(layer))).forEach((layer, index) =>
+    LAYERS.filter((layer) => !hasScene && !(layers.size === 1 && layers.has(layer))).forEach((layer, index) =>
       items.push({
         label: t("menu.toLayer", { layer: t(`layer.${layer}`) }),
         action: () => actions.setLayer(ids, layer),
@@ -527,6 +538,10 @@ export class Table {
       .filter((object) => {
         if (object.data.locked) return false;
         const box = worldBounds(object);
+        // A scene only when the marquee encloses it, so a marquee inside it picks its contents.
+        if (object.kind === SCENE_KIND) {
+          return box.minX >= minX && box.maxX <= maxX && box.minY >= minY && box.maxY <= maxY;
+        }
         return box.minX < maxX && box.maxX > minX && box.minY < maxY && box.maxY > minY;
       })
       .map((object) => object.id);

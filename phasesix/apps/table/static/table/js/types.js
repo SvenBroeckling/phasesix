@@ -4,7 +4,7 @@
  */
 
 /**
- * @typedef {"image" | "map" | "token" | "audio" | "video" | "note" | string} ObjectKind
+ * @typedef {"image" | "map" | "token" | "audio" | "video" | "note" | "scene" | string} ObjectKind
  * @typedef {"map" | "objects" | "tokens"} Layer
  */
 
@@ -76,6 +76,7 @@
  * @property {number | string} table_id
  * @property {string} ws_url
  * @property {string} upload_url
+ * @property {string} scene_image_url  a scene's background image (POST scene + file or clear)
  * @property {string} csrf_token
  * @property {Record<string, string>} [labels]  translated UI strings, see i18n.js
  * @property {Player[]} [players]  campaign players, for `controlled_by`
@@ -110,6 +111,7 @@
  * @property {(kind: ObjectKind, props: Record<string, any>) => void} create
  * @property {(id: string) => void} delete
  * @property {(file: File, x: number, y: number) => Promise<ObjectData>} upload
+ * @property {(id: string, file: File | null) => Promise<ObjectData>} setSceneImage  GM only
  * @property {() => Promise<TokenSource[]>} fetchSources  campaign token sources (GM only)
  * @property {<K extends keyof SyncEvents>(event: K, handler: (payload: SyncEvents[K]) => void) => () => void} on
  */

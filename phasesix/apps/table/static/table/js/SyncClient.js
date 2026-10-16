@@ -139,7 +139,30 @@ export class SyncClient extends Emitter {
     body.append("file", file);
     body.append("x", String(Math.round(x)));
     body.append("y", String(Math.round(y)));
-    const response = await fetch(this.config.upload_url, {
+    return this._post(this.config.upload_url, body);
+  }
+
+  /**
+   * Set a scene's background image, or remove it with `null`; the server broadcasts the scene.
+   * @param {string} id
+   * @param {File | null} file
+   * @returns {Promise<ObjectData>}
+   */
+  async setSceneImage(id, file) {
+    const body = new FormData();
+    body.append("scene", id);
+    if (file) body.append("file", file);
+    else body.append("clear", "1");
+    return this._post(this.config.scene_image_url, body);
+  }
+
+  /**
+   * @param {string} url
+   * @param {FormData} body
+   * @returns {Promise<ObjectData>}
+   */
+  async _post(url, body) {
+    const response = await fetch(url, {
       method: "POST",
       body,
       credentials: "same-origin",

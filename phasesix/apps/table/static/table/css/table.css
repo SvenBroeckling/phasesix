@@ -272,6 +272,74 @@
   opacity: 0.45;
 }
 
+/* ---- Scenes ----------------------------------------------------------------------------- */
+
+/* Beneath every layer, so a scene never covers what lies inside it. */
+.table-layer--scenes {
+  z-index: 0;
+}
+
+/* Only the title bar takes pointer input; clicks on the area reach the table. */
+.table-object[data-kind="scene"] {
+  pointer-events: none;
+}
+
+.table-object[data-kind="scene"] > .table-object__content.table-scene {
+  --scene-color: #2a2f3a;
+
+  overflow: hidden;
+  background: var(--scene-color);
+  border: calc(2px / var(--cam-scale, 1)) solid rgba(var(--table-white-rgb), 0.3);
+  border-radius: 6px;
+  box-shadow: 0 16px 60px rgba(var(--table-black-rgb), 0.55);
+}
+
+.table-scene__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+/* The title sits above the frame at a constant screen size, like the badges. */
+.table-scene__title {
+  --scene-title: calc(15px / var(--cam-scale, 1));
+
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  max-width: 100%;
+  margin-bottom: calc(var(--scene-title) * 0.4);
+  padding: calc(var(--scene-title) * 0.25) calc(var(--scene-title) * 0.7);
+  overflow: hidden;
+  font-size: var(--scene-title);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--table-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: grab;
+  background: rgba(var(--table-panel-rgb), 0.9);
+  border: calc(1px / var(--cam-scale, 1)) solid rgba(var(--table-white-rgb), 0.3);
+  border-radius: calc(var(--scene-title) * 0.35);
+  box-sizing: border-box;
+}
+
+.table-object.is-readonly > .table-scene__title,
+.table-object.is-locked > .table-scene__title {
+  cursor: default;
+}
+
+.table-object.is-hidden > .table-scene__title {
+  opacity: 0.6;
+}
+
+.table-object[data-kind="scene"].is-selected > .table-scene__title {
+  border-color: var(--bs-primary, #0d6efd);
+}
+
 /* ---- Tokens ----------------------------------------------------------------------------- */
 
 .table-token {

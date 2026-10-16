@@ -22,5 +22,10 @@ urlpatterns = [
     ),
     path("<int:pk>/", views.TableDetailView.as_view(), name="detail"),
     path("<int:pk>/upload/", views.TableUploadView.as_view(), name="upload"),
+    path(
+        "<int:pk>/scene-image/",
+        views.TableSceneImageView.as_view(),
+        name="scene_image",
+    ),
     path("<int:pk>/sources/", views.TableSourcesView.as_view(), name="sources"),
 ]
