@@ -404,7 +404,12 @@ class TableConsumer(WebsocketConsumer):
         self.ping_times.append(now)
         protocol.broadcast_ping(
             self.table,
-            {**point, "by": self.user.pk, "name": self.user.get_username()},
+            {
+                **point,
+                "by": self.user.pk,
+                "name": self.user.get_username(),
+                "gm": self.is_gm,
+            },
             exclude=self.channel_name,
         )
 

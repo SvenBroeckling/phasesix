@@ -44,6 +44,7 @@ class PingAndViewPullTests(TransactionTestCase):
             "y": -40.0,
             "by": self.player.pk,
             "name": "table-player",
+            "gm": False,
         }
         self.assertEqual(await gm.receive_json_from(), expected)
         self.assertEqual(await other.receive_json_from(), expected)
@@ -55,7 +56,9 @@ class PingAndViewPullTests(TransactionTestCase):
         player = await self.join(self.player)
         await gm.send_json_to({"type": "ping", "x": 0, "y": 0})
         message = await player.receive_json_from()
-        self.assertEqual((message["type"], message["by"]), ("ping", self.gm.pk))
+        self.assertEqual(
+            (message["type"], message["by"], message["gm"]), ("ping", self.gm.pk, True)
+        )
         self.assertTrue(await gm.receive_nothing())
 
     async def test_invalid_pings_are_refused(self):

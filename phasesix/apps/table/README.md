@@ -139,8 +139,8 @@ Fields in the message override these defaults, and `data` is merged over the def
 - `object.upserted` `{object}` after a create, update or upload.
 - `object.preview` `{id, patch, by}`.
 - `object.deleted` `{id}`.
-- `ping` `{x, y, by, name}` to everyone at the table except the pinging socket; `name` is the
-  pinger's username.
+- `ping` `{x, y, by, name, gm}` to everyone at the table except the pinging socket; `name` is
+  the pinger's username, `gm` whether they are the GM.
 - `view.pull` `{rect, by}` to the players group only.
 - `showcase` `{showcase}` to everyone when the GM shows or hides an image; `state` carries the
   current one as `showcase` (or null).
@@ -158,27 +158,33 @@ Robustness and language:
 
 ### Pings and bringing players here
 
-- **Ping.** Everyone may ping a world position: Alt+click with the left button (on
-  objects, handles and scene title bars too, which then neither select nor drag), or a touch
-  held still for 500 ms. The pinger sees a ripple at once, labelled "You"; everyone else gets
-  `ping` and shows the ripple with the pinger's name. The colour comes from the user id
+- **Ping.** Everyone may ping a world position, as in Foundry: hold the left button (or a
+  touch) still for 500 ms, on the empty table, objects, handles or scene title bars. A ring
+  under the cursor fills meanwhile (it appears after 150 ms, so ordinary clicks never show it).
+  The pinger sees a ripple at once, labelled "You"; everyone else gets `ping` and shows the
+  ripple with the pinger's display name: the name from the config's `players` list
+  ("mara (Sir Aldric)"), or "<username> (GM)" when the message has `gm: true`. The colour comes from the user id
   (`Ping.pingColor`, golden-angle hues), so it is the same on every screen. While the spot is
   out of view, an arrow at the viewport edge points to it. Both last 2.6 s and follow the camera.
 - **Throttle and validation.** The server accepts 3 pings per 2 s and socket and drops the rest
   silently; the client counts the same way and shows nothing beyond that. `x`/`y` are checked
   like object coordinates (finite numbers, |v| ≤ 1e6). A ping carries only a position and who
   sent it, so it reveals nothing about hidden objects.
-- **Bring players here.** The GM's HUD button (or Shift+Alt+click, which pings too) sends the
+- **Bring players here.** The GM's HUD button sends the
   world rectangle the GM sees (`Camera.viewRect`). Players are refused with "only the game
   master may do this", and a GM socket's pulls closer than 0.5 s are dropped. Every player
   camera `flyTo`s the rectangle: fitted and centred without a margin (the other axis shows
   more), eased over 700 ms with the zoom interpolated in log space, as compositor transforms
   only. Reduced motion jumps. A pan, wheel zoom or fit by the player stops the flight. It is
   one-shot: there is no follow mode, and pulls are not queued while offline.
-- **Gestures.** Long press uses the drag threshold (3 px) as its tolerance, so a touch either
-  drags (object, marquee, scene title bar) or pings, never both. A second finger cancels it,
-  a ping cancels the marquee of that touch, and the browser's touch context menu right after a
-  long-press ping is ignored. Alt held only later during a drag still turns snapping off.
+- **Gestures.** The press starts its normal gesture (select, drag, marquee, scene title bar
+  drag) as always. Moving 3 px, the drag threshold, cancels the long press, so the gesture
+  takes over and a press either drags or pings, never both. When the ping fires, the press's
+  gesture is dropped (`Transformer.abandon`, the marquee ends) and the selection is restored
+  to what it was before the press: moving on or releasing then drags, selects and deselects
+  nothing. Right/middle/space pans never ping. A second finger cancels the long press, and the
+  browser's touch context menu right after a long-press ping is ignored. Alt keeps its meaning
+  from the press on: drag without snapping.
 
 ## HTTP endpoints
 
@@ -323,7 +329,7 @@ the `data` editors, the inspector or the map panel.
   together. It handles pointer input on the empty table (marquee selection, pan) and the
   keyboard: Delete/Backspace deletes the selection (GM), Escape deselects or cancels "fit grid",
   Home fits everything into view, `+`/`-` zoom. It also keeps the snap-to-grid preference in
-  `localStorage`, turns Alt+click and long presses into pings and handles `ping`/`view.pull`
+  `localStorage`, turns long presses into pings and handles `ping`/`view.pull`
   messages, which pass the store by.
 - **`Camera`** owns the world element's transform: `screen = world * scale + (x, y)`. It pans
   with the middle mouse button, space + drag, or right drag on the empty table, and zooms with

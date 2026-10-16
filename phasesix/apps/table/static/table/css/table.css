@@ -865,6 +865,57 @@
   }
 }
 
+/* Fills under the cursor while a press is held for a ping (Table._startLongPress). It shows
+   only after a moment, so ordinary clicks and drags never flash it. */
+.table-press-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.table-press-ring svg {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+  width: 40px;
+  height: 40px;
+  opacity: 0;
+  transform: rotate(-90deg);
+  animation: table-press-show 0.1s linear 0.15s forwards;
+}
+
+.table-press-ring circle {
+  fill: none;
+  stroke-width: 3.5;
+}
+
+.table-press-ring__track {
+  stroke: rgba(var(--table-black-rgb), 0.45);
+}
+
+.table-press-ring__fill {
+  stroke: var(--ping-color, var(--table-accent));
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: table-press-fill 0.5s linear forwards;
+}
+
+@keyframes table-press-show {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes table-press-fill {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 /* The GM's "Bring players here" in the HUD bar. */
 .table-hud__pull::before {
   content: "◎";

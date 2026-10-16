@@ -10,7 +10,7 @@ import { MapPanel } from "./MapPanel.js";
 import { contains, readGrid, snapPosition } from "./objects/grid.js";
 import { SCENE_KIND } from "./objects/scene.js";
 import { ObjectStore } from "./ObjectStore.js";
-import { Pings } from "./Ping.js";
+import { pingColor, Pings } from "./Ping.js";
 import { Selection } from "./Selection.js";
 import { Showcase } from "./Showcase.js";
 import { soundGate } from "./SoundGate.js";
@@ -27,11 +27,11 @@ import { Uploader } from "./Uploader.js";
 /** Layers from bottom to top. */
 const LAYERS = /** @type {Layer[]} */ (["map", "objects", "tokens"]);
 const CLICK_TOLERANCE = 3;
-/** A touch held this long without moving pings its spot. */
+/** A left press or touch held this long without moving pings its spot. */
 const LONG_PRESS_MS = 500;
 /**
- * A touch may wander this far (px) and still count as a long press: the drag and marquee
- * threshold, so a touch either drags or pings, never both.
+ * Moving this far (px) cancels a long press: the drag and marquee threshold, so a press either
+ * drags or pings, never both.
  */
 const LONG_PRESS_TOLERANCE = CLICK_TOLERANCE;
 const ZOOM_STEP = 1.25;
@@ -65,6 +65,8 @@ export class Table {
   constructor(root, { sync, players = [], maxUploadMb }) {
     this.root = root;
     this.sync = sync;
+    /** Display names of the campaign's players ("mara (Sir Aldric)") for ping labels. */
+    this.playerNames = new Map(players.map((player) => [player.user_id, player.name]));
     root.classList.add("table-root");
 
     this.viewport = div("table-viewport");
@@ -185,9 +187,16 @@ export class Table {
     /** Right press on the empty table: a click (no pan) opens the table menu on release. */
     /** @type {{pointerId: number, x: number, y: number} | null} */
     this._rightPress = null;
-    /** A touch that pings its spot when held (see `_startLongPress`). */
-    /** @type {{pointerId: number, x: number, y: number, timer: number} | null} */
+    /** A press that pings its spot when held (see `_startLongPress`). */
+    /** @type {{pointerId: number, x: number, y: number, timer: number, selection: string[]} | null} */
     this._longPress = null;
+    /** The ring under the cursor that fills while a press is held. */
+    this.pressRing = div("table-press-ring");
+    this.pressRing.hidden = true;
+    this.pressRing.innerHTML =
+      '<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="table-press-ring__track" cx="18" cy="18" r="15"/>' +
+      '<circle class="table-press-ring__fill" cx="18" cy="18" r="15" pathLength="100"/></svg>';
+    this.overlay.append(this.pressRing);
     /** When the last long-press ping fired: the browser's touch context menu that follows is ignored. */
     this._longPressAt = 0;
 
@@ -306,7 +315,10 @@ export class Table {
    */
   _onLiveMessage(message) {
     if (message.type === "ping") {
-      this.pings?.show({ x: message.x, y: message.y, name: message.name, userId: message.by });
+      const name = message.gm
+        ? t("ping.gm", { name: message.name })
+        : this.playerNames.get(message.by) || message.name;
+      this.pings?.show({ x: message.x, y: message.y, name, userId: message.by });
       return true;
     }
     if (message.type === "view.pull") {
@@ -448,17 +460,6 @@ export class Table {
     const target = /** @type {Element} */ (event.target);
     if (target.closest(INTERACTIVE)) return;
     if (this.mapPanel.handlePointerDown(event)) return;
-    // Alt+click pings, wherever it lands (objects, handles, scene title bars), instead of
-    // selecting or dragging; the GM's Shift+Alt+click also brings the players here. Alt held
-    // later in a drag still turns snapping off (Transformer).
-    if (event.button === 0 && event.altKey && event.pointerType !== "touch") {
-      event.preventDefault();
-      this.viewport.focus({ preventScroll: true });
-      this.ping(this.camera.screenToWorld(event.clientX, event.clientY));
-      if (event.shiftKey && this.store.me.is_gm) this.pullPlayers();
-      return;
-    }
-    if (event.pointerType === "touch" && event.isPrimary) this._startLongPress(event);
     const objectElement = /** @type {HTMLElement | null} */ (target.closest("[data-object-id]"));
     const object = objectElement ? this.store.get(objectElement.dataset.objectId || "") : undefined;
     const pan = event.button === 1 || (event.button === 0 && this._spaceHeld) || (event.button === 2 && !object);
@@ -471,6 +472,8 @@ export class Table {
       return;
     }
     if (event.button !== 0) return;
+    // Held still, any left press or touch pings: on the table, objects, handles and scene title bars.
+    if (event.isPrimary) this._startLongPress(event);
 
     const handle = /** @type {HTMLElement | null} */ (target.closest("[data-handle]"));
     if (handle) {
@@ -490,9 +493,11 @@ export class Table {
   }
 
   /**
-   * Hold a touch still for LONG_PRESS_MS to ping its spot. The normal gesture (select, drag,
-   * marquee, scene drag) starts as usual: moving the finger cancels the long press, and once the
-   * ping fires, the touch is cancelled so the release neither selects nor deselects.
+   * Hold a left press or touch still for LONG_PRESS_MS to ping its spot, as in Foundry; a ring
+   * under the cursor fills meanwhile. The normal gesture (select, drag, marquee, scene title bar
+   * drag) starts as usual and takes over once the pointer moves LONG_PRESS_TOLERANCE px. When the
+   * ping fires, that gesture is dropped: the press drags nothing, and the selection is put back
+   * to what it was before the press, so the release neither selects nor deselects.
    * @param {PointerEvent} event
    */
   _startLongPress(event) {
@@ -501,25 +506,39 @@ export class Table {
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      timer: window.setTimeout(() => {
-        if (this._longPress !== press) return;
-        this._longPress = null;
-        this._longPressAt = performance.now();
-        if (this._marquee && this._marquee.pointerId === press.pointerId) {
-          this._marquee = null;
-          this.marqueeElement.hidden = true;
-        }
-        this.ping(this.camera.screenToWorld(press.x, press.y));
-      }, LONG_PRESS_MS),
+      selection: [...this.selection.ids],
+      timer: window.setTimeout(() => this._firePress(press), LONG_PRESS_MS),
     };
     this._longPress = press;
+    const rect = this.camera.rect;
+    const ring = this.pressRing;
+    ring.style.transform = `translate(${press.x - rect.left}px, ${press.y - rect.top}px)`;
+    ring.style.setProperty("--ping-color", pingColor(this.store.me.user_id));
+    // Restart the fill animation for this press.
+    ring.hidden = true;
+    void ring.offsetWidth;
+    ring.hidden = false;
+  }
+
+  /** @param {{pointerId: number, x: number, y: number, timer: number, selection: string[]}} press */
+  _firePress(press) {
+    if (this._longPress !== press) return;
+    this._cancelLongPress();
+    this._longPressAt = performance.now();
+    this.transformer.abandon(press.pointerId);
+    if (this._marquee && this._marquee.pointerId === press.pointerId) {
+      this._marquee = null;
+      this.marqueeElement.hidden = true;
+    }
+    this.selection.set(press.selection);
+    this.ping(this.camera.screenToWorld(press.x, press.y));
   }
 
   /** @param {PointerEvent} event */
   _onLongPressMove(event) {
     const press = this._longPress;
     if (!press || event.pointerId !== press.pointerId) return;
-    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > LONG_PRESS_TOLERANCE) this._cancelLongPress();
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) >= LONG_PRESS_TOLERANCE) this._cancelLongPress();
   }
 
   /** @param {number} [pointerId]  only this pointer's press; any press when omitted */
@@ -528,6 +547,7 @@ export class Table {
     if (!press || (pointerId !== undefined && pointerId !== press.pointerId)) return;
     window.clearTimeout(press.timer);
     this._longPress = null;
+    this.pressRing.hidden = true;
   }
 
   /**

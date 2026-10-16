@@ -299,10 +299,22 @@ export class Transformer {
     gesture.move(event);
   }
 
-  /** @param {PointerEvent} event */
-  _onUp(event) {
+  /**
+   * Drop the gesture of this pointer while it has not moved yet (a long press turned it into a
+   * ping): nothing is sent, and its release does nothing.
+   * @param {number} pointerId
+   * @returns {boolean} whether a gesture was dropped
+   */
+  abandon(pointerId) {
     const gesture = this._gesture;
-    if (!gesture || event.pointerId !== gesture.pointerId) return;
+    if (!gesture || gesture.pointerId !== pointerId || gesture.started) return false;
+    this._teardown(gesture);
+    this._dropCarrying(gesture);
+    return true;
+  }
+
+  /** @param {Gesture} gesture */
+  _teardown(gesture) {
     this._gesture = null;
     const target = this.camera.viewport;
     target.removeEventListener("pointermove", this._onMove);
@@ -310,6 +322,13 @@ export class Transformer {
     target.removeEventListener("pointercancel", this._onUp);
     this.overlay.ownerDocument.body.classList.remove("is-transforming");
     this.store.endInteraction([...gesture.start.keys(), ...gesture.carried.keys()]);
+  }
+
+  /** @param {PointerEvent} event */
+  _onUp(event) {
+    const gesture = this._gesture;
+    if (!gesture || event.pointerId !== gesture.pointerId) return;
+    this._teardown(gesture);
     if (!gesture.started) {
       this._dropCarrying(gesture);
       return;

@@ -66,7 +66,7 @@
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
  *   | {type: "object.deleted", id: string}
  *   | {type: "error", message: string, id?: string}
- *   | {type: "ping", x: number, y: number, by: number, name: string}
+ *   | {type: "ping", x: number, y: number, by: number, name: string, gm: boolean}
  *   | {type: "view.pull", rect: Rect, by: number}} ServerMessage
  */
 

@@ -10067,6 +10067,11 @@ msgctxt "table"
 msgid "You"
 msgstr "Du"
 
+#: apps/table/labels.py
+msgctxt "table"
+msgid "{name} (GM)"
+msgstr "{name} (SL)"
+
 #: apps/table/labels.py:103
 msgctxt "table"
 msgid "Bring players here"
@@ -10074,8 +10079,8 @@ msgstr "Spieler hierher holen"
 
 #: apps/table/labels.py:104
 msgctxt "table"
-msgid "Move every player's view to what you see (or Shift+Alt+click)"
-msgstr "Zeigt allen Spielern deinen Ausschnitt (oder Umschalt+Alt+Klick)"
+msgid "Move every player's view to what you see"
+msgstr "Zeigt allen Spielern deinen Ausschnitt"
 
 #: apps/table/labels.py:107
 msgctxt "table"
