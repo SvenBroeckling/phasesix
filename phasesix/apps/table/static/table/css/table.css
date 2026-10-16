@@ -1120,6 +1120,23 @@ body:has(.table-root) {
   outline: none;
 }
 
+.table-hud__add::before {
+  content: "+";
+  content: "+" / "";
+  margin-right: 4px;
+  color: var(--table-accent);
+  font-weight: 600;
+}
+
+.table-hud__add.is-active {
+  background: rgba(var(--table-accent-rgb), 0.2) !important;
+}
+
+/* The "Add" menu opens above the HUD bar (see AddMenu._position). */
+.table-add-menu {
+  min-width: 210px;
+}
+
 .table-hud__snap.is-active {
   color: var(--table-accent) !important;
   background: rgba(var(--table-accent-rgb), 0.2) !important;

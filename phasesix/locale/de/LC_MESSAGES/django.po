@@ -9980,6 +9980,31 @@ msgctxt "table"
 msgid "Add a note here"
 msgstr "Notiz hier hinzufügen"
 
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Add"
+msgstr "Hinzufügen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Add to the table"
+msgstr "Zum Tisch hinzufügen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Image, audio or video…"
+msgstr "Bild, Audio oder Video…"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Note"
+msgstr "Notiz"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Scene"
+msgstr "Szene"
+
 #: apps/table/labels.py:88
 msgctxt "table"
 msgid "Campaign tokens"

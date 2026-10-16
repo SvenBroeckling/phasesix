@@ -39,8 +39,16 @@ export class Hud {
     this.tokens.classList.add("table-hud__tokens");
     this.tokens.setAttribute("aria-pressed", "false");
     this.tokens.hidden = true;
+    /** Opens the GM's "Add" menu (wired by AddMenu). */
+    this.add = document.createElement("button");
+    this.add.type = "button";
+    this.add.className = "table-hud__add";
+    this.add.textContent = t("add.open");
+    this.add.title = t("add.title");
+    this.add.hidden = true;
     bar.append(
       this.status,
+      this.add,
       this.tokens,
       this.snap,
       button("−", t("zoom.out"), actions.onZoomOut),
@@ -89,6 +97,11 @@ export class Hud {
     this.tokens.hidden = !visible;
     this.tokens.classList.toggle("is-active", active);
     this.tokens.setAttribute("aria-pressed", String(active));
+  }
+
+  /** @param {boolean} visible  only those who may upload add objects */
+  setAdd(visible) {
+    this.add.hidden = !visible;
   }
 
   /** @param {boolean} visible */
