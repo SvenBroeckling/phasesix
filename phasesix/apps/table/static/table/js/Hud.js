@@ -45,6 +45,13 @@ export class Hud {
     this.character.classList.add("table-hud__character");
     this.character.setAttribute("aria-pressed", "false");
     this.character.hidden = true;
+    /** Opens the user's dice preferences (wired by DicePanel). */
+    this.dicePrefs = document.createElement("button");
+    this.dicePrefs.type = "button";
+    this.dicePrefs.className = "table-hud__dice";
+    this.dicePrefs.textContent = t("dice.prefs");
+    this.dicePrefs.title = t("dice.prefsTitle");
+    this.dicePrefs.hidden = true;
     /** Opens the GM's "Add" menu (wired by AddMenu). */
     this.add = document.createElement("button");
     this.add.type = "button";
@@ -57,6 +64,7 @@ export class Hud {
       this.add,
       this.tokens,
       this.character,
+      this.dicePrefs,
       this.snap,
       button("−", t("zoom.out"), actions.onZoomOut),
       this.zoom,

@@ -19,6 +19,9 @@ const table = new Table(root, {
   maxUploadMb: config.max_upload_mb,
   characterPanelUrl: config.character_panel_url,
   myCharacters: config.my_characters || [],
+  dicePrefs: config.dice_prefs_url
+    ? { url: config.dice_prefs_url, csrfToken: config.csrf_token, initial: config.dice_prefs || null }
+    : null,
 });
 table.start();
 // Debugging handle for the browser console and end-to-end checks, only with DEBUG on.

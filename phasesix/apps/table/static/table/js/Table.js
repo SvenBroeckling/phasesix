@@ -3,6 +3,7 @@ import { AddMenu } from "./AddMenu.js";
 import { Camera } from "./Camera.js";
 import { CharacterPanel } from "./CharacterPanel.js";
 import { ContextMenu } from "./ContextMenu.js";
+import { DicePanel } from "./DicePanel.js";
 import { DiceTray } from "./DiceTray.js";
 import { GmActions } from "./GmActions.js";
 import { Hud } from "./Hud.js";
@@ -23,6 +24,7 @@ import { Uploader } from "./Uploader.js";
 /** @typedef {import("./types.js").Layer} Layer */
 /** @typedef {import("./types.js").Transform} Transform */
 /** @typedef {import("./types.js").Player} Player */
+/** @typedef {import("./types.js").DicePrefsConfig} DicePrefsConfig */
 /** @typedef {import("./types.js").OwnCharacter} OwnCharacter */
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
 
@@ -56,9 +58,9 @@ export class Table {
   /**
    * @param {HTMLElement} root
    * @param {{sync: Sync, players?: Player[], maxUploadMb?: number, characterPanelUrl?: string,
-   *   myCharacters?: OwnCharacter[]}} options
+   *   myCharacters?: OwnCharacter[], dicePrefs?: DicePrefsConfig | null}} options
    */
-  constructor(root, { sync, players = [], maxUploadMb, characterPanelUrl, myCharacters = [] }) {
+  constructor(root, { sync, players = [], maxUploadMb, characterPanelUrl, myCharacters = [], dicePrefs = null }) {
     this.root = root;
     this.sync = sync;
     /** The user's own characters: a player may open only these in the character panel. */
@@ -174,6 +176,20 @@ export class Table {
       },
     });
     this.dice = new DiceTray({ root, viewport: this.viewport, camera: this.camera, store: this.store, players });
+    /** The user's dice preferences (HUD "Dice"), when the page has the endpoint. */
+    this.dicePanel = dicePrefs
+      ? new DicePanel({
+          root,
+          button: this.hud.dicePrefs,
+          tray: this.dice,
+          url: dicePrefs.url,
+          csrfToken: dicePrefs.csrfToken,
+          initial: dicePrefs.initial,
+          userId: () => this.store.me.user_id,
+          notify: (message) => this.hud.notify(message, "error"),
+        })
+      : null;
+    this.hud.dicePrefs.hidden = !this.dicePanel;
     this.addMenu = new AddMenu(root, this.hud.add, {
       onFiles: (files) => this.uploader.uploadFiles(files, this.camera.center()),
       onNote: () => this.addNote(this.camera.center()),
