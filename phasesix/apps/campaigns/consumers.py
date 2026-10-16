@@ -7,7 +7,6 @@ from channels.generic.websocket import WebsocketConsumer
 from channels.layers import get_channel_layer
 from django.contrib.auth.models import AnonymousUser
 from django.template.loader import render_to_string
-from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.campaigns.models import Campaign, Roll
@@ -167,19 +166,12 @@ def send_roll(
     roll is for; the table's dice tray anchors on it. ``character_foe_id`` is
     the pet a roll of its owner's character is for, ``batch`` an id shared by
     the rolls of one request (the tray sums them up in one card).
-
-    A roll for a hidden token is the GM's secret: it reaches only the GM
-    groups of the tables. It is neither stored (the dice logs show every
-    roll of the campaign to everyone) nor sent to the campaign's dice room
-    or Discord, which have no GM-only audience. The returned ``Roll`` is
-    unsaved then.
     """
     ctx = _get_roll_context(character_id, campaign_id, minimum_roll)
-    secret = token is not None and token.hidden
 
     if not ctx["campaign"] or ctx["campaign"].roll_on_site:
         result = roll(roll_string)
-        roll_obj = Roll(
+        roll_obj = Roll.objects.create(
             campaign=ctx["campaign"],
             character=ctx["character"],
             header=header,
@@ -189,17 +181,12 @@ def send_roll(
             modifier=result["modifier"],
             minimum_roll=ctx["minimum_roll"],
         )
-        if secret:
-            roll_obj.created_at = timezone.now()
-        else:
-            roll_obj.save()
 
         if save_to == "initiative" and ctx["character"]:
             ctx["character"].latest_initiative = roll_obj.get_sum()
             ctx["character"].save()
 
-        if not secret:
-            _send_to_channel(ctx, roll_obj)
+        _send_to_channel(ctx, roll_obj)
         broadcast_roll(
             roll_obj,
             user=user,
@@ -208,13 +195,12 @@ def send_roll(
             character_foe_id=character_foe_id,
             batch=batch,
         )
-        if not secret:
-            _send_to_discord(
-                roll_obj, ctx["character_name"], ctx["character"], ctx["campaign"]
-            )
+        _send_to_discord(
+            roll_obj, ctx["character_name"], ctx["character"], ctx["campaign"]
+        )
         return roll_obj
 
-    if ctx["campaign"] and ctx["campaign"].tale_spire_integration and not secret:
+    if ctx["campaign"] and ctx["campaign"].tale_spire_integration:
         _send_roll_link_to_channel(ctx, roll_string, header)
 
     return None

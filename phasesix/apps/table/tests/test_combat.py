@@ -417,6 +417,7 @@ class CombatSocketTests(TransactionTestCase):
         )
 
     async def test_rolls_go_through_the_dice_and_are_stored(self, send_to_channel):
+        """Every roll is public, a hidden token's too; players just get no anchor for it."""
         gm, _state = await self.join(self.gm)
         player, _state = await self.join(self.player)
         await gm.send_json_to(
@@ -439,7 +440,7 @@ class CombatSocketTests(TransactionTestCase):
         rolls = self.of_type(player_messages, "dice.rolled")
         self.assertEqual(
             [(r["initiative"], r["token_id"], r["total"]) for r in rolls],
-            [(True, str(self.pc.pk), 8)],
+            [(True, str(self.pc.pk), 8), (True, None, 17)],
         )
         self.assertEqual(rolls[0]["header"], "Initiative")
         self.assertNotIn("batch", rolls[0])
@@ -457,9 +458,11 @@ class CombatSocketTests(TransactionTestCase):
         )
         wolf = await Combatant.objects.aget(token=self.hidden_wolf)
         self.assertEqual(wolf.initiative, 17)
-        # The hidden wolf's roll stays out of the campaign's log and dice room.
-        self.assertEqual([r.header async for r in Roll.objects.all()], ["Initiative"])
-        self.assertEqual(send_to_channel.call_count, 1)
+        self.assertEqual(
+            sorted([r.header async for r in Roll.objects.all()]),
+            ["Initiative", "Wolf: Initiative"],
+        )
+        self.assertEqual(send_to_channel.call_count, 2)
         character = await Character.objects.aget(pk=self.character.pk)
         self.assertEqual(character.latest_initiative, 8)
 
@@ -485,7 +488,11 @@ class CombatSocketTests(TransactionTestCase):
         self.assertEqual(len(batches), 1)
         self.assertEqual(
             [(r["token_id"], r["batch"]) for r in player_rolls],
-            [(str(token.pk), *batches) for token in (self.npc_token, self.wolf_token)],
+            [
+                (str(self.npc_token.pk), *batches),
+                (str(self.wolf_token.pk), *batches),
+                (None, *batches),
+            ],
         )
 
     async def test_real_dice_ask_for_a_manual_entry(self, _):

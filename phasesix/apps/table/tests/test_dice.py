@@ -267,7 +267,7 @@ class RollBridgeTests(TestCase):
         self.assertIsNone(sent[self.ruins.players_group]["character_foe_id"])
         self.assertEqual(sent[self.tavern.players_group]["character_foe_id"], pet.pk)
 
-    def test_initiative_for_a_hidden_token_is_the_gms_secret(
+    def test_initiative_for_a_hidden_token_is_public_without_its_anchor(
         self, group_send, send_to_channel
     ):
         hidden = TableObject.objects.create(
@@ -294,16 +294,19 @@ class RollBridgeTests(TestCase):
                 batch="b1",
             )
 
-        self.assertEqual(roll_obj.get_sum(), 4)
-        self.assertIsNone(roll_obj.pk)
-        self.assertFalse(Roll.objects.exists())
-        send_to_channel.assert_not_called()
-        post.assert_not_called()
+        # Stored, logged, in the dice room and on Discord like any roll.
+        self.assertEqual(Roll.objects.get().pk, roll_obj.pk)
+        send_to_channel.assert_called_once()
+        post.assert_called_once()
         sent = self.sent(group_send)
-        self.assertEqual(set(sent), {self.ruins.gm_group, self.tavern.gm_group})
         self.assertEqual(sent[self.ruins.gm_group]["token_id"], str(hidden.pk))
-        self.assertEqual(sent[self.ruins.gm_group]["batch"], "b1")
-        self.assertIsNone(sent[self.tavern.gm_group]["token_id"])
+        self.assertEqual(sent[self.ruins.gm_group]["campaign_foe_id"], self.wolf.pk)
+        players = sent[self.ruins.players_group]
+        self.assertEqual(players["total"], 4)
+        self.assertEqual(players["batch"], "b1")
+        # ... but the dice don't fly to the hidden token for players.
+        self.assertIsNone(players["token_id"])
+        self.assertIsNone(players["campaign_foe_id"])
 
     def test_campaign_without_tables_rolls_without_error(
         self, group_send, _send_to_channel
