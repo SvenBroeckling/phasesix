@@ -10445,3 +10445,47 @@ msgstr "Nur die Spielleitung darf für die Kampagne würfeln."
 #: apps/campaigns/consumers.py:275
 msgid "Only the game master may show this to the players."
 msgstr "Nur die Spielleitung darf das den Spielern zeigen."
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Add a scene"
+msgstr "Szene hinzufügen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Empty scene"
+msgstr "Leere Szene"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Own image…"
+msgstr "Eigenes Bild…"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "From the plot"
+msgstr "Aus dem Plot"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "This campaign has no plot."
+msgstr "Diese Kampagne hat keinen Plot."
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "The plot has no locations yet."
+msgstr "Der Plot hat noch keine Orte."
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Could not load the plot: {message}"
+msgstr "Der Plot konnte nicht geladen werden: {message}"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "{npcs} NPCs and {foes} foes are added hidden"
+msgstr "{npcs} NSCs und {foes} Gegner kommen verborgen dazu"
+
+#: apps/table/views.py
+msgid "Unknown plot location."
+msgstr "Unbekannter Ort im Plot."
