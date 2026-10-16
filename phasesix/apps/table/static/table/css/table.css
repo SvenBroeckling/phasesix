@@ -2091,11 +2091,17 @@ body:has(.table-root) {
   text-transform: uppercase;
 }
 
-/* Eight skins: four to a row, two rows. */
+/* Twelve skins: four to a row (three on phones). */
 .table-dice-prefs__skins {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
+}
+
+@media (max-width: 576px) {
+  .table-dice-prefs__skins {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .table-dice-prefs__skin {
@@ -2143,8 +2149,12 @@ body:has(.table-root) {
   border-radius: 6px;
 }
 
+/* Fills the 5:3 picture box without ever stretching the dice. */
 .table-dice-prefs__render {
-  max-width: 100%;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .table-dice-prefs__name {

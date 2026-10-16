@@ -212,6 +212,8 @@ export class DicePanel {
         const rendered = await this.tray.preview(name, PREVIEW.width, PREVIEW.height);
         if (!rendered) return;
         rendered.className = "table-dice-prefs__render";
+        // The tile sets the size; the picture keeps its aspect (see table.css).
+        rendered.style.width = rendered.style.height = "";
         this._previews.set(name, rendered);
         canvas = rendered;
       }
