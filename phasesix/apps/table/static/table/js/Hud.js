@@ -14,8 +14,8 @@ export class Hud {
   /**
    * @param {HTMLElement} root
    * @param {{onZoomIn: () => void, onZoomOut: () => void, onFit: () => void,
-   *   onToggleSnap: () => void, onEnableSound: () => void, onToggleTokens: () => void,
-   *   onToggleCharacter: () => void, onToggleRuler: () => void}} actions
+   *   onToggleSnap: () => void, onEnableSound: () => void, onToggleCharacter: () => void,
+   *   onToggleRuler: () => void}} actions
    */
   constructor(root, actions) {
     this.element = document.createElement("div");
@@ -43,10 +43,6 @@ export class Hud {
     this.snap = button("#", t("snap.toggle"), actions.onToggleSnap);
     this.snap.classList.add("table-hud__snap");
     this.snap.setAttribute("aria-pressed", "false");
-    this.tokens = button(t("tokens.open"), t("tokens.title"), actions.onToggleTokens);
-    this.tokens.classList.add("table-hud__tokens");
-    this.tokens.setAttribute("aria-pressed", "false");
-    this.tokens.hidden = true;
     /** A player's "my character" button, opening their sheet in the character panel. */
     this.character = button(t("character.mine"), t("character.mineTitle"), actions.onToggleCharacter);
     this.character.classList.add("table-hud__character");
@@ -71,7 +67,6 @@ export class Hud {
     bar.append(
       this.status,
       this.add,
-      this.tokens,
       this.character,
       this.settings,
       this.ruler,
@@ -112,16 +107,6 @@ export class Hud {
   setSnap(enabled) {
     this.snap.setAttribute("aria-pressed", String(enabled));
     this.snap.classList.toggle("is-active", enabled);
-  }
-
-  /**
-   * @param {boolean} visible  only the GM places campaign tokens
-   * @param {boolean} active  the token picker is open
-   */
-  setTokens(visible, active) {
-    this.tokens.hidden = !visible;
-    this.tokens.classList.toggle("is-active", active);
-    this.tokens.setAttribute("aria-pressed", String(active));
   }
 
   /**

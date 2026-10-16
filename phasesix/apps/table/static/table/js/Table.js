@@ -136,10 +136,6 @@ export class Table {
       onFit: () => this.fitAll(),
       onToggleSnap: () => this.setSnap(!this.snapEnabled),
       onEnableSound: () => soundGate.unlock(),
-      onToggleTokens: () => {
-        this.tokenPicker.toggle();
-        this.hud.setTokens(this.store.me.is_gm, this.tokenPicker.isOpen);
-      },
       onToggleCharacter: () => this.toggleMyCharacter(),
       onToggleRuler: () => this.setRulerMode(!this.rulerTool.active),
     });
@@ -565,7 +561,6 @@ export class Table {
       this._applyTable(table);
       for (const object of store.all()) this._applyPermissions(object);
       if (!this.store.me.is_gm) this.tokenPicker.toggle(false);
-      this.hud.setTokens(this.store.me.is_gm, this.tokenPicker.isOpen);
       // The "Add" menu follows the paste/drop rule: whoever may upload may add.
       // Players add measures only; the other entries follow the paste/drop rule.
       if (!this.addMenu.hasEntries) this.addMenu.close();
@@ -848,6 +843,8 @@ export class Table {
     // The paste/drop rule: whoever may upload adds media, notes and adventure content.
     const gm = () => this.uploader.enabled();
     return [
+      // The campaign's characters, NPCs, foes and pets as tokens: the GM's most used entry.
+      { id: "tokens", label: "tokens.open", icon: "pawn", group: "tokens", when: () => this.store.me.is_gm, run: () => this.tokenPicker.toggle(true) },
       { id: "media", label: "add.media", icon: "image", group: "table", when: gm, run: () => this.addMenu.chooseFiles() },
       { id: "note", label: "add.note", icon: "note", group: "table", when: gm, run: () => this.addNote(this.camera.center()) },
       { id: "measure", label: "add.measure", icon: "measureLine", group: "table", run: () => this.addMeasure(this.camera.center()) },
