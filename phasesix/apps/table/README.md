@@ -44,7 +44,7 @@ with no framework and no build step.
 |---|---|
 | `id` | UUID, assigned by the server; clients never choose ids |
 | `table` | FK, cascade |
-| `kind` | `image`, `map`, `token`, `audio`, `video`, `note` |
+| `kind` | `image`, `map`, `token`, `audio`, `video`, `note`, `measure` |
 | `name` | up to 120 chars, may be blank |
 | `x`, `y`, `width`, `height`, `rotation` | floats, world px; `x`/`y` is the top-left corner, rotation in degrees |
 | `z` | int, stacking order inside a layer |
@@ -97,9 +97,10 @@ users, strangers and foreign origins are closed without being accepted.
 |---|---|---|
 | `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace) |
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
-| `object.create` | GM | `kind` (`note`, `token`, `map`) plus any GM field, `character_id`, `campaign_foe_id` |
-| `object.delete` | GM | `id` |
+| `object.create` | GM, player (measures only) | `kind` (`note`, `token`, `map`, `measure`) plus any GM field, `character_id`, `campaign_foe_id`; players: `kind` `measure` with transform fields, `name`, `data` |
+| `object.delete` | GM, player (measures they control) | `id` |
 | `ping` | GM, player | `x`, `y` (world); see "Pings and bringing players here" |
+| `ruler` | GM, player | `from`, `to` (world points) or `clear: true`; see "Measuring" |
 | `view.pull` | GM | `rect` `{x, y, width, height}` (world, width/height > 0), optional `x`, `y`: centre the rect there |
 | `showcase.show` | GM | `character_id` or `campaign_foe_id` of this campaign (see "Image showcase") |
 | `showcase.hide` | GM | – |
@@ -154,9 +155,9 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
   grid and changes its box (move, resize, rotation) or its grid size (including switching
   the grid on), `update_object` carries the tokens on it in the same transaction
   (`protocol.battlemap_changed`, `protocol.carry_tokens_on`):
-  - affected are the `token` objects whose battlemap is this map, judged with the map's box
-    before the update and with the map counted as gridded. Notes, images and tokens on
-    other maps stay put;
+  - affected are the `token` objects (and, on box changes, the `measure` objects, see
+    "Measuring") whose battlemap is this map, judged with the map's box before the update and
+    with the map counted as gridded. Notes, images and tokens on other maps stay put;
   - each token keeps **its place in the grid**, measured in the map's local frame
     (unrotated, origin top left): `cellpos = (centre - offset) / size` with the old box and
     grid, then `centre' = offset' + cellpos * size'` with the new ones
@@ -198,6 +199,8 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
 - `object.deleted` `{id}`.
 - `ping` `{x, y, by, name, gm}` to everyone at the table except the pinging socket; `name` is
   the pinger's username, `gm` whether they are the GM.
+- `ruler` `{by, name, gm, from, to}` or `{by, name, gm, clear: true}` likewise to everyone but the
+  measuring socket.
 - `view.pull` `{rect, by}` to the players group only.
 - `table.updated` `{table}` to everyone (the sender too) after `table.update` or a cloth change.
 - `showcase` `{showcase}` to everyone when the GM shows or hides an image; `state` carries the
@@ -344,6 +347,52 @@ land on each other.
 Migration 0004 turns scenes with an image into `map` objects (same file, geometry and name;
 `data.background` dropped) and deletes scenes without one; the objects that lay on them stay
 where they are.
+
+## Measuring
+
+Placed measurements are objects of kind `measure`, like Foundry's measured templates. Their
+box is the usual one (`x`, `y`, `width`, `height`, `rotation`), so selection, hiding, layers,
+controllers and carrying work unchanged; the client draws the shape inside it.
+
+- **`data`** holds only `shape` (`line`, `circle`, `cone`, `rect`), `color` (`#rrggbb`) and,
+  for cones, `angle` (degrees, 1..180). Unknown keys are refused. Missing values are filled
+  in: a `#e8b04a` line, cones 60° wide (`protocol.measure_data`, also on updates, where the
+  patch is merged over the stored data first).
+- **Geometry**: a line's length is `width` and its direction the rotation, from the box's
+  left-centre; a circle's diameter is `width` = `height`; a cone's apex is the left-centre,
+  its length `width`; a rectangle is `width` × `height`. `object.create` defaults are 320 × 8.
+  Measures always lie on the `objects` layer.
+- **Players** may create measures (`object.create` with `kind: "measure"`, transform fields,
+  `name` and `data`; `hidden`, `locked`, `layer`, `controlled_by` and `z` are refused). They
+  become the measure's controller, and the measure is visible to everyone. On measures they
+  control (unlocked, visible) players may also change `name` and `data`, and they may delete
+  them. Everything else stays with the GM, who may hide a player's measure like any object.
+- **Carrying**: a measure on a battlemap rides along with every box change of the map
+  (move, resize, rotation) like a token, with its centre in the map's frame and the rotation
+  delta. It is never rounded to cells. When a resize also scales the grid, it scales by
+  `size' / size`, so it keeps measuring the same distance. A grid-only change leaves it
+  alone. Locked measures keep their size, and hidden ones move only with the GM's updates.
+- **Ruler** (ephemeral): `ruler` messages with `from`/`to` points go to everyone else at the
+  table, with who measures. They are not stored. A socket's updates closer than 50 ms are
+  dropped silently, and `clear: true` always passes.
+- **Distance**: Euclidean, in the units of the battlemap under the start point:
+  `pixels / grid.size * grid.amount` (client `grid.js`), shown with one decimal in the page's
+  language ("4,5 m"). Without a gridded map under the start there is no number.
+- **Ruler tool** (client `Ruler.js`): the ruler button in the HUD or the key `M` turns it on.
+  While it is on, a left drag on the table (over objects too) measures from the press to the
+  pointer instead of selecting or moving; panning with Space, the middle or the right button
+  works as usual.
+  - Shift snaps the end to the centre of a cell of the battlemap under the start.
+  - A right click or Escape cancels the measurement; another Escape turns the tool off.
+  - The line is thin and drawn in the measurer's ping colour, with the distance in a pill
+    beyond its end.
+  - Others see it live, with the measurer's name, through `ruler` messages (at most every
+    60 ms, the last position always goes out). It fades for them on release.
+  - Locally it lingers for 2.6 s with "Keep as measurement", which turns it into a line
+    measure (Alt on release keeps it at once). Players may use it too.
+  - A ruler without news for 6 s is dropped, in case its `clear` was lost.
+- **Drag distance** (client): while dragging a token whose start lies on a battlemap, a
+  dashed line from the start and a pill with the straight distance follow it, local only.
 
 ## Table settings
 
@@ -578,6 +627,8 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
 - `test_grid_tokens.py`: the battlemap rule, token scaling and carrying tokens with their
   battlemap (grid changes, move, resize, rotation, membership, locked and hidden tokens,
   player moves, broadcasts).
+- `test_measures.py`: measure data, player creation, updates and deletes, hiding, carrying with
+  battlemaps, and `ruler` broadcast, validation and throttle.
 - `test_table_settings.py`: the table dict, `table.update` (permission, validation, broadcast),
   the cloth endpoint, grid measurement and grid defaults on the seeded map.
 - `test_ping.py`: pings and `view.pull` over the socket (routing, validation, throttles, GM only,

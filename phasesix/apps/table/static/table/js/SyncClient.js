@@ -167,6 +167,20 @@ export class SyncClient extends Emitter {
   }
 
   /**
+   * Live only, like pings: a measurement in progress for everyone else.
+   * @param {{x: number, y: number}} from
+   * @param {{x: number, y: number}} to
+   */
+  ruler(from, to) {
+    this._send({ type: "ruler", from, to });
+  }
+
+  /** The measurement ended; others drop its line. */
+  rulerClear() {
+    this._send({ type: "ruler", clear: true });
+  }
+
+  /**
    * @param {import("./types.js").Rect} rect
    * @param {{x: number, y: number}} center  the players' new view centre
    */

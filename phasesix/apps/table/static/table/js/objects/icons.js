@@ -18,9 +18,15 @@ const PATHS = {
   measureCircle: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z",
   measureCone: "M3 12L19.5 5.2a17.5 17.5 0 0 1 0 13.6zm3.6 0l11.4 4.4a15.5 15.5 0 0 0 0-8.8z",
   measureRect: "M4 6h16v12H4zm2 2v8h12V8z",
+  // A slanted ruler; its ticks are cut out (even-odd fill).
+  ruler:
+    "M2.5 16.7L16.7 2.5L21.5 7.3L7.3 21.5ZM4.9 14.3L5.7 13.5L8.1 15.9L7.3 16.7ZM6.8 12.4L7.6 11.6L9.1 13.2L8.3 14.0ZM8.6 10.6L9.4 9.8L11.8 12.2L11.0 13.0ZM10.5 8.7L11.2 8.0L12.8 9.5L12.0 10.3ZM12.3 6.9L13.1 6.1L15.5 8.5L14.7 9.3Z",
   trash: "M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7zm3 2v8h1.5v-8zm4.5 0v8H15v-8z",
   book: "M3 4h6.5A2.5 2.5 0 0 1 12 6a2.5 2.5 0 0 1 2.5-2H21v15h-6.5a2.5 2.5 0 0 0-2.5 2 2.5 2.5 0 0 0-2.5-2H3zM11.25 7v12h1.5V7z",
 };
+
+/** Icons whose inner shapes are holes. */
+const EVEN_ODD = new Set(["ruler"]);
 
 /** @typedef {keyof typeof PATHS} IconName */
 
@@ -37,6 +43,7 @@ export function icon(name) {
   const path = document.createElementNS(ns, "path");
   path.setAttribute("d", PATHS[name]);
   path.setAttribute("fill", "currentColor");
+  if (EVEN_ODD.has(name)) path.setAttribute("fill-rule", "evenodd");
   svg.append(path);
   return svg;
 }
