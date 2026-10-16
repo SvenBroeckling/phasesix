@@ -1993,10 +1993,11 @@ body:has(.table-root) {
   text-transform: uppercase;
 }
 
+/* Eight skins: four to a row, two rows. */
 .table-dice-prefs__skins {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .table-dice-prefs__skin {
@@ -2005,7 +2006,8 @@ body:has(.table-root) {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 6px;
+  min-width: 0;
+  padding: 4px 2px 5px;
   background: rgba(var(--table-white-rgb), 0.04);
   border: 1px solid rgba(var(--table-white-rgb), 0.12);
   border-radius: 8px;
@@ -2033,9 +2035,8 @@ body:has(.table-root) {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 120px;
-  max-width: 100%;
-  height: 72px;
+  width: 100%;
+  aspect-ratio: 5 / 3;
 }
 
 .table-dice-prefs__flat {
@@ -2046,6 +2047,14 @@ body:has(.table-root) {
 
 .table-dice-prefs__render {
   max-width: 100%;
+}
+
+.table-dice-prefs__name {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .table-dice-prefs__effect {

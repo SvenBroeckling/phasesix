@@ -1,8 +1,10 @@
 import json
+import re
+from pathlib import Path
 from unittest.mock import PropertyMock, patch
 
 from django.contrib.auth.models import AnonymousUser, User
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import translation
 
@@ -399,7 +401,7 @@ class DicePreferencesViewTests(TestCase):
 
     def test_every_skin_is_accepted(self):
         self.client.force_login(self.user)
-        for skin in ("light", "dark", "wood", "obsidian"):
+        for skin in dice.SKINS:
             with self.subTest(skin=skin):
                 response = self.post({"skin": skin})
                 self.assertEqual(response.status_code, 200)
@@ -492,3 +494,14 @@ class DicePreferencesViewTests(TestCase):
             self.assertEqual(
                 str(DicePreferences._meta.verbose_name), "Würfeleinstellungen"
             )
+
+
+class SkinRegistryTest(SimpleTestCase):
+    def test_server_and_client_know_the_same_skins(self):
+        source = (
+            Path(dice.__file__).parent / "static" / "table" / "js" / "diceSkins.js"
+        ).read_text(encoding="utf-8")
+        block = re.search(r"const SKINS = \{(.*?)\n\};", source, re.DOTALL).group(1)
+        names = re.findall(r"^  (\w+): \{", block, re.MULTILINE)
+
+        self.assertEqual(tuple(names), dice.SKINS)

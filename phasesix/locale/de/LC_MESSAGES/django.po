@@ -10060,6 +10060,26 @@ msgstr "Obsidian"
 
 #: apps/table/labels.py
 msgctxt "table"
+msgid "Bronze"
+msgstr "Bronze"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Jade"
+msgstr "Jade"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Mother of pearl"
+msgstr "Perlmutt"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Red lacquer"
+msgstr "Rotlack"
+
+#: apps/table/labels.py
+msgctxt "table"
 msgid "Effects"
 msgstr "Effekte"
 
