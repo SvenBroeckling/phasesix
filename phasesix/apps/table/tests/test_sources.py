@@ -10,8 +10,9 @@ from django.urls import reverse
 from PIL import Image
 
 from apps.armory.models import CurrencyMap
-from apps.campaigns.models import Campaign, CampaignFoe
+from apps.campaigns.models import Campaign
 from apps.characters.models import Character, Pronoun
+from apps.plots.models import Plot, PlotElement
 from apps.rules.models import Extension, Foe, FoeType, Lineage
 from apps.table.models import Table
 from apps.table.sources import (
@@ -77,18 +78,29 @@ class TokenSourceTests(TestCase):
         cls.bear = Foe.objects.create(name_en="Bear", name_de="Bär", type=cls.foe_type)
         cls.bear.health = 12
         cls.bear.save()
-        cls.campaign_wolf = CampaignFoe.objects.create(
-            campaign=cls.campaign, foe=cls.wolf, health=4
-        )
-        cls.campaign_bear = CampaignFoe.objects.create(
-            campaign=cls.campaign, foe=cls.bear, health=12
-        )
-        cls.other_wolf = CampaignFoe.objects.create(
-            campaign=cls.other_campaign, foe=cls.wolf
-        )
+        # The foes of the campaign plot are the foe sources; the rat stands in
+        # another campaign's plot only.
+        cls.rat = Foe.objects.create(name_en="Rat", name_de="Ratte", type=cls.foe_type)
+        cls.element = cls.create_plot(cls.campaign)
+        cls.element.foes.set([cls.wolf, cls.bear])
+        cls.create_plot(cls.other_campaign).foes.set([cls.rat])
         cls.stranger_user = User.objects.create_user("stranger")
         cls.table = Table.objects.create(campaign=cls.campaign, name="Ruins")
         cls.sources_url = reverse("table:sources", kwargs={"pk": cls.table.pk})
+
+    @classmethod
+    def create_plot(cls, campaign):
+        """A plot of ``campaign`` and its one element."""
+        plot = Plot.objects.create(
+            name="Plot",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=campaign.epoch_extension,
+            world_extension=campaign.world_extension,
+            created_by=campaign.created_by,
+            campaign=campaign,
+        )
+        return PlotElement.objects.create(plot=plot, name="Scene")
 
     @classmethod
     def create_character(cls, name, user, campaign=None, npc_campaign=None):
@@ -112,8 +124,8 @@ class TokenSourceTests(TestCase):
                 ("character", self.anton.id),
                 ("character", self.zora.id),
                 ("npc", self.innkeeper.id),
-                ("foe", self.campaign_bear.id),
-                ("foe", self.campaign_wolf.id),
+                ("plot_foe", self.bear.id),
+                ("plot_foe", self.wolf.id),
             ],
         )
 
@@ -133,20 +145,20 @@ class TokenSourceTests(TestCase):
         )
         self.assertIsNone(by_key[("npc", self.innkeeper.id)]["owner_user_id"])
         self.assertEqual(
-            by_key[("foe", self.campaign_wolf.id)],
+            by_key[("plot_foe", self.wolf.id)],
             {
-                "kind": "foe",
-                "id": self.campaign_wolf.id,
+                "kind": "plot_foe",
+                "id": self.wolf.id,
                 "name": "Wolf",
                 "image_url": None,
                 "owner_user_id": None,
-                "health": {"value": 4, "max": 6},
+                "health": {"value": 6, "max": 6},
             },
         )
 
     def test_token_sources_query_count_does_not_grow_with_sources(self):
-        # PCs, NPCs, campaign foes, pets and plot foes: one query each.
-        with self.assertNumQueries(5):
+        # PCs, NPCs, pets and plot foes: one query each.
+        with self.assertNumQueries(4):
             token_sources(self.campaign)
 
         for i in range(3):
@@ -154,9 +166,11 @@ class TokenSourceTests(TestCase):
             self.create_character(
                 f"NPC {i}", npc_campaign=self.campaign, user=self.game_master
             )
-            CampaignFoe.objects.create(campaign=self.campaign, foe=self.wolf)
+            self.element.foes.add(
+                Foe.objects.create(name_en=f"Foe {i}", type=self.foe_type)
+            )
 
-        with self.assertNumQueries(5):
+        with self.assertNumQueries(4):
             self.assertEqual(len(token_sources(self.campaign)), 14)
 
     def test_token_sources_returns_thumbnail_url_for_images(self):
@@ -167,7 +181,7 @@ class TokenSourceTests(TestCase):
 
         by_key = {(s["kind"], s["id"]): s for s in token_sources(self.campaign)}
 
-        for key in (("character", self.zora.id), ("foe", self.campaign_wolf.id)):
+        for key in (("character", self.zora.id), ("plot_foe", self.wolf.id)):
             self.assertTrue(
                 by_key[key]["image_url"].startswith(settings.MEDIA_URL), key
             )
@@ -208,21 +222,20 @@ class TokenSourceTests(TestCase):
         self.assertEqual(
             get_source(self.campaign, "npc", str(self.innkeeper.id)), self.innkeeper
         )
-        self.assertEqual(
-            get_source(self.campaign, "foe", self.campaign_wolf.id), self.campaign_wolf
-        )
+        self.assertEqual(get_source(self.campaign, "plot_foe", self.wolf.id), self.wolf)
 
     def test_get_source_rejects_foreign_wrong_kind_unknown_and_malformed(self):
         for kind, source_id in (
             ("character", self.stranger.id),
             ("npc", self.stranger_npc.id),
-            ("foe", self.other_wolf.id),
+            ("plot_foe", self.rat.id),
             ("npc", self.zora.id),
             ("character", self.innkeeper.id),
-            ("foe", self.zora.id + 1000),
+            ("plot_foe", self.rat.id + 1000),
             ("character", 999999),
             ("character", "abc"),
-            ("foe", None),
+            ("plot_foe", None),
+            ("foe", self.wolf.id),
             ("dragon", self.zora.id),
         ):
             with (
@@ -241,20 +254,20 @@ class TokenSourceTests(TestCase):
             ("npc", self.innkeeper),
         )
         self.assertEqual(
-            resolve_source(self.campaign, campaign_foe_id=self.campaign_wolf.id),
-            ("foe", self.campaign_wolf),
+            resolve_source(self.campaign, foe_id=self.wolf.id),
+            ("plot_foe", self.wolf),
         )
 
     def test_resolve_source_rejects_foreign_unknown_and_malformed_ids(self):
         for kwargs in (
             {"character_id": self.stranger.id},
             {"character_id": self.stranger_npc.id},
-            {"campaign_foe_id": self.other_wolf.id},
+            {"foe_id": self.rat.id},
             {"character_id": 999999},
             {"character_id": "abc"},
-            {"campaign_foe_id": [1]},
+            {"foe_id": [1]},
             {},
-            {"character_id": self.zora.id, "campaign_foe_id": self.campaign_wolf.id},
+            {"character_id": self.zora.id, "foe_id": self.wolf.id},
         ):
             with self.subTest(kwargs=kwargs), self.assertRaises(LookupError):
                 resolve_source(self.campaign, **kwargs)
@@ -270,7 +283,7 @@ class TokenSourceTests(TestCase):
         self.assertIsNone(defaults["url"])
         self.assertEqual(defaults["controlled_by"], [self.player.id])
         self.assertEqual(defaults["character_id"], self.zora.id)
-        self.assertIsNone(defaults["campaign_foe_id"])
+        self.assertIsNone(defaults["foe_id"])
         self.assertEqual(defaults["data"]["shape"], "round")
         self.assertEqual(defaults["data"]["health"], {"value": 5, "max": 8})
         self.assertEqual(
@@ -285,18 +298,18 @@ class TokenSourceTests(TestCase):
         self.assertEqual(defaults["controlled_by"], [])
         self.assertEqual(defaults["character_id"], self.innkeeper.id)
 
-    def test_token_defaults_for_campaign_foe(self):
+    def test_token_defaults_for_plot_foe(self):
         self.wolf.image = png_file("wolf.png")
         self.wolf.save()
 
-        defaults = token_defaults("foe", self.campaign_wolf)
+        defaults = token_defaults("plot_foe", self.wolf)
 
         self.assertEqual(defaults["name"], "Wolf")
         self.assertTrue(defaults["url"].startswith(settings.MEDIA_URL))
         self.assertEqual(defaults["controlled_by"], [])
         self.assertIsNone(defaults["character_id"])
-        self.assertEqual(defaults["campaign_foe_id"], self.campaign_wolf.id)
-        self.assertEqual(defaults["data"]["health"], {"value": 4, "max": 6})
+        self.assertEqual(defaults["foe_id"], self.wolf.id)
+        self.assertEqual(defaults["data"]["health"], {"value": 6, "max": 6})
 
     def test_token_defaults_rejects_unknown_kind(self):
         with self.assertRaises(ValueError):

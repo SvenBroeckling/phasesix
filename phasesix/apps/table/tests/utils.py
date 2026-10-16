@@ -61,6 +61,24 @@ def create_table_world(test):
     test.table = Table.objects.create(campaign=test.campaign, name="Ruins")
 
 
+def plot_element(campaign, *foes):
+    """A plot of ``campaign`` with one element holding ``foes``."""
+    from apps.plots.models import Plot, PlotElement
+
+    plot = Plot.objects.create(
+        name="Plot",
+        player_abstract="",
+        gm_description="",
+        epoch_extension=campaign.epoch_extension,
+        world_extension=campaign.world_extension,
+        created_by=campaign.created_by,
+        campaign=campaign,
+    )
+    element = PlotElement.objects.create(plot=plot, name="Scene")
+    element.foes.set(foes)
+    return element
+
+
 def image_bytes(size=(10, 10), image_format="PNG", mode="RGB", **options):
     buffer = io.BytesIO()
     Image.new(mode, size, "red").save(buffer, format=image_format, **options)

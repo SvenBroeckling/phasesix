@@ -391,7 +391,7 @@ export class OfflineSync extends Emitter {
       width: size,
       height: size,
       character_id: source.kind === "character" || source.kind === "npc" ? source.id : null,
-      campaign_foe_id: source.kind === "foe" ? source.id : null,
+      foe_id: source.kind === "plot_foe" ? source.id : null,
       character_foe_id: source.kind === "pet" ? source.id : null,
       // Offline the pet's owner is unknown: it opens no sheet (the harness has none anyway).
       owner_character_id: null,
@@ -429,7 +429,7 @@ export class OfflineSync extends Emitter {
       url: null,
       controlled_by: [],
       character_id: null,
-      campaign_foe_id: null,
+      foe_id: null,
       character_foe_id: null,
       owner_character_id: null,
       ...object,
@@ -467,9 +467,7 @@ function imageSize(url) {
  * @param {Record<string, any>} link
  */
 function sourceMatches(source, link) {
-  if (link.campaign_foe_id != null) return source.kind === "foe" && source.id === link.campaign_foe_id;
   if (link.character_foe_id != null) return source.kind === "pet" && source.id === link.character_foe_id;
-  // Offline there is no campaign foe to create: the token links none.
   if (link.foe_id != null) return source.kind === "plot_foe" && source.id === link.foe_id;
   return (source.kind === "character" || source.kind === "npc") && source.id === link.character_id;
 }

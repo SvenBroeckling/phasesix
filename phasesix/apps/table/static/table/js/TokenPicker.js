@@ -12,17 +12,16 @@ const GROUPS = /** @type {const} */ ([
   ["character", "tokens.characters"],
   ["pet", "tokens.pets"],
   ["npc", "tokens.npcs"],
-  ["foe", "tokens.foes"],
   ["plot_foe", "tokens.plotFoes"],
 ]);
 /** Hints shown below a group's heading. */
-const GROUP_HINTS = /** @type {Record<string, string>} */ ({ plot_foe: "tokens.plotFoesHint" });
+const GROUP_HINTS = /** @type {Record<string, import("./i18n.js").LabelKey>} */ ({ plot_foe: "tokens.plotFoesHint" });
 
 /**
- * GM side panel listing the campaign's characters, NPCs and foes, and the foes of the campaign
+ * GM side panel listing the campaign's characters, pets and NPCs, and the foes of the campaign
  * plot. A source dragged onto the table (or clicked: view centre) becomes a token via
- * `object.create`; the server fills in name, image, size, border and owner. A plot foe becomes a
- * new campaign foe with its own health each time it is placed.
+ * `object.create`; the server fills in name, image, size, border and owner. Every placed plot
+ * foe is a token with its own health.
  */
 export class TokenPicker {
   /**
@@ -254,7 +253,6 @@ function smallButton(text, label, onClick) {
  * @returns {import("./types.js").SourceLink}
  */
 export function sourceLink(kind, id) {
-  if (kind === "foe") return { campaign_foe_id: id };
   if (kind === "pet") return { character_foe_id: id };
   if (kind === "plot_foe") return { foe_id: id };
   return { character_id: id };

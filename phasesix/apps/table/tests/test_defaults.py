@@ -21,6 +21,7 @@ from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
     create_table_world,
     image_bytes,
+    plot_element,
     stored_table_files,
 )
 
@@ -44,9 +45,10 @@ def add_backdrop_npc_and_foe(test, backdrop_size=(400, 200)):
     foe = Foe.objects.create(
         name_en="Wolf", name_de="Wolf", type=FoeType.objects.create(name_en="Beasts")
     )
-    test.campaign_foe = CampaignFoe.objects.create(
-        campaign=test.campaign, foe=foe, health=4
-    )
+    test.foe = foe
+    test.element = plot_element(test.campaign, foe)
+    # The campaign page's foe list is not seeded: only plot foes are.
+    CampaignFoe.objects.create(campaign=test.campaign, foe=foe, health=4)
 
 
 def objects_by_role(table):
@@ -112,8 +114,8 @@ class SeedDefaultTableTests(TestCase):
         self.assertGreater(gm_note.x, battlemap.x + battlemap.width)
         hidden = [t for t in parts["tokens"] if t.hidden]
         self.assertEqual(
-            {(t.character_id, t.campaign_foe_id) for t in hidden},
-            {(self.npc.pk, None), (None, self.campaign_foe.pk)},
+            {(t.character_id, t.foe_id) for t in hidden},
+            {(self.npc.pk, None), (None, self.foe.pk)},
         )
         self.assertTrue(all(t.controller_ids() == [] for t in hidden))
         self.assertTrue(all(t.x >= gm_note.x and t.y > gm_note.y for t in hidden))
@@ -235,8 +237,8 @@ class SeedDefaultTableTests(TestCase):
 
         before = count_queries()
         for index in range(5):
-            CampaignFoe.objects.create(
-                campaign=self.campaign, foe=self.campaign_foe.foe
+            self.element.foes.add(
+                Foe.objects.create(name_en=f"Foe {index}", type=self.foe.type)
             )
             Character.objects.create(
                 name=f"NPC {index}",

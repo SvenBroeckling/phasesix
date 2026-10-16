@@ -151,12 +151,13 @@ class TableObject(PhaseSixModel):
         blank=True,
         verbose_name=_("character"),
     )
-    campaign_foe = models.ForeignKey(
-        "campaigns.CampaignFoe",
+    # A foe of the campaign plot; the token keeps its own health in data.
+    foe = models.ForeignKey(
+        "rules.Foe",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        verbose_name=_("campaign foe"),
+        verbose_name=_("foe"),
     )
     # A pet of a player character; its player controls the token.
     character_foe = models.ForeignKey(
@@ -209,8 +210,8 @@ class TableObject(PhaseSixModel):
 
         if self.character_foe_id:
             return pet_image_url(self.character_foe)
-        if self.campaign_foe_id:
-            return token_image_url(self.campaign_foe.foe)
+        if self.foe_id:
+            return token_image_url(self.foe)
         if self.character_id:
             return token_image_url(self.character)
         return None
@@ -233,7 +234,7 @@ class TableObject(PhaseSixModel):
             "url": self.get_url(),
             "controlled_by": self.controller_ids(),
             "character_id": self.character_id,
-            "campaign_foe_id": self.campaign_foe_id,
+            "foe_id": self.foe_id,
             "character_foe_id": self.character_foe_id,
             # The pet's owner, whose character panel the pet opens.
             "owner_character_id": (

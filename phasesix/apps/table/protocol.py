@@ -24,10 +24,10 @@ UPDATE_FIELDS = (*TRANSFORM_FIELDS, "z", "name", "data")
 GM_ONLY_FIELDS = ("hidden", "locked", "layer", "controlled_by")
 GM_FIELDS = (*UPDATE_FIELDS, *GM_ONLY_FIELDS)
 PLAYER_FIELDS = TRANSFORM_FIELDS
-SOURCE_LINKS = ("character_id", "campaign_foe_id", "character_foe_id")
-# ``foe_id`` names a foe of the campaign plot; the token links the new
-# CampaignFoe created for it, never the foe itself.
-CREATE_FIELDS = (*GM_FIELDS, *SOURCE_LINKS, "foe_id")
+# ``foe_id`` names a foe of the campaign plot; the token links it and keeps
+# its own health.
+SOURCE_LINKS = ("character_id", "character_foe_id", "foe_id")
+CREATE_FIELDS = (*GM_FIELDS, *SOURCE_LINKS)
 CREATE_KINDS = (
     TableObject.KIND_NOTE,
     TableObject.KIND_TOKEN,
@@ -276,13 +276,6 @@ def _clean_value(table, field, value):
         value = _database_id(field, value)
         if not table.campaign.characters().filter(pk=value).exists():
             raise ProtocolError(_("unknown character"))
-        return value
-    if field == "campaign_foe_id":
-        if value is None:
-            return None
-        value = _database_id(field, value)
-        if not table.campaign.campaignfoe_set.filter(pk=value).exists():
-            raise ProtocolError(_("unknown campaign foe"))
         return value
     if field == "character_foe_id":
         if value is None:
@@ -548,7 +541,7 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
         .select_related(
             "table",
             "character",
-            "campaign_foe__foe",
+            "foe",
             "character_foe__foe",
             "character_foe__character",
         )

@@ -8,7 +8,7 @@ from channels.testing import WebsocketCommunicator
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import translation
 
-from apps.campaigns.models import CampaignFoe, Roll
+from apps.campaigns.models import Roll
 from apps.characters.models import Character
 from apps.rules.models import Foe, FoeType
 from apps.table import combat
@@ -45,7 +45,7 @@ def create_combat_world(test):
     foe = Foe.objects.create(
         name_en="Wolf", dexterity=3, type=FoeType.objects.create(name_en="Beasts")
     )
-    test.wolf = CampaignFoe.objects.create(campaign=test.campaign, foe=foe)
+    test.wolf = foe
 
     def token(name, **fields):
         return TableObject.objects.create(
@@ -55,8 +55,8 @@ def create_combat_world(test):
     test.pc = token("Player character", character=character)
     test.other_pc = token("Other character", character=test.other_character)
     test.npc_token = token("Ferryman", character=test.npc)
-    test.wolf_token = token("Wolf", campaign_foe=test.wolf)
-    test.hidden_wolf = token("Hidden wolf", campaign_foe=test.wolf, hidden=True)
+    test.wolf_token = token("Wolf", foe=foe)
+    test.hidden_wolf = token("Hidden wolf", foe=foe, hidden=True)
     test.plain = token("Statue")
     test.note = TableObject.objects.create(
         table=test.table, kind=TableObject.KIND_NOTE, name="Note"

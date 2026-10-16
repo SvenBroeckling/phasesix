@@ -1,5 +1,6 @@
 import json
 import re
+import uuid
 from pathlib import Path
 from unittest.mock import PropertyMock, patch
 
@@ -82,13 +83,17 @@ class RollBridgeTests(TestCase):
         foe = Foe.objects.create(
             name_en="Wolf", type=FoeType.objects.create(name_en="Beasts")
         )
-        cls.wolf = CampaignFoe.objects.create(campaign=cls.campaign, foe=foe)
-        cls.other_wolf = CampaignFoe.objects.create(
-            campaign=cls.other_campaign, foe=foe
-        )
+        cls.foe = foe
+        # The campaign page's foe list; its ids anchor no dice on the table.
+        cls.campaign_wolf = CampaignFoe.objects.create(campaign=cls.campaign, foe=foe)
         cls.ruins = Table.objects.create(campaign=cls.campaign, name="Ruins")
         cls.tavern = Table.objects.create(campaign=cls.campaign, name="Tavern")
         cls.elsewhere = Table.objects.create(campaign=cls.other_campaign, name="Away")
+
+    def foe_token(self, table=None, **fields):
+        return TableObject.objects.create(
+            table=table or self.ruins, kind="token", foe=self.foe, **fields
+        )
 
     def sent(self, group_send):
         return {call.args[0]: call.args[1] for call in group_send.call_args_list}
@@ -131,7 +136,7 @@ class RollBridgeTests(TestCase):
                 "at": int(roll.created_at.timestamp() * 1000),
                 "by_user_id": self.game_master.pk,
                 "character_id": None,
-                "campaign_foe_id": None,
+                "foe_token_id": None,
                 "character_foe_id": None,
                 "header": "Attack",
                 "description": "Claws",
@@ -177,56 +182,56 @@ class RollBridgeTests(TestCase):
                 self.assertIsNone(message["by_user_id"])
                 self.assertEqual(message["skin"], dice.DEFAULT_SKIN)
 
-    def test_foe_roll_names_the_campaign_foe(self, group_send, _send_to_channel):
-        TableObject.objects.create(
-            table=self.ruins, kind="token", campaign_foe=self.wolf
-        )
+    def test_foe_roll_names_the_foe_token(self, group_send, _send_to_channel):
+        token = self.foe_token()
 
-        self.roll(5, user=self.game_master, campaign_foe_id=self.wolf.pk)
+        # apps.campaigns passes the foe panel's token as campaign_foe_id.
+        self.roll(5, user=self.game_master, campaign_foe_id=str(token.pk))
 
         sent = self.sent(group_send)
-        self.assertEqual(sent[self.ruins.gm_group]["campaign_foe_id"], self.wolf.pk)
-        self.assertEqual(
-            sent[self.ruins.players_group]["campaign_foe_id"], self.wolf.pk
-        )
-        # The other table has no token of the wolf; nothing to hide there.
-        self.assertEqual(
-            sent[self.tavern.players_group]["campaign_foe_id"], self.wolf.pk
-        )
+        self.assertEqual(sent[self.ruins.gm_group]["foe_token_id"], str(token.pk))
+        self.assertEqual(sent[self.ruins.players_group]["foe_token_id"], str(token.pk))
+        self.assertEqual(sent[self.tavern.players_group]["foe_token_id"], str(token.pk))
+        self.assertNotIn("campaign_foe_id", sent[self.ruins.gm_group])
 
-    def test_foe_of_another_campaign_is_dropped(self, group_send, _send_to_channel):
-        for foe_id in (self.other_wolf.pk, "x", True, 2**40):
-            with self.subTest(foe_id=foe_id):
+    def test_foreign_and_malformed_foe_tokens_are_dropped(
+        self, group_send, _send_to_channel
+    ):
+        foreign = self.foe_token(table=self.elsewhere)
+        character_token = TableObject.objects.create(
+            table=self.ruins, kind="token", character=self.character
+        )
+        for token_id in (
+            str(foreign.pk),
+            str(character_token.pk),
+            str(uuid.uuid4()),
+            self.campaign_wolf.pk,
+            "x",
+            True,
+            2**40,
+        ):
+            with self.subTest(token_id=token_id):
                 group_send.reset_mock()
-                self.roll(5, user=self.game_master, campaign_foe_id=foe_id)
+                self.roll(5, user=self.game_master, campaign_foe_id=token_id)
                 sent = self.sent(group_send)
-                self.assertIsNone(sent[self.ruins.gm_group]["campaign_foe_id"])
+                self.assertIsNone(sent[self.ruins.gm_group]["foe_token_id"])
 
     def test_hidden_foe_token_is_not_anchored_for_players(
         self, group_send, _send_to_channel
     ):
-        TableObject.objects.create(
-            table=self.ruins, kind="token", campaign_foe=self.wolf, hidden=True
-        )
-        TableObject.objects.create(
-            table=self.tavern, kind="token", campaign_foe=self.wolf, hidden=True
-        )
-        TableObject.objects.create(
-            table=self.tavern, kind="token", campaign_foe=self.wolf
-        )
+        token = self.foe_token(hidden=True)
+        # Another token of the same foe does not reveal the hidden one.
+        self.foe_token()
 
-        self.roll(17, user=self.game_master, campaign_foe_id=self.wolf.pk)
+        self.roll(17, user=self.game_master, campaign_foe_id=str(token.pk))
 
         sent = self.sent(group_send)
-        # GM and players get the roll on both tables ...
-        self.assertEqual(sent[self.ruins.gm_group]["campaign_foe_id"], self.wolf.pk)
+        self.assertEqual(sent[self.ruins.gm_group]["foe_token_id"], str(token.pk))
         players = sent[self.ruins.players_group]
-        self.assertIsNone(players["campaign_foe_id"])
+        self.assertIsNone(players["foe_token_id"])
         self.assertEqual(players["dice"], sent[self.ruins.gm_group]["dice"])
-        # ... and a visible token of the same foe may still be the anchor.
-        self.assertEqual(
-            sent[self.tavern.players_group]["campaign_foe_id"], self.wolf.pk
-        )
+        # The token is not on the other table; nothing to hide there.
+        self.assertEqual(sent[self.tavern.players_group]["foe_token_id"], str(token.pk))
 
     def test_hidden_character_token_is_not_anchored_for_players(
         self, group_send, _send_to_channel
@@ -247,7 +252,7 @@ class RollBridgeTests(TestCase):
     def test_hidden_pet_token_is_not_anchored_for_players(
         self, group_send, _send_to_channel
     ):
-        pet = CharacterFoe.objects.create(character=self.character, foe=self.wolf.foe)
+        pet = CharacterFoe.objects.create(character=self.character, foe=self.foe)
         TableObject.objects.create(
             table=self.ruins, kind="token", character_foe=pet, hidden=True
         )
@@ -270,9 +275,7 @@ class RollBridgeTests(TestCase):
     def test_initiative_for_a_hidden_token_is_public_without_its_anchor(
         self, group_send, send_to_channel
     ):
-        hidden = TableObject.objects.create(
-            table=self.ruins, kind="token", campaign_foe=self.wolf, hidden=True
-        )
+        hidden = self.foe_token(hidden=True)
         self.campaign.discord_integration = True
         self.campaign.discord_webhook_url = "https://discord.invalid/hook"
         self.campaign.save()
@@ -289,7 +292,6 @@ class RollBridgeTests(TestCase):
                 "",
                 campaign_id=self.campaign.id,
                 user=self.game_master,
-                campaign_foe_id=self.wolf.pk,
                 token=hidden,
                 batch="b1",
             )
@@ -300,13 +302,12 @@ class RollBridgeTests(TestCase):
         post.assert_called_once()
         sent = self.sent(group_send)
         self.assertEqual(sent[self.ruins.gm_group]["token_id"], str(hidden.pk))
-        self.assertEqual(sent[self.ruins.gm_group]["campaign_foe_id"], self.wolf.pk)
         players = sent[self.ruins.players_group]
         self.assertEqual(players["total"], 4)
         self.assertEqual(players["batch"], "b1")
         # ... but the dice don't fly to the hidden token for players.
         self.assertIsNone(players["token_id"])
-        self.assertIsNone(players["campaign_foe_id"])
+        self.assertIsNone(players["foe_token_id"])
 
     def test_campaign_without_tables_rolls_without_error(
         self, group_send, _send_to_channel
@@ -351,9 +352,8 @@ class RollBridgeTests(TestCase):
         self.assertEqual(message["by_user_id"], self.player.pk)
         self.assertEqual(message["dice"], [{"value": 11, "chain": [6, 5]}])
 
-    def test_campaign_page_foe_roll_reaches_the_table(
-        self, group_send, _send_to_channel
-    ):
+    def test_foe_panel_roll_reaches_the_table(self, group_send, _send_to_channel):
+        token = self.foe_token()
         consumer = DiceConsumer()
         consumer.scope = {"user": self.game_master}
         consumer.room_name = self.campaign.ws_room_name
@@ -366,13 +366,13 @@ class RollBridgeTests(TestCase):
                         "roll": "1d6",
                         "header": "Wolf",
                         "campaign": self.campaign.id,
-                        "campaign_foe": self.wolf.pk,
+                        "campaign_foe": str(token.pk),
                     }
                 )
             )
 
         message = self.sent(group_send)[self.ruins.gm_group]
-        self.assertEqual(message["campaign_foe_id"], self.wolf.pk)
+        self.assertEqual(message["foe_token_id"], str(token.pk))
         self.assertEqual(message["by_user_id"], self.game_master.pk)
 
     def test_rest_on_the_sheet_reaches_the_table(self, group_send, _send_to_channel):

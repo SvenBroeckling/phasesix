@@ -27,8 +27,8 @@ with no framework and no build step.
   the campaign's most recently modified table. Without a table it posts to `table:open`, which
   creates the first one.
 - **Token health follows its source.** `signals.py` (connected in `TableConfig.ready`) keeps
-  `data.health` of tokens in step with the linked Character or CampaignFoe, so the characters
-  and campaigns apps know nothing about the table. See "Token health" below.
+  `data.health` of tokens in step with the linked Character or pet, so the characters app
+  knows nothing about the table. A foe token keeps its own health. See "Token health" below.
 - **Origin check.** The websocket route is wrapped in `AllowedHostsOriginValidator`. The socket
   authenticates by session cookie, so without the check a foreign site could open it in a
   logged-in user's name.
@@ -52,7 +52,7 @@ with no framework and no build step.
 | `hidden`, `locked` | bools |
 | `file` | upload, stored as `table/<table_id>/<uuid4>.<ext>` |
 | `controlled_by` | M2M to users who may move the object |
-| `character`, `campaign_foe` | nullable FKs (set null) for tokens |
+| `character`, `foe`, `character_foe` | nullable FKs (set null) for tokens: a character, a plot foe (`rules.Foe`), a pet |
 | `data` | JSON dict with kind-specific state, see below |
 | `created_by` | FK user |
 
@@ -62,7 +62,7 @@ with no framework and no build step.
 {"id": "uuid", "kind": "image", "name": "", "x": 0, "y": 0, "width": 100, "height": 100,
  "rotation": 0, "z": 0, "layer": "objects", "hidden": false, "locked": false,
  "url": "/media/... or null", "controlled_by": [3, 7], "character_id": null,
- "campaign_foe_id": null, "data": {}}
+ "foe_id": null, "character_foe_id": null, "owner_character_id": null, "data": {}}
 ```
 
 `url` comes from `TableObject.get_url()`: the uploaded file, or for tokens the image of the
@@ -97,12 +97,12 @@ users, strangers and foreign origins are closed without being accepted.
 |---|---|---|
 | `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace) |
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
-| `object.create` | GM, player (measures only) | `kind` (`note`, `token`, `map`, `measure`) plus any GM field, `character_id`, `campaign_foe_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: `kind` `measure` with transform fields, `name`, `data` |
+| `object.create` | GM, player (measures only) | `kind` (`note`, `token`, `map`, `measure`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: `kind` `measure` with transform fields, `name`, `data` |
 | `object.delete` | GM, player (measures they control) | `id` |
 | `ping` | GM, player | `x`, `y` (world); see "Pings and bringing players here" |
 | `ruler` | GM, player | `from`, `to` (world points) or `clear: true`; see "Measuring" |
 | `view.pull` | GM | `rect` `{x, y, width, height}` (world, width/height > 0), optional `x`, `y`: centre the rect there |
-| `showcase.show` | GM | `character_id`, `campaign_foe_id`, `character_foe_id` or `foe_id` of this campaign (see "Image showcase") |
+| `showcase.show` | GM | `character_id`, `character_foe_id` or `foe_id` of this campaign (see "Image showcase") |
 | `showcase.hide` | GM | – |
 | `table.update` | GM | `patch` with any of `name`, `background_color`, `cloth_mode`, `grid_defaults` (see "Table settings") |
 | `combat.add`, `combat.remove` | GM, player (tokens they control) | `token_ids` |
@@ -127,14 +127,14 @@ invalid, the whole message is rejected:
 - `data` must be an object of at most 64 KB once merged;
 - `layer` must be one of the three layers;
 - `controlled_by` may only list campaign members (the GM and PC owners);
-- `character_id`/`campaign_foe_id` must be ints that belong to the campaign; `foe_id` (tokens
+- `character_id`/`character_foe_id` must be ints that belong to the campaign; `foe_id` (tokens
   only) must be a foe of one of the campaign plot's elements;
 - `data` may be nested at most 16 levels deep.
 
 A client-chosen `id` on create is rejected.
 
 `object.create` defaults: note 240×180 on `objects`, token 100×100 on `tokens`, map 1024×1024 on
-`map`, `z` = max + 1. A token with `character_id` or `campaign_foe_id` is filled from
+`map`, `z` = max + 1. A token with `character_id`, `character_foe_id` or `foe_id` is filled from
 `sources.resolve_source` + `token_defaults`:
 - name, image, `controlled_by` (the PC's owner) and the default border/shape/health;
 - size: the grid cell of the battlemap under the drop point (see below), else 100;
@@ -142,11 +142,11 @@ A client-chosen `id` on create is rejected.
 
 Fields in the message override these defaults, and `data` is merged over the default data.
 
-A token with `foe_id` (a plot foe, `rules.Foe`) first gets a new `CampaignFoe(campaign, foe,
-health=foe.health)` (`sources.create_plot_foe_instance`), in the same transaction as the token,
-and is then filled like a token with that `campaign_foe_id`. Every placed plot foe is its own
-instance with its own health; the instance stays a `foe` source afterwards, so more tokens can
-share it. Existing campaign foes are unchanged.
+A token with `foe_id` (a plot foe, `rules.Foe`) links the foe and starts at its full health
+(`{value: foe.health, max: foe.health}`). Every placed plot foe is a token of its own with its
+own `data.health`; no `CampaignFoe` is involved. Migrations 0012-0014 moved the foe and health of
+the old `campaign_foe` tokens onto the tokens (backwards, every foe token gets a CampaignFoe of
+its own again).
 
 ### Tokens on battlemaps
 
@@ -304,19 +304,23 @@ Upload rules:
 The response is 201 with the object JSON, and the object is broadcast as `object.upserted`.
 Errors are `{"error": "..."}`.
 
-Each source is `{kind: character|pet|npc|foe|plot_foe, id, name, image_url, owner_user_id,
+Each source is `{kind: character|pet|npc|plot_foe, id, name, image_url, owner_user_id,
 health}`. Sources are sorted by kind, then name. `id` is a Character id for `character`/`npc`, a
-CharacterFoe id for `pet`, a CampaignFoe id for `foe` and a Foe id for `plot_foe` (the foes of
-the campaign plot's elements, `PlotElement.foes`, each once; `health` is the foe's full health).
+CharacterFoe id for `pet` and a Foe id for `plot_foe` (the foes of the campaign plot's
+elements, `PlotElement.foes`, each once; `health` is the foe's full health).
 
 ## Token health
 
 A token's `data.health` is `{value, max}`, filled by `sources.token_defaults` at create:
-`Character.health` / `max_health` for PCs and NPCs, `CampaignFoe.health` / `foe.health` for foes.
-After that, `signals.py` keeps it up to date:
+`Character.health` / `max_health` for PCs and NPCs, `CharacterFoe.health` / `max_health` for
+pets and the foe's full health for plot foes. A foe token's `data.health` is its only health:
+the GM changes it on the table (`data`) or with the foe panel's buttons
+(`table:foe_health`, `POST /table/foe/<token uuid>/health/<wound|heal>/`, ±1 between 0 and
+`max`, broadcast as `object.upserted`). For characters and pets, `signals.py` keeps it up to
+date:
 
 - **When.** A `post_init` hook remembers the health fields of every loaded Character
-  (`health`, `lineage_id`) and CampaignFoe (`health`, `foe_id`). A `post_save` that changed one
+  (`health`, `lineage_id`) and CharacterFoe (`health`, `max_health`). A `post_save` that changed one
   of them (`modify_health`, the rest view, the admin, ...) schedules a sync with
   `transaction.on_commit`. Creates, fixture loads, unchanged saves and `update_fields` without
   a health field cost no query. Bulk `.update()` and changes to aspect modifiers of
@@ -330,7 +334,7 @@ After that, `signals.py` keeps it up to date:
 - **GM edits on the table.** The GM may set a token's health by hand through `data`. That value
   stays until the source's health itself changes: then the source wins and overwrites the
   token's `value` and `max`. Saves that leave the source's health alone never touch the token,
-  and a hand edit is never written back to the character or foe. The consumer and the sync
+  and a hand edit is never written back to the character or pet. The consumer and the sync
   both lock the token row before their read-modify-write of `data`, so neither loses the
   other's write.
 
@@ -445,7 +449,7 @@ unique per combat), so two tokens of one foe are two participants; it stores `in
 - **Rolling.** `combat.roll` goes through `campaigns.consumers.send_roll` (the body of
   `roll_and_send`, returning the `Roll`), so initiative shows in the dice tray, the campaign
   log and on Discord like a sheet roll: characters roll quickness d6 as the character (and
-  `Character.latest_initiative` is kept), campaign foes their dexterity d6 as a campaign roll.
+  `Character.latest_initiative` is kept), foe tokens their foe's dexterity d6 as a campaign roll.
   `dice.rolled` then carries `"initiative": true` and, on the token's table, `token_id`
   (not for players when the token is hidden: everyone sees the roll, but the dice don't fly
   to the token's secret position). The rolls of one request share a `batch` id, and the tray sums them up in one card
@@ -571,8 +575,7 @@ The GM shows a character's, NPC's or foe's whole image large to everyone: from a
 right-click menu ("Show image to everyone") or the image button next to a source in the token
 picker.
 
-- The client only names `character_id`, `campaign_foe_id`, `character_foe_id` or `foe_id` (a
-  plot foe). The consumer looks it up with
+- The client only names `character_id`, `character_foe_id` or `foe_id` (a plot foe). The consumer looks it up with
   `sources.resolve_source` inside the table's campaign and sends `sources.showcase()`:
   `{key, kind, name, image_url}`. `image_url` is a thumbnail of the whole, uncropped image (at
   most 1600 px, never enlarged), or null: then the client shows a card with the first letter
@@ -664,7 +667,10 @@ the `data` editors, the inspector or the map panel.
   `props/library.js` holds `state.props` for all of them; `props/credits.js` renders a credit,
   which everyone also gets from a prop's context menu and the settings' Credits tab.
 - **`CharacterPanel`** is the fly-in on the right that embeds the compact character sheet or
-  the GM's foe panel in an iframe. Two details:
+  the GM's foe panel of a foe token (`table:foe_panel`, by the token's uuid) in an iframe. The
+  foe panel's rolls go over the campaign socket with the token's id as `campaign_foe`
+  (`dice.foe_token_of` checks it), and `dice.rolled` names it as `foe_token_id` (null for
+  players while the token is hidden), so the dice land on that token. Two details:
   - When a `dice.rolled` for the character or foe it shows arrives while it covers more than
     60 % of the table (a phone), it slides aside to a 36 px handle (`stepAsideFor`), so the
     roller sees their token, the dice and the result card. It comes back when `DiceTray.roll`
@@ -801,7 +807,10 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   centring on a picked point).
 - `test_plot_items.py`: free placement, the plot listing and `table:plot_add` (images, texts,
   permissions, 404s, broadcasts) and the scene conversion of migration 0004.
-- `test_health_sync.py`: token health following characters and foes, broadcasts and query counts.
+- `test_health_sync.py`: token health following characters and pets (foe tokens keep their own),
+  broadcasts and query counts.
+- `test_foe_panel.py`: the GM's foe panel of a foe token and its health endpoint.
+- `test_foe_token_migration.py` (slow): migrations 0012-0014 forwards and backwards.
 - `test_labels.py`: labels ↔ `i18n.js`, see above.
 
 Tests use the in-memory channel layer (`override_settings(CHANNEL_LAYERS=...)`), and the

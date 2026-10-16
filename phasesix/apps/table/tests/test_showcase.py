@@ -12,7 +12,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TransactionTestCase, override_settings
 from PIL import Image
 
-from apps.campaigns.models import Campaign, CampaignFoe
+from apps.campaigns.models import Campaign
 from apps.characters.models import Character
 from apps.rules.models import Foe, FoeType
 from apps.table import protocol
@@ -22,6 +22,7 @@ from apps.table.tests.utils import (
     create_table_world,
     disconnect_sockets,
     image_bytes,
+    plot_element,
 )
 
 
@@ -48,7 +49,8 @@ class ShowcaseTests(TransactionTestCase):
             name_de="Wolf",
             type=FoeType.objects.create(name_en="Beasts"),
         )
-        self.campaign_foe = CampaignFoe.objects.create(campaign=self.campaign, foe=foe)
+        self.foe = foe
+        plot_element(self.campaign, foe)
         other = Campaign.objects.create(
             name="Other",
             created_by=self.gm,
@@ -64,7 +66,8 @@ class ShowcaseTests(TransactionTestCase):
             pronoun=self.character.pronoun,
             currency_map=self.character.currency_map,
         )
-        self.foreign_foe = CampaignFoe.objects.create(campaign=other, foe=foe)
+        self.foreign_foe = Foe.objects.create(name_en="Rat", type=foe.type)
+        plot_element(other, self.foreign_foe)
 
     async def join(self, user):
         socket = WebsocketCommunicator(
@@ -105,13 +108,11 @@ class ShowcaseTests(TransactionTestCase):
 
     async def test_foe_and_player_character_without_image(self):
         gm, _state = await self.join(self.gm)
-        await gm.send_json_to(
-            {"type": "showcase.show", "campaign_foe_id": self.campaign_foe.pk}
-        )
+        await gm.send_json_to({"type": "showcase.show", "foe_id": self.foe.pk})
         showcase = (await gm.receive_json_from())["showcase"]
         self.assertEqual(
             (showcase["kind"], showcase["name"], showcase["image_url"]),
-            ("foe", "Wolf", None),
+            ("plot_foe", "Wolf", None),
         )
         await gm.send_json_to(
             {"type": "showcase.show", "character_id": self.character.pk}
@@ -140,11 +141,12 @@ class ShowcaseTests(TransactionTestCase):
         player, _state = await self.join(self.player)
         for fields in (
             {"character_id": self.foreign_npc.pk},
-            {"campaign_foe_id": self.foreign_foe.pk},
+            {"foe_id": self.foreign_foe.pk},
+            {"campaign_foe_id": 1},
             {"character_id": 999_999},
             {"character_id": "1"},
             {"character_id": True},
-            {"character_id": self.npc.pk, "campaign_foe_id": self.campaign_foe.pk},
+            {"character_id": self.npc.pk, "foe_id": self.foe.pk},
             {},
             {"image_url": "https://evil.example/x.png"},
         ):

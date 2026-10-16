@@ -280,7 +280,7 @@ export class OfflineCombat {
       at: Date.now(),
       by_user_id: this.me.user_id,
       character_id: object.character_id,
-      campaign_foe_id: object.campaign_foe_id,
+      foe_token_id: object.foe_id != null ? object.id : null,
       header: "Initiative",
       description: object.name,
       roll_string: `${count}d6`,
