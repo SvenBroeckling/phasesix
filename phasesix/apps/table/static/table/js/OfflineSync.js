@@ -2,7 +2,7 @@
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
 import { OfflineCombat } from "./OfflineCombat.js";
-import { battlemapAt, carriedTokenBox, carryChange, keptOnGridChange, readGridDefaults, tokensOn } from "./objects/grid.js";
+import { battlemapAt, carriedLikeMeasure, carriedTokenBox, carryChange, keptOnGridChange, readGridDefaults, tokensOn } from "./objects/grid.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -29,7 +29,8 @@ export class OfflineSync extends Emitter {
   /**
    * @param {{table: TableInfo, me?: Me, objects?: Partial<ObjectData>[], sources?: TokenSource[],
    *   plot?: PlotListing | null, plotTexts?: Record<string, string>,
-   *   combat?: import("./OfflineCombat.js").CombatSeed | null, rollOnSite?: boolean}} options
+   *   combat?: import("./OfflineCombat.js").CombatSeed | null, rollOnSite?: boolean,
+   *   props?: import("./types.js").PropDef[]}} options  `props`: the campaign's 3D props
    *   `plotTexts`: the plot's texts by `plotTextKey`; `combat`: a running combat; `rollOnSite`
    *   false: initiative is entered by hand, as with `campaign.roll_on_site` off
    */
@@ -42,11 +43,13 @@ export class OfflineSync extends Emitter {
     plotTexts = {},
     combat = null,
     rollOnSite = true,
+    props = [],
   }) {
     super();
     // The server's table dict always has the cloth and the battlemap defaults.
     table = { cloth_image_url: null, cloth_mode: "cover", ...table, grid_defaults: readGridDefaults(table.grid_defaults) };
     this.sources = sources;
+    this.props = props;
     this.plot = plot;
     this.plotTexts = plotTexts;
     this.table = table;
@@ -75,6 +78,7 @@ export class OfflineSync extends Emitter {
       objects: [...this.objects.values()].map((object) => structuredClone(object)),
       showcase: this.currentShowcase,
       combat: this.combatRules.snapshot(),
+      props: Object.fromEntries(this.props.map((def) => [def.identifier, structuredClone(def)])),
     });
   }
 
@@ -141,7 +145,7 @@ export class OfflineSync extends Emitter {
     for (const token of tokensOn(table, before)) {
       // Hidden tokens move with the GM only; locked ones only when the map's box changed.
       if ((token.hidden && !this.me.is_gm) || (keptOnGridChange(token) && !change.box)) continue;
-      Object.assign(token, carriedTokenBox(token, before, object, { locked: token.locked, measure: token.kind === "measure" }));
+      Object.assign(token, carriedTokenBox(token, before, object, { locked: token.locked, measure: carriedLikeMeasure(token) }));
       this._reply({ type: "object.upserted", object: structuredClone(token) });
     }
   }
@@ -184,6 +188,10 @@ export class OfflineSync extends Emitter {
   create(kind, props) {
     if (kind === "token") {
       this._createToken(props);
+      return;
+    }
+    if (kind === "prop") {
+      this._createProp(props);
       return;
     }
     /** @type {Record<string, any>} */
@@ -313,6 +321,42 @@ export class OfflineSync extends Emitter {
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
     return structuredClone(object);
+  }
+
+  /** The campaign's props, like the server's `table:props`. */
+  async fetchProps() {
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    return structuredClone(this.props);
+  }
+
+  /**
+   * Like the server: an available prop, square, `size` metres on the grid under the drop point
+   * (feet converted, at least 24 px; 64 px off the maps), centred on it.
+   * @param {Record<string, any>} props
+   */
+  _createProp(props) {
+    const def = this.props.find((candidate) => candidate.identifier === props.data?.prop);
+    if (!def || !this.me.is_gm) {
+      this._reply({ type: "error", message: def ? "only the game master may do this" : "unknown prop" });
+      return;
+    }
+    const x = Number(props.x) || 0;
+    const y = Number(props.y) || 0;
+    const grid = battlemapAt(this.objects.values(), x, y)?.grid;
+    const metres = grid?.unit === "ft" ? def.size / 0.3048 : def.size;
+    const size = grid ? Math.max(24, Math.round((metres / grid.amount) * grid.size * 100) / 100) : 64;
+    const object = this._complete({
+      kind: "prop",
+      name: def.name,
+      layer: "objects",
+      x: x - size / 2,
+      y: y - size / 2,
+      width: size,
+      height: size,
+      data: { prop: def.identifier },
+    });
+    this.objects.set(object.id, object);
+    this._reply({ type: "object.upserted", object: structuredClone(object) });
   }
 
   /** @returns {Promise<TokenSource[]>} */

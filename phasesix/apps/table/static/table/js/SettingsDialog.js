@@ -1,16 +1,20 @@
 // @ts-check
 import { t } from "./i18n.js";
 import { MIN_CELL, readGridDefaults, UNITS } from "./objects/grid.js";
+import { creditElement } from "./props/credits.js";
+import { propLibrary } from "./props/library.js";
 
 /** @typedef {import("./DicePanel.js").DicePanel} DicePanel */
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").TableInfo} TableInfo */
 /** @typedef {import("./types.js").TablePatch} TablePatch */
+/** @typedef {"dice" | "table" | "credits"} Section */
 
 /**
  * The settings dialog behind the HUD's gear button. Sections as tabs: "Dice" for everyone (the
  * user's dice preferences, when the page has them) and "Table" for the GM (the table's name,
- * its cloth and the defaults for new battlemaps). Table changes are sent right away
+ * its cloth and the defaults for new battlemaps), and "Credits" for everyone while a 3D prop of
+ * the table has one (who made which model, under which licence). Table changes are sent right away
  * (`table.update`, the cloth image over HTTP) and the fields follow `table.updated` from anyone.
  */
 export class SettingsDialog {
@@ -27,7 +31,7 @@ export class SettingsDialog {
     this.isGm = false;
     /** @type {TableInfo | null} */
     this.table = null;
-    /** @type {"dice" | "table"} */
+    /** @type {Section} */
     this.section = "dice";
     this._uploading = false;
     /** @type {HTMLElement | null} */
@@ -61,14 +65,15 @@ export class SettingsDialog {
     this.tabs.setAttribute("role", "tablist");
     this.diceTab = this._tab("dice", t("settings.dice"));
     this.tableTab = this._tab("table", t("settings.table"));
-    this.tabs.append(this.diceTab, this.tableTab);
+    this.creditsTab = this._tab("credits", t("props.credits"));
+    this.tabs.append(this.diceTab, this.tableTab, this.creditsTab);
     this.tabs.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       const tabs = this._visibleTabs();
       const next = tabs[(tabs.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement)) + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
       if (next) {
         event.preventDefault();
-        this.select(/** @type {"dice" | "table"} */ (next.dataset.section));
+        this.select(/** @type {Section} */ (next.dataset.section));
         next.focus();
       }
     });
@@ -95,7 +100,9 @@ export class SettingsDialog {
     this.tablePane = this._pane("table");
     this._buildTable();
 
-    this.element.append(head, this.tabs, this.dicePane, this.tablePane);
+    this.creditsPane = this._pane("credits");
+    this.element.append(head, this.tabs, this.dicePane, this.tablePane, this.creditsPane);
+    propLibrary.on("change", () => this._applyRole());
     this.backdrop.append(this.element);
     root.append(this.backdrop);
 
@@ -112,7 +119,7 @@ export class SettingsDialog {
 
   /** Whether the dialog has anything to show for this user. */
   get available() {
-    return !!this.dicePanel || this.isGm;
+    return !!this.dicePanel || this.isGm || propLibrary.credited().length > 0;
   }
 
   open() {
@@ -121,7 +128,7 @@ export class SettingsDialog {
     this.backdrop.hidden = false;
     this.button.setAttribute("aria-expanded", "true");
     this.button.classList.add("is-active");
-    this.select(this.dicePanel ? this.section : "table");
+    this.select(this.section);
     this.closeButton.focus({ preventScroll: true });
   }
 
@@ -133,20 +140,24 @@ export class SettingsDialog {
     (this._returnFocus || this.button).focus({ preventScroll: true });
   }
 
-  /** @param {"dice" | "table"} section */
+  /** @param {Section} section  falls back to the first section the user has */
   select(section) {
-    if (section === "table" && !this.isGm) section = "dice";
-    if (section === "dice" && !this.dicePanel) section = "table";
+    const visible = this._visibleTabs();
+    if (!visible.some((tab) => tab.dataset.section === section) && visible.length) {
+      section = /** @type {Section} */ (visible[0].dataset.section);
+    }
     this.section = section;
     for (const [tab, pane, name] of /** @type {const} */ ([
       [this.diceTab, this.dicePane, "dice"],
       [this.tableTab, this.tablePane, "table"],
+      [this.creditsTab, this.creditsPane, "credits"],
     ])) {
       tab.setAttribute("aria-selected", String(name === section));
       tab.tabIndex = name === section ? 0 : -1;
       pane.hidden = name !== section;
     }
     if (section === "dice") this.dicePanel?.show();
+    else if (section === "credits") this._showCredits();
     else if (this.table) this._showTable(this.table);
   }
 
@@ -171,6 +182,7 @@ export class SettingsDialog {
   _applyRole() {
     this.diceTab.hidden = !this.dicePanel;
     this.tableTab.hidden = !this.isGm;
+    this.creditsTab.hidden = !propLibrary.credited().length;
     // A single section needs no tabs.
     this.tabs.hidden = this._visibleTabs().length < 2;
     if (!this.available) this.close();
@@ -178,11 +190,21 @@ export class SettingsDialog {
   }
 
   _visibleTabs() {
-    return [this.diceTab, this.tableTab].filter((tab) => !tab.hidden);
+    return [this.diceTab, this.tableTab, this.creditsTab].filter((tab) => !tab.hidden);
+  }
+
+  /** Every credited prop the table knows, by name. */
+  _showCredits() {
+    const list = element("div", "table-settings__credits");
+    for (const def of propLibrary.credited()) {
+      const credit = creditElement(def);
+      if (credit) list.append(credit);
+    }
+    this.creditsPane.replaceChildren(list);
   }
 
   /**
-   * @param {"dice" | "table"} section
+   * @param {Section} section
    * @param {string} label
    */
   _tab(section, label) {
@@ -194,7 +216,7 @@ export class SettingsDialog {
     return tab;
   }
 
-  /** @param {"dice" | "table"} section */
+  /** @param {Section} section */
   _pane(section) {
     const pane = element("div", "table-settings__pane");
     pane.id = `table-settings-${section}`;

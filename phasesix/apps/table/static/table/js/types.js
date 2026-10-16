@@ -4,7 +4,7 @@
  */
 
 /**
- * @typedef {"image" | "map" | "token" | "audio" | "video" | "note" | string} ObjectKind
+ * @typedef {"image" | "map" | "token" | "audio" | "video" | "note" | "measure" | "prop" | string} ObjectKind
  * @typedef {"map" | "objects" | "tokens"} Layer
  */
 
@@ -72,7 +72,7 @@
 /**
  * Messages the server sends to the client.
  * @typedef {{type: "state", me: Me, table: TableInfo, objects: ObjectData[], server_time?: number,
- *     showcase?: ShowcaseData | null, combat?: Combat | null}
+ *     showcase?: ShowcaseData | null, combat?: Combat | null, props?: Record<string, PropDef>}
  *   | {type: "showcase", showcase: ShowcaseData | null}
  *   | {type: "combat", combat: Combat | null}
  *   | {type: "object.upserted", object: ObjectData}
@@ -197,6 +197,7 @@
  * @property {Record<string, string>} [labels]  translated UI strings, see i18n.js
  * @property {Player[]} [players]  campaign players, for `controlled_by`
  * @property {string} [sources_url]  token sources (GET, GM only)
+ * @property {string} [props_url]  the campaign's 3D props (GET, GM only)
  * @property {string} [cloth_url]  the table cloth's image (POST file or clear=1, GM only)
  * @property {number} [max_upload_mb]  upload size limit (TABLE_MAX_UPLOAD_MB); 50 when missing
  * @property {boolean} [debug]  settings.DEBUG: expose the client as `#table-root.tableClient`
@@ -246,6 +247,39 @@
  */
 
 /**
+ * A 3D prop of the table's library (contract-props.md): a `.glb` model or one of the client's
+ * procedural meshes, `size` metres across, maybe giving light.
+ * @typedef {Object} PropDef
+ * @property {string} identifier
+ * @property {string} name
+ * @property {string | null} model_url  set iff `procedural` is null
+ * @property {"candle" | "lamp" | null} procedural
+ * @property {string | null} preview_url
+ * @property {number} size  metres, the longest horizontal extent
+ * @property {PropLight | null} light
+ * @property {PropCredit | null} [credit]  who made the model and under which licence
+ */
+
+/**
+ * @typedef {Object} PropLight
+ * @property {string} color  #rrggbb
+ * @property {number} radius  metres
+ * @property {number} intensity
+ * @property {boolean} flicker
+ */
+
+/**
+ * Every field but `license` may be empty.
+ * @typedef {Object} PropCredit
+ * @property {string} [author]
+ * @property {string} [author_url]
+ * @property {string} [source]
+ * @property {string} [source_url]
+ * @property {string} license
+ * @property {string} [license_url]
+ */
+
+/**
  * The id a token source is named by in `object.create` and `showcase.show`.
  * @typedef {{character_id: number} | {campaign_foe_id: number} | {character_foe_id: number}} SourceLink
  */
@@ -260,6 +294,7 @@
  * @property {(id: string) => void} delete
  * @property {(file: File, x: number, y: number) => Promise<ObjectData>} upload
  * @property {() => Promise<TokenSource[]>} fetchSources  campaign token sources (GM only)
+ * @property {() => Promise<PropDef[]>} fetchProps  the campaign's props for the picker (GM only)
  * @property {(x: number, y: number) => void} ping  show a world position to everyone else
  * @property {(from: {x: number, y: number}, to: {x: number, y: number}) => void} ruler  show a
  *   measurement in progress to everyone else

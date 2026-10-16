@@ -11158,3 +11158,23 @@ msgstr "Unbekannte Objektdaten %(keys)s"
 #: apps/table/models.py
 msgid "light must be a boolean"
 msgstr "light muss ein Wahrheitswert sein"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Credits"
+msgstr "Quellen & Lizenzen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "by"
+msgstr "von"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "License"
+msgstr "Lizenz"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Source"
+msgstr "Quelle"

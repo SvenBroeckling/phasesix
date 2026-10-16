@@ -197,15 +197,24 @@ export function scaledTokenBox(box, from, to) {
 }
 
 /** Kinds a battlemap carries along. */
-const CARRIED_KINDS = new Set(["token", "measure"]);
+const CARRIED_KINDS = new Set(["token", "measure", "prop"]);
+
+/**
+ * Whether a battlemap carries the object like a measure: never rounded to cells, scaled by the
+ * grid's size on a map resize so it keeps its metres. Measures and 3D props.
+ * @param {{kind: string}} object
+ */
+export function carriedLikeMeasure(object) {
+  return object.kind === "measure" || object.kind === "prop";
+}
 
 /**
  * Whether a carried object stays as it is when only the map's grid changed (no box change):
- * locked tokens, and measures, which are never rescaled by a grid change alone.
+ * locked tokens, and measures and props, which are never rescaled by a grid change alone.
  * @param {ObjectData} object
  */
 export function keptOnGridChange(object) {
-  return object.locked || object.kind === "measure";
+  return object.locked || carriedLikeMeasure(object);
 }
 
 /** Largest absolute coordinate the server keeps. */
