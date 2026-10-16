@@ -1,7 +1,9 @@
+import json
 import posixpath
 import uuid
 
 from django.conf import settings
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Max
@@ -15,7 +17,7 @@ from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.generic import TemplateView, View
 
 from apps.campaigns.models import Campaign
-from apps.table import protocol
+from apps.table import dice, protocol
 from apps.table.defaults import seed_default_table
 from apps.table.forms import TableForm
 from apps.table.labels import table_labels
@@ -139,6 +141,8 @@ class TableDetailView(TemplateView):
                 "table:scene_image", kwargs={"pk": self.table.pk}
             ),
             "sources_url": reverse("table:sources", kwargs={"pk": self.table.pk}),
+            "dice_prefs_url": reverse("table:dice_prefs"),
+            "dice_prefs": dice.dice_preferences(self.request.user),
             "csrf_token": get_token(self.request),
             "max_upload_mb": settings.TABLE_MAX_UPLOAD_MB,
             "labels": table_labels(),
@@ -180,6 +184,33 @@ class TableSourcesView(View):
         if not table.is_gm(request.user):
             raise PermissionDenied
         return JsonResponse({"sources": token_sources(table.campaign)})
+
+
+class DicePreferencesView(LoginRequiredMixin, View):
+    """The current user's dice skin and effects as JSON.
+
+    GET returns them (defaults when nothing is stored). POST takes a JSON
+    object with ``skin`` and/or ``effects`` (``{event: effect}``, only the
+    events to change) and returns the result. The CSRF middleware checks
+    the POST (the table sends ``X-CSRFToken``).
+    """
+
+    http_method_names = ["get", "post"]
+    raise_exception = True
+
+    def get(self, request):
+        return JsonResponse(dice.dice_preferences(request.user))
+
+    def post(self, request):
+        try:
+            data = json.loads(request.body)
+        except ValueError:
+            return JsonResponse({"error": _("Invalid JSON.")}, status=400)
+        try:
+            prefs = dice.save_preferences(request.user, data)
+        except dice.PreferencesError as error:
+            return JsonResponse({"error": str(error)}, status=400)
+        return JsonResponse(prefs)
 
 
 # Room for the multipart boundaries and the x/y fields next to the file.

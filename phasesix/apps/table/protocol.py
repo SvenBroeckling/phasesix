@@ -376,6 +376,10 @@ def broadcast_deleted(table, object_id, was_hidden):
         group_send(table.players_group, message)
 
 
+# A forgotten showcase expires after a long session; reconnects within it see it.
+SHOWCASE_SECONDS = 12 * 60 * 60
+
+
 def _showcase_key(table):
     return f"table:{table.pk}:showcase"
 
@@ -383,8 +387,9 @@ def _showcase_key(table):
 def get_showcase(table):
     """The image the GM currently shows everyone, or None.
 
-    It lives in the shared cache, so every web process and every reconnect
-    sees it; it doesn't need to survive a cache flush.
+    It lives in the shared cache for ``SHOWCASE_SECONDS``, so every web
+    process and every reconnect sees it; it doesn't need to survive a cache
+    flush.
     """
     return cache.get(_showcase_key(table))
 
@@ -394,7 +399,7 @@ def set_showcase(table, showcase):
     if showcase is None:
         cache.delete(_showcase_key(table))
     else:
-        cache.set(_showcase_key(table), showcase, timeout=None)
+        cache.set(_showcase_key(table), showcase, timeout=SHOWCASE_SECONDS)
     message = {"type": "showcase", "showcase": showcase}
     group_send(table.gm_group, message)
     group_send(table.players_group, message)

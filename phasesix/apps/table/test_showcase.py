@@ -1,5 +1,7 @@
 """The GM's image showcase: a campaign source's whole image, shown to everyone."""
 
+from unittest import mock
+
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
@@ -172,6 +174,13 @@ class ShowcaseTests(TransactionTestCase):
         self.assertEqual(await player.receive_json_from(), hidden)
         _socket, state = await self.join(self.player)
         self.assertIsNone(state["showcase"])
+
+    def test_a_forgotten_showcase_expires(self):
+        with mock.patch.object(protocol, "cache") as fake_cache:
+            protocol.set_showcase(self.table, {"key": "k"})
+        fake_cache.set.assert_called_once_with(
+            protocol._showcase_key(self.table), {"key": "k"}, timeout=12 * 60 * 60
+        )
 
     async def test_strangers_never_see_it(self):
         gm, _state = await self.join(self.gm)

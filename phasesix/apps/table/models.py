@@ -183,3 +183,27 @@ class TableObject(PhaseSixModel):
             "campaign_foe_id": self.campaign_foe_id,
             "data": self.data,
         }
+
+
+class DicePreferences(PhaseSixModel):
+    """How a user's own rolls look on the table: dice skin and effects.
+
+    ``effects`` maps a dice event to an effect name; ``apps.table.dice``
+    holds the registries and fills in defaults for missing events.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="dice_preferences",
+        verbose_name=_("user"),
+    )
+    skin = models.CharField(_("dice skin"), max_length=20, default="light")
+    effects = models.JSONField(_("dice effects"), default=dict, blank=True)
+
+    class Meta:
+        verbose_name = _("dice preferences")
+        verbose_name_plural = _("dice preferences")
+
+    def __str__(self):
+        return str(self.user)
