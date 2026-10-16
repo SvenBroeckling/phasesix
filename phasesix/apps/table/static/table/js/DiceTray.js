@@ -556,6 +556,12 @@ export class DiceTray {
       const token = this.store.get(payload.token_id);
       if (token) return token;
     }
+    // A pet's roll is rolled as its owner's character but lands on the pet.
+    const pet = payload.character_foe_id;
+    if (pet != null) {
+      const token = this.store.all().find((object) => object.data.kind === "token" && object.data.character_foe_id === pet);
+      if (token) return token;
+    }
     const foe = payload.campaign_foe_id;
     const character = payload.character_id;
     if (foe == null && character == null) return null;

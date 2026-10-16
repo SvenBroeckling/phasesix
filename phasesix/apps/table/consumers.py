@@ -116,7 +116,10 @@ class TableConsumer(WebsocketConsumer):
 
     def send_state(self):
         objects = self.table.tableobject_set.select_related(
-            "character", "campaign_foe__foe"
+            "character",
+            "campaign_foe__foe",
+            "character_foe__foe",
+            "character_foe__character",
         ).prefetch_related("controlled_by")
         if not self.is_gm:
             objects = objects.filter(hidden=False)
@@ -226,7 +229,13 @@ class TableConsumer(WebsocketConsumer):
         queryset = queryset.filter(table=self.table, pk=object_id)
         if not self.is_gm:
             queryset = queryset.filter(hidden=False)
-        obj = queryset.select_related("table", "character", "campaign_foe__foe").first()
+        obj = queryset.select_related(
+            "table",
+            "character",
+            "campaign_foe__foe",
+            "character_foe__foe",
+            "character_foe__character",
+        ).first()
         if obj is None:
             raise ProtocolError(_("unknown object"))
         return obj
@@ -377,12 +386,12 @@ class TableConsumer(WebsocketConsumer):
         the source's defaults; its data is merged over the default data.
         """
         defaults = {}
-        if patch.get("character_id") or patch.get("campaign_foe_id"):
+        links = ("character_id", "campaign_foe_id", "character_foe_id")
+        if any(patch.get(field) for field in links):
             try:
                 source_kind, source = sources.resolve_source(
                     self.table.campaign,
-                    character_id=patch.get("character_id"),
-                    campaign_foe_id=patch.get("campaign_foe_id"),
+                    **{field: patch.get(field) for field in links},
                 )
             except LookupError:
                 raise ProtocolError(_("unknown token source")) from None
@@ -404,15 +413,15 @@ class TableConsumer(WebsocketConsumer):
         """Show a campaign source's whole image to everyone (GM only).
 
         The image is looked up here from ``character_id`` or
-        ``campaign_foe_id`` within the campaign; the client never names a URL.
+        ``campaign_foe_id`` or ``character_foe_id`` within the campaign; the
+        client never names a URL.
         """
         self.require_gm()
+        links = ("character_id", "campaign_foe_id", "character_foe_id")
         ids = {
-            field: content[field]
-            for field in ("character_id", "campaign_foe_id")
-            if content.get(field) is not None
+            field: content[field] for field in links if content.get(field) is not None
         }
-        ids = protocol.clean_patch(self.table, ids, ("character_id", "campaign_foe_id"))
+        ids = protocol.clean_patch(self.table, ids, links)
         try:
             source_kind, source = sources.resolve_source(self.table.campaign, **ids)
         except LookupError:
@@ -566,6 +575,18 @@ class TableConsumer(WebsocketConsumer):
                 save_to="initiative",
                 user=self.user,
                 token=token,
+            )
+        if token.character_foe_id:
+            # A pet rolls as its owner's character, and lands on its token.
+            pet = token.character_foe
+            return send_roll(
+                pet.character_id,
+                roll_string,
+                f"{pet}: {_('Initiative')}",
+                _("Initiative (*Dexterity*d6)"),
+                user=self.user,
+                token=token,
+                character_foe_id=pet.pk,
             )
         return send_roll(
             None,

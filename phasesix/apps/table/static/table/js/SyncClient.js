@@ -117,7 +117,7 @@ export class SyncClient extends Emitter {
   /**
    * Show a campaign source's image to everyone, or hide it. Not queued while offline: a late
    * showcase would surprise everyone.
-   * @param {{character_id?: number, campaign_foe_id?: number} | null} source
+   * @param {import("./types.js").SourceLink | null} source
    */
   showcase(source) {
     this._send(source ? { ...source, type: "showcase.show" } : { type: "showcase.hide" });

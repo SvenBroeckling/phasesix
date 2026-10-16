@@ -1,4 +1,4 @@
-"""Campaign characters, NPCs and foes as token sources for the virtual table.
+"""Campaign characters, NPCs, foes and pets as token sources for the virtual table.
 
 This is the only module of the table app that knows the campaign and character
 models in depth. ``token_sources`` feeds the GM's token picker,
@@ -12,12 +12,14 @@ import uuid
 from sorl.thumbnail import get_thumbnail
 
 from apps.campaigns.models import CampaignFoe
-from apps.characters.models import Character
+from apps.characters.models import Character, CharacterFoe
 
 KIND_CHARACTER = "character"
 KIND_NPC = "npc"
 KIND_FOE = "foe"
-KIND_ORDER = (KIND_CHARACTER, KIND_NPC, KIND_FOE)
+# A pet (``CharacterFoe``) of one of the campaign's player characters.
+KIND_PET = "pet"
+KIND_ORDER = (KIND_CHARACTER, KIND_PET, KIND_NPC, KIND_FOE)
 
 # Square thumbnail cropped around the image's focal point; the client crops it
 # round or square with object-fit: cover.
@@ -30,6 +32,7 @@ DEFAULT_BORDER_COLORS = {
     KIND_CHARACTER: "#3d8bfd",
     KIND_NPC: "#adb5bd",
     KIND_FOE: "#dc3545",
+    KIND_PET: "#20c997",
 }
 
 
@@ -42,6 +45,11 @@ def token_image_url(obj):
     if not obj.image:
         return None
     return obj.get_image_url(geometry=TOKEN_IMAGE_GEOMETRY)
+
+
+def pet_image_url(pet):
+    """The pet's own image, else the image of its foe template, or None."""
+    return token_image_url(pet) or token_image_url(pet.foe)
 
 
 def showcase_image_url(obj):
@@ -60,16 +68,35 @@ def showcase(source_kind, obj):
     fade, shown again after a local close) from the same one again.
     """
     image_owner = obj.foe if source_kind == KIND_FOE else obj
+    if source_kind == KIND_PET and not obj.image:
+        image_owner = obj.foe
     return {
         "key": uuid.uuid4().hex,
         "kind": source_kind,
-        "name": obj.foe.name if source_kind == KIND_FOE else obj.name,
+        "name": source_name(source_kind, obj),
         "image_url": showcase_image_url(image_owner),
     }
 
 
+def source_name(source_kind, obj):
+    if source_kind == KIND_FOE:
+        return obj.foe.name
+    return str(obj) if source_kind == KIND_PET else obj.name
+
+
 def foe_health(campaign_foe):
     return {"value": campaign_foe.health, "max": campaign_foe.foe.health}
+
+
+def pet_health(pet):
+    return {"value": pet.health, "max": pet.max_health}
+
+
+def campaign_pets(campaign):
+    """The pets of the campaign's player characters, with foe and owner."""
+    return CharacterFoe.objects.filter(character__campaign=campaign).select_related(
+        "foe", "character"
+    )
 
 
 def character_health(character):
@@ -102,6 +129,17 @@ def token_sources(campaign):
         for character in campaign.character_set.all()
     ]
     sources += [
+        _source(
+            KIND_PET,
+            pet.id,
+            str(pet),
+            pet_image_url(pet),
+            owner_user_id=pet.character.created_by_id,
+            health=pet_health(pet),
+        )
+        for pet in campaign_pets(campaign)
+    ]
+    sources += [
         _source(KIND_NPC, npc.id, npc.name, token_image_url(npc))
         for npc in campaign.npc_set.all()
     ]
@@ -123,7 +161,8 @@ def get_source(campaign, kind, source_id):
     """Return the Character or CampaignFoe of a token source of this campaign.
 
     ``kind`` is ``character`` (a PC of the campaign), ``npc`` (an NPC of the
-    campaign) or ``foe`` (a CampaignFoe of the campaign). Raises
+    campaign), ``foe`` (a CampaignFoe of the campaign) or ``pet`` (a
+    CharacterFoe of one of its PCs). Raises
     ``LookupError`` for unknown kinds, malformed ids and sources that do not
     belong to the campaign as that kind; it never returns None.
     """
@@ -131,6 +170,7 @@ def get_source(campaign, kind, source_id):
         KIND_CHARACTER: campaign.character_set.select_related("lineage"),
         KIND_NPC: campaign.npc_set.select_related("lineage"),
         KIND_FOE: campaign.campaignfoe_set.select_related("foe"),
+        KIND_PET: campaign_pets(campaign),
     }
     if kind not in querysets:
         raise LookupError("Unknown token source kind.")
@@ -141,19 +181,27 @@ def get_source(campaign, kind, source_id):
         ValueError,
         Character.DoesNotExist,
         CampaignFoe.DoesNotExist,
+        CharacterFoe.DoesNotExist,
     ) as e:
         raise LookupError("Unknown token source.") from e
 
 
-def resolve_source(campaign, character_id=None, campaign_foe_id=None):
+def resolve_source(
+    campaign, character_id=None, campaign_foe_id=None, character_foe_id=None
+):
     """Return ``(kind, obj)`` for a token source of this campaign.
 
     Exactly one id must be given. Raises ``LookupError`` for missing ids,
     malformed ids or sources that do not belong to the campaign.
     """
-    if (character_id is None) == (campaign_foe_id is None):
-        raise LookupError("Give either character_id or campaign_foe_id.")
+    ids = (character_id, campaign_foe_id, character_foe_id)
+    if sum(value is not None for value in ids) != 1:
+        raise LookupError(
+            "Give one of character_id, campaign_foe_id or character_foe_id."
+        )
     try:
+        if character_foe_id is not None:
+            return KIND_PET, campaign_pets(campaign).get(pk=int(character_foe_id))
         if campaign_foe_id is not None:
             campaign_foe = campaign.campaignfoe_set.select_related("foe").get(
                 pk=int(campaign_foe_id)
@@ -167,6 +215,7 @@ def resolve_source(campaign, character_id=None, campaign_foe_id=None):
         ValueError,
         Character.DoesNotExist,
         CampaignFoe.DoesNotExist,
+        CharacterFoe.DoesNotExist,
     ) as e:
         raise LookupError("Unknown token source.") from e
     if character.campaign_id == campaign.id:
@@ -183,22 +232,32 @@ def token_defaults(source_kind, obj):
     ``width``/``height`` with the grid cell size of the map under the drop
     point.
     """
+    no_links = {"character_id": None, "campaign_foe_id": None, "character_foe_id": None}
     if source_kind == KIND_FOE:
         name = obj.foe.name
         image_url = token_image_url(obj.foe)
         health = foe_health(obj)
-        links = {"character_id": None, "campaign_foe_id": obj.id}
+        links = {**no_links, "campaign_foe_id": obj.id}
+    elif source_kind == KIND_PET:
+        name = str(obj)
+        image_url = pet_image_url(obj)
+        health = pet_health(obj)
+        links = {**no_links, "character_foe_id": obj.id}
     elif source_kind in (KIND_CHARACTER, KIND_NPC):
         name = obj.name
         image_url = token_image_url(obj)
         health = character_health(obj)
-        links = {"character_id": obj.id, "campaign_foe_id": None}
+        links = {**no_links, "character_id": obj.id}
     else:
         raise ValueError(f"Unknown token source kind: {source_kind}")
 
     controlled_by = []
-    if source_kind == KIND_CHARACTER and obj.created_by_id is not None:
-        controlled_by = [obj.created_by_id]
+    # A pet follows its owner's character: the PC's player controls both.
+    owner_id = obj.character.created_by_id if source_kind == KIND_PET else None
+    if source_kind == KIND_CHARACTER:
+        owner_id = obj.created_by_id
+    if owner_id is not None:
+        controlled_by = [owner_id]
 
     return {
         "kind": "token",

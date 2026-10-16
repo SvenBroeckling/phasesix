@@ -539,7 +539,7 @@ class TableConsumerTests(TransactionTestCase):
             {
                 "id", "kind", "name", "x", "y", "width", "height", "rotation", "z",
                 "layer", "hidden", "locked", "url", "controlled_by", "character_id",
-                "campaign_foe_id", "data",
+                "campaign_foe_id", "character_foe_id", "owner_character_id", "data",
             },
         )  # fmt: skip
 
