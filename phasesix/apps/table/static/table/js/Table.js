@@ -1,4 +1,5 @@
 // @ts-check
+import { AddMenu } from "./AddMenu.js";
 import { Camera } from "./Camera.js";
 import { ContextMenu } from "./ContextMenu.js";
 import { GmActions } from "./GmActions.js";
@@ -25,6 +26,10 @@ const LAYERS = /** @type {Layer[]} */ (["map", "objects", "tokens"]);
 const CLICK_TOLERANCE = 3;
 const ZOOM_STEP = 1.25;
 const SNAP_STORAGE_KEY = "table.snap";
+/** World size of a new note, as the server's default. */
+const NOTE_SIZE = { width: 240, height: 180 };
+/** World size of a new scene: a frame big enough for a battlemap and a few cards. */
+const SCENE_SIZE = { width: 1600, height: 1000 };
 /** Elements inside the table that handle their own pointer input. */
 const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable='true'], [contenteditable='plaintext-only']";
 
@@ -144,6 +149,11 @@ export class Table {
         this._busyToast = busy ? this.hud.notify(t("upload.busy"), "info", true) : null;
       },
     });
+    this.addMenu = new AddMenu(root, this.hud.add, {
+      onFiles: (files) => this.uploader.uploadFiles(files, this.camera.center()),
+      onNote: () => this.addNote(this.camera.center()),
+      onScene: () => this.addScene(this.camera.center()),
+    });
 
     /** @type {Marquee | null} */
     this._marquee = null;
@@ -253,6 +263,9 @@ export class Table {
       for (const object of store.all()) this._applyPermissions(object);
       if (!this.store.me.is_gm) this.tokenPicker.toggle(false);
       this.hud.setTokens(this.store.me.is_gm, this.tokenPicker.isOpen);
+      // The "Add" menu follows the paste/drop rule: whoever may upload may add.
+      if (!this.uploader.enabled()) this.addMenu.close();
+      this.hud.setAdd(this.uploader.enabled());
       if (first) this.fitAll();
     });
     store.on("error", ({ message }) => this.hud.notify(message, "error"));
@@ -374,18 +387,33 @@ export class Table {
     if (!this.store.me.is_gm || Math.hypot(event.clientX - press.x, event.clientY - press.y) > CLICK_TOLERANCE) return;
     const at = this.camera.screenToWorld(event.clientX, event.clientY);
     this.menu.open(event.clientX, event.clientY, [
-      {
-        label: t("menu.addNote"),
-        action: () =>
-          this.sync.create("note", {
-            x: Math.round(at.x - 120),
-            y: Math.round(at.y - 90),
-            width: 240,
-            height: 180,
-            data: { text: "" },
-          }),
-      },
+      { label: t("menu.addNote"), action: () => this.addNote(at) },
     ]);
+  }
+
+  /**
+   * Create an empty note centred on a world position.
+   * @param {{x: number, y: number}} at
+   */
+  addNote(at) {
+    this.sync.create("note", {
+      x: Math.round(at.x - NOTE_SIZE.width / 2),
+      y: Math.round(at.y - NOTE_SIZE.height / 2),
+      ...NOTE_SIZE,
+      data: { text: "" },
+    });
+  }
+
+  /**
+   * Create a scene centred on a world position; the server picks its name and look.
+   * @param {{x: number, y: number}} at
+   */
+  addScene(at) {
+    this.sync.create("scene", {
+      x: Math.round(at.x - SCENE_SIZE.width / 2),
+      y: Math.round(at.y - SCENE_SIZE.height / 2),
+      ...SCENE_SIZE,
+    });
   }
 
   /**
