@@ -117,7 +117,7 @@ class TableConsumer(WebsocketConsumer):
     def send_state(self):
         objects = self.table.tableobject_set.select_related(
             "character",
-            "campaign_foe__foe",
+            "foe",
             "character_foe__foe",
             "character_foe__character",
         ).prefetch_related("controlled_by")
@@ -233,7 +233,7 @@ class TableConsumer(WebsocketConsumer):
         obj = queryset.select_related(
             "table",
             "character",
-            "campaign_foe__foe",
+            "foe",
             "character_foe__foe",
             "character_foe__character",
         ).first()
@@ -352,7 +352,6 @@ class TableConsumer(WebsocketConsumer):
         patch = protocol.clean_patch(self.table, values, fields)
         if patch.get("foe_id") is not None and kind != TableObject.KIND_TOKEN:
             raise ProtocolError(_("only tokens are made from plot foes"))
-        # A plot foe's CampaignFoe is only kept with its token.
         with transaction.atomic():
             if kind == TableObject.KIND_TOKEN:
                 patch = self.token_patch(patch)
@@ -413,21 +412,11 @@ class TableConsumer(WebsocketConsumer):
         the message names a size itself. Other fields of the message win over
         the source's defaults; its data is merged over the default data.
 
-        A plot foe (``foe_id``) gets a new CampaignFoe of its own, so every
-        placed plot foe keeps its own health; call this in a transaction.
+        A plot foe (``foe_id``) token starts at the foe's full health and
+        keeps its own health from then on.
         """
         defaults = {}
         links = protocol.SOURCE_LINKS
-        foe_id = patch.pop("foe_id", None)
-        if foe_id is not None:
-            if any(patch.get(field) for field in links):
-                raise ProtocolError(_("unknown token source"))
-            try:
-                _kind, foe = sources.resolve_source(self.table.campaign, foe_id=foe_id)
-            except LookupError:
-                raise ProtocolError(_("unknown token source")) from None
-            instance = sources.create_plot_foe_instance(self.table.campaign, foe)
-            patch["campaign_foe_id"] = instance.id
         if any(patch.get(field) for field in links):
             try:
                 source_kind, source = sources.resolve_source(
@@ -454,11 +443,11 @@ class TableConsumer(WebsocketConsumer):
         """Show a campaign source's whole image to everyone (GM only).
 
         The image is looked up here from ``character_id``,
-        ``campaign_foe_id``, ``character_foe_id`` or ``foe_id`` (a plot foe)
-        within the campaign; the client never names a URL.
+        ``character_foe_id`` or ``foe_id`` (a plot foe) within the campaign;
+        the client never names a URL.
         """
         self.require_gm()
-        links = (*protocol.SOURCE_LINKS, "foe_id")
+        links = protocol.SOURCE_LINKS
         ids = {
             field: content[field] for field in links if content.get(field) is not None
         }
@@ -635,14 +624,14 @@ class TableConsumer(WebsocketConsumer):
                 batch=batch,
                 character_foe_id=pet.pk,
             )
+        # A foe rolls as the campaign; the dice land on ``token``.
         return send_roll(
             None,
             roll_string,
-            f"{token.campaign_foe.foe.name}: {_('Initiative')}",
+            f"{token.foe.name}: {_('Initiative')}",
             _("Initiative (*Dexterity*d6)"),
             campaign_id=self.table.campaign_id,
             user=self.user,
-            campaign_foe_id=token.campaign_foe_id,
             token=token,
             batch=batch,
         )

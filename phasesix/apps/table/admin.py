@@ -45,7 +45,7 @@ class TableObjectAdmin(ModelAdmin):
     list_display = ("__str__", "table", "kind", "layer", "hidden", "locked")
     list_filter = ("kind", "layer", "hidden", "locked")
     list_select_related = ("table",)
-    raw_id_fields = ("table", "character", "campaign_foe", "created_by")
+    raw_id_fields = ("table", "character", "foe", "character_foe", "created_by")
     filter_horizontal = ("controlled_by",)
 
 

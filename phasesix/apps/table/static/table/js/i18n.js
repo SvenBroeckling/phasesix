@@ -132,7 +132,6 @@ const ENGLISH = {
   "tokens.hint": "Drag onto the table, or click to place in the middle",
   "tokens.characters": "Player characters",
   "tokens.npcs": "NPCs",
-  "tokens.foes": "Foes",
   "tokens.pets": "Companions",
   "tokens.plotFoes": "Adventure foes",
   "tokens.plotFoesHint": "Each one placed is a new foe with its own health",

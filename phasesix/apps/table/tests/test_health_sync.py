@@ -13,7 +13,7 @@ from apps.table.tests.utils import create_table_world
 
 
 class TokenHealthSyncTests(TestCase):
-    """Token health follows the linked character and campaign foe."""
+    """Token health follows the linked character; a foe token keeps its own."""
 
     def setUp(self):
         create_table_world(self)
@@ -27,6 +27,7 @@ class TokenHealthSyncTests(TestCase):
             health=6,
             type=FoeType.objects.create(name_en="Beasts"),
         )
+        self.foe = foe
         self.campaign_foe = CampaignFoe.objects.create(
             campaign=self.campaign, foe=foe, health=4
         )
@@ -94,24 +95,18 @@ class TokenHealthSyncTests(TestCase):
         self.assertEqual(message["type"], "object.upserted")
         self.assertEqual(message["object"]["data"]["health"]["value"], 5)
 
-    def test_foe_health_updates_its_token(self):
-        foe_token = self.add_token(
-            campaign_foe=self.campaign_foe, health={"value": 4, "max": 6}
-        )
+    def test_foe_tokens_keep_their_own_health(self):
+        foe_token = self.add_token(foe=self.foe, health={"value": 4, "max": 6})
         campaign_foe = CampaignFoe.objects.get(pk=self.campaign_foe.pk)
         campaign_foe.health = 1
+        foe = Foe.objects.get(pk=self.foe.pk)
+        foe.health = 10
 
-        sent = self.committed(campaign_foe.save)
+        sent = self.committed(lambda: (campaign_foe.save(), foe.save()))
 
+        self.assertEqual(sent, [])
         foe_token.refresh_from_db()
-        self.assertEqual(foe_token.data["health"], {"value": 1, "max": 6})
-        self.assertEqual(
-            [message["object"]["id"] for _group, message in sent],
-            [str(foe_token.pk)] * 2,
-        )
-        # The character's token is not touched.
-        self.token.refresh_from_db()
-        self.assertEqual(self.token.data["health"], {"value": 6, "max": 8})
+        self.assertEqual(foe_token.data["health"], {"value": 4, "max": 6})
 
     def test_without_tokens_the_sync_is_one_query(self):
         self.token.delete()

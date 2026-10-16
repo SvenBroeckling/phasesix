@@ -18,7 +18,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.generic import TemplateView, View
 
-from apps.campaigns.models import Campaign, CampaignFoe
+from apps.campaigns.models import Campaign
 from apps.campaigns.ws_rooms import room_url
 from apps.characters.models import Character
 from apps.characters.views import CharacterDetailView
@@ -152,9 +152,9 @@ class TableDetailView(TemplateView):
             "character_panel_url": reverse(
                 "table:character_panel", kwargs={"pk": 0}
             ).replace("/0/", "/{id}/"),
-            "foe_panel_url": reverse("table:foe_panel", kwargs={"pk": 0}).replace(
-                "/0/", "/{id}/"
-            ),
+            "foe_panel_url": reverse(
+                "table:foe_panel", kwargs={"pk": uuid.UUID(int=0)}
+            ).replace("/00000000-0000-0000-0000-000000000000/", "/{id}/"),
             "my_characters": self.my_characters(),
             "dice_prefs_url": reverse("table:dice_prefs"),
             "dice_prefs": dice.dice_preferences(self.request.user),
@@ -235,31 +235,81 @@ class CharacterPanelView(CharacterDetailView):
         return context
 
 
+def foe_token_for_gm(user, pk, lock=False):
+    """The foe token ``pk`` if ``user`` is the GM of its table, else 404/403."""
+    tokens = TableObject.objects.filter(kind=TableObject.KIND_TOKEN, foe__isnull=False)
+    if lock:
+        tokens = tokens.select_for_update(of=("self",))
+    token = get_object_or_404(tokens.select_related("table__campaign", "foe"), pk=pk)
+    if not token.table.is_gm(user):
+        raise PermissionDenied
+    return token
+
+
+def token_health(token):
+    """The token's ``data.health`` as ``(value, max)``; the foe's health if unset."""
+    health = token.data.get("health") if isinstance(token.data, dict) else None
+    health = health if isinstance(health, dict) else {}
+    maximum = health.get("max")
+    if not isinstance(maximum, int) or isinstance(maximum, bool):
+        maximum = token.foe.health
+    value = health.get("value")
+    if not isinstance(value, int) or isinstance(value, bool):
+        value = maximum
+    return value, maximum
+
+
 @method_decorator(xframe_options_sameorigin, name="dispatch")
 class FoePanelView(TemplateView):
-    """The GM's compact panel for a foe of the campaign, embedded in the table's fly-in:
-    initiative and action rolls anchored to the foe's tokens, and health ±."""
+    """The GM's compact panel for a foe token, embedded in the table's fly-in:
+    initiative and action rolls anchored to the token, and its health ±."""
 
     template_name = "table/foe_panel.html"
 
     def dispatch(self, request, *args, **kwargs):
-        self.campaign_foe = get_object_or_404(
-            CampaignFoe.objects.select_related("campaign", "foe"), pk=kwargs["pk"]
-        )
-        user = request.user
-        if not (user.is_authenticated and self.campaign_foe.campaign.may_edit(user)):
-            raise PermissionDenied
+        self.token = foe_token_for_gm(request.user, kwargs["pk"])
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["object"] = self.campaign_foe
-        context["foe"] = self.campaign_foe.foe
-        context["actions"] = self.campaign_foe.foe.foeaction_set.all()
+        foe = self.token.foe
+        context["token"] = self.token
+        context["foe"] = foe
+        context["health"], context["max_health"] = token_health(self.token)
+        context["actions"] = foe.foeaction_set.all()
         context["room_url"] = room_url(
-            self.request, self.campaign_foe.campaign.ws_room_name
+            self.request, self.token.table.campaign.ws_room_name
         )
         return context
+
+
+class TokenHealthView(View):
+    """The GM wounds or heals a foe token by one point, between 0 and its maximum.
+
+    The token's ``data.health`` is the foe token's only health; the change is
+    broadcast to the table like any other token update.
+    """
+
+    http_method_names = ["post"]
+    MODES = {"wound": -1, "heal": 1}
+
+    def post(self, request, *args, **kwargs):
+        step = self.MODES.get(kwargs["mode"])
+        if step is None:
+            raise Http404
+        with transaction.atomic():
+            token = foe_token_for_gm(request.user, kwargs["pk"], lock=True)
+            value, maximum = token_health(token)
+            health = min(max(value + step, 0), max(maximum, value))
+            data = token.data if isinstance(token.data, dict) else {}
+            if data.get("health") != {"value": health, "max": maximum}:
+                token.data = {**data, "health": {"value": health, "max": maximum}}
+                token.save(update_fields=["data", "modified_at"])
+                transaction.on_commit(
+                    lambda: protocol.broadcast_upserted(token, was_hidden=token.hidden),
+                    robust=True,
+                )
+        return JsonResponse({"status": "ok", "health": health, "max": maximum})
 
 
 class TableSourcesView(View):

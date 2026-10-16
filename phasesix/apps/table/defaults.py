@@ -3,7 +3,7 @@
 ``seed_default_table`` lays out the starting layout once, right after a table
 was created: the campaign backdrop as a locked battlemap, the player
 characters as tokens, a welcome note and a hidden GM area with the
-campaign's NPCs and foes, ready to reveal.
+campaign's NPCs and plot foes, ready to reveal.
 """
 
 import logging
@@ -185,10 +185,7 @@ def seed_default_table(table, user):
 
     hidden_sources = [
         (sources.KIND_NPC, npc) for npc in campaign.npc_set.select_related("lineage")
-    ] + [
-        (sources.KIND_FOE, foe)
-        for foe in campaign.campaignfoe_set.select_related("foe")
-    ]
+    ] + [(sources.KIND_PLOT_FOE, foe) for foe in sources.plot_foes(campaign)]
     for index, (kind, source) in enumerate(hidden_sources):
         row, column = divmod(index, GM_TOKEN_COLUMNS)
         token, controlled_by = token_object(

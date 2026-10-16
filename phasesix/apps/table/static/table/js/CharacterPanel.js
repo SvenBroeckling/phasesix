@@ -104,13 +104,13 @@ export class CharacterPanel {
   }
 
   /**
-   * Show the GM's panel of a campaign foe.
-   * @param {number} campaignFoeId
+   * Show the GM's panel of a foe token.
+   * @param {string} tokenId
    * @param {string} name
    */
-  openFoe(campaignFoeId, name) {
+  openFoe(tokenId, name) {
     if (!this.foeUrlTemplate) return;
-    this._show(`foe:${campaignFoeId}`, this.foeUrlTemplate.replace("{id}", String(campaignFoeId)), name, "foe.frame");
+    this._show(`foe:${tokenId}`, this.foeUrlTemplate.replace("{id}", tokenId), name, "foe.frame");
     this.characterId = null;
   }
 
@@ -164,7 +164,7 @@ export class CharacterPanel {
   /** @param {DiceRoll} roll */
   _shows(roll) {
     if (roll.character_id != null) return this._openKey === `character:${roll.character_id}`;
-    if (roll.campaign_foe_id != null) return this._openKey === `foe:${roll.campaign_foe_id}`;
+    if (roll.foe_token_id != null) return this._openKey === `foe:${roll.foe_token_id}`;
     return false;
   }
 
