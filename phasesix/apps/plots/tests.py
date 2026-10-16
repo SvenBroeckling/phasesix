@@ -419,3 +419,92 @@ class PlotMasterTests(TestCase):
             [self.player_character],
         )
         self.assertFalse(Character.objects.filter(created_by=self.game_master).pc())
+
+
+class PlotAdminTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign
+        from apps.rules.models import Extension
+
+        cls.admin = User.objects.create_superuser("plot-admin")
+        epoch = Extension.objects.create(
+            name_de="Epoch", identifier="admin-epoch", type="e"
+        )
+        world = Extension.objects.create(
+            name_de="World", identifier="admin-world", type="w"
+        )
+        campaign = Campaign.objects.create(
+            name="Admin campaign",
+            created_by=cls.admin,
+            world_extension=world,
+            epoch_extension=epoch,
+            currency_map=CurrencyMap.objects.create(name="Coins"),
+        )
+        cls.campaign_plot = Plot.objects.create(
+            name="Campaign plot",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=epoch,
+            world_extension=world,
+            created_by=cls.admin,
+            campaign=campaign,
+        )
+        PlotElement.objects.create(plot=cls.campaign_plot, name="Start")
+        cls.private_master = cls.campaign_plot.make_master(cls.admin, name="Private")
+        cls.published = cls.campaign_plot.make_master(cls.admin, name="Published")
+        cls.published.is_homebrew = False
+        cls.published.save()
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+        self.changelist = reverse("admin:plots_plot_changelist")
+
+    def run_action(self, action, *plots):
+        return self.client.post(
+            self.changelist,
+            {"action": action, "_selected_action": [plot.pk for plot in plots]},
+        )
+
+    def test_kind_filter_separates_templates_masters_and_campaign_plots(self):
+        for kind, expected in (
+            ("published", [self.published]),
+            ("private", [self.private_master]),
+            ("campaign", [self.campaign_plot]),
+        ):
+            with self.subTest(kind=kind):
+                response = self.client.get(self.changelist, {"kind": kind})
+                self.assertEqual(response.status_code, 200)
+                self.assertCountEqual(response.context["cl"].queryset, expected)
+
+    def test_changelist_shows_the_kind_column(self):
+        response = self.client.get(self.changelist)
+
+        self.assertContains(response, "Private master")
+        self.assertContains(response, "Published template")
+        self.assertContains(response, "Campaign plot")
+
+    def test_publish_and_make_private_only_touch_templates(self):
+        self.run_action("publish_masters", self.private_master, self.campaign_plot)
+        self.private_master.refresh_from_db()
+        self.assertFalse(self.private_master.is_homebrew)
+
+        self.run_action("make_private", self.published, self.campaign_plot)
+        self.published.refresh_from_db()
+        self.campaign_plot.refresh_from_db()
+        self.assertTrue(self.published.is_homebrew)
+        self.assertFalse(self.campaign_plot.is_homebrew)
+
+    def test_make_master_copies_only_campaign_plots(self):
+        self.run_action("make_masters", self.campaign_plot, self.published)
+
+        masters = Plot.objects.templates().filter(
+            is_homebrew=True, name="Campaign plot"
+        )
+        master = masters.get()
+        self.assertEqual(master.created_by, self.admin)
+        self.assertEqual(master.plotelement_set.get().name, "Start")
+        self.assertEqual(Plot.objects.templates().count(), 3)

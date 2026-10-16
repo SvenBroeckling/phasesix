@@ -1,4 +1,4 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, StackedInline
 
@@ -43,15 +43,37 @@ class HandoutAdmin(ModelAdmin):
     ]
 
 
+class PlotKindListFilter(admin.SimpleListFilter):
+    title = _("kind")
+    parameter_name = "kind"
+
+    def lookups(self, request, model_admin):
+        return [
+            ("published", _("Published template")),
+            ("private", _("Private master")),
+            ("campaign", _("Campaign plot")),
+        ]
+
+    def queryset(self, request, queryset):
+        if self.value() == "published":
+            return queryset.templates().filter(is_homebrew=False)
+        if self.value() == "private":
+            return queryset.templates().filter(is_homebrew=True)
+        if self.value() == "campaign":
+            return queryset.filter(campaign__isnull=False)
+        return queryset
+
+
 class PlotElementInline(StackedInline):
     model = PlotElement
 
 
 @admin.register(Plot)
 class PlotAdmin(ModelAdmin):
-    list_display = ["name", "world_extension", "cloned_from", "campaign"]
+    list_display = ["name", "kind", "world_extension", "cloned_from", "campaign"]
     list_editable = ("world_extension",)
-    list_filter = ("language", "world_extension", "epoch_extension")
+    list_filter = (PlotKindListFilter, "language", "world_extension", "epoch_extension")
+    actions = ("publish_masters", "make_private", "make_masters")
     search_fields = ("name", "player_abstract", "gm_description")
     inlines = [PlotElementInline]
     filter_horizontal = ("extensions",)
@@ -91,6 +113,47 @@ class PlotAdmin(ModelAdmin):
             },
         ),
     ]
+
+    @admin.display(description=_("kind"))
+    def kind(self, obj):
+        if obj.campaign_id:
+            return _("Campaign plot")
+        if obj.cloned_from_id:
+            return _("Copy")
+        if obj.is_homebrew:
+            return _("Private master")
+        return _("Published template")
+
+    @admin.action(description=_("Publish master"), permissions=["change"])
+    def publish_masters(self, request, queryset):
+        count = queryset.templates().update(is_homebrew=False)
+        self.message_user(
+            request,
+            _("%(count)d templates published.") % {"count": count},
+            messages.SUCCESS,
+        )
+
+    @admin.action(description=_("Make private"), permissions=["change"])
+    def make_private(self, request, queryset):
+        count = queryset.templates().update(is_homebrew=True)
+        self.message_user(
+            request,
+            _("%(count)d templates made private.") % {"count": count},
+            messages.SUCCESS,
+        )
+
+    @admin.action(
+        description=_("Make master from this campaign plot"), permissions=["add"]
+    )
+    def make_masters(self, request, queryset):
+        plots = queryset.filter(campaign__isnull=False)
+        for plot in plots:
+            plot.make_master(request.user)
+        self.message_user(
+            request,
+            _("%(count)d private masters created.") % {"count": len(plots)},
+            messages.SUCCESS,
+        )
 
 
 @admin.register(PlotElement)
