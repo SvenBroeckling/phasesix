@@ -20,6 +20,7 @@
   <div class="d-none" id="room-url">{{ room_url }}</div>
   <audio class="d-none" id="room-audio" src="{% static 'roll.mp3' %}"></audio>
 
+  {# Sections start collapsed whenever the panel opens; each loads its fragment when first opened. #}
   <div data-app="characters" class="character-sheet character-sheet-content character-panel">
     <header class="character-panel-header">
       <img class="character-panel-portrait" src="{{ object.get_image_url }}" alt="" aria-hidden="true">
@@ -39,105 +40,105 @@
       hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="status" %}">
     </div>
 
-    <section class="character-sheet-module character-panel-section" aria-labelledby="panel-sheet">
-      <h2 class="character-panel-title" id="panel-sheet">
-        <i class="gi gi-delapouite-person" aria-hidden="true"></i> {% trans "Sheet" %}
-      </h2>
+    <details class="character-sheet-module character-panel-section">
+      <summary class="character-panel-title" id="panel-sheet">
+        <i class="gi gi-delapouite-person" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Sheet" %}</span>
+      </summary>
       <div
-        hx-trigger="load, refresh-fragments from:document, refresh-character-character from:document"
+        hx-trigger="toggle once from:closest details, refresh-fragments from:document, refresh-character-character from:document"
         hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="character" %}">
       </div>
-    </section>
+    </details>
 
-    <section class="character-sheet-module character-panel-section" aria-labelledby="panel-combat">
-      <h2 class="character-panel-title" id="panel-combat">
-        <i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i> {% trans "Combat" %}
-      </h2>
+    <details class="character-sheet-module character-panel-section">
+      <summary class="character-panel-title" id="panel-combat">
+        <i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Combat" %}</span>
+      </summary>
       <div
-        hx-trigger="load, refresh-fragments from:document, refresh-character-combat from:document"
+        hx-trigger="toggle once from:closest details, refresh-fragments from:document, refresh-character-combat from:document"
         hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="combat" %}">
       </div>
-    </section>
+    </details>
 
-    <section class="character-sheet-module character-panel-section" aria-labelledby="panel-gear">
-      <h2 class="character-panel-title" id="panel-gear">
-        <i class="gi gi-lorc-battle-gear" aria-hidden="true"></i> {% trans "Gear" %}
-      </h2>
+    <details class="character-sheet-module character-panel-section">
+      <summary class="character-panel-title" id="panel-gear">
+        <i class="gi gi-lorc-battle-gear" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Gear" %}</span>
+      </summary>
       <div
-        hx-trigger="revealed, refresh-fragments from:document, refresh-character-gear from:document"
+        hx-trigger="toggle once from:closest details, refresh-fragments from:document, refresh-character-gear from:document"
         hx-on::after-request="this.dispatchEvent(new CustomEvent('attach-sortables', { bubbles: true }))"
         hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="gear" %}">
       </div>
-    </section>
+    </details>
 
     {% if show_magic %}
-      <section class="character-sheet-module character-panel-section" aria-labelledby="panel-magic">
-        <h2 class="character-panel-title" id="panel-magic">
-          <i class="gi gi-lorc-fairy-wand" aria-hidden="true"></i> {% trans "Magic" %}
-        </h2>
+      <details class="character-sheet-module character-panel-section">
+        <summary class="character-panel-title" id="panel-magic">
+          <i class="gi gi-lorc-fairy-wand" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Magic" %}</span>
+        </summary>
         <div
-          hx-trigger="revealed, refresh-fragments from:document, refresh-character-magic from:document"
+          hx-trigger="toggle once from:closest details, refresh-fragments from:document, refresh-character-magic from:document"
           hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="magic" %}">
         </div>
-      </section>
+      </details>
     {% endif %}
 
     {% if show_pantheon %}
-      <section class="character-sheet-module character-panel-section" aria-labelledby="panel-pantheon">
-        <h2 class="character-panel-title" id="panel-pantheon">
-          <i class="gi gi-lorc-ankh" aria-hidden="true"></i> {% trans "Belief" %}
-        </h2>
+      <details class="character-sheet-module character-panel-section">
+        <summary class="character-panel-title" id="panel-pantheon">
+          <i class="gi gi-lorc-ankh" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Belief" %}</span>
+        </summary>
         <div
-          hx-trigger="revealed, refresh-fragments from:document, refresh-character-pantheon from:document"
+          hx-trigger="toggle once from:closest details, refresh-fragments from:document, refresh-character-pantheon from:document"
           hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="pantheon" %}">
         </div>
-      </section>
+      </details>
     {% endif %}
 
     {% if show_body_modifications %}
-      <section class="character-sheet-module character-panel-section" aria-labelledby="panel-body-modifications">
-        <h2 class="character-panel-title" id="panel-body-modifications">
-          <i class="gi gi-delapouite-cyber-eye" aria-hidden="true"></i> {% trans "Body Modifications" %}
-        </h2>
+      <details class="character-sheet-module character-panel-section">
+        <summary class="character-panel-title" id="panel-body-modifications">
+          <i class="gi gi-delapouite-cyber-eye" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Body Modifications" %}</span>
+        </summary>
         <div
-          hx-trigger="revealed, refresh-fragments from:document, refresh-character-body_modifications from:document"
+          hx-trigger="toggle once from:closest details, refresh-fragments from:document, refresh-character-body_modifications from:document"
           hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="body_modifications" %}">
         </div>
-      </section>
+      </details>
     {% endif %}
 
     {% if show_horror %}
-      <section class="character-sheet-module character-panel-section" aria-labelledby="panel-horror">
-        <h2 class="character-panel-title" id="panel-horror">
-          <i class="gi gi-lorc-monster-grasp" aria-hidden="true"></i> {% trans "Horror" %}
-        </h2>
+      <details class="character-sheet-module character-panel-section">
+        <summary class="character-panel-title" id="panel-horror">
+          <i class="gi gi-lorc-monster-grasp" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Horror" %}</span>
+        </summary>
         <div
-          hx-trigger="revealed, refresh-fragments from:document, refresh-character-horror from:document"
+          hx-trigger="toggle once from:closest details, refresh-fragments from:document, refresh-character-horror from:document"
           hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="horror" %}">
         </div>
-      </section>
+      </details>
     {% endif %}
 
     {% if show_recipes %}
-      <section class="character-sheet-module character-panel-section" aria-labelledby="panel-recipes">
-        <h2 class="character-panel-title" id="panel-recipes">
-          <i class="gi gi-lorc-potion-ball" aria-hidden="true"></i> {% trans "Recipes" %}
-        </h2>
+      <details class="character-sheet-module character-panel-section">
+        <summary class="character-panel-title" id="panel-recipes">
+          <i class="gi gi-lorc-potion-ball" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Recipes" %}</span>
+        </summary>
         <div
-          hx-trigger="revealed, refresh-fragments from:document, refresh-character-recipes from:document"
+          hx-trigger="toggle once from:closest details, refresh-fragments from:document, refresh-character-recipes from:document"
           hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="recipes" %}">
         </div>
-      </section>
+      </details>
     {% endif %}
 
-    <section class="character-sheet-module character-panel-section" aria-labelledby="panel-notes">
-      <h2 class="character-panel-title" id="panel-notes">
-        <i class="gi gi-delapouite-bookshelf" aria-hidden="true"></i> {% trans "Notes" %}
-      </h2>
+    <details class="character-sheet-module character-panel-section">
+      <summary class="character-panel-title" id="panel-notes">
+        <i class="gi gi-delapouite-bookshelf" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Notes" %}</span>
+      </summary>
       <div
-        hx-trigger="revealed, refresh-fragments from:document, refresh-character-notes from:document"
+        hx-trigger="toggle once from:closest details, refresh-fragments from:document, refresh-character-notes from:document"
         hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="notes" %}">
       </div>
-    </section>
+    </details>
   </div>
 {% endblock %}

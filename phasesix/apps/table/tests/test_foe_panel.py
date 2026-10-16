@@ -114,6 +114,13 @@ class FoePanelTest(FoePanelFixtures):
         )
         self.assertIn('data-foe-health="9"', html)
 
+    def test_sections_start_collapsed(self):
+        html = self.get_panel(self.gm).content.decode()
+
+        self.assertEqual(html.count("<details"), 3)
+        self.assertNotIn("<details open", html)
+        self.assertEqual(html.count("<summary"), 3)
+
     def test_table_config_has_the_panel_url_template(self):
         self.client.force_login(self.gm)
         config = self.client.get(
