@@ -40,12 +40,15 @@ const actionTriggerListener = (event) => {
                 },
             })
                 .then((response) => {
-                    if (!response.ok) {
+                    // Many action views answer with a redirect to the sheet; with
+                    // redirect: "manual" that is an opaque response, not a failure.
+                    const redirected = response.type === "opaqueredirect";
+                    if (!response.ok && !redirected) {
                         throw new Error("Action request failed");
                     }
                     const responseEvent =
                         actionTrigger.dataset.actionTriggerResponseEvent;
-                    if (!responseEvent) {
+                    if (!responseEvent || redirected) {
                         return null;
                     }
                     return response.json();

@@ -10062,6 +10062,36 @@ msgctxt "table"
 msgid "Close"
 msgstr "Schließen"
 
+#: apps/table/labels.py:102
+msgctxt "table"
+msgid "Open character sheet"
+msgstr "Charakterbogen öffnen"
+
+#: apps/table/labels.py:103
+msgctxt "table"
+msgid "My character"
+msgstr "Mein Charakter"
+
+#: apps/table/labels.py:104
+msgctxt "table"
+msgid "Open your character sheet"
+msgstr "Deinen Charakterbogen öffnen"
+
+#: apps/table/labels.py:105
+msgctxt "table"
+msgid "Close character sheet"
+msgstr "Charakterbogen schließen"
+
+#: apps/table/labels.py:106
+msgctxt "table"
+msgid "Character sheet of {name}"
+msgstr "Charakterbogen von {name}"
+
+#: apps/table/templates/table/character_panel.html:27
+#: apps/table/templates/table/character_panel.html:30
+msgid "Open the full character sheet"
+msgstr "Den vollständigen Charakterbogen öffnen"
+
 #: apps/campaigns/templates/campaigns/_actions.html:20 apps/campaigns/templates/campaigns/_actions.html:22 apps/table/templates/table/table_list.html:4 apps/table/templates/table/table_list.html:5
 msgid "Tables"
 msgstr "Spieltische"

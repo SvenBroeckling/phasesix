@@ -113,6 +113,14 @@
  * @property {string} [sources_url]  token sources (GET, GM only)
  * @property {number} [max_upload_mb]  upload size limit (TABLE_MAX_UPLOAD_MB); 50 when missing
  * @property {boolean} [debug]  settings.DEBUG: expose the client as `#table-root.tableClient`
+ * @property {string} [character_panel_url]  compact character sheet, `{id}` stands for the character id
+ * @property {OwnCharacter[]} [my_characters]  the user's own player characters in the campaign
+ */
+
+/**
+ * @typedef {Object} OwnCharacter
+ * @property {number} id
+ * @property {string} name
  */
 
 /**

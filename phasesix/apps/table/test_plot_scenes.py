@@ -1,5 +1,8 @@
 """Scenes from plot locations, own images or empty, and their free placement."""
 
+import math
+import random
+import time
 from unittest import mock
 
 from asgiref.sync import sync_to_async
@@ -92,6 +95,33 @@ def overlaps_any(scene, boxes):
     return any(placement._overlaps(box, other) for other in boxes)
 
 
+def brute_force_position(boxes, x, y, width, height, margin):
+    """The nearest free candidate, tested against every box: the reference."""
+    grown = [(a - margin, b - margin, c + margin, d + margin) for a, b, c, d in boxes]
+
+    def free(cx, cy):
+        rect = (cx, cy, cx + width, cy + height)
+        return not any(placement._overlaps(rect, box) for box in grown)
+
+    if free(x, y):
+        return x, y
+    candidates = [
+        (max(b[2] for b in grown), y),
+        (min(b[0] for b in grown) - width, y),
+        (x, max(b[3] for b in grown)),
+        (x, min(b[1] for b in grown) - height),
+    ]
+    for left, top, right, bottom in grown:
+        for cy in (y, top, bottom - height):
+            candidates += [(right, cy), (left - width, cy)]
+        for cx in (x, left, right - width):
+            candidates += [(cx, bottom), (cx, top - height)]
+    return min(
+        (c for c in candidates if free(*c)),
+        key=lambda c: (c[0] - x) ** 2 + (c[1] - y) ** 2,
+    )
+
+
 class FreePositionTests(SimpleTestCase):
     def test_free_request_is_kept(self):
         self.assertEqual(
@@ -114,6 +144,46 @@ class FreePositionTests(SimpleTestCase):
                 rect = (x, y, x + 400, y + 300)
                 grown = [(a - 20, b - 20, c + 20, d + 20) for a, b, c, d in boxes]
                 self.assertFalse(any(placement._overlaps(rect, b) for b in grown))
+
+    def test_pruned_search_finds_the_nearest_free_spot(self):
+        rng = random.Random(7)
+        for case in range(60):
+            boxes = []
+            for _ in range(rng.randrange(1, 40)):
+                x, y = rng.uniform(-3000, 3000), rng.uniform(-3000, 3000)
+                boxes.append((x, y, x + rng.uniform(50, 900), y + rng.uniform(50, 900)))
+            request = (rng.uniform(-2000, 2000), rng.uniform(-2000, 2000))
+            size = (rng.uniform(200, 1600), rng.uniform(200, 1000))
+            with self.subTest(case=case):
+                got = placement.free_position(boxes, *request, *size, margin=40)
+                expected = brute_force_position(boxes, *request, *size, margin=40)
+                self.assertAlmostEqual(
+                    math.dist(got, request), math.dist(expected, request)
+                )
+
+    def test_dense_table_is_placed_quickly(self):
+        # 2025 tokens, 50 px apart: the request in the middle must leave the
+        # whole crowd behind.
+        boxes = [
+            (col * 150, row * 150, col * 150 + 100, row * 150 + 100)
+            for row in range(45)
+            for col in range(45)
+        ]
+        start = time.perf_counter()
+        x, y = placement.free_position(boxes, 3000, 3000, 1600, 1000)
+        elapsed = time.perf_counter() - start
+        rect = (x, y, x + 1600, y + 1000)
+        grown = [(a - 80, b - 80, c + 80, d + 80) for a, b, c, d in boxes]
+        self.assertFalse(any(placement._overlaps(rect, b) for b in grown))
+        self.assertLess(elapsed, 0.2)
+
+    def test_result_stays_inside_the_coordinate_range(self):
+        edge = placement.MAX_COORDINATE
+        x, y = placement.free_position(
+            [(edge - 500, 0, edge, 500)], edge - 400, 0, 1600, 1000
+        )
+        self.assertLessEqual(x + 1600, edge)
+        self.assertGreaterEqual(x, -edge)
 
     def test_rotated_objects_count_with_their_turned_bounds(self):
         for got, expected in zip(
