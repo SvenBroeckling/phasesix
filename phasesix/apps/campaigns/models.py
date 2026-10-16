@@ -275,11 +275,23 @@ class Campaign(ModelWithImage):
             for cr in self.campaignrecipe_set.all():
                 CampaignRecipe.objects.create(campaign=clone, recipe=cr.recipe)
 
-            Character = apps.get_model("characters", "Character")
+            # The plot clones the NPCs of its elements first, so their copies
+            # belong to the new plot; the other campaign NPCs follow.
+            Plot = apps.get_model("plots", "Plot")
+            plot = Plot.objects.filter(campaign=self).first()
+            new_plot = None
             npc_map = {}
-            for npc in Character.objects.filter(npc_campaign=self):
-                new_npc = npc.clone(new_npc_campaign=clone)
-                npc_map[npc.id] = new_npc
+            if plot:
+                new_plot = plot.clone(campaign=clone, npc_map=npc_map)
+
+            Character = apps.get_model("characters", "Character")
+            for npc in Character.objects.filter(npc_campaign=self).exclude(
+                id__in=list(npc_map)
+            ):
+                npc_map[npc.id] = npc.clone(
+                    new_npc_campaign=clone,
+                    plot=new_plot if plot and npc.plot_id == plot.id else None,
+                )
 
             for scene in self.scene_set.all():
                 new_scene = Scene.objects.create(
@@ -301,11 +313,6 @@ class Campaign(ModelWithImage):
                         image_copyright=handout.image_copyright,
                         image_copyright_url=handout.image_copyright_url,
                     )
-
-            Plot = apps.get_model("plots", "Plot")
-            plot = Plot.objects.filter(campaign=self).first()
-            if plot:
-                plot.clone(campaign=clone, npc_map=npc_map)
 
             return clone
 

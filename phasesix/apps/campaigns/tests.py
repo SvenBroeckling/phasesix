@@ -407,6 +407,26 @@ class CampaignCharacterIntegrationTests(TestCase):
         self.assertEqual(clone.scene_set.get().npc.get(), npc)
         self.assertEqual(clone.plot.plotelement_set.get().npc.get(), npc)
 
+    def test_campaign_clone_gives_plot_npcs_the_cloned_plot(self):
+        loose_plot_npc = self.npc.clone(new_npc_campaign=self.campaign, plot=self.plot)
+        campaign_npc = self.npc.clone(new_npc_campaign=self.campaign)
+
+        clone = self.campaign.clone()
+
+        element_npc = clone.plot.plotelement_set.get().npc.get()
+        self.assertEqual(element_npc.plot, clone.plot)
+        self.assertEqual(element_npc.cloned_from, self.npc)
+        clones = {npc.cloned_from_id: npc for npc in clone.npc_set.all()}
+        self.assertEqual(set(clones), {self.npc.id, loose_plot_npc.id, campaign_npc.id})
+        self.assertEqual(clones[loose_plot_npc.id].plot, clone.plot)
+        self.assertIsNone(clones[campaign_npc.id].plot)
+        self.assertFalse(
+            clone.npc_set.filter(
+                id__in=[self.npc.id, loose_plot_npc.id, campaign_npc.id]
+            ).exists()
+        )
+        self.assertEqual(clone.scene_set.get().npc.get(), element_npc)
+
     def test_npc_sidebar_retains_player_visibility(self):
         from apps.campaigns.views import XhrSidebarView
 
