@@ -1149,3 +1149,199 @@ class PlotEditPermissionTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 403)
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get(url).status_code, 200)
+
+
+class CampaignNpcsAndFoesIntoPlotsMigrationTests(TestCase):
+    """plots/0027: campaign NPCs and foes move into the campaign plot."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign, CampaignFoe
+        from apps.characters.models import Character, Pronoun
+        from apps.rules.models import Extension, Foe, FoeType, Lineage
+
+        cls.gm = User.objects.create_user("migration-gm")
+        epoch = Extension.objects.create(
+            name_de="Epoch", identifier="m-epoch", type="e"
+        )
+        world = Extension.objects.create(
+            name_de="World", identifier="m-world", type="w"
+        )
+        cls.extra = Extension.objects.create(
+            name_de="Extra", identifier="m-extra", type="x"
+        )
+        currency_map = CurrencyMap.objects.create(name="Coins")
+        campaign_fields = {
+            "created_by": cls.gm,
+            "world_extension": world,
+            "epoch_extension": epoch,
+            "currency_map": currency_map,
+        }
+        cls.unplotted = Campaign.objects.create(name="No plot", **campaign_fields)
+        cls.unplotted.extensions.add(cls.extra)
+        cls.plotted = Campaign.objects.create(name="With plot", **campaign_fields)
+        cls.empty = Campaign.objects.create(name="Empty", **campaign_fields)
+        cls.plot = Plot.objects.create(
+            name="Existing plot",
+            player_abstract="",
+            gm_description="",
+            created_by=cls.gm,
+            campaign=cls.plotted,
+            world_extension=world,
+            epoch_extension=epoch,
+        )
+        cls.scene = PlotElement.objects.create(plot=cls.plot, name="Scene", ordering=3)
+
+        lineage = Lineage.objects.create(name_de="Human")
+        pronoun = Pronoun.objects.create(nominative_de="they", dative_de="them")
+
+        def character(name, **fields):
+            return Character.objects.create(
+                name=name,
+                created_by=cls.gm,
+                lineage=lineage,
+                pronoun=pronoun,
+                currency_map=currency_map,
+                **fields,
+            )
+
+        cls.innkeeper = character("Innkeeper", npc_campaign=cls.unplotted)
+        cls.guard = character("Guard", npc_campaign=cls.unplotted)
+        cls.pc_and_npc = character(
+            "Baba", campaign=cls.unplotted, npc_campaign=cls.unplotted
+        )
+        cls.player = character("Player", campaign=cls.unplotted)
+        cls.ghost = character("Ghost", npc_campaign=cls.plotted, plot=cls.plot)
+        cls.scene.npc.add(cls.ghost)
+        cls.ghost_copy = character("Ghost", npc_campaign=cls.plotted)
+        cls.lantern = character("Lantern", npc_campaign=cls.plotted)
+
+        beasts = FoeType.objects.create(name_de="Beasts")
+        cls.wolf = Foe.objects.create(name_de="Wolf", type=beasts)
+        cls.bat = Foe.objects.create(name_de="Bat", type=beasts)
+        cls.scene.foes.add(cls.bat)
+        for campaign, foe in (
+            (cls.unplotted, cls.wolf),
+            (cls.unplotted, cls.wolf),
+            (cls.plotted, cls.bat),
+            (cls.plotted, cls.wolf),
+        ):
+            CampaignFoe.objects.create(campaign=campaign, foe=foe)
+
+    def run_migration(self, direction):
+        import importlib
+
+        from django.apps import apps
+
+        migration = importlib.import_module(
+            "apps.plots.migrations.0027_campaign_npcs_and_foes_into_plots"
+        )
+        if direction == "forwards":
+            migration.move_campaign_npcs_and_foes_into_plots(apps, None)
+        else:
+            migration.remove_holding_elements_and_stub_plots(apps, None)
+        return migration
+
+    def holding_element(self, plot):
+        return plot.plotelement_set.get(name="NPCs and foes", parent=None)
+
+    def test_campaign_without_plot_gets_a_stub_plot_with_its_npcs_and_foes(self):
+        migration = self.run_migration("forwards")
+
+        stub = Plot.objects.get(campaign=self.unplotted)
+        self.assertEqual(stub.name, "No plot")
+        self.assertEqual(stub.language, "de")
+        self.assertEqual(stub.gm_description, migration.STUB_PLOT_MARKER)
+        self.assertEqual(stub.created_by, self.gm)
+        self.assertEqual(list(stub.extensions.all()), [self.extra])
+        element = self.holding_element(stub)
+        self.assertEqual(element.ordering, 0)
+        self.assertEqual(element.npc_visibility, "G")
+        self.assertEqual(element.foes_visibility, "G")
+        self.assertEqual(
+            set(element.npc.all()), {self.innkeeper, self.guard, self.pc_and_npc}
+        )
+        self.assertEqual(list(element.foes.all()), [self.wolf])
+        for npc in element.npc.all():
+            self.assertEqual(npc.plot, stub)
+        self.assertFalse(Plot.objects.filter(campaign=self.empty).exists())
+
+    def test_character_that_is_pc_and_npc_becomes_a_plot_npc(self):
+        self.run_migration("forwards")
+
+        self.pc_and_npc.refresh_from_db()
+        self.player.refresh_from_db()
+        self.assertIsNone(self.pc_and_npc.campaign)
+        self.assertEqual(self.pc_and_npc.npc_campaign, self.unplotted)
+        self.assertEqual(self.player.campaign, self.unplotted)
+        self.assertIsNone(self.player.plot)
+
+    def test_existing_plot_gets_a_holding_element_and_loses_clone_duplicates(self):
+        from apps.characters.models import Character
+
+        self.run_migration("forwards")
+
+        self.assertEqual(Plot.objects.filter(campaign=self.plotted).count(), 1)
+        element = self.holding_element(self.plot)
+        self.assertEqual(element.ordering, 4)
+        self.assertEqual(list(element.npc.all()), [self.lantern])
+        self.assertEqual(list(element.foes.all()), [self.wolf])
+        self.lantern.refresh_from_db()
+        self.assertEqual(self.lantern.plot, self.plot)
+        self.assertFalse(Character.objects.filter(pk=self.ghost_copy.pk).exists())
+        self.assertEqual(list(self.scene.npc.all()), [self.ghost])
+
+    def test_running_it_again_changes_nothing(self):
+        from apps.characters.models import Character
+
+        self.run_migration("forwards")
+        state = (
+            list(Plot.objects.values_list("id", "campaign_id")),
+            list(PlotElement.objects.values_list("id", "plot_id", "ordering")),
+            list(
+                PlotElement.npc.through.objects.values_list("plotelement", "character")
+            ),
+            list(PlotElement.foes.through.objects.values_list("plotelement", "foe")),
+            list(
+                Character.objects.values_list("id", "campaign", "npc_campaign", "plot")
+            ),
+        )
+        self.run_migration("forwards")
+
+        self.assertEqual(
+            state,
+            (
+                list(Plot.objects.values_list("id", "campaign_id")),
+                list(PlotElement.objects.values_list("id", "plot_id", "ordering")),
+                list(
+                    PlotElement.npc.through.objects.values_list(
+                        "plotelement", "character"
+                    )
+                ),
+                list(
+                    PlotElement.foes.through.objects.values_list("plotelement", "foe")
+                ),
+                list(
+                    Character.objects.values_list(
+                        "id", "campaign", "npc_campaign", "plot"
+                    )
+                ),
+            ),
+        )
+
+    def test_reverse_removes_holding_elements_and_stub_plots(self):
+        self.run_migration("forwards")
+        self.run_migration("backwards")
+
+        self.assertFalse(Plot.objects.filter(campaign=self.unplotted).exists())
+        self.assertEqual(list(self.plot.plotelement_set.all()), [self.scene])
+        self.assertEqual(list(self.scene.npc.all()), [self.ghost])
+        for npc in (self.innkeeper, self.lantern, self.pc_and_npc):
+            npc.refresh_from_db()
+            self.assertIsNone(npc.plot)
+        self.ghost.refresh_from_db()
+        self.assertEqual(self.ghost.plot, self.plot)
+        self.assertIsNone(self.pc_and_npc.campaign)
