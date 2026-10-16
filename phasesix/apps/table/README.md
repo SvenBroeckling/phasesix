@@ -412,12 +412,14 @@ the `data` editors, the inspector or the map panel.
   the consumer (including the token sources) and powers `dev.html`.
 - **`Selection`** is the set of selected ids, with a `change` event.
 - **`Transformer`** draws selection frames and handles in screen space, so they keep their size
-  at every zoom. It runs move, 8-handle resize (shift keeps the aspect ratio) and rotate (shift
-  snaps to 15°), with a 3 px drag threshold. It scales a battlemap's grid along with the image.
+  at every zoom. It runs move, 8-handle resize (keeps the aspect ratio, also on the edge handles, which
+  scale the other side around the centre line; Shift resizes freely) and rotate (Shift snaps to
+  15°), with a 3 px drag threshold. It scales a battlemap's grid along with the image.
 - **`Uploader`** turns Ctrl+V images and dropped files into `POST upload_url` at the world
   position of the cursor or the drop. Several dropped files are offset from each other.
 - **`Hud`** is the minimal chrome: table name, connection status, zoom buttons, snap and sound
-  toggles, the Tokens button, the GM's "Bring players here", and toast notifications.
+  toggles, the Tokens button and toast notifications. The GM's "Bring players here" is in the
+  right-click menu of the empty table.
 - **`CharacterPanel`** is the fly-in on the right that embeds the compact character sheet or
   the GM's foe panel in an iframe. Two details:
   - When a `dice.rolled` for the character or foe it shows arrives while it covers more than

@@ -199,6 +199,8 @@ export class Transformer {
   }
 
   /**
+   * Resize with a handle; the opposite handle stays put. The aspect ratio is kept (an edge handle
+   * scales the other side around the centre line) unless Shift is held.
    * @param {PointerEvent} event
    * @param {string} id
    * @param {number} hx  -1, 0 or 1
@@ -228,7 +230,9 @@ export class Transformer {
       const vy = -sin * (point.x - ax) + cos * (point.y - ay);
       let width = hx ? Math.max(minSize, hx * vx) : start.width;
       let height = hy ? Math.max(minSize, hy * vy) : start.height;
-      if (move.shiftKey) {
+      // The aspect ratio stays unless Shift is held; an edge handle scales the other side around
+      // the box's centre line.
+      if (!move.shiftKey) {
         if (hx && hy) {
           const scale = Math.max(width / start.width, height / start.height);
           width = start.width * scale;
