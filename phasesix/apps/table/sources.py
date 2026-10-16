@@ -38,11 +38,11 @@ def token_image_url(obj):
     return obj.get_image_url(geometry=TOKEN_IMAGE_GEOMETRY)
 
 
-def _foe_health(campaign_foe):
+def foe_health(campaign_foe):
     return {"value": campaign_foe.health, "max": campaign_foe.foe.health}
 
 
-def _character_health(character):
+def character_health(character):
     # max_health needs the lineage and the aspect modifiers (a few queries),
     # so it is only computed for a single token, not for the picker list.
     return {"value": character.health, "max": character.max_health}
@@ -81,7 +81,7 @@ def token_sources(campaign):
             campaign_foe.id,
             campaign_foe.foe.name,
             token_image_url(campaign_foe.foe),
-            health=_foe_health(campaign_foe),
+            health=foe_health(campaign_foe),
         )
         for campaign_foe in campaign.campaignfoe_set.select_related("foe")
     ]
@@ -156,12 +156,12 @@ def token_defaults(source_kind, obj):
     if source_kind == KIND_FOE:
         name = obj.foe.name
         image_url = token_image_url(obj.foe)
-        health = _foe_health(obj)
+        health = foe_health(obj)
         links = {"character_id": None, "campaign_foe_id": obj.id}
     elif source_kind in (KIND_CHARACTER, KIND_NPC):
         name = obj.name
         image_url = token_image_url(obj)
-        health = _character_health(obj)
+        health = character_health(obj)
         links = {"character_id": obj.id, "campaign_foe_id": None}
     else:
         raise ValueError(f"Unknown token source kind: {source_kind}")
