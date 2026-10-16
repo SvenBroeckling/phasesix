@@ -11,6 +11,7 @@ import time
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.core.cache import cache
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.table.models import TableObject
@@ -46,6 +47,7 @@ CREATE_DEFAULTS = {
 }
 
 MAX_COORDINATE = 1_000_000
+MIN_GRID_CELL = 8.0
 MAX_Z = 1_000_000_000
 MAX_DATA_BYTES = 64 * 1024
 MAX_DATA_DEPTH = 16
@@ -220,7 +222,8 @@ def _grid_size(obj):
         return None
     if not 0 < size <= MAX_COORDINATE:
         return None
-    return float(size)
+    # The client draws no grid finer than this (grid.js MIN_CELL).
+    return max(MIN_GRID_CELL, float(size))
 
 
 def _contains(obj, x, y):
@@ -233,16 +236,114 @@ def _contains(obj, x, y):
     return abs(local_x) <= obj.width / 2 and abs(local_y) <= obj.height / 2
 
 
+def _battlemaps(table):
+    """The table's map-layer objects, topmost first, as the battlemap rule visits them."""
+    return list(
+        table.tableobject_set.filter(layer=TableObject.LAYER_MAP).order_by(
+            "-z", "-created_at"
+        )
+    )
+
+
+def battlemap_at(maps, x, y, exclude=None, grid_sizes=None):
+    """The topmost object of ``maps`` with an enabled grid under x/y, or None.
+
+    ``maps`` come from ``_battlemaps`` (topmost first); ``exclude`` is the pk
+    of an object to skip (the token itself). ``grid_sizes`` maps a pk to the
+    grid size to assume for that object instead of its own.
+    """
+    for obj in maps:
+        if exclude is not None and obj.pk == exclude:
+            continue
+        size = (grid_sizes or {}).get(obj.pk) or _grid_size(obj)
+        if size and _contains(obj, x, y):
+            return obj
+    return None
+
+
 def grid_cell_at(table, x, y):
     """Cell size of the topmost gridded map-layer object under x/y, or None."""
-    maps = table.tableobject_set.filter(layer=TableObject.LAYER_MAP).order_by(
-        "-z", "-created_at"
+    obj = battlemap_at(_battlemaps(table), x, y)
+    return None if obj is None else _grid_size(obj)
+
+
+def _round_half_up(value):
+    """``Math.round`` of JavaScript, so server and client count cells alike."""
+    return math.floor(value + 0.5)
+
+
+def scaled_token_box(obj, old_size, new_size):
+    """``(x, y, width, height)`` of a token moved from a grid of ``old_size`` to ``new_size``.
+
+    A token covers ``n = max(1, round(width / old_size))`` cells, one without
+    an old grid (``old_size`` None). It becomes ``n`` new cells wide, keeps
+    its aspect and its centre. Values are rounded to 2 decimals like the
+    client's.
+    """
+    cells = max(1, _round_half_up(obj.width / old_size)) if old_size else 1
+    width = cells * new_size
+    height = obj.height * width / obj.width
+    cx, cy = obj.x + obj.width / 2, obj.y + obj.height / 2
+    return (
+        round(cx - width / 2, 2),
+        round(cy - height / 2, 2),
+        round(width, 2),
+        round(height, 2),
     )
-    for obj in maps:
-        size = _grid_size(obj)
-        if size and _contains(obj, x, y):
-            return size
-    return None
+
+
+def grid_rescale_sizes(before, after):
+    """``(old, new)`` grid sizes when a grid change rescales tokens, else None.
+
+    That is when the grid of a map-layer object becomes enabled or its size
+    changes; offset, colour and opacity alone don't count, nor does
+    switching it off.
+    """
+    if after.layer != TableObject.LAYER_MAP:
+        return None
+    old, new = _grid_size(before), _grid_size(after)
+    if new is None or new == old:
+        return None
+    return old, new
+
+
+def rescale_tokens_on(battlemap, before, old_size, new_size):
+    """Scale the unlocked tokens on ``battlemap`` to its new grid; return them.
+
+    ``before`` is an unsaved copy of the map before the change: a token
+    belongs to it when, by the battlemap rule, it is the topmost gridded
+    map-layer object under the token's centre, counting the map as gridded
+    even if its old grid was off. Call inside the transaction that saves
+    the map; the tokens are locked in ``pk`` order.
+    """
+    table = battlemap.table
+    maps = [before if obj.pk == battlemap.pk else obj for obj in _battlemaps(table)]
+    sizes = {battlemap.pk: old_size or new_size}
+    tokens = (
+        TableObject.objects.select_for_update(of=("self",))
+        .filter(table=table, kind=TableObject.KIND_TOKEN, locked=False)
+        .select_related("table", "character", "campaign_foe__foe")
+        .prefetch_related("controlled_by")
+        # A stable lock order, so concurrent rescales can't deadlock.
+        .order_by("pk")
+    )
+    changed = []
+    now = timezone.now()
+    for token in tokens:
+        cx, cy = token.x + token.width / 2, token.y + token.height / 2
+        on = battlemap_at(maps, cx, cy, exclude=token.pk, grid_sizes=sizes)
+        if on is not before:
+            continue
+        box = scaled_token_box(token, old_size, new_size)
+        if box == (token.x, token.y, token.width, token.height):
+            continue
+        token.x, token.y, token.width, token.height = box
+        token.modified_at = now
+        changed.append(token)
+    TableObject.objects.bulk_update(
+        changed, ["x", "y", "width", "height", "modified_at"]
+    )
+    return changed
 
 
 def participant_ids(table):

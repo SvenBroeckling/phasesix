@@ -74,6 +74,7 @@ checked by the server:
 
 - `grid` `{enabled, size, offsetX, offsetY, color, opacity}` turns an image into a battlemap. The
   grid is measured in the object's unrotated frame. The client default is 64 px, black, 0.4.
+  Tokens follow it, see "Tokens on battlemaps" below.
 - `playback` `{playing, loop, volume, position, updated_at}` holds the shared audio/video state.
   `updated_at` is a ms epoch, and while playing the current position is `position + elapsed`.
   The server validates these keys and always overwrites `updated_at` with its own clock.
@@ -124,10 +125,39 @@ A client-chosen `id` on create is rejected.
 `map`, `z` = max + 1. A token with `character_id` or `campaign_foe_id` is filled from
 `sources.resolve_source` + `token_defaults`:
 - name, image, `controlled_by` (the PC's owner) and the default border/shape/health;
-- size: the grid cell of the topmost gridded map under the drop point, else 100;
+- size: the grid cell of the battlemap under the drop point (see below), else 100;
 - position: centred on `x`/`y`.
 
 Fields in the message override these defaults, and `data` is merged over the default data.
+
+### Tokens on battlemaps
+
+Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
+
+- **Battlemap under a point.** Among the objects on layer `map` (any kind), take the topmost
+  one (highest `z`; on the server, ties go to the newest) whose grid is enabled and whose
+  rotated bounds contain the point. A grid is enabled when `data.grid` is an object,
+  `enabled` isn't `false`, and `size` is a number in (0, 1e6]. Sizes below 8 px count as 8.
+  The token itself never counts (`protocol.battlemap_at`, `grid_cell_at`).
+- **Cells.** A token covers `n = max(1, Math.round(width / s))` cells of a grid of size `s`
+  (the server uses `floor(v + 0.5)` to match `Math.round`), or 1 cell when it comes from no
+  grid.
+- **Scaling** to a grid of size `s'`: the width becomes `n * s'`, the height follows by the
+  same factor, and the centre stays. Values are rounded to 2 decimals
+  (`protocol.scaled_token_box`).
+- **Grid change (server).** When a GM update switches the grid of a map-layer object on, or
+  changes its size while it stays on, `update_object` rescales the tokens on it in the same
+  transaction (`protocol.rescale_tokens_on`):
+  - affected are the unlocked `token` objects whose battlemap is this map, judged with the
+    map's box before the update and with the map counted as gridded;
+  - `n` comes from the old size (1 if the old grid was off);
+  - the rows are locked in `pk` order, and every changed token is broadcast; players hear
+    nothing about hidden ones.
+
+  Offset, colour and opacity alone, or switching the grid off, change no token. Resizing a
+  map scales its grid with it (client), so the tokens on it rescale too.
+- **Dropping a token (client).** A token dragged onto another battlemap takes that map's
+  cells, keeping its cell count `n` from the map it started on.
 
 ### Server → client
 
@@ -491,6 +521,8 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   unexpected success: remove the marker. `tests.py` closes its sockets the same way with the
   `disconnect_sockets` class decorator.
 - `test_sources.py`: token sources, defaults, query counts and the sources endpoint.
+- `test_grid_tokens.py`: the battlemap rule, token scaling and the rescale on grid changes
+  (sizes, membership, locked and hidden tokens, broadcasts).
 - `test_ping.py`: pings and `view.pull` over the socket (routing, validation, throttles, GM only,
   centring on a picked point).
 - `test_plot_items.py`: free placement, the plot listing and `table:plot_add` (images, texts,

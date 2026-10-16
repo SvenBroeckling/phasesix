@@ -1,3 +1,4 @@
+import copy
 import json
 import logging
 import time
@@ -232,9 +233,21 @@ class TableConsumer(WebsocketConsumer):
             self.check_player_may_move(obj)
             patch = protocol.clean_patch(self.table, content.get("patch"), fields)
             was_hidden = obj.hidden
+            # apply_patch replaces data instead of changing it, so the copy
+            # keeps the old grid.
+            before = copy.copy(obj)
             protocol.apply_patch(obj, patch)
+            # Tokens on a battlemap follow its grid when it is switched on
+            # or resized, keeping their cell count.
+            rescaled = []
+            sizes = protocol.grid_rescale_sizes(before, obj)
+            if sizes is not None:
+                rescaled = protocol.rescale_tokens_on(obj, before, *sizes)
         self.preview_checks.pop(obj.pk, None)
         protocol.broadcast_upserted(obj, was_hidden=was_hidden)
+        for token in rescaled:
+            self.preview_checks.pop(token.pk, None)
+            protocol.broadcast_upserted(token, was_hidden=token.hidden)
 
     def preview_object(self, content):
         """Forward a drag preview, throttled and without a query per message.
