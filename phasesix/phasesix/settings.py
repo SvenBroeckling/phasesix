@@ -1,5 +1,4 @@
 import os
-import sys
 
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
@@ -198,20 +197,6 @@ else:
             "PASSWORD": os.environ["DATABASE_PASSWORD"],
             "HOST": os.environ["DATABASE_HOST"],
             "PORT": int(os.environ["DATABASE_PORT"]),
-        }
-    }
-
-# `manage.py test` uses an in-memory SQLite database whose tables are created
-# straight from the models instead of by running every migration, which is
-# several times faster. TEST_REAL_DATABASE=1 tests against the database
-# configured above, migrations included (CI does this).
-TESTING = sys.argv[1:2] == ["test"]
-if TESTING and not os.environ.get("TEST_REAL_DATABASE"):
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": ":memory:",
-            "TEST": {"MIGRATE": False},
         }
     }
 
