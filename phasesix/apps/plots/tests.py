@@ -669,7 +669,7 @@ class PlotAdminTests(TestCase):
                 self.assertCountEqual(response.context["cl"].queryset, expected)
 
     def test_changelist_shows_the_kind_column(self):
-        response = self.client.get(self.changelist)
+        response = self.client.get(self.changelist, HTTP_ACCEPT_LANGUAGE="en")
 
         self.assertContains(response, "Private master")
         self.assertContains(response, "Published template")
@@ -780,6 +780,7 @@ class PlotMasterViewTests(TestCase):
             self.master_url(),
             {"name": "My master", "reset_visibility": "on"},
             follow=True,
+            HTTP_ACCEPT_LANGUAGE="en",
         )
 
         master = Plot.objects.templates().get()
