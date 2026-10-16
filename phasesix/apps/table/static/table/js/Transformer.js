@@ -1,6 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
-import { battlemapAt, readGrid, scaledTokenBox, scaleGrid } from "./objects/grid.js";
+import { battlemapAt, carriedTokenBox, carryChange, readGrid, scaledTokenBox, scaleGrid, tokensOn } from "./objects/grid.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -8,6 +8,7 @@ import { battlemapAt, readGrid, scaledTokenBox, scaleGrid } from "./objects/grid
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").Transform} Transform */
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
+/** @typedef {import("./types.js").ObjectData} ObjectData */
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
 
 /** Resize handles as [name, x direction, y direction] in the object's local frame. */
@@ -33,6 +34,8 @@ const DRAG_THRESHOLD = 3;
  * @property {number} startY
  * @property {boolean} started  true once the pointer travelled beyond the threshold
  * @property {Map<string, Transform>} start  transforms at the start, per object id
+ * @property {Map<string, Transform>} carried  tokens on a moved battlemap, at the start: moved
+ *   locally only, the server carries them along with the map
  * @property {Map<string, string>} startGrids  JSON of each object's grid at the start
  * @property {(event: PointerEvent) => void} move  computes and applies the new transforms
  */
@@ -278,6 +281,21 @@ export class Transformer {
    */
   _begin(event, objects, compute) {
     event.preventDefault();
+    // Battlemaps carry their tokens (`carriedTokenBox`); a selected token on a moved map is
+    // carried, not moved twice.
+    /** @type {{id: string, start: Transform, locked: boolean, mapId: string, map: ObjectData}[]} */
+    const carriedTokens = [];
+    const table = this.store.all().map((object) => object.data);
+    for (const map of objects) {
+      if (map.data.layer !== "map" || !readGrid(map.data.data)?.enabled) continue;
+      const before = structuredClone(map.data);
+      for (const token of tokensOn(table, before)) {
+        const { x, y, width, height, rotation } = token;
+        carriedTokens.push({ id: token.id, start: { x, y, width, height, rotation }, locked: token.locked, mapId: map.id, map: before });
+      }
+    }
+    const carriedIds = new Set(carriedTokens.map((token) => token.id));
+    objects = objects.filter((object) => !carriedIds.has(object.id));
     /** @type {Map<string, Transform>} */
     const start = new Map(objects.map((object) => [object.id, object.serializeTransform()]));
     this._gesture = {
@@ -286,6 +304,7 @@ export class Transformer {
       startY: event.clientY,
       started: false,
       start,
+      carried: new Map(carriedTokens.map((token) => [token.id, token.start])),
       startGrids: new Map(objects.map((object) => [object.id, JSON.stringify(object.data.data.grid)])),
       move: (move) => {
         const patchFor = compute(move);
@@ -296,9 +315,16 @@ export class Transformer {
           const { data: _data, ...preview } = patch;
           this.sync.preview(id, preview);
         }
+        // Other clients carry the tokens along with the map's preview themselves.
+        for (const token of carriedTokens) {
+          const map = this.store.get(token.mapId)?.data;
+          if (!map) continue;
+          const box = carryChange(token.map, map) ? carriedTokenBox(token.start, token.map, map, token) : token.start;
+          this.store.patchLocal(token.id, box);
+        }
       },
     };
-    this.store.beginInteraction(start.keys());
+    this.store.beginInteraction([...start.keys(), ...carriedIds]);
     this.overlay.ownerDocument.body.classList.add("is-transforming");
     // Pointer capture starts with the drag, so plain clicks and double clicks keep their target.
     const target = this.camera.viewport;
@@ -341,7 +367,7 @@ export class Transformer {
     target.removeEventListener("pointerup", this._onUp);
     target.removeEventListener("pointercancel", this._onUp);
     this.overlay.ownerDocument.body.classList.remove("is-transforming");
-    this.store.endInteraction(gesture.start.keys());
+    this.store.endInteraction([...gesture.start.keys(), ...gesture.carried.keys()]);
   }
 
   /** @param {PointerEvent} event */
@@ -350,6 +376,7 @@ export class Transformer {
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     this._teardown(gesture);
     if (!gesture.started) return;
+    if (event.type === "pointercancel") for (const id of gesture.carried.keys()) this.store.revert(id);
     for (const [id, before] of gesture.start) {
       const object = this.store.get(id);
       if (!object) continue;

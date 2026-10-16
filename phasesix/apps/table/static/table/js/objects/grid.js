@@ -162,21 +162,66 @@ export function scaledTokenBox(box, from, to) {
   return { x: round(cx - width / 2), y: round(cy - height / 2), width: round(width), height: round(height) };
 }
 
+/** Largest absolute coordinate the server keeps. */
+const MAX_COORDINATE = 1e6;
+
 /**
- * A token's box after the grid or the box of its battlemap changed (the server's
- * `protocol.carried_token_box`): it keeps its cell count (`scaledTokenBox`) and its place in the
- * grid, measured in the map's local frame: `cellpos = (centre - offset) / size` on the old grid,
- * `centre' = offset' + cellpos * size'` on the new one. Without an old enabled grid the centre
- * keeps its relative place on the map instead. A token whose cell no longer lies on the map (the
- * grid grew) is kept inside the map's box.
+ * Whether a change of a map-layer object carries the tokens on it (the server's rule): its new
+ * grid is enabled and its box (x, y, width, height, rotation) or its grid size changed, which
+ * includes switching the grid on. Offset, colour or opacity alone, or switching it off, carry
+ * nothing.
+ * @param {Transform & {layer: string, data: Record<string, any>}} before
+ * @param {Transform & {layer: string, data: Record<string, any>}} after
+ * @returns {{box: boolean, grid: boolean} | null}  what changed, or null when nothing is carried
+ */
+export function carryChange(before, after) {
+  if (after.layer !== "map") return null;
+  const to = readGrid(after.data);
+  if (!to?.enabled) return null;
+  const from = readGrid(before.data);
+  const box = /** @type {(keyof Transform)[]} */ (["x", "y", "width", "height", "rotation"]).some(
+    (key) => before[key] !== after[key],
+  );
+  const grid = (from?.enabled ? from.size : null) !== to.size;
+  return box || grid ? { box, grid } : null;
+}
+
+/**
+ * The tokens a map carries: those whose battlemap under their centre is this map, judged with
+ * the map's old state and the map counted as gridded even if its grid was off.
+ * @param {Iterable<ObjectData>} objects  the table, with the map in its old state
+ * @param {ObjectData} map  the map before the change
+ * @returns {ObjectData[]}
+ */
+export function tokensOn(objects, map) {
+  const gridded = { ...map, data: { ...map.data, grid: { ...(readGrid(map.data) || defaultGrid()), enabled: true } } };
+  const all = [...objects].map((object) => (object.id === map.id ? gridded : object));
+  return all.filter(
+    (token) =>
+      token.kind === "token" &&
+      battlemapAt(all, token.x + token.width / 2, token.y + token.height / 2, (other) => other.id === token.id)?.map.id ===
+        map.id,
+  );
+}
+
+/**
+ * A token carried along with its battlemap (the server's `protocol.carried_token_box`). Its
+ * centre keeps its place in the grid, measured in the map's local frame: `cellpos = (centre -
+ * offset) / size` on the old grid, `centre' = offset' + cellpos * size'` on the new one; without
+ * an old enabled grid it keeps its relative place on the map instead. So a move translates it and
+ * a rotation turns it around the map, adding the map's rotation to its own. Only when the grid
+ * size changed does an unlocked token take the new grid (`scaledTokenBox`) and stay inside the
+ * map's box (a bigger grid has fewer cells); otherwise, and for locked tokens, its size stays.
  * @param {Transform} token
  * @param {Transform & {data: Record<string, any>}} before  the map before the change
  * @param {Transform & {data: Record<string, any>}} after  the map after the change
- * @returns {{x: number, y: number, width: number, height: number}}
+ * @param {{locked?: boolean}} [options]
+ * @returns {{x: number, y: number, width: number, height: number, rotation: number}}
  */
-export function carriedTokenBox(token, before, after) {
+export function carriedTokenBox(token, before, after, { locked = false } = {}) {
   const from = readGrid(before.data);
   const to = /** @type {Grid} */ (readGrid(after.data));
+  const fromSize = from?.enabled ? from.size : null;
   let local = toLocal(before, token.x + token.width / 2, token.y + token.height / 2);
   if (from?.enabled) {
     local = {
@@ -186,14 +231,24 @@ export function carriedTokenBox(token, before, after) {
   } else {
     local = { x: (local.x * after.width) / before.width, y: (local.y * after.height) / before.height };
   }
-  const { width, height } = scaledTokenBox(token, from?.enabled ? from.size : null, to.size);
-  // A bigger grid has fewer cells: tokens beyond them stay on the map's edge.
-  const inside = (/** @type {number} */ c, /** @type {number} */ extent, /** @type {number} */ size) => {
-    const half = Math.min(extent, size) / 2;
-    return Math.max(half, Math.min(c, size - half));
+  let { width, height } = token;
+  if (!locked && fromSize !== to.size) {
+    ({ width, height } = scaledTokenBox(token, fromSize, to.size));
+    const inside = (/** @type {number} */ c, /** @type {number} */ extent, /** @type {number} */ size) => {
+      const half = Math.min(extent, size) / 2;
+      return Math.max(half, Math.min(c, size - half));
+    };
+    local = { x: inside(local.x, width, after.width), y: inside(local.y, height, after.height) };
+  }
+  const centre = toWorld(after, local.x, local.y);
+  const clamp = (/** @type {number} */ v) => Math.max(-MAX_COORDINATE, Math.min(MAX_COORDINATE, v));
+  return {
+    x: round(clamp(centre.x - width / 2)),
+    y: round(clamp(centre.y - height / 2)),
+    width,
+    height,
+    rotation: mod(round(token.rotation + after.rotation - before.rotation), 360),
   };
-  const centre = toWorld(after, inside(local.x, width, after.width), inside(local.y, height, after.height));
-  return { x: round(centre.x - width / 2), y: round(centre.y - height / 2), width, height };
 }
 
 /**
