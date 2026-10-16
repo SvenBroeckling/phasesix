@@ -124,6 +124,45 @@ export function snapPosition(map, grid, box) {
 }
 
 /**
+ * The battlemap under a world point: the topmost (highest z, first in order on a tie) object of
+ * the map layer with an enabled grid whose bounds contain the point. The server's
+ * `protocol.grid_cell_at` uses the same rule.
+ * @param {Iterable<ObjectData>} objects
+ * @param {number} x
+ * @param {number} y
+ * @param {(object: ObjectData) => boolean} [skip]  objects that do not count
+ * @returns {{map: ObjectData, grid: Grid} | null}
+ */
+export function battlemapAt(objects, x, y, skip) {
+  /** @type {{map: ObjectData, grid: Grid} | null} */
+  let found = null;
+  for (const object of objects) {
+    if (object.layer !== "map" || (found && object.z <= found.map.z) || skip?.(object)) continue;
+    const grid = readGrid(object.data);
+    if (grid && grid.enabled && contains(object, x, y)) found = { map: object, grid };
+  }
+  return found;
+}
+
+/**
+ * A token's box on another grid: it keeps its number of cells across, `n = max(1, round(width /
+ * from))` (1 without a grid), becomes `n` cells of the new grid wide, keeps its aspect ratio and
+ * its centre. The server's grid-change rescale uses the same rule.
+ * @param {Transform} box
+ * @param {number | null} from  cell size of the grid the token comes from, null for none
+ * @param {number} to  cell size of the new grid
+ * @returns {{x: number, y: number, width: number, height: number}}
+ */
+export function scaledTokenBox(box, from, to) {
+  const cells = from ? Math.max(1, Math.round(box.width / from)) : 1;
+  const width = cells * to;
+  const height = box.width > 0 ? (box.height * width) / box.width : width;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  return { x: round(cx - width / 2), y: round(cy - height / 2), width: round(width), height: round(height) };
+}
+
+/**
  * @param {number} value
  * @param {number} size
  */
