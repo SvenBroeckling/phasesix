@@ -105,6 +105,11 @@ urlpatterns = [
         name="xhr_add_foe",
     ),
     path(
+        "foe/<int:pk>/health/<str:mode>/",
+        views.XhrCampaignFoeHealthView.as_view(),
+        name="xhr_foe_health",
+    ),
+    path(
         "remove_foe/<int:pk>/<int:foe_pk>",
         views.XhrRemoveFoeView.as_view(),
         name="xhr_remove_foe",

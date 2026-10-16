@@ -3,25 +3,27 @@ import { t } from "./i18n.js";
 
 /**
  * The character fly-in: a panel sliding in from the right that embeds the compact character
- * sheet (`table:character_panel`) in an iframe. Rolls and edits inside it go through the sheet's
- * own requests and the campaign socket. Who may open which character is decided by the table;
- * the server checks again when the iframe loads.
+ * sheet (`table:character_panel`) or the GM's foe panel (`table:foe_panel`) in an iframe. Rolls
+ * and edits inside it go through the pages' own requests and the campaign socket. Who may open
+ * what is decided by the table; the server checks again when the iframe loads.
  */
 export class CharacterPanel {
   /**
-   * @param {{root: HTMLElement, urlTemplate: string, onClose?: () => void}} options
-   *   `urlTemplate` contains `{id}` for the character id
+   * @param {{root: HTMLElement, urlTemplate: string, foeUrlTemplate?: string, onClose?: () => void}} options
+   *   the templates contain `{id}` for the character or CampaignFoe id
    */
-  constructor({ root, urlTemplate, onClose }) {
+  constructor({ root, urlTemplate, foeUrlTemplate, onClose }) {
     this.root = root;
     this.urlTemplate = urlTemplate;
+    this.foeUrlTemplate = foeUrlTemplate;
     this.onClose = onClose;
-    /** The character shown in the open panel, or null while it is closed. */
+    /** The character shown in the open panel, or null while it is closed or shows a foe. */
     /** @type {number | null} */
     this.characterId = null;
-    /** The character whose sheet the iframe holds; it stays loaded while the panel is closed. */
-    /** @type {number | null} */
-    this._loadedId = null;
+    /** The page shown in the open panel ("character:5", "foe:3"), or "" while it is closed. */
+    this._openKey = "";
+    /** The page the iframe holds; it stays loaded while the panel is closed. */
+    this._loadedKey = "";
 
     this.element = document.createElement("aside");
     this.element.className = "table-character-panel";
@@ -54,7 +56,7 @@ export class CharacterPanel {
   }
 
   get isOpen() {
-    return this.characterId !== null;
+    return this._openKey !== "";
   }
 
   /**
@@ -63,13 +65,40 @@ export class CharacterPanel {
    * @param {string} name
    */
   open(characterId, name) {
-    if (characterId !== this._loadedId) {
-      this.frame.src = this.urlTemplate.replace("{id}", String(characterId));
-      this._loadedId = characterId;
-    }
+    this._show(`character:${characterId}`, this.urlTemplate.replace("{id}", String(characterId)), name, "character.frame");
     this.characterId = characterId;
+  }
+
+  /** Whether foes can be shown (the GM's foe panel URL is known). */
+  get hasFoes() {
+    return !!this.foeUrlTemplate;
+  }
+
+  /**
+   * Show the GM's panel of a campaign foe.
+   * @param {number} campaignFoeId
+   * @param {string} name
+   */
+  openFoe(campaignFoeId, name) {
+    if (!this.foeUrlTemplate) return;
+    this._show(`foe:${campaignFoeId}`, this.foeUrlTemplate.replace("{id}", String(campaignFoeId)), name, "foe.frame");
+    this.characterId = null;
+  }
+
+  /**
+   * @param {string} key
+   * @param {string} url
+   * @param {string} name
+   * @param {"character.frame" | "foe.frame"} frameLabel  the iframe's accessible title
+   */
+  _show(key, url, name, frameLabel) {
+    if (key !== this._loadedKey) {
+      this.frame.src = url;
+      this._loadedKey = key;
+    }
+    this._openKey = key;
     this.title.textContent = name;
-    this.frame.title = t("character.frame", { name });
+    this.frame.title = t(frameLabel, { name });
     this.element.setAttribute("aria-label", name);
     this.element.removeAttribute("aria-hidden");
     this.element.inert = false;
@@ -80,6 +109,7 @@ export class CharacterPanel {
   /** Slide the panel out; the sheet stays loaded until another character is opened. */
   close() {
     if (!this.isOpen) return;
+    this._openKey = "";
     this.characterId = null;
     this.element.classList.remove("is-open");
     this.element.setAttribute("aria-hidden", "true");

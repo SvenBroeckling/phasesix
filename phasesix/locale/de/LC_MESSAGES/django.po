@@ -10087,6 +10087,16 @@ msgctxt "table"
 msgid "Character sheet of {name}"
 msgstr "Charakterbogen von {name}"
 
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Open foe panel"
+msgstr "Gegnerpanel öffnen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Foe panel of {name}"
+msgstr "Gegnerpanel von {name}"
+
 #: apps/table/templates/table/character_panel.html:27
 #: apps/table/templates/table/character_panel.html:30
 msgid "Open the full character sheet"

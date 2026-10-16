@@ -33,5 +33,6 @@ urlpatterns = [
         views.CharacterPanelView.as_view(),
         name="character_panel",
     ),
+    path("foe/<int:pk>/", views.FoePanelView.as_view(), name="foe_panel"),
     path("dice-preferences/", views.DicePreferencesView.as_view(), name="dice_prefs"),
 ]

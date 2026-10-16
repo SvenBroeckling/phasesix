@@ -19,11 +19,14 @@ $(function () {
             .attr('title', indicator.data('message-disconnected'))
     }
 
+    // Inside the virtual table's fly-in the table shows the rolls: no toast and no sound here.
+    const embedded = document.body.dataset.embedded === 'table'
+
     socket.onmessage = (e) => {
         const data = JSON.parse(e.data)
         if (data.type === 'tale_spire_roll_link') {
-            console.log(data.message.url)
-            window.location = data.message.url
+            // From an embedded sheet, open the link in the page, not in the iframe.
+            window.top.location = data.message.url
             return
         }
         if (data.type === 'plot_item_reveal') {
@@ -36,7 +39,7 @@ $(function () {
             const audioElement = document.getElementById('room-audio')
             let diceLogVisible = document.querySelector("#dice-log.show")
 
-            if (!diceLogVisible) {
+            if (!diceLogVisible && !embedded) {
                 Toast.setPlacement(TOAST_PLACEMENT.BOTTOM_LEFT)
                 Toast.setMaxCount(5)
                 Toast.create({
@@ -54,7 +57,10 @@ $(function () {
                 diceLogEntries.scrollTop = 0
             }
 
-            audioElement.play()
+            if (!embedded) {
+                // Browsers refuse to play before the first user gesture on the page.
+                audioElement.play().catch(() => {})
+            }
         }
     }
 
@@ -67,6 +73,7 @@ $(function () {
             description: elem.data('dice-description'),
             character: elem.data('dice-character'),
             campaign: elem.data('dice-campaign'),
+            campaign_foe: elem.data('dice-campaign-foe'),
             save_to: elem.data('dice-save-to')
         }
         socket.send(JSON.stringify(data))

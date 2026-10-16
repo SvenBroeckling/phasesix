@@ -18,6 +18,7 @@ const table = new Table(root, {
   players: config.players || [],
   maxUploadMb: config.max_upload_mb,
   characterPanelUrl: config.character_panel_url,
+  foePanelUrl: config.foe_panel_url,
   myCharacters: config.my_characters || [],
 });
 table.start();

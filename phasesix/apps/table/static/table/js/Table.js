@@ -54,10 +54,10 @@ const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable
 export class Table {
   /**
    * @param {HTMLElement} root
-   * @param {{sync: Sync, players?: Player[], maxUploadMb?: number, characterPanelUrl?: string,
+   * @param {{sync: Sync, players?: Player[], maxUploadMb?: number, characterPanelUrl?: string, foePanelUrl?: string,
    *   myCharacters?: OwnCharacter[]}} options
    */
-  constructor(root, { sync, players = [], maxUploadMb, characterPanelUrl, myCharacters = [] }) {
+  constructor(root, { sync, players = [], maxUploadMb, characterPanelUrl, foePanelUrl, myCharacters = [] }) {
     this.root = root;
     this.sync = sync;
     /** The user's own characters: a player may open only these in the character panel. */
@@ -138,7 +138,12 @@ export class Table {
     this.menu = new ContextMenu(root);
     /** The character sheet fly-in; missing in the dev harness, which has no sheet pages. */
     this.characterPanel = characterPanelUrl
-      ? new CharacterPanel({ root, urlTemplate: characterPanelUrl, onClose: () => this._syncCharacterButton() })
+      ? new CharacterPanel({
+          root,
+          urlTemplate: characterPanelUrl,
+          foeUrlTemplate: foePanelUrl,
+          onClose: () => this._syncCharacterButton(),
+        })
       : null;
     this.hud.setCharacter(!!this.characterPanel && myCharacters.length > 0, false);
     this.tokenPicker = new TokenPicker({
@@ -248,22 +253,26 @@ export class Table {
   }
 
   /**
-   * Whether the local user may open the object's character in the character panel: the GM any
-   * character token, a player only their own character. The server checks again.
+   * Whether the local user may open the object's character or foe in the character panel: the
+   * GM any character or foe token, a player only their own character. The server checks again.
    * @param {TableObject | undefined} object
    * @returns {object is TableObject}
    */
   canOpenCharacter(object) {
     if (!this.characterPanel || !object) return false;
     const characterId = object.data.character_id;
-    if (characterId === null || characterId === undefined) return false;
+    if (characterId === null || characterId === undefined) {
+      return this.store.me.is_gm && this.characterPanel.hasFoes && object.data.campaign_foe_id != null;
+    }
     return this.store.me.is_gm || this.myCharacters.some((character) => character.id === characterId);
   }
 
-  /** @param {TableObject} object */
+  /** @param {TableObject} object  a character or foe token */
   openCharacter(object) {
     if (!this.canOpenCharacter(object)) return;
-    this.characterPanel?.open(/** @type {number} */ (object.data.character_id), object.data.name);
+    const { character_id: characterId, campaign_foe_id: campaignFoeId, name } = object.data;
+    if (characterId != null) this.characterPanel?.open(characterId, name);
+    else if (campaignFoeId != null) this.characterPanel?.openFoe(campaignFoeId, name);
     this._syncCharacterButton();
   }
 
@@ -512,7 +521,10 @@ export class Table {
     const object = this._objectAt(event);
     /** @type {import("./ContextMenu.js").MenuItem | null} */
     const openCharacter = this.canOpenCharacter(object)
-      ? { label: t("character.open"), action: () => this.openCharacter(object) }
+      ? {
+          label: t(object.data.character_id != null ? "character.open" : "foe.open"),
+          action: () => this.openCharacter(object),
+        }
       : null;
     if (!this.store.me.is_gm) {
       // Players get a menu only on their own character's token.
