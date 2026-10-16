@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% load i18n static portal_extras %}
+
+{% block title %}{{ foe.name }} - {{ block.super }}{% endblock %}
+{% block body_attributes %} class="character-panel-page" data-embedded="table"{% endblock %}
+{% block opengraph %}{% endblock %}
+{% block main_nav %}{% endblock %}
+{% block header %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block javascript %}
+  <script src="{% static 'js/campaign_socket.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+  <div class="d-none" id="room-url">{{ room_url }}</div>
+  <audio class="d-none" id="room-audio" src="{% static 'roll.mp3' %}"></audio>
+
+  <div class="character-panel foe-panel">
+    <header class="character-panel-header">
+      <img class="character-panel-portrait" src="{% image_url foe "96x96" %}" alt="" aria-hidden="true">
+      <div class="character-panel-heading">
+        <h1 class="h5 mb-0">{{ foe.name }}</h1>
+        <div class="small text-body-secondary">{{ foe.type|default:"" }}</div>
+      </div>
+    </header>
+
+    <section class="character-panel-section" aria-labelledby="panel-foe-health">
+      <h2 class="character-panel-title" id="panel-foe-health">
+        <i class="gi gi-skoll-hearts" aria-hidden="true"></i> {% trans "Wounds" %}
+      </h2>
+      {# Reloads itself from this page after a health change. #}
+      <div id="foe-health" class="d-flex align-items-center gap-2"
+           hx-get="{{ request.path }}" hx-select="#foe-health" hx-swap="outerHTML"
+           hx-trigger="refresh-foe-health from:document">
+        <button class="btn btn-danger btn-sm"
+                data-action-trigger-event-after="refresh-foe-health"
+                data-action-trigger-url="{% url 'campaigns:xhr_foe_health' pk=object.id mode='wound' %}"
+                {% if object.health <= 0 %}disabled{% endif %}>
+          <i class="far fa-heart fa-fw" aria-hidden="true"></i> {% trans 'Damage' %}
+        </button>
+        <span class="fs-5 flex-fill text-center" data-foe-health="{{ object.health }}">
+          {{ object.health }} / {{ foe.health }}
+        </span>
+        <button class="btn btn-primary btn-sm"
+                data-action-trigger-event-after="refresh-foe-health"
+                data-action-trigger-url="{% url 'campaigns:xhr_foe_health' pk=object.id mode='heal' %}"
+                {% if object.health >= foe.health %}disabled{% endif %}>
+          <i class="fas fa-heart fa-fw" aria-hidden="true"></i> {% trans 'Heal' %}
+        </button>
+      </div>
+    </section>
+
+    <section class="character-panel-section" aria-labelledby="panel-foe-rolls">
+      <h2 class="character-panel-title" id="panel-foe-rolls">
+        <i class="fas fa-dice-five" aria-hidden="true"></i> {% trans "Dice" %}
+      </h2>
+      <button class="btn btn-primary btn-sm w-100 mb-2 dice-roll"
+              data-dice-roll="{{ foe.dexterity }}d6"
+              data-dice-header="{{ foe.name }}: {% trans 'Initiative' %}"
+              data-dice-description="{% trans 'Initiative (*Dexterity*d6)' %}"
+              data-dice-campaign="{{ object.campaign_id }}"
+              data-dice-campaign-foe="{{ object.id }}">{% trans "Roll Initiative" %}
+        ({{ foe.dexterity }}{% trans 'd6' %})
+      </button>
+      {% for action in actions %}
+        <div class="card mb-2">
+          <div class="card-header d-flex align-items-center gap-2">
+            <span class="flex-fill">{{ action.name }}</span>
+            <button class="btn btn-primary btn-sm dice-roll"
+                    data-dice-roll="{{ action.skill }}d6"
+                    data-dice-header="{{ foe.name }}: {{ action.name }}"
+                    data-dice-description="{{ action.effect }}"
+                    data-dice-campaign="{{ object.campaign_id }}"
+                    data-dice-campaign-foe="{{ object.id }}">{% trans "Roll" %} ({{ action.skill }}{% trans "d6" %})
+            </button>
+          </div>
+          <div class="card-body small">{{ action.effect }}</div>
+        </div>
+      {% endfor %}
+    </section>
+
+    <section class="character-panel-section" aria-labelledby="panel-foe-stats">
+      <h2 class="character-panel-title" id="panel-foe-stats">
+        <i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i> {% trans "Combat" %}
+      </h2>
+      {% include "rules/_foe_stat_block.html" with foe=foe show_description=True %}
+    </section>
+  </div>
+{% endblock %}

@@ -143,6 +143,7 @@
  * @property {number} [max_upload_mb]  upload size limit (TABLE_MAX_UPLOAD_MB); 50 when missing
  * @property {boolean} [debug]  settings.DEBUG: expose the client as `#table-root.tableClient`
  * @property {string} [character_panel_url]  compact character sheet, `{id}` stands for the character id
+ * @property {string} [foe_panel_url]  the GM's foe panel, `{id}` stands for the CampaignFoe id
  * @property {OwnCharacter[]} [my_characters]  the user's own player characters in the campaign
  */
 

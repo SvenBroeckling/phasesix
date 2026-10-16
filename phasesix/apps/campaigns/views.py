@@ -2,7 +2,9 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import (
+    Http404,
     HttpResponse,
     HttpResponseRedirect,
     JsonResponse,
@@ -426,8 +428,38 @@ class XhrAddFoeToCampaignView(View):
         campaign = Campaign.objects.get(id=kwargs["pk"])
         if campaign.may_edit(request.user):
             foe = Foe.objects.get(id=kwargs["foe_pk"])
-            campaign.campaignfoe_set.create(foe=foe)
+            campaign.campaignfoe_set.create(foe=foe, health=foe.health)
         return JsonResponse({"status": "ok"})
+
+
+class XhrCampaignFoeHealthView(View):
+    """The GM wounds or heals a foe of the campaign by one point, between 0 and the
+    foe's health. ``save()`` (not ``update()``) so the table's tokens follow."""
+
+    http_method_names = ["post"]
+    MODES = {"wound": -1, "heal": 1}
+
+    def post(self, request, *args, **kwargs):
+        step = self.MODES.get(kwargs["mode"])
+        if step is None:
+            raise Http404
+        with transaction.atomic():
+            campaign_foe = get_object_or_404(
+                CampaignFoe.objects.select_for_update(of=("self",)).select_related(
+                    "campaign", "foe"
+                ),
+                pk=kwargs["pk"],
+            )
+            if not campaign_foe.campaign.may_edit(request.user):
+                raise PermissionDenied()
+            maximum = max(campaign_foe.foe.health, campaign_foe.health)
+            health = min(max(campaign_foe.health + step, 0), maximum)
+            if health != campaign_foe.health:
+                campaign_foe.health = health
+                campaign_foe.save(update_fields=["health"])
+        return JsonResponse(
+            {"status": "ok", "health": health, "max": campaign_foe.foe.health}
+        )
 
 
 class XhrRemoveFoeView(View):

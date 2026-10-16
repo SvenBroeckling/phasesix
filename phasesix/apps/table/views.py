@@ -19,7 +19,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.generic import TemplateView, View
 
-from apps.campaigns.models import Campaign
+from apps.campaigns.models import Campaign, CampaignFoe
 from apps.characters.models import Character
 from apps.characters.views import CharacterDetailView
 from apps.table import dice, plot_scenes, protocol
@@ -155,6 +155,9 @@ class TableDetailView(TemplateView):
             "character_panel_url": reverse(
                 "table:character_panel", kwargs={"pk": 0}
             ).replace("/0/", "/{id}/"),
+            "foe_panel_url": reverse("table:foe_panel", kwargs={"pk": 0}).replace(
+                "/0/", "/{id}/"
+            ),
             "my_characters": self.my_characters(),
             "dice_prefs_url": reverse("table:dice_prefs"),
             "dice_prefs": dice.dice_preferences(self.request.user),
@@ -198,6 +201,13 @@ class TableDetailView(TemplateView):
         ]
 
 
+def room_url(request, room_name):
+    """The campaign socket of a room on the host the page came from, as the table's
+    own socket (the ``ws_room_url`` tag hard-codes one host)."""
+    scheme = "wss" if request.is_secure() else "ws"
+    return f"{scheme}://{request.get_host()}/ws/campaign/{room_name}/"
+
+
 def may_open_character_panel(user, character):
     """The character's editors, among them the GM of its campaign and so of the
     campaign's tables, or the GM of a table of a campaign the character belongs to."""
@@ -231,11 +241,33 @@ class CharacterPanelView(CharacterDetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        scheme = "wss" if self.request.is_secure() else "ws"
-        # The socket of the host the page came from, as the table's own socket.
-        context["room_url"] = (
-            f"{scheme}://{self.request.get_host()}"
-            f"/ws/campaign/{self.object.ws_room_name}/"
+        context["room_url"] = room_url(self.request, self.object.ws_room_name)
+        return context
+
+
+@method_decorator(xframe_options_sameorigin, name="dispatch")
+class FoePanelView(TemplateView):
+    """The GM's compact panel for a foe of the campaign, embedded in the table's fly-in:
+    initiative and action rolls anchored to the foe's tokens, and health ±."""
+
+    template_name = "table/foe_panel.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.campaign_foe = get_object_or_404(
+            CampaignFoe.objects.select_related("campaign", "foe"), pk=kwargs["pk"]
+        )
+        user = request.user
+        if not (user.is_authenticated and self.campaign_foe.campaign.may_edit(user)):
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["object"] = self.campaign_foe
+        context["foe"] = self.campaign_foe.foe
+        context["actions"] = self.campaign_foe.foe.foeaction_set.all()
+        context["room_url"] = room_url(
+            self.request, self.campaign_foe.campaign.ws_room_name
         )
         return context
 
