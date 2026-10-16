@@ -10027,10 +10027,6 @@ msgctxt "table"
 msgid "Dice"
 msgstr "Würfel"
 
-#: apps/table/labels.py
-msgctxt "table"
-msgid "Your dice"
-msgstr "Deine Würfel"
 
 #: apps/table/labels.py
 msgctxt "table"
@@ -10611,3 +10607,117 @@ msgstr "Im Abenteuer nicht gefunden."
 #, python-format
 msgid "%(name)s (GM)"
 msgstr "%(name)s (SL)"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Table name"
+msgstr "Name des Tisches"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Table cloth"
+msgstr "Tischtuch"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Image…"
+msgstr "Bild…"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Remove image"
+msgstr "Bild entfernen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Image display"
+msgstr "Bilddarstellung"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Fill"
+msgstr "Füllend"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Tile"
+msgstr "Kacheln"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "New battlemaps"
+msgstr "Neue Kampfkarten"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Used when a grid is switched on for the first time."
+msgstr "Gilt, wenn ein Raster zum ersten Mal eingeschaltet wird."
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Distance per cell"
+msgstr "Distanz pro Feld"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "metres"
+msgstr "Meter"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "feet"
+msgstr "Fuß"
+
+#: apps/table
+msgid "Only images can be a table cloth."
+msgstr "Nur Bilder können ein Tischtuch sein."
+
+#: apps/table
+msgid "unit must be m or ft"
+msgstr "unit muss m oder ft sein"
+
+#: apps/table
+#, python-format
+msgid "%(field)s must be a colour like #1a2b3c"
+msgstr "%(field)s muss eine Farbe wie #1a2b3c sein"
+
+#: apps/table
+msgid "patch must be a non-empty object"
+msgstr "patch muss ein nicht leeres Objekt sein"
+
+#: apps/table
+msgid "name must not be empty"
+msgstr "name darf nicht leer sein"
+
+#: apps/table
+msgid "cloth_mode must be tile or cover"
+msgstr "cloth_mode muss tile oder cover sein"
+
+#: apps/table
+msgid "grid_defaults must be an object"
+msgstr "grid_defaults muss ein Objekt sein"
+
+#: apps/table
+msgid "table cloth image"
+msgstr "Tischtuch-Bild"
+
+#: apps/table
+msgid "table cloth mode"
+msgstr "Tischtuch-Darstellung"
+
+#: apps/table
+msgid "cover"
+msgstr "füllend"
+
+#: apps/table
+msgid "tile"
+msgstr "gekachelt"
+
+#: apps/table
+msgid "settings"
+msgstr "Einstellungen"

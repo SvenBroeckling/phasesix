@@ -505,7 +505,20 @@ class TableConsumerTests(TransactionTestCase):
         self.assertEqual(gm_state["me"], {"user_id": self.gm.pk, "is_gm": True})
         self.assertEqual(
             gm_state["table"],
-            {"id": self.table.pk, "name": "Ruins", "background_color": "#1b1d22"},
+            {
+                "id": self.table.pk,
+                "name": "Ruins",
+                "background_color": "#1b1d22",
+                "cloth_image_url": None,
+                "cloth_mode": "cover",
+                "grid_defaults": {
+                    "size": 64,
+                    "color": "#000000",
+                    "opacity": 0.4,
+                    "unit": "m",
+                    "amount": 1,
+                },
+            },
         )
         self.assertEqual(
             [obj["name"] for obj in gm_state["objects"]], ["Visible", "Secret", "Hero"]

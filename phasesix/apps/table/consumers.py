@@ -13,7 +13,7 @@ from django.db.models import Max
 from django.utils import translation
 from django.utils.translation import gettext as _
 
-from apps.table import protocol, sources
+from apps.table import protocol, sources, table_settings
 from apps.table.models import Table, TableObject
 from apps.table.protocol import ProtocolError
 
@@ -142,6 +142,7 @@ class TableConsumer(WebsocketConsumer):
         "view.pull": "pull_view",
         "showcase.show": "show_showcase",
         "showcase.hide": "hide_showcase",
+        "table.update": "update_table",
     }
 
     def is_still_member(self):
@@ -430,6 +431,16 @@ class TableConsumer(WebsocketConsumer):
             return
         self.view_pulled_at = now
         protocol.broadcast_view_pull(self.table, rect, self.user.pk)
+
+    def update_table(self, content):
+        """GM: change the table's name, cloth or battlemap defaults."""
+        self.require_gm()
+        with transaction.atomic():
+            table = Table.objects.select_for_update().get(pk=self.table.pk)
+            cleaned = table_settings.clean_table_patch(table, content.get("patch"))
+            table_settings.apply_table_patch(table, cleaned)
+        self.table = table
+        table_settings.broadcast_table(table)
 
     def table_message(self, event):
         if event.get("exclude") == self.channel_name:
