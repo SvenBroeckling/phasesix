@@ -350,26 +350,29 @@ class TableConsumer(WebsocketConsumer):
         }
         fields = protocol.CREATE_FIELDS if self.is_gm else protocol.PLAYER_CREATE_FIELDS
         patch = protocol.clean_patch(self.table, values, fields)
-        if kind == TableObject.KIND_TOKEN:
-            patch = self.token_patch(patch)
-        if kind == TableObject.KIND_MEASURE:
-            patch = self.measure_patch(patch)
-        if kind == TableObject.KIND_PROP:
-            patch = self.prop_patch(patch)
-        # Saved through apply_patch, which also bounds the size of data.
-        related = {"data": patch.pop("data", {})}
-        if "controlled_by" in patch:
-            related["controlled_by"] = patch.pop("controlled_by")
-        if "z" not in patch:
-            top = self.table.tableobject_set.aggregate(top=Max("z"))["top"]
-            patch["z"] = 0 if top is None else top + 1
-        obj = TableObject(
-            table=self.table,
-            kind=kind,
-            created_by=self.user,
-            **{**protocol.CREATE_DEFAULTS[kind], **patch},
-        )
+        if patch.get("foe_id") is not None and kind != TableObject.KIND_TOKEN:
+            raise ProtocolError(_("only tokens are made from plot foes"))
+        # A plot foe's CampaignFoe is only kept with its token.
         with transaction.atomic():
+            if kind == TableObject.KIND_TOKEN:
+                patch = self.token_patch(patch)
+            if kind == TableObject.KIND_MEASURE:
+                patch = self.measure_patch(patch)
+            if kind == TableObject.KIND_PROP:
+                patch = self.prop_patch(patch)
+            # Saved through apply_patch, which also bounds the size of data.
+            related = {"data": patch.pop("data", {})}
+            if "controlled_by" in patch:
+                related["controlled_by"] = patch.pop("controlled_by")
+            if "z" not in patch:
+                top = self.table.tableobject_set.aggregate(top=Max("z"))["top"]
+                patch["z"] = 0 if top is None else top + 1
+            obj = TableObject(
+                table=self.table,
+                kind=kind,
+                created_by=self.user,
+                **{**protocol.CREATE_DEFAULTS[kind], **patch},
+            )
             protocol.apply_patch(obj, related)
         protocol.broadcast_upserted(obj, was_hidden=True)
 
@@ -409,9 +412,22 @@ class TableConsumer(WebsocketConsumer):
         topmost gridded map under that point (else the default size), unless
         the message names a size itself. Other fields of the message win over
         the source's defaults; its data is merged over the default data.
+
+        A plot foe (``foe_id``) gets a new CampaignFoe of its own, so every
+        placed plot foe keeps its own health; call this in a transaction.
         """
         defaults = {}
-        links = ("character_id", "campaign_foe_id", "character_foe_id")
+        links = protocol.SOURCE_LINKS
+        foe_id = patch.pop("foe_id", None)
+        if foe_id is not None:
+            if any(patch.get(field) for field in links):
+                raise ProtocolError(_("unknown token source"))
+            try:
+                _kind, foe = sources.resolve_source(self.table.campaign, foe_id=foe_id)
+            except LookupError:
+                raise ProtocolError(_("unknown token source")) from None
+            instance = sources.create_plot_foe_instance(self.table.campaign, foe)
+            patch["campaign_foe_id"] = instance.id
         if any(patch.get(field) for field in links):
             try:
                 source_kind, source = sources.resolve_source(
@@ -437,12 +453,12 @@ class TableConsumer(WebsocketConsumer):
     def show_showcase(self, content):
         """Show a campaign source's whole image to everyone (GM only).
 
-        The image is looked up here from ``character_id`` or
-        ``campaign_foe_id`` or ``character_foe_id`` within the campaign; the
-        client never names a URL.
+        The image is looked up here from ``character_id``,
+        ``campaign_foe_id``, ``character_foe_id`` or ``foe_id`` (a plot foe)
+        within the campaign; the client never names a URL.
         """
         self.require_gm()
-        links = ("character_id", "campaign_foe_id", "character_foe_id")
+        links = (*protocol.SOURCE_LINKS, "foe_id")
         ids = {
             field: content[field] for field in links if content.get(field) is not None
         }

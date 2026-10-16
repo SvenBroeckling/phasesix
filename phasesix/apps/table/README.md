@@ -97,12 +97,12 @@ users, strangers and foreign origins are closed without being accepted.
 |---|---|---|
 | `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace) |
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
-| `object.create` | GM, player (measures only) | `kind` (`note`, `token`, `map`, `measure`) plus any GM field, `character_id`, `campaign_foe_id`; players: `kind` `measure` with transform fields, `name`, `data` |
+| `object.create` | GM, player (measures only) | `kind` (`note`, `token`, `map`, `measure`) plus any GM field, `character_id`, `campaign_foe_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: `kind` `measure` with transform fields, `name`, `data` |
 | `object.delete` | GM, player (measures they control) | `id` |
 | `ping` | GM, player | `x`, `y` (world); see "Pings and bringing players here" |
 | `ruler` | GM, player | `from`, `to` (world points) or `clear: true`; see "Measuring" |
 | `view.pull` | GM | `rect` `{x, y, width, height}` (world, width/height > 0), optional `x`, `y`: centre the rect there |
-| `showcase.show` | GM | `character_id` or `campaign_foe_id` of this campaign (see "Image showcase") |
+| `showcase.show` | GM | `character_id`, `campaign_foe_id`, `character_foe_id` or `foe_id` of this campaign (see "Image showcase") |
 | `showcase.hide` | GM | – |
 | `table.update` | GM | `patch` with any of `name`, `background_color`, `cloth_mode`, `grid_defaults` (see "Table settings") |
 | `combat.add`, `combat.remove` | GM, player (tokens they control) | `token_ids` |
@@ -127,7 +127,8 @@ invalid, the whole message is rejected:
 - `data` must be an object of at most 64 KB once merged;
 - `layer` must be one of the three layers;
 - `controlled_by` may only list campaign members (the GM and PC owners);
-- `character_id`/`campaign_foe_id` must be ints that belong to the campaign;
+- `character_id`/`campaign_foe_id` must be ints that belong to the campaign; `foe_id` (tokens
+  only) must be a foe of one of the campaign plot's elements;
 - `data` may be nested at most 16 levels deep.
 
 A client-chosen `id` on create is rejected.
@@ -140,6 +141,12 @@ A client-chosen `id` on create is rejected.
 - position: centred on `x`/`y`.
 
 Fields in the message override these defaults, and `data` is merged over the default data.
+
+A token with `foe_id` (a plot foe, `rules.Foe`) first gets a new `CampaignFoe(campaign, foe,
+health=foe.health)` (`sources.create_plot_foe_instance`), in the same transaction as the token,
+and is then filled like a token with that `campaign_foe_id`. Every placed plot foe is its own
+instance with its own health; the instance stays a `foe` source afterwards, so more tokens can
+share it. Existing campaign foes are unchanged.
 
 ### Tokens on battlemaps
 
@@ -297,9 +304,10 @@ Upload rules:
 The response is 201 with the object JSON, and the object is broadcast as `object.upserted`.
 Errors are `{"error": "..."}`.
 
-Each source is `{kind: character|npc|foe, id, name, image_url, owner_user_id, health}`. Sources
-are sorted by kind, then name. `id` is a Character id for `character`/`npc` and a CampaignFoe id
-for `foe`.
+Each source is `{kind: character|pet|npc|foe|plot_foe, id, name, image_url, owner_user_id,
+health}`. Sources are sorted by kind, then name. `id` is a Character id for `character`/`npc`, a
+CharacterFoe id for `pet`, a CampaignFoe id for `foe` and a Foe id for `plot_foe` (the foes of
+the campaign plot's elements, `PlotElement.foes`, each once; `health` is the foe's full health).
 
 ## Token health
 
@@ -563,7 +571,8 @@ The GM shows a character's, NPC's or foe's whole image large to everyone: from a
 right-click menu ("Show image to everyone") or the image button next to a source in the token
 picker.
 
-- The client only names `character_id` or `campaign_foe_id`. The consumer looks it up with
+- The client only names `character_id`, `campaign_foe_id`, `character_foe_id` or `foe_id` (a
+  plot foe). The consumer looks it up with
   `sources.resolve_source` inside the table's campaign and sends `sources.showcase()`:
   `{key, kind, name, image_url}`. `image_url` is a thumbnail of the whole, uncropped image (at
   most 1600 px, never enlarged), or null: then the client shows a card with the first letter
@@ -678,8 +687,9 @@ the `data` editors, the inspector or the map panel.
   default grid), grid toggle, cell size, offset, colour, opacity, and "fit grid" (drag a
   rectangle over exactly one map cell).
 - **`TokenPicker`** is the GM side panel. It loads `sources_url`, groups the sources into PCs,
-  NPCs and foes, and has a search filter. A source dragged onto the table, or clicked to place
-  it at the view centre, sends `object.create` with `kind: "token"` and the source id.
+  companions, NPCs, foes and adventure foes (the plot's), and has a search filter. A source
+  dragged onto the table, or clicked to place it at the view centre, sends `object.create` with
+  `kind: "token"` and the source id (`foe_id` for an adventure foe).
 - **`SoundGate`** collects media whose playback the browser blocked and retries them on the
   next user gesture. Until then the HUD shows "Click to enable sound".
 - **`Emitter`** is a minimal typed event emitter used by the classes above.

@@ -17,13 +17,17 @@ from django.utils.translation import gettext as _
 
 from apps.characters.models import CharacterFoe
 from apps.table.models import TableObject
+from apps.table.sources import plot_foes
 
 TRANSFORM_FIELDS = ("x", "y", "width", "height", "rotation")
 UPDATE_FIELDS = (*TRANSFORM_FIELDS, "z", "name", "data")
 GM_ONLY_FIELDS = ("hidden", "locked", "layer", "controlled_by")
 GM_FIELDS = (*UPDATE_FIELDS, *GM_ONLY_FIELDS)
 PLAYER_FIELDS = TRANSFORM_FIELDS
-CREATE_FIELDS = (*GM_FIELDS, "character_id", "campaign_foe_id", "character_foe_id")
+SOURCE_LINKS = ("character_id", "campaign_foe_id", "character_foe_id")
+# ``foe_id`` names a foe of the campaign plot; the token links the new
+# CampaignFoe created for it, never the foe itself.
+CREATE_FIELDS = (*GM_FIELDS, *SOURCE_LINKS, "foe_id")
 CREATE_KINDS = (
     TableObject.KIND_NOTE,
     TableObject.KIND_TOKEN,
@@ -288,6 +292,13 @@ def _clean_value(table, field, value):
             pk=value, character__campaign=table.campaign
         ).exists():
             raise ProtocolError(_("unknown pet"))
+        return value
+    if field == "foe_id":
+        if value is None:
+            return None
+        value = _database_id(field, value)
+        if not plot_foes(table.campaign).filter(pk=value).exists():
+            raise ProtocolError(_("unknown plot foe"))
         return value
     raise ProtocolError(_("unknown field %(field)s") % {"field": field})
 

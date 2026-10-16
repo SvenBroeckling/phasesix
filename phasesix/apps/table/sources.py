@@ -5,6 +5,11 @@ models in depth. ``token_sources`` feeds the GM's token picker,
 ``get_source`` and ``resolve_source`` look up the source of an
 ``object.create`` message inside the campaign (never outside of it), and ``token_defaults`` returns the fields the server fills in
 when it creates the token object.
+
+The foes of the campaign plot's elements are sources too (``plot_foe``):
+they are stateless ``rules.Foe`` templates, so placing one creates a new
+``CampaignFoe`` (``create_plot_foe_instance``) with its own health, and the
+token links that instance.
 """
 
 import uuid
@@ -13,13 +18,16 @@ from sorl.thumbnail import get_thumbnail
 
 from apps.campaigns.models import CampaignFoe
 from apps.characters.models import Character, CharacterFoe
+from apps.rules.models import Foe
 
 KIND_CHARACTER = "character"
 KIND_NPC = "npc"
 KIND_FOE = "foe"
 # A pet (``CharacterFoe``) of one of the campaign's player characters.
 KIND_PET = "pet"
-KIND_ORDER = (KIND_CHARACTER, KIND_PET, KIND_NPC, KIND_FOE)
+# A foe of the campaign plot's elements; placing it creates a CampaignFoe.
+KIND_PLOT_FOE = "plot_foe"
+KIND_ORDER = (KIND_CHARACTER, KIND_PET, KIND_NPC, KIND_FOE, KIND_PLOT_FOE)
 
 # Square thumbnail cropped around the image's focal point; the client crops it
 # round or square with object-fit: cover.
@@ -33,6 +41,7 @@ DEFAULT_BORDER_COLORS = {
     KIND_NPC: "#adb5bd",
     KIND_FOE: "#dc3545",
     KIND_PET: "#20c997",
+    KIND_PLOT_FOE: "#dc3545",
 }
 
 
@@ -82,6 +91,16 @@ def source_name(source_kind, obj):
     if source_kind == KIND_FOE:
         return obj.foe.name
     return str(obj) if source_kind == KIND_PET else obj.name
+
+
+def plot_foes(campaign):
+    """The foes of the campaign plot's elements, each once."""
+    return Foe.objects.filter(plotelement__plot__campaign=campaign).distinct()
+
+
+def create_plot_foe_instance(campaign, foe):
+    """A new CampaignFoe of a plot foe, at full health."""
+    return CampaignFoe.objects.create(campaign=campaign, foe=foe, health=foe.health)
 
 
 def foe_health(campaign_foe):
@@ -153,16 +172,27 @@ def token_sources(campaign):
         )
         for campaign_foe in campaign.campaignfoe_set.select_related("foe")
     ]
+    sources += [
+        _source(
+            KIND_PLOT_FOE,
+            foe.id,
+            foe.name,
+            token_image_url(foe),
+            health={"value": foe.health, "max": foe.health},
+        )
+        for foe in plot_foes(campaign)
+    ]
     sources.sort(key=lambda s: (KIND_ORDER.index(s["kind"]), s["name"].casefold()))
     return sources
 
 
 def get_source(campaign, kind, source_id):
-    """Return the Character or CampaignFoe of a token source of this campaign.
+    """Return the Character, CampaignFoe, CharacterFoe or Foe of a token source.
 
     ``kind`` is ``character`` (a PC of the campaign), ``npc`` (an NPC of the
-    campaign), ``foe`` (a CampaignFoe of the campaign) or ``pet`` (a
-    CharacterFoe of one of its PCs). Raises
+    campaign), ``foe`` (a CampaignFoe of the campaign), ``pet`` (a
+    CharacterFoe of one of its PCs) or ``plot_foe`` (a Foe of the campaign
+    plot). Raises
     ``LookupError`` for unknown kinds, malformed ids and sources that do not
     belong to the campaign as that kind; it never returns None.
     """
@@ -171,6 +201,7 @@ def get_source(campaign, kind, source_id):
         KIND_NPC: campaign.npc_set.select_related("lineage"),
         KIND_FOE: campaign.campaignfoe_set.select_related("foe"),
         KIND_PET: campaign_pets(campaign),
+        KIND_PLOT_FOE: plot_foes(campaign),
     }
     if kind not in querysets:
         raise LookupError("Unknown token source kind.")
@@ -182,24 +213,32 @@ def get_source(campaign, kind, source_id):
         Character.DoesNotExist,
         CampaignFoe.DoesNotExist,
         CharacterFoe.DoesNotExist,
+        Foe.DoesNotExist,
     ) as e:
         raise LookupError("Unknown token source.") from e
 
 
 def resolve_source(
-    campaign, character_id=None, campaign_foe_id=None, character_foe_id=None
+    campaign,
+    character_id=None,
+    campaign_foe_id=None,
+    character_foe_id=None,
+    foe_id=None,
 ):
     """Return ``(kind, obj)`` for a token source of this campaign.
 
-    Exactly one id must be given. Raises ``LookupError`` for missing ids,
-    malformed ids or sources that do not belong to the campaign.
+    Exactly one id must be given; ``foe_id`` names a foe of the campaign
+    plot. Raises ``LookupError`` for missing ids, malformed ids or sources
+    that do not belong to the campaign.
     """
-    ids = (character_id, campaign_foe_id, character_foe_id)
+    ids = (character_id, campaign_foe_id, character_foe_id, foe_id)
     if sum(value is not None for value in ids) != 1:
         raise LookupError(
-            "Give one of character_id, campaign_foe_id or character_foe_id."
+            "Give one of character_id, campaign_foe_id, character_foe_id or foe_id."
         )
     try:
+        if foe_id is not None:
+            return KIND_PLOT_FOE, plot_foes(campaign).get(pk=int(foe_id))
         if character_foe_id is not None:
             return KIND_PET, campaign_pets(campaign).get(pk=int(character_foe_id))
         if campaign_foe_id is not None:
@@ -216,6 +255,7 @@ def resolve_source(
         Character.DoesNotExist,
         CampaignFoe.DoesNotExist,
         CharacterFoe.DoesNotExist,
+        Foe.DoesNotExist,
     ) as e:
         raise LookupError("Unknown token source.") from e
     if character.campaign_id == campaign.id:
@@ -230,7 +270,8 @@ def token_defaults(source_kind, obj):
 
     ``url`` is the token image (or None); the consumer may replace
     ``width``/``height`` with the grid cell size of the map under the drop
-    point.
+    point. A ``plot_foe`` has no token of its own: place the CampaignFoe from
+    ``create_plot_foe_instance`` instead.
     """
     no_links = {"character_id": None, "campaign_foe_id": None, "character_foe_id": None}
     if source_kind == KIND_FOE:

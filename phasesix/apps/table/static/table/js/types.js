@@ -179,7 +179,7 @@
  * The image the GM shows everyone (`showcase.show`); the server resolves name and image.
  * @typedef {Object} ShowcaseData
  * @property {string} key  new for every showcase
- * @property {"character" | "npc" | "foe" | "pet"} kind
+ * @property {"character" | "npc" | "foe" | "pet" | "plot_foe"} kind
  * @property {string} name
  * @property {string | null} image_url  the whole image, or null: a name-only card
  */
@@ -237,9 +237,9 @@
 /**
  * A campaign character, NPC, foe or pet that can be placed as a token.
  * @typedef {Object} TokenSource
- * @property {"character" | "npc" | "foe" | "pet"} kind
- * @property {number} id  Character id (character, npc), CampaignFoe id (foe) or CharacterFoe
- *   id (pet)
+ * @property {"character" | "npc" | "foe" | "pet" | "plot_foe"} kind
+ * @property {number} id  Character id (character, npc), CampaignFoe id (foe), CharacterFoe
+ *   id (pet) or Foe id (plot_foe: a foe of the campaign plot; placing it creates a CampaignFoe)
  * @property {string} name
  * @property {string | null} image_url
  * @property {number | null} owner_user_id
@@ -281,7 +281,8 @@
 
 /**
  * The id a token source is named by in `object.create` and `showcase.show`.
- * @typedef {{character_id: number} | {campaign_foe_id: number} | {character_foe_id: number}} SourceLink
+ * @typedef {{character_id: number} | {campaign_foe_id: number} | {character_foe_id: number} |
+ *   {foe_id: number}} SourceLink
  */
 
 /**
