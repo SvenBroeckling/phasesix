@@ -10,6 +10,7 @@ import { MapPanel } from "./MapPanel.js";
 import { contains, readGrid, snapPosition } from "./objects/grid.js";
 import { SCENE_KIND } from "./objects/scene.js";
 import { ObjectStore } from "./ObjectStore.js";
+import { Pings } from "./Ping.js";
 import { Selection } from "./Selection.js";
 import { soundGate } from "./SoundGate.js";
 import { TokenPicker } from "./TokenPicker.js";
@@ -25,6 +26,13 @@ import { Uploader } from "./Uploader.js";
 /** Layers from bottom to top. */
 const LAYERS = /** @type {Layer[]} */ (["map", "objects", "tokens"]);
 const CLICK_TOLERANCE = 3;
+/** A touch held this long without moving pings its spot. */
+const LONG_PRESS_MS = 500;
+/**
+ * A touch may wander this far (px) and still count as a long press: the drag and marquee
+ * threshold, so a touch either drags or pings, never both.
+ */
+const LONG_PRESS_TOLERANCE = CLICK_TOLERANCE;
 const ZOOM_STEP = 1.25;
 const SNAP_STORAGE_KEY = "table.snap";
 /** World size of a new note, as the server's default. */
@@ -77,10 +85,13 @@ export class Table {
     this.marqueeElement = div("table-marquee");
     this.marqueeElement.hidden = true;
     this.overlay.append(this.marqueeElement);
+    /** @type {Pings | null} set right after the camera exists */
+    this.pings = null;
     this.viewport.append(this.dots, this.world, div("table-vignette"), this.overlay);
     root.append(this.viewport);
 
     this.camera = new Camera(this.viewport, this.world, this.dots);
+    this.pings = new Pings({ overlay: this.overlay, camera: this.camera });
     this.store = new ObjectStore();
     this.selection = new Selection();
     this.hud = new Hud(root, {
@@ -93,6 +104,7 @@ export class Table {
         this.tokenPicker.toggle();
         this.hud.setTokens(this.store.me.is_gm, this.tokenPicker.isOpen);
       },
+      onPull: () => this.pullPlayers(),
     });
     /** Snap moved objects to the grid of the battlemap under them (local preference). */
     this.snapEnabled = readSnapPreference();
@@ -166,6 +178,11 @@ export class Table {
     /** Right press on the empty table: a click (no pan) opens the table menu on release. */
     /** @type {{pointerId: number, x: number, y: number} | null} */
     this._rightPress = null;
+    /** A touch that pings its spot when held (see `_startLongPress`). */
+    /** @type {{pointerId: number, x: number, y: number, timer: number} | null} */
+    this._longPress = null;
+    /** When the last long-press ping fired: the browser's touch context menu that follows is ignored. */
+    this._longPressAt = 0;
 
     this._bindStore();
     this._bindInput();
@@ -175,7 +192,9 @@ export class Table {
       this.hud.setStatus(status);
       if (status === "open") this._queuedNotice = false;
     });
-    sync.on("message", (message) => this.store.apply(message));
+    sync.on("message", (message) => {
+      if (!this._onLiveMessage(message)) this.store.apply(message);
+    });
     /** Whether the user was told that changes wait for the connection (once per outage). */
     this._queuedNotice = false;
     sync.on("queued", () => {
@@ -242,6 +261,48 @@ export class Table {
     this.camera.fitTo({ x: minX, y: minY, width: maxX - minX, height: maxY - minY });
   }
 
+  /**
+   * Ping a world position: shown here at once, and to everyone else through the server. Over the
+   * server's limit (3 per 2 s) nothing happens, as the server would drop it.
+   * @param {{x: number, y: number}} at
+   */
+  ping(at) {
+    if (!this.pings?.take()) return;
+    this.pings.show({ ...at, name: t("ping.you"), userId: this.store.me.user_id });
+    this.sync.ping(Math.round(at.x), Math.round(at.y));
+  }
+
+  /** GM: move every player's camera to the world rectangle shown here. */
+  pullPlayers() {
+    if (!this.store.me.is_gm) return;
+    const rect = this.camera.viewRect();
+    this.sync.pullView({
+      x: round2(rect.x),
+      y: round2(rect.y),
+      width: round2(rect.width),
+      height: round2(rect.height),
+    });
+    this.hud.notify(t("pull.done"));
+  }
+
+  /**
+   * Pings and view pulls pass the store by; they change no object.
+   * @param {import("./types.js").ServerMessage} message
+   * @returns {boolean} whether the message was handled here
+   */
+  _onLiveMessage(message) {
+    if (message.type === "ping") {
+      this.pings?.show({ x: message.x, y: message.y, name: message.name, userId: message.by });
+      return true;
+    }
+    if (message.type === "view.pull") {
+      // The server sends pulls to players only; the GM's own view stays.
+      if (!this.store.me.is_gm) this.camera.flyTo(message.rect);
+      return true;
+    }
+    return false;
+  }
+
   /** Delete the selected objects (GM only). */
   deleteSelection() {
     if (!this.store.me.is_gm) return;
@@ -271,6 +332,7 @@ export class Table {
       // The "Add" menu follows the paste/drop rule: whoever may upload may add.
       if (!this.uploader.enabled()) this.addMenu.close();
       this.hud.setAdd(this.uploader.enabled());
+      this.hud.setPull(this.store.me.is_gm);
       if (first) this.fitAll();
     });
     store.on("error", ({ message }) => this.hud.notify(message, "error"));
@@ -328,12 +390,19 @@ export class Table {
   _bindInput() {
     const viewport = this.viewport;
     viewport.addEventListener("pointerdown", (event) => this._onPointerDown(event));
-    viewport.addEventListener("pointermove", (event) => this._onMarqueeMove(event));
+    viewport.addEventListener("pointermove", (event) => {
+      this._onLongPressMove(event);
+      this._onMarqueeMove(event);
+    });
     viewport.addEventListener("pointerup", (event) => {
+      this._cancelLongPress(event.pointerId);
       this._onMarqueeEnd(event);
       this._onRightRelease(event);
     });
-    viewport.addEventListener("pointercancel", (event) => this._onMarqueeEnd(event, true));
+    viewport.addEventListener("pointercancel", (event) => {
+      this._cancelLongPress(event.pointerId);
+      this._onMarqueeEnd(event, true);
+    });
     viewport.addEventListener("contextmenu", (event) => this._onContextMenu(event));
     viewport.addEventListener("table-object-edit", (event) => {
       const { id, patch } = /** @type {CustomEvent} */ (event).detail;
@@ -350,10 +419,23 @@ export class Table {
 
   /** @param {PointerEvent} event */
   _onPointerDown(event) {
+    // A second finger (pinch, two-finger pan) is no long press.
+    if (this._longPress && event.pointerId !== this._longPress.pointerId) this._cancelLongPress();
     if (this.transformer.isActive || this.camera.isPanning || this._marquee) return;
     const target = /** @type {Element} */ (event.target);
     if (target.closest(INTERACTIVE)) return;
     if (this.mapPanel.handlePointerDown(event)) return;
+    // Alt+click pings, wherever it lands (objects, handles, scene title bars), instead of
+    // selecting or dragging; the GM's Shift+Alt+click also brings the players here. Alt held
+    // later in a drag still turns snapping off (Transformer).
+    if (event.button === 0 && event.altKey && event.pointerType !== "touch") {
+      event.preventDefault();
+      this.viewport.focus({ preventScroll: true });
+      this.ping(this.camera.screenToWorld(event.clientX, event.clientY));
+      if (event.shiftKey && this.store.me.is_gm) this.pullPlayers();
+      return;
+    }
+    if (event.pointerType === "touch" && event.isPrimary) this._startLongPress(event);
     const objectElement = /** @type {HTMLElement | null} */ (target.closest("[data-object-id]"));
     const object = objectElement ? this.store.get(objectElement.dataset.objectId || "") : undefined;
     const pan = event.button === 1 || (event.button === 0 && this._spaceHeld) || (event.button === 2 && !object);
@@ -382,6 +464,47 @@ export class Table {
       return;
     }
     this._startMarquee(event, object || null);
+  }
+
+  /**
+   * Hold a touch still for LONG_PRESS_MS to ping its spot. The normal gesture (select, drag,
+   * marquee, scene drag) starts as usual: moving the finger cancels the long press, and once the
+   * ping fires, the touch is cancelled so the release neither selects nor deselects.
+   * @param {PointerEvent} event
+   */
+  _startLongPress(event) {
+    this._cancelLongPress();
+    const press = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      timer: window.setTimeout(() => {
+        if (this._longPress !== press) return;
+        this._longPress = null;
+        this._longPressAt = performance.now();
+        if (this._marquee && this._marquee.pointerId === press.pointerId) {
+          this._marquee = null;
+          this.marqueeElement.hidden = true;
+        }
+        this.ping(this.camera.screenToWorld(press.x, press.y));
+      }, LONG_PRESS_MS),
+    };
+    this._longPress = press;
+  }
+
+  /** @param {PointerEvent} event */
+  _onLongPressMove(event) {
+    const press = this._longPress;
+    if (!press || event.pointerId !== press.pointerId) return;
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > LONG_PRESS_TOLERANCE) this._cancelLongPress();
+  }
+
+  /** @param {number} [pointerId]  only this pointer's press; any press when omitted */
+  _cancelLongPress(pointerId) {
+    const press = this._longPress;
+    if (!press || (pointerId !== undefined && pointerId !== press.pointerId)) return;
+    window.clearTimeout(press.timer);
+    this._longPress = null;
   }
 
   /**
@@ -432,6 +555,8 @@ export class Table {
   _onContextMenu(event) {
     event.preventDefault();
     if (!this.store.me.is_gm) return;
+    // Touch browsers open the context menu on a long press, which just pinged.
+    if (performance.now() - this._longPressAt < 1500) return;
     const element = /** @type {HTMLElement | null} */ (
       /** @type {Element} */ (event.target).closest("[data-object-id]")
     );
@@ -594,6 +719,11 @@ export class Table {
     const rect = this.camera.rect;
     this.camera.zoomAt(factor, rect.width / 2, rect.height / 2);
   }
+}
+
+/** @param {number} value */
+function round2(value) {
+  return Math.round(value * 100) / 100;
 }
 
 /** @param {string} className */

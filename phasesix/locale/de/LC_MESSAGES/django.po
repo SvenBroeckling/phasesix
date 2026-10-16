@@ -10062,6 +10062,26 @@ msgctxt "table"
 msgid "Close"
 msgstr "Schließen"
 
+#: apps/table/labels.py:102
+msgctxt "table"
+msgid "You"
+msgstr "Du"
+
+#: apps/table/labels.py:103
+msgctxt "table"
+msgid "Bring players here"
+msgstr "Spieler hierher holen"
+
+#: apps/table/labels.py:104
+msgctxt "table"
+msgid "Move every player's view to what you see (or Shift+Alt+click)"
+msgstr "Zeigt allen Spielern deinen Ausschnitt (oder Umschalt+Alt+Klick)"
+
+#: apps/table/labels.py:107
+msgctxt "table"
+msgid "The players now see your view"
+msgstr "Die Spieler sehen jetzt deinen Ausschnitt"
+
 #: apps/campaigns/templates/campaigns/_actions.html:20 apps/campaigns/templates/campaigns/_actions.html:22 apps/table/templates/table/table_list.html:4 apps/table/templates/table/table_list.html:5
 msgid "Tables"
 msgstr "Spieltische"
@@ -10209,6 +10229,10 @@ msgstr "Der Name muss ein Text sein."
 #: apps/table/protocol.py:152
 msgid "data must be an object"
 msgstr "data muss ein Objekt sein."
+
+#: apps/table/protocol.py
+msgid "rect must be an object"
+msgstr "rect muss ein Objekt sein."
 
 #: apps/table/protocol.py:154
 msgid "data is nested too deeply"

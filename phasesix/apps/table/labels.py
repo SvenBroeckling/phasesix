@@ -113,4 +113,10 @@ def table_labels() -> dict[str, str]:
         "tokens.foes": pgettext("table", "Foes"),
         "tokens.health": pgettext("table", "Health {value} / {max}"),
         "tokens.close": pgettext("table", "Close"),
+        "ping.you": pgettext("table", "You"),
+        "pull.open": pgettext("table", "Bring players here"),
+        "pull.title": pgettext(
+            "table", "Move every player's view to what you see (or Shift+Alt+click)"
+        ),
+        "pull.done": pgettext("table", "The players now see your view"),
     }

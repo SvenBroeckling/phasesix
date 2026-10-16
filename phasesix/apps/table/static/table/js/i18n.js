@@ -100,6 +100,10 @@ const ENGLISH = {
   "tokens.foes": "Foes",
   "tokens.health": "Health {value} / {max}",
   "tokens.close": "Close",
+  "ping.you": "You",
+  "pull.open": "Bring players here",
+  "pull.title": "Move every player's view to what you see (or Shift+Alt+click)",
+  "pull.done": "The players now see your view",
 };
 
 /** @typedef {keyof typeof ENGLISH} LabelKey */

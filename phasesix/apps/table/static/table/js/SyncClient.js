@@ -122,6 +122,20 @@ export class SyncClient extends Emitter {
     this._emitQueued();
   }
 
+  /**
+   * Live only: a ping or pull made while offline is dropped, not queued.
+   * @param {number} x
+   * @param {number} y
+   */
+  ping(x, y) {
+    this._send({ type: "ping", x, y });
+  }
+
+  /** @param {import("./types.js").Rect} rect */
+  pullView(rect) {
+    this._send({ type: "view.pull", rect });
+  }
+
   /** Number of changes waiting for the connection. */
   get queuedCount() {
     return this._queuedUpdates.size + this._queuedDeletes.size + this._queuedCreates.length;

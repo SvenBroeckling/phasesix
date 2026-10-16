@@ -385,3 +385,34 @@ def broadcast_preview(table, object_id, hidden, patch, user_id, exclude):
     group_send(table.gm_group, message, exclude=exclude)
     if not hidden:
         group_send(table.players_group, message, exclude=exclude)
+
+
+def clean_point(content):
+    """The world position of a ping."""
+    return {"x": _number("x", content.get("x")), "y": _number("y", content.get("y"))}
+
+
+def clean_rect(value):
+    """A world rectangle ``{x, y, width, height}``; width and height are > 0."""
+    if not isinstance(value, dict):
+        raise ProtocolError(_("rect must be an object"))
+    return {
+        field: _number(field, value.get(field))
+        for field in ("x", "y", "width", "height")
+    }
+
+
+def broadcast_ping(table, ping, exclude):
+    """Send a ping to everyone at the table except the pinging socket.
+
+    A ping only carries a position and who sent it, so players may get the
+    GM's pings and each other's.
+    """
+    message = {"type": "ping", **ping}
+    group_send(table.gm_group, message, exclude=exclude)
+    group_send(table.players_group, message, exclude=exclude)
+
+
+def broadcast_view_pull(table, rect, user_id):
+    """Move every player's camera to the world rectangle the GM sees."""
+    group_send(table.players_group, {"type": "view.pull", "rect": rect, "by": user_id})

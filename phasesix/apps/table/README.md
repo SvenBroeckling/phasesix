@@ -96,6 +96,8 @@ users, strangers and foreign origins are closed without being accepted.
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
 | `object.create` | GM | `kind` (`note`, `token`, `map`, `scene`) plus any GM field, `character_id`, `campaign_foe_id` |
 | `object.delete` | GM | `id` |
+| `ping` | GM, player | `x`, `y` (world); see "Pings and bringing players here" |
+| `view.pull` | GM | `rect` `{x, y, width, height}` (world, width/height > 0) |
 
 Fields a patch may contain:
 - transform fields: `x y width height rotation`;
@@ -135,6 +137,9 @@ Fields in the message override these defaults, and `data` is merged over the def
 - `object.upserted` `{object}` after a create, update or upload.
 - `object.preview` `{id, patch, by}`.
 - `object.deleted` `{id}`.
+- `ping` `{x, y, by, name}` to everyone at the table except the pinging socket; `name` is the
+  pinger's username.
+- `view.pull` `{rect, by}` to the players group only.
 - `error` `{message, id?}` for a rejected message. `id` is echoed when the message had a string
   id of at most 64 chars. The client then reverts that object to the last state the server
   confirmed.
@@ -146,6 +151,30 @@ Robustness and language:
   change is rolled back;
 - error texts are gettext strings in the viewer's language, taken from the `django_language`
   cookie, then `Accept-Language`, then `LANGUAGE_CODE`.
+
+### Pings and bringing players here
+
+- **Ping.** Everyone may ping a world position: Alt+click with the left button (on
+  objects, handles and scene title bars too, which then neither select nor drag), or a touch
+  held still for 500 ms. The pinger sees a ripple at once, labelled "You"; everyone else gets
+  `ping` and shows the ripple with the pinger's name. The colour comes from the user id
+  (`Ping.pingColor`, golden-angle hues), so it is the same on every screen. While the spot is
+  out of view, an arrow at the viewport edge points to it. Both last 2.6 s and follow the camera.
+- **Throttle and validation.** The server accepts 3 pings per 2 s and socket and drops the rest
+  silently; the client counts the same way and shows nothing beyond that. `x`/`y` are checked
+  like object coordinates (finite numbers, |v| ≤ 1e6). A ping carries only a position and who
+  sent it, so it reveals nothing about hidden objects.
+- **Bring players here.** The GM's HUD button (or Shift+Alt+click, which pings too) sends the
+  world rectangle the GM sees (`Camera.viewRect`). Players are refused with "only the game
+  master may do this", and a GM socket's pulls closer than 0.5 s are dropped. Every player
+  camera `flyTo`s the rectangle: fitted and centred without a margin (the other axis shows
+  more), eased over 700 ms with the zoom interpolated in log space, as compositor transforms
+  only. Reduced motion jumps. A pan, wheel zoom or fit by the player stops the flight. It is
+  one-shot: there is no follow mode, and pulls are not queued while offline.
+- **Gestures.** Long press uses the drag threshold (3 px) as its tolerance, so a touch either
+  drags (object, marquee, scene title bar) or pings, never both. A second finger cancels it,
+  a ping cancels the marquee of that touch, and the browser's touch context menu right after a
+  long-press ping is ignored. Alt held only later during a drag still turns snapping off.
 
 ## HTTP endpoints
 
@@ -271,11 +300,16 @@ the `data` editors, the inspector or the map panel.
   together. It handles pointer input on the empty table (marquee selection, pan) and the
   keyboard: Delete/Backspace deletes the selection (GM), Escape deselects or cancels "fit grid",
   Home fits everything into view, `+`/`-` zoom. It also keeps the snap-to-grid preference in
-  `localStorage`.
+  `localStorage`, turns Alt+click and long presses into pings and handles `ping`/`view.pull`
+  messages, which pass the store by.
 - **`Camera`** owns the world element's transform: `screen = world * scale + (x, y)`. It pans
   with the middle mouse button, space + drag, or right drag on the empty table, and zooms with
   the wheel around the cursor (scale clamped to 0.1–6, eased; ctrl+wheel pinch included). It provides
   `screenToWorld`/`worldToScreen` and sets `--cam-scale` for zoom-independent line widths.
+  `viewRect()` is the world rectangle in view, and `flyTo(rect)` animates there (see "Pings and
+  bringing players here").
+- **`Pings`** (`Ping.js`) draws ping ripples and edge arrows in a screen-space layer of the
+  overlay and keeps the local ping throttle.
 - **`ObjectStore`** maps id → object instance. It applies server messages, keeps the last
   server-confirmed state per object so it can `revert(id)` on `error`, and holds back remote
   changes to objects the local user is dragging until release.
@@ -293,7 +327,7 @@ the `data` editors, the inspector or the map panel.
 - **`Uploader`** turns Ctrl+V images and dropped files into `POST upload_url` at the world
   position of the cursor or the drop. Several dropped files are offset from each other.
 - **`Hud`** is the minimal chrome: table name, connection status, zoom buttons, snap and sound
-  toggles, the Tokens button, and toast notifications.
+  toggles, the Tokens button, the GM's "Bring players here", and toast notifications.
 - **`GmActions`** holds the GM operations on one or more objects (hide, lock, layer, z, border,
   controlled_by, ...). It applies each change locally and sends it as `object.update`. The
   inspector and the context menu share it.
@@ -410,6 +444,7 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   unexpected success: remove the marker. `tests.py` closes its sockets the same way with the
   `disconnect_sockets` class decorator.
 - `test_sources.py`: token sources, defaults, query counts and the sources endpoint.
+- `test_ping.py`: pings and `view.pull` over the socket (routing, validation, throttles, GM only).
 - `test_health_sync.py`: token health following characters and foes, broadcasts and query counts.
 - `test_labels.py`: labels ↔ `i18n.js`, see above.
 

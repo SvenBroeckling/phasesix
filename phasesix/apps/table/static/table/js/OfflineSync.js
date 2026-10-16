@@ -111,6 +111,16 @@ export class OfflineSync extends Emitter {
   }
 
   /**
+   * Nobody else is connected: the local ripple is all there is to show.
+   * @param {number} _x
+   * @param {number} _y
+   */
+  ping(_x, _y) {}
+
+  /** @param {import("./types.js").Rect} _rect */
+  pullView(_rect) {}
+
+  /**
    * @param {ObjectKind} kind
    * @param {Record<string, any>} props
    */

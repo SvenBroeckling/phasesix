@@ -12,6 +12,8 @@ const DOT_PERIOD = 128;
 /** The dot layer is re-anchored when the zoom since the last anchor leaves this range. */
 const DOT_MIN_FACTOR = 0.5;
 const DOT_MAX_FACTOR = 2;
+/** Duration of `flyTo`, the animated move to a world rectangle. */
+const FLY_MS = 700;
 
 /**
  * Pan and zoom of the table. The camera owns the world element's CSS transform: a world point
@@ -46,6 +48,8 @@ export class Camera extends Emitter {
     this._anchor = { x: 0, y: 0 };
     this._frame = 0;
     this._settleTimer = 0;
+    /** Animation frame of a running `flyTo`, 0 when none runs. */
+    this._fly = 0;
 
     /** @type {{pointerId: number, startX: number, startY: number, camX: number, camY: number} | null} */
     this._pan = null;
@@ -88,6 +92,81 @@ export class Camera extends Emitter {
     return { x: worldX * this.scale + this.x, y: worldY * this.scale + this.y };
   }
 
+  /** @returns {{x: number, y: number, width: number, height: number}} the world rectangle in view */
+  viewRect() {
+    const rect = this.rect;
+    return {
+      x: -this.x / this.scale,
+      y: -this.y / this.scale,
+      width: rect.width / this.scale,
+      height: rect.height / this.scale,
+    };
+  }
+
+  /**
+   * Move smoothly until the world rectangle fills the viewport: fitted and centred, without a
+   * margin, so another viewport's `viewRect()` shows the same area. Zoom and centre are eased
+   * together (the zoom in log space) over `duration` ms; with reduced motion, or a duration of
+   * 0, the camera jumps. Panning, zooming or a new fit by the user stops the animation.
+   * @param {{x: number, y: number, width: number, height: number}} bounds
+   * @param {number} [duration]
+   */
+  flyTo(bounds, duration = FLY_MS) {
+    const rect = this.rect;
+    if (!rect.width || !rect.height) return;
+    this._stopAnimations();
+    const scale = clamp(
+      Math.min(rect.width / Math.max(bounds.width, 1e-6), rect.height / Math.max(bounds.height, 1e-6)),
+      MIN_SCALE,
+      MAX_SCALE,
+    );
+    const to = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+    /** @param {number} worldX  @param {number} worldY  @param {number} s */
+    const show = (worldX, worldY, s) => {
+      this.scale = this._targetScale = s;
+      this.x = rect.width / 2 - worldX * s;
+      this.y = rect.height / 2 - worldY * s;
+      this.apply();
+    };
+    if (duration <= 0 || prefersReducedMotion()) {
+      show(to.x, to.y, scale);
+      this._settle();
+      return;
+    }
+    const from = { scale: this.scale, ...this.center() };
+    let start = 0;
+    /** @param {number} now */
+    const step = (now) => {
+      if (!start) start = now;
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = easeInOutCubic(progress);
+      show(
+        from.x + (to.x - from.x) * eased,
+        from.y + (to.y - from.y) * eased,
+        progress === 1 ? scale : from.scale * (scale / from.scale) ** eased,
+      );
+      if (progress < 1) {
+        this._fly = requestAnimationFrame(step);
+      } else {
+        this._fly = 0;
+        this._settle();
+      }
+    };
+    this._fly = requestAnimationFrame(step);
+  }
+
+  get isFlying() {
+    return this._fly !== 0;
+  }
+
+  /** Stop a running `flyTo` or zoom easing where it is. */
+  _stopAnimations() {
+    if (this._fly) cancelAnimationFrame(this._fly);
+    if (this._frame) cancelAnimationFrame(this._frame);
+    this._fly = this._frame = 0;
+    this._targetScale = this.scale;
+  }
+
   /** @returns {{x: number, y: number}} world coordinates of the viewport centre */
   center() {
     const rect = this.rect;
@@ -102,6 +181,7 @@ export class Camera extends Emitter {
    * @param {boolean} [animate]
    */
   zoomAt(factor, screenX, screenY, animate = true) {
+    if (this._fly) this._stopAnimations();
     this._targetScale = clamp(this._targetScale * factor, MIN_SCALE, MAX_SCALE);
     this._anchor = { x: screenX, y: screenY };
     if (!animate) {
@@ -119,6 +199,7 @@ export class Camera extends Emitter {
   fitTo(bounds) {
     const rect = this.rect;
     if (!rect.width || !rect.height) return;
+    this._stopAnimations();
     const margin = 80;
     const scale = clamp(
       Math.min(
@@ -140,6 +221,7 @@ export class Camera extends Emitter {
    * @param {PointerEvent} event
    */
   startPan(event) {
+    if (this._fly) this._stopAnimations();
     this._pan = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -275,6 +357,15 @@ export class Camera extends Emitter {
  */
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
+}
+
+/** @param {number} t  0…1 */
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+}
+
+function prefersReducedMotion() {
+  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /**

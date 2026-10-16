@@ -63,7 +63,14 @@
  *   | {type: "object.upserted", object: ObjectData}
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
  *   | {type: "object.deleted", id: string}
- *   | {type: "error", message: string, id?: string}} ServerMessage
+ *   | {type: "error", message: string, id?: string}
+ *   | {type: "ping", x: number, y: number, by: number, name: string}
+ *   | {type: "view.pull", rect: Rect, by: number}} ServerMessage
+ */
+
+/**
+ * A world rectangle.
+ * @typedef {{x: number, y: number, width: number, height: number}} Rect
  */
 
 /**
@@ -113,6 +120,8 @@
  * @property {(file: File, x: number, y: number) => Promise<ObjectData>} upload
  * @property {(id: string, file: File | null) => Promise<ObjectData>} setSceneImage  GM only
  * @property {() => Promise<TokenSource[]>} fetchSources  campaign token sources (GM only)
+ * @property {(x: number, y: number) => void} ping  show a world position to everyone else
+ * @property {(rect: Rect) => void} pullView  move every player's camera to this rect (GM only)
  * @property {<K extends keyof SyncEvents>(event: K, handler: (payload: SyncEvents[K]) => void) => () => void} on
  */
 

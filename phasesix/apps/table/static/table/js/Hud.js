@@ -13,7 +13,8 @@ export class Hud {
   /**
    * @param {HTMLElement} root
    * @param {{onZoomIn: () => void, onZoomOut: () => void, onFit: () => void,
-   *   onToggleSnap: () => void, onEnableSound: () => void, onToggleTokens: () => void}} actions
+   *   onToggleSnap: () => void, onEnableSound: () => void, onToggleTokens: () => void,
+   *   onPull?: () => void}} actions
    */
   constructor(root, actions) {
     this.element = document.createElement("div");
@@ -46,10 +47,15 @@ export class Hud {
     this.add.textContent = t("add.open");
     this.add.title = t("add.title");
     this.add.hidden = true;
+    /** The GM's "Bring players here": every player's camera moves to the GM's view. */
+    this.pull = button(t("pull.open"), t("pull.title"), () => actions.onPull?.());
+    this.pull.classList.add("table-hud__pull");
+    this.pull.hidden = true;
     bar.append(
       this.status,
       this.add,
       this.tokens,
+      this.pull,
       this.snap,
       button("−", t("zoom.out"), actions.onZoomOut),
       this.zoom,
@@ -102,6 +108,11 @@ export class Hud {
   /** @param {boolean} visible  only those who may upload add objects */
   setAdd(visible) {
     this.add.hidden = !visible;
+  }
+
+  /** @param {boolean} visible  only the GM brings the players to their view */
+  setPull(visible) {
+    this.pull.hidden = !visible;
   }
 
   /** @param {boolean} visible */
