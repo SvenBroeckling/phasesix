@@ -238,7 +238,7 @@ export class DicePanel {
       at: Date.now(),
       by_user_id: this.userId(),
       character_id: null,
-      campaign_foe_id: null,
+      foe_token_id: null,
       header: t("dice.previewEvent", { event: label(`dice.event.${event}`, event) }),
       description: "",
       roll_string: `${dice.length}d6`,

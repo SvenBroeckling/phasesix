@@ -125,7 +125,7 @@ class PetSourceTests(TestCase):
         self.assertEqual(defaults["controlled_by"], [self.player.id])
         self.assertEqual(defaults["character_foe_id"], self.pet.id)
         self.assertIsNone(defaults["character_id"])
-        self.assertIsNone(defaults["campaign_foe_id"])
+        self.assertIsNone(defaults["foe_id"])
         self.assertEqual(defaults["data"]["health"], {"value": 5, "max": 7})
         self.assertIsNone(defaults["url"])
 

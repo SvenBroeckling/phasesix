@@ -22,7 +22,7 @@ function rollSingle() {
 
 /**
  * @param {{count?: number, values?: number[], skin?: string, effects?: Record<string, string>,
- *   character_id?: number | null, campaign_foe_id?: number | null, header?: string,
+ *   character_id?: number | null, foe_token_id?: string | null, header?: string,
  *   minimum_roll?: number, modifier?: number, dice?: {value: number, chain: number[]}[]}} [options]
  * @returns {DiceRoll}
  */
@@ -36,7 +36,7 @@ function fakeRoll(options = {}) {
     at: Date.now(),
     by_user_id: 2,
     character_id: options.character_id === undefined ? 11 : options.character_id,
-    campaign_foe_id: options.campaign_foe_id ?? null,
+    foe_token_id: options.foe_token_id ?? null,
     header: options.header || "Perception",
     description: "",
     roll_string: `${values.length}d6${modifier ? (modifier > 0 ? `+${modifier}` : modifier) : ""}`,

@@ -26,7 +26,7 @@
  * @property {string | null} url
  * @property {number[]} controlled_by
  * @property {number | null} character_id
- * @property {number | null} campaign_foe_id
+ * @property {number | null} foe_id  a foe (rules.Foe) of the campaign plot; the token keeps its own health
  * @property {number | null} [character_foe_id]  a pet (CharacterFoe) of a player character
  * @property {number | null} [owner_character_id]  the pet's owner, whose sheet the pet opens
  * @property {Record<string, any>} data
@@ -103,7 +103,7 @@
  * @property {number} at  server time, ms
  * @property {number | null} by_user_id
  * @property {number | null} character_id
- * @property {number | null} campaign_foe_id
+ * @property {string | null} [foe_token_id]  the foe token a foe's roll is for (rolled as the campaign)
  * @property {number | null} [character_foe_id]  a pet's roll (rolled as its owner's character)
  * @property {string} header
  * @property {string} description
@@ -179,7 +179,7 @@
  * The image the GM shows everyone (`showcase.show`); the server resolves name and image.
  * @typedef {Object} ShowcaseData
  * @property {string} key  new for every showcase
- * @property {"character" | "npc" | "foe" | "pet" | "plot_foe"} kind
+ * @property {"character" | "npc" | "pet" | "plot_foe"} kind
  * @property {string} name
  * @property {string | null} image_url  the whole image, or null: a name-only card
  */
@@ -202,7 +202,7 @@
  * @property {number} [max_upload_mb]  upload size limit (TABLE_MAX_UPLOAD_MB); 50 when missing
  * @property {boolean} [debug]  settings.DEBUG: expose the client as `#table-root.tableClient`
  * @property {string} [character_panel_url]  compact character sheet, `{id}` stands for the character id
- * @property {string} [foe_panel_url]  the GM's foe panel, `{id}` stands for the CampaignFoe id
+ * @property {string} [foe_panel_url]  the GM's foe panel, `{id}` stands for the foe token's id
  * @property {OwnCharacter[]} [my_characters]  the user's own player characters in the campaign
  * @property {string} [dice_prefs_url]  the user's dice preferences (GET, POST a partial update)
  * @property {DicePreferences} [dice_prefs]  their current value
@@ -235,11 +235,11 @@
  */
 
 /**
- * A campaign character, NPC, foe or pet that can be placed as a token.
+ * A campaign character, NPC, plot foe or pet that can be placed as a token.
  * @typedef {Object} TokenSource
- * @property {"character" | "npc" | "foe" | "pet" | "plot_foe"} kind
- * @property {number} id  Character id (character, npc), CampaignFoe id (foe), CharacterFoe
- *   id (pet) or Foe id (plot_foe: a foe of the campaign plot; placing it creates a CampaignFoe)
+ * @property {"character" | "npc" | "pet" | "plot_foe"} kind
+ * @property {number} id  Character id (character, npc), CharacterFoe id (pet) or Foe id
+ *   (plot_foe: a foe of the campaign plot; every placed token has its own health)
  * @property {string} name
  * @property {string | null} image_url
  * @property {number | null} owner_user_id
@@ -281,8 +281,7 @@
 
 /**
  * The id a token source is named by in `object.create` and `showcase.show`.
- * @typedef {{character_id: number} | {campaign_foe_id: number} | {character_foe_id: number} |
- *   {foe_id: number}} SourceLink
+ * @typedef {{character_id: number} | {character_foe_id: number} | {foe_id: number}} SourceLink
  */
 
 /**

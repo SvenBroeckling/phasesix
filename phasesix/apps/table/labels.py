@@ -150,7 +150,6 @@ def table_labels() -> dict[str, str]:
         ),
         "tokens.characters": pgettext("table", "Player characters"),
         "tokens.npcs": pgettext("table", "NPCs"),
-        "tokens.foes": pgettext("table", "Foes"),
         "tokens.pets": pgettext("table", "Companions"),
         "tokens.plotFoes": pgettext("table", "Adventure foes"),
         "tokens.plotFoesHint": pgettext(

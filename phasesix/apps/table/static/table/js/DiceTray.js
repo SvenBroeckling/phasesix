@@ -587,13 +587,12 @@ export class DiceTray {
       const token = this.store.all().find((object) => object.data.kind === "token" && object.data.character_foe_id === pet);
       if (token) return token;
     }
-    const foe = payload.campaign_foe_id;
+    // A foe's roll from the GM's foe panel names the foe token itself.
+    if (payload.foe_token_id) return this.store.get(payload.foe_token_id) || null;
     const character = payload.character_id;
-    if (foe == null && character == null) return null;
+    if (character == null) return null;
     return (
-      this.store.all().find((object) =>
-        object.data.kind === "token" && (foe != null ? object.data.campaign_foe_id === foe : object.data.character_id === character),
-      ) || null
+      this.store.all().find((object) => object.data.kind === "token" && object.data.character_id === character) || null
     );
   }
 

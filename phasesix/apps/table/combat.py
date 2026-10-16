@@ -137,7 +137,7 @@ def tokens_for(table, token_ids, user, is_gm):
             table=table, pk__in=token_ids, kind=TableObject.KIND_TOKEN
         ).select_related(
             "character",
-            "campaign_foe__foe",
+            "foe",
             "character_foe__foe",
             "character_foe__character",
         )
@@ -156,15 +156,15 @@ def tokens_for(table, token_ids, user, is_gm):
 def initiative_dice(token):
     """The number of d6 the token rolls for initiative, None without a source.
 
-    Characters roll quickness, campaign foes and pets their foe's dexterity.
+    Characters roll quickness, foe tokens and pets their foe's dexterity.
     """
     if token.character_id:
         try:
             return token.character.get_attribute_value("quickness")
         except token.character.characterattribute_set.model.DoesNotExist:
             return 0
-    if token.campaign_foe_id:
-        return token.campaign_foe.foe.dexterity
+    if token.foe_id:
+        return token.foe.dexterity
     if token.character_foe_id:
         return token.character_foe.foe.dexterity
     return None
@@ -297,7 +297,7 @@ def combatants_to_roll(table, content, user, is_gm):
         raise ProtocolError(_("no combat is running"))
     combatants = Combatant.objects.filter(combat=combat).select_related(
         "token__character",
-        "token__campaign_foe__foe",
+        "token__foe",
         "token__character_foe__foe",
         "token__character_foe__character",
     )

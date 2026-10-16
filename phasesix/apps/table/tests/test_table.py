@@ -539,7 +539,7 @@ class TableConsumerTests(TransactionTestCase):
             {
                 "id", "kind", "name", "x", "y", "width", "height", "rotation", "z",
                 "layer", "hidden", "locked", "url", "controlled_by", "character_id",
-                "campaign_foe_id", "character_foe_id", "owner_character_id", "data",
+                "foe_id", "character_foe_id", "owner_character_id", "data",
             },
         )  # fmt: skip
 
@@ -893,8 +893,9 @@ class TableConsumerTests(TransactionTestCase):
             {"type": "object.create", "kind": "token", "character_id": {"a": 1}},
             {"type": "object.create", "kind": "token", "character_id": True},
             {"type": "object.create", "kind": "token", "character_id": 10**30},
-            {"type": "object.create", "kind": "token", "campaign_foe_id": -1},
-            {"type": "object.create", "kind": "token", "campaign_foe_id": 1.5},
+            {"type": "object.create", "kind": "token", "foe_id": -1},
+            {"type": "object.create", "kind": "token", "foe_id": 1.5},
+            {"type": "object.create", "kind": "token", "campaign_foe_id": 1},
             {"type": "object.preview", "id": object_id, "patch": None},
             {"type": "object.delete", "id": ["x"]},
         ):
@@ -1001,7 +1002,7 @@ class TableConsumerTests(TransactionTestCase):
         self.assertEqual(token["name"], "Player character")
         self.assertEqual(token["layer"], "tokens")
         self.assertEqual(token["character_id"], self.character.pk)
-        self.assertIsNone(token["campaign_foe_id"])
+        self.assertIsNone(token["foe_id"])
         self.assertEqual(token["controlled_by"], [self.player.pk])
         self.assertIsNone(token["url"])
         self.assertEqual((token["width"], token["height"]), (100, 100))
@@ -1011,18 +1012,20 @@ class TableConsumerTests(TransactionTestCase):
         self.assertIn("health", token["data"])
 
     async def test_token_from_foe_with_overrides_and_image(self):
-        from apps.campaigns.models import CampaignFoe
         from apps.rules.models import Foe, FoeType
+        from apps.table.tests.utils import plot_element
 
         def create_foe():
             foe = Foe.objects.create(
                 name_en="Wolf",
                 name_de="Wolf",
                 type=FoeType.objects.create(name_de="Beast"),
+                health=4,
             )
-            return CampaignFoe.objects.create(campaign=self.campaign, foe=foe, health=4)
+            plot_element(self.campaign, foe)
+            return foe
 
-        campaign_wolf = await database_sync_to_async(create_foe)()
+        wolf = await database_sync_to_async(create_foe)()
         gm, _ = await self.join(self.gm)
         player, _ = await self.join(self.player)
         with mock.patch(
@@ -1033,14 +1036,14 @@ class TableConsumerTests(TransactionTestCase):
                 kind="token",
                 x=0,
                 y=0,
-                campaign_foe_id=campaign_wolf.pk,
+                foe_id=wolf.pk,
                 name="Alpha",
                 hidden=True,
                 data={"shape": "square"},
             )
         token = message["object"]
         self.assertEqual(token["name"], "Alpha")
-        self.assertEqual(token["campaign_foe_id"], campaign_wolf.pk)
+        self.assertEqual(token["foe_id"], wolf.pk)
         self.assertIsNone(token["character_id"])
         self.assertEqual(token["controlled_by"], [])
         self.assertEqual(token["url"], "/media/wolf.png")
@@ -1143,8 +1146,8 @@ class TableConsumerTests(TransactionTestCase):
         gm, _ = await self.join(self.gm)
         for fields in (
             {"character_id": stranger_character.pk},
-            {"campaign_foe_id": 999999},
-            {"character_id": self.character.pk, "campaign_foe_id": 1},
+            {"foe_id": 999999},
+            {"character_id": self.character.pk, "foe_id": 1},
         ):
             with self.subTest(fields=fields):
                 message = await self.create(gm, kind="token", **fields)

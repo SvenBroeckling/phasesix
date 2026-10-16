@@ -416,7 +416,7 @@ export class Table {
     if (!this.characterPanel || !object) return false;
     const characterId = sheetOf(object);
     if (characterId === null || characterId === undefined) {
-      return this.store.me.is_gm && this.characterPanel.hasFoes && object.data.campaign_foe_id != null;
+      return this.store.me.is_gm && this.characterPanel.hasFoes && object.data.foe_id != null;
     }
     return this.store.me.is_gm || this.myCharacters.some((character) => character.id === characterId);
   }
@@ -424,10 +424,10 @@ export class Table {
   /** @param {TableObject} object  a character, foe or pet token */
   openCharacter(object) {
     if (!this.canOpenCharacter(object)) return;
-    const { campaign_foe_id: campaignFoeId, name } = object.data;
+    const { foe_id: foeId, name } = object.data;
     const characterId = sheetOf(object);
     if (characterId != null) this.characterPanel?.open(characterId, this._characterName(characterId) || name);
-    else if (campaignFoeId != null) this.characterPanel?.openFoe(campaignFoeId, name);
+    else if (foeId != null) this.characterPanel?.openFoe(object.id, name);
     this._syncCharacterButton();
   }
 
@@ -1327,7 +1327,7 @@ function sheetOf(object) {
 /** @param {TableObject} object */
 function showcaseSourceOf(object) {
   if (object.kind !== "token") return null;
-  if (object.data.campaign_foe_id != null) return { kind: "foe", id: object.data.campaign_foe_id };
+  if (object.data.foe_id != null) return { kind: "plot_foe", id: object.data.foe_id };
   if (object.data.character_foe_id != null) return { kind: "pet", id: object.data.character_foe_id };
   if (object.data.character_id != null) return { kind: "character", id: object.data.character_id };
   return null;

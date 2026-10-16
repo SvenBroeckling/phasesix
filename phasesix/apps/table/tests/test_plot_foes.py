@@ -1,4 +1,4 @@
-"""Foes of the campaign plot as token sources: placing one creates a CampaignFoe."""
+"""Foes of the campaign plot as token sources: every placed token keeps its own health."""
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
@@ -24,7 +24,8 @@ def create_plot_foes(test):
     """A plot of the table's campaign with two foes, and a foreign plot foe.
 
     The Augura stands on two elements and is still one source; the Wolf is a
-    campaign foe and no plot foe; the Dragon belongs to another campaign's plot.
+    campaign foe (the campaign page's list) and no plot foe; the Dragon belongs
+    to another campaign's plot.
     """
     foe_type = FoeType.objects.create(name_en="Beasts")
     test.augura = Foe.objects.create(
@@ -78,13 +79,12 @@ class PlotFoeSourceTests(TestCase):
         foes = [
             source
             for source in token_sources(self.campaign)
-            if source["kind"] in ("foe", "plot_foe")
+            if source["kind"] == "plot_foe"
         ]
 
         self.assertEqual(
             [(s["kind"], s["id"], s["name"], s["health"]) for s in foes],
             [
-                ("foe", self.campaign_wolf.id, "Wolf", {"value": 3, "max": 6}),
                 ("plot_foe", self.augura.id, "Augura", {"value": 9, "max": 9}),
                 (
                     "plot_foe",
@@ -119,9 +119,7 @@ class PlotFoeSourceTests(TestCase):
                 get_source(self.campaign, "plot_foe", foe.id)
         with self.assertRaises(LookupError):
             resolve_source(
-                self.campaign,
-                foe_id=self.augura.id,
-                campaign_foe_id=self.campaign_wolf.id,
+                self.campaign, foe_id=self.augura.id, character_id=self.character.id
             )
 
     def test_showcase_of_a_plot_foe_shows_the_foe(self):
@@ -161,16 +159,18 @@ class PlotFoeTokenTests(TransactionTestCase):
         return await socket.receive_json_from()
 
     @database_sync_to_async
-    def instances(self, foe):
-        return list(
-            CampaignFoe.objects.filter(campaign=self.campaign, foe=foe).order_by("pk")
-        )
+    def campaign_foe_count(self):
+        return CampaignFoe.objects.filter(campaign=self.campaign).count()
+
+    @database_sync_to_async
+    def stored(self, object_id):
+        return TableObject.objects.get(pk=object_id)
 
     @database_sync_to_async
     def object_count(self):
         return TableObject.objects.filter(table=self.table).count()
 
-    async def test_each_placed_plot_foe_is_a_new_campaign_foe(self):
+    async def test_each_placed_plot_foe_is_a_token_of_its_own(self):
         gm = await self.join(self.gm)
 
         first = (
@@ -182,49 +182,53 @@ class PlotFoeTokenTests(TransactionTestCase):
             )
         )["object"]
 
-        instances = await self.instances(self.augura)
-        self.assertEqual(len(instances), 2)
-        self.assertEqual([i.health for i in instances], [9, 9])
         self.assertEqual(
-            [first["campaign_foe_id"], second["campaign_foe_id"]],
-            [i.pk for i in instances],
+            [first["foe_id"], second["foe_id"]], [self.augura.pk, self.augura.pk]
         )
+        self.assertNotEqual(first["id"], second["id"])
+        # The campaign's foe list stays as it was: only the wolf.
+        self.assertEqual(await self.campaign_foe_count(), 1)
         self.assertEqual(first["name"], "Augura")
         self.assertEqual(second["name"], "Augura 2")
         self.assertIsNone(first["character_id"])
         self.assertEqual(first["controlled_by"], [])
         self.assertEqual(first["data"]["health"], {"value": 9, "max": 9})
         self.assertEqual(first["data"]["border"]["color"], "#dc3545")
-        self.assertNotIn("foe_id", first)
+        self.assertNotIn("campaign_foe_id", first)
+        self.assertEqual((await self.stored(first["id"])).foe_id, self.augura.pk)
 
     async def test_placed_plot_foe_keeps_its_own_health(self):
         gm = await self.join(self.gm)
         first = (await self.create(gm, kind="token", foe_id=self.augura.pk))["object"]
-        await self.create(gm, kind="token", foe_id=self.augura.pk)
+        second = (await self.create(gm, kind="token", foe_id=self.augura.pk))["object"]
 
-        def wound_first():
-            instance = CampaignFoe.objects.get(pk=first["campaign_foe_id"])
-            instance.health = 2
-            instance.save()
-
-        await database_sync_to_async(wound_first)()
+        await gm.send_json_to(
+            {
+                "type": "object.update",
+                "id": first["id"],
+                "patch": {"data": {**first["data"], "health": {"value": 2, "max": 9}}},
+            }
+        )
 
         message = await gm.receive_json_from()
         self.assertEqual(message["type"], "object.upserted")
-        self.assertEqual(message["object"]["id"], first["id"])
         self.assertEqual(message["object"]["data"]["health"], {"value": 2, "max": 9})
-        self.assertTrue(await gm.receive_nothing())
-        self.assertEqual([i.health for i in await self.instances(self.augura)], [2, 9])
+        self.assertEqual(
+            (await self.stored(first["id"])).data["health"], {"value": 2, "max": 9}
+        )
+        self.assertEqual(
+            (await self.stored(second["id"])).data["health"], {"value": 9, "max": 9}
+        )
 
-    async def test_existing_campaign_foes_still_become_tokens(self):
+    async def test_campaign_foes_no_longer_become_tokens(self):
         gm = await self.join(self.gm)
 
-        token = (
-            await self.create(gm, kind="token", campaign_foe_id=self.campaign_wolf.pk)
-        )["object"]
+        message = await self.create(
+            gm, kind="token", campaign_foe_id=self.campaign_wolf.pk
+        )
 
-        self.assertEqual(token["campaign_foe_id"], self.campaign_wolf.pk)
-        self.assertEqual(len(await self.instances(self.wolf)), 1)
+        self.assertEqual(message["type"], "error")
+        self.assertEqual(await self.object_count(), 0)
 
     async def test_rejected_plot_foes_create_nothing(self):
         gm = await self.join(self.gm)
@@ -239,7 +243,7 @@ class PlotFoeTokenTests(TransactionTestCase):
                 {
                     "kind": "token",
                     "foe_id": self.augura.pk,
-                    "campaign_foe_id": self.campaign_wolf.pk,
+                    "character_id": self.character.pk,
                 },
             ),
             (player, {"kind": "token", "foe_id": self.augura.pk}),
@@ -250,7 +254,6 @@ class PlotFoeTokenTests(TransactionTestCase):
                 message = await self.create(socket, **fields)
                 self.assertEqual(message["type"], "error")
 
-        self.assertEqual(await self.instances(self.augura), [])
         self.assertEqual(await self.object_count(), 0)
 
     async def test_gm_shows_a_plot_foe(self):

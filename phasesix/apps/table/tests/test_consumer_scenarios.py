@@ -541,7 +541,7 @@ class TableScenarioTests(TransactionTestCase):
         gm, _ = await self.join(self.gm)
         for message in (
             {"type": "object.create", "kind": "token", "character_id": "abc"},
-            {"type": "object.create", "kind": "token", "campaign_foe_id": [1]},
+            {"type": "object.create", "kind": "token", "foe_id": [1]},
         ):
             with self.subTest(message=message):
                 await gm.send_json_to(message)

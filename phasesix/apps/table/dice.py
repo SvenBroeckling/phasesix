@@ -6,6 +6,8 @@ Every roll goes through ``apps.campaigns.consumers.roll_and_send``, which calls
 the campaign page play on the open tables of the campaign too.
 """
 
+import uuid
+
 from django.db import transaction
 from django.utils.translation import gettext as _
 
@@ -133,11 +135,12 @@ def _sides(roll_string):
         return None
 
 
-def roll_message(roll_obj, user=None, campaign_foe_id=None, character_foe_id=None):
+def roll_message(roll_obj, user=None, foe_token_id=None, character_foe_id=None):
     """The ``dice.rolled`` message as the GM gets it.
 
     A pet rolls as its owner's character; ``character_foe_id`` names the pet,
-    so the dice land on its token.
+    so the dice land on its token. A foe rolls as the campaign;
+    ``foe_token_id`` names the foe token the roll is for.
     """
     sides = _sides(roll_obj.roll_string)
     prefs = dice_preferences(user)
@@ -147,7 +150,7 @@ def roll_message(roll_obj, user=None, campaign_foe_id=None, character_foe_id=Non
         "at": int(roll_obj.created_at.timestamp() * 1000),
         "by_user_id": user.pk if user is not None and user.is_authenticated else None,
         "character_id": roll_obj.character_id,
-        "campaign_foe_id": campaign_foe_id,
+        "foe_token_id": foe_token_id,
         "character_foe_id": character_foe_id,
         "header": roll_obj.header,
         "description": roll_obj.description,
@@ -188,13 +191,18 @@ def broadcast_roll(
     token=None,
     character_foe_id=None,
     batch=None,
+    foe_token_id=None,
 ):
     """Send a saved roll to both groups of every table of its campaign.
 
-    Players get the same roll, except that a character, foe or pet whose
-    tokens on that table are all hidden is not named (``character_id`` /
-    ``campaign_foe_id`` / ``character_foe_id`` are null), so the dice never
-    point at a hidden token.
+    Players get the same roll, except that a character or pet whose tokens on
+    that table are all hidden, or a hidden foe token, is not named
+    (``character_id`` / ``character_foe_id`` / ``foe_token_id`` are null), so
+    the dice never point at a hidden token.
+
+    ``foe_token_id`` is the foe token a roll of the GM's foe panel is for (see
+    ``foe_token_of``). ``apps.campaigns`` still passes it as
+    ``campaign_foe_id``; both name the same token.
 
     An initiative roll for ``token`` (a combatant) carries
     ``"initiative": true`` and, on the token's table, its ``token_id``;
@@ -207,14 +215,15 @@ def broadcast_roll(
     tables = list(Table.objects.filter(campaign_id=roll_obj.campaign_id))
     if not tables:
         return
-    message = roll_message(roll_obj, user, campaign_foe_id, character_foe_id)
+    foe_token_id = foe_token_id or campaign_foe_id
+    message = roll_message(roll_obj, user, foe_token_id, character_foe_id)
     if token is not None:
         message["initiative"] = True
         message["token_id"] = None
     if batch is not None:
         message["batch"] = batch
     hidden_character = _hidden_anchors(tables, "character_id", roll_obj.character_id)
-    hidden_foe = _hidden_anchors(tables, "campaign_foe_id", campaign_foe_id)
+    hidden_foe = _hidden_anchors(tables, "pk", foe_token_id)
     hidden_pet = _hidden_anchors(tables, "character_foe_id", character_foe_id)
 
     def send():
@@ -227,7 +236,7 @@ def broadcast_roll(
                 players_message = message
             hidden = {
                 "character_id": table.pk in hidden_character,
-                "campaign_foe_id": table.pk in hidden_foe,
+                "foe_token_id": table.pk in hidden_foe,
                 "character_foe_id": table.pk in hidden_pet,
             }
             if any(hidden.values()):
@@ -241,18 +250,26 @@ def broadcast_roll(
     transaction.on_commit(send)
 
 
-def campaign_foe_of(campaign, campaign_foe_id):
-    """``campaign_foe_id`` if it names a foe of ``campaign``, else None."""
-    if campaign is None or campaign_foe_id is None or isinstance(campaign_foe_id, bool):
+def foe_token_of(campaign, token_id):
+    """``token_id`` as a string if it names a foe token on a table of ``campaign``.
+
+    Else None, also for malformed ids (the GM's foe panel sends it as
+    ``campaign_foe`` with its rolls).
+    """
+    if campaign is None or not isinstance(token_id, str):
         return None
     try:
-        campaign_foe_id = int(campaign_foe_id)
-    except (TypeError, ValueError):
+        token_id = uuid.UUID(token_id)
+    except ValueError:
         return None
-    if not 0 < campaign_foe_id <= protocol.MAX_ID:
-        return None
-    return (
-        campaign.campaignfoe_set.filter(pk=campaign_foe_id)
-        .values_list("pk", flat=True)
-        .first()
-    )
+    exists = TableObject.objects.filter(
+        pk=token_id,
+        kind=TableObject.KIND_TOKEN,
+        foe__isnull=False,
+        table__campaign=campaign,
+    ).exists()
+    return str(token_id) if exists else None
+
+
+# The name ``apps.campaigns.consumers`` imports.
+campaign_foe_of = foe_token_of

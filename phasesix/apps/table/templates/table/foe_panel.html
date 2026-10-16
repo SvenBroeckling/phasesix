@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load i18n static portal_extras table_assets compress %}
 
-{% block title %}{{ foe.name }} - {{ block.super }}{% endblock %}
+{% block title %}{{ token.name|default:foe.name }} - {{ block.super }}{% endblock %}
 {% block body_attributes %} class="character-panel-page" data-embedded="table"{% endblock %}
 {% block opengraph %}{% endblock %}
 {% block main_nav %}{% endblock %}
@@ -25,7 +25,7 @@
     <header class="character-panel-header">
       <img class="character-panel-portrait" src="{% image_url foe "96x96" %}" alt="" aria-hidden="true">
       <div class="character-panel-heading">
-        <h1 class="h5 mb-0">{{ foe.name }}</h1>
+        <h1 class="h5 mb-0">{{ token.name|default:foe.name }}</h1>
         <div class="small text-body-secondary">{{ foe.type|default:"" }}</div>
       </div>
     </header>
@@ -40,17 +40,17 @@
            hx-trigger="refresh-foe-health from:document">
         <button class="btn btn-danger btn-sm"
                 data-action-trigger-event-after="refresh-foe-health"
-                data-action-trigger-url="{% url 'campaigns:xhr_foe_health' pk=object.id mode='wound' %}"
-                {% if object.health <= 0 %}disabled{% endif %}>
+                data-action-trigger-url="{% url 'table:foe_health' pk=token.pk mode='wound' %}"
+                {% if health <= 0 %}disabled{% endif %}>
           <i class="far fa-heart fa-fw" aria-hidden="true"></i> {% trans 'Damage' %}
         </button>
-        <span class="fs-5 flex-fill text-center" data-foe-health="{{ object.health }}">
-          {{ object.health }} / {{ foe.health }}
+        <span class="fs-5 flex-fill text-center" data-foe-health="{{ health }}">
+          {{ health }} / {{ max_health }}
         </span>
         <button class="btn btn-primary btn-sm"
                 data-action-trigger-event-after="refresh-foe-health"
-                data-action-trigger-url="{% url 'campaigns:xhr_foe_health' pk=object.id mode='heal' %}"
-                {% if object.health >= foe.health %}disabled{% endif %}>
+                data-action-trigger-url="{% url 'table:foe_health' pk=token.pk mode='heal' %}"
+                {% if health >= max_health %}disabled{% endif %}>
           <i class="fas fa-heart fa-fw" aria-hidden="true"></i> {% trans 'Heal' %}
         </button>
       </div>
@@ -64,8 +64,8 @@
               data-dice-roll="{{ foe.dexterity }}d6"
               data-dice-header="{{ foe.name }}: {% trans 'Initiative' %}"
               data-dice-description="{% trans 'Initiative (*Dexterity*d6)' %}"
-              data-dice-campaign="{{ object.campaign_id }}"
-              data-dice-campaign-foe="{{ object.id }}">{% trans "Roll Initiative" %}
+              data-dice-campaign="{{ token.table.campaign_id }}"
+              data-dice-campaign-foe="{{ token.pk }}">{% trans "Roll Initiative" %}
         ({{ foe.dexterity }}{% trans 'd6' %})
       </button>
       {% for action in actions %}
@@ -76,8 +76,8 @@
                     data-dice-roll="{{ action.skill }}d6"
                     data-dice-header="{{ foe.name }}: {{ action.name }}"
                     data-dice-description="{{ action.effect }}"
-                    data-dice-campaign="{{ object.campaign_id }}"
-                    data-dice-campaign-foe="{{ object.id }}">{% trans "Roll" %} ({{ action.skill }}{% trans "d6" %})
+                    data-dice-campaign="{{ token.table.campaign_id }}"
+                    data-dice-campaign-foe="{{ token.pk }}">{% trans "Roll" %} ({{ action.skill }}{% trans "d6" %})
             </button>
           </div>
           <div class="card-body small">{{ action.effect }}</div>

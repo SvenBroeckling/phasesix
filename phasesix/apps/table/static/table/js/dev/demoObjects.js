@@ -155,8 +155,8 @@ export function demoSources() {
     { kind: "pet", id: 32, name: "Pip", image_url: null, owner_user_id: 3, health: { value: 3, max: 3 } },
     { kind: "npc", id: 21, name: "Brother Edrin", image_url: portrait("#5b4a7a", "E"), owner_user_id: null, health: null },
     { kind: "npc", id: 22, name: "The Ferryman", image_url: null, owner_user_id: null, health: null },
-    { kind: "foe", id: 5, name: "Crypt Ghoul", image_url: portrait("#3a4a2a", "G"), owner_user_id: null, health: { value: 14, max: 14 } },
-    { kind: "foe", id: 6, name: "Bone Rat", image_url: null, owner_user_id: null, health: { value: 2, max: 6 } },
+    { kind: "plot_foe", id: 5, name: "Crypt Ghoul", image_url: portrait("#3a4a2a", "G"), owner_user_id: null, health: { value: 14, max: 14 } },
+    { kind: "plot_foe", id: 6, name: "Bone Rat", image_url: null, owner_user_id: null, health: { value: 2, max: 6 } },
   ];
 }
 
@@ -211,9 +211,9 @@ export function demoObjects() {
     // The rest of the party and their foes, for the combat tracker (`?combat=` in dev.js).
     demoToken("token-wren", "Wren Holloway", portrait("#2b6b4f", "R"), 192, 128, { character_id: 12, controlled_by: [3] }, "#3fa36b", { value: 4, max: 10 }),
     demoToken("token-edrin", "Brother Edrin", portrait("#5b4a7a", "E"), 64, 192, { character_id: 21 }, "#9b7fd1"),
-    demoToken("token-ghoul-1", "Crypt Ghoul", portrait("#3a4a2a", "G"), 256, -64, { campaign_foe_id: 5 }, "#c0453a", { value: 14, max: 14 }),
-    demoToken("token-ghoul-2", "Crypt Ghoul", portrait("#3a4a2a", "G"), 320, -128, { campaign_foe_id: 5 }, "#c0453a", { value: 9, max: 14 }),
-    demoToken("token-rat", "Bone Rat", null, 0, -128, { campaign_foe_id: 6, hidden: true }, "#8a8a8a", { value: 2, max: 6 }),
+    demoToken("token-ghoul-1", "Crypt Ghoul", portrait("#3a4a2a", "G"), 256, -64, { foe_id: 5 }, "#c0453a", { value: 14, max: 14 }),
+    demoToken("token-ghoul-2", "Crypt Ghoul", portrait("#3a4a2a", "G"), 320, -128, { foe_id: 5 }, "#c0453a", { value: 9, max: 14 }),
+    demoToken("token-rat", "Bone Rat", null, 0, -128, { foe_id: 6, hidden: true }, "#8a8a8a", { value: 2, max: 6 }),
     // 3D props on the crypt (1 m cells of 64 px): a candle and a lamp give light, the crate is a
     // textured glTF model; the last names a prop the library no longer has.
     { id: "prop-candle", kind: "prop", name: "Candle", layer: "objects", x: -172, y: -108, width: 24, height: 24, z: 6, data: { prop: "candle" } },
