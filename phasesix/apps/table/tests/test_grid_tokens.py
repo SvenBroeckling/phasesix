@@ -60,7 +60,7 @@ class CarriedTokenBoxTests(SimpleTestCase):
                 token = box(10 + col * 50, 20 + row * 50, cells * 50, cells * 50)
                 self.assertEqual(
                     protocol.carried_token_box(token, before, after),
-                    (10 + col * 70, 20 + row * 70, cells * 70, cells * 70),
+                    (10 + col * 70, 20 + row * 70, cells * 70, cells * 70, 0.0),
                 )
 
     def test_a_map_resize_carries_tokens_proportionally(self):
@@ -69,21 +69,21 @@ class CarriedTokenBoxTests(SimpleTestCase):
         after = map_box(width=1200, height=1200, size=60)
         self.assertEqual(
             protocol.carried_token_box(box(500, 300, 50, 50), before, after),
-            (600.0, 360.0, 60.0, 60.0),
+            (600.0, 360.0, 60.0, 60.0, 0.0),
         )
         # Moved and stretched at once: the place on the map is kept.
         before = map_box(100, 100, 1000, 500, size=40)
         after = map_box(50, 80, 2000, 1000, size=80)
         self.assertEqual(
             protocol.carried_token_box(box(280, 180, 40, 40), before, after),
-            (410.0, 240.0, 80.0, 80.0),
+            (410.0, 240.0, 80.0, 80.0, 0.0),
         )
 
     def test_rotated_maps_count_in_their_own_frame(self):
         before = map_box(0, 0, 400, 200, rotation=90, size=50)
         after = map_box(0, 0, 400, 200, rotation=90, size=100)
         cx, cy = protocol._to_world(before, 75, 25)
-        x, y, width, height = protocol.carried_token_box(
+        x, y, width, height, _rotation = protocol.carried_token_box(
             box(cx - 25, cy - 25, 50, 50), before, after
         )
         local = protocol._to_local(after, x + width / 2, y + height / 2)
@@ -97,13 +97,13 @@ class CarriedTokenBoxTests(SimpleTestCase):
         after = map_box(size=70)
         self.assertEqual(
             protocol.carried_token_box(box(800, 500, 50, 50), before, after),
-            (930.0, 700.0, 70.0, 70.0),
+            (930.0, 700.0, 70.0, 70.0, 0.0),
         )
         # Rotated: kept inside in the map's own frame.
         before = map_box(0, 0, 400, 200, rotation=90, size=50)
         after = map_box(0, 0, 400, 200, rotation=90, size=100)
         cx, cy = protocol._to_world(before, 375, 175)
-        x, y, width, height = protocol.carried_token_box(
+        x, y, width, height, _rotation = protocol.carried_token_box(
             box(cx - 25, cy - 25, 50, 50), before, after
         )
         local = protocol._to_local(after, x + width / 2, y + height / 2)
@@ -116,28 +116,72 @@ class CarriedTokenBoxTests(SimpleTestCase):
         after = map_box(width=2000, size=64, offsetX=7)
         self.assertEqual(
             protocol.carried_token_box(box(275, 275, 50, 50), before, after),
-            (568.0, 268.0, 64.0, 64.0),
+            (568.0, 268.0, 64.0, 64.0, 0.0),
         )
 
 
-class GridRescaleSizesTests(SimpleTestCase):
-    def grid(self, **grid):
-        return box(layer="map", data={"grid": grid} if grid else {})
+class CarryAlongTests(SimpleTestCase):
+    """Moving, turning or resizing a battlemap without changing its cell size."""
 
-    def test_switching_on_or_resizing_rescales(self):
-        for before, after, sizes in (
-            ({}, {"enabled": True, "size": 64}, (None, 64)),
-            ({"enabled": False, "size": 64}, {"enabled": True, "size": 64}, (None, 64)),
-            ({"enabled": True, "size": 64}, {"enabled": True, "size": 80}, (64, 80)),
-            # Like the client: no grid finer than 8 px.
-            ({"enabled": True, "size": 64}, {"enabled": True, "size": 2}, (64, 8)),
+    def test_a_move_translates_tokens_of_any_size(self):
+        before = map_box(size=50)
+        after = map_box(300, -200, size=50)
+        # 37 px is no whole number of cells: a move must not resize it.
+        self.assertEqual(
+            protocol.carried_token_box(box(100, 100, 37, 37), before, after),
+            (400.0, -100.0, 37.0, 37.0, 0.0),
+        )
+
+    def test_a_rotation_turns_centres_and_tokens(self):
+        before = map_box(0, 0, 400, 200, size=50)
+        after = map_box(0, 0, 400, 200, rotation=90, size=50)
+        token = box(25, 25, 50, 50, rotation=350)
+        x, y, width, height, rotation = protocol.carried_token_box(token, before, after)
+        # Local (50, 50) of a map turned around its centre (200, 100): (250, -50).
+        self.assertEqual((x, y, width, height), (225.0, -75.0, 50.0, 50.0))
+        self.assertEqual(rotation, 80.0)
+
+    def test_locked_tokens_keep_their_size(self):
+        before = map_box(size=50)
+        after = map_box(width=1200, height=1200, size=60)
+        self.assertEqual(
+            protocol.carried_token_box(
+                box(500, 300, 50, 50), before, after, locked=True
+            ),
+            (605.0, 365.0, 50.0, 50.0, 0.0),
+        )
+
+    def test_positions_stay_in_the_coordinate_range(self):
+        edge = protocol.MAX_COORDINATE
+        before = map_box(size=50)
+        after = map_box(edge - 100, 0, size=50)
+        x, _y, _w, _h, _r = protocol.carried_token_box(
+            box(900, 0, 50, 50), before, after
+        )
+        self.assertEqual(x, edge)
+
+
+class BattlemapChangedTests(SimpleTestCase):
+    def grid(self, x=0.0, rotation=0.0, **grid):
+        return box(
+            x=x, rotation=rotation, layer="map", data={"grid": grid} if grid else {}
+        )
+
+    def test_box_changes_and_grid_size_changes_carry(self):
+        on = {"enabled": True, "size": 64}
+        for before, after in (
+            # Grid switched on or resized; like the client, no cell below 8 px.
+            ({}, on),
+            ({"enabled": False, "size": 64}, on),
+            (on, {**on, "size": 80}),
+            (on, {**on, "size": 2}),
+            # The box changed: moved, rotated.
+            ({**on, "x": 0}, {**on, "x": 10}),
+            ({**on, "rotation": 0}, {**on, "rotation": 90}),
         ):
             with self.subTest(before=before, after=after):
-                self.assertEqual(
-                    protocol.grid_rescale_sizes(
-                        self.grid(**before), self.grid(**after)
-                    ),
-                    sizes,
+                self.assertTrue(
+                    protocol.battlemap_changed(self.grid(**before), self.grid(**after))
                 )
 
     def test_other_changes_do_not(self):
@@ -146,18 +190,24 @@ class GridRescaleSizesTests(SimpleTestCase):
             (on, {**on, "offsetX": 10, "color": "#ffffff", "opacity": 0.2}),
             (on, {**on, "enabled": False}),
             (on, {}),
+            ({**on, "size": 2}, {**on, "size": 8}),
             ({}, {"enabled": False, "size": 30}),
             ({}, {"enabled": True, "size": "big"}),
+            # Moved, but without an enabled grid it is no battlemap.
+            (
+                {"enabled": False, "size": 64, "x": 0},
+                {"enabled": False, "size": 64, "x": 9},
+            ),
         ):
             with self.subTest(before=before, after=after):
-                self.assertIsNone(
-                    protocol.grid_rescale_sizes(self.grid(**before), self.grid(**after))
+                self.assertFalse(
+                    protocol.battlemap_changed(self.grid(**before), self.grid(**after))
                 )
 
     def test_only_map_layer_objects_are_battlemaps(self):
         before = box(layer="objects", data={})
-        after = box(layer="objects", data={"grid": {"enabled": True, "size": 64}})
-        self.assertIsNone(protocol.grid_rescale_sizes(before, after))
+        after = box(layer="objects", x=50, data={"grid": {"enabled": True, "size": 64}})
+        self.assertFalse(protocol.battlemap_changed(before, after))
 
 
 @disconnect_sockets
@@ -372,3 +422,112 @@ class GridChangeRescaleTests(TransactionTestCase):
         message = await player.receive_json_from()
         self.assertEqual(message["type"], "error")
         self.assertEqual((await self.boxes())[self.big.pk], (150.0, 175.0, 100.0, 50.0))
+
+
+@disconnect_sockets
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
+class BattlemapCarryTests(GridChangeRescaleTests):
+    """Tokens move, turn and scale with their battlemap."""
+
+    async def update(self, socket, obj, **patch):
+        await socket.send_json_to(
+            {"type": "object.update", "id": str(obj.pk), "patch": patch}
+        )
+
+    async def objects(self, *objs):
+        def load():
+            return {
+                o.pk: (o.x, o.y, o.width, o.height, o.rotation)
+                for o in TableObject.objects.filter(pk__in=[o.pk for o in objs])
+            }
+
+        return await database_sync_to_async(load)()
+
+    def extras(self):
+        locked = self.create(
+            kind="token", layer="tokens", locked=True, x=600, y=600, width=40, height=40
+        )
+        hidden = self.create(
+            kind="token", layer="tokens", hidden=True, x=800, y=100, width=50, height=50
+        )
+        note = self.create(kind="note", x=300, y=700, width=100, height=80)
+        outside = self.create(
+            kind="token", layer="tokens", x=2000, y=0, width=50, height=50
+        )
+        return locked, hidden, note, outside
+
+    async def test_moving_a_battlemap_carries_its_tokens(self):
+        locked, hidden, note, outside = await database_sync_to_async(self.extras)()
+        gm = await self.join(self.gm)
+        player = await self.join(self.player)
+        await self.update(gm, self.map, x=300, y=-100)
+        expected = {
+            str(self.big.pk): (450.0, 75.0, 100.0, 50.0),
+            str(self.small.pk): (775.0, 375.0, 50.0, 50.0),
+            # Locked tokens ride along too, hidden ones with the GM's moves.
+            str(locked.pk): (900.0, 500.0, 40.0, 40.0),
+            str(hidden.pk): (1100.0, 0.0, 50.0, 50.0),
+        }
+        self.assertEqual(self.changed(await self.drain(gm)), expected)
+        player_view = dict(expected)
+        del player_view[str(hidden.pk)]
+        player_messages = await self.drain(player)
+        self.assertEqual(self.changed(player_messages), player_view)
+        self.assertNotIn(str(hidden.pk), str(player_messages))
+        stored = await self.objects(note, outside)
+        self.assertEqual(stored[note.pk], (300, 700, 100, 80, 0))
+        self.assertEqual(stored[outside.pk], (2000, 0, 50, 50, 0))
+
+    async def test_turning_a_battlemap_turns_its_tokens(self):
+        gm = await self.join(self.gm)
+        await self.update(gm, self.map, rotation=90)
+        messages = await self.drain(gm)
+        tokens = {
+            m["object"]["id"]: m["object"]
+            for m in messages
+            if m["object"]["kind"] == "token"
+        }
+        big = tokens[str(self.big.pk)]
+        # Centre (200, 200) turned by 90° around (500, 500): (800, 200).
+        self.assertEqual(
+            (big["x"], big["y"], big["width"], big["height"], big["rotation"]),
+            (750.0, 175.0, 100.0, 50.0, 90.0),
+        )
+
+    async def test_a_controlling_player_carries_only_what_they_see(self):
+        def share():
+            self.map.controlled_by.add(self.player)
+            return self.create(
+                kind="token",
+                layer="tokens",
+                hidden=True,
+                x=800,
+                y=100,
+                width=50,
+                height=50,
+            )
+
+        hidden = await database_sync_to_async(share)()
+        gm = await self.join(self.gm)
+        player = await self.join(self.player)
+        await self.update(player, self.map, x=100)
+        changed = set(self.changed(await self.drain(gm)))
+        self.assertEqual(changed, {str(self.big.pk), str(self.small.pk)})
+        self.assertEqual(
+            set(self.changed(await self.drain(player))),
+            {str(self.big.pk), str(self.small.pk)},
+        )
+        stored = await self.objects(hidden)
+        self.assertEqual(stored[hidden.pk][:2], (800, 100))
+
+    async def test_maps_without_an_enabled_grid_carry_nothing(self):
+        def switch_off():
+            self.map.data = {"grid": {"enabled": False, "size": 50}}
+            self.map.save()
+
+        await database_sync_to_async(switch_off)()
+        gm = await self.join(self.gm)
+        before = await self.boxes()
+        await self.update(gm, self.map, x=500, rotation=45)
+        self.assertEqual(self.changed(await self.drain(gm)), {})
+        self.assertEqual(await self.boxes(), before)
