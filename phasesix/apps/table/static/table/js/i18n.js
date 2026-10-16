@@ -134,6 +134,8 @@ const ENGLISH = {
   "tokens.npcs": "NPCs",
   "tokens.foes": "Foes",
   "tokens.pets": "Companions",
+  "tokens.plotFoes": "Adventure foes",
+  "tokens.plotFoesHint": "Each one placed is a new foe with its own health",
   "tokens.health": "Health {value} / {max}",
   "tokens.close": "Close",
   "ping.you": "You",

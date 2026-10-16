@@ -13,12 +13,16 @@ const GROUPS = /** @type {const} */ ([
   ["pet", "tokens.pets"],
   ["npc", "tokens.npcs"],
   ["foe", "tokens.foes"],
+  ["plot_foe", "tokens.plotFoes"],
 ]);
+/** Hints shown below a group's heading. */
+const GROUP_HINTS = /** @type {Record<string, string>} */ ({ plot_foe: "tokens.plotFoesHint" });
 
 /**
- * GM side panel listing the campaign's characters, NPCs and foes. A source dragged onto the
- * table (or clicked: view centre) becomes a token via `object.create`; the server fills in name,
- * image, size, border and owner.
+ * GM side panel listing the campaign's characters, NPCs and foes, and the foes of the campaign
+ * plot. A source dragged onto the table (or clicked: view centre) becomes a token via
+ * `object.create`; the server fills in name, image, size, border and owner. A plot foe becomes a
+ * new campaign foe with its own health each time it is placed.
  */
 export class TokenPicker {
   /**
@@ -130,6 +134,13 @@ export class TokenPicker {
       heading.className = "table-token-picker__group";
       heading.textContent = t(label);
       this.list.append(heading);
+      const hint = GROUP_HINTS[kind];
+      if (hint) {
+        const text = document.createElement("div");
+        text.className = "table-panel__muted";
+        text.textContent = t(hint);
+        this.list.append(text);
+      }
       for (const source of group) this.list.append(this._row(source));
     }
   }
@@ -245,5 +256,6 @@ function smallButton(text, label, onClick) {
 export function sourceLink(kind, id) {
   if (kind === "foe") return { campaign_foe_id: id };
   if (kind === "pet") return { character_foe_id: id };
+  if (kind === "plot_foe") return { foe_id: id };
   return { character_id: id };
 }

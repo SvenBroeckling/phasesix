@@ -145,8 +145,8 @@ class TokenSourceTests(TestCase):
         )
 
     def test_token_sources_query_count_does_not_grow_with_sources(self):
-        # PCs, NPCs, campaign foes and pets: one query each.
-        with self.assertNumQueries(4):
+        # PCs, NPCs, campaign foes, pets and plot foes: one query each.
+        with self.assertNumQueries(5):
             token_sources(self.campaign)
 
         for i in range(3):
@@ -156,7 +156,7 @@ class TokenSourceTests(TestCase):
             )
             CampaignFoe.objects.create(campaign=self.campaign, foe=self.wolf)
 
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(5):
             self.assertEqual(len(token_sources(self.campaign)), 14)
 
     def test_token_sources_returns_thumbnail_url_for_images(self):
