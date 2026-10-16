@@ -1481,3 +1481,56 @@ class WorldDomainRollTests(TransactionTestCase):
         message = async_to_sync(self.roll)(None)
 
         self.assertEqual(message["type"], "refused")
+
+
+@override_settings(
+    ALLOWED_HOSTS=["phasesix.org", "tirakans-reiche.de", "division-v.de"],
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}},
+)
+class DiceSocketOriginTests(TransactionTestCase):
+    """Only pages of our own hosts may open the campaign socket."""
+
+    def setUp(self):
+        DiceConsumerAuthorisationTests.setUpTestData.__func__(self)
+
+    async def connect(self, origin):
+        from channels.routing import URLRouter
+        from channels.testing import WebsocketCommunicator
+
+        from apps.campaigns.routing import websocket_urlpatterns
+
+        headers = [(b"origin", origin)] if origin else []
+        socket = WebsocketCommunicator(
+            URLRouter(websocket_urlpatterns),
+            f"/ws/campaign/{self.campaign.ws_room_name}/",
+            headers=headers,
+        )
+        socket.scope["user"] = AnonymousUser()
+        try:
+            connected, _code = await socket.connect()
+        finally:
+            await socket.disconnect()
+        return connected
+
+    def test_pages_of_the_brand_hosts_may_connect(self):
+        from asgiref.sync import async_to_sync
+
+        for origin in (
+            b"https://phasesix.org",
+            b"https://tirakans-reiche.de",
+            b"https://division-v.de",
+        ):
+            with self.subTest(origin=origin):
+                self.assertTrue(async_to_sync(self.connect)(origin))
+
+    def test_foreign_or_missing_origin_is_refused(self):
+        from asgiref.sync import async_to_sync
+
+        for origin in (
+            b"https://evil.example",
+            b"https://public.phasesix.org",
+            b"null",
+            None,
+        ):
+            with self.subTest(origin=origin):
+                self.assertFalse(async_to_sync(self.connect)(origin))
