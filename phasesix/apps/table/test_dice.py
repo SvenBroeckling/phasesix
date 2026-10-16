@@ -4,6 +4,7 @@ from unittest.mock import PropertyMock, patch
 from django.contrib.auth.models import AnonymousUser, User
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import translation
 
 from apps.armory.models import CurrencyMap
 from apps.campaigns.consumers import DiceConsumer, roll_and_send
@@ -391,6 +392,8 @@ class DicePreferencesViewTests(TestCase):
                 self.assertEqual(response.status_code, 400)
                 self.assertIn("error", response.json())
         self.assertEqual(self.post(None, raw="{nope").status_code, 400)
+        deep = "[" * 100_000 + "]" * 100_000
+        self.assertEqual(self.post(None, raw=deep).status_code, 400)
         self.assertFalse(DicePreferences.objects.exists())
 
     def test_login_required(self):
@@ -440,3 +443,20 @@ class DicePreferencesViewTests(TestCase):
         config = response.context["config"]
         self.assertEqual(config["dice_prefs_url"], self.url)
         self.assertEqual(config["dice_prefs"]["skin"], "dark")
+
+    def test_errors_are_translated(self):
+        self.client.force_login(self.user)
+
+        with translation.override("de"):
+            response = self.client.post(
+                self.url,
+                json.dumps({"skin": "gold"}),
+                content_type="application/json",
+                headers={"accept-language": "de"},
+            )
+
+        self.assertEqual(response.json(), {"error": "Unbekanntes Würfeldesign."})
+        with translation.override("de"):
+            self.assertEqual(
+                str(DicePreferences._meta.verbose_name), "Würfeleinstellungen"
+            )

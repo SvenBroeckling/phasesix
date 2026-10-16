@@ -24,10 +24,14 @@ class PhaseSixParallelTestSuite(ParallelTestSuite):
         Python 3.14 starts workers with forkserver, so they do not inherit the
         settings the runner overrode and would share the Redis cache (and
         cachalot's query cache) across workers.
+
+        Each worker gets its own MEDIA_ROOT below the runner's: the workers'
+        test databases hand out the same primary keys, so tests that look
+        at the files of ``table/<pk>/`` would otherwise see each other's.
         """
         # Runs before the worker's own django.setup(), which then is a no-op.
         django.setup()
-        isolation_settings(media_root).enable()
+        isolation_settings(tempfile.mkdtemp(dir=media_root)).enable()
         cachalot_settings.reload()
 
 
