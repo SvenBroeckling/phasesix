@@ -125,12 +125,44 @@ def roll_and_send(
     """Roll, record and announce a roll of a character or a campaign.
 
     ``user`` is who rolled (their dice skin and effects show on the table),
-    ``campaign_foe_id`` the campaign's foe the roll is for, if any.
+    ``campaign_foe_id`` the campaign's foe the roll is for, if any. Returns
+    the dice, or None when the campaign rolls with real dice; see
+    ``send_roll`` for the saved ``Roll``.
     """
-
     if not character_id and not campaign_id:
         return []
+    roll_obj = send_roll(
+        character_id,
+        roll_string,
+        header,
+        description,
+        campaign_id=campaign_id,
+        save_to=save_to,
+        minimum_roll=minimum_roll,
+        user=user,
+        campaign_foe_id=campaign_foe_id,
+    )
+    return roll_obj.get_dice_list() if roll_obj is not None else None
 
+
+def send_roll(
+    character_id,
+    roll_string,
+    header,
+    description,
+    campaign_id=None,
+    save_to=None,
+    minimum_roll=None,
+    user=None,
+    campaign_foe_id=None,
+    token=None,
+) -> Roll | None:
+    """``roll_and_send``, returning the saved ``Roll``.
+
+    None means nothing was rolled: the campaign rolls with real dice
+    (``roll_on_site`` is off). ``token`` is the table token an initiative
+    roll is for; the table's dice tray anchors on it.
+    """
     ctx = _get_roll_context(character_id, campaign_id, minimum_roll)
 
     if not ctx["campaign"] or ctx["campaign"].roll_on_site:
@@ -155,11 +187,12 @@ def roll_and_send(
             roll_obj,
             user=user,
             campaign_foe_id=campaign_foe_of(ctx["campaign"], campaign_foe_id),
+            token=token,
         )
         _send_to_discord(
             roll_obj, ctx["character_name"], ctx["character"], ctx["campaign"]
         )
-        return roll_obj.get_dice_list()
+        return roll_obj
 
     if ctx["campaign"] and ctx["campaign"].tale_spire_integration:
         _send_roll_link_to_channel(ctx, roll_string, header)

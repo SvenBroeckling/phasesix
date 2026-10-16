@@ -233,3 +233,67 @@ class DicePreferences(PhaseSixModel):
 
     def __str__(self):
         return str(self.user)
+
+
+class Combat(PhaseSixModel):
+    """The running combat of a table: initiative order, round and active turn.
+
+    ``started`` is false while initiative is still being collected; once the
+    order is fixed the combatants are sorted (see ``apps.table.combat``).
+    """
+
+    table = models.OneToOneField(
+        Table, on_delete=models.CASCADE, related_name="combat", verbose_name=_("table")
+    )
+    round = models.PositiveIntegerField(_("round"), default=1)
+    started = models.BooleanField(_("started"), default=False)
+    active = models.ForeignKey(
+        "Combatant",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("active combatant"),
+    )
+
+    class Meta:
+        verbose_name = _("combat")
+        verbose_name_plural = _("combats")
+
+    def __str__(self):
+        return f"{self.table} ({self.round})"
+
+
+class Combatant(PhaseSixModel):
+    """A token taking part in a combat; two tokens of one foe are two combatants."""
+
+    combat = models.ForeignKey(
+        Combat,
+        on_delete=models.CASCADE,
+        related_name="combatants",
+        verbose_name=_("combat"),
+    )
+    token = models.ForeignKey(
+        TableObject,
+        on_delete=models.CASCADE,
+        related_name="combatants",
+        verbose_name=_("token"),
+    )
+    # None until rolled or entered.
+    initiative = models.IntegerField(_("initiative"), null=True, blank=True)
+    # Breaks initiative ties: quickness or dexterity, then a random part.
+    tiebreak = models.IntegerField(_("tiebreak"), default=0)
+    joined_round = models.PositiveIntegerField(_("joined in round"), default=1)
+
+    class Meta:
+        ordering = ("pk",)
+        constraints = (
+            models.UniqueConstraint(
+                fields=("combat", "token"), name="table_combatant_unique_token"
+            ),
+        )
+        verbose_name = _("combatant")
+        verbose_name_plural = _("combatants")
+
+    def __str__(self):
+        return str(self.token)

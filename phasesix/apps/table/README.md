@@ -105,6 +105,12 @@ users, strangers and foreign origins are closed without being accepted.
 | `showcase.show` | GM | `character_id` or `campaign_foe_id` of this campaign (see "Image showcase") |
 | `showcase.hide` | GM | – |
 | `table.update` | GM | `patch` with any of `name`, `background_color`, `cloth_mode`, `grid_defaults` (see "Table settings") |
+| `combat.add`, `combat.remove` | GM, player (tokens they control) | `token_ids` |
+| `combat.roll` | same; GM only for `who` | `token_ids`, or `who: "npcs"` |
+| `combat.set_initiative` | same as roll | `token_id`, `value` (-99..999) |
+| `combat.next` | GM, the player controlling the active token | – |
+| `combat.begin`, `combat.prev`, `combat.end` | GM | – |
+| `combat.activate` | GM | `token_id` |
 
 Fields a patch may contain:
 - transform fields: `x y width height rotation`;
@@ -205,7 +211,10 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
 - `table.updated` `{table}` to everyone (the sender too) after `table.update` or a cloth change.
 - `showcase` `{showcase}` to everyone when the GM shows or hides an image; `state` carries the
   current one as `showcase` (or null).
-- `error` `{message, id?}` for a rejected message. `id` is echoed when the message had a string
+- `combat` `{combat}` to both groups (filtered per group) after every combat change; `state`
+  carries the current one as `combat` (or null). See "Combat tracker".
+- `error` `{message, id?, code?}` for a rejected message. `code` is `combat.manual` when
+  initiative has to be entered by hand. `id` is echoed when the message had a string
   id of at most 64 chars. The client then reverts that object to the last state the server
   confirmed.
 
@@ -393,6 +402,46 @@ controllers and carrying work unchanged; the client draws the shape inside it.
   - A ruler without news for 6 s is dropped, in case its `clear` was lost.
 - **Drag distance** (client): while dragging a token whose start lies on a battlemap, a
   dashed line from the start and a pill with the straight distance follow it, local only.
+
+## Combat tracker
+
+`combat.py` runs the turn order of a table; the consumer hands it every `combat.*` message
+with the acting user. A table has at most one `Combat` (`table` one-to-one, `round`,
+`started`, `active` FK to a `Combatant`, set null). A `Combatant` is a **token** (FK, cascade,
+unique per combat), so two tokens of one foe are two participants; it stores `initiative`
+(null until rolled or entered), `tiebreak` and `joined_round`.
+
+- **Snapshot, never patches.** After every change both groups get
+  `{"type": "combat", "combat": {round, started, active, combatants: [{token_id, initiative,
+  rolled}]}}`, or `combat: null` once it has ended; `state.combat` carries the same. Players
+  don't get combatants whose token is hidden, and a hidden active token reaches them as
+  `"active": "hidden"` (the GM's turn). Hiding or unhiding a combatant's token resends the
+  players' snapshot; deleting a token removes its combatant and resends both.
+- **Order.** Before `started`: join order. After: initiative descending, then `tiebreak`
+  descending (quickness or the foe's dexterity × 1000 plus a random 0..999), unrolled
+  combatants last in join order. Late joiners are slotted in once they roll.
+- **Starting.** `combat.begin` (GM) fixes the order, sets round 1 and makes the first
+  combatant active. It happens on its own when the last combatant without initiative gets
+  one before the start.
+- **Turns.** `combat.next` (GM, or the player controlling the visible active token) and
+  `combat.prev` (GM) wrap around: forward past the last adds a round, backwards past the
+  first takes one (never below 1). `combat.activate {token_id}` (GM) jumps to anyone. A
+  removed or deleted active combatant hands the turn to the next one in order. Removing the
+  last combatant keeps the (empty) combat until `combat.end` (GM) deletes it.
+- **Who may add, remove and roll.** `combat.add` / `combat.remove {token_ids}` and
+  `combat.roll {token_ids}` / `combat.set_initiative {token_id, value}` (-99..999): the GM for
+  any token, a player for the visible tokens they control. Only `kind: "token"` objects take
+  part; adding creates the combat, a token already in it is ignored.
+- **Rolling.** `combat.roll` goes through `campaigns.consumers.send_roll` (the body of
+  `roll_and_send`, returning the `Roll`), so initiative shows in the dice tray, the campaign
+  log and on Discord like a sheet roll: characters roll quickness d6 as the character (and
+  `Character.latest_initiative` is kept), campaign foes their dexterity d6 as a campaign roll.
+  `dice.rolled` then carries `"initiative": true` and, on the token's table, `token_id`
+  (not for players when the token is hidden). Already rolled combatants are skipped.
+  `{"who": "npcs"}` (GM) rolls every unrolled combatant with a source that is no PC token
+  (a character without `npc_campaign` and with an owner). Tokens without a character or
+  foe, and every roll while the campaign's `roll_on_site` is off, answer with `error` and
+  `"code": "combat.manual"`; the client then asks for the number.
 
 ## Table settings
 
