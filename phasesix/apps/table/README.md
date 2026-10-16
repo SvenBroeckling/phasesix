@@ -527,6 +527,16 @@ env $(grep '^DATABASE_' ../path/to/.env | grep -v DATABASE_NAME | xargs) \
   cases, sends real pointer and keyboard input, compares the state across sessions, collects
   console errors and takes screenshots.
 
-The same approach works against `dev.html` for client-only changes. Type-check the client with
-`tsc --noEmit --allowJs --checkJs --strict` over `static/table/js`. Run it from a scratch
-directory; the repository has no `package.json`.
+The same approach works against `dev.html` for client-only changes. Type-check the client from
+`phasesix/` with
+
+```sh
+npx -p typescript@5.6.3 tsc -p apps/table/static/table
+```
+
+It uses `static/table/tsconfig.json` (strict `checkJs`, no output) and prints nothing and exits 0
+when the client is clean. The vendored three.js and cannon-es builds (`js/vendor/`) and the dev
+harness (`js/dev/`) are left out; `DiceTray.js` loads the vendored modules with a dynamic
+`import()` of a URL constant, so they come in as `any`. The repository has no `package.json`;
+`npx` fetches TypeScript into its cache. `collectstatic` skips the config
+(`entrypoints/migrate.sh`).
