@@ -59,10 +59,7 @@ class CreateCampaignView(TemplateView):
             world_extension = self.request.world.extension
         except AttributeError:
             world_extension = None
-        plots = Plot.objects.filter(
-            cloned_from__isnull=True,
-            campaign__isnull=True,
-        )
+        plots = Plot.objects.available_to(self.request.user)
         if world_extension:
             plots = plots.filter(world_extension=world_extension)
             if world_extension.fixed_epoch:
@@ -154,8 +151,7 @@ class CreateCampaignDataView(CreateView):
         plot_pk = self.request.GET.get("plot_pk")
         if plot_pk:
             plot = get_object_or_404(
-                Plot.objects.filter(cloned_from__isnull=True, campaign__isnull=True),
-                pk=plot_pk,
+                Plot.objects.available_to(self.request.user), pk=plot_pk
             )
             if (
                 plot.world_extension_id != obj.world_extension_id
@@ -177,7 +173,7 @@ class CreateCampaignDataView(CreateView):
             extensions = obj.world_extension.fixed_extensions.all()
         obj.extensions.set(extensions)
         if plot_pk:
-            plot.clone(campaign=obj)
+            plot.clone(campaign=obj, owner=self.request.user)
         else:
             plot = Plot.objects.create(
                 name=obj.name,
@@ -208,8 +204,7 @@ class CreateCampaignDataView(CreateView):
         if not plot_pk:
             return initial
         plot = get_object_or_404(
-            Plot.objects.filter(cloned_from__isnull=True, campaign__isnull=True),
-            pk=plot_pk,
+            Plot.objects.available_to(self.request.user), pk=plot_pk
         )
         initial.setdefault("name", plot.name)
         if plot.player_abstract:
@@ -316,12 +311,11 @@ class XhrCampaignFragmentView(DetailView):
         context["fragment_template"] = self.kwargs["fragment_template"]
         context["may_edit"] = self.object.may_edit(self.request.user)
         if self.kwargs["fragment_template"] == "dramaturgy":
-            context["available_plots"] = Plot.objects.filter(
-                world_extension=self.object.world_extension,
-                epoch_extension=self.object.epoch_extension,
-                cloned_from__isnull=True,
-                campaign__isnull=True,
-            ).order_by("name")
+            context["available_plots"] = (
+                Plot.objects.available_to(self.request.user)
+                .for_campaign(self.object)
+                .order_by("name")
+            )
         return context
 
     def get_template_names(self):
@@ -334,7 +328,9 @@ class XhrCampaignPlotPreviewView(View):
         if not campaign.may_edit(request.user):
             raise PermissionDenied()
         plot = get_object_or_404(Plot, id=kwargs["plot_pk"])
-        if plot.campaign_id and plot.campaign_id != campaign.id:
+        if plot.campaign_id != campaign.id and not (
+            Plot.objects.available_to(request.user).filter(pk=plot.pk).exists()
+        ):
             raise PermissionDenied()
         root_elements = list(plot.root_elements)
         prepare_campaign_plot_elements(root_elements, campaign, request.user)
@@ -350,13 +346,15 @@ class XhrAssignCampaignPlotView(View):
         campaign = get_object_or_404(Campaign, id=kwargs["pk"])
         if not campaign.may_edit(request.user):
             raise PermissionDenied()
-        plot = get_object_or_404(Plot, id=kwargs["plot_pk"])
-        if plot.cloned_from_id or plot.campaign_id:
+        plot = (
+            Plot.objects.available_to(request.user).filter(id=kwargs["plot_pk"]).first()
+        )
+        if plot is None:
             raise PermissionDenied()
         existing_plot = Plot.objects.filter(campaign=campaign).first()
         if existing_plot:
-            existing_plot.delete()
-        plot.clone(campaign=campaign)
+            existing_plot.delete_with_content()
+        plot.clone(campaign=campaign, owner=request.user)
         return JsonResponse({"status": "ok"})
 
 
@@ -367,10 +365,7 @@ class XhrRemoveCampaignPlotView(View):
             raise PermissionDenied()
         plot = Plot.objects.filter(campaign=campaign).first()
         if plot:
-            Handout.objects.filter(plotelement__plot=plot).delete()
-            Location.objects.filter(plotelement__plot=plot).delete()
-            Character.objects.filter(plotelement__plot=plot).delete()
-            plot.delete()
+            plot.delete_with_content()
         return JsonResponse({"status": "ok"})
 
 

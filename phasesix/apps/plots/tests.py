@@ -5,7 +5,7 @@ from django.conf import settings
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import Resolver404, resolve, reverse
 
-from apps.plots.models import Plot, PlotElement
+from apps.plots.models import Handout, Location, Plot, PlotElement
 from apps.plots.openai import PlotOpenAIService
 
 
@@ -171,3 +171,251 @@ class PlotOpenAIServiceTests(SimpleTestCase):
         )
         self.assertEqual(create.call_args.kwargs["model"], settings.OPENAI_PLOT_MODEL)
         self.assertEqual(data, {"elements": []})
+
+
+class PlotMasterTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.characters.models import Character, Pronoun
+        from apps.rules.models import Extension, Lineage
+
+        cls.game_master = User.objects.create_user("master-gm", is_staff=True)
+        cls.author = User.objects.create_user("master-author")
+        cls.other = User.objects.create_user("master-other")
+        cls.staff = User.objects.create_user("master-staff", is_staff=True)
+        cls.currency = CurrencyMap.objects.create(name="Coins")
+        cls.epoch = Extension.objects.create(
+            name_de="Epoch", identifier="master-epoch", type="e"
+        )
+        cls.world = Extension.objects.create(
+            name_de="World", identifier="master-world", type="w"
+        )
+        cls.plot_extension = Extension.objects.create(
+            name_de="Plot extension", identifier="master-plot-x", type="x"
+        )
+        cls.campaign_extension = Extension.objects.create(
+            name_de="Campaign extension", identifier="master-campaign-x", type="x"
+        )
+        cls.campaign = cls.create_campaign("Source campaign")
+        cls.campaign.extensions.add(cls.campaign_extension)
+        cls.other_campaign = cls.create_campaign("Other campaign")
+
+        cls.plot = Plot.objects.create(
+            name="Source plot",
+            player_abstract="Abstract",
+            gm_description="Secret story",
+            epoch_extension=cls.epoch,
+            world_extension=cls.world,
+            created_by=cls.game_master,
+            campaign=cls.campaign,
+        )
+        cls.plot.extensions.add(cls.plot_extension)
+        cls.root = PlotElement.objects.create(
+            plot=cls.plot, name="Act one", player_summary_visibility="A"
+        )
+        cls.child = PlotElement.objects.create(
+            plot=cls.plot,
+            parent=cls.root,
+            name="Scene",
+            npc_visibility="P",
+            handouts_visibility="A",
+        )
+        cls.handout = Handout.objects.create(name="Letter", description="Dear GM")
+        cls.root.handouts.add(cls.handout)
+        cls.child.handouts.add(cls.handout)
+        cls.location = Location.objects.create(name="Inn", description="Cosy")
+        cls.child.locations.add(cls.location)
+
+        pronoun = Pronoun.objects.create(nominative_de="they", dative_de="them")
+        lineage = Lineage.objects.create(name_de="Human")
+        character_fields = {
+            "pronoun": pronoun,
+            "lineage": lineage,
+            "currency_map": cls.currency,
+        }
+        cls.player_character = Character.objects.create(
+            name="Hero",
+            created_by=cls.other,
+            campaign=cls.campaign,
+            **character_fields,
+        )
+        cls.npc = Character.objects.create(
+            name="Guide",
+            created_by=cls.author,
+            npc_campaign=cls.campaign,
+            plot=cls.plot,
+            may_appear_on_start_page=True,
+            **character_fields,
+        )
+        cls.editor_npc = Character.objects.create(
+            name="Innkeeper",
+            created_by=cls.game_master,
+            plot=cls.plot,
+            **character_fields,
+        )
+        cls.child.npc.add(cls.npc, cls.editor_npc)
+
+    @classmethod
+    def create_campaign(cls, name):
+        from apps.campaigns.models import Campaign
+
+        return Campaign.objects.create(
+            name=name,
+            created_by=cls.game_master,
+            world_extension=cls.world,
+            epoch_extension=cls.epoch,
+            currency_map=cls.currency,
+        )
+
+    def test_master_is_a_private_template_owned_by_the_user(self):
+        master = self.plot.make_master(self.game_master, name="Master")
+
+        self.assertEqual(master.name, "Master")
+        self.assertIsNone(master.campaign)
+        self.assertIsNone(master.cloned_from)
+        self.assertTrue(master.is_homebrew)
+        self.assertEqual(master.homebrew_campaign, self.campaign)
+        self.assertEqual(master.created_by, self.game_master)
+        self.assertEqual(master.gm_description, "Secret story")
+        self.assertIn(master, Plot.objects.templates())
+        self.assertCountEqual(
+            master.extensions.all(), [self.plot_extension, self.campaign_extension]
+        )
+
+    def test_master_copies_elements_handouts_locations_and_npcs(self):
+        master = self.plot.make_master(self.game_master)
+
+        root = master.plotelement_set.get(parent__isnull=True)
+        child = root.children.get()
+        self.assertEqual((root.name, child.name), ("Act one", "Scene"))
+        handout = child.handouts.get()
+        self.assertNotEqual(handout, self.handout)
+        self.assertEqual(root.handouts.get(), handout)
+        self.assertNotEqual(child.locations.get(), self.location)
+
+        npcs = child.npc.order_by("name")
+        self.assertEqual([npc.name for npc in npcs], ["Guide", "Innkeeper"])
+        for npc in npcs:
+            self.assertEqual(npc.plot, master)
+            self.assertIsNone(npc.npc_campaign)
+            self.assertEqual(npc.created_by, self.game_master)
+            self.assertFalse(npc.may_appear_on_start_page)
+
+        self.assertEqual(self.child.npc.count(), 2)
+        self.assertEqual(self.child.handouts.get(), self.handout)
+
+    def test_master_hides_elements_from_players_by_default(self):
+        master = self.plot.make_master(self.game_master)
+
+        for element in master.plotelement_set.all():
+            for field in PlotElement.VISIBILITY_FIELDS:
+                self.assertEqual(getattr(element, field), "G")
+
+    def test_master_can_keep_the_element_visibility(self):
+        master = self.plot.make_master(self.game_master, reset_visibility=False)
+
+        root = master.plotelement_set.get(name="Act one")
+        child = master.plotelement_set.get(name="Scene")
+        self.assertEqual(root.player_summary_visibility, "A")
+        self.assertEqual(child.npc_visibility, "P")
+        self.assertEqual(child.handouts_visibility, "A")
+
+    def test_private_masters_are_only_available_to_their_owner_and_staff(self):
+        from django.contrib.auth.models import AnonymousUser
+
+        master = self.plot.make_master(self.game_master)
+        published = self.plot.make_master(self.game_master, name="Published")
+        published.is_homebrew = False
+        published.save()
+
+        for user, expected in (
+            (self.game_master, [master, published]),
+            (self.staff, [master, published]),
+            (self.other, [published]),
+            (AnonymousUser(), [published]),
+        ):
+            with self.subTest(user=str(user)):
+                self.assertCountEqual(Plot.objects.available_to(user), expected)
+
+    def test_campaign_plots_and_their_copies_are_no_templates(self):
+        template = self.plot.make_master(self.game_master)
+        template.clone(campaign=self.other_campaign)
+
+        self.assertEqual(list(Plot.objects.templates()), [template])
+
+    def test_for_campaign_matches_world_and_epoch(self):
+        from apps.rules.models import Extension
+
+        master = self.plot.make_master(self.game_master)
+        foreign = self.plot.make_master(self.game_master)
+        foreign.world_extension = Extension.objects.create(
+            name_de="Elsewhere", identifier="master-elsewhere", type="w"
+        )
+        foreign.save()
+
+        self.assertEqual(
+            list(Plot.objects.templates().for_campaign(self.other_campaign)), [master]
+        )
+
+    def test_adopting_a_template_hands_plot_and_npcs_to_the_new_owner(self):
+        template = self.plot.make_master(self.author)
+
+        adopted = template.clone(campaign=self.other_campaign, owner=self.other)
+
+        self.assertEqual(adopted.cloned_from, template)
+        self.assertEqual(adopted.created_by, self.other)
+        self.assertFalse(adopted.is_homebrew)
+        npc = adopted.plot_npc_set.get(name="Guide")
+        self.assertEqual(npc.created_by, self.other)
+        self.assertEqual(npc.npc_campaign, self.other_campaign)
+
+    def test_deleting_a_campaign_plot_detaches_its_npcs(self):
+        from apps.characters.models import Character
+
+        self.plot.delete_with_content()
+
+        self.assertFalse(Plot.objects.filter(pk=self.plot.pk).exists())
+        for npc in Character.objects.filter(pk__in=[self.npc.pk, self.editor_npc.pk]):
+            self.assertIsNone(npc.plot)
+            self.assertEqual(npc.npc_campaign, self.campaign)
+        self.assertTrue(Character.objects.filter(pk=self.player_character.pk).exists())
+
+    def test_deleting_a_plot_keeps_handouts_and_locations_other_plots_use(self):
+        other_plot = self.plot.make_master(self.game_master)
+        other_plot.plotelement_set.first().locations.add(self.location)
+
+        self.plot.delete_with_content()
+
+        self.assertFalse(Handout.objects.filter(pk=self.handout.pk).exists())
+        self.assertTrue(Location.objects.filter(pk=self.location.pk).exists())
+
+    def test_deleting_a_master_deletes_its_npc_copies(self):
+        from apps.characters.models import Character
+
+        master = self.plot.make_master(self.game_master)
+        npc_ids = list(master.plot_npc_set.values_list("pk", flat=True))
+        handout_ids = list(
+            Handout.objects.filter(plotelement__plot=master).values_list(
+                "pk", flat=True
+            )
+        )
+
+        master.delete_with_content()
+
+        self.assertFalse(Character.objects.filter(pk__in=npc_ids).exists())
+        self.assertFalse(Handout.objects.filter(pk__in=handout_ids).exists())
+        self.assertEqual(self.plot.plot_npc_set.count(), 2)
+
+    def test_plot_npcs_are_no_player_characters(self):
+        from apps.characters.models import Character
+
+        self.plot.make_master(self.game_master)
+
+        self.assertEqual(
+            list(Character.objects.filter(created_by=self.other).pc()),
+            [self.player_character],
+        )
+        self.assertFalse(Character.objects.filter(created_by=self.game_master).pc())

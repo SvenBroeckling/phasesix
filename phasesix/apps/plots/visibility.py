@@ -4,14 +4,7 @@ from django.db.models import prefetch_related_objects
 
 from apps.plots.models import PlotElement
 
-PLOT_ELEMENT_VISIBILITY_FIELDS = (
-    "player_summary_visibility",
-    "gm_notes_visibility",
-    "npc_visibility",
-    "handouts_visibility",
-    "foes_visibility",
-    "locations_visibility",
-)
+PLOT_ELEMENT_VISIBILITY_FIELDS = PlotElement.VISIBILITY_FIELDS
 
 
 class _CampaignRole:

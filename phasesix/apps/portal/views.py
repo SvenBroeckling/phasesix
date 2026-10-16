@@ -259,9 +259,11 @@ class IndexView(TemplateView):
             characters = characters.filter(extensions=self.request.world.extension)
             lead_images = lead_images.filter(world=self.request.world)
         if self.request.user.is_authenticated:
-            characters = characters.filter(
-                created_by=self.request.user, npc_campaign__isnull=True
-            ).order_by("-is_favorite", "modified_at")
+            characters = (
+                characters.pc()
+                .filter(created_by=self.request.user)
+                .order_by("-is_favorite", "modified_at")
+            )
         else:
             characters = characters.filter(may_appear_on_start_page=True).order_by("?")
 

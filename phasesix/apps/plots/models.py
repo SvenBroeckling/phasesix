@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import models, transaction
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from transmeta import TransMeta
 
@@ -31,7 +32,30 @@ def _copy_field_file(field_file):
     return default_storage.save(new_path, ContentFile(file_data))
 
 
+class PlotQuerySet(models.QuerySet):
+    def templates(self):
+        """Plots other campaigns can adopt: not in a campaign, not a campaign copy."""
+        return self.filter(campaign__isnull=True, cloned_from__isnull=True)
+
+    def available_to(self, user):
+        """Templates the user may see: published ones, own masters, all for staff."""
+        templates = self.templates()
+        if user.is_staff:
+            return templates
+        if not user.is_authenticated:
+            return templates.filter(is_homebrew=False)
+        return templates.filter(Q(is_homebrew=False) | Q(created_by=user))
+
+    def for_campaign(self, campaign):
+        return self.filter(
+            world_extension=campaign.world_extension,
+            epoch_extension=campaign.epoch_extension,
+        )
+
+
 class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
+    objects = PlotQuerySet.as_manager()
+
     name = models.CharField(_("name"), max_length=128)
     language = models.CharField(
         _("language"), max_length=4, default="en", choices=settings.LANGUAGES
@@ -96,11 +120,26 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             .all()
         )
 
-    def clone(self, campaign=None, npc_map=None):
+    def clone(
+        self,
+        campaign=None,
+        npc_map=None,
+        owner=None,
+        reset_visibility=False,
+        master=False,
+        name=None,
+    ):
+        """Copy the plot with its elements, handouts, locations and NPCs.
+
+        ``owner`` owns the copy and its NPCs (default: this plot's author).
+        ``reset_visibility`` hides every element from players again.
+        ``master`` makes a private template (see ``make_master``).
+        """
         npc_map = npc_map or {}
+        owner = owner or self.created_by
         with transaction.atomic():
             clone = Plot.objects.create(
-                name=self.name,
+                name=name or self.name,
                 language=self.language,
                 player_abstract=self.player_abstract,
                 gm_description=self.gm_description,
@@ -109,11 +148,16 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 image_focal_y=self.image_focal_y,
                 epoch_extension=self.epoch_extension,
                 world_extension=self.world_extension,
-                cloned_from=self,
-                created_by=self.created_by,
+                cloned_from=None if master else self,
+                created_by=owner,
                 campaign=campaign,
+                is_homebrew=master,
+                homebrew_campaign=self.campaign if master else None,
             )
-            clone.extensions.set(self.extensions.all())
+            extensions = self.extensions.all()
+            if master and self.campaign:
+                extensions = extensions | self.campaign.extensions.all()
+            clone.extensions.set(extensions.distinct())
 
             elements = list(
                 self.plotelement_set.all()
@@ -122,19 +166,18 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             )
             element_map = {}
             for element in elements:
+                visibility = {
+                    field: "G" if reset_visibility else getattr(element, field)
+                    for field in PlotElement.VISIBILITY_FIELDS
+                }
                 element_map[element.id] = PlotElement.objects.create(
                     plot=clone,
                     parent=None,
                     name=element.name,
                     gm_notes=element.gm_notes,
                     player_summary=element.player_summary,
-                    player_summary_visibility=element.player_summary_visibility,
-                    gm_notes_visibility=element.gm_notes_visibility,
-                    npc_visibility=element.npc_visibility,
-                    handouts_visibility=element.handouts_visibility,
-                    foes_visibility=element.foes_visibility,
-                    locations_visibility=element.locations_visibility,
                     ordering=element.ordering,
+                    **visibility,
                 )
 
             for element in elements:
@@ -179,7 +222,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 for npc in element.npc.all():
                     if npc.id not in npc_map:
                         npc_map[npc.id] = npc.clone(
-                            plot=clone, new_npc_campaign=campaign
+                            plot=clone, new_npc_campaign=campaign, created_by=owner
                         )
                     new_npcs.append(npc_map[npc.id])
                 if new_npcs:
@@ -188,7 +231,47 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 if element.foes.exists():
                     new_element.foes.set(element.foes.all())
 
+            if master:
+                clone.plot_npc_set.update(may_appear_on_start_page=False)
+
             return clone
+
+    def make_master(self, user, name=None, reset_visibility=True):
+        """Copy this plot into a private template owned by ``user``.
+
+        The master has no campaign and no ``cloned_from``, so it is offered
+        like any template, but only to its owner until staff publish it
+        (``is_homebrew=False``). ``homebrew_campaign`` records the source.
+        """
+        return self.clone(
+            owner=user, reset_visibility=reset_visibility, master=True, name=name
+        )
+
+    def delete_with_content(self):
+        """Delete the plot and its own handouts and locations.
+
+        NPCs are never deleted with a campaign plot: they lose the plot and
+        stay NPCs of the campaign. NPCs of a template are its private copies
+        and are deleted with it. Handouts and locations that elements of
+        another plot also use are kept.
+        """
+        with transaction.atomic():
+            other_elements = PlotElement.objects.exclude(plot=self)
+            Handout.objects.filter(plotelement__plot=self).exclude(
+                plotelement__in=other_elements
+            ).delete()
+            Location.objects.filter(plotelement__plot=self).exclude(
+                plotelement__in=other_elements
+            ).delete()
+            npcs = self.plot_npc_set.all()
+            if self.campaign_id:
+                npcs.filter(npc_campaign__isnull=True, campaign__isnull=True).update(
+                    npc_campaign=self.campaign_id
+                )
+                npcs.update(plot=None)
+            else:
+                npcs.delete()
+            self.delete()
 
 
 class Location(ImageFocalPointMixin, metaclass=TransMeta):
@@ -270,6 +353,15 @@ class PlotElement(models.Model, metaclass=TransMeta):
     handouts = models.ManyToManyField(Handout, blank=True)
     locations = models.ManyToManyField(Location, blank=True)
     ordering = models.PositiveIntegerField(_("ordering"), default=0)
+
+    VISIBILITY_FIELDS = (
+        "player_summary_visibility",
+        "gm_notes_visibility",
+        "npc_visibility",
+        "handouts_visibility",
+        "foes_visibility",
+        "locations_visibility",
+    )
 
     class Meta:
         ordering = ["ordering"]

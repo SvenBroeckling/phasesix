@@ -68,13 +68,12 @@ class CampaignCreationTests(SimpleTestCase):
             reverse("campaigns:create"), {"ruleset": "tirakan_essential"}
         )
         request.world = self.world()
+        request.user = AnonymousUser()
         with patch("apps.campaigns.views.Plot.objects") as plots:
             response = CreateCampaignView.as_view()(request)
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("ruleset", response.context_data)
-        plots.filter.assert_called_once_with(
-            cloned_from__isnull=True, campaign__isnull=True
-        )
+        plots.available_to.assert_called_once_with(request.user)
 
     def test_removed_routes_are_unavailable(self):
         for url in (
@@ -1552,3 +1551,170 @@ class DiceSocketOriginTests(TransactionTestCase):
         ):
             with self.subTest(origin=origin):
                 self.assertFalse(async_to_sync(self.connect)(origin))
+
+
+class CampaignPlotTemplateTests(TestCase):
+    """Private plot masters stay with their owner; adopting never deletes NPCs."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.characters.models import Character, Pronoun
+        from apps.plots.models import Handout, Plot, PlotElement
+        from apps.rules.models import Extension, Lineage
+
+        cls.game_master = User.objects.create_user("template-gm")
+        cls.author = User.objects.create_user("template-author")
+        cls.currency = CurrencyMap.objects.create(name="Coins")
+        cls.epoch = Extension.objects.create(
+            name_de="Epoch", identifier="template-epoch", type="e"
+        )
+        cls.world = Extension.objects.create(
+            name_de="World", identifier="template-world", type="w"
+        )
+        cls.campaign = Campaign.objects.create(
+            name="Adopting campaign",
+            created_by=cls.game_master,
+            world_extension=cls.world,
+            epoch_extension=cls.epoch,
+            currency_map=cls.currency,
+        )
+        cls.author_campaign = Campaign.objects.create(
+            name="Author campaign",
+            created_by=cls.author,
+            world_extension=cls.world,
+            epoch_extension=cls.epoch,
+            currency_map=cls.currency,
+        )
+        cls.campaign_plot = Plot.objects.create(
+            name="Current plot",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=cls.epoch,
+            world_extension=cls.world,
+            created_by=cls.game_master,
+            campaign=cls.campaign,
+        )
+        element = PlotElement.objects.create(plot=cls.campaign_plot, name="Start")
+        cls.handout = Handout.objects.create(name="Map", description="")
+        element.handouts.add(cls.handout)
+        cls.npc = Character.objects.create(
+            name="Old guide",
+            created_by=cls.game_master,
+            plot=cls.campaign_plot,
+            pronoun=Pronoun.objects.create(nominative_de="they", dative_de="them"),
+            lineage=Lineage.objects.create(name_de="Human"),
+            currency_map=cls.currency,
+        )
+        element.npc.add(cls.npc)
+
+        author_plot = Plot.objects.create(
+            name="Author plot",
+            player_abstract="",
+            gm_description="Private notes",
+            epoch_extension=cls.epoch,
+            world_extension=cls.world,
+            created_by=cls.author,
+            campaign=cls.author_campaign,
+        )
+        PlotElement.objects.create(plot=author_plot, name="Private start")
+        cls.private_master = author_plot.make_master(cls.author, name="Private")
+        cls.published_master = author_plot.make_master(cls.author, name="Published")
+        cls.published_master.is_homebrew = False
+        cls.published_master.save()
+
+    def post(self, name, **kwargs):
+        self.client.force_login(self.game_master)
+        return self.client.post(reverse(f"campaigns:{name}", kwargs=kwargs))
+
+    def test_dramaturgy_offers_only_templates_available_to_the_user(self):
+        self.campaign_plot.delete_with_content()
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(
+            reverse(
+                "campaigns:xhr_campaign_fragment",
+                kwargs={"pk": self.campaign.pk, "fragment_template": "dramaturgy"},
+            )
+        )
+
+        self.assertEqual(
+            list(response.context["available_plots"]), [self.published_master]
+        )
+
+    def test_private_master_of_another_user_cannot_be_previewed_or_adopted(self):
+        self.client.force_login(self.game_master)
+        preview = self.client.get(
+            reverse(
+                "campaigns:xhr_plot_preview",
+                kwargs={"pk": self.campaign.pk, "plot_pk": self.private_master.pk},
+            )
+        )
+        adopt = self.post(
+            "xhr_assign_plot", pk=self.campaign.pk, plot_pk=self.private_master.pk
+        )
+
+        self.assertEqual(preview.status_code, 403)
+        self.assertEqual(adopt.status_code, 403)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.plot, self.campaign_plot)
+
+    def test_private_master_cannot_start_a_campaign_of_another_user(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(
+            reverse(
+                "campaigns:create_data",
+                kwargs={"world_pk": self.world.pk, "epoch_pk": self.epoch.pk},
+            ),
+            {"plot_pk": self.private_master.pk},
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_owner_may_adopt_their_private_master(self):
+        self.client.force_login(self.author)
+
+        response = self.client.post(
+            reverse(
+                "campaigns:xhr_assign_plot",
+                kwargs={
+                    "pk": self.author_campaign.pk,
+                    "plot_pk": self.private_master.pk,
+                },
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.author_campaign.refresh_from_db()
+        self.assertEqual(self.author_campaign.plot.cloned_from, self.private_master)
+
+    def test_adopting_replaces_the_plot_but_keeps_its_npcs(self):
+        from apps.plots.models import Handout
+
+        response = self.post(
+            "xhr_assign_plot", pk=self.campaign.pk, plot_pk=self.published_master.pk
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.plot.cloned_from, self.published_master)
+        self.assertEqual(self.campaign.plot.created_by, self.game_master)
+        self.npc.refresh_from_db()
+        self.assertIsNone(self.npc.plot)
+        self.assertEqual(self.npc.npc_campaign, self.campaign)
+        self.assertFalse(Handout.objects.filter(pk=self.handout.pk).exists())
+
+    def test_removing_the_plot_keeps_its_npcs(self):
+        from apps.plots.models import Handout, Plot
+
+        response = self.post("xhr_remove_plot", pk=self.campaign.pk)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Plot.objects.filter(pk=self.campaign_plot.pk).exists())
+        self.npc.refresh_from_db()
+        self.assertIsNone(self.npc.plot)
+        self.assertEqual(self.npc.npc_campaign, self.campaign)
+        self.assertFalse(Handout.objects.filter(pk=self.handout.pk).exists())
