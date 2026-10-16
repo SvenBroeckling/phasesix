@@ -248,10 +248,11 @@ export class OfflineCombat {
   }
 
   /**
-   * A PC token: linked to a player's character.
+   * A PC token: linked to a player's character or to its pet (the player rolls for both).
    * @param {string} id
    */
   _isPc(id) {
+    if (this.objects.get(id)?.character_foe_id != null) return true;
     const characterId = this.objects.get(id)?.character_id;
     return characterId != null && this.sources.some((source) => source.kind === "character" && source.id === characterId);
   }

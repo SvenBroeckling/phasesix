@@ -10,6 +10,7 @@ import { icon } from "./objects/icons.js";
 const DRAG_TYPE = "application/x-phasesix-token-source";
 const GROUPS = /** @type {const} */ ([
   ["character", "tokens.characters"],
+  ["pet", "tokens.pets"],
   ["npc", "tokens.npcs"],
   ["foe", "tokens.foes"],
 ]);
@@ -142,8 +143,7 @@ export class TokenPicker {
     const id = Number(source.id);
     if (!Number.isInteger(id)) return;
     const position = { x: Math.round(at.x), y: Math.round(at.y) };
-    if (source.kind === "foe") this.sync.create("token", { ...position, campaign_foe_id: id });
-    else this.sync.create("token", { ...position, character_id: id });
+    this.sync.create("token", { ...position, ...sourceLink(source.kind, id) });
   }
 
   /**
@@ -234,4 +234,16 @@ function smallButton(text, label, onClick) {
   element.setAttribute("aria-label", label);
   element.addEventListener("click", onClick);
   return element;
+}
+
+/**
+ * How a source is named in `object.create` and `showcase.show`.
+ * @param {string} kind
+ * @param {number} id
+ * @returns {import("./types.js").SourceLink}
+ */
+export function sourceLink(kind, id) {
+  if (kind === "foe") return { campaign_foe_id: id };
+  if (kind === "pet") return { character_foe_id: id };
+  return { character_id: id };
 }

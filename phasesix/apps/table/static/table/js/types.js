@@ -27,6 +27,8 @@
  * @property {number[]} controlled_by
  * @property {number | null} character_id
  * @property {number | null} campaign_foe_id
+ * @property {number | null} [character_foe_id]  a pet (CharacterFoe) of a player character
+ * @property {number | null} [owner_character_id]  the pet's owner, whose sheet the pet opens
  * @property {Record<string, any>} data
  */
 
@@ -102,6 +104,7 @@
  * @property {number | null} by_user_id
  * @property {number | null} character_id
  * @property {number | null} campaign_foe_id
+ * @property {number | null} [character_foe_id]  a pet's roll (rolled as its owner's character)
  * @property {string} header
  * @property {string} description
  * @property {string} roll_string
@@ -175,7 +178,7 @@
  * The image the GM shows everyone (`showcase.show`); the server resolves name and image.
  * @typedef {Object} ShowcaseData
  * @property {string} key  new for every showcase
- * @property {"character" | "npc" | "foe"} kind
+ * @property {"character" | "npc" | "foe" | "pet"} kind
  * @property {string} name
  * @property {string | null} image_url  the whole image, or null: a name-only card
  */
@@ -230,14 +233,20 @@
  */
 
 /**
- * A campaign character, NPC or foe that can be placed as a token.
+ * A campaign character, NPC, foe or pet that can be placed as a token.
  * @typedef {Object} TokenSource
- * @property {"character" | "npc" | "foe"} kind
- * @property {number} id  Character id (character, npc) or CampaignFoe id (foe)
+ * @property {"character" | "npc" | "foe" | "pet"} kind
+ * @property {number} id  Character id (character, npc), CampaignFoe id (foe) or CharacterFoe
+ *   id (pet)
  * @property {string} name
  * @property {string | null} image_url
  * @property {number | null} owner_user_id
  * @property {{value: number, max: number} | null} health
+ */
+
+/**
+ * The id a token source is named by in `object.create` and `showcase.show`.
+ * @typedef {{character_id: number} | {campaign_foe_id: number} | {character_foe_id: number}} SourceLink
  */
 
 /**
@@ -264,7 +273,7 @@
  *   everyone gets `table.updated`
  * @property {(file: File | null) => Promise<TableInfo>} setCloth  set or (null) remove the table
  *   cloth's image (GM only)
- * @property {(source: {character_id?: number, campaign_foe_id?: number} | null) => void} showcase
+ * @property {(source: SourceLink | null) => void} showcase
  *   show a source's image to everyone, or hide it with null (GM only; dropped while offline)
  * @property {(request: CombatRequest) => void} combat  change the combat; everyone gets the new
  *   snapshot (dropped while offline)

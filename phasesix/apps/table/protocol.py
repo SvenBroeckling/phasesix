@@ -15,6 +15,7 @@ from django.core.cache import cache
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.characters.models import CharacterFoe
 from apps.table.models import TableObject
 
 TRANSFORM_FIELDS = ("x", "y", "width", "height", "rotation")
@@ -22,7 +23,7 @@ UPDATE_FIELDS = (*TRANSFORM_FIELDS, "z", "name", "data")
 GM_ONLY_FIELDS = ("hidden", "locked", "layer", "controlled_by")
 GM_FIELDS = (*UPDATE_FIELDS, *GM_ONLY_FIELDS)
 PLAYER_FIELDS = TRANSFORM_FIELDS
-CREATE_FIELDS = (*GM_FIELDS, "character_id", "campaign_foe_id")
+CREATE_FIELDS = (*GM_FIELDS, "character_id", "campaign_foe_id", "character_foe_id")
 CREATE_KINDS = (
     TableObject.KIND_NOTE,
     TableObject.KIND_TOKEN,
@@ -271,6 +272,15 @@ def _clean_value(table, field, value):
         if not table.campaign.campaignfoe_set.filter(pk=value).exists():
             raise ProtocolError(_("unknown campaign foe"))
         return value
+    if field == "character_foe_id":
+        if value is None:
+            return None
+        value = _database_id(field, value)
+        if not CharacterFoe.objects.filter(
+            pk=value, character__campaign=table.campaign
+        ).exists():
+            raise ProtocolError(_("unknown pet"))
+        return value
     raise ProtocolError(_("unknown field %(field)s") % {"field": field})
 
 
@@ -516,7 +526,13 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
         )
         .filter(**({} if include_hidden else {"hidden": False}))
         .filter(**({} if box_changed else {"locked": False}))
-        .select_related("table", "character", "campaign_foe__foe")
+        .select_related(
+            "table",
+            "character",
+            "campaign_foe__foe",
+            "character_foe__foe",
+            "character_foe__character",
+        )
         .prefetch_related("controlled_by")
         # A stable lock order, so concurrent carries can't deadlock.
         .order_by("pk")
