@@ -221,10 +221,12 @@ class TableConsumer(WebsocketConsumer):
             before = (obj.x, obj.y, obj.width, obj.height, obj.rotation)
             protocol.apply_patch(obj, patch)
             # Whoever may move a scene moves its contents along, even objects
-            # they couldn't move on their own.
+            # they couldn't move on their own; players only the visible ones.
             carried = []
             if obj.kind == TableObject.KIND_SCENE:
-                carried = protocol.carry_contents(obj, before)
+                carried = protocol.carry_contents(
+                    obj, before, include_hidden=self.is_gm
+                )
         self.preview_checks.pop(obj.pk, None)
         protocol.broadcast_upserted(obj, was_hidden=was_hidden)
         for content_object in carried:

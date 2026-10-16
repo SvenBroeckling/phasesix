@@ -66,10 +66,15 @@ export class OfflineSync extends Emitter {
       this._reply({ type: "error", message: "Unknown object", id });
       return;
     }
-    // Like the consumer: a moved scene carries its contents along.
+    // Like the consumer: a moved scene carries its contents along, hidden ones only for the GM.
     const move = object.kind === SCENE_KIND ? sceneMove(object, patch) : null;
     const carried = move
-      ? sceneContents(object, [...this.objects.values()].map((data) => ({ id: data.id, kind: data.kind, data })))
+      ? sceneContents(
+          object,
+          [...this.objects.values()]
+            .filter((data) => this.me.is_gm || !data.hidden)
+            .map((data) => ({ id: data.id, kind: data.kind, data })),
+        )
       : [];
     const { data, ...rest } = patch;
     Object.assign(object, rest);

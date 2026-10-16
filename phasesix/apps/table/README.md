@@ -188,14 +188,18 @@ A scene (`kind` `scene`) is a titled frame with a background colour and an optio
 image, like a frame on a whiteboard. Everything else is placed on it as usual.
 
 - **Carrying.** When a scene moves, its contents move by the same delta: every other object
-  except scenes whose centre lay inside the scene's old (rotated) bounds, hidden and locked
-  ones included. The consumer does this in the scene's transaction
-  (`protocol.carry_contents`, rows locked) and broadcasts every moved object; players still
-  get no message about hidden ones. Resizing or rotating a scene leaves its contents alone,
-  and scenes never carry scenes.
+  except scenes whose centre lay inside the scene's old (rotated) bounds, locked ones
+  included. The consumer does this in the scene's transaction (`protocol.carry_contents`,
+  rows locked in `pk` order so concurrent moves can't deadlock, positions clamped to ±1e6)
+  and broadcasts every moved object; players get no message about hidden ones. Resizing or
+  rotating a scene leaves its contents alone, and scenes never carry scenes.
 - **Permissions.** Whoever may move the scene (the GM, or a player in its `controlled_by`
   while it is neither locked nor hidden) moves its contents too, even objects they could not
-  move on their own.
+  move on their own. **Controlling a scene therefore lets a player move all visible objects
+  inside it**, locked ones and other players' tokens included; give scene control
+  accordingly. Hidden objects move only with the GM's moves: a player never shifts GM content
+  they can't see, and the GM's client doesn't carry hidden objects along with a player's
+  drag preview either.
 - **Client.** Scenes lie in their own container beneath all layers, so a scene never covers
   what it contains, whatever its `layer`; the inspector hides the layer for them. Only the
   title bar takes pointer input; clicks on the area go to the table (marquee, pan, the

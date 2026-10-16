@@ -260,14 +260,17 @@ def grid_cell_at(table, x, y):
     return None
 
 
-def carry_contents(scene, before):
+def carry_contents(scene, before, include_hidden=True):
     """Move the contents of a scene that was just moved along with it.
 
     ``before`` is the scene's (x, y, width, height, rotation) before the
     change. Only a pure move carries: a resize or rotation leaves the
     contents where they are. The contents are all other objects except
-    scenes whose centre lay inside the old bounds, hidden and locked ones
-    included. They are locked, moved by the same delta and returned.
+    scenes whose centre lay inside the old bounds, locked ones included,
+    and hidden ones only with ``include_hidden`` (the GM's moves): a player
+    never shifts what they can't see. The contents are locked in a stable
+    order, moved by the same delta (clamped to the coordinate range like
+    any position) and returned.
     """
     x, y, width, height, rotation = before
     dx, dy = scene.x - x, scene.y - y
@@ -285,6 +288,7 @@ def carry_contents(scene, before):
         TableObject.objects.select_for_update(of=("self",))
         .filter(table_id=scene.table_id)
         .exclude(kind=TableObject.KIND_SCENE)
+        .filter(**({} if include_hidden else {"hidden": False}))
         .alias(cx=F("x") + F("width") / 2, cy=F("y") + F("height") / 2)
         .filter(
             cx__gte=cx - half_w,
@@ -294,6 +298,8 @@ def carry_contents(scene, before):
         )
         .select_related("table", "character", "campaign_foe__foe")
         .prefetch_related("controlled_by")
+        # A stable lock order, so concurrent scene moves can't deadlock.
+        .order_by("pk")
     )
     contents = [
         obj
@@ -302,11 +308,15 @@ def carry_contents(scene, before):
     ]
     now = timezone.now()
     for obj in contents:
-        obj.x += dx
-        obj.y += dy
+        obj.x = _clamp(obj.x + dx)
+        obj.y = _clamp(obj.y + dy)
         obj.modified_at = now
     TableObject.objects.bulk_update(contents, ["x", "y", "modified_at"])
     return contents
+
+
+def _clamp(value):
+    return max(-MAX_COORDINATE, min(MAX_COORDINATE, value))
 
 
 def participant_ids(table):
