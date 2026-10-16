@@ -1,5 +1,5 @@
 // @ts-check
-/** Small inline SVG icons for the media controls (24×24 viewBox, `currentColor`). */
+/** Small inline SVG icons for the media controls and menus (24×24 viewBox, `currentColor`). */
 
 const PATHS = {
   play: "M8 5.5v13l10.5-6.5z",
@@ -12,6 +12,8 @@ const PATHS = {
   lock: "M7 10V8a5 5 0 0 1 10 0v2h1.5v11h-13V10zm2 0h6V8a3 3 0 0 0-6 0z",
   image: "M3 5h18v14H3zM5 7v10h14V7zM6 16l4-5 3 3.5 2-2 3 3.5zM15.5 8.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
   music: "M9 17.5a2.5 2.5 0 1 1-2-2.45V5l11-2v11.5a2.5 2.5 0 1 1-2-2.45V6.4L9 7.8z",
+  note: "M5 3h14v18H5zM7 5v14h10V5zM9 8h6v1.5H9zM9 11.5h6V13H9zM9 15h4v1.5H9z",
+  book: "M3 4h6.5A2.5 2.5 0 0 1 12 6a2.5 2.5 0 0 1 2.5-2H21v15h-6.5a2.5 2.5 0 0 0-2.5 2 2.5 2.5 0 0 0-2.5-2H3zM11.25 7v12h1.5V7z",
 };
 
 /** @typedef {keyof typeof PATHS} IconName */

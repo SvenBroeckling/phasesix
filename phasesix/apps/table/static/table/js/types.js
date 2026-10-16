@@ -4,7 +4,7 @@
  */
 
 /**
- * @typedef {"image" | "map" | "token" | "audio" | "video" | "note" | "scene" | string} ObjectKind
+ * @typedef {"image" | "map" | "token" | "audio" | "video" | "note" | string} ObjectKind
  * @typedef {"map" | "objects" | "tokens"} Layer
  */
 
@@ -109,20 +109,25 @@
  */
 
 /**
- * The campaign plot as the scene picker lists it: elements in tree order.
+ * The campaign plot as the adventure picker lists it: elements in tree order, each with its
+ * locations and handouts that have an image (`image_url`: a thumbnail) or a description.
  * @typedef {{name: string, elements: PlotElementInfo[]}} PlotListing
+ * @typedef {{id: number, name: string, image_url: string | null, has_text: boolean}} PlotItemInfo
  * @typedef {Object} PlotElementInfo
  * @property {number} id
  * @property {string} name
  * @property {number} depth  0 for top-level elements
- * @property {number} npc_count
- * @property {number} foe_count
- * @property {{id: number, name: string, image_url: string | null}[]} locations
+ * @property {boolean} has_player_summary
+ * @property {boolean} has_gm_notes
+ * @property {PlotItemInfo[]} locations
+ * @property {PlotItemInfo[]} handouts
  */
 
 /**
- * What a new scene is made from: a plot location, an own image, or nothing (empty).
- * @typedef {{x: number, y: number, element?: number, location?: number, file?: File}} SceneRequest
+ * What to add from the plot: a location's or handout's image (`location`, `handout`) or text
+ * (`location_text`, `handout_text`, with `id`), or the element's player summary or GM notes.
+ * @typedef {"location" | "handout" | "location_text" | "handout_text" | "player_summary" | "gm_notes"} PlotAddWhat
+ * @typedef {{x: number, y: number, element: number, what: PlotAddWhat, id?: number}} PlotAddRequest
  */
 
 /**
@@ -140,9 +145,9 @@
  * @property {number | string} table_id
  * @property {string} ws_url
  * @property {string} upload_url
- * @property {string} scene_image_url  a scene's background image (POST scene + file or clear)
- * @property {string} [scene_create_url]  new scene (POST x, y and element + location, or file)
- * @property {string} [plot_url]  the campaign plot for the scene picker (GET, GM only)
+ * @property {string} [plot_url]  the campaign plot for the adventure picker (GET, GM only)
+ * @property {string} [plot_add_url]  a plot image or text as a new image or note object (POST
+ *   element, what, id, x, y; GM only)
  * @property {string} csrf_token
  * @property {Record<string, string>} [labels]  translated UI strings, see i18n.js
  * @property {Player[]} [players]  campaign players, for `controlled_by`
@@ -202,13 +207,14 @@
  * @property {(kind: ObjectKind, props: Record<string, any>) => void} create
  * @property {(id: string) => void} delete
  * @property {(file: File, x: number, y: number) => Promise<ObjectData>} upload
- * @property {(id: string, file: File | null) => Promise<ObjectData>} setSceneImage  GM only
  * @property {() => Promise<TokenSource[]>} fetchSources  campaign token sources (GM only)
  * @property {(x: number, y: number) => void} ping  show a world position to everyone else
- * @property {(rect: Rect) => void} pullView  move every player's camera to this rect (GM only)
+ * @property {(rect: Rect, center: {x: number, y: number}) => void} pullView  move every
+ *   player's camera to this rect, centred on `center` (GM only)
  * @property {() => Promise<PlotListing | null>} fetchPlot  the campaign plot, null without one (GM only)
- * @property {(request: SceneRequest) => Promise<ObjectData>} createScene  a new scene at (or,
- *   when that is taken, next to) x/y; the server answers with it and broadcasts it (GM only)
+ * @property {(request: PlotAddRequest) => Promise<ObjectData>} addFromPlot  a new image or note
+ *   object at (or, when that is taken, next to) x/y; the server answers with it and broadcasts
+ *   it (GM only)
  * @property {(source: {character_id?: number, campaign_foe_id?: number} | null) => void} showcase
  *   show a source's image to everyone, or hide it with null (GM only; dropped while offline)
  * @property {<K extends keyof SyncEvents>(event: K, handler: (payload: SyncEvents[K]) => void) => () => void} on

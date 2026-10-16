@@ -1,5 +1,4 @@
 // @ts-check
-import { SCENE_KIND } from "./objects/scene.js";
 import { readBorder } from "./objects/token.js";
 
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -110,25 +109,6 @@ export class GmActions {
    */
   setShape(ids, shape) {
     this.apply(ids, (object) => (object.kind === "token" ? { data: { shape } } : null));
-  }
-
-  /**
-   * Background colour of every scene among the objects.
-   * @param {Iterable<string>} ids
-   * @param {string} background  `#rrggbb`
-   * @param {boolean} [final]
-   */
-  setSceneBackground(ids, background, final = true) {
-    this.apply(ids, (object) => (object.kind === SCENE_KIND ? { data: { background } } : null), final);
-  }
-
-  /**
-   * Upload a scene's background image, or remove it with `null`.
-   * @param {string} id
-   * @param {File | null} file
-   */
-  async setSceneImage(id, file) {
-    this.store.upsert(await this.sync.setSceneImage(id, file));
   }
 
   /**

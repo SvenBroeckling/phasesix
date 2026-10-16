@@ -2,7 +2,6 @@
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
 import { contains, readGrid } from "./objects/grid.js";
-import { SCENE_KIND, sceneContents, sceneMove } from "./objects/scene.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -14,6 +13,7 @@ import { DEFAULT_BORDER } from "./objects/token.js";
 /** @typedef {import("./types.js").Me} Me */
 /** @typedef {import("./types.js").TableInfo} TableInfo */
 /** @typedef {import("./types.js").TokenSource} TokenSource */
+/** @typedef {import("./types.js").PlotListing} PlotListing */
 
 const MAX_IMAGE_SIDE = 1024;
 
@@ -26,11 +26,15 @@ const MAX_IMAGE_SIDE = 1024;
  */
 export class OfflineSync extends Emitter {
   /**
-   * @param {{table: TableInfo, me?: Me, objects?: Partial<ObjectData>[], sources?: TokenSource[]}} options
+   * @param {{table: TableInfo, me?: Me, objects?: Partial<ObjectData>[], sources?: TokenSource[],
+   *   plot?: PlotListing | null, plotTexts?: Record<string, string>}} options  `plotTexts`: the
+   *   plot's texts by `plotTextKey`
    */
-  constructor({ table, me = { user_id: 1, is_gm: true }, objects = [], sources = [] }) {
+  constructor({ table, me = { user_id: 1, is_gm: true }, objects = [], sources = [], plot = null, plotTexts = {} }) {
     super();
     this.sources = sources;
+    this.plot = plot;
+    this.plotTexts = plotTexts;
     this.table = table;
     this.me = me;
     /** @type {Map<string, ObjectData>} */
@@ -92,39 +96,10 @@ export class OfflineSync extends Emitter {
       this._reply({ type: "error", message: "Unknown object", id });
       return;
     }
-    // Like the consumer: a moved scene carries its contents along, hidden ones only for the GM.
-    const move = object.kind === SCENE_KIND ? sceneMove(object, patch) : null;
-    const carried = move
-      ? sceneContents(
-          object,
-          [...this.objects.values()]
-            .filter((data) => this.me.is_gm || !data.hidden)
-            .map((data) => ({ id: data.id, kind: data.kind, data })),
-        )
-      : [];
     const { data, ...rest } = patch;
     Object.assign(object, rest);
     if (data) object.data = { ...object.data, ...data };
     this._reply({ type: "object.upserted", object: structuredClone(object) });
-    for (const { data: content } of carried) {
-      content.x += /** @type {{dx: number}} */ (move).dx;
-      content.y += /** @type {{dy: number}} */ (move).dy;
-      this._reply({ type: "object.upserted", object: structuredClone(content) });
-    }
-  }
-
-  /**
-   * @param {string} id
-   * @param {File | null} file
-   * @returns {Promise<ObjectData>}
-   */
-  async setSceneImage(id, file) {
-    const object = this.objects.get(id);
-    if (!object || object.kind !== SCENE_KIND) throw new Error("Unknown scene");
-    if (file && !file.type.startsWith("image/")) throw new Error(t("upload.unsupported", { type: file.type || "?" }));
-    object.url = file ? URL.createObjectURL(file) : null;
-    this._reply({ type: "object.upserted", object: structuredClone(object) });
-    return structuredClone(object);
   }
 
   /**
@@ -143,8 +118,11 @@ export class OfflineSync extends Emitter {
    */
   ping(_x, _y) {}
 
-  /** @param {import("./types.js").Rect} _rect */
-  pullView(_rect) {}
+  /**
+   * @param {import("./types.js").Rect} _rect
+   * @param {{x: number, y: number}} _center
+   */
+  pullView(_rect, _center) {}
 
   /**
    * @param {ObjectKind} kind
@@ -155,10 +133,7 @@ export class OfflineSync extends Emitter {
       this._createToken(props);
       return;
     }
-    // The consumer's defaults for a scene (protocol.CREATE_DEFAULTS).
-    /** @type {Partial<ObjectData>} */
-    const defaults = kind === SCENE_KIND ? { width: 1600, height: 1000, layer: "map", name: "Scene" } : {};
-    const object = this._complete({ ...defaults, ...props, kind });
+    const object = this._complete({ ...props, kind });
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
   }
@@ -202,44 +177,54 @@ export class OfflineSync extends Emitter {
     return structuredClone(object);
   }
 
-  /** @returns {Promise<TokenSource[]>} */
-  /** There is no plot offline. */
+  /** The demo plot, if any. */
   async fetchPlot() {
-    return null;
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    return structuredClone(this.plot);
   }
 
   /**
-   * An empty or own-image scene centred on x/y (offline there is no free placement).
-   * @param {import("./types.js").SceneRequest} request
+   * A plot image or text as an image or note object centred on x/y, like the server (offline
+   * there is no free placement).
+   * @param {import("./types.js").PlotAddRequest} request
    * @returns {Promise<ObjectData>}
    */
-  async createScene({ x, y, file }) {
-    let width = 1600;
-    let height = 1000;
-    let url = null;
-    if (file) {
-      if (!file.type.startsWith("image/")) throw new Error(t("upload.unsupported", { type: file.type || "?" }));
-      url = URL.createObjectURL(file);
-      const size = await imageSize(url);
-      const scale = 1600 / Math.max(size.width, size.height, 1);
-      width = Math.round(size.width * scale);
-      height = Math.round(size.height * scale);
+  async addFromPlot({ x, y, element, what, id }) {
+    const entry = this.plot?.elements.find((candidate) => candidate.id === element);
+    if (!entry) throw new Error("Not found");
+    /** @type {Partial<ObjectData>} */
+    let props;
+    if (what === "location" || what === "handout") {
+      const item = (what === "location" ? entry.locations : entry.handouts).find((candidate) => candidate.id === id);
+      if (!item?.image_url) throw new Error("Not found");
+      const size = await imageSize(item.image_url);
+      const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(size.width, size.height, 1));
+      props = {
+        kind: "image",
+        name: item.name,
+        url: item.image_url,
+        width: Math.round(size.width * scale),
+        height: Math.round(size.height * scale),
+      };
+    } else {
+      const text = this.plotTexts[plotTextKey(element, what, id)];
+      if (!text) throw new Error("Not found");
+      const item =
+        what === "location_text" ? entry.locations.find((candidate) => candidate.id === id)
+        : what === "handout_text" ? entry.handouts.find((candidate) => candidate.id === id)
+        : null;
+      const name = item ? item.name : what === "gm_notes" ? `${entry.name} (GM)` : entry.name;
+      props = { kind: "note", name, hidden: what === "gm_notes", width: 320, height: 240, data: { text } };
     }
-    const object = this._complete({
-      kind: "scene",
-      name: file ? file.name.replace(/\.[^.]*$/, "") : "Scene",
-      layer: "map",
-      url,
-      x: Math.round(x - width / 2),
-      y: Math.round(y - height / 2),
-      width,
-      height,
-    });
+    const width = /** @type {number} */ (props.width);
+    const height = /** @type {number} */ (props.height);
+    const object = this._complete({ ...props, x: Math.round(x - width / 2), y: Math.round(y - height / 2) });
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
     return structuredClone(object);
   }
 
+  /** @returns {Promise<TokenSource[]>} */
   async fetchSources() {
     await new Promise((resolve) => window.setTimeout(resolve, 50));
     return structuredClone(this.sources);
@@ -321,6 +306,16 @@ export class OfflineSync extends Emitter {
       data: { ...(object.data || {}) },
     };
   }
+}
+
+/**
+ * Where OfflineSync finds a plot text: `<element>:<what>` or `<element>:<what>:<id>`.
+ * @param {number} element
+ * @param {string} what
+ * @param {number} [id]
+ */
+export function plotTextKey(element, what, id) {
+  return id == null ? `${element}:${what}` : `${element}:${what}:${id}`;
 }
 
 /**

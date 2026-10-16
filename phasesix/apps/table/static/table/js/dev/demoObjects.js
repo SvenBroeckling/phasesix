@@ -3,6 +3,7 @@
 
 /** @typedef {import("../types.js").ObjectData} ObjectData */
 /** @typedef {import("../types.js").TokenSource} TokenSource */
+/** @typedef {import("../types.js").PlotListing} PlotListing */
 
 /** @param {string} svg */
 function svgUrl(svg) {
@@ -69,6 +70,76 @@ function ruins() {
   <path d="M370 110h160v210H370z" fill="#8a8170" stroke="#3b3528" stroke-width="8"/>
   <path d="${lines.join("")}" stroke="#1d2216" stroke-opacity=".55" stroke-width="2"/>
 </svg>`);
+}
+
+/**
+ * A landscape picture for the plot's locations and handouts.
+ * @param {string} sky
+ * @param {string} ground
+ * @param {string} label
+ */
+function vista(sky, ground, label) {
+  return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400">
+  <defs><linearGradient id="s" x2="0" y2="1"><stop offset="0" stop-color="${sky}"/><stop offset="1" stop-color="#111"/></linearGradient></defs>
+  <rect width="640" height="400" fill="url(#s)"/>
+  <path d="M0 290l120-70 90 40 140-110 120 90 170-60v220H0z" fill="${ground}"/>
+  <text x="320" y="370" font-size="36" text-anchor="middle" fill="#fff" fill-opacity=".8" font-family="serif">${label}</text>
+</svg>`);
+}
+
+/** A parchment handout. */
+function letter() {
+  return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420">
+  <rect width="300" height="420" fill="#d9c79c" stroke="#8a744a" stroke-width="10"/>
+  <path d="M40 80h220M40 120h200M40 160h220M40 200h150M40 240h210M40 280h180" stroke="#5a4a30" stroke-width="5"/>
+  <circle cx="230" cy="350" r="30" fill="#8b1e1e"/>
+</svg>`);
+}
+
+/** The campaign plot, as the server's plot endpoint returns it (entries with an image or a text). */
+/** @returns {PlotListing} */
+export function demoPlot() {
+  return {
+    name: "The Sunken Crypt",
+    elements: [
+      {
+        id: 1,
+        name: "Act I: The Drowned Village",
+        depth: 0,
+        has_player_summary: true,
+        has_gm_notes: true,
+        locations: [
+          { id: 101, name: "Village square", image_url: vista("#3b5b7a", "#2c3a24", "Village square"), has_text: true },
+          { id: 102, name: "Old chapel", image_url: vista("#5b4a7a", "#3a3428", "Old chapel"), has_text: false },
+          { id: 104, name: "The well", image_url: null, has_text: true },
+        ],
+        handouts: [{ id: 201, name: "The warden's letter", image_url: letter(), has_text: true }],
+      },
+      { id: 2, name: "The ferry", depth: 1, has_player_summary: false, has_gm_notes: false, locations: [], handouts: [] },
+      {
+        id: 3,
+        name: "Act II: Below",
+        depth: 0,
+        has_player_summary: false,
+        has_gm_notes: true,
+        locations: [{ id: 103, name: "Crypt gate", image_url: vista("#2a2f3a", "#1b1a19", "Crypt gate"), has_text: false }],
+        handouts: [],
+      },
+    ],
+  };
+}
+
+/** The demo plot's texts, keyed like `plotTextKey` in OfflineSync. */
+/** @returns {Record<string, string>} */
+export function demoPlotTexts() {
+  return {
+    "1:player_summary": "The village drowned in a single night. Survivors speak of a bell ringing below the water.",
+    "1:gm_notes": "The warden flooded the village to hide the crypt entrance. He lies about the bell.",
+    "1:location_text:101": "Mud-covered cobbles, a toppled fountain and a notice board with a fresh letter.",
+    "1:location_text:104": "A dry well. Its rope is new, its bucket wet.",
+    "1:handout_text:201": "To whoever finds this: do not ring the bell. — W.",
+    "3:gm_notes": "The gate opens only to someone who tells the truth.",
+  };
 }
 
 /** Playback state as the GM leaves it: stopped. */

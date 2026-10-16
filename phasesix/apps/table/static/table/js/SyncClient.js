@@ -141,9 +141,12 @@ export class SyncClient extends Emitter {
     this._send({ type: "ping", x, y });
   }
 
-  /** @param {import("./types.js").Rect} rect */
-  pullView(rect) {
-    this._send({ type: "view.pull", rect });
+  /**
+   * @param {import("./types.js").Rect} rect
+   * @param {{x: number, y: number}} center  the players' new view centre
+   */
+  pullView(rect, center) {
+    this._send({ type: "view.pull", rect, x: center.x, y: center.y });
   }
 
   /** Number of changes waiting for the connection. */
@@ -167,20 +170,6 @@ export class SyncClient extends Emitter {
   }
 
   /**
-   * Set a scene's background image, or remove it with `null`; the server broadcasts the scene.
-   * @param {string} id
-   * @param {File | null} file
-   * @returns {Promise<ObjectData>}
-   */
-  async setSceneImage(id, file) {
-    const body = new FormData();
-    body.append("scene", id);
-    if (file) body.append("file", file);
-    else body.append("clear", "1");
-    return this._post(this.config.scene_image_url, body);
-  }
-
-  /**
    * @param {string} url
    * @param {FormData} body
    * @returns {Promise<ObjectData>}
@@ -190,7 +179,7 @@ export class SyncClient extends Emitter {
   }
 
   /**
-   * The campaign plot's elements and locations for the scene picker (GM only).
+   * The campaign plot's elements with their locations and handouts for the adventure picker (GM only).
    * @returns {Promise<import("./types.js").PlotListing | null>}
    */
   async fetchPlot() {
@@ -199,22 +188,19 @@ export class SyncClient extends Emitter {
   }
 
   /**
-   * Create a scene over HTTP (plot location, own image or empty); the server places it where it
+   * Add a plot image (image object) or text (note) over HTTP; the server places it where it
    * covers nothing, answers with it and broadcasts it.
-   * @param {import("./types.js").SceneRequest} request
+   * @param {import("./types.js").PlotAddRequest} request
    * @returns {Promise<ObjectData>}
    */
-  async createScene({ x, y, element, location, file }) {
+  async addFromPlot({ x, y, element, what, id }) {
     const body = new FormData();
+    body.append("element", String(element));
+    body.append("what", what);
+    if (id != null) body.append("id", String(id));
     body.append("x", String(Math.round(x)));
     body.append("y", String(Math.round(y)));
-    if (element != null && location != null) {
-      body.append("element", String(element));
-      body.append("location", String(location));
-    } else if (file) {
-      body.append("file", file);
-    }
-    return this._post(this.config.scene_create_url || "", body);
+    return this._post(this.config.plot_add_url || "", body);
   }
 
   /**
