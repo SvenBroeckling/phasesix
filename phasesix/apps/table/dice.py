@@ -159,7 +159,12 @@ def _hidden_anchors(tables, field, target_id):
 
 
 def broadcast_roll(
-    roll_obj, user=None, campaign_foe_id=None, token=None, character_foe_id=None
+    roll_obj,
+    user=None,
+    campaign_foe_id=None,
+    token=None,
+    character_foe_id=None,
+    batch=None,
 ):
     """Send a saved roll to both groups of every table of its campaign.
 
@@ -169,8 +174,10 @@ def broadcast_roll(
     point at a hidden token.
 
     An initiative roll for ``token`` (a combatant) carries
-    ``"initiative": true`` and, on the token's table, its ``token_id``;
-    players don't get the id of a hidden token.
+    ``"initiative": true`` and, on the token's table, its ``token_id``.
+    The roll for a hidden token goes to the GM groups only: players get no
+    dice, no card and no hint that it happened. ``batch`` is the id shared
+    by the initiative rolls of one request.
     """
     if roll_obj.campaign_id is None:
         return
@@ -181,6 +188,9 @@ def broadcast_roll(
     if token is not None:
         message["initiative"] = True
         message["token_id"] = None
+    if batch is not None:
+        message["batch"] = batch
+    secret = token is not None and token.hidden
     hidden_character = _hidden_anchors(tables, "character_id", roll_obj.character_id)
     hidden_foe = _hidden_anchors(tables, "campaign_foe_id", campaign_foe_id)
     hidden_pet = _hidden_anchors(tables, "character_foe_id", character_foe_id)
@@ -190,9 +200,10 @@ def broadcast_roll(
             gm_message = message
             if token is not None and table.pk == token.table_id:
                 gm_message = {**message, "token_id": str(token.pk)}
+            protocol.group_send(table.gm_group, gm_message)
+            if secret:
+                continue
             players_message = gm_message
-            if token is not None and token.hidden:
-                players_message = message
             hidden = {
                 "character_id": table.pk in hidden_character,
                 "campaign_foe_id": table.pk in hidden_foe,
@@ -203,7 +214,6 @@ def broadcast_roll(
                     **players_message,
                     **{field: None for field, is_hidden in hidden.items() if is_hidden},
                 }
-            protocol.group_send(table.gm_group, gm_message)
             protocol.group_send(table.players_group, players_message)
 
     transaction.on_commit(send)

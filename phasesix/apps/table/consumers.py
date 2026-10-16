@@ -548,12 +548,16 @@ class TableConsumer(WebsocketConsumer):
         combatants = combat.combatants_to_roll(
             self.table, content, self.user, self.is_gm
         )
+        # The rolls of one request share a card in the dice tray.
+        batch = str(uuid.uuid4()) if len(combatants) > 1 else None
         for combatant in combatants:
             token = combatant.token
             dice = combat.initiative_dice(token)
             roll_obj = None
             if dice is not None:
-                roll_obj = self.roll_for(send_roll, token, f"{max(dice, 1)}d6")
+                roll_obj = self.roll_for(
+                    send_roll, token, f"{max(dice, 1)}d6", batch=batch
+                )
             if roll_obj is None:
                 self.send_error(
                     pgettext("table", "Roll your dice and enter the result"),
@@ -565,7 +569,7 @@ class TableConsumer(WebsocketConsumer):
                 continue
             combat.store_initiative(self.table, token.pk, roll_obj.get_sum())
 
-    def roll_for(self, send_roll, token, roll_string):
+    def roll_for(self, send_roll, token, roll_string, batch=None):
         if token.character_id:
             return send_roll(
                 token.character_id,
@@ -575,6 +579,7 @@ class TableConsumer(WebsocketConsumer):
                 save_to="initiative",
                 user=self.user,
                 token=token,
+                batch=batch,
             )
         if token.character_foe_id:
             # A pet rolls as its owner's character, and lands on its token.
@@ -586,6 +591,7 @@ class TableConsumer(WebsocketConsumer):
                 _("Initiative (*Dexterity*d6)"),
                 user=self.user,
                 token=token,
+                batch=batch,
                 character_foe_id=pet.pk,
             )
         return send_roll(
@@ -597,6 +603,7 @@ class TableConsumer(WebsocketConsumer):
             user=self.user,
             campaign_foe_id=token.campaign_foe_id,
             token=token,
+            batch=batch,
         )
 
     def set_initiative(self, content):
