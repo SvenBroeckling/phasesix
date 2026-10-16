@@ -100,7 +100,8 @@ class CharacterQuerySet(models.QuerySet):
         return self.filter(npc_campaign__isnull=False)
 
     def pc(self):
-        return self.filter(npc_campaign__isnull=True)
+        """Player characters: neither campaign NPCs nor NPCs of a plot."""
+        return self.filter(npc_campaign__isnull=True, plot__isnull=True)
 
 
 class HealthTrackMixin:
@@ -310,7 +311,9 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
             ).url
         return None
 
-    def clone(self, new_campaign=None, new_npc_campaign=None, plot=None):
+    def clone(
+        self, new_campaign=None, new_npc_campaign=None, plot=None, created_by=None
+    ):
         with transaction.atomic():
             clone = Character(
                 name=self.name,
@@ -333,7 +336,7 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
                 backdrop_image_focal_x=self.backdrop_image_focal_x,
                 backdrop_image_focal_y=self.backdrop_image_focal_y,
                 pronoun=self.pronoun,
-                created_by=self.created_by,
+                created_by=created_by or self.created_by,
                 is_favorite=self.is_favorite,
                 lineage=self.lineage,
                 currency_map=self.currency_map,
