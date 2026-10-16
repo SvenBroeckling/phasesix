@@ -1,0 +1,22 @@
+{% load i18n unfold %}
+{% component "unfold/components/card.html" with title=title title_icon=icon %}
+  {% if items %}
+    <ul class="flex flex-col gap-3">
+      {% for item in items %}
+        <li class="flex flex-row gap-3 items-center justify-between min-w-0">
+          <div class="flex flex-col min-w-0">
+            <a href="{{ item.link }}" class="font-medium text-important truncate">{{ item.name }}</a>
+            {% if item.owner %}<span class="text-subtle text-xs truncate">{{ item.owner }}</span>{% endif %}
+          </div>
+          <span class="shrink-0 text-subtle text-xs" title="{{ item.time }}">
+            {% blocktranslate with since=item.time|timesince %}{{ since }} ago{% endblocktranslate %}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    {% component "unfold/components/text.html" with class="text-subtle" %}
+      {% translate "Nothing yet." %}
+    {% endcomponent %}
+  {% endif %}
+{% endcomponent %}

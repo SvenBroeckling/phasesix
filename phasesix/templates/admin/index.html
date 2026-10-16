@@ -1,0 +1,80 @@
+{% extends "admin/base.html" %}
+{% load i18n unfold %}
+
+{% block title %}
+  {% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_("Django site admin") }}
+{% endblock title %}
+
+{% block branding %}
+  {% include "unfold/helpers/site_branding.html" %}
+{% endblock branding %}
+
+{% block content %}
+  <div class="flex flex-col gap-8">
+    <div class="flex flex-col gap-1">
+      {% component "unfold/components/title.html" %}
+        {% blocktranslate with name=user.get_short_name|default:user.get_username %}Welcome back, {{ name }}{% endblocktranslate %}
+      {% endcomponent %}
+      {% component "unfold/components/text.html" with class="text-subtle" %}
+        {% translate "What happened in Phase Six lately." %}
+      {% endcomponent %}
+    </div>
+
+    {% if dashboard_kpis %}
+      <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+        {% for kpi in dashboard_kpis %}
+          {% component "unfold/components/card.html" with href=kpi.link %}
+            <div class="flex flex-col gap-1">
+              <div class="flex flex-row items-center justify-between">
+                <span class="text-subtle text-sm">{{ kpi.title }}</span>
+                <span class="bg-primary-100 flex h-[38px] items-center justify-center rounded-default text-primary-600 w-[38px] dark:bg-primary-500/20 dark:text-primary-500">
+                  <span class="material-symbols-outlined" aria-hidden="true">{{ kpi.icon }}</span>
+                </span>
+              </div>
+              <span class="font-semibold text-3xl text-important tracking-tight">{{ kpi.total }}</span>
+              <span class="text-subtle text-xs">
+                {% if kpi.new %}
+                  <span class="font-semibold text-primary-600 dark:text-primary-500">+{{ kpi.new }}</span>
+                {% else %}
+                  +0
+                {% endif %}
+                {% blocktranslate count days=dashboard_new_since_days %}in the last day{% plural %}in the last {{ days }} days{% endblocktranslate %}
+              </span>
+              {% if kpi.extra %}<span class="text-subtle text-xs">{{ kpi.extra }}</span>{% endif %}
+            </div>
+          {% endcomponent %}
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="grid gap-6 lg:grid-cols-3">
+      {% if dashboard_recent_characters is not None %}
+        {% translate "Recently changed characters" as card_title %}
+        {% include "admin/dashboard/recent_card.html" with title=card_title icon="person" items=dashboard_recent_characters %}
+      {% endif %}
+      {% if dashboard_recent_campaigns is not None %}
+        {% translate "Newest campaigns" as card_title %}
+        {% include "admin/dashboard/recent_card.html" with title=card_title icon="map" items=dashboard_recent_campaigns %}
+      {% endif %}
+      {% if dashboard_new_users is not None %}
+        {% translate "Newest users" as card_title %}
+        {% include "admin/dashboard/recent_card.html" with title=card_title icon="person_add" items=dashboard_new_users %}
+      {% endif %}
+    </div>
+
+    {% if dashboard_quick_links %}
+      {% translate "Quick links" as quick_links_title %}
+      {% component "unfold/components/card.html" with title=quick_links_title title_icon="bolt" %}
+        <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {% for quick_link in dashboard_quick_links %}
+            {% component "unfold/components/link.html" with href=quick_link.link icon=quick_link.icon class="font-medium" %}
+              {{ quick_link.title }}
+            {% endcomponent %}
+          {% endfor %}
+        </div>
+      {% endcomponent %}
+    {% endif %}
+
+    {% include "unfold/helpers/dashboard_default.html" %}
+  </div>
+{% endblock content %}

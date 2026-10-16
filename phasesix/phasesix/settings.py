@@ -1,5 +1,6 @@
 import os
 
+from django.templatetags.static import static
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 from dotenv import load_dotenv
@@ -284,10 +285,20 @@ LOGIN_REDIRECT_URL = "/"
 UNFOLD = {
     "SITE_TITLE": "Phase Six",
     "SITE_HEADER": "Phase Six",
+    # Resolved per request so STATIC_URL (and hashed storage names) apply.
     "SITE_ICON": {
-        "light": "/static/img/phasesix_logo_2.png",
-        "dark": "/static/img/phasesix_logo_2.png",
+        "light": lambda request: static("img/phasesix_logo_admin.png"),
+        "dark": lambda request: static("img/phasesix_logo_admin.png"),
     },
+    "SITE_FAVICONS": [
+        {
+            "rel": "icon",
+            "sizes": "128x128",
+            "type": "image/png",
+            "href": lambda request: static("img/phasesix_logo_admin.png"),
+        },
+    ],
+    "DASHBOARD_CALLBACK": "phasesix.admin_dashboard.dashboard_callback",
     "SIDEBAR": {
         "show_search": True,
         "show_all_applications": True,
@@ -299,17 +310,17 @@ UNFOLD = {
                 "items": [
                     {
                         "title": _("Users"),
-                        "icon": "people",
+                        "icon": "manage_accounts",
                         "link": reverse_lazy("admin:auth_user_changelist"),
                     },
                     {
                         "title": _("Characters"),
-                        "icon": "people",
+                        "icon": "person",
                         "link": reverse_lazy("admin:characters_character_changelist"),
                     },
                     {
                         "title": _("Campaigns"),
-                        "icon": "people",
+                        "icon": "map",
                         "link": reverse_lazy("admin:campaigns_campaign_changelist"),
                     },
                 ],
@@ -321,27 +332,27 @@ UNFOLD = {
                 "items": [
                     {
                         "title": _("Items"),
-                        "icon": "people",
+                        "icon": "inventory_2",
                         "link": reverse_lazy("admin:armory_item_changelist"),
                     },
                     {
                         "title": _("Riot Gear"),
-                        "icon": "people",
+                        "icon": "shield",
                         "link": reverse_lazy("admin:armory_riotgear_changelist"),
                     },
                     {
                         "title": _("Weapons"),
-                        "icon": "people",
+                        "icon": "swords",
                         "link": reverse_lazy("admin:armory_weapon_changelist"),
                     },
                     {
                         "title": _("Currency Maps"),
-                        "icon": "people",
+                        "icon": "payments",
                         "link": reverse_lazy("admin:armory_currencymap_changelist"),
                     },
                     {
                         "title": _("Protection Types"),
-                        "icon": "people",
+                        "icon": "verified_user",
                         "link": reverse_lazy("admin:armory_protectiontype_changelist"),
                     },
                 ],
@@ -353,24 +364,24 @@ UNFOLD = {
                 "items": [
                     {
                         "title": _("Body Modifications"),
-                        "icon": "people",
+                        "icon": "precision_manufacturing",
                         "link": reverse_lazy(
                             "admin:body_modifications_bodymodification_changelist"
                         ),
                     },
                     {
                         "title": _("Horror Quirks"),
-                        "icon": "people",
+                        "icon": "psychology_alt",
                         "link": reverse_lazy("admin:horror_quirk_changelist"),
                     },
                     {
                         "title": _("Spells"),
-                        "icon": "people",
+                        "icon": "auto_fix_high",
                         "link": reverse_lazy("admin:magic_basespell_changelist"),
                     },
                     {
                         "title": _("Dieties"),
-                        "icon": "people",
+                        "icon": "account_balance",
                         "link": reverse_lazy("admin:pantheon_entity_changelist"),
                     },
                 ],
@@ -382,32 +393,32 @@ UNFOLD = {
                 "items": [
                     {
                         "title": _("Extensions"),
-                        "icon": "people",
+                        "icon": "extension",
                         "link": reverse_lazy("admin:rules_extension_changelist"),
                     },
                     {
                         "title": _("Lineages"),
-                        "icon": "people",
+                        "icon": "family_history",
                         "link": reverse_lazy("admin:rules_lineage_changelist"),
                     },
                     {
                         "title": _("Character templates"),
-                        "icon": "people",
+                        "icon": "assignment_ind",
                         "link": reverse_lazy("admin:rules_template_changelist"),
                     },
                     {
                         "title": _("Book Chapters"),
-                        "icon": "people",
+                        "icon": "menu_book",
                         "link": reverse_lazy("admin:rulebook_chapter_changelist"),
                     },
                     {
                         "title": _("World Books"),
-                        "icon": "people",
+                        "icon": "auto_stories",
                         "link": reverse_lazy("admin:rulebook_worldbook_changelist"),
                     },
                     {
                         "title": _("Foes"),
-                        "icon": "people",
+                        "icon": "skull",
                         "link": reverse_lazy("admin:rules_foe_changelist"),
                     },
                 ],
@@ -419,17 +430,17 @@ UNFOLD = {
                 "items": [
                     {
                         "title": _("Languages"),
-                        "icon": "people",
+                        "icon": "translate",
                         "link": reverse_lazy("admin:worlds_language_changelist"),
                     },
                     {
                         "title": _("Worlds"),
-                        "icon": "people",
+                        "icon": "public",
                         "link": reverse_lazy("admin:worlds_world_changelist"),
                     },
                     {
                         "title": _("Wiki Pages"),
-                        "icon": "people",
+                        "icon": "article",
                         "link": reverse_lazy("admin:worlds_wikipage_changelist"),
                     },
                 ],
