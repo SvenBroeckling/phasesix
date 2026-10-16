@@ -178,11 +178,6 @@ urlpatterns = [
         views.CreateCharacterDataView.as_view(),
         name="create_character_data",
     ),
-    path(
-        "new/random_npc/<int:epoch_pk>/<int:world_pk>/<int:campaign_pk>/<hash>/<type>/",
-        views.CreateRandomNPCView.as_view(),
-        name="create_random_npc",
-    ),
     # constructed
     path(
         "new/constructed/<int:pk>",

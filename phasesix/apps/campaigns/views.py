@@ -422,8 +422,8 @@ class XhrAddFoeToCampaignView(View):
     def post(self, request, *args, **kwargs):
         campaign = Campaign.objects.get(id=kwargs["pk"])
         if campaign.may_edit(request.user):
-            foe = Foe.objects.get(id=kwargs["foe_pk"])
-            campaign.campaignfoe_set.create(foe=foe, health=foe.health)
+            foe = get_object_or_404(Foe, id=kwargs["foe_pk"])
+            campaign.get_or_create_plot().get_or_create_holding_element().foes.add(foe)
         return JsonResponse({"status": "ok"})
 
 
@@ -455,14 +455,6 @@ class XhrCampaignFoeHealthView(View):
         return JsonResponse(
             {"status": "ok", "health": health, "max": campaign_foe.foe.health}
         )
-
-
-class XhrRemoveFoeView(View):
-    def post(self, request, *args, **kwargs):
-        campaign = Campaign.objects.get(id=kwargs["pk"])
-        if campaign.may_edit(request.user):
-            campaign.campaignfoe_set.filter(id=kwargs["foe_pk"]).delete()
-        return JsonResponse({"status": "ok"})
 
 
 class XhrCampaignSettingsView(UpdateView):
@@ -602,16 +594,6 @@ class XhrAddNpcToPlayerContactsView(View):
         )
 
 
-class XhrFoeSidebarView(BaseSidebarView):
-    model = CampaignFoe
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        if not self.object.campaign.may_edit(self.request.user):
-            raise PermissionDenied()
-        return context
-
-
 class XhrPlotHandoutSidebarView(DetailView):
     model = Handout
     template_name = "campaigns/sidebar/handout.html"
@@ -682,79 +664,6 @@ class XhrPlotFoeSidebarView(DetailView):
         context["campaign"] = campaign
         context["may_edit"] = campaign.may_edit(self.request.user)
         return context
-
-
-class XhrSearchFoeSidebarView(DetailView):
-    template_name = "campaigns/sidebar/search_foe.html"
-    model = Campaign
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["may_edit"] = self.object.may_edit(self.request.user)
-        foes = Foe.objects.all()
-
-        if self.request.world is not None:
-            foes = foes.filter(extensions=self.request.world.extension)
-
-        context["foes"] = foes.order_by("name_de")
-        return context
-
-
-class XhrSelectNPCView(DetailView):
-    model = Campaign
-    template_name = "campaigns/fragments/select_npc.html"
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["characters"] = Character.objects.filter(
-            created_by=self.request.user
-        ).exclude(id__in=self.object.npc_set.all())
-        context["campaign"] = self.object
-        return context
-
-
-class CloneNPCView(View):
-    def post(self, request, *args, **kwargs):
-        campaign = get_object_or_404(Campaign, pk=kwargs["pk"])
-        if not campaign.may_edit(request.user):
-            raise PermissionDenied()
-
-        character = get_object_or_404(Character, pk=kwargs["character_pk"])
-        character.clone(new_npc_campaign=campaign)
-        return render(
-            request,
-            "campaigns/fragments/select_npc.html",
-            {
-                "characters": Character.objects.filter(
-                    created_by=self.request.user
-                ).exclude(id__in=campaign.npc_set.all()),
-                "campaign": campaign,
-            },
-        )
-
-
-class AssignNPCView(View):
-    def post(self, request, *args, **kwargs):
-        campaign = get_object_or_404(Campaign, pk=kwargs["pk"])
-        if not campaign.may_edit(request.user):
-            raise PermissionDenied()
-
-        character = get_object_or_404(
-            Character, pk=kwargs["character_pk"], created_by=request.user
-        )
-        character.npc_campaign = campaign
-        character.save()
-        messages.success(request, _("NPC assigned to this campaign."))
-        return render(
-            request,
-            "campaigns/fragments/select_npc.html",
-            {
-                "characters": Character.objects.filter(
-                    created_by=self.request.user
-                ).exclude(id__in=campaign.npc_set.all()),
-                "campaign": campaign,
-            },
-        )
 
 
 class XhrCampaignGameLogView(ListView):

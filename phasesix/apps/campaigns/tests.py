@@ -374,10 +374,6 @@ class CampaignCharacterIntegrationTests(TestCase):
         )
         cls.npc.extensions.add(cls.world_extension, epoch)
         cls.element.npc.add(cls.npc)
-        cls.scene = cls.campaign.scene_set.create(
-            name="Meeting", text="Keep these notes"
-        )
-        cls.scene.npc.add(cls.npc)
 
     @patch(
         "apps.campaigns.models.get_thumbnail",
@@ -404,7 +400,6 @@ class CampaignCharacterIntegrationTests(TestCase):
         self.assertEqual(clone.plot.gm_description, "Secret story")
         npc = clone.npc_set.get()
         self.assertNotEqual(npc.pk, self.npc.pk)
-        self.assertEqual(clone.scene_set.get().npc.get(), npc)
         self.assertEqual(clone.plot.plotelement_set.get().npc.get(), npc)
 
     def test_campaign_clone_gives_plot_npcs_the_cloned_plot(self):
@@ -425,7 +420,6 @@ class CampaignCharacterIntegrationTests(TestCase):
                 id__in=[self.npc.id, loose_plot_npc.id, campaign_npc.id]
             ).exists()
         )
-        self.assertEqual(clone.scene_set.get().npc.get(), element_npc)
 
     def test_npc_sidebar_retains_player_visibility(self):
         from apps.campaigns.views import XhrSidebarView
@@ -594,13 +588,6 @@ class EssentialRemovalMigrationTests(TransactionTestCase):
             ruleset="tirakan_essential",
         )
         element = create("plots", "PlotElement", plot=plot, name="Opening scene")
-        scene = create(
-            "campaigns",
-            "Scene",
-            campaign=campaign,
-            name="Keep scene",
-            text="Scene notes",
-        )
         handout = create("plots", "Handout", name="Keep handout")
         element.handouts.add(handout)
         character = create(
@@ -615,7 +602,6 @@ class EssentialRemovalMigrationTests(TransactionTestCase):
             currency_map=currency,
         )
         element.npc.add(character)
-        scene.npc.add(character)
         bond = create(
             "essential_characters",
             "EssentialBond",
@@ -650,7 +636,6 @@ class EssentialRemovalMigrationTests(TransactionTestCase):
             name_de="Retired skill",
             rank=2,
         )
-        scene.essential_npc.add(npc)
         element.essential_npc.add(npc)
         item_type = create("armory", "ItemType", name_de="Gear")
         item = create(
@@ -744,7 +729,6 @@ class EssentialRemovalMigrationTests(TransactionTestCase):
             regular_campaign,
             plot,
             standalone,
-            scene,
             element,
             handout,
             character,
@@ -793,10 +777,6 @@ class EssentialRemovalMigrationTests(TransactionTestCase):
         )
         self.assertEqual(
             list(saved_element.handouts.values_list("pk", flat=True)), [handout.pk]
-        )
-        saved_scene = current.get_model("campaigns", "Scene").objects.get(pk=scene.pk)
-        self.assertEqual(
-            list(saved_scene.npc.values_list("pk", flat=True)), [character.pk]
         )
         self.assertFalse(
             current.get_model("contenttypes", "ContentType")
@@ -971,23 +951,6 @@ class CampaignPermissionTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.player_character.refresh_from_db()
         self.assertEqual(self.player_character.campaign, self.other_campaign)
-        self.assertIsNone(self.player_character.npc_campaign)
-
-    def test_game_master_cannot_assign_someone_elses_character_as_npc(self):
-        self.client.force_login(self.game_master)
-
-        response = self.client.post(
-            reverse(
-                "campaigns:assign_npc",
-                kwargs={
-                    "pk": self.campaign.pk,
-                    "character_pk": self.player_character.pk,
-                },
-            )
-        )
-
-        self.assertEqual(response.status_code, 404)
-        self.player_character.refresh_from_db()
         self.assertIsNone(self.player_character.npc_campaign)
 
 
@@ -1711,7 +1674,8 @@ class CampaignPlotTemplateTests(TestCase):
         self.author_campaign.refresh_from_db()
         self.assertEqual(self.author_campaign.plot.cloned_from, self.private_master)
 
-    def test_adopting_replaces_the_plot_but_keeps_its_npcs(self):
+    def test_adopting_replaces_the_plot_and_deletes_its_npcs(self):
+        from apps.characters.models import Character
         from apps.plots.models import Handout
 
         response = self.post(
@@ -1722,19 +1686,173 @@ class CampaignPlotTemplateTests(TestCase):
         self.campaign.refresh_from_db()
         self.assertEqual(self.campaign.plot.cloned_from, self.published_master)
         self.assertEqual(self.campaign.plot.created_by, self.game_master)
-        self.npc.refresh_from_db()
-        self.assertIsNone(self.npc.plot)
-        self.assertEqual(self.npc.npc_campaign, self.campaign)
+        self.assertFalse(Character.objects.filter(pk=self.npc.pk).exists())
         self.assertFalse(Handout.objects.filter(pk=self.handout.pk).exists())
 
-    def test_removing_the_plot_keeps_its_npcs(self):
+    def test_removing_the_plot_deletes_its_npcs(self):
+        from apps.characters.models import Character
         from apps.plots.models import Handout, Plot
 
         response = self.post("xhr_remove_plot", pk=self.campaign.pk)
 
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Plot.objects.filter(pk=self.campaign_plot.pk).exists())
-        self.npc.refresh_from_db()
-        self.assertIsNone(self.npc.plot)
-        self.assertEqual(self.npc.npc_campaign, self.campaign)
+        self.assertFalse(Character.objects.filter(pk=self.npc.pk).exists())
         self.assertFalse(Handout.objects.filter(pk=self.handout.pk).exists())
+
+    def test_remove_plot_modal_warns_that_npcs_are_deleted(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(
+            reverse("campaigns:xhr_remove_plot_modal", kwargs={"pk": self.campaign.pk})
+        )
+
+        self.assertContains(response, "alert-danger")
+        self.assertContains(response, "its NPCs")
+        self.assertContains(response, self.campaign_plot.name)
+
+
+class CampaignPlotContentEntryPointTests(TestCase):
+    """Foes and characters added from outside the plot editor land in the plot."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.rules.models import Extension, Foe, FoeType
+
+        cls.game_master = User.objects.create_user("entry-gm")
+        cls.stranger = User.objects.create_user("entry-stranger")
+        cls.extra = Extension.objects.create(
+            name_de="Extra", identifier="entry-extra", type="x"
+        )
+        cls.campaign = Campaign.objects.create(
+            name="Entry campaign",
+            created_by=cls.game_master,
+            world_extension=Extension.objects.create(
+                name_de="World", identifier="entry-world", type="w"
+            ),
+            epoch_extension=Extension.objects.create(
+                name_de="Epoch", identifier="entry-epoch", type="e"
+            ),
+            currency_map=CurrencyMap.objects.create(name="Coins"),
+        )
+        cls.campaign.extensions.add(cls.extra)
+        cls.wolf = Foe.objects.create(
+            name_de="Wolf", type=FoeType.objects.create(name_de="Beasts")
+        )
+
+    def add_foe(self, user):
+        self.client.force_login(user)
+        return self.client.post(
+            reverse(
+                "campaigns:xhr_add_foe",
+                kwargs={"pk": self.campaign.pk, "foe_pk": self.wolf.pk},
+            )
+        )
+
+    def test_get_or_create_plot_makes_a_stub_plot_once(self):
+        from apps.plots.models import STUB_PLOT_MARKER
+
+        plot = self.campaign.get_or_create_plot()
+
+        self.assertEqual(plot.campaign, self.campaign)
+        self.assertEqual(plot.name, self.campaign.name)
+        self.assertEqual(plot.created_by, self.game_master)
+        self.assertEqual(plot.gm_description, STUB_PLOT_MARKER)
+        self.assertEqual(list(plot.extensions.all()), [self.extra])
+        self.assertEqual(self.campaign.get_or_create_plot(), plot)
+
+    def test_holding_element_is_a_gm_only_root_after_the_others(self):
+        from apps.plots.models import HOLDING_ELEMENT_NAME, PlotElement
+
+        plot = self.campaign.get_or_create_plot()
+        PlotElement.objects.create(plot=plot, name="Act one", ordering=4)
+
+        element = plot.get_or_create_holding_element()
+
+        self.assertEqual(element.name, HOLDING_ELEMENT_NAME)
+        self.assertIsNone(element.parent)
+        self.assertEqual(element.ordering, 5)
+        self.assertEqual(element.npc_visibility, "G")
+        self.assertEqual(element.foes_visibility, "G")
+        self.assertEqual(plot.get_or_create_holding_element(), element)
+
+    def test_adding_a_wiki_foe_puts_it_into_the_holding_element(self):
+        response = self.add_foe(self.game_master)
+
+        self.assertEqual(response.status_code, 200)
+        element = self.campaign.plot.get_or_create_holding_element()
+        self.assertEqual(list(element.foes.all()), [self.wolf])
+        self.assertFalse(self.campaign.campaignfoe_set.exists())
+
+    def test_only_the_game_master_may_add_a_foe(self):
+        from apps.plots.models import Plot
+
+        self.add_foe(self.stranger)
+
+        self.assertFalse(Plot.objects.filter(campaign=self.campaign).exists())
+
+    def test_campaign_homebrew_foe_goes_into_the_holding_element(self):
+        from types import SimpleNamespace
+
+        from apps.homebrew.forms import CreateFoeForm
+
+        form = CreateFoeForm(
+            data={
+                "name_de": "Ghoul",
+                "type": self.wolf.type_id,
+                "health": 8,
+                "movement": 4,
+                "strength": 3,
+                "dexterity": 2,
+                "mind": 1,
+                "actions": 1,
+                "stress_test_succeeded_stress": 0,
+                "stress_test_failed_stress": 1,
+            },
+            character=None,
+            campaign=self.campaign,
+            request=SimpleNamespace(user=self.game_master, POST={}),
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+
+        foe = form.save()
+
+        element = self.campaign.plot.get_or_create_holding_element()
+        self.assertEqual(list(element.foes.all()), [foe])
+        self.assertFalse(self.campaign.campaignfoe_set.exists())
+
+    def test_campaign_link_no_longer_creates_npcs(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(
+            reverse(
+                "characters:create_character_data",
+                kwargs={
+                    "epoch_pk": self.campaign.epoch_extension_id,
+                    "world_pk": self.campaign.world_extension_id,
+                    "campaign_pk": self.campaign.pk,
+                    "hash": self.campaign.campaign_hash,
+                    "type": "npc",
+                },
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_legacy_npc_and_foe_urls_are_gone(self):
+        from django.urls import NoReverseMatch
+
+        for name in (
+            "campaigns:xhr_select_npc",
+            "campaigns:clone_npc",
+            "campaigns:assign_npc",
+            "campaigns:xhr_search_foe",
+            "campaigns:xhr_foe_sidebar",
+            "campaigns:xhr_remove_foe",
+            "characters:create_random_npc",
+        ):
+            with self.subTest(name=name), self.assertRaises(NoReverseMatch):
+                reverse(name, args=[1, 1])

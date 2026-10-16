@@ -25,7 +25,6 @@ from apps.characters.views.creation import (  # noqa: F401
     CreateCharacterExtensionsView,
     CreateCharacterInfoView,
     CreateCharacterView,
-    CreateRandomNPCView,
     XhrConstructedAddTemplateView,
     XhrConstructedRemoveTemplateView,
     XhrCreateCharacterPreviewView,

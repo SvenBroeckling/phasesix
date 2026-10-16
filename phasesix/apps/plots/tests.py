@@ -560,16 +560,21 @@ class PlotMasterTests(TestCase):
         self.assertEqual(npc.created_by, self.other)
         self.assertEqual(npc.npc_campaign, self.other_campaign)
 
-    def test_deleting_a_campaign_plot_detaches_its_npcs(self):
+    def test_deleting_a_campaign_plot_deletes_its_npcs(self):
         from apps.characters.models import Character
+
+        self.player_character.plot = self.plot
+        self.player_character.save(update_fields=["plot"])
 
         self.plot.delete_with_content()
 
         self.assertFalse(Plot.objects.filter(pk=self.plot.pk).exists())
-        for npc in Character.objects.filter(pk__in=[self.npc.pk, self.editor_npc.pk]):
-            self.assertIsNone(npc.plot)
-            self.assertEqual(npc.npc_campaign, self.campaign)
-        self.assertTrue(Character.objects.filter(pk=self.player_character.pk).exists())
+        self.assertFalse(
+            Character.objects.filter(pk__in=[self.npc.pk, self.editor_npc.pk]).exists()
+        )
+        self.player_character.refresh_from_db()
+        self.assertIsNone(self.player_character.plot)
+        self.assertEqual(self.player_character.campaign, self.campaign)
 
     def test_deleting_a_plot_keeps_handouts_and_locations_other_plots_use(self):
         other_plot = self.plot.make_master(self.game_master)

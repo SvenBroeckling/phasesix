@@ -288,33 +288,20 @@ class Campaign(ModelWithImage):
             for npc in Character.objects.filter(npc_campaign=self).exclude(
                 id__in=list(npc_map)
             ):
-                npc_map[npc.id] = npc.clone(
+                npc.clone(
                     new_npc_campaign=clone,
                     plot=new_plot if plot and npc.plot_id == plot.id else None,
                 )
 
-            for scene in self.scene_set.all():
-                new_scene = Scene.objects.create(
-                    campaign=clone, name=scene.name, text=scene.text
-                )
-                # Attach cloned NPCs only
-                for npc in scene.npc.all():
-                    if npc.id in npc_map:
-                        new_scene.npc.add(npc_map[npc.id])
-
-                # Clone handouts
-                for handout in scene.handout_set.all():
-                    Handout.objects.create(
-                        scene=new_scene,
-                        name=handout.name,
-                        image=_copy_field_file(handout.image),
-                        image_focal_x=handout.image_focal_x,
-                        image_focal_y=handout.image_focal_y,
-                        image_copyright=handout.image_copyright,
-                        image_copyright_url=handout.image_copyright_url,
-                    )
-
             return clone
+
+    def get_or_create_plot(self):
+        """The campaign plot; a stub plot owned by the game master if it has none."""
+        Plot = apps.get_model("plots", "Plot")
+        plot = Plot.objects.filter(campaign=self).first()
+        if plot is None:
+            plot = Plot.objects.create_stub(self)
+        return plot
 
     @property
     def ws_room_name(self) -> str:
@@ -337,27 +324,6 @@ class CampaignRecipe(models.Model):
 
     def may_edit(self, user):
         return self.campaign.may_edit(user)
-
-
-class Scene(models.Model):
-    campaign = models.ForeignKey(Campaign, on_delete=models.CASCADE)
-    name = models.CharField(_("name"), max_length=80)
-    text = models.TextField(_("text"), blank=True, null=True)
-
-    npc = models.ManyToManyField("characters.Character")
-
-
-class Handout(ModelWithImage):
-    scene = models.ForeignKey(Scene, on_delete=models.CASCADE)
-    image_upload_to = "campaign_handouts"
-    image = models.ImageField(
-        _("image"),
-        upload_to=image_upload_path,
-        max_length=256,
-        blank=True,
-        null=True,
-    )
-    name = models.CharField(_("name"), max_length=80)
 
 
 class Roll(models.Model):

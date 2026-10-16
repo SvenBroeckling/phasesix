@@ -1,8 +1,12 @@
 {% load i18n %}
 <div class="mb-3">
   <div class="fw-semibold">{% trans "Remove this plot from the campaign?" %}</div>
-  <div class="text-muted small mt-2">
-    {% trans "This will delete the campaign plot, its plot elements and the handouts and locations only it uses. Its NPCs stay with the campaign. This cannot be undone." %}
+  <div class="alert alert-danger small mt-2 mb-0" role="alert">
+    <i class="fas fa-exclamation-triangle fa-fw" aria-hidden="true"></i>
+    {% blocktrans trimmed with name=plot.name %}
+      This deletes the plot “{{ name }}” with all its plot elements, its NPCs and the locations and handouts only it
+      uses. Choosing another plot afterwards does not bring them back. This cannot be undone.
+    {% endblocktrans %}
   </div>
 </div>
 
@@ -16,6 +20,6 @@
           class="btn btn-danger"
           data-action-trigger-url="{% url 'campaigns:xhr_remove_plot' pk=campaign.id %}"
           data-action-trigger-event-after="refresh-campaign-dramaturgy,modal-hide">
-    {% trans "Remove plot" %}
+    {% trans "Delete plot and its NPCs" %}
   </button>
 </div>

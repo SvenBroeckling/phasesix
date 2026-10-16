@@ -32,6 +32,13 @@ def _copy_field_file(field_file):
     return default_storage.save(new_path, ContentFile(file_data))
 
 
+# A campaign's NPCs and foes that have no scene yet wait in a GM-only root
+# element of this name; a plot made only to hold them carries the marker as its
+# GM description. plots/0027 keeps its own copies of both.
+HOLDING_ELEMENT_NAME = "NPCs and foes"
+STUB_PLOT_MARKER = "Created automatically from the campaign's NPCs and foes."
+
+
 class PlotQuerySet(models.QuerySet):
     def templates(self):
         """Plots other campaigns can adopt: not in a campaign, not a campaign copy."""
@@ -51,6 +58,21 @@ class PlotQuerySet(models.QuerySet):
             world_extension=campaign.world_extension,
             epoch_extension=campaign.epoch_extension,
         )
+
+    def create_stub(self, campaign):
+        """A plot for a campaign that has none, owned by its game master."""
+        plot = self.create(
+            name=campaign.name,
+            language="de",
+            player_abstract="",
+            gm_description=STUB_PLOT_MARKER,
+            epoch_extension=campaign.epoch_extension,
+            world_extension=campaign.world_extension,
+            created_by=campaign.created_by,
+            campaign=campaign,
+        )
+        plot.extensions.set(campaign.extensions.all())
+        return plot
 
 
 class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
@@ -116,6 +138,20 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         if self.campaign_id:
             return self.campaign.may_edit(user)
         return user.is_staff
+
+    def get_or_create_holding_element(self):
+        """The GM-only root element for NPCs and foes without a scene."""
+        element = self.plotelement_set.filter(
+            parent=None, name=HOLDING_ELEMENT_NAME
+        ).first()
+        if element is None:
+            last = self.plotelement_set.filter(parent=None).aggregate(
+                models.Max("ordering")
+            )["ordering__max"]
+            element = self.plotelement_set.create(
+                name=HOLDING_ELEMENT_NAME, ordering=0 if last is None else last + 1
+            )
+        return element
 
     @property
     def root_elements(self):
@@ -254,12 +290,12 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         )
 
     def delete_with_content(self):
-        """Delete the plot and its own handouts and locations.
+        """Delete the plot with its NPCs and its own handouts and locations.
 
-        NPCs are never deleted with a campaign plot: they lose the plot and
-        stay NPCs of the campaign. NPCs of a template are its private copies
-        and are deleted with it. Handouts and locations that elements of
-        another plot also use are kept.
+        The plot's NPCs are its private copies and go with it; a player
+        character that is also listed as one of them only loses the plot.
+        Handouts and locations that elements of another plot also use are
+        kept.
         """
         with transaction.atomic():
             other_elements = PlotElement.objects.exclude(plot=self)
@@ -269,14 +305,8 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             Location.objects.filter(plotelement__plot=self).exclude(
                 plotelement__in=other_elements
             ).delete()
-            npcs = self.plot_npc_set.all()
-            if self.campaign_id:
-                npcs.filter(npc_campaign__isnull=True, campaign__isnull=True).update(
-                    npc_campaign=self.campaign_id
-                )
-                npcs.update(plot=None)
-            else:
-                npcs.delete()
+            self.plot_npc_set.filter(campaign__isnull=True).delete()
+            self.plot_npc_set.update(plot=None)
             self.delete()
 
 

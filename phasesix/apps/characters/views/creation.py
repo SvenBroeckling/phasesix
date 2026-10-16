@@ -5,7 +5,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.core.mail import mail_admins
 from django.db import transaction
-from django.http import HttpResponseRedirect, JsonResponse
+from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -17,7 +17,6 @@ from apps.campaigns.models import Campaign
 from apps.characters.forms import (
     CreateCharacterDataForm,
     CreateCharacterExtensionsForm,
-    CreateRandomNPCForm,
 )
 from apps.characters.models import Character, CharacterAttribute, CharacterSkill
 from apps.characters.views.base import CharacterEditView
@@ -67,6 +66,13 @@ class CreateCharacterExtensionsView(FormView):
 class CreateCharacterDataView(FormView):
     form_class = CreateCharacterDataForm
     template_name = "characters/character_form.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        # Campaign NPCs are made in the campaign plot, so a campaign link only
+        # creates player characters.
+        if kwargs.get("type", "pc") != "pc":
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
 
     @property
     def campaign_to_join(self):
@@ -164,10 +170,7 @@ class CreateCharacterDataView(FormView):
         if self.campaign_to_join is not None:
             for ext in self.campaign_to_join.extensions.all():
                 self.object.extensions.add(ext)
-            if self.kwargs.get("type", "pc") == "pc":
-                self.object.campaign = self.campaign_to_join
-            else:
-                self.object.npc_campaign = self.campaign_to_join
+            self.object.campaign = self.campaign_to_join
 
         self.object.created_by = (
             self.request.user if self.request.user.is_authenticated else None
@@ -334,23 +337,6 @@ class CreateCharacterInfoView(TemplateView):
             It is usually set by the campaign or the world."""
             ),
         }
-
-
-class CreateRandomNPCView(CreateCharacterDataView):
-    form_class = CreateRandomNPCForm
-    template_name = "characters/random_npc_form.html"
-
-    @transaction.atomic
-    def form_valid(self, form):
-        result = super().form_valid(form)
-        self.object.randomize(form.cleaned_data["starting_reputation"])
-        self.object.set_initial_reputation(
-            self.object.reputation_spent + self.object.remaining_template_points
-        )
-        return result
-
-    def get_success_url(self):
-        return self.campaign_to_join.get_absolute_url()
 
 
 class XhrCreateCharacterPreviewView(DetailView):

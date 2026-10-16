@@ -110,31 +110,6 @@ urlpatterns = [
         name="xhr_foe_health",
     ),
     path(
-        "remove_foe/<int:pk>/<int:foe_pk>",
-        views.XhrRemoveFoeView.as_view(),
-        name="xhr_remove_foe",
-    ),
-    path(
-        "search_foe/<int:pk>",
-        views.XhrSearchFoeSidebarView.as_view(),
-        name="xhr_search_foe",
-    ),
-    path(
-        "select_npc/<int:pk>",
-        views.XhrSelectNPCView.as_view(),
-        name="xhr_select_npc",
-    ),
-    path(
-        "clone_npc/<int:pk>/<int:character_pk>",
-        views.CloneNPCView.as_view(),
-        name="clone_npc",
-    ),
-    path(
-        "assign_npc/<int:pk>/<int:character_pk>",
-        views.AssignNPCView.as_view(),
-        name="assign_npc",
-    ),
-    path(
         "sidebar/<int:pk>/<sidebar_template>",
         views.XhrSidebarView.as_view(),
         name="xhr_sidebar",
@@ -148,11 +123,6 @@ urlpatterns = [
         "npc/<int:campaign_pk>/<int:character_pk>/add_to_contacts",
         views.XhrAddNpcToPlayerContactsView.as_view(),
         name="xhr_add_npc_to_player_contacts",
-    ),
-    path(
-        "sidebar/foe/<int:pk>/<sidebar_template>",
-        views.XhrFoeSidebarView.as_view(),
-        name="xhr_foe_sidebar",
     ),
     path(
         "sidebar/plot/handout/<int:campaign_pk>/<int:pk>",
