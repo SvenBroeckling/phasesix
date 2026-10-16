@@ -267,6 +267,44 @@ class RollBridgeTests(TestCase):
         self.assertIsNone(sent[self.ruins.players_group]["character_foe_id"])
         self.assertEqual(sent[self.tavern.players_group]["character_foe_id"], pet.pk)
 
+    def test_initiative_for_a_hidden_token_is_the_gms_secret(
+        self, group_send, send_to_channel
+    ):
+        hidden = TableObject.objects.create(
+            table=self.ruins, kind="token", campaign_foe=self.wolf, hidden=True
+        )
+        self.campaign.discord_integration = True
+        self.campaign.discord_webhook_url = "https://discord.invalid/hook"
+        self.campaign.save()
+
+        with (
+            fixed_roll(4),
+            self.captureOnCommitCallbacks(execute=True),
+            patch("apps.campaigns.consumers.requests.post") as post,
+        ):
+            roll_obj = send_roll(
+                None,
+                "1d6",
+                "Wolf: Initiative",
+                "",
+                campaign_id=self.campaign.id,
+                user=self.game_master,
+                campaign_foe_id=self.wolf.pk,
+                token=hidden,
+                batch="b1",
+            )
+
+        self.assertEqual(roll_obj.get_sum(), 4)
+        self.assertIsNone(roll_obj.pk)
+        self.assertFalse(Roll.objects.exists())
+        send_to_channel.assert_not_called()
+        post.assert_not_called()
+        sent = self.sent(group_send)
+        self.assertEqual(set(sent), {self.ruins.gm_group, self.tavern.gm_group})
+        self.assertEqual(sent[self.ruins.gm_group]["token_id"], str(hidden.pk))
+        self.assertEqual(sent[self.ruins.gm_group]["batch"], "b1")
+        self.assertIsNone(sent[self.tavern.gm_group]["token_id"])
+
     def test_campaign_without_tables_rolls_without_error(
         self, group_send, _send_to_channel
     ):

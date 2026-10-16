@@ -116,6 +116,7 @@
  * @property {Partial<Record<"one" | "six" | "explode" | "crit" | "megacrit", string>>} effects
  * @property {string} [token_id]  the token an initiative roll belongs to (never a hidden one for players)
  * @property {boolean} [initiative]  an initiative roll of the combat tracker
+ * @property {string} [batch]  shared by the rolls of one request; the tray sums them up in one card
  */
 
 /**

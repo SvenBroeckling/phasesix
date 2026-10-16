@@ -49,6 +49,19 @@ import { t } from "./i18n.js";
  * @property {boolean} retired  pushed out by newer rolls: skips the rest and fades out quickly
  * @property {Promise<void>} aborted  resolves when retired
  * @property {() => void} abort
+ *
+ * @typedef {Object} BatchEntry
+ * @property {string} name
+ * @property {number} total
+ * @property {string} rank  the best die's class: megacrit, crit, success or fail
+ *
+ * @typedef {Object} Batch  one card for the initiative rolls of one request
+ * @property {string} id
+ * @property {HTMLElement} card
+ * @property {HTMLElement} list
+ * @property {BatchEntry[]} entries
+ * @property {number} timer
+ * @property {number} pending  rolls of the batch still being thrown; the card waits for them
  */
 
 /**
@@ -173,6 +186,8 @@ export class DiceTray {
     /** Per-frame times of the last rolls (ms), for performance checks. */
     this.frameTimes = /** @type {number[]} */ ([]);
     this._lastFrame = 0;
+    /** @type {Map<string, Batch>} cards that sum up batch rolls, by batch id */
+    this.batches = new Map();
   }
 
   /** The 3D libraries have been loaded. */
@@ -194,6 +209,9 @@ export class DiceTray {
       this.cardsOnly = true;
     }
     this.layer.hidden = false;
+    const batch = payload.batch ? this._batch(payload.batch) : null;
+    if (batch) batch.pending += 1;
+    let counted = false;
     const live = [...this.rolls].filter((other) => !other.retired);
     for (const old of live.slice(0, Math.max(0, live.length + 1 - MAX_TRAYS))) this._retire(old);
     /** @type {ActiveRoll} */
@@ -202,16 +220,23 @@ export class DiceTray {
     this._updateCrop();
     try {
       if (!this.cardsOnly) await this._throw(roll);
-      if (!roll.retired) {
-        this._showCard(roll, all);
-        await Promise.race([sleep(HOLD_MS), roll.aborted]);
-      }
+      // The rolls of a batch (the GM's "all NPCs") share one card, so cards don't pile up;
+      // a roll pushed out by newer ones still gets its line there.
+      if (batch) {
+        counted = true;
+        this._addToBatch(batch, payload, all);
+      } else if (!roll.retired) this._showCard(roll, all);
+      if (!roll.retired) await Promise.race([sleep(HOLD_MS), roll.aborted]);
       roll.fadeStart = performance.now();
       roll.card?.classList.add("is-leaving");
       for (const die of roll.dice) die.badge?.classList.add("is-leaving");
       this._wake();
       await sleep(roll.fadeMs);
     } finally {
+      if (batch && !counted) {
+        batch.pending -= 1;
+        this._holdBatch(batch);
+      }
       this._dispose(roll);
     }
   }
@@ -1061,6 +1086,96 @@ export class DiceTray {
   }
 
   /**
+   * Add a landed roll to its batch's card: one line per roller with the total, best first.
+   * @param {Batch} batch
+   * @param {DiceRoll} payload
+   * @param {RolledDie[]} dice
+   */
+  _addToBatch(batch, payload, dice) {
+    batch.pending -= 1;
+    const minimum = Number(payload.minimum_roll) || 0;
+    const classes = dice.map((die) => dieClass(die.value, minimum));
+    /** @type {import("./diceResult.js").DieClass[]} */
+    const ranks = ["megacrit", "crit", "success"];
+    const rank = ranks.find((name) => classes.includes(name)) || "fail";
+    const total = Number.isFinite(Number(payload.total)) ? Number(payload.total) : dice.reduce((sum, die) => sum + die.value, 0);
+    batch.entries.push({ name: this._rollerName(payload) || payload.header || "", total, rank });
+    batch.entries.sort((a, b) => b.total - a.total);
+    batch.list.replaceChildren(
+      ...batch.entries.map((entry) => {
+        const row = element("li", "dice-batch__row");
+        const name = element("span", "dice-batch__name", entry.name);
+        name.title = entry.name;
+        row.append(name, element("span", `dice-chip is-${entry.rank}`, String(entry.total)));
+        return row;
+      }),
+    );
+    batch.card.classList.toggle("is-crit", batch.entries.some((entry) => entry.rank === "crit" || entry.rank === "megacrit"));
+    if (!batch.card.isConnected) this.layer.append(batch.card);
+    this._placeBatch(batch);
+    batch.card.style.visibility = "";
+    this._holdBatch(batch);
+  }
+
+  /**
+   * The card of a batch, made on its first roll and shown once a roll has landed.
+   * @param {string} id
+   * @returns {Batch}
+   */
+  _batch(id) {
+    let batch = this.batches.get(id);
+    if (batch) return batch;
+    const card = element("div", "dice-card dice-card--batch");
+    card.setAttribute("role", "status");
+    card.dataset.batch = id;
+    const head = element("div", "dice-card__head");
+    head.append(element("span", "dice-card__header", t("combat.initiative")));
+    const list = element("ol", "dice-batch");
+    card.append(head, list);
+    card.style.visibility = "hidden";
+    const created = { id, card, list, entries: [], timer: 0, pending: 0 };
+    card.addEventListener("click", () => this._endBatch(created));
+    this.batches.set(id, created);
+    return created;
+  }
+
+  /**
+   * Keep the card HOLD_MS after its newest line, and as long as rolls of it are in the air.
+   * @param {Batch} batch
+   */
+  _holdBatch(batch) {
+    window.clearTimeout(batch.timer);
+    if (batch.pending > 0) return;
+    if (!batch.entries.length) {
+      this._endBatch(batch);
+      return;
+    }
+    batch.timer = window.setTimeout(() => this._endBatch(batch), HOLD_MS);
+  }
+
+  /**
+   * Bottom centre of the free part of the layer, above the HUD.
+   * @param {Batch} batch
+   */
+  _placeBatch(batch) {
+    const { card } = batch;
+    const x = clamp((this._freeWidth() - card.offsetWidth) / 2, 16, this._freeWidth() - card.offsetWidth - 16);
+    const y = clamp(this.root.clientHeight - card.offsetHeight - 72, 16, this.root.clientHeight - card.offsetHeight - 16);
+    card.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  }
+
+  /** @param {Batch} batch */
+  _endBatch(batch) {
+    window.clearTimeout(batch.timer);
+    if (this.batches.get(batch.id) === batch) this.batches.delete(batch.id);
+    batch.card.classList.add("is-leaving");
+    window.setTimeout(() => {
+      batch.card.remove();
+      if (!this.rolls.size && !this.batches.size) this.layer.hidden = true;
+    }, FADE_MS);
+  }
+
+  /**
    * Below the dice when there is room, else above; never on another roll's card.
    * @param {ActiveRoll} roll
    */
@@ -1074,7 +1189,10 @@ export class DiceTray {
     let x = clamp(region.x + region.width / 2 - width / 2, 16, layerWidth - width - 16);
     let y = region.y + region.height + 10;
     if (y + height > layerHeight - 64) y = region.y - height - 10;
-    const others = [...this.rolls].filter((other) => other !== roll && other.card).map((other) => boxOf(/** @type {HTMLElement} */ (other.card)));
+    const others = [
+      ...[...this.rolls].filter((other) => other !== roll && other.card).map((other) => boxOf(/** @type {HTMLElement} */ (other.card))),
+      ...[...this.batches.values()].map((batch) => boxOf(batch.card)),
+    ];
     for (let attempt = 0; attempt < others.length; attempt++) {
       const blocking = others.find((other) => overlaps({ x, y, width, height }, other));
       if (!blocking) break;
@@ -1100,7 +1218,8 @@ export class DiceTray {
     if (this.rolls.size) {
       this._updateCrop();
     } else {
-      this.layer.hidden = true;
+      // A batch's card outlives its rolls.
+      if (!this.batches.size) this.layer.hidden = true;
       // Idle: the next roll starts at full resolution again.
       if (this.renderer && this._pixelRatio !== this._maxPixelRatio) {
         this._pixelRatio = this._maxPixelRatio;

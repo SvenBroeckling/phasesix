@@ -416,7 +416,7 @@ class CombatSocketTests(TransactionTestCase):
             ["not allowed to act for this token", "only the game master may do this"],
         )
 
-    async def test_rolls_go_through_the_dice_and_are_stored(self, _):
+    async def test_rolls_go_through_the_dice_and_are_stored(self, send_to_channel):
         gm, _state = await self.join(self.gm)
         player, _state = await self.join(self.player)
         await gm.send_json_to(
@@ -439,13 +439,15 @@ class CombatSocketTests(TransactionTestCase):
         rolls = self.of_type(player_messages, "dice.rolled")
         self.assertEqual(
             [(r["initiative"], r["token_id"], r["total"]) for r in rolls],
-            [(True, str(self.pc.pk), 8), (True, None, 17)],
-        )
-        self.assertEqual(
-            [r["token_id"] for r in self.of_type(gm_messages, "dice.rolled")],
-            [str(self.hidden_wolf.pk)],
+            [(True, str(self.pc.pk), 8)],
         )
         self.assertEqual(rolls[0]["header"], "Initiative")
+        self.assertNotIn("batch", rolls[0])
+        gm_rolls = self.of_type(gm_messages, "dice.rolled")
+        self.assertEqual(
+            [(r["token_id"], r["total"]) for r in gm_rolls],
+            [(str(self.hidden_wolf.pk), 17)],
+        )
         last = self.of_type(player_messages, "combat")[-1]["combat"]
         self.assertTrue(last["started"])
         self.assertEqual(last["active"], "hidden")
@@ -453,11 +455,38 @@ class CombatSocketTests(TransactionTestCase):
             last["combatants"],
             [{"token_id": str(self.pc.pk), "initiative": 8, "rolled": True}],
         )
-        self.assertEqual(
-            await Roll.objects.filter(header="Wolf: Initiative").acount(), 1
-        )
+        wolf = await Combatant.objects.aget(token=self.hidden_wolf)
+        self.assertEqual(wolf.initiative, 17)
+        # The hidden wolf's roll stays out of the campaign's log and dice room.
+        self.assertEqual([r.header async for r in Roll.objects.all()], ["Initiative"])
+        self.assertEqual(send_to_channel.call_count, 1)
         character = await Character.objects.aget(pk=self.character.pk)
         self.assertEqual(character.latest_initiative, 8)
+
+    async def test_the_rolls_of_one_request_share_a_batch(self, _):
+        gm, _state = await self.join(self.gm)
+        player, _state = await self.join(self.player)
+        await gm.send_json_to(
+            {
+                "type": "combat.add",
+                "token_ids": ids(self.npc_token, self.wolf_token, self.hidden_wolf),
+            }
+        )
+        await self.drain(gm)
+        await self.drain(player)
+
+        with fixed_roll(4):
+            await gm.send_json_to({"type": "combat.roll", "who": "npcs"})
+            gm_rolls = self.of_type(await self.drain(gm), "dice.rolled")
+        player_rolls = self.of_type(await self.drain(player), "dice.rolled")
+
+        batches = {r["batch"] for r in gm_rolls}
+        self.assertEqual(len(gm_rolls), 3)
+        self.assertEqual(len(batches), 1)
+        self.assertEqual(
+            [(r["token_id"], r["batch"]) for r in player_rolls],
+            [(str(token.pk), *batches) for token in (self.npc_token, self.wolf_token)],
+        )
 
     async def test_real_dice_ask_for_a_manual_entry(self, _):
         self.campaign.roll_on_site = False

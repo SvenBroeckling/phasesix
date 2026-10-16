@@ -1918,6 +1918,34 @@ body:has(.table-root) {
   font-size: 12px;
 }
 
+.dice-card--batch {
+  min-width: 180px;
+}
+
+.dice-batch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(40vh, 220px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.dice-batch__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dice-batch__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @keyframes dice-card-in {
   from {
     opacity: 0;
