@@ -163,6 +163,40 @@ export function scaledTokenBox(box, from, to) {
 }
 
 /**
+ * A token's box after the grid or the box of its battlemap changed (the server's
+ * `protocol.carried_token_box`): it keeps its cell count (`scaledTokenBox`) and its place in the
+ * grid, measured in the map's local frame: `cellpos = (centre - offset) / size` on the old grid,
+ * `centre' = offset' + cellpos * size'` on the new one. Without an old enabled grid the centre
+ * keeps its relative place on the map instead. A token whose cell no longer lies on the map (the
+ * grid grew) is kept inside the map's box.
+ * @param {Transform} token
+ * @param {Transform & {data: Record<string, any>}} before  the map before the change
+ * @param {Transform & {data: Record<string, any>}} after  the map after the change
+ * @returns {{x: number, y: number, width: number, height: number}}
+ */
+export function carriedTokenBox(token, before, after) {
+  const from = readGrid(before.data);
+  const to = /** @type {Grid} */ (readGrid(after.data));
+  let local = toLocal(before, token.x + token.width / 2, token.y + token.height / 2);
+  if (from?.enabled) {
+    local = {
+      x: to.offsetX + ((local.x - from.offsetX) / from.size) * to.size,
+      y: to.offsetY + ((local.y - from.offsetY) / from.size) * to.size,
+    };
+  } else {
+    local = { x: (local.x * after.width) / before.width, y: (local.y * after.height) / before.height };
+  }
+  const { width, height } = scaledTokenBox(token, from?.enabled ? from.size : null, to.size);
+  // A bigger grid has fewer cells: tokens beyond them stay on the map's edge.
+  const inside = (/** @type {number} */ c, /** @type {number} */ extent, /** @type {number} */ size) => {
+    const half = Math.min(extent, size) / 2;
+    return Math.max(half, Math.min(c, size - half));
+  };
+  const centre = toWorld(after, inside(local.x, width, after.width), inside(local.y, height, after.height));
+  return { x: round(centre.x - width / 2), y: round(centre.y - height / 2), width, height };
+}
+
+/**
  * @param {number} value
  * @param {number} size
  */

@@ -142,22 +142,34 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
 - **Cells.** A token covers `n = max(1, Math.round(width / s))` cells of a grid of size `s`
   (the server uses `floor(v + 0.5)` to match `Math.round`), or 1 cell when it comes from no
   grid.
-- **Scaling** to a grid of size `s'`: the width becomes `n * s'`, the height follows by the
-  same factor, and the centre stays. Values are rounded to 2 decimals
+- **Scaling** to a grid of size `s'`: the width becomes `n * s'` and the height follows by the
+  same factor. When a token is dropped onto a map, its centre stays where it was; after a grid
+  change it keeps its cell (see below). Values are rounded to 2 decimals
   (`protocol.scaled_token_box`).
 - **Grid change (server).** When a GM update switches the grid of a map-layer object on, or
-  changes its size while it stays on, `update_object` rescales the tokens on it in the same
+  changes its size while it stays on, `update_object` carries the tokens on it in the same
   transaction (`protocol.rescale_tokens_on`):
   - affected are the unlocked `token` objects whose battlemap is this map, judged with the
     map's box before the update and with the map counted as gridded;
-  - `n` comes from the old size (1 if the old grid was off);
+  - each token keeps its cell count `n` (from the old size, 1 if the old grid was off) and
+    **its place in the grid**, measured in the map's local frame (unrotated, origin top
+    left): `cellpos = (centre - offset) / size` with the old box and grid, then
+    `centre' = offset' + cellpos * size'` with the new ones (`protocol.carried_token_box`,
+    client `grid.js` `carriedTokenBox`, mirrored by `OfflineSync`). A token aligned to the
+    cells stays aligned. When the old grid was off, the centre keeps its relative place on
+    the map instead (scaled with the map's width and height). A bigger grid has fewer cells:
+    a token whose cell no longer lies on the map is moved, in the map's frame, just inside
+    its edge (when it fits), so it stays on its battlemap;
   - the rows are locked in `pk` order, and every changed token is broadcast; players hear
     nothing about hidden ones.
 
   Offset, colour and opacity alone, or switching the grid off, change no token. Resizing a
-  map scales its grid with it (client), so the tokens on it rescale too.
+  map scales its grid with it (client `scaleGrid`, by the square root of the area factor),
+  so the tokens on it are carried along proportionally. Moving a map or resizing one
+  without a grid, or with a disabled one, doesn't touch the tokens.
 - **Dropping a token (client).** A token dragged onto another battlemap takes that map's
-  cells, keeping its cell count `n` from the map it started on.
+  cells, keeping its cell count `n` from the map it started on (`scaledTokenBox`: size only,
+  around the drop point; snapping then aligns it).
 
 ### Server → client
 
