@@ -237,15 +237,16 @@ class TableConsumer(WebsocketConsumer):
             # keeps the old grid.
             before = copy.copy(obj)
             protocol.apply_patch(obj, patch)
-            # Tokens on a battlemap follow its grid when it is switched on
-            # or resized, keeping their cell count.
-            rescaled = []
-            sizes = protocol.grid_rescale_sizes(before, obj)
-            if sizes is not None:
-                rescaled = protocol.rescale_tokens_on(obj, before, *sizes)
-        self.preview_checks.pop(obj.pk, None)
+            # Tokens on a battlemap move, turn and scale with it, keeping their
+            # cells; players never shift hidden ones.
+            carried = []
+            if protocol.battlemap_changed(before, obj):
+                carried = protocol.carry_tokens_on(
+                    obj, before, include_hidden=self.is_gm
+                )
+                self.preview_checks.pop(obj.pk, None)
         protocol.broadcast_upserted(obj, was_hidden=was_hidden)
-        for token in rescaled:
+        for token in carried:
             self.preview_checks.pop(token.pk, None)
             protocol.broadcast_upserted(token, was_hidden=token.hidden)
 

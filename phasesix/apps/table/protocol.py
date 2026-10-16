@@ -325,24 +325,37 @@ def _to_world(obj, x, y):
     )
 
 
+def _clamp(value):
+    return max(-MAX_COORDINATE, min(MAX_COORDINATE, value))
+
+
 def _clamp_inside(centre, extent, size):
     """``centre`` moved so an ``extent`` wide token stays within ``0..size`` if it fits."""
     half = min(extent, size) / 2
     return max(half, min(centre, size - half))
 
 
-def carried_token_box(token, before, after):
-    """``(x, y, width, height)`` of a token on a map whose grid or box changed.
+def _box(obj):
+    return (obj.x, obj.y, obj.width, obj.height, obj.rotation)
+
+
+def carried_token_box(token, before, after, locked=False):
+    """``(x, y, width, height, rotation)`` of a token on a battlemap that changed.
 
     ``before`` and ``after`` are the map before and after the change. The
-    token keeps its cell count (see ``scaled_token_box``) and its position in
-    cells of the map's grid, measured in the map's local frame:
-    ``cellpos = (centre - offset) / size`` on the old grid, then
-    ``centre' = offset' + cellpos * size'`` on the new one. Without an old
-    grid (switched off) the centre keeps its relative place on the map
-    instead, so it scales with a map resize. A token whose cell no longer
-    lies on the map (the grid grew) is kept inside the map's box. Values are
-    rounded to 2 decimals like the client's.
+    token keeps its position in cells of the map's grid, measured in the
+    map's local frame: ``cellpos = (centre - offset) / size`` on the old
+    grid, then ``centre' = offset' + cellpos * size'`` on the new one, with
+    the old and the new box. Without an old grid (switched off) the centre
+    keeps its relative place on the map instead. So a move translates the
+    token, a resize carries it proportionally and a rotation turns it around
+    the map, adding the map's rotation delta to its own.
+
+    When the grid size changed, an unlocked token keeps its cell count (see
+    ``scaled_token_box``), and one whose cell no longer lies on the map (the
+    grid grew) is kept inside the map's box. Otherwise, and always for
+    ``locked`` tokens, the size stays. Values are rounded to 2 decimals like
+    the client's; positions stay within the coordinate range.
     """
     old_size, new_size = _grid_size(before), _grid_size(after)
     local_x, local_y = _to_local(
@@ -356,71 +369,81 @@ def carried_token_box(token, before, after):
     else:
         local_x *= after.width / before.width
         local_y *= after.height / before.height
-    _x, _y, width, height = scaled_token_box(token, old_size, new_size)
-    # A bigger grid has fewer cells: tokens beyond them stay on the map's edge.
-    local_x = _clamp_inside(local_x, width, after.width)
-    local_y = _clamp_inside(local_y, height, after.height)
+    width, height = token.width, token.height
+    if old_size != new_size and not locked:
+        _x, _y, width, height = scaled_token_box(token, old_size, new_size)
+        # A bigger grid has fewer cells: tokens beyond them stay on the map's edge.
+        local_x = _clamp_inside(local_x, width, after.width)
+        local_y = _clamp_inside(local_y, height, after.height)
     cx, cy = _to_world(after, local_x, local_y)
+    rotation = round((token.rotation + after.rotation - before.rotation) % 360, 2)
     return (
-        round(cx - width / 2, 2),
-        round(cy - height / 2, 2),
+        _clamp(round(cx - width / 2, 2)),
+        _clamp(round(cy - height / 2, 2)),
         width,
         height,
+        0.0 if rotation == 360 else rotation,
     )
 
 
-def grid_rescale_sizes(before, after):
-    """``(old, new)`` grid sizes when a grid change rescales tokens, else None.
+def battlemap_changed(before, after):
+    """Whether an update of ``before`` to ``after`` carries the tokens on it.
 
-    That is when the grid of a map-layer object becomes enabled or its size
-    changes; offset, colour and opacity alone don't count, nor does
-    switching it off.
+    That is when ``after`` is a map-layer object with an enabled grid and
+    its box changed (move, resize, rotation) or its grid size changed,
+    including the grid being switched on. Offset, colour and opacity alone
+    don't count, nor does switching the grid off.
     """
     if after.layer != TableObject.LAYER_MAP:
-        return None
-    old, new = _grid_size(before), _grid_size(after)
-    if new is None or new == old:
-        return None
-    return old, new
+        return False
+    new = _grid_size(after)
+    if new is None:
+        return False
+    return _box(before) != _box(after) or _grid_size(before) != new
 
 
-def rescale_tokens_on(battlemap, before, old_size, new_size):
-    """Carry the unlocked tokens on ``battlemap`` to its new grid; return them.
+def carry_tokens_on(battlemap, before, include_hidden=True):
+    """Carry the tokens on ``battlemap`` along with its change; return them.
 
-    Each token keeps its cell count and its place in the grid
-    (``carried_token_box``). ``before`` is an unsaved copy of the map before the change: a token
+    ``before`` is an unsaved copy of the map before the change: a token
     belongs to it when, by the battlemap rule, it is the topmost gridded
     map-layer object under the token's centre, counting the map as gridded
-    even if its old grid was off. Call inside the transaction that saves
-    the map; the tokens are locked in ``pk`` order.
+    even if its old grid was off. Each token gets ``carried_token_box``.
+    Locked tokens are carried only when the map's box changed, and keep
+    their size; hidden ones only with ``include_hidden`` (the GM's
+    updates), so a player never shifts what they can't see. Call inside the
+    transaction that saves the map; the tokens are locked in ``pk`` order.
     """
     table = battlemap.table
+    box_changed = _box(before) != _box(battlemap)
     maps = [before if obj.pk == battlemap.pk else obj for obj in _battlemaps(table)]
-    sizes = {battlemap.pk: old_size or new_size}
+    sizes = {battlemap.pk: _grid_size(before) or _grid_size(battlemap)}
     tokens = (
         TableObject.objects.select_for_update(of=("self",))
-        .filter(table=table, kind=TableObject.KIND_TOKEN, locked=False)
+        .filter(table=table, kind=TableObject.KIND_TOKEN)
+        .filter(**({} if include_hidden else {"hidden": False}))
+        .filter(**({} if box_changed else {"locked": False}))
         .select_related("table", "character", "campaign_foe__foe")
         .prefetch_related("controlled_by")
-        # A stable lock order, so concurrent rescales can't deadlock.
+        # A stable lock order, so concurrent carries can't deadlock.
         .order_by("pk")
     )
     changed = []
     now = timezone.now()
+    fields = ("x", "y", "width", "height", "rotation")
     for token in tokens:
         cx, cy = token.x + token.width / 2, token.y + token.height / 2
         on = battlemap_at(maps, cx, cy, exclude=token.pk, grid_sizes=sizes)
         if on is not before:
             continue
-        box = carried_token_box(token, before, battlemap)
-        if box == (token.x, token.y, token.width, token.height):
+        box = carried_token_box(token, before, battlemap, locked=token.locked)
+        if box == _box(token):
             continue
-        token.x, token.y, token.width, token.height = box
+        for field, value in zip(fields, box, strict=True):
+            setattr(token, field, value)
         token.modified_at = now
         changed.append(token)
-    TableObject.objects.bulk_update(
-        changed, ["x", "y", "width", "height", "modified_at"]
-    )
+    TableObject.objects.bulk_update(changed, [*fields, "modified_at"])
     return changed
 
 
