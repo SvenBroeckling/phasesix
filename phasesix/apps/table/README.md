@@ -72,9 +72,12 @@ select those relations along with the objects.
 Conventions for `data`. The client reads and validates these, and only `data.playback` is
 checked by the server:
 
-- `grid` `{enabled, size, offsetX, offsetY, color, opacity}` turns an image into a battlemap. The
-  grid is measured in the object's unrotated frame. The client default is 64 px, black, 0.4.
-  Tokens follow it, see "Tokens on battlemaps" below.
+- `grid` `{enabled, size, offsetX, offsetY, color, opacity, unit, amount}` turns an image into a
+  battlemap. The grid is measured in the object's unrotated frame. `unit` (`m` or `ft`) and
+  `amount` (> 0, ≤ 1000, 2 decimals) give the distance of one cell; the server checks those two
+  and reads missing ones as `1 m`. A grid switched on for the first time takes size, colour,
+  opacity, unit and amount from the table's `grid_defaults`. Tokens follow the grid, see
+  "Tokens on battlemaps" below.
 - `playback` `{playing, loop, volume, position, updated_at}` holds the shared audio/video state.
   `updated_at` is a ms epoch, and while playing the current position is `position + elapsed`.
   The server validates these keys and always overwrites `updated_at` with its own clock.
@@ -100,6 +103,7 @@ users, strangers and foreign origins are closed without being accepted.
 | `view.pull` | GM | `rect` `{x, y, width, height}` (world, width/height > 0), optional `x`, `y`: centre the rect there |
 | `showcase.show` | GM | `character_id` or `campaign_foe_id` of this campaign (see "Image showcase") |
 | `showcase.hide` | GM | – |
+| `table.update` | GM | `patch` with any of `name`, `background_color`, `cloth_mode`, `grid_defaults` (see "Table settings") |
 
 Fields a patch may contain:
 - transform fields: `x y width height rotation`;
@@ -195,6 +199,7 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
 - `ping` `{x, y, by, name, gm}` to everyone at the table except the pinging socket; `name` is
   the pinger's username, `gm` whether they are the GM.
 - `view.pull` `{rect, by}` to the players group only.
+- `table.updated` `{table}` to everyone (the sender too) after `table.update` or a cloth change.
 - `showcase` `{showcase}` to everyone when the GM shows or hides an image; `state` carries the
   current one as `showcase` (or null).
 - `error` `{message, id?}` for a rejected message. `id` is echoed when the message had a string
@@ -252,13 +257,14 @@ Robustness and language:
 | `GET /table/<id>/` | `table:detail` | GM, players | full-viewport client page |
 | `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y` |
 | `GET /table/<id>/plot/` | `table:plot` | GM | `{"plot": {name, elements: [{id, name, depth, has_gm_notes, has_player_summary, locations: [item], handouts: [item]}]} or null}`, item = `{id, name, image_url or null, has_text}`, for the adventure picker |
+| `POST /table/<id>/cloth/` | `table:cloth` | GM | multipart image `file` (upload checks) or `clear=1`: sets or removes the table cloth image; 200 with the table dict |
 | `POST /table/<id>/plot-add/` | `table:plot_add` | GM | `element`, `what`, optional `id`, `x`, `y`: adds an image or text of the campaign plot (see "From adventure"); 201 with the object |
 | `GET /table/<id>/sources/` | `table:sources` | GM | `{"sources": [...]}` for the token picker |
 
 Anyone else gets 403 (404 for unknown tables/campaigns).
 
 The detail page renders `{{ config|json_script:"table-config" }}` with `table_id`, `ws_url`
-(absolute, `wss` behind TLS), `upload_url`, `plot_url`, `plot_add_url`, `sources_url`, `csrf_token` and:
+(absolute, `wss` behind TLS), `upload_url`, `plot_url`, `plot_add_url`, `cloth_url`, `sources_url`, `csrf_token` and:
 - `labels` (`table_labels()`);
 - `players` `[{user_id, name}]` (PC owners without the GM);
 - `debug` (`settings.DEBUG`), which exposes the `Table` instance as `#table-root.tableClient` for
@@ -338,6 +344,29 @@ land on each other.
 Migration 0004 turns scenes with an image into `map` objects (same file, geometry and name;
 `data.background` dropped) and deletes scenes without one; the objects that lay on them stay
 where they are.
+
+## Table settings
+
+The GM's settings modal (client) changes the whole table; `table_settings.py` checks and saves
+them. `state.table` and `table.updated.table` carry the table dict
+`{id, name, background_color, cloth_image_url, cloth_mode, grid_defaults}`.
+
+- **`table.update`** (GM only, else "only the game master may do this") takes a `patch` with:
+  - `name`: 1..80 characters, stripped;
+  - `background_color`: `#rrggbb` (stored lower case);
+  - `cloth_mode`: `cover` or `tile`;
+  - `grid_defaults`: `{size 8..1000, color #rrggbb, opacity 0..1, unit m|ft, amount (0, 1000]}`.
+    It may be partial and is merged over the stored values.
+
+  Unknown fields are errors. The table row is locked while saving, then everyone gets
+  `table.updated`.
+- **Table cloth image**: `table:cloth` stores an image (same checks as uploads) as the table's
+  own file `table/<id>/cloth-<hex>.<ext>`, deleting the previous one; `clear=1` removes it.
+  Everyone gets `table.updated`.
+- **`grid_defaults`** live in `Table.settings` and are always read complete
+  (`table_settings.grid_defaults`: missing or broken values fall back to 64 px, black, 0.4,
+  1 m). They fill the grid of the seeded campaign map (`defaults.default_grid`, still switched
+  off) and, on the client, a grid switched on for the first time. Existing maps keep theirs.
 
 ## Image showcase
 
@@ -549,6 +578,8 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
 - `test_grid_tokens.py`: the battlemap rule, token scaling and carrying tokens with their
   battlemap (grid changes, move, resize, rotation, membership, locked and hidden tokens,
   player moves, broadcasts).
+- `test_table_settings.py`: the table dict, `table.update` (permission, validation, broadcast),
+  the cloth endpoint, grid measurement and grid defaults on the seeded map.
 - `test_ping.py`: pings and `view.pull` over the socket (routing, validation, throttles, GM only,
   centring on a picked point).
 - `test_plot_items.py`: free placement, the plot listing and `table:plot_add` (images, texts,

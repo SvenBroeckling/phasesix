@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _
 
 from apps.table import sources
 from apps.table.models import TableObject
+from apps.table.table_settings import grid_defaults
 from apps.table.uploads import UploadError, prepare_image, save_file
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,14 @@ DEFAULT_GRID = {
     "offsetY": 0,
     "color": "#000000",
     "opacity": 0.4,
+    "unit": "m",
+    "amount": 1,
 }
+
+
+def default_grid(table):
+    """``DEFAULT_GRID`` with the table's defaults for new battlemaps."""
+    return {**DEFAULT_GRID, **grid_defaults(table)}
 
 
 def _campaign_image(campaign):
@@ -71,7 +79,7 @@ def _map_object(table, user):
                 z=0,
                 layer=TableObject.LAYER_MAP,
                 locked=True,
-                data={"grid": dict(DEFAULT_GRID)},
+                data={"grid": default_grid(table)},
                 created_by=user,
             )
             save_file(obj.file, f"{uuid.uuid4().hex}.{extension}", content, save=False)

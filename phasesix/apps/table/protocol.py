@@ -48,6 +48,8 @@ CREATE_DEFAULTS = {
 
 MAX_COORDINATE = 1_000_000
 MIN_GRID_CELL = 8.0
+GRID_UNITS = ("m", "ft")
+MAX_GRID_AMOUNT = 1000
 MAX_Z = 1_000_000_000
 MAX_DATA_BYTES = 64 * 1024
 MAX_DATA_DEPTH = 16
@@ -73,6 +75,35 @@ def _number(field, value):
     if field in ("width", "height") and value <= 0:
         raise ProtocolError(_("%(field)s must be positive") % {"field": field})
     return value
+
+
+def clean_unit(value):
+    if value not in GRID_UNITS:
+        raise ProtocolError(_("unit must be m or ft"))
+    return value
+
+
+def clean_amount(value):
+    """A grid cell's distance: a number above 0 and up to 1000, 2 decimals."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ProtocolError(_("%(field)s must be a number") % {"field": "amount"})
+    if not math.isfinite(value) or not 0 < round(value, 2) <= MAX_GRID_AMOUNT:
+        raise ProtocolError(_("%(field)s is out of range") % {"field": "amount"})
+    return round(value, 2)
+
+
+def clean_grid_measure(grid):
+    """Check a grid's ``unit`` and ``amount`` (the distance of one cell) if given.
+
+    The other grid keys are the client's business. Missing ones read as
+    ``1 m``.
+    """
+    grid = dict(grid)
+    if "unit" in grid:
+        grid["unit"] = clean_unit(grid["unit"])
+    if "amount" in grid:
+        grid["amount"] = clean_amount(grid["amount"])
+    return grid
 
 
 def _database_id(field, value):
@@ -161,6 +192,8 @@ def _clean_value(table, field, value):
             raise ProtocolError(_("data is nested too deeply"))
         if "playback" in value:
             value = {**value, "playback": clean_playback(value["playback"])}
+        if isinstance(value.get("grid"), dict):
+            value = {**value, "grid": clean_grid_measure(value["grid"])}
         return value
     if field in ("hidden", "locked"):
         if not isinstance(value, bool):

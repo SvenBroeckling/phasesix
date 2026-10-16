@@ -22,7 +22,7 @@ from apps.campaigns.models import Campaign, CampaignFoe
 from apps.campaigns.ws_rooms import room_url
 from apps.characters.models import Character
 from apps.characters.views import CharacterDetailView
-from apps.table import dice, plot_items, protocol
+from apps.table import dice, plot_items, protocol, table_settings
 from apps.table.defaults import seed_default_table
 from apps.table.forms import TableForm
 from apps.table.labels import table_labels
@@ -146,6 +146,7 @@ class TableDetailView(TemplateView):
             "upload_url": reverse("table:upload", kwargs={"pk": self.table.pk}),
             "plot_add_url": reverse("table:plot_add", kwargs={"pk": self.table.pk}),
             "plot_url": reverse("table:plot", kwargs={"pk": self.table.pk}),
+            "cloth_url": reverse("table:cloth", kwargs={"pk": self.table.pk}),
             "sources_url": reverse("table:sources", kwargs={"pk": self.table.pk}),
             "character_panel_url": reverse(
                 "table:character_panel", kwargs={"pk": 0}
@@ -396,6 +397,48 @@ class TableUploadView(View):
     @staticmethod
     def error(message, status=400):
         return JsonResponse({"error": message}, status=status)
+
+
+class TableClothView(TableUploadView):
+    """GM: set the table cloth's image (multipart ``file``) or remove it (``clear=1``).
+
+    The image runs through the same checks as image uploads and becomes the
+    table's own file; the old one is deleted. Answers with the table dict,
+    which everyone gets as ``table.updated``.
+    """
+
+    def upload(self, request, table):
+        content = extension = None
+        if not request.POST.get("clear"):
+            upload = request.FILES.get("file")
+            if upload is None:
+                return self.error(_("No file uploaded."))
+            if upload.size > self.max_bytes():
+                return self.too_large()
+            content_type = (upload.content_type or "").split(";")[0].strip().lower()
+            if not content_type.startswith("image/"):
+                return self.error(_("Only images can be a table cloth."))
+            try:
+                extension, _width, _height, content = prepare_image(upload)
+            except UploadError as error:
+                return self.error(str(error))
+        with remove_files_on_error(), transaction.atomic():
+            # Locked, so a concurrent table.update can't save the old file name back.
+            table = Table.objects.select_for_update().get(pk=table.pk)
+            old_file = table.cloth_image.name
+            if content is None:
+                table.cloth_image = ""
+                table.save(update_fields=["cloth_image", "modified_at"])
+            else:
+                save_file(
+                    table.cloth_image,
+                    f"cloth-{uuid.uuid4().hex}.{extension}",
+                    content,
+                )
+        if old_file:
+            table.cloth_image.storage.delete(old_file)
+        table_settings.broadcast_table(table)
+        return JsonResponse(table.as_dict())
 
 
 class TablePlotView(View):

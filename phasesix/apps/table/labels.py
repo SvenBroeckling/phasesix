@@ -95,8 +95,6 @@ def table_labels() -> dict[str, str]:
         "dice.totalModifier": pgettext("table", "Total: {total} (incl. {modifier})"),
         "dice.crit": pgettext("table", "Critical success!"),
         "dice.megacrit": pgettext("table", "Mega critical success!"),
-        "dice.prefs": pgettext("table", "Dice"),
-        "dice.prefsTitle": pgettext("table", "Your dice"),
         "dice.prefsHint": pgettext(
             "table", "Everyone sees your rolls with these dice and effects."
         ),
@@ -119,7 +117,6 @@ def table_labels() -> dict[str, str]:
         "dice.saving": pgettext("table", "Saving…"),
         "dice.saved": pgettext("table", "Saved"),
         "dice.saveError": pgettext("table", "Could not save: {message}"),
-        "dice.close": pgettext("table", "Close"),
         "session.expired": pgettext(
             "table", "You are no longer logged in. Please log in again."
         ),
@@ -165,4 +162,26 @@ def table_labels() -> dict[str, str]:
         "adventure.noPlot": pgettext("table", "This campaign has no adventure."),
         "adventure.error": pgettext("table", "Could not load the adventure: {message}"),
         "menu.pull": pgettext("table", "Bring players here"),
+        "settings.open": pgettext("table", "Settings"),
+        "settings.title": pgettext("table", "Settings"),
+        "settings.dice": pgettext("table", "Dice"),
+        "settings.table": pgettext("table", "Table"),
+        "settings.close": pgettext("table", "Close"),
+        "settings.name": pgettext("table", "Table name"),
+        "settings.saveError": pgettext("table", "Could not save: {message}"),
+        "cloth.title": pgettext("table", "Table cloth"),
+        "cloth.color": pgettext("table", "Colour"),
+        "cloth.image": pgettext("table", "Image…"),
+        "cloth.clear": pgettext("table", "Remove image"),
+        "cloth.mode": pgettext("table", "Image display"),
+        "cloth.cover": pgettext("table", "Fill"),
+        "cloth.tile": pgettext("table", "Tile"),
+        "cloth.uploading": pgettext("table", "Uploading…"),
+        "defaults.title": pgettext("table", "New battlemaps"),
+        "defaults.hint": pgettext(
+            "table", "Used when a grid is switched on for the first time."
+        ),
+        "map.distance": pgettext("table", "Distance per cell"),
+        "unit.m": pgettext("table", "metres"),
+        "unit.ft": pgettext("table", "feet"),
     }

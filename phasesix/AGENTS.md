@@ -29,7 +29,9 @@ directory; collected static files and uploads are stored in `static_files/` and
   the configured `DATABASE_*` (PostgreSQL) database, with migrations. `--keepdb`
   reuses the `test_<DATABASE_NAME>` database and only applies new migrations;
   drop it after editing or removing an existing migration, or when the test
-  database is out of sync. Parallel agents or worktrees set their own
+  database is out of sync. With `--parallel`, the clones (`test_<name>_1..N`)
+  are kept but not migrated, so also run once without `--keepdb` after adding
+  a new migration. Parallel agents or worktrees set their own
   `DATABASE_NAME` (e.g. `DATABASE_NAME=phasesix_<agent>`) so their test
   databases don't collide; pass `--noinput` in non-interactive runs.
 - `uv run manage.py makemigrations --check --dry-run`: verify model changes have
