@@ -97,6 +97,9 @@ export class Table {
     this.overlay.append(this.marqueeElement);
     /** @type {Pings | null} set right after the camera exists */
     this.pings = null;
+    /** The world rectangle a running `glideTo` ends on, or null. */
+    /** @type {{x: number, y: number, width: number, height: number} | null} */
+    this._glideTarget = null;
     this.viewport.append(this.dots, this.world, div("table-vignette"), this.overlay);
     root.append(this.viewport);
 
@@ -391,7 +394,7 @@ export class Table {
   /** GM: move every player's camera to the world rectangle shown here. */
   pullPlayers() {
     if (!this.store.me.is_gm) return;
-    const rect = this.camera.viewRect();
+    const rect = this._glideTarget || this.camera.viewRect();
     this.sync.pullView({
       x: round2(rect.x),
       y: round2(rect.y),
@@ -709,6 +712,14 @@ export class Table {
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const duration = reduced ? 0 : 600;
     const begin = performance.now();
+    // While gliding, "Bring players here" sends where the glide ends, not the half-way view.
+    const glide = {
+      x: -target.x / scale,
+      y: -target.y / scale,
+      width: rect.width / scale,
+      height: rect.height / scale,
+    };
+    this._glideTarget = glide;
     const step = (/** @type {number} */ now) => {
       const p = duration ? Math.min(1, (now - begin) / duration) : 1;
       const e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
@@ -719,6 +730,7 @@ export class Table {
       camera.y = start.y + (target.y - start.y) * e;
       camera.apply();
       if (p < 1) requestAnimationFrame(step);
+      else if (this._glideTarget === glide) this._glideTarget = null;
     };
     requestAnimationFrame(step);
   }
@@ -880,7 +892,12 @@ export class Table {
 
   /** @param {import("./types.js").DiceRoll} roll */
   _onDiceRolled(roll) {
-    this.dice.roll(roll).catch((error) => console.error("table: dice roll failed", error));
+    // On a phone the panel of the rolling character covers the dice: it steps aside meanwhile.
+    const restore = this.characterPanel?.stepAsideFor(roll) || null;
+    this.dice
+      .roll(roll)
+      .catch((error) => console.error("table: dice roll failed", error))
+      .finally(() => restore?.());
   }
 
   /** @param {KeyboardEvent} event */

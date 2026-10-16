@@ -1,6 +1,13 @@
 // @ts-check
 import { t } from "./i18n.js";
 
+/** @typedef {import("./types.js").DiceRoll} DiceRoll */
+
+/** The panel steps aside for its own rolls when it covers more than this share of the table. */
+const COVERS_TABLE = 0.6;
+/** Message type the embedded panel pages post for keys meant for the table (panel_embed.js). */
+const KEY_MESSAGE = "table-panel-key";
+
 /**
  * The character fly-in: a panel sliding in from the right that embeds the compact character
  * sheet (`table:character_panel`) or the GM's foe panel (`table:foe_panel`) in an iframe. Rolls
@@ -24,6 +31,8 @@ export class CharacterPanel {
     this._openKey = "";
     /** The page the iframe holds; it stays loaded while the panel is closed. */
     this._loadedKey = "";
+    /** Rolls of the shown character or foe the panel currently steps aside for. */
+    this._asideFor = 0;
 
     this.element = document.createElement("aside");
     this.element.className = "table-character-panel";
@@ -45,8 +54,28 @@ export class CharacterPanel {
 
     this.frame = document.createElement("iframe");
     this.frame.className = "table-character-panel__frame";
-    this.element.append(header, this.frame);
+    /** While the panel steps aside, the strip left on screen brings it back early. */
+    this.handle = document.createElement("button");
+    this.handle.type = "button";
+    this.handle.className = "table-character-panel__handle";
+    this.handle.textContent = "‹";
+    this.handle.title = t("character.open");
+    this.handle.setAttribute("aria-label", t("character.open"));
+    this.handle.addEventListener("click", () => this._comeBack());
+    this.element.append(header, this.frame, this.handle);
     root.append(this.element);
+
+    // Keys pressed inside the panel page never reach this window: the page forwards Escape
+    // (panel_embed.js), and it is replayed here, so the topmost layer (the showcase, in the
+    // capture phase) still closes first.
+    window.addEventListener("message", (event) => {
+      if (event.origin !== window.location.origin || event.source !== this.frame.contentWindow) return;
+      const data = event.data;
+      if (!data || data.type !== KEY_MESSAGE || data.key !== "Escape") return;
+      // Dispatched on the iframe element, like a real key: window listeners then run capture
+      // first (dispatched on window itself, they would run in registration order).
+      this.frame.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+    });
 
     // Escape closes only the topmost layer: the showcase above the panel handles it first
     // (capture phase) and marks it handled.
@@ -106,9 +135,48 @@ export class CharacterPanel {
     this.root.classList.add("has-character-panel");
   }
 
+  /**
+   * When the open panel shows the roller of `roll` and covers most of the table (a phone), slide
+   * it aside to a handle at the edge so the roller sees the dice and the result card; the
+   * returned function brings it back (once the card has faded), as does the handle.
+   * @param {DiceRoll} roll
+   * @returns {(() => void) | null}
+   */
+  stepAsideFor(roll) {
+    if (!this.isOpen || !this._shows(roll)) return null;
+    const width = this.root.getBoundingClientRect().width;
+    if (!width || this.element.getBoundingClientRect().width < width * COVERS_TABLE) return null;
+    this._asideFor += 1;
+    this.element.classList.add("is-aside");
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      this._asideFor = Math.max(0, this._asideFor - 1);
+      if (!this._asideFor) this.element.classList.remove("is-aside");
+    };
+  }
+
+  get isAside() {
+    return this.element.classList.contains("is-aside");
+  }
+
+  /** @param {DiceRoll} roll */
+  _shows(roll) {
+    if (roll.character_id != null) return this._openKey === `character:${roll.character_id}`;
+    if (roll.campaign_foe_id != null) return this._openKey === `foe:${roll.campaign_foe_id}`;
+    return false;
+  }
+
+  _comeBack() {
+    this._asideFor = 0;
+    this.element.classList.remove("is-aside");
+  }
+
   /** Slide the panel out; the sheet stays loaded until another character is opened. */
   close() {
     if (!this.isOpen) return;
+    this._comeBack();
     this._openKey = "";
     this.characterId = null;
     this.element.classList.remove("is-open");
