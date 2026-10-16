@@ -1,6 +1,29 @@
 /* Virtual table. Colours follow the brand theme through Bootstrap variables when the theme is
    loaded, with PhaseSix-like fallbacks for the standalone dev harness. */
 
+/* Stacking order of the table page, bottom to top. The table root makes no stacking context of
+   its own, so these layers and the page's back link share one; every z-index of such a layer
+   uses one of these tokens (add a new layer here, never as a bare number):
+     board        auto     the viewport: layers, scenes, objects, overlay (z 0–6 inside it)
+     hud          10       table name, status, the HUD bar, toasts
+     panel        11       inspector, map panel, token picker
+     back-link    12       link back to the campaign (page template)
+     character    14       character / foe fly-in
+     showcase     15       the image the GM shows everyone
+     dice         16       3D dice, badges, result cards; click-through except the cards
+     dialog       18       modal dialogs (scene picker): above the dice
+     menu         20       context and Add menus, dice preferences popover */
+:root {
+  --table-z-hud: 10;
+  --table-z-panel: 11;
+  --table-z-back-link: 12;
+  --table-z-character: 14;
+  --table-z-showcase: 15;
+  --table-z-dice: 16;
+  --table-z-dialog: 18;
+  --table-z-menu: 20;
+}
+
 .table-root {
   --table-accent: var(--bs-primary, #4f8fdb);
   --table-accent-rgb: var(--bs-primary-rgb, 79, 143, 219);
@@ -965,7 +988,7 @@
   position: absolute;
   top: 64px;
   left: 16px;
-  z-index: 11;
+  z-index: var(--table-z-panel);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1255,7 +1278,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 20;
+  z-index: var(--table-z-menu);
   display: flex;
   flex-direction: column;
   min-width: 190px;
@@ -1303,7 +1326,7 @@
   position: fixed;
   top: 12px;
   left: 16px;
-  z-index: 12;
+  z-index: var(--table-z-back-link);
   max-width: calc(50% - 120px);
   padding: 6px 12px;
   overflow: hidden;
@@ -1339,7 +1362,7 @@ body:has(.table-root) {
 /* ---- Dice ------------------------------------------------------------------------------- */
 
 /* Above the board, the character panel (14) and the showcase (15), so a roll is seen while the
-   GM shows an image or a phone user rolls in the full-width panel; below menus and popovers (20).
+   GM shows an image or a phone user rolls in the full-width panel; below dialogs and menus.
    Only the result cards take clicks, so the HUD under it stays usable; trays and cards keep clear
    of the HUD bar and of a side panel on wide screens (DiceTray._freeWidth). */
 .table-dice {
@@ -1352,7 +1375,7 @@ body:has(.table-root) {
   --dice-success: var(--table-text);
   position: absolute;
   inset: 0;
-  z-index: 16;
+  z-index: var(--table-z-dice);
   overflow: hidden;
   pointer-events: none;
 }
@@ -1556,7 +1579,7 @@ body:has(.table-root) {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 20;
+  z-index: var(--table-z-menu);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1752,7 +1775,7 @@ body:has(.table-root) {
 .table-hud {
   position: absolute;
   inset: 0;
-  z-index: 10;
+  z-index: var(--table-z-hud);
   pointer-events: none;
   font-size: 13px;
 }
@@ -1849,7 +1872,7 @@ body:has(.table-root) {
   right: 0;
   bottom: 0;
   /* Above the HUD and panels, below the showcase (15) and menus (20). */
-  z-index: 14;
+  z-index: var(--table-z-character);
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -2105,7 +2128,7 @@ body:has(.table-root) {
 .table-showcase {
   position: absolute;
   inset: 0;
-  z-index: 15;
+  z-index: var(--table-z-showcase);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2248,7 +2271,7 @@ body:has(.table-root) {
 .table-scene-picker {
   position: absolute;
   inset: 0;
-  z-index: 16;
+  z-index: var(--table-z-dialog);
   display: flex;
   align-items: center;
   justify-content: center;

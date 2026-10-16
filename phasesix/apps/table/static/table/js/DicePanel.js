@@ -1,6 +1,7 @@
 // @ts-check
 import { diceEffectNames, effectsReduced, motionReduced, setReduceEffects } from "./DiceEffects.js";
 import { diceSkinNames, faceCanvas } from "./diceSkins.js";
+import { SessionExpiredError, fetchJson } from "./http.js";
 import { t } from "./i18n.js";
 
 /** @typedef {import("./DiceTray.js").DiceTray} DiceTray */
@@ -219,14 +220,13 @@ export class DicePanel {
     this._setStatus(t("dice.saving"), "busy");
     this._queue = this._queue.then(async () => {
       try {
-        const response = await fetch(this.url, {
+        // An expired session answers with the login page: fetchJson makes that an error, so the
+        // controls go back to the last confirmed values instead of reading it as defaults.
+        const body = await fetchJson(this.url, {
           method: "POST",
-          credentials: "same-origin",
           headers: { "Content-Type": "application/json", "X-CSRFToken": this.csrfToken },
           body: JSON.stringify(patch),
         });
-        const body = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(body?.error || `${response.status} ${response.statusText}`);
         this.saved = normalise(body);
         this._pending -= 1;
         if (!this._pending) {
@@ -235,7 +235,10 @@ export class DicePanel {
         }
       } catch (error) {
         this._pending -= 1;
-        const message = t("dice.saveError", { message: error instanceof Error ? error.message : String(error) });
+        const message =
+          error instanceof SessionExpiredError
+            ? error.message
+            : t("dice.saveError", { message: error instanceof Error ? error.message : String(error) });
         this._show(this.saved);
         this._setStatus(message, "error");
         this.notify(message);
@@ -247,12 +250,12 @@ export class DicePanel {
   /** Fetch the stored preferences (another tab may have changed them). */
   async _reload() {
     try {
-      const response = await fetch(this.url, { credentials: "same-origin" });
-      if (!response.ok || this._pending) return;
-      this.saved = normalise(await response.json());
-      if (!this._pending) this._show(this.saved);
+      const body = await fetchJson(this.url);
+      if (this._pending) return;
+      this.saved = normalise(body);
+      this._show(this.saved);
     } catch {
-      // Offline: keep what we have.
+      // Offline or logged out: keep what we have (a save will say so).
     }
   }
 
