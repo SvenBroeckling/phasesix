@@ -487,6 +487,22 @@ class CombatSocketTests(TransactionTestCase):
         self.assertEqual(combat_message["combat"]["combatants"][0]["initiative"], 7)
         self.assertTrue(combat_message["combat"]["started"])
 
+    async def test_real_dice_switched_on_while_connected_ask_for_a_manual_entry(
+        self, _
+    ):
+        player, _state = await self.join(self.player)
+        await player.send_json_to({"type": "combat.add", "token_ids": ids(self.pc)})
+        await self.drain(player)
+        # The socket loaded the campaign at connect; the GM switches later.
+        self.campaign.roll_on_site = False
+        await self.campaign.asave()
+
+        await player.send_json_to({"type": "combat.roll", "token_ids": ids(self.pc)})
+        errors = self.of_type(await self.drain(player), "error")
+
+        self.assertEqual([e.get("code") for e in errors], ["combat.manual"])
+        self.assertEqual(await Roll.objects.acount(), 0)
+
     async def test_deleting_the_active_token_hands_the_turn_on(self, _):
         gm, _state = await self.join(self.gm)
         player, _state = await self.join(self.player)

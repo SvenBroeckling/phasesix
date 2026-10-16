@@ -539,61 +539,65 @@ class TableConsumer(WebsocketConsumer):
 
         The rolls show in the dice tray, the log and on Discord. When the
         campaign rolls with real dice nothing is stored, and the client is
-        asked for a manual entry (error code ``combat.manual``).
+        asked for a manual entry (error code ``combat.manual``). That is
+        decided by ``send_roll`` on the current campaign, not by the copy
+        this socket loaded at connect.
         """
         from apps.campaigns.consumers import send_roll
 
         combatants = combat.combatants_to_roll(
             self.table, content, self.user, self.is_gm
         )
-        campaign = self.table.campaign
         for combatant in combatants:
             token = combatant.token
             dice = combat.initiative_dice(token)
-            if dice is None or not campaign.roll_on_site:
+            roll_obj = None
+            if dice is not None:
+                roll_obj = self.roll_for(send_roll, token, f"{max(dice, 1)}d6")
+            if roll_obj is None:
                 self.send_error(
                     pgettext("table", "Roll your dice and enter the result"),
                     code=combat.MANUAL,
                 )
-                if not campaign.roll_on_site:
+                # Real dice: the client enters the rest by hand as well.
+                if dice is not None:
                     return
                 continue
-            roll_string = f"{max(dice, 1)}d6"
-            if token.character_id:
-                roll_obj = send_roll(
-                    token.character_id,
-                    roll_string,
-                    _("Initiative"),
-                    _("Initiative (*Quickness*d6)"),
-                    save_to="initiative",
-                    user=self.user,
-                    token=token,
-                )
-            elif token.character_foe_id:
-                # A pet rolls as its owner's character, and lands on its token.
-                pet = token.character_foe
-                roll_obj = send_roll(
-                    pet.character_id,
-                    roll_string,
-                    f"{pet}: {_('Initiative')}",
-                    _("Initiative (*Dexterity*d6)"),
-                    user=self.user,
-                    token=token,
-                    character_foe_id=pet.pk,
-                )
-            else:
-                roll_obj = send_roll(
-                    None,
-                    roll_string,
-                    f"{token.campaign_foe.foe.name}: {_('Initiative')}",
-                    _("Initiative (*Dexterity*d6)"),
-                    campaign_id=campaign.pk,
-                    user=self.user,
-                    campaign_foe_id=token.campaign_foe_id,
-                    token=token,
-                )
-            if roll_obj is not None:
-                combat.store_initiative(self.table, token.pk, roll_obj.get_sum())
+            combat.store_initiative(self.table, token.pk, roll_obj.get_sum())
+
+    def roll_for(self, send_roll, token, roll_string):
+        if token.character_id:
+            return send_roll(
+                token.character_id,
+                roll_string,
+                _("Initiative"),
+                _("Initiative (*Quickness*d6)"),
+                save_to="initiative",
+                user=self.user,
+                token=token,
+            )
+        if token.character_foe_id:
+            # A pet rolls as its owner's character, and lands on its token.
+            pet = token.character_foe
+            return send_roll(
+                pet.character_id,
+                roll_string,
+                f"{pet}: {_('Initiative')}",
+                _("Initiative (*Dexterity*d6)"),
+                user=self.user,
+                token=token,
+                character_foe_id=pet.pk,
+            )
+        return send_roll(
+            None,
+            roll_string,
+            f"{token.campaign_foe.foe.name}: {_('Initiative')}",
+            _("Initiative (*Dexterity*d6)"),
+            campaign_id=self.table.campaign_id,
+            user=self.user,
+            campaign_foe_id=token.campaign_foe_id,
+            token=token,
+        )
 
     def set_initiative(self, content):
         combat.set_initiative(self.table, content, self.user, self.is_gm)

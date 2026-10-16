@@ -126,7 +126,11 @@ export class CombatTracker {
    */
   set(combat) {
     this.combat = combat;
-    if (!combat) this.pending = [];
+    // A new combat asks the server again: the GM may have switched dice in between.
+    if (!combat) {
+      this.pending = [];
+      this.manualMode = false;
+    }
     this.render();
     this.onChange(combat);
   }
