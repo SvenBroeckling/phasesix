@@ -1,8 +1,8 @@
-from django.conf import settings
 from django.template import Library
 from django.urls import reverse
 
 from apps.campaigns.models import Campaign
+from apps.campaigns.ws_rooms import room_url
 
 register = Library()
 
@@ -13,11 +13,10 @@ def user_campaigns(context, user):
     return campaigns.filter(created_by=user)
 
 
-@register.simple_tag
-def ws_room_url(room_name):
-    if settings.DEBUG:
-        return f"ws://localhost:8000/ws/campaign/{room_name}/"
-    return f"wss://phasesix.org/ws/campaign/{room_name}/"
+@register.simple_tag(takes_context=True)
+def ws_room_url(context, room_name):
+    """The room's socket on the host of this page (see ``ws_rooms.room_url``)."""
+    return room_url(context["request"], room_name)
 
 
 @register.filter

@@ -20,6 +20,7 @@ from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.generic import TemplateView, View
 
 from apps.campaigns.models import Campaign, CampaignFoe
+from apps.campaigns.ws_rooms import room_url
 from apps.characters.models import Character
 from apps.characters.views import CharacterDetailView
 from apps.table import dice, plot_scenes, protocol
@@ -36,6 +37,7 @@ from apps.table.uploads import (
     remove_files_on_error,
     save_file,
 )
+from phasesix.utils import websocket_url
 
 logger = logging.getLogger(__name__)
 
@@ -138,11 +140,10 @@ class TableDetailView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        scheme = "wss" if self.request.is_secure() else "ws"
         context["table"] = self.table
         context["config"] = {
             "table_id": self.table.pk,
-            "ws_url": f"{scheme}://{self.request.get_host()}/ws/table/{self.table.pk}/",
+            "ws_url": websocket_url(self.request, f"/ws/table/{self.table.pk}/"),
             "upload_url": reverse("table:upload", kwargs={"pk": self.table.pk}),
             "scene_image_url": reverse(
                 "table:scene_image", kwargs={"pk": self.table.pk}
@@ -199,13 +200,6 @@ class TableDetailView(TemplateView):
             }
             for user_id, player in players.items()
         ]
-
-
-def room_url(request, room_name):
-    """The campaign socket of a room on the host the page came from, as the table's
-    own socket (the ``ws_room_url`` tag hard-codes one host)."""
-    scheme = "wss" if request.is_secure() else "ws"
-    return f"{scheme}://{request.get_host()}/ws/campaign/{room_name}/"
 
 
 def may_open_character_panel(user, character):

@@ -8,6 +8,16 @@ from django.contrib.staticfiles import finders
 from PIL import Image
 
 
+def websocket_url(request, path):
+    """``path`` as a websocket URL on the host and scheme the page came from.
+
+    The site runs on several domains (one per world brand); a socket on another
+    host would be cross-site, and the browser would not send the session cookie.
+    """
+    scheme = "wss" if request.is_secure() else "ws"
+    return f"{scheme}://{request.get_host()}{path}"
+
+
 def strip_newlines(value):
     if value is not None:
         return value.replace("\n", "").replace("\r", "")

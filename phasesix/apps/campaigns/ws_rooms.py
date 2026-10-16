@@ -8,6 +8,8 @@ import hmac
 
 from django.utils.crypto import salted_hmac
 
+from phasesix.utils import websocket_url
+
 ROOM_KINDS = ("campaign", "character")
 _SALT = "campaigns.ws_rooms"  # HMAC salt; not a module path. Changing it invalidates live room names.
 
@@ -23,3 +25,8 @@ def is_valid_room_name(name):
         return False
     pk = rest.partition("-")[0]
     return pk.isdigit() and hmac.compare_digest(name, room_name(kind, pk))
+
+
+def room_url(request, name):
+    """The socket URL of the campaign or character room ``name``."""
+    return websocket_url(request, f"/ws/campaign/{name}/")

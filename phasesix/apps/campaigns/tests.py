@@ -1326,3 +1326,158 @@ class RollButtonVisibilityTests(TestCase):
         self.assertIn("dice-roll", self.sidebar(self.game_master, url))
         self.assertNotIn("dice-roll", self.sidebar(self.other_player, url))
         self.assertNotIn("dice-roll", self.sidebar(None, url))
+
+
+WORLD_HOSTS = ["phasesix.org", "tirakans-reiche.de", "localhost", "testserver"]
+
+
+@override_settings(ALLOWED_HOSTS=WORLD_HOSTS)
+class RoomUrlTests(TestCase):
+    """The dice socket lives on the host of the page, so the session cookie goes along."""
+
+    @classmethod
+    def setUpTestData(cls):
+        DiceConsumerAuthorisationTests.setUpTestData.__func__(cls)
+
+    def render_tag(self, host, secure):
+        from django.template import Template
+
+        request = RequestFactory().get("/", HTTP_HOST=host, secure=secure)
+        template = Template("{% load campaign_extras %}{% ws_room_url name %}")
+        return template.render(Context({"request": request, "name": "campaign-1-x"}))
+
+    def test_tag_follows_the_host_and_scheme_of_the_request(self):
+        for host, secure, expected in (
+            ("phasesix.org", True, "wss://phasesix.org/ws/campaign/campaign-1-x/"),
+            (
+                "tirakans-reiche.de",
+                True,
+                "wss://tirakans-reiche.de/ws/campaign/campaign-1-x/",
+            ),
+            ("localhost:8104", False, "ws://localhost:8104/ws/campaign/campaign-1-x/"),
+        ):
+            with self.subTest(host=host):
+                self.assertEqual(self.render_tag(host, secure), expected)
+
+    def test_proxy_headers_decide_host_and_scheme(self):
+        request = RequestFactory().get(
+            "/",
+            HTTP_HOST="web:4444",
+            HTTP_X_FORWARDED_HOST="tirakans-reiche.de",
+            HTTP_X_FORWARDED_PROTO="https",
+        )
+        from apps.campaigns.ws_rooms import room_url
+
+        self.assertEqual(
+            room_url(request, "campaign-1-x"),
+            "wss://tirakans-reiche.de/ws/campaign/campaign-1-x/",
+        )
+
+    def test_sheet_and_campaign_page_use_the_world_host(self):
+        from apps.characters.models import Character
+
+        # The page headers need backdrops; the test extensions have no images.
+        for model in (Character, Campaign):
+            patcher = patch.object(model, "get_backdrop_image_url", return_value="")
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.client.force_login(self.game_master)
+        for url, room in (
+            (
+                reverse("characters:detail", kwargs={"slug": self.npc.slug}),
+                self.npc.ws_room_name,
+            ),
+            (
+                reverse("campaigns:detail", kwargs={"slug": self.campaign.slug}),
+                self.campaign.ws_room_name,
+            ),
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(
+                    url, HTTP_HOST="tirakans-reiche.de", secure=True
+                )
+                self.assertContains(
+                    response,
+                    f'id="room-url">wss://tirakans-reiche.de/ws/campaign/{room}/<',
+                )
+
+
+@override_settings(
+    ALLOWED_HOSTS=WORLD_HOSTS,
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}},
+)
+class WorldDomainRollTests(TransactionTestCase):
+    """End to end through the ASGI stack: the session cookie of the world domain
+    authenticates the socket, so the owner's roll is accepted."""
+
+    def setUp(self):
+        DiceConsumerAuthorisationTests.setUpTestData.__func__(self)
+
+    def session_cookie(self, user):
+        from django.contrib.auth import (
+            BACKEND_SESSION_KEY,
+            HASH_SESSION_KEY,
+            SESSION_KEY,
+        )
+        from django.contrib.sessions.backends.db import SessionStore
+
+        store = SessionStore()
+        store[SESSION_KEY] = str(user.pk)
+        store[BACKEND_SESSION_KEY] = "django.contrib.auth.backends.ModelBackend"
+        store[HASH_SESSION_KEY] = user.get_session_auth_hash()
+        store.create()
+        return store.session_key
+
+    async def roll(self, cookie):
+        from channels.testing import WebsocketCommunicator
+
+        from phasesix.asgi import application
+
+        headers = [
+            (b"host", b"tirakans-reiche.de"),
+            (b"origin", b"https://tirakans-reiche.de"),
+        ]
+        if cookie:
+            headers.append((b"cookie", f"sessionid={cookie}".encode()))
+        socket = WebsocketCommunicator(
+            application,
+            f"/ws/campaign/{self.player_character.ws_room_name}/",
+            headers=headers,
+        )
+        try:
+            connected, _code = await socket.connect()
+            self.assertTrue(connected)
+            await socket.send_json_to(
+                {
+                    "type": "dice_roll",
+                    "roll": "2d6",
+                    "header": "Agility",
+                    "character": self.player_character.pk,
+                }
+            )
+            return await socket.receive_json_from(timeout=5)
+        finally:
+            await socket.disconnect()
+
+    @patch("apps.campaigns.consumers._send_to_discord")
+    def test_owner_roll_on_a_world_domain_is_accepted(self, _discord):
+        from asgiref.sync import async_to_sync
+
+        from apps.campaigns.models import Roll
+
+        cookie = self.session_cookie(self.player)
+
+        message = async_to_sync(self.roll)(cookie)
+
+        self.assertEqual(message["type"], "dice_roll")
+        self.assertEqual(message["message"]["header"], "Agility")
+        self.assertEqual(
+            Roll.objects.filter(character=self.player_character).count(), 1
+        )
+
+    def test_without_the_session_cookie_the_roll_is_refused(self):
+        from asgiref.sync import async_to_sync
+
+        message = async_to_sync(self.roll)(None)
+
+        self.assertEqual(message["type"], "refused")
