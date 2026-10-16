@@ -2,6 +2,9 @@
 {% load rules_extras %}
 {% load i18n portal_extras %}
 
+{% if plot.is_homebrew %}
+  <div class="mb-2">{% include 'plots/includes/_private_badge.html' %}</div>
+{% endif %}
 <div class="d-flex align-items-start">
   {% focal_crop plot as image_crop %}
   {% thumbnail plot.image "800x400" crop=image_crop as im %}

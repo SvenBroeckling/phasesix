@@ -1,0 +1,34 @@
+{% load django_bootstrap5 i18n %}
+
+<form action="{% url 'plots:master_plot' pk=plot.id %}"
+      data-fetch-form="true"
+      method="post">
+  {% csrf_token %}
+  <p class="text-muted small">
+    {% blocktrans trimmed %}
+      A master is a copy of this plot that other campaigns can adopt as their starting point. It includes the elements,
+      handouts, locations and NPCs. Your campaign stays unchanged.
+    {% endblocktrans %}
+  </p>
+  {% bootstrap_form_errors form %}
+  <div class="mb-3">
+    {% bootstrap_field form.name layout="floating" %}
+  </div>
+  <div class="mb-3">
+    {% bootstrap_field form.reset_visibility %}
+  </div>
+  <p class="text-muted small">
+    {% blocktrans trimmed %}
+      The master starts private: only you and staff can see it until staff publish it.
+    {% endblocktrans %}
+  </p>
+  <button type="submit" class="btn btn-primary">
+    <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+    {% trans "Create master" %}
+  </button>
+</form>
+
+{% if masters %}
+  <hr>
+  {% include 'plots/fragments/masters.html' %}
+{% endif %}

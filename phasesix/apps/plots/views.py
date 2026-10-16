@@ -16,6 +16,7 @@ from apps.characters.models import Character
 from apps.plots.forms import (
     HandoutForm,
     LocationForm,
+    MasterPlotForm,
     PlotElementForm,
     PlotForm,
     PlotFromDescriptionForm,
@@ -304,6 +305,79 @@ class XhrCreatePlotFromDescriptionView(FormView):
 
     def get_success_url(self):
         return self.plot.campaign.get_absolute_url()
+
+
+def campaign_masters(plot):
+    """Masters made from the campaign this plot belongs to, newest first."""
+    return (
+        Plot.objects.templates()
+        .filter(homebrew_campaign_id=plot.campaign_id)
+        .order_by("-created_at")
+    )
+
+
+class CampaignPlotMasterMixin:
+    """Staff game masters of a campaign may turn its plot into masters."""
+
+    def get_campaign_plot(self):
+        plot = get_object_or_404(Plot, id=self.kwargs["pk"], campaign__isnull=False)
+        if not (self.request.user.is_staff and plot.may_edit(self.request.user)):
+            raise PermissionDenied()
+        return plot
+
+
+class XhrMasterPlotView(CampaignPlotMasterMixin, FormView):
+    template_name = "plots/xhr_master_plot_modal.html"
+    form_class = MasterPlotForm
+
+    def dispatch(self, request, *args, **kwargs):
+        self.plot = self.get_campaign_plot()
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_initial(self):
+        return {**super().get_initial(), "name": self.plot.name}
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["plot"] = self.plot
+        context["masters"] = campaign_masters(self.plot)
+        return context
+
+    def form_valid(self, form):
+        self.master = self.plot.make_master(
+            self.request.user,
+            name=form.cleaned_data["name"],
+            reset_visibility=form.cleaned_data["reset_visibility"],
+        )
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        url = reverse("plots:plot_masters", kwargs={"pk": self.plot.pk})
+        return f"{url}?created={self.master.pk}"
+
+
+class XhrPlotMastersView(CampaignPlotMasterMixin, View):
+    def get(self, request, *args, **kwargs):
+        plot = self.get_campaign_plot()
+        return render(
+            request,
+            "plots/fragments/masters.html",
+            {
+                "plot": plot,
+                "masters": campaign_masters(plot),
+                "created": request.GET.get("created", ""),
+            },
+        )
+
+
+class XhrToggleMasterPublishedView(View):
+    def post(self, request, *args, **kwargs):
+        if not request.user.is_staff:
+            raise PermissionDenied()
+        master = get_object_or_404(Plot.objects.templates(), id=kwargs["pk"])
+        master.is_homebrew = not master.is_homebrew
+        master.save(update_fields=["is_homebrew"])
+        return JsonResponse({"status": "ok", "is_homebrew": master.is_homebrew})
 
 
 class XhrCreatePlotElementView(CreateView):
