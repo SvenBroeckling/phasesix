@@ -156,6 +156,60 @@
   z-index: 3;
 }
 
+/* ---- 3D props (PropLayer.js) ----------------------------------------------------------- */
+
+/* The shared three.js canvas covers the visible world rect; it stands above the objects layer
+   (same z-index, later in the DOM) and below the tokens. The light pools lie on the maps. */
+.table-props {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.table-prop-lights {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.table-prop-light {
+  --light-color: #ffb35c;
+  --light-strength: 0.75;
+
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--light-color) calc(var(--light-strength) * 52%), transparent) 0%,
+    color-mix(in srgb, var(--light-color) calc(var(--light-strength) * 24%), transparent) 24%,
+    color-mix(in srgb, var(--light-color) calc(var(--light-strength) * 8%), transparent) 50%,
+    transparent 70%
+  );
+  mix-blend-mode: screen;
+}
+
+.table-prop-light.is-hidden {
+  opacity: 0.45;
+}
+
+/* The prop's own box only catches the pointer; its mesh is on the canvas. */
+.table-object__content.table-prop {
+  background: none;
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+.table-object.is-selected .table-prop:not(.table-fallback) {
+  box-shadow: 0 0 0 calc(1.5px / var(--cam-scale, 1)) rgba(var(--table-accent-rgb), 0.85);
+}
+
 /* ---- Objects ---------------------------------------------------------------------------- */
 
 .table-object {
@@ -1534,8 +1588,170 @@ body.is-transforming .table-measure-bar {
   max-height: none;
 }
 
-.table-root.has-token-picker .table-map-panel {
+.table-root.has-token-picker .table-map-panel,
+.table-root.has-prop-picker .table-map-panel {
   left: 292px;
+}
+
+/* The prop picker: preview tiles in the token picker's drawer. */
+.table-prop-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.table-prop-picker__tile {
+  position: relative;
+}
+
+.table-prop-picker__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 6px 4px 8px;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  background: rgba(var(--table-white-rgb), 0.04);
+  border: 1px solid rgba(var(--table-white-rgb), 0.1);
+  border-radius: 8px;
+  cursor: grab;
+}
+
+.table-prop-picker__item:hover,
+.table-prop-picker__item:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.14);
+  border-color: rgba(var(--table-accent-rgb), 0.55);
+  outline: none;
+}
+
+.table-prop-picker__picture {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 60%, rgba(var(--table-white-rgb), 0.08), transparent 70%);
+  border-radius: 6px;
+}
+
+.table-prop-picker__picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.table-prop-picker__picture img:not([src]) {
+  visibility: hidden;
+}
+
+.table-prop-picker__picture.is-rendering {
+  background-image: linear-gradient(100deg, transparent 30%, rgba(var(--table-white-rgb), 0.08) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: table-prop-shimmer 1.2s linear infinite;
+}
+
+@keyframes table-prop-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* A gentle turn of the picture on hover. */
+.table-prop-picker__item:hover img {
+  animation: table-prop-turn 2.4s ease-in-out infinite;
+}
+
+@keyframes table-prop-turn {
+  0%,
+  100% {
+    transform: perspective(240px) rotateY(-14deg);
+  }
+
+  50% {
+    transform: perspective(240px) rotateY(14deg);
+  }
+}
+
+.table-prop-picker__name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.table-prop-picker__info {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px !important;
+  height: 22px !important;
+  font-size: 13px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-prop-picker__item:hover img,
+  .table-prop-picker__picture.is-rendering {
+    animation: none;
+  }
+}
+
+/* Credits of a prop's model: a popover (picker, context menu) and the settings' list. */
+.table-credits-popover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--table-z-menu);
+  width: min(300px, calc(100% - 16px));
+  max-height: none;
+}
+
+.table-credit {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.table-credit + .table-credit {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(var(--table-white-rgb), 0.08);
+}
+
+.table-credit__title {
+  font-weight: 600;
+}
+
+.table-credit__by {
+  color: var(--table-muted);
+  font-weight: 400;
+}
+
+.table-credit__row {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.table-credit__label {
+  flex: none;
+  min-width: 52px;
+  color: var(--table-muted);
+}
+
+.table-credit a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--table-accent);
+}
+
+.table-settings__credits {
+  display: grid;
 }
 
 .table-token-picker__header {
@@ -3301,8 +3517,21 @@ body:has(.table-root) {
   }
 
   .table-root.has-token-picker .table-map-panel,
-  .table-root.has-token-picker .table-inspector {
+  .table-root.has-token-picker .table-inspector,
+  .table-root.has-prop-picker .table-map-panel,
+  .table-root.has-prop-picker .table-inspector {
     display: none;
+  }
+
+  /* A bottom sheet: the table stays in sight above it for placing. */
+  .table-prop-picker {
+    top: auto;
+    bottom: 64px;
+    max-height: 55%;
+  }
+
+  .table-prop-picker__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

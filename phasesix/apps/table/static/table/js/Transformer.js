@@ -1,7 +1,7 @@
 // @ts-check
 import { t } from "./i18n.js";
 import { boxForEnd, MEASURE_KIND, readMeasure } from "./objects/measure.js";
-import { battlemapAt, carriedTokenBox, carryChange, readGrid, scaledTokenBox, scaleGrid, tokensOn } from "./objects/grid.js";
+import { battlemapAt, carriedLikeMeasure, carriedTokenBox, carryChange, readGrid, scaledTokenBox, scaleGrid, tokensOn } from "./objects/grid.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -341,7 +341,7 @@ export class Transformer {
           id: token.id,
           start: { x, y, width, height, rotation },
           locked: token.locked,
-          measure: token.kind === "measure",
+          measure: carriedLikeMeasure(token),
           mapId: map.id,
           map: before,
         });

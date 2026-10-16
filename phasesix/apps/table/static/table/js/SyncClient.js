@@ -260,6 +260,16 @@ export class SyncClient extends Emitter {
     return Array.isArray(json.sources) ? json.sources : [];
   }
 
+  /**
+   * The campaign's 3D props for the prop picker (GM only), in library order.
+   * @returns {Promise<import("./types.js").PropDef[]>}
+   */
+  async fetchProps() {
+    if (!this.config.props_url) return [];
+    const json = await fetchJson(this.config.props_url);
+    return Array.isArray(json.props) ? json.props : [];
+  }
+
   _socketUrl() {
     const url = this.config.ws_url;
     if (/^wss?:\/\//.test(url)) return url;

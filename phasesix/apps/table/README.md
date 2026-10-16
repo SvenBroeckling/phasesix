@@ -480,6 +480,11 @@ Props are 3D objects on the table (a candle, a lamp) from a library that is edit
   24 px. Off the maps it is 64 px. The message may name a size instead. `name` is the prop's
   name. Updates work as for images. A `data` change may only touch `prop` (another available
   prop) and `light` (a boolean).
+- **Client:** `PropLayer`, `PropObject` and `PropPicker` (see "Client"). The GM switches a lit
+  prop's light from its context menu (`data.light`). A credit (`PropDef.credit`) shows to everyone
+  in the picker, the prop's context menu ("Credits") and the settings' Credits tab; props without
+  one show none. `dev.html` has a candle, a lamp and a textured glTF crate (`dev-media/crate.glb`,
+  CC0) on the crypt map.
 - **Battlemaps** carry props like measures: with a move, resize or rotation of the map, and
   scaled on a resize, so they keep their size in metres. They're never rounded to cells and
   stay put on a grid-only change.
@@ -630,9 +635,25 @@ the `data` editors, the inspector or the map panel.
   15°), with a 3 px drag threshold. It scales a battlemap's grid along with the image.
 - **`Uploader`** turns Ctrl+V images and dropped files into `POST upload_url` at the world
   position of the cursor or the drop. Several dropped files are offset from each other.
-- **`Hud`** is the minimal chrome: table name, connection status, zoom buttons, snap and sound
-  toggles, the Tokens button and toast notifications. The GM's "Bring players here" is in the
-  right-click menu of the empty table.
+- **`Hud`** is the minimal chrome: connection status, the Add menu (the GM's Tokens and
+  Objects drawers live there), settings, ruler, snap and zoom buttons, the sound hint and toast
+  notifications. The GM's "Bring players here" is in the right-click menu of the empty table.
+- **`PropLayer`** draws the 3D props (see "3D props"): one three.js canvas inside the world
+  between the objects and the tokens layer, covering exactly the visible world rect, with an
+  orthographic camera synced to `Camera`. Each prop's mesh follows its **`PropObject`** box (an
+  invisible DOM box for hit-testing, selection, handles and the context menu; a prop the table
+  doesn't know shows as a placeholder). Meshes are procedural (`props/candle.js`,
+  `props/lamp.js`) or glTF (the vendored `GLTFLoader`, one load per URL, textures included),
+  fitted into the box and leaning back a little so they read from above. A lit prop adds a
+  point light and a light pool on the maps (a DOM element, `mix-blend-mode: screen`) of its
+  radius in metres on the grid under it. It renders on demand; only while a flickering light is
+  on screen does it run every frame (never with reduced motion / "reduce effects" or a hidden
+  page), with the device pixel ratio capped at 2. three.js loads on the first prop only.
+- **`PropPicker`** is the GM's Objects drawer (the token picker's place; a bottom sheet on
+  phones): preview tiles (`preview_url`, else rendered by `PropLayer.thumbnail`), click to place
+  in the middle of the view or drag onto the table, an ⓘ with the model's credit.
+  `props/library.js` holds `state.props` for all of them; `props/credits.js` renders a credit,
+  which everyone also gets from a prop's context menu and the settings' Credits tab.
 - **`CharacterPanel`** is the fly-in on the right that embeds the compact character sheet or
   the GM's foe panel in an iframe. Two details:
   - When a `dice.rolled` for the character or foe it shows arrives while it covers more than

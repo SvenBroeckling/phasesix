@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("rules", "0028_remove_lineage_essential_benefit_de_and_more"),
+        ("rules", "0027_lineage_created_by_lineage_homebrew_campaign_and_more"),
         ("table", "0008_pet_tokens"),
     ]
 
