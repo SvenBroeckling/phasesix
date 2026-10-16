@@ -2,10 +2,20 @@ import posixpath
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import (
+    FileExtensionValidator,
+    MaxValueValidator,
+    MinValueValidator,
+    RegexValidator,
+)
 from django.db import models
+from django.db.models import Q
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
+from transmeta import TransMeta
 
+from apps.rules.models import Extension, ExtensionSelectQuerySet, extension_q
 from phasesix.models import PhaseSixModel
 
 
@@ -89,6 +99,7 @@ class TableObject(PhaseSixModel):
     KIND_VIDEO = "video"
     KIND_NOTE = "note"
     KIND_MEASURE = "measure"
+    KIND_PROP = "prop"
     KIND_CHOICES = (
         (KIND_IMAGE, _("image")),
         (KIND_MAP, _("map")),
@@ -97,6 +108,7 @@ class TableObject(PhaseSixModel):
         (KIND_VIDEO, _("video")),
         (KIND_NOTE, _("note")),
         (KIND_MEASURE, _("measure")),
+        (KIND_PROP, _("prop")),
     )
 
     LAYER_MAP = "map"
@@ -317,3 +329,124 @@ class Combatant(PhaseSixModel):
 
     def __str__(self):
         return str(self.token)
+
+
+class TablePropQuerySet(ExtensionSelectQuerySet):
+    def active(self):
+        return self.filter(is_active=True)
+
+    def for_campaign(self, campaign):
+        """The active props of the campaign's world, epoch, extensions and the core."""
+        ids = [campaign.world_extension_id, campaign.epoch_extension_id]
+        ids += campaign.extensions.values_list("pk", flat=True)
+        extensions = Extension.objects.filter(pk__in=ids)
+        return self.active().filter(extension_q(extensions)).distinct()
+
+
+class TableProp(PhaseSixModel, metaclass=TransMeta):
+    """A 3D object of the table's library ("props"): editorial content, not the GM's.
+
+    It is either a ``.glb`` model or one of the client's procedural meshes, and
+    belongs to worlds through its extensions like other rules content. A prop
+    may give light (``light_color``); sizes are in metres.
+    """
+
+    PROCEDURAL_CANDLE = "candle"
+    PROCEDURAL_LAMP = "lamp"
+    PROCEDURAL_CHOICES = (
+        (PROCEDURAL_CANDLE, _("candle")),
+        (PROCEDURAL_LAMP, _("electric lamp")),
+    )
+
+    objects = TablePropQuerySet.as_manager()
+
+    name = models.CharField(_("name"), max_length=80)
+    identifier = models.SlugField(_("identifier"), max_length=60, unique=True)
+    extensions = models.ManyToManyField(
+        "rules.Extension", blank=True, verbose_name=_("extensions")
+    )
+    model_file = models.FileField(
+        _("3D model (.glb)"),
+        upload_to="table_props",
+        max_length=256,
+        blank=True,
+        validators=[FileExtensionValidator(["glb"])],
+    )
+    procedural = models.CharField(
+        _("procedural mesh"), max_length=20, choices=PROCEDURAL_CHOICES, blank=True
+    )
+    preview = models.ImageField(
+        _("preview image"), upload_to="table_props/previews", max_length=256, blank=True
+    )
+    size = models.FloatField(
+        _("size in metres"),
+        default=0.3,
+        help_text=_("The longest horizontal extent."),
+        validators=[MinValueValidator(0.01), MaxValueValidator(100)],
+    )
+    light_color = models.CharField(
+        _("light colour"),
+        max_length=7,
+        blank=True,
+        help_text=_("Like #ffb35c; empty for a prop that gives no light."),
+        validators=[RegexValidator(r"^#[0-9a-fA-F]{6}$")],
+    )
+    light_radius = models.FloatField(
+        _("light radius in metres"),
+        default=3.0,
+        validators=[MinValueValidator(0.1), MaxValueValidator(100)],
+    )
+    light_intensity = models.FloatField(
+        _("light intensity"),
+        default=1.0,
+        validators=[MinValueValidator(0), MaxValueValidator(10)],
+    )
+    light_flicker = models.BooleanField(_("light flickers"), default=False)
+    ordering = models.IntegerField(_("ordering"), default=0)
+    is_active = models.BooleanField(_("is active"), default=True)
+
+    class Meta:
+        translate = ("name",)
+        ordering = ("ordering", "identifier")
+        verbose_name = _("table prop")
+        verbose_name_plural = _("table props")
+        constraints = [
+            models.CheckConstraint(
+                condition=(Q(model_file="") & ~Q(procedural=""))
+                | (~Q(model_file="") & Q(procedural="")),
+                name="table_prop_model_file_xor_procedural",
+                violation_error_message=_(
+                    "Give either a 3D model or a procedural mesh, not both."
+                ),
+            )
+        ]
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        super().clean()
+        if bool(self.model_file) == bool(self.procedural):
+            raise ValidationError(
+                _("Give either a 3D model or a procedural mesh, not both.")
+            )
+
+    def as_dict(self):
+        """The prop definition the table client renders (contract-props.md)."""
+        light = None
+        if self.light_color:
+            light = {
+                "color": self.light_color,
+                "radius": self.light_radius,
+                "intensity": self.light_intensity,
+                "flicker": self.light_flicker,
+            }
+        return {
+            "identifier": self.identifier,
+            "name": self.name,
+            "model_url": None if self.procedural else self.model_file.url,
+            "procedural": self.procedural or None,
+            "preview_url": self.preview.url if self.preview else None,
+            "size": self.size,
+            "light": light,
+        }

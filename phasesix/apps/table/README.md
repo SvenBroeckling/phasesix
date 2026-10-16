@@ -213,6 +213,7 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
   current one as `showcase` (or null).
 - `combat` `{combat}` to both groups (filtered per group) after every combat change; `state`
   carries the current one as `combat` (or null). See "Combat tracker".
+- `state` also carries `props`, the prop definitions by identifier (see "3D props").
 - `error` `{message, id?, code?}` for a rejected message. `code` is `combat.manual` when
   initiative has to be entered by hand. `id` is echoed when the message had a string
   id of at most 64 chars. The client then reverts that object to the last state the server
@@ -272,11 +273,12 @@ Robustness and language:
 | `POST /table/<id>/cloth/` | `table:cloth` | GM | multipart image `file` (upload checks) or `clear=1`: sets or removes the table cloth image; 200 with the table dict |
 | `POST /table/<id>/plot-add/` | `table:plot_add` | GM | `element`, `what`, optional `id`, `x`, `y`: adds an image or text of the campaign plot (see "From adventure"); 201 with the object |
 | `GET /table/<id>/sources/` | `table:sources` | GM | `{"sources": [...]}` for the token picker |
+| `GET /table/<id>/props/` | `table:props` | GM | `{"props": [PropDef, ...]}` in library order for the prop picker (see "3D props") |
 
 Anyone else gets 403 (404 for unknown tables/campaigns).
 
 The detail page renders `{{ config|json_script:"table-config" }}` with `table_id`, `ws_url`
-(absolute, `wss` behind TLS), `upload_url`, `plot_url`, `plot_add_url`, `cloth_url`, `sources_url`, `csrf_token` and:
+(absolute, `wss` behind TLS), `upload_url`, `plot_url`, `plot_add_url`, `cloth_url`, `sources_url`, `props_url`, `csrf_token` and:
 - `labels` (`table_labels()`);
 - `players` `[{user_id, name}]` (PC owners without the GM);
 - `debug` (`settings.DEBUG`), which exposes the `Table` instance as `#table-root.tableClient` for
@@ -445,6 +447,40 @@ unique per combat), so two tokens of one foe are two participants; it stores `in
   (a character without `npc_campaign` and with an owner). Tokens without a character or
   foe, and every roll while the campaign's `roll_on_site` is off, answer with `error` and
   `"code": "combat.manual"`; the client then asks for the number.
+
+## 3D props
+
+Props are 3D objects on the table (a candle, a lamp) from a library that is editorial content:
+`TableProp` is kept in the Django admin only, never by the GM.
+- **Library:** `name` is translated (TransMeta), and `identifier` is a unique slug. A prop is
+  either a `.glb` `model_file` or a `procedural` mesh the client builds (`candle`, `lamp`),
+  never both (`clean()` and a check constraint). `preview` is an optional image. `size` is
+  in metres (the longest horizontal extent). A prop with `light_color` gives light:
+  `light_radius` (metres), `light_intensity` and `light_flicker`. It also has `ordering` and
+  `is_active`. The admin lists them with a preview and a light swatch.
+- **Worlds:** like other rules content, a prop belongs to `extensions`. A campaign sees the
+  active props of its world, epoch and extensions plus the mandatory core
+  (`TableProp.objects.for_campaign`). Migration 0010 seeds `candle` (Tirakan, warm and
+  flickering) and `electric-lamp` (Phase Six, cool and steady). It skips a prop whose
+  extension is missing.
+- **PropDef** (`TableProp.as_dict`), what the client renders: `{identifier, name, model_url,
+  procedural, preview_url, size, light: {color, radius, intensity, flicker} | null}`;
+  `model_url` is set iff `procedural` is null. `state.props` holds them by identifier for both
+  groups: the campaign's props plus every prop an object of the table names, even an
+  inactive one or one of another world, so what lies on the table keeps rendering.
+  `table:props` lists the campaign's props for the GM's picker. There is no live push:
+  library changes show after a reload.
+- **Objects:** kind `prop`, on the `objects` layer, `data: {"prop": "<identifier>", "light":
+  bool}` (`light` is the GM's switch, default on). Only the GM creates them (`object.create`
+  with `kind`, `x`, `y`, `data.prop`). The prop must be active for the campaign, and the box
+  is square and centred on x/y. On a battlemap it is `size` metres on that grid: in the grid's
+  unit (feet converted), divided by the cell's `amount`, times its `size` in px, at least
+  24 px. Off the maps it is 64 px. The message may name a size instead. `name` is the prop's
+  name. Updates work as for images. A `data` change may only touch `prop` (another available
+  prop) and `light` (a boolean).
+- **Battlemaps** carry props like measures: with a move, resize or rotation of the map, and
+  scaled on a resize, so they keep their size in metres. They're never rounded to cells and
+  stay put on a grid-only change.
 
 ## Table settings
 

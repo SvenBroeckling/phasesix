@@ -29,6 +29,7 @@ CREATE_KINDS = (
     TableObject.KIND_TOKEN,
     TableObject.KIND_MAP,
     TableObject.KIND_MEASURE,
+    TableObject.KIND_PROP,
 )
 # Players create measures only, and may change the content of measures they
 # control; hidden, locked, layer and controllers stay with the GM.
@@ -59,7 +60,14 @@ CREATE_DEFAULTS = {
         "height": 8,
         "layer": TableObject.LAYER_OBJECTS,
     },
+    TableObject.KIND_PROP: {
+        "width": 64,
+        "height": 64,
+        "layer": TableObject.LAYER_OBJECTS,
+    },
 }
+# Carried like measures: they keep their size in metres, never cells.
+METRIC_KINDS = (TableObject.KIND_MEASURE, TableObject.KIND_PROP)
 
 MAX_COORDINATE = 1_000_000
 MIN_GRID_CELL = 8.0
@@ -505,8 +513,8 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
     even if its old grid was off. Each token gets ``carried_token_box``.
     Locked tokens are carried only when the map's box changed, and keep
     their size; hidden ones only with ``include_hidden`` (the GM's
-    updates), so a player never shifts what they can't see. Measures are
-    carried like locked tokens, scaling with a map resize (see
+    updates), so a player never shifts what they can't see. Measures and
+    props are carried like locked tokens, scaling with a map resize (see
     ``carried_token_box``). Call inside the
     transaction that saves the map; the tokens are locked in ``pk`` order.
     """
@@ -519,8 +527,8 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
         .filter(table=table)
         .filter(
             # A grid-only change rescales unlocked tokens; a box change
-            # carries every token and measure on the map.
-            kind__in=(TableObject.KIND_TOKEN, TableObject.KIND_MEASURE)
+            # carries every token, measure and prop on the map.
+            kind__in=(TableObject.KIND_TOKEN, *METRIC_KINDS)
             if box_changed
             else (TableObject.KIND_TOKEN,)
         )
@@ -550,7 +558,7 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
             before,
             battlemap,
             locked=token.locked,
-            measure=token.kind == TableObject.KIND_MEASURE,
+            measure=token.kind in METRIC_KINDS,
         )
         if box == _box(token):
             continue

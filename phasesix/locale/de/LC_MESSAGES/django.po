@@ -11033,3 +11033,128 @@ msgstr "Gleichstandsentscheid"
 #: apps/table/models.py
 msgid "joined in round"
 msgstr "beigetreten in Runde"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "No objects for this world yet"
+msgstr "Für diese Welt gibt es noch keine Objekte"
+
+#: apps/table/labels.py
+msgctxt "table prop"
+msgid "Light"
+msgstr "Licht"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Turn light on"
+msgstr "Licht an"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Turn light off"
+msgstr "Licht aus"
+
+#: apps/table/models.py
+msgid "prop"
+msgstr "3D-Objekt"
+
+#: apps/table/models.py
+msgid "candle"
+msgstr "Kerze"
+
+#: apps/table/models.py
+msgid "electric lamp"
+msgstr "Elektrische Lampe"
+
+#: apps/table/models.py
+msgid "3D model (.glb)"
+msgstr "3D-Modell (.glb)"
+
+#: apps/table/models.py
+msgid "procedural mesh"
+msgstr "Prozedurales Modell"
+
+#: apps/table/models.py
+msgid "preview image"
+msgstr "Vorschaubild"
+
+#: apps/table/models.py
+msgid "size in metres"
+msgstr "Größe in Metern"
+
+#: apps/table/models.py
+msgid "The longest horizontal extent."
+msgstr "Die größte waagerechte Ausdehnung."
+
+#: apps/table/models.py
+msgid "light colour"
+msgstr "Lichtfarbe"
+
+#: apps/table/models.py
+msgid "Like #ffb35c; empty for a prop that gives no light."
+msgstr "Wie #ffb35c; leer für ein Objekt ohne Licht."
+
+#: apps/table/models.py
+msgid "light radius in metres"
+msgstr "Lichtradius in Metern"
+
+#: apps/table/models.py
+msgid "light intensity"
+msgstr "Lichtstärke"
+
+#: apps/table/models.py
+msgid "light flickers"
+msgstr "Licht flackert"
+
+#: apps/table/models.py
+msgid "table prop"
+msgstr "3D-Objekt"
+
+#: apps/table/models.py
+msgid "table props"
+msgstr "3D-Objekte"
+
+#: apps/table/models.py
+msgid "Give either a 3D model or a procedural mesh, not both."
+msgstr "Entweder ein 3D-Modell oder ein prozedurales Modell angeben, nicht beides."
+
+#: apps/table/models.py
+msgid "Model"
+msgstr "Modell"
+
+#: apps/table/models.py
+msgid "Light"
+msgstr "Licht"
+
+#: apps/table/models.py
+msgid "source"
+msgstr "Quelle"
+
+#: apps/table/models.py
+msgid "preview"
+msgstr "Vorschau"
+
+#: apps/table/models.py
+msgid "light"
+msgstr "Licht"
+
+#: apps/table/models.py
+msgid "(flickers)"
+msgstr "(flackert)"
+
+#: apps/table/models.py
+msgid ".glb file"
+msgstr ".glb-Datei"
+
+#: apps/table/models.py
+msgid "unknown prop"
+msgstr "Unbekanntes Objekt."
+
+#: apps/table/models.py
+#, python-format
+msgid "unknown prop data %(keys)s"
+msgstr "Unbekannte Objektdaten %(keys)s"
+
+#: apps/table/models.py
+msgid "light must be a boolean"
+msgstr "light muss ein Wahrheitswert sein"
