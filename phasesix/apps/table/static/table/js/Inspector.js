@@ -1,5 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { DEFAULT_SCENE_BACKGROUND, SCENE_KIND } from "./objects/scene.js";
 import { BORDER_STYLES, MAX_BORDER_WIDTH, MAX_GLOW, readBorder, readShape, SHAPES } from "./objects/token.js";
 
 /** @typedef {import("./GmActions.js").GmActions} GmActions */
@@ -19,21 +20,24 @@ const BORDER_STYLE_LABELS = /** @type {const} */ ({
 
 /**
  * GM panel for the selected object(s): name, visibility, lock, layer, stacking, which players
- * control them and, for tokens, the border. With several objects selected, every change applies
+ * control them, for tokens the border and for scenes the background. With several objects selected, every change applies
  * to all of them; mixed values show as indeterminate / empty.
  */
 export class Inspector {
   /**
    * @param {{root: HTMLElement, store: ObjectStore, selection: Selection, actions: GmActions,
-   *   players: Player[]}} options
+   *   players: Player[], onError?: (message: string) => void}} options
    */
-  constructor({ root, store, selection, actions, players }) {
+  constructor({ root, store, selection, actions, players, onError = () => {} }) {
+    this.onError = onError;
     this.store = store;
     this.selection = selection;
     this.actions = actions;
     this.players = players;
     /** @type {TableObject[]} */
     this.objects = [];
+    /** A scene image upload is running. */
+    this._uploading = false;
 
     this.element = document.createElement("form");
     this.element.className = "table-panel table-inspector";
@@ -56,6 +60,7 @@ export class Inspector {
     this.lockedInput.addEventListener("change", () => this.actions.setLocked(this._ids(), this.lockedInput.checked));
 
     this.layerSelect = select(LAYERS.map((layer) => [layer, t(`layer.${layer}`)]));
+    this.layerField = field(t("inspector.layer"), this.layerSelect);
     this.layerSelect.addEventListener("change", () => {
       const layer = /** @type {Layer} */ (this.layerSelect.value);
       if (LAYERS.includes(layer)) this.actions.setLayer(this._ids(), layer);
@@ -121,15 +126,41 @@ export class Inspector {
       if (SHAPES.includes(shape)) this.actions.setShape(this._tokenIds(), shape);
     });
 
+    this.sceneGroup = document.createElement("fieldset");
+    this.sceneGroup.className = "table-panel__group";
+    const sceneLegend = document.createElement("legend");
+    sceneLegend.textContent = t("scene.title");
+    this.backgroundInput = input("color");
+    this.backgroundInput.addEventListener("input", () =>
+      this.actions.setSceneBackground(this._sceneIds(), this.backgroundInput.value, false),
+    );
+    this.backgroundInput.addEventListener("change", () =>
+      this.actions.setSceneBackground(this._sceneIds(), this.backgroundInput.value, true),
+    );
+    this.imageInput = input("file", { accept: "image/*" });
+    this.imageInput.hidden = true;
+    this.imageInput.addEventListener("change", () => {
+      const file = this.imageInput.files?.[0];
+      this.imageInput.value = "";
+      if (file) this._sceneImage(file);
+    });
+    const imageRow = document.createElement("div");
+    imageRow.className = "table-panel__row";
+    this.imageButton = button(t("scene.image"), () => this.imageInput.click());
+    this.clearImageButton = button(t("scene.clearImage"), () => this._sceneImage(null));
+    imageRow.append(this.imageButton, this.clearImageButton, this.imageInput);
+    this.sceneGroup.append(sceneLegend, field(t("scene.background"), this.backgroundInput), imageRow);
+
     this.element.append(
       this.title,
       this.nameField,
       field(t("inspector.hidden"), this.hiddenInput, "is-check"),
       field(t("inspector.locked"), this.lockedInput, "is-check"),
-      field(t("inspector.layer"), this.layerSelect),
+      this.layerField,
       stack,
       this.controllers,
       this.borderGroup,
+      this.sceneGroup,
     );
     root.append(this.element);
 
@@ -172,6 +203,37 @@ export class Inspector {
       setValue(this.styleSelect, border.style);
       setValue(this.glowInput, String(border.glow));
       setValue(this.shapeSelect, readShape(tokens[0].data.data));
+    }
+
+    // Scenes always lie beneath the layers.
+    const scenes = objects.filter((object) => object.kind === SCENE_KIND);
+    this.layerField.hidden = scenes.length > 0;
+    this.sceneGroup.hidden = !scenes.length;
+    if (scenes.length) {
+      setValue(this.backgroundInput, scenes[0].data.data.background || DEFAULT_SCENE_BACKGROUND);
+      // The image is set one scene at a time.
+      this.imageButton.disabled = scenes.length !== 1 || this._uploading;
+      this.clearImageButton.hidden = scenes.length !== 1 || !scenes[0].data.url;
+    }
+  }
+
+  _sceneIds() {
+    return this.objects.filter((object) => object.kind === SCENE_KIND).map((object) => object.id);
+  }
+
+  /** @param {File | null} file */
+  async _sceneImage(file) {
+    const [id] = this._sceneIds();
+    if (!id || this._uploading) return;
+    this._uploading = true;
+    this.imageButton.disabled = true;
+    try {
+      await this.actions.setSceneImage(id, file);
+    } catch (error) {
+      this.onError(error instanceof Error ? error.message : String(error));
+    } finally {
+      this._uploading = false;
+      this.update();
     }
   }
 

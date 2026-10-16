@@ -2,6 +2,7 @@
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
 import { contains, readGrid } from "./objects/grid.js";
+import { SCENE_KIND, sceneContents, sceneMove } from "./objects/scene.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -65,10 +66,34 @@ export class OfflineSync extends Emitter {
       this._reply({ type: "error", message: "Unknown object", id });
       return;
     }
+    // Like the consumer: a moved scene carries its contents along.
+    const move = object.kind === SCENE_KIND ? sceneMove(object, patch) : null;
+    const carried = move
+      ? sceneContents(object, [...this.objects.values()].map((data) => ({ id: data.id, kind: data.kind, data })))
+      : [];
     const { data, ...rest } = patch;
     Object.assign(object, rest);
     if (data) object.data = { ...object.data, ...data };
     this._reply({ type: "object.upserted", object: structuredClone(object) });
+    for (const { data: content } of carried) {
+      content.x += /** @type {{dx: number}} */ (move).dx;
+      content.y += /** @type {{dy: number}} */ (move).dy;
+      this._reply({ type: "object.upserted", object: structuredClone(content) });
+    }
+  }
+
+  /**
+   * @param {string} id
+   * @param {File | null} file
+   * @returns {Promise<ObjectData>}
+   */
+  async setSceneImage(id, file) {
+    const object = this.objects.get(id);
+    if (!object || object.kind !== SCENE_KIND) throw new Error("Unknown scene");
+    if (file && !file.type.startsWith("image/")) throw new Error(t("upload.unsupported", { type: file.type || "?" }));
+    object.url = file ? URL.createObjectURL(file) : null;
+    this._reply({ type: "object.upserted", object: structuredClone(object) });
+    return structuredClone(object);
   }
 
   /**
@@ -89,7 +114,10 @@ export class OfflineSync extends Emitter {
       this._createToken(props);
       return;
     }
-    const object = this._complete({ ...props, kind });
+    // The consumer's defaults for a scene (protocol.CREATE_DEFAULTS).
+    /** @type {Partial<ObjectData>} */
+    const defaults = kind === SCENE_KIND ? { width: 1600, height: 1000, layer: "map", name: "Scene" } : {};
+    const object = this._complete({ ...defaults, ...props, kind });
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
   }

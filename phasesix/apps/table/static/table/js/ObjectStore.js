@@ -1,6 +1,7 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
 import { createObject } from "./objects/registry.js";
+import { SCENE_KIND, sceneContents, sceneMove } from "./objects/scene.js";
 
 /** @typedef {import("./types.js").ObjectData} ObjectData */
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -41,6 +42,12 @@ export class ObjectStore extends Emitter {
     this.me = { user_id: null, is_gm: false };
     /** @type {TableInfo | null} */
     this.table = null;
+    /**
+     * Ids of the objects a scene carries while it is being moved, per scene id: chosen at the
+     * first move, until the server confirms the scene again. Reverting the scene reverts them.
+     * @type {Map<string, string[]>}
+     */
+    this.carrying = new Map();
   }
 
   /** @param {string} id */
@@ -65,6 +72,7 @@ export class ObjectStore extends Emitter {
       case "object.preview": {
         const object = this.objects.get(message.id);
         if (object && !this.interacting.has(message.id)) {
+          if (object.kind === SCENE_KIND) this._carry(object, message.patch);
           object.applyPatch(message.patch);
           this.emit("moved", object);
         }
@@ -85,6 +93,8 @@ export class ObjectStore extends Emitter {
   /** @param {ObjectData} data */
   upsert(data) {
     this.confirmed.set(data.id, data);
+    // The server moved the contents too; their own upserts follow.
+    this.carrying.delete(data.id);
     const existing = this.objects.get(data.id);
     if (!existing) {
       const object = createObject(data);
@@ -109,6 +119,7 @@ export class ObjectStore extends Emitter {
     const object = this.objects.get(id);
     this.confirmed.delete(id);
     this.interacting.delete(id);
+    this.carrying.delete(id);
     if (!object) return;
     this.objects.delete(id);
     object.destroy();
@@ -120,12 +131,46 @@ export class ObjectStore extends Emitter {
    * @param {string} id
    */
   revert(id) {
+    for (const carried of this.carrying.get(id) || []) this.revert(carried);
+    this.carrying.delete(id);
     const object = this.objects.get(id);
     const data = this.confirmed.get(id);
     if (!object || !data) return;
     object.setData(data);
     this.emit("changed", object);
     this.emit("moved", object);
+  }
+
+  /**
+   * The contents of a scene that is about to move, as far as this client knows them; they are
+   * remembered until the server confirms the scene.
+   * @param {TableObject} scene
+   * @returns {string[]}
+   */
+  carriedBy(scene) {
+    let ids = this.carrying.get(scene.id);
+    if (!ids) {
+      ids = sceneContents(scene.data, this.objects.values()).map((object) => object.id);
+      this.carrying.set(scene.id, ids);
+    }
+    return ids;
+  }
+
+  /**
+   * Move what a scene carries along with someone else's drag preview of it, like the server
+   * does with the final move.
+   * @param {TableObject} scene
+   * @param {ObjectPatch} patch
+   */
+  _carry(scene, patch) {
+    const move = sceneMove(scene.data, patch);
+    if (!move) return;
+    for (const id of this.carriedBy(scene)) {
+      const object = this.objects.get(id);
+      if (!object || this.interacting.has(id)) continue;
+      object.applyPatch({ x: object.data.x + move.dx, y: object.data.y + move.dy });
+      this.emit("moved", object);
+    }
   }
 
   /**
@@ -157,6 +202,7 @@ export class ObjectStore extends Emitter {
     this.me = state.me;
     this.table = state.table;
     this.interacting.clear();
+    this.carrying.clear();
     const ids = new Set(state.objects.map((object) => object.id));
     for (const id of [...this.objects.keys()]) {
       if (!ids.has(id)) this.remove(id);

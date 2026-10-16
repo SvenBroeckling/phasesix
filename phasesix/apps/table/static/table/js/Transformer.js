@@ -1,6 +1,7 @@
 // @ts-check
 import { t } from "./i18n.js";
 import { readGrid, scaleGrid } from "./objects/grid.js";
+import { SCENE_KIND } from "./objects/scene.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -33,6 +34,8 @@ const DRAG_THRESHOLD = 3;
  * @property {number} startY
  * @property {boolean} started  true once the pointer travelled beyond the threshold
  * @property {Map<string, Transform>} start  transforms at the start, per object id
+ * @property {Map<string, Transform>} carried  contents of moved scenes: moved locally only, the
+ *   server moves them along with the scene
  * @property {Map<string, string>} startGrids  JSON of each object's grid at the start
  * @property {(event: PointerEvent) => void} move  computes and applies the new transforms
  */
@@ -129,13 +132,23 @@ export class Transformer {
 
   /**
    * Start moving all selected, editable objects with the pointer. With snapping, the pressed
-   * object snaps and the others keep their distance to it.
+   * object snaps and the others keep their distance to it. Moved scenes carry their contents.
    * @param {PointerEvent} event
    * @param {string} [primaryId]  the object under the pointer
    */
   startMove(event, primaryId) {
-    const objects = this._editableSelection();
+    let objects = this._editableSelection();
     if (!objects.length) return;
+    /** @type {Set<string>} */
+    const carriedIds = new Set();
+    for (const scene of objects.filter((object) => object.kind === SCENE_KIND)) {
+      for (const id of this.store.carriedBy(scene)) carriedIds.add(id);
+    }
+    // A selected object inside a moved scene is carried, not moved twice.
+    objects = objects.filter((object) => !carriedIds.has(object.id));
+    const carried = [...carriedIds]
+      .map((id) => this.store.get(id))
+      .filter(/** @returns {o is TableObject} */ (o) => !!o);
     const primary = objects.find((object) => object.id === primaryId) || objects[0];
     const primaryStart = primary.serializeTransform();
     const origin = this.camera.screenToWorld(event.clientX, event.clientY);
@@ -152,7 +165,7 @@ export class Transformer {
         }
       }
       return (start) => ({ x: start.x + dx, y: start.y + dy });
-    });
+    }, carried);
   }
 
   /**
@@ -235,17 +248,21 @@ export class Transformer {
    * @param {PointerEvent} event
    * @param {TableObject[]} objects
    * @param {(move: PointerEvent) => (start: Transform) => ObjectPatch} compute
+   * @param {TableObject[]} [carriedObjects]  moved along locally, never sent
    */
-  _begin(event, objects, compute) {
+  _begin(event, objects, compute, carriedObjects = []) {
     event.preventDefault();
     /** @type {Map<string, Transform>} */
     const start = new Map(objects.map((object) => [object.id, object.serializeTransform()]));
+    /** @type {Map<string, Transform>} */
+    const carried = new Map(carriedObjects.map((object) => [object.id, object.serializeTransform()]));
     this._gesture = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       started: false,
       start,
+      carried,
       startGrids: new Map(objects.map((object) => [object.id, JSON.stringify(object.data.data.grid)])),
       move: (move) => {
         const patchFor = compute(move);
@@ -256,9 +273,11 @@ export class Transformer {
           const { data: _data, ...preview } = patch;
           this.sync.preview(id, preview);
         }
+        // Other clients carry the contents along with the scene's preview themselves.
+        for (const [id, transform] of carried) this.store.patchLocal(id, patchFor(transform));
       },
     };
-    this.store.beginInteraction(start.keys());
+    this.store.beginInteraction([...start.keys(), ...carried.keys()]);
     this.overlay.ownerDocument.body.classList.add("is-transforming");
     // Pointer capture starts with the drag, so plain clicks and double clicks keep their target.
     const target = this.camera.viewport;
@@ -290,8 +309,15 @@ export class Transformer {
     target.removeEventListener("pointerup", this._onUp);
     target.removeEventListener("pointercancel", this._onUp);
     this.overlay.ownerDocument.body.classList.remove("is-transforming");
-    this.store.endInteraction(gesture.start.keys());
-    if (!gesture.started) return;
+    this.store.endInteraction([...gesture.start.keys(), ...gesture.carried.keys()]);
+    if (!gesture.started) {
+      this._dropCarrying(gesture);
+      return;
+    }
+    if (event.type === "pointercancel") {
+      for (const id of gesture.carried.keys()) this.store.revert(id);
+      this._dropCarrying(gesture);
+    }
     for (const [id, before] of gesture.start) {
       const object = this.store.get(id);
       if (!object) continue;
@@ -308,7 +334,17 @@ export class Transformer {
       const grid = object.data.data.grid;
       if (JSON.stringify(grid) !== gesture.startGrids.get(id)) patch.data = { grid };
       if (Object.keys(patch).length) this.sync.update(id, patch);
+      else this.store.carrying.delete(id);
     }
+  }
+
+  /**
+   * Forget what the gesture's scenes carry when no move is sent: the next drag picks the
+   * contents again.
+   * @param {Gesture} gesture
+   */
+  _dropCarrying(gesture) {
+    for (const id of gesture.start.keys()) this.store.carrying.delete(id);
   }
 
   _editableSelection() {

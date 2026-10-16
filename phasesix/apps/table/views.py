@@ -135,6 +135,9 @@ class TableDetailView(TemplateView):
             "table_id": self.table.pk,
             "ws_url": f"{scheme}://{self.request.get_host()}/ws/table/{self.table.pk}/",
             "upload_url": reverse("table:upload", kwargs={"pk": self.table.pk}),
+            "scene_image_url": reverse(
+                "table:scene_image", kwargs={"pk": self.table.pk}
+            ),
             "sources_url": reverse("table:sources", kwargs={"pk": self.table.pk}),
             "csrf_token": get_token(self.request),
             "max_upload_mb": settings.TABLE_MAX_UPLOAD_MB,
@@ -275,3 +278,58 @@ class TableUploadView(View):
     @staticmethod
     def error(message, status=400):
         return JsonResponse({"error": message}, status=status)
+
+
+class TableSceneImageView(TableUploadView):
+    """GM upload of a scene's background image, or its removal.
+
+    The image becomes the scene's own file (its ``url``), so it goes
+    through the same checks as any upload and is deleted with the scene.
+    POST ``scene`` (the scene's id) with ``file``, or with ``clear=1``.
+    """
+
+    def upload(self, request, table):
+        content = extension = None
+        if not request.POST.get("clear"):
+            upload = request.FILES.get("file")
+            if upload is None:
+                return self.error(_("No file uploaded."))
+            if upload.size > self.max_bytes():
+                return self.too_large()
+            content_type = (upload.content_type or "").split(";")[0].strip().lower()
+            if not content_type.startswith("image/"):
+                return self.error(_("Only images can be a scene background."))
+            try:
+                extension, _width, _height, content = prepare_image(upload)
+            except UploadError as error:
+                return self.error(str(error))
+        with remove_files_on_error(), transaction.atomic():
+            # Locked, so a concurrent websocket update can't save the old
+            # file name back.
+            scene = (
+                TableObject.objects.select_for_update(of=("self",))
+                .filter(
+                    table=table, pk=self.scene_id(request), kind=TableObject.KIND_SCENE
+                )
+                .select_related("table")
+                .first()
+            )
+            if scene is None:
+                return self.error(_("Unknown scene."), status=404)
+            old_file = scene.file.name
+            if content is None:
+                scene.file = ""
+                scene.save()
+            else:
+                save_file(scene.file, f"{uuid.uuid4().hex}.{extension}", content)
+        if old_file:
+            scene.file.storage.delete(old_file)
+        protocol.broadcast_upserted(scene, was_hidden=scene.hidden)
+        return JsonResponse(scene.as_dict())
+
+    @staticmethod
+    def scene_id(request):
+        try:
+            return uuid.UUID(request.POST.get("scene", ""))
+        except ValueError:
+            return None

@@ -3,6 +3,7 @@ import { AudioObject } from "./AudioObject.js";
 import { FallbackObject } from "./FallbackObject.js";
 import { ImageObject } from "./ImageObject.js";
 import { NoteObject } from "./NoteObject.js";
+import { SceneObject } from "./SceneObject.js";
 import { TokenObject } from "./TokenObject.js";
 import { VideoObject } from "./VideoObject.js";
 
@@ -17,6 +18,7 @@ const classes = new Map(/** @type {[string, ObjectClass][]} */ ([
   ["audio", AudioObject],
   ["video", VideoObject],
   ["token", TokenObject],
+  ["scene", SceneObject],
 ]));
 
 /**

@@ -7895,9 +7895,6 @@ msgstr "Gib deine E-Mail Adresse ein, um dein Passwort zurückzusetzen."
 #~ msgid "Act"
 #~ msgstr "Akt"
 
-#~ msgid "Scene"
-#~ msgstr "Szene"
-
 #~ msgid "Encounter"
 #~ msgstr "Begegnung"
 
@@ -10256,3 +10253,48 @@ msgstr "Spielleitung – nur für dich sichtbar\n\nNSCs und Gegner warten hier v
 #, python-format
 msgid "Welcome to %(campaign)s!\n\nPaste or drop images, maps, music and videos onto the table. Right-click an object for more options. The Tokens button places characters and foes."
 msgstr "Willkommen bei %(campaign)s!\n\nFüge Bilder, Karten, Musik und Videos ein oder zieh sie auf den Spieltisch. Mit einem Rechtsklick auf ein Objekt findest du weitere Optionen. Über den Knopf „Spielfiguren“ setzt du Charaktere und Gegner auf den Tisch."
+
+#: apps/table/models.py:72
+msgid "scene"
+msgstr "Szene"
+
+#: apps/table/consumers.py:267
+msgid "Scene"
+msgstr "Szene"
+
+#: apps/table/protocol.py:164
+msgid "background must be a colour like #1a2b3c"
+msgstr "background muss eine Farbe wie #1a2b3c sein"
+
+#: apps/table/views.py:327
+msgid "Unknown scene."
+msgstr "Unbekannte Szene."
+
+#: apps/table/views.py:309
+msgid "Only images can be a scene background."
+msgstr "Nur Bilder können Hintergrund einer Szene sein."
+
+#: apps/table/labels.py:58
+msgctxt "table"
+msgid "Add a scene here"
+msgstr "Hier eine Szene hinzufügen"
+
+#: apps/table/labels.py:68
+msgctxt "table"
+msgid "Scene"
+msgstr "Szene"
+
+#: apps/table/labels.py:69
+msgctxt "table"
+msgid "Background"
+msgstr "Hintergrund"
+
+#: apps/table/labels.py:70
+msgctxt "table"
+msgid "Background image…"
+msgstr "Hintergrundbild…"
+
+#: apps/table/labels.py:71
+msgctxt "table"
+msgid "Remove image"
+msgstr "Bild entfernen"
