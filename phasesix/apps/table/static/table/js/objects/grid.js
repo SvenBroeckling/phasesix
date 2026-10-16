@@ -196,6 +196,18 @@ export function scaledTokenBox(box, from, to) {
   return { x: round(cx - width / 2), y: round(cy - height / 2), width: round(width), height: round(height) };
 }
 
+/** Kinds a battlemap carries along. */
+const CARRIED_KINDS = new Set(["token", "measure"]);
+
+/**
+ * Whether a carried object stays as it is when only the map's grid changed (no box change):
+ * locked tokens, and measures, which are never rescaled by a grid change alone.
+ * @param {ObjectData} object
+ */
+export function keptOnGridChange(object) {
+  return object.locked || object.kind === "measure";
+}
+
 /** Largest absolute coordinate the server keeps. */
 const MAX_COORDINATE = 1e6;
 
@@ -221,8 +233,8 @@ export function carryChange(before, after) {
 }
 
 /**
- * The tokens a map carries: those whose battlemap under their centre is this map, judged with
- * the map's old state and the map counted as gridded even if its grid was off.
+ * The tokens and measures a map carries: those whose battlemap under their centre is this map,
+ * judged with the map's old state and the map counted as gridded even if its grid was off.
  * @param {Iterable<ObjectData>} objects  the table, with the map in its old state
  * @param {ObjectData} map  the map before the change
  * @returns {ObjectData[]}
@@ -232,7 +244,7 @@ export function tokensOn(objects, map) {
   const all = [...objects].map((object) => (object.id === map.id ? gridded : object));
   return all.filter(
     (token) =>
-      token.kind === "token" &&
+      CARRIED_KINDS.has(token.kind) &&
       battlemapAt(all, token.x + token.width / 2, token.y + token.height / 2, (other) => other.id === token.id)?.map.id ===
         map.id,
   );
@@ -246,13 +258,15 @@ export function tokensOn(objects, map) {
  * a rotation turns it around the map, adding the map's rotation to its own. Only when the grid
  * size changed does an unlocked token take the new grid (`scaledTokenBox`) and stay inside the
  * map's box (a bigger grid has fewer cells); otherwise, and for locked tokens, its size stays.
+ * A measure (`measure: true`) is scaled by new size / old size instead, never rounded to cells
+ * or clamped, so it keeps the distance it measures; a locked one keeps its size.
  * @param {Transform} token
  * @param {Transform & {data: Record<string, any>}} before  the map before the change
  * @param {Transform & {data: Record<string, any>}} after  the map after the change
- * @param {{locked?: boolean}} [options]
+ * @param {{locked?: boolean, measure?: boolean}} [options]
  * @returns {{x: number, y: number, width: number, height: number, rotation: number}}
  */
-export function carriedTokenBox(token, before, after, { locked = false } = {}) {
+export function carriedTokenBox(token, before, after, { locked = false, measure = false } = {}) {
   const from = readGrid(before.data);
   const to = /** @type {Grid} */ (readGrid(after.data));
   const fromSize = from?.enabled ? from.size : null;
@@ -266,7 +280,12 @@ export function carriedTokenBox(token, before, after, { locked = false } = {}) {
     local = { x: (local.x * after.width) / before.width, y: (local.y * after.height) / before.height };
   }
   let { width, height } = token;
-  if (!locked && fromSize !== to.size) {
+  if (measure) {
+    if (!locked && fromSize && fromSize !== to.size) {
+      width = round((width * to.size) / fromSize);
+      height = round((height * to.size) / fromSize);
+    }
+  } else if (!locked && fromSize !== to.size) {
     ({ width, height } = scaledTokenBox(token, fromSize, to.size));
     const inside = (/** @type {number} */ c, /** @type {number} */ extent, /** @type {number} */ size) => {
       const half = Math.min(extent, size) / 2;
@@ -283,6 +302,49 @@ export function carriedTokenBox(token, before, after, { locked = false } = {}) {
     height,
     rotation: mod(round(token.rotation + after.rotation - before.rotation), 360),
   };
+}
+
+/**
+ * The scale of the battlemap under a world point: how far one world px is in its units, or null
+ * when there is no gridded map there.
+ * @param {Iterable<ObjectData>} objects
+ * @param {{x: number, y: number}} at
+ * @returns {{perPixel: number, unit: Unit} | null}
+ */
+export function distanceScale(objects, at) {
+  const found = battlemapAt(objects, at.x, at.y);
+  return found ? { perPixel: found.grid.amount / found.grid.size, unit: found.grid.unit } : null;
+}
+
+/**
+ * Straight distance between two world points in the units of the battlemap under `from`
+ * (`pixels / size * amount`), or null without a gridded map there.
+ * @param {Iterable<ObjectData>} objects
+ * @param {{x: number, y: number}} from
+ * @param {{x: number, y: number}} to
+ * @returns {{value: number, unit: Unit} | null}
+ */
+export function measureDistance(objects, from, to) {
+  const scale = distanceScale(objects, from);
+  return scale ? { value: Math.hypot(to.x - from.x, to.y - from.y) * scale.perPixel, unit: scale.unit } : null;
+}
+
+/**
+ * A distance for labels: one decimal at most, in the page's language ("4,5 m" in German).
+ * @param {number} value
+ * @param {Unit} unit
+ */
+export function formatDistance(value, unit) {
+  return `${formatNumber(value)} ${unit}`;
+}
+
+/**
+ * A number with at most one decimal, in the page's language.
+ * @param {number} value
+ */
+export function formatNumber(value) {
+  const lang = typeof document !== "undefined" ? document.documentElement.lang || undefined : undefined;
+  return new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(value);
 }
 
 /**

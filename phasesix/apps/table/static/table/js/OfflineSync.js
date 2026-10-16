@@ -1,7 +1,7 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
-import { battlemapAt, carriedTokenBox, carryChange, readGridDefaults, tokensOn } from "./objects/grid.js";
+import { battlemapAt, carriedTokenBox, carryChange, keptOnGridChange, readGridDefaults, tokensOn } from "./objects/grid.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -109,8 +109,8 @@ export class OfflineSync extends Emitter {
     const table = [...this.objects.values()].map((other) => (other.id === object.id ? before : other));
     for (const token of tokensOn(table, before)) {
       // Hidden tokens move with the GM only; locked ones only when the map's box changed.
-      if ((token.hidden && !this.me.is_gm) || (token.locked && !change.box)) continue;
-      Object.assign(token, carriedTokenBox(token, before, object, { locked: token.locked }));
+      if ((token.hidden && !this.me.is_gm) || (keptOnGridChange(token) && !change.box)) continue;
+      Object.assign(token, carriedTokenBox(token, before, object, { locked: token.locked, measure: token.kind === "measure" }));
       this._reply({ type: "object.upserted", object: structuredClone(token) });
     }
   }
@@ -146,7 +146,16 @@ export class OfflineSync extends Emitter {
       this._createToken(props);
       return;
     }
-    const object = this._complete({ ...props, kind });
+    /** @type {Record<string, any>} */
+    let extra = {};
+    if (kind === "measure") {
+      // Like the server: measures lie on the objects layer, a player's own is visible and theirs.
+      const z = Math.max(0, ...[...this.objects.values()].map((other) => other.z)) + 1;
+      extra = this.me.is_gm
+        ? { layer: "objects" }
+        : { layer: "objects", hidden: false, locked: false, controlled_by: [this.me.user_id], z };
+    }
+    const object = this._complete({ ...props, ...extra, kind });
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
   }
