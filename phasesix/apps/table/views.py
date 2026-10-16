@@ -262,7 +262,8 @@ class DicePreferencesView(LoginRequiredMixin, View):
     def post(self, request):
         try:
             data = json.loads(request.body)
-        except ValueError:
+        except (ValueError, RecursionError):
+            # RecursionError: deeply nested JSON.
             return JsonResponse({"error": _("Invalid JSON.")}, status=400)
         try:
             prefs = dice.save_preferences(request.user, data)

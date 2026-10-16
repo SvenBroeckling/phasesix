@@ -7,6 +7,7 @@ from django.test.utils import CaptureQueriesContext
 from apps.campaigns.models import CampaignFoe
 from apps.characters.models import Character
 from apps.rules.models import Foe, FoeType
+from apps.table import signals
 from apps.table.models import Table, TableObject
 from apps.table.tests import create_table_world
 
@@ -180,3 +181,29 @@ class TokenHealthSyncTests(TestCase):
         self.committed(self.character.save)
         self.token.refresh_from_db()
         self.assertEqual(self.token.data["health"], {"value": 6, "max": 12})
+
+    def test_sync_writes_the_committed_health_not_the_stale_instance(self):
+        # Two saves whose callbacks run in the opposite order to their commits:
+        # the late callback of the older save must not bring its value back.
+        stale = Character.objects.get(pk=self.character.pk)
+        stale.health = 2
+        Character.objects.filter(pk=self.character.pk).update(health=7)
+
+        with mock.patch("apps.table.protocol.group_send"):
+            signals.sync_token_health(stale)
+
+        self.token.refresh_from_db()
+        self.assertEqual(self.token.data["health"], {"value": 7, "max": 8})
+
+    def test_failed_broadcast_does_not_fail_the_health_change(self):
+        with (
+            mock.patch(
+                "apps.table.protocol.group_send", side_effect=OSError("redis down")
+            ),
+            self.assertLogs(level="ERROR"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.character.modify_health("wound")
+
+        self.token.refresh_from_db()
+        self.assertEqual(self.token.data["health"], {"value": 5, "max": 8})

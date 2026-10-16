@@ -10388,3 +10388,60 @@ msgstr "Bild allen zeigen"
 msgctxt "table"
 msgid "Hide for everyone"
 msgstr "Für alle ausblenden"
+
+#: apps/table/dice.py:55
+msgid "Expected a JSON object."
+msgstr "Erwartet wurde ein JSON-Objekt."
+
+#: apps/table/dice.py:59
+#, python-format
+msgid "Unknown field: %(field)s"
+msgstr "Unbekanntes Feld: %(field)s"
+
+#: apps/table/dice.py:64
+msgid "Unknown dice skin."
+msgstr "Unbekanntes Würfeldesign."
+
+#: apps/table/dice.py:69
+msgid "effects must be a JSON object."
+msgstr "effects muss ein JSON-Objekt sein."
+
+#: apps/table/dice.py:72
+msgid "Unknown dice event."
+msgstr "Unbekanntes Würfelereignis."
+
+#: apps/table/dice.py:74
+msgid "Unknown dice effect."
+msgstr "Unbekannter Würfeleffekt."
+
+#: apps/table/models.py:199
+msgid "user"
+msgstr "Benutzer"
+
+#: apps/table/models.py:201
+msgid "dice skin"
+msgstr "Würfeldesign"
+
+#: apps/table/models.py:202
+msgid "dice effects"
+msgstr "Würfeleffekte"
+
+#: apps/table/models.py:205 apps/table/models.py:206
+msgid "dice preferences"
+msgstr "Würfeleinstellungen"
+
+#: apps/table/views.py:209
+msgid "Invalid JSON."
+msgstr "Ungültiges JSON."
+
+#: apps/campaigns/consumers.py:205
+msgid "You may not roll for this character."
+msgstr "Du darfst für diesen Charakter nicht würfeln."
+
+#: apps/campaigns/consumers.py:207
+msgid "Only the game master may roll for the campaign."
+msgstr "Nur die Spielleitung darf für die Kampagne würfeln."
+
+#: apps/campaigns/consumers.py:275
+msgid "Only the game master may show this to the players."
+msgstr "Nur die Spielleitung darf das den Spielern zeigen."

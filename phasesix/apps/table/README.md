@@ -202,16 +202,17 @@ After that, `signals.py` keeps it up to date:
   a health field cost no query. Bulk `.update()` and changes to aspect modifiers of
   `max_health` send no signal and are not synced.
 - **Sync.** One query looks for tokens linked to the source; without tokens that is all. With
-  tokens, the new health is computed once, the tokens are locked (`select_for_update`), every
+  tokens, the tokens are locked (`select_for_update`, in `pk` order), the health is read again
+  from the database (so the committed value wins even when syncs run out of order), every
   token whose `data.health` differs gets the new value (other `data` keys are kept), and each
   changed token is broadcast as `object.upserted` with `protocol.broadcast_upserted`: hidden
   tokens reach the GM group only. Tokens on every table of the campaign follow.
 - **GM edits on the table.** The GM may set a token's health by hand through `data`. That value
   stays until the source's health itself changes: then the source wins and overwrites the
   token's `value` and `max`. Saves that leave the source's health alone never touch the token,
-  and a hand edit is never written back to the character or foe. The consumer's own `data`
-  merge does not lock the row, so a GM edit that lands at the same moment as a sync can still
-  lose one of the two writes.
+  and a hand edit is never written back to the character or foe. The consumer and the sync
+  both lock the token row before their read-modify-write of `data`, so neither loses the
+  other's write.
 
 ## Scenes
 

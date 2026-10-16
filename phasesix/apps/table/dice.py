@@ -7,6 +7,7 @@ the campaign page play on the open tables of the campaign too.
 """
 
 from django.db import transaction
+from django.utils.translation import gettext as _
 
 from apps.table import protocol
 from apps.table.models import DicePreferences, Table, TableObject
@@ -51,24 +52,26 @@ def dice_preferences(user):
 def clean_preferences(data):
     """Validate a (partial) update ``{skin?, effects?: {event: effect}}``."""
     if not isinstance(data, dict):
-        raise PreferencesError("expected an object")
+        raise PreferencesError(_("Expected a JSON object."))
     unknown = set(data) - {"skin", "effects"}
     if unknown:
-        raise PreferencesError(f"unknown field: {sorted(unknown)[0]}")
+        raise PreferencesError(
+            _("Unknown field: %(field)s") % {"field": sorted(unknown)[0]}
+        )
     cleaned = {}
     if "skin" in data:
         if data["skin"] not in SKINS:
-            raise PreferencesError("unknown skin")
+            raise PreferencesError(_("Unknown dice skin."))
         cleaned["skin"] = data["skin"]
     if "effects" in data:
         effects = data["effects"]
         if not isinstance(effects, dict):
-            raise PreferencesError("effects must be an object")
+            raise PreferencesError(_("effects must be a JSON object."))
         for event, name in effects.items():
             if event not in EVENTS:
-                raise PreferencesError("unknown event")
+                raise PreferencesError(_("Unknown dice event."))
             if name not in EFFECTS:
-                raise PreferencesError("unknown effect")
+                raise PreferencesError(_("Unknown dice effect."))
         cleaned["effects"] = dict(effects)
     return cleaned
 

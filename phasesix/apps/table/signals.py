@@ -58,7 +58,11 @@ def health_saved(sender, instance, created, update_fields=None, **kwargs):
     # A new source has no tokens yet; an unchanged health costs no query.
     if created or kwargs.get("raw") or before == after:
         return
-    transaction.on_commit(lambda: sync_token_health(instance), using=kwargs["using"])
+    # robust: a failing broadcast (channel layer down) is logged instead of
+    # failing the request that has already committed the new health.
+    transaction.on_commit(
+        lambda: sync_token_health(instance), using=kwargs["using"], robust=True
+    )
 
 
 def _tokens_of(instance):
@@ -72,25 +76,36 @@ def sync_token_health(instance):
     """Write the source's health into its tokens and broadcast the changed ones.
 
     The token lookup is the only query when no token links to ``instance``.
+    The health is read again from the database under the token locks, so
+    syncs that run in another order than their commits still leave the
+    committed value on the tokens.
     """
     token_ids = list(_tokens_of(instance).values_list("pk", flat=True))
     if not token_ids:
         return
-    if isinstance(instance, CampaignFoe):
-        health = foe_health(instance)
-    else:
-        health = character_health(instance)
 
     changed = []
     with transaction.atomic():
         # Locked so that two syncs of the same token do not lose each other's
-        # write to ``data``.
-        tokens = (
+        # write to ``data``; in pk order, like ``protocol.carry_contents``, so
+        # the two can't deadlock.
+        tokens = list(
             TableObject.objects.select_for_update(of=("self",))
             .filter(pk__in=token_ids)
+            .order_by("pk")
             .select_related("table", "character", "campaign_foe__foe")
             .prefetch_related("controlled_by")
         )
+        if isinstance(instance, CampaignFoe):
+            source = (
+                CampaignFoe.objects.filter(pk=instance.pk).select_related("foe").first()
+            )
+            health = foe_health(source) if source is not None else None
+        else:
+            source = Character.objects.filter(pk=instance.pk).first()
+            health = character_health(source) if source is not None else None
+        if health is None:
+            return
         for token in tokens:
             data = token.data if isinstance(token.data, dict) else {}
             if data.get("health") == health:
