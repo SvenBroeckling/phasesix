@@ -436,16 +436,11 @@ unique per combat), so two tokens of one foe are two participants; it stores `in
   `roll_and_send`, returning the `Roll`), so initiative shows in the dice tray, the campaign
   log and on Discord like a sheet roll: characters roll quickness d6 as the character (and
   `Character.latest_initiative` is kept), campaign foes their dexterity d6 as a campaign roll.
-  `dice.rolled` then carries `"initiative": true` and, on the token's table, `token_id`.
-  The rolls of one request share a `batch` id, and the tray sums them up in one card
+  `dice.rolled` then carries `"initiative": true` and, on the token's table, `token_id`
+  (not for players when the token is hidden: everyone sees the roll, but the dice don't fly
+  to the token's secret position). The rolls of one request share a `batch` id, and the tray sums them up in one card
   ("Initiative" with a line per roller, best first) instead of a card per roll.
   Already rolled combatants are skipped.
-- **Hidden tokens roll in secret.** The initiative roll for a hidden token goes to the GM
-  groups of the campaign's tables only: players get no dice and no card. It is not stored
-  as a `Roll` either, because the campaign and sheet dice logs list every roll of the
-  campaign to everyone. It is also not sent to the campaign's dice room (which the sheets
-  join) or to Discord, since neither has a GM-only audience. `send_roll` returns an unsaved
-  `Roll` then.
   `{"who": "npcs"}` (GM) rolls every unrolled combatant with a source that is no PC token
   (a character without `npc_campaign` and with an owner). Tokens without a character or
   foe, and every roll while the campaign's `roll_on_site` is off, answer with `error` and
