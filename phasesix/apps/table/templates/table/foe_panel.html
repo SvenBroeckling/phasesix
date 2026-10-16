@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load i18n static portal_extras table_assets %}
+{% load i18n static portal_extras table_assets compress %}
 
 {% block title %}{{ foe.name }} - {{ block.super }}{% endblock %}
 {% block body_attributes %} class="character-panel-page" data-embedded="table"{% endblock %}
@@ -9,7 +9,10 @@
 {% block footer %}{% endblock %}
 
 {% block javascript %}
-  <script src="{% static 'js/campaign_socket.js' %}"></script>
+  {# Content-hashed URL when COMPRESS_ENABLED, so a deploy never leaves a stale copy cached. #}
+  {% compress js %}
+    <script src="{% static 'js/campaign_socket.js' %}"></script>
+  {% endcompress %}
   <script src="{% table_asset_url 'table/js/panel_embed.js' %}"></script>
 {% endblock %}
 
