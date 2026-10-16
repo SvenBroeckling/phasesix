@@ -59,5 +59,6 @@ class TableLabelsTest(SimpleTestCase):
                 "media.seek",
                 "inspector.name",
                 "adventure.handouts",
+                "combat.initiative",
             },
         )

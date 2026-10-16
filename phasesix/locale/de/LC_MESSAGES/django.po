@@ -10792,6 +10792,81 @@ msgctxt "table"
 msgid "Keep as measurement"
 msgstr "Als Messung ablegen"
 
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Add to combat"
+msgstr "Zum Kampf hinzufügen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Remove from combat"
+msgstr "Aus dem Kampf entfernen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Roll initiative"
+msgstr "Initiative würfeln"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Roll for all NPCs"
+msgstr "Alle NSC würfeln"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Start round"
+msgstr "Runde beginnen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Next"
+msgstr "Weiter"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Back"
+msgstr "Zurück"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Done"
+msgstr "Fertig"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "End combat"
+msgstr "Kampf beenden"
+
+#: apps/table/labels.py
+msgctxt "table combat"
+msgid "Round"
+msgstr "Runde"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "GM's turn"
+msgstr "SL ist am Zug"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Initiative"
+msgstr "Initiative"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Enter initiative"
+msgstr "Initiative eintragen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Roll your dice and enter the result"
+msgstr "Würfle selbst und trage das Ergebnis ein"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Your turn"
+msgstr "Du bist dran"
+
 #: apps/table
 msgid "measures lie on the objects layer"
 msgstr "Messungen liegen auf der Objektebene"
@@ -10816,3 +10891,75 @@ msgstr "from und to müssen Punkte sein"
 #: apps/table
 msgid "measure"
 msgstr "Messung"
+
+#: apps/table/combat.py
+msgid "no combat is running"
+msgstr "Es läuft kein Kampf"
+
+#: apps/table/combat.py
+msgid "token_ids must be a list of token ids"
+msgstr "token_ids muss eine Liste von Spielfiguren-IDs sein"
+
+#: apps/table/combat.py
+msgid "not allowed to act for this token"
+msgstr "Du darfst für diese Spielfigur nicht handeln"
+
+#: apps/table/combat.py
+msgid "who must be npcs"
+msgstr "who muss npcs sein"
+
+#: apps/table/combat.py
+msgid "this token is not in the combat"
+msgstr "Diese Spielfigur ist nicht im Kampf"
+
+#: apps/table/combat.py
+msgid "value must be a whole number"
+msgstr "value muss eine ganze Zahl sein"
+
+#: apps/table/combat.py
+msgid "value is out of range"
+msgstr "value liegt außerhalb des erlaubten Bereichs"
+
+#: apps/table/combat.py
+msgid "the combat has not started yet"
+msgstr "Der Kampf hat noch nicht begonnen"
+
+#: apps/table/models.py
+msgid "combat"
+msgstr "Kampf"
+
+#: apps/table/models.py
+msgid "combats"
+msgstr "Kämpfe"
+
+#: apps/table/models.py
+msgid "combatant"
+msgstr "Kampfteilnehmer"
+
+#: apps/table/models.py
+msgid "combatants"
+msgstr "Kampfteilnehmer"
+
+#: apps/table/models.py
+msgid "round"
+msgstr "Runde"
+
+#: apps/table/models.py
+msgid "started"
+msgstr "begonnen"
+
+#: apps/table/models.py
+msgid "active combatant"
+msgstr "aktiver Kampfteilnehmer"
+
+#: apps/table/models.py
+msgid "initiative"
+msgstr "Initiative"
+
+#: apps/table/models.py
+msgid "tiebreak"
+msgstr "Gleichstandsentscheid"
+
+#: apps/table/models.py
+msgid "joined in round"
+msgstr "beigetreten in Runde"

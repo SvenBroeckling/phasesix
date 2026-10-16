@@ -2,7 +2,9 @@
 
 The keys and English texts mirror ``ENGLISH`` in ``static/table/js/i18n.js``; the page passes
 ``table_labels()`` as ``labels`` in ``#table-config``. The ``table`` context keeps short
-words like "Table" or "Stop" apart from the same msgids elsewhere in the project.
+words like "Table" or "Stop" apart from the same msgids elsewhere in the project;
+``table combat`` keeps the tracker's "Round" (Runde) apart from the line style
+(Rund).
 """
 
 from django.utils.translation import pgettext
@@ -201,4 +203,19 @@ def table_labels() -> dict[str, str]:
         "ruler.tool": pgettext("table", "Ruler"),
         "ruler.title": pgettext("table", "Measure distances (M)"),
         "ruler.keep": pgettext("table", "Keep as measurement"),
+        "combat.add": pgettext("table", "Add to combat"),
+        "combat.remove": pgettext("table", "Remove from combat"),
+        "combat.roll": pgettext("table", "Roll initiative"),
+        "combat.rollNpcs": pgettext("table", "Roll for all NPCs"),
+        "combat.begin": pgettext("table", "Start round"),
+        "combat.next": pgettext("table", "Next"),
+        "combat.prev": pgettext("table", "Back"),
+        "combat.done": pgettext("table", "Done"),
+        "combat.end": pgettext("table", "End combat"),
+        "combat.round": pgettext("table combat", "Round"),
+        "combat.gmTurn": pgettext("table", "GM's turn"),
+        "combat.initiative": pgettext("table", "Initiative"),
+        "combat.enterInitiative": pgettext("table", "Enter initiative"),
+        "combat.manual": pgettext("table", "Roll your dice and enter the result"),
+        "combat.yourTurn": pgettext("table", "Your turn"),
     }
