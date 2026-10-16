@@ -50,4 +50,3 @@ class CreateRecipeFormTests(TestCase):
             list(self.campaign.campaignrecipe_set.values_list("recipe", flat=True)),
             [recipe.pk],
         )
-        self.assertFalse(self.campaign.campaignfoe_set.exists())

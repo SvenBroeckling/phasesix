@@ -150,7 +150,7 @@ def token_sources(campaign):
     ]
     sources += [
         _source(KIND_NPC, npc.id, npc.name, token_image_url(npc))
-        for npc in campaign.npc_set.all()
+        for npc in Character.objects.npcs_of(campaign)
     ]
     sources += [
         _source(
@@ -177,7 +177,7 @@ def get_source(campaign, kind, source_id):
     """
     querysets = {
         KIND_CHARACTER: campaign.character_set.select_related("lineage"),
-        KIND_NPC: campaign.npc_set.select_related("lineage"),
+        KIND_NPC: Character.objects.npcs_of(campaign).select_related("lineage"),
         KIND_PET: campaign_pets(campaign),
         KIND_PLOT_FOE: plot_foes(campaign),
     }
@@ -215,7 +215,7 @@ def resolve_source(
             return KIND_PLOT_FOE, plot_foes(campaign).get(pk=int(foe_id))
         if character_foe_id is not None:
             return KIND_PET, campaign_pets(campaign).get(pk=int(character_foe_id))
-        character = Character.objects.select_related("lineage").get(
+        character = Character.objects.select_related("lineage", "plot").get(
             pk=int(character_id)
         )
     except (

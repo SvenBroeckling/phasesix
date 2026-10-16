@@ -2,9 +2,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
 from django.http import (
-    Http404,
     HttpResponse,
     HttpResponseRedirect,
     JsonResponse,
@@ -28,7 +26,7 @@ from apps.campaigns.forms import (
     CampaignSettingsIntegrationForm,
 )
 from apps.campaigns.foundry import FoundryModule
-from apps.campaigns.models import Campaign, CampaignFoe, Roll
+from apps.campaigns.models import Campaign, Roll
 from apps.characters.forms import CreateCharacterExtensionsForm
 from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
@@ -423,36 +421,6 @@ class XhrAddFoeToCampaignView(View):
             foe = get_object_or_404(Foe, id=kwargs["foe_pk"])
             campaign.get_or_create_plot().get_or_create_holding_element().foes.add(foe)
         return JsonResponse({"status": "ok"})
-
-
-class XhrCampaignFoeHealthView(View):
-    """The GM wounds or heals a foe of the campaign by one point, between 0 and the
-    foe's health. ``save()`` (not ``update()``) so the table's tokens follow."""
-
-    http_method_names = ["post"]
-    MODES = {"wound": -1, "heal": 1}
-
-    def post(self, request, *args, **kwargs):
-        step = self.MODES.get(kwargs["mode"])
-        if step is None:
-            raise Http404
-        with transaction.atomic():
-            campaign_foe = get_object_or_404(
-                CampaignFoe.objects.select_for_update(of=("self",)).select_related(
-                    "campaign", "foe"
-                ),
-                pk=kwargs["pk"],
-            )
-            if not campaign_foe.campaign.may_edit(request.user):
-                raise PermissionDenied()
-            maximum = max(campaign_foe.foe.health, campaign_foe.health)
-            health = min(max(campaign_foe.health + step, 0), maximum)
-            if health != campaign_foe.health:
-                campaign_foe.health = health
-                campaign_foe.save(update_fields=["health"])
-        return JsonResponse(
-            {"status": "ok", "health": health, "max": campaign_foe.foe.health}
-        )
 
 
 class XhrCampaignSettingsView(UpdateView):

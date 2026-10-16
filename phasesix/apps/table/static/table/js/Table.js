@@ -545,7 +545,7 @@ export class Table {
 
   /**
    * Show a character's, NPC's or foe's whole image to everyone (GM only).
-   * @param {{kind: string, id: number}} source  a token source (`foe`: a CampaignFoe id)
+   * @param {{kind: string, id: number}} source  a token source (`plot_foe`: a Foe id)
    */
   showcaseSource(source) {
     if (!this.store.me.is_gm) return;

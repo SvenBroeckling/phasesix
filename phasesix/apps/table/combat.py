@@ -296,7 +296,7 @@ def combatants_to_roll(table, content, user, is_gm):
     if combat is None:
         raise ProtocolError(_("no combat is running"))
     combatants = Combatant.objects.filter(combat=combat).select_related(
-        "token__character",
+        "token__character__plot",
         "token__foe",
         "token__character_foe__foe",
         "token__character_foe__character",

@@ -4,6 +4,7 @@ from django.test import TransactionTestCase, tag
 
 BEFORE = "0011_prop_credits"
 AFTER = "0014_remove_tableobject_campaign_foe"
+CAMPAIGNS = "0035_remove_scene_and_handout"
 
 
 @tag("slow")
@@ -11,10 +12,12 @@ class FoeTokenMigrationTests(TransactionTestCase):
     """Migrations 0012-0014: foe tokens keep the foe and health of their CampaignFoe."""
 
     def migrate(self, table_migration):
-        """Migrate the table app to ``table_migration``, every other app to its latest."""
+        """Migrate the table app to ``table_migration``, campaigns to the last state
+        with CampaignFoe and every other app to its latest."""
         executor = MigrationExecutor(connection)
+        pinned = {"table": table_migration, "campaigns": CAMPAIGNS}
         targets = [
-            (app, table_migration if app == "table" else migration)
+            (app, pinned.get(app, migration))
             for app, migration in executor.loader.graph.leaf_nodes()
         ]
         executor.migrate(targets)

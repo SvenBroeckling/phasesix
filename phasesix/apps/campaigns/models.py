@@ -270,9 +270,6 @@ class Campaign(ModelWithImage):
             clone.extensions.set(self.extensions.all())
             clone.forbidden_templates.set(self.forbidden_templates.all())
 
-            for cf in self.campaignfoe_set.all():
-                CampaignFoe.objects.create(campaign=clone, foe=cf.foe, health=cf.health)
-
             for cr in self.campaignrecipe_set.all():
                 CampaignRecipe.objects.create(campaign=clone, recipe=cr.recipe)
 
@@ -303,15 +300,6 @@ class Campaign(ModelWithImage):
     def ws_room_name(self) -> str:
         """Websocket room name"""
         return room_name("campaign", self.id)
-
-
-class CampaignFoe(models.Model):
-    campaign = models.ForeignKey(Campaign, on_delete=models.CASCADE)
-    foe = models.ForeignKey("rules.Foe", on_delete=models.CASCADE)
-    health = models.IntegerField(_("health"), default=6)
-
-    def may_edit(self, user):
-        return self.campaign.may_edit(user)
 
 
 class CampaignRecipe(models.Model):

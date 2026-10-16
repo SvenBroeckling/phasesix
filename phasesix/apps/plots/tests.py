@@ -1166,7 +1166,7 @@ class CampaignNpcsAndFoesIntoPlotsMigrationTests(MigratedBackTestCase):
         from django.contrib.auth.models import User
 
         from apps.armory.models import CurrencyMap
-        from apps.campaigns.models import Campaign, CampaignFoe
+        from apps.campaigns.models import Campaign
         from apps.characters.models import Character, Pronoun
         from apps.rules.models import Extension, Foe, FoeType, Lineage
 
@@ -1235,6 +1235,7 @@ class CampaignNpcsAndFoesIntoPlotsMigrationTests(MigratedBackTestCase):
         self.lantern = character("Lantern", npc_campaign=self.plotted)
 
         beasts = FoeType.objects.create(name_de="Beasts")
+        CampaignFoe = self.old_apps.get_model("campaigns", "CampaignFoe")
         self.wolf = Foe.objects.create(name_de="Wolf", type=beasts)
         self.bat = Foe.objects.create(name_de="Bat", type=beasts)
         self.scene.foes.add(self.bat)
@@ -1244,7 +1245,7 @@ class CampaignNpcsAndFoesIntoPlotsMigrationTests(MigratedBackTestCase):
             (self.plotted, self.bat),
             (self.plotted, self.wolf),
         ):
-            CampaignFoe.objects.create(campaign=campaign, foe=foe)
+            CampaignFoe.objects.create(campaign_id=campaign.pk, foe_id=foe.pk)
 
     def run_migration(self, direction):
         import importlib

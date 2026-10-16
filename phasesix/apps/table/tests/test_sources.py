@@ -12,7 +12,7 @@ from PIL import Image
 from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, Pronoun
-from apps.plots.models import Plot, PlotElement
+from apps.plots.models import PlotElement
 from apps.rules.models import Extension, Foe, FoeType, Lineage
 from apps.table.models import Table
 from apps.table.sources import (
@@ -66,13 +66,15 @@ class TokenSourceTests(TestCase):
             "anton", campaign=cls.campaign, user=cls.other_player
         )
         cls.innkeeper = cls.create_character(
-            "Innkeeper", npc_campaign=cls.campaign, user=cls.game_master
+            "Innkeeper", plot=cls.campaign.get_or_create_plot(), user=cls.game_master
         )
         cls.stranger = cls.create_character(
             "Stranger", campaign=cls.other_campaign, user=cls.other_player
         )
         cls.stranger_npc = cls.create_character(
-            "Stranger NPC", npc_campaign=cls.other_campaign, user=cls.other_player
+            "Stranger NPC",
+            plot=cls.other_campaign.get_or_create_plot(),
+            user=cls.other_player,
         )
         cls.wolf = Foe.objects.create(name_en="Wolf", name_de="Wolf", type=cls.foe_type)
         cls.bear = Foe.objects.create(name_en="Bear", name_de="Bär", type=cls.foe_type)
@@ -91,19 +93,12 @@ class TokenSourceTests(TestCase):
     @classmethod
     def create_plot(cls, campaign):
         """A plot of ``campaign`` and its one element."""
-        plot = Plot.objects.create(
-            name="Plot",
-            player_abstract="",
-            gm_description="",
-            epoch_extension=campaign.epoch_extension,
-            world_extension=campaign.world_extension,
-            created_by=campaign.created_by,
-            campaign=campaign,
+        return PlotElement.objects.create(
+            plot=campaign.get_or_create_plot(), name="Scene"
         )
-        return PlotElement.objects.create(plot=plot, name="Scene")
 
     @classmethod
-    def create_character(cls, name, user, campaign=None, npc_campaign=None):
+    def create_character(cls, name, user, campaign=None, plot=None):
         return Character.objects.create(
             name=name,
             pronoun=cls.pronoun,
@@ -111,7 +106,7 @@ class TokenSourceTests(TestCase):
             currency_map=cls.currency,
             created_by=user,
             campaign=campaign,
-            npc_campaign=npc_campaign,
+            plot=plot,
             health=5,
         )
 
@@ -164,7 +159,9 @@ class TokenSourceTests(TestCase):
         for i in range(3):
             self.create_character(f"PC {i}", campaign=self.campaign, user=self.player)
             self.create_character(
-                f"NPC {i}", npc_campaign=self.campaign, user=self.game_master
+                f"NPC {i}",
+                plot=self.campaign.get_or_create_plot(),
+                user=self.game_master,
             )
             self.element.foes.add(
                 Foe.objects.create(name_en=f"Foe {i}", type=self.foe_type)

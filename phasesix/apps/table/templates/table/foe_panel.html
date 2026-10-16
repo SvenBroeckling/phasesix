@@ -65,7 +65,7 @@
               data-dice-header="{{ foe.name }}: {% trans 'Initiative' %}"
               data-dice-description="{% trans 'Initiative (*Dexterity*d6)' %}"
               data-dice-campaign="{{ token.table.campaign_id }}"
-              data-dice-campaign-foe="{{ token.pk }}">{% trans "Roll Initiative" %}
+              data-dice-foe-token="{{ token.pk }}">{% trans "Roll Initiative" %}
         ({{ foe.dexterity }}{% trans 'd6' %})
       </button>
       {% for action in actions %}
@@ -77,7 +77,7 @@
                     data-dice-header="{{ foe.name }}: {{ action.name }}"
                     data-dice-description="{{ action.effect }}"
                     data-dice-campaign="{{ token.table.campaign_id }}"
-                    data-dice-campaign-foe="{{ token.pk }}">{% trans "Roll" %} ({{ action.skill }}{% trans "d6" %})
+                    data-dice-foe-token="{{ token.pk }}">{% trans "Roll" %} ({{ action.skill }}{% trans "d6" %})
             </button>
           </div>
           <div class="card-body small">{{ action.effect }}</div>

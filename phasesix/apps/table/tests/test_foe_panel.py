@@ -57,7 +57,6 @@ class FoePanelFixtures(TestCase):
         FoeAction.objects.create(
             foe=cls.foe, name_en="Claw", name_de="Klaue", skill=7, effect_en="Rends"
         )
-        cls.campaign_foe = cls.campaign.campaignfoe_set.create(foe=cls.foe, health=9)
         cls.table = Table.objects.create(campaign=cls.campaign, name="Crypt")
         cls.token = TableObject.objects.create(
             table=cls.table,
@@ -119,7 +118,7 @@ class FoePanelTest(FoePanelFixtures):
         # Initiative (3d6 from dexterity) and the Claw action (7d6).
         self.assertIn('data-dice-roll="3d6"', html)
         self.assertIn('data-dice-roll="7d6"', html)
-        self.assertEqual(html.count(f'data-dice-campaign-foe="{self.token.pk}"'), 2)
+        self.assertEqual(html.count(f'data-dice-foe-token="{self.token.pk}"'), 2)
         self.assertEqual(html.count(f'data-dice-campaign="{self.campaign.pk}"'), 2)
 
     def test_page_is_embedded_on_the_campaign_socket(self):
@@ -266,76 +265,3 @@ class TokenHealthTest(FoePanelFixtures):
             with self.captureOnCommitCallbacks(execute=True):
                 self.post("wound", self.gm)
         group_send.assert_not_called()
-
-
-class CampaignFoeHealthTest(FoePanelFixtures):
-    """``campaigns:xhr_foe_health`` (the campaign page): GM only and clamped."""
-
-    def post(self, mode, user=None, pk=None):
-        if user is not None:
-            self.client.force_login(user)
-        return self.client.post(
-            reverse(
-                "campaigns:xhr_foe_health",
-                kwargs={"pk": pk or self.campaign_foe.pk, "mode": mode},
-            )
-        )
-
-    def health(self):
-        self.campaign_foe.refresh_from_db()
-        return self.campaign_foe.health
-
-    def test_gm_wounds_and_heals(self):
-        response = self.post("wound", self.gm)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"status": "ok", "health": 8, "max": 14})
-        self.assertEqual(self.health(), 8)
-        self.post("heal", self.gm)
-        self.post("heal", self.gm)
-        self.assertEqual(self.health(), 10)
-
-    def test_health_stays_between_zero_and_the_foes_health(self):
-        self.campaign_foe.health = 0
-        self.campaign_foe.save()
-        self.assertEqual(self.post("wound", self.gm).json()["health"], 0)
-        self.campaign_foe.health = 14
-        self.campaign_foe.save()
-        self.assertEqual(self.post("heal", self.gm).json()["health"], 14)
-
-    def test_player_outsider_and_anonymous_are_refused(self):
-        self.assertEqual(self.post("wound").status_code, 403)
-        for user in (self.player, self.outsider):
-            with self.subTest(user=user.username):
-                self.assertEqual(self.post("wound", user).status_code, 403)
-        self.assertEqual(self.health(), 9)
-
-    def test_get_and_unknown_modes_or_foes_are_rejected(self):
-        self.client.force_login(self.gm)
-        url = reverse(
-            "campaigns:xhr_foe_health",
-            kwargs={"pk": self.campaign_foe.pk, "mode": "wound"},
-        )
-        self.assertEqual(self.client.get(url).status_code, 405)
-        self.assertEqual(self.post("kill", self.gm).status_code, 404)
-        self.assertEqual(self.post("wound", self.gm, pk=999999).status_code, 404)
-        self.assertEqual(self.health(), 9)
-
-    @skipUnless(
-        connection.features.has_select_for_update_of, "needs SELECT … FOR UPDATE OF"
-    )
-    def test_only_the_campaign_foe_row_is_locked(self):
-        # Not the campaign or the rules foe, which other requests share.
-        self.client.force_login(self.gm)
-        with CaptureQueriesContext(connection) as queries:
-            self.post("wound")
-        locks = [q["sql"] for q in queries if "FOR UPDATE" in q["sql"]]
-        self.assertEqual(len(locks), 1)
-        self.assertTrue(
-            locks[0].endswith('FOR UPDATE OF "campaigns_campaignfoe"'), locks[0]
-        )
-
-    def test_foe_tokens_on_the_table_keep_their_own_health(self):
-        with self.captureOnCommitCallbacks(execute=True):
-            self.post("wound", self.gm)
-        self.token.refresh_from_db()
-        self.assertEqual(self.token.data["health"], {"value": 9, "max": 14})

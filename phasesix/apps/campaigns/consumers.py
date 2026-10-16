@@ -16,7 +16,7 @@ from apps.characters.dice import roll
 from apps.characters.models import Character
 from apps.plots.models import Handout, Location
 from apps.rules.models import Foe
-from apps.table.dice import broadcast_roll, campaign_foe_of
+from apps.table.dice import broadcast_roll, foe_token_of
 
 logger = logging.getLogger(__name__)
 
@@ -120,12 +120,12 @@ def roll_and_send(
     save_to=None,
     minimum_roll=None,
     user=None,
-    campaign_foe_id=None,
+    foe_token_id=None,
 ) -> list[int] | None:
     """Roll, record and announce a roll of a character or a campaign.
 
     ``user`` is who rolled (their dice skin and effects show on the table),
-    ``campaign_foe_id`` the campaign's foe the roll is for, if any. Returns
+    ``foe_token_id`` the foe token of a table the roll is for, if any. Returns
     the dice, or None when the campaign rolls with real dice; see
     ``send_roll`` for the saved ``Roll``.
     """
@@ -140,7 +140,7 @@ def roll_and_send(
         save_to=save_to,
         minimum_roll=minimum_roll,
         user=user,
-        campaign_foe_id=campaign_foe_id,
+        foe_token_id=foe_token_id,
     )
     return roll_obj.get_dice_list() if roll_obj is not None else None
 
@@ -154,7 +154,7 @@ def send_roll(
     save_to=None,
     minimum_roll=None,
     user=None,
-    campaign_foe_id=None,
+    foe_token_id=None,
     token=None,
     character_foe_id=None,
     batch=None,
@@ -190,7 +190,7 @@ def send_roll(
         broadcast_roll(
             roll_obj,
             user=user,
-            campaign_foe_id=campaign_foe_of(ctx["campaign"], campaign_foe_id),
+            foe_token_id=foe_token_of(ctx["campaign"], foe_token_id),
             token=token,
             character_foe_id=character_foe_id,
             batch=batch,
@@ -255,8 +255,8 @@ class DiceConsumer(WebsocketConsumer):
                 data.get("save_to", None),
                 user=self.user,
                 # A foe roll is a campaign roll; only the GM makes those.
-                campaign_foe_id=(
-                    data.get("campaign_foe") if isinstance(target, Campaign) else None
+                foe_token_id=(
+                    data.get("foe_token") if isinstance(target, Campaign) else None
                 ),
             )
             return

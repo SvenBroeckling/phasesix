@@ -105,11 +105,6 @@ urlpatterns = [
         name="xhr_add_foe",
     ),
     path(
-        "foe/<int:pk>/health/<str:mode>/",
-        views.XhrCampaignFoeHealthView.as_view(),
-        name="xhr_foe_health",
-    ),
-    path(
         "sidebar/<int:pk>/<sidebar_template>",
         views.XhrSidebarView.as_view(),
         name="xhr_sidebar",

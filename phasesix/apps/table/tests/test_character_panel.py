@@ -33,7 +33,9 @@ class CharacterPanelFixtures(TestCase):
         cls.zed = cls.character(cls.anna, "Zed", campaign=cls.campaign)
         cls.abel = cls.character(cls.anna, "Abel", campaign=cls.campaign)
         cls.wren = cls.character(cls.bert, "Wren", campaign=cls.campaign)
-        cls.ferryman = cls.character(cls.bert, "Ferryman", npc_campaign=cls.campaign)
+        cls.ferryman = cls.character(
+            cls.bert, "Ferryman", plot=cls.campaign.get_or_create_plot()
+        )
         cls.stranger = cls.character(
             cls.outsider, "Stranger", campaign=cls.other_campaign
         )

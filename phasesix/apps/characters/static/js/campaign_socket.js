@@ -85,7 +85,7 @@ $(function () {
             description: elem.data('dice-description'),
             character: elem.data('dice-character'),
             campaign: elem.data('dice-campaign'),
-            campaign_foe: elem.data('dice-campaign-foe'),
+            foe_token: elem.data('dice-foe-token'),
             save_to: elem.data('dice-save-to')
         }
         socket.send(JSON.stringify(data))

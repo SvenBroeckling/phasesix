@@ -11,7 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image
 
-from apps.campaigns.models import Campaign, CampaignFoe
+from apps.campaigns.models import Campaign
 from apps.characters.models import Character
 from apps.rules.models import Foe, FoeType
 from apps.table.defaults import MAP_SIDE, seed_default_table
@@ -37,7 +37,7 @@ def add_backdrop_npc_and_foe(test, backdrop_size=(400, 200)):
     test.npc = Character.objects.create(
         name="Innkeeper",
         created_by=test.gm,
-        npc_campaign=test.campaign,
+        plot=test.campaign.get_or_create_plot(),
         lineage=test.character.lineage,
         pronoun=test.character.pronoun,
         currency_map=test.character.currency_map,
@@ -47,8 +47,6 @@ def add_backdrop_npc_and_foe(test, backdrop_size=(400, 200)):
     )
     test.foe = foe
     test.element = plot_element(test.campaign, foe)
-    # The campaign page's foe list is not seeded: only plot foes are.
-    CampaignFoe.objects.create(campaign=test.campaign, foe=foe, health=4)
 
 
 def objects_by_role(table):
@@ -243,7 +241,7 @@ class SeedDefaultTableTests(TestCase):
             Character.objects.create(
                 name=f"NPC {index}",
                 created_by=self.gm,
-                npc_campaign=self.campaign,
+                plot=self.campaign.get_or_create_plot(),
                 lineage=self.character.lineage,
                 pronoun=self.character.pronoun,
                 currency_map=self.character.currency_map,

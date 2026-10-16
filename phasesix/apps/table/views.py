@@ -221,7 +221,7 @@ class CharacterPanelView(CharacterDetailView):
     """
 
     template_name = "table/character_panel.html"
-    queryset = Character.objects.select_related("campaign", "npc_campaign")
+    queryset = Character.objects.select_related("campaign", "plot__campaign")
 
     def get_object(self, queryset=None):
         character = super().get_object(queryset)

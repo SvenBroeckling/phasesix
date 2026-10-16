@@ -35,7 +35,7 @@ class TableDetailConfigPlayersTest(TestCase):
         cls.character(cls.bert, "Wren", campaign=cls.campaign)
         # The GM's own character, an NPC and a PC in another campaign are not players here.
         cls.character(cls.gm, "GM pet", campaign=cls.campaign)
-        cls.character(cls.npc_owner, "Ferryman", npc_campaign=cls.campaign)
+        cls.character(cls.npc_owner, "Ferryman", plot=cls.campaign.get_or_create_plot())
         cls.character(cls.outsider, "Stranger", campaign=other_campaign)
         cls.table = Table.objects.create(campaign=cls.campaign, name="Crypt")
 

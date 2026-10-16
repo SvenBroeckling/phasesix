@@ -11,6 +11,7 @@ import uuid
 
 from django.utils.translation import gettext as _
 
+from apps.characters.models import Character
 from apps.table import sources
 from apps.table.models import TableObject
 from apps.table.table_settings import grid_defaults
@@ -184,7 +185,8 @@ def seed_default_table(table, user):
     )
 
     hidden_sources = [
-        (sources.KIND_NPC, npc) for npc in campaign.npc_set.select_related("lineage")
+        (sources.KIND_NPC, npc)
+        for npc in Character.objects.npcs_of(campaign).select_related("lineage")
     ] + [(sources.KIND_PLOT_FOE, foe) for foe in sources.plot_foes(campaign)]
     for index, (kind, source) in enumerate(hidden_sources):
         row, column = divmod(index, GM_TOKEN_COLUMNS)

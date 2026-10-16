@@ -6,7 +6,7 @@ from channels.testing import WebsocketCommunicator
 from django.core.cache import cache
 from django.test import TestCase, TransactionTestCase, override_settings
 
-from apps.campaigns.models import Campaign, CampaignFoe
+from apps.campaigns.models import Campaign
 from apps.plots.models import Plot, PlotElement
 from apps.rules.models import Foe, FoeType
 from apps.table import protocol
@@ -23,9 +23,8 @@ from apps.table.tests.utils import (
 def create_plot_foes(test):
     """A plot of the table's campaign with two foes, and a foreign plot foe.
 
-    The Augura stands on two elements and is still one source; the Wolf is a
-    campaign foe (the campaign page's list) and no plot foe; the Dragon belongs
-    to another campaign's plot.
+    The Augura stands on two elements and is still one source; the Wolf is in
+    no plot; the Dragon belongs to another campaign's plot.
     """
     foe_type = FoeType.objects.create(name_en="Beasts")
     test.augura = Foe.objects.create(
@@ -36,9 +35,6 @@ def create_plot_foes(test):
     )
     test.wolf = Foe.objects.create(name_en="Wolf", name_de="Wolf", type=foe_type)
     test.dragon = Foe.objects.create(name_en="Dragon", name_de="Drache", type=foe_type)
-    test.campaign_wolf = CampaignFoe.objects.create(
-        campaign=test.campaign, foe=test.wolf, health=3
-    )
     plot = make_plot(test, test.campaign)
     first = PlotElement.objects.create(plot=plot, name="Cave")
     second = PlotElement.objects.create(plot=plot, name="Temple", ordering=1)
@@ -159,10 +155,6 @@ class PlotFoeTokenTests(TransactionTestCase):
         return await socket.receive_json_from()
 
     @database_sync_to_async
-    def campaign_foe_count(self):
-        return CampaignFoe.objects.filter(campaign=self.campaign).count()
-
-    @database_sync_to_async
     def stored(self, object_id):
         return TableObject.objects.get(pk=object_id)
 
@@ -186,8 +178,6 @@ class PlotFoeTokenTests(TransactionTestCase):
             [first["foe_id"], second["foe_id"]], [self.augura.pk, self.augura.pk]
         )
         self.assertNotEqual(first["id"], second["id"])
-        # The campaign's foe list stays as it was: only the wolf.
-        self.assertEqual(await self.campaign_foe_count(), 1)
         self.assertEqual(first["name"], "Augura")
         self.assertEqual(second["name"], "Augura 2")
         self.assertIsNone(first["character_id"])
@@ -223,9 +213,7 @@ class PlotFoeTokenTests(TransactionTestCase):
     async def test_campaign_foes_no_longer_become_tokens(self):
         gm = await self.join(self.gm)
 
-        message = await self.create(
-            gm, kind="token", campaign_foe_id=self.campaign_wolf.pk
-        )
+        message = await self.create(gm, kind="token", campaign_foe_id=1)
 
         self.assertEqual(message["type"], "error")
         self.assertEqual(await self.object_count(), 0)
