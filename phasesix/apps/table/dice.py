@@ -153,12 +153,16 @@ def _hidden_anchors(tables, field, target_id):
     return hidden - visible
 
 
-def broadcast_roll(roll_obj, user=None, campaign_foe_id=None):
+def broadcast_roll(roll_obj, user=None, campaign_foe_id=None, token=None):
     """Send a saved roll to both groups of every table of its campaign.
 
     Players get the same roll, except that a character or foe whose tokens
     on that table are all hidden is not named (``character_id`` /
     ``campaign_foe_id`` are null), so the dice never point at a hidden token.
+
+    An initiative roll for ``token`` (a combatant) carries
+    ``"initiative": true`` and, on the token's table, its ``token_id``;
+    players don't get the id of a hidden token.
     """
     if roll_obj.campaign_id is None:
         return
@@ -166,19 +170,27 @@ def broadcast_roll(roll_obj, user=None, campaign_foe_id=None):
     if not tables:
         return
     message = roll_message(roll_obj, user, campaign_foe_id)
+    if token is not None:
+        message["initiative"] = True
+        message["token_id"] = None
     hidden_character = _hidden_anchors(tables, "character_id", roll_obj.character_id)
     hidden_foe = _hidden_anchors(tables, "campaign_foe_id", campaign_foe_id)
 
     def send():
         for table in tables:
-            players_message = message
+            gm_message = message
+            if token is not None and table.pk == token.table_id:
+                gm_message = {**message, "token_id": str(token.pk)}
+            players_message = gm_message
+            if token is not None and token.hidden:
+                players_message = message
             if table.pk in hidden_character or table.pk in hidden_foe:
-                players_message = dict(message)
+                players_message = dict(players_message)
                 if table.pk in hidden_character:
                     players_message["character_id"] = None
                 if table.pk in hidden_foe:
                     players_message["campaign_foe_id"] = None
-            protocol.group_send(table.gm_group, message)
+            protocol.group_send(table.gm_group, gm_message)
             protocol.group_send(table.players_group, players_message)
 
     transaction.on_commit(send)

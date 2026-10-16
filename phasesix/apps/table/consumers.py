@@ -12,8 +12,9 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import translation
 from django.utils.translation import gettext as _
+from django.utils.translation import pgettext
 
-from apps.table import protocol, sources, table_settings
+from apps.table import combat, protocol, sources, table_settings
 from apps.table.models import Table, TableObject
 from apps.table.protocol import ProtocolError
 
@@ -127,13 +128,16 @@ class TableConsumer(WebsocketConsumer):
                 "table": self.table.as_dict(),
                 "objects": [obj.as_dict() for obj in objects],
                 "showcase": protocol.get_showcase(self.table),
+                "combat": combat.snapshot(combat.get_combat(self.table), self.is_gm),
             }
         )
 
-    def send_error(self, message, object_id=None):
+    def send_error(self, message, object_id=None, code=None):
         error = {"type": "error", "message": message}
         if object_id is not None:
             error["id"] = object_id
+        if code is not None:
+            error["code"] = code
         self.send_json(error)
 
     handlers = {
@@ -147,6 +151,15 @@ class TableConsumer(WebsocketConsumer):
         "showcase.hide": "hide_showcase",
         "table.update": "update_table",
         "ruler": "ruler",
+        "combat.add": "add_to_combat",
+        "combat.remove": "remove_from_combat",
+        "combat.roll": "roll_initiative",
+        "combat.set_initiative": "set_initiative",
+        "combat.begin": "begin_combat",
+        "combat.next": "next_turn",
+        "combat.prev": "previous_turn",
+        "combat.activate": "activate_combatant",
+        "combat.end": "end_combat",
     }
 
     def is_still_member(self):
@@ -262,6 +275,8 @@ class TableConsumer(WebsocketConsumer):
                 )
                 self.preview_checks.pop(obj.pk, None)
         protocol.broadcast_upserted(obj, was_hidden=was_hidden)
+        if obj.hidden != was_hidden and combat.is_combatant(obj):
+            combat.broadcast(self.table, groups=("players",))
         for token in carried:
             self.preview_checks.pop(token.pk, None)
             protocol.broadcast_upserted(token, was_hidden=token.hidden)
@@ -415,10 +430,13 @@ class TableConsumer(WebsocketConsumer):
             self.require_gm()
         self.check_player_may_move(obj)
         object_id, was_hidden = obj.pk, obj.hidden
+        in_combat = combat.forget_token(self.table, obj)
         obj.delete()
         if obj.file:
             obj.file.delete(save=False)
         protocol.broadcast_deleted(self.table, object_id, was_hidden)
+        if in_combat:
+            combat.broadcast(self.table)
 
     def ping(self, content):
         """Show a world position to everyone, GM and players alike.
@@ -500,6 +518,79 @@ class TableConsumer(WebsocketConsumer):
             table_settings.apply_table_patch(table, cleaned)
         self.table = table
         table_settings.broadcast_table(table)
+
+    def add_to_combat(self, content):
+        combat.add(self.table, content.get("token_ids"), self.user, self.is_gm)
+
+    def remove_from_combat(self, content):
+        combat.remove(self.table, content.get("token_ids"), self.user, self.is_gm)
+
+    def roll_initiative(self, content):
+        """Roll initiative through the campaign's dice, like the sheet does.
+
+        The rolls show in the dice tray, the log and on Discord. When the
+        campaign rolls with real dice nothing is stored, and the client is
+        asked for a manual entry (error code ``combat.manual``).
+        """
+        from apps.campaigns.consumers import send_roll
+
+        combatants = combat.combatants_to_roll(
+            self.table, content, self.user, self.is_gm
+        )
+        campaign = self.table.campaign
+        for combatant in combatants:
+            token = combatant.token
+            dice = combat.initiative_dice(token)
+            if dice is None or not campaign.roll_on_site:
+                self.send_error(
+                    pgettext("table", "Roll your dice and enter the result"),
+                    code=combat.MANUAL,
+                )
+                if not campaign.roll_on_site:
+                    return
+                continue
+            roll_string = f"{max(dice, 1)}d6"
+            if token.character_id:
+                roll_obj = send_roll(
+                    token.character_id,
+                    roll_string,
+                    _("Initiative"),
+                    _("Initiative (*Quickness*d6)"),
+                    save_to="initiative",
+                    user=self.user,
+                    token=token,
+                )
+            else:
+                roll_obj = send_roll(
+                    None,
+                    roll_string,
+                    f"{token.campaign_foe.foe.name}: {_('Initiative')}",
+                    _("Initiative (*Dexterity*d6)"),
+                    campaign_id=campaign.pk,
+                    user=self.user,
+                    campaign_foe_id=token.campaign_foe_id,
+                    token=token,
+                )
+            if roll_obj is not None:
+                combat.store_initiative(self.table, token.pk, roll_obj.get_sum())
+
+    def set_initiative(self, content):
+        combat.set_initiative(self.table, content, self.user, self.is_gm)
+
+    def begin_combat(self, content):
+        combat.begin(self.table, self.is_gm)
+
+    def next_turn(self, content):
+        combat.step(self.table, 1, self.user, self.is_gm)
+
+    def previous_turn(self, content):
+        combat.step(self.table, -1, self.user, self.is_gm)
+
+    def activate_combatant(self, content):
+        combat.activate(self.table, content.get("token_id"), self.is_gm)
+
+    def end_combat(self, content):
+        combat.end(self.table, self.is_gm)
 
     def table_message(self, event):
         if event.get("exclude") == self.channel_name:
