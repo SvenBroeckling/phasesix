@@ -696,3 +696,160 @@ class PlotAdminTests(TestCase):
         self.assertEqual(master.created_by, self.admin)
         self.assertEqual(master.plotelement_set.get().name, "Start")
         self.assertEqual(Plot.objects.templates().count(), 3)
+
+
+class PlotMasterViewTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign
+        from apps.rules.models import Extension
+
+        cls.game_master = User.objects.create_user("view-gm", is_staff=True)
+        cls.plain_game_master = User.objects.create_user("view-plain-gm")
+        cls.staff = User.objects.create_user("view-staff", is_staff=True)
+        epoch = Extension.objects.create(
+            name_de="Epoch", identifier="view-epoch", type="e"
+        )
+        world = Extension.objects.create(
+            name_de="World", identifier="view-world", type="w"
+        )
+        currency = CurrencyMap.objects.create(name="Coins")
+
+        def campaign(name, owner):
+            return Campaign.objects.create(
+                name=name,
+                created_by=owner,
+                world_extension=world,
+                epoch_extension=epoch,
+                currency_map=currency,
+            )
+
+        cls.campaign = campaign("Master campaign", cls.game_master)
+        cls.empty_campaign = campaign("Empty campaign", cls.game_master)
+        cls.plain_campaign = campaign("Plain campaign", cls.plain_game_master)
+        cls.plot = Plot.objects.create(
+            name="Campaign plot",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=epoch,
+            world_extension=world,
+            created_by=cls.game_master,
+            campaign=cls.campaign,
+        )
+        PlotElement.objects.create(
+            plot=cls.plot, name="Start", player_summary_visibility="A"
+        )
+        cls.plain_plot = Plot.objects.create(
+            name="Plain plot",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=epoch,
+            world_extension=world,
+            created_by=cls.plain_game_master,
+            campaign=cls.plain_campaign,
+        )
+
+    def master_url(self, plot=None):
+        return reverse("plots:master_plot", kwargs={"pk": (plot or self.plot).pk})
+
+    def test_staff_game_master_sees_the_master_form(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(self.master_url())
+
+        self.assertContains(response, 'value="Campaign plot"')
+        self.assertContains(response, 'name="reset_visibility"')
+        self.assertTrue(response.context["form"]["reset_visibility"].initial)
+
+    def test_only_the_staff_game_master_may_master_a_plot(self):
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(self.master_url()).status_code, 403)
+
+        self.client.force_login(self.plain_game_master)
+        response = self.client.get(self.master_url(self.plain_plot))
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Plot.objects.templates().exists())
+
+    def test_creating_a_master_shows_it_as_private(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(
+            self.master_url(),
+            {"name": "My master", "reset_visibility": "on"},
+            follow=True,
+        )
+
+        master = Plot.objects.templates().get()
+        self.assertEqual(master.name, "My master")
+        self.assertTrue(master.is_homebrew)
+        self.assertEqual(master.created_by, self.game_master)
+        self.assertEqual(master.plotelement_set.get().player_summary_visibility, "G")
+        self.assertContains(response, "Private master created")
+        self.assertContains(response, "My master")
+        self.assertContains(
+            response, reverse("plots:toggle_master_published", kwargs={"pk": master.pk})
+        )
+
+    def test_unchecked_reset_keeps_the_visibility(self):
+        self.client.force_login(self.game_master)
+
+        self.client.post(self.master_url(), {"name": "Open master"})
+
+        master = Plot.objects.templates().get()
+        self.assertEqual(master.plotelement_set.get().player_summary_visibility, "A")
+
+    def test_staff_toggle_publishes_and_hides_templates_only(self):
+        master = self.plot.make_master(self.game_master)
+        url = reverse("plots:toggle_master_published", kwargs={"pk": master.pk})
+        self.client.force_login(self.staff)
+
+        self.client.post(url)
+        master.refresh_from_db()
+        self.assertFalse(master.is_homebrew)
+        self.client.post(url)
+        master.refresh_from_db()
+        self.assertTrue(master.is_homebrew)
+
+        campaign_url = reverse(
+            "plots:toggle_master_published", kwargs={"pk": self.plot.pk}
+        )
+        self.assertEqual(self.client.post(campaign_url).status_code, 404)
+        self.client.force_login(self.plain_game_master)
+        self.assertEqual(self.client.post(url).status_code, 302)
+        master.refresh_from_db()
+        self.assertTrue(master.is_homebrew)
+
+    def test_plot_properties_offer_mastering_to_staff_only(self):
+        url = reverse(
+            "plots:xhr_plot_fragment",
+            kwargs={"pk": self.plot.pk, "fragment_template": "properties"},
+        )
+        self.client.force_login(self.game_master)
+
+        self.assertContains(self.client.get(url), self.master_url())
+
+    def test_template_picker_and_preview_mark_private_masters(self):
+        master = self.plot.make_master(self.game_master, name="Secret master")
+        self.client.force_login(self.game_master)
+
+        picker = self.client.get(
+            reverse(
+                "campaigns:xhr_campaign_fragment",
+                kwargs={
+                    "pk": self.empty_campaign.pk,
+                    "fragment_template": "dramaturgy",
+                },
+            )
+        )
+        preview = self.client.get(
+            reverse(
+                "campaigns:xhr_plot_preview",
+                kwargs={"pk": self.empty_campaign.pk, "plot_pk": master.pk},
+            )
+        )
+
+        for response in (picker, preview):
+            self.assertContains(response, "fa-lock")

@@ -76,3 +76,13 @@ class PlotFromDescriptionForm(forms.Form):
         ),
         required=True,
     )
+
+
+class MasterPlotForm(forms.Form):
+    name = forms.CharField(label=_("Name"), max_length=128)
+    reset_visibility = forms.BooleanField(
+        label=_("Hide everything from players again"),
+        help_text=_("Sets every element of the master to GM only."),
+        initial=True,
+        required=False,
+    )
