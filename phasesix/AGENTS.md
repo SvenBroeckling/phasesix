@@ -184,3 +184,20 @@ local uploads in `media_files/`, caches, or database dumps.
 
 Automation agents may edit and test the working tree, but must not create
 commits or pull requests unless explicitly requested.
+
+### Translations: once per session, not per task
+
+When several agents work in parallel (orchestrator + workers), translations are
+done once at the end of a session, not in every task:
+
+- Workers write user-facing strings in English and mark them for translation
+  (`gettext`/`pgettext`, `{% translate %}`), and keep `apps/table/labels.py`
+  and the `ENGLISH` object in `apps/table/static/table/js/i18n.js` in sync.
+  They do **not** edit `locale/de/LC_MESSAGES/django.po` or rebuild the `.mo`.
+- Until that pass, German-coverage checks such as
+  `apps.table.tests.test_labels.TableLabelsTest.test_every_label_has_a_german_translation`
+  may fail. That is expected and does not block a review.
+- At the end of the session (the stack is restarted anyway), the orchestrator,
+  or an agent it asks, runs `uv run manage.py makemessages -l de`, translates
+  the new and fuzzy entries, runs `uv run manage.py compilemessages`, updates
+  the "same in German" sets in the label tests, and runs the full test suite.
