@@ -113,10 +113,3 @@ class CreateCharacterDataForm(forms.Form):
         label=_("Entity"),
     )
     attitude = forms.IntegerField(label=_("Attitude"), required=True, initial=50)
-
-
-class CreateRandomNPCForm(CreateCharacterDataForm):
-    starting_reputation = forms.IntegerField(label=_("Starting Reputation"), initial=50)
-    attitude = forms.IntegerField(
-        label=_("Attitude"), required=True, initial=50, widget=forms.HiddenInput()
-    )

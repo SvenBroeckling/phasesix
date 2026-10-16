@@ -1,7 +1,7 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
-from apps.campaigns.models import Campaign, Scene
+from apps.campaigns.models import Campaign
 from apps.rules.models import Extension
 
 
@@ -39,9 +39,3 @@ class CampaignSettingsGameForm(forms.ModelForm):
             "image",
             "backdrop_image",
         )
-
-
-class SceneForm(forms.ModelForm):
-    class Meta:
-        model = Scene
-        fields = ("name", "text")

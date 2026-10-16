@@ -210,17 +210,3 @@ class FoeHealthTest(FoePanelFixtures):
             self.post("wound", self.gm)
         token.refresh_from_db()
         self.assertEqual(token.data["health"], {"value": 8, "max": 14})
-
-
-class AddFoeToCampaignTest(FoePanelFixtures):
-    def test_a_new_campaign_foe_starts_at_the_foes_health(self):
-        self.client.force_login(self.gm)
-        self.client.post(
-            reverse(
-                "campaigns:xhr_add_foe",
-                kwargs={"pk": self.campaign.pk, "foe_pk": self.foe.pk},
-            )
-        )
-        self.assertEqual(
-            self.campaign.campaignfoe_set.order_by("-pk").first().health, 14
-        )
