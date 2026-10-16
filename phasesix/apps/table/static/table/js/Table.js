@@ -25,7 +25,7 @@ import { SettingsDialog } from "./SettingsDialog.js";
 import { Showcase } from "./Showcase.js";
 import { soundGate } from "./SoundGate.js";
 import { TokenObject } from "./objects/TokenObject.js";
-import { TokenPicker } from "./TokenPicker.js";
+import { sourceLink, TokenPicker } from "./TokenPicker.js";
 import { Transformer } from "./Transformer.js";
 import { Uploader } from "./Uploader.js";
 
@@ -386,26 +386,38 @@ export class Table {
 
   /**
    * Whether the local user may open the object's character or foe in the character panel: the
-   * GM any character or foe token, a player only their own character. The server checks again.
+   * GM any character or foe token, a player only their own character. A pet opens its owner's
+   * sheet. The server checks again.
    * @param {TableObject | undefined} object
    * @returns {object is TableObject}
    */
   canOpenCharacter(object) {
     if (!this.characterPanel || !object) return false;
-    const characterId = object.data.character_id;
+    const characterId = sheetOf(object);
     if (characterId === null || characterId === undefined) {
       return this.store.me.is_gm && this.characterPanel.hasFoes && object.data.campaign_foe_id != null;
     }
     return this.store.me.is_gm || this.myCharacters.some((character) => character.id === characterId);
   }
 
-  /** @param {TableObject} object  a character or foe token */
+  /** @param {TableObject} object  a character, foe or pet token */
   openCharacter(object) {
     if (!this.canOpenCharacter(object)) return;
-    const { character_id: characterId, campaign_foe_id: campaignFoeId, name } = object.data;
-    if (characterId != null) this.characterPanel?.open(characterId, name);
+    const { campaign_foe_id: campaignFoeId, name } = object.data;
+    const characterId = sheetOf(object);
+    if (characterId != null) this.characterPanel?.open(characterId, this._characterName(characterId) || name);
     else if (campaignFoeId != null) this.characterPanel?.openFoe(campaignFoeId, name);
     this._syncCharacterButton();
+  }
+
+  /**
+   * A character's name from its own token or the user's characters (a pet's token knows only
+   * its owner's id).
+   * @param {number} characterId
+   */
+  _characterName(characterId) {
+    const token = this.store.all().find((object) => object.kind === "token" && object.data.character_id === characterId);
+    return token?.data.name || this.myCharacters.find((character) => character.id === characterId)?.name || "";
   }
 
   /** The HUD's "my character" button: open the first own character, or close the panel. */
@@ -516,7 +528,7 @@ export class Table {
    */
   showcaseSource(source) {
     if (!this.store.me.is_gm) return;
-    this.sync.showcase(source.kind === "foe" ? { campaign_foe_id: source.id } : { character_id: source.id });
+    this.sync.showcase(sourceLink(source.kind, source.id));
   }
 
   /** Delete the selected objects (GM only). */
@@ -976,7 +988,9 @@ export class Table {
     /** @type {import("./ContextMenu.js").MenuItem | null} */
     const openCharacter = this.canOpenCharacter(object)
       ? {
-          label: t(object.data.character_id != null ? "character.open" : "foe.open"),
+          label: t(
+            object.data.character_foe_id != null ? "pet.open" : object.data.character_id != null ? "character.open" : "foe.open",
+          ),
           action: () => this.openCharacter(object),
         }
       : null;
@@ -1223,9 +1237,22 @@ function worldBounds(object) {
  * @param {TableObject} object
  * @returns {{kind: string, id: number} | null}
  */
+/**
+ * The character whose sheet a token opens: its own, or a pet's owner's.
+ * @param {TableObject} object
+ * @returns {number | null}
+ */
+function sheetOf(object) {
+  const { character_id: characterId, character_foe_id: petId, owner_character_id: ownerId } = object.data;
+  if (petId != null) return ownerId ?? null;
+  return characterId ?? null;
+}
+
+/** @param {TableObject} object */
 function showcaseSourceOf(object) {
   if (object.kind !== "token") return null;
   if (object.data.campaign_foe_id != null) return { kind: "foe", id: object.data.campaign_foe_id };
+  if (object.data.character_foe_id != null) return { kind: "pet", id: object.data.character_foe_id };
   if (object.data.character_id != null) return { kind: "character", id: object.data.character_id };
   return null;
 }

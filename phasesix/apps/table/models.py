@@ -146,6 +146,14 @@ class TableObject(PhaseSixModel):
         blank=True,
         verbose_name=_("campaign foe"),
     )
+    # A pet of a player character; its player controls the token.
+    character_foe = models.ForeignKey(
+        "characters.CharacterFoe",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("pet"),
+    )
     data = models.JSONField(_("data"), default=dict, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -172,6 +180,11 @@ class TableObject(PhaseSixModel):
             return False
         if self.character_id and self.character.created_by_id == user.pk:
             return True
+        if (
+            self.character_foe_id
+            and self.character_foe.character.created_by_id == user.pk
+        ):
+            return True
         return user.pk in self.controller_ids()
 
     def get_url(self):
@@ -180,8 +193,10 @@ class TableObject(PhaseSixModel):
             return self.file.url
         if self.kind != self.KIND_TOKEN:
             return None
-        from apps.table.sources import token_image_url
+        from apps.table.sources import pet_image_url, token_image_url
 
+        if self.character_foe_id:
+            return pet_image_url(self.character_foe)
         if self.campaign_foe_id:
             return token_image_url(self.campaign_foe.foe)
         if self.character_id:
@@ -207,6 +222,11 @@ class TableObject(PhaseSixModel):
             "controlled_by": self.controller_ids(),
             "character_id": self.character_id,
             "campaign_foe_id": self.campaign_foe_id,
+            "character_foe_id": self.character_foe_id,
+            # The pet's owner, whose character panel the pet opens.
+            "owner_character_id": (
+                self.character_foe.character_id if self.character_foe_id else None
+            ),
             "data": self.data,
         }
 

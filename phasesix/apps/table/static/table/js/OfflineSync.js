@@ -95,16 +95,14 @@ export class OfflineSync extends Emitter {
 
   /**
    * Like the consumer, but with the picker's (cropped) image: there is no whole image offline.
-   * @param {{character_id?: number, campaign_foe_id?: number} | null} props
+   * @param {import("./types.js").SourceLink | null} props
    */
   showcase(props) {
     /** @type {import("./types.js").ShowcaseData | null} */
     let showcase = null;
     if (props) {
       const source = this.sources.find((candidate) =>
-        props.campaign_foe_id != null
-          ? candidate.kind === "foe" && candidate.id === props.campaign_foe_id
-          : candidate.kind !== "foe" && candidate.id === props.character_id,
+        sourceMatches(candidate, props),
       );
       if (!source) {
         this._reply({ type: "error", message: "Unknown token source" });
@@ -325,14 +323,12 @@ export class OfflineSync extends Emitter {
 
   /**
    * Like the server: name, image and health from the source, one grid cell of the map under the
-   * drop point (else 100), centred on it; PCs are controlled by their owner.
+   * drop point (else 100), centred on it; PCs and their pets are controlled by their owner.
    * @param {Record<string, any>} props
    */
   _createToken(props) {
     const source = this.sources.find((candidate) =>
-      props.campaign_foe_id != null
-        ? candidate.kind === "foe" && candidate.id === props.campaign_foe_id
-        : candidate.kind !== "foe" && candidate.id === props.character_id,
+      sourceMatches(candidate, props),
     );
     if (!source) {
       this._reply({ type: "error", message: "Unknown token source" });
@@ -350,9 +346,12 @@ export class OfflineSync extends Emitter {
       y: y - size / 2,
       width: size,
       height: size,
-      character_id: source.kind === "foe" ? null : source.id,
+      character_id: source.kind === "character" || source.kind === "npc" ? source.id : null,
       campaign_foe_id: source.kind === "foe" ? source.id : null,
-      controlled_by: source.kind === "character" && source.owner_user_id ? [source.owner_user_id] : [],
+      character_foe_id: source.kind === "pet" ? source.id : null,
+      // Offline the pet's owner is unknown: it opens no sheet (the harness has none anyway).
+      owner_character_id: null,
+      controlled_by: (source.kind === "character" || source.kind === "pet") && source.owner_user_id ? [source.owner_user_id] : [],
       data: { border: { ...DEFAULT_BORDER }, shape: "round", ...(source.health ? { health: source.health } : {}) },
     });
     this.objects.set(object.id, object);
@@ -387,6 +386,8 @@ export class OfflineSync extends Emitter {
       controlled_by: [],
       character_id: null,
       campaign_foe_id: null,
+      character_foe_id: null,
+      owner_character_id: null,
       ...object,
       data: { ...(object.data || {}) },
     };
@@ -414,4 +415,15 @@ function imageSize(url) {
     img.onerror = () => reject(new Error(t("upload.unreadable")));
     img.src = url;
   });
+}
+
+/**
+ * Whether a token source is the one a create or showcase message names.
+ * @param {TokenSource} source
+ * @param {Record<string, any>} link
+ */
+function sourceMatches(source, link) {
+  if (link.campaign_foe_id != null) return source.kind === "foe" && source.id === link.campaign_foe_id;
+  if (link.character_foe_id != null) return source.kind === "pet" && source.id === link.character_foe_id;
+  return (source.kind === "character" || source.kind === "npc") && source.id === link.character_id;
 }

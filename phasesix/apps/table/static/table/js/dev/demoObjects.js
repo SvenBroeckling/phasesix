@@ -151,6 +151,8 @@ export function demoSources() {
   return [
     { kind: "character", id: 11, name: "Sir Aldric", image_url: portrait("#6b2b2b", "A"), owner_user_id: 2, health: { value: 9, max: 12 } },
     { kind: "character", id: 12, name: "Wren Holloway", image_url: portrait("#2b6b4f", "R"), owner_user_id: 3, health: { value: 4, max: 10 } },
+    { kind: "pet", id: 31, name: "Ashen Hound", image_url: portrait("#3b5b7a", "H"), owner_user_id: 2, health: { value: 6, max: 8 } },
+    { kind: "pet", id: 32, name: "Pip", image_url: null, owner_user_id: 3, health: { value: 3, max: 3 } },
     { kind: "npc", id: 21, name: "Brother Edrin", image_url: portrait("#5b4a7a", "E"), owner_user_id: null, health: null },
     { kind: "npc", id: 22, name: "The Ferryman", image_url: null, owner_user_id: null, health: null },
     { kind: "foe", id: 5, name: "Crypt Ghoul", image_url: portrait("#3a4a2a", "G"), owner_user_id: null, health: { value: 14, max: 14 } },

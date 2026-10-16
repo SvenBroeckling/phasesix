@@ -10178,6 +10178,11 @@ msgctxt "table"
 msgid "Foes"
 msgstr "Gegner"
 
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Companions"
+msgstr "Begleiter"
+
 #: apps/table/labels.py:100
 msgctxt "table"
 msgid "Health {value} / {max}"
@@ -10237,6 +10242,11 @@ msgstr "Charakterbogen von {name}"
 msgctxt "table"
 msgid "Open foe panel"
 msgstr "Gegnerpanel öffnen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Open companion"
+msgstr "Begleiter öffnen"
 
 #: apps/table/labels.py
 msgctxt "table"
