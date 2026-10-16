@@ -1,5 +1,6 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
+import { carriedTokenBox, carryChange, tokensOn } from "./objects/grid.js";
 import { createObject } from "./objects/registry.js";
 
 /** @typedef {import("./types.js").ObjectData} ObjectData */
@@ -41,6 +42,12 @@ export class ObjectStore extends Emitter {
     this.me = { user_id: null, is_gm: false };
     /** @type {TableInfo | null} */
     this.table = null;
+    /**
+     * Ids of the tokens a battlemap carries while someone else moves it, per map id: chosen at
+     * its first preview, until the server confirms the map again. Reverting the map reverts them.
+     * @type {Map<string, string[]>}
+     */
+    this.carrying = new Map();
   }
 
   /** @param {string} id */
@@ -65,8 +72,11 @@ export class ObjectStore extends Emitter {
       case "object.preview": {
         const object = this.objects.get(message.id);
         if (object && !this.interacting.has(message.id)) {
+          const before = { ...object.data };
           object.applyPatch(message.patch);
           this.emit("moved", object);
+          // Only the GM's moves carry hidden tokens (the GM is the campaign's one creator).
+          this._carry(before, object, this.me.is_gm && message.by === this.me.user_id);
         }
         break;
       }
@@ -85,6 +95,8 @@ export class ObjectStore extends Emitter {
   /** @param {ObjectData} data */
   upsert(data) {
     this.confirmed.set(data.id, data);
+    // The server carried the tokens too; their own upserts follow.
+    this.carrying.delete(data.id);
     const existing = this.objects.get(data.id);
     if (!existing) {
       const object = createObject(data);
@@ -109,6 +121,7 @@ export class ObjectStore extends Emitter {
     const object = this.objects.get(id);
     this.confirmed.delete(id);
     this.interacting.delete(id);
+    this.carrying.delete(id);
     if (!object) return;
     this.objects.delete(id);
     object.destroy();
@@ -120,12 +133,49 @@ export class ObjectStore extends Emitter {
    * @param {string} id
    */
   revert(id) {
+    for (const carried of this.carrying.get(id) || []) this.revert(carried);
+    this.carrying.delete(id);
     const object = this.objects.get(id);
     const data = this.confirmed.get(id);
     if (!object || !data) return;
     object.setData(data);
     this.emit("changed", object);
     this.emit("moved", object);
+  }
+
+  /**
+   * The tokens a battlemap carries, judged with the map in its state before a move; remembered
+   * until the server confirms the map.
+   * @param {ObjectData} map  the map before the move
+   * @returns {string[]}
+   */
+  carriedBy(map) {
+    let ids = this.carrying.get(map.id);
+    if (!ids) {
+      const table = this.all().map((object) => (object.id === map.id ? map : object.data));
+      ids = tokensOn(table, map).map((token) => token.id);
+      this.carrying.set(map.id, ids);
+    }
+    return ids;
+  }
+
+  /**
+   * Carry the tokens on a battlemap along with someone else's preview of it, like the server
+   * does with the final change.
+   * @param {ObjectData} before  the map before the preview
+   * @param {TableObject} map
+   * @param {boolean} includeHidden  false when a player moves the map
+   */
+  _carry(before, map, includeHidden) {
+    const change = carryChange(before, map.data);
+    if (!change) return;
+    for (const id of this.carriedBy(before)) {
+      const token = this.objects.get(id);
+      if (!token || this.interacting.has(id)) continue;
+      if ((token.data.hidden && !includeHidden) || (token.data.locked && !change.box)) continue;
+      token.applyPatch(carriedTokenBox(token.data, before, map.data, { locked: token.data.locked }));
+      this.emit("moved", token);
+    }
   }
 
   /**
@@ -157,6 +207,7 @@ export class ObjectStore extends Emitter {
     this.me = state.me;
     this.table = state.table;
     this.interacting.clear();
+    this.carrying.clear();
     const ids = new Set(state.objects.map((object) => object.id));
     for (const id of [...this.objects.keys()]) {
       if (!ids.has(id)) this.remove(id);

@@ -1,7 +1,7 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
-import { battlemapAt, carriedTokenBox, defaultGrid, readGrid } from "./objects/grid.js";
+import { battlemapAt, carriedTokenBox, carryChange, tokensOn } from "./objects/grid.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -96,41 +96,21 @@ export class OfflineSync extends Emitter {
       this._reply({ type: "error", message: "Unknown object", id });
       return;
     }
-    const tokens = this._tokensToRescale(object, patch);
     const before = structuredClone(object);
     const { data, ...rest } = patch;
     Object.assign(object, rest);
     if (data) object.data = { ...object.data, ...data };
     this._reply({ type: "object.upserted", object: structuredClone(object) });
-    // Like the consumer: tokens on a battlemap whose grid was switched on or resized follow it,
-    // keeping their cell count and their place in the grid.
-    for (const token of tokens) {
-      Object.assign(token, carriedTokenBox(token, before, object));
+    // Like the consumer: a battlemap whose box or grid size changed carries its tokens.
+    const change = carryChange(before, object);
+    if (!change) return;
+    const table = [...this.objects.values()].map((other) => (other.id === object.id ? before : other));
+    for (const token of tokensOn(table, before)) {
+      // Hidden tokens move with the GM only; locked ones only when the map's box changed.
+      if ((token.hidden && !this.me.is_gm) || (token.locked && !change.box)) continue;
+      Object.assign(token, carriedTokenBox(token, before, object, { locked: token.locked }));
       this._reply({ type: "object.upserted", object: structuredClone(token) });
     }
-  }
-
-  /**
-   * The unlocked tokens whose battlemap is this map-layer object, when the patch switches its
-   * grid on or changes its size; judged before the patch, with the map counting as gridded.
-   * @param {ObjectData} object
-   * @param {ObjectPatch} patch
-   * @returns {ObjectData[]}
-   */
-  _tokensToRescale(object, patch) {
-    if (object.layer !== "map" || !patch.data || !("grid" in patch.data)) return [];
-    const before = readGrid(object.data);
-    const after = readGrid({ ...object.data, ...patch.data });
-    if (!after?.enabled || (before?.enabled && before.size === after.size)) return [];
-    const gridded = { ...object, data: { ...object.data, grid: { ...(before || defaultGrid()), enabled: true } } };
-    const others = [...this.objects.values()].map((other) => (other.id === object.id ? gridded : other));
-    return [...this.objects.values()].filter(
-      (token) =>
-        token.kind === "token" &&
-        !token.locked &&
-        battlemapAt(others, token.x + token.width / 2, token.y + token.height / 2, (other) => other.id === token.id)?.map.id ===
-          object.id,
-    );
   }
 
   /**
