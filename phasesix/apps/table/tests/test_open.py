@@ -10,7 +10,7 @@ from django.test import (
 from django.urls import reverse
 
 from apps.table.models import Table
-from apps.table.tests import create_table_world
+from apps.table.tests.utils import create_table_world
 from apps.table.views import TableOpenView
 
 

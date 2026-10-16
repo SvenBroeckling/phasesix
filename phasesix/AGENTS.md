@@ -151,7 +151,11 @@ After UI style changes, compile all three active themes:
 
 ## Testing Guidelines
 
-Tests use Django's test runner and are currently organized as `apps/<app>/tests.py`.
+Tests use Django's test runner. An app with one test module keeps it in
+`apps/<app>/tests.py`. Once an app needs more, they go into an
+`apps/<app>/tests/` package (`__init__.py`, `test_<topic>.py` modules, shared
+helpers in `tests/utils.py`, as in `apps/table/tests/`) instead of `test_*.py`
+files next to the app code.
 Name test methods `test_<expected_behavior>` and use Django `TestCase` or the
 closest existing local pattern. Add focused regression tests for changed views,
 models, permissions, and campaign/world scoping. Run the affected app tests,

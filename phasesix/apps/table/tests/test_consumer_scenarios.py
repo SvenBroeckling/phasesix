@@ -19,7 +19,7 @@ from django.test import TransactionTestCase, override_settings
 
 from apps.table.models import TableObject
 from apps.table.routing import websocket_urlpatterns
-from apps.table.tests import IN_MEMORY_LAYERS, create_table_world
+from apps.table.tests.utils import IN_MEMORY_LAYERS, create_table_world
 
 
 def scenario(test):

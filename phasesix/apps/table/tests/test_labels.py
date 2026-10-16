@@ -7,7 +7,7 @@ from django.utils import translation
 
 from apps.table.labels import table_labels
 
-I18N_JS = Path(__file__).resolve().parent / "static" / "table" / "js" / "i18n.js"
+I18N_JS = Path(__file__).resolve().parent.parent / "static" / "table" / "js" / "i18n.js"
 
 
 def english_labels() -> dict[str, str]:

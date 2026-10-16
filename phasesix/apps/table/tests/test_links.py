@@ -12,7 +12,7 @@ from apps.table.templatetags.table_tags import (
     campaign_table_link,
     character_table_link,
 )
-from apps.table.tests import create_table_world, image_bytes
+from apps.table.tests.utils import create_table_world, image_bytes
 
 
 class TableLinkTests(TestCase):

@@ -6,7 +6,11 @@ from django.test import TransactionTestCase, override_settings
 
 from apps.table import consumers
 from apps.table.routing import websocket_urlpatterns
-from apps.table.tests import IN_MEMORY_LAYERS, create_table_world, disconnect_sockets
+from apps.table.tests.utils import (
+    IN_MEMORY_LAYERS,
+    create_table_world,
+    disconnect_sockets,
+)
 
 
 @disconnect_sockets
