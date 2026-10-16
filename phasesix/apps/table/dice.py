@@ -15,7 +15,17 @@ from apps.table.models import DicePreferences, Table, TableObject
 # The client keeps the matching registries (skins and effects); a name that
 # is not listed here is never stored or sent.
 SKINS = ("light", "dark", "wood", "obsidian", "bronze", "jade", "pearl", "lacquer")
-EFFECTS = ("none", "glow", "burst", "shake", "flash")
+EFFECTS = (
+    "none",
+    "glow",
+    "burst",
+    "shake",
+    "flash",
+    "embers",
+    "runes",
+    "shockwave",
+    "crack",
+)
 EVENTS = ("one", "six", "explode", "crit", "megacrit")
 DEFAULT_SKIN = "light"
 DEFAULT_EFFECTS = {

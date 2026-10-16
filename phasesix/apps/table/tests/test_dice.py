@@ -399,6 +399,15 @@ class DicePreferencesViewTests(TestCase):
         self.assertEqual(prefs.effects, {"one": "shake", "crit": "burst"})
         self.assertEqual(self.client.get(self.url).json(), response.json())
 
+    def test_every_effect_is_accepted_for_every_event(self):
+        self.client.force_login(self.user)
+        for effect in dice.EFFECTS:
+            with self.subTest(effect=effect):
+                effects = dict.fromkeys(dice.EVENTS, effect)
+                response = self.post({"effects": effects})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["effects"], effects)
+
     def test_every_skin_is_accepted(self):
         self.client.force_login(self.user)
         for skin in dice.SKINS:
@@ -505,3 +514,12 @@ class SkinRegistryTest(SimpleTestCase):
         names = re.findall(r"^  (\w+): \{", block, re.MULTILINE)
 
         self.assertEqual(tuple(names), dice.SKINS)
+
+    def test_server_and_client_know_the_same_effects(self):
+        source = (
+            Path(dice.__file__).parent / "static" / "table" / "js" / "DiceEffects.js"
+        ).read_text(encoding="utf-8")
+        block = re.search(r"const EFFECTS = \{(.*?)\n\};", source, re.DOTALL).group(1)
+        names = re.findall(r"^  (\w+): ", block, re.MULTILINE)
+
+        self.assertEqual(tuple(names), dice.EFFECTS)
