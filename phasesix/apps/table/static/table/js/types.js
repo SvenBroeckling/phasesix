@@ -51,10 +51,20 @@
  */
 
 /**
+ * The table's own settings (`state.table`, `table.updated`).
  * @typedef {Object} TableInfo
  * @property {number | string} id
  * @property {string} name
- * @property {string} background_color
+ * @property {string} background_color  the table cloth's colour, `#rrggbb` (may be empty)
+ * @property {string | null} [cloth_image_url]  the table cloth's image
+ * @property {"cover" | "tile"} [cloth_mode]
+ * @property {import("./objects/grid.js").GridDefaults} [grid_defaults]  for new battlemaps
+ */
+
+/**
+ * A change of the table's settings (`table.update`, GM only).
+ * @typedef {Partial<{name: string, background_color: string, cloth_mode: "cover" | "tile",
+ *   grid_defaults: Partial<import("./objects/grid.js").GridDefaults>}>} TablePatch
  */
 
 /**
@@ -68,6 +78,7 @@
  *   | {type: "error", message: string, id?: string}
  *   | {type: "ping", x: number, y: number, by: number, name: string, gm: boolean}
  *   | {type: "view.pull", rect: Rect, by: number}
+ *   | {type: "table.updated", table: TableInfo}
  *   | DiceRoll} ServerMessage
  */
 
@@ -152,6 +163,7 @@
  * @property {Record<string, string>} [labels]  translated UI strings, see i18n.js
  * @property {Player[]} [players]  campaign players, for `controlled_by`
  * @property {string} [sources_url]  token sources (GET, GM only)
+ * @property {string} [cloth_url]  the table cloth's image (POST file or clear=1, GM only)
  * @property {number} [max_upload_mb]  upload size limit (TABLE_MAX_UPLOAD_MB); 50 when missing
  * @property {boolean} [debug]  settings.DEBUG: expose the client as `#table-root.tableClient`
  * @property {string} [character_panel_url]  compact character sheet, `{id}` stands for the character id
@@ -215,6 +227,10 @@
  * @property {(request: PlotAddRequest) => Promise<ObjectData>} addFromPlot  a new image or note
  *   object at (or, when that is taken, next to) x/y; the server answers with it and broadcasts
  *   it (GM only)
+ * @property {(patch: TablePatch) => void} updateTable  change the table's settings (GM only);
+ *   everyone gets `table.updated`
+ * @property {(file: File | null) => Promise<TableInfo>} setCloth  set or (null) remove the table
+ *   cloth's image (GM only)
  * @property {(source: {character_id?: number, campaign_foe_id?: number} | null) => void} showcase
  *   show a source's image to everyone, or hide it with null (GM only; dropped while offline)
  * @property {<K extends keyof SyncEvents>(event: K, handler: (payload: SyncEvents[K]) => void) => () => void} on

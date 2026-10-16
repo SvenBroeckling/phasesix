@@ -1,7 +1,7 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
-import { battlemapAt, carriedTokenBox, carryChange, tokensOn } from "./objects/grid.js";
+import { battlemapAt, carriedTokenBox, carryChange, readGridDefaults, tokensOn } from "./objects/grid.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -32,6 +32,8 @@ export class OfflineSync extends Emitter {
    */
   constructor({ table, me = { user_id: 1, is_gm: true }, objects = [], sources = [], plot = null, plotTexts = {} }) {
     super();
+    // The server's table dict always has the cloth and the battlemap defaults.
+    table = { cloth_image_url: null, cloth_mode: "cover", ...table, grid_defaults: readGridDefaults(table.grid_defaults) };
     this.sources = sources;
     this.plot = plot;
     this.plotTexts = plotTexts;
@@ -147,6 +149,34 @@ export class OfflineSync extends Emitter {
     const object = this._complete({ ...props, kind });
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
+  }
+
+  /**
+   * Like the consumer: validated, merged and sent to everyone as `table.updated`.
+   * @param {import("./types.js").TablePatch} patch
+   */
+  updateTable(patch) {
+    const table = { ...this.table };
+    if (typeof patch.name === "string" && patch.name.trim()) table.name = patch.name.trim().slice(0, 80);
+    if (typeof patch.background_color === "string" && /^#[0-9a-f]{6}$/i.test(patch.background_color)) {
+      table.background_color = patch.background_color;
+    }
+    if (patch.cloth_mode === "cover" || patch.cloth_mode === "tile") table.cloth_mode = patch.cloth_mode;
+    if (patch.grid_defaults) table.grid_defaults = readGridDefaults({ ...table.grid_defaults, ...patch.grid_defaults });
+    this.table = table;
+    this._reply({ type: "table.updated", table: structuredClone(table) });
+  }
+
+  /**
+   * The cloth image as an object URL, or none.
+   * @param {File | null} file
+   * @returns {Promise<TableInfo>}
+   */
+  async setCloth(file) {
+    if (file && !file.type.startsWith("image/")) throw new Error(t("upload.unsupported", { type: file.type || "?" }));
+    this.table = { ...this.table, cloth_image_url: file ? URL.createObjectURL(file) : null };
+    this._reply({ type: "table.updated", table: structuredClone(this.table) });
+    return structuredClone(this.table);
   }
 
   /** @param {string} id */

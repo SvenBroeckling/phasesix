@@ -25,7 +25,9 @@ const players = [
   { user_id: 2, name: "Mara" },
   { user_id: 3, name: "Jonas" },
 ];
-const table = new Table(root, { sync, players });
+// Dice preferences from a static file: they show, but saving fails (no server).
+const dicePrefs = { url: "dev-media/dice-prefs.json", csrfToken: "", initial: null };
+const table = new Table(root, { sync, players, dicePrefs });
 table.start();
 
 Object.assign(window, { table, sync });

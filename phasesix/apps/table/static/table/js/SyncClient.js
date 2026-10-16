@@ -123,6 +123,31 @@ export class SyncClient extends Emitter {
     this._send(source ? { ...source, type: "showcase.show" } : { type: "showcase.hide" });
   }
 
+  /**
+   * Change the table's settings (GM only); live only, like a showcase.
+   * @param {import("./types.js").TablePatch} patch
+   */
+  updateTable(patch) {
+    this._send({ type: "table.update", patch });
+  }
+
+  /**
+   * Set the table cloth's image over HTTP, or remove it with `null`; everyone gets
+   * `table.updated`.
+   * @param {File | null} file
+   * @returns {Promise<import("./types.js").TableInfo>}
+   */
+  async setCloth(file) {
+    const body = new FormData();
+    if (file) body.append("file", file);
+    else body.append("clear", "1");
+    return fetchJson(this.config.cloth_url || "", {
+      method: "POST",
+      body,
+      headers: { "X-CSRFToken": this.config.csrf_token },
+    });
+  }
+
   /** @param {string} id */
   delete(id) {
     this._pendingPreviews.delete(id);

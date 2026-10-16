@@ -23,20 +23,17 @@ const PREVIEW_DICE = {
 };
 
 /**
- * The "Dice" popover in the HUD: the user's dice skin and an effect per dice event, saved on the
- * server (`table:dice_prefs`) and used for everyone's view of the user's rolls, plus the local
- * "reduce effects" switch for this device. Each change is saved right away; a failed save
- * shows its error and puts the control back.
+ * The dice section of the settings dialog: the user's dice skin and an effect per dice event,
+ * saved on the server (`table:dice_prefs`) and used for everyone's view of the user's rolls,
+ * plus the local "reduce effects" switch for this device. Each change is saved right away; a
+ * failed save shows its error and puts the control back.
  */
 export class DicePanel {
   /**
-   * @param {{root: HTMLElement, button: HTMLButtonElement, tray: DiceTray, url: string,
-   *   csrfToken: string, initial?: DicePreferences | null, userId: () => number | null,
-   *   notify: (message: string) => void}} options
+   * @param {{tray: DiceTray, url: string, csrfToken: string, initial?: DicePreferences | null,
+   *   userId: () => number | null, notify: (message: string) => void}} options
    */
-  constructor({ root, button, tray, url, csrfToken, initial, userId, notify }) {
-    this.root = root;
-    this.button = button;
+  constructor({ tray, url, csrfToken, initial, userId, notify }) {
     this.tray = tray;
     this.url = url;
     this.csrfToken = csrfToken;
@@ -64,76 +61,19 @@ export class DicePanel {
 
     this.element = document.createElement("div");
     this.element.className = "table-dice-prefs";
-    this.element.id = "table-dice-prefs";
-    this.element.setAttribute("role", "dialog");
-    this.element.setAttribute("aria-label", t("dice.prefsTitle"));
-    this.element.hidden = true;
     this._build();
-    root.append(this.element);
-
-    button.setAttribute("aria-haspopup", "dialog");
-    button.setAttribute("aria-controls", this.element.id);
-    button.setAttribute("aria-expanded", "false");
-    button.addEventListener("click", () => (this.isOpen ? this.close() : this.open()));
-
-    this._onOutside = (/** @type {Event} */ event) => {
-      const target = /** @type {Node} */ (event.target);
-      if (!this.element.contains(target) && !this.button.contains(target)) this.close();
-    };
-    this._onKey = (/** @type {KeyboardEvent} */ event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      this.close(true);
-    };
-    this._onResize = () => this._position();
   }
 
-  get isOpen() {
-    return !this.element.hidden;
-  }
-
-  open() {
-    if (this.isOpen) return;
+  /** Called when the section is shown: fresh values, the skin pictures, the local switch. */
+  show() {
     this._show(this.saved);
     this.reduce.checked = effectsReduced();
     this.reduce.disabled = motionReduced();
-    this.element.hidden = false;
-    this.button.setAttribute("aria-expanded", "true");
-    this.button.classList.add("is-active");
-    this._position();
-    this._selectedSkin()?.focus({ preventScroll: true });
-    window.addEventListener("pointerdown", this._onOutside, true);
-    window.addEventListener("keydown", this._onKey, true);
-    window.addEventListener("resize", this._onResize);
     this._renderPreviews();
     this._reload();
   }
 
-  /** @param {boolean} [returnFocus]  move focus back to the HUD button */
-  close(returnFocus = false) {
-    if (!this.isOpen) return;
-    this.element.hidden = true;
-    this.button.setAttribute("aria-expanded", "false");
-    this.button.classList.remove("is-active");
-    window.removeEventListener("pointerdown", this._onOutside, true);
-    window.removeEventListener("keydown", this._onKey, true);
-    window.removeEventListener("resize", this._onResize);
-    if (returnFocus) this.button.focus({ preventScroll: true });
-  }
-
   _build() {
-    const head = element("div", "table-dice-prefs__head");
-    const title = element("h2", "table-dice-prefs__title", t("dice.prefsTitle"));
-    title.id = "table-dice-prefs-title";
-    this.element.setAttribute("aria-labelledby", title.id);
-    this.element.removeAttribute("aria-label");
-    const close = element("button", "table-dice-prefs__close", "×");
-    close.setAttribute("type", "button");
-    close.setAttribute("aria-label", t("dice.close"));
-    close.title = t("dice.close");
-    close.addEventListener("click", () => this.close(true));
-    head.append(title, close);
     const hint = element("p", "table-dice-prefs__hint", t("dice.prefsHint"));
 
     // Skins: radio tiles with a 3D picture of the dice.
@@ -195,7 +135,7 @@ export class DicePanel {
 
     this.status.className = "table-dice-prefs__status";
     this.status.setAttribute("role", "status");
-    this.element.append(head, hint, skins, effects, local, this.status);
+    this.element.append(hint, skins, effects, local, this.status);
   }
 
   /**
@@ -205,10 +145,6 @@ export class DicePanel {
   _show(prefs) {
     for (const [name, input] of this.skinInputs) input.checked = name === prefs.skin;
     for (const [event, select] of this.effectSelects) select.value = prefs.effects[event] || "none";
-  }
-
-  _selectedSkin() {
-    return [...this.skinInputs.values()].find((input) => input.checked) || this.skinInputs.values().next().value;
   }
 
   /**
@@ -312,17 +248,6 @@ export class DicePanel {
       effects: { [event]: effect },
     };
     return this.tray.roll(roll);
-  }
-
-  /** Above the HUD button, right-aligned with it, kept inside the root. */
-  _position() {
-    const rootRect = this.root.getBoundingClientRect();
-    const anchor = this.button.getBoundingClientRect();
-    const { width, height } = this.element.getBoundingClientRect();
-    const margin = 8;
-    const left = Math.max(margin, Math.min(anchor.right - rootRect.left - width, rootRect.width - width - margin));
-    const top = Math.max(margin, anchor.top - rootRect.top - height - 6);
-    this.element.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   }
 }
 

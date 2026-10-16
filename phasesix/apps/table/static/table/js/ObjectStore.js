@@ -19,6 +19,7 @@ const TRANSFORM_KEYS = new Set(["x", "y", "width", "height", "rotation"]);
  * @property {TableObject} moved  position/size/rotation changed
  * @property {TableObject} removed
  * @property {{me: Me, table: TableInfo, first: boolean}} state  full (re-)sync received
+ * @property {TableInfo} table  the table's settings changed (`table.updated`)
  * @property {{message: string, id?: string}} error
  */
 
@@ -80,6 +81,10 @@ export class ObjectStore extends Emitter {
         }
         break;
       }
+      case "table.updated":
+        this.table = message.table;
+        this.emit("table", message.table);
+        break;
       case "object.deleted":
         this.remove(message.id);
         break;
