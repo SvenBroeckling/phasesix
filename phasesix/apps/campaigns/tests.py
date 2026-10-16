@@ -1331,6 +1331,20 @@ class RollButtonVisibilityTests(TestCase):
 WORLD_HOSTS = ["phasesix.org", "tirakans-reiche.de", "localhost", "testserver"]
 
 
+def allow_socket_origins(test, hosts):
+    """Let the campaign socket's origin check accept ``hosts`` for this test.
+
+    ``AllowedHostsOriginValidator`` copies ALLOWED_HOSTS at import, which
+    override_settings can't reach.
+    """
+    from apps.campaigns.routing import websocket_urlpatterns
+
+    for route in websocket_urlpatterns:
+        patcher = patch.object(route.callback, "allowed_origins", hosts)
+        patcher.start()
+        test.addCleanup(patcher.stop)
+
+
 @override_settings(ALLOWED_HOSTS=WORLD_HOSTS)
 class RoomUrlTests(TestCase):
     """The dice socket lives on the host of the page, so the session cookie goes along."""
@@ -1412,6 +1426,7 @@ class WorldDomainRollTests(TransactionTestCase):
 
     def setUp(self):
         DiceConsumerAuthorisationTests.setUpTestData.__func__(self)
+        allow_socket_origins(self, WORLD_HOSTS)
 
     def session_cookie(self, user):
         from django.contrib.auth import (
@@ -1492,6 +1507,9 @@ class DiceSocketOriginTests(TransactionTestCase):
 
     def setUp(self):
         DiceConsumerAuthorisationTests.setUpTestData.__func__(self)
+        allow_socket_origins(
+            self, ["phasesix.org", "tirakans-reiche.de", "division-v.de"]
+        )
 
     async def connect(self, origin):
         from channels.routing import URLRouter
