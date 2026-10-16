@@ -92,7 +92,7 @@ def _get_roll_context(character_id, campaign_id, minimum_roll):
 
     if character_id:
         character = Character.objects.get(id=character_id)
-        campaign = character.effective_campaign
+        campaign = character.pc_or_npc_campaign
         return {
             "character": character,
             "campaign": campaign,

@@ -412,9 +412,7 @@ class XhrRemoveCharacterView(View):
             character = get_object_or_404(
                 campaign.characters(), id=kwargs["character_pk"]
             )
-            character.campaign = None
-            character.npc_campaign = None
-            character.save()
+            character.remove_from_campaign()
         return JsonResponse({"status": "ok"})
 
 
@@ -539,8 +537,6 @@ class XhrCharacterSidebarView(BaseSidebarView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         campaign = self.object.pc_or_npc_campaign
-        if campaign is None and self.object.plot_id:
-            campaign = self.object.plot.campaign
         context["campaign"] = campaign
         context["may_edit"] = (
             campaign.may_edit(self.request.user) if campaign else False

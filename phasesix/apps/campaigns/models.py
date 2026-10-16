@@ -182,7 +182,8 @@ class Campaign(ModelWithImage):
     def characters(self):
         """Player characters and NPCs that belong to this campaign."""
         return self.character_set.model.objects.filter(
-            models.Q(campaign=self) | models.Q(npc_campaign=self)
+            models.Q(campaign=self)
+            | models.Q(plot__campaign=self, campaign__isnull=True)
         )
 
     def is_player(self, user):
@@ -275,23 +276,18 @@ class Campaign(ModelWithImage):
             for cr in self.campaignrecipe_set.all():
                 CampaignRecipe.objects.create(campaign=clone, recipe=cr.recipe)
 
-            # The plot clones the NPCs of its elements first, so their copies
-            # belong to the new plot; the other campaign NPCs follow.
+            # The plot clones the NPCs of its elements; the plot's NPCs that
+            # are in no element follow.
             Plot = apps.get_model("plots", "Plot")
             plot = Plot.objects.filter(campaign=self).first()
-            new_plot = None
-            npc_map = {}
             if plot:
+                npc_map = {}
                 new_plot = plot.clone(campaign=clone, npc_map=npc_map)
-
-            Character = apps.get_model("characters", "Character")
-            for npc in Character.objects.filter(npc_campaign=self).exclude(
-                id__in=list(npc_map)
-            ):
-                npc.clone(
-                    new_npc_campaign=clone,
-                    plot=new_plot if plot and npc.plot_id == plot.id else None,
-                )
+                Character = apps.get_model("characters", "Character")
+                for npc in Character.objects.npcs_of(self).exclude(
+                    id__in=list(npc_map)
+                ):
+                    npc.clone(plot=new_plot)
 
             return clone
 

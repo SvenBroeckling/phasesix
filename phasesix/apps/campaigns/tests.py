@@ -28,6 +28,7 @@ from apps.campaigns.views import (
     CreateCampaignDataView,
     CreateCampaignView,
 )
+from apps.characters.models import Character
 
 
 class CampaignCreationTests(SimpleTestCase):
@@ -366,7 +367,6 @@ class CampaignCharacterIntegrationTests(TestCase):
         cls.npc = Character.objects.create(
             name="Guide",
             created_by=cls.owner,
-            npc_campaign=cls.campaign,
             plot=cls.plot,
             lineage=lineage,
             pronoun=pronoun,
@@ -398,27 +398,25 @@ class CampaignCharacterIntegrationTests(TestCase):
         clone = self.campaign.clone()
         self.assertNotEqual(clone.pk, self.campaign.pk)
         self.assertEqual(clone.plot.gm_description, "Secret story")
-        npc = clone.npc_set.get()
+        npc = Character.objects.npcs_of(clone).get()
         self.assertNotEqual(npc.pk, self.npc.pk)
         self.assertEqual(clone.plot.plotelement_set.get().npc.get(), npc)
 
     def test_campaign_clone_gives_plot_npcs_the_cloned_plot(self):
-        loose_plot_npc = self.npc.clone(new_npc_campaign=self.campaign, plot=self.plot)
-        campaign_npc = self.npc.clone(new_npc_campaign=self.campaign)
+        loose_plot_npc = self.npc.clone(plot=self.plot)
 
         clone = self.campaign.clone()
 
         element_npc = clone.plot.plotelement_set.get().npc.get()
         self.assertEqual(element_npc.plot, clone.plot)
         self.assertEqual(element_npc.cloned_from, self.npc)
-        clones = {npc.cloned_from_id: npc for npc in clone.npc_set.all()}
-        self.assertEqual(set(clones), {self.npc.id, loose_plot_npc.id, campaign_npc.id})
+        clone_npcs = Character.objects.npcs_of(clone)
+        clones = {npc.cloned_from_id: npc for npc in clone_npcs}
+        self.assertEqual(set(clones), {self.npc.id, loose_plot_npc.id})
         self.assertEqual(clones[loose_plot_npc.id].plot, clone.plot)
-        self.assertIsNone(clones[campaign_npc.id].plot)
+        self.assertEqual(clones[loose_plot_npc.id].npc_campaign, clone)
         self.assertFalse(
-            clone.npc_set.filter(
-                id__in=[self.npc.id, loose_plot_npc.id, campaign_npc.id]
-            ).exists()
+            clone_npcs.filter(id__in=[self.npc.id, loose_plot_npc.id]).exists()
         )
 
     def test_npc_sidebar_retains_player_visibility(self):
@@ -485,6 +483,7 @@ class EssentialRemovalMigrationTests(TransactionTestCase):
 
     previous = {
         "campaigns": "0033_campaign_foundry_token",
+        "characters": "0040_backfill_plot_npc_campaign",
         "plots": "0023_plot_export_version",
         "essential_characters": "0005_alter_essentialcharacterskill_options_and_more",
         "armory": "0040_remove_item_brewing_effect",
@@ -1124,7 +1123,9 @@ class DiceConsumerAuthorisationTests(TestCase):
             )
 
         cls.player_character = character("Zora", cls.player, campaign=cls.campaign)
-        cls.npc = character("Innkeeper", cls.game_master, npc_campaign=cls.campaign)
+        cls.npc = character(
+            "Innkeeper", cls.game_master, plot=cls.campaign.get_or_create_plot()
+        )
         cls.unowned = character("Wanderer", None)
         cls.wolf = CampaignFoe.objects.create(
             campaign=cls.campaign,

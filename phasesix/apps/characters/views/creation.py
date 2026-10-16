@@ -184,9 +184,6 @@ class CreateCharacterDataView(FormView):
             if not plot.may_edit(self.request.user):
                 raise PermissionDenied()
             self.object.plot = plot
-            # An NPC of a campaign plot belongs to that campaign, so it is a table token.
-            if plot.campaign_id and not self.object.campaign_id:
-                self.object.npc_campaign = plot.campaign
             self.object.save()
             plot_element.npc.add(self.object)
 

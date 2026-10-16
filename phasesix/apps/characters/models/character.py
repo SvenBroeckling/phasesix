@@ -97,11 +97,18 @@ class CharacterQuerySet(models.QuerySet):
         return self.filter(charactertemplate__id__isnull=False).distinct()
 
     def npc(self):
-        return self.filter(npc_campaign__isnull=False)
+        """NPCs of a campaign: characters of a campaign plot, not its PCs."""
+        return self.filter(
+            plot__campaign__isnull=False, campaign__isnull=True
+        ).select_related("plot__campaign")
+
+    def npcs_of(self, campaign):
+        """The NPCs of this campaign: characters of its plot that are no PCs."""
+        return self.filter(plot__campaign=campaign, campaign__isnull=True)
 
     def pc(self):
-        """Player characters: neither campaign NPCs nor NPCs of a plot."""
-        return self.filter(npc_campaign__isnull=True, plot__isnull=True)
+        """Player characters: no NPCs of a plot."""
+        return self.filter(plot__isnull=True)
 
 
 class HealthTrackMixin:
@@ -215,14 +222,6 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
         null=True,
         on_delete=models.SET_NULL,
     )
-    npc_campaign = models.ForeignKey(
-        "campaigns.Campaign",
-        verbose_name=_("NPC Campaign"),
-        related_name="npc_set",
-        blank=True,
-        null=True,
-        on_delete=models.SET_NULL,
-    )
     plot = models.ForeignKey(
         "plots.Plot",
         verbose_name=_("Plot"),
@@ -311,9 +310,7 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
             ).url
         return None
 
-    def clone(
-        self, new_campaign=None, new_npc_campaign=None, plot=None, created_by=None
-    ):
+    def clone(self, new_campaign=None, plot=None, created_by=None):
         with transaction.atomic():
             clone = Character(
                 name=self.name,
@@ -341,7 +338,6 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
                 lineage=self.lineage,
                 currency_map=self.currency_map,
                 campaign=new_campaign,
-                npc_campaign=new_npc_campaign,
                 plot=plot,
                 reputation=self.reputation,
                 health=self.health,
@@ -573,32 +569,63 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
             self._knowledge_dict_cache = self._load_knowledge_dict()
         return self._knowledge_dict_cache
 
+    @property
+    def npc_campaign(self):
+        """The campaign whose plot this NPC belongs to; None for PCs."""
+        if self.campaign_id is None and self.plot_id is not None:
+            return self.plot.campaign
+        return None
+
+    @property
+    def npc_campaign_id(self):
+        if self.campaign_id is None and self.plot_id is not None:
+            return self.plot.campaign_id
+        return None
+
+    def _leave_plot(self):
+        """Drop the plot and every element of it that lists this character."""
+        if self.plot_id is not None:
+            self.plotelement_set.through.objects.filter(
+                character=self, plotelement__plot_id=self.plot_id
+            ).delete()
+        self.plot = None
+
     def switch_pc_npc_campaign(self):
-        if self.campaign is not None:
-            self.npc_campaign = self.campaign
-            self.campaign = None
-        else:
-            self.campaign = self.npc_campaign
-            self.npc_campaign = None
-        self.save()
+        """Turn a PC into an NPC of its campaign's plot, or an NPC into a PC.
+
+        A new NPC waits in the plot's GM-only holding element.
+        """
+        with transaction.atomic():
+            if self.campaign is not None:
+                plot = self.campaign.get_or_create_plot()
+                self.campaign = None
+                self.plot = plot
+                self.save()
+                plot.get_or_create_holding_element().npc.add(self)
+            else:
+                campaign = self.npc_campaign
+                self._leave_plot()
+                self.campaign = campaign
+                self.save()
+
+    def remove_from_campaign(self):
+        """A PC leaves its campaign; an NPC leaves the campaign plot."""
+        with transaction.atomic():
+            if self.campaign is not None:
+                self.campaign = None
+            else:
+                self._leave_plot()
+            self.save()
 
     @property
     def pc_or_npc_campaign(self):
         return self.campaign or self.npc_campaign
 
     @property
-    def effective_campaign(self):
-        if self.pc_or_npc_campaign is not None:
-            return self.pc_or_npc_campaign
-        if self.plot_id and self.plot and self.plot.campaign_id:
-            return self.plot.campaign
-        return None
-
-    @property
     def ws_room_name(self) -> str:
         """Websocket room name"""
-        if self.effective_campaign is not None:
-            return self.effective_campaign.ws_room_name
+        if self.pc_or_npc_campaign is not None:
+            return self.pc_or_npc_campaign.ws_room_name
         return room_name("character", self.id)
 
     @property
