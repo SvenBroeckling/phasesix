@@ -1714,6 +1714,44 @@ body:has(.table-root) {
   border: 0;
 }
 
+/* A roll of the shown character or foe on a phone: the panel slides aside to a handle at the
+   edge until the result card has faded (CharacterPanel.stepAsideFor). */
+.table-character-panel.is-open.is-aside {
+  transform: translateX(calc(100% - 36px));
+}
+
+.table-character-panel__handle {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: none;
+  width: 36px;
+  height: 72px;
+  padding: 0;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 22px;
+  background: rgba(var(--table-accent-rgb), 0.25);
+  border: 0;
+  border-radius: 8px 0 0 8px;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.table-character-panel.is-aside .table-character-panel__handle {
+  display: block;
+}
+
+/* While the panel is aside only its handle strip is on screen: the HUD bar keeps clear of it. */
+.table-root.has-character-panel:has(.table-character-panel.is-aside) .table-hud__bar {
+  right: 52px;
+}
+
+.table-character-panel.is-aside .table-character-panel__frame,
+.table-character-panel.is-aside .table-character-panel__header {
+  visibility: hidden;
+}
+
 /* Keep the inspector and the HUD bar beside the open panel. */
 .table-root.has-character-panel .table-inspector,
 .table-root.has-character-panel .table-hud__bar {

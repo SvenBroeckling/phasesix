@@ -171,7 +171,8 @@ Robustness and language:
   like object coordinates (finite numbers, |v| ≤ 1e6). A ping carries only a position and who
   sent it, so it reveals nothing about hidden objects.
 - **Bring players here.** The GM's HUD button sends the
-  world rectangle the GM sees (`Camera.viewRect`). Players are refused with "only the game
+  world rectangle the GM sees (`Camera.viewRect`); during a `Table.glideTo` (the scene picker)
+  it sends the rectangle the glide ends on, not the half-way view. Players are refused with "only the game
   master may do this", and a GM socket's pulls closer than 0.5 s are dropped. Every player
   camera `flyTo`s the rectangle: fitted and centred without a margin (the other axis shows
   more), eased over 700 ms with the zoom interpolated in log space, as compositor transforms
@@ -379,6 +380,17 @@ the `data` editors, the inspector or the map panel.
   position of the cursor or the drop. Several dropped files are offset from each other.
 - **`Hud`** is the minimal chrome: table name, connection status, zoom buttons, snap and sound
   toggles, the Tokens button, the GM's "Bring players here", and toast notifications.
+- **`CharacterPanel`** is the fly-in on the right that embeds the compact character sheet or
+  the GM's foe panel in an iframe. Two details:
+  - When a `dice.rolled` for the character or foe it shows arrives while it covers more than
+    60 % of the table (a phone), it slides aside to a 36 px handle (`stepAsideFor`), so the
+    roller sees their token, the dice and the result card. It comes back when `DiceTray.roll`
+    resolves (the card has faded), or at once from the handle.
+  - Keys pressed in the iframe never reach the table's window. The embedded pages load
+    `panel_embed.js`, which posts Escape to the parent (same origin; not while a modal,
+    offcanvas or dropdown of the page is open). The panel accepts it only from its own frame
+    and same origin, and replays it as a keydown on the iframe element, so the showcase's
+    capture listener still closes first and the panel only on the next Escape.
 - **`GmActions`** holds the GM operations on one or more objects (hide, lock, layer, z, border,
   controlled_by, ...). It applies each change locally and sends it as `object.update`. The
   inspector and the context menu share it.
