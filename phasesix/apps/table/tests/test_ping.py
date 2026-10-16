@@ -161,3 +161,43 @@ class PingAndViewPullTests(TransactionTestCase):
         while not await player.receive_nothing():
             received.append((await player.receive_json_from())["rect"]["x"])
         self.assertEqual(received, [50, 50.6])
+
+    async def test_gm_brings_the_players_to_a_picked_point(self):
+        gm = await self.join(self.gm)
+        player = await self.join(self.player)
+        rect = {"x": -200, "y": 50, "width": 1600, "height": 900}
+        await gm.send_json_to({"type": "view.pull", "rect": rect, "x": 1000, "y": -10})
+        # The size of the GM's view, centred on the picked point.
+        self.assertEqual(
+            (await player.receive_json_from())["rect"],
+            {"x": 200.0, "y": -460.0, "width": 1600.0, "height": 900.0},
+        )
+
+    async def test_a_picked_point_at_the_edge_is_clamped(self):
+        gm = await self.join(self.gm)
+        player = await self.join(self.player)
+        edge = 1_000_000
+        rect = {"x": 0, "y": 0, "width": 1600, "height": 900}
+        await gm.send_json_to(
+            {"type": "view.pull", "rect": rect, "x": edge, "y": -edge}
+        )
+        self.assertEqual(
+            (await player.receive_json_from())["rect"],
+            {"x": edge - 1600.0, "y": -edge, "width": 1600.0, "height": 900.0},
+        )
+
+    async def test_invalid_points_are_refused(self):
+        gm = await self.join(self.gm)
+        player = await self.join(self.player)
+        rect = {"x": 0, "y": 0, "width": 10, "height": 10}
+        for point, error in (
+            ({"x": 5}, "y must be a number"),
+            ({"x": "5", "y": 0}, "x must be a number"),
+            ({"x": 0, "y": 2e6}, "y is out of range"),
+        ):
+            with self.subTest(point=point):
+                await gm.send_json_to({"type": "view.pull", "rect": rect, **point})
+                self.assertEqual(
+                    await gm.receive_json_from(), {"type": "error", "message": error}
+                )
+        self.assertTrue(await player.receive_nothing())

@@ -9999,11 +9999,6 @@ msgstr "Notiz"
 
 #: apps/table/labels.py
 msgctxt "table"
-msgid "Scene"
-msgstr "Szene"
-
-#: apps/table/labels.py
-msgctxt "table"
 msgid "Successes: {count} (on {minimum}+)"
 msgstr "Erfolge: {count} (ab {minimum})"
 
@@ -10211,11 +10206,6 @@ msgstr "{name} (SL)"
 msgctxt "table"
 msgid "Bring players here"
 msgstr "Spieler hierher holen"
-
-#: apps/table/labels.py:104
-msgctxt "table"
-msgid "Move every player's view to what you see"
-msgstr "Zeigt allen Spielern deinen Ausschnitt"
 
 #: apps/table/labels.py:107
 msgctxt "table"
@@ -10483,46 +10473,6 @@ msgstr "Spielleitung – nur für dich sichtbar\n\nNSCs und Gegner warten hier v
 msgid "Welcome to %(campaign)s!\n\nPaste or drop images, maps, music and videos onto the table. Right-click an object for more options. The Tokens button places characters and foes."
 msgstr "Willkommen bei %(campaign)s!\n\nFüge Bilder, Karten, Musik und Videos ein oder zieh sie auf den Spieltisch. Mit einem Rechtsklick auf ein Objekt findest du weitere Optionen. Über den Knopf „Spielfiguren“ setzt du Charaktere und Gegner auf den Tisch."
 
-#: apps/table/models.py:72
-msgid "scene"
-msgstr "Szene"
-
-#: apps/table/consumers.py:267
-msgid "Scene"
-msgstr "Szene"
-
-#: apps/table/protocol.py:164
-msgid "background must be a colour like #1a2b3c"
-msgstr "background muss eine Farbe wie #1a2b3c sein"
-
-#: apps/table/views.py:327
-msgid "Unknown scene."
-msgstr "Unbekannte Szene."
-
-#: apps/table/views.py:309
-msgid "Only images can be a scene background."
-msgstr "Nur Bilder können Hintergrund einer Szene sein."
-
-#: apps/table/labels.py:58
-msgctxt "table"
-msgid "Add a scene here"
-msgstr "Hier eine Szene hinzufügen"
-
-#: apps/table/labels.py:69
-msgctxt "table"
-msgid "Background"
-msgstr "Hintergrund"
-
-#: apps/table/labels.py:70
-msgctxt "table"
-msgid "Background image…"
-msgstr "Hintergrundbild…"
-
-#: apps/table/labels.py:71
-msgctxt "table"
-msgid "Remove image"
-msgstr "Bild entfernen"
-
 #: apps/table/labels.py:115
 msgctxt "table"
 msgid "Show the image of {name} to everyone"
@@ -10597,44 +10547,67 @@ msgstr "Nur die Spielleitung darf das den Spielern zeigen."
 
 #: apps/table/labels.py
 msgctxt "table"
-msgid "Add a scene"
-msgstr "Szene hinzufügen"
+msgid "From adventure"
+msgstr "Aus Abenteuer"
 
 #: apps/table/labels.py
 msgctxt "table"
-msgid "Empty scene"
-msgstr "Leere Szene"
+msgid "Add from the adventure"
+msgstr "Aus dem Abenteuer hinzufügen"
 
 #: apps/table/labels.py
 msgctxt "table"
-msgid "Own image…"
-msgstr "Eigenes Bild…"
+msgid "Locations"
+msgstr "Orte"
 
 #: apps/table/labels.py
 msgctxt "table"
-msgid "From the plot"
-msgstr "Aus dem Plot"
+msgid "Handouts"
+msgstr "Handouts"
 
 #: apps/table/labels.py
 msgctxt "table"
-msgid "This campaign has no plot."
-msgstr "Diese Kampagne hat keinen Plot."
+msgid "This campaign has no adventure."
+msgstr "Diese Kampagne hat kein Abenteuer."
 
 #: apps/table/labels.py
 msgctxt "table"
-msgid "The plot has no locations yet."
-msgstr "Der Plot hat noch keine Orte."
-
-#: apps/table/labels.py
-msgctxt "table"
-msgid "Could not load the plot: {message}"
-msgstr "Der Plot konnte nicht geladen werden: {message}"
-
-#: apps/table/labels.py
-msgctxt "table"
-msgid "{npcs} NPCs and {foes} foes are added hidden"
-msgstr "{npcs} NSCs und {foes} Gegner kommen verborgen dazu"
+msgid "Could not load the adventure: {message}"
+msgstr "Das Abenteuer konnte nicht geladen werden: {message}"
 
 #: apps/table/views.py
-msgid "Unknown plot location."
-msgstr "Unbekannter Ort im Plot."
+msgid "The image can't be used on the table."
+msgstr "Das Bild kann nicht auf dem Spieltisch verwendet werden."
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "The adventure has nothing to add yet."
+msgstr "Das Abenteuer hat noch nichts zum Hinzufügen."
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Player summary"
+msgstr "Spielerzusammenfassung"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "GM notes"
+msgstr "SL-Notizen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Text as note"
+msgstr "Text als Notiz"
+
+#: apps/table/views.py
+msgid "Unknown kind of addition."
+msgstr "Unbekannte Art von Ergänzung."
+
+#: apps/table/views.py
+msgid "Not found in the adventure."
+msgstr "Im Abenteuer nicht gefunden."
+
+#: apps/table/plot_items.py
+#, python-format
+msgid "%(name)s (GM)"
+msgstr "%(name)s (SL)"

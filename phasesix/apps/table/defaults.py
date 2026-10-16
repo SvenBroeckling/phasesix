@@ -1,6 +1,6 @@
 """Default content of a newly created table.
 
-``seed_default_table`` lays out a starting scene once, right after a table
+``seed_default_table`` lays out the starting layout once, right after a table
 was created: the campaign backdrop as a locked battlemap, the player
 characters as tokens, a welcome note and a hidden GM area with the
 campaign's NPCs and foes, ready to reveal.
@@ -101,7 +101,7 @@ def token_object(table, user, kind, source, x, y, hidden=False):
 
 
 def seed_default_table(table, user):
-    """Fill a new table with its starting scene. Call it once, on creation."""
+    """Fill a new table with its starting layout. Call it once, on creation."""
     campaign = table.campaign
     size = sources.TOKEN_SIZE
     step = size + TOKEN_GAP

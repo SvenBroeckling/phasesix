@@ -1,10 +1,9 @@
-"""Free placement of new scenes.
+"""Free placement of new objects.
 
-A new scene must never cover objects that are already on the table: moving
-it would carry them away from wherever they belong. ``free_position`` keeps
-the requested position when it is free, else it picks the nearest position
-right of, left of, below or above an existing object (with a margin) where
-the scene overlaps nothing.
+An image added from the adventure must not cover objects that are already
+on the table. ``free_position`` keeps the requested position when it is
+free, else it picks the nearest position right of, left of, below or above
+an existing object (with a margin) where the new object overlaps nothing.
 """
 
 import heapq
@@ -14,7 +13,7 @@ from collections import defaultdict
 from apps.table.models import Table
 from apps.table.protocol import MAX_COORDINATE
 
-# Gap kept between a placed scene and the objects next to it, in world px.
+# Gap kept between a placed object and the objects next to it, in world px.
 MARGIN = 80
 # Cell size of the spatial index; objects spanning more cells than
 # ``MAX_CELLS`` (huge maps) are kept in a list that every query checks.
@@ -150,10 +149,10 @@ def _clamp(x, y, width, height):
     return x, y
 
 
-def place_scene(table, x, y, width, height):
-    """Free position for a new scene on ``table``; call inside a transaction.
+def place_free(table, x, y, width, height):
+    """Free position for a new object on ``table``; call inside a transaction.
 
-    The table row is locked, so concurrent scene creations are placed one
+    The table row is locked, so concurrent placements happen one
     after the other and never on top of each other.
     """
     Table.objects.select_for_update().filter(pk=table.pk).first()

@@ -52,5 +52,12 @@ class TableLabelsTest(SimpleTestCase):
         same = {key for key, text in labels.items() if text == english[key]}
         # Words that are the same in German.
         self.assertEqual(
-            same, {"status.offline", "media.pause", "media.seek", "inspector.name"}
+            same,
+            {
+                "status.offline",
+                "media.pause",
+                "media.seek",
+                "inspector.name",
+                "adventure.handouts",
+            },
         )
