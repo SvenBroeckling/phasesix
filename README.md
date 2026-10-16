@@ -29,6 +29,15 @@ You need a Linux (WSL2 works too), macOS (untested) or Windows (untested) machin
 
 Phase Six relies on a local [redis](https://redis.io/) server. The installation depends on your system. For linux, use your package manager (i.e. `apt install redis-server`). On macOS, use Homebrew to `brew install redis`.
 
+#### PostgreSQL
+
+Phase Six runs on [PostgreSQL](https://www.postgresql.org/) only, in development and in tests as in production. Install it with your package manager (i.e. `apt install postgresql`, or `brew install postgresql` on macOS), then create a role and a database owned by it. The role needs `CREATEDB` so the test runner can create its `test_<name>` database:
+
+```shell
+$ sudo -u postgres createuser --createdb --pwprompt phasesix
+$ sudo -u postgres createdb --owner phasesix phasesix
+```
+
 #### Python and uv
 
 The supported python version is 3.14. A system-wide installed python interpreter is fine, but you want to create a virtualenv. PhaseSix uses `uv` for requirements. This can be done with:
@@ -41,9 +50,7 @@ $ . .venv/bin/activate
 
 #### Environment, Database, Superuser
 
-This project uses a `.env` file to set basic settings (like mail server and database). There is an example `.env.example`, which can be copied to the name `.env` in the project folder. Adjust the settings for your needs. The default settings should run fine for a local setup with sqlite3 database.
-
-The database file `db.sqlite3` will be created in the project folder. If you use a postgres database, you have to create the database and an owner before running migrations.
+This project uses a `.env` file to set basic settings (like mail server and database). There is an example `.env.example`, which can be copied to the name `.env` in the project folder. Adjust the settings for your needs, in particular `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_HOST` and `DATABASE_PORT` for the database created above. All of them are required; `DATABASE_ENGINE` is optional and defaults to `django.db.backends.postgresql`.
 
 To create the database tables, run the django migrations:
 

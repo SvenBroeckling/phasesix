@@ -431,7 +431,8 @@ change. Server error texts (`protocol.py`, `consumers.py`) are plain gettext str
 ## Running it
 
 **Dev server without the developer's Redis/database.** Use a scratch settings module outside
-the repository:
+the repository. It keeps the PostgreSQL server and role from `.env` (or the `DATABASE_*`
+environment) but points at a scratch database, so the real one stays untouched:
 
 ```python
 import os
@@ -445,19 +446,17 @@ for key, value in {
     os.environ.setdefault(key, value)
 from phasesix.settings import *  # noqa
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": "/path/to/scratch.sqlite3",
-    }
-}
+DATABASES = {"default": {**DATABASES["default"], "NAME": "phasesix_scratch_<name>"}}
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 CACHALOT_ENABLED = False
 CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 MEDIA_ROOT = "/path/to/scratch/media"
 ```
 
-Run `PYTHONPATH=<dir> DJANGO_SETTINGS_MODULE=<module> uv run manage.py migrate`, then
+Create the scratch database once with
+`createdb -h <DATABASE_HOST> -U <DATABASE_USER> phasesix_scratch_<name>` (pick a name of your
+own when several people or agents share the server; `dropdb` removes it again). Then run
+`PYTHONPATH=<dir> DJANGO_SETTINGS_MODULE=<module> uv run manage.py migrate`, then
 `... runserver 127.0.0.1:<port>` (daphne serves the websocket). Create a campaign with a GM and
 at least one player who owns a PC, then open `/table/campaign/<slug>/`. The InMemoryChannelLayer
 only works inside one process, which is fine for runserver. Production needs the Redis layer.

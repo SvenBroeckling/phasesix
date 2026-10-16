@@ -181,24 +181,17 @@ BOOTYPRINT = {
 WSGI_APPLICATION = "phasesix.wsgi.application"
 TEST_RUNNER = "phasesix.test_runner.PhaseSixTestRunner"
 
-if os.environ.get("DATABASE_ENGINE", None) is None:
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": os.path.join(BASE_DIR, "db.sqlite3"),
-        }
+# PostgreSQL only: tests and development run on it as production does.
+DATABASES = {
+    "default": {
+        "ENGINE": os.environ.get("DATABASE_ENGINE", "django.db.backends.postgresql"),
+        "NAME": os.environ["DATABASE_NAME"],
+        "USER": os.environ["DATABASE_USER"],
+        "PASSWORD": os.environ["DATABASE_PASSWORD"],
+        "HOST": os.environ["DATABASE_HOST"],
+        "PORT": int(os.environ["DATABASE_PORT"]),
     }
-else:
-    DATABASES = {
-        "default": {
-            "ENGINE": os.environ["DATABASE_ENGINE"],
-            "NAME": os.environ["DATABASE_NAME"],
-            "USER": os.environ["DATABASE_USER"],
-            "PASSWORD": os.environ["DATABASE_PASSWORD"],
-            "HOST": os.environ["DATABASE_HOST"],
-            "PORT": int(os.environ["DATABASE_PORT"]),
-        }
-    }
+}
 
 SILENCED_SYSTEM_CHECKS = [
     "cachalot.W001",
