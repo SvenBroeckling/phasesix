@@ -14,6 +14,7 @@ export class Hud {
    * @param {HTMLElement} root
    * @param {{onZoomIn: () => void, onZoomOut: () => void, onFit: () => void,
    *   onToggleSnap: () => void, onEnableSound: () => void, onToggleTokens: () => void,
+   *   onToggleCharacter: () => void,
    *   onPull?: () => void}} actions
    */
   constructor(root, actions) {
@@ -40,6 +41,11 @@ export class Hud {
     this.tokens.classList.add("table-hud__tokens");
     this.tokens.setAttribute("aria-pressed", "false");
     this.tokens.hidden = true;
+    /** A player's "my character" button, opening their sheet in the character panel. */
+    this.character = button(t("character.mine"), t("character.mineTitle"), actions.onToggleCharacter);
+    this.character.classList.add("table-hud__character");
+    this.character.setAttribute("aria-pressed", "false");
+    this.character.hidden = true;
     /** Opens the GM's "Add" menu (wired by AddMenu). */
     this.add = document.createElement("button");
     this.add.type = "button";
@@ -56,6 +62,7 @@ export class Hud {
       this.add,
       this.tokens,
       this.pull,
+      this.character,
       this.snap,
       button("−", t("zoom.out"), actions.onZoomOut),
       this.zoom,
@@ -103,6 +110,16 @@ export class Hud {
     this.tokens.hidden = !visible;
     this.tokens.classList.toggle("is-active", active);
     this.tokens.setAttribute("aria-pressed", String(active));
+  }
+
+  /**
+   * @param {boolean} visible  the user has a character of their own in the campaign
+   * @param {boolean} active  the character panel shows that character
+   */
+  setCharacter(visible, active) {
+    this.character.hidden = !visible;
+    this.character.classList.toggle("is-active", active);
+    this.character.setAttribute("aria-pressed", String(active));
   }
 
   /** @param {boolean} visible  only those who may upload add objects */

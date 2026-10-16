@@ -17,6 +17,8 @@ const table = new Table(root, {
   sync: new SyncClient(config),
   players: config.players || [],
   maxUploadMb: config.max_upload_mb,
+  characterPanelUrl: config.character_panel_url,
+  myCharacters: config.my_characters || [],
 });
 table.start();
 // Debugging handle for the browser console and end-to-end checks, only with DEBUG on.

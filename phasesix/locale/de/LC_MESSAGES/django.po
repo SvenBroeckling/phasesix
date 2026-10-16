@@ -10002,6 +10002,31 @@ msgctxt "table"
 msgid "Scene"
 msgstr "Szene"
 
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Successes: {count} (on {minimum}+)"
+msgstr "Erfolge: {count} (ab {minimum})"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Total: {total}"
+msgstr "Gesamtsumme: {total}"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Total: {total} (incl. {modifier})"
+msgstr "Gesamtsumme: {total} (inkl. {modifier})"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Critical success!"
+msgstr "Kritischer Erfolg!"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Mega critical success!"
+msgstr "Mega-kritischer Erfolg!"
+
 #: apps/table/labels.py:88
 msgctxt "table"
 msgid "Campaign tokens"
@@ -10086,6 +10111,36 @@ msgstr "Zeigt allen Spielern deinen Ausschnitt"
 msgctxt "table"
 msgid "The players now see your view"
 msgstr "Die Spieler sehen jetzt deinen Ausschnitt"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Open character sheet"
+msgstr "Charakterbogen öffnen"
+
+#: apps/table/labels.py:103
+msgctxt "table"
+msgid "My character"
+msgstr "Mein Charakter"
+
+#: apps/table/labels.py:104
+msgctxt "table"
+msgid "Open your character sheet"
+msgstr "Deinen Charakterbogen öffnen"
+
+#: apps/table/labels.py:105
+msgctxt "table"
+msgid "Close character sheet"
+msgstr "Charakterbogen schließen"
+
+#: apps/table/labels.py:106
+msgctxt "table"
+msgid "Character sheet of {name}"
+msgstr "Charakterbogen von {name}"
+
+#: apps/table/templates/table/character_panel.html:27
+#: apps/table/templates/table/character_panel.html:30
+msgid "Open the full character sheet"
+msgstr "Den vollständigen Charakterbogen öffnen"
 
 #: apps/campaigns/templates/campaigns/_actions.html:20 apps/campaigns/templates/campaigns/_actions.html:22 apps/table/templates/table/table_list.html:4 apps/table/templates/table/table_list.html:5
 msgid "Tables"
@@ -10362,3 +10417,104 @@ msgstr "Bild allen zeigen"
 msgctxt "table"
 msgid "Hide for everyone"
 msgstr "Für alle ausblenden"
+
+#: apps/table/dice.py:55
+msgid "Expected a JSON object."
+msgstr "Erwartet wurde ein JSON-Objekt."
+
+#: apps/table/dice.py:59
+#, python-format
+msgid "Unknown field: %(field)s"
+msgstr "Unbekanntes Feld: %(field)s"
+
+#: apps/table/dice.py:64
+msgid "Unknown dice skin."
+msgstr "Unbekanntes Würfeldesign."
+
+#: apps/table/dice.py:69
+msgid "effects must be a JSON object."
+msgstr "effects muss ein JSON-Objekt sein."
+
+#: apps/table/dice.py:72
+msgid "Unknown dice event."
+msgstr "Unbekanntes Würfelereignis."
+
+#: apps/table/dice.py:74
+msgid "Unknown dice effect."
+msgstr "Unbekannter Würfeleffekt."
+
+#: apps/table/models.py:199
+msgid "user"
+msgstr "Benutzer"
+
+#: apps/table/models.py:201
+msgid "dice skin"
+msgstr "Würfeldesign"
+
+#: apps/table/models.py:202
+msgid "dice effects"
+msgstr "Würfeleffekte"
+
+#: apps/table/models.py:205 apps/table/models.py:206
+msgid "dice preferences"
+msgstr "Würfeleinstellungen"
+
+#: apps/table/views.py:209
+msgid "Invalid JSON."
+msgstr "Ungültiges JSON."
+
+#: apps/campaigns/consumers.py:205
+msgid "You may not roll for this character."
+msgstr "Du darfst für diesen Charakter nicht würfeln."
+
+#: apps/campaigns/consumers.py:207
+msgid "Only the game master may roll for the campaign."
+msgstr "Nur die Spielleitung darf für die Kampagne würfeln."
+
+#: apps/campaigns/consumers.py:275
+msgid "Only the game master may show this to the players."
+msgstr "Nur die Spielleitung darf das den Spielern zeigen."
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Add a scene"
+msgstr "Szene hinzufügen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Empty scene"
+msgstr "Leere Szene"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Own image…"
+msgstr "Eigenes Bild…"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "From the plot"
+msgstr "Aus dem Plot"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "This campaign has no plot."
+msgstr "Diese Kampagne hat keinen Plot."
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "The plot has no locations yet."
+msgstr "Der Plot hat noch keine Orte."
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Could not load the plot: {message}"
+msgstr "Der Plot konnte nicht geladen werden: {message}"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "{npcs} NPCs and {foes} foes are added hidden"
+msgstr "{npcs} NSCs und {foes} Gegner kommen verborgen dazu"
+
+#: apps/table/views.py
+msgid "Unknown plot location."
+msgstr "Unbekannter Ort im Plot."

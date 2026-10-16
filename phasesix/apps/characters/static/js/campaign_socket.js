@@ -30,6 +30,18 @@ $(function () {
             showPlayerReveal(data.message)
             return
         }
+        if (data.type === 'refused') {
+            // The server refused a roll or reveal of this socket; the title
+            // is set as text, so the message is never parsed as HTML.
+            Toast.setPlacement(TOAST_PLACEMENT.BOTTOM_LEFT)
+            Toast.create({
+                title: data.message,
+                message: '',
+                status: TOAST_STATUS.DANGER,
+                timeout: 5000,
+            })
+            return
+        }
         if (data.type !== 'dice_roll') {
             return
         } else {

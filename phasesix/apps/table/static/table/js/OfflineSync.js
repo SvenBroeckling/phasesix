@@ -203,6 +203,43 @@ export class OfflineSync extends Emitter {
   }
 
   /** @returns {Promise<TokenSource[]>} */
+  /** There is no plot offline. */
+  async fetchPlot() {
+    return null;
+  }
+
+  /**
+   * An empty or own-image scene centred on x/y (offline there is no free placement).
+   * @param {import("./types.js").SceneRequest} request
+   * @returns {Promise<ObjectData>}
+   */
+  async createScene({ x, y, file }) {
+    let width = 1600;
+    let height = 1000;
+    let url = null;
+    if (file) {
+      if (!file.type.startsWith("image/")) throw new Error(t("upload.unsupported", { type: file.type || "?" }));
+      url = URL.createObjectURL(file);
+      const size = await imageSize(url);
+      const scale = 1600 / Math.max(size.width, size.height, 1);
+      width = Math.round(size.width * scale);
+      height = Math.round(size.height * scale);
+    }
+    const object = this._complete({
+      kind: "scene",
+      name: file ? file.name.replace(/\.[^.]*$/, "") : "Scene",
+      layer: "map",
+      url,
+      x: Math.round(x - width / 2),
+      y: Math.round(y - height / 2),
+      width,
+      height,
+    });
+    this.objects.set(object.id, object);
+    this._reply({ type: "object.upserted", object: structuredClone(object) });
+    return structuredClone(object);
+  }
+
   async fetchSources() {
     await new Promise((resolve) => window.setTimeout(resolve, 50));
     return structuredClone(this.sources);

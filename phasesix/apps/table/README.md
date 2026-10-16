@@ -182,7 +182,8 @@ Robustness and language:
   takes over and a press either drags or pings, never both. When the ping fires, the press's
   gesture is dropped (`Transformer.abandon`, the marquee ends) and the selection is restored
   to what it was before the press: moving on or releasing then drags, selects and deselects
-  nothing. Right/middle/space pans never ping. A second finger cancels the long press, and the
+  nothing, and a double click whose second press became a ping opens no character sheet.
+  Right/middle/space pans never ping. A second finger cancels the long press, and the
   browser's touch context menu right after a long-press ping is ignored. Alt keeps its meaning
   from the press on: drag without snapping.
 
@@ -196,6 +197,8 @@ Robustness and language:
 | `GET /table/<id>/` | `table:detail` | GM, players | full-viewport client page |
 | `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y` |
 | `POST /table/<id>/scene-image/` | `table:scene_image` | GM | multipart `scene` (id) with an image `file`, or with `clear=1`: sets or removes the scene's background image |
+| `POST /table/<id>/scenes/` | `table:scene_create` | GM | new scene at `x`/`y` (or the nearest free spot): `element` + `location` of the campaign plot, or an image `file`, or neither (empty); 201 with the scene |
+| `GET /table/<id>/plot/` | `table:plot` | GM | `{"plot": {name, elements: [{id, name, depth, npc_count, foe_count, locations: [{id, name, image_url}]}]} or null}` for the scene picker |
 | `GET /table/<id>/sources/` | `table:sources` | GM | `{"sources": [...]}` for the token picker |
 
 Anyone else gets 403 (404 for unknown tables/campaigns).
@@ -237,16 +240,17 @@ After that, `signals.py` keeps it up to date:
   a health field cost no query. Bulk `.update()` and changes to aspect modifiers of
   `max_health` send no signal and are not synced.
 - **Sync.** One query looks for tokens linked to the source; without tokens that is all. With
-  tokens, the new health is computed once, the tokens are locked (`select_for_update`), every
+  tokens, the tokens are locked (`select_for_update`, in `pk` order), the health is read again
+  from the database (so the committed value wins even when syncs run out of order), every
   token whose `data.health` differs gets the new value (other `data` keys are kept), and each
   changed token is broadcast as `object.upserted` with `protocol.broadcast_upserted`: hidden
   tokens reach the GM group only. Tokens on every table of the campaign follow.
 - **GM edits on the table.** The GM may set a token's health by hand through `data`. That value
   stays until the source's health itself changes: then the source wins and overwrites the
   token's `value` and `max`. Saves that leave the source's health alone never touch the token,
-  and a hand edit is never written back to the character or foe. The consumer's own `data`
-  merge does not lock the row, so a GM edit that lands at the same moment as a sync can still
-  lose one of the two writes.
+  and a hand edit is never written back to the character or foe. The consumer and the sync
+  both lock the token row before their read-modify-write of `data`, so neither loses the
+  other's write.
 
 ## Scenes
 
@@ -276,7 +280,25 @@ image, like a frame on a whiteboard. Everything else is placed on it as usual.
 - **Background image.** The inspector's "Background image…" uploads through
   `table:scene_image`, which runs the upload checks and stores the image as the scene's own
   file; it fills the scene (`object-fit: cover`) and is deleted with the scene.
-- **Creating.** The GM's right-click menu on the empty table has "Add a scene here".
+- **Creating.** "Add a scene here" in the right-click menu and "Scene" in the Add menu open the
+  scene picker (`ScenePicker.js`): an empty scene, an own image, or a location of the
+  campaign plot (elements listed as a tree). Every way goes through `table:scene_create`
+  (`plot_scenes.create_scene`), in one transaction:
+  - the scene is named after the location (else the element, the file, or "Scene"); a
+    location's image is copied through the upload pipeline into the table's folder (like
+    the starting scene's map), the scene takes its aspect with a long side of 1600;
+  - for a plot location, every NPC (campaign characters only) and foe of the element gets
+    a hidden token without controllers in rows inside the scene, also when the same NPC or
+    foe is already on the table. A foe uses the campaign's first CampaignFoe of that
+    rules Foe, else a new one with the foe's full health;
+  - elements and locations must belong to the table's campaign plot (else 404).
+  The client then selects the scene and glides the camera to it.
+- **Free placement.** A new scene never covers anything: `placement.place_scene` (also used
+  for `object.create` of a scene) keeps the requested spot when it is free and otherwise
+  takes the nearest spot right of, left of, below or above an existing object, 80 px apart,
+  clamped to the coordinate range. Boxes are visited by distance and pruned, and overlap tests
+  use a grid index, so 2000 crowded objects take about 30 ms.
+  The table row is locked meanwhile, so concurrent creations don't land on each other.
 
 ## Image showcase
 
