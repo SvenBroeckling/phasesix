@@ -467,6 +467,22 @@
   pointer-events: auto;
 }
 
+/* Narrow screens: the bar wraps onto two rows instead of running off the side. */
+@media (max-width: 576px) {
+  .table-measure-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 4px;
+    box-sizing: border-box;
+    max-width: calc(100% - 16px);
+    border-radius: 18px;
+  }
+
+  .table-measure-bar__angle {
+    width: 72px;
+  }
+}
+
 .table-measure-bar[hidden],
 .table-measure-bar__group[hidden],
 body.is-transforming .table-measure-bar {
@@ -2534,6 +2550,20 @@ body:has(.table-root) {
 @media (max-width: 576px) {
   .table-hud__status {
     display: none;
+  }
+
+  /* The bar has to fit a phone: "Add" shows only its "+", labels never wrap. */
+  .table-hud__bar button {
+    white-space: nowrap;
+  }
+
+  .table-hud__bar .table-hud__add {
+    font-size: 0;
+  }
+
+  .table-hud__bar .table-hud__add::before {
+    margin: 0;
+    font-size: 18px;
   }
 
   .table-hud__toasts {
