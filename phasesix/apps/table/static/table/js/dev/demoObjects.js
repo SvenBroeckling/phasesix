@@ -192,6 +192,7 @@ export function demoObjects() {
     },
     { kind: "note", name: "Secret", hidden: true, x: -860, y: 0, width: 220, height: 140, rotation: 2, z: 4, data: { text: "GM only: the warden is the bell." } },
     {
+      id: "token-aldric",
       kind: "token",
       name: "Sir Aldric",
       layer: "tokens",
@@ -205,6 +206,12 @@ export function demoObjects() {
       controlled_by: [2],
       data: { border: { color: "#c9a227", width: 4, style: "glow", glow: 14 }, shape: "round", health: { value: 9, max: 12 } },
     },
+    // The rest of the party and their foes, for the combat tracker (`?combat=` in dev.js).
+    demoToken("token-wren", "Wren Holloway", portrait("#2b6b4f", "R"), 192, 128, { character_id: 12, controlled_by: [3] }, "#3fa36b", { value: 4, max: 10 }),
+    demoToken("token-edrin", "Brother Edrin", portrait("#5b4a7a", "E"), 64, 192, { character_id: 21 }, "#9b7fd1"),
+    demoToken("token-ghoul-1", "Crypt Ghoul", portrait("#3a4a2a", "G"), 256, -64, { campaign_foe_id: 5 }, "#c0453a", { value: 14, max: 14 }),
+    demoToken("token-ghoul-2", "Crypt Ghoul", portrait("#3a4a2a", "G"), 320, -128, { campaign_foe_id: 5 }, "#c0453a", { value: 9, max: 14 }),
+    demoToken("token-rat", "Bone Rat", null, 0, -128, { campaign_foe_id: 6, hidden: true }, "#8a8a8a", { value: 2, max: 6 }),
     // Measures: a visible circle and a cone only the GM sees.
     { kind: "measure", name: "Bell's reach", layer: "objects", x: -328, y: 122, width: 256, height: 256, z: 9, data: { shape: "circle", color: "#5fb3d9" } },
     {
@@ -222,4 +229,52 @@ export function demoObjects() {
     },
     { kind: "lantern", name: "Unknown kind", x: 300, y: 260, width: 96, height: 96, z: 8 },
   ];
+}
+
+/**
+ * A 64px token on the crypt's grid.
+ * @param {string} id
+ * @param {string} name
+ * @param {string | null} url
+ * @param {number} x
+ * @param {number} y
+ * @param {Partial<ObjectData>} props
+ * @param {string} color  border colour
+ * @param {{value: number, max: number}} [health]
+ * @returns {Partial<ObjectData>}
+ */
+function demoToken(id, name, url, x, y, props, color, health) {
+  return {
+    id,
+    kind: "token",
+    name,
+    layer: "tokens",
+    url,
+    x,
+    y,
+    width: 64,
+    height: 64,
+    z: 5,
+    ...props,
+    data: { border: { color, width: 4, style: "solid", glow: 0 }, shape: "round", ...(health ? { health } : {}) },
+  };
+}
+
+/**
+ * Running combats for `?combat=collect` (initiative half in), `order` (round 2, Sir Aldric's
+ * turn) and `gm` (round 3, the hidden rat's turn: players see the GM's turn).
+ * @param {string | null} which
+ * @returns {import("../OfflineCombat.js").CombatSeed | null}
+ */
+export function demoCombat(which) {
+  /** @param {(number | null)[]} values */
+  const entries = (values) =>
+    ["token-aldric", "token-wren", "token-edrin", "token-ghoul-1", "token-ghoul-2", "token-rat"].map((token_id, index) => ({
+      token_id,
+      initiative: values[index],
+    }));
+  if (which === "collect") return { combatants: entries([null, 11, null, 9, null, 7]) };
+  if (which === "order") return { round: 2, started: true, active: "token-aldric", combatants: entries([14, 11, 8, 9, 12, 7]) };
+  if (which === "gm") return { round: 3, started: true, active: "token-rat", combatants: entries([14, 11, 8, 9, 12, 7]) };
+  return null;
 }

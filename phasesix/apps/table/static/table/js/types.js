@@ -70,12 +70,13 @@
 /**
  * Messages the server sends to the client.
  * @typedef {{type: "state", me: Me, table: TableInfo, objects: ObjectData[], server_time?: number,
- *     showcase?: ShowcaseData | null}
+ *     showcase?: ShowcaseData | null, combat?: Combat | null}
  *   | {type: "showcase", showcase: ShowcaseData | null}
+ *   | {type: "combat", combat: Combat | null}
  *   | {type: "object.upserted", object: ObjectData}
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
  *   | {type: "object.deleted", id: string}
- *   | {type: "error", message: string, id?: string}
+ *   | {type: "error", message: string, id?: string, code?: string}
  *   | {type: "ping", x: number, y: number, by: number, name: string, gm: boolean}
  *   | {type: "ruler", by: number, name: string, gm: boolean, from?: {x: number, y: number},
  *       to?: {x: number, y: number}, clear?: boolean}
@@ -110,7 +111,34 @@
  * @property {RolledDie[]} dice
  * @property {string} skin
  * @property {Partial<Record<"one" | "six" | "explode" | "crit" | "megacrit", string>>} effects
+ * @property {string} [token_id]  the token an initiative roll belongs to (never a hidden one for players)
+ * @property {boolean} [initiative]  an initiative roll of the combat tracker
  */
+
+/**
+ * The running combat (`state.combat`, `combat`), filtered per group: players never get hidden
+ * tokens' combatants, and `active` is `"hidden"` while one of them has the turn.
+ * @typedef {Object} Combat
+ * @property {number} round  from 1
+ * @property {boolean} started  the order is fixed; before that, initiative is being collected
+ * @property {string | null} active  the token whose turn it is, or "hidden"
+ * @property {Combatant[]} combatants  in order: by initiative once started, else in join order
+ */
+
+/**
+ * @typedef {Object} Combatant
+ * @property {string} token_id
+ * @property {number | null} initiative  null until rolled or entered
+ * @property {boolean} rolled
+ */
+
+/**
+ * What the client asks of the combat (GM, or a player for the tokens they control).
+ * @typedef {{type: "combat.add" | "combat.remove", token_ids: string[]}
+ *   | {type: "combat.roll", token_ids: string[]} | {type: "combat.roll", who: "npcs"}
+ *   | {type: "combat.set_initiative", token_id: string, value: number}
+ *   | {type: "combat.activate", token_id: string}
+ *   | {type: "combat.begin" | "combat.next" | "combat.prev" | "combat.end"}} CombatRequest
 
 /**
  * A world rectangle.
@@ -238,6 +266,8 @@
  *   cloth's image (GM only)
  * @property {(source: {character_id?: number, campaign_foe_id?: number} | null) => void} showcase
  *   show a source's image to everyone, or hide it with null (GM only; dropped while offline)
+ * @property {(request: CombatRequest) => void} combat  change the combat; everyone gets the new
+ *   snapshot (dropped while offline)
  * @property {<K extends keyof SyncEvents>(event: K, handler: (payload: SyncEvents[K]) => void) => () => void} on
  */
 

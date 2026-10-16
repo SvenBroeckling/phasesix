@@ -7,8 +7,8 @@ import { icon } from "./objects/icons.js";
 const TOAST_MS = 4000;
 
 /**
- * The minimal chrome on top of the table: table name, connection status, zoom controls and
- * short notifications.
+ * The minimal chrome on top of the table: connection status, zoom controls and short
+ * notifications. The top centre belongs to the combat tracker.
  */
 export class Hud {
   /**
@@ -20,9 +20,6 @@ export class Hud {
   constructor(root, actions) {
     this.element = document.createElement("div");
     this.element.className = "table-hud";
-
-    this.title = document.createElement("div");
-    this.title.className = "table-hud__title";
 
     const bar = document.createElement("div");
     bar.className = "table-hud__bar";
@@ -95,14 +92,8 @@ export class Hud {
     this.toasts.className = "table-hud__toasts";
     this.toasts.setAttribute("aria-live", "polite");
 
-    this.element.append(this.title, this.soundHint, bar, this.toasts);
+    this.element.append(this.soundHint, bar, this.toasts);
     root.append(this.element);
-  }
-
-  /** @param {string} name */
-  setTitle(name) {
-    this.title.textContent = name;
-    this.title.hidden = !name;
   }
 
   /** @param {SyncStatus} status */

@@ -22,11 +22,14 @@ const PATHS = {
   ruler:
     "M2.5 16.7L16.7 2.5L21.5 7.3L7.3 21.5ZM4.9 14.3L5.7 13.5L8.1 15.9L7.3 16.7ZM6.8 12.4L7.6 11.6L9.1 13.2L8.3 14.0ZM8.6 10.6L9.4 9.8L11.8 12.2L11.0 13.0ZM10.5 8.7L11.2 8.0L12.8 9.5L12.0 10.3ZM12.3 6.9L13.1 6.1L15.5 8.5L14.7 9.3Z",
   trash: "M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7zm3 2v8h1.5v-8zm4.5 0v8H15v-8z",
+  // A d6 showing five; the pips are holes (even-odd fill).
+  dice:
+    "M5.5 3h13A2.5 2.5 0 0 1 21 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5v-13A2.5 2.5 0 0 1 5.5 3zM8 6.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM16 6.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM12 10.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM8 14.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM16 14.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z",
   book: "M3 4h6.5A2.5 2.5 0 0 1 12 6a2.5 2.5 0 0 1 2.5-2H21v15h-6.5a2.5 2.5 0 0 0-2.5 2 2.5 2.5 0 0 0-2.5-2H3zM11.25 7v12h1.5V7z",
 };
 
 /** Icons whose inner shapes are holes. */
-const EVEN_ODD = new Set(["ruler"]);
+const EVEN_ODD = new Set(["ruler", "dice"]);
 
 /** @typedef {keyof typeof PATHS} IconName */
 
