@@ -19,6 +19,10 @@ import { battlemapAt, readGrid, snapPosition } from "./objects/grid.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { pingColor, Pings } from "./Ping.js";
+import { PropLayer } from "./PropLayer.js";
+import { PropPicker } from "./PropPicker.js";
+import { showCredits } from "./props/credits.js";
+import { hasCredit, propLibrary } from "./props/library.js";
 import { Rulers, RulerTool } from "./Ruler.js";
 import { Selection } from "./Selection.js";
 import { SettingsDialog } from "./SettingsDialog.js";
@@ -113,6 +117,15 @@ export class Table {
     this.viewport.prepend(this.cloth.element);
     this.pings = new Pings({ overlay: this.overlay, camera: this.camera });
     this.store = new ObjectStore();
+    /** The 3D props: one three.js canvas between the objects and the tokens layer. */
+    this.propLayer = new PropLayer({
+      world: this.world,
+      viewport: this.viewport,
+      camera: this.camera,
+      store: this.store,
+      before: this.layers.tokens,
+      poolsBefore: this.layers.objects,
+    });
     /** Measuring lines: the ruler tool's, everyone else's and a dragged token's trail. */
     this.rulers = new Rulers({
       overlay: this.overlay,
@@ -222,6 +235,14 @@ export class Table {
       onError: (message) => this.hud.notify(message, "error"),
       onShowcase: (source) => this.showcaseSource(source),
     });
+    this.propPicker = new PropPicker({
+      root,
+      viewport: this.viewport,
+      camera: this.camera,
+      sync,
+      layer: this.propLayer,
+      onError: (message) => this.hud.notify(message, "error"),
+    });
     this.adventurePicker = new AdventurePicker({
       root,
       sync,
@@ -276,6 +297,8 @@ export class Table {
       notify: (message) => this.hud.notify(message, "error"),
     });
     this.hud.settings.hidden = !this.settings.available;
+    // Credits of the table's props make the dialog worth opening for players too.
+    propLibrary.on("change", () => (this.hud.settings.hidden = !this.settings.available));
     this.addMenu = new AddMenu(root, this.hud.add, this._addEntries(), {
       onFiles: (files) => this.uploader.uploadFiles(files, this.camera.center()),
     });
@@ -329,6 +352,8 @@ export class Table {
         this.combat.manualNeeded();
         return;
       }
+      // Prop definitions first, so the prop objects of the state find theirs.
+      if (message.type === "state") propLibrary.set(message.props);
       this.store.apply(message);
       if (message.type === "state") {
         this.showcase.set(message.showcase || null);
@@ -560,7 +585,10 @@ export class Table {
       this.hud.settings.hidden = !this.settings.available;
       this._applyTable(table);
       for (const object of store.all()) this._applyPermissions(object);
-      if (!this.store.me.is_gm) this.tokenPicker.toggle(false);
+      if (!this.store.me.is_gm) {
+        this.tokenPicker.toggle(false);
+        this.propPicker.toggle(false);
+      }
       // The "Add" menu follows the paste/drop rule: whoever may upload may add.
       // Players add measures only; the other entries follow the paste/drop rule.
       if (!this.addMenu.hasEntries) this.addMenu.close();
@@ -591,6 +619,56 @@ export class Table {
     for (const object of this.store.all()) {
       if (object instanceof TokenObject) object.setTurn(object.id === active);
     }
+  }
+
+  /**
+   * Open one of the GM's drawers (the token or the prop picker); the other one closes.
+   * @param {"tokens" | "props"} which
+   */
+  openPicker(which) {
+    if (which === "tokens") {
+      this.propPicker.toggle(false);
+      this.tokenPicker.toggle(true);
+    } else {
+      this.tokenPicker.toggle(false);
+      this.propPicker.toggle(true);
+    }
+  }
+
+  /**
+   * The GM's light switch for the lit props among `objects`: off while any is lit.
+   * @param {TableObject[]} objects
+   * @returns {import("./ContextMenu.js").MenuItem[]}
+   */
+  _lightItems(objects) {
+    const lit = objects.filter((object) => object.kind === "prop" && propLibrary.get(object.data.data.prop)?.light);
+    if (!lit.length) return [];
+    const anyOn = lit.some((object) => object.data.data.light !== false);
+    return [
+      {
+        label: t(anyOn ? "props.lightOff" : "props.lightOn"),
+        separator: true,
+        action: () => {
+          for (const object of lit) {
+            const patch = { data: { light: !anyOn } };
+            this.store.patchLocal(object.id, patch);
+            this.sync.update(object.id, patch);
+          }
+        },
+      },
+    ];
+  }
+
+  /**
+   * "Credits" of a prop's model, for everyone.
+   * @param {TableObject | undefined} object
+   * @param {MouseEvent} event
+   * @returns {import("./ContextMenu.js").MenuItem[]}
+   */
+  _creditItems(object, event) {
+    const def = object?.kind === "prop" ? propLibrary.get(object.data.data.prop) : undefined;
+    if (!def || !hasCredit(def)) return [];
+    return [{ label: t("props.credits"), separator: true, action: () => showCredits(this.root, def, event.clientX, event.clientY) }];
   }
 
   /**
@@ -844,7 +922,8 @@ export class Table {
     const gm = () => this.uploader.enabled();
     return [
       // The campaign's characters, NPCs, foes and pets as tokens: the GM's most used entry.
-      { id: "tokens", label: "tokens.open", icon: "pawn", group: "tokens", when: () => this.store.me.is_gm, run: () => this.tokenPicker.toggle(true) },
+      { id: "tokens", label: "tokens.open", icon: "pawn", group: "tokens", when: () => this.store.me.is_gm, run: () => this.openPicker("tokens") },
+      { id: "props", label: "add.props", icon: "cube", group: "tokens", when: () => this.store.me.is_gm, run: () => this.openPicker("props") },
       { id: "media", label: "add.media", icon: "image", group: "table", when: gm, run: () => this.addMenu.chooseFiles() },
       { id: "note", label: "add.note", icon: "note", group: "table", when: gm, run: () => this.addNote(this.camera.center()) },
       { id: "measure", label: "add.measure", icon: "measureLine", group: "table", run: () => this.addMeasure(this.camera.center()) },
@@ -994,7 +1073,7 @@ export class Table {
     if (!this.store.me.is_gm) {
       // Players get a menu only on the tokens they control: their character, the combat.
       const own = object && this.selection.has(object.id) ? this._selectedObjects() : object ? [object] : [];
-      const items = [...(openCharacter ? [openCharacter] : []), ...this._combatItems(own)];
+      const items = [...(openCharacter ? [openCharacter] : []), ...this._combatItems(own), ...this._creditItems(object, event)];
       if (items.length) {
         items[0].separator = false;
         this.menu.open(event.clientX, event.clientY, items);
@@ -1030,7 +1109,7 @@ export class Table {
         separator: index === 0,
       }),
     );
-    items.push(...this._combatItems(objects));
+    items.push(...this._combatItems(objects), ...this._lightItems(objects), ...this._creditItems(object, event));
     const source = objects.length === 1 ? showcaseSourceOf(objects[0]) : null;
     if (source) {
       items.push({ label: t("menu.showcase"), action: () => this.showcaseSource(source), separator: true });

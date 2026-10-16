@@ -214,6 +214,12 @@ export function demoObjects() {
     demoToken("token-ghoul-1", "Crypt Ghoul", portrait("#3a4a2a", "G"), 256, -64, { campaign_foe_id: 5 }, "#c0453a", { value: 14, max: 14 }),
     demoToken("token-ghoul-2", "Crypt Ghoul", portrait("#3a4a2a", "G"), 320, -128, { campaign_foe_id: 5 }, "#c0453a", { value: 9, max: 14 }),
     demoToken("token-rat", "Bone Rat", null, 0, -128, { campaign_foe_id: 6, hidden: true }, "#8a8a8a", { value: 2, max: 6 }),
+    // 3D props on the crypt (1 m cells of 64 px): a candle and a lamp give light, the crate is a
+    // textured glTF model; the last names a prop the library no longer has.
+    { id: "prop-candle", kind: "prop", name: "Candle", layer: "objects", x: -172, y: -108, width: 24, height: 24, z: 6, data: { prop: "candle" } },
+    { id: "prop-lamp", kind: "prop", name: "Electric lamp", layer: "objects", x: 52, y: -212, width: 24, height: 24, z: 6, data: { prop: "electric-lamp" } },
+    { id: "prop-crate", kind: "prop", name: "Crate", layer: "objects", x: -352, y: 160, width: 64, height: 64, rotation: 15, z: 6, data: { prop: "crate" } },
+    { id: "prop-gone", kind: "prop", name: "Old lantern", layer: "objects", x: 700, y: 600, width: 64, height: 64, z: 6, data: { prop: "old-lantern" } },
     // Measures: a visible circle and a cone only the GM sees.
     { kind: "measure", name: "Bell's reach", layer: "objects", x: -328, y: 122, width: 256, height: 256, z: 9, data: { shape: "circle", color: "#5fb3d9" } },
     {
@@ -279,4 +285,51 @@ export function demoCombat(which) {
   if (which === "order") return { round: 2, started: true, active: "token-aldric", combatants: entries([14, 11, 8, 9, 12, 7]) };
   if (which === "gm") return { round: 3, started: true, active: "token-rat", combatants: entries([14, 11, 8, 9, 12, 7]) };
   return null;
+}
+
+/**
+ * The demo library: the two seeded props and a textured glTF crate made for the harness (CC0),
+ * which carries a credit.
+ * @returns {import("../types.js").PropDef[]}
+ */
+export function demoProps() {
+  return [
+    {
+      identifier: "candle",
+      name: "Candle",
+      model_url: null,
+      procedural: "candle",
+      preview_url: null,
+      size: 0.12,
+      light: { color: "#ffb35c", radius: 3, intensity: 1, flicker: true },
+      credit: null,
+    },
+    {
+      identifier: "electric-lamp",
+      name: "Electric lamp",
+      model_url: null,
+      procedural: "lamp",
+      preview_url: null,
+      size: 0.35,
+      light: { color: "#e9f1ff", radius: 6, intensity: 1.2, flicker: false },
+      credit: null,
+    },
+    {
+      identifier: "crate",
+      name: "Crate",
+      model_url: "dev-media/crate.glb",
+      procedural: null,
+      preview_url: null,
+      size: 1,
+      light: null,
+      credit: {
+        author: "Phase Six table harness",
+        author_url: "",
+        source: "Generated for the dev harness",
+        source_url: "",
+        license: "CC0 1.0",
+        license_url: "https://creativecommons.org/publicdomain/zero/1.0/",
+      },
+    },
+  ];
 }
