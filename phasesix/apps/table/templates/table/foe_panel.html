@@ -20,6 +20,7 @@
   <div class="d-none" id="room-url">{{ room_url }}</div>
   <audio class="d-none" id="room-audio" src="{% static 'roll.mp3' %}"></audio>
 
+  {# Sections start collapsed whenever the panel opens. #}
   <div class="character-panel foe-panel">
     <header class="character-panel-header">
       <img class="character-panel-portrait" src="{% image_url foe "96x96" %}" alt="" aria-hidden="true">
@@ -29,10 +30,10 @@
       </div>
     </header>
 
-    <section class="character-panel-section" aria-labelledby="panel-foe-health">
-      <h2 class="character-panel-title" id="panel-foe-health">
-        <i class="gi gi-skoll-hearts" aria-hidden="true"></i> {% trans "Wounds" %}
-      </h2>
+    <details class="character-panel-section">
+      <summary class="character-panel-title" id="panel-foe-health">
+        <i class="gi gi-skoll-hearts" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Wounds" %}</span>
+      </summary>
       {# Reloads itself from this page after a health change. #}
       <div id="foe-health" class="d-flex align-items-center gap-2"
            hx-get="{{ request.path }}" hx-select="#foe-health" hx-swap="outerHTML"
@@ -53,12 +54,12 @@
           <i class="fas fa-heart fa-fw" aria-hidden="true"></i> {% trans 'Heal' %}
         </button>
       </div>
-    </section>
+    </details>
 
-    <section class="character-panel-section" aria-labelledby="panel-foe-rolls">
-      <h2 class="character-panel-title" id="panel-foe-rolls">
-        <i class="fas fa-dice-five" aria-hidden="true"></i> {% trans "Dice" %}
-      </h2>
+    <details class="character-panel-section">
+      <summary class="character-panel-title" id="panel-foe-rolls">
+        <i class="fas fa-dice-five" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Dice" %}</span>
+      </summary>
       <button class="btn btn-primary btn-sm w-100 mb-2 dice-roll"
               data-dice-roll="{{ foe.dexterity }}d6"
               data-dice-header="{{ foe.name }}: {% trans 'Initiative' %}"
@@ -82,13 +83,13 @@
           <div class="card-body small">{{ action.effect }}</div>
         </div>
       {% endfor %}
-    </section>
+    </details>
 
-    <section class="character-panel-section" aria-labelledby="panel-foe-stats">
-      <h2 class="character-panel-title" id="panel-foe-stats">
-        <i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i> {% trans "Combat" %}
-      </h2>
+    <details class="character-panel-section">
+      <summary class="character-panel-title" id="panel-foe-stats">
+        <i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Combat" %}</span>
+      </summary>
       {% include "rules/_foe_stat_block.html" with foe=foe show_description=True %}
-    </section>
+    </details>
   </div>
 {% endblock %}

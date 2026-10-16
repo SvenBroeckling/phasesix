@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
@@ -144,6 +146,19 @@ class CharacterPanelTest(CharacterPanelFixtures):
                     ),
                     html,
                 )
+
+    def test_sections_start_collapsed_and_load_when_first_opened(self):
+        html = self.get_panel(self.zed, self.anna).content.decode()
+
+        sections = re.findall(r"<details[^>]*>", html)
+        self.assertGreaterEqual(len(sections), 4)
+        self.assertFalse([tag for tag in sections if " open" in tag])
+        self.assertEqual(html.count("<summary"), len(sections))
+        # Each section's fragment waits for its first opening; the status stays loaded.
+        self.assertEqual(
+            html.count('hx-trigger="toggle once from:closest details,'), len(sections)
+        )
+        self.assertIn('hx-trigger="load, refresh-fragments', html)
 
 
 class CharacterPanelConfigTest(CharacterPanelFixtures):
