@@ -20,13 +20,13 @@ RECENT_LIMIT = 6
 QUICK_LINKS = (
     (_("Items"), "inventory_2", "armory.item"),
     (_("Weapons"), "swords", "armory.weapon"),
-    (_("Spells"), "auto_fix_high", "magic.basespell"),
+    (_("Base spells"), "auto_fix_high", "magic.basespell"),
     (_("Lineages"), "family_history", "rules.lineage"),
     (_("Character templates"), "assignment_ind", "rules.template"),
     (_("Foes"), "skull", "rules.foe"),
     (_("Extensions"), "extension", "rules.extension"),
-    (_("Book Chapters"), "menu_book", "rulebook.chapter"),
-    (_("Wiki Pages"), "article", "worlds.wikipage"),
+    (_("Chapters"), "menu_book", "rulebook.chapter"),
+    (_("Wiki pages"), "article", "worlds.wikipage"),
 )
 
 
