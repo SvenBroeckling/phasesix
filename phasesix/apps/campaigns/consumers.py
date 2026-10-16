@@ -156,12 +156,14 @@ def send_roll(
     user=None,
     campaign_foe_id=None,
     token=None,
+    character_foe_id=None,
 ) -> Roll | None:
     """``roll_and_send``, returning the saved ``Roll``.
 
     None means nothing was rolled: the campaign rolls with real dice
     (``roll_on_site`` is off). ``token`` is the table token an initiative
-    roll is for; the table's dice tray anchors on it.
+    roll is for; the table's dice tray anchors on it. ``character_foe_id`` is
+    the pet a roll of its owner's character is for.
     """
     ctx = _get_roll_context(character_id, campaign_id, minimum_roll)
 
@@ -188,6 +190,7 @@ def send_roll(
             user=user,
             campaign_foe_id=campaign_foe_of(ctx["campaign"], campaign_foe_id),
             token=token,
+            character_foe_id=character_foe_id,
         )
         _send_to_discord(
             roll_obj, ctx["character_name"], ctx["character"], ctx["campaign"]

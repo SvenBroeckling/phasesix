@@ -569,6 +569,18 @@ class TableConsumer(WebsocketConsumer):
                     user=self.user,
                     token=token,
                 )
+            elif token.character_foe_id:
+                # A pet rolls as its owner's character, and lands on its token.
+                pet = token.character_foe
+                roll_obj = send_roll(
+                    pet.character_id,
+                    roll_string,
+                    f"{pet}: {_('Initiative')}",
+                    _("Initiative (*Dexterity*d6)"),
+                    user=self.user,
+                    token=token,
+                    character_foe_id=pet.pk,
+                )
             else:
                 roll_obj = send_roll(
                     None,

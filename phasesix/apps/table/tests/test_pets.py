@@ -9,7 +9,8 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, CharacterFoe
 from apps.rules.models import Foe, FoeType
-from apps.table.models import TableObject
+from apps.table import combat
+from apps.table.models import Combatant, TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.sources import (
     get_source,
@@ -17,6 +18,7 @@ from apps.table.sources import (
     token_defaults,
     token_sources,
 )
+from apps.table.tests.test_combat import fixed_roll
 from apps.table.tests.test_sources import png_file
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
@@ -28,7 +30,10 @@ from apps.table.tests.utils import (
 def create_pets(test):
     """A pet of the player's character, one of an NPC and one of a stranger's PC."""
     test.wolf = Foe.objects.create(
-        name_en="Wolf", name_de="Wolf", type=FoeType.objects.create(name_en="Beasts")
+        name_en="Wolf",
+        name_de="Wolf",
+        dexterity=3,
+        type=FoeType.objects.create(name_en="Beasts"),
     )
     test.pet = CharacterFoe.objects.create(
         character=test.character, foe=test.wolf, name="Rex", health=5, max_health=7
@@ -263,3 +268,63 @@ class PetTokenConsumerTests(TransactionTestCase):
         message = await player.receive_json_from()
         self.assertEqual(message["type"], "object.upserted")
         self.assertEqual(message["object"]["x"], 42)
+
+    async def drain(self, socket):
+        messages = []
+        while not await socket.receive_nothing(timeout=0.2):
+            messages.append(await socket.receive_json_from())
+        return messages
+
+    @mock.patch("apps.campaigns.consumers._send_to_channel")
+    async def test_the_owner_rolls_the_pets_initiative_on_its_token(self, _):
+        token = await database_sync_to_async(TableObject.objects.create)(
+            table=self.table, kind=TableObject.KIND_TOKEN, character_foe=self.pet
+        )
+        player = await self.join(self.player)
+        await player.send_json_to({"type": "combat.add", "token_ids": [str(token.pk)]})
+        await self.drain(player)
+
+        with fixed_roll(4, 2, 1) as roll:
+            await player.send_json_to(
+                {"type": "combat.roll", "token_ids": [str(token.pk)]}
+            )
+            messages = await self.drain(player)
+
+        roll.assert_called_once_with("3d6")
+        [rolled] = [m for m in messages if m["type"] == "dice.rolled"]
+        self.assertEqual(rolled["token_id"], str(token.pk))
+        self.assertEqual(rolled["character_foe_id"], self.pet.pk)
+        self.assertEqual(rolled["character_id"], self.character.pk)
+        self.assertEqual(rolled["header"], "Rex: Initiative")
+        combatant = await Combatant.objects.aget(token=token)
+        self.assertEqual(combatant.initiative, 7)
+        # The pet's roll is not the owner's initiative.
+        character = await Character.objects.aget(pk=self.character.pk)
+        self.assertEqual(character.latest_initiative, 0)
+
+
+@mock.patch("apps.table.protocol.group_send")
+class PetCombatTests(TestCase):
+    def setUp(self):
+        create_table_world(self)
+        create_pets(self)
+        self.token = TableObject.objects.create(
+            table=self.table, kind=TableObject.KIND_TOKEN, character_foe=self.pet
+        )
+
+    def test_pets_roll_their_foes_dexterity(self, _):
+        self.assertEqual(combat.initiative_dice(self.token), 3)
+        self.assertGreaterEqual(combat.tiebreak(self.token), 3 * combat.TIEBREAK_SPREAD)
+
+    def test_the_gm_leaves_pets_to_their_players(self, _):
+        with self.captureOnCommitCallbacks(execute=True):
+            combat.add(self.table, [str(self.token.pk)], self.gm, True)
+
+        self.assertTrue(combat.is_pc_token(self.token))
+        self.assertEqual(
+            combat.combatants_to_roll(self.table, {"who": "npcs"}, self.gm, True), []
+        )
+
+    def test_the_owner_may_act_for_the_pet(self, _):
+        self.assertTrue(combat.may_act_for(self.token, self.player, False))
+        self.assertFalse(combat.may_act_for(self.token, self.other_player, False))

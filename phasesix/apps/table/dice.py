@@ -110,8 +110,12 @@ def _sides(roll_string):
         return None
 
 
-def roll_message(roll_obj, user=None, campaign_foe_id=None):
-    """The ``dice.rolled`` message as the GM gets it."""
+def roll_message(roll_obj, user=None, campaign_foe_id=None, character_foe_id=None):
+    """The ``dice.rolled`` message as the GM gets it.
+
+    A pet rolls as its owner's character; ``character_foe_id`` names the pet,
+    so the dice land on its token.
+    """
     sides = _sides(roll_obj.roll_string)
     prefs = dice_preferences(user)
     return {
@@ -121,6 +125,7 @@ def roll_message(roll_obj, user=None, campaign_foe_id=None):
         "by_user_id": user.pk if user is not None and user.is_authenticated else None,
         "character_id": roll_obj.character_id,
         "campaign_foe_id": campaign_foe_id,
+        "character_foe_id": character_foe_id,
         "header": roll_obj.header,
         "description": roll_obj.description,
         "roll_string": roll_obj.roll_string,
@@ -153,12 +158,15 @@ def _hidden_anchors(tables, field, target_id):
     return hidden - visible
 
 
-def broadcast_roll(roll_obj, user=None, campaign_foe_id=None, token=None):
+def broadcast_roll(
+    roll_obj, user=None, campaign_foe_id=None, token=None, character_foe_id=None
+):
     """Send a saved roll to both groups of every table of its campaign.
 
-    Players get the same roll, except that a character or foe whose tokens
-    on that table are all hidden is not named (``character_id`` /
-    ``campaign_foe_id`` are null), so the dice never point at a hidden token.
+    Players get the same roll, except that a character, foe or pet whose
+    tokens on that table are all hidden is not named (``character_id`` /
+    ``campaign_foe_id`` / ``character_foe_id`` are null), so the dice never
+    point at a hidden token.
 
     An initiative roll for ``token`` (a combatant) carries
     ``"initiative": true`` and, on the token's table, its ``token_id``;
@@ -169,12 +177,13 @@ def broadcast_roll(roll_obj, user=None, campaign_foe_id=None, token=None):
     tables = list(Table.objects.filter(campaign_id=roll_obj.campaign_id))
     if not tables:
         return
-    message = roll_message(roll_obj, user, campaign_foe_id)
+    message = roll_message(roll_obj, user, campaign_foe_id, character_foe_id)
     if token is not None:
         message["initiative"] = True
         message["token_id"] = None
     hidden_character = _hidden_anchors(tables, "character_id", roll_obj.character_id)
     hidden_foe = _hidden_anchors(tables, "campaign_foe_id", campaign_foe_id)
+    hidden_pet = _hidden_anchors(tables, "character_foe_id", character_foe_id)
 
     def send():
         for table in tables:
@@ -184,12 +193,16 @@ def broadcast_roll(roll_obj, user=None, campaign_foe_id=None, token=None):
             players_message = gm_message
             if token is not None and token.hidden:
                 players_message = message
-            if table.pk in hidden_character or table.pk in hidden_foe:
-                players_message = dict(players_message)
-                if table.pk in hidden_character:
-                    players_message["character_id"] = None
-                if table.pk in hidden_foe:
-                    players_message["campaign_foe_id"] = None
+            hidden = {
+                "character_id": table.pk in hidden_character,
+                "campaign_foe_id": table.pk in hidden_foe,
+                "character_foe_id": table.pk in hidden_pet,
+            }
+            if any(hidden.values()):
+                players_message = {
+                    **players_message,
+                    **{field: None for field, is_hidden in hidden.items() if is_hidden},
+                }
             protocol.group_send(table.gm_group, gm_message)
             protocol.group_send(table.players_group, players_message)
 

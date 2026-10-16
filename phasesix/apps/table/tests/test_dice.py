@@ -7,9 +7,9 @@ from django.urls import reverse
 from django.utils import translation
 
 from apps.armory.models import CurrencyMap
-from apps.campaigns.consumers import DiceConsumer, roll_and_send
+from apps.campaigns.consumers import DiceConsumer, roll_and_send, send_roll
 from apps.campaigns.models import Campaign, CampaignFoe, Roll
-from apps.characters.models import Character, Pronoun
+from apps.characters.models import Character, CharacterFoe, Pronoun
 from apps.rules.models import Extension, Foe, FoeType, Lineage
 from apps.table import dice
 from apps.table.models import DicePreferences, Table, TableObject
@@ -130,6 +130,7 @@ class RollBridgeTests(TestCase):
                 "by_user_id": self.game_master.pk,
                 "character_id": None,
                 "campaign_foe_id": None,
+                "character_foe_id": None,
                 "header": "Attack",
                 "description": "Claws",
                 "roll_string": "3d6",
@@ -240,6 +241,29 @@ class RollBridgeTests(TestCase):
         self.assertEqual(
             sent[self.tavern.players_group]["character_id"], self.character.pk
         )
+
+    def test_hidden_pet_token_is_not_anchored_for_players(
+        self, group_send, _send_to_channel
+    ):
+        pet = CharacterFoe.objects.create(character=self.character, foe=self.wolf.foe)
+        TableObject.objects.create(
+            table=self.ruins, kind="token", character_foe=pet, hidden=True
+        )
+
+        with fixed_roll(4), self.captureOnCommitCallbacks(execute=True):
+            send_roll(
+                self.character.id,
+                "1d6",
+                "Initiative",
+                "",
+                user=self.player,
+                character_foe_id=pet.pk,
+            )
+
+        sent = self.sent(group_send)
+        self.assertEqual(sent[self.ruins.gm_group]["character_foe_id"], pet.pk)
+        self.assertIsNone(sent[self.ruins.players_group]["character_foe_id"])
+        self.assertEqual(sent[self.tavern.players_group]["character_foe_id"], pet.pk)
 
     def test_campaign_without_tables_rolls_without_error(
         self, group_send, _send_to_channel
