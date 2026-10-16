@@ -65,6 +65,9 @@ const MAX_DICE = 60;
 const ADAPT_FRAMES = 30;
 const SLOW_FRAME_MS = 24;
 const MIN_PIXEL_RATIO = 0.5;
+/** Size of a die thrown beside a token, in world px (tokens are 64–100), and the smallest size on screen. */
+const DIE_WORLD_PX = 40;
+const MIN_DIE_PX = 16;
 /** Trays shown at once; a newer roll retires the oldest early, so roll spam can't pile up. */
 const MAX_TRAYS = 4;
 /** Fade of a retired roll. */
@@ -441,14 +444,17 @@ export class DiceTray {
    */
   _createRoll(payload, dice) {
     const { name: skin } = diceSkin(payload.skin);
-    const width = this.root.clientWidth;
+    const width = this._freeWidth();
     const height = this.root.clientHeight;
     // A tray with about two die edges of room per die, fitted into the view.
     const columns = Math.ceil(Math.sqrt(dice.length * 1.5));
     const rows = Math.ceil(dice.length / columns);
     const halfWidth = Math.max(4, columns + 1);
     const halfDepth = Math.max(3, rows + 1);
-    const preferred = dice.length <= 6 ? 46 : dice.length <= 12 ? 40 : dice.length <= 24 ? 32 : 26;
+    let preferred = dice.length <= 6 ? 46 : dice.length <= 12 ? 40 : dice.length <= 24 ? 32 : 26;
+    // Dice thrown beside a token are sized like things on the board, so at a low zoom they
+    // don't spill over the neighbouring tokens.
+    if (this._tokenBox(payload)) preferred = clamp(DIE_WORLD_PX * this.camera.scale, MIN_DIE_PX, preferred);
     const size = Math.max(12, Math.min(preferred, (width - 32) / (halfWidth * 2), (height * 0.55) / (halfDepth * 2)));
     const region = this._placeRegion(payload, halfWidth * 2 * size, halfDepth * 2 * size);
     /** @type {() => void} */
@@ -481,7 +487,7 @@ export class DiceTray {
    * @param {number} height
    */
   _placeRegion(payload, width, height) {
-    const layerWidth = this.root.clientWidth;
+    const layerWidth = this._freeWidth();
     const layerHeight = this.root.clientHeight;
     const token = this._tokenBox(payload);
     /** @type {{x: number, y: number}[]} */
@@ -507,6 +513,19 @@ export class DiceTray {
   }
 
   /**
+   * Width of the layer not covered by a side panel (the character or foe fly-in on a wide
+   * screen): dice and cards stay left of it. A full-width panel (phone) does not count, the
+   * dice are drawn over it.
+   */
+  _freeWidth() {
+    const width = this.root.clientWidth;
+    const panel = this.root.querySelector(".table-character-panel.is-open");
+    if (!panel) return width;
+    const left = panel.getBoundingClientRect().left - this.root.getBoundingClientRect().left;
+    return left > width * 0.4 ? left : width;
+  }
+
+  /**
    * The roller's token on screen, in layer px, or null when it is not on the table or out of view.
    * @param {DiceRoll} payload
    */
@@ -526,7 +545,7 @@ export class DiceTray {
     };
     const centreX = box.x + box.width / 2;
     const centreY = box.y + box.height / 2;
-    const visible = centreX >= 0 && centreY >= 0 && centreX <= root.width && centreY <= root.height;
+    const visible = centreX >= 0 && centreY >= 0 && centreX <= this._freeWidth() && centreY <= root.height;
     return visible ? box : null;
   }
 
@@ -1030,7 +1049,7 @@ export class DiceTray {
     const card = /** @type {HTMLElement} */ (roll.card);
     const width = card.offsetWidth;
     const height = card.offsetHeight;
-    const layerWidth = this.root.clientWidth;
+    const layerWidth = this._freeWidth();
     const layerHeight = this.root.clientHeight;
     const region = roll.region;
     let x = clamp(region.x + region.width / 2 - width / 2, 16, layerWidth - width - 16);

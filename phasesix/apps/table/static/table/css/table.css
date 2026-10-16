@@ -1338,7 +1338,10 @@ body:has(.table-root) {
 
 /* ---- Dice ------------------------------------------------------------------------------- */
 
-/* Above the board, below the HUD (10) and the panels; only the result cards take clicks. */
+/* Above the board, the character panel (14) and the showcase (15), so a roll is seen while the
+   GM shows an image or a phone user rolls in the full-width panel; below menus and popovers (20).
+   Only the result cards take clicks, so the HUD under it stays usable; trays and cards keep clear
+   of the HUD bar and of a side panel on wide screens (DiceTray._freeWidth). */
 .table-dice {
   --dice-one: var(--table-danger, #e5484d);
   --dice-six: #f2c14e;
@@ -1349,7 +1352,7 @@ body:has(.table-root) {
   --dice-success: var(--table-text);
   position: absolute;
   inset: 0;
-  z-index: 8;
+  z-index: 16;
   overflow: hidden;
   pointer-events: none;
 }
