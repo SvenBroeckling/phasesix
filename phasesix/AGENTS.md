@@ -20,21 +20,18 @@ directory; collected static files and uploads are stored in `static_files/` and
 
 ## Build, Test, and Development Commands
 
-- `cp .env.example .env`: create local configuration; SQLite is used when
-  `DATABASE_ENGINE` is unset.
+- `cp .env.example .env`: create local configuration. A local PostgreSQL server
+  is required; set the `DATABASE_*` variables to it.
 - `uv sync --dev`: install Python 3.14 dependencies and development tools.
 - `uv run manage.py migrate`: apply database migrations.
 - `uv run manage.py runserver`: start the local Django server.
-- `uv run manage.py test --parallel auto`: run the Django test suite (about
-  14s). Tests use an in-memory SQLite database whose tables are created from
-  the models without running migrations, whatever `DATABASE_*` says. Do not
-  pass `--keepdb`; there is nothing to keep.
-- `TEST_REAL_DATABASE=1 uv run manage.py test --keepdb --parallel auto`: run
-  the suite against the configured `DATABASE_*` database (Postgres), with
-  migrations, like CI does (about 30s). Use it for migrations, locking
-  (`select_for_update`) and query changes. `--keepdb` reuses the test database
-  and only applies new migrations, so drop it after editing an existing
-  migration.
+- `uv run manage.py test --keepdb --parallel auto`: run the test suite against
+  the configured `DATABASE_*` (PostgreSQL) database, with migrations. `--keepdb`
+  reuses the `test_<DATABASE_NAME>` database and only applies new migrations;
+  drop it after editing or removing an existing migration, or when the test
+  database is out of sync. Parallel agents or worktrees set their own
+  `DATABASE_NAME` (e.g. `DATABASE_NAME=phasesix_<agent>`) so their test
+  databases don't collide; pass `--noinput` in non-interactive runs.
 - `uv run manage.py makemigrations --check --dry-run`: verify model changes have
   matching migrations.
 - `uv run ruff check --fix . && uv run ruff format .`: lint and format Python
@@ -161,14 +158,13 @@ closest existing local pattern. Add focused regression tests for changed views,
 models, permissions, and campaign/world scoping. Run the affected app tests,
 then the full suite before opening a pull request.
 
-The default test database is in-memory SQLite without migrations
-(`TESTING` in `phasesix/settings.py`), and the test runner swaps in the MD5
-password hasher. Tests must therefore not rely on data created by data
-migrations; create what they need in `setUpTestData`. Tests that need
-migrations or Postgres features skip themselves on SQLite: guard them with
-`skipUnlessDBFeature(...)` or, for migration tests, the `MIGRATE` check used by
-`EssentialRemovalMigrationTests`, and verify them with `TEST_REAL_DATABASE=1`.
-CI always tests on Postgres. Mark tests that take several seconds, such as
+Tests run only against PostgreSQL (the configured `DATABASE_*`), with all
+migrations applied, and the test runner swaps in the MD5 password hasher.
+Tests must still not rely on data created by data migrations; create what
+they need in `setUpTestData`. CI does not run tests, ruff or the migration
+check: run the full suite, `ruff check`/`ruff format` and
+`makemigrations --check --dry-run` locally before committing.
+Mark tests that take several seconds, such as
 migration round trips, with `@tag("slow")` so `--exclude-tag slow` can skip
 them.
 
