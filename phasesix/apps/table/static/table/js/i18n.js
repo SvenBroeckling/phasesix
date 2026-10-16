@@ -100,6 +100,10 @@ const ENGLISH = {
   "tokens.foes": "Foes",
   "tokens.health": "Health {value} / {max}",
   "tokens.close": "Close",
+  "tokens.showcase": "Show the image of {name} to everyone",
+  "menu.showcase": "Show image to everyone",
+  "showcase.close": "Close",
+  "showcase.hideAll": "Hide for everyone",
 };
 
 /** @typedef {keyof typeof ENGLISH} LabelKey */

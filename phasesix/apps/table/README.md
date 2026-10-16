@@ -96,6 +96,8 @@ users, strangers and foreign origins are closed without being accepted.
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
 | `object.create` | GM | `kind` (`note`, `token`, `map`, `scene`) plus any GM field, `character_id`, `campaign_foe_id` |
 | `object.delete` | GM | `id` |
+| `showcase.show` | GM | `character_id` or `campaign_foe_id` of this campaign (see "Image showcase") |
+| `showcase.hide` | GM | – |
 
 Fields a patch may contain:
 - transform fields: `x y width height rotation`;
@@ -135,6 +137,8 @@ Fields in the message override these defaults, and `data` is merged over the def
 - `object.upserted` `{object}` after a create, update or upload.
 - `object.preview` `{id, patch, by}`.
 - `object.deleted` `{id}`.
+- `showcase` `{showcase}` to everyone when the GM shows or hides an image; `state` carries the
+  current one as `showcase` (or null).
 - `error` `{message, id?}` for a rejected message. `id` is echoed when the message had a string
   id of at most 64 chars. The client then reverts that object to the last state the server
   confirmed.
@@ -238,6 +242,25 @@ image, like a frame on a whiteboard. Everything else is placed on it as usual.
   `table:scene_image`, which runs the upload checks and stores the image as the scene's own
   file; it fills the scene (`object-fit: cover`) and is deleted with the scene.
 - **Creating.** The GM's right-click menu on the empty table has "Add a scene here".
+
+## Image showcase
+
+The GM shows a character's, NPC's or foe's whole image large to everyone: from a token's
+right-click menu ("Show image to everyone") or the image button next to a source in the token
+picker.
+
+- The client only names `character_id` or `campaign_foe_id`. The consumer looks it up with
+  `sources.resolve_source` inside the table's campaign and sends `sources.showcase()`:
+  `{key, kind, name, image_url}`. `image_url` is a thumbnail of the whole, uncropped image (at
+  most 1600 px, never enlarged), or null: then the client shows a card with the first letter
+  and the name. A URL from the client is never used.
+- The current showcase is kept in the cache (`table:<id>:showcase`, 12 h timeout), so it reaches
+  everyone who connects or reconnects through `state`. It doesn't need to survive a cache flush.
+  `key` is new for every showcase.
+- Client (`Showcase.js`): fades in over 600 ms once the image is decoded (instant with
+  reduced motion). A new showcase crossfades over the old one. Everyone can close it for
+  themselves (button, Escape or a click beside the image); the same showcase then stays closed
+  until the GM shows another one. Only the GM gets "Hide for everyone" (`showcase.hide`).
 
 ## Permissions
 
