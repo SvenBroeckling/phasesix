@@ -1,7 +1,7 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
-import { battlemapAt, defaultGrid, readGrid, scaledTokenBox } from "./objects/grid.js";
+import { battlemapAt, carriedTokenBox, defaultGrid, readGrid } from "./objects/grid.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -97,15 +97,15 @@ export class OfflineSync extends Emitter {
       return;
     }
     const tokens = this._tokensToRescale(object, patch);
-    const oldGrid = readGrid(object.data);
+    const before = structuredClone(object);
     const { data, ...rest } = patch;
     Object.assign(object, rest);
     if (data) object.data = { ...object.data, ...data };
     this._reply({ type: "object.upserted", object: structuredClone(object) });
-    // Like the consumer: tokens on a battlemap whose grid was switched on or resized follow it.
-    const newGrid = readGrid(object.data);
+    // Like the consumer: tokens on a battlemap whose grid was switched on or resized follow it,
+    // keeping their cell count and their place in the grid.
     for (const token of tokens) {
-      Object.assign(token, scaledTokenBox(token, oldGrid?.enabled ? oldGrid.size : null, /** @type {import("./objects/grid.js").Grid} */ (newGrid).size));
+      Object.assign(token, carriedTokenBox(token, before, object));
       this._reply({ type: "object.upserted", object: structuredClone(token) });
     }
   }

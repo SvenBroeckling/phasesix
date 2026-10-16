@@ -292,6 +292,83 @@ def scaled_token_box(obj, old_size, new_size):
     )
 
 
+def _grid_offsets(obj, size):
+    """The grid's offsets, folded into one cell like the client's ``readGrid``."""
+    grid = obj.data.get("grid") if isinstance(obj.data, dict) else None
+
+    def offset(key):
+        value = grid.get(key) if isinstance(grid, dict) else None
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            return 0.0
+        return float(value) % size if math.isfinite(value) else 0.0
+
+    return offset("offsetX"), offset("offsetY")
+
+
+def _to_local(obj, x, y):
+    """World point → ``obj``'s local frame (unrotated, origin top left); grid.js ``toLocal``."""
+    angle = math.radians(-obj.rotation)
+    dx, dy = x - (obj.x + obj.width / 2), y - (obj.y + obj.height / 2)
+    return (
+        dx * math.cos(angle) - dy * math.sin(angle) + obj.width / 2,
+        dx * math.sin(angle) + dy * math.cos(angle) + obj.height / 2,
+    )
+
+
+def _to_world(obj, x, y):
+    """``obj``'s local frame → world point; grid.js ``toWorld``."""
+    angle = math.radians(obj.rotation)
+    dx, dy = x - obj.width / 2, y - obj.height / 2
+    return (
+        obj.x + obj.width / 2 + dx * math.cos(angle) - dy * math.sin(angle),
+        obj.y + obj.height / 2 + dx * math.sin(angle) + dy * math.cos(angle),
+    )
+
+
+def _clamp_inside(centre, extent, size):
+    """``centre`` moved so an ``extent`` wide token stays within ``0..size`` if it fits."""
+    half = min(extent, size) / 2
+    return max(half, min(centre, size - half))
+
+
+def carried_token_box(token, before, after):
+    """``(x, y, width, height)`` of a token on a map whose grid or box changed.
+
+    ``before`` and ``after`` are the map before and after the change. The
+    token keeps its cell count (see ``scaled_token_box``) and its position in
+    cells of the map's grid, measured in the map's local frame:
+    ``cellpos = (centre - offset) / size`` on the old grid, then
+    ``centre' = offset' + cellpos * size'`` on the new one. Without an old
+    grid (switched off) the centre keeps its relative place on the map
+    instead, so it scales with a map resize. A token whose cell no longer
+    lies on the map (the grid grew) is kept inside the map's box. Values are
+    rounded to 2 decimals like the client's.
+    """
+    old_size, new_size = _grid_size(before), _grid_size(after)
+    local_x, local_y = _to_local(
+        before, token.x + token.width / 2, token.y + token.height / 2
+    )
+    new_x, new_y = _grid_offsets(after, new_size)
+    if old_size:
+        old_x, old_y = _grid_offsets(before, old_size)
+        local_x = new_x + (local_x - old_x) / old_size * new_size
+        local_y = new_y + (local_y - old_y) / old_size * new_size
+    else:
+        local_x *= after.width / before.width
+        local_y *= after.height / before.height
+    _x, _y, width, height = scaled_token_box(token, old_size, new_size)
+    # A bigger grid has fewer cells: tokens beyond them stay on the map's edge.
+    local_x = _clamp_inside(local_x, width, after.width)
+    local_y = _clamp_inside(local_y, height, after.height)
+    cx, cy = _to_world(after, local_x, local_y)
+    return (
+        round(cx - width / 2, 2),
+        round(cy - height / 2, 2),
+        width,
+        height,
+    )
+
+
 def grid_rescale_sizes(before, after):
     """``(old, new)`` grid sizes when a grid change rescales tokens, else None.
 
@@ -308,9 +385,10 @@ def grid_rescale_sizes(before, after):
 
 
 def rescale_tokens_on(battlemap, before, old_size, new_size):
-    """Scale the unlocked tokens on ``battlemap`` to its new grid; return them.
+    """Carry the unlocked tokens on ``battlemap`` to its new grid; return them.
 
-    ``before`` is an unsaved copy of the map before the change: a token
+    Each token keeps its cell count and its place in the grid
+    (``carried_token_box``). ``before`` is an unsaved copy of the map before the change: a token
     belongs to it when, by the battlemap rule, it is the topmost gridded
     map-layer object under the token's centre, counting the map as gridded
     even if its old grid was off. Call inside the transaction that saves
@@ -334,7 +412,7 @@ def rescale_tokens_on(battlemap, before, old_size, new_size):
         on = battlemap_at(maps, cx, cy, exclude=token.pk, grid_sizes=sizes)
         if on is not before:
             continue
-        box = scaled_token_box(token, old_size, new_size)
+        box = carried_token_box(token, before, battlemap)
         if box == (token.x, token.y, token.width, token.height):
             continue
         token.x, token.y, token.width, token.height = box
