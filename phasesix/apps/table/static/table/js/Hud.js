@@ -1,5 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { icon } from "./objects/icons.js";
 
 /** @typedef {import("./types.js").SyncStatus} SyncStatus */
 
@@ -45,13 +46,15 @@ export class Hud {
     this.character.classList.add("table-hud__character");
     this.character.setAttribute("aria-pressed", "false");
     this.character.hidden = true;
-    /** Opens the user's dice preferences (wired by DicePanel). */
-    this.dicePrefs = document.createElement("button");
-    this.dicePrefs.type = "button";
-    this.dicePrefs.className = "table-hud__dice";
-    this.dicePrefs.textContent = t("dice.prefs");
-    this.dicePrefs.title = t("dice.prefsTitle");
-    this.dicePrefs.hidden = true;
+    /** Opens the settings dialog (wired by SettingsDialog): dice for everyone, the table for the GM. */
+    this.settings = document.createElement("button");
+    this.settings.type = "button";
+    this.settings.className = "table-hud__settings";
+    const label = document.createElement("span");
+    label.textContent = t("settings.open");
+    this.settings.append(icon("gear"), label);
+    this.settings.title = t("settings.title");
+    this.settings.hidden = true;
     /** Opens the GM's "Add" menu (wired by AddMenu). */
     this.add = document.createElement("button");
     this.add.type = "button";
@@ -64,7 +67,7 @@ export class Hud {
       this.add,
       this.tokens,
       this.character,
-      this.dicePrefs,
+      this.settings,
       this.snap,
       button("−", t("zoom.out"), actions.onZoomOut),
       this.zoom,

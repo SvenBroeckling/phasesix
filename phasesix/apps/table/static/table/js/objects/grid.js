@@ -15,13 +15,43 @@
  * @property {number} offsetY
  * @property {string} color  CSS hex colour
  * @property {number} opacity  0..1
+ * @property {Unit} unit  unit of the distance per cell
+ * @property {number} amount  distance per cell, > 0
+ */
+
+/** @typedef {"m" | "ft"} Unit */
+
+/**
+ * The table's settings for new battlemaps (`table.grid_defaults`).
+ * @typedef {{size: number, color: string, opacity: number, unit: Unit, amount: number}} GridDefaults
  */
 
 export const MIN_CELL = 8;
+/** Units of the distance per cell. */
+export const UNITS = /** @type {Unit[]} */ (["m", "ft"]);
+const MAX_AMOUNT = 1000;
 
-/** @returns {Grid} */
-export function defaultGrid() {
-  return { enabled: true, size: 64, offsetX: 0, offsetY: 0, color: "#000000", opacity: 0.4 };
+/** @type {GridDefaults} */
+const BUILT_IN = { size: 64, color: "#000000", opacity: 0.4, unit: "m", amount: 1 };
+
+/**
+ * A new, enabled grid, from the table's defaults for new battlemaps when given.
+ * @param {Partial<GridDefaults> | null} [defaults]
+ * @returns {Grid}
+ */
+export function defaultGrid(defaults) {
+  const base = readGrid({ grid: { ...BUILT_IN, ...(defaults || {}), enabled: true, offsetX: 0, offsetY: 0 } });
+  return /** @type {Grid} */ (base);
+}
+
+/**
+ * Validated defaults for new battlemaps; missing or bad values fall back to the built-in ones.
+ * @param {any} value
+ * @returns {GridDefaults}
+ */
+export function readGridDefaults(value) {
+  const { size, color, opacity, unit, amount } = /** @type {Grid} */ (readGrid({ grid: { ...BUILT_IN, ...(value || {}) } }));
+  return { size, color, opacity, unit, amount };
 }
 
 /**
@@ -32,8 +62,9 @@ export function defaultGrid() {
 export function readGrid(data) {
   const raw = data && data.grid;
   if (!raw || typeof raw !== "object") return null;
-  const base = defaultGrid();
+  const base = BUILT_IN;
   const size = Math.max(MIN_CELL, finite(raw.size, base.size));
+  const amount = finite(raw.amount, base.amount);
   return {
     enabled: raw.enabled !== false,
     size,
@@ -41,6 +72,9 @@ export function readGrid(data) {
     offsetY: mod(finite(raw.offsetY, 0), size),
     color: /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : base.color,
     opacity: Math.min(1, Math.max(0, finite(raw.opacity, base.opacity))),
+    // Existing maps without a measurement count as 1 m per cell.
+    unit: UNITS.includes(raw.unit) ? raw.unit : base.unit,
+    amount: amount > 0 ? Math.min(MAX_AMOUNT, round(amount)) : base.amount,
   };
 }
 

@@ -65,6 +65,32 @@
     radial-gradient(ellipse 120% 90% at 50% 40%, rgba(var(--table-white-rgb), 0.04), transparent 75%);
 }
 
+/* The table cloth's image (Cloth.js): `cover` fills the viewport and stays put; `tile` follows
+   the camera through its background size and position. */
+.table-cloth {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-repeat: repeat;
+  /* Its own layer, so following the camera repaints only the cloth. */
+  will-change: transform;
+}
+
+.table-cloth[hidden] {
+  display: none;
+}
+
+.table-cloth[data-mode="cover"] {
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+}
+
+/* The dot grid would only add noise to a picture. */
+.table-viewport.has-cloth-image .table-dots {
+  display: none;
+}
+
 /* The camera moves this layer by transform only and sets its size and background size when it
    settles, so panning never repaints the viewport. */
 .table-dots {
@@ -1500,58 +1526,14 @@ body:has(.table-root) {
   }
 }
 
-/* ---- Dice preferences (HUD popover) ------------------------------------------------------- */
+/* ---- Dice preferences (section of the settings dialog) ------------------------------------ */
 
 .table-dice-prefs {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: var(--table-z-menu);
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: min(340px, calc(100% - 16px));
-  max-height: calc(100% - 80px);
-  padding: 12px 14px;
-  overflow: auto;
-  color: var(--table-text);
-  font-size: 13px;
-  background: rgba(var(--table-panel-rgb), 0.97);
-  border: 1px solid rgba(var(--table-accent-rgb), 0.3);
-  border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(var(--table-black-rgb), 0.55);
 }
 
-.table-dice-prefs[hidden] {
-  display: none;
-}
-
-.table-dice-prefs__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.table-dice-prefs__title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.table-dice-prefs__close {
-  width: 28px;
-  height: 28px;
-  color: var(--table-muted);
-  font-size: 18px;
-  line-height: 1;
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.table-dice-prefs__close:hover,
-.table-dice-prefs__close:focus-visible,
 .table-dice-prefs__preview:hover,
 .table-dice-prefs__preview:focus-visible {
   color: var(--table-text);
@@ -1693,8 +1675,192 @@ body:has(.table-root) {
   color: var(--table-danger);
 }
 
-.table-hud__dice.is-active {
+/* ---- Settings dialog ------------------------------------------------------------------- */
+
+/* Light backdrop and the dialog on the right, so dice previews stay visible on the table. */
+.table-settings {
+  position: absolute;
+  inset: 0;
+  z-index: var(--table-z-dialog);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 16px;
+  background: rgba(var(--table-black-rgb), 0.25);
+}
+
+.table-settings[hidden] {
+  display: none;
+}
+
+.table-settings__dialog {
+  position: static;
+  gap: 10px;
+  width: min(380px, 100%);
+  max-height: min(86vh, 820px);
+  max-height: min(86dvh, 820px);
+  background: rgba(var(--table-panel-rgb), 0.97);
+}
+
+@media (max-width: 576px) {
+  .table-settings {
+    justify-content: center;
+  }
+
+  /* Not the bottom sheet of the other panels. */
+  .table-settings .table-settings__dialog {
+    width: 100%;
+    max-height: min(86dvh, 820px);
+  }
+}
+
+.table-settings__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.table-settings__title {
+  margin: 0;
+}
+
+.table-settings__close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 18px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.table-settings__close:hover,
+.table-settings__close:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.2);
+  outline: none;
+}
+
+.table-settings__tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid rgba(var(--table-white-rgb), 0.12);
+}
+
+.table-settings__tabs[hidden],
+.table-settings__tab[hidden],
+.table-settings__pane[hidden] {
+  display: none;
+}
+
+.table-settings__tab {
+  padding: 6px 12px;
+  color: var(--table-muted);
+  font: inherit;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.table-settings__tab:hover,
+.table-settings__tab:focus-visible {
+  color: var(--table-text);
+  outline: none;
+}
+
+.table-settings__tab[aria-selected="true"] {
+  color: var(--table-text);
+  border-bottom-color: var(--table-accent);
+}
+
+.table-settings__pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.table-settings__hint {
+  margin: 0;
+  font-size: 12px;
+}
+
+.table-settings__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.table-settings__cloth-preview {
+  width: 44px;
+  height: 30px;
+  background-position: center;
+  background-size: cover;
+  border: 1px solid rgba(var(--table-white-rgb), 0.2);
+  border-radius: 4px;
+}
+
+.table-settings__cloth-preview[hidden],
+.table-settings .table-panel__button[hidden] {
+  display: none;
+}
+
+.table-settings .table-panel__field {
+  grid-template-columns: 1fr 150px;
+}
+
+.table-settings .table-panel__field.is-wide {
+  grid-template-columns: 1fr;
+}
+
+/* Amount and unit of the distance per cell side by side (settings and map panel). */
+.table-settings__distance,
+.table-panel__distance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+}
+
+.table-panel__distance select,
+.table-settings__distance select {
+  padding: 2px 4px;
+  color: var(--table-text);
+  font: inherit;
+  background: rgba(var(--table-black-rgb), 0.3);
+  border: 1px solid rgba(var(--table-white-rgb), 0.15);
+  border-radius: 5px;
+}
+
+.table-panel__distance select option,
+.table-settings__distance select option {
+  color: #111;
+}
+
+.table-hud__settings {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.table-hud__settings .table-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--table-accent);
+}
+
+.table-hud__settings.is-active {
   background: rgba(var(--table-accent-rgb), 0.2) !important;
+}
+
+/* On a phone the gear alone. */
+@media (max-width: 576px) {
+  .table-hud__settings > span {
+    display: none;
+  }
 }
 
 /* ---- HUD -------------------------------------------------------------------------------- */

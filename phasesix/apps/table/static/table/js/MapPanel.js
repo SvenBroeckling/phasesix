@@ -1,6 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
-import { defaultGrid, MIN_CELL, mod, readGrid, toLocal } from "./objects/grid.js";
+import { defaultGrid, MIN_CELL, mod, readGrid, toLocal, UNITS } from "./objects/grid.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -47,7 +47,8 @@ export class MapPanel {
 
     this.useButton = panelButton(t("map.use"), () => {
       if (!this.target) return;
-      this._send({ layer: "map", data: { grid: defaultGrid() } }, true);
+      // A new grid takes the table's defaults for new battlemaps.
+      this._send({ layer: "map", data: { grid: this._newGrid() } }, true);
     });
     this.fields = document.createElement("div");
     this.fields.className = "table-panel__fields";
@@ -57,6 +58,9 @@ export class MapPanel {
     this.offsetYInput = input("number", { step: "0.5" });
     this.colorInput = input("color");
     this.opacityInput = input("range", { min: "0", max: "100", step: "1" });
+    this.amountInput = input("number", { min: "0.01", max: "1000", step: "0.5" });
+    this.unitSelect = document.createElement("select");
+    for (const unit of UNITS) this.unitSelect.append(new Option(t(`unit.${unit}`), unit));
     this.fitButton = panelButton(t("map.fit"), () => this.startFit());
     this.fitHint = document.createElement("div");
     this.fitHint.className = "table-panel__hint";
@@ -94,6 +98,13 @@ export class MapPanel {
     this._setValue(this.offsetYInput, grid.offsetY);
     this._setValue(this.colorInput, grid.color);
     this._setValue(this.opacityInput, Math.round(grid.opacity * 100));
+    this._setValue(this.amountInput, grid.amount);
+    if (document.activeElement !== this.unitSelect) this.unitSelect.value = grid.unit;
+  }
+
+  /** A fresh grid with the table's defaults for new battlemaps. */
+  _newGrid() {
+    return defaultGrid(this.store.table?.grid_defaults);
   }
 
   /**
@@ -133,6 +144,9 @@ export class MapPanel {
     const title = document.createElement("div");
     title.className = "table-panel__title";
     title.textContent = t("map.title");
+    const distance = document.createElement("span");
+    distance.className = "table-panel__distance";
+    distance.append(this.amountInput, this.unitSelect);
 
     this.fields.append(
       field(t("map.grid"), this.enabledInput, "is-check"),
@@ -141,6 +155,7 @@ export class MapPanel {
       field(t("map.offsetY"), this.offsetYInput),
       field(t("map.color"), this.colorInput),
       field(t("map.opacity"), this.opacityInput),
+      field(t("map.distance"), distance, "is-wide"),
     );
     for (const element of [
       this.enabledInput,
@@ -149,6 +164,8 @@ export class MapPanel {
       this.offsetYInput,
       this.colorInput,
       this.opacityInput,
+      this.amountInput,
+      this.unitSelect,
     ]) {
       element.addEventListener("input", () => this._fromInputs(false));
       element.addEventListener("change", () => this._fromInputs(true));
@@ -165,9 +182,10 @@ export class MapPanel {
   /** @param {boolean} final */
   _fromInputs(final) {
     if (!this.target) return;
-    const current = readGrid(this.target.data.data) || defaultGrid();
+    const current = readGrid(this.target.data.data) || this._newGrid();
     const size = Number(this.sizeInput.value);
     if (!Number.isFinite(size) || size < MIN_CELL) return;
+    const amount = Number(this.amountInput.value);
     /** @type {Grid} */
     const grid = {
       enabled: this.enabledInput.checked,
@@ -176,6 +194,8 @@ export class MapPanel {
       offsetY: mod(Number(this.offsetYInput.value) || 0, size),
       color: this.colorInput.value || current.color,
       opacity: Number(this.opacityInput.value) / 100,
+      unit: UNITS.includes(/** @type {any} */ (this.unitSelect.value)) ? /** @type {Grid["unit"]} */ (this.unitSelect.value) : current.unit,
+      amount: amount > 0 && amount <= 1000 ? Math.round(amount * 100) / 100 : current.amount,
     };
     this._send({ data: { grid } }, final);
   }
@@ -220,7 +240,7 @@ export class MapPanel {
     // Cells are square: average both sides of the dragged rectangle.
     const size = Math.round(((Math.abs(b.x - a.x) + Math.abs(b.y - a.y)) / 2) * 100) / 100;
     if (size < MIN_CELL) return;
-    const current = readGrid(target.data.data) || defaultGrid();
+    const current = readGrid(target.data.data) || this._newGrid();
     /** @type {Grid} */
     const grid = {
       ...current,
@@ -258,7 +278,7 @@ function input(type, attributes = {}) {
 
 /**
  * @param {string} label
- * @param {HTMLInputElement} control
+ * @param {HTMLElement} control
  * @param {string} [modifier]
  */
 function field(label, control, modifier = "") {

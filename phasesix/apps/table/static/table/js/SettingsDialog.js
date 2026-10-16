@@ -1,0 +1,397 @@
+// @ts-check
+import { t } from "./i18n.js";
+import { MIN_CELL, readGridDefaults, UNITS } from "./objects/grid.js";
+
+/** @typedef {import("./DicePanel.js").DicePanel} DicePanel */
+/** @typedef {import("./types.js").Sync} Sync */
+/** @typedef {import("./types.js").TableInfo} TableInfo */
+/** @typedef {import("./types.js").TablePatch} TablePatch */
+
+/**
+ * The settings dialog behind the HUD's gear button. Sections as tabs: "Dice" for everyone (the
+ * user's dice preferences, when the page has them) and "Table" for the GM (the table's name,
+ * its cloth and the defaults for new battlemaps). Table changes are sent right away
+ * (`table.update`, the cloth image over HTTP) and the fields follow `table.updated` from anyone.
+ */
+export class SettingsDialog {
+  /**
+   * @param {{root: HTMLElement, button: HTMLButtonElement, sync: Sync, dicePanel: DicePanel | null,
+   *   maxUploadMb?: number, notify: (message: string) => void}} options
+   */
+  constructor({ root, button: opener, sync, dicePanel, maxUploadMb, notify }) {
+    this.button = opener;
+    this.sync = sync;
+    this.dicePanel = dicePanel;
+    this.notify = notify;
+    this.maxUploadMb = typeof maxUploadMb === "number" && maxUploadMb > 0 ? maxUploadMb : 50;
+    this.isGm = false;
+    /** @type {TableInfo | null} */
+    this.table = null;
+    /** @type {"dice" | "table"} */
+    this.section = "dice";
+    this._uploading = false;
+    /** @type {HTMLElement | null} */
+    this._returnFocus = null;
+
+    this.backdrop = element("div", "table-settings");
+    this.backdrop.hidden = true;
+    this.backdrop.addEventListener("pointerdown", (event) => {
+      if (event.target === this.backdrop) this.close();
+    });
+    this.element = element("div", "table-panel table-settings__dialog");
+    this.element.id = "table-settings";
+    this.element.setAttribute("role", "dialog");
+    this.element.setAttribute("aria-modal", "true");
+    this.element.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      this.close();
+    });
+
+    const head = element("div", "table-settings__head");
+    const title = element("h2", "table-panel__title table-settings__title", t("settings.title"));
+    title.id = "table-settings-title";
+    this.element.setAttribute("aria-labelledby", title.id);
+    this.closeButton = button("×", () => this.close(), "table-settings__close");
+    this.closeButton.title = t("settings.close");
+    this.closeButton.setAttribute("aria-label", t("settings.close"));
+    head.append(title, this.closeButton);
+
+    this.tabs = element("div", "table-settings__tabs");
+    this.tabs.setAttribute("role", "tablist");
+    this.diceTab = this._tab("dice", t("settings.dice"));
+    this.tableTab = this._tab("table", t("settings.table"));
+    this.tabs.append(this.diceTab, this.tableTab);
+    this.tabs.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const tabs = this._visibleTabs();
+      const next = tabs[(tabs.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement)) + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+      if (next) {
+        event.preventDefault();
+        this.select(/** @type {"dice" | "table"} */ (next.dataset.section));
+        next.focus();
+      }
+    });
+
+    this.dicePane = this._pane("dice");
+    if (dicePanel) this.dicePane.append(dicePanel.element);
+    // The table section's controls (wired in `_buildTable`).
+    this.nameInput = input("text", { maxlength: "80" });
+    this.colorInput = input("color");
+    this.fileInput = input("file", { accept: "image/*" });
+    this.imageButton = button(t("cloth.image"), () => this.fileInput.click(), "table-panel__button");
+    this.clearButton = button(t("cloth.clear"), () => this._cloth(null), "table-panel__button");
+    this.clothPreview = element("span", "table-settings__cloth-preview");
+    this.clothStatus = element("span", "table-panel__muted");
+    this.modeSelect = select([
+      ["cover", t("cloth.cover")],
+      ["tile", t("cloth.tile")],
+    ]);
+    this.sizeInput = input("number", { min: String(MIN_CELL), max: "1000", step: "1" });
+    this.gridColorInput = input("color");
+    this.opacityInput = input("range", { min: "0", max: "100", step: "1" });
+    this.amountInput = input("number", { min: "0.01", max: "1000", step: "0.5" });
+    this.unitSelect = select(UNITS.map((unit) => [unit, t(`unit.${unit}`)]));
+    this.tablePane = this._pane("table");
+    this._buildTable();
+
+    this.element.append(head, this.tabs, this.dicePane, this.tablePane);
+    this.backdrop.append(this.element);
+    root.append(this.backdrop);
+
+    opener.setAttribute("aria-haspopup", "dialog");
+    opener.setAttribute("aria-controls", this.element.id);
+    opener.setAttribute("aria-expanded", "false");
+    opener.addEventListener("click", () => (this.isOpen ? this.close() : this.open()));
+    this._applyRole();
+  }
+
+  get isOpen() {
+    return !this.backdrop.hidden;
+  }
+
+  /** Whether the dialog has anything to show for this user. */
+  get available() {
+    return !!this.dicePanel || this.isGm;
+  }
+
+  open() {
+    if (this.isOpen || !this.available) return;
+    this._returnFocus = /** @type {HTMLElement | null} */ (document.activeElement);
+    this.backdrop.hidden = false;
+    this.button.setAttribute("aria-expanded", "true");
+    this.button.classList.add("is-active");
+    this.select(this.dicePanel ? this.section : "table");
+    this.closeButton.focus({ preventScroll: true });
+  }
+
+  close() {
+    if (!this.isOpen) return;
+    this.backdrop.hidden = true;
+    this.button.setAttribute("aria-expanded", "false");
+    this.button.classList.remove("is-active");
+    (this._returnFocus || this.button).focus({ preventScroll: true });
+  }
+
+  /** @param {"dice" | "table"} section */
+  select(section) {
+    if (section === "table" && !this.isGm) section = "dice";
+    if (section === "dice" && !this.dicePanel) section = "table";
+    this.section = section;
+    for (const [tab, pane, name] of /** @type {const} */ ([
+      [this.diceTab, this.dicePane, "dice"],
+      [this.tableTab, this.tablePane, "table"],
+    ])) {
+      tab.setAttribute("aria-selected", String(name === section));
+      tab.tabIndex = name === section ? 0 : -1;
+      pane.hidden = name !== section;
+    }
+    if (section === "dice") this.dicePanel?.show();
+    else if (this.table) this._showTable(this.table);
+  }
+
+  /**
+   * The user's role: only the GM gets the table section.
+   * @param {boolean} isGm
+   */
+  setGm(isGm) {
+    this.isGm = isGm;
+    this._applyRole();
+  }
+
+  /**
+   * The table's current settings (state or `table.updated`).
+   * @param {TableInfo} table
+   */
+  setTable(table) {
+    this.table = table;
+    if (this.isOpen && this.section === "table") this._showTable(table);
+  }
+
+  _applyRole() {
+    this.diceTab.hidden = !this.dicePanel;
+    this.tableTab.hidden = !this.isGm;
+    // A single section needs no tabs.
+    this.tabs.hidden = this._visibleTabs().length < 2;
+    if (!this.available) this.close();
+    else if (this.isOpen) this.select(this.section);
+  }
+
+  _visibleTabs() {
+    return [this.diceTab, this.tableTab].filter((tab) => !tab.hidden);
+  }
+
+  /**
+   * @param {"dice" | "table"} section
+   * @param {string} label
+   */
+  _tab(section, label) {
+    const tab = button(label, () => this.select(section), "table-settings__tab");
+    tab.id = `table-settings-tab-${section}`;
+    tab.dataset.section = section;
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", `table-settings-${section}`);
+    return tab;
+  }
+
+  /** @param {"dice" | "table"} section */
+  _pane(section) {
+    const pane = element("div", "table-settings__pane");
+    pane.id = `table-settings-${section}`;
+    pane.setAttribute("role", "tabpanel");
+    pane.setAttribute("aria-labelledby", `table-settings-tab-${section}`);
+    pane.hidden = true;
+    return pane;
+  }
+
+  _buildTable() {
+    // Name.
+    this.nameInput.addEventListener("change", () => {
+      const name = this.nameInput.value.trim();
+      if (name) this._update({ name });
+      else if (this.table) this.nameInput.value = this.table.name;
+    });
+
+    // Cloth: colour, image, display mode.
+    this.colorInput.addEventListener("change", () => this._update({ background_color: this.colorInput.value }));
+    this.fileInput.hidden = true;
+    this.fileInput.addEventListener("change", () => {
+      const file = this.fileInput.files?.[0];
+      this.fileInput.value = "";
+      if (file) this._cloth(file);
+    });
+    this.clothStatus.setAttribute("role", "status");
+    const imageRow = element("div", "table-settings__row");
+    imageRow.append(this.clothPreview, this.imageButton, this.clearButton, this.fileInput, this.clothStatus);
+    this.modeSelect.addEventListener("change", () =>
+      this._update({ cloth_mode: /** @type {"cover" | "tile"} */ (this.modeSelect.value) }),
+    );
+    this.modeField = field(t("cloth.mode"), this.modeSelect);
+    const cloth = group(t("cloth.title"), field(t("cloth.color"), this.colorInput), imageRow, this.modeField);
+
+    // Defaults for new battlemaps.
+    const distance = element("div", "table-settings__distance");
+    distance.append(this.amountInput, this.unitSelect);
+    for (const control of [this.sizeInput, this.gridColorInput, this.opacityInput, this.amountInput, this.unitSelect]) {
+      control.addEventListener("change", () => this._defaults());
+    }
+    const hint = element("p", "table-panel__muted table-settings__hint", t("defaults.hint"));
+    const defaults = group(
+      t("defaults.title"),
+      hint,
+      field(t("map.size"), this.sizeInput),
+      field(t("map.color"), this.gridColorInput),
+      field(t("map.opacity"), this.opacityInput),
+      field(t("map.distance"), distance),
+    );
+
+    this.tablePane.append(field(t("settings.name"), this.nameInput, "is-wide"), cloth, defaults);
+  }
+
+  /** @param {TableInfo} table */
+  _showTable(table) {
+    setValue(this.nameInput, table.name);
+    setValue(this.colorInput, table.background_color || "#171b22");
+    const url = table.cloth_image_url || null;
+    this.clothPreview.style.backgroundImage = url ? `url("${url.replace(/["\\]/g, "\\$&")}")` : "";
+    this.clothPreview.hidden = !url;
+    this.clearButton.hidden = !url;
+    this.imageButton.disabled = this._uploading;
+    setValue(this.modeSelect, table.cloth_mode === "tile" ? "tile" : "cover");
+    const defaults = readGridDefaults(table.grid_defaults);
+    setValue(this.sizeInput, defaults.size);
+    setValue(this.gridColorInput, defaults.color);
+    setValue(this.opacityInput, Math.round(defaults.opacity * 100));
+    setValue(this.amountInput, defaults.amount);
+    setValue(this.unitSelect, defaults.unit);
+  }
+
+  _defaults() {
+    const size = Number(this.sizeInput.value);
+    const amount = Number(this.amountInput.value);
+    if (!Number.isFinite(size) || size < MIN_CELL || size > 1000 || !(amount > 0) || amount > 1000) {
+      if (this.table) this._showTable(this.table);
+      return;
+    }
+    this._update({
+      grid_defaults: {
+        size,
+        color: this.gridColorInput.value,
+        opacity: Number(this.opacityInput.value) / 100,
+        unit: /** @type {import("./objects/grid.js").Unit} */ (this.unitSelect.value),
+        amount: Math.round(amount * 100) / 100,
+      },
+    });
+  }
+
+  /** @param {TablePatch} patch */
+  _update(patch) {
+    if (this.isGm) this.sync.updateTable(patch);
+  }
+
+  /** @param {File | null} file */
+  async _cloth(file) {
+    if (this._uploading || !this.isGm) return;
+    if (file && !file.type.startsWith("image/")) {
+      this.notify(t("upload.unsupported", { type: file.type || "?" }));
+      return;
+    }
+    if (file && file.size > this.maxUploadMb * 1024 * 1024) {
+      this.notify(t("upload.tooLarge", { name: file.name, size: (file.size / 1024 / 1024).toFixed(1), limit: this.maxUploadMb }));
+      return;
+    }
+    this._uploading = true;
+    this.imageButton.disabled = true;
+    this.clothStatus.textContent = file ? t("cloth.uploading") : "";
+    try {
+      // The answer is the table; everyone, this client included, also gets `table.updated`.
+      this.setTable(await this.sync.setCloth(file));
+    } catch (error) {
+      this.notify(t("settings.saveError", { message: error instanceof Error ? error.message : String(error) }));
+    } finally {
+      this._uploading = false;
+      this.imageButton.disabled = false;
+      this.clothStatus.textContent = "";
+    }
+  }
+}
+
+/**
+ * @param {string} tag
+ * @param {string} className
+ * @param {string} [text]
+ */
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/**
+ * @param {string} label
+ * @param {() => void} onClick
+ * @param {string} className
+ */
+function button(label, onClick, className) {
+  const node = document.createElement("button");
+  node.type = "button";
+  node.className = className;
+  node.textContent = label;
+  node.addEventListener("click", onClick);
+  return node;
+}
+
+/**
+ * @param {string} type
+ * @param {Record<string, string>} [attributes]
+ */
+function input(type, attributes = {}) {
+  const node = document.createElement("input");
+  node.type = type;
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  return node;
+}
+
+/** @param {[string, string][]} options */
+function select(options) {
+  const node = document.createElement("select");
+  for (const [value, label] of options) node.append(new Option(label, value));
+  return node;
+}
+
+/**
+ * @param {string} label
+ * @param {HTMLElement} control
+ * @param {string} [modifier]
+ */
+function field(label, control, modifier = "") {
+  const node = document.createElement("label");
+  node.className = `table-panel__field ${modifier}`.trim();
+  const text = document.createElement("span");
+  text.textContent = label;
+  node.append(text, control);
+  return node;
+}
+
+/**
+ * @param {string} legend
+ * @param {...HTMLElement} children
+ */
+function group(legend, ...children) {
+  const node = document.createElement("fieldset");
+  node.className = "table-panel__group";
+  const title = document.createElement("legend");
+  title.textContent = legend;
+  node.append(title, ...children);
+  return node;
+}
+
+/**
+ * Set a control's value unless the user is editing it.
+ * @param {HTMLInputElement | HTMLSelectElement} control
+ * @param {string | number} value
+ */
+function setValue(control, value) {
+  if (document.activeElement !== control) control.value = String(value);
+}

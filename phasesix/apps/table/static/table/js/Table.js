@@ -3,6 +3,7 @@ import { AdventurePicker } from "./AdventurePicker.js";
 import { AddMenu } from "./AddMenu.js";
 import { Camera } from "./Camera.js";
 import { CharacterPanel } from "./CharacterPanel.js";
+import { Cloth } from "./Cloth.js";
 import { ContextMenu } from "./ContextMenu.js";
 import { DicePanel } from "./DicePanel.js";
 import { DiceTray } from "./DiceTray.js";
@@ -15,6 +16,7 @@ import { battlemapAt, readGrid, snapPosition } from "./objects/grid.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { pingColor, Pings } from "./Ping.js";
 import { Selection } from "./Selection.js";
+import { SettingsDialog } from "./SettingsDialog.js";
 import { Showcase } from "./Showcase.js";
 import { soundGate } from "./SoundGate.js";
 import { TokenPicker } from "./TokenPicker.js";
@@ -100,6 +102,9 @@ export class Table {
     root.append(this.viewport);
 
     this.camera = new Camera(this.viewport, this.world, this.dots);
+    /** The table cloth beneath the dot grid: colour and optional image. */
+    this.cloth = new Cloth({ viewport: this.viewport, camera: this.camera });
+    this.viewport.prepend(this.cloth.element);
     this.pings = new Pings({ overlay: this.overlay, camera: this.camera });
     this.store = new ObjectStore();
     this.selection = new Selection();
@@ -201,11 +206,9 @@ export class Table {
       },
     });
     this.dice = new DiceTray({ root, viewport: this.viewport, camera: this.camera, store: this.store, players });
-    /** The user's dice preferences (HUD "Dice"), when the page has the endpoint. */
+    /** The user's dice preferences (settings dialog), when the page has the endpoint. */
     this.dicePanel = dicePrefs
       ? new DicePanel({
-          root,
-          button: this.hud.dicePrefs,
           tray: this.dice,
           url: dicePrefs.url,
           csrfToken: dicePrefs.csrfToken,
@@ -214,7 +217,15 @@ export class Table {
           notify: (message) => this.hud.notify(message, "error"),
         })
       : null;
-    this.hud.dicePrefs.hidden = !this.dicePanel;
+    this.settings = new SettingsDialog({
+      root,
+      button: this.hud.settings,
+      sync,
+      dicePanel: this.dicePanel,
+      maxUploadMb,
+      notify: (message) => this.hud.notify(message, "error"),
+    });
+    this.hud.settings.hidden = !this.settings.available;
     this.addMenu = new AddMenu(root, this.hud.add, this._addEntries(), {
       onFiles: (files) => this.uploader.uploadFiles(files, this.camera.center()),
     });
@@ -451,10 +462,9 @@ export class Table {
     });
     store.on("removed", (object) => this.selection.remove(object.id));
     store.on("state", ({ table, first }) => {
-      this.hud.setTitle(table.name);
-      if (table.background_color) {
-        this.viewport.style.setProperty("--table-bg", table.background_color);
-      }
+      this.settings.setGm(this.store.me.is_gm);
+      this.hud.settings.hidden = !this.settings.available;
+      this._applyTable(table);
       for (const object of store.all()) this._applyPermissions(object);
       if (!this.store.me.is_gm) this.tokenPicker.toggle(false);
       this.hud.setTokens(this.store.me.is_gm, this.tokenPicker.isOpen);
@@ -463,12 +473,23 @@ export class Table {
       this.hud.setAdd(this.uploader.enabled());
       if (first) this.fitAll();
     });
+    store.on("table", (table) => this._applyTable(table));
     store.on("error", ({ message }) => this.hud.notify(message, "error"));
     this.selection.on("change", (ids) => {
       for (const object of store.all()) {
         object.element.classList.toggle("is-selected", ids.includes(object.id));
       }
     });
+  }
+
+  /**
+   * Show the table's settings: name, cloth, and the settings dialog's fields.
+   * @param {import("./types.js").TableInfo} table
+   */
+  _applyTable(table) {
+    this.hud.setTitle(table.name);
+    this.cloth.apply(table);
+    this.settings.setTable(table);
   }
 
   /**
