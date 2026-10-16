@@ -156,15 +156,9 @@ class AdminDashboardTests(TestCase):
                     self.assertEqual(response.status_code, 200)
 
     def test_sidebar_titles_match_model_names(self):
-        # Their verbose_name_plural is off (eagerly translated / singular), so
-        # the sidebar spells these out deliberately.
-        deliberate_titles = {"plots.Plot", "armory.WeaponModification"}
-
         for group in settings.UNFOLD["SIDEBAR"]["navigation"]:
             for item in group["items"]:
                 model = resolve(str(item["link"])).func.model_admin.model
-                if model._meta.label in deliberate_titles:
-                    continue
                 with self.subTest(model=model._meta.label), translation.override("en"):
                     self.assertEqual(
                         str(item["title"]), capfirst(model._meta.verbose_name_plural)
