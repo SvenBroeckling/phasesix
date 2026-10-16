@@ -397,6 +397,14 @@ class DicePreferencesViewTests(TestCase):
         self.assertEqual(prefs.effects, {"one": "shake", "crit": "burst"})
         self.assertEqual(self.client.get(self.url).json(), response.json())
 
+    def test_every_skin_is_accepted(self):
+        self.client.force_login(self.user)
+        for skin in ("light", "dark", "wood", "obsidian"):
+            with self.subTest(skin=skin):
+                response = self.post({"skin": skin})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["skin"], skin)
+
     def test_invalid_values_are_refused(self):
         self.client.force_login(self.user)
 

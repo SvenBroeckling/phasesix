@@ -103,6 +103,8 @@ def table_labels() -> dict[str, str]:
         "dice.skin": pgettext("table", "Dice skin"),
         "dice.skin.light": pgettext("table", "Light"),
         "dice.skin.dark": pgettext("table", "Dark"),
+        "dice.skin.wood": pgettext("table", "Wood"),
+        "dice.skin.obsidian": pgettext("table", "Obsidian"),
         "dice.effects": pgettext("table", "Effects"),
         "dice.event.one": pgettext("table", "A 1"),
         "dice.event.six": pgettext("table", "A 6"),

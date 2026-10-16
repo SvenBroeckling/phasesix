@@ -10050,6 +10050,16 @@ msgstr "Dunkel"
 
 #: apps/table/labels.py
 msgctxt "table"
+msgid "Wood"
+msgstr "Holz"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Obsidian"
+msgstr "Obsidian"
+
+#: apps/table/labels.py
+msgctxt "table"
 msgid "Effects"
 msgstr "Effekte"
 

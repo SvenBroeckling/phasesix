@@ -89,6 +89,8 @@ const ENGLISH = {
   "dice.skin": "Dice skin",
   "dice.skin.light": "Light",
   "dice.skin.dark": "Dark",
+  "dice.skin.wood": "Wood",
+  "dice.skin.obsidian": "Obsidian",
   "dice.effects": "Effects",
   "dice.event.one": "A 1",
   "dice.event.six": "A 6",
