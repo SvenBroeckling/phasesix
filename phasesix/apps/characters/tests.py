@@ -1201,6 +1201,72 @@ class CharacterCreationDataTests(TestCase):
         self.assertFalse(Character.objects.filter(name="Plot npc").exists())
 
 
+class BackfillPlotNpcCampaignTests(TestCase):
+    def test_plot_npcs_of_a_campaign_plot_get_the_campaign(self):
+        import importlib
+
+        from django.apps import apps
+
+        from apps.campaigns.models import Campaign
+        from apps.plots.models import Plot
+
+        migration = importlib.import_module(
+            "apps.characters.migrations.0040_backfill_plot_npc_campaign"
+        )
+        user = User.objects.create_user("backfill-gm")
+        epoch = Extension.objects.create(
+            name_de="Epoch", identifier="epoch-b", type="e"
+        )
+        world = Extension.objects.create(
+            name_de="World", identifier="world-b", type="w"
+        )
+        currency_map = CurrencyMap.objects.create(name="Coins")
+        campaign, other_campaign = (
+            Campaign.objects.create(
+                name=name,
+                created_by=user,
+                world_extension=world,
+                epoch_extension=epoch,
+                currency_map=currency_map,
+            )
+            for name in ("Campaign", "Other campaign")
+        )
+        plot_fields = {
+            "player_abstract": "",
+            "gm_description": "",
+            "epoch_extension": epoch,
+            "world_extension": world,
+            "created_by": user,
+        }
+        plot = Plot.objects.create(name="Plot", campaign=campaign, **plot_fields)
+        template = Plot.objects.create(name="Template", **plot_fields)
+        character_fields = {
+            "pronoun": Pronoun.objects.create(nominative_de="they", dative_de="them"),
+            "lineage": Lineage.objects.create(name_de="Human"),
+            "currency_map": currency_map,
+            "created_by": user,
+        }
+        plot_npc = Character.objects.create(name="Npc", plot=plot, **character_fields)
+        template_npc = Character.objects.create(
+            name="Template npc", plot=template, **character_fields
+        )
+        player = Character.objects.create(
+            name="Player", plot=plot, campaign=campaign, **character_fields
+        )
+        elsewhere = Character.objects.create(
+            name="Elsewhere", plot=plot, npc_campaign=other_campaign, **character_fields
+        )
+
+        migration.backfill_plot_npc_campaign(apps, None)
+
+        for character in (plot_npc, template_npc, player, elsewhere):
+            character.refresh_from_db()
+        self.assertEqual(plot_npc.npc_campaign, campaign)
+        self.assertIsNone(template_npc.npc_campaign)
+        self.assertIsNone(player.npc_campaign)
+        self.assertEqual(elsewhere.npc_campaign, other_campaign)
+
+
 class CharacterObjectsTests(TestCase):
     def setUp(self):
         from apps.characters.character_objects import ItemObject
