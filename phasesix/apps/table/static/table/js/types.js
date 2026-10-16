@@ -110,20 +110,24 @@
 
 /**
  * The campaign plot as the adventure picker lists it: elements in tree order, each with its
- * locations and handouts that have an image (`image_url`: a thumbnail).
+ * locations and handouts that have an image (`image_url`: a thumbnail) or a description.
  * @typedef {{name: string, elements: PlotElementInfo[]}} PlotListing
- * @typedef {{id: number, name: string, image_url: string}} PlotImageInfo
+ * @typedef {{id: number, name: string, image_url: string | null, has_text: boolean}} PlotItemInfo
  * @typedef {Object} PlotElementInfo
  * @property {number} id
  * @property {string} name
  * @property {number} depth  0 for top-level elements
- * @property {PlotImageInfo[]} locations
- * @property {PlotImageInfo[]} handouts
+ * @property {boolean} has_player_summary
+ * @property {boolean} has_gm_notes
+ * @property {PlotItemInfo[]} locations
+ * @property {PlotItemInfo[]} handouts
  */
 
 /**
- * A plot location's or handout's image to place as an image object centred on x/y.
- * @typedef {{x: number, y: number, element: number, location?: number, handout?: number}} PlotImageRequest
+ * What to add from the plot: a location's or handout's image (`location`, `handout`) or text
+ * (`location_text`, `handout_text`, with `id`), or the element's player summary or GM notes.
+ * @typedef {"location" | "handout" | "location_text" | "handout_text" | "player_summary" | "gm_notes"} PlotAddWhat
+ * @typedef {{x: number, y: number, element: number, what: PlotAddWhat, id?: number}} PlotAddRequest
  */
 
 /**
@@ -142,8 +146,8 @@
  * @property {string} ws_url
  * @property {string} upload_url
  * @property {string} [plot_url]  the campaign plot for the adventure picker (GET, GM only)
- * @property {string} [plot_image_url]  a plot image as a new image object (POST element,
- *   location or handout, x, y; GM only)
+ * @property {string} [plot_add_url]  a plot image or text as a new image or note object (POST
+ *   element, what, id, x, y; GM only)
  * @property {string} csrf_token
  * @property {Record<string, string>} [labels]  translated UI strings, see i18n.js
  * @property {Player[]} [players]  campaign players, for `controlled_by`
@@ -208,7 +212,7 @@
  * @property {(rect: Rect, center: {x: number, y: number}) => void} pullView  move every
  *   player's camera to this rect, centred on `center` (GM only)
  * @property {() => Promise<PlotListing | null>} fetchPlot  the campaign plot, null without one (GM only)
- * @property {(request: PlotImageRequest) => Promise<ObjectData>} createPlotImage  a new image
+ * @property {(request: PlotAddRequest) => Promise<ObjectData>} addFromPlot  a new image or note
  *   object at (or, when that is taken, next to) x/y; the server answers with it and broadcasts
  *   it (GM only)
  * @property {(source: {character_id?: number, campaign_foe_id?: number} | null) => void} showcase

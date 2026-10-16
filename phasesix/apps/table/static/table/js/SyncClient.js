@@ -188,19 +188,19 @@ export class SyncClient extends Emitter {
   }
 
   /**
-   * Place a plot location's or handout's image as an image object over HTTP; the server
-   * places it where it covers nothing, answers with it and broadcasts it.
-   * @param {import("./types.js").PlotImageRequest} request
+   * Add a plot image (image object) or text (note) over HTTP; the server places it where it
+   * covers nothing, answers with it and broadcasts it.
+   * @param {import("./types.js").PlotAddRequest} request
    * @returns {Promise<ObjectData>}
    */
-  async createPlotImage({ x, y, element, location, handout }) {
+  async addFromPlot({ x, y, element, what, id }) {
     const body = new FormData();
     body.append("element", String(element));
-    if (location != null) body.append("location", String(location));
-    else if (handout != null) body.append("handout", String(handout));
+    body.append("what", what);
+    if (id != null) body.append("id", String(id));
     body.append("x", String(Math.round(x)));
     body.append("y", String(Math.round(y)));
-    return this._post(this.config.plot_image_url || "", body);
+    return this._post(this.config.plot_add_url || "", body);
   }
 
   /**

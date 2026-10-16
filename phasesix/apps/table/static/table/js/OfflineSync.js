@@ -27,12 +27,14 @@ const MAX_IMAGE_SIDE = 1024;
 export class OfflineSync extends Emitter {
   /**
    * @param {{table: TableInfo, me?: Me, objects?: Partial<ObjectData>[], sources?: TokenSource[],
-   *   plot?: PlotListing | null}} options
+   *   plot?: PlotListing | null, plotTexts?: Record<string, string>}} options  `plotTexts`: the
+   *   plot's texts by `plotTextKey`
    */
-  constructor({ table, me = { user_id: 1, is_gm: true }, objects = [], sources = [], plot = null }) {
+  constructor({ table, me = { user_id: 1, is_gm: true }, objects = [], sources = [], plot = null, plotTexts = {} }) {
     super();
     this.sources = sources;
     this.plot = plot;
+    this.plotTexts = plotTexts;
     this.table = table;
     this.me = me;
     /** @type {Map<string, ObjectData>} */
@@ -182,30 +184,41 @@ export class OfflineSync extends Emitter {
   }
 
   /**
-   * A plot image as an image object centred on x/y (offline there is no free placement).
-   * @param {import("./types.js").PlotImageRequest} request
+   * A plot image or text as an image or note object centred on x/y, like the server (offline
+   * there is no free placement).
+   * @param {import("./types.js").PlotAddRequest} request
    * @returns {Promise<ObjectData>}
    */
-  async createPlotImage({ x, y, element, location, handout }) {
+  async addFromPlot({ x, y, element, what, id }) {
     const entry = this.plot?.elements.find((candidate) => candidate.id === element);
-    const image =
-      location != null
-        ? entry?.locations.find((candidate) => candidate.id === location)
-        : entry?.handouts.find((candidate) => candidate.id === handout);
-    if (!image) throw new Error("Not found");
-    const size = await imageSize(image.image_url);
-    const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(size.width, size.height, 1));
-    const width = Math.round(size.width * scale);
-    const height = Math.round(size.height * scale);
-    const object = this._complete({
-      kind: "image",
-      name: image.name,
-      url: image.image_url,
-      x: Math.round(x - width / 2),
-      y: Math.round(y - height / 2),
-      width,
-      height,
-    });
+    if (!entry) throw new Error("Not found");
+    /** @type {Partial<ObjectData>} */
+    let props;
+    if (what === "location" || what === "handout") {
+      const item = (what === "location" ? entry.locations : entry.handouts).find((candidate) => candidate.id === id);
+      if (!item?.image_url) throw new Error("Not found");
+      const size = await imageSize(item.image_url);
+      const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(size.width, size.height, 1));
+      props = {
+        kind: "image",
+        name: item.name,
+        url: item.image_url,
+        width: Math.round(size.width * scale),
+        height: Math.round(size.height * scale),
+      };
+    } else {
+      const text = this.plotTexts[plotTextKey(element, what, id)];
+      if (!text) throw new Error("Not found");
+      const item =
+        what === "location_text" ? entry.locations.find((candidate) => candidate.id === id)
+        : what === "handout_text" ? entry.handouts.find((candidate) => candidate.id === id)
+        : null;
+      const name = item ? item.name : what === "gm_notes" ? `${entry.name} (GM)` : entry.name;
+      props = { kind: "note", name, hidden: what === "gm_notes", width: 320, height: 240, data: { text } };
+    }
+    const width = /** @type {number} */ (props.width);
+    const height = /** @type {number} */ (props.height);
+    const object = this._complete({ ...props, x: Math.round(x - width / 2), y: Math.round(y - height / 2) });
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
     return structuredClone(object);
@@ -293,6 +306,16 @@ export class OfflineSync extends Emitter {
       data: { ...(object.data || {}) },
     };
   }
+}
+
+/**
+ * Where OfflineSync finds a plot text: `<element>:<what>` or `<element>:<what>:<id>`.
+ * @param {number} element
+ * @param {string} what
+ * @param {number} [id]
+ */
+export function plotTextKey(element, what, id) {
+  return id == null ? `${element}:${what}` : `${element}:${what}:${id}`;
 }
 
 /**

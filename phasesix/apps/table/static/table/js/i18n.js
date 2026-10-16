@@ -142,9 +142,12 @@ const ENGLISH = {
   "adventure.title": "Add from the adventure",
   "adventure.locations": "Locations",
   "adventure.handouts": "Handouts",
-  "adventure.empty": "The adventure has no locations or handouts with an image yet.",
+  "adventure.empty": "The adventure has nothing to add yet.",
   "adventure.noPlot": "This campaign has no adventure.",
   "adventure.error": "Could not load the adventure: {message}",
+  "adventure.playerSummary": "Player summary",
+  "adventure.gmNotes": "GM notes",
+  "adventure.textAsNote": "Text as note",
 };
 
 /** @typedef {keyof typeof ENGLISH} LabelKey */

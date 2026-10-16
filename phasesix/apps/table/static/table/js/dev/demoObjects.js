@@ -96,7 +96,7 @@ function letter() {
 </svg>`);
 }
 
-/** The campaign plot, as the server's plot endpoint returns it (only entries with an image). */
+/** The campaign plot, as the server's plot endpoint returns it (entries with an image or a text). */
 /** @returns {PlotListing} */
 export function demoPlot() {
   return {
@@ -106,21 +106,39 @@ export function demoPlot() {
         id: 1,
         name: "Act I: The Drowned Village",
         depth: 0,
+        has_player_summary: true,
+        has_gm_notes: true,
         locations: [
-          { id: 101, name: "Village square", image_url: vista("#3b5b7a", "#2c3a24", "Village square") },
-          { id: 102, name: "Old chapel", image_url: vista("#5b4a7a", "#3a3428", "Old chapel") },
+          { id: 101, name: "Village square", image_url: vista("#3b5b7a", "#2c3a24", "Village square"), has_text: true },
+          { id: 102, name: "Old chapel", image_url: vista("#5b4a7a", "#3a3428", "Old chapel"), has_text: false },
+          { id: 104, name: "The well", image_url: null, has_text: true },
         ],
-        handouts: [{ id: 201, name: "The warden's letter", image_url: letter() }],
+        handouts: [{ id: 201, name: "The warden's letter", image_url: letter(), has_text: true }],
       },
-      { id: 2, name: "The ferry", depth: 1, locations: [], handouts: [] },
+      { id: 2, name: "The ferry", depth: 1, has_player_summary: false, has_gm_notes: false, locations: [], handouts: [] },
       {
         id: 3,
         name: "Act II: Below",
         depth: 0,
-        locations: [{ id: 103, name: "Crypt gate", image_url: vista("#2a2f3a", "#1b1a19", "Crypt gate") }],
+        has_player_summary: false,
+        has_gm_notes: true,
+        locations: [{ id: 103, name: "Crypt gate", image_url: vista("#2a2f3a", "#1b1a19", "Crypt gate"), has_text: false }],
         handouts: [],
       },
     ],
+  };
+}
+
+/** The demo plot's texts, keyed like `plotTextKey` in OfflineSync. */
+/** @returns {Record<string, string>} */
+export function demoPlotTexts() {
+  return {
+    "1:player_summary": "The village drowned in a single night. Survivors speak of a bell ringing below the water.",
+    "1:gm_notes": "The warden flooded the village to hide the crypt entrance. He lies about the bell.",
+    "1:location_text:101": "Mud-covered cobbles, a toppled fountain and a notice board with a fresh letter.",
+    "1:location_text:104": "A dry well. Its rope is new, its bucket wet.",
+    "1:handout_text:201": "To whoever finds this: do not ring the bell. — W.",
+    "3:gm_notes": "The gate opens only to someone who tells the truth.",
   };
 }
 

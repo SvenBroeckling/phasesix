@@ -2,7 +2,7 @@
 import { setLabels } from "../i18n.js";
 import { OfflineSync } from "../OfflineSync.js";
 import { Table } from "../Table.js";
-import { demoObjects, demoPlot, demoSources } from "./demoObjects.js";
+import { demoObjects, demoPlot, demoPlotTexts, demoSources } from "./demoObjects.js";
 
 const params = new URLSearchParams(window.location.search);
 const player = params.has("player");
@@ -18,6 +18,7 @@ const sync = new OfflineSync({
   sources: demoSources(),
   // `?noplot`: a campaign without a plot.
   plot: params.has("noplot") ? null : demoPlot(),
+  plotTexts: demoPlotTexts(),
 });
 const root = /** @type {HTMLElement} */ (document.getElementById("table-root"));
 const players = [

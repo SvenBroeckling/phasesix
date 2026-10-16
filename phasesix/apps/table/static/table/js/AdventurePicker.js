@@ -1,16 +1,19 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { icon } from "./objects/icons.js";
 
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").ObjectData} ObjectData */
 /** @typedef {import("./types.js").PlotListing} PlotListing */
 /** @typedef {import("./types.js").PlotElementInfo} PlotElementInfo */
-/** @typedef {import("./types.js").PlotImageInfo} PlotImageInfo */
+/** @typedef {import("./types.js").PlotItemInfo} PlotItemInfo */
+/** @typedef {import("./types.js").PlotAddWhat} PlotAddWhat */
 
 /**
- * The GM's "From adventure" dialog: the campaign plot's elements as a tree, each with the
- * pictures of its locations and handouts. Choosing one places that picture as an image object;
- * the server puts it where it covers nothing and answers with it.
+ * The GM's "From adventure" dialog: the campaign plot's elements as a tree, each with its texts
+ * (player summary, GM notes) and its locations and handouts. A picture becomes an image object,
+ * a text a note (GM notes hidden from players); the server puts it where it covers nothing and
+ * answers with it.
  */
 export class AdventurePicker {
   /**
@@ -21,7 +24,7 @@ export class AdventurePicker {
     this.sync = sync;
     this.onCreated = onCreated;
     this.onError = onError;
-    /** World point the image is centred on. */
+    /** World point the new object is centred on. */
     this.at = { x: 0, y: 0 };
     /** @type {PlotListing | null | undefined} undefined: not loaded yet */
     this.plot = undefined;
@@ -73,7 +76,7 @@ export class AdventurePicker {
   }
 
   /**
-   * Open the dialog for an image centred on a world point.
+   * Open the dialog for an object centred on a world point.
    * @param {{x: number, y: number}} at
    */
   open(at) {
@@ -115,7 +118,7 @@ export class AdventurePicker {
       this._message(t("adventure.noPlot"));
       return;
     }
-    const shown = elementsWithImages(plot.elements);
+    const shown = elementsWithContent(plot.elements);
     if (!shown.length) {
       this._message(t("adventure.empty"));
       return;
@@ -129,11 +132,23 @@ export class AdventurePicker {
       name.className = "table-adventure-picker__element-name";
       name.textContent = element.name;
       group.append(name);
+      if (element.has_player_summary || element.has_gm_notes) {
+        const texts = document.createElement("div");
+        texts.className = "table-adventure-picker__texts";
+        if (element.has_player_summary) {
+          texts.append(this._textButton(t("adventure.playerSummary"), "note", element, "player_summary"));
+        }
+        if (element.has_gm_notes) {
+          // Added hidden from the players.
+          texts.append(this._textButton(t("adventure.gmNotes"), "eyeSlash", element, "gm_notes"));
+        }
+        group.append(texts);
+      }
       if (element.locations.length) {
-        group.append(this._section(t("adventure.locations"), element.locations, (image) => ({ location: image.id }), element));
+        group.append(this._section(t("adventure.locations"), element.locations, element, "location"));
       }
       if (element.handouts.length) {
-        group.append(this._section(t("adventure.handouts"), element.handouts, (image) => ({ handout: image.id }), element));
+        group.append(this._section(t("adventure.handouts"), element.handouts, element, "handout"));
       }
       this.list.append(group);
     }
@@ -144,45 +159,74 @@ export class AdventurePicker {
   }
 
   /**
-   * A titled grid of thumbnails.
+   * A button that adds a text as a note.
    * @param {string} label
-   * @param {PlotImageInfo[]} images
-   * @param {(image: PlotImageInfo) => {location?: number, handout?: number}} which
+   * @param {import("./objects/icons.js").IconName} iconName
    * @param {PlotElementInfo} element
+   * @param {PlotAddWhat} what
+   * @param {number} [id]
    */
-  _section(label, images, which, element) {
+  _textButton(label, iconName, element, what, id) {
+    const add = button("", () => this._create({ element: element.id, what, id }), "table-adventure-picker__text");
+    const text = document.createElement("span");
+    text.textContent = label;
+    add.append(icon(iconName), text);
+    return add;
+  }
+
+  /**
+   * A titled grid of locations or handouts: the picture adds an image, "Text as note" a note.
+   * @param {string} label
+   * @param {PlotItemInfo[]} items
+   * @param {PlotElementInfo} element
+   * @param {"location" | "handout"} kind
+   */
+  _section(label, items, element, kind) {
     const fragment = document.createDocumentFragment();
     const title = document.createElement("div");
     title.className = "table-adventure-picker__section";
     title.textContent = label;
     const grid = document.createElement("div");
     grid.className = "table-adventure-picker__grid";
-    for (const image of images) {
-      const item = button("", () => this._create({ element: element.id, ...which(image) }), "table-adventure-picker__item");
-      item.title = image.name;
-      const thumb = document.createElement("span");
-      thumb.className = "table-adventure-picker__thumb";
-      const img = document.createElement("img");
-      img.src = image.image_url;
-      img.alt = "";
-      img.loading = "lazy";
-      thumb.append(img);
+    for (const item of items) {
+      const card = document.createElement("div");
+      card.className = "table-adventure-picker__item";
+      if (item.image_url) {
+        const add = button("", () => this._create({ element: element.id, what: kind, id: item.id }), "table-adventure-picker__thumb");
+        add.title = item.name;
+        add.setAttribute("aria-label", item.name);
+        const img = document.createElement("img");
+        img.src = item.image_url;
+        img.alt = "";
+        img.loading = "lazy";
+        add.append(img);
+        card.append(add);
+      } else {
+        const placeholder = document.createElement("span");
+        placeholder.className = "table-adventure-picker__thumb is-empty";
+        placeholder.append(icon("note"));
+        card.append(placeholder);
+      }
       const name = document.createElement("span");
       name.className = "table-adventure-picker__name";
-      name.textContent = image.name;
-      item.append(thumb, name);
-      grid.append(item);
+      name.textContent = item.name;
+      name.title = item.name;
+      card.append(name);
+      if (item.has_text) {
+        card.append(this._textButton(t("adventure.textAsNote"), "note", element, kind === "location" ? "location_text" : "handout_text", item.id));
+      }
+      grid.append(card);
     }
     fragment.append(title, grid);
     return fragment;
   }
 
-  /** @param {{element: number, location?: number, handout?: number}} what */
+  /** @param {{element: number, what: PlotAddWhat, id?: number}} what */
   async _create(what) {
     if (this._busy) return;
     this._setBusy(true);
     try {
-      const object = await this.sync.createPlotImage({ ...this.at, ...what });
+      const object = await this.sync.addFromPlot({ ...this.at, ...what });
       this.close();
       this.onCreated(object);
     } catch (error) {
@@ -211,18 +255,19 @@ export class AdventurePicker {
 }
 
 /**
- * The elements worth listing: those with pictures, and their ancestors so the tree reads right.
+ * The elements worth listing: those with something to add, and their ancestors so the tree
+ * reads right.
  * @param {PlotElementInfo[]} elements  in tree order
  * @returns {PlotElementInfo[]}
  */
-export function elementsWithImages(elements) {
+export function elementsWithContent(elements) {
   /** @type {Set<PlotElementInfo>} */
   const keep = new Set();
   /** @type {PlotElementInfo[]} ancestors of the current element, outermost first */
   const path = [];
   for (const element of elements) {
     while (path.length && path[path.length - 1].depth >= element.depth) path.pop();
-    if (element.locations.length || element.handouts.length) {
+    if (element.has_player_summary || element.has_gm_notes || element.locations.length || element.handouts.length) {
       for (const ancestor of path) keep.add(ancestor);
       keep.add(element);
     }

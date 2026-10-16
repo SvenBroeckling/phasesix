@@ -2289,34 +2289,35 @@ body:has(.table-root) {
   gap: 4px;
   min-width: 0;
   padding: 4px;
-  color: var(--table-text);
-  font: inherit;
   font-size: 12px;
-  text-align: left;
   background: rgba(var(--table-white-rgb), 0.04);
   border: 1px solid rgba(var(--table-white-rgb), 0.1);
   border-radius: 8px;
+}
+
+/* The picture: adds the image. */
+.table-adventure-picker__thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 3 / 2;
+  padding: 0;
+  overflow: hidden;
+  color: rgba(var(--table-accent-rgb), 0.6);
+  background: rgba(var(--table-accent-rgb), 0.12);
+  border: 1px solid transparent;
+  border-radius: 5px;
+}
+
+button.table-adventure-picker__thumb {
   cursor: pointer;
 }
 
-.table-adventure-picker__item:hover,
-.table-adventure-picker__item:focus-visible {
-  background: rgba(var(--table-accent-rgb), 0.18);
-  border-color: rgba(var(--table-accent-rgb), 0.5);
+button.table-adventure-picker__thumb:hover,
+button.table-adventure-picker__thumb:focus-visible {
+  border-color: rgba(var(--table-accent-rgb), 0.8);
   outline: none;
-}
-
-.table-adventure-picker__item:disabled {
-  cursor: progress;
-  opacity: 0.6;
-}
-
-.table-adventure-picker__thumb {
-  display: block;
-  aspect-ratio: 3 / 2;
-  overflow: hidden;
-  background: rgba(var(--table-accent-rgb), 0.12);
-  border-radius: 5px;
+  box-shadow: 0 0 0 2px rgba(var(--table-accent-rgb), 0.35);
 }
 
 .table-adventure-picker__thumb img {
@@ -2324,6 +2325,57 @@ body:has(.table-root) {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.table-adventure-picker__thumb.is-empty .table-icon {
+  width: 32px;
+  height: 32px;
+}
+
+/* Texts that become notes: the element's summary and GM notes, an item's description. */
+.table-adventure-picker__texts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.table-adventure-picker__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  background: rgba(var(--table-white-rgb), 0.04);
+  border: 1px solid rgba(var(--table-white-rgb), 0.12);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.table-adventure-picker__text .table-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--table-accent);
+}
+
+.table-adventure-picker__text:hover,
+.table-adventure-picker__text:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.18);
+  border-color: rgba(var(--table-accent-rgb), 0.5);
+  outline: none;
+}
+
+.table-adventure-picker__item .table-adventure-picker__text {
+  padding: 3px 6px;
+  font-size: 11px;
+}
+
+.table-adventure-picker__dialog.is-busy button:disabled {
+  cursor: progress;
+  opacity: 0.6;
 }
 
 .table-adventure-picker__name {
