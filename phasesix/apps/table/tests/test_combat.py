@@ -1,5 +1,6 @@
 """The combat tracker: permissions, order, turns, hidden tokens and initiative rolls."""
 
+import asyncio
 from unittest.mock import patch
 
 from channels.routing import URLRouter
@@ -364,11 +365,24 @@ class CombatSocketTests(TransactionTestCase):
         state = await socket.receive_json_from()
         return socket, state
 
-    async def drain(self, socket):
+    async def drain(self, socket, until=None, timeout=5):
+        """The messages the socket gets now, up to a pause of 0.2 s.
+
+        A busy test run can pause longer between the messages of one action
+        (each roll saves and broadcasts on its own), so ``until(messages)``
+        names what must have arrived before a pause counts.
+        """
         messages = []
+        if until is not None:
+            async with asyncio.timeout(timeout):
+                while not until(messages):
+                    messages.append(await socket.receive_json_from(timeout=timeout))
         while not await socket.receive_nothing(timeout=0.2):
             messages.append(await socket.receive_json_from())
         return messages
+
+    def count(self, message_type, number):
+        return lambda messages: len(self.of_type(messages, message_type)) >= number
 
     def of_type(self, messages, message_type):
         return [m for m in messages if m["type"] == message_type]
@@ -430,12 +444,12 @@ class CombatSocketTests(TransactionTestCase):
             await player.send_json_to(
                 {"type": "combat.roll", "token_ids": ids(self.pc)}
             )
-            player_messages = await self.drain(player)
-        await self.drain(gm)
+            player_messages = await self.drain(player, self.count("combat", 1))
+        await self.drain(gm, self.count("combat", 1))
         with fixed_roll(17):
             await gm.send_json_to({"type": "combat.roll", "who": "npcs"})
-            gm_messages = await self.drain(gm)
-        player_messages += await self.drain(player)
+            gm_messages = await self.drain(gm, self.count("combat", 1))
+        player_messages += await self.drain(player, self.count("combat", 1))
 
         rolls = self.of_type(player_messages, "dice.rolled")
         self.assertEqual(
@@ -480,8 +494,10 @@ class CombatSocketTests(TransactionTestCase):
 
         with fixed_roll(4):
             await gm.send_json_to({"type": "combat.roll", "who": "npcs"})
-            gm_rolls = self.of_type(await self.drain(gm), "dice.rolled")
-        player_rolls = self.of_type(await self.drain(player), "dice.rolled")
+            gm_messages = await self.drain(gm, self.count("combat", 3))
+        player_messages = await self.drain(player, self.count("combat", 3))
+        gm_rolls = self.of_type(gm_messages, "dice.rolled")
+        player_rolls = self.of_type(player_messages, "dice.rolled")
 
         batches = {r["batch"] for r in gm_rolls}
         self.assertEqual(len(gm_rolls), 3)
