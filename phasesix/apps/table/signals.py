@@ -1,0 +1,105 @@
+"""Token health follows the linked character or campaign foe.
+
+A token stores its health in ``data.health`` (``{value, max}``, see
+``sources.token_defaults``). When the health of a ``Character`` or a
+``CampaignFoe`` changes, the linked tokens get the new value and are
+broadcast after the commit. The characters and campaigns apps know nothing
+about this.
+
+The rule for edits on the table: the GM may set a token's health by hand, and
+that value stays until the source's health changes again. Saves that leave the
+source's health alone (a new description, boost, ...) never touch the tokens.
+"""
+
+from django.db import transaction
+from django.db.models.signals import post_init, post_save
+from django.dispatch import receiver
+
+from apps.campaigns.models import CampaignFoe
+from apps.characters.models import Character
+from apps.table.models import TableObject
+from apps.table.protocol import broadcast_upserted
+from apps.table.sources import character_health, foe_health
+
+# The fields each health depends on: the current value and what ``max`` is
+# derived from (the lineage for characters, the foe for campaign foes).
+# Aspect modifiers of a character's max health are not tracked here.
+HEALTH_FIELDS = {
+    Character: ("health", "lineage_id"),
+    CampaignFoe: ("health", "foe_id"),
+}
+SNAPSHOT = "_table_health_snapshot"
+
+
+def _snapshot(instance):
+    fields = HEALTH_FIELDS[type(instance)]
+    # Deferred fields are missing from __dict__; reading them would query.
+    return tuple(instance.__dict__.get(field) for field in fields)
+
+
+@receiver(post_init, sender=Character)
+@receiver(post_init, sender=CampaignFoe)
+def remember_health(sender, instance, **kwargs):
+    setattr(instance, SNAPSHOT, _snapshot(instance))
+
+
+@receiver(post_save, sender=Character)
+@receiver(post_save, sender=CampaignFoe)
+def health_saved(sender, instance, created, update_fields=None, **kwargs):
+    if update_fields is not None and not {"health", "lineage", "foe"} & set(
+        update_fields
+    ):
+        # Nothing health related was written, so the snapshot still matches
+        # the database.
+        return
+    before = getattr(instance, SNAPSHOT, None)
+    after = _snapshot(instance)
+    setattr(instance, SNAPSHOT, after)
+    # A new source has no tokens yet; an unchanged health costs no query.
+    if created or kwargs.get("raw") or before == after:
+        return
+    transaction.on_commit(lambda: sync_token_health(instance), using=kwargs["using"])
+
+
+def _tokens_of(instance):
+    tokens = TableObject.objects.filter(kind=TableObject.KIND_TOKEN)
+    if isinstance(instance, CampaignFoe):
+        return tokens.filter(campaign_foe_id=instance.pk)
+    return tokens.filter(character_id=instance.pk)
+
+
+def sync_token_health(instance):
+    """Write the source's health into its tokens and broadcast the changed ones.
+
+    The token lookup is the only query when no token links to ``instance``.
+    """
+    token_ids = list(_tokens_of(instance).values_list("pk", flat=True))
+    if not token_ids:
+        return
+    if isinstance(instance, CampaignFoe):
+        health = foe_health(instance)
+    else:
+        health = character_health(instance)
+
+    changed = []
+    with transaction.atomic():
+        # Locked so that two syncs of the same token do not lose each other's
+        # write to ``data``.
+        tokens = (
+            TableObject.objects.select_for_update(of=("self",))
+            .filter(pk__in=token_ids)
+            .select_related("table", "character", "campaign_foe__foe")
+            .prefetch_related("controlled_by")
+        )
+        for token in tokens:
+            data = token.data if isinstance(token.data, dict) else {}
+            if data.get("health") == health:
+                continue
+            token.data = {**data, "health": health}
+            token.save(update_fields=["data", "modified_at"])
+            changed.append(token)
+
+    for token in changed:
+        # Hidden tokens reach the GM only, and players get no object.deleted:
+        # the token was hidden before and still is.
+        broadcast_upserted(token, was_hidden=token.hidden)

@@ -26,6 +26,9 @@ with no framework and no build step.
   `table_tags` library (`campaign_table_action`, `character_table_action`). The action links to
   the campaign's most recently modified table. Without a table it posts to `table:open`, which
   creates the first one.
+- **Token health follows its source.** `signals.py` (connected in `TableConfig.ready`) keeps
+  `data.health` of tokens in step with the linked Character or CampaignFoe, so the characters
+  and campaigns apps know nothing about the table. See "Token health" below.
 - **Origin check.** The websocket route is wrapped in `AllowedHostsOriginValidator`. The socket
   authenticates by session cookie, so without the check a foreign site could open it in a
   logged-in user's name.
@@ -181,6 +184,30 @@ Errors are `{"error": "..."}`.
 Each source is `{kind: character|npc|foe, id, name, image_url, owner_user_id, health}`. Sources
 are sorted by kind, then name. `id` is a Character id for `character`/`npc` and a CampaignFoe id
 for `foe`.
+
+## Token health
+
+A token's `data.health` is `{value, max}`, filled by `sources.token_defaults` at create:
+`Character.health` / `max_health` for PCs and NPCs, `CampaignFoe.health` / `foe.health` for foes.
+After that, `signals.py` keeps it up to date:
+
+- **When.** A `post_init` hook remembers the health fields of every loaded Character
+  (`health`, `lineage_id`) and CampaignFoe (`health`, `foe_id`). A `post_save` that changed one
+  of them (`modify_health`, the rest view, the admin, ...) schedules a sync with
+  `transaction.on_commit`. Creates, fixture loads, unchanged saves and `update_fields` without
+  a health field cost no query. Bulk `.update()` and changes to aspect modifiers of
+  `max_health` send no signal and are not synced.
+- **Sync.** One query looks for tokens linked to the source; without tokens that is all. With
+  tokens, the new health is computed once, the tokens are locked (`select_for_update`), every
+  token whose `data.health` differs gets the new value (other `data` keys are kept), and each
+  changed token is broadcast as `object.upserted` with `protocol.broadcast_upserted`: hidden
+  tokens reach the GM group only. Tokens on every table of the campaign follow.
+- **GM edits on the table.** The GM may set a token's health by hand through `data`. That value
+  stays until the source's health itself changes: then the source wins and overwrites the
+  token's `value` and `max`. Saves that leave the source's health alone never touch the token,
+  and a hand edit is never written back to the character or foe. The consumer's own `data`
+  merge does not lock the row, so a GM edit that lands at the same moment as a sync can still
+  lose one of the two writes.
 
 ## Scenes
 
@@ -383,6 +410,7 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   unexpected success: remove the marker. `tests.py` closes its sockets the same way with the
   `disconnect_sockets` class decorator.
 - `test_sources.py`: token sources, defaults, query counts and the sources endpoint.
+- `test_health_sync.py`: token health following characters and foes, broadcasts and query counts.
 - `test_labels.py`: labels ↔ `i18n.js`, see above.
 
 Tests use the in-memory channel layer (`override_settings(CHANNEL_LAYERS=...)`), and the
