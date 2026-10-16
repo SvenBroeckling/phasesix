@@ -282,6 +282,16 @@ RULEBOOK_ROOT = os.path.join(BASE_DIR, "apps", "rulebook", "static", "rulebook")
 
 LOGIN_REDIRECT_URL = "/"
 
+
+def _admin_nav(title, icon, changelist):
+    """One Unfold sidebar item linking to ``admin:<changelist>_changelist``."""
+    return {
+        "title": title,
+        "icon": icon,
+        "link": reverse_lazy(f"admin:{changelist}_changelist"),
+    }
+
+
 UNFOLD = {
     "SITE_TITLE": "Phase Six",
     "SITE_HEADER": "Phase Six",
@@ -304,86 +314,25 @@ UNFOLD = {
         "show_all_applications": True,
         "navigation": [
             {
-                "title": _("Characters and Campaigns"),
+                "title": _("Players and campaigns"),
                 "separator": True,
                 "collapsible": False,
                 "items": [
-                    {
-                        "title": _("Users"),
-                        "icon": "manage_accounts",
-                        "link": reverse_lazy("admin:auth_user_changelist"),
-                    },
-                    {
-                        "title": _("Characters"),
-                        "icon": "person",
-                        "link": reverse_lazy("admin:characters_character_changelist"),
-                    },
-                    {
-                        "title": _("Campaigns"),
-                        "icon": "map",
-                        "link": reverse_lazy("admin:campaigns_campaign_changelist"),
-                    },
+                    _admin_nav(_("Users"), "manage_accounts", "auth_user"),
+                    _admin_nav(_("Profiles"), "badge", "portal_profile"),
+                    _admin_nav(_("Characters"), "person", "characters_character"),
+                    _admin_nav(_("Campaigns"), "map", "campaigns_campaign"),
+                    _admin_nav(_("Plots"), "history_edu", "plots_plot"),
                 ],
             },
             {
-                "title": _("Armory"),
+                "title": _("Worlds and wiki"),
                 "separator": True,
-                "collapsible": True,
+                "collapsible": False,
                 "items": [
-                    {
-                        "title": _("Items"),
-                        "icon": "inventory_2",
-                        "link": reverse_lazy("admin:armory_item_changelist"),
-                    },
-                    {
-                        "title": _("Riot Gear"),
-                        "icon": "shield",
-                        "link": reverse_lazy("admin:armory_riotgear_changelist"),
-                    },
-                    {
-                        "title": _("Weapons"),
-                        "icon": "swords",
-                        "link": reverse_lazy("admin:armory_weapon_changelist"),
-                    },
-                    {
-                        "title": _("Currency Maps"),
-                        "icon": "payments",
-                        "link": reverse_lazy("admin:armory_currencymap_changelist"),
-                    },
-                    {
-                        "title": _("Protection Types"),
-                        "icon": "verified_user",
-                        "link": reverse_lazy("admin:armory_protectiontype_changelist"),
-                    },
-                ],
-            },
-            {
-                "title": _("Extensions"),
-                "separator": True,
-                "collapsible": True,
-                "items": [
-                    {
-                        "title": _("Body Modifications"),
-                        "icon": "precision_manufacturing",
-                        "link": reverse_lazy(
-                            "admin:body_modifications_bodymodification_changelist"
-                        ),
-                    },
-                    {
-                        "title": _("Horror Quirks"),
-                        "icon": "psychology_alt",
-                        "link": reverse_lazy("admin:horror_quirk_changelist"),
-                    },
-                    {
-                        "title": _("Spells"),
-                        "icon": "auto_fix_high",
-                        "link": reverse_lazy("admin:magic_basespell_changelist"),
-                    },
-                    {
-                        "title": _("Dieties"),
-                        "icon": "account_balance",
-                        "link": reverse_lazy("admin:pantheon_entity_changelist"),
-                    },
+                    _admin_nav(_("Worlds"), "public", "worlds_world"),
+                    _admin_nav(_("Wiki pages"), "article", "worlds_wikipage"),
+                    _admin_nav(_("Languages"), "translate", "worlds_language"),
                 ],
             },
             {
@@ -391,58 +340,80 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {
-                        "title": _("Extensions"),
-                        "icon": "extension",
-                        "link": reverse_lazy("admin:rules_extension_changelist"),
-                    },
-                    {
-                        "title": _("Lineages"),
-                        "icon": "family_history",
-                        "link": reverse_lazy("admin:rules_lineage_changelist"),
-                    },
-                    {
-                        "title": _("Character templates"),
-                        "icon": "assignment_ind",
-                        "link": reverse_lazy("admin:rules_template_changelist"),
-                    },
-                    {
-                        "title": _("Book Chapters"),
-                        "icon": "menu_book",
-                        "link": reverse_lazy("admin:rulebook_chapter_changelist"),
-                    },
-                    {
-                        "title": _("World Books"),
-                        "icon": "auto_stories",
-                        "link": reverse_lazy("admin:rulebook_worldbook_changelist"),
-                    },
-                    {
-                        "title": _("Foes"),
-                        "icon": "skull",
-                        "link": reverse_lazy("admin:rules_foe_changelist"),
-                    },
+                    _admin_nav(_("Extensions"), "extension", "rules_extension"),
+                    _admin_nav(_("Lineages"), "family_history", "rules_lineage"),
+                    _admin_nav(
+                        _("Character templates"), "assignment_ind", "rules_template"
+                    ),
+                    _admin_nav(_("Skills"), "psychology", "rules_skill"),
+                    _admin_nav(_("Knowledge"), "school", "rules_knowledge"),
+                    _admin_nav(_("Status effects"), "sick", "rules_statuseffect"),
+                    _admin_nav(_("Foes"), "skull", "rules_foe"),
                 ],
             },
             {
-                "title": _("Worlds"),
+                "title": _("Armory and gear"),
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {
-                        "title": _("Languages"),
-                        "icon": "translate",
-                        "link": reverse_lazy("admin:worlds_language_changelist"),
-                    },
-                    {
-                        "title": _("Worlds"),
-                        "icon": "public",
-                        "link": reverse_lazy("admin:worlds_world_changelist"),
-                    },
-                    {
-                        "title": _("Wiki Pages"),
-                        "icon": "article",
-                        "link": reverse_lazy("admin:worlds_wikipage_changelist"),
-                    },
+                    _admin_nav(_("Items"), "inventory_2", "armory_item"),
+                    _admin_nav(_("Weapons"), "swords", "armory_weapon"),
+                    _admin_nav(
+                        _("Weapon modifications"), "build", "armory_weaponmodification"
+                    ),
+                    _admin_nav(_("Riot gear"), "shield", "armory_riotgear"),
+                    _admin_nav(
+                        _("Body modifications"),
+                        "precision_manufacturing",
+                        "body_modifications_bodymodification",
+                    ),
+                    _admin_nav(_("Vehicles"), "directions_car", "vehicles_vehicle"),
+                    _admin_nav(_("Recipes"), "science", "potions_recipe"),
+                ],
+            },
+            {
+                "title": _("Magic and powers"),
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    _admin_nav(_("Base spells"), "auto_fix_high", "magic_basespell"),
+                    _admin_nav(
+                        _("Spell templates"), "auto_awesome", "magic_spelltemplate"
+                    ),
+                    _admin_nav(_("Entities"), "account_balance", "pantheon_entity"),
+                    _admin_nav(
+                        _("Priest actions"), "self_improvement", "pantheon_priestaction"
+                    ),
+                    _admin_nav(_("Quirks"), "psychology_alt", "horror_quirk"),
+                ],
+            },
+            {
+                "title": _("Rulebook"),
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    _admin_nav(_("Books"), "library_books", "rulebook_book"),
+                    _admin_nav(_("Chapters"), "menu_book", "rulebook_chapter"),
+                    _admin_nav(_("World books"), "auto_stories", "rulebook_worldbook"),
+                ],
+            },
+            {
+                "title": _("Virtual table"),
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    _admin_nav(_("Tables"), "table_restaurant", "table_table"),
+                    _admin_nav(_("Table props"), "view_in_ar", "table_tableprop"),
+                ],
+            },
+            {
+                "title": _("Community and access"),
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    _admin_nav(_("Boards"), "forum", "forum_board"),
+                    _admin_nav(_("Threads"), "chat", "forum_thread"),
+                    _admin_nav(_("Groups"), "admin_panel_settings", "auth_group"),
                 ],
             },
         ],

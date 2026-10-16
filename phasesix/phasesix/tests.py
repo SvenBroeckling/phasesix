@@ -3,7 +3,9 @@ from django.contrib import admin
 from django.contrib.auth.models import Group, User
 from django.templatetags.static import static
 from django.test import RequestFactory, TestCase
-from django.urls import reverse
+from django.urls import resolve, reverse
+from django.utils import translation
+from django.utils.text import capfirst
 from unfold.admin import InlineModelAdmin, ModelAdmin
 
 from phasesix.admin_dashboard import dashboard_callback
@@ -152,6 +154,21 @@ class AdminDashboardTests(TestCase):
                     self.assertNotEqual(item["icon"], "people")
                     response = self.client.get(str(item["link"]))
                     self.assertEqual(response.status_code, 200)
+
+    def test_sidebar_titles_match_model_names(self):
+        # Their verbose_name_plural is off (eagerly translated / singular), so
+        # the sidebar spells these out deliberately.
+        deliberate_titles = {"plots.Plot", "armory.WeaponModification"}
+
+        for group in settings.UNFOLD["SIDEBAR"]["navigation"]:
+            for item in group["items"]:
+                model = resolve(str(item["link"])).func.model_admin.model
+                if model._meta.label in deliberate_titles:
+                    continue
+                with self.subTest(model=model._meta.label), translation.override("en"):
+                    self.assertEqual(
+                        str(item["title"]), capfirst(model._meta.verbose_name_plural)
+                    )
 
     def test_site_icon_uses_static_url(self):
         self.client.force_login(self.superuser)
