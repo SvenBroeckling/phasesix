@@ -6,14 +6,11 @@ exactly the same messages and filter hidden objects the same way.
 
 import json
 import math
-import re
 import time
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.core.cache import cache
-from django.db.models import F
-from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.table.models import TableObject
@@ -28,7 +25,6 @@ CREATE_KINDS = (
     TableObject.KIND_NOTE,
     TableObject.KIND_TOKEN,
     TableObject.KIND_MAP,
-    TableObject.KIND_SCENE,
 )
 
 CREATE_DEFAULTS = {
@@ -47,11 +43,6 @@ CREATE_DEFAULTS = {
         "height": 1024,
         "layer": TableObject.LAYER_MAP,
     },
-    TableObject.KIND_SCENE: {
-        "width": 1600,
-        "height": 1000,
-        "layer": TableObject.LAYER_MAP,
-    },
 }
 
 MAX_COORDINATE = 1_000_000
@@ -62,8 +53,6 @@ MAX_ID = 2_147_483_647
 MAX_MEDIA_SECONDS = 1_000_000
 PLAYBACK_FLAGS = ("playing", "loop")
 LAYERS = {layer for layer, _label in TableObject.LAYER_CHOICES}
-# A scene's background colour, ``data.background``; drawn as CSS.
-COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}")
 
 
 class ProtocolError(Exception):
@@ -170,11 +159,6 @@ def _clean_value(table, field, value):
             raise ProtocolError(_("data is nested too deeply"))
         if "playback" in value:
             value = {**value, "playback": clean_playback(value["playback"])}
-        background = value.get("background")
-        if background is not None and not (
-            isinstance(background, str) and COLOR_RE.fullmatch(background)
-        ):
-            raise ProtocolError(_("background must be a colour like #1a2b3c"))
         return value
     if field in ("hidden", "locked"):
         if not isinstance(value, bool):
@@ -259,65 +243,6 @@ def grid_cell_at(table, x, y):
         if size and _contains(obj, x, y):
             return size
     return None
-
-
-def carry_contents(scene, before, include_hidden=True):
-    """Move the contents of a scene that was just moved along with it.
-
-    ``before`` is the scene's (x, y, width, height, rotation) before the
-    change. Only a pure move carries: a resize or rotation leaves the
-    contents where they are. The contents are all other objects except
-    scenes whose centre lay inside the old bounds, locked ones included,
-    and hidden ones only with ``include_hidden`` (the GM's moves): a player
-    never shifts what they can't see. The contents are locked in a stable
-    order, moved by the same delta (clamped to the coordinate range like
-    any position) and returned.
-    """
-    x, y, width, height, rotation = before
-    dx, dy = scene.x - x, scene.y - y
-    if (scene.width, scene.height, scene.rotation) != (width, height, rotation):
-        return []
-    if not dx and not dy:
-        return []
-    old = TableObject(x=x, y=y, width=width, height=height, rotation=rotation)
-    # The axis-aligned bounds of the rotated old rectangle narrow the query.
-    angle = math.radians(rotation)
-    half_w = (abs(math.cos(angle)) * width + abs(math.sin(angle)) * height) / 2
-    half_h = (abs(math.sin(angle)) * width + abs(math.cos(angle)) * height) / 2
-    cx, cy = x + width / 2, y + height / 2
-    candidates = (
-        TableObject.objects.select_for_update(of=("self",))
-        .filter(table_id=scene.table_id)
-        .exclude(kind=TableObject.KIND_SCENE)
-        .filter(**({} if include_hidden else {"hidden": False}))
-        .alias(cx=F("x") + F("width") / 2, cy=F("y") + F("height") / 2)
-        .filter(
-            cx__gte=cx - half_w,
-            cx__lte=cx + half_w,
-            cy__gte=cy - half_h,
-            cy__lte=cy + half_h,
-        )
-        .select_related("table", "character", "campaign_foe__foe")
-        .prefetch_related("controlled_by")
-        # A stable lock order, so concurrent scene moves can't deadlock.
-        .order_by("pk")
-    )
-    contents = [
-        obj
-        for obj in candidates
-        if _contains(old, obj.x + obj.width / 2, obj.y + obj.height / 2)
-    ]
-    now = timezone.now()
-    for obj in contents:
-        obj.x = _clamp(obj.x + dx)
-        obj.y = _clamp(obj.y + dy)
-        obj.modified_at = now
-    TableObject.objects.bulk_update(contents, ["x", "y", "modified_at"])
-    return contents
-
-
-def _clamp(value):
-    return max(-MAX_COORDINATE, min(MAX_COORDINATE, value))
 
 
 def participant_ids(table):
@@ -429,6 +354,18 @@ def clean_rect(value):
     return {
         field: _number(field, value.get(field))
         for field in ("x", "y", "width", "height")
+    }
+
+
+def centre_rect(rect, x, y):
+    """``rect`` moved so its centre lies on x/y, kept inside the coordinate range."""
+    x, y = _number("x", x), _number("y", y)
+    width, height = rect["width"], rect["height"]
+    return {
+        "x": max(-MAX_COORDINATE, min(x - width / 2, MAX_COORDINATE - width)),
+        "y": max(-MAX_COORDINATE, min(y - height / 2, MAX_COORDINATE - height)),
+        "width": width,
+        "height": height,
     }
 
 

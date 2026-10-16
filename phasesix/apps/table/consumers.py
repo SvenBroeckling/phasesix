@@ -12,7 +12,7 @@ from django.db.models import Max
 from django.utils import translation
 from django.utils.translation import gettext as _
 
-from apps.table import placement, protocol, sources
+from apps.table import protocol, sources
 from apps.table.models import Table, TableObject
 from apps.table.protocol import ProtocolError
 
@@ -232,22 +232,9 @@ class TableConsumer(WebsocketConsumer):
             self.check_player_may_move(obj)
             patch = protocol.clean_patch(self.table, content.get("patch"), fields)
             was_hidden = obj.hidden
-            before = (obj.x, obj.y, obj.width, obj.height, obj.rotation)
             protocol.apply_patch(obj, patch)
-            # Whoever may move a scene moves its contents along, even objects
-            # they couldn't move on their own; players only the visible ones.
-            carried = []
-            if obj.kind == TableObject.KIND_SCENE:
-                carried = protocol.carry_contents(
-                    obj, before, include_hidden=self.is_gm
-                )
         self.preview_checks.pop(obj.pk, None)
         protocol.broadcast_upserted(obj, was_hidden=was_hidden)
-        for content_object in carried:
-            self.preview_checks.pop(content_object.pk, None)
-            protocol.broadcast_upserted(
-                content_object, was_hidden=content_object.hidden
-            )
 
     def preview_object(self, content):
         """Forward a drag preview, throttled and without a query per message.
@@ -305,8 +292,6 @@ class TableConsumer(WebsocketConsumer):
         patch = protocol.clean_patch(self.table, values, protocol.CREATE_FIELDS)
         if kind == TableObject.KIND_TOKEN:
             patch = self.token_patch(patch)
-        if kind == TableObject.KIND_SCENE and not patch.get("name"):
-            patch["name"] = _("Scene")
         # Saved through apply_patch, which also bounds the size of data.
         related = {"data": patch.pop("data", {})}
         if "controlled_by" in patch:
@@ -321,11 +306,6 @@ class TableConsumer(WebsocketConsumer):
             **{**protocol.CREATE_DEFAULTS[kind], **patch},
         )
         with transaction.atomic():
-            if kind == TableObject.KIND_SCENE:
-                # A new scene never covers what is already on the table.
-                obj.x, obj.y = placement.place_scene(
-                    self.table, obj.x, obj.y, obj.width, obj.height
-                )
             protocol.apply_patch(obj, related)
         protocol.broadcast_upserted(obj, was_hidden=True)
 
@@ -419,9 +399,15 @@ class TableConsumer(WebsocketConsumer):
         )
 
     def pull_view(self, content):
-        """Bring every player's camera to the rectangle the GM sees."""
+        """Bring every player's camera to the rectangle the GM sees.
+
+        With ``x`` and ``y`` (a point the GM picked, e.g. by right-click)
+        the rectangle keeps its size but is centred on that point.
+        """
         self.require_gm()
         rect = protocol.clean_rect(content.get("rect"))
+        if "x" in content or "y" in content:
+            rect = protocol.centre_rect(rect, content.get("x"), content.get("y"))
         now = time.monotonic()
         if (
             self.view_pulled_at is not None

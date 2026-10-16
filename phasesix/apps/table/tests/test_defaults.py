@@ -25,7 +25,7 @@ from apps.table.tests.utils import (
 )
 
 
-def add_scene(test, backdrop_size=(400, 200)):
+def add_backdrop_npc_and_foe(test, backdrop_size=(400, 200)):
     """Backdrop, an NPC and a foe for the campaign of ``create_table_world``."""
     test.other_character = Character.objects.get(name="Other character")
     if backdrop_size:
@@ -62,7 +62,7 @@ def objects_by_role(table):
 class SeedDefaultTableTests(TestCase):
     def setUp(self):
         create_table_world(self)
-        add_scene(self)
+        add_backdrop_npc_and_foe(self)
 
     def create_table(self, language="en"):
         self.client.force_login(self.gm)
@@ -74,7 +74,7 @@ class SeedDefaultTableTests(TestCase):
         self.assertEqual(response.status_code, 302)
         return Table.objects.get(name="Fresh", campaign=self.campaign)
 
-    def test_new_table_gets_the_starting_scene(self):
+    def test_new_table_gets_the_starting_layout(self):
         table = self.create_table()
         parts = objects_by_role(table)
 
@@ -258,7 +258,7 @@ class SeedDefaultTableTests(TestCase):
 class SeededTableSocketTests(TransactionTestCase):
     def setUp(self):
         create_table_world(self)
-        add_scene(self)
+        add_backdrop_npc_and_foe(self)
         self.seeded = Table.objects.create(campaign=self.campaign, name="Seeded")
         seed_default_table(self.seeded, self.gm)
 

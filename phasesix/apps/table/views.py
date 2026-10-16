@@ -6,7 +6,6 @@ import uuid
 from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
-from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Max
 from django.http import Http404, JsonResponse
@@ -23,7 +22,7 @@ from apps.campaigns.models import Campaign, CampaignFoe
 from apps.campaigns.ws_rooms import room_url
 from apps.characters.models import Character
 from apps.characters.views import CharacterDetailView
-from apps.table import dice, plot_scenes, protocol
+from apps.table import dice, plot_items, protocol
 from apps.table.defaults import seed_default_table
 from apps.table.forms import TableForm
 from apps.table.labels import table_labels
@@ -145,12 +144,7 @@ class TableDetailView(TemplateView):
             "table_id": self.table.pk,
             "ws_url": websocket_url(self.request, f"/ws/table/{self.table.pk}/"),
             "upload_url": reverse("table:upload", kwargs={"pk": self.table.pk}),
-            "scene_image_url": reverse(
-                "table:scene_image", kwargs={"pk": self.table.pk}
-            ),
-            "scene_create_url": reverse(
-                "table:scene_create", kwargs={"pk": self.table.pk}
-            ),
+            "plot_add_url": reverse("table:plot_add", kwargs={"pk": self.table.pk}),
             "plot_url": reverse("table:plot", kwargs={"pk": self.table.pk}),
             "sources_url": reverse("table:sources", kwargs={"pk": self.table.pk}),
             "character_panel_url": reverse(
@@ -404,63 +398,8 @@ class TableUploadView(View):
         return JsonResponse({"error": message}, status=status)
 
 
-class TableSceneImageView(TableUploadView):
-    """GM upload of a scene's background image, or its removal.
-
-    The image becomes the scene's own file (its ``url``), so it goes
-    through the same checks as any upload and is deleted with the scene.
-    POST ``scene`` (the scene's id) with ``file``, or with ``clear=1``.
-    """
-
-    def upload(self, request, table):
-        content = extension = None
-        if not request.POST.get("clear"):
-            upload = request.FILES.get("file")
-            if upload is None:
-                return self.error(_("No file uploaded."))
-            if upload.size > self.max_bytes():
-                return self.too_large()
-            content_type = (upload.content_type or "").split(";")[0].strip().lower()
-            if not content_type.startswith("image/"):
-                return self.error(_("Only images can be a scene background."))
-            try:
-                extension, _width, _height, content = prepare_image(upload)
-            except UploadError as error:
-                return self.error(str(error))
-        with remove_files_on_error(), transaction.atomic():
-            # Locked, so a concurrent websocket update can't save the old
-            # file name back.
-            scene = (
-                TableObject.objects.select_for_update(of=("self",))
-                .filter(
-                    table=table, pk=self.scene_id(request), kind=TableObject.KIND_SCENE
-                )
-                .select_related("table")
-                .first()
-            )
-            if scene is None:
-                return self.error(_("Unknown scene."), status=404)
-            old_file = scene.file.name
-            if content is None:
-                scene.file = ""
-                scene.save()
-            else:
-                save_file(scene.file, f"{uuid.uuid4().hex}.{extension}", content)
-        if old_file:
-            scene.file.storage.delete(old_file)
-        protocol.broadcast_upserted(scene, was_hidden=scene.hidden)
-        return JsonResponse(scene.as_dict())
-
-    @staticmethod
-    def scene_id(request):
-        try:
-            return uuid.UUID(request.POST.get("scene", ""))
-        except ValueError:
-            return None
-
-
 class TablePlotView(View):
-    """The campaign plot's elements and locations for the GM's scene picker."""
+    """The campaign plot's elements, images and texts for the GM's adventure picker."""
 
     http_method_names = ["get"]
 
@@ -468,16 +407,19 @@ class TablePlotView(View):
         table = get_object_or_404(Table.objects.select_related("campaign"), pk=pk)
         if not table.is_gm(request.user):
             raise PermissionDenied
-        return JsonResponse({"plot": plot_scenes.plot_listing(table.campaign)})
+        return JsonResponse({"plot": plot_items.plot_listing(table.campaign)})
 
 
-class TableSceneCreateView(TableUploadView):
-    """GM: add a scene centred on ``x``/``y``, or the nearest free spot.
+class TablePlotAddView(TableUploadView):
+    """GM: add an image or a text of the campaign plot to the table.
 
-    POST ``element`` and ``location`` of the campaign plot (the location's
-    image becomes the background, the element's NPCs and foes hidden tokens
-    inside), or an image ``file``, or neither for an empty scene. Answers
-    201 with the scene; everything is broadcast.
+    POST ``element`` of the campaign plot, ``what`` (``location`` or
+    ``handout`` with ``id`` for its image, ``location_text`` or
+    ``handout_text`` with ``id`` for its description as a note,
+    ``gm_notes`` for a hidden note, ``player_summary`` for a visible one)
+    and ``x``/``y``, the table point to centre on; the nearest spot where it
+    covers nothing is taken. Images go through the upload checks. Answers
+    201 with the object, which is broadcast like any new object.
     """
 
     def upload(self, request, table):
@@ -487,62 +429,36 @@ class TableSceneCreateView(TableUploadView):
             protocol.clean_patch(table, {"x": x, "y": y}, protocol.TRANSFORM_FIELDS)
         except (ValueError, protocol.ProtocolError):
             return self.error(_("Invalid position."))
-        image = None
-        token_sources = []
-        if request.POST.get("location"):
-            try:
-                element, location = plot_scenes.get_plot_location(
-                    table.campaign,
-                    request.POST.get("element"),
-                    request.POST.get("location"),
-                )
-            except LookupError:
-                return self.error(_("Unknown plot location."), status=404)
-            name = location.name or element.name
-            image = self.location_image(table, location)
-        elif "file" in request.FILES:
-            upload = request.FILES["file"]
-            if upload.size > self.max_bytes():
-                return self.too_large()
-            content_type = (upload.content_type or "").split(";")[0].strip().lower()
-            if not content_type.startswith("image/"):
-                return self.error(_("Only images can be a scene background."))
-            try:
-                image = prepare_image(upload)
-            except UploadError as error:
-                return self.error(str(error))
-            name = posixpath.splitext(upload.name)[0]
-        else:
-            name = _("Scene")
-        with remove_files_on_error(), transaction.atomic():
-            if request.POST.get("location"):
-                # Inside the transaction: a CampaignFoe created for a foe of
-                # the element is rolled back with the scene.
-                token_sources = plot_scenes.element_sources(element, table.campaign)
-            scene, tokens = plot_scenes.create_scene(
-                table, request.user, name, x, y, image, token_sources
-            )
-        protocol.broadcast_upserted(scene, was_hidden=True)
-        for token in tokens:
-            protocol.broadcast_upserted(token, was_hidden=True)
-        return JsonResponse(scene.as_dict(), status=201)
-
-    @staticmethod
-    def location_image(table, location):
-        """The location's image through the upload pipeline, or None.
-
-        A missing or unusable image doesn't stop the scene; it just has none.
-        """
-        if not location.image:
-            return None
+        what = request.POST.get("what")
+        if what not in plot_items.WHATS:
+            return self.error(_("Unknown kind of addition."))
         try:
-            with location.image.open("rb") as source:
-                extension, width, height, content = prepare_image(source)
-                # The content may be the source itself, which closes here.
-                content.seek(0)
-                return extension, width, height, ContentFile(content.read())
-        except (OSError, UploadError):
-            logger.warning(
-                "Table %s: image of location %s not usable", table.pk, location.pk
+            addition = plot_items.get_plot_addition(
+                table.campaign,
+                request.POST.get("element"),
+                what,
+                request.POST.get("id"),
             )
-            return None
+        except LookupError:
+            return self.error(_("Not found in the adventure."), status=404)
+        if addition[0] == "image":
+            item = addition[1]
+            try:
+                image = plot_items.item_image(item)
+            except (OSError, UploadError):
+                logger.warning(
+                    "Table %s: image of %s %s not usable", table.pk, what, item.pk
+                )
+                return self.error(_("The image can't be used on the table."))
+            with remove_files_on_error(), transaction.atomic():
+                obj = plot_items.create_image(
+                    table, request.user, item.name, x, y, image
+                )
+        else:
+            _kind, name, text, hidden = addition
+            with transaction.atomic():
+                obj = plot_items.create_note(
+                    table, request.user, name, text, x, y, hidden=hidden
+                )
+        protocol.broadcast_upserted(obj, was_hidden=True)
+        return JsonResponse(obj.as_dict(), status=201)

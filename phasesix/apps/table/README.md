@@ -44,7 +44,7 @@ with no framework and no build step.
 |---|---|
 | `id` | UUID, assigned by the server; clients never choose ids |
 | `table` | FK, cascade |
-| `kind` | `image`, `map`, `token`, `audio`, `video`, `note`, `scene` |
+| `kind` | `image`, `map`, `token`, `audio`, `video`, `note` |
 | `name` | up to 120 chars, may be blank |
 | `x`, `y`, `width`, `height`, `rotation` | floats, world px; `x`/`y` is the top-left corner, rotation in degrees |
 | `z` | int, stacking order inside a layer |
@@ -81,7 +81,6 @@ checked by the server:
 - `border` `{color, width, style: solid|double|dashed|glow, glow}`, `shape` `round|square` and
   `health` `{value, max}` describe tokens.
 - `text` and an optional `color` belong to notes.
-- `background` (`#rrggbb`, checked by the server) is a scene's colour; its image is its `file`.
 
 ## Websocket protocol
 
@@ -94,10 +93,10 @@ users, strangers and foreign origins are closed without being accepted.
 |---|---|---|
 | `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace) |
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
-| `object.create` | GM | `kind` (`note`, `token`, `map`, `scene`) plus any GM field, `character_id`, `campaign_foe_id` |
+| `object.create` | GM | `kind` (`note`, `token`, `map`) plus any GM field, `character_id`, `campaign_foe_id` |
 | `object.delete` | GM | `id` |
 | `ping` | GM, player | `x`, `y` (world); see "Pings and bringing players here" |
-| `view.pull` | GM | `rect` `{x, y, width, height}` (world, width/height > 0) |
+| `view.pull` | GM | `rect` `{x, y, width, height}` (world, width/height > 0), optional `x`, `y`: centre the rect there |
 | `showcase.show` | GM | `character_id` or `campaign_foe_id` of this campaign (see "Image showcase") |
 | `showcase.hide` | GM | – |
 
@@ -122,7 +121,7 @@ invalid, the whole message is rejected:
 A client-chosen `id` on create is rejected.
 
 `object.create` defaults: note 240×180 on `objects`, token 100×100 on `tokens`, map 1024×1024 on
-`map`, scene 1600×1000 on `map` named "Scene" (translated), `z` = max + 1. A token with `character_id` or `campaign_foe_id` is filled from
+`map`, `z` = max + 1. A token with `character_id` or `campaign_foe_id` is filled from
 `sources.resolve_source` + `token_defaults`:
 - name, image, `controlled_by` (the PC's owner) and the default border/shape/health;
 - size: the grid cell of the topmost gridded map under the drop point, else 100;
@@ -159,7 +158,7 @@ Robustness and language:
 ### Pings and bringing players here
 
 - **Ping.** Everyone may ping a world position, as in Foundry: hold the left button (or a
-  touch) still for 500 ms, on the empty table, objects, handles or scene title bars. A ring
+  touch) still for 500 ms, on the empty table, objects or handles. A ring
   under the cursor fills meanwhile (it appears after 150 ms, so ordinary clicks never show it).
   The pinger sees a ripple at once, labelled "You"; everyone else gets `ping` and shows the
   ripple with the pinger's display name: the name from the config's `players` list
@@ -170,16 +169,17 @@ Robustness and language:
   silently; the client counts the same way and shows nothing beyond that. `x`/`y` are checked
   like object coordinates (finite numbers, |v| ≤ 1e6). A ping carries only a position and who
   sent it, so it reveals nothing about hidden objects.
-- **Bring players here.** The GM's HUD button sends the
-  world rectangle the GM sees (`Camera.viewRect`); during a `Table.glideTo` (the scene picker)
-  it sends the rectangle the glide ends on, not the half-way view. Players are refused with "only the game
+- **Bring players here.** "Bring players here" in the GM's right-click menu on the empty table
+  sends the world rectangle the GM sees (`Camera.viewRect`, during a `Table.glideTo` the
+  rectangle the glide ends on) with the clicked point as `x`/`y`; the server centres the
+  rectangle there (`protocol.centre_rect`, clamped to the coordinate range) and keeps its
+  size. Players are refused with "only the game
   master may do this", and a GM socket's pulls closer than 0.5 s are dropped. Every player
   camera `flyTo`s the rectangle: fitted and centred without a margin (the other axis shows
   more), eased over 700 ms with the zoom interpolated in log space, as compositor transforms
   only. Reduced motion jumps. A pan, wheel zoom or fit by the player stops the flight. It is
   one-shot: there is no follow mode, and pulls are not queued while offline.
-- **Gestures.** The press starts its normal gesture (select, drag, marquee, scene title bar
-  drag) as always. Moving 3 px, the drag threshold, cancels the long press, so the gesture
+- **Gestures.** The press starts its normal gesture (select, drag, marquee) as always. Moving 3 px, the drag threshold, cancels the long press, so the gesture
   takes over and a press either drags or pings, never both. When the ping fires, the press's
   gesture is dropped (`Transformer.abandon`, the marquee ends) and the selection is restored
   to what it was before the press: moving on or releasing then drags, selects and deselects
@@ -197,15 +197,14 @@ Robustness and language:
 | `POST /table/campaign/<slug>/open/` | `table:open` | GM, players | redirects to the newest table (`-modified_at`, `-pk`); without one it creates a table named after the campaign. The campaign row is locked (`select_for_update`), so concurrent clicks create only one table |
 | `GET /table/<id>/` | `table:detail` | GM, players | full-viewport client page |
 | `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y` |
-| `POST /table/<id>/scene-image/` | `table:scene_image` | GM | multipart `scene` (id) with an image `file`, or with `clear=1`: sets or removes the scene's background image |
-| `POST /table/<id>/scenes/` | `table:scene_create` | GM | new scene at `x`/`y` (or the nearest free spot): `element` + `location` of the campaign plot, or an image `file`, or neither (empty); 201 with the scene |
-| `GET /table/<id>/plot/` | `table:plot` | GM | `{"plot": {name, elements: [{id, name, depth, npc_count, foe_count, locations: [{id, name, image_url}]}]} or null}` for the scene picker |
+| `GET /table/<id>/plot/` | `table:plot` | GM | `{"plot": {name, elements: [{id, name, depth, has_gm_notes, has_player_summary, locations: [item], handouts: [item]}]} or null}`, item = `{id, name, image_url or null, has_text}`, for the adventure picker |
+| `POST /table/<id>/plot-add/` | `table:plot_add` | GM | `element`, `what`, optional `id`, `x`, `y`: adds an image or text of the campaign plot (see "From adventure"); 201 with the object |
 | `GET /table/<id>/sources/` | `table:sources` | GM | `{"sources": [...]}` for the token picker |
 
 Anyone else gets 403 (404 for unknown tables/campaigns).
 
 The detail page renders `{{ config|json_script:"table-config" }}` with `table_id`, `ws_url`
-(absolute, `wss` behind TLS), `upload_url`, `scene_image_url`, `sources_url`, `csrf_token` and:
+(absolute, `wss` behind TLS), `upload_url`, `plot_url`, `plot_add_url`, `sources_url`, `csrf_token` and:
 - `labels` (`table_labels()`);
 - `players` `[{user_id, name}]` (PC owners without the GM);
 - `debug` (`settings.DEBUG`), which exposes the `Table` instance as `#table-root.tableClient` for
@@ -253,53 +252,38 @@ After that, `signals.py` keeps it up to date:
   both lock the token row before their read-modify-write of `data`, so neither loses the
   other's write.
 
-## Scenes
+## From adventure
 
-A scene (`kind` `scene`) is a titled frame with a background colour and an optional background
-image, like a frame on a whiteboard. Everything else is placed on it as usual.
+"From adventure" in the GM's Add menu opens a picker of the campaign plot (`table:plot`):
+its elements as a tree, each with its player summary, GM notes, and locations and handouts
+that have an image or a description. Choosing one posts to `table:plot_add`
+(`plot_items.py`) with the camera centre; the client then selects the new object and glides
+to it. `what` is:
 
-- **Carrying.** When a scene moves, its contents move by the same delta: every other object
-  except scenes whose centre lay inside the scene's old (rotated) bounds, locked ones
-  included. The consumer does this in the scene's transaction (`protocol.carry_contents`,
-  rows locked in `pk` order so concurrent moves can't deadlock, positions clamped to ±1e6)
-  and broadcasts every moved object; players get no message about hidden ones. Resizing or
-  rotating a scene leaves its contents alone, and scenes never carry scenes.
-- **Permissions.** Whoever may move the scene (the GM, or a player in its `controlled_by`
-  while it is neither locked nor hidden) moves its contents too, even objects they could not
-  move on their own. **Controlling a scene therefore lets a player move all visible objects
-  inside it**, locked ones and other players' tokens included; give scene control
-  accordingly. Hidden objects move only with the GM's moves: a player never shifts GM content
-  they can't see, and the GM's client doesn't carry hidden objects along with a player's
-  drag preview either.
-- **Client.** Scenes lie in their own container beneath all layers, so a scene never covers
-  what it contains, whatever its `layer`; the inspector hides the layer for them. Only the
-  title bar takes pointer input; clicks on the area go to the table (marquee, pan, the
-  right-click menu), and a marquee selects a scene only when it encloses it. The dragging
-  client moves the contents locally and sends the scene only; the other clients move the
-  contents along with the scene's previews (`objects/scene.js` holds the shared rule, and
-  `OfflineSync` follows it too).
-- **Background image.** The inspector's "Background image…" uploads through
-  `table:scene_image`, which runs the upload checks and stores the image as the scene's own
-  file; it fills the scene (`object-fit: cover`) and is deleted with the scene.
-- **Creating.** "Add a scene here" in the right-click menu and "Scene" in the Add menu open the
-  scene picker (`ScenePicker.js`): an empty scene, an own image, or a location of the
-  campaign plot (elements listed as a tree). Every way goes through `table:scene_create`
-  (`plot_scenes.create_scene`), in one transaction:
-  - the scene is named after the location (else the element, the file, or "Scene"); a
-    location's image is copied through the upload pipeline into the table's folder (like
-    the starting scene's map), the scene takes its aspect with a long side of 1600;
-  - for a plot location, every NPC (campaign characters only) and foe of the element gets
-    a hidden token without controllers in rows inside the scene, also when the same NPC or
-    foe is already on the table. A foe uses the campaign's first CampaignFoe of that
-    rules Foe, else a new one with the foe's full health;
-  - elements and locations must belong to the table's campaign plot (else 404).
-  The client then selects the scene and glides the camera to it.
-- **Free placement.** A new scene never covers anything: `placement.place_scene` (also used
-  for `object.create` of a scene) keeps the requested spot when it is free and otherwise
-  takes the nearest spot right of, left of, below or above an existing object, 80 px apart,
-  clamped to the coordinate range. Boxes are visited by distance and pruned, and overlap tests
-  use a grid index, so 2000 crowded objects take about 30 ms.
-  The table row is locked meanwhile, so concurrent creations don't land on each other.
+- `location` / `handout` with `id`: the item's image, copied through the upload pipeline
+  (`prepare_image`/`save_file`) into the table's folder, as a plain `image` object named
+  after the item, sized like an upload (long side at most 1024). 404 without an image; 400
+  when the stored file can't be read or fails the upload checks.
+- `location_text` / `handout_text` with `id`: a note named after the item with its
+  description (404 when it is empty).
+- `gm_notes`: a **hidden** note "<element> (GM)" (translated) with the element's GM notes.
+- `player_summary`: a visible note named after the element with its player summary.
+
+Notes are 360 px wide and 200 to 600 px high depending on the text length; texts are cut to
+fit the data limit. Elements and items must belong to the table's campaign plot (else 404),
+and no NPC or foe tokens come along.
+
+**Free placement.** Nothing added from the adventure covers anything: `placement.place_free`
+keeps the requested spot when it is free and otherwise takes the nearest spot right of, left
+of, below or above an existing object, 80 px apart, clamped to the coordinate range. Boxes
+are visited by distance and pruned, and overlap tests use a grid index, so 2000 crowded
+objects take about 30 ms. The table row is locked meanwhile, so concurrent additions don't
+land on each other.
+
+**Scenes are gone.** Earlier versions had a `scene` kind (a frame that carried its contents).
+Migration 0004 turns scenes with an image into `map` objects (same file, geometry and name;
+`data.background` dropped) and deletes scenes without one; the objects that lay on them stay
+where they are.
 
 ## Image showcase
 
@@ -507,7 +491,10 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   unexpected success: remove the marker. `tests.py` closes its sockets the same way with the
   `disconnect_sockets` class decorator.
 - `test_sources.py`: token sources, defaults, query counts and the sources endpoint.
-- `test_ping.py`: pings and `view.pull` over the socket (routing, validation, throttles, GM only).
+- `test_ping.py`: pings and `view.pull` over the socket (routing, validation, throttles, GM only,
+  centring on a picked point).
+- `test_plot_items.py`: free placement, the plot listing and `table:plot_add` (images, texts,
+  permissions, 404s, broadcasts) and the scene conversion of migration 0004.
 - `test_health_sync.py`: token health following characters and foes, broadcasts and query counts.
 - `test_labels.py`: labels ↔ `i18n.js`, see above.
 
