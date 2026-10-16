@@ -10721,3 +10721,88 @@ msgstr "gekachelt"
 #: apps/table
 msgid "settings"
 msgstr "Einstellungen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Measurement"
+msgstr "Messung"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Line"
+msgstr "Linie"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Circle"
+msgstr "Kreis"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Cone"
+msgstr "Kegel"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Rectangle"
+msgstr "Rechteck"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Angle"
+msgstr "Winkel"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Move"
+msgstr "Verschieben"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Drag to change length and direction"
+msgstr "Ziehen ändert Länge und Richtung"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Drag to change the size"
+msgstr "Ziehen ändert die Größe"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Ruler"
+msgstr "Lineal"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Measure distances (M)"
+msgstr "Entfernungen messen (M)"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Keep as measurement"
+msgstr "Als Messung ablegen"
+
+#: apps/table
+msgid "measures lie on the objects layer"
+msgstr "Messungen liegen auf der Objektebene"
+
+#: apps/table
+#, python-format
+msgid "unknown measure data %(keys)s"
+msgstr "unbekannte Messungsdaten %(keys)s"
+
+#: apps/table
+msgid "shape must be line, circle, cone or rect"
+msgstr "shape muss line, circle, cone oder rect sein"
+
+#: apps/table
+msgid "color must be a colour like #1a2b3c"
+msgstr "color muss eine Farbe wie #1a2b3c sein"
+
+#: apps/table
+msgid "from and to must be points"
+msgstr "from und to müssen Punkte sein"
+
+#: apps/table
+msgid "measure"
+msgstr "Messung"

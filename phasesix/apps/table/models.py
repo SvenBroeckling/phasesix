@@ -88,6 +88,7 @@ class TableObject(PhaseSixModel):
     KIND_AUDIO = "audio"
     KIND_VIDEO = "video"
     KIND_NOTE = "note"
+    KIND_MEASURE = "measure"
     KIND_CHOICES = (
         (KIND_IMAGE, _("image")),
         (KIND_MAP, _("map")),
@@ -95,6 +96,7 @@ class TableObject(PhaseSixModel):
         (KIND_AUDIO, _("audio")),
         (KIND_VIDEO, _("video")),
         (KIND_NOTE, _("note")),
+        (KIND_MEASURE, _("measure")),
     )
 
     LAYER_MAP = "map"

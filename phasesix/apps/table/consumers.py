@@ -30,6 +30,8 @@ PREVIEW_CACHE_SECONDS = 2
 PREVIEW_CACHE_SIZE = 512
 # At most PING_LIMIT pings per PING_WINDOW seconds and socket; more are dropped.
 PING_LIMIT = 3
+# A ruler in progress is sent at most every RULER_MIN_INTERVAL seconds.
+RULER_MIN_INTERVAL = 0.05
 PING_WINDOW = 2
 # Minimum time between two "bring players here" of one GM socket.
 VIEW_PULL_MIN_INTERVAL = 0.5
@@ -95,6 +97,7 @@ class TableConsumer(WebsocketConsumer):
         self.preview_checks = {}
         # monotonic times of the last accepted pings
         self.ping_times = deque(maxlen=PING_LIMIT)
+        self.ruler_at = None
         self.view_pulled_at = None
         self.group = table.gm_group if self.is_gm else table.players_group
         async_to_sync(self.channel_layer.group_add)(self.group, self.channel_name)
@@ -143,6 +146,7 @@ class TableConsumer(WebsocketConsumer):
         "showcase.show": "show_showcase",
         "showcase.hide": "hide_showcase",
         "table.update": "update_table",
+        "ruler": "ruler",
     }
 
     def is_still_member(self):
@@ -225,14 +229,25 @@ class TableConsumer(WebsocketConsumer):
             raise ProtocolError(_("not allowed to move this object"))
 
     def update_object(self, content):
-        fields = protocol.GM_FIELDS if self.is_gm else protocol.PLAYER_FIELDS
         with transaction.atomic():
             # Lock only the object row: PostgreSQL refuses FOR UPDATE on the
             # nullable side of the outer joins select_related adds.
             locked = TableObject.objects.select_for_update(of=("self",))
             obj = self.get_object(content, locked)
             self.check_player_may_move(obj)
+            is_measure = obj.kind == TableObject.KIND_MEASURE
+            if self.is_gm:
+                fields = protocol.GM_FIELDS
+            elif is_measure:
+                fields = protocol.PLAYER_MEASURE_FIELDS
+            else:
+                fields = protocol.PLAYER_FIELDS
             patch = protocol.clean_patch(self.table, content.get("patch"), fields)
+            if is_measure:
+                if patch.get("layer", obj.layer) != TableObject.LAYER_OBJECTS:
+                    raise ProtocolError(_("measures lie on the objects layer"))
+                if "data" in patch:
+                    patch["data"] = protocol.measure_data(obj.data, patch["data"])
             was_hidden = obj.hidden
             # apply_patch replaces data instead of changing it, so the copy
             # keeps the old grid.
@@ -297,16 +312,21 @@ class TableConsumer(WebsocketConsumer):
         return hidden
 
     def create_object(self, content):
-        self.require_gm()
         kind = content.get("kind")
+        # Players may create measures, which they then control.
+        if kind != TableObject.KIND_MEASURE:
+            self.require_gm()
         if kind not in protocol.CREATE_KINDS:
             raise ProtocolError(_("unknown kind"))
         values = {
             key: value for key, value in content.items() if key not in ("type", "kind")
         }
-        patch = protocol.clean_patch(self.table, values, protocol.CREATE_FIELDS)
+        fields = protocol.CREATE_FIELDS if self.is_gm else protocol.PLAYER_CREATE_FIELDS
+        patch = protocol.clean_patch(self.table, values, fields)
         if kind == TableObject.KIND_TOKEN:
             patch = self.token_patch(patch)
+        if kind == TableObject.KIND_MEASURE:
+            patch = self.measure_patch(patch)
         # Saved through apply_patch, which also bounds the size of data.
         related = {"data": patch.pop("data", {})}
         if "controlled_by" in patch:
@@ -323,6 +343,15 @@ class TableConsumer(WebsocketConsumer):
         with transaction.atomic():
             protocol.apply_patch(obj, related)
         protocol.broadcast_upserted(obj, was_hidden=True)
+
+    def measure_patch(self, patch):
+        """Complete a new measure: checked data, the objects layer, a controller."""
+        if patch.get("layer", TableObject.LAYER_OBJECTS) != TableObject.LAYER_OBJECTS:
+            raise ProtocolError(_("measures lie on the objects layer"))
+        patch["data"] = protocol.measure_data({}, patch.get("data", {}))
+        if not self.is_gm:
+            patch["controlled_by"] = [self.user]
+        return patch
 
     def token_patch(self, patch):
         """Fill a token from its campaign source and centre it on x/y.
@@ -380,8 +409,11 @@ class TableConsumer(WebsocketConsumer):
         protocol.set_showcase(self.table, None)
 
     def delete_object(self, content):
-        self.require_gm()
         obj = self.get_object(content)
+        # Players may delete the measures they control, like they move them.
+        if obj.kind != TableObject.KIND_MEASURE:
+            self.require_gm()
+        self.check_player_may_move(obj)
         object_id, was_hidden = obj.pk, obj.hidden
         obj.delete()
         if obj.file:
@@ -412,6 +444,33 @@ class TableConsumer(WebsocketConsumer):
             },
             exclude=self.channel_name,
         )
+
+    def ruler(self, content):
+        """Show a measurement in progress to everyone else; nothing is stored.
+
+        ``from``/``to`` are world points; ``clear`` ends the measurement.
+        Updates closer than ``RULER_MIN_INTERVAL`` are dropped silently, a
+        clear always passes.
+        """
+        message = {
+            "by": self.user.pk,
+            "name": self.user.get_username(),
+            "gm": self.is_gm,
+        }
+        if content.get("clear") is True:
+            message["clear"] = True
+            self.ruler_at = None
+        else:
+            start, end = content.get("from"), content.get("to")
+            if not isinstance(start, dict) or not isinstance(end, dict):
+                raise ProtocolError(_("from and to must be points"))
+            message["from"] = protocol.clean_point(start)
+            message["to"] = protocol.clean_point(end)
+            now = time.monotonic()
+            if self.ruler_at is not None and now - self.ruler_at < RULER_MIN_INTERVAL:
+                return
+            self.ruler_at = now
+        protocol.broadcast_ruler(self.table, message, exclude=self.channel_name)
 
     def pull_view(self, content):
         """Bring every player's camera to the rectangle the GM sees.
