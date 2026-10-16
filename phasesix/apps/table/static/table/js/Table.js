@@ -1,4 +1,5 @@
 // @ts-check
+import { AdventurePicker } from "./AdventurePicker.js";
 import { AddMenu } from "./AddMenu.js";
 import { Camera } from "./Camera.js";
 import { CharacterPanel } from "./CharacterPanel.js";
@@ -11,11 +12,9 @@ import { t } from "./i18n.js";
 import { Inspector } from "./Inspector.js";
 import { MapPanel } from "./MapPanel.js";
 import { contains, readGrid, snapPosition } from "./objects/grid.js";
-import { SCENE_KIND } from "./objects/scene.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { pingColor, Pings } from "./Ping.js";
 import { Selection } from "./Selection.js";
-import { ScenePicker } from "./ScenePicker.js";
 import { Showcase } from "./Showcase.js";
 import { soundGate } from "./SoundGate.js";
 import { TokenPicker } from "./TokenPicker.js";
@@ -84,9 +83,6 @@ export class Table {
     this.world = div("table-world");
     /** @type {Record<string, HTMLElement>} */
     this.layers = {};
-    /** Scenes lie beneath every layer, so they never cover what they contain. */
-    this.scenes = div("table-layer table-layer--scenes");
-    this.world.append(this.scenes);
     for (const layer of LAYERS) {
       this.layers[layer] = div(`table-layer table-layer--${layer}`);
       this.world.append(this.layers[layer]);
@@ -117,7 +113,6 @@ export class Table {
         this.tokenPicker.toggle();
         this.hud.setTokens(this.store.me.is_gm, this.tokenPicker.isOpen);
       },
-      onPull: () => this.pullPlayers(),
       onToggleCharacter: () => this.toggleMyCharacter(),
     });
     /** Snap moved objects to the grid of the battlemap under them (local preference). */
@@ -152,7 +147,6 @@ export class Table {
       selection: this.selection,
       actions: this.actions,
       players,
-      onError: (message) => this.hud.notify(message, "error"),
     });
     this.menu = new ContextMenu(root);
     /** The character sheet fly-in; missing in the dev harness, which has no sheet pages. */
@@ -173,15 +167,14 @@ export class Table {
       onError: (message) => this.hud.notify(message, "error"),
       onShowcase: (source) => this.showcaseSource(source),
     });
-    this.scenePicker = new ScenePicker({
+    this.adventurePicker = new AdventurePicker({
       root,
       sync,
-      maxUploadMb,
       onError: (message) => this.hud.notify(message, "error"),
-      onCreated: (scene) => {
-        this.store.upsert(scene);
-        this.selection.set([scene.id]);
-        this.glideTo(scene);
+      onCreated: (object) => {
+        this.store.upsert(object);
+        this.selection.set([object.id]);
+        this.glideTo(object);
       },
     });
     this.showcase = new Showcase({
@@ -222,10 +215,8 @@ export class Table {
         })
       : null;
     this.hud.dicePrefs.hidden = !this.dicePanel;
-    this.addMenu = new AddMenu(root, this.hud.add, {
+    this.addMenu = new AddMenu(root, this.hud.add, this._addEntries(), {
       onFiles: (files) => this.uploader.uploadFiles(files, this.camera.center()),
-      onNote: () => this.addNote(this.camera.center()),
-      onScene: () => this.addScene(this.camera.center()),
     });
 
     /** @type {Marquee | null} */
@@ -391,16 +382,23 @@ export class Table {
     this.sync.ping(Math.round(at.x), Math.round(at.y));
   }
 
-  /** GM: move every player's camera to the world rectangle shown here. */
-  pullPlayers() {
+  /**
+   * GM: move every player's camera to a view of the GM's current size centred on a world point.
+   * @param {{x: number, y: number}} at
+   */
+  pullPlayers(at) {
     if (!this.store.me.is_gm) return;
-    const rect = this._glideTarget || this.camera.viewRect();
-    this.sync.pullView({
-      x: round2(rect.x),
-      y: round2(rect.y),
-      width: round2(rect.width),
-      height: round2(rect.height),
-    });
+    const { width, height } = this._glideTarget || this.camera.viewRect();
+    const center = { x: round2(at.x), y: round2(at.y) };
+    this.sync.pullView(
+      {
+        x: round2(at.x - width / 2),
+        y: round2(at.y - height / 2),
+        width: round2(width),
+        height: round2(height),
+      },
+      center,
+    );
     this.hud.notify(t("pull.done"));
   }
 
@@ -463,7 +461,6 @@ export class Table {
       // The "Add" menu follows the paste/drop rule: whoever may upload may add.
       if (!this.uploader.enabled()) this.addMenu.close();
       this.hud.setAdd(this.uploader.enabled());
-      this.hud.setPull(this.store.me.is_gm);
       if (first) this.fitAll();
     });
     store.on("error", ({ message }) => this.hud.notify(message, "error"));
@@ -479,8 +476,7 @@ export class Table {
    * @param {TableObject} object
    */
   _place(object) {
-    const layer =
-      object.kind === SCENE_KIND ? this.scenes : this.layers[object.data.layer] || this.layers.objects;
+    const layer = this.layers[object.data.layer] || this.layers.objects;
     if (object.element.parentElement !== layer) layer.append(object.element);
   }
 
@@ -495,15 +491,13 @@ export class Table {
 
   /**
    * Snapped position for a moved object: the grid of the topmost battlemap under its centre.
-   * Battlemaps and scenes themselves never snap.
+   * Battlemaps themselves never snap.
    * @param {TableObject} object
    * @param {Transform} box
    * @returns {{x: number, y: number} | null}
    */
   _snap(object, box) {
-    if (!this.snapEnabled || object.data.layer === "map" || object.kind === SCENE_KIND || readGrid(object.data.data)) {
-      return null;
-    }
+    if (!this.snapEnabled || object.data.layer === "map" || readGrid(object.data.data)) return null;
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
     const maps = this.store
@@ -574,7 +568,7 @@ export class Table {
       return;
     }
     if (event.button !== 0) return;
-    // Held still, any left press or touch pings: on the table, objects, handles and scene title bars.
+    // Held still, any left press or touch pings: on the table, objects and handles.
     if (event.isPrimary) this._startLongPress(event);
 
     const handle = /** @type {HTMLElement | null} */ (target.closest("[data-handle]"));
@@ -596,8 +590,7 @@ export class Table {
 
   /**
    * Hold a left press or touch still for LONG_PRESS_MS to ping its spot, as in Foundry; a ring
-   * under the cursor fills meanwhile. The normal gesture (select, drag, marquee, scene title bar
-   * drag) starts as usual and takes over once the pointer moves LONG_PRESS_TOLERANCE px. When the
+   * under the cursor fills meanwhile. The normal gesture (select, drag, marquee) starts as usual and takes over once the pointer moves LONG_PRESS_TOLERANCE px. When the
    * ping fires, that gesture is dropped: the press drags nothing, and the selection is put back
    * to what it was before the press, so the release neither selects nor deselects.
    * @param {PointerEvent} event
@@ -655,7 +648,8 @@ export class Table {
   }
 
   /**
-   * Right click without dragging on the empty table (GM): add a note there.
+   * Right click without dragging on the empty table (GM): add a note there or bring the players
+   * there.
    * @param {PointerEvent} event
    */
   _onRightRelease(event) {
@@ -666,7 +660,7 @@ export class Table {
     const at = this.camera.screenToWorld(event.clientX, event.clientY);
     this.menu.open(event.clientX, event.clientY, [
       { label: t("menu.addNote"), action: () => this.addNote(at) },
-      { label: t("menu.addScene"), action: () => this.addScene(at) },
+      { label: t("menu.pull"), action: () => this.pullPlayers(at), separator: true },
     ]);
   }
 
@@ -684,12 +678,31 @@ export class Table {
   }
 
   /**
-   * Open the scene picker for a scene centred on a world position (GM). The server moves the
-   * scene next to the existing content when that spot is taken.
+   * The entries of the HUD's "Add" menu, in menu order; entries of one group stay together and
+   * groups are set apart. A new kind of content is one more entry here.
+   * @returns {import("./AddMenu.js").AddEntry[]}
+   */
+  _addEntries() {
+    return [
+      { id: "media", label: "add.media", icon: "image", group: "table", run: () => this.addMenu.chooseFiles() },
+      { id: "note", label: "add.note", icon: "note", group: "table", run: () => this.addNote(this.camera.center()) },
+      {
+        id: "adventure",
+        label: "add.fromAdventure",
+        icon: "book",
+        group: "campaign",
+        run: () => this.addFromAdventure(this.camera.center()),
+      },
+    ];
+  }
+
+  /**
+   * Open the adventure picker for an image centred on a world position (GM). The server moves
+   * the image next to the existing content when that spot is taken.
    * @param {{x: number, y: number}} at
    */
-  addScene(at) {
-    if (this.store.me.is_gm) this.scenePicker.open(at);
+  addFromAdventure(at) {
+    if (this.store.me.is_gm) this.adventurePicker.open(at);
   }
 
   /**
@@ -763,8 +776,6 @@ export class Table {
     const allHidden = objects.every((o) => o.data.hidden);
     const allLocked = objects.every((o) => o.data.locked);
     const layers = new Set(objects.map((o) => o.data.layer));
-    // Scenes always lie beneath the layers.
-    const hasScene = objects.some((o) => o.kind === SCENE_KIND);
     const actions = this.actions;
     /** @type {import("./ContextMenu.js").MenuItem[]} */
     const items = [
@@ -778,7 +789,7 @@ export class Table {
       { label: t("menu.front"), action: () => actions.bringToFront(ids), separator: true },
       { label: t("menu.back"), action: () => actions.sendToBack(ids) },
     ];
-    LAYERS.filter((layer) => !hasScene && !(layers.size === 1 && layers.has(layer))).forEach((layer, index) =>
+    LAYERS.filter((layer) => !(layers.size === 1 && layers.has(layer))).forEach((layer, index) =>
       items.push({
         label: t("menu.toLayer", { layer: t(`layer.${layer}`) }),
         action: () => actions.setLayer(ids, layer),
@@ -879,10 +890,6 @@ export class Table {
       .filter((object) => {
         if (object.data.locked) return false;
         const box = worldBounds(object);
-        // A scene only when the marquee encloses it, so a marquee inside it picks its contents.
-        if (object.kind === SCENE_KIND) {
-          return box.minX >= minX && box.maxX <= maxX && box.minY >= minY && box.maxY <= maxY;
-        }
         return box.minX < maxX && box.maxX > minX && box.minY < maxY && box.maxY > minY;
       })
       .map((object) => object.id);

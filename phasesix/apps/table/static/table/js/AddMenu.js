@@ -1,19 +1,24 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { icon } from "./objects/icons.js";
 
 /**
- * @typedef {Object} AddMenuActions
- * @property {(files: File[]) => void} onFiles  files chosen in the file dialog
- * @property {() => void} onNote
- * @property {() => void} onScene
+ * One entry of the "Add" menu.
+ * @typedef {Object} AddEntry
+ * @property {string} id  stable name, also `data-entry` on the item
+ * @property {import("./i18n.js").LabelKey} label
+ * @property {import("./objects/icons.js").IconName} [icon]
+ * @property {string} [group]  entries of one group stay together; groups are set apart by a line
+ * @property {() => void} run
  */
 
 /** File types the table accepts, as in the paste/drop path. */
 const ACCEPT = "image/*,audio/*,video/*";
 
 /**
- * The GM's "Add" menu in the HUD: a button that opens a small menu with a file dialog for
- * images, audio and video, a note and a scene. A menu button in the WAI-ARIA sense: Enter,
+ * The GM's "Add" menu in the HUD: a button that opens a small menu built from a list of entries
+ * (files, a note, something from the adventure, ...). Groups keep the order of their first entry.
+ * It owns the file dialog for images, audio and video (`chooseFiles`). A menu button in the WAI-ARIA sense: Enter,
  * Space and the arrow keys open it, arrows/Home/End move between the entries, Escape and Tab
  * close it, and focus returns to the button.
  */
@@ -21,12 +26,13 @@ export class AddMenu {
   /**
    * @param {HTMLElement} root  element the menu is positioned in
    * @param {HTMLButtonElement} button  opens the menu
-   * @param {AddMenuActions} actions
+   * @param {AddEntry[]} entries
+   * @param {{onFiles: (files: File[]) => void}} options  `onFiles`: files chosen in the file dialog
    */
-  constructor(root, button, actions) {
+  constructor(root, button, entries, { onFiles }) {
     this.root = root;
     this.button = button;
-    this.actions = actions;
+    this.onFiles = onFiles;
 
     this.input = document.createElement("input");
     this.input.type = "file";
@@ -37,7 +43,7 @@ export class AddMenu {
       const files = [...(this.input.files || [])];
       // Reset so that choosing the same file again fires another change.
       this.input.value = "";
-      if (files.length) this.actions.onFiles(files);
+      if (files.length) this.onFiles(files);
     });
 
     this.element = document.createElement("div");
@@ -47,11 +53,7 @@ export class AddMenu {
     this.element.setAttribute("aria-label", t("add.title"));
     this.element.hidden = true;
     this.element.addEventListener("contextmenu", (event) => event.preventDefault());
-    this.element.append(
-      this._item(t("add.media"), () => this.input.click()),
-      this._item(t("add.note"), () => this.actions.onNote()),
-      this._item(t("add.scene"), () => this.actions.onScene()),
-    );
+    this.setEntries(entries);
     root.append(this.element, this.input);
 
     button.setAttribute("aria-haspopup", "menu");
@@ -70,6 +72,34 @@ export class AddMenu {
     };
     this._onKey = (/** @type {KeyboardEvent} */ event) => this._key(event);
     this._onClose = () => this.close();
+  }
+
+  /**
+   * Replace the menu's entries.
+   * @param {AddEntry[]} entries
+   */
+  setEntries(entries) {
+    /** @type {Map<string, AddEntry[]>} */
+    const groups = new Map();
+    for (const entry of entries) {
+      const key = entry.group ?? entry.id;
+      groups.set(key, [...(groups.get(key) || []), entry]);
+    }
+    this.element.replaceChildren();
+    for (const group of groups.values()) {
+      if (this.element.childElementCount) {
+        const line = document.createElement("div");
+        line.className = "table-menu__separator";
+        line.setAttribute("role", "separator");
+        this.element.append(line);
+      }
+      for (const entry of group) this.element.append(this._item(entry));
+    }
+  }
+
+  /** Open the file dialog for images, audio and video. */
+  chooseFiles() {
+    this.input.click();
   }
 
   get isOpen() {
@@ -105,20 +135,24 @@ export class AddMenu {
     if (returnFocus) this.button.focus({ preventScroll: true });
   }
 
-  /**
-   * @param {string} label
-   * @param {() => void} action
-   */
-  _item(label, action) {
+  /** @param {AddEntry} entry */
+  _item(entry) {
     const item = document.createElement("button");
     item.type = "button";
     item.className = "table-menu__item";
+    item.dataset.entry = entry.id;
     item.setAttribute("role", "menuitem");
     item.tabIndex = -1;
-    item.textContent = label;
+    if (entry.icon) {
+      item.classList.add("has-icon");
+      item.append(icon(entry.icon));
+    }
+    const label = document.createElement("span");
+    label.textContent = t(entry.label);
+    item.append(label);
     item.addEventListener("click", () => {
       this.close(true);
-      action();
+      entry.run();
     });
     return item;
   }

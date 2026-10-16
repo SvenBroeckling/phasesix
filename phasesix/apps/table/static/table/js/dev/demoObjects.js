@@ -3,6 +3,7 @@
 
 /** @typedef {import("../types.js").ObjectData} ObjectData */
 /** @typedef {import("../types.js").TokenSource} TokenSource */
+/** @typedef {import("../types.js").PlotListing} PlotListing */
 
 /** @param {string} svg */
 function svgUrl(svg) {
@@ -69,6 +70,58 @@ function ruins() {
   <path d="M370 110h160v210H370z" fill="#8a8170" stroke="#3b3528" stroke-width="8"/>
   <path d="${lines.join("")}" stroke="#1d2216" stroke-opacity=".55" stroke-width="2"/>
 </svg>`);
+}
+
+/**
+ * A landscape picture for the plot's locations and handouts.
+ * @param {string} sky
+ * @param {string} ground
+ * @param {string} label
+ */
+function vista(sky, ground, label) {
+  return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400">
+  <defs><linearGradient id="s" x2="0" y2="1"><stop offset="0" stop-color="${sky}"/><stop offset="1" stop-color="#111"/></linearGradient></defs>
+  <rect width="640" height="400" fill="url(#s)"/>
+  <path d="M0 290l120-70 90 40 140-110 120 90 170-60v220H0z" fill="${ground}"/>
+  <text x="320" y="370" font-size="36" text-anchor="middle" fill="#fff" fill-opacity=".8" font-family="serif">${label}</text>
+</svg>`);
+}
+
+/** A parchment handout. */
+function letter() {
+  return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420">
+  <rect width="300" height="420" fill="#d9c79c" stroke="#8a744a" stroke-width="10"/>
+  <path d="M40 80h220M40 120h200M40 160h220M40 200h150M40 240h210M40 280h180" stroke="#5a4a30" stroke-width="5"/>
+  <circle cx="230" cy="350" r="30" fill="#8b1e1e"/>
+</svg>`);
+}
+
+/** The campaign plot, as the server's plot endpoint returns it (only entries with an image). */
+/** @returns {PlotListing} */
+export function demoPlot() {
+  return {
+    name: "The Sunken Crypt",
+    elements: [
+      {
+        id: 1,
+        name: "Act I: The Drowned Village",
+        depth: 0,
+        locations: [
+          { id: 101, name: "Village square", image_url: vista("#3b5b7a", "#2c3a24", "Village square") },
+          { id: 102, name: "Old chapel", image_url: vista("#5b4a7a", "#3a3428", "Old chapel") },
+        ],
+        handouts: [{ id: 201, name: "The warden's letter", image_url: letter() }],
+      },
+      { id: 2, name: "The ferry", depth: 1, locations: [], handouts: [] },
+      {
+        id: 3,
+        name: "Act II: Below",
+        depth: 0,
+        locations: [{ id: 103, name: "Crypt gate", image_url: vista("#2a2f3a", "#1b1a19", "Crypt gate") }],
+        handouts: [],
+      },
+    ],
+  };
 }
 
 /** Playback state as the GM leaves it: stopped. */

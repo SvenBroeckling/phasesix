@@ -4,14 +4,14 @@
 /* Stacking order of the table page, bottom to top. The table root makes no stacking context of
    its own, so these layers and the page's back link share one; every z-index of such a layer
    uses one of these tokens (add a new layer here, never as a bare number):
-     board        auto     the viewport: layers, scenes, objects, overlay (z 0–6 inside it)
+     board        auto     the viewport: layers, objects, overlay (z 0–6 inside it)
      hud          10       table name, status, the HUD bar, toasts
      panel        11       inspector, map panel, token picker
      back-link    12       link back to the campaign (page template)
      character    14       character / foe fly-in
      showcase     15       the image the GM shows everyone
      dice         16       3D dice, badges, result cards; click-through except the cards
-     dialog       18       modal dialogs (scene picker): above the dice
+     dialog       18       modal dialogs (adventure picker): above the dice
      menu         20       context and Add menus, dice preferences popover */
 :root {
   --table-z-hud: 10;
@@ -293,74 +293,6 @@
 /* Hidden objects: translucent for the GM, but the badge stays readable. */
 .table-object.is-hidden > .table-object__content {
   opacity: 0.45;
-}
-
-/* ---- Scenes ----------------------------------------------------------------------------- */
-
-/* Beneath every layer, so a scene never covers what lies inside it. */
-.table-layer--scenes {
-  z-index: 0;
-}
-
-/* Only the title bar takes pointer input; clicks on the area reach the table. */
-.table-object[data-kind="scene"] {
-  pointer-events: none;
-}
-
-.table-object[data-kind="scene"] > .table-object__content.table-scene {
-  --scene-color: #2a2f3a;
-
-  overflow: hidden;
-  background: var(--scene-color);
-  border: calc(2px / var(--cam-scale, 1)) solid rgba(var(--table-white-rgb), 0.3);
-  border-radius: 6px;
-  box-shadow: 0 16px 60px rgba(var(--table-black-rgb), 0.55);
-}
-
-.table-scene__image {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-}
-
-/* The title sits above the frame at a constant screen size, like the badges. */
-.table-scene__title {
-  --scene-title: calc(15px / var(--cam-scale, 1));
-
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  max-width: 100%;
-  margin-bottom: calc(var(--scene-title) * 0.4);
-  padding: calc(var(--scene-title) * 0.25) calc(var(--scene-title) * 0.7);
-  overflow: hidden;
-  font-size: var(--scene-title);
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--table-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  pointer-events: auto;
-  cursor: grab;
-  background: rgba(var(--table-panel-rgb), 0.9);
-  border: calc(1px / var(--cam-scale, 1)) solid rgba(var(--table-white-rgb), 0.3);
-  border-radius: calc(var(--scene-title) * 0.35);
-  box-sizing: border-box;
-}
-
-.table-object.is-readonly > .table-scene__title,
-.table-object.is-locked > .table-scene__title {
-  cursor: default;
-}
-
-.table-object.is-hidden > .table-scene__title {
-  opacity: 0.6;
-}
-
-.table-object[data-kind="scene"].is-selected > .table-scene__title {
-  border-color: var(--bs-primary, #0d6efd);
 }
 
 /* ---- Tokens ----------------------------------------------------------------------------- */
@@ -939,25 +871,6 @@
   }
 }
 
-/* The GM's "Bring players here" in the HUD bar. */
-.table-hud__pull::before {
-  content: "◎";
-  content: "◎" / "";
-  margin-right: 4px;
-  color: var(--table-accent);
-}
-
-@media (max-width: 576px) {
-  .table-hud__pull {
-    font-size: 0 !important;
-  }
-
-  .table-hud__pull::before {
-    margin: 0;
-    font-size: 15px;
-  }
-}
-
 .table-viewport.is-drop-target::after {
   content: "";
   position: absolute;
@@ -1309,6 +1222,20 @@
 .table-menu__item:focus-visible {
   background: rgba(var(--table-accent-rgb), 0.2);
   outline: none;
+}
+
+/* Add menu entries lead with an icon. */
+.table-menu__item.has-icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.table-menu__item .table-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--table-accent);
 }
 
 .table-menu__item.is-danger {
@@ -2266,9 +2193,9 @@ body:has(.table-root) {
   height: 18px;
 }
 
-/* ---- Scene picker ----------------------------------------------------------------------- */
+/* ---- Adventure picker ------------------------------------------------------------------- */
 
-.table-scene-picker {
+.table-adventure-picker {
   position: absolute;
   inset: 0;
   z-index: var(--table-z-dialog);
@@ -2279,32 +2206,32 @@ body:has(.table-root) {
   background: rgba(var(--table-black-rgb), 0.45);
 }
 
-.table-scene-picker[hidden] {
+.table-adventure-picker[hidden] {
   display: none;
 }
 
-.table-scene-picker__dialog {
+.table-adventure-picker__dialog {
   position: static;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: min(560px, 100%);
-  max-height: min(80vh, 720px);
-  max-height: min(80dvh, 720px);
+  width: min(640px, 100%);
+  max-height: min(80vh, 760px);
+  max-height: min(80dvh, 760px);
 }
 
-.table-scene-picker__dialog.is-busy {
+.table-adventure-picker__dialog.is-busy {
   cursor: progress;
 }
 
-.table-scene-picker__header {
+.table-adventure-picker__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.table-scene-picker__close {
+.table-adventure-picker__close {
   width: 28px;
   height: 28px;
   padding: 0;
@@ -2317,56 +2244,54 @@ body:has(.table-root) {
   cursor: pointer;
 }
 
-.table-scene-picker__close:hover,
-.table-scene-picker__close:focus-visible {
+.table-adventure-picker__close:hover,
+.table-adventure-picker__close:focus-visible {
   background: rgba(var(--table-accent-rgb), 0.2);
   outline: none;
 }
 
-.table-scene-picker__quick {
+.table-adventure-picker__list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow: auto;
 }
 
-.table-scene-picker__quick > .table-panel__button {
-  flex: 1 1 160px;
+/* Nested plot elements are indented by their depth. */
+.table-adventure-picker__element {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: calc(var(--depth, 0) * 14px);
 }
 
-.table-scene-picker__section {
-  margin-top: 4px;
+.table-adventure-picker__element-name {
+  font-weight: 600;
+}
+
+.table-adventure-picker__section {
   color: var(--table-muted);
   font-size: 11px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
-.table-scene-picker__list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 0;
-  overflow: auto;
+.table-adventure-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 8px;
 }
 
-.table-scene-picker__element {
+.table-adventure-picker__item {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding-left: calc(var(--depth, 0) * 14px);
-}
-
-.table-scene-picker__element-name {
-  font-weight: 600;
-}
-
-.table-scene-picker__location {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 6px;
+  min-width: 0;
+  padding: 4px;
   color: var(--table-text);
   font: inherit;
+  font-size: 12px;
   text-align: left;
   background: rgba(var(--table-white-rgb), 0.04);
   border: 1px solid rgba(var(--table-white-rgb), 0.1);
@@ -2374,31 +2299,37 @@ body:has(.table-root) {
   cursor: pointer;
 }
 
-.table-scene-picker__location:hover,
-.table-scene-picker__location:focus-visible {
+.table-adventure-picker__item:hover,
+.table-adventure-picker__item:focus-visible {
   background: rgba(var(--table-accent-rgb), 0.18);
+  border-color: rgba(var(--table-accent-rgb), 0.5);
   outline: none;
 }
 
-.table-scene-picker__location:disabled {
+.table-adventure-picker__item:disabled {
   cursor: progress;
   opacity: 0.6;
 }
 
-.table-scene-picker__thumb {
-  flex: none;
-  width: 64px;
-  height: 40px;
+.table-adventure-picker__thumb {
+  display: block;
+  aspect-ratio: 3 / 2;
   overflow: hidden;
   background: rgba(var(--table-accent-rgb), 0.12);
-  border-radius: 4px;
+  border-radius: 5px;
 }
 
-.table-scene-picker__thumb img {
+.table-adventure-picker__thumb img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.table-adventure-picker__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
