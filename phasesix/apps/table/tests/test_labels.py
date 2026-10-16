@@ -60,5 +60,6 @@ class TableLabelsTest(SimpleTestCase):
                 "inspector.name",
                 "adventure.handouts",
                 "combat.initiative",
+                "dice.skin.obsidian",
             },
         )

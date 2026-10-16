@@ -600,13 +600,21 @@ export class DiceTray {
     const pooled = this._materialPool.get(key)?.pop();
     if (pooled) return pooled;
     const look = diceSkin(skin).skin;
-    const material = new this.three.MeshStandardMaterial({
+    const params = {
       map: this._texture(skin, value),
       roughness: look.roughness,
       metalness: look.metalness,
       emissive: 0x000000,
       transparent: true,
-    });
+    };
+    // A lacquer or glass layer needs the physical material; plain skins keep the cheaper one.
+    const material = look.clearcoat
+      ? new this.three.MeshPhysicalMaterial({
+          ...params,
+          clearcoat: look.clearcoat,
+          clearcoatRoughness: look.clearcoatRoughness ?? 0.1,
+        })
+      : new this.three.MeshStandardMaterial(params);
     material.userData.pool = { skin, value };
     return material;
   }
