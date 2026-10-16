@@ -125,6 +125,9 @@ def table_labels() -> dict[str, str]:
         "dice.saved": pgettext("table", "Saved"),
         "dice.saveError": pgettext("table", "Could not save: {message}"),
         "dice.close": pgettext("table", "Close"),
+        "session.expired": pgettext(
+            "table", "You are no longer logged in. Please log in again."
+        ),
         "menu.addScene": pgettext("table", "Add a scene here"),
         "badge.hidden": pgettext("table", "Hidden from players"),
         "badge.locked": pgettext("table", "Locked"),

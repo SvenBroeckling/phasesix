@@ -112,6 +112,7 @@ const ENGLISH = {
   "dice.saved": "Saved",
   "dice.saveError": "Could not save: {message}",
   "dice.close": "Close",
+  "session.expired": "You are no longer logged in. Please log in again.",
   "menu.addScene": "Add a scene here",
   "badge.hidden": "Hidden from players",
   "badge.locked": "Locked",

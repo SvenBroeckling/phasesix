@@ -1,5 +1,6 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
+import { fetchJson } from "./http.js";
 import { serverClock } from "./ServerClock.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -185,23 +186,7 @@ export class SyncClient extends Emitter {
    * @returns {Promise<ObjectData>}
    */
   async _post(url, body) {
-    const response = await fetch(url, {
-      method: "POST",
-      body,
-      credentials: "same-origin",
-      headers: { "X-CSRFToken": this.config.csrf_token },
-    });
-    if (!response.ok) {
-      let message = `${response.status} ${response.statusText}`;
-      try {
-        const json = await response.json();
-        message = json.error || json.message || message;
-      } catch {
-        // not JSON, keep the status line
-      }
-      throw new Error(message);
-    }
-    return response.json();
+    return fetchJson(url, { method: "POST", body, headers: { "X-CSRFToken": this.config.csrf_token } });
   }
 
   /**
@@ -210,12 +195,7 @@ export class SyncClient extends Emitter {
    */
   async fetchPlot() {
     if (!this.config.plot_url) return null;
-    const response = await fetch(this.config.plot_url, {
-      credentials: "same-origin",
-      headers: { Accept: "application/json" },
-    });
-    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-    return (await response.json()).plot || null;
+    return (await fetchJson(this.config.plot_url)).plot || null;
   }
 
   /**
@@ -243,12 +223,7 @@ export class SyncClient extends Emitter {
    */
   async fetchSources() {
     if (!this.config.sources_url) return [];
-    const response = await fetch(this.config.sources_url, {
-      credentials: "same-origin",
-      headers: { Accept: "application/json" },
-    });
-    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-    const json = await response.json();
+    const json = await fetchJson(this.config.sources_url);
     return Array.isArray(json.sources) ? json.sources : [];
   }
 

@@ -10132,6 +10132,11 @@ msgctxt "table"
 msgid "Could not save: {message}"
 msgstr "Speichern fehlgeschlagen: {message}"
 
+#: apps/table/labels.py
+msgctxt "table"
+msgid "You are no longer logged in. Please log in again."
+msgstr "Du bist nicht mehr angemeldet. Bitte melde dich erneut an."
+
 #: apps/table/labels.py:88
 msgctxt "table"
 msgid "Campaign tokens"
