@@ -510,9 +510,17 @@ function setOpacity(object, opacity) {
   object.traverse((/** @type {any} */ child) => {
     if (!child.isMesh) return;
     for (const material of Array.isArray(child.material) ? child.material : [child.material]) {
-      if (material.userData.opacity === undefined) material.userData.opacity = material.opacity;
+      if (material.userData.opacity === undefined) {
+        material.userData.opacity = material.opacity;
+        material.userData.transparent = material.transparent;
+      }
       material.opacity = material.userData.opacity * opacity;
-      material.transparent = material.transparent || opacity < 1;
+      const transparent = material.userData.transparent || opacity < 1;
+      if (material.transparent !== transparent) {
+        material.transparent = transparent;
+        // Blending is part of the compiled shader: three.js rebuilds it only when told.
+        material.needsUpdate = true;
+      }
     }
   });
 }
