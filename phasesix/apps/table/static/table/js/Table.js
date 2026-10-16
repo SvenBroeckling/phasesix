@@ -3,6 +3,7 @@ import { AddMenu } from "./AddMenu.js";
 import { Camera } from "./Camera.js";
 import { CharacterPanel } from "./CharacterPanel.js";
 import { ContextMenu } from "./ContextMenu.js";
+import { DiceTray } from "./DiceTray.js";
 import { GmActions } from "./GmActions.js";
 import { Hud } from "./Hud.js";
 import { t } from "./i18n.js";
@@ -172,6 +173,7 @@ export class Table {
         this._busyToast = busy ? this.hud.notify(t("upload.busy"), "info", true) : null;
       },
     });
+    this.dice = new DiceTray({ root, viewport: this.viewport, camera: this.camera, store: this.store, players });
     this.addMenu = new AddMenu(root, this.hud.add, {
       onFiles: (files) => this.uploader.uploadFiles(files, this.camera.center()),
       onNote: () => this.addNote(this.camera.center()),
@@ -194,9 +196,13 @@ export class Table {
       if (status === "open") this._queuedNotice = false;
     });
     sync.on("message", (message) => {
-      // The showcase is no table object: it bypasses the store.
+      // The showcase and dice rolls are no table objects: they bypass the store.
       if (message.type === "showcase") {
         this.showcase.set(message.showcase);
+        return;
+      }
+      if (message.type === "dice.rolled") {
+        this._onDiceRolled(message);
         return;
       }
       this.store.apply(message);
@@ -653,6 +659,11 @@ export class Table {
     else this.selection.set(hits);
   }
 
+  /** @param {import("./types.js").DiceRoll} roll */
+  _onDiceRolled(roll) {
+    this.dice.roll(roll).catch((error) => console.error("table: dice roll failed", error));
+  }
+
   /** @param {KeyboardEvent} event */
   _onKeyDown(event) {
     if (isEditable(event.target)) return;
@@ -680,7 +691,8 @@ export class Table {
         this._zoomStep(1 / ZOOM_STEP);
         break;
       default:
-        if (event.code === "Space" && !event.repeat) {
+        // Space activates a focused button (HUD, menus); elsewhere it pans while held.
+        if (event.code === "Space" && !event.repeat && !isActivatable(event.target)) {
           event.preventDefault();
           this._setSpace(true);
         }
@@ -731,6 +743,11 @@ function showcaseSourceOf(object) {
   if (object.data.campaign_foe_id != null) return { kind: "foe", id: object.data.campaign_foe_id };
   if (object.data.character_id != null) return { kind: "character", id: object.data.character_id };
   return null;
+}
+
+/** @param {EventTarget | null} target */
+function isActivatable(target) {
+  return target instanceof Element && !!target.closest("button, a[href], [role='menuitem']");
 }
 
 /** @param {EventTarget | null} target */

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dice dev harness</title>
+    <link rel="icon" href="data:,">
+    <!-- Resolve URLs from the table directory, like dev.html (demo media, styles). -->
+    <base href="../../">
+    <link rel="stylesheet" href="css/table.css">
+    <style>
+      .dice-dev {
+        position: fixed;
+        top: 64px;
+        left: 12px;
+        z-index: 30;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        width: 210px;
+        max-height: calc(100% - 140px);
+        padding: 10px;
+        overflow: auto;
+        color: #ddd;
+        font: 12px system-ui, sans-serif;
+        background: rgba(20, 22, 28, 0.92);
+        border: 1px solid #444;
+        border-radius: 8px;
+      }
+      .dice-dev[hidden] {
+        display: none;
+      }
+      .dice-dev button,
+      .dice-dev select {
+        font: inherit;
+      }
+      .dice-dev__toggle {
+        position: fixed;
+        top: 64px;
+        left: 12px;
+        z-index: 31;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- The table dev harness (dev.html) plus fake "dice.rolled" messages; no backend needed.
+         Serve the table static directory (python -m http.server) and open js/dev/dice.html.
+         ?player shows the table as a player; ?panel=0 hides the controls (for screenshots). -->
+    <div id="table-root"></div>
+    <script type="module" src="js/dev/dev.js"></script>
+    <script type="module" src="js/dev/diceDev.js"></script>
+  </body>
+</html>
