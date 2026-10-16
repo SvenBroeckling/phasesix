@@ -385,7 +385,7 @@ class WeaponModificationType(models.Model, metaclass=TransMeta):
     class Meta:
         translate = ("name", "description")
         verbose_name = _("weapon modification type")
-        verbose_name_plural = _("weapon modification type")
+        verbose_name_plural = _("weapon modification types")
 
     def __str__(self):
         return self.name
@@ -430,7 +430,7 @@ class WeaponModification(PhaseSixModel, metaclass=TransMeta):
     class Meta:
         translate = ("name", "description", "rules")
         verbose_name = _("weapon modification")
-        verbose_name_plural = _("weapon modification")
+        verbose_name_plural = _("weapon modifications")
 
     def __str__(self):
         return self.name
