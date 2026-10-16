@@ -53,6 +53,60 @@ const SKINS = {
     paint: paintObsidian,
     numeral: inlaidNumeral,
   },
+  // Brushed bronze, gone green in the engraved numbers and towards the edges.
+  bronze: {
+    face: "#a87a45",
+    edge: "#4f6b55",
+    pip: "#123a30",
+    oneColor: "#6b1a0e",
+    roughness: 0.38,
+    metalness: 0.45,
+    glyph: "numerals",
+    paint: paintBronze,
+    numeral: engravedNumeral,
+  },
+  // Polished green jade, mottled and faintly veined, with carved pale numerals.
+  jade: {
+    face: "#2f7b58",
+    edge: "#174a34",
+    pip: "#f4f0de",
+    oneColor: "#ffb08a",
+    roughness: 0.3,
+    metalness: 0,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.15,
+    glyph: "numerals",
+    paint: paintJade,
+    numeral: inlaidNumeral,
+  },
+  // Mother of pearl: soft iridescent bands, dark navy numerals.
+  pearl: {
+    face: "#f1ece6",
+    edge: "#c9c0c8",
+    pip: "#1c2340",
+    oneColor: "#8c1d18",
+    roughness: 0.25,
+    metalness: 0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.1,
+    glyph: "numerals",
+    paint: paintPearl,
+    numeral: inkNumeral,
+  },
+  // Deep cinnabar lacquer with gold-leaf numerals; the 1 in silver leaf.
+  lacquer: {
+    face: "#97201a",
+    edge: "#4e0b08",
+    pip: "#d9ad4a",
+    oneColor: "#d8d8de",
+    roughness: 0.22,
+    metalness: 0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.06,
+    glyph: "numerals",
+    paint: paintLacquer,
+    numeral: leafNumeral,
+  },
 };
 
 /** Numerals in a book face, which every system has in some form. */
@@ -330,4 +384,245 @@ function inlaidNumeral(context, size, text, color) {
   context.shadowBlur = size * 0.035;
   context.fillStyle = color;
   context.fillText(text, x, y);
+}
+
+/**
+ * Soft round blots of one colour, e.g. patina or mottling.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {() => number} random
+ * @param {{count: number, rgb: string, alpha: [number, number], radius: [number, number],
+ *   edgeBias?: number}} options  `edgeBias` 0…1: how much blots prefer the rim
+ */
+function blots(context, size, random, { count, rgb, alpha, radius, edgeBias = 0 }) {
+  for (let i = 0; i < count; i++) {
+    let x = random() * size;
+    let y = random() * size;
+    if (random() < edgeBias) {
+      // Pushed out towards the nearest side.
+      const side = Math.floor(random() * 4);
+      const along = random() * size;
+      const depth = random() * size * 0.18;
+      [x, y] = [[along, depth], [along, size - depth], [depth, along], [size - depth, along]][side];
+    }
+    const r = size * (radius[0] + random() * (radius[1] - radius[0]));
+    const blot = context.createRadialGradient(x, y, 0, x, y, r);
+    blot.addColorStop(0, `rgba(${rgb}, ${alpha[0] + random() * (alpha[1] - alpha[0])})`);
+    blot.addColorStop(1, `rgba(${rgb}, 0)`);
+    context.fillStyle = blot;
+    context.fillRect(0, 0, size, size);
+  }
+}
+
+/**
+ * A wandering line across the face (veins, growth lines).
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {() => number} random
+ */
+function wander(context, size, random) {
+  let x = -size * 0.1;
+  let y = random() * size;
+  let angle = (random() - 0.5) * 1.2;
+  context.beginPath();
+  context.moveTo(x, y);
+  while (x < size * 1.1 && y > -size * 0.1 && y < size * 1.1) {
+    angle += (random() - 0.5) * 0.7;
+    angle = Math.max(-1.1, Math.min(1.1, angle));
+    x += Math.cos(angle) * size * 0.04;
+    y += Math.sin(angle) * size * 0.04;
+    context.lineTo(x, y);
+  }
+}
+
+/**
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {() => number} random
+ */
+function paintBronze(context, size, random) {
+  const base = context.createRadialGradient(size * 0.4, size * 0.35, 0, size / 2, size / 2, size * 0.75);
+  base.addColorStop(0, "#d6b06e");
+  base.addColorStop(0.6, "#b48d55");
+  base.addColorStop(1, "#86643a");
+  context.fillStyle = base;
+  context.fillRect(0, 0, size, size);
+  // Brushing: fine straight scratches, light and dark.
+  for (let i = 0; i < size * 0.9; i++) {
+    const y = random() * size;
+    context.fillStyle = random() < 0.5 ? "rgba(255, 236, 200, 0.07)" : "rgba(60, 40, 15, 0.06)";
+    context.fillRect(random() * size * 0.8, y, size * (0.05 + random() * 0.2), Math.max(1, size * 0.003));
+  }
+  // Verdigris: blots gathering at the rim, a few speckles on the face.
+  blots(context, size, random, { count: 26, rgb: "86, 160, 136", alpha: [0.25, 0.55], radius: [0.05, 0.16], edgeBias: 0.85 });
+  context.fillStyle = "rgba(120, 190, 165, 0.35)";
+  for (let i = 0; i < size * 0.25; i++) {
+    const r = size * (0.003 + random() * 0.006);
+    context.beginPath();
+    context.arc(random() * size, random() * size, r, 0, Math.PI * 2);
+    context.fill();
+  }
+}
+
+/**
+ * Engraved, the cut gone dark with patina and crusted pale green verdigris along its rim.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {string} text
+ * @param {string} color
+ */
+function engravedNumeral(context, size, text, color) {
+  setNumeralFont(context, size);
+  const x = size / 2;
+  const y = size * 0.53;
+  context.lineJoin = "round";
+  // Verdigris crust around the cut, a polished bevel catching light below it.
+  context.strokeStyle = "rgba(255, 232, 190, 0.5)";
+  context.lineWidth = size * 0.06;
+  context.strokeText(text, x, y + size * 0.012);
+  context.strokeStyle = "rgba(120, 196, 170, 0.95)";
+  context.lineWidth = size * 0.05;
+  context.strokeText(text, x, y);
+  context.fillStyle = color;
+  context.fillText(text, x, y);
+}
+
+/**
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {() => number} random
+ */
+function paintJade(context, size, random) {
+  const base = context.createRadialGradient(size * 0.45, size * 0.45, 0, size / 2, size / 2, size * 0.75);
+  base.addColorStop(0, "#4c9a73");
+  base.addColorStop(1, "#24684a");
+  context.fillStyle = base;
+  context.fillRect(0, 0, size, size);
+  // Mottling: light milky clouds and darker inclusions.
+  blots(context, size, random, { count: 14, rgb: "150, 210, 170", alpha: [0.12, 0.3], radius: [0.1, 0.3] });
+  blots(context, size, random, { count: 10, rgb: "15, 60, 40", alpha: [0.15, 0.35], radius: [0.06, 0.2] });
+  // Veins: a few fine, pale and dark threads.
+  context.lineCap = "round";
+  for (let i = 0; i < 3; i++) {
+    wander(context, size, random);
+    context.strokeStyle = i ? "rgba(10, 45, 30, 0.35)" : "rgba(220, 245, 225, 0.32)";
+    context.lineWidth = size * (0.004 + random() * 0.006);
+    context.stroke();
+  }
+}
+
+/**
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {() => number} random
+ */
+function paintPearl(context, size, random) {
+  context.fillStyle = "#f1ece6";
+  context.fillRect(0, 0, size, size);
+  // Nacre: broad soft bands in shifting pastel hues.
+  const hues = ["244, 190, 210", "180, 228, 226", "210, 200, 244", "244, 226, 178"];
+  context.lineCap = "round";
+  for (let i = 0; i < 9; i++) {
+    wander(context, size, random);
+    context.strokeStyle = `rgba(${hues[i % hues.length]}, ${0.35 + random() * 0.25})`;
+    context.lineWidth = size * (0.08 + random() * 0.12);
+    context.filter = `blur(${Math.round(size * 0.03)}px)`;
+    context.stroke();
+  }
+  context.filter = "none";
+  // Growth lines and a pearly sheen.
+  for (let i = 0; i < 6; i++) {
+    wander(context, size, random);
+    context.strokeStyle = "rgba(140, 125, 135, 0.14)";
+    context.lineWidth = Math.max(1, size * 0.004);
+    context.stroke();
+  }
+  const sheen = context.createLinearGradient(0, 0, size, size);
+  sheen.addColorStop(0.2, "rgba(255, 255, 255, 0)");
+  sheen.addColorStop(0.4, "rgba(255, 255, 255, 0.35)");
+  sheen.addColorStop(0.55, "rgba(255, 255, 255, 0)");
+  context.fillStyle = sheen;
+  context.fillRect(0, 0, size, size);
+}
+
+/**
+ * Ink: a crisp dark numeral with a soft pressed edge.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {string} text
+ * @param {string} color
+ */
+function inkNumeral(context, size, text, color) {
+  setNumeralFont(context, size);
+  context.shadowColor = "rgba(255, 255, 255, 0.7)";
+  context.shadowOffsetY = size * 0.008;
+  context.shadowBlur = size * 0.01;
+  context.fillStyle = color;
+  context.fillText(text, size / 2, size * 0.53);
+}
+
+/**
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {() => number} random
+ */
+function paintLacquer(context, size, random) {
+  const base = context.createRadialGradient(size * 0.42, size * 0.38, 0, size / 2, size / 2, size * 0.8);
+  base.addColorStop(0, "#b52a20");
+  base.addColorStop(0.65, "#8e1b15");
+  base.addColorStop(1, "#5f0e0b");
+  context.fillStyle = base;
+  context.fillRect(0, 0, size, size);
+  // Depth: faint darker clouds under the gloss.
+  blots(context, size, random, { count: 8, rgb: "60, 6, 6", alpha: [0.1, 0.22], radius: [0.15, 0.35] });
+  // A sprinkle of gold dust.
+  for (let i = 0; i < size * 0.12; i++) {
+    context.fillStyle = `rgba(240, 200, 110, ${0.25 + random() * 0.4})`;
+    const r = size * (0.002 + random() * 0.004);
+    context.fillRect(random() * size, random() * size, r, r);
+  }
+  const gloss = context.createLinearGradient(0, 0, size * 0.3, size);
+  gloss.addColorStop(0, "rgba(255, 210, 200, 0.16)");
+  gloss.addColorStop(0.35, "rgba(255, 210, 200, 0)");
+  context.fillStyle = gloss;
+  context.fillRect(0, 0, size, size);
+}
+
+/** Leaf metals: highlight to shade, from top to bottom of a numeral. */
+const LEAF = {
+  gold: ["#fbe9a6", "#e2b851", "#f6d77f", "#a97a22"],
+  silver: ["#ffffff", "#c9cad3", "#f1f1f5", "#8d8f99"],
+};
+
+/**
+ * Gold (or, for the 1, silver) leaf laid into the lacquer, with a thin dark border and a few
+ * cracks in the leaf.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {string} text
+ * @param {string} color  the skin's `pip` (gold) or `oneColor` (silver)
+ */
+function leafNumeral(context, size, text, color) {
+  setNumeralFont(context, size);
+  const x = size / 2;
+  const y = size * 0.53;
+  const stops = color === "#d8d8de" ? LEAF.silver : LEAF.gold;
+  const leaf = context.createLinearGradient(0, y - size * 0.25, 0, y + size * 0.25);
+  stops.forEach((stop, index) => leaf.addColorStop(index / (stops.length - 1), stop));
+  context.lineJoin = "round";
+  context.strokeStyle = "rgba(45, 6, 4, 0.75)";
+  context.lineWidth = size * 0.03;
+  context.strokeText(text, x, y);
+  context.fillStyle = leaf;
+  context.fillText(text, x, y);
+  context.globalCompositeOperation = "source-atop";
+  context.strokeStyle = "rgba(90, 50, 10, 0.35)";
+  context.lineWidth = Math.max(1, size * 0.004);
+  for (let i = 0; i < 5; i++) {
+    const t = (i + 0.5) / 5;
+    context.beginPath();
+    context.moveTo(size * 0.25, y - size * 0.2 + t * size * 0.4);
+    context.lineTo(size * 0.75, y - size * 0.25 + t * size * 0.45);
+    context.stroke();
+  }
 }

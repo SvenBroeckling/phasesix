@@ -61,5 +61,7 @@ class TableLabelsTest(SimpleTestCase):
                 "adventure.handouts",
                 "combat.initiative",
                 "dice.skin.obsidian",
+                "dice.skin.bronze",
+                "dice.skin.jade",
             },
         )
