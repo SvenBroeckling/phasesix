@@ -2,6 +2,7 @@
 
 from django import forms
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.core.mail import mail_admins
 from django.db import transaction
 from django.http import HttpResponseRedirect, JsonResponse
@@ -176,7 +177,13 @@ class CreateCharacterDataView(FormView):
         plot_element_pk = self.request.GET.get("plot_element_pk")
         if plot_element_pk:
             plot_element = get_object_or_404(PlotElement, pk=plot_element_pk)
-            self.object.plot = plot_element.plot
+            plot = plot_element.plot
+            if not plot.may_edit(self.request.user):
+                raise PermissionDenied()
+            self.object.plot = plot
+            # An NPC of a campaign plot belongs to that campaign, so it is a table token.
+            if plot.campaign_id and not self.object.campaign_id:
+                self.object.npc_campaign = plot.campaign
             self.object.save()
             plot_element.npc.add(self.object)
 

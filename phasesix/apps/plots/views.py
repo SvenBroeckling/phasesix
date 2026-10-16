@@ -34,6 +34,13 @@ from apps.rules.models import Extension, Foe
 logger = logging.getLogger(__name__)
 
 
+def may_manage_plot_npc(user, plot, character):
+    """The game master manages the NPCs of a campaign plot; on a template, its creator."""
+    if plot.campaign_id:
+        return plot.campaign.may_edit(user)
+    return character.created_by_id == user.id
+
+
 class XhrReorderPlotElementView(View):
     def post(self, request, *args, **kwargs):
         parent_id = request.POST.get("parent_id")
@@ -559,10 +566,14 @@ class AddPlotNpcView(View):
         plot_element = get_object_or_404(PlotElement, id=kwargs["pk"])
         character = get_object_or_404(Character, id=kwargs["character_pk"])
 
+        # Only your own characters may be cloned into a plot.
         if character.created_by_id != request.user.id:
             raise PermissionDenied()
+        plot = plot_element.plot
+        if plot.campaign_id and not plot.campaign.may_edit(request.user):
+            raise PermissionDenied()
 
-        clone = character.clone(plot=plot_element.plot)
+        clone = character.clone(plot=plot, new_npc_campaign=plot.campaign)
         plot_element.npc.add(clone)
         return JsonResponse({"status": "ok"})
 
@@ -572,11 +583,15 @@ class AssignPlotNpcView(View):
         plot_element = get_object_or_404(PlotElement, id=kwargs["pk"])
         character = get_object_or_404(Character, id=kwargs["character_pk"])
 
-        if character.plot_id != plot_element.plot_id:
+        plot = plot_element.plot
+        if character.plot_id != plot.id:
             raise PermissionDenied()
-        if character.created_by_id != request.user.id:
+        if not may_manage_plot_npc(request.user, plot, character):
             raise PermissionDenied()
 
+        if plot.campaign_id and not character.campaign_id:
+            character.npc_campaign = plot.campaign
+            character.save(update_fields=["npc_campaign"])
         plot_element.npc.add(character)
         return JsonResponse({"status": "ok"})
 
@@ -586,7 +601,7 @@ class DeletePlotNpcView(View):
         plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
         character = get_object_or_404(Character, id=self.kwargs["pk"])
 
-        if character.created_by_id != request.user.id:
+        if not may_manage_plot_npc(request.user, plot_element.plot, character):
             raise PermissionDenied()
 
         plot_element.npc.remove(character)
@@ -621,6 +636,13 @@ class XhrUpdatePlotNpcView(UpdateView):
 
     def get_queryset(self):
         return Character.objects.filter(plotelement__id=self.kwargs["plot_element_pk"])
+
+    def get_object(self, queryset=None):
+        character = super().get_object(queryset)
+        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
+        if not may_manage_plot_npc(self.request.user, plot_element.plot, character):
+            raise PermissionDenied()
+        return character
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
