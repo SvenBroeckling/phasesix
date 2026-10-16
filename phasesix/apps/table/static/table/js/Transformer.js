@@ -50,9 +50,10 @@ export class Transformer {
    * @param {{overlay: HTMLElement, camera: Camera, store: ObjectStore, selection: Selection,
    *   sync: Sync, canEdit: (object: TableObject) => boolean,
    *   canEditContent?: (object: TableObject) => boolean,
-   *   snap?: (object: TableObject, box: Transform) => {x: number, y: number} | null}} options
+   *   snap?: (object: TableObject, box: Transform) => {x: number, y: number} | null,
+   *   trail?: (from: {x: number, y: number} | null, to?: {x: number, y: number}, radius?: number) => void}} options
    */
-  constructor({ overlay, camera, store, selection, sync, canEdit, canEditContent, snap }) {
+  constructor({ overlay, camera, store, selection, sync, canEdit, canEditContent, snap, trail }) {
     this.overlay = overlay;
     this.camera = camera;
     this.store = store;
@@ -63,6 +64,8 @@ export class Transformer {
     this.canEditContent = canEditContent || (() => false);
     /** Snaps a moved object's position, or returns null; Alt while dragging disables it. */
     this.snap = snap || (() => null);
+    /** Shows how far a dragged token went from its start on a battlemap; null ends it. */
+    this.trail = trail || (() => {});
     /** @type {Map<string, HTMLElement>} */
     this._frames = new Map();
     /** @type {Gesture | null} */
@@ -171,6 +174,10 @@ export class Transformer {
       if (!to || to.map.id === from?.map.id) return moved;
       return { ...moved, ...scaledTokenBox(moved, from ? from.grid.size : null, to.grid.size) };
     };
+    // The pressed token's walk from its start, when it starts on a battlemap.
+    const trailFrom = startMaps.get(primary.id)
+      ? { x: primaryStart.x + primaryStart.width / 2, y: primaryStart.y + primaryStart.height / 2 }
+      : null;
     this._begin(event, objects, (move) => {
       const point = this.camera.screenToWorld(move.clientX, move.clientY);
       let dx = point.x - origin.x;
@@ -182,6 +189,10 @@ export class Transformer {
           dx += snapped.x - moved.x;
           dy += snapped.y - moved.y;
         }
+      }
+      if (trailFrom) {
+        const box = landing(primary.id, primaryStart, dx, dy);
+        this.trail(trailFrom, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, Math.max(box.width, box.height) / 2);
       }
       return (start, id) => {
         const { x, y, width, height } = landing(id, start, dx, dy);
@@ -404,6 +415,7 @@ export class Transformer {
   /** @param {Gesture} gesture */
   _teardown(gesture) {
     this._gesture = null;
+    this.trail(null);
     const target = this.camera.viewport;
     target.removeEventListener("pointermove", this._onMove);
     target.removeEventListener("pointerup", this._onUp);

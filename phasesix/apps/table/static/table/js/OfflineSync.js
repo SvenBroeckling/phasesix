@@ -132,6 +132,15 @@ export class OfflineSync extends Emitter {
   ping(_x, _y) {}
 
   /**
+   * Nobody else sees rulers offline.
+   * @param {{x: number, y: number}} _from
+   * @param {{x: number, y: number}} _to
+   */
+  ruler(_from, _to) {}
+
+  rulerClear() {}
+
+  /**
    * @param {import("./types.js").Rect} _rect
    * @param {{x: number, y: number}} _center
    */
