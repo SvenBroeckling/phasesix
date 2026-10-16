@@ -1,7 +1,7 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
-import { contains, readGrid } from "./objects/grid.js";
+import { battlemapAt, defaultGrid, readGrid, scaledTokenBox } from "./objects/grid.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -96,10 +96,41 @@ export class OfflineSync extends Emitter {
       this._reply({ type: "error", message: "Unknown object", id });
       return;
     }
+    const tokens = this._tokensToRescale(object, patch);
+    const oldGrid = readGrid(object.data);
     const { data, ...rest } = patch;
     Object.assign(object, rest);
     if (data) object.data = { ...object.data, ...data };
     this._reply({ type: "object.upserted", object: structuredClone(object) });
+    // Like the consumer: tokens on a battlemap whose grid was switched on or resized follow it.
+    const newGrid = readGrid(object.data);
+    for (const token of tokens) {
+      Object.assign(token, scaledTokenBox(token, oldGrid?.enabled ? oldGrid.size : null, /** @type {import("./objects/grid.js").Grid} */ (newGrid).size));
+      this._reply({ type: "object.upserted", object: structuredClone(token) });
+    }
+  }
+
+  /**
+   * The unlocked tokens whose battlemap is this map-layer object, when the patch switches its
+   * grid on or changes its size; judged before the patch, with the map counting as gridded.
+   * @param {ObjectData} object
+   * @param {ObjectPatch} patch
+   * @returns {ObjectData[]}
+   */
+  _tokensToRescale(object, patch) {
+    if (object.layer !== "map" || !patch.data || !("grid" in patch.data)) return [];
+    const before = readGrid(object.data);
+    const after = readGrid({ ...object.data, ...patch.data });
+    if (!after?.enabled || (before?.enabled && before.size === after.size)) return [];
+    const gridded = { ...object, data: { ...object.data, grid: { ...(before || defaultGrid()), enabled: true } } };
+    const others = [...this.objects.values()].map((other) => (other.id === object.id ? gridded : other));
+    return [...this.objects.values()].filter(
+      (token) =>
+        token.kind === "token" &&
+        !token.locked &&
+        battlemapAt(others, token.x + token.width / 2, token.y + token.height / 2, (other) => other.id === token.id)?.map.id ===
+          object.id,
+    );
   }
 
   /**
@@ -247,15 +278,7 @@ export class OfflineSync extends Emitter {
     }
     const x = Number(props.x) || 0;
     const y = Number(props.y) || 0;
-    let size = 100;
-    const maps = [...this.objects.values()].filter((o) => o.layer === "map").sort((a, b) => b.z - a.z);
-    for (const map of maps) {
-      const grid = readGrid(map.data);
-      if (grid && grid.enabled && contains(map, x, y)) {
-        size = grid.size;
-        break;
-      }
-    }
+    const size = battlemapAt(this.objects.values(), x, y)?.grid.size ?? 100;
     const object = this._complete({
       kind: "token",
       name: source.name,

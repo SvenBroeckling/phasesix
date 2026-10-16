@@ -11,7 +11,7 @@ import { Hud } from "./Hud.js";
 import { t } from "./i18n.js";
 import { Inspector } from "./Inspector.js";
 import { MapPanel } from "./MapPanel.js";
-import { contains, readGrid, snapPosition } from "./objects/grid.js";
+import { battlemapAt, readGrid, snapPosition } from "./objects/grid.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { pingColor, Pings } from "./Ping.js";
 import { Selection } from "./Selection.js";
@@ -498,18 +498,13 @@ export class Table {
    */
   _snap(object, box) {
     if (!this.snapEnabled || object.data.layer === "map" || readGrid(object.data.data)) return null;
-    const cx = box.x + box.width / 2;
-    const cy = box.y + box.height / 2;
-    const maps = this.store
-      .all()
-      .filter((other) => other !== object && other.data.layer === "map")
-      .sort((a, b) => b.data.z - a.data.z);
-    for (const map of maps) {
-      const grid = readGrid(map.data.data);
-      const mapBox = map.serializeTransform();
-      if (grid && grid.enabled && contains(mapBox, cx, cy)) return snapPosition(mapBox, grid, box);
-    }
-    return null;
+    const found = battlemapAt(
+      this.store.all().map((other) => other.data),
+      box.x + box.width / 2,
+      box.y + box.height / 2,
+      (other) => other.id === object.id,
+    );
+    return found ? snapPosition(found.map, found.grid, box) : null;
   }
 
   _bindInput() {

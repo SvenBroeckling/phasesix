@@ -1,6 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
-import { readGrid, scaleGrid } from "./objects/grid.js";
+import { battlemapAt, readGrid, scaledTokenBox, scaleGrid } from "./objects/grid.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -129,7 +129,9 @@ export class Transformer {
 
   /**
    * Start moving all selected, editable objects with the pointer. With snapping, the pressed
-   * object snaps and the others keep their distance to it.
+   * object snaps and the others keep their distance to it. A token whose centre comes onto
+   * another battlemap than the one it started on takes that map's grid (`scaledTokenBox`); back
+   * on its own map, or on no map, it has its own size again.
    * @param {PointerEvent} event
    * @param {string} [primaryId]  the object under the pointer
    */
@@ -139,20 +141,58 @@ export class Transformer {
     const primary = objects.find((object) => object.id === primaryId) || objects[0];
     const primaryStart = primary.serializeTransform();
     const origin = this.camera.screenToWorld(event.clientX, event.clientY);
+    /** The battlemap each moved token starts on (null: none). */
+    const startMaps = new Map(
+      objects.filter((object) => object.kind === "token").map((object) => [object.id, this._battlemapAt(object.id, object.serializeTransform())]),
+    );
+    /**
+     * Where an object lands when moved by dx/dy, with a token's size on the grid under it.
+     * @param {string} id
+     * @param {Transform} start
+     * @param {number} dx
+     * @param {number} dy
+     * @returns {Transform}
+     */
+    const landing = (id, start, dx, dy) => {
+      const moved = { ...start, x: start.x + dx, y: start.y + dy };
+      if (!startMaps.has(id)) return moved;
+      const from = startMaps.get(id) || null;
+      const to = this._battlemapAt(id, moved);
+      if (!to || to.map.id === from?.map.id) return moved;
+      return { ...moved, ...scaledTokenBox(moved, from ? from.grid.size : null, to.grid.size) };
+    };
     this._begin(event, objects, (move) => {
       const point = this.camera.screenToWorld(move.clientX, move.clientY);
       let dx = point.x - origin.x;
       let dy = point.y - origin.y;
       if (!move.altKey) {
-        const moved = { ...primaryStart, x: primaryStart.x + dx, y: primaryStart.y + dy };
+        const moved = landing(primary.id, primaryStart, dx, dy);
         const snapped = this.snap(primary, moved);
         if (snapped) {
           dx += snapped.x - moved.x;
           dy += snapped.y - moved.y;
         }
       }
-      return (start) => ({ x: start.x + dx, y: start.y + dy });
+      return (start, id) => {
+        const { x, y, width, height } = landing(id, start, dx, dy);
+        // Tokens always carry their size: a preview may have scaled them before.
+        return startMaps.has(id) ? { x, y, width, height } : { x, y };
+      };
     });
+  }
+
+  /**
+   * The battlemap under the centre of a box, other than the object itself.
+   * @param {string} id
+   * @param {Transform} box
+   */
+  _battlemapAt(id, box) {
+    return battlemapAt(
+      this.store.all().map((object) => object.data),
+      box.x + box.width / 2,
+      box.y + box.height / 2,
+      (object) => object.id === id,
+    );
   }
 
   /**
@@ -234,7 +274,7 @@ export class Transformer {
   /**
    * @param {PointerEvent} event
    * @param {TableObject[]} objects
-   * @param {(move: PointerEvent) => (start: Transform) => ObjectPatch} compute
+   * @param {(move: PointerEvent) => (start: Transform, id: string) => ObjectPatch} compute
    */
   _begin(event, objects, compute) {
     event.preventDefault();
@@ -250,7 +290,7 @@ export class Transformer {
       move: (move) => {
         const patchFor = compute(move);
         for (const [id, transform] of start) {
-          const patch = patchFor(transform);
+          const patch = patchFor(transform, id);
           this.store.patchLocal(id, patch);
           // Previews only carry the transform.
           const { data: _data, ...preview } = patch;
