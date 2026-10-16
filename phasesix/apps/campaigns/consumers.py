@@ -5,7 +5,9 @@ import requests
 from asgiref.sync import async_to_sync
 from channels.generic.websocket import WebsocketConsumer
 from channels.layers import get_channel_layer
+from django.contrib.auth.models import AnonymousUser
 from django.template.loader import render_to_string
+from django.utils.translation import gettext as _
 
 from apps.campaigns.models import Campaign, Roll
 from apps.campaigns.templatetags.campaign_extras import int_with_sign
@@ -189,11 +191,21 @@ class DiceConsumer(WebsocketConsumer):
     # websocket receive
     def receive(self, text_data=None, bytes_data=None):
         data = json.loads(text_data)
+        if not isinstance(data, dict):
+            return
         message_type = data.get("type")
         if message_type == "dice_roll" or (
             message_type is None and data.get("roll") is not None
         ):
-            if not self.roll_target_in_room(data):
+            target = self.roll_target(data)
+            if target is None:
+                return
+            if not self.may_roll(target):
+                self.refuse(
+                    _("You may not roll for this character.")
+                    if isinstance(target, Character)
+                    else _("Only the game master may roll for the campaign.")
+                )
                 return
             roll_and_send(
                 data.get("character", None),
@@ -202,38 +214,74 @@ class DiceConsumer(WebsocketConsumer):
                 data.get("description"),
                 data.get("campaign", None),
                 data.get("save_to", None),
-                user=self.scope.get("user"),
-                campaign_foe_id=data.get("campaign_foe"),
+                user=self.user,
+                # A foe roll is a campaign roll; only the GM makes those.
+                campaign_foe_id=(
+                    data.get("campaign_foe") if isinstance(target, Campaign) else None
+                ),
             )
             return
 
         if message_type in self.reveal_models:
             self.show_plot_item(message_type, data)
 
-    def roll_target_in_room(self, data):
-        """Only allow rolls for the character or campaign of this room."""
+    @property
+    def user(self):
+        return self.scope.get("user") or AnonymousUser()
+
+    def room_campaign(self, campaign_id):
         try:
-            if data.get("character"):
-                target = Character.objects.filter(id=data["character"]).first()
-            else:
-                target = Campaign.objects.filter(id=data.get("campaign")).first()
+            campaign = Campaign.objects.filter(id=campaign_id).first()
         except (TypeError, ValueError):
-            return False
-        return target is not None and target.ws_room_name == self.room_name
+            return None
+        if campaign is None or campaign.ws_room_name != self.room_name:
+            return None
+        return campaign
+
+    def roll_target(self, data):
+        """The character or campaign of this room the roll is for, else None."""
+        if not data.get("character"):
+            return self.room_campaign(data.get("campaign"))
+        try:
+            target = Character.objects.filter(id=data["character"]).first()
+        except (TypeError, ValueError):
+            return None
+        if target is None or target.ws_room_name != self.room_name:
+            return None
+        return target
+
+    def may_roll(self, target):
+        """Rolls follow the sheet's edit rights.
+
+        A character's rolls follow ``Character.may_edit``, so anyone may roll
+        for a character nobody owns, as anyone may edit it. Campaign and foe
+        rolls need the logged-in game master.
+        """
+        user = self.user
+        if isinstance(target, Character):
+            return target.may_edit(user)
+        return user.is_authenticated and target.may_edit(user)
+
+    def refuse(self, message):
+        """Tell this socket's user why nothing happened."""
+        self.send(text_data=json.dumps({"type": "refused", "message": str(message)}))
 
     def show_plot_item(self, message_type, data):
-        campaign = Campaign.objects.filter(id=data.get("campaign")).first()
-        if (
-            campaign is None
-            or campaign.ws_room_name != self.room_name
-            or not campaign.may_edit(self.scope["user"])
-        ):
+        campaign = self.room_campaign(data.get("campaign"))
+        if campaign is None:
+            return
+        user = self.user
+        if not (user.is_authenticated and campaign.may_edit(user)):
+            self.refuse(_("Only the game master may show this to the players."))
             return
 
         model = self.reveal_models[message_type]
-        item = model.objects.filter(
-            id=data.get("item"), plotelement__plot__campaign=campaign
-        ).first()
+        try:
+            item = model.objects.filter(
+                id=data.get("item"), plotelement__plot__campaign=campaign
+            ).first()
+        except (TypeError, ValueError):
+            return
         if item is None or not item.image:
             return
 

@@ -10363,3 +10363,15 @@ msgstr "Würfeleinstellungen"
 #: apps/table/views.py:209
 msgid "Invalid JSON."
 msgstr "Ungültiges JSON."
+
+#: apps/campaigns/consumers.py:205
+msgid "You may not roll for this character."
+msgstr "Du darfst für diesen Charakter nicht würfeln."
+
+#: apps/campaigns/consumers.py:207
+msgid "Only the game master may roll for the campaign."
+msgstr "Nur die Spielleitung darf für die Kampagne würfeln."
+
+#: apps/campaigns/consumers.py:275
+msgid "Only the game master may show this to the players."
+msgstr "Nur die Spielleitung darf das den Spielern zeigen."
