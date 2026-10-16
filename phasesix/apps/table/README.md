@@ -464,7 +464,9 @@ Props are 3D objects on the table (a candle, a lamp) from a library that is edit
   flickering) and `electric-lamp` (Phase Six, cool and steady). It skips a prop whose
   extension is missing.
 - **PropDef** (`TableProp.as_dict`), what the client renders: `{identifier, name, model_url,
-  procedural, preview_url, size, light: {color, radius, intensity, flicker} | null}`;
+  procedural, preview_url, size, light: {color, radius, intensity, flicker} | null, credit}`;
+  `credit` is `{author, author_url, source, source_url, license, license_url}` or null for
+  our own props (see "Importing props");
   `model_url` is set iff `procedural` is null. `state.props` holds them by identifier for both
   groups: the campaign's props plus every prop an object of the table names, even an
   inactive one or one of another world, so what lies on the table keeps rendering.
@@ -481,6 +483,51 @@ Props are 3D objects on the table (a candle, a lamp) from a library that is edit
 - **Battlemaps** carry props like measures: with a move, resize or rotation of the map, and
   scaled on a resize, so they keep their size in metres. They're never rounded to cells and
   stay put on a grid-only change.
+
+### Importing props (`prop_import/`)
+
+The "Import" button on the TableProp change list (an unfold list action, `add` permission)
+opens one page with three ways in. Everything is filled in automatically; imported props are
+**inactive** until an admin has looked at them (a live 3D preview on the change form) and
+switched them on, one by one or with the "Activate"/"Deactivate" bulk actions.
+
+- **Paste links**, one or many (one per line, at most 50), each recognised by its site:
+  - Poly Pizza `poly.pizza/m/<id>`: API v1.1 with `POLY_PIZZA_API_KEY` (`X-Auth-Token`).
+  - Poly Haven `polyhaven.com/a/<slug>`: public API, no key, our own User-Agent. It's CC0;
+    the 1k glTF and its files are packed into one .glb (`glb.pack`). The phasesix site is
+    non-commercial, and the credit names "Poly Haven" ("Powered by Poly Haven" on search).
+  - Sketchfab `sketchfab.com/3d-models/<name>-<uid>`: public metadata, downloads with
+    `SKETCHFAB_API_TOKEN` (`Authorization: Token …`); a .glb, or a glTF zip that is unpacked
+    with size limits and packed.
+  - Any https link ending in `.glb`, with the licence chosen in the form.
+- **Search** Poly Pizza (with its key) and Poly Haven (the model list is cached for an hour):
+  a thumbnail grid with licence and author, one click imports a result; results with a
+  licence we don't allow are greyed out with the reason.
+- **Upload** a .glb (drag and drop) with licence, author and source link, for packs without an
+  API (Kenney, Quaternius, OpenGameArt) or own work.
+- **Licences:** only CC0, CC-BY 3.0/4.0 and CC-BY-SA 4.0 (`TableProp.LICENSE_*`,
+  `sources.license_code` maps the sites' labels and slugs). NC, ND, editorial and anything
+  unknown is refused before the model is downloaded.
+- **Defaults:** the site's name in every language and a unique identifier from it, the size
+  from the glb's bounding box (glTF units are metres; the longest horizontal extent,
+  0.05–20 m), the site's thumbnail as preview, the credits, and the worlds/extensions of the
+  admin's last import (session), otherwise every world.
+- **Re-import:** the same `source_url` updates the model, preview and credits and keeps the
+  admin's names, size, light, worlds and active flag.
+- **Safety** (`fetch.py`): https only, port 443, a host allowlist per site (any public host
+  for a direct link), no private/loopback/link-local/reserved addresses (checked on every
+  redirect hop, at most 5), connect/read timeouts, a 90 s deadline and streamed size caps
+  (`TABLE_PROP_MAX_MB`, 30). API keys only from settings, sent only to the API host (dropped
+  on redirects), never in error messages. The address check runs before requests connects
+  (which resolves again), so DNS rebinding has a short window that the allowlists keep
+  small.
+- **Validation** (`glb.py`): glTF 2.0 binary, complete chunks, at least one mesh, no
+  external buffers or images (the table loads a prop by one URL).
+- The **live preview** (`static/table/admin/prop-preview.js`) loads the table's three.js and
+  GLTFLoader through the table's import map, with drag to turn, wheel to zoom, a 10 cm grid
+  and the prop's size next to the model's own extent.
+- Tests (`tests/test_prop_import.py`) never use the network: a fake `requests.get` and DNS
+  serve fixture responses per site.
 
 ## Table settings
 

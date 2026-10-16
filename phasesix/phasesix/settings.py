@@ -270,6 +270,12 @@ TABLE_MAX_UPLOAD_MB = 50
 TABLE_MAX_IMAGE_PX = 4096
 # Larger images are refused before decoding (decompression bombs).
 TABLE_MAX_IMAGE_PIXELS = 64_000_000
+# Importing 3D props from free sites in the admin (apps.table.prop_import).
+# Poly Haven needs no key; without a key the other site is not offered.
+POLY_PIZZA_API_KEY = os.environ.get("POLY_PIZZA_API_KEY", "")
+SKETCHFAB_API_TOKEN = os.environ.get("SKETCHFAB_API_TOKEN", "")
+# Largest .glb (or packed glTF) an import may fetch, in MB.
+TABLE_PROP_MAX_MB = 30
 
 RULEBOOK_ROOT = os.path.join(BASE_DIR, "apps", "rulebook", "static", "rulebook")
 

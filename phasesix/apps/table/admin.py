@@ -1,8 +1,13 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.templatetags.static import static
 from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
+from unfold.decorators import action
+from unfold.enums import ActionVariant
 
+from apps.table import importmap
 from apps.table.models import (
     Combat,
     Combatant,
@@ -11,6 +16,11 @@ from apps.table.models import (
     TableObject,
     TableProp,
 )
+from apps.table.prop_import import views as prop_import_views
+
+# The table's three.js and its GLTFLoader (vendored with the table client).
+PREVIEW_THREE = "table/js/vendor/three-0.169.0.module.min.js"
+PREVIEW_LOADER = "table/js/vendor/three-0.169.0-GLTFLoader.js"
 
 
 class TableObjectInline(TabularInline):
@@ -64,14 +74,20 @@ class CombatAdmin(ModelAdmin):
 
 @admin.register(TableProp)
 class TablePropAdmin(ModelAdmin):
-    """The table's 3D object library: editorial content, per world (extensions)."""
+    """The table's 3D object library: editorial content, per world (extensions).
+
+    "Import" (top of the list) brings models in from Poly Pizza, Poly Haven,
+    Sketchfab, .glb links or an upload; see ``prop_import``. Imported props
+    start inactive and are switched on after a look at the live preview.
+    """
 
     list_display = (
         "preview_thumbnail",
         "name_de",
         "name_en",
         "identifier",
-        "source",
+        "model_kind",
+        "credit_line",
         "size",
         "light_swatch",
         "ordering",
@@ -79,11 +95,13 @@ class TablePropAdmin(ModelAdmin):
     )
     list_display_links = ("preview_thumbnail", "name_de")
     list_editable = ("ordering", "is_active")
-    list_filter = ("is_active", "procedural", "extensions")
-    search_fields = ("name_de", "name_en", "identifier")
+    list_filter = ("is_active", "source", "license", "procedural", "extensions")
+    search_fields = ("name_de", "name_en", "identifier", "author", "source_url")
     prepopulated_fields = {"identifier": ("name_en",)}
     filter_horizontal = ("extensions",)
     readonly_fields = ("preview_large",)
+    actions = ("activate", "deactivate")
+    actions_list = ("import_props",)
     fieldsets = [
         (None, {"fields": (("name_de", "name_en"), "identifier", "extensions")}),
         (
@@ -107,12 +125,34 @@ class TablePropAdmin(ModelAdmin):
                 )
             },
         ),
+        (
+            _("Credits"),
+            {
+                "description": _(
+                    "Shown to everyone at the table. Only CC0, CC-BY and CC-BY-SA "
+                    "models may be used."
+                ),
+                "fields": (
+                    ("source", "license"),
+                    "source_url",
+                    ("author", "author_url"),
+                ),
+            },
+        ),
         (None, {"fields": (("ordering", "is_active"),)}),
     ]
 
-    @admin.display(description=_("source"))
-    def source(self, obj):
+    @admin.display(description=_("model"))
+    def model_kind(self, obj):
         return obj.get_procedural_display() if obj.procedural else obj.model_file.name
+
+    @admin.display(description=_("credits"))
+    def credit_line(self, obj):
+        credit = obj.credit()
+        if credit is None:
+            return "–"
+        parts = [credit["license"], credit["author"], credit["source"]]
+        return " · ".join(part for part in parts if part)
 
     @admin.display(description=_("preview"))
     def preview_thumbnail(self, obj):
@@ -120,7 +160,25 @@ class TablePropAdmin(ModelAdmin):
 
     @admin.display(description=_("preview"))
     def preview_large(self, obj):
-        return self._preview(obj, 240)
+        if not obj.model_file:
+            return self._preview(obj, 240)
+        return format_html(
+            '<div class="table-prop-preview" data-model-url="{}" data-size="{}" '
+            'data-three="{}" data-loader="{}" data-label-size="{}">'
+            '<canvas class="table-prop-preview__canvas" width="360" height="280"></canvas>'
+            '<div class="table-prop-preview__info"></div></div>'
+            '<script type="importmap">{}</script>'
+            '<link rel="stylesheet" href="{}">'
+            '<script type="module" src="{}"></script>',
+            obj.model_file.url,
+            obj.size,
+            static(PREVIEW_THREE),
+            static(PREVIEW_LOADER),
+            _("Size: {size} m (model: {model} m)"),
+            mark_safe(importmap.import_map_json()),
+            importmap.asset_url("table/admin/prop-admin.css"),
+            importmap.asset_url("table/admin/prop-preview.js"),
+        )
 
     @admin.display(description=_("light"))
     def light_swatch(self, obj):
@@ -150,3 +208,31 @@ class TablePropAdmin(ModelAdmin):
                 '<a href="{}" download>{}</a>', obj.model_file.url, _(".glb file")
             )
         return obj.get_procedural_display() if obj.procedural else "–"
+
+    @admin.action(description=_("Activate"))
+    def activate(self, request, queryset):
+        count = queryset.update(is_active=True)
+        self.message_user(
+            request,
+            _("%(count)d props activated.") % {"count": count},
+            messages.SUCCESS,
+        )
+
+    @admin.action(description=_("Deactivate"))
+    def deactivate(self, request, queryset):
+        count = queryset.update(is_active=False)
+        self.message_user(
+            request,
+            _("%(count)d props deactivated.") % {"count": count},
+            messages.SUCCESS,
+        )
+
+    @action(
+        description=_("Import"),
+        url_path="import",
+        icon="download",
+        variant=ActionVariant.PRIMARY,
+        permissions=["add"],
+    )
+    def import_props(self, request):
+        return prop_import_views.import_page(self, request)
