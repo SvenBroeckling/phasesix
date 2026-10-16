@@ -82,7 +82,8 @@ def _map_object(table, user):
     return obj
 
 
-def _token(table, user, kind, source, x, y, hidden=False):
+def token_object(table, user, kind, source, x, y, hidden=False):
+    """An unsaved token for a campaign source, and its controller ids."""
     defaults = sources.token_defaults(kind, source)
     defaults.pop("kind")
     defaults.pop("url")
@@ -119,7 +120,7 @@ def seed_default_table(table, user):
     characters = list(campaign.character_set.select_related("lineage"))
     row_width = len(characters) * step - TOKEN_GAP
     for index, character in enumerate(characters):
-        token, controlled_by = _token(
+        token, controlled_by = token_object(
             table,
             user,
             sources.KIND_CHARACTER,
@@ -182,7 +183,7 @@ def seed_default_table(table, user):
     ]
     for index, (kind, source) in enumerate(hidden_sources):
         row, column = divmod(index, GM_TOKEN_COLUMNS)
-        token, controlled_by = _token(
+        token, controlled_by = token_object(
             table,
             user,
             kind,

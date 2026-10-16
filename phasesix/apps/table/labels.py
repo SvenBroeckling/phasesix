@@ -117,4 +117,14 @@ def table_labels() -> dict[str, str]:
         "menu.showcase": pgettext("table", "Show image to everyone"),
         "showcase.close": pgettext("table", "Close"),
         "showcase.hideAll": pgettext("table", "Hide for everyone"),
+        "scenes.title": pgettext("table", "Add a scene"),
+        "scenes.empty": pgettext("table", "Empty scene"),
+        "scenes.ownImage": pgettext("table", "Own image…"),
+        "scenes.plot": pgettext("table", "From the plot"),
+        "scenes.noPlot": pgettext("table", "This campaign has no plot."),
+        "scenes.noLocations": pgettext("table", "The plot has no locations yet."),
+        "scenes.plotError": pgettext("table", "Could not load the plot: {message}"),
+        "scenes.hiddenTokens": pgettext(
+            "table", "{npcs} NPCs and {foes} foes are added hidden"
+        ),
     }

@@ -161,6 +161,8 @@ Robustness and language:
 | `GET /table/<id>/` | `table:detail` | GM, players | full-viewport client page |
 | `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y` |
 | `POST /table/<id>/scene-image/` | `table:scene_image` | GM | multipart `scene` (id) with an image `file`, or with `clear=1`: sets or removes the scene's background image |
+| `POST /table/<id>/scenes/` | `table:scene_create` | GM | new scene at `x`/`y` (or the nearest free spot): `element` + `location` of the campaign plot, or an image `file`, or neither (empty); 201 with the scene |
+| `GET /table/<id>/plot/` | `table:plot` | GM | `{"plot": {name, elements: [{id, name, depth, npc_count, foe_count, locations: [{id, name, image_url}]}]} or null}` for the scene picker |
 | `GET /table/<id>/sources/` | `table:sources` | GM | `{"sources": [...]}` for the token picker |
 
 Anyone else gets 403 (404 for unknown tables/campaigns).
@@ -241,7 +243,23 @@ image, like a frame on a whiteboard. Everything else is placed on it as usual.
 - **Background image.** The inspector's "Background image…" uploads through
   `table:scene_image`, which runs the upload checks and stores the image as the scene's own
   file; it fills the scene (`object-fit: cover`) and is deleted with the scene.
-- **Creating.** The GM's right-click menu on the empty table has "Add a scene here".
+- **Creating.** "Add a scene here" in the right-click menu and "Scene" in the Add menu open the
+  scene picker (`ScenePicker.js`): an empty scene, an own image, or a location of the
+  campaign plot (elements listed as a tree). Every way goes through `table:scene_create`
+  (`plot_scenes.create_scene`), in one transaction:
+  - the scene is named after the location (else the element, the file, or "Scene"); a
+    location's image is copied through the upload pipeline into the table's folder (like
+    the starting scene's map), the scene takes its aspect with a long side of 1600;
+  - for a plot location, every NPC (campaign characters only) and foe of the element gets
+    a hidden token without controllers in rows inside the scene, also when the same NPC or
+    foe is already on the table. A foe uses the campaign's first CampaignFoe of that
+    rules Foe, else a new one with the foe's full health;
+  - elements and locations must belong to the table's campaign plot (else 404).
+  The client then selects the scene and glides the camera to it.
+- **Free placement.** A new scene never covers anything: `placement.place_scene` (also used
+  for `object.create` of a scene) keeps the requested spot when it is free and otherwise
+  takes the nearest spot right of, left of, below or above an existing object, 80 px apart.
+  The table row is locked meanwhile, so concurrent creations don't land on each other.
 
 ## Image showcase
 

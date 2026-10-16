@@ -191,6 +191,39 @@ export class SyncClient extends Emitter {
   }
 
   /**
+   * The campaign plot's elements and locations for the scene picker (GM only).
+   * @returns {Promise<import("./types.js").PlotListing | null>}
+   */
+  async fetchPlot() {
+    if (!this.config.plot_url) return null;
+    const response = await fetch(this.config.plot_url, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+    return (await response.json()).plot || null;
+  }
+
+  /**
+   * Create a scene over HTTP (plot location, own image or empty); the server places it where it
+   * covers nothing, answers with it and broadcasts it.
+   * @param {import("./types.js").SceneRequest} request
+   * @returns {Promise<ObjectData>}
+   */
+  async createScene({ x, y, element, location, file }) {
+    const body = new FormData();
+    body.append("x", String(Math.round(x)));
+    body.append("y", String(Math.round(y)));
+    if (element != null && location != null) {
+      body.append("element", String(element));
+      body.append("location", String(location));
+    } else if (file) {
+      body.append("file", file);
+    }
+    return this._post(this.config.scene_create_url || "", body);
+  }
+
+  /**
    * Campaign characters, NPCs and foes that can become tokens (GM only).
    * @returns {Promise<TokenSource[]>}
    */
