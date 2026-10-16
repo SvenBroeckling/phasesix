@@ -287,5 +287,5 @@ class LanguageAdmin(ModelAdmin):
 
 
 admin.site.register(WikiPageFoeType, ModelAdmin)
-admin.site.register(WikiPageFoeResistanceOrWeakness)
+admin.site.register(WikiPageFoeResistanceOrWeakness, ModelAdmin)
 admin.site.register(LanguageGroup, ModelAdmin)
