@@ -2,7 +2,7 @@
 import { setLabels } from "../i18n.js";
 import { OfflineSync } from "../OfflineSync.js";
 import { Table } from "../Table.js";
-import { demoObjects, demoPlot, demoPlotTexts, demoSources } from "./demoObjects.js";
+import { demoCombat, demoObjects, demoPlot, demoPlotTexts, demoSources } from "./demoObjects.js";
 
 const params = new URLSearchParams(window.location.search);
 const player = params.has("player");
@@ -19,6 +19,9 @@ const sync = new OfflineSync({
   // `?noplot`: a campaign without a plot.
   plot: params.has("noplot") ? null : demoPlot(),
   plotTexts: demoPlotTexts(),
+  // `?combat=collect|order|gm`: a running combat; `?manual`: initiative is entered by hand.
+  combat: demoCombat(params.get("combat")),
+  rollOnSite: !params.has("manual"),
 });
 const root = /** @type {HTMLElement} */ (document.getElementById("table-root"));
 const players = [

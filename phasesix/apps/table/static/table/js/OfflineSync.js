@@ -1,6 +1,7 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
+import { OfflineCombat } from "./OfflineCombat.js";
 import { battlemapAt, carriedTokenBox, carryChange, keptOnGridChange, readGridDefaults, tokensOn } from "./objects/grid.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 
@@ -27,10 +28,21 @@ const MAX_IMAGE_SIDE = 1024;
 export class OfflineSync extends Emitter {
   /**
    * @param {{table: TableInfo, me?: Me, objects?: Partial<ObjectData>[], sources?: TokenSource[],
-   *   plot?: PlotListing | null, plotTexts?: Record<string, string>}} options  `plotTexts`: the
-   *   plot's texts by `plotTextKey`
+   *   plot?: PlotListing | null, plotTexts?: Record<string, string>,
+   *   combat?: import("./OfflineCombat.js").CombatSeed | null, rollOnSite?: boolean}} options
+   *   `plotTexts`: the plot's texts by `plotTextKey`; `combat`: a running combat; `rollOnSite`
+   *   false: initiative is entered by hand, as with `campaign.roll_on_site` off
    */
-  constructor({ table, me = { user_id: 1, is_gm: true }, objects = [], sources = [], plot = null, plotTexts = {} }) {
+  constructor({
+    table,
+    me = { user_id: 1, is_gm: true },
+    objects = [],
+    sources = [],
+    plot = null,
+    plotTexts = {},
+    combat = null,
+    rollOnSite = true,
+  }) {
     super();
     // The server's table dict always has the cloth and the battlemap defaults.
     table = { cloth_image_url: null, cloth_mode: "cover", ...table, grid_defaults: readGridDefaults(table.grid_defaults) };
@@ -47,6 +59,7 @@ export class OfflineSync extends Emitter {
     }
     /** @type {import("./types.js").ShowcaseData | null} */
     this.currentShowcase = null;
+    this.combatRules = new OfflineCombat({ me, objects: this.objects, sources, rollOnSite, seed: combat });
     /** Counters for the dev harness and checks. */
     this.stats = { previews: 0, updates: 0 };
   }
@@ -61,7 +74,23 @@ export class OfflineSync extends Emitter {
       table: this.table,
       objects: [...this.objects.values()].map((object) => structuredClone(object)),
       showcase: this.currentShowcase,
+      combat: this.combatRules.snapshot(),
     });
+  }
+
+  /**
+   * Like the consumer: a fresh snapshot after every change, `error` (code `combat.manual` when
+   * dice are rolled by hand) otherwise.
+   * @param {import("./types.js").CombatRequest} request
+   */
+  combat(request) {
+    const answer = this.combatRules.handle(request);
+    if (answer.error) {
+      this._reply({ type: "error", ...answer.error });
+      return;
+    }
+    if (answer.roll) this._reply(answer.roll);
+    if (answer.combat !== undefined) this._reply({ type: "combat", combat: answer.combat });
   }
 
   /**
@@ -103,6 +132,10 @@ export class OfflineSync extends Emitter {
     Object.assign(object, rest);
     if (data) object.data = { ...object.data, ...data };
     this._reply({ type: "object.upserted", object: structuredClone(object) });
+    // Players get a fresh snapshot when a combatant's token is hidden or shown.
+    if (before.hidden !== object.hidden && this.combatRules.state) {
+      this._reply({ type: "combat", combat: this.combatRules.snapshot() });
+    }
     // Like the consumer: a battlemap whose box or grid size changed carries its tokens.
     const change = carryChange(before, object);
     if (!change) return;
@@ -201,6 +234,7 @@ export class OfflineSync extends Emitter {
   delete(id) {
     this.objects.delete(id);
     this._reply({ type: "object.deleted", id });
+    if (this.combatRules.dropToken(id)) this._reply({ type: "combat", combat: this.combatRules.snapshot() });
   }
 
   /**
