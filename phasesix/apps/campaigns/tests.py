@@ -1,8 +1,10 @@
 import json
 from types import SimpleNamespace
+from unittest import skipUnless
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -467,6 +469,10 @@ class CampaignCharacterIntegrationTests(TestCase):
 
 
 @tag("slow")
+@skipUnless(
+    settings.DATABASES["default"].get("TEST", {}).get("MIGRATE", True),
+    "needs a migrated test database (TEST_REAL_DATABASE=1)",
+)
 class EssentialRemovalMigrationTests(TransactionTestCase):
     """Exercise the deployed schema and data, not just the current models."""
 

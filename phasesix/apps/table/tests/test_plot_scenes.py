@@ -21,7 +21,7 @@ from apps.rules.models import Foe, FoeType
 from apps.table import placement
 from apps.table.models import TableObject
 from apps.table.routing import websocket_urlpatterns
-from apps.table.tests import (
+from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
     create_table_world,
     disconnect_sockets,

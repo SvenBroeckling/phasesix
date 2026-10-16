@@ -9,7 +9,7 @@ from apps.characters.models import Character
 from apps.rules.models import Foe, FoeType
 from apps.table import signals
 from apps.table.models import Table, TableObject
-from apps.table.tests import create_table_world
+from apps.table.tests.utils import create_table_world
 
 
 class TokenHealthSyncTests(TestCase):

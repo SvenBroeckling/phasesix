@@ -17,7 +17,7 @@ from apps.rules.models import Foe, FoeType
 from apps.table.defaults import MAP_SIDE, seed_default_table
 from apps.table.models import Table, TableObject
 from apps.table.routing import websocket_urlpatterns
-from apps.table.tests import (
+from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
     create_table_world,
     image_bytes,

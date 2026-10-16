@@ -14,6 +14,8 @@ def isolation_settings(media_root):
             "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
         },
         CACHALOT_ENABLED=False,
+        # Hashing passwords with the default PBKDF2 slows every create_user().
+        PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
     )
 
 
@@ -38,8 +40,8 @@ class PhaseSixParallelTestSuite(ParallelTestSuite):
 class PhaseSixTestRunner(DiscoverRunner):
     """Isolate test runs from the developer's uploads and Redis cache.
 
-    Uploads go to a throwaway MEDIA_ROOT, the cache is in-memory, and
-    django-cachalot is off. Cachalot reads its settings only once, so
+    Uploads go to a throwaway MEDIA_ROOT, the cache is in-memory,
+    django-cachalot is off and passwords use the fast MD5 hasher. Cachalot reads its settings only once, so
     ``override_settings(CACHALOT_ENABLED=...)`` in a test has no effect;
     it has to be reloaded here.
     """
