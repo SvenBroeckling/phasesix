@@ -1947,6 +1947,104 @@ body:has(.table-root) {
   mix-blend-mode: screen;
 }
 
+/* Embers: hot sparks in the event colour, grey flakes of ash. */
+.dice-fx--ember,
+.dice-fx--ash {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.dice-fx--ember {
+  background: #fff3d6;
+  box-shadow: 0 0 4px 1px currentColor, 0 0 10px currentColor;
+}
+
+.dice-fx--ash {
+  width: 4px;
+  height: 3px;
+  background: rgba(190, 185, 180, 0.8);
+  border-radius: 1px;
+}
+
+/* Runes: a turning circle framing the die. */
+.dice-fx--runes svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+
+.dice-fx__rune-rim,
+.dice-fx__rune-ticks {
+  fill: none;
+  stroke: currentColor;
+}
+
+.dice-fx__rune-rim {
+  stroke-width: 0.8;
+}
+
+.dice-fx__rune-ticks {
+  stroke-width: 2.4;
+  stroke-dasharray: 0.4 3.6;
+  opacity: 0.7;
+}
+
+.dice-fx__rune-glyphs {
+  fill: currentColor;
+  font: 9px "Segoe UI Historic", "Noto Sans Runic", "DejaVu Sans", sans-serif;
+  text-anchor: middle;
+}
+
+/* Shockwave: rings and dust that rush outwards. */
+.dice-fx--wave {
+  border: 3px solid currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 10px currentColor;
+}
+
+.dice-fx--core {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.9), currentColor 35%, transparent 70%);
+}
+
+.dice-fx--dust {
+  width: 4px;
+  height: 4px;
+  background: rgba(225, 215, 195, 0.85);
+  border-radius: 50%;
+}
+
+/* Crack: dark fissures with a glowing edge, and a puff of smoke. */
+.dice-fx--crack svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.dice-fx--crack polyline {
+  fill: none;
+  stroke: rgba(12, 8, 8, 0.85);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 1.5px currentColor);
+}
+
+.dice-fx--crack .dice-fx__branch {
+  stroke-width: 0.9;
+}
+
+.dice-fx--smoke {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(70, 66, 64, 0.75), rgba(70, 66, 64, 0) 70%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dice-card {
     animation: none;

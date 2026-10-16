@@ -10130,6 +10130,26 @@ msgstr "Blitz"
 
 #: apps/table/labels.py
 msgctxt "table"
+msgid "Embers"
+msgstr "Glut"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Rune circle"
+msgstr "Runenkreis"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Shockwave"
+msgstr "Druckwelle"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Crack"
+msgstr "Riss"
+
+#: apps/table/labels.py
+msgctxt "table"
 msgid "Preview: {event}"
 msgstr "Vorschau: {event}"
 
