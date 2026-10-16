@@ -770,7 +770,7 @@ class PlotMasterViewTests(TestCase):
 
         self.client.force_login(self.plain_game_master)
         response = self.client.get(self.master_url(self.plain_plot))
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 403)
         self.assertFalse(Plot.objects.templates().exists())
 
     def test_creating_a_master_shows_it_as_private(self):
@@ -819,7 +819,7 @@ class PlotMasterViewTests(TestCase):
         )
         self.assertEqual(self.client.post(campaign_url).status_code, 404)
         self.client.force_login(self.plain_game_master)
-        self.assertEqual(self.client.post(url).status_code, 302)
+        self.assertEqual(self.client.post(url).status_code, 403)
         master.refresh_from_db()
         self.assertTrue(master.is_homebrew)
 
@@ -854,3 +854,298 @@ class PlotMasterViewTests(TestCase):
 
         for response in (picker, preview):
             self.assertContains(response, "fa-lock")
+
+
+class PlotEditPermissionTests(TestCase):
+    """The plot editor is open to the campaign's game master, not only to staff."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign
+        from apps.characters.models import Character, Pronoun
+        from apps.rules.models import Extension, Foe, FoeType, Lineage
+
+        cls.game_master = User.objects.create_user("edit-gm")
+        cls.other_user = User.objects.create_user("edit-other")
+        cls.staff = User.objects.create_user("edit-staff", is_staff=True)
+        epoch = Extension.objects.create(
+            name_de="Epoch", identifier="edit-epoch", type="e"
+        )
+        world = Extension.objects.create(
+            name_de="World", identifier="edit-world", type="w"
+        )
+        currency = CurrencyMap.objects.create(name="Coins")
+
+        def campaign(name, owner):
+            return Campaign.objects.create(
+                name=name,
+                created_by=owner,
+                world_extension=world,
+                epoch_extension=epoch,
+                currency_map=currency,
+            )
+
+        plot_fields = {
+            "player_abstract": "",
+            "gm_description": "",
+            "epoch_extension": epoch,
+            "world_extension": world,
+        }
+        cls.campaign = campaign("Edit campaign", cls.game_master)
+        cls.plot = Plot.objects.create(
+            name="Edit plot",
+            created_by=cls.game_master,
+            campaign=cls.campaign,
+            **plot_fields,
+        )
+        cls.element = PlotElement.objects.create(plot=cls.plot, name="Start")
+        cls.spare_element = PlotElement.objects.create(plot=cls.plot, name="Spare")
+        cls.handout = Handout.objects.create(name="Letter", description="")
+        cls.location = Location.objects.create(name="Inn", description="")
+        cls.foe = Foe.objects.create(
+            name_de="Wolf",
+            slug="edit-wolf",
+            type=FoeType.objects.create(name_de="Beast"),
+        )
+        cls.npc = Character.objects.create(
+            name="Innkeeper",
+            created_by=cls.game_master,
+            plot=cls.plot,
+            npc_campaign=cls.campaign,
+            pronoun=Pronoun.objects.create(nominative_de="they", dative_de="them"),
+            lineage=Lineage.objects.create(name_de="Human"),
+            currency_map=currency,
+        )
+        cls.element.handouts.add(cls.handout)
+        cls.element.locations.add(cls.location)
+        cls.element.foes.add(cls.foe)
+        cls.element.npc.add(cls.npc)
+
+        other_plot = Plot.objects.create(
+            name="Other plot",
+            created_by=cls.other_user,
+            campaign=campaign("Other campaign", cls.other_user),
+            **plot_fields,
+        )
+        cls.other_element = PlotElement.objects.create(plot=other_plot, name="Other")
+        cls.other_handout = Handout.objects.create(name="Other letter", description="")
+        cls.other_element.handouts.add(cls.other_handout)
+        cls.template = Plot.objects.create(
+            name="Template", created_by=cls.staff, **plot_fields
+        )
+
+    def cases(self):
+        """(method, url name, URL kwargs, POST data, status for the game master).
+
+        Ordered so that requests deleting something come last.
+        """
+        element = {"plot_element_pk": self.element.pk}
+        return [
+            (
+                "get",
+                "plots:xhr_plot_fragment",
+                {"pk": self.plot.pk, "fragment_template": "properties"},
+                None,
+                200,
+            ),
+            (
+                "post",
+                "plots:quick_create_plot_element",
+                {"plot_pk": self.plot.pk},
+                None,
+                200,
+            ),
+            (
+                "post",
+                "plots:create_plot_element",
+                {"plot_pk": self.plot.pk},
+                {"name": "Created"},
+                302,
+            ),
+            (
+                "post",
+                "plots:update_plot_element",
+                {"pk": self.element.pk},
+                {"name": "Renamed"},
+                302,
+            ),
+            (
+                "post",
+                "plots:inline_update_plot",
+                {"pk": self.plot.pk},
+                {"name": "Plot"},
+                302,
+            ),
+            (
+                "post",
+                "plots:xhr_reorder_plot_element",
+                {},
+                {
+                    "parent_id": "root",
+                    "element_ids[]": [self.spare_element.pk, self.element.pk],
+                },
+                200,
+            ),
+            (
+                "post",
+                "plots:create_handout",
+                element,
+                {"name": "Map", "description": "Old map"},
+                302,
+            ),
+            (
+                "post",
+                "plots:create_location",
+                element,
+                {"name": "Cave", "description": "Dark cave"},
+                302,
+            ),
+            ("get", "plots:select_plot_npc", {"pk": self.element.pk}, None, 200),
+            ("get", "plots:update_plot_npc", {**element, "pk": self.npc.pk}, None, 200),
+            ("get", "plots:select_plot_foe", {"pk": self.element.pk}, None, 200),
+            ("get", "plots:update_plot_foe", {**element, "pk": self.foe.pk}, None, 200),
+            (
+                "post",
+                "plots:assign_plot_foe",
+                {"pk": self.spare_element.pk, "foe_pk": self.foe.pk},
+                None,
+                200,
+            ),
+            (
+                "post",
+                "plots:delete_plot_foe",
+                {**element, "pk": self.foe.pk},
+                None,
+                200,
+            ),
+            (
+                "post",
+                "plots:delete_handout",
+                {**element, "pk": self.handout.pk},
+                None,
+                200,
+            ),
+            (
+                "post",
+                "plots:delete_location",
+                {**element, "pk": self.location.pk},
+                None,
+                200,
+            ),
+            (
+                "post",
+                "plots:delete_plot_npc",
+                {**element, "pk": self.npc.pk},
+                None,
+                200,
+            ),
+            (
+                "post",
+                "plots:delete_plot_element",
+                {"pk": self.spare_element.pk},
+                None,
+                200,
+            ),
+        ]
+
+    def request(self, method, url_name, kwargs, data):
+        return getattr(self.client, method)(
+            reverse(url_name, kwargs=kwargs), data or {}
+        )
+
+    def test_game_master_may_use_the_plot_editor_without_staff_status(self):
+        self.client.force_login(self.game_master)
+
+        for method, url_name, kwargs, data, status in self.cases():
+            with self.subTest(url_name):
+                response = self.request(method, url_name, kwargs, data)
+                self.assertEqual(response.status_code, status)
+
+        self.assertTrue(self.plot.plotelement_set.filter(name="Created").exists())
+        self.assertTrue(self.element.handouts.filter(name="Map").exists())
+        self.assertFalse(PlotElement.objects.filter(pk=self.spare_element.pk).exists())
+        self.assertFalse(Handout.objects.filter(pk=self.handout.pk).exists())
+
+    def test_other_users_are_forbidden(self):
+        for user in (self.other_user, self.staff):
+            self.client.force_login(user)
+            for method, url_name, kwargs, data, _status in self.cases():
+                with self.subTest(user=user.username, url=url_name):
+                    response = self.request(method, url_name, kwargs, data)
+                    self.assertEqual(response.status_code, 403)
+
+        self.assertEqual(self.plot.plotelement_set.count(), 2)
+        self.assertTrue(Handout.objects.filter(pk=self.handout.pk).exists())
+        self.assertEqual(list(self.element.npc.all()), [self.npc])
+        self.assertEqual(list(self.element.foes.all()), [self.foe])
+
+    def test_anonymous_users_are_sent_to_the_login_page(self):
+        for method, url_name, kwargs, data, _status in self.cases():
+            with self.subTest(url_name):
+                response = self.request(method, url_name, kwargs, data)
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(
+                    response["Location"].startswith(str(settings.LOGIN_URL))
+                )
+
+        self.assertEqual(self.plot.plotelement_set.count(), 2)
+
+    def test_content_of_another_plot_cannot_be_reached_through_an_own_element(self):
+        self.client.force_login(self.game_master)
+        element = {"plot_element_pk": self.element.pk}
+
+        responses = [
+            self.client.post(
+                reverse(
+                    "plots:delete_handout",
+                    kwargs={**element, "pk": self.other_handout.pk},
+                )
+            ),
+            self.client.post(
+                reverse(
+                    "plots:assign_handout",
+                    kwargs={**element, "handout_pk": self.other_handout.pk},
+                )
+            ),
+            self.client.get(
+                reverse(
+                    "plots:update_handout",
+                    kwargs={**element, "pk": self.other_handout.pk},
+                )
+            ),
+            self.client.post(
+                reverse("plots:create_plot_element", kwargs={"plot_pk": self.plot.pk})
+                + f"?parent_pk={self.other_element.pk}",
+                {"name": "Smuggled"},
+            ),
+        ]
+
+        self.assertEqual([r.status_code for r in responses], [404] * 4)
+        self.assertEqual(list(self.other_element.handouts.all()), [self.other_handout])
+        self.assertFalse(PlotElement.objects.filter(name="Smuggled").exists())
+
+    def test_reordering_elements_of_another_plot_is_forbidden(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(
+            reverse("plots:xhr_reorder_plot_element"),
+            {"parent_id": self.element.pk, "element_ids[]": [self.other_element.pk]},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.other_element.refresh_from_db()
+        self.assertIsNone(self.other_element.parent)
+
+    def test_template_plots_stay_staff_only(self):
+        url = reverse(
+            "plots:xhr_plot_fragment",
+            kwargs={"pk": self.template.pk, "fragment_template": "elements"},
+        )
+
+        self.client.force_login(self.game_master)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(url).status_code, 200)

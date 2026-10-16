@@ -1,4 +1,3 @@
-from django.contrib.admin.views.decorators import staff_member_required
 from django.urls import path
 
 from .views import (
@@ -39,32 +38,30 @@ from .views import (
 app_name = "plots"
 
 urlpatterns = [
-    path(
-        "create", staff_member_required(XhrCreatePlotView.as_view()), name="create_plot"
-    ),
+    path("create", XhrCreatePlotView.as_view(), name="create_plot"),
     path(
         "<int:pk>/from-description",
-        staff_member_required(XhrCreatePlotFromDescriptionView.as_view()),
+        XhrCreatePlotFromDescriptionView.as_view(),
         name="create_plot_from_description",
     ),
     path(
         "<int:pk>/master",
-        staff_member_required(XhrMasterPlotView.as_view()),
+        XhrMasterPlotView.as_view(),
         name="master_plot",
     ),
     path(
         "<int:pk>/masters",
-        staff_member_required(XhrPlotMastersView.as_view()),
+        XhrPlotMastersView.as_view(),
         name="plot_masters",
     ),
     path(
         "<int:pk>/toggle-published",
-        staff_member_required(XhrToggleMasterPublishedView.as_view()),
+        XhrToggleMasterPublishedView.as_view(),
         name="toggle_master_published",
     ),
     path(
         "xhr_plot_fragment/<int:pk>/<fragment_template>",
-        staff_member_required(XhrPlotFragmentView.as_view()),
+        XhrPlotFragmentView.as_view(),
         name="xhr_plot_fragment",
     ),
     path(
@@ -84,124 +81,124 @@ urlpatterns = [
     ),
     path(
         "<int:plot_pk>/plot_element/quick-create",
-        staff_member_required(XhrQuickCreatePlotElementView.as_view()),
+        XhrQuickCreatePlotElementView.as_view(),
         name="quick_create_plot_element",
     ),
     path(
         "<int:plot_pk>/plot_element/<int:parent_pk>/quick-create",
-        staff_member_required(XhrQuickCreatePlotElementView.as_view()),
+        XhrQuickCreatePlotElementView.as_view(),
         name="quick_create_plot_child",
     ),
     path(
         "<int:pk>/inline-update",
-        staff_member_required(XhrInlineUpdatePlotView.as_view()),
+        XhrInlineUpdatePlotView.as_view(),
         name="inline_update_plot",
     ),
     path(
         "xhr_reorder_plot_element",
-        staff_member_required(XhrReorderPlotElementView.as_view()),
+        XhrReorderPlotElementView.as_view(),
         name="xhr_reorder_plot_element",
     ),
     # PlotElement
     path(
         "<int:plot_pk>/plot_element/create",
-        staff_member_required(XhrCreatePlotElementView.as_view()),
+        XhrCreatePlotElementView.as_view(),
         name="create_plot_element",
     ),
     path(
         "plot_element/<int:pk>/update",
-        staff_member_required(XhrUpdatePlotElementView.as_view()),
+        XhrUpdatePlotElementView.as_view(),
         name="update_plot_element",
     ),
     path(
         "plot_element/<int:pk>/delete",
-        staff_member_required(DeletePlotElementView.as_view()),
+        DeletePlotElementView.as_view(),
         name="delete_plot_element",
     ),
     # Handouts and Locations
     path(
         "<int:plot_element_pk>/handout/create",
-        staff_member_required(XhrCreateHandoutView.as_view()),
+        XhrCreateHandoutView.as_view(),
         name="create_handout",
     ),
     path(
         "<int:plot_element_pk>/handout/<int:pk>/update",
-        staff_member_required(XhrUpdateHandoutView.as_view()),
+        XhrUpdateHandoutView.as_view(),
         name="update_handout",
     ),
     path(
         "<int:plot_element_pk>/handout/<int:pk>/delete",
-        staff_member_required(DeleteHandoutView.as_view()),
+        DeleteHandoutView.as_view(),
         name="delete_handout",
     ),
     path(
         "<int:plot_element_pk>/handout/<int:handout_pk>/assign",
-        staff_member_required(AssignHandoutView.as_view()),
+        AssignHandoutView.as_view(),
         name="assign_handout",
     ),
     path(
         "<int:plot_element_pk>/location/create",
-        staff_member_required(XhrCreateLocationView.as_view()),
+        XhrCreateLocationView.as_view(),
         name="create_location",
     ),
     path(
         "<int:plot_element_pk>/location/<int:pk>/update",
-        staff_member_required(XhrUpdateLocationView.as_view()),
+        XhrUpdateLocationView.as_view(),
         name="update_location",
     ),
     path(
         "<int:plot_element_pk>/location/<int:pk>/delete",
-        staff_member_required(DeleteLocationView.as_view()),
+        DeleteLocationView.as_view(),
         name="delete_location",
     ),
     path(
         "<int:plot_element_pk>/location/<int:location_pk>/assign",
-        staff_member_required(AssignLocationView.as_view()),
+        AssignLocationView.as_view(),
         name="assign_location",
     ),
     path(
         "plot_element/<int:pk>/npc/select",
-        staff_member_required(XhrSelectPlotNpcView.as_view()),
+        XhrSelectPlotNpcView.as_view(),
         name="select_plot_npc",
     ),
     path(
         "plot_element/<int:pk>/foe/select",
-        staff_member_required(XhrSelectPlotFoeView.as_view()),
+        XhrSelectPlotFoeView.as_view(),
         name="select_plot_foe",
     ),
     path(
         "plot_element/<int:pk>/npc/<int:character_pk>/add",
-        staff_member_required(AddPlotNpcView.as_view()),
+        AddPlotNpcView.as_view(),
         name="add_plot_npc",
     ),
     path(
         "plot_element/<int:pk>/npc/<int:character_pk>/assign",
-        staff_member_required(AssignPlotNpcView.as_view()),
+        AssignPlotNpcView.as_view(),
         name="assign_plot_npc",
     ),
     path(
         "plot_element/<int:plot_element_pk>/npc/<int:pk>/delete",
-        staff_member_required(DeletePlotNpcView.as_view()),
+        DeletePlotNpcView.as_view(),
         name="delete_plot_npc",
     ),
     path(
         "plot_element/<int:pk>/foe/<int:foe_pk>/assign",
-        staff_member_required(AssignPlotFoeView.as_view()),
+        AssignPlotFoeView.as_view(),
         name="assign_plot_foe",
     ),
     path(
         "plot_element/<int:plot_element_pk>/foe/<int:pk>/delete",
-        staff_member_required(DeletePlotFoeView.as_view()),
+        DeletePlotFoeView.as_view(),
         name="delete_plot_foe",
     ),
     path(
         "plot_element/<int:plot_element_pk>/npc/<int:pk>/update",
-        staff_member_required(XhrUpdatePlotNpcView.as_view()),
+        XhrUpdatePlotNpcView.as_view(),
         name="update_plot_npc",
     ),
     path(
         "plot_element/<int:plot_element_pk>/foe/<int:pk>/update",
-        staff_member_required(XhrUpdatePlotFoeView.as_view()),
+        XhrUpdatePlotFoeView.as_view(),
         name="update_plot_foe",
     ),
 ]

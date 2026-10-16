@@ -1,5 +1,6 @@
 import logging
 
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import F, Q
@@ -42,7 +43,39 @@ def may_manage_plot_npc(user, plot, character):
     return character.created_by_id == user.id
 
 
-class XhrReorderPlotElementView(View):
+class PlotEditMixin(LoginRequiredMixin):
+    """Only users who may edit the plot (its campaign's game master) get through.
+
+    Anonymous users are sent to the login page; subclasses resolve the plot in
+    ``get_plot()``, which runs only for logged-in users so a 404 leaks nothing.
+    """
+
+    def get_plot(self):
+        return get_object_or_404(Plot, id=self.kwargs["plot_pk"])
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        self.plot = self.get_plot()
+        if not self.plot.may_edit(request.user):
+            raise PermissionDenied()
+        return super().dispatch(request, *args, **kwargs)
+
+
+class PlotElementEditMixin(PlotEditMixin):
+    """Resolves ``self.plot_element`` from the URL and checks its plot."""
+
+    plot_element_kwarg = "plot_element_pk"
+
+    def get_plot(self):
+        self.plot_element = get_object_or_404(
+            PlotElement.objects.select_related("plot__campaign"),
+            id=self.kwargs[self.plot_element_kwarg],
+        )
+        return self.plot_element.plot
+
+
+class XhrReorderPlotElementView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
         parent_id = request.POST.get("parent_id")
         element_ids = request.POST.getlist("element_ids[]")
@@ -51,6 +84,19 @@ class XhrReorderPlotElementView(View):
             parent = None
         else:
             parent = get_object_or_404(PlotElement, id=parent_id)
+
+        plot_ids = set(
+            PlotElement.objects.filter(id__in=element_ids).values_list(
+                "plot_id", flat=True
+            )
+        )
+        if parent is not None:
+            plot_ids.add(parent.plot_id)
+        if len(plot_ids) > 1:
+            raise PermissionDenied()
+        for plot in Plot.objects.filter(id__in=plot_ids).select_related("campaign"):
+            if not plot.may_edit(request.user):
+                raise PermissionDenied()
 
         for index, element_id in enumerate(element_ids):
             PlotElement.objects.filter(id=element_id).update(
@@ -66,8 +112,14 @@ class XhrReorderPlotElementView(View):
         return JsonResponse({"status": "ok"})
 
 
-class XhrPlotFragmentView(DetailView):
+class XhrPlotFragmentView(PlotEditMixin, DetailView):
     model = Plot
+
+    def get_plot(self):
+        return get_object_or_404(Plot, id=self.kwargs["pk"])
+
+    def get_object(self, queryset=None):
+        return self.plot
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -165,9 +217,9 @@ class XhrPlotElementVisibilityView(View):
         )
 
 
-class XhrQuickCreatePlotElementView(View):
+class XhrQuickCreatePlotElementView(PlotEditMixin, View):
     def post(self, request, *args, **kwargs):
-        plot = get_object_or_404(Plot, id=kwargs["plot_pk"])
+        plot = self.plot
         parent = None
         if self.kwargs.get("parent_pk"):
             parent = get_object_or_404(
@@ -198,9 +250,12 @@ class XhrQuickCreatePlotElementView(View):
         )
 
 
-class XhrInlineUpdatePlotView(View):
+class XhrInlineUpdatePlotView(PlotEditMixin, View):
+    def get_plot(self):
+        return get_object_or_404(Plot, id=self.kwargs["pk"])
+
     def post(self, request, *args, **kwargs):
-        plot = get_object_or_404(Plot, id=kwargs["pk"])
+        plot = self.plot
         plot.name = request.POST["name"]
         plot.player_abstract = request.POST.get("player_abstract", "")
         plot.gm_description = request.POST.get("gm_description", "")
@@ -208,7 +263,7 @@ class XhrInlineUpdatePlotView(View):
         return HttpResponseRedirect(plot.campaign.get_absolute_url())
 
 
-class XhrCreatePlotView(CreateView):
+class XhrCreatePlotView(LoginRequiredMixin, CreateView):
     model = Plot
     template_name = "plots/xhr_plot_modal.html"
     form_class = PlotForm
@@ -260,15 +315,14 @@ class XhrCreatePlotView(CreateView):
         return self.object.campaign.get_absolute_url()
 
 
-class XhrCreatePlotFromDescriptionView(FormView):
+class XhrCreatePlotFromDescriptionView(PlotEditMixin, FormView):
     template_name = "plots/xhr_plot_from_description_modal.html"
     form_class = PlotFromDescriptionForm
 
-    def dispatch(self, request, *args, **kwargs):
-        if not user_may_use_ai(request.user):
+    def get_plot(self):
+        if not user_may_use_ai(self.request.user):
             raise PermissionDenied()
-        self.plot = get_object_or_404(Plot, id=self.kwargs["pk"])
-        return super().dispatch(request, *args, **kwargs)
+        return get_object_or_404(Plot, id=self.kwargs["pk"])
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -316,7 +370,7 @@ def campaign_masters(plot):
     )
 
 
-class CampaignPlotMasterMixin:
+class CampaignPlotMasterMixin(LoginRequiredMixin):
     """Staff game masters of a campaign may turn its plot into masters."""
 
     def get_campaign_plot(self):
@@ -370,7 +424,7 @@ class XhrPlotMastersView(CampaignPlotMasterMixin, View):
         )
 
 
-class XhrToggleMasterPublishedView(View):
+class XhrToggleMasterPublishedView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
         if not request.user.is_staff:
             raise PermissionDenied()
@@ -380,15 +434,14 @@ class XhrToggleMasterPublishedView(View):
         return JsonResponse({"status": "ok", "is_homebrew": master.is_homebrew})
 
 
-class XhrCreatePlotElementView(CreateView):
+class XhrCreatePlotElementView(PlotEditMixin, CreateView):
     model = PlotElement
     template_name = "plots/xhr_plot_element_modal.html"
     form_class = PlotElementForm
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        plot = get_object_or_404(Plot, id=self.kwargs["plot_pk"])
-        url = reverse("plots:create_plot_element", kwargs={"plot_pk": plot.pk})
+        url = reverse("plots:create_plot_element", kwargs={"plot_pk": self.plot.pk})
         if self.request.GET.get("parent_pk"):
             url += "?parent_pk=" + self.request.GET.get("parent_pk")
         context["post_url"] = url
@@ -398,27 +451,33 @@ class XhrCreatePlotElementView(CreateView):
         obj = form.save(commit=False)
         parent_pk = self.request.GET.get("parent_pk")
         if parent_pk:
-            obj.parent = get_object_or_404(PlotElement, id=parent_pk)
-        obj.plot = get_object_or_404(Plot, id=self.kwargs["plot_pk"])
+            obj.parent = get_object_or_404(PlotElement, id=parent_pk, plot=self.plot)
+        obj.plot = self.plot
         obj.save()
         return super().form_valid(form)
 
     def get_success_url(self):
-        return Plot.objects.get(id=self.kwargs["plot_pk"]).campaign.get_absolute_url()
+        return self.plot.campaign.get_absolute_url()
 
 
-class XhrUpdatePlotElementView(UpdateView):
+class XhrUpdatePlotElementView(PlotElementEditMixin, UpdateView):
     model = PlotElement
     template_name = "plots/xhr_plot_element_modal.html"
     form_class = PlotElementForm
+    plot_element_kwarg = "pk"
+
+    def get_object(self, queryset=None):
+        return self.plot_element
 
     def get_success_url(self):
         return self.object.plot.campaign.get_absolute_url()
 
 
-class DeletePlotElementView(View):
+class DeletePlotElementView(PlotElementEditMixin, View):
+    plot_element_kwarg = "pk"
+
     def post(self, request, *args, **kwargs):
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["pk"])
+        plot_element = self.plot_element
         new_parent = plot_element.parent
 
         if new_parent is None:
@@ -451,14 +510,14 @@ class DeletePlotElementView(View):
         return JsonResponse({"status": "ok"})
 
 
-class XhrCreateHandoutView(CreateView):
+class XhrCreateHandoutView(PlotElementEditMixin, CreateView):
     model = Handout
     template_name = "plots/xhr_handout_modal.html"
     form_class = HandoutForm
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
+        plot_element = self.plot_element
         context["post_url"] = reverse(
             "plots:create_handout", kwargs={"plot_element_pk": plot_element.pk}
         )
@@ -471,23 +530,26 @@ class XhrCreateHandoutView(CreateView):
         return context
 
     def form_valid(self, form):
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
+        plot_element = self.plot_element
         plot_element.handouts.add(form.save())
         return super().form_valid(form)
 
     def get_success_url(self):
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
+        plot_element = self.plot_element
         return plot_element.plot.campaign.get_absolute_url()
 
 
-class XhrUpdateHandoutView(UpdateView):
+class XhrUpdateHandoutView(PlotElementEditMixin, UpdateView):
     model = Handout
     template_name = "plots/xhr_handout_modal.html"
     form_class = HandoutForm
 
+    def get_queryset(self):
+        return self.plot_element.handouts.all()
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
+        plot_element = self.plot_element
         context["post_url"] = reverse(
             "plots:update_handout",
             kwargs={"plot_element_pk": plot_element.pk, "pk": self.object.pk},
@@ -496,40 +558,40 @@ class XhrUpdateHandoutView(UpdateView):
         return context
 
     def get_success_url(self):
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
+        plot_element = self.plot_element
         return plot_element.plot.campaign.get_absolute_url()
 
 
-class DeleteHandoutView(View):
+class DeleteHandoutView(PlotElementEditMixin, View):
     def post(self, request, *args, **kwargs):
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
-        handout = get_object_or_404(Handout, id=self.kwargs["pk"])
+        plot_element = self.plot_element
+        handout = get_object_or_404(plot_element.handouts, id=self.kwargs["pk"])
         plot_element.handouts.remove(handout)
         if not handout.plotelement_set.exists():
             handout.delete()
         return JsonResponse({"status": "ok"})
 
 
-class AssignHandoutView(View):
+class AssignHandoutView(PlotElementEditMixin, View):
     def post(self, request, *args, **kwargs):
-        plot_element = get_object_or_404(PlotElement, id=kwargs["plot_element_pk"])
-        handout = get_object_or_404(Handout, id=kwargs["handout_pk"])
-
-        if handout.plotelement_set.first().plot != plot_element.plot:
-            raise PermissionDenied()
+        plot_element = self.plot_element
+        handout = get_object_or_404(
+            Handout.objects.filter(plotelement__plot=plot_element.plot).distinct(),
+            id=kwargs["handout_pk"],
+        )
 
         plot_element.handouts.add(handout)
         return JsonResponse({"status": "ok"})
 
 
-class XhrCreateLocationView(CreateView):
+class XhrCreateLocationView(PlotElementEditMixin, CreateView):
     model = Location
     template_name = "plots/xhr_location_modal.html"
     form_class = LocationForm
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
+        plot_element = self.plot_element
         context["post_url"] = reverse(
             "plots:create_location", kwargs={"plot_element_pk": plot_element.pk}
         )
@@ -542,23 +604,26 @@ class XhrCreateLocationView(CreateView):
         return context
 
     def form_valid(self, form):
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
+        plot_element = self.plot_element
         plot_element.locations.add(form.save())
         return super().form_valid(form)
 
     def get_success_url(self):
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
+        plot_element = self.plot_element
         return plot_element.plot.campaign.get_absolute_url()
 
 
-class XhrUpdateLocationView(UpdateView):
+class XhrUpdateLocationView(PlotElementEditMixin, UpdateView):
     model = Location
     template_name = "plots/xhr_location_modal.html"
     form_class = LocationForm
 
+    def get_queryset(self):
+        return self.plot_element.locations.all()
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
+        plot_element = self.plot_element
         context["post_url"] = reverse(
             "plots:update_location",
             kwargs={"plot_element_pk": plot_element.pk, "pk": self.object.pk},
@@ -567,35 +632,39 @@ class XhrUpdateLocationView(UpdateView):
         return context
 
     def get_success_url(self):
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
+        plot_element = self.plot_element
         return plot_element.plot.campaign.get_absolute_url()
 
 
-class DeleteLocationView(View):
+class DeleteLocationView(PlotElementEditMixin, View):
     def post(self, request, *args, **kwargs):
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
-        location = get_object_or_404(Location, id=self.kwargs["pk"])
+        plot_element = self.plot_element
+        location = get_object_or_404(plot_element.locations, id=self.kwargs["pk"])
         plot_element.locations.remove(location)
         if not location.plotelement_set.exists():
             location.delete()
         return JsonResponse({"status": "ok"})
 
 
-class AssignLocationView(View):
+class AssignLocationView(PlotElementEditMixin, View):
     def post(self, request, *args, **kwargs):
-        plot_element = get_object_or_404(PlotElement, id=kwargs["plot_element_pk"])
-        location = get_object_or_404(Location, id=kwargs["location_pk"])
-
-        if location.plotelement_set.first().plot != plot_element.plot:
-            raise PermissionDenied()
+        plot_element = self.plot_element
+        location = get_object_or_404(
+            Location.objects.filter(plotelement__plot=plot_element.plot).distinct(),
+            id=kwargs["location_pk"],
+        )
 
         plot_element.locations.add(location)
         return JsonResponse({"status": "ok"})
 
 
-class XhrSelectPlotNpcView(DetailView):
+class XhrSelectPlotNpcView(PlotElementEditMixin, DetailView):
     model = PlotElement
     template_name = "plots/sidebar/select_npc.html"
+    plot_element_kwarg = "pk"
+
+    def get_object(self, queryset=None):
+        return self.plot_element
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -615,9 +684,13 @@ class XhrSelectPlotNpcView(DetailView):
         return context
 
 
-class XhrSelectPlotFoeView(DetailView):
+class XhrSelectPlotFoeView(PlotElementEditMixin, DetailView):
     model = PlotElement
     template_name = "plots/sidebar/select_foe.html"
+    plot_element_kwarg = "pk"
+
+    def get_object(self, queryset=None):
+        return self.plot_element
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -635,26 +708,28 @@ class XhrSelectPlotFoeView(DetailView):
         return context
 
 
-class AddPlotNpcView(View):
+class AddPlotNpcView(PlotElementEditMixin, View):
+    plot_element_kwarg = "pk"
+
     def post(self, request, *args, **kwargs):
-        plot_element = get_object_or_404(PlotElement, id=kwargs["pk"])
+        plot_element = self.plot_element
         character = get_object_or_404(Character, id=kwargs["character_pk"])
 
         # Only your own characters may be cloned into a plot.
         if character.created_by_id != request.user.id:
             raise PermissionDenied()
-        plot = plot_element.plot
-        if plot.campaign_id and not plot.campaign.may_edit(request.user):
-            raise PermissionDenied()
+        plot = self.plot
 
         clone = character.clone(plot=plot, new_npc_campaign=plot.campaign)
         plot_element.npc.add(clone)
         return JsonResponse({"status": "ok"})
 
 
-class AssignPlotNpcView(View):
+class AssignPlotNpcView(PlotElementEditMixin, View):
+    plot_element_kwarg = "pk"
+
     def post(self, request, *args, **kwargs):
-        plot_element = get_object_or_404(PlotElement, id=kwargs["pk"])
+        plot_element = self.plot_element
         character = get_object_or_404(Character, id=kwargs["character_pk"])
 
         plot = plot_element.plot
@@ -670,10 +745,10 @@ class AssignPlotNpcView(View):
         return JsonResponse({"status": "ok"})
 
 
-class DeletePlotNpcView(View):
+class DeletePlotNpcView(PlotElementEditMixin, View):
     def post(self, request, *args, **kwargs):
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
-        character = get_object_or_404(Character, id=self.kwargs["pk"])
+        plot_element = self.plot_element
+        character = get_object_or_404(plot_element.npc, id=self.kwargs["pk"])
 
         if not may_manage_plot_npc(request.user, plot_element.plot, character):
             raise PermissionDenied()
@@ -687,23 +762,23 @@ class DeletePlotNpcView(View):
         return JsonResponse({"status": "ok"})
 
 
-class AssignPlotFoeView(View):
+class AssignPlotFoeView(PlotElementEditMixin, View):
+    plot_element_kwarg = "pk"
+
     def post(self, request, *args, **kwargs):
-        plot_element = get_object_or_404(PlotElement, id=kwargs["pk"])
         foe = get_object_or_404(Foe, id=kwargs["foe_pk"])
-        plot_element.foes.add(foe)
+        self.plot_element.foes.add(foe)
         return JsonResponse({"status": "ok"})
 
 
-class DeletePlotFoeView(View):
+class DeletePlotFoeView(PlotElementEditMixin, View):
     def post(self, request, *args, **kwargs):
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
-        foe = get_object_or_404(Foe, id=self.kwargs["pk"])
-        plot_element.foes.remove(foe)
+        foe = get_object_or_404(self.plot_element.foes, id=self.kwargs["pk"])
+        self.plot_element.foes.remove(foe)
         return JsonResponse({"status": "ok"})
 
 
-class XhrUpdatePlotNpcView(UpdateView):
+class XhrUpdatePlotNpcView(PlotElementEditMixin, UpdateView):
     model = Character
     template_name = "plots/xhr_plot_npc_modal.html"
     form_class = PlotNpcForm
@@ -713,14 +788,14 @@ class XhrUpdatePlotNpcView(UpdateView):
 
     def get_object(self, queryset=None):
         character = super().get_object(queryset)
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
+        plot_element = self.plot_element
         if not may_manage_plot_npc(self.request.user, plot_element.plot, character):
             raise PermissionDenied()
         return character
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
+        plot_element = self.plot_element
         context["post_url"] = reverse(
             "plots:update_plot_npc",
             kwargs={"plot_element_pk": plot_element.pk, "pk": self.object.pk},
@@ -729,17 +804,18 @@ class XhrUpdatePlotNpcView(UpdateView):
         return context
 
     def get_success_url(self):
-        plot_element = get_object_or_404(PlotElement, id=self.kwargs["plot_element_pk"])
+        plot_element = self.plot_element
         return plot_element.plot.campaign.get_absolute_url()
 
 
-class XhrUpdatePlotFoeView(DetailView):
+class XhrUpdatePlotFoeView(PlotElementEditMixin, DetailView):
     model = Foe
     template_name = "plots/xhr_plot_foe_modal.html"
 
+    def get_queryset(self):
+        return self.plot_element.foes.all()
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["plot_element"] = get_object_or_404(
-            PlotElement, id=self.kwargs["plot_element_pk"]
-        )
+        context["plot_element"] = self.plot_element
         return context

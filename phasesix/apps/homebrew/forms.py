@@ -384,5 +384,5 @@ class CreateRecipeForm(CreateHomebrewForm):
         if self.character is not None and self.cleaned_data["add_to_character"]:
             self.character.characterrecipe_set.create(recipe=recipe)
         if self.campaign is not None:
-            self.campaign.campaignfoe_set.create(recipe=recipe)
+            self.campaign.campaignrecipe_set.create(recipe=recipe)
         return recipe
