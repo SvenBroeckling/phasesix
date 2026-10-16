@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load i18n static portal_extras %}
+{% load i18n static portal_extras table_assets %}
 
 {% block title %}{{ foe.name }} - {{ block.super }}{% endblock %}
 {% block body_attributes %} class="character-panel-page" data-embedded="table"{% endblock %}
@@ -10,7 +10,7 @@
 
 {% block javascript %}
   <script src="{% static 'js/campaign_socket.js' %}"></script>
-  <script src="{% static 'table/js/panel_embed.js' %}"></script>
+  <script src="{% table_asset_url 'table/js/panel_embed.js' %}"></script>
 {% endblock %}
 
 {% block content %}
