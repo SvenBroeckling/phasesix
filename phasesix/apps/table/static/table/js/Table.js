@@ -15,9 +15,10 @@ import { MapPanel } from "./MapPanel.js";
 import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, readGrid, snapPosition } from "./objects/grid.js";
-import { COLORS, MEASURE_KIND, newMeasureBox } from "./objects/measure.js";
+import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { pingColor, Pings } from "./Ping.js";
+import { Rulers, RulerTool } from "./Ruler.js";
 import { Selection } from "./Selection.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 import { Showcase } from "./Showcase.js";
@@ -110,6 +111,22 @@ export class Table {
     this.viewport.prepend(this.cloth.element);
     this.pings = new Pings({ overlay: this.overlay, camera: this.camera });
     this.store = new ObjectStore();
+    /** Measuring lines: the ruler tool's, everyone else's and a dragged token's trail. */
+    this.rulers = new Rulers({
+      overlay: this.overlay,
+      camera: this.camera,
+      objects: () => this.store.all().map((object) => object.data),
+    });
+    this.rulerTool = new RulerTool({
+      rulers: this.rulers,
+      camera: this.camera,
+      viewport: this.viewport,
+      userId: () => this.store.me.user_id,
+      send: (from, to) => this.sync.ruler(from, to),
+      clear: () => this.sync.rulerClear(),
+      keep: (from, to) => this.addMeasureLine(from, to),
+    });
+
     this.selection = new Selection();
     this.hud = new Hud(root, {
       onZoomIn: () => this._zoomStep(ZOOM_STEP),
@@ -122,6 +139,7 @@ export class Table {
         this.hud.setTokens(this.store.me.is_gm, this.tokenPicker.isOpen);
       },
       onToggleCharacter: () => this.toggleMyCharacter(),
+      onToggleRuler: () => this.setRulerMode(!this.rulerTool.active),
     });
     /** Snap moved objects to the grid of the battlemap under them (local preference). */
     this.snapEnabled = readSnapPreference();
@@ -135,6 +153,13 @@ export class Table {
       canEdit: (object) => this.canEdit(object),
       canEditContent: () => this.canEditContent(),
       snap: (object, box) => this._snap(object, box),
+      trail: (from, to, radius = 0) => {
+        if (from && to) {
+          this.rulers.show("trail", { from, to, color: "rgba(255, 255, 255, 0.75)", dashed: true, requireMap: true, gap: radius });
+          return;
+        }
+        this.rulers.remove("trail");
+      },
     });
     this.mapPanel = new MapPanel({
       root,
@@ -446,6 +471,16 @@ export class Table {
       this.pings?.show({ x: message.x, y: message.y, name, userId: message.by });
       return true;
     }
+    if (message.type === "ruler") {
+      const key = `user-${message.by}`;
+      if (message.clear || !message.from || !message.to) {
+        this.rulers.fade(key);
+        return true;
+      }
+      const name = message.gm ? t("ping.gm", { name: message.name }) : this.playerNames.get(message.by) || message.name;
+      this.rulers.show(key, { from: message.from, to: message.to, color: pingColor(message.by), name });
+      return true;
+    }
     if (message.type === "view.pull") {
       // The server sends pulls to players only; the GM's own view stays.
       if (!this.store.me.is_gm) this.camera.flyTo(message.rect);
@@ -593,9 +628,23 @@ export class Table {
   _onPointerDown(event) {
     // A second finger (pinch, two-finger pan) is no long press.
     if (this._longPress && event.pointerId !== this._longPress.pointerId) this._cancelLongPress();
+    if (this.rulerTool.isMeasuring) {
+      // A right click (or another finger) during a measurement cancels it.
+      if (event.button === 2 || !event.isPrimary) {
+        event.preventDefault();
+        this.rulerTool.cancel();
+      }
+      return;
+    }
     if (this.transformer.isActive || this.camera.isPanning || this._marquee) return;
     const target = /** @type {Element} */ (event.target);
     if (target.closest(INTERACTIVE)) return;
+    // With the ruler on, a left drag measures; panning keeps working as usual.
+    if (this.rulerTool.active && event.button === 0 && !this._spaceHeld && !this.mapPanel.fitting) {
+      this.viewport.focus({ preventScroll: true });
+      this.rulerTool.start(event);
+      return;
+    }
     if (this.mapPanel.handlePointerDown(event)) return;
     const objectElement = /** @type {HTMLElement | null} */ (target.closest("[data-object-id]"));
     const object = objectElement ? this.store.get(objectElement.dataset.objectId || "") : undefined;
@@ -753,7 +802,15 @@ export class Table {
       at.x,
       at.y,
     )?.grid.size ?? 64;
-    const box = newMeasureBox("line", at, cell);
+    this._createMeasure(newMeasureBox("line", at, cell), { shape: "line", color: COLORS[0] });
+  }
+
+  /**
+   * Create a measure; it is selected once the server sends it back.
+   * @param {import("./types.js").Transform} box
+   * @param {{shape: string, color: string, angle?: number}} data
+   */
+  _createMeasure(box, data) {
     const round = (/** @type {number} */ value) => Math.round(value * 100) / 100;
     const off = this.store.on("added", (object) => {
       if (object.kind !== MEASURE_KIND || object.data.x !== round(box.x) || object.data.y !== round(box.y)) return;
@@ -767,9 +824,29 @@ export class Table {
       y: round(box.y),
       width: round(box.width),
       height: round(box.height),
-      rotation: 0,
-      data: { shape: "line", color: COLORS[0] },
+      rotation: round(box.rotation || 0),
+      data,
     });
+  }
+
+  /**
+   * Turn the ruler tool on or off: while on, a left drag measures instead of selecting.
+   * @param {boolean} active
+   */
+  setRulerMode(active) {
+    this.rulerTool.setActive(active);
+    this.hud.setRuler(active);
+  }
+
+  /**
+   * Keep a measured distance as a line measure from `from` to `to`, selected once it arrives.
+   * @param {{x: number, y: number}} from
+   * @param {{x: number, y: number}} to
+   */
+  addMeasureLine(from, to) {
+    const length = Math.max(MIN_EXTENT, Math.hypot(to.x - from.x, to.y - from.y));
+    const rotation = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+    this._createMeasure(lineBox(from, length, LINE_HEIGHT, rotation), { shape: "line", color: COLORS[0] });
   }
 
   /**
@@ -830,6 +907,9 @@ export class Table {
    */
   _onContextMenu(event) {
     event.preventDefault();
+    // A right click while measuring cancels the measurement instead of opening a menu.
+    if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
+    if (performance.now() - this.rulerTool.cancelledAt < 1000) return;
     // Touch browsers open the context menu on a long press, which just pinged.
     if (performance.now() - this._longPressAt < 1500) return;
     const object = this._objectAt(event);
@@ -996,8 +1076,16 @@ export class Table {
           this.deleteSelection();
         }
         break;
+      case "m":
+      case "M":
+        if (event.ctrlKey || event.metaKey || event.altKey) break;
+        event.preventDefault();
+        this.setRulerMode(!this.rulerTool.active);
+        break;
       case "Escape":
-        if (this.mapPanel.fitting) this.mapPanel.cancelFit();
+        if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
+        else if (this.rulerTool.active) this.setRulerMode(false);
+        else if (this.mapPanel.fitting) this.mapPanel.cancelFit();
         else this.selection.clear();
         break;
       case "Home":

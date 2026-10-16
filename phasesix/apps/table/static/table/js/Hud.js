@@ -15,7 +15,7 @@ export class Hud {
    * @param {HTMLElement} root
    * @param {{onZoomIn: () => void, onZoomOut: () => void, onFit: () => void,
    *   onToggleSnap: () => void, onEnableSound: () => void, onToggleTokens: () => void,
-   *   onToggleCharacter: () => void}} actions
+   *   onToggleCharacter: () => void, onToggleRuler: () => void}} actions
    */
   constructor(root, actions) {
     this.element = document.createElement("div");
@@ -34,6 +34,15 @@ export class Hud {
     this.zoom.className = "table-hud__zoom";
     this.zoom.title = t("zoom.fit");
     this.zoom.addEventListener("click", actions.onFit);
+    /** The ruler tool (key M): an icon only, like the snap toggle next to it. */
+    this.ruler = document.createElement("button");
+    this.ruler.type = "button";
+    this.ruler.className = "table-hud__ruler";
+    this.ruler.title = t("ruler.title");
+    this.ruler.setAttribute("aria-label", t("ruler.tool"));
+    this.ruler.setAttribute("aria-pressed", "false");
+    this.ruler.append(icon("ruler"));
+    this.ruler.addEventListener("click", actions.onToggleRuler);
     this.snap = button("#", t("snap.toggle"), actions.onToggleSnap);
     this.snap.classList.add("table-hud__snap");
     this.snap.setAttribute("aria-pressed", "false");
@@ -68,6 +77,7 @@ export class Hud {
       this.tokens,
       this.character,
       this.settings,
+      this.ruler,
       this.snap,
       button("−", t("zoom.out"), actions.onZoomOut),
       this.zoom,
@@ -99,6 +109,12 @@ export class Hud {
   setStatus(status) {
     this.status.dataset.status = status;
     this.status.textContent = t(`status.${status}`);
+  }
+
+  /** @param {boolean} active */
+  setRuler(active) {
+    this.ruler.setAttribute("aria-pressed", String(active));
+    this.ruler.classList.toggle("is-active", active);
   }
 
   /** @param {boolean} enabled */

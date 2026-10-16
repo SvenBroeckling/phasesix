@@ -77,6 +77,8 @@
  *   | {type: "object.deleted", id: string}
  *   | {type: "error", message: string, id?: string}
  *   | {type: "ping", x: number, y: number, by: number, name: string, gm: boolean}
+ *   | {type: "ruler", by: number, name: string, gm: boolean, from?: {x: number, y: number},
+ *       to?: {x: number, y: number}, clear?: boolean}
  *   | {type: "view.pull", rect: Rect, by: number}
  *   | {type: "table.updated", table: TableInfo}
  *   | DiceRoll} ServerMessage
@@ -221,6 +223,9 @@
  * @property {(file: File, x: number, y: number) => Promise<ObjectData>} upload
  * @property {() => Promise<TokenSource[]>} fetchSources  campaign token sources (GM only)
  * @property {(x: number, y: number) => void} ping  show a world position to everyone else
+ * @property {(from: {x: number, y: number}, to: {x: number, y: number}) => void} ruler  show a
+ *   measurement in progress to everyone else
+ * @property {() => void} rulerClear  end it
  * @property {(rect: Rect, center: {x: number, y: number}) => void} pullView  move every
  *   player's camera to this rect, centred on `center` (GM only)
  * @property {() => Promise<PlotListing | null>} fetchPlot  the campaign plot, null without one (GM only)

@@ -376,7 +376,23 @@ controllers and carrying work unchanged; the client draws the shape inside it.
   table, with who measures. They are not stored. A socket's updates closer than 50 ms are
   dropped silently, and `clear: true` always passes.
 - **Distance**: Euclidean, in the units of the battlemap under the start point:
-  `pixels / grid.size * grid.amount` (client `grid.js`).
+  `pixels / grid.size * grid.amount` (client `grid.js`), shown with one decimal in the page's
+  language ("4,5 m"). Without a gridded map under the start there is no number.
+- **Ruler tool** (client `Ruler.js`): the ruler button in the HUD or the key `M` turns it on.
+  While it is on, a left drag on the table (over objects too) measures from the press to the
+  pointer instead of selecting or moving; panning with Space, the middle or the right button
+  works as usual.
+  - Shift snaps the end to the centre of a cell of the battlemap under the start.
+  - A right click or Escape cancels the measurement; another Escape turns the tool off.
+  - The line is thin and drawn in the measurer's ping colour, with the distance in a pill
+    beyond its end.
+  - Others see it live, with the measurer's name, through `ruler` messages (at most every
+    60 ms, the last position always goes out). It fades for them on release.
+  - Locally it lingers for 2.6 s with "Keep as measurement", which turns it into a line
+    measure (Alt on release keeps it at once). Players may use it too.
+  - A ruler without news for 6 s is dropped, in case its `clear` was lost.
+- **Drag distance** (client): while dragging a token whose start lies on a battlemap, a
+  dashed line from the start and a pill with the straight distance follow it, local only.
 
 ## Table settings
 

@@ -1038,6 +1038,132 @@ body.is-transforming .table-measure-bar {
   bottom: -9px;
 }
 
+/* Rulers: the ruler tool's line, everyone else's and a dragged token's trail (Ruler.js). Thin,
+   in the measurer's ping colour, with a dark halo so they read on any battlemap. */
+.table-rulers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.table-rulers__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.table-ruler {
+  transition: opacity 0.3s ease-out;
+}
+
+.table-ruler__halo {
+  stroke: rgba(var(--table-black-rgb), 0.45);
+  stroke-width: 4.5px;
+  stroke-linecap: round;
+}
+
+.table-ruler__line {
+  stroke: var(--ruler-color);
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+}
+
+.table-ruler.is-dashed .table-ruler__line {
+  stroke-dasharray: 6px 5px;
+}
+
+.table-ruler__start {
+  fill: rgba(var(--table-panel-rgb), 0.85);
+  stroke: var(--ruler-color);
+  stroke-width: 1.5px;
+}
+
+.table-ruler__end {
+  fill: var(--ruler-color);
+}
+
+.table-ruler.is-fading,
+.table-ruler__label.is-fading {
+  opacity: 0;
+}
+
+.table-ruler__label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 1px 8px 2px;
+  color: var(--table-text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: rgba(var(--table-panel-rgb), 0.82);
+  border: 1px solid color-mix(in srgb, var(--ruler-color) 55%, transparent);
+  border-radius: 999px;
+  translate: 0 -50%;
+  transition: opacity 0.3s ease-out;
+}
+
+.table-ruler__label.is-left {
+  translate: -100% -50%;
+}
+
+.table-ruler__label[hidden] {
+  display: none;
+}
+
+.table-ruler__value:empty,
+.table-ruler__name:empty {
+  display: none;
+}
+
+.table-ruler__name {
+  max-width: 140px;
+  overflow: hidden;
+  color: var(--table-muted);
+  text-overflow: ellipsis;
+}
+
+/* After release the line lingers with a quiet offer to keep it as a measure. */
+.table-ruler__label.has-keep {
+  pointer-events: auto;
+}
+
+.table-ruler__keep {
+  padding: 0 0 0 7px;
+  color: var(--ruler-color);
+  font: inherit;
+  background: none;
+  border: 0;
+  border-left: 1px solid rgba(var(--table-white-rgb), 0.15);
+  cursor: pointer;
+}
+
+.table-ruler__keep:hover,
+.table-ruler__keep:focus-visible {
+  text-decoration: underline;
+  outline: none;
+}
+
+.table-viewport.is-measuring,
+.table-viewport.is-measuring .table-object,
+.table-viewport.is-measuring .table-object * {
+  cursor: crosshair !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-ruler,
+  .table-ruler__label {
+    transition: none;
+  }
+}
+
 @keyframes table-ping-ripple {
   from {
     opacity: 1;
@@ -2179,6 +2305,18 @@ body:has(.table-root) {
   min-width: 210px;
 }
 
+.table-hud__ruler {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.table-hud__ruler .table-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.table-hud__ruler.is-active,
 .table-hud__snap.is-active {
   color: var(--table-accent) !important;
   background: rgba(var(--table-accent-rgb), 0.2) !important;
