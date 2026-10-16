@@ -63,7 +63,36 @@
  *   | {type: "object.upserted", object: ObjectData}
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
  *   | {type: "object.deleted", id: string}
- *   | {type: "error", message: string, id?: string}} ServerMessage
+ *   | {type: "error", message: string, id?: string}
+ *   | DiceRoll} ServerMessage
+ */
+
+/**
+ * One die of a roll: the stored value and the single dice it exploded into (6 + 5 → 11).
+ * @typedef {Object} RolledDie
+ * @property {number} value
+ * @property {number[]} chain
+ */
+
+/**
+ * A roll of the campaign roller, broadcast to every table of the campaign (`apps.table`, D1).
+ * Skin and effects are the roller's dice preferences.
+ * @typedef {Object} DiceRoll
+ * @property {"dice.rolled"} type
+ * @property {number | string} roll_id
+ * @property {number} at  server time, ms
+ * @property {number | null} by_user_id
+ * @property {number | null} character_id
+ * @property {number | null} campaign_foe_id
+ * @property {string} header
+ * @property {string} description
+ * @property {string} roll_string
+ * @property {number} modifier
+ * @property {number} minimum_roll
+ * @property {number} total
+ * @property {RolledDie[]} dice
+ * @property {string} skin
+ * @property {Partial<Record<"one" | "six" | "explode" | "crit" | "megacrit", string>>} effects
  */
 
 /**

@@ -10002,6 +10002,31 @@ msgctxt "table"
 msgid "Scene"
 msgstr "Szene"
 
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Successes: {count} (on {minimum}+)"
+msgstr "Erfolge: {count} (ab {minimum})"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Total: {total}"
+msgstr "Gesamtsumme: {total}"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Total: {total} (incl. {modifier})"
+msgstr "Gesamtsumme: {total} (inkl. {modifier})"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Critical success!"
+msgstr "Kritischer Erfolg!"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Mega critical success!"
+msgstr "Mega-kritischer Erfolg!"
+
 #: apps/table/labels.py:88
 msgctxt "table"
 msgid "Campaign tokens"

@@ -2,6 +2,7 @@
 import { AddMenu } from "./AddMenu.js";
 import { Camera } from "./Camera.js";
 import { ContextMenu } from "./ContextMenu.js";
+import { DiceTray } from "./DiceTray.js";
 import { GmActions } from "./GmActions.js";
 import { Hud } from "./Hud.js";
 import { t } from "./i18n.js";
@@ -154,6 +155,7 @@ export class Table {
         this._busyToast = busy ? this.hud.notify(t("upload.busy"), "info", true) : null;
       },
     });
+    this.dice = new DiceTray({ root, viewport: this.viewport, camera: this.camera, store: this.store, players });
     this.addMenu = new AddMenu(root, this.hud.add, {
       onFiles: (files) => this.uploader.uploadFiles(files, this.camera.center()),
       onNote: () => this.addNote(this.camera.center()),
@@ -175,7 +177,10 @@ export class Table {
       this.hud.setStatus(status);
       if (status === "open") this._queuedNotice = false;
     });
-    sync.on("message", (message) => this.store.apply(message));
+    sync.on("message", (message) => {
+      if (message?.type === "dice.rolled") this._onDiceRolled(message);
+      else this.store.apply(message);
+    });
     /** Whether the user was told that changes wait for the connection (once per outage). */
     this._queuedNotice = false;
     sync.on("queued", () => {
@@ -549,6 +554,11 @@ export class Table {
     else this.selection.set(hits);
   }
 
+  /** @param {import("./types.js").DiceRoll} roll */
+  _onDiceRolled(roll) {
+    this.dice.roll(roll).catch((error) => console.error("table: dice roll failed", error));
+  }
+
   /** @param {KeyboardEvent} event */
   _onKeyDown(event) {
     if (isEditable(event.target)) return;
@@ -576,7 +586,8 @@ export class Table {
         this._zoomStep(1 / ZOOM_STEP);
         break;
       default:
-        if (event.code === "Space" && !event.repeat) {
+        // Space activates a focused button (HUD, menus); elsewhere it pans while held.
+        if (event.code === "Space" && !event.repeat && !isActivatable(event.target)) {
           event.preventDefault();
           this._setSpace(true);
         }
@@ -615,6 +626,11 @@ function worldBounds(object) {
   const cx = x + width / 2;
   const cy = y + height / 2;
   return { minX: cx - halfW, maxX: cx + halfW, minY: cy - halfH, maxY: cy + halfH };
+}
+
+/** @param {EventTarget | null} target */
+function isActivatable(target) {
+  return target instanceof Element && !!target.closest("button, a[href], [role='menuitem']");
 }
 
 /** @param {EventTarget | null} target */
