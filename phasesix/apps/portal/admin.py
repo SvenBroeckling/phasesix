@@ -4,6 +4,7 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import Group, User
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, StackedInline
+from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 
 from apps.portal.models import Profile
 
@@ -12,11 +13,14 @@ class ProfileInline(StackedInline):
     model = Profile
 
 
-class UserAdmin(ModelAdmin, BaseUserAdmin):
+class UserAdmin(BaseUserAdmin, ModelAdmin):
+    form = UserChangeForm
+    add_form = UserCreationForm
+    change_password_form = AdminPasswordChangeForm
     inlines = [ProfileInline]
 
 
-class GroupAdmin(ModelAdmin, BaseGroupAdmin):
+class GroupAdmin(BaseGroupAdmin, ModelAdmin):
     fieldsets = [(None, {"fields": ("name", "permissions")})]
 
 
