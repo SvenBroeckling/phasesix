@@ -203,6 +203,13 @@ def table_labels() -> dict[str, str]:
         "unit.m": pgettext("table", "metres"),
         "unit.ft": pgettext("table", "feet"),
         "add.measure": pgettext("table", "Measurement"),
+        "add.props": pgettext("table", "Objects"),
+        "props.title": pgettext("table", "Objects"),
+        "props.empty": pgettext("table", "No objects for this world yet"),
+        # Its own context: "Light" of the dice skins is the colour (Hell).
+        "props.light": pgettext("table prop", "Light"),
+        "props.lightOn": pgettext("table", "Turn light on"),
+        "props.lightOff": pgettext("table", "Turn light off"),
         "measure.title": pgettext("table", "Measurement"),
         "measure.shape": pgettext("table", "Shape"),
         "measure.line": pgettext("table", "Line"),

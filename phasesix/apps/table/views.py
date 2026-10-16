@@ -22,7 +22,7 @@ from apps.campaigns.models import Campaign, CampaignFoe
 from apps.campaigns.ws_rooms import room_url
 from apps.characters.models import Character
 from apps.characters.views import CharacterDetailView
-from apps.table import dice, plot_items, protocol, table_settings
+from apps.table import dice, plot_items, props, protocol, table_settings
 from apps.table.defaults import seed_default_table
 from apps.table.forms import TableForm
 from apps.table.labels import table_labels
@@ -148,6 +148,7 @@ class TableDetailView(TemplateView):
             "plot_url": reverse("table:plot", kwargs={"pk": self.table.pk}),
             "cloth_url": reverse("table:cloth", kwargs={"pk": self.table.pk}),
             "sources_url": reverse("table:sources", kwargs={"pk": self.table.pk}),
+            "props_url": reverse("table:props", kwargs={"pk": self.table.pk}),
             "character_panel_url": reverse(
                 "table:character_panel", kwargs={"pk": 0}
             ).replace("/0/", "/{id}/"),
@@ -271,6 +272,18 @@ class TableSourcesView(View):
         if not table.is_gm(request.user):
             raise PermissionDenied
         return JsonResponse({"sources": token_sources(table.campaign)})
+
+
+class TablePropsView(View):
+    """The props of the table's campaign for the GM's prop picker, in library order."""
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk):
+        table = get_object_or_404(Table.objects.select_related("campaign"), pk=pk)
+        if not table.is_gm(request.user):
+            raise PermissionDenied
+        return JsonResponse({"props": props.library(table.campaign)})
 
 
 class DicePreferencesView(LoginRequiredMixin, View):

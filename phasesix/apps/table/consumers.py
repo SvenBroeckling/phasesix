@@ -14,7 +14,7 @@ from django.utils import translation
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 
-from apps.table import combat, protocol, sources, table_settings
+from apps.table import combat, props, protocol, sources, table_settings
 from apps.table.models import Table, TableObject
 from apps.table.protocol import ProtocolError
 
@@ -132,6 +132,7 @@ class TableConsumer(WebsocketConsumer):
                 "objects": [obj.as_dict() for obj in objects],
                 "showcase": protocol.get_showcase(self.table),
                 "combat": combat.snapshot(combat.get_combat(self.table), self.is_gm),
+                "props": props.state_props(self.table),
             }
         )
 
@@ -270,6 +271,8 @@ class TableConsumer(WebsocketConsumer):
                     raise ProtocolError(_("measures lie on the objects layer"))
                 if "data" in patch:
                     patch["data"] = protocol.measure_data(obj.data, patch["data"])
+            if obj.kind == TableObject.KIND_PROP and "data" in patch:
+                patch["data"] = props.prop_data(self.table, obj.data, patch["data"])
             was_hidden = obj.hidden
             # apply_patch replaces data instead of changing it, so the copy
             # keeps the old grid.
@@ -351,6 +354,8 @@ class TableConsumer(WebsocketConsumer):
             patch = self.token_patch(patch)
         if kind == TableObject.KIND_MEASURE:
             patch = self.measure_patch(patch)
+        if kind == TableObject.KIND_PROP:
+            patch = self.prop_patch(patch)
         # Saved through apply_patch, which also bounds the size of data.
         related = {"data": patch.pop("data", {})}
         if "controlled_by" in patch:
@@ -375,6 +380,26 @@ class TableConsumer(WebsocketConsumer):
         patch["data"] = protocol.measure_data({}, patch.get("data", {}))
         if not self.is_gm:
             patch["controlled_by"] = [self.user]
+        return patch
+
+    def prop_patch(self, patch):
+        """Complete a new prop (GM only): a prop of this campaign, centred on x/y.
+
+        The box is square, ``size`` metres on the grid under the drop point
+        (see ``props.box_size``) unless the message names a size; the name
+        is the prop's.
+        """
+        data = props.prop_data(self.table, {}, patch.get("data", {}))
+        prop = props.available_prop(self.table, data.get("prop"))
+        x, y = patch.get("x", 0.0), patch.get("y", 0.0)
+        if "width" not in patch and "height" not in patch:
+            patch["width"] = patch["height"] = props.box_size(self.table, prop, x, y)
+        width = patch.get("width", patch.get("height"))
+        height = patch.get("height", width)
+        patch["width"], patch["height"] = width, height
+        patch["x"], patch["y"] = x - width / 2, y - height / 2
+        patch.setdefault("name", prop.name)
+        patch["data"] = data
         return patch
 
     def token_patch(self, patch):
