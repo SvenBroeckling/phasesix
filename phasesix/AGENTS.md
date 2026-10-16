@@ -25,12 +25,16 @@ directory; collected static files and uploads are stored in `static_files/` and
 - `uv sync --dev`: install Python 3.14 dependencies and development tools.
 - `uv run manage.py migrate`: apply database migrations.
 - `uv run manage.py runserver`: start the local Django server.
-- `uv run manage.py test --keepdb --parallel auto --exclude-tag slow`: fast
-  test run for day-to-day work (about 9s instead of 70s). `--keepdb` reuses the
-  test database and only applies new migrations, so drop it after editing an
-  existing migration. `--exclude-tag slow` skips the migration round-trip test.
-- `uv run manage.py test --keepdb --parallel auto`: run the complete Django
-  test suite, including `slow` tests.
+- `uv run manage.py test --parallel auto`: run the Django test suite (about
+  14s). Tests use an in-memory SQLite database whose tables are created from
+  the models without running migrations, whatever `DATABASE_*` says. Do not
+  pass `--keepdb`; there is nothing to keep.
+- `TEST_REAL_DATABASE=1 uv run manage.py test --keepdb --parallel auto`: run
+  the suite against the configured `DATABASE_*` database (Postgres), with
+  migrations, like CI does (about 30s). Use it for migrations, locking
+  (`select_for_update`) and query changes. `--keepdb` reuses the test database
+  and only applies new migrations, so drop it after editing an existing
+  migration.
 - `uv run manage.py makemigrations --check --dry-run`: verify model changes have
   matching migrations.
 - `uv run ruff check --fix . && uv run ruff format .`: lint and format Python
@@ -151,9 +155,18 @@ Tests use Django's test runner and are currently organized as `apps/<app>/tests.
 Name test methods `test_<expected_behavior>` and use Django `TestCase` or the
 closest existing local pattern. Add focused regression tests for changed views,
 models, permissions, and campaign/world scoping. Run the affected app tests,
-then the full suite before opening a pull request. Mark tests that take several
-seconds, such as migration round trips, with `@tag("slow")` so the fast run
-can skip them.
+then the full suite before opening a pull request.
+
+The default test database is in-memory SQLite without migrations
+(`TESTING` in `phasesix/settings.py`), and the test runner swaps in the MD5
+password hasher. Tests must therefore not rely on data created by data
+migrations; create what they need in `setUpTestData`. Tests that need
+migrations or Postgres features skip themselves on SQLite: guard them with
+`skipUnlessDBFeature(...)` or, for migration tests, the `MIGRATE` check used by
+`EssentialRemovalMigrationTests`, and verify them with `TEST_REAL_DATABASE=1`.
+CI always tests on Postgres. Mark tests that take several seconds, such as
+migration round trips, with `@tag("slow")` so `--exclude-tag slow` can skip
+them.
 
 ## Commit & Pull Request Guidelines
 

@@ -34,6 +34,7 @@ jobs:
       DATABASE_PASSWORD: phasesix
       DATABASE_HOST: postgres
       DATABASE_PORT: "5432"
+      TEST_REAL_DATABASE: "1"
       DEFAULT_FROM_EMAIL: ci@example.com
       EMAIL_HOST: localhost
       EMAIL_PASSWORD: unused
