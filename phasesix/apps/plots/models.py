@@ -87,6 +87,12 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         verbose_name = _("plot")
         verbose_name_plural = _("plots")
 
+    def may_edit(self, user):
+        """A campaign plot belongs to the campaign's game master, a template to staff."""
+        if self.campaign_id:
+            return self.campaign.may_edit(user)
+        return user.is_staff
+
     @property
     def root_elements(self):
         return (

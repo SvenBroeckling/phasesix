@@ -1143,6 +1143,63 @@ class CharacterCreationDataTests(TestCase):
         self.assertEqual(character.campaign, campaign)
         self.assertEqual(character.charactercurrency_set.get().quantity, 300)
 
+    def campaign_plot_element(self, game_master):
+        from apps.campaigns.models import Campaign
+        from apps.plots.models import Plot, PlotElement
+
+        campaign = Campaign.objects.create(
+            name="Plot campaign",
+            created_by=game_master,
+            world_extension=self.world,
+            epoch_extension=self.epoch,
+            currency_map=self.currency_map,
+        )
+        plot = Plot.objects.create(
+            name="Plot",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=self.epoch,
+            world_extension=self.world,
+            created_by=game_master,
+            campaign=campaign,
+        )
+        return PlotElement.objects.create(plot=plot, name="Scene")
+
+    def post_plot_npc(self, element):
+        return self.client.post(
+            f"{self.url}?plot_element_pk={element.pk}",
+            {
+                "name": "Plot npc",
+                "pronoun": self.pronoun.pk,
+                "lineage": self.lineage.pk,
+                "currency_map": self.currency_map.pk,
+                "seed_money": 0,
+                "epoch": self.epoch.pk,
+                "world": self.world.pk,
+                "attitude": 50,
+            },
+        )
+
+    def test_npc_created_for_a_campaign_plot_belongs_to_the_campaign(self):
+        element = self.campaign_plot_element(self.user)
+        self.client.force_login(self.user)
+
+        self.post_plot_npc(element)
+
+        npc = Character.objects.get(name="Plot npc")
+        self.assertEqual(npc.plot, element.plot)
+        self.assertEqual(npc.npc_campaign, element.plot.campaign)
+        self.assertIn(npc, element.npc.all())
+
+    def test_npc_for_a_foreign_campaign_plot_is_not_created(self):
+        element = self.campaign_plot_element(User.objects.create_user("other-gm"))
+        self.client.force_login(self.user)
+
+        response = self.post_plot_npc(element)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Character.objects.filter(name="Plot npc").exists())
+
 
 class CharacterObjectsTests(TestCase):
     def setUp(self):
