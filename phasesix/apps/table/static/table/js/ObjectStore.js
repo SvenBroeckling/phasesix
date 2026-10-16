@@ -72,7 +72,10 @@ export class ObjectStore extends Emitter {
       case "object.preview": {
         const object = this.objects.get(message.id);
         if (object && !this.interacting.has(message.id)) {
-          if (object.kind === SCENE_KIND) this._carry(object, message.patch);
+          if (object.kind === SCENE_KIND) {
+            // Only the GM's moves carry hidden objects (the GM is the campaign's one creator).
+            this._carry(object, message.patch, this.me.is_gm && message.by === this.me.user_id);
+          }
           object.applyPatch(message.patch);
           this.emit("moved", object);
         }
@@ -161,13 +164,14 @@ export class ObjectStore extends Emitter {
    * does with the final move.
    * @param {TableObject} scene
    * @param {ObjectPatch} patch
+   * @param {boolean} includeHidden  false when a player moves the scene
    */
-  _carry(scene, patch) {
+  _carry(scene, patch, includeHidden) {
     const move = sceneMove(scene.data, patch);
     if (!move) return;
     for (const id of this.carriedBy(scene)) {
       const object = this.objects.get(id);
-      if (!object || this.interacting.has(id)) continue;
+      if (!object || this.interacting.has(id) || (object.data.hidden && !includeHidden)) continue;
       object.applyPatch({ x: object.data.x + move.dx, y: object.data.y + move.dy });
       this.emit("moved", object);
     }
