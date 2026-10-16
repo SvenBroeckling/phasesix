@@ -6,6 +6,7 @@ from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, Pronoun
 from apps.rules.models import Extension, Lineage
+from apps.table import importmap
 from apps.table.models import Table
 
 
@@ -83,6 +84,11 @@ class CharacterPanelTest(CharacterPanelFixtures):
         for character in (self.zed, self.abel, self.loner):
             with self.subTest(character=character.name):
                 self.assertEqual(self.get_panel(character, self.anna).status_code, 200)
+
+    def test_embed_script_is_cache_busted(self):
+        url = importmap.asset_url("table/js/panel_embed.js")
+        self.assertIn("?v=", url)
+        self.assertContains(self.get_panel(self.zed, self.anna), f'src="{url}"')
 
     def test_other_player_is_refused(self):
         self.assertEqual(self.get_panel(self.zed, self.bert).status_code, 403)
