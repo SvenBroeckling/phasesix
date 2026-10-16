@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load portal_extras %}
-{% load i18n rules_extras characters_extras campaign_extras thumbnail static %}
+{% load i18n rules_extras characters_extras campaign_extras thumbnail static compress %}
 
 {% block title %}{{ object }} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{{ object }}{% endblock %}
@@ -25,7 +25,10 @@
 {% endblock %}
 
 {% block javascript %}
-  <script src="{% static 'js/campaign_socket.js' %}"></script>
+  {# Content-hashed URL when COMPRESS_ENABLED, so a deploy never leaves a stale copy cached. #}
+  {% compress js %}
+    <script src="{% static 'js/campaign_socket.js' %}"></script>
+  {% endcompress %}
 {% endblock %}
 
 {% block content %}
