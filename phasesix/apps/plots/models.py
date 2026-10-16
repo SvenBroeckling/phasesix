@@ -141,7 +141,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         ``reset_visibility`` hides every element from players again.
         ``master`` makes a private template (see ``make_master``).
         """
-        npc_map = npc_map or {}
+        npc_map = {} if npc_map is None else npc_map
         owner = owner or self.created_by
         with transaction.atomic():
             clone = Plot.objects.create(
