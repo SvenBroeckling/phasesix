@@ -160,6 +160,8 @@ export class Inspector {
     setCheck(this.hiddenInput, objects.map((object) => object.data.hidden));
     setCheck(this.lockedInput, objects.map((object) => object.data.locked));
     const layers = new Set(objects.map((object) => object.data.layer));
+    // Measures always lie on the objects layer.
+    this.layerField.hidden = objects.some((object) => object.kind === "measure");
     setValue(this.layerSelect, layers.size === 1 ? [...layers][0] : "");
     for (const [userId, box] of this.playerInputs) {
       setCheck(box, objects.map((object) => object.data.controlled_by.includes(userId)));

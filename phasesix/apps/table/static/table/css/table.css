@@ -321,6 +321,242 @@
   opacity: 0.45;
 }
 
+/* ---- Measures ---------------------------------------------------------------------------- */
+
+/* Only the outline and the handles take pointer input: the area never covers what lies under it. */
+.table-object[data-kind="measure"] {
+  pointer-events: none;
+}
+
+.table-measure {
+  --measure-line: calc(1.5px / var(--cam-scale, 1));
+
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+/* No card shadow and no hidden-outline: the outline of the shape is all there is. */
+.table-object[data-kind="measure"] > .table-measure {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.table-object.is-hidden > .table-measure {
+  outline: none;
+}
+
+.table-measure__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.table-measure__area {
+  fill: color-mix(in srgb, var(--measure-color) 16%, transparent);
+  stroke: var(--measure-color);
+  stroke-width: var(--measure-line);
+  stroke-linejoin: round;
+}
+
+.table-measure__guide {
+  fill: none;
+  stroke: var(--measure-color);
+  stroke-width: var(--measure-line);
+  stroke-linecap: round;
+}
+
+/* A line is all guide; circles and cones show their radius / axis faintly. */
+.table-measure:not([data-shape="line"]) .table-measure__guide {
+  stroke-dasharray: calc(5px / var(--cam-scale, 1)) calc(4px / var(--cam-scale, 1));
+  opacity: 0.55;
+}
+
+.table-object:not(.is-readonly):not(.is-locked) .table-measure__area,
+.table-object:not(.is-readonly):not(.is-locked) .table-measure__guide {
+  pointer-events: visibleStroke;
+  cursor: grab;
+}
+
+.table-object.is-selected .table-measure {
+  --measure-line: calc(2.25px / var(--cam-scale, 1));
+}
+
+.table-object.is-selected .table-measure__svg {
+  filter: drop-shadow(0 0 calc(4px / var(--cam-scale, 1)) color-mix(in srgb, var(--measure-color) 60%, transparent));
+}
+
+/* Label and handles keep their screen size and stay level whatever the measure's rotation. */
+.table-measure__label,
+.table-measure__handle {
+  position: absolute;
+  transform: translate(-50%, -50%) rotate(var(--counter-rotation, 0deg)) scale(calc(1 / var(--cam-scale, 1)));
+}
+
+.table-measure__label {
+  padding: 1px 7px 2px;
+  color: var(--table-text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: rgba(var(--table-panel-rgb), 0.82);
+  border: 1px solid color-mix(in srgb, var(--measure-color) 55%, transparent);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.table-measure__label[hidden],
+.table-object.is-readonly .table-measure__handle,
+.table-object.is-locked .table-measure__handle {
+  display: none;
+}
+
+/* The origin: a ring with a dot, always there for whoever may move the measure. */
+.table-measure__handle--origin {
+  width: 14px;
+  height: 14px;
+  background: radial-gradient(circle, var(--measure-color) 0 2.5px, rgba(var(--table-panel-rgb), 0.85) 3px);
+  border: 1.5px solid var(--measure-color);
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(var(--table-black-rgb), 0.5);
+  pointer-events: auto;
+  cursor: move;
+}
+
+/* The end: a small dot, only while the measure is selected. */
+.table-measure__handle--end {
+  width: 10px;
+  height: 10px;
+  background: var(--measure-color);
+  border: 1.5px solid rgba(var(--table-panel-rgb), 0.9);
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(var(--table-black-rgb), 0.5);
+  pointer-events: auto;
+  cursor: crosshair;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.table-object.is-selected .table-measure__handle--end {
+  opacity: 1;
+  visibility: visible;
+}
+
+.table-measure__handle:hover {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--measure-color) 30%, transparent), 0 1px 4px rgba(var(--table-black-rgb), 0.5);
+}
+
+/* The bar below a selected measure: shape, colour, a cone's opening, delete. */
+.table-measure-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: rgba(var(--table-panel-rgb), 0.9);
+  border: 1px solid rgba(var(--table-white-rgb), 0.1);
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(var(--table-black-rgb), 0.45);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+
+.table-measure-bar[hidden],
+.table-measure-bar__group[hidden],
+body.is-transforming .table-measure-bar {
+  display: none;
+}
+
+.table-measure-bar__group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.table-measure-bar__group + .table-measure-bar__group {
+  margin-left: 3px;
+  padding-left: 5px;
+  border-left: 1px solid rgba(var(--table-white-rgb), 0.1);
+}
+
+.table-measure-bar__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--table-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.table-measure-bar__button .table-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.table-measure-bar__button:hover,
+.table-measure-bar__button:focus-visible {
+  color: var(--table-text);
+  background: rgba(var(--table-white-rgb), 0.08);
+  outline: none;
+}
+
+.table-measure-bar__button[aria-pressed="true"] {
+  color: var(--table-text);
+  background: rgba(var(--table-accent-rgb), 0.22);
+}
+
+.table-measure-bar__button.is-danger:hover,
+.table-measure-bar__button.is-danger:focus-visible {
+  color: var(--table-danger);
+}
+
+.table-measure-bar__swatch {
+  width: 18px;
+  height: 18px;
+  margin: 0 1px;
+  padding: 0;
+  background: var(--swatch);
+  border: 2px solid transparent;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(var(--table-black-rgb), 0.3);
+  cursor: pointer;
+}
+
+.table-measure-bar__swatch[aria-pressed="true"] {
+  border-color: rgba(var(--table-panel-rgb), 1);
+  box-shadow: 0 0 0 1.5px var(--swatch);
+}
+
+.table-measure-bar__swatch:focus-visible {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 2px;
+}
+
+.table-measure-bar__angle {
+  width: 84px;
+  accent-color: var(--table-accent);
+}
+
+.table-measure-bar__value {
+  min-width: 34px;
+  padding-right: 6px;
+  color: var(--table-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 /* ---- Tokens ----------------------------------------------------------------------------- */
 
 .table-token {

@@ -205,6 +205,21 @@ export function demoObjects() {
       controlled_by: [2],
       data: { border: { color: "#c9a227", width: 4, style: "glow", glow: 14 }, shape: "round", health: { value: 9, max: 12 } },
     },
+    // Measures: a visible circle and a cone only the GM sees.
+    { kind: "measure", name: "Bell's reach", layer: "objects", x: -328, y: 122, width: 256, height: 256, z: 9, data: { shape: "circle", color: "#5fb3d9" } },
+    {
+      kind: "measure",
+      name: "Ghoul's breath",
+      layer: "objects",
+      hidden: true,
+      x: 172,
+      y: -300,
+      width: 256,
+      height: 256,
+      rotation: 90,
+      z: 10,
+      data: { shape: "cone", color: "#e0675a", angle: 60 },
+    },
     { kind: "lantern", name: "Unknown kind", x: 300, y: 260, width: 96, height: 96, z: 8 },
   ];
 }

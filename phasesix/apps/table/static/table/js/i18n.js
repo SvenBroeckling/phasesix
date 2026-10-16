@@ -165,6 +165,21 @@ const ENGLISH = {
   "map.distance": "Distance per cell",
   "unit.m": "metres",
   "unit.ft": "feet",
+  "add.measure": "Measurement",
+  "measure.title": "Measurement",
+  "measure.shape": "Shape",
+  "measure.line": "Line",
+  "measure.circle": "Circle",
+  "measure.cone": "Cone",
+  "measure.rect": "Rectangle",
+  "measure.color": "Colour",
+  "measure.angle": "Angle",
+  "measure.move": "Move",
+  "measure.end": "Drag to change length and direction",
+  "measure.size": "Drag to change the size",
+  "ruler.tool": "Ruler",
+  "ruler.title": "Measure distances (M)",
+  "ruler.keep": "Keep as measurement",
 };
 
 /** @typedef {keyof typeof ENGLISH} LabelKey */

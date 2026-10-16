@@ -1,6 +1,6 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
-import { carriedTokenBox, carryChange, tokensOn } from "./objects/grid.js";
+import { carriedTokenBox, carryChange, keptOnGridChange, tokensOn } from "./objects/grid.js";
 import { createObject } from "./objects/registry.js";
 
 /** @typedef {import("./types.js").ObjectData} ObjectData */
@@ -177,8 +177,10 @@ export class ObjectStore extends Emitter {
     for (const id of this.carriedBy(before)) {
       const token = this.objects.get(id);
       if (!token || this.interacting.has(id)) continue;
-      if ((token.data.hidden && !includeHidden) || (token.data.locked && !change.box)) continue;
-      token.applyPatch(carriedTokenBox(token.data, before, map.data, { locked: token.data.locked }));
+      if ((token.data.hidden && !includeHidden) || (keptOnGridChange(token.data) && !change.box)) continue;
+      token.applyPatch(
+        carriedTokenBox(token.data, before, map.data, { locked: token.data.locked, measure: token.kind === "measure" }),
+      );
       this.emit("moved", token);
     }
   }

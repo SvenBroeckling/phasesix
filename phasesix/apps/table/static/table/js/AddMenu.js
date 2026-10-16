@@ -9,6 +9,7 @@ import { icon } from "./objects/icons.js";
  * @property {import("./i18n.js").LabelKey} label
  * @property {import("./objects/icons.js").IconName} [icon]
  * @property {string} [group]  entries of one group stay together; groups are set apart by a line
+ * @property {() => boolean} [when]  shown only while this is true (e.g. GM only); always when missing
  * @property {() => void} run
  */
 
@@ -33,6 +34,8 @@ export class AddMenu {
     this.root = root;
     this.button = button;
     this.onFiles = onFiles;
+    /** @type {AddEntry[]} */
+    this.entries = [];
 
     this.input = document.createElement("input");
     this.input.type = "file";
@@ -79,9 +82,19 @@ export class AddMenu {
    * @param {AddEntry[]} entries
    */
   setEntries(entries) {
+    this.entries = entries;
+    this._render();
+  }
+
+  /** Whether any entry is available to the user right now. */
+  get hasEntries() {
+    return this.entries.some((entry) => !entry.when || entry.when());
+  }
+
+  _render() {
     /** @type {Map<string, AddEntry[]>} */
     const groups = new Map();
-    for (const entry of entries) {
+    for (const entry of this.entries.filter((candidate) => !candidate.when || candidate.when())) {
       const key = entry.group ?? entry.id;
       groups.set(key, [...(groups.get(key) || []), entry]);
     }
@@ -109,6 +122,7 @@ export class AddMenu {
   /** @param {number} [focusIndex]  entry to focus, negative counts from the end */
   open(focusIndex = 0) {
     if (this.isOpen) return;
+    this._render();
     this.element.hidden = false;
     this.button.setAttribute("aria-expanded", "true");
     this.button.classList.add("is-active");

@@ -12,7 +12,10 @@ import { Hud } from "./Hud.js";
 import { t } from "./i18n.js";
 import { Inspector } from "./Inspector.js";
 import { MapPanel } from "./MapPanel.js";
+import { MeasureBar } from "./MeasureBar.js";
+import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, readGrid, snapPosition } from "./objects/grid.js";
+import { COLORS, MEASURE_KIND, newMeasureBox } from "./objects/measure.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { pingColor, Pings } from "./Ping.js";
 import { Selection } from "./Selection.js";
@@ -143,6 +146,23 @@ export class Table {
       onPatch: (id, patch, final) => {
         this.store.patchLocal(id, patch);
         if (final) this.sync.update(id, patch);
+      },
+    });
+    /** Measure objects: their size labels, and the bar for changing a selected one. */
+    this.measureLabels = new MeasureLabels(this.store);
+    this.measureBar = new MeasureBar({
+      overlay: this.overlay,
+      camera: this.camera,
+      store: this.store,
+      selection: this.selection,
+      canEdit: (object) => this.canEdit(object),
+      onPatch: (id, patch, final) => {
+        this.store.patchLocal(id, patch);
+        if (final) this.sync.update(id, patch);
+      },
+      onDelete: (id) => {
+        this.sync.delete(id);
+        this.selection.remove(id);
       },
     });
     this.actions = new GmActions(this.store, sync);
@@ -444,10 +464,14 @@ export class Table {
   }
 
   /** Delete the selected objects (GM only). */
+  /** Delete the selected objects: the GM any, a player the measures they control. */
   deleteSelection() {
-    if (!this.store.me.is_gm) return;
-    for (const id of this.selection.ids) this.sync.delete(id);
-    this.selection.clear();
+    for (const id of [...this.selection.ids]) {
+      const object = this.store.get(id);
+      if (!object || !(this.store.me.is_gm || (object.kind === MEASURE_KIND && this.canEdit(object)))) continue;
+      this.sync.delete(id);
+      this.selection.remove(id);
+    }
   }
 
   _bindStore() {
@@ -469,8 +493,9 @@ export class Table {
       if (!this.store.me.is_gm) this.tokenPicker.toggle(false);
       this.hud.setTokens(this.store.me.is_gm, this.tokenPicker.isOpen);
       // The "Add" menu follows the paste/drop rule: whoever may upload may add.
-      if (!this.uploader.enabled()) this.addMenu.close();
-      this.hud.setAdd(this.uploader.enabled());
+      // Players add measures only; the other entries follow the paste/drop rule.
+      if (!this.addMenu.hasEntries) this.addMenu.close();
+      this.hud.setAdd(this.addMenu.hasEntries);
       if (first) this.fitAll();
     });
     store.on("table", (table) => this._applyTable(table));
@@ -699,17 +724,52 @@ export class Table {
    * @returns {import("./AddMenu.js").AddEntry[]}
    */
   _addEntries() {
+    // The paste/drop rule: whoever may upload adds media, notes and adventure content.
+    const gm = () => this.uploader.enabled();
     return [
-      { id: "media", label: "add.media", icon: "image", group: "table", run: () => this.addMenu.chooseFiles() },
-      { id: "note", label: "add.note", icon: "note", group: "table", run: () => this.addNote(this.camera.center()) },
+      { id: "media", label: "add.media", icon: "image", group: "table", when: gm, run: () => this.addMenu.chooseFiles() },
+      { id: "note", label: "add.note", icon: "note", group: "table", when: gm, run: () => this.addNote(this.camera.center()) },
+      { id: "measure", label: "add.measure", icon: "measureLine", group: "table", run: () => this.addMeasure(this.camera.center()) },
       {
         id: "adventure",
         label: "add.fromAdventure",
         icon: "book",
         group: "campaign",
+        when: gm,
         run: () => this.addFromAdventure(this.camera.center()),
       },
     ];
+  }
+
+  /**
+   * A new line measure starting at a world position, four cells of the battlemap there long (or
+   * 4 × 64 px off the maps). Players may create measures too; the server makes them its
+   * controller. The new measure is selected once it arrives.
+   * @param {{x: number, y: number}} at
+   */
+  addMeasure(at) {
+    const cell = battlemapAt(
+      this.store.all().map((object) => object.data),
+      at.x,
+      at.y,
+    )?.grid.size ?? 64;
+    const box = newMeasureBox("line", at, cell);
+    const round = (/** @type {number} */ value) => Math.round(value * 100) / 100;
+    const off = this.store.on("added", (object) => {
+      if (object.kind !== MEASURE_KIND || object.data.x !== round(box.x) || object.data.y !== round(box.y)) return;
+      off();
+      this.selection.set([object.id]);
+    });
+    window.setTimeout(off, 5000);
+    this.sync.create(MEASURE_KIND, {
+      name: t("measure.title"),
+      x: round(box.x),
+      y: round(box.y),
+      width: round(box.width),
+      height: round(box.height),
+      rotation: 0,
+      data: { shape: "line", color: COLORS[0] },
+    });
   }
 
   /**
@@ -805,7 +865,9 @@ export class Table {
       { label: t("menu.front"), action: () => actions.bringToFront(ids), separator: true },
       { label: t("menu.back"), action: () => actions.sendToBack(ids) },
     ];
-    LAYERS.filter((layer) => !(layers.size === 1 && layers.has(layer))).forEach((layer, index) =>
+    // Measures always lie on the objects layer.
+    const hasMeasure = objects.some((o) => o.kind === MEASURE_KIND);
+    LAYERS.filter((layer) => !hasMeasure && !(layers.size === 1 && layers.has(layer))).forEach((layer, index) =>
       items.push({
         label: t("menu.toLayer", { layer: t(`layer.${layer}`) }),
         action: () => actions.setLayer(ids, layer),
@@ -929,7 +991,7 @@ export class Table {
     switch (event.key) {
       case "Delete":
       case "Backspace":
-        if (this.selection.size && this.store.me.is_gm) {
+        if (this.selection.size) {
           event.preventDefault();
           this.deleteSelection();
         }

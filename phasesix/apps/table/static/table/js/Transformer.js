@@ -1,5 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { boxForEnd, MEASURE_KIND, readMeasure } from "./objects/measure.js";
 import { battlemapAt, carriedTokenBox, carryChange, readGrid, scaledTokenBox, scaleGrid, tokensOn } from "./objects/grid.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
@@ -90,7 +91,8 @@ export class Transformer {
   /** Synchronise the frames with the selection, the objects and the camera. */
   update() {
     this._frame = 0;
-    const ids = [...this.selection.ids].filter((id) => this.store.get(id));
+    // Measures draw their own handles instead of a frame.
+    const ids = [...this.selection.ids].filter((id) => this.store.get(id) && this.store.get(id)?.kind !== MEASURE_KIND);
     for (const [id, frame] of this._frames) {
       if (!ids.includes(id)) {
         frame.remove();
@@ -119,6 +121,11 @@ export class Transformer {
    * @param {HTMLElement} handle
    */
   startHandle(event, handle) {
+    if (handle.dataset.handle === "measure-end") {
+      const id = /** @type {HTMLElement | null} */ (handle.closest("[data-object-id]"))?.dataset.objectId;
+      if (id) this._startMeasureEnd(event, id);
+      return;
+    }
     const frame = /** @type {HTMLElement | null} */ (handle.closest("[data-selection-for]"));
     const id = frame?.dataset.selectionFor;
     if (!id) return;
@@ -260,6 +267,30 @@ export class Transformer {
   }
 
   /**
+   * Drag a measure's end handle: the origin stays, the pointer sets the length and direction of
+   * a line or cone, a circle's radius, or a rectangle's far corner.
+   * @param {PointerEvent} event
+   * @param {string} id
+   */
+  _startMeasureEnd(event, id) {
+    const object = this.store.get(id);
+    if (!object || !this.canEdit(object)) return;
+    const start = object.serializeTransform();
+    const measure = readMeasure(object.data.data);
+    this._begin(event, [object], (move) => {
+      const box = boxForEnd(start, measure, this.camera.screenToWorld(move.clientX, move.clientY));
+      const patch = {
+        x: round(box.x),
+        y: round(box.y),
+        width: round(box.width),
+        height: round(box.height),
+        rotation: round(box.rotation),
+      };
+      return () => patch;
+    });
+  }
+
+  /**
    * @param {PointerEvent} event
    * @param {string} id
    */
@@ -287,7 +318,7 @@ export class Transformer {
     event.preventDefault();
     // Battlemaps carry their tokens (`carriedTokenBox`); a selected token on a moved map is
     // carried, not moved twice.
-    /** @type {{id: string, start: Transform, locked: boolean, mapId: string, map: ObjectData}[]} */
+    /** @type {{id: string, start: Transform, locked: boolean, measure: boolean, mapId: string, map: ObjectData}[]} */
     const carriedTokens = [];
     const table = this.store.all().map((object) => object.data);
     for (const map of objects) {
@@ -295,7 +326,14 @@ export class Transformer {
       const before = structuredClone(map.data);
       for (const token of tokensOn(table, before)) {
         const { x, y, width, height, rotation } = token;
-        carriedTokens.push({ id: token.id, start: { x, y, width, height, rotation }, locked: token.locked, mapId: map.id, map: before });
+        carriedTokens.push({
+          id: token.id,
+          start: { x, y, width, height, rotation },
+          locked: token.locked,
+          measure: token.kind === "measure",
+          mapId: map.id,
+          map: before,
+        });
       }
     }
     const carriedIds = new Set(carriedTokens.map((token) => token.id));
