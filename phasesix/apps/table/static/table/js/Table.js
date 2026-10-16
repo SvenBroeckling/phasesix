@@ -4,6 +4,7 @@ import { AddMenu } from "./AddMenu.js";
 import { Camera } from "./Camera.js";
 import { CharacterPanel } from "./CharacterPanel.js";
 import { Cloth } from "./Cloth.js";
+import { CombatTracker, mayControl } from "./CombatTracker.js";
 import { ContextMenu } from "./ContextMenu.js";
 import { DicePanel } from "./DicePanel.js";
 import { DiceTray } from "./DiceTray.js";
@@ -23,6 +24,7 @@ import { Selection } from "./Selection.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 import { Showcase } from "./Showcase.js";
 import { soundGate } from "./SoundGate.js";
+import { TokenObject } from "./objects/TokenObject.js";
 import { TokenPicker } from "./TokenPicker.js";
 import { Transformer } from "./Transformer.js";
 import { Uploader } from "./Uploader.js";
@@ -199,6 +201,13 @@ export class Table {
       players,
     });
     this.menu = new ContextMenu(root);
+    /** The turn order at the top centre while a combat runs. */
+    this.combat = new CombatTracker({
+      root,
+      store: this.store,
+      send: (request) => this.sync.combat(request),
+      onChange: () => this._applyTurn(),
+    });
     /** The character sheet fly-in; missing in the dev harness, which has no sheet pages. */
     this.characterPanel = characterPanelUrl
       ? new CharacterPanel({
@@ -315,8 +324,20 @@ export class Table {
         this._onDiceRolled(message);
         return;
       }
+      if (message.type === "combat") {
+        this.combat.set(message.combat);
+        return;
+      }
+      // The server rolls no dice for this campaign: the tracker asks for the result instead.
+      if (message.type === "error" && message.code === "combat.manual") {
+        this.combat.manualNeeded();
+        return;
+      }
       this.store.apply(message);
-      if (message.type === "state") this.showcase.set(message.showcase || null);
+      if (message.type === "state") {
+        this.showcase.set(message.showcase || null);
+        this.combat.set(message.combat || null);
+      }
     });
     /** Whether the user was told that changes wait for the connection (once per outage). */
     this._queuedNotice = false;
@@ -514,12 +535,18 @@ export class Table {
     store.on("added", (object) => {
       this._place(object);
       this._applyPermissions(object);
+      if (object instanceof TokenObject) object.setTurn(object.id === this.combat.activeToken);
+      this.combat.refresh();
     });
     store.on("changed", (object) => {
       this._place(object);
       this._applyPermissions(object);
+      if (object.kind === "token") this.combat.refresh();
     });
-    store.on("removed", (object) => this.selection.remove(object.id));
+    store.on("removed", (object) => {
+      this.selection.remove(object.id);
+      this.combat.refresh();
+    });
     store.on("state", ({ table, first }) => {
       this.settings.setGm(this.store.me.is_gm);
       this.hud.settings.hidden = !this.settings.available;
@@ -543,13 +570,46 @@ export class Table {
   }
 
   /**
-   * Show the table's settings: name, cloth, and the settings dialog's fields.
+   * Show the table's settings: cloth, and the settings dialog's fields (the name is the page title).
    * @param {import("./types.js").TableInfo} table
    */
   _applyTable(table) {
-    this.hud.setTitle(table.name);
     this.cloth.apply(table);
     this.settings.setTable(table);
+  }
+
+  /** The ring under the token whose turn it is (none while it is hidden from the user). */
+  _applyTurn() {
+    const active = this.combat.activeToken;
+    for (const object of this.store.all()) {
+      if (object instanceof TokenObject) object.setTurn(object.id === active);
+    }
+  }
+
+  /**
+   * Context menu entries for the combat: add or remove the clicked tokens (the selection, when
+   * the token is part of it) and roll or enter their initiative. Only tokens the user controls.
+   * @param {TableObject[]} objects
+   * @returns {import("./ContextMenu.js").MenuItem[]}
+   */
+  _combatItems(objects) {
+    const me = this.store.me;
+    const tokens = objects.filter((object) => object.kind === "token" && mayControl(me, object.data)).map((object) => object.id);
+    if (!tokens.length) return [];
+    const tracker = this.combat;
+    const inCombat = tokens.filter((id) => tracker.combatant(id));
+    const outside = tokens.filter((id) => !tracker.combatant(id));
+    const unrolled = inCombat.filter((id) => tracker.combatant(id)?.rolled === false);
+    /** @type {import("./ContextMenu.js").MenuItem[]} */
+    const items = [];
+    if (outside.length) items.push({ label: t("combat.add"), action: () => this.sync.combat({ type: "combat.add", token_ids: outside }) });
+    if (unrolled.length) items.push({ label: t("combat.roll"), action: () => tracker.roll(unrolled) });
+    if (inCombat.length === 1) items.push({ label: t("combat.enterInitiative"), action: () => tracker.openEntry(inCombat[0]) });
+    if (inCombat.length) {
+      items.push({ label: t("combat.remove"), action: () => this.sync.combat({ type: "combat.remove", token_ids: inCombat }) });
+    }
+    if (items.length) items[0].separator = true;
+    return items;
   }
 
   /**
@@ -921,14 +981,19 @@ export class Table {
         }
       : null;
     if (!this.store.me.is_gm) {
-      // Players get a menu only on their own character's token.
-      if (openCharacter) this.menu.open(event.clientX, event.clientY, [openCharacter]);
+      // Players get a menu only on the tokens they control: their character, the combat.
+      const own = object && this.selection.has(object.id) ? this._selectedObjects() : object ? [object] : [];
+      const items = [...(openCharacter ? [openCharacter] : []), ...this._combatItems(own)];
+      if (items.length) {
+        items[0].separator = false;
+        this.menu.open(event.clientX, event.clientY, items);
+      }
       return;
     }
     if (!object) return;
     if (!this.selection.has(object.id)) this.selection.set([object.id]);
-    const ids = [...this.selection.ids];
-    const objects = ids.map((id) => this.store.get(id)).filter(/** @returns {o is TableObject} */ (o) => !!o);
+    const objects = this._selectedObjects();
+    const ids = objects.map((o) => o.id);
     const allHidden = objects.every((o) => o.data.hidden);
     const allLocked = objects.every((o) => o.data.locked);
     const layers = new Set(objects.map((o) => o.data.layer));
@@ -954,6 +1019,7 @@ export class Table {
         separator: index === 0,
       }),
     );
+    items.push(...this._combatItems(objects));
     const source = objects.length === 1 ? showcaseSourceOf(objects[0]) : null;
     if (source) {
       items.push({ label: t("menu.showcase"), action: () => this.showcaseSource(source), separator: true });
@@ -968,6 +1034,11 @@ export class Table {
       },
     });
     this.menu.open(event.clientX, event.clientY, items);
+  }
+
+  /** @returns {TableObject[]} */
+  _selectedObjects() {
+    return [...this.selection.ids].map((id) => this.store.get(id)).filter(/** @returns {o is TableObject} */ (o) => !!o);
   }
 
   /**

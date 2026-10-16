@@ -551,6 +551,11 @@ export class DiceTray {
 
   /** @param {DiceRoll} payload */
   _token(payload) {
+    // Initiative rolls name their token: two tokens of one foe each get their own dice.
+    if (payload.token_id) {
+      const token = this.store.get(payload.token_id);
+      if (token) return token;
+    }
     const foe = payload.campaign_foe_id;
     const character = payload.character_id;
     if (foe == null && character == null) return null;

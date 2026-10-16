@@ -124,6 +124,14 @@ export class SyncClient extends Emitter {
   }
 
   /**
+   * Live only, like a showcase: the server answers with a fresh `combat` snapshot.
+   * @param {import("./types.js").CombatRequest} request
+   */
+  combat(request) {
+    this._send(request);
+  }
+
+  /**
    * Change the table's settings (GM only); live only, like a showcase.
    * @param {import("./types.js").TablePatch} patch
    */

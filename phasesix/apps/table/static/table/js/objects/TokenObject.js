@@ -71,6 +71,27 @@ export class TokenObject extends TableObject {
     }
   }
 
+  /**
+   * The combat turn marker: a slowly turning ring under the token.
+   * @param {boolean} active
+   */
+  setTurn(active) {
+    this.element.classList.toggle("is-turn", active);
+    if (active && !this.ring) {
+      this.ring = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      this.ring.setAttribute("class", "table-token__turn");
+      this.ring.setAttribute("viewBox", "0 0 100 100");
+      this.ring.setAttribute("aria-hidden", "true");
+      // A dashed outer track with three longer arcs on it, and a faint inner circle.
+      this.ring.innerHTML =
+        '<circle class="table-token__turn-inner" cx="50" cy="50" r="43"/>' +
+        '<circle class="table-token__turn-ticks" cx="50" cy="50" r="48" pathLength="120"/>' +
+        '<circle class="table-token__turn-arcs" cx="50" cy="50" r="48" pathLength="120"/>';
+      this.content.prepend(this.ring);
+    }
+    if (this.ring) this.ring.style.display = active ? "" : "none";
+  }
+
   get minSize() {
     return 24;
   }

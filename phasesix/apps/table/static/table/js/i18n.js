@@ -180,6 +180,21 @@ const ENGLISH = {
   "ruler.tool": "Ruler",
   "ruler.title": "Measure distances (M)",
   "ruler.keep": "Keep as measurement",
+  "combat.add": "Add to combat",
+  "combat.remove": "Remove from combat",
+  "combat.roll": "Roll initiative",
+  "combat.rollNpcs": "Roll for all NPCs",
+  "combat.begin": "Start round",
+  "combat.next": "Next",
+  "combat.prev": "Back",
+  "combat.done": "Done",
+  "combat.end": "End combat",
+  "combat.round": "Round",
+  "combat.gmTurn": "GM's turn",
+  "combat.initiative": "Initiative",
+  "combat.enterInitiative": "Enter initiative",
+  "combat.manual": "Roll your dice and enter the result",
+  "combat.yourTurn": "Your turn",
 };
 
 /** @typedef {keyof typeof ENGLISH} LabelKey */
