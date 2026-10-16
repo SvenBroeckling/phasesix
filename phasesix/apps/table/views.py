@@ -13,10 +13,13 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.generic import TemplateView, View
 
 from apps.campaigns.models import Campaign
+from apps.characters.models import Character
+from apps.characters.views import CharacterDetailView
 from apps.table import dice, protocol
 from apps.table.defaults import seed_default_table
 from apps.table.forms import TableForm
@@ -141,6 +144,10 @@ class TableDetailView(TemplateView):
                 "table:scene_image", kwargs={"pk": self.table.pk}
             ),
             "sources_url": reverse("table:sources", kwargs={"pk": self.table.pk}),
+            "character_panel_url": reverse(
+                "table:character_panel", kwargs={"pk": 0}
+            ).replace("/0/", "/{id}/"),
+            "my_characters": self.my_characters(),
             "dice_prefs_url": reverse("table:dice_prefs"),
             "dice_prefs": dice.dice_preferences(self.request.user),
             "csrf_token": get_token(self.request),
@@ -150,6 +157,15 @@ class TableDetailView(TemplateView):
             "debug": settings.DEBUG,
         }
         return context
+
+    def my_characters(self):
+        """The user's own player characters here, for the "my character" button."""
+        user = self.request.user
+        characters = self.table.campaign.character_set.filter(created_by=user)
+        return [
+            {"id": character.id, "name": character.name}
+            for character in characters.order_by("name")
+        ]
 
     def players(self):
         """Owners of the campaign's player characters, for ``controlled_by``."""
@@ -172,6 +188,48 @@ class TableDetailView(TemplateView):
             }
             for user_id, player in players.items()
         ]
+
+
+def may_open_character_panel(user, character):
+    """The character's editors, among them the GM of its campaign and so of the
+    campaign's tables, or the GM of a table of a campaign the character belongs to."""
+    if not user.is_authenticated:
+        return False
+    if character.may_edit(user):
+        return True
+    campaign_ids = {character.campaign_id, character.npc_campaign_id} - {None}
+    tables = Table.objects.filter(campaign_id__in=campaign_ids).select_related(
+        "campaign"
+    )
+    return any(table.is_gm(user) for table in tables)
+
+
+@method_decorator(xframe_options_sameorigin, name="dispatch")
+class CharacterPanelView(CharacterDetailView):
+    """A compact character sheet that the table embeds in its fly-in.
+
+    It reuses the sheet's fragments, roll buttons and edit controls; rolls go
+    through the character's campaign socket like on the normal sheet.
+    """
+
+    template_name = "table/character_panel.html"
+    queryset = Character.objects.select_related("campaign", "npc_campaign")
+
+    def get_object(self, queryset=None):
+        character = super().get_object(queryset)
+        if not may_open_character_panel(self.request.user, character):
+            raise PermissionDenied
+        return character
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        scheme = "wss" if self.request.is_secure() else "ws"
+        # The socket of the host the page came from, as the table's own socket.
+        context["room_url"] = (
+            f"{scheme}://{self.request.get_host()}"
+            f"/ws/campaign/{self.object.ws_room_name}/"
+        )
+        return context
 
 
 class TableSourcesView(View):

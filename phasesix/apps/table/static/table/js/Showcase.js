@@ -47,6 +47,8 @@ export class Showcase {
 
     window.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && this.isOpen) {
+        // Handled: layers below (the character panel) stay open.
+        event.preventDefault();
         event.stopPropagation();
         this.close();
       }

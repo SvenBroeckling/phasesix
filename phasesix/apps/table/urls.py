@@ -28,5 +28,10 @@ urlpatterns = [
         name="scene_image",
     ),
     path("<int:pk>/sources/", views.TableSourcesView.as_view(), name="sources"),
+    path(
+        "character/<int:pk>/",
+        views.CharacterPanelView.as_view(),
+        name="character_panel",
+    ),
     path("dice-preferences/", views.DicePreferencesView.as_view(), name="dice_prefs"),
 ]

@@ -62,9 +62,9 @@
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
       data-csrf-token="{{ csrf_token }}"
       data-focal-update-url="{% url 'portal:update_image_focal_point' %}"
-      data-auth="true">
+      data-auth="true"{% block body_attributes %}{% endblock %}>
 
-{% include '_main_nav.html' %}
+{% block main_nav %}{% include '_main_nav.html' %}{% endblock %}
 
 {% site_modal %}
 {% sidebar_right %}
@@ -143,6 +143,7 @@
   </div>
 </main>
 
+{% block footer %}
 <div class="container-fluid bg-body-tertiary mt-1 mt-md-5 pt-3 pt-md-1">
   <div class="container">
     <footer class="py-0 py-md-5">
@@ -171,6 +172,7 @@
     </footer>
   </div>
 </div>
+{% endblock %}
 
 {% compress js %}
   <script src="{% static 'vendor/jquery/jquery-3.3.1.min.js' %}"></script>
