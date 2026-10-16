@@ -6,6 +6,7 @@ exactly the same messages and filter hidden objects the same way.
 
 import json
 import math
+import re
 import time
 
 from asgiref.sync import async_to_sync
@@ -26,7 +27,15 @@ CREATE_KINDS = (
     TableObject.KIND_NOTE,
     TableObject.KIND_TOKEN,
     TableObject.KIND_MAP,
+    TableObject.KIND_MEASURE,
 )
+# Players create measures only, and may change the content of measures they
+# control; hidden, locked, layer and controllers stay with the GM.
+PLAYER_CREATE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
+PLAYER_MEASURE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
+MEASURE_SHAPES = ("line", "circle", "cone", "rect")
+MEASURE_DEFAULTS = {"shape": "line", "color": "#e8b04a"}
+MEASURE_CONE_ANGLE = 60
 
 CREATE_DEFAULTS = {
     TableObject.KIND_NOTE: {
@@ -43,6 +52,11 @@ CREATE_DEFAULTS = {
         "width": 1024,
         "height": 1024,
         "layer": TableObject.LAYER_MAP,
+    },
+    TableObject.KIND_MEASURE: {
+        "width": 320,
+        "height": 8,
+        "layer": TableObject.LAYER_OBJECTS,
     },
 }
 
@@ -104,6 +118,37 @@ def clean_grid_measure(grid):
     if "amount" in grid:
         grid["amount"] = clean_amount(grid["amount"])
     return grid
+
+
+def measure_data(current, patch):
+    """A measure's whole ``data`` after ``patch``, checked and completed.
+
+    Only ``shape`` (line, circle, cone, rect), ``color`` (#rrggbb) and, for
+    cones, ``angle`` (degrees, 1..180) are allowed. Missing ones get the
+    defaults: a yellow line, cones 60 degrees wide.
+    """
+    if not isinstance(patch, dict):
+        raise ProtocolError(_("data must be an object"))
+    unknown = sorted(set(patch) - {"shape", "color", "angle"})
+    if unknown:
+        raise ProtocolError(
+            _("unknown measure data %(keys)s") % {"keys": ", ".join(unknown)}
+        )
+    data = {**MEASURE_DEFAULTS, **(current or {}), **patch}
+    if data["shape"] not in MEASURE_SHAPES:
+        raise ProtocolError(_("shape must be line, circle, cone or rect"))
+    color = data["color"]
+    if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        raise ProtocolError(_("color must be a colour like #1a2b3c"))
+    if "angle" in data:
+        angle = data["angle"]
+        if isinstance(angle, bool) or not isinstance(angle, int | float):
+            raise ProtocolError(_("%(field)s must be a number") % {"field": "angle"})
+        if not math.isfinite(angle) or not 1 <= angle <= 180:
+            raise ProtocolError(_("%(field)s is out of range") % {"field": "angle"})
+    elif data["shape"] == "cone":
+        data["angle"] = MEASURE_CONE_ANGLE
+    return data
 
 
 def _database_id(field, value):
@@ -372,7 +417,7 @@ def _box(obj):
     return (obj.x, obj.y, obj.width, obj.height, obj.rotation)
 
 
-def carried_token_box(token, before, after, locked=False):
+def carried_token_box(token, before, after, locked=False, measure=False):
     """``(x, y, width, height, rotation)`` of a token on a battlemap that changed.
 
     ``before`` and ``after`` are the map before and after the change. The
@@ -387,7 +432,9 @@ def carried_token_box(token, before, after, locked=False):
     When the grid size changed, an unlocked token keeps its cell count (see
     ``scaled_token_box``), and one whose cell no longer lies on the map (the
     grid grew) is kept inside the map's box. Otherwise, and always for
-    ``locked`` tokens, the size stays. Values are rounded to 2 decimals like
+    ``locked`` tokens, the size stays. A ``measure`` is never rounded to
+    cells: when the grid size changed with the box (a map resize), it scales
+    by ``size' / size`` so it keeps measuring the same distance. Values are rounded to 2 decimals like
     the client's; positions stay within the coordinate range.
     """
     old_size, new_size = _grid_size(before), _grid_size(after)
@@ -403,7 +450,11 @@ def carried_token_box(token, before, after, locked=False):
         local_x *= after.width / before.width
         local_y *= after.height / before.height
     width, height = token.width, token.height
-    if old_size != new_size and not locked:
+    if measure:
+        if old_size and old_size != new_size and not locked:
+            width = round(width * new_size / old_size, 2)
+            height = round(height * new_size / old_size, 2)
+    elif old_size != new_size and not locked:
         _x, _y, width, height = scaled_token_box(token, old_size, new_size)
         # A bigger grid has fewer cells: tokens beyond them stay on the map's edge.
         local_x = _clamp_inside(local_x, width, after.width)
@@ -444,7 +495,9 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
     even if its old grid was off. Each token gets ``carried_token_box``.
     Locked tokens are carried only when the map's box changed, and keep
     their size; hidden ones only with ``include_hidden`` (the GM's
-    updates), so a player never shifts what they can't see. Call inside the
+    updates), so a player never shifts what they can't see. Measures are
+    carried like locked tokens, scaling with a map resize (see
+    ``carried_token_box``). Call inside the
     transaction that saves the map; the tokens are locked in ``pk`` order.
     """
     table = battlemap.table
@@ -453,7 +506,14 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
     sizes = {battlemap.pk: _grid_size(before) or _grid_size(battlemap)}
     tokens = (
         TableObject.objects.select_for_update(of=("self",))
-        .filter(table=table, kind=TableObject.KIND_TOKEN)
+        .filter(table=table)
+        .filter(
+            # A grid-only change rescales unlocked tokens; a box change
+            # carries every token and measure on the map.
+            kind__in=(TableObject.KIND_TOKEN, TableObject.KIND_MEASURE)
+            if box_changed
+            else (TableObject.KIND_TOKEN,)
+        )
         .filter(**({} if include_hidden else {"hidden": False}))
         .filter(**({} if box_changed else {"locked": False}))
         .select_related("table", "character", "campaign_foe__foe")
@@ -469,7 +529,13 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
         on = battlemap_at(maps, cx, cy, exclude=token.pk, grid_sizes=sizes)
         if on is not before:
             continue
-        box = carried_token_box(token, before, battlemap, locked=token.locked)
+        box = carried_token_box(
+            token,
+            before,
+            battlemap,
+            locked=token.locked,
+            measure=token.kind == TableObject.KIND_MEASURE,
+        )
         if box == _box(token):
             continue
         for field, value in zip(fields, box, strict=True):
@@ -611,6 +677,17 @@ def broadcast_ping(table, ping, exclude):
     GM's pings and each other's.
     """
     message = {"type": "ping", **ping}
+    group_send(table.gm_group, message, exclude=exclude)
+    group_send(table.players_group, message, exclude=exclude)
+
+
+def broadcast_ruler(table, ruler, exclude):
+    """Send a measurement in progress to everyone at the table but its sender.
+
+    Like a ping it carries only points and who measures, so players may get
+    the GM's and each other's.
+    """
+    message = {"type": "ruler", **ruler}
     group_send(table.gm_group, message, exclude=exclude)
     group_send(table.players_group, message, exclude=exclude)
 
