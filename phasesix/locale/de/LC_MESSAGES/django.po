@@ -10027,6 +10027,111 @@ msgctxt "table"
 msgid "Mega critical success!"
 msgstr "Mega-kritischer Erfolg!"
 
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Dice"
+msgstr "Würfel"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Your dice"
+msgstr "Deine Würfel"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Everyone sees your rolls with these dice and effects."
+msgstr "Alle sehen deine Würfe mit diesen Würfeln und Effekten."
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Dice skin"
+msgstr "Aussehen"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Light"
+msgstr "Hell"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Dark"
+msgstr "Dunkel"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Effects"
+msgstr "Effekte"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "A 1"
+msgstr "Eine 1"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "A 6"
+msgstr "Eine 6"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Exploding die"
+msgstr "Explodierender Würfel"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Critical (11+)"
+msgstr "Kritisch (11+)"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Mega critical (17+)"
+msgstr "Mega-kritisch (17+)"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "None"
+msgstr "Keiner"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Burst"
+msgstr "Funken"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Shake"
+msgstr "Beben"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Flash"
+msgstr "Blitz"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Preview: {event}"
+msgstr "Vorschau: {event}"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Reduce effects on this device"
+msgstr "Effekte auf diesem Gerät reduzieren"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Saving…"
+msgstr "Wird gespeichert…"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Saved"
+msgstr "Gespeichert"
+
+#: apps/table/labels.py
+msgctxt "table"
+msgid "Could not save: {message}"
+msgstr "Speichern fehlgeschlagen: {message}"
+
 #: apps/table/labels.py:88
 msgctxt "table"
 msgid "Campaign tokens"

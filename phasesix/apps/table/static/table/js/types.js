@@ -152,6 +152,22 @@
  * @property {string} [character_panel_url]  compact character sheet, `{id}` stands for the character id
  * @property {string} [foe_panel_url]  the GM's foe panel, `{id}` stands for the CampaignFoe id
  * @property {OwnCharacter[]} [my_characters]  the user's own player characters in the campaign
+ * @property {string} [dice_prefs_url]  the user's dice preferences (GET, POST a partial update)
+ * @property {DicePreferences} [dice_prefs]  their current value
+ */
+
+/**
+ * A user's dice skin and an effect name per dice event (`apps.table.dice`).
+ * @typedef {Object} DicePreferences
+ * @property {string} skin
+ * @property {Record<string, string>} effects
+ */
+
+/**
+ * @typedef {Object} DicePrefsConfig
+ * @property {string} url
+ * @property {string} csrfToken
+ * @property {DicePreferences | null} initial
  */
 
 /**

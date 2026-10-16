@@ -45,6 +45,10 @@ import { t } from "./i18n.js";
  * @property {{meshes: any[], sim: Simulation, start: number, done: () => void} | null} playing
  * @property {HTMLElement | null} card
  * @property {number} fadeStart  0 while not fading
+ * @property {number} fadeMs
+ * @property {boolean} retired  pushed out by newer rolls: skips the rest and fades out quickly
+ * @property {Promise<void>} aborted  resolves when retired
+ * @property {() => void} abort
  */
 
 /**
@@ -57,6 +61,17 @@ const VENDOR = {
 };
 /** Dice drawn per roll; the result card still lists all of them. */
 const MAX_DICE = 60;
+/** Frames per resolution check, the median that counts as slow, and the lowest pixel ratio. */
+const ADAPT_FRAMES = 30;
+const SLOW_FRAME_MS = 24;
+const MIN_PIXEL_RATIO = 0.5;
+/** Size of a die thrown beside a token, in world px (tokens are 64–100), and the smallest size on screen. */
+const DIE_WORLD_PX = 40;
+const MIN_DIE_PX = 16;
+/** Trays shown at once; a newer roll retires the oldest early, so roll spam can't pile up. */
+const MAX_TRAYS = 4;
+/** Fade of a retired roll. */
+const RETIRE_FADE_MS = 250;
 /** Bigger rolls cast no shadows, which keeps them smooth on weak GPUs. */
 const MAX_SHADOW_DICE = 24;
 const FPS = 60;
@@ -73,7 +88,7 @@ const FADE_MS = 700;
 const FIELD_OF_VIEW = 30;
 /** Height of the tray's invisible lid, in die edges. */
 const TRAY_HEIGHT = 9;
-/** Pre-simulation runs in slices of this many ms, so the page keeps drawing frames. */
+/** Pre-simulation gets this many ms per frame (all running throws together), so the page keeps drawing frames. */
 const SLICE_MS = 6;
 /** Box faces of three's BoxGeometry, in material group order: +x, -x, +y, -y, +z, -z. */
 const FACE_AXES = [
@@ -115,6 +130,19 @@ export class DiceTray {
     this.cannon = null;
     /** @type {any} */
     this.renderer = null;
+    /** Canvas pixel ratio, lowered by _adaptResolution() while frames are slow. */
+    this._maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    this._pixelRatio = this._maxPixelRatio;
+    /** @type {number[]} */
+    this._recentFrames = [];
+    /** Start of this frame's simulation budget, see _nextSlot(). */
+    this._budgetStart = 0;
+    /** @type {Promise<void> | null} */
+    this._slot = null;
+    /** @type {Map<string, any[]>} unused face materials per skin and value, see _material() */
+    this._materialPool = new Map();
+    /** @type {any} renderer for skin previews, see preview() */
+    this._previewRenderer = null;
     /** @type {any} three.js scene objects, set up with the libraries */
     this.scene = null;
     /** @type {any} */
@@ -133,6 +161,8 @@ export class DiceTray {
     this.distance = 1;
     /** The part of the layer the canvas covers (layer px). */
     this._crop = { x: 0, y: 0, width: 1, height: 1 };
+    /** @type {{x: number, y: number, width: number, height: number} | null} the canvas size now */
+    this._applied = null;
     /** WebGL could not start: show the result cards only. */
     this.cardsOnly = false;
     /** @type {Set<ActiveRoll>} */
@@ -164,22 +194,99 @@ export class DiceTray {
       this.cardsOnly = true;
     }
     this.layer.hidden = false;
+    const live = [...this.rolls].filter((other) => !other.retired);
+    for (const old of live.slice(0, Math.max(0, live.length + 1 - MAX_TRAYS))) this._retire(old);
     /** @type {ActiveRoll} */
     const roll = this._createRoll(payload, all.slice(0, MAX_DICE));
     this.rolls.add(roll);
     this._updateCrop();
     try {
       if (!this.cardsOnly) await this._throw(roll);
-      this._showCard(roll, all);
-      await sleep(HOLD_MS);
+      if (!roll.retired) {
+        this._showCard(roll, all);
+        await Promise.race([sleep(HOLD_MS), roll.aborted]);
+      }
       roll.fadeStart = performance.now();
       roll.card?.classList.add("is-leaving");
       for (const die of roll.dice) die.badge?.classList.add("is-leaving");
       this._wake();
-      await sleep(FADE_MS);
+      await sleep(roll.fadeMs);
     } finally {
       this._dispose(roll);
     }
+  }
+
+  /**
+   * A still picture of two dice in a skin, drawn with the tray's dice (for the preferences).
+   * Uses a small renderer of its own, so the table's dice layer is not disturbed; free it with
+   * `disposePreviews()`. Resolves to null when WebGL is not available.
+   * @param {string} skin
+   * @param {number} width  CSS px
+   * @param {number} height
+   * @returns {Promise<HTMLCanvasElement | null>}
+   */
+  async preview(skin, width, height) {
+    try {
+      await this._load();
+    } catch {
+      return null;
+    }
+    const THREE = this.three;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    if (!this._previewRenderer) {
+      this._previewRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+      this._previewRenderer.setClearColor(0x000000, 0);
+    }
+    const renderer = this._previewRenderer;
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(width, height, false);
+    const scene = new THREE.Scene();
+    scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+    const sun = new THREE.DirectionalLight(0xfff4e0, 2.4);
+    sun.position.set(-2, 4, 3);
+    scene.add(sun);
+    const view = new THREE.PerspectiveCamera(30, width / height, 0.1, 50);
+    view.position.set(0, 2.6, 3.4);
+    view.lookAt(0, 0.1, 0);
+    const materials = this._materials(skin);
+    // A 6 and a 5 on top, turned so that two side faces show as well.
+    for (const [value, x, turn, tilt] of [[6, -0.72, 0.5, 0.12], [5, 0.72, -0.35, -0.1]]) {
+      const mesh = new THREE.Mesh(this.geometry, faceValues(2, value).map((face) => materials[face - 1]));
+      mesh.position.set(x, 0, 0);
+      mesh.rotation.set(tilt, turn, 0);
+      scene.add(mesh);
+    }
+    renderer.render(scene, view);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    // Copy right after rendering, while the drawing buffer still holds the picture.
+    canvas.getContext("2d")?.drawImage(renderer.domElement, 0, 0, canvas.width, canvas.height);
+    for (const material of materials) this._release(material);
+    return canvas;
+  }
+
+  /** Free the preview renderer (its WebGL context). */
+  disposePreviews() {
+    this._previewRenderer?.dispose();
+    this._previewRenderer?.forceContextLoss();
+    this._previewRenderer = null;
+  }
+
+  /**
+   * End a roll early: its throw stops where it is and it fades out quickly.
+   * @param {ActiveRoll} roll
+   */
+  _retire(roll) {
+    if (roll.retired) return;
+    roll.retired = true;
+    roll.fadeMs = RETIRE_FADE_MS;
+    roll.abort();
+    const playing = roll.playing;
+    roll.playing = null;
+    playing?.done();
   }
 
   /** Load three.js and cannon-es and set up the scene (once). */
@@ -196,7 +303,7 @@ export class DiceTray {
   _setUpScene() {
     const THREE = this.three;
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(this._pixelRatio);
     renderer.setClearColor(0x000000, 0);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -244,6 +351,7 @@ export class DiceTray {
     view.updateProjectionMatrix();
     this.floor.position.set(width / 2, 0, height / 2);
     this.floor.scale.set(width * 2, height * 2, 1);
+    this._applied = null;
     this._updateCrop();
   }
 
@@ -255,6 +363,7 @@ export class DiceTray {
   _updateCrop() {
     if (!this.renderer) return;
     const view = this.view;
+    const previous = this._applied;
     view.clearViewOffset();
     this._crop = { x: 0, y: 0, width: this.width, height: this.height };
     let left = Infinity;
@@ -275,6 +384,14 @@ export class DiceTray {
       }
     }
     if (left === Infinity) return;
+    // Several trays at once (busy table, roll spam): take the whole layer in one step instead of
+    // growing the canvas tray by tray.
+    if ([...this.rolls].filter((roll) => !roll.retired).length > 1) {
+      left = 0;
+      top = 0;
+      right = this.width;
+      bottom = this.height;
+    }
     const crop = {
       x: Math.max(0, Math.floor(left)),
       y: Math.max(0, Math.floor(top)),
@@ -283,7 +400,23 @@ export class DiceTray {
     };
     crop.width = Math.max(1, Math.min(this.width, Math.ceil(right)) - crop.x);
     crop.height = Math.max(1, Math.min(this.height, Math.ceil(bottom)) - crop.y);
+    // Keep the canvas while it still covers the trays and isn't much too big: resizing it
+    // reallocates the drawing buffer, which roll after roll would stutter.
+    const kept = previous;
+    if (
+      kept &&
+      kept.x <= crop.x &&
+      kept.y <= crop.y &&
+      kept.x + kept.width >= crop.x + crop.width &&
+      kept.y + kept.height >= crop.y + crop.height &&
+      kept.width * kept.height <= 2 * crop.width * crop.height
+    ) {
+      this._crop = kept;
+      view.setViewOffset(this.width, this.height, kept.x, kept.y, kept.width, kept.height);
+      return;
+    }
     this._crop = crop;
+    this._applied = crop;
     this.renderer.setSize(crop.width, crop.height, false);
     Object.assign(this.renderer.domElement.style, {
       left: `${crop.x}px`,
@@ -311,16 +444,23 @@ export class DiceTray {
    */
   _createRoll(payload, dice) {
     const { name: skin } = diceSkin(payload.skin);
-    const width = this.root.clientWidth;
+    const width = this._freeWidth();
     const height = this.root.clientHeight;
     // A tray with about two die edges of room per die, fitted into the view.
     const columns = Math.ceil(Math.sqrt(dice.length * 1.5));
     const rows = Math.ceil(dice.length / columns);
     const halfWidth = Math.max(4, columns + 1);
     const halfDepth = Math.max(3, rows + 1);
-    const preferred = dice.length <= 6 ? 46 : dice.length <= 12 ? 40 : dice.length <= 24 ? 32 : 26;
+    let preferred = dice.length <= 6 ? 46 : dice.length <= 12 ? 40 : dice.length <= 24 ? 32 : 26;
+    // Dice thrown beside a token are sized like things on the board, so at a low zoom they
+    // don't spill over the neighbouring tokens.
+    if (this._tokenBox(payload)) preferred = clamp(DIE_WORLD_PX * this.camera.scale, MIN_DIE_PX, preferred);
     const size = Math.max(12, Math.min(preferred, (width - 32) / (halfWidth * 2), (height * 0.55) / (halfDepth * 2)));
     const region = this._placeRegion(payload, halfWidth * 2 * size, halfDepth * 2 * size);
+    /** @type {() => void} */
+    let abort = () => {};
+    /** @type {Promise<void>} */
+    const aborted = new Promise((resolve) => (abort = () => resolve(undefined)));
     return {
       payload,
       skin,
@@ -332,6 +472,10 @@ export class DiceTray {
       playing: null,
       card: null,
       fadeStart: 0,
+      fadeMs: FADE_MS,
+      retired: false,
+      aborted,
+      abort,
     };
   }
 
@@ -343,7 +487,7 @@ export class DiceTray {
    * @param {number} height
    */
   _placeRegion(payload, width, height) {
-    const layerWidth = this.root.clientWidth;
+    const layerWidth = this._freeWidth();
     const layerHeight = this.root.clientHeight;
     const token = this._tokenBox(payload);
     /** @type {{x: number, y: number}[]} */
@@ -364,8 +508,21 @@ export class DiceTray {
       width,
       height,
     }));
-    const taken = [...this.rolls].map((roll) => roll.region);
+    const taken = [...this.rolls].filter((roll) => !roll.retired).map((roll) => roll.region);
     return boxes.find((box) => !taken.some((other) => overlaps(box, other))) || boxes[0];
+  }
+
+  /**
+   * Width of the layer not covered by a side panel (the character or foe fly-in on a wide
+   * screen): dice and cards stay left of it. A full-width panel (phone) does not count, the
+   * dice are drawn over it.
+   */
+  _freeWidth() {
+    const width = this.root.clientWidth;
+    const panel = this.root.querySelector(".table-character-panel.is-open");
+    if (!panel) return width;
+    const left = panel.getBoundingClientRect().left - this.root.getBoundingClientRect().left;
+    return left > width * 0.4 ? left : width;
   }
 
   /**
@@ -388,7 +545,7 @@ export class DiceTray {
     };
     const centreX = box.x + box.width / 2;
     const centreY = box.y + box.height / 2;
-    const visible = centreX >= 0 && centreY >= 0 && centreX <= root.width && centreY <= root.height;
+    const visible = centreX >= 0 && centreY >= 0 && centreX <= this._freeWidth() && centreY <= root.height;
     return visible ? box : null;
   }
 
@@ -417,17 +574,42 @@ export class DiceTray {
    * @param {string} skin
    */
   _materials(skin) {
-    const THREE = this.three;
+    return [1, 2, 3, 4, 5, 6, 0].map((value) => this._material(skin, value));
+  }
+
+  /**
+   * A face material from the pool. Materials are reused instead of disposed: disposing the last
+   * user of a shader program frees it, and compiling it again stalls the next roll. They are
+   * always transparent (opacity 1 until a fade), so no other shader variant is ever needed.
+   * @param {string} skin
+   * @param {number} value  1…6, 0 for blank
+   */
+  _material(skin, value) {
+    const key = `${skin}:${value}`;
+    const pooled = this._materialPool.get(key)?.pop();
+    if (pooled) return pooled;
     const look = diceSkin(skin).skin;
-    return [1, 2, 3, 4, 5, 6, 0].map(
-      (value) =>
-        new THREE.MeshStandardMaterial({
-          map: this._texture(skin, value),
-          roughness: look.roughness,
-          metalness: look.metalness,
-          emissive: 0x000000,
-        }),
-    );
+    const material = new this.three.MeshStandardMaterial({
+      map: this._texture(skin, value),
+      roughness: look.roughness,
+      metalness: look.metalness,
+      emissive: 0x000000,
+      transparent: true,
+    });
+    material.userData.pool = { skin, value };
+    return material;
+  }
+
+  /** @param {any} material  back into the pool, reset */
+  _release(material) {
+    const { skin, value } = material.userData.pool;
+    material.opacity = 1;
+    material.emissive.setHex(0x000000);
+    material.emissiveIntensity = 1;
+    const key = `${skin}:${value}`;
+    const pool = this._materialPool.get(key) || [];
+    pool.push(material);
+    this._materialPool.set(key, pool);
   }
 
   /**
@@ -456,7 +638,8 @@ export class DiceTray {
       const dice = roll.dice.filter((die) => die.rolled.chain.length > stage);
       const throws = stage === 0 ? this._initialThrows(roll, dice.length) : dice.map((die) => burstFrom(die.poses[stage - 1], roll.tray));
       const statics = roll.dice.flatMap((die) => die.poses);
-      const sim = await this._simulate(roll.tray, statics, throws);
+      const sim = await this._simulate(roll.tray, statics, throws, () => roll.retired);
+      if (roll.retired) return;
       const meshes = dice.map((die, index) => {
         const mesh = this._dieMesh(roll, sim.up[index], die.rolled.chain[stage]);
         die.meshes.push(mesh);
@@ -467,8 +650,10 @@ export class DiceTray {
         for (const die of dice) this._effect(roll, die, stage - 1, "explode");
       }
       await this._play(roll, meshes, sim);
+      if (roll.retired) return;
       for (const die of dice) this._landed(roll, die, stage);
-      if (stage < longest - 1) await sleep(STAGE_PAUSE_MS);
+      if (stage < longest - 1) await Promise.race([sleep(STAGE_PAUSE_MS), roll.aborted]);
+      if (roll.retired) return;
     }
   }
 
@@ -549,9 +734,10 @@ export class DiceTray {
    * @param {{halfWidth: number, halfDepth: number}} tray
    * @param {Pose[]} statics  dice already lying in the tray
    * @param {Throw[]} throws
+   * @param {() => boolean} [stopped]  give up early (the roll was retired)
    * @returns {Promise<Simulation>}
    */
-  async _simulate(tray, statics, throws) {
+  async _simulate(tray, statics, throws, stopped = () => false) {
     const C = this.cannon;
     const world = new C.World({ gravity: new C.Vec3(0, -GRAVITY, 0), allowSleep: true });
     world.broadphase = new C.SAPBroadphase(world);
@@ -606,16 +792,13 @@ export class DiceTray {
       count += 1;
     };
     record();
-    let sliceStart = performance.now();
     for (let frame = 0; frame < MAX_FRAMES; frame++) {
+      while (performance.now() - this._budgetStart > SLICE_MS) await this._nextSlot();
+      if (stopped()) break;
       world.step(1 / (FPS * 2));
       world.step(1 / (FPS * 2));
       record();
       if (frame > 20 && bodies.every((body) => body.sleepState === C.Body.SLEEPING)) break;
-      if (performance.now() - sliceStart > SLICE_MS) {
-        await nextFrame();
-        sliceStart = performance.now();
-      }
     }
 
     // Settle every die flat on its most upward face, and remember which face that is.
@@ -663,6 +846,30 @@ export class DiceTray {
     }
     frames = frames.slice(0, count * stride);
     return { frames, count, up: ups, final };
+  }
+
+  /**
+   * Wait for the next frame's simulation budget (shared by every running throw). Falls back to a
+   * timer when frames don't come (hidden tab).
+   * @returns {Promise<void>}
+   */
+  _nextSlot() {
+    this._slot ??= new Promise((resolve) => {
+      const done = () => {
+        this._slot = null;
+        this._budgetStart = performance.now();
+        resolve(undefined);
+      };
+      const timer = window.setTimeout(() => {
+        cancelAnimationFrame(frame);
+        done();
+      }, 50);
+      const frame = requestAnimationFrame(() => {
+        window.clearTimeout(timer);
+        done();
+      });
+    });
+    return this._slot;
   }
 
   /**
@@ -744,7 +951,7 @@ export class DiceTray {
    */
   _glow(mesh, intensity, ms, event = "six") {
     if (!mesh.userData.ownMaterials) {
-      mesh.material = mesh.material.map((/** @type {any} */ material) => material.clone());
+      mesh.material = mesh.material.map((/** @type {any} */ material) => this._material(material.userData.pool.skin, material.userData.pool.value));
       mesh.userData.ownMaterials = true;
     }
     const color = getComputedStyle(this.layer).getPropertyValue(`--dice-${event}`).trim() || "#f2c14e";
@@ -842,7 +1049,7 @@ export class DiceTray {
     const card = /** @type {HTMLElement} */ (roll.card);
     const width = card.offsetWidth;
     const height = card.offsetHeight;
-    const layerWidth = this.root.clientWidth;
+    const layerWidth = this._freeWidth();
     const layerHeight = this.root.clientHeight;
     const region = roll.region;
     let x = clamp(region.x + region.width / 2 - width / 2, 16, layerWidth - width - 16);
@@ -865,14 +1072,22 @@ export class DiceTray {
       die.badge?.remove();
       for (const mesh of die.meshes) {
         this.scene?.remove(mesh);
-        if (mesh.userData.ownMaterials) for (const material of mesh.material) material.dispose();
+        if (mesh.userData.ownMaterials) for (const material of mesh.material) this._release(material);
       }
     }
     this._glows = this._glows.filter((glow) => !roll.dice.some((die) => die.meshes.includes(glow.mesh)));
-    for (const material of roll.materials) material.dispose();
+    for (const material of roll.materials) this._release(material);
     roll.card?.remove();
-    if (this.rolls.size) this._updateCrop();
-    else this.layer.hidden = true;
+    if (this.rolls.size) {
+      this._updateCrop();
+    } else {
+      this.layer.hidden = true;
+      // Idle: the next roll starts at full resolution again.
+      if (this.renderer && this._pixelRatio !== this._maxPixelRatio) {
+        this._pixelRatio = this._maxPixelRatio;
+        this.renderer.setPixelRatio(this._pixelRatio);
+      }
+    }
     this._wake();
   }
 
@@ -883,12 +1098,30 @@ export class DiceTray {
     this._frame = requestAnimationFrame((now) => this._tick(now));
   }
 
+  /**
+   * Lower the canvas resolution while frames are slow (a weak GPU, many trays at once): the cost
+   * of a frame grows with the canvas pixels. It goes back to full resolution when idle.
+   * @param {number} delta  ms since the previous frame
+   */
+  _adaptResolution(delta) {
+    this._recentFrames.push(delta);
+    if (this._recentFrames.length < ADAPT_FRAMES) return;
+    const sorted = this._recentFrames.sort((a, b) => a - b);
+    const median = sorted[sorted.length >> 1];
+    this._recentFrames = [];
+    if (median <= SLOW_FRAME_MS || this._pixelRatio <= MIN_PIXEL_RATIO) return;
+    // The cost follows the pixel count, so scale the ratio by the root of the needed speed-up.
+    this._pixelRatio = Math.max(MIN_PIXEL_RATIO, this._pixelRatio * Math.min(0.85, Math.sqrt(15 / median)));
+    this.renderer.setPixelRatio(this._pixelRatio);
+  }
+
   /** @param {number} now */
   _tick(now) {
     this._frame = 0;
     if (this._lastFrame) {
       this.frameTimes.push(now - this._lastFrame);
       if (this.frameTimes.length > 2000) this.frameTimes.splice(0, 1000);
+      this._adaptResolution(now - this._lastFrame);
     }
     this._lastFrame = now;
     const time = performance.now();
@@ -899,11 +1132,10 @@ export class DiceTray {
         busy = true;
       }
       if (roll.fadeStart) {
-        const opacity = Math.max(0, 1 - (time - roll.fadeStart) / FADE_MS);
+        const opacity = Math.max(0, 1 - (time - roll.fadeStart) / roll.fadeMs);
         for (const die of roll.dice) {
           for (const mesh of die.meshes) {
             for (const material of mesh.material) {
-              material.transparent = true;
               material.opacity = opacity;
             }
           }
@@ -929,7 +1161,8 @@ const QUATERNION_SCRATCH = [0, 0, 0, 1];
 const BLANK = 6;
 
 /**
- * Numbers for the six box faces so that `value` is on `upFace` and opposite faces add up to 7.
+ * Numbers for the six box faces so that `value` is on `upFace`, opposite faces add up to 7 and
+ * the die is a right-handed (Western) one: 1, 2 and 3 run counter-clockwise around their corner.
  * @param {number} upFace
  * @param {number} value
  */
@@ -945,7 +1178,19 @@ export function faceValues(upFace, value) {
   values[rest[1]] = 7 - first;
   values[rest[2]] = second;
   values[rest[3]] = 7 - second;
+  if (handedness(values) < 0) [values[rest[0]], values[rest[1]]] = [values[rest[1]], values[rest[0]]];
   return values;
+}
+
+/**
+ * +1 when the faces 1, 2, 3 run counter-clockwise around their corner (seen from outside),
+ * -1 for the mirror image: the sign of (n1 × n2) · n3.
+ * @param {number[]} values  per box face
+ */
+export function handedness(values) {
+  const [a, b, c] = [1, 2, 3].map((value) => FACE_AXES[values.indexOf(value)]);
+  const cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  return Math.sign(cross[0] * c[0] + cross[1] * c[1] + cross[2] * c[2]);
 }
 
 /**
@@ -1048,8 +1293,4 @@ function element(tag, className, text) {
 /** @param {number} ms */
 function sleep(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
-function nextFrame() {
-  return new Promise((resolve) => window.setTimeout(resolve, 0));
 }
