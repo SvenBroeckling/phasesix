@@ -1,12 +1,7 @@
 import threading
 
 from django.db import close_old_connections
-from django.test import (
-    RequestFactory,
-    TestCase,
-    TransactionTestCase,
-    skipUnlessDBFeature,
-)
+from django.test import RequestFactory, TestCase, TransactionTestCase
 from django.urls import reverse
 
 from apps.table.models import Table
@@ -91,12 +86,8 @@ class TableOpenViewTests(TestCase):
         self.assertFalse(Table.objects.exists())
 
 
-@skipUnlessDBFeature("has_select_for_update")
 class TableOpenRaceTests(TransactionTestCase):
-    """Two clicks at the same time must not create two tables.
-
-    SQLite has no row locks, so this runs on PostgreSQL (CI) only.
-    """
+    """Two clicks at the same time must not create two tables."""
 
     def setUp(self):
         create_table_world(self)

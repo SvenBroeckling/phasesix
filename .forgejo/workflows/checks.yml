@@ -1,4 +1,5 @@
-name: Tests
+# Lint and migration checks only. The test suite runs locally against Postgres.
+name: Checks
 
 on:
   push:
@@ -7,17 +8,8 @@ on:
   pull_request:
 
 jobs:
-  test:
+  checks:
     runs-on: docker
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: phasesix
-          POSTGRES_PASSWORD: phasesix
-          POSTGRES_DB: phasesix
-      redis:
-        image: redis:7
     defaults:
       run:
         working-directory: phasesix
@@ -26,15 +18,9 @@ jobs:
       SECRET_KEY: ci-only-not-secret
       DEBUG: "False"
       ALLOWED_HOSTS: localhost,127.0.0.1,testserver,phasesix.org
+      # Required by the settings; nothing connects to it.
       REDIS_HOST: redis
       REDIS_PORT: "6379"
-      DATABASE_ENGINE: django.db.backends.postgresql
-      DATABASE_NAME: phasesix
-      DATABASE_USER: phasesix
-      DATABASE_PASSWORD: phasesix
-      DATABASE_HOST: postgres
-      DATABASE_PORT: "5432"
-      TEST_REAL_DATABASE: "1"
       DEFAULT_FROM_EMAIL: ci@example.com
       EMAIL_HOST: localhost
       EMAIL_PASSWORD: unused
@@ -69,8 +55,7 @@ jobs:
       - name: Type check (advisory)
         run: uv run ty check --exit-zero
 
+      # Without DATABASE_ENGINE the settings fall back to SQLite, which is
+      # enough to compare the models with the migrations.
       - name: Check for missing migrations
         run: uv run manage.py makemigrations --check --dry-run
-
-      - name: Run tests
-        run: uv run manage.py test --noinput

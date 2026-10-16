@@ -506,11 +506,9 @@ uv run manage.py test apps.table
 uv run manage.py test --keepdb --parallel auto --exclude-tag slow   # fast suite
 ```
 
-Production and CI run on PostgreSQL, so run backend changes against Postgres too. Some bugs
-only show there, for example FOR UPDATE on an outer join, integer overflow, or jsonb behaviour.
-Take the `DATABASE_*` values from the main `.env` for that run only. When several developers or
-agents share one server, give each run its own database name, so the test databases
-(`test_<name>`) don't collide, and pass `--noinput`:
+Tests always run against the configured PostgreSQL database, with migrations; CI doesn't run
+them. When several developers or agents share one server, give each run its own database name,
+so the test databases (`test_<name>`) don't collide, and pass `--noinput`:
 
 ```sh
 env $(grep '^DATABASE_' ../path/to/.env | grep -v DATABASE_NAME | xargs) \
