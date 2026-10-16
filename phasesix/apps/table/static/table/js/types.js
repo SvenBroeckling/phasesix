@@ -65,11 +65,57 @@
  *   | {type: "object.upserted", object: ObjectData}
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
  *   | {type: "object.deleted", id: string}
- *   | {type: "error", message: string, id?: string}} ServerMessage
+ *   | {type: "error", message: string, id?: string}
+ *   | DiceRoll} ServerMessage
+ */
+
+/**
+ * One die of a roll: the stored value and the single dice it exploded into (6 + 5 → 11).
+ * @typedef {Object} RolledDie
+ * @property {number} value
+ * @property {number[]} chain
+ */
+
+/**
+ * A roll of the campaign roller, broadcast to every table of the campaign (`apps.table`, D1).
+ * Skin and effects are the roller's dice preferences.
+ * @typedef {Object} DiceRoll
+ * @property {"dice.rolled"} type
+ * @property {number | string} roll_id
+ * @property {number} at  server time, ms
+ * @property {number | null} by_user_id
+ * @property {number | null} character_id
+ * @property {number | null} campaign_foe_id
+ * @property {string} header
+ * @property {string} description
+ * @property {string} roll_string
+ * @property {number} modifier
+ * @property {number} minimum_roll
+ * @property {number} total
+ * @property {RolledDie[]} dice
+ * @property {string} skin
+ * @property {Partial<Record<"one" | "six" | "explode" | "crit" | "megacrit", string>>} effects
  */
 
 /**
  * @typedef {"connecting" | "open" | "closed" | "offline"} SyncStatus
+ */
+
+/**
+ * The campaign plot as the scene picker lists it: elements in tree order.
+ * @typedef {{name: string, elements: PlotElementInfo[]}} PlotListing
+ * @typedef {Object} PlotElementInfo
+ * @property {number} id
+ * @property {string} name
+ * @property {number} depth  0 for top-level elements
+ * @property {number} npc_count
+ * @property {number} foe_count
+ * @property {{id: number, name: string, image_url: string | null}[]} locations
+ */
+
+/**
+ * What a new scene is made from: a plot location, an own image, or nothing (empty).
+ * @typedef {{x: number, y: number, element?: number, location?: number, file?: File}} SceneRequest
  */
 
 /**
@@ -88,6 +134,8 @@
  * @property {string} ws_url
  * @property {string} upload_url
  * @property {string} scene_image_url  a scene's background image (POST scene + file or clear)
+ * @property {string} [scene_create_url]  new scene (POST x, y and element + location, or file)
+ * @property {string} [plot_url]  the campaign plot for the scene picker (GET, GM only)
  * @property {string} csrf_token
  * @property {Record<string, string>} [labels]  translated UI strings, see i18n.js
  * @property {Player[]} [players]  campaign players, for `controlled_by`
@@ -133,6 +181,9 @@
  * @property {(file: File, x: number, y: number) => Promise<ObjectData>} upload
  * @property {(id: string, file: File | null) => Promise<ObjectData>} setSceneImage  GM only
  * @property {() => Promise<TokenSource[]>} fetchSources  campaign token sources (GM only)
+ * @property {() => Promise<PlotListing | null>} fetchPlot  the campaign plot, null without one (GM only)
+ * @property {(request: SceneRequest) => Promise<ObjectData>} createScene  a new scene at (or,
+ *   when that is taken, next to) x/y; the server answers with it and broadcasts it (GM only)
  * @property {(source: {character_id?: number, campaign_foe_id?: number} | null) => void} showcase
  *   show a source's image to everyone, or hide it with null (GM only; dropped while offline)
  * @property {<K extends keyof SyncEvents>(event: K, handler: (payload: SyncEvents[K]) => void) => () => void} on

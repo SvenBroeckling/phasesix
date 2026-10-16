@@ -95,6 +95,11 @@ def table_labels() -> dict[str, str]:
         "add.media": pgettext("table", "Image, audio or video…"),
         "add.note": pgettext("table", "Note"),
         "add.scene": pgettext("table", "Scene"),
+        "dice.successes": pgettext("table", "Successes: {count} (on {minimum}+)"),
+        "dice.total": pgettext("table", "Total: {total}"),
+        "dice.totalModifier": pgettext("table", "Total: {total} (incl. {modifier})"),
+        "dice.crit": pgettext("table", "Critical success!"),
+        "dice.megacrit": pgettext("table", "Mega critical success!"),
         "menu.addScene": pgettext("table", "Add a scene here"),
         "badge.hidden": pgettext("table", "Hidden from players"),
         "badge.locked": pgettext("table", "Locked"),
@@ -124,4 +129,14 @@ def table_labels() -> dict[str, str]:
         "menu.showcase": pgettext("table", "Show image to everyone"),
         "showcase.close": pgettext("table", "Close"),
         "showcase.hideAll": pgettext("table", "Hide for everyone"),
+        "scenes.title": pgettext("table", "Add a scene"),
+        "scenes.empty": pgettext("table", "Empty scene"),
+        "scenes.ownImage": pgettext("table", "Own image…"),
+        "scenes.plot": pgettext("table", "From the plot"),
+        "scenes.noPlot": pgettext("table", "This campaign has no plot."),
+        "scenes.noLocations": pgettext("table", "The plot has no locations yet."),
+        "scenes.plotError": pgettext("table", "Could not load the plot: {message}"),
+        "scenes.hiddenTokens": pgettext(
+            "table", "{npcs} NPCs and {foes} foes are added hidden"
+        ),
     }

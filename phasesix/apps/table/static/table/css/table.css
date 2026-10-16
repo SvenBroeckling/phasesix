@@ -1125,6 +1125,217 @@ body:has(.table-root) {
   background: #0c0e12;
 }
 
+/* ---- Dice ------------------------------------------------------------------------------- */
+
+/* Above the board, below the HUD (10) and the panels; only the result cards take clicks. */
+.table-dice {
+  --dice-one: var(--table-danger, #e5484d);
+  --dice-six: #f2c14e;
+  --dice-explode: #ff9f43;
+  --dice-crit: #46c97a;
+  --dice-megacrit: #b07cff;
+  --dice-fail: rgba(var(--table-white-rgb), 0.45);
+  --dice-success: var(--table-text);
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.table-dice[hidden] {
+  display: none;
+}
+
+.table-dice__canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* Running sum of an exploding chain, above its first die. */
+.dice-badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 9px;
+  color: var(--table-text);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: rgba(var(--table-panel-rgb), 0.92);
+  border: 1px solid var(--dice-six);
+  border-radius: 999px;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--dice-six) 45%, transparent);
+  transition: opacity 0.6s ease;
+}
+
+.dice-badge.is-done {
+  border-color: var(--dice-crit);
+  box-shadow: 0 4px 14px rgba(var(--table-black-rgb), 0.4);
+}
+
+.dice-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  min-width: 200px;
+  max-width: min(340px, calc(100% - 32px));
+  padding: 10px 12px;
+  color: var(--table-text);
+  font-size: 13px;
+  pointer-events: auto;
+  background: rgba(var(--table-panel-rgb), 0.94);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.35);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(var(--table-black-rgb), 0.5);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  animation: dice-card-in 0.25s ease-out;
+  transition: opacity 0.6s ease;
+}
+
+.dice-card.is-crit {
+  border-color: var(--dice-crit);
+}
+
+.dice-card.is-megacrit {
+  border-color: var(--dice-megacrit);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--dice-megacrit) 45%, transparent), 0 10px 30px rgba(var(--table-black-rgb), 0.5);
+}
+
+.dice-card.is-fail {
+  border-color: color-mix(in srgb, var(--dice-one) 55%, transparent);
+}
+
+.dice-card.is-leaving,
+.dice-badge.is-leaving {
+  opacity: 0;
+}
+
+.dice-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.dice-card__header {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dice-card__who {
+  color: var(--table-muted);
+}
+
+.dice-card__tag {
+  flex-basis: 100%;
+  color: var(--dice-crit);
+  font-weight: 600;
+}
+
+.dice-card.is-megacrit .dice-card__tag {
+  color: var(--dice-megacrit);
+}
+
+.dice-card__dice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.dice-chip {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
+  text-align: center;
+  border: 1px solid rgba(var(--table-white-rgb), 0.2);
+  border-radius: 6px;
+}
+
+.dice-chip.is-fail {
+  color: var(--dice-fail);
+}
+
+.dice-chip.is-success {
+  color: var(--dice-success);
+  border-color: rgba(var(--table-accent-rgb), 0.6);
+}
+
+.dice-chip.is-crit {
+  color: var(--dice-crit);
+  border-color: var(--dice-crit);
+}
+
+.dice-chip.is-megacrit {
+  color: var(--dice-megacrit);
+  border-color: var(--dice-megacrit);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--dice-megacrit) 50%, transparent);
+}
+
+.dice-card__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--table-muted);
+}
+
+.dice-card__total {
+  color: var(--table-text);
+  font-weight: 600;
+}
+
+.dice-card__description {
+  max-height: 4.5em;
+  overflow: hidden;
+  color: var(--table-muted);
+  font-size: 12px;
+}
+
+@keyframes dice-card-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.dice-fx {
+  position: absolute;
+  pointer-events: none;
+}
+
+.dice-fx--ring {
+  border: 3px solid currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 16px currentColor, inset 0 0 12px currentColor;
+}
+
+.dice-fx--spark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  box-shadow: 0 0 6px currentColor;
+}
+
+.dice-fx--flash {
+  inset: 0;
+  mix-blend-mode: screen;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dice-card {
+    animation: none;
+  }
+}
+
 /* ---- HUD -------------------------------------------------------------------------------- */
 
 .table-hud {
@@ -1581,6 +1792,141 @@ body:has(.table-root) {
 .table-token-picker__showcase .table-icon {
   width: 18px;
   height: 18px;
+}
+
+/* ---- Scene picker ----------------------------------------------------------------------- */
+
+.table-scene-picker {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--table-black-rgb), 0.45);
+}
+
+.table-scene-picker[hidden] {
+  display: none;
+}
+
+.table-scene-picker__dialog {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(560px, 100%);
+  max-height: min(80vh, 720px);
+  max-height: min(80dvh, 720px);
+}
+
+.table-scene-picker__dialog.is-busy {
+  cursor: progress;
+}
+
+.table-scene-picker__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.table-scene-picker__close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 18px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.table-scene-picker__close:hover,
+.table-scene-picker__close:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.2);
+  outline: none;
+}
+
+.table-scene-picker__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.table-scene-picker__quick > .table-panel__button {
+  flex: 1 1 160px;
+}
+
+.table-scene-picker__section {
+  margin-top: 4px;
+  color: var(--table-muted);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.table-scene-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.table-scene-picker__element {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: calc(var(--depth, 0) * 14px);
+}
+
+.table-scene-picker__element-name {
+  font-weight: 600;
+}
+
+.table-scene-picker__location {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+  color: var(--table-text);
+  font: inherit;
+  text-align: left;
+  background: rgba(var(--table-white-rgb), 0.04);
+  border: 1px solid rgba(var(--table-white-rgb), 0.1);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.table-scene-picker__location:hover,
+.table-scene-picker__location:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.18);
+  outline: none;
+}
+
+.table-scene-picker__location:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.table-scene-picker__thumb {
+  flex: none;
+  width: 64px;
+  height: 40px;
+  overflow: hidden;
+  background: rgba(var(--table-accent-rgb), 0.12);
+  border-radius: 4px;
+}
+
+.table-scene-picker__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 @media (prefers-reduced-motion: reduce) {

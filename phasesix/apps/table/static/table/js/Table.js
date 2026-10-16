@@ -3,6 +3,7 @@ import { AddMenu } from "./AddMenu.js";
 import { Camera } from "./Camera.js";
 import { CharacterPanel } from "./CharacterPanel.js";
 import { ContextMenu } from "./ContextMenu.js";
+import { DiceTray } from "./DiceTray.js";
 import { GmActions } from "./GmActions.js";
 import { Hud } from "./Hud.js";
 import { t } from "./i18n.js";
@@ -12,6 +13,7 @@ import { contains, readGrid, snapPosition } from "./objects/grid.js";
 import { SCENE_KIND } from "./objects/scene.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { Selection } from "./Selection.js";
+import { ScenePicker } from "./ScenePicker.js";
 import { Showcase } from "./Showcase.js";
 import { soundGate } from "./SoundGate.js";
 import { TokenPicker } from "./TokenPicker.js";
@@ -32,8 +34,6 @@ const ZOOM_STEP = 1.25;
 const SNAP_STORAGE_KEY = "table.snap";
 /** World size of a new note, as the server's default. */
 const NOTE_SIZE = { width: 240, height: 180 };
-/** World size of a new scene: a frame big enough for a battlemap and a few cards. */
-const SCENE_SIZE = { width: 1600, height: 1000 };
 /** Elements inside the table that handle their own pointer input. */
 const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable='true'], [contenteditable='plaintext-only']";
 
@@ -154,6 +154,17 @@ export class Table {
       onError: (message) => this.hud.notify(message, "error"),
       onShowcase: (source) => this.showcaseSource(source),
     });
+    this.scenePicker = new ScenePicker({
+      root,
+      sync,
+      maxUploadMb,
+      onError: (message) => this.hud.notify(message, "error"),
+      onCreated: (scene) => {
+        this.store.upsert(scene);
+        this.selection.set([scene.id]);
+        this.glideTo(scene);
+      },
+    });
     this.showcase = new Showcase({
       root,
       isGm: () => this.store.me.is_gm,
@@ -177,6 +188,7 @@ export class Table {
         this._busyToast = busy ? this.hud.notify(t("upload.busy"), "info", true) : null;
       },
     });
+    this.dice = new DiceTray({ root, viewport: this.viewport, camera: this.camera, store: this.store, players });
     this.addMenu = new AddMenu(root, this.hud.add, {
       onFiles: (files) => this.uploader.uploadFiles(files, this.camera.center()),
       onNote: () => this.addNote(this.camera.center()),
@@ -199,9 +211,13 @@ export class Table {
       if (status === "open") this._queuedNotice = false;
     });
     sync.on("message", (message) => {
-      // The showcase is no table object: it bypasses the store.
+      // The showcase and dice rolls are no table objects: they bypass the store.
       if (message.type === "showcase") {
         this.showcase.set(message.showcase);
+        return;
+      }
+      if (message.type === "dice.rolled") {
+        this._onDiceRolled(message);
         return;
       }
       this.store.apply(message);
@@ -501,15 +517,46 @@ export class Table {
   }
 
   /**
-   * Create a scene centred on a world position; the server picks its name and look.
+   * Open the scene picker for a scene centred on a world position (GM). The server moves the
+   * scene next to the existing content when that spot is taken.
    * @param {{x: number, y: number}} at
    */
   addScene(at) {
-    this.sync.create("scene", {
-      x: Math.round(at.x - SCENE_SIZE.width / 2),
-      y: Math.round(at.y - SCENE_SIZE.height / 2),
-      ...SCENE_SIZE,
-    });
+    if (this.store.me.is_gm) this.scenePicker.open(at);
+  }
+
+  /**
+   * Move the camera smoothly so the box is in view, zooming out only if it doesn't fit.
+   * @param {{x: number, y: number, width: number, height: number}} box  world coordinates
+   */
+  glideTo(box) {
+    const camera = this.camera;
+    const rect = camera.rect;
+    if (!rect.width || !rect.height) return;
+    const margin = 80;
+    const fit = Math.min((rect.width - margin * 2) / box.width, (rect.height - margin * 2) / box.height);
+    const scale = Math.max(0.05, Math.min(camera.scale, fit));
+    const target = {
+      scale,
+      x: rect.width / 2 - (box.x + box.width / 2) * scale,
+      y: rect.height / 2 - (box.y + box.height / 2) * scale,
+    };
+    const start = { scale: camera.scale, x: camera.x, y: camera.y };
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const duration = reduced ? 0 : 600;
+    const begin = performance.now();
+    const step = (/** @type {number} */ now) => {
+      const p = duration ? Math.min(1, (now - begin) / duration) : 1;
+      const e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+      // Interpolate the scale logarithmically, so zooming feels even.
+      camera.scale = start.scale * (target.scale / start.scale) ** e;
+      camera._targetScale = camera.scale;
+      camera.x = start.x + (target.x - start.x) * e;
+      camera.y = start.y + (target.y - start.y) * e;
+      camera.apply();
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   /**
@@ -665,6 +712,11 @@ export class Table {
     else this.selection.set(hits);
   }
 
+  /** @param {import("./types.js").DiceRoll} roll */
+  _onDiceRolled(roll) {
+    this.dice.roll(roll).catch((error) => console.error("table: dice roll failed", error));
+  }
+
   /** @param {KeyboardEvent} event */
   _onKeyDown(event) {
     if (isEditable(event.target)) return;
@@ -692,7 +744,8 @@ export class Table {
         this._zoomStep(1 / ZOOM_STEP);
         break;
       default:
-        if (event.code === "Space" && !event.repeat) {
+        // Space activates a focused button (HUD, menus); elsewhere it pans while held.
+        if (event.code === "Space" && !event.repeat && !isActivatable(event.target)) {
           event.preventDefault();
           this._setSpace(true);
         }
@@ -743,6 +796,11 @@ function showcaseSourceOf(object) {
   if (object.data.campaign_foe_id != null) return { kind: "foe", id: object.data.campaign_foe_id };
   if (object.data.character_id != null) return { kind: "character", id: object.data.character_id };
   return null;
+}
+
+/** @param {EventTarget | null} target */
+function isActivatable(target) {
+  return target instanceof Element && !!target.closest("button, a[href], [role='menuitem']");
 }
 
 /** @param {EventTarget | null} target */

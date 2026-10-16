@@ -27,6 +27,12 @@ urlpatterns = [
         views.TableSceneImageView.as_view(),
         name="scene_image",
     ),
+    path(
+        "<int:pk>/scenes/",
+        views.TableSceneCreateView.as_view(),
+        name="scene_create",
+    ),
+    path("<int:pk>/plot/", views.TablePlotView.as_view(), name="plot"),
     path("<int:pk>/sources/", views.TableSourcesView.as_view(), name="sources"),
     path(
         "character/<int:pk>/",

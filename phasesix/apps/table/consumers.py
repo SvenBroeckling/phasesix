@@ -11,7 +11,7 @@ from django.db.models import Max
 from django.utils import translation
 from django.utils.translation import gettext as _
 
-from apps.table import protocol, sources
+from apps.table import placement, protocol, sources
 from apps.table.models import Table, TableObject
 from apps.table.protocol import ProtocolError
 
@@ -310,6 +310,11 @@ class TableConsumer(WebsocketConsumer):
             **{**protocol.CREATE_DEFAULTS[kind], **patch},
         )
         with transaction.atomic():
+            if kind == TableObject.KIND_SCENE:
+                # A new scene never covers what is already on the table.
+                obj.x, obj.y = placement.place_scene(
+                    self.table, obj.x, obj.y, obj.width, obj.height
+                )
             protocol.apply_patch(obj, related)
         protocol.broadcast_upserted(obj, was_hidden=True)
 

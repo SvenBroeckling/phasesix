@@ -445,7 +445,7 @@ class XhrCampaignFoeHealthView(View):
             raise Http404
         with transaction.atomic():
             campaign_foe = get_object_or_404(
-                CampaignFoe.objects.select_for_update().select_related(
+                CampaignFoe.objects.select_for_update(of=("self",)).select_related(
                     "campaign", "foe"
                 ),
                 pk=kwargs["pk"],

@@ -1,5 +1,9 @@
+from unittest import skipUnless
+
 from django.contrib.auth.models import User
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.armory.models import CurrencyMap
@@ -166,6 +170,20 @@ class FoeHealthTest(FoePanelFixtures):
         self.assertEqual(self.post("kill", self.gm).status_code, 404)
         self.assertEqual(self.post("wound", self.gm, pk=999999).status_code, 404)
         self.assertEqual(self.health(), 9)
+
+    @skipUnless(
+        connection.features.has_select_for_update_of, "needs SELECT … FOR UPDATE OF"
+    )
+    def test_only_the_campaign_foe_row_is_locked(self):
+        # Not the campaign or the rules foe, which other requests share.
+        self.client.force_login(self.gm)
+        with CaptureQueriesContext(connection) as queries:
+            self.post("wound")
+        locks = [q["sql"] for q in queries if "FOR UPDATE" in q["sql"]]
+        self.assertEqual(len(locks), 1)
+        self.assertTrue(
+            locks[0].endswith('FOR UPDATE OF "campaigns_campaignfoe"'), locks[0]
+        )
 
     def test_the_foes_token_follows(self):
         token = TableObject.objects.create(

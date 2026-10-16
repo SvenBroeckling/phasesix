@@ -84,6 +84,11 @@ const ENGLISH = {
   "add.media": "Image, audio or video…",
   "add.note": "Note",
   "add.scene": "Scene",
+  "dice.successes": "Successes: {count} (on {minimum}+)",
+  "dice.total": "Total: {total}",
+  "dice.totalModifier": "Total: {total} (incl. {modifier})",
+  "dice.crit": "Critical success!",
+  "dice.megacrit": "Mega critical success!",
   "menu.addScene": "Add a scene here",
   "badge.hidden": "Hidden from players",
   "badge.locked": "Locked",
@@ -111,6 +116,14 @@ const ENGLISH = {
   "menu.showcase": "Show image to everyone",
   "showcase.close": "Close",
   "showcase.hideAll": "Hide for everyone",
+  "scenes.title": "Add a scene",
+  "scenes.empty": "Empty scene",
+  "scenes.ownImage": "Own image…",
+  "scenes.plot": "From the plot",
+  "scenes.noPlot": "This campaign has no plot.",
+  "scenes.noLocations": "The plot has no locations yet.",
+  "scenes.plotError": "Could not load the plot: {message}",
+  "scenes.hiddenTokens": "{npcs} NPCs and {foes} foes are added hidden",
 };
 
 /** @typedef {keyof typeof ENGLISH} LabelKey */
