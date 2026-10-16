@@ -351,6 +351,37 @@ class TableProp(PhaseSixModel, metaclass=TransMeta):
     may give light (``light_color``); sizes are in metres.
     """
 
+    SOURCE_OWN = "own"
+    SOURCE_POLY_PIZZA = "polypizza"
+    SOURCE_POLY_HAVEN = "polyhaven"
+    SOURCE_SKETCHFAB = "sketchfab"
+    SOURCE_DIRECT = "direct"
+    SOURCE_CHOICES = (
+        (SOURCE_OWN, _("own work")),
+        (SOURCE_POLY_PIZZA, "Poly Pizza"),
+        (SOURCE_POLY_HAVEN, "Poly Haven"),
+        (SOURCE_SKETCHFAB, "Sketchfab"),
+        (SOURCE_DIRECT, _("direct link")),
+    )
+    LICENSE_OWN = "own"
+    LICENSE_CC0 = "cc0"
+    LICENSE_CC_BY_3 = "cc-by-3.0"
+    LICENSE_CC_BY_4 = "cc-by-4.0"
+    LICENSE_CC_BY_SA_4 = "cc-by-sa-4.0"
+    LICENSE_CHOICES = (
+        (LICENSE_OWN, _("own work")),
+        (LICENSE_CC0, "CC0"),
+        (LICENSE_CC_BY_3, "CC-BY 3.0"),
+        (LICENSE_CC_BY_4, "CC-BY 4.0"),
+        (LICENSE_CC_BY_SA_4, "CC-BY-SA 4.0"),
+    )
+    LICENSE_URLS = {
+        LICENSE_CC0: "https://creativecommons.org/publicdomain/zero/1.0/",
+        LICENSE_CC_BY_3: "https://creativecommons.org/licenses/by/3.0/",
+        LICENSE_CC_BY_4: "https://creativecommons.org/licenses/by/4.0/",
+        LICENSE_CC_BY_SA_4: "https://creativecommons.org/licenses/by-sa/4.0/",
+    }
+
     PROCEDURAL_CANDLE = "candle"
     PROCEDURAL_LAMP = "lamp"
     PROCEDURAL_CHOICES = (
@@ -404,6 +435,22 @@ class TableProp(PhaseSixModel, metaclass=TransMeta):
     light_flicker = models.BooleanField(_("light flickers"), default=False)
     ordering = models.IntegerField(_("ordering"), default=0)
     is_active = models.BooleanField(_("is active"), default=True)
+    # Credits, shown to everyone at the table (contract-props.md).
+    source = models.CharField(
+        _("source"), max_length=20, choices=SOURCE_CHOICES, default=SOURCE_OWN
+    )
+    source_url = models.URLField(
+        _("source link"),
+        max_length=500,
+        blank=True,
+        db_index=True,
+        help_text=_("The model's page; importing it again updates this prop."),
+    )
+    author = models.CharField(_("author"), max_length=120, blank=True)
+    author_url = models.URLField(_("author link"), max_length=500, blank=True)
+    license = models.CharField(
+        _("license"), max_length=20, choices=LICENSE_CHOICES, default=LICENSE_OWN
+    )
 
     class Meta:
         translate = ("name",)
@@ -449,4 +496,24 @@ class TableProp(PhaseSixModel, metaclass=TransMeta):
             "preview_url": self.preview.url if self.preview else None,
             "size": self.size,
             "light": light,
+            "credit": self.credit(),
+        }
+
+    @property
+    def license_url(self):
+        return self.LICENSE_URLS.get(self.license, "")
+
+    def credit(self):
+        """Who made the model and under which license; None for our own props."""
+        if self.source == self.SOURCE_OWN and not self.author:
+            return None
+        return {
+            "author": self.author,
+            "author_url": self.author_url,
+            "source": ""
+            if self.source == self.SOURCE_OWN
+            else self.get_source_display(),
+            "source_url": self.source_url,
+            "license": str(self.get_license_display()),
+            "license_url": self.license_url,
         }

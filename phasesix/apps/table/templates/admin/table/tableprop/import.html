@@ -1,0 +1,123 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block extrahead %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{{ stylesheet }}">
+  <script src="{{ script }}" defer></script>
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }} prop-import{% endblock %}
+
+{% block breadcrumbs %}
+  <div class="prop-import__crumbs">
+    <a href="{{ changelist_url }}">{{ opts.verbose_name_plural|capfirst }}</a> › {{ title }}
+  </div>
+{% endblock %}
+
+{% block content %}
+  <div class="prop-import">
+    <p class="prop-import__intro">
+      {% blocktranslate %}Imported props stay inactive until you have looked at them and activated them. Only CC0, CC-BY and CC-BY-SA models are accepted; author and license are shown to everyone at the table.{% endblocktranslate %}
+    </p>
+
+    {% if results %}
+      <section class="prop-import__card" aria-labelledby="prop-import-results">
+        <h2 id="prop-import-results" class="prop-import__title">{% translate "Results" %}</h2>
+        <ul class="prop-import__results">
+          {% for result in results %}
+            <li class="{% if result.ok %}is-ok{% else %}is-error{% endif %}">
+              {% if result.ok %}
+                <span class="prop-import__badge is-ok">{% if result.created %}{% translate "new" %}{% else %}{% translate "updated" %}{% endif %}</span>
+                <a href="{% url 'admin:table_tableprop_change' result.prop.pk %}">{{ result.prop.name }}</a>
+                <span class="prop-import__muted">{{ result.prop.get_license_display }}{% if result.prop.author %} · {{ result.prop.author }}{% endif %}</span>
+              {% else %}
+                <span class="prop-import__badge is-error">{% translate "failed" %}</span>
+                <span class="prop-import__link">{{ result.link }}</span>
+                <span class="prop-import__muted">{{ result.error }}</span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    <div class="prop-import__columns">
+      <section class="prop-import__card" aria-labelledby="prop-import-links">
+        <h2 id="prop-import-links" class="prop-import__title">{% translate "Paste links" %}</h2>
+        <form method="post" class="prop-import__form">
+          {% csrf_token %}
+          <input type="hidden" name="what" value="links">
+          {% include "admin/table/tableprop/_import_fields.html" with form=links_form %}
+          <button type="submit" class="prop-import__button">{% translate "Import" %}</button>
+        </form>
+      </section>
+
+      <section class="prop-import__card" aria-labelledby="prop-import-upload">
+        <h2 id="prop-import-upload" class="prop-import__title">{% translate "Upload a .glb" %}</h2>
+        <form method="post" enctype="multipart/form-data" class="prop-import__form">
+          {% csrf_token %}
+          <input type="hidden" name="what" value="upload">
+          <label class="prop-import__drop" data-drop>
+            <span class="prop-import__drop-text">{% translate "Drop a .glb here or click to choose one" %}</span>
+            <span class="prop-import__drop-file" data-drop-file></span>
+            {{ upload_form.file }}
+          </label>
+          {% for error in upload_form.file.errors %}<p class="prop-import__error">{{ error }}</p>{% endfor %}
+          {% include "admin/table/tableprop/_import_fields.html" with form=upload_form skip="file" %}
+          <button type="submit" class="prop-import__button">{% translate "Upload" %}</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="prop-import__card" aria-labelledby="prop-import-search">
+      <h2 id="prop-import-search" class="prop-import__title">{% translate "Search" %}</h2>
+      {% if searchable %}
+        <form method="get" class="prop-import__search">
+          {{ search_form.site }}
+          {{ search_form.q }}
+          <button type="submit" class="prop-import__button">{% translate "Search" %}</button>
+        </form>
+      {% endif %}
+      {% if missing_keys %}
+        <p class="prop-import__muted">
+          {% blocktranslate with sites=missing_keys|join:", " %}Not searchable without an API key: {{ sites }} (setting POLY_PIZZA_API_KEY).{% endblocktranslate %}
+        </p>
+      {% endif %}
+      {% if search_error %}<p class="prop-import__error">{{ search_error }}</p>{% endif %}
+      {% if search_form.is_bound and search_form.cleaned_data.q and not search_results and not search_error %}
+        <p class="prop-import__muted">{% translate "Nothing found." %}</p>
+      {% endif %}
+      {% if search_results %}
+        <ul class="prop-import__grid">
+          {% for remote in search_results %}
+            <li class="prop-import__result{% if not remote.allowed %} is-refused{% endif %}">
+              {% if remote.thumbnail_url %}
+                <img src="{{ remote.thumbnail_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">
+              {% else %}
+                <span class="prop-import__noimage" aria-hidden="true">▢</span>
+              {% endif %}
+              <a class="prop-import__name" href="{{ remote.source_url }}" target="_blank" rel="noopener noreferrer">{{ remote.name }}</a>
+              <span class="prop-import__muted">{{ remote.license_label|default:"?" }}{% if remote.author %} · {{ remote.author }}{% endif %}</span>
+              {% if not remote.allowed %}
+                <span class="prop-import__error">{{ remote.refusal }}</span>
+              {% else %}
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="what" value="pick">
+                  <input type="hidden" name="link" value="{{ remote.source_url }}">
+                  <button type="submit" class="prop-import__button is-small">
+                    {% if remote.source_url in imported %}{% translate "Update" %}{% else %}{% translate "Import" %}{% endif %}
+                  </button>
+                </form>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        {% if search_form.cleaned_data.site == "polyhaven" %}
+          <p class="prop-import__muted">{% translate "Powered by Poly Haven" %}</p>
+        {% endif %}
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

@@ -7865,9 +7865,6 @@ msgstr "Gib deine E-Mail Adresse ein, um dein Passwort zurückzusetzen."
 #~ msgid "Delete this plot element?"
 #~ msgstr "Dieses Abenteuerelement löschen?"
 
-#~ msgid "Links"
-#~ msgstr "Links"
-
 #~ msgid "Faith"
 #~ msgstr "Glaube"
 
@@ -11158,6 +11155,382 @@ msgstr "Unbekannte Objektdaten %(keys)s"
 #: apps/table/models.py
 msgid "light must be a boolean"
 msgstr "light muss ein Wahrheitswert sein"
+
+#: apps/table/prop_import
+#, python-format
+msgid "%(count)d new props imported; they stay inactive until you activate them."
+msgstr "%(count)d neue Objekte importiert; sie bleiben inaktiv, bis du sie aktivierst."
+
+#: apps/table/prop_import
+#, python-format
+msgid "%(count)d props activated."
+msgstr "%(count)d Objekte aktiviert."
+
+#: apps/table/prop_import
+#, python-format
+msgid "%(count)d props deactivated."
+msgstr "%(count)d Objekte deaktiviert."
+
+#: apps/table/prop_import
+#, python-format
+msgid "%(count)d props updated from their source (your edits were kept)."
+msgstr "%(count)d Objekte aus ihrer Quelle aktualisiert (deine Änderungen bleiben erhalten)."
+
+#: apps/table/prop_import
+#, python-format
+msgid "%(host)s is not a public address."
+msgstr "%(host)s ist keine öffentliche Adresse."
+
+#: apps/table/prop_import
+#, python-format
+msgid "%(url)s answered with status %(status)s."
+msgstr "%(url)s antwortete mit Status %(status)s."
+
+#: apps/table/prop_import
+#, python-format
+msgid "%(url)s is larger than %(size)s MB."
+msgstr "%(url)s ist größer als %(size)s MB."
+
+#: apps/table/prop_import
+#, python-format
+msgid "%(url)s sent no valid JSON."
+msgstr "%(url)s lieferte kein gültiges JSON."
+
+#: apps/table/prop_import
+msgid "Activate"
+msgstr "Aktivieren"
+
+#: apps/table/prop_import
+#, python-format
+msgid "At most %(count)d links at once."
+msgstr "Höchstens %(count)d Links auf einmal."
+
+#: apps/table/prop_import
+msgid "Author"
+msgstr "Urheber"
+
+#: apps/table/prop_import
+msgid "Author link"
+msgstr "Link zum Urheber"
+
+#: apps/table/prop_import
+msgid "CC-BY licenses need the author."
+msgstr "CC-BY-Lizenzen brauchen den Urheber."
+
+#: apps/table/prop_import
+#, python-format
+msgid "Choose the license of a direct link in the form: %(url)s"
+msgstr "Wähle im Formular die Lizenz für einen direkten Link: %(url)s"
+
+#: apps/table/prop_import
+#, python-format
+msgid "Could not load %(url)s (%(error)s)."
+msgstr "%(url)s konnte nicht geladen werden (%(error)s)."
+
+#: apps/table/prop_import
+msgid "Credits"
+msgstr "Quellen & Lizenzen"
+
+#: apps/table/prop_import
+msgid "Deactivate"
+msgstr "Deaktivieren"
+
+#: apps/table/prop_import
+#, python-format
+msgid "Downloads from %(host)s are not allowed."
+msgstr "Downloads von %(host)s sind nicht erlaubt."
+
+#: apps/table/prop_import
+msgid "Drop a .glb here or click to choose one"
+msgstr "Eine .glb hierher ziehen oder klicken, um eine auszuwählen"
+
+#: apps/table/prop_import
+msgid "Empty: from the file name."
+msgstr "Leer: aus dem Dateinamen."
+
+#: apps/table/prop_import
+msgid "Import"
+msgstr "Importieren"
+
+#: apps/table/prop_import
+#, python-format
+msgid "Import failed: %(error)s"
+msgstr "Import fehlgeschlagen: %(error)s"
+
+#: apps/table/prop_import
+msgid "Import table props"
+msgstr "Spieltisch-Objekte importieren"
+
+#: apps/table/prop_import
+msgid "Imported props stay inactive until you have looked at them and activated them. Only CC0, CC-BY and CC-BY-SA models are accepted; author and license are shown to everyone at the table."
+msgstr "Importierte Objekte bleiben inaktiv, bis du sie angesehen und aktiviert hast. Nur Modelle unter CC0, CC-BY und CC-BY-SA werden angenommen; Urheber und Lizenz sehen alle am Spieltisch."
+
+#: apps/table/prop_import
+msgid "License"
+msgstr "Lizenz"
+
+#: apps/table/prop_import
+#, python-format
+msgid "License %(license)s is not allowed (only CC0, CC-BY and CC-BY-SA)."
+msgstr "Die Lizenz %(license)s ist nicht erlaubt (nur CC0, CC-BY und CC-BY-SA)."
+
+#: apps/table/prop_import
+msgid "License of direct .glb links"
+msgstr "Lizenz direkter .glb-Links"
+
+#: apps/table/prop_import
+msgid "Links"
+msgstr "Links"
+
+#: apps/table/prop_import
+#, python-format
+msgid "Loading %(url)s took too long."
+msgstr "Das Laden von %(url)s dauerte zu lange."
+
+#: apps/table/prop_import
+#, python-format
+msgid "Not a valid link: %(url)s"
+msgstr "Kein gültiger Link: %(url)s"
+
+#: apps/table/prop_import
+#, python-format
+msgid "Not searchable without an API key: %(sites)s (setting POLY_PIZZA_API_KEY)."
+msgstr "Ohne API-Schlüssel nicht durchsuchbar: %(sites)s (Einstellung POLY_PIZZA_API_KEY)."
+
+#: apps/table/prop_import
+msgid "Nothing found."
+msgstr "Nichts gefunden."
+
+#: apps/table/prop_import
+msgid "One per line: Poly Pizza, Poly Haven, Sketchfab or a link to a .glb."
+msgstr "Einer pro Zeile: Poly Pizza, Poly Haven, Sketchfab oder ein Link auf eine .glb."
+
+#: apps/table/prop_import
+msgid "Only glTF 2.0 models are supported."
+msgstr "Nur glTF-2.0-Modelle werden unterstützt."
+
+#: apps/table/prop_import
+#, python-format
+msgid "Only https links can be imported: %(url)s"
+msgstr "Nur https-Links können importiert werden: %(url)s"
+
+#: apps/table/prop_import
+#, python-format
+msgid "Only the standard https port is allowed: %(url)s"
+msgstr "Nur der Standard-Port für https ist erlaubt: %(url)s"
+
+#: apps/table/prop_import
+msgid "Paste links"
+msgstr "Links einfügen"
+
+#: apps/table/prop_import
+msgid "Poly Haven offers no glTF for this model."
+msgstr "Poly Haven bietet für dieses Modell kein glTF an."
+
+#: apps/table/prop_import
+msgid "Poly Pizza needs an API key (setting POLY_PIZZA_API_KEY)."
+msgstr "Poly Pizza braucht einen API-Schlüssel (Einstellung POLY_PIZZA_API_KEY)."
+
+#: apps/table/prop_import
+msgid "Poly Pizza offers no .glb for this model."
+msgstr "Poly Pizza bietet für dieses Modell keine .glb an."
+
+#: apps/table/prop_import
+msgid "Powered by Poly Haven"
+msgstr "Powered by Poly Haven"
+
+#: apps/table/prop_import
+msgid "Results"
+msgstr "Ergebnisse"
+
+#: apps/table/prop_import
+#, python-format
+msgid "Search failed: %(error)s"
+msgstr "Suche fehlgeschlagen: %(error)s"
+
+#: apps/table/prop_import
+msgid "Shown to everyone at the table. Only CC0, CC-BY and CC-BY-SA models may be used."
+msgstr "Für alle am Spieltisch sichtbar. Nur Modelle unter CC0, CC-BY und CC-BY-SA dürfen verwendet werden."
+
+#: apps/table/prop_import
+msgid "Site"
+msgstr "Seite"
+
+#: apps/table/prop_import
+msgid "Size: {size} m (model: {model} m)"
+msgstr "Größe: {size} m (Modell: {model} m)"
+
+#: apps/table/prop_import
+msgid "Sketchfab downloads need a token (setting SKETCHFAB_API_TOKEN)."
+msgstr "Sketchfab-Downloads brauchen einen Token (Einstellung SKETCHFAB_API_TOKEN)."
+
+#: apps/table/prop_import
+msgid "Sketchfab offers no glTF download for this model."
+msgstr "Sketchfab bietet für dieses Modell keinen glTF-Download an."
+
+#: apps/table/prop_import
+msgid "Source link"
+msgstr "Link zur Quelle"
+
+#: apps/table/prop_import
+msgid "The .glb file has broken JSON."
+msgstr "Die .glb-Datei enthält fehlerhaftes JSON."
+
+#: apps/table/prop_import
+msgid "The .glb file has no JSON chunk."
+msgstr "Die .glb-Datei hat keinen JSON-Abschnitt."
+
+#: apps/table/prop_import
+msgid "The .glb file is truncated."
+msgstr "Die .glb-Datei ist unvollständig."
+
+#: apps/table/prop_import
+msgid "The .gltf file is broken."
+msgstr "Die .gltf-Datei ist fehlerhaft."
+
+#: apps/table/prop_import
+msgid "The archive contains no glTF model."
+msgstr "Das Archiv enthält kein glTF-Modell."
+
+#: apps/table/prop_import
+msgid "The file is too large."
+msgstr "Die Datei ist zu groß."
+
+#: apps/table/prop_import
+msgid "The model archive is broken."
+msgstr "Das Modell-Archiv ist beschädigt."
+
+#: apps/table/prop_import
+msgid "The model archive is too large."
+msgstr "Das Modell-Archiv ist zu groß."
+
+#: apps/table/prop_import
+msgid "The model contains no mesh."
+msgstr "Das Modell enthält kein Mesh."
+
+#: apps/table/prop_import
+msgid "The model has a broken embedded file."
+msgstr "Das Modell enthält eine beschädigte eingebettete Datei."
+
+#: apps/table/prop_import
+msgid "The model refers to a file outside its folder."
+msgstr "Das Modell verweist auf eine Datei außerhalb seines Ordners."
+
+#: apps/table/prop_import
+msgid "The model refers to external files; upload a self-contained .glb."
+msgstr "Das Modell verweist auf externe Dateien; lade eine in sich geschlossene .glb hoch."
+
+#: apps/table/prop_import
+msgid "The model uses an unsupported image type."
+msgstr "Das Modell verwendet ein nicht unterstütztes Bildformat."
+
+#: apps/table/prop_import
+#, python-format
+msgid "The model's file %(path)s is missing."
+msgstr "Die Datei %(path)s des Modells fehlt."
+
+#: apps/table/prop_import
+msgid "The model's page; importing it again updates this prop."
+msgstr "Die Seite des Modells; ein erneuter Import aktualisiert dieses Objekt."
+
+#: apps/table/prop_import
+msgid "The sites tell their license themselves."
+msgstr "Die Seiten nennen ihre Lizenz selbst."
+
+#: apps/table/prop_import
+msgid "This Poly Haven asset is not a 3D model."
+msgstr "Dieses Poly-Haven-Asset ist kein 3D-Modell."
+
+#: apps/table/prop_import
+msgid "This is not a .glb file."
+msgstr "Das ist keine .glb-Datei."
+
+#: apps/table/prop_import
+#, python-format
+msgid "Too many redirects: %(url)s"
+msgstr "Zu viele Weiterleitungen: %(url)s"
+
+#: apps/table/prop_import
+#, python-format
+msgid "Unknown host: %(host)s"
+msgstr "Unbekannter Host: %(host)s"
+
+#: apps/table/prop_import
+#, python-format
+msgid "Unknown site: %(url)s (Poly Pizza, Poly Haven, Sketchfab or a link to a .glb)."
+msgstr "Unbekannte Seite: %(url)s (Poly Pizza, Poly Haven, Sketchfab oder ein Link auf eine .glb)."
+
+#: apps/table/prop_import
+msgid "Update"
+msgstr "Aktualisieren"
+
+#: apps/table/prop_import
+msgid "Upload a .glb"
+msgstr "Eine .glb hochladen"
+
+#: apps/table/prop_import
+msgid "Where the pack comes from, e.g. its page on kenney.nl."
+msgstr "Woher das Paket stammt, z. B. seine Seite auf kenney.nl."
+
+#: apps/table/prop_import
+msgid "Where the props are offered. Preselected: your last import."
+msgstr "Wo die Objekte angeboten werden. Vorausgewählt: dein letzter Import."
+
+#: apps/table/prop_import
+msgid "Worlds and extensions"
+msgstr "Welten und Erweiterungen"
+
+#: apps/table/prop_import
+msgid "author"
+msgstr "Urheber"
+
+#: apps/table/prop_import
+msgid "author link"
+msgstr "Link zum Urheber"
+
+#: apps/table/prop_import
+msgid "credits"
+msgstr "Quellen & Lizenzen"
+
+#: apps/table/prop_import
+msgid "direct link"
+msgstr "direkter Link"
+
+#: apps/table/prop_import
+msgid "failed"
+msgstr "fehlgeschlagen"
+
+#: apps/table/prop_import
+msgid "license"
+msgstr "Lizenz"
+
+#: apps/table/prop_import
+msgid "model"
+msgstr "Modell"
+
+#: apps/table/prop_import
+msgid "new"
+msgstr "neu"
+
+#: apps/table/prop_import
+msgid "not downloadable"
+msgstr "nicht herunterladbar"
+
+#: apps/table/prop_import
+msgid "own work"
+msgstr "eigenes Werk"
+
+#: apps/table/prop_import
+msgid "source link"
+msgstr "Link zur Quelle"
+
+#: apps/table/prop_import
+msgid "unknown"
+msgstr "unbekannt"
+
+#: apps/table/prop_import
+msgid "updated"
+msgstr "aktualisiert"
 
 #: apps/table/labels.py
 msgctxt "table"

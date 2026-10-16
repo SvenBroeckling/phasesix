@@ -1,0 +1,250 @@
+/* The table props' admin: import page and the 3D preview on the change form. */
+
+.prop-import {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1200px;
+}
+
+.prop-import__crumbs {
+  padding: 8px 0;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.prop-import__intro,
+.prop-import__muted {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+.prop-import__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.prop-import__card {
+  padding: 16px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 8px;
+}
+
+.prop-import__title {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.prop-import__form,
+.prop-import__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prop-import__form {
+  gap: 12px;
+}
+
+.prop-import__field label {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.prop-import__field textarea,
+.prop-import__field input[type="text"],
+.prop-import__field input[type="url"],
+.prop-import__field select,
+.prop-import__search input,
+.prop-import__search select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.prop-import__field ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.prop-import__search {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) 1fr auto;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.prop-import__button {
+  align-self: flex-start;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(var(--color-primary-600, 79 70 229));
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.prop-import__button.is-small {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+.prop-import__drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 96px;
+  padding: 12px;
+  border: 2px dashed rgba(128, 128, 128, 0.5);
+  border-radius: 8px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.prop-import__drop.is-over {
+  border-color: rgb(var(--color-primary-500, 99 102 241));
+  background: rgba(99, 102, 241, 0.08);
+}
+
+.prop-import__drop input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.prop-import__drop-file {
+  font-weight: 600;
+}
+
+.prop-import__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prop-import__result {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 8px;
+}
+
+.prop-import__result img,
+.prop-import__noimage {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.15);
+}
+
+.prop-import__noimage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+}
+
+.prop-import__result.is-refused {
+  opacity: 0.5;
+}
+
+.prop-import__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.prop-import__error {
+  margin: 0;
+  color: #dc2626;
+  font-size: 12px;
+}
+
+.prop-import__results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prop-import__results li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.prop-import__link {
+  overflow-wrap: anywhere;
+}
+
+.prop-import__badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.prop-import__badge.is-ok {
+  background: rgba(22, 163, 74, 0.15);
+  color: #16a34a;
+}
+
+.prop-import__badge.is-error {
+  background: rgba(220, 38, 38, 0.15);
+  color: #dc2626;
+}
+
+/* ---- live 3D preview on the change form -------------------------------------------- */
+
+.table-prop-preview {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.table-prop-preview__canvas {
+  width: 360px;
+  max-width: 100%;
+  height: 280px;
+  border-radius: 8px;
+  background: #1b1d22;
+  cursor: grab;
+  touch-action: none;
+}
+
+.table-prop-preview__info {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+@media (max-width: 600px) {
+  .prop-import__search {
+    grid-template-columns: 1fr;
+  }
+}

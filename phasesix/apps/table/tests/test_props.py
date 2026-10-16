@@ -147,6 +147,7 @@ class TablePropModelTests(TestCase):
                     "intensity": 1.0,
                     "flicker": True,
                 },
+                "credit": None,
             },
         )
         self.assertIsNone(self.chest.as_dict()["light"])
