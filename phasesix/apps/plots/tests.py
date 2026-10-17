@@ -4,6 +4,7 @@ from unittest.mock import patch
 from django.conf import settings
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import Resolver404, resolve, reverse
+from django.utils.translation import gettext
 
 from apps.plots.models import Handout, Location, Plot, PlotElement
 from apps.plots.openai import PlotOpenAIService
@@ -1730,7 +1731,7 @@ class CampaignPlotInlineEditingTests(TestCase):
 
         self.assertContains(response, "spine-node-controls")
         self.assertContains(response, "Secret scene")
-        self.assertContains(response, "View as player")
+        self.assertContains(response, gettext("View as player"))
         self.assertNotContains(response, "data-plot-mode-toggle")
         self.assertContains(
             response,
@@ -1743,7 +1744,7 @@ class CampaignPlotInlineEditingTests(TestCase):
         response = self.plot_view(self.game_master, as_player=True)
 
         self.assertContains(response, "Everyone reads this.")
-        self.assertContains(response, "View as player")
+        self.assertContains(response, gettext("View as player"))
         self.assertNotContains(response, "Secret scene")
         self.assertNotContains(response, "spine-node-controls")
         self.assertNotContains(response, "is-veiled")
