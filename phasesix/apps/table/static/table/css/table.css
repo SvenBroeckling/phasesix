@@ -57,12 +57,19 @@
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  /* No iOS callout (save image, copy link) under a finger held to ping. */
+  -webkit-touch-callout: none;
   cursor: default;
   background-color: var(--table-bg);
   /* A soft light pool; the dot grid that moves with the camera is .table-dots. */
   background-image:
     radial-gradient(ellipse 70% 60% at 50% 45%, rgba(var(--table-accent-rgb), 0.07), transparent 70%),
     radial-gradient(ellipse 120% 90% at 50% 40%, rgba(var(--table-white-rgb), 0.04), transparent 75%);
+}
+
+/* Images on the table are never dragged out by a long press (iOS, Android). */
+.table-viewport img {
+  -webkit-user-drag: none;
 }
 
 /* The table cloth's image (Cloth.js): `cover` fills the viewport and stays put; `tile` follows
