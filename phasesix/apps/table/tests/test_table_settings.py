@@ -45,6 +45,7 @@ class TableDictTests(TestCase):
                 "pattern": PATTERN,
                 "grid_defaults": DEFAULTS,
                 "start_view": None,
+                "effect": {"kind": "none", "layer": "below", "intensity": 0.6},
             },
         )
 
@@ -211,6 +212,7 @@ class TableUpdateTests(TransactionTestCase):
             "pattern": {**PATTERN, "enabled": True, "key": "hex", "opacity": 0.46},
             "grid_defaults": {**DEFAULTS, "size": 50, "unit": "ft", "amount": 5.56},
             "start_view": None,
+            "effect": {"kind": "none", "layer": "below", "intensity": 0.6},
         }
         for socket in (gm, player):
             self.assertEqual(

@@ -63,6 +63,13 @@
  *   key "image" the cloth image is repeated as the pattern, else it fills the screen behind it
  * @property {import("./objects/grid.js").GridDefaults} [grid_defaults]  for new battlemaps
  * @property {StartView | null} [start_view]  where the camera starts; null shows everything
+ * @property {TableEffectSetting} [effect]  the animated effect over the table
+ */
+
+/**
+ * The table's animated effect (TableEffects.js): which one, below the objects or above
+ * everything, and how strong (0.1–1).
+ * @typedef {{kind: string, layer: "below" | "above", intensity: number}} TableEffectSetting
  */
 
 /**
@@ -75,7 +82,7 @@
  * @typedef {Partial<{name: string, background_color: string,
  *   pattern: Partial<import("./clothPatterns.js").PatternSettings>,
  *   grid_defaults: Partial<import("./objects/grid.js").GridDefaults>,
- *   start_view: StartView | null}>} TablePatch
+ *   start_view: StartView | null, effect: Partial<TableEffectSetting>}>} TablePatch
  */
 
 /**

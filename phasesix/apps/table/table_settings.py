@@ -37,6 +37,7 @@ TABLE_FIELDS = (
     "pattern",
     "grid_defaults",
     "start_view",
+    "effect",
 )
 # The cloth's patterns: the bundled ones (``static/table/patterns/<key>.svg``,
 # the client's ``clothPatterns.js`` lists the same keys) and ``image``, the
@@ -181,6 +182,67 @@ def start_view(table):
         return None
 
 
+# ---- Animated table effect (B2) -------------------------------------------------
+# ``settings["effect"]``: which animated effect plays over the table, on which
+# layer and how strongly; see ``static/table/js/TableEffects.js``.
+EFFECT_KINDS = (
+    "none",
+    "rain",
+    "thunderstorm",
+    "snow",
+    "fog",
+    "glow",
+    "embers",
+    "leaves",
+    "fireflies",
+    "sandstorm",
+    "starfield",
+)
+EFFECT_LAYERS = ("below", "above")
+EFFECT_DEFAULTS = {"kind": "none", "layer": "below", "intensity": 0.6}
+MIN_EFFECT_INTENSITY = 0.1
+
+
+def clean_effect_value(key, value):
+    if key == "kind":
+        if value not in EFFECT_KINDS:
+            raise ProtocolError(_("unknown effect"))
+        return value
+    if key == "layer":
+        if value not in EFFECT_LAYERS:
+            raise ProtocolError(_("layer must be below or above"))
+        return value
+    if key == "intensity":
+        return round(_number("intensity", value, MIN_EFFECT_INTENSITY, 1), 2)
+    raise ProtocolError(_("unknown field %(field)s") % {"field": key})
+
+
+def table_effect(table):
+    """The table's animated effect, complete and valid."""
+    stored = (table.settings or {}).get("effect")
+    effect = dict(EFFECT_DEFAULTS)
+    if isinstance(stored, dict):
+        for key, value in stored.items():
+            try:
+                effect[key] = clean_effect_value(key, value)
+            except ProtocolError:
+                pass
+    return effect
+
+
+def clean_effect(table, value):
+    """The table's effect after the partial ``value``."""
+    if not isinstance(value, dict):
+        raise ProtocolError(_("effect must be an object"))
+    effect = table_effect(table)
+    for key, part in value.items():
+        effect[key] = clean_effect_value(key, part)
+    return effect
+
+
+# ----------------------------------------------------------------------------------
+
+
 def clean_table_patch(table, patch):
     """Validate a ``table.update`` patch; returns the cleaned values."""
     if not isinstance(patch, dict) or not patch:
@@ -200,6 +262,8 @@ def clean_table_patch(table, patch):
             cleaned["pattern"] = clean_pattern(table, value)
         elif field == "start_view":
             cleaned["start_view"] = clean_start_view(value)
+        elif field == "effect":
+            cleaned["effect"] = clean_effect(table, value)
         else:
             if not isinstance(value, dict):
                 raise ProtocolError(_("grid_defaults must be an object"))
@@ -218,7 +282,9 @@ def apply_table_patch(table, cleaned):
             setattr(table, field, cleaned[field])
             fields.append(field)
     stored = {
-        key: cleaned[key] for key in ("grid_defaults", "pattern") if key in cleaned
+        key: cleaned[key]
+        for key in ("grid_defaults", "pattern", "effect")
+        if key in cleaned
     }
     if stored:
         table.settings = {**(table.settings or {}), **stored}

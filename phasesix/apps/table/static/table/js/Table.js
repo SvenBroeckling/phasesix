@@ -32,6 +32,7 @@ import { Rulers, RulerTool } from "./Ruler.js";
 import { Selection } from "./Selection.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 import { Showcase } from "./Showcase.js";
+import { TableEffects } from "./TableEffects.js";
 import { soundGate } from "./SoundGate.js";
 import { TokenObject } from "./objects/TokenObject.js";
 import { sourceLink, TokenPicker } from "./TokenPicker.js";
@@ -129,6 +130,8 @@ export class Table {
     /** A bundled pattern over the cloth's colour and cover image. */
     this.clothPattern = new ClothPattern({ viewport: this.viewport, camera: this.camera });
     this.cloth.element.after(this.clothPattern.element);
+    /** The animated effect over the table (rain, fog, ...), when the GM chose one. */
+    this.effects = new TableEffects({ viewport: this.viewport, world: this.world, camera: this.camera });
     this.pings = new Pings({ overlay: this.overlay, camera: this.camera });
     this.store = new ObjectStore();
     /** The 3D props: one three.js canvas between the objects and the tokens layer. */
@@ -696,6 +699,7 @@ export class Table {
   _applyTable(table) {
     this.cloth.apply(table);
     this.clothPattern.apply(table);
+    this.effects.apply(table.effect);
     this.settings.setTable(table);
     // Saving a new start view never moves anyone's camera; "pull players" does that.
     this.startView = table.start_view || null;

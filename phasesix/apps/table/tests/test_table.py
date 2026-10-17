@@ -525,6 +525,7 @@ class TableConsumerTests(TransactionTestCase):
                     "amount": 1,
                 },
                 "start_view": None,
+                "effect": {"kind": "none", "layer": "below", "intensity": 0.6},
             },
         )
         self.assertEqual(

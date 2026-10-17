@@ -27,6 +27,8 @@
  */
 
 export const REDUCE_EFFECTS_KEY = "table.reduceEffects";
+/** Dispatched on `window` when the local "reduce effects" setting changes (TableEffects listens). */
+export const REDUCE_EFFECTS_EVENT = "table-reduce-effects";
 
 /** Fallback colours; table.css can override them with `--dice-<event>` on the dice layer. */
 const EVENT_COLORS = {
@@ -141,6 +143,7 @@ export function setReduceEffects(reduce) {
     // Storage blocked: the setting lasts for this page only.
   }
   localOverride = reduce;
+  window.dispatchEvent(new CustomEvent(REDUCE_EFFECTS_EVENT));
 }
 
 /** @type {boolean | null} */

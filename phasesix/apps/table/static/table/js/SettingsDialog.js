@@ -4,6 +4,7 @@ import { MIN_CELL, readGridDefaults, UNITS } from "./objects/grid.js";
 import { PatternControls } from "./PatternControls.js";
 import { creditElement } from "./props/credits.js";
 import { propLibrary } from "./props/library.js";
+import { EFFECT_KINDS, readEffect, TABLE_EFFECTS } from "./TableEffects.js";
 
 /** @typedef {import("./DicePanel.js").DicePanel} DicePanel */
 /** @typedef {import("./types.js").Sync} Sync */
@@ -98,8 +99,20 @@ export class SettingsDialog {
     this.unitSelect = select(UNITS.map((unit) => [unit, t(`unit.${unit}`)]));
     this.startViewStatus = element("p", "table-panel__muted table-settings__hint");
     this.startViewClear = button(t("startView.clear"), () => this._update({ start_view: null }), "table-panel__button");
+    // The animated effect's controls (wired in `_buildEffect`).
+    this.effectSelect = select(
+      EFFECT_KINDS.map((kind) => [kind, t(kind === "none" ? "effect.none" : /** @type {any} */ (TABLE_EFFECTS[kind].label))]),
+    );
+    this.effectLayerSelect = select([
+      ["below", t("effect.below")],
+      ["above", t("effect.above")],
+    ]);
+    this.effectIntensityInput = input("range", { min: "10", max: "100", step: "5" });
+    this.effectLayerField = field(t("effect.layer"), this.effectLayerSelect);
+    this.effectIntensityField = field(t("effect.intensity"), this.effectIntensityInput);
     this.tablePane = this._pane("table");
     this._buildTable();
+    this._buildEffect();
 
     this.creditsPane = this._pane("credits");
     this.element.append(head, this.tabs, this.dicePane, this.tablePane, this.creditsPane);
@@ -294,6 +307,32 @@ export class SettingsDialog {
     setValue(this.unitSelect, defaults.unit);
     this.startViewStatus.textContent = t(table.start_view ? "startView.set" : "startView.none");
     this.startViewClear.hidden = !table.start_view;
+    this._showEffect(table);
+  }
+
+  // ---- Animated table effect (TableEffects.js) ----
+
+  _buildEffect() {
+    this.effectSelect.addEventListener("change", () => this._update({ effect: { kind: this.effectSelect.value } }));
+    this.effectLayerSelect.addEventListener("change", () =>
+      this._update({ effect: { layer: this.effectLayerSelect.value === "above" ? "above" : "below" } }),
+    );
+    this.effectIntensityInput.addEventListener("change", () =>
+      this._update({ effect: { intensity: Number(this.effectIntensityInput.value) / 100 } }),
+    );
+    const hint = element("p", "table-panel__muted table-settings__hint", t("effect.hint"));
+    this.tablePane.append(
+      group(t("effect.title"), field(t("effect.kind"), this.effectSelect), this.effectLayerField, this.effectIntensityField, hint),
+    );
+  }
+
+  /** @param {TableInfo} table */
+  _showEffect(table) {
+    const effect = readEffect(table.effect);
+    setValue(this.effectSelect, effect.kind);
+    setValue(this.effectLayerSelect, effect.layer);
+    setValue(this.effectIntensityInput, Math.round(effect.intensity * 100));
+    this.effectLayerField.hidden = this.effectIntensityField.hidden = effect.kind === "none";
   }
 
   _defaults() {
