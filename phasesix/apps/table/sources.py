@@ -25,6 +25,10 @@ KIND_PET = "pet"
 # A foe of the campaign plot's elements; each placed token has its own health.
 KIND_PLOT_FOE = "plot_foe"
 KIND_ORDER = (KIND_CHARACTER, KIND_PET, KIND_NPC, KIND_PLOT_FOE)
+# Handouts and locations of the plot are no token sources; the GM shows their
+# image in the showcase from the campaign page ("Show to players").
+KIND_HANDOUT = "handout"
+KIND_LOCATION = "location"
 
 # Square thumbnail cropped around the image's focal point; the client crops it
 # round or square with object-fit: cover.

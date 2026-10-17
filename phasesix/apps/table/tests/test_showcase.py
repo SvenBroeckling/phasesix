@@ -1,5 +1,6 @@
 """The GM's image showcase: a campaign source's whole image, shown to everyone."""
 
+import json
 from unittest import mock
 
 from channels.db import database_sync_to_async
@@ -196,3 +197,185 @@ class ShowcaseTests(TransactionTestCase):
         socket.scope["user"] = self.stranger
         connected, _code = await socket.connect()
         self.assertFalse(connected)
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
+class CampaignShowcaseTests(TransactionTestCase):
+    """ "Show to players" on the campaign page puts the image in the tables' showcase too."""
+
+    def setUp(self):
+        from apps.plots.models import Handout, Location
+        from apps.table.models import Table
+
+        create_table_world(self)
+        cache.delete(protocol._showcase_key(self.table))
+        self.second_table = Table.objects.create(campaign=self.campaign, name="Cellar")
+        cache.delete(protocol._showcase_key(self.second_table))
+
+        def upload(name):
+            return SimpleUploadedFile(name, image_bytes((300, 100)), "image/png")
+
+        foe = Foe.objects.create(
+            name_en="Wolf",
+            name_de="Wolf",
+            type=FoeType.objects.create(name_en="Beasts"),
+            image=upload("wolf.png"),
+        )
+        element = plot_element(self.campaign, foe)
+        npc = Character.objects.create(
+            name="Innkeeper",
+            created_by=self.gm,
+            plot=self.campaign.get_or_create_plot(),
+            lineage=self.character.lineage,
+            pronoun=self.character.pronoun,
+            currency_map=self.character.currency_map,
+            image=upload("inn.png"),
+        )
+        handout = Handout.objects.create(
+            name="Letter", description="-", image=upload("letter.png")
+        )
+        location = Location.objects.create(
+            name="Crypt", description="-", image=upload("crypt.png")
+        )
+        element.npc.add(npc)
+        element.handouts.add(handout)
+        element.locations.add(location)
+        self.items = {
+            "show_npc": (npc, "npc"),
+            "show_handout": (handout, "handout"),
+            "show_location": (location, "location"),
+            "show_foe": (foe, "plot_foe"),
+        }
+
+    def consumer(self, user):
+        from channels.layers import get_channel_layer
+        from django.contrib.auth.models import AnonymousUser
+
+        from apps.campaigns.consumers import DiceConsumer
+
+        consumer = DiceConsumer()
+        consumer.scope = {"user": user or AnonymousUser()}
+        consumer.room_name = self.campaign.ws_room_name
+        consumer.channel_layer = get_channel_layer()
+        consumer.channel_name = "campaign-test"
+        consumer.send = mock.Mock()
+        return consumer
+
+    def listen(self, group):
+        """A channel in ``group``; ``heard`` returns what reached it."""
+        from asgiref.sync import async_to_sync
+        from channels.layers import get_channel_layer
+
+        layer = get_channel_layer()
+        channel = async_to_sync(layer.new_channel)()
+        async_to_sync(layer.group_add)(group, channel)
+        return channel
+
+    def heard(self, channel):
+        import asyncio
+
+        from asgiref.sync import async_to_sync
+        from channels.layers import get_channel_layer
+
+        layer = get_channel_layer()
+
+        async def drain():
+            messages = []
+            while True:
+                try:
+                    event = await asyncio.wait_for(layer.receive(channel), 0.05)
+                except TimeoutError:
+                    return messages
+                messages.append(event["message"])
+
+        return async_to_sync(drain)()
+
+    def show(self, consumer, command, item):
+        consumer.receive(
+            text_data=json.dumps(
+                {"type": command, "campaign": self.campaign.pk, "item": item.pk}
+            )
+        )
+
+    def test_every_reveal_reaches_the_showcase_of_every_campaign_table(self):
+        from apps.table.models import TableObject
+
+        for command, (item, kind) in self.items.items():
+            with self.subTest(command=command):
+                channels = [
+                    self.listen(group)
+                    for table in (self.table, self.second_table)
+                    for group in (table.gm_group, table.players_group)
+                ]
+                self.show(self.consumer(self.gm), command, item)
+
+                messages = [self.heard(channel) for channel in channels]
+                showcase = messages[0][0]["showcase"]
+                for heard in messages:
+                    self.assertEqual(
+                        heard, [{"type": "showcase", "showcase": showcase}]
+                    )
+                self.assertEqual(showcase["kind"], kind)
+                self.assertEqual(showcase["name"], item.name)
+                # The whole image, uncropped.
+                path = showcase["image_url"].removeprefix(settings.MEDIA_URL)
+                with default_storage.open(path) as stored, Image.open(stored) as image:
+                    self.assertEqual(image.size, (300, 100))
+                for table in (self.table, self.second_table):
+                    self.assertEqual(protocol.get_showcase(table), showcase)
+        # None of them lies on a table: the showcase needs no table object.
+        self.assertFalse(TableObject.objects.exists())
+
+    def test_the_campaign_page_still_gets_its_reveal(self):
+        campaign_room = self.listen(self.campaign.ws_room_name)
+        npc, _kind = self.items["show_npc"]
+
+        self.show(self.consumer(self.gm), "show_npc", npc)
+
+        [reveal] = self.heard(campaign_room)
+        self.assertEqual(reveal, {"image_url": npc.image.url, "name": "Innkeeper"})
+
+    def test_a_campaign_without_a_table_reveals_without_error(self):
+        from apps.table.models import Table
+
+        Table.objects.filter(campaign=self.campaign).delete()
+        campaign_room = self.listen(self.campaign.ws_room_name)
+        handout, _kind = self.items["show_handout"]
+
+        with self.assertNoLogs("apps.campaigns.consumers", level="ERROR"):
+            self.show(self.consumer(self.gm), "show_handout", handout)
+
+        self.assertEqual(len(self.heard(campaign_room)), 1)
+
+    def test_only_the_game_master_shows_anything(self):
+        handout, _kind = self.items["show_handout"]
+        for user in (self.player, None):
+            with self.subTest(user=user):
+                channels = [
+                    self.listen(self.table.gm_group),
+                    self.listen(self.table.players_group),
+                ]
+                consumer = self.consumer(user)
+
+                self.show(consumer, "show_handout", handout)
+
+                self.assertEqual(
+                    [self.heard(channel) for channel in channels], [[], []]
+                )
+                self.assertIsNone(protocol.get_showcase(self.table))
+                refused = json.loads(consumer.send.call_args.kwargs["text_data"])
+                self.assertEqual(refused["type"], "refused")
+
+    def test_items_of_other_campaigns_are_not_shown(self):
+        from apps.plots.models import Handout
+
+        stray = Handout.objects.create(
+            name="Stray",
+            description="-",
+            image=SimpleUploadedFile("stray.png", image_bytes(), "image/png"),
+        )
+        channel = self.listen(self.table.gm_group)
+
+        self.show(self.consumer(self.gm), "show_handout", stray)
+
+        self.assertEqual(self.heard(channel), [])

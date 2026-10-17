@@ -742,6 +742,12 @@ picker.
 - The current showcase is kept in the cache (`table:<id>:showcase`, 12 h timeout), so it reaches
   everyone who connects or reconnects through `state`. It doesn't need to survive a cache flush.
   `key` is new for every showcase.
+- **From the campaign page:** "Show to players" in the sidebar of an NPC, handout, location or
+  plot foe (`apps.campaigns.consumers.DiceConsumer.show_plot_item`, GM only, the item must
+  belong to the campaign's plot) also shows the image in the showcase of every table of the
+  campaign (`protocol.show_on_campaign_tables`). The kinds are `npc`, `plot_foe`, `handout` and
+  `location`, and no table object is needed. A campaign without a table just skips it. There
+  is no "hide" on the campaign side: the table's GM hides it as usual.
 - Client (`Showcase.js`): fades in over 600 ms once the image is decoded (instant with
   reduced motion). A new showcase crossfades over the old one. Everyone can close it for
   themselves (button, Escape or a click beside the image); the same showcase then stays closed

@@ -7,8 +7,8 @@ import { t } from "./i18n.js";
 const FADE_MS = 600;
 
 /**
- * The GM's image showcase: a character's, NPC's or foe's whole image, large and centred above the
- * table for everyone. It fades in; a new one crossfades over the old one. Players close it for
+ * The GM's image showcase: a character's, NPC's, foe's, handout's or location's whole image, large
+ * and centred above the table for everyone; any `kind` renders the same way. It fades in; a new one crossfades over the old one. Players close it for
  * themselves (button, Escape or a click beside the image) until the GM shows another one; the GM
  * can also hide it for everyone.
  */

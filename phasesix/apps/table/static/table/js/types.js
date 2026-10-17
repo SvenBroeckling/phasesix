@@ -196,7 +196,8 @@
  * The image the GM shows everyone (`showcase.show`); the server resolves name and image.
  * @typedef {Object} ShowcaseData
  * @property {string} key  new for every showcase
- * @property {"character" | "npc" | "pet" | "plot_foe"} kind
+ * @property {"character" | "npc" | "pet" | "plot_foe" | "handout" | "location"} kind  handouts and
+ *   locations come from the campaign page's "Show to players"
  * @property {string} name
  * @property {string | null} image_url  the whole image, or null: a name-only card
  */
