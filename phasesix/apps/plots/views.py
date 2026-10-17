@@ -4,7 +4,13 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import F, Q
-from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
+from django.http import (
+    Http404,
+    HttpResponse,
+    HttpResponseBadRequest,
+    HttpResponseRedirect,
+    JsonResponse,
+)
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext as _
@@ -22,10 +28,15 @@ from apps.plots.forms import (
     PlotFromDescriptionForm,
     PlotNpcForm,
 )
-from apps.plots.models import Handout, Location, Plot, PlotElement
+from apps.plots.models import (
+    PLOT_ELEMENT_LINKS,
+    Handout,
+    Location,
+    Plot,
+    PlotElement,
+)
 from apps.plots.openai import PlotOpenAIService
 from apps.plots.visibility import (
-    PLOT_ELEMENT_VISIBILITY_FIELDS,
     PlotContent,
     campaign_plot_context,
     find_display_element,
@@ -179,60 +190,107 @@ class XhrCampaignPlotElementDrawerView(PlotElementEditMixin, View):
                 "plot": element.plot,
                 "campaign": element.plot.campaign,
                 "may_edit": True,
-                "visibility_choices": PlotElement.VISIBILITY_CHOICES,
             },
         )
 
 
-class XhrPlotElementVisibilityView(View):
-    visibility_fields = PLOT_ELEMENT_VISIBILITY_FIELDS
-    visibility_cycle = {"G": "P", "P": "A", "A": "G"}
+class XhrPlotElementVisibilityView(PlotElementEditMixin, View):
+    """Toggle whether players see a part, or show or hide it with all its links."""
+
+    plot_element_kwarg = "pk"
 
     def post(self, request, *args, **kwargs):
-        element = get_object_or_404(PlotElement, id=kwargs["pk"])
-        campaign = element.plot.campaign
-        if campaign is None or not campaign.may_edit(request.user):
-            raise PermissionDenied()
-
-        field = kwargs["visibility_field"]
+        element = self.plot_element
         action = kwargs["action"]
-        if action in {"show-all", "hide-all"}:
-            value = "A" if action == "show-all" else "G"
-            PlotElement.objects.filter(id=element.id).update(
-                **{
-                    visibility_field: value
-                    for visibility_field in self.visibility_fields
-                }
-            )
-        elif field in self.visibility_fields and action == "cycle":
-            setattr(element, field, self.visibility_cycle[getattr(element, field)])
-            element.save(update_fields=[field])
-        elif (
-            field in self.visibility_fields
-            and action == "set"
-            and kwargs.get("value") in self.visibility_cycle
-        ):
-            setattr(element, field, kwargs["value"])
-            element.save(update_fields=[field])
+        if action == "toggle":
+            element.is_visible = not element.is_visible
+            element.save(update_fields=["is_visible"])
+        elif action in {"show-all", "hide-all"}:
+            element.is_visible = action == "show-all"
+            with transaction.atomic():
+                element.save(update_fields=["is_visible"])
+                for relation, through in PLOT_ELEMENT_LINKS.values():
+                    through.objects.filter(plotelement=element).update(
+                        is_visible=element.is_visible
+                    )
         else:
-            raise PermissionDenied()
-        element.refresh_from_db(fields=self.visibility_fields)
+            raise Http404()
+        return JsonResponse(
+            {"status": "ok", "element_id": element.id, "is_visible": element.is_visible}
+        )
+
+
+class PlotElementLinkMixin(PlotElementEditMixin):
+    """Resolves ``self.link``, the element's link of ``kind`` to ``object_pk``."""
+
+    plot_element_kwarg = "pk"
+
+    def get_plot(self):
+        plot = super().get_plot()
+        if self.kwargs["kind"] not in PLOT_ELEMENT_LINKS:
+            raise Http404()
+        self.kind = self.kwargs["kind"]
+        self.through = PLOT_ELEMENT_LINKS[self.kind][1]
+        self.link = get_object_or_404(
+            self.through.objects.filter(plotelement=self.plot_element),
+            **{f"{self.through.item_field}_id": self.kwargs["object_pk"]},
+        )
+        return plot
+
+
+class XhrTogglePlotElementLinkVisibilityView(PlotElementLinkMixin, View):
+    """Toggle whether players see one link of a part."""
+
+    def post(self, request, *args, **kwargs):
+        link = self.link
+        link.is_visible = not link.is_visible
+        link.save(update_fields=["is_visible"])
         return JsonResponse(
             {
                 "status": "ok",
-                "element_id": element.id,
-                "visibility": {
-                    visibility_field: getattr(element, visibility_field)
-                    for visibility_field in self.visibility_fields
-                },
-                "visibility_labels": {
-                    visibility_field: getattr(
-                        element, f"get_{visibility_field}_display"
-                    )()
-                    for visibility_field in self.visibility_fields
-                },
+                "element_id": self.plot_element.id,
+                "kind": self.kind,
+                "object_id": self.kwargs["object_pk"],
+                "is_visible": link.is_visible,
             }
         )
+
+
+class XhrRemovePlotElementLinkView(PlotElementLinkMixin, View):
+    """Remove a link from this part (``scope=here``), from every part of the
+    plot (``plot``), or delete the linked object completely (``delete``).
+
+    Unlinking deletes what no element links any more, see
+    ``delete_if_orphaned``.
+    """
+
+    scopes = ("here", "plot", "delete")
+
+    def post(self, request, *args, **kwargs):
+        scope = request.POST.get("scope", "here")
+        if scope not in self.scopes:
+            return HttpResponseBadRequest()
+        item = self.link.item
+        plot = self.plot
+        if self.kind == "npc" and not may_manage_plot_npc(request.user, plot, item):
+            raise PermissionDenied()
+        if scope == "delete" and not may_delete_linked(self.kind, item, plot):
+            raise PermissionDenied()
+
+        with transaction.atomic():
+            if scope == "delete":
+                item.delete()
+            else:
+                links = self.through.objects.filter(
+                    **{self.through.item_field: item}
+                )
+                if scope == "here":
+                    links = links.filter(plotelement=self.plot_element)
+                else:
+                    links = links.filter(plotelement__plot=plot)
+                links.delete()
+                delete_if_orphaned(self.kind, item, plot)
+        return JsonResponse({"status": "ok", "scope": scope})
 
 
 class XhrQuickCreatePlotElementView(PlotEditMixin, View):
@@ -564,8 +622,7 @@ class DeleteHandoutView(PlotElementEditMixin, View):
         plot_element = self.plot_element
         handout = get_object_or_404(plot_element.handouts, id=self.kwargs["pk"])
         plot_element.handouts.remove(handout)
-        if not handout.plotelement_set.exists():
-            handout.delete()
+        delete_if_orphaned("handout", handout, plot_element.plot)
         return JsonResponse({"status": "ok"})
 
 
@@ -649,8 +706,7 @@ class DeleteLocationView(PlotElementEditMixin, View):
         plot_element = self.plot_element
         location = get_object_or_404(plot_element.locations, id=self.kwargs["pk"])
         plot_element.locations.remove(location)
-        if not location.plotelement_set.exists():
-            location.delete()
+        delete_if_orphaned("location", location, plot_element.plot)
         return JsonResponse({"status": "ok"})
 
 
@@ -767,11 +823,7 @@ class DeletePlotNpcView(PlotElementEditMixin, View):
             raise PermissionDenied()
 
         plot_element.npc.remove(character)
-        if (
-            character.plot_id == plot_element.plot_id
-            and not character.plotelement_set.exists()
-        ):
-            character.delete()
+        delete_if_orphaned("npc", character, plot_element.plot)
         return JsonResponse({"status": "ok"})
 
 

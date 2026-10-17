@@ -1,8 +1,17 @@
 from django.contrib import admin, messages
 from django.utils.translation import gettext_lazy as _
-from unfold.admin import ModelAdmin, StackedInline
+from unfold.admin import ModelAdmin, StackedInline, TabularInline
 
-from apps.plots.models import Handout, Location, Plot, PlotElement
+from apps.plots.models import (
+    Handout,
+    Location,
+    Plot,
+    PlotElement,
+    PlotElementFoe,
+    PlotElementHandout,
+    PlotElementLocation,
+    PlotElementNpc,
+)
 
 
 @admin.register(Location)
@@ -156,13 +165,42 @@ class PlotAdmin(ModelAdmin):
         )
 
 
+class PlotElementNpcInline(TabularInline):
+    model = PlotElementNpc
+    autocomplete_fields = ("character",)
+    extra = 0
+
+
+class PlotElementFoeInline(TabularInline):
+    model = PlotElementFoe
+    autocomplete_fields = ("foe",)
+    extra = 0
+
+
+class PlotElementHandoutInline(TabularInline):
+    model = PlotElementHandout
+    autocomplete_fields = ("handout",)
+    extra = 0
+
+
+class PlotElementLocationInline(TabularInline):
+    model = PlotElementLocation
+    autocomplete_fields = ("location",)
+    extra = 0
+
+
 @admin.register(PlotElement)
 class PlotElementAdmin(ModelAdmin):
-    list_display = ["name", "plot", "parent"]
+    list_display = ["name", "plot", "parent", "is_visible"]
     list_editable = ("parent",)
-    list_filter = ("plot",)
+    list_filter = ("plot", "is_visible")
     search_fields = ("name", "gm_notes", "player_summary")
-    filter_horizontal = ("npc", "foes", "handouts", "locations")
+    inlines = [
+        PlotElementNpcInline,
+        PlotElementFoeInline,
+        PlotElementHandoutInline,
+        PlotElementLocationInline,
+    ]
     fieldsets = [
         (
             None,
@@ -172,10 +210,7 @@ class PlotElementAdmin(ModelAdmin):
                     "name",
                     "gm_notes",
                     "player_summary",
-                    "npc",
-                    "foes",
-                    "handouts",
-                    "locations",
+                    "is_visible",
                 )
             },
         )
