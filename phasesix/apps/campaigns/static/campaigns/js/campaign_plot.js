@@ -151,6 +151,125 @@
         });
     });
 
+    // Keyboard: one tab stop per spine node -------------------------------
+    //
+    // Tab reaches each node once, on its title. Left/right (and Home/End)
+    // move through the node's own buttons and links, up/down move between
+    // the visible nodes. Each node remembers which of its items holds the stop.
+
+    const NODE_ITEMS = [
+        ".spine-node-title",
+        ".spine-node-controls button",
+        ".spine-branch-toggle",
+        ".spine-clamp-toggle",
+        ".spine-node-content button",
+    ].join(",");
+
+    function nodeItems(main) {
+        return Array.from(main.querySelectorAll(NODE_ITEMS)).filter(function (item) {
+            return item.matches(".spine-node-title") || item.offsetParent !== null;
+        });
+    }
+
+    function setRovingItem(main, current) {
+        nodeItems(main).forEach(function (item) {
+            const isCurrent = item === current;
+            item.tabIndex = isCurrent ? 0 : -1;
+            item.toggleAttribute("data-roving-current", isCurrent);
+        });
+    }
+
+    function initRoving(scope) {
+        (scope || document).querySelectorAll(".spine-node-main").forEach(function (main) {
+            const items = nodeItems(main);
+            const current =
+                items.find(function (item) {
+                    return item.hasAttribute("data-roving-current");
+                }) || main.querySelector(".spine-node-title");
+            setRovingItem(main, current);
+        });
+    }
+
+    function focusItem(main, item) {
+        setRovingItem(main, item);
+        item.focus();
+    }
+
+    function focusEditButton(elementId) {
+        const edit = document.querySelector('[data-spine-edit="' + elementId + '"]');
+        if (edit) {
+            focusItem(edit.closest(".spine-node-main"), edit);
+        }
+    }
+
+    function visibleNodeTitles(spine) {
+        return Array.from(spine.querySelectorAll(".spine-node-main .spine-node-title")).filter(
+            function (title) {
+                return title.offsetParent !== null;
+            },
+        );
+    }
+
+    document.addEventListener("keydown", function (event) {
+        const item = event.target;
+        if (
+            !item.matches ||
+            !item.matches(NODE_ITEMS) ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey
+        ) {
+            return;
+        }
+        const main = item.closest(".spine-node-main");
+        const spine = item.closest(".dramaturgy-spine");
+        if (!main || !spine) {
+            return;
+        }
+        const items = nodeItems(main);
+        const index = items.indexOf(item);
+        let next = null;
+        if (event.key === "ArrowRight") {
+            next = items[Math.min(index + 1, items.length - 1)];
+        } else if (event.key === "ArrowLeft") {
+            next = items[Math.max(index - 1, 0)];
+        } else if (event.key === "Home") {
+            next = items[0];
+        } else if (event.key === "End") {
+            next = items[items.length - 1];
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            const titles = visibleNodeTitles(spine);
+            const position = titles.indexOf(main.querySelector(".spine-node-title"));
+            next = titles[position + (event.key === "ArrowDown" ? 1 : -1)];
+            event.preventDefault();
+            if (next) {
+                focusItem(next.closest(".spine-node-main"), next);
+            }
+            return;
+        } else {
+            return;
+        }
+        event.preventDefault();
+        if (next) {
+            focusItem(main, next);
+        }
+    });
+
+    // Escape closes a drawer and hands focus back to its edit button.
+    document.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape" || !event.target.closest) {
+            return;
+        }
+        const drawer = event.target.closest("[data-spine-drawer]");
+        if (!drawer || event.target.closest(".modal")) {
+            return;
+        }
+        event.preventDefault();
+        const elementId = drawer.id.replace("spine-drawer-", "");
+        closeDrawer(elementId);
+        focusEditButton(elementId);
+    });
+
     // Long texts and long register groups ------------------------------
 
     function clampAll() {
@@ -168,6 +287,8 @@
             toggle.className = "spine-clamp-toggle";
             toggle.setAttribute("aria-expanded", "false");
             toggle.textContent = clamp.dataset.moreLabel;
+            // Reached with the arrow keys inside its node, not with Tab.
+            toggle.tabIndex = -1;
             toggle.addEventListener("click", function () {
                 const open = clamp.classList.toggle("is-expanded");
                 toggle.setAttribute("aria-expanded", open ? "true" : "false");
@@ -384,6 +505,7 @@
         const close = event.target.closest("[data-spine-drawer-close]");
         if (close) {
             closeDrawer(close.dataset.spineDrawerClose);
+            focusEditButton(close.dataset.spineDrawerClose);
             return;
         }
         const move = event.target.closest("[data-spine-move]");
@@ -455,13 +577,17 @@
     document.addEventListener("shown.bs.collapse", clampAll);
     // The plot preview modal fills its body by fetch(), not by an HTMX swap.
     document.addEventListener("plot-preview-shown", function () {
-        requestAnimationFrame(clampAll);
+        requestAnimationFrame(function () {
+            clampAll();
+            initRoving();
+        });
     });
 
     document.addEventListener("htmx:afterSettle", function (event) {
         restoreAll();
         clampAll();
         initAll();
+        initRoving();
         const root = document.querySelector("[data-dramaturgy]");
         if (!root) {
             return;
@@ -483,5 +609,6 @@
         restoreAll();
         initAll();
         clampAll();
+        initRoving();
     });
 })();

@@ -6,11 +6,8 @@
      hx-get="{% url 'plots:xhr_campaign_plot_view' campaign_pk=campaign.id plot_pk=plot.id %}{% if as_player %}?as_player=1{% endif %}"
      hx-trigger="refresh-plot from:document, refresh-campaign-plot from:document"
      hx-swap="outerHTML">
-  <div class="col-12 col-lg-4 order-lg-last">
-    {% include 'campaigns/plot/_register.html' %}
-  </div>
-
-  <div class="col-12 col-lg-8">
+  {# The plot comes first for keyboards and screen readers; on phones the register strip is shown above it. #}
+  <div class="col-12 col-lg-8 order-2 order-lg-1">
     {% if is_game_master %}
       {% include 'campaigns/plot/_gm_toolbar.html' %}
     {% endif %}
@@ -43,7 +40,12 @@
           <i class="fas fa-compress-alt me-1" aria-hidden="true"></i>{% trans "Collapse all" %}
         </button>
       </div>
-      <ol class="dramaturgy-spine{% if can_edit %} spine-sortable{% endif %}" data-parent-id="root">
+      <p class="dramaturgy-keyboard-hint" id="dramaturgy-keys-{{ plot.id }}">
+        {% trans "Up and down arrows move between parts, left and right reach the buttons and links of a part." %}
+      </p>
+      <ol class="dramaturgy-spine{% if can_edit %} spine-sortable{% endif %}"
+          data-parent-id="root"
+          aria-describedby="dramaturgy-keys-{{ plot.id }}">
         {% for element in chapters %}
           {% include 'campaigns/plot/_spine_node.html' %}
         {% endfor %}
@@ -62,5 +64,9 @@
         <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add chapter" %}
       </button>
     {% endif %}
+  </div>
+
+  <div class="col-12 col-lg-4 order-1 order-lg-2">
+    {% include 'campaigns/plot/_register.html' %}
   </div>
 </div>
