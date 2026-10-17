@@ -18,7 +18,7 @@ from django.test import (
     tag,
 )
 from django.urls import Resolver404, resolve, reverse
-from django.utils.translation import gettext
+from django.utils.translation import gettext, ngettext
 
 from apps.campaigns.foundry import FoundryModule
 from apps.campaigns.models import Campaign
@@ -1801,7 +1801,7 @@ class CampaignPlotTemplateTests(TestCase):
         )
 
         self.assertContains(response, "alert-danger")
-        self.assertContains(response, "its NPCs")
+        self.assertContains(response, gettext("Delete plot and its NPCs"))
         self.assertContains(response, self.campaign_plot.name)
 
 
@@ -2114,7 +2114,14 @@ class CampaignSettingsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "campaigns/modals/apply_settings.html")
-        self.assertContains(response, "Also apply to the player character?")
+        self.assertContains(
+            response,
+            ngettext(
+                "Also apply to the player character?",
+                "Also apply to all %(counter)s player characters?",
+                1,
+            ),
+        )
         self.assertContains(response, 'name="apply_to_characters"')
         self.assertContains(response, "checked")
         self.assertContains(response, "Old wolf")
@@ -2245,7 +2252,7 @@ class CampaignSettingsTests(TestCase):
             response, clone.get_absolute_url(), fetch_redirect_response=False
         )
         self.assertNotEqual(clone.slug, self.campaign.slug)
-        self.assertEqual(clone.name, "Settings campaign (copy)")
+        self.assertEqual(clone.name, f"Settings campaign {gettext('(copy)')}")
         self.assertEqual(clone.player_characters().count(), 0)
         self.assertEqual(Character.objects.npcs_of(clone).get().name, self.npc.name)
 

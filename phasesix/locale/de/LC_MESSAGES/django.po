@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-16 21:12+0000\n"
+"POT-Creation-Date: 2026-10-17 01:32+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -188,43 +188,39 @@ msgstr "Legendär"
 #: apps/armory/models.py:560 apps/armory/models.py:631
 #: apps/armory/models.py:639 apps/body_modifications/models.py:17
 #: apps/body_modifications/models.py:32 apps/body_modifications/models.py:125
-#: apps/campaigns/models.py:58 apps/campaigns/models.py:337
-#: apps/campaigns/models.py:353 apps/characters/models/character.py:74
-#: apps/characters/models/character.py:129 apps/characters/models/foes.py:17
+#: apps/campaigns/models.py:81 apps/characters/models/character.py:74
+#: apps/characters/models/character.py:136 apps/characters/models/foes.py:17
 #: apps/forum/models.py:38 apps/forum/models.py:60 apps/horror/models.py:16
 #: apps/horror/models.py:46 apps/magic/models.py:23 apps/magic/models.py:36
 #: apps/magic/models.py:49 apps/magic/models.py:72 apps/magic/models.py:171
-#: apps/magic/models.py:230 apps/magic/models.py:257
-#: apps/pantheon/models.py:12 apps/pantheon/models.py:45
-#: apps/pantheon/models.py:84 apps/plots/models.py:59 apps/plots/models.py:284
-#: apps/plots/models.py:299 apps/plots/models.py:325 apps/potions/models.py:17
-#: apps/potions/models.py:38 apps/potions/models.py:79
-#: apps/potions/models.py:119 apps/rules/models.py:324
-#: apps/rules/models.py:390 apps/rules/models.py:456 apps/rules/models.py:476
-#: apps/rules/models.py:507 apps/rules/models.py:537 apps/rules/models.py:608
-#: apps/rules/models.py:729 apps/rules/models.py:744 apps/rules/models.py:772
-#: apps/rules/models.py:800 apps/rules/models.py:893 apps/table/models.py:30
-#: apps/table/models.py:126 apps/table/models.py:394
+#: apps/magic/models.py:230 apps/magic/models.py:257 apps/pantheon/models.py:12
+#: apps/pantheon/models.py:45 apps/pantheon/models.py:84
+#: apps/plots/models.py:81 apps/plots/models.py:318 apps/plots/models.py:333
+#: apps/plots/models.py:359 apps/potions/models.py:17 apps/potions/models.py:38
+#: apps/potions/models.py:79 apps/potions/models.py:119
+#: apps/rules/models.py:324 apps/rules/models.py:390 apps/rules/models.py:456
+#: apps/rules/models.py:476 apps/rules/models.py:507 apps/rules/models.py:537
+#: apps/rules/models.py:608 apps/rules/models.py:729 apps/rules/models.py:744
+#: apps/rules/models.py:772 apps/rules/models.py:800 apps/rules/models.py:893
+#: apps/table/models.py:30 apps/table/models.py:126 apps/table/models.py:395
 #: apps/vehicles/models.py:25 apps/vehicles/models.py:53
 #: apps/vehicles/models.py:113 apps/vehicles/models.py:180
 #: apps/vehicles/models.py:222 apps/vehicles/models.py:430
-#: apps/worlds/models.py:60 apps/worlds/models.py:238
-#: apps/worlds/models.py:402 apps/worlds/models.py:414
-#: apps/worlds/models.py:497 apps/worlds/models.py:532
-#: apps/worlds/models.py:553
+#: apps/worlds/models.py:60 apps/worlds/models.py:238 apps/worlds/models.py:402
+#: apps/worlds/models.py:414 apps/worlds/models.py:497
+#: apps/worlds/models.py:532 apps/worlds/models.py:553
 msgid "name"
 msgstr "Name"
 
-#: apps/armory/models.py:44 apps/armory/models.py:102
-#: apps/armory/models.py:199 apps/armory/models.py:278
-#: apps/armory/models.py:326 apps/armory/models.py:376
-#: apps/armory/models.py:418 apps/armory/models.py:479
-#: apps/armory/models.py:512 apps/armory/models.py:561
-#: apps/body_modifications/models.py:126 apps/campaigns/models.py:365
-#: apps/characters/models/character.py:82
-#: apps/characters/models/character.py:130 apps/horror/models.py:52
+#: apps/armory/models.py:44 apps/armory/models.py:102 apps/armory/models.py:199
+#: apps/armory/models.py:278 apps/armory/models.py:326
+#: apps/armory/models.py:376 apps/armory/models.py:418
+#: apps/armory/models.py:479 apps/armory/models.py:512
+#: apps/armory/models.py:561 apps/body_modifications/models.py:126
+#: apps/campaigns/models.py:421 apps/characters/models/character.py:82
+#: apps/characters/models/character.py:137 apps/horror/models.py:52
 #: apps/pantheon/models.py:13 apps/pantheon/models.py:53
-#: apps/plots/models.py:285 apps/plots/models.py:300 apps/potions/models.py:39
+#: apps/plots/models.py:319 apps/plots/models.py:334 apps/potions/models.py:39
 #: apps/potions/models.py:80 apps/rules/models.py:326 apps/rules/models.py:398
 #: apps/rules/models.py:458 apps/rules/models.py:477 apps/rules/models.py:509
 #: apps/rules/models.py:552 apps/vehicles/models.py:26
@@ -234,13 +230,12 @@ msgstr "Name"
 msgid "description"
 msgstr "Beschreibung"
 
-#: apps/armory/models.py:45 apps/armory/models.py:200
-#: apps/armory/models.py:335 apps/armory/models.py:480
-#: apps/armory/models.py:513 apps/armory/models.py:663
-#: apps/characters/models/notes.py:18 apps/pantheon/models.py:14
-#: apps/pantheon/models.py:55 apps/plots/models.py:361
-#: apps/potions/models.py:40 apps/rules/models.py:340 apps/rules/models.py:731
-#: apps/table/models.py:436 apps/worlds/models.py:110
+#: apps/armory/models.py:45 apps/armory/models.py:200 apps/armory/models.py:335
+#: apps/armory/models.py:480 apps/armory/models.py:513
+#: apps/armory/models.py:663 apps/characters/models/notes.py:18
+#: apps/pantheon/models.py:14 apps/pantheon/models.py:55
+#: apps/plots/models.py:395 apps/potions/models.py:40 apps/rules/models.py:340
+#: apps/rules/models.py:731 apps/table/models.py:437 apps/worlds/models.py:110
 #: apps/worlds/models.py:271
 msgid "ordering"
 msgstr "Sortierung"
@@ -273,7 +268,7 @@ msgid "is container"
 msgstr "Ist Container"
 
 #: apps/armory/models.py:107 apps/armory/models.py:286
-#: apps/armory/models.py:571 apps/characters/models/character.py:141
+#: apps/armory/models.py:571 apps/characters/models/character.py:148
 #: apps/vehicles/models.py:134 apps/vehicles/models.py:279
 msgid "weight"
 msgstr "Gewicht"
@@ -296,11 +291,11 @@ msgstr "Verborgenheit"
 
 #: apps/armory/models.py:116 apps/armory/models.py:291
 #: apps/armory/models.py:555 apps/body_modifications/models.py:135
-#: apps/campaigns/models.py:90 apps/characters/models/character.py:179
+#: apps/campaigns/models.py:113 apps/characters/models/character.py:186
 #: apps/magic/models.py:129 apps/pantheon/models.py:34
-#: apps/pantheon/models.py:77 apps/plots/models.py:96
+#: apps/pantheon/models.py:77 apps/plots/models.py:118
 #: apps/potions/models.py:87 apps/rules/models.py:394 apps/rules/models.py:614
-#: apps/rules/models.py:795 apps/table/models.py:176 apps/worlds/models.py:44
+#: apps/rules/models.py:795 apps/table/models.py:177 apps/worlds/models.py:44
 #: apps/worlds/models.py:235 apps/worlds/models.py:370
 msgid "created by"
 msgstr "Erzeugt von"
@@ -412,7 +407,7 @@ msgid "weapons"
 msgstr "Waffen"
 
 #: apps/armory/models.py:324 apps/body_modifications/models.py:18
-#: apps/rules/models.py:325 apps/rules/models.py:457 apps/table/models.py:395
+#: apps/rules/models.py:325 apps/rules/models.py:457 apps/table/models.py:396
 msgid "identifier"
 msgstr "Identifier"
 
@@ -476,9 +471,8 @@ msgid "weapon modification types"
 msgstr "Waffenmodifikationstypen"
 
 #: apps/armory/models.py:420 apps/body_modifications/models.py:127
-#: apps/magic/models.py:172 apps/magic/models.py:264
-#: apps/pantheon/models.py:85 apps/rules/models.py:622
-#: apps/rules/models.py:730
+#: apps/magic/models.py:172 apps/magic/models.py:264 apps/pantheon/models.py:85
+#: apps/rules/models.py:622 apps/rules/models.py:730
 msgid "rules"
 msgstr "Regeln"
 
@@ -648,10 +642,6 @@ msgstr "Hinzugefügt"
 #: apps/characters/templates/characters/fragments/gear.html:13
 #: apps/characters/templates/characters/fragments/gear.html:27
 #: apps/characters/templates/characters/fragments/gear.html:43
-#: apps/plots/templates/plots/_plot_element.html:114
-#: apps/plots/templates/plots/_plot_element.html:157
-#: apps/plots/templates/plots/_plot_element.html:200
-#: apps/plots/templates/plots/_plot_element.html:237
 #: apps/rules/templates/rules/_foe_widget.html:48
 #: apps/rules/templates/rules/_template_widget.html:75
 #: apps/worlds/templates/worlds/_language_widget.html:31
@@ -697,10 +687,10 @@ msgstr "Material"
 
 #: apps/armory/templates/armory/_tabs.html:13
 #: apps/armory/templates/armory/material_overview.html:30
-#: apps/campaigns/templates/campaigns/plot/_plot_element.html:127
-#: apps/characters/templates/base.html:156
-#: apps/plots/templates/plots/_plot_element.html:192
-#: apps/rulebook/appendixes.py:125
+#: apps/campaigns/homebrew.py:44
+#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:8
+#: apps/campaigns/templates/campaigns/plot/_register.html:14
+#: apps/characters/templates/base.html:156 apps/rulebook/appendixes.py:125
 #: apps/rules/templates/rules/foetype_list.html:7
 #: apps/rules/templates/rules/foetype_list.html:8
 #: apps/rules/templates/rules/foetype_list.html:12 apps/rules/views.py:39
@@ -710,14 +700,14 @@ msgstr "Gegner"
 
 #: apps/armory/templates/armory/_tabs.html:21
 #: apps/armory/templates/armory/material_overview.html:45
-#: apps/characters/templates/base.html:164
+#: apps/campaigns/homebrew.py:32 apps/characters/templates/base.html:164
 #: apps/rules/templates/rules/templatecategory_list.html:8
 msgid "Templates"
 msgstr "Schablonen"
 
 #: apps/armory/templates/armory/_tabs.html:29
 #: apps/armory/templates/armory/material_overview.html:60
-#: apps/armory/views.py:40 apps/armory/views.py:80
+#: apps/armory/views.py:40 apps/armory/views.py:80 apps/campaigns/homebrew.py:7
 #: apps/characters/templates/base.html:166
 #: apps/characters/templates/characters/fragments/gear.html:36
 #: apps/rulebook/appendixes.py:80 phasesix/admin_dashboard.py:21
@@ -728,7 +718,7 @@ msgstr "Gegenstände"
 #: apps/armory/templates/armory/_tabs.html:37
 #: apps/armory/templates/armory/material_overview.html:75
 #: apps/armory/views.py:16 apps/armory/views.py:54
-#: apps/characters/templates/base.html:165
+#: apps/campaigns/homebrew.py:11 apps/characters/templates/base.html:165
 #: apps/characters/templates/characters/fragments/gear.html:20
 #: apps/curators_desk/views.py:82 apps/rulebook/appendixes.py:51
 #: phasesix/admin_dashboard.py:22 phasesix/settings.py:360
@@ -744,8 +734,8 @@ msgstr "Rüstung"
 
 #: apps/armory/templates/armory/_tabs.html:55
 #: apps/armory/templates/armory/material_overview.html:106
-#: apps/characters/templates/base.html:167 apps/curators_desk/views.py:83
-#: apps/rulebook/appendixes.py:89
+#: apps/campaigns/homebrew.py:25 apps/characters/templates/base.html:167
+#: apps/curators_desk/views.py:83 apps/rulebook/appendixes.py:89
 #: apps/worlds/templates/worlds/wiki_page_detail.html:83
 msgid "Spells"
 msgstr "Zauber"
@@ -790,13 +780,11 @@ msgstr "Fertigkeit"
 #: apps/characters/templates/characters/includes/knowledge_table.html:7
 #: apps/characters/templates/characters/pdf/cards/background/background.html:36
 #: apps/characters/templates/characters/sidebar/template.html:53
-#: apps/rules/templates/rules/_modifier_widget.html:27
-#: phasesix/settings.py:349
+#: apps/rules/templates/rules/_modifier_widget.html:27 phasesix/settings.py:349
 msgid "Knowledge"
 msgstr "Wissen"
 
 #: apps/armory/templates/armory/_usage_card.html:19
-#: apps/campaigns/templates/campaigns/sidebar/foe.html:63
 #: apps/characters/templates/characters/sidebar/attribute.html:34
 #: apps/characters/templates/characters/sidebar/body_modification.html:57
 #: apps/characters/templates/characters/sidebar/body_modification.html:72
@@ -895,8 +883,7 @@ msgstr "Schutz"
 #: apps/characters/templates/characters/pdf/cards/overview/arcana.html:4
 #: apps/characters/templates/characters/sidebar/magic.html:35
 #: apps/characters/templates/characters/sidebar/spell.html:40
-#: apps/magic/models.py:18
-#: apps/magic/templates/magic/_basespell_widget.html:31
+#: apps/magic/models.py:18 apps/magic/templates/magic/_basespell_widget.html:31
 #: apps/magic/templates/magic/basespell_detail.html:44
 #: apps/rulebook/templates/rulebook/pdf/appendix/spells.html:22
 msgid "Arcana"
@@ -950,6 +937,7 @@ msgid "Weapons and their properties"
 msgstr "Waffen und ihre Eigenschaften"
 
 #: apps/armory/views.py:28 apps/armory/views.py:73
+#: apps/campaigns/homebrew.py:18 apps/campaigns/homebrew.py:19
 #: apps/characters/templates/characters/fragments/gear.html:6
 #: apps/curators_desk/forms.py:30 apps/rulebook/appendixes.py:71
 msgid "Armor"
@@ -1012,14 +1000,12 @@ msgid "energy consumption (mA)"
 msgstr "Energiebedarf (mA)"
 
 #: apps/body_modifications/models.py:128 apps/magic/models.py:173
-#: apps/magic/models.py:266 apps/pantheon/models.py:86
-#: apps/rules/models.py:633
+#: apps/magic/models.py:266 apps/pantheon/models.py:86 apps/rules/models.py:633
 msgid "quote"
 msgstr "Zitat"
 
 #: apps/body_modifications/models.py:130 apps/magic/models.py:175
-#: apps/magic/models.py:268 apps/pantheon/models.py:88
-#: apps/rules/models.py:635
+#: apps/magic/models.py:268 apps/pantheon/models.py:88 apps/rules/models.py:635
 msgid "quote author"
 msgstr "Zitatautor"
 
@@ -1137,63 +1123,113 @@ msgid "Campaign settings"
 msgstr "Kampagneneinstellungen"
 
 #: apps/campaigns/admin.py:104
-#: apps/campaigns/templates/campaigns/fragments/settings.html:76
+#: apps/campaigns/templates/campaigns/fragments/settings.html:82
 msgid "Integrations"
 msgstr "Integrationen"
 
-#: apps/campaigns/admin.py:114 apps/rulebook/admin.py:98
-#: apps/rules/admin.py:66 apps/rules/admin.py:114
+#: apps/campaigns/admin.py:114 apps/rulebook/admin.py:98 apps/rules/admin.py:66
+#: apps/rules/admin.py:114
 msgid "Presentation"
 msgstr "Darstellung"
 
-#: apps/campaigns/admin.py:129 apps/characters/admin.py:116
+#: apps/campaigns/admin.py:129 apps/characters/admin.py:117
 #: apps/worlds/admin.py:88 apps/worlds/admin.py:175
 msgid "Ownership"
 msgstr "Besitz"
 
-#: apps/campaigns/consumers.py:244
+#: apps/campaigns/consumers.py:258
 msgid "You may not roll for this character."
 msgstr "Du darfst für diesen Charakter nicht würfeln."
 
-#: apps/campaigns/consumers.py:246
+#: apps/campaigns/consumers.py:260
 msgid "Only the game master may roll for the campaign."
 msgstr "Nur die Spielleitung darf für die Kampagne würfeln."
 
-#: apps/campaigns/consumers.py:314
+#: apps/campaigns/consumers.py:328
 msgid "Only the game master may show this to the players."
 msgstr "Nur die Spielleitung darf das den Spielern zeigen."
 
 #: apps/campaigns/forms.py:13
-#: apps/campaigns/templates/campaigns/fragments/settings.html:28
+#: apps/campaigns/templates/campaigns/fragments/settings.html:39
 #: apps/characters/forms.py:67 apps/characters/forms.py:102
-#: apps/plots/templates/plots/fragments/properties.html:73
 #: phasesix/admin_dashboard.py:27 phasesix/settings.py:343
 msgid "Extensions"
 msgstr "Erweiterungen"
 
-#: apps/campaigns/models.py:50 apps/campaigns/models.py:347
-#: apps/characters/models/foes.py:20 apps/forum/models.py:33
-#: apps/plots/models.py:67 apps/plots/models.py:287 apps/plots/models.py:302
-#: apps/portal/models.py:30 apps/table/models.py:104 apps/worlds/models.py:198
-#: apps/worlds/models.py:352 phasesix/models.py:50
+#: apps/campaigns/forms.py:64
+msgid "Additional rule sets enabled for this campaign."
+msgstr "Zusätzliche Regelerweiterungen für diese Kampagne."
+
+#: apps/campaigns/forms.py:79
+msgid "Also apply to all player characters"
+msgstr "Auch auf alle Spielercharaktere anwenden"
+
+#: apps/campaigns/homebrew.py:7
+msgid "Item"
+msgstr "Gegenstand"
+
+#: apps/campaigns/homebrew.py:12
+#: apps/characters/templates/characters/pdf/cards/gear/weapons.html:7
+#: apps/curators_desk/forms.py:28
+msgid "Weapon"
+msgstr "Waffe"
+
+#: apps/campaigns/homebrew.py:26
+msgid "Spell"
+msgstr "Zauber"
+
+#: apps/campaigns/homebrew.py:33
+#: apps/curators_desk/templates/curators_desk/fragments/extension_grid.html:35
+msgid "Template"
+msgstr "Schablone"
+
+#: apps/campaigns/homebrew.py:36 apps/rulebook/appendixes.py:107
+#: phasesix/settings.py:387
+msgid "Quirks"
+msgstr "Eigenarten"
+
+#: apps/campaigns/homebrew.py:36
+#: apps/characters/templates/characters/includes/shadows_table.html:18
+msgid "Quirk"
+msgstr "Eigenart"
+
+#: apps/campaigns/homebrew.py:40
+#: apps/characters/templates/characters/fragments/description.html:64
+#: apps/characters/templates/characters/pdf/cards/story/story.html:25
+#: phasesix/settings.py:335
+msgid "Languages"
+msgstr "Sprachen"
+
+#: apps/campaigns/homebrew.py:41 apps/plots/forms.py:72
+msgid "Language"
+msgstr "Sprache"
+
+#: apps/campaigns/homebrew.py:44
+msgid "Foe"
+msgstr "Gegner"
+
+#: apps/campaigns/models.py:73 apps/characters/models/foes.py:20
+#: apps/forum/models.py:33 apps/plots/models.py:89 apps/plots/models.py:321
+#: apps/plots/models.py:336 apps/portal/models.py:30 apps/table/models.py:104
+#: apps/worlds/models.py:198 apps/worlds/models.py:352 phasesix/models.py:50
 msgid "image"
 msgstr "Bild"
 
-#: apps/campaigns/models.py:57 apps/characters/models/character.py:128
+#: apps/campaigns/models.py:80 apps/characters/models/character.py:135
 #: apps/portal/models.py:21 apps/rules/models.py:802 apps/worlds/models.py:61
 #: apps/worlds/models.py:246 apps/worlds/models.py:374
 msgid "slug"
 msgstr "Slug"
 
-#: apps/campaigns/models.py:61
+#: apps/campaigns/models.py:84
 msgid "in game act date"
 msgstr "Spieldatum"
 
-#: apps/campaigns/models.py:65 apps/characters/models/character.py:133
+#: apps/campaigns/models.py:88 apps/characters/models/character.py:140
 msgid "may appear on start page"
 msgstr "Darf auf der Startseite erscheinen"
 
-#: apps/campaigns/models.py:67
+#: apps/campaigns/models.py:90
 msgid ""
 "This campaign may appear on the anonymous start page (i.E. if it has only "
 "free images"
@@ -1201,26 +1237,26 @@ msgstr ""
 "Diese Kampagne darf auf der Startseite für anonyme Besucher erscheinen (hat "
 "z.B. nur freie Bilder)"
 
-#: apps/campaigns/models.py:73 apps/characters/models/character.py:156
+#: apps/campaigns/models.py:96 apps/characters/models/character.py:163
 #: apps/portal/models.py:45
 msgid "backdrop image"
 msgstr "Hintergrundbild"
 
-#: apps/campaigns/models.py:80 apps/characters/models/character.py:163
+#: apps/campaigns/models.py:103 apps/characters/models/character.py:170
 #: apps/portal/models.py:52 phasesix/models.py:57
 msgid "image copyright"
 msgstr "Bild Copyright"
 
-#: apps/campaigns/models.py:83 apps/characters/models/character.py:166
+#: apps/campaigns/models.py:106 apps/characters/models/character.py:173
 #: apps/portal/models.py:55 phasesix/models.py:60
 msgid "image copyright url"
 msgstr "Bild Copyright URL"
 
-#: apps/campaigns/models.py:87
+#: apps/campaigns/models.py:110
 msgid "abstract"
 msgstr "Zusammenfassung"
 
-#: apps/campaigns/models.py:92 apps/campaigns/models.py:363
+#: apps/campaigns/models.py:115 apps/campaigns/models.py:419
 #: apps/characters/models/gear.py:45 apps/characters/models/notes.py:14
 #: apps/characters/models/reputation.py:22 apps/characters/models/traits.py:50
 #: apps/characters/models/traits.py:209 apps/forum/models.py:21
@@ -1230,60 +1266,57 @@ msgstr "Zusammenfassung"
 msgid "created at"
 msgstr "Erzeugt am"
 
-#: apps/campaigns/models.py:93 apps/characters/models/character.py:186
+#: apps/campaigns/models.py:116 apps/characters/models/character.py:193
 msgid "is favorite"
 msgstr "Ist Favorit"
 
-#: apps/campaigns/models.py:97 apps/characters/models/character.py:192
-#: apps/plots/models.py:90
+#: apps/campaigns/models.py:120 apps/characters/models/character.py:199
+#: apps/plots/models.py:112
 msgid "cloned from"
 msgstr "Geklont von"
 
-#: apps/campaigns/models.py:108
-#: apps/campaigns/templates/campaigns/fragments/settings.html:19
+#: apps/campaigns/models.py:131
+#: apps/campaigns/templates/campaigns/fragments/settings.html:32
 #: apps/characters/forms.py:92 apps/characters/forms.py:97
 #: apps/characters/templates/characters/create_character_epoch.html:31
-#: apps/plots/models.py:74
-#: apps/plots/templates/plots/fragments/properties.html:65
-#: apps/rules/models.py:312
+#: apps/plots/models.py:96 apps/rules/models.py:312
 msgid "Epoch"
 msgstr "Epoche"
 
-#: apps/campaigns/models.py:115
-#: apps/campaigns/templates/campaigns/fragments/settings.html:10
+#: apps/campaigns/models.py:138
+#: apps/campaigns/templates/campaigns/fragments/settings.html:25
 #: apps/characters/forms.py:17 apps/characters/templates/_main_nav.html:24
 #: apps/characters/templates/characters/create_character.html:39
-#: apps/plots/models.py:81
-#: apps/plots/templates/plots/fragments/properties.html:69
-#: apps/rules/models.py:313 apps/worlds/templates/worlds/_tabs.html:6
+#: apps/plots/models.py:103 apps/rules/models.py:313
+#: apps/worlds/templates/worlds/_tabs.html:6
 msgid "World"
 msgstr "Welt"
 
-#: apps/campaigns/models.py:124
+#: apps/campaigns/models.py:147
 msgid "additional starting career points"
 msgstr "Zusätzliche Werdegangspunkte"
 
-#: apps/campaigns/models.py:129
+#: apps/campaigns/models.py:152
 msgid "roll on site"
 msgstr "Auf dieser Plattform würfeln"
 
-#: apps/campaigns/models.py:130
+#: apps/campaigns/models.py:153
 msgid "Shows dice results on this platform."
 msgstr "Zeigt die Würfelergebnisse auf dieser Plattform an."
 
-#: apps/campaigns/models.py:134
+#: apps/campaigns/models.py:157
 msgid "discord integration"
 msgstr "Discord Integration"
 
-#: apps/campaigns/models.py:135
+#: apps/campaigns/models.py:158
 msgid "Enables the integration with discord. Requires a webhook url."
 msgstr "Aktiviert die Integration mit Discord. Benötigt eine Webhook URL."
 
-#: apps/campaigns/models.py:139
+#: apps/campaigns/models.py:162
 msgid "tale spire integration"
 msgstr "TaleSpire Integration"
 
-#: apps/campaigns/models.py:141
+#: apps/campaigns/models.py:164
 msgid ""
 "Enables TaleSpire integration. All roll links are generated so that the "
 "TaleSpire game is accessed."
@@ -1291,105 +1324,142 @@ msgstr ""
 "Aktiviert die Integration mit TaleSpire. Alle Würfelllinks werden so "
 "generiert, dass das TaleSpire Spiel angesprochen wird."
 
-#: apps/campaigns/models.py:146
+#: apps/campaigns/models.py:169
 msgid "discord webhook url"
 msgstr "Discord Webhook URL"
 
-#: apps/campaigns/models.py:149
+#: apps/campaigns/models.py:172
 msgid ""
 "Create a discord webhook and paste it's url here to display dice results."
 msgstr ""
 "Lege einen Discord Webhook an und kopiere seine URL hier herein, um "
 "Würfelergebnisse anzuzeigen."
 
-#: apps/campaigns/models.py:156
+#: apps/campaigns/models.py:179
 msgid "seed money"
 msgstr "Startkapital"
 
-#: apps/campaigns/models.py:159 apps/characters/models/character.py:213
+#: apps/campaigns/models.py:182 apps/characters/models/character.py:220
 #: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:10
 #: apps/portal/templates/portal/sidebar/search_results.html:30
 #: apps/worlds/templates/worlds/_add_to_campaign.html:7
 msgid "Campaign"
 msgstr "Kampagne"
 
-#: apps/campaigns/models.py:160 apps/characters/templates/_main_nav.html:172
+#: apps/campaigns/models.py:183 apps/characters/templates/_main_nav.html:172
 #: apps/portal/templates/portal/_tabs.html:25 phasesix/admin_dashboard.py:95
 #: phasesix/settings.py:324
 msgid "Campaigns"
 msgstr "Kampagnen"
 
-#: apps/campaigns/models.py:321 apps/characters/models/character.py:237
-#: apps/characters/models/foes.py:14 apps/rules/models.py:810
-#: apps/worlds/models.py:438
-msgid "health"
-msgstr "Lebenspunkte"
+#: apps/campaigns/models.py:333
+msgid "(copy)"
+msgstr "(Kopie)"
 
-#: apps/campaigns/models.py:338 apps/characters/models/notes.py:17
-#: apps/forum/models.py:124 apps/worlds/models.py:264
-msgid "text"
-msgstr "Text"
-
-#: apps/campaigns/models.py:364
+#: apps/campaigns/models.py:420
 msgid "header"
 msgstr "Kopfzeile"
 
-#: apps/campaigns/models.py:367
+#: apps/campaigns/models.py:423
 msgid "roll string"
 msgstr "Würfelstring"
 
-#: apps/campaigns/models.py:369
+#: apps/campaigns/models.py:425
 msgid "results_csv"
 msgstr "Ergebniss csv"
 
-#: apps/campaigns/models.py:371
+#: apps/campaigns/models.py:427
 msgid "modifier"
 msgstr "Modifikator"
 
-#: apps/campaigns/models.py:372 apps/rules/models.py:32
+#: apps/campaigns/models.py:428 apps/rules/models.py:32
 #: apps/worlds/models.py:447
 msgid "minimum roll"
 msgstr "Mindestwurf"
 
-#: apps/campaigns/models.py:375
+#: apps/campaigns/models.py:431
 msgid "crit count"
 msgstr "Anzahl kritischer Erfolge"
 
-#: apps/campaigns/models.py:376
+#: apps/campaigns/models.py:432
 msgid "crit sum"
 msgstr "Summe kritischer Erfolge"
 
-#: apps/campaigns/models.py:377
+#: apps/campaigns/models.py:433
 msgid "exploded dice count"
 msgstr "Anzahl Exploding Dice"
 
-#: apps/campaigns/models.py:378
+#: apps/campaigns/models.py:434
 msgid "exploded dice sum"
 msgstr "Summe Exploding Dice"
 
-#: apps/campaigns/models.py:379
+#: apps/campaigns/models.py:435
 msgid "highest single roll"
 msgstr "Höchster einzelner Wurf"
 
-#: apps/campaigns/models.py:380
+#: apps/campaigns/models.py:436
 msgid "successes count"
 msgstr "Anzahl Erfolge"
 
-#: apps/campaigns/models.py:381
+#: apps/campaigns/models.py:437
 msgid "successes sum"
 msgstr "Summe Erfolge"
 
-#: apps/campaigns/models.py:382
+#: apps/campaigns/models.py:438
 msgid "fails count"
 msgstr "Anzahl Misserfolge"
 
-#: apps/campaigns/models.py:383
+#: apps/campaigns/models.py:439
 msgid "fails sum"
 msgstr "Anzahl Misserfolge"
 
-#: apps/campaigns/models.py:384
+#: apps/campaigns/models.py:440
 msgid "total sum"
 msgstr "Gesamtsumme"
+
+#: apps/campaigns/statistics.py:13
+#: apps/portal/templates/portal/yearly_wrapup.html:94
+#: apps/portal/templates/portal/yearly_wrapup.html:167
+msgid "Total sum"
+msgstr "Gesamtsumme"
+
+#: apps/campaigns/statistics.py:14
+msgid "Highest single die"
+msgstr "Höchster einzelner Würfel"
+
+#: apps/campaigns/statistics.py:15
+msgid "Successes"
+msgstr "Erfolge"
+
+#: apps/campaigns/statistics.py:16
+msgid "Successes sum"
+msgstr "Summe der Erfolge"
+
+#: apps/campaigns/statistics.py:17
+msgid "Fails"
+msgstr "Misserfolge"
+
+#: apps/campaigns/statistics.py:18
+msgid "Fails sum"
+msgstr "Summe der Misserfolge"
+
+#: apps/campaigns/statistics.py:19
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:83
+msgid "Crits"
+msgstr "Kritische Erfolge"
+
+#: apps/campaigns/statistics.py:20
+msgid "Crit sum"
+msgstr "Summe der kritischen Erfolge"
+
+#: apps/campaigns/statistics.py:21
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:84
+msgid "Exploding dice"
+msgstr "Explodierende Würfel"
+
+#: apps/campaigns/statistics.py:22
+msgid "Exploding dice sum"
+msgstr "Summe der explodierenden Würfel"
 
 #: apps/campaigns/templates/campaigns/_actions.html:5
 #: apps/campaigns/templates/campaigns/_actions.html:8
@@ -1397,60 +1467,52 @@ msgstr "Gesamtsumme"
 msgid "Join campaign"
 msgstr "Kampagne beitreten"
 
-#: apps/campaigns/templates/campaigns/_actions.html:24
+#: apps/campaigns/templates/campaigns/_actions.html:22
 #: apps/campaigns/templates/campaigns/_actions.html:26
-#: apps/characters/templates/characters/_actions.html:9
-#: apps/characters/templates/characters/_actions.html:11
-#: apps/characters/templates/characters/fragments/combat.html:181
-#: apps/characters/templates/characters/fragments/status.html:23
-#: apps/characters/templates/characters/includes/character_spell_cards.html:34
-#: apps/characters/templates/characters/pdf/cards/combat/combat.html:93
-#: apps/characters/templates/characters/pdf/cards/magic/spells.html:35
-#: apps/characters/templates/characters/pdf/cards/overview/game_values.html:6
-#: apps/characters/templates/characters/sidebar/spell.html:78
-#: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:12
-#: apps/magic/models.py:17
-#: apps/magic/templates/magic/_basespell_widget.html:33
-#: apps/magic/templates/magic/basespell_detail.html:50
-#: apps/rulebook/templates/rulebook/pdf/appendix/spells.html:26
-#: apps/rules/templates/rules/_foe_card_stat_block.html:69
-#: apps/rules/templates/rules/_foe_stat_block.html:16
-#: apps/rules/templates/rules/foe_detail.html:37
-#: apps/worlds/templates/worlds/_actions.html:27
-#: apps/worlds/templates/worlds/_actions.html:29
-#: apps/worlds/templates/worlds/_edit_actions.html:12
-#: apps/worlds/templates/worlds/_edit_actions.html:14
-msgid "Actions"
-msgstr "Aktionen"
-
-#: apps/campaigns/templates/campaigns/_actions.html:36
 msgid "Roll dice"
 msgstr "Würfeln"
 
-#: apps/campaigns/templates/campaigns/_actions.html:49
+#: apps/campaigns/templates/campaigns/_actions.html:33
+#: apps/campaigns/templates/campaigns/_actions.html:40
+#: apps/campaigns/templates/campaigns/_actions.html:82
 #: apps/characters/templates/characters/_actions.html:34
 msgid "Dice Log"
 msgstr "Würfe"
 
-#: apps/campaigns/templates/campaigns/_actions.html:57
-#: apps/campaigns/templates/campaigns/_actions.html:60
+#: apps/campaigns/templates/campaigns/_actions.html:47
+#: apps/campaigns/templates/campaigns/_actions.html:48
+#: apps/campaigns/templates/campaigns/_actions.html:51
 msgid "Invite Player"
 msgstr "Spieler einladen"
 
-#: apps/campaigns/templates/campaigns/_actions.html:58
+#: apps/campaigns/templates/campaigns/_actions.html:49
 msgid "Invite link copied"
 msgstr "Einladungslink kopiert"
 
-#: apps/campaigns/templates/campaigns/_actions.html:67
-#: apps/campaigns/templates/campaigns/_actions.html:70
+#: apps/campaigns/templates/campaigns/_actions.html:60
+#: apps/campaigns/templates/campaigns/_actions.html:62
+msgid "More actions"
+msgstr "Weitere Aktionen"
+
+#: apps/campaigns/templates/campaigns/_actions.html:68
+#: apps/campaigns/templates/campaigns/_actions.html:71
 msgid "Foundry compendia"
 msgstr "Foundry-Kompendien"
 
-#: apps/campaigns/templates/campaigns/_actions.html:68
+#: apps/campaigns/templates/campaigns/_actions.html:69
 #: apps/worlds/templates/worlds/_edit_actions.html:41
 #: apps/worlds/templates/worlds/_edit_actions.html:48
 msgid "Copied"
 msgstr "Kopiert"
+
+#: apps/campaigns/templates/campaigns/_actions.html:83
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:46
+#: apps/campaigns/templates/campaigns/plot/_plot_details_form.html:24
+#: apps/characters/templates/base.html:77
+#: apps/modals_sidebars/templates/modals_sidebars/sidebar_right.html:5
+#: templates/shared/page_index.html:12
+msgid "Close"
+msgstr "Schließen"
 
 #: apps/campaigns/templates/campaigns/_campaign_list_widget.html:36
 #: apps/characters/templates/characters/_character_list_widget.html:38
@@ -1462,16 +1524,23 @@ msgstr "Von Favoriten entfernen"
 msgid "Add to favorites"
 msgstr "Zu Favoriten hinzufügen"
 
+#: apps/campaigns/templates/campaigns/_dice_log_entry.html:4
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:91
+#: apps/campaigns/templates/campaigns/plot/_visibility_switch.html:16
+#: apps/campaigns/templates/campaigns/roll_list.html:9
+#: apps/campaigns/templates/campaigns/statistics/roll_list.html:6
+msgid "GM"
+msgstr "SL"
+
 #: apps/campaigns/templates/campaigns/_tabs.html:6
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:59
 msgid "Dramaturgy"
 msgstr "Dramaturgie"
 
-#: apps/campaigns/templates/campaigns/_tabs.html:22
+#: apps/campaigns/templates/campaigns/_tabs.html:23
 msgid "Statistics"
 msgstr "Statistiken"
 
-#: apps/campaigns/templates/campaigns/_tabs.html:30
+#: apps/campaigns/templates/campaigns/_tabs.html:32
 #: apps/portal/templates/portal/_tabs.html:44
 msgid "Settings"
 msgstr "Einstellungen"
@@ -1536,11 +1605,11 @@ msgstr "Wähle eine Epoche"
 #: apps/characters/templates/characters/create_character_epoch.html:7
 #: apps/characters/templates/characters/create_character_epoch.html:11
 msgid ""
-"Choose an epoch to play in. The chosen epoch determines which weapons, "
-"armour and items are available."
+"Choose an epoch to play in. The chosen epoch determines which weapons, armour"
+" and items are available."
 msgstr ""
-"Wähle eine Epoche, um darin zu spielen. Die gewählte Epoche gibt vor, welche"
-" Waffen, Rüstung und Gegenstände es gibt."
+"Wähle eine Epoche, um darin zu spielen. Die gewählte Epoche gibt vor, welche "
+"Waffen, Rüstung und Gegenstände es gibt."
 
 #: apps/campaigns/templates/campaigns/create_campaign_extensions.html:5
 #: apps/campaigns/templates/campaigns/create_campaign_extensions.html:10
@@ -1561,6 +1630,8 @@ msgid "Choose Extensions"
 msgstr "Wähle Erweiterungen"
 
 #: apps/campaigns/templates/campaigns/create_campaign_start.html:5
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:12
+#: apps/campaigns/tests.py:354 apps/campaigns/tests.py:363
 msgid "Choose a plot"
 msgstr "Wähle ein Abenteuer"
 
@@ -1576,274 +1647,340 @@ msgstr "Wähle ein Abenteuer als Ausgangspunkt oder erstelle ein eigenes."
 msgid "Own plot"
 msgstr "Eigenes Abenteuer"
 
-#: apps/campaigns/templates/campaigns/dice_log.html:4
-#: apps/campaigns/templates/campaigns/roll_list.html:9
-#: apps/campaigns/templates/campaigns/statistics/roll_list.html:8
-#: apps/characters/templates/characters/dice_log.html:4
-msgid "GM"
-msgstr "SL"
+#: apps/campaigns/templates/campaigns/dice_log.html:5
+#: apps/characters/templates/characters/dice_log.html:5
+msgid "No rolls yet."
+msgstr "Noch keine Würfe."
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:11
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:13
+msgid ""
+"Start from a prepared plot or write your own. You can change everything "
+"afterwards."
+msgstr ""
+"Beginne mit einem vorbereiteten Abenteuer oder schreib ein eigenes. Du kannst"
+" später alles ändern."
+
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:30
+msgid "Create plot"
+msgstr "Abenteuer erstellen"
+
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:33
+msgid "Write your own plot"
+msgstr "Eigenes Abenteuer schreiben"
+
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:56
+msgid "Previous plots"
+msgstr "Vorherige Abenteuer"
+
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:62
+msgid "More plots"
+msgstr "Weitere Abenteuer"
+
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:69
+#: apps/campaigns/tests.py:361
+msgid "The game master has not chosen a plot yet."
+msgstr "Die Spielleitung hat noch kein Abenteuer gewählt."
+
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:11
+msgid "Create homebrew"
+msgstr "Homebrew erstellen"
+
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:21
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:46
+#, python-format
+msgid "Create %(type)s"
+msgstr "%(type)s erstellen"
+
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:48
+#, python-format
+msgid "New %(type)s"
+msgstr "Neu: %(type)s"
+
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:59
+#, python-format
+msgid "Brewed by player character %(character)s"
+msgstr "Von Spielercharakter %(character)s"
+
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:62
+msgid "Brewed by the game master"
+msgstr "Von der Spielleitung"
+
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:75
+#: apps/campaigns/tests.py:202
+msgid "No homebrew yet"
+msgstr "Noch kein Homebrew"
+
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:77
+msgid ""
+"Make your own items, weapons, spells, foes and more for this campaign. Use "
+"Create homebrew above."
+msgstr ""
+"Erstelle eigene Gegenstände, Waffen, Zauber, Gegner und mehr für diese "
+"Kampagne. Nutze dafür oben „Homebrew erstellen“."
+
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:79
+msgid ""
+"Items, spells, foes and other things made for this campaign appear here."
+msgstr ""
+"Hier erscheinen Gegenstände, Zauber, Gegner und alles andere, was für diese "
+"Kampagne erstellt wurde."
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:7
+msgid "Game"
+msgstr "Spiel"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:8
+msgid ""
+"The rules the campaign is played with and what new characters start with."
+msgstr ""
+"Nach welchen Regeln die Kampagne gespielt wird und womit neue Charaktere "
+"beginnen."
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:15
+#: apps/campaigns/templates/campaigns/fragments/settings.html:17
+msgid "Edit game settings"
+msgstr "Spieleinstellungen bearbeiten"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:26
+msgid "The game world this campaign is set in"
+msgstr "Die Spielwelt, in der diese Kampagne spielt"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:33
+msgid "The time period of the campaign"
+msgstr "Der Zeitraum der Kampagne"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:40
+msgid "Additional rule sets enabled for this campaign"
+msgstr "Zusätzliche aktivierte Regelerweiterungen"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:51
+#: apps/characters/forms.py:112 apps/rules/models.py:525
+msgid "None"
+msgstr "Keine"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:58
+#: apps/characters/templates/characters/fragments/gear.html:49
+#: apps/characters/templates/characters/pdf/cards/gear/currency.html:4
+msgid "Currency"
+msgstr "Währung"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:59
+msgid "The money system characters pay with"
+msgstr "Das Geld, mit dem Charaktere bezahlen"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:65
+msgid "Seed money"
+msgstr "Startkapital"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:66
+msgid "Starting money for new characters"
+msgstr "Das Startguthaben für neue Charaktere"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:72
+msgid "Additional starting career points"
+msgstr "Zusätzliche Werdegangspunkte"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:73
+msgid "Extra points for character creation"
+msgstr "Extrapunkte für die Charaktererschaffung"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:83
+msgid "Where dice results are shown."
+msgstr "Wo Würfelergebnisse angezeigt werden."
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:88
+#: apps/campaigns/templates/campaigns/fragments/settings.html:91
+msgid "Edit integrations"
+msgstr "Integrationen bearbeiten"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:99
+msgid "Phase Six Rolls"
+msgstr "Phase Six Würfel"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:100
+msgid "Roll dice on this platform"
+msgstr "Würfe auf dieser Plattform anzeigen"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:104
+#: apps/campaigns/templates/campaigns/fragments/settings.html:117
+msgid "On"
+msgstr "An"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:106
+#: apps/campaigns/templates/campaigns/fragments/settings.html:119
+msgid "Off"
+msgstr "Aus"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:112
+msgid "Discord Integration"
+msgstr "Discord Integration"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:113
+msgid "Send dice roll results to Discord"
+msgstr "Sendet die Würfelergebnisse nach Discord"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:129
+#: apps/plots/admin.py:122
+msgid "Copy"
+msgstr "Kopie"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:130
+msgid ""
+"Start a new campaign from this one. Everything except player characters is "
+"copied."
+msgstr ""
+"Erstellt aus dieser Kampagne eine neue. Alles außer den Spielercharakteren "
+"wird kopiert."
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:137
+msgid "Clone campaign"
+msgstr "Kampagne klonen"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:138
+#: apps/campaigns/templates/campaigns/modals/clone_campaign.html:21
+msgid "Clone Campaign"
+msgstr "Kampagne klonen"
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:4
+msgid ""
+"No rolls yet. Statistics appear here once the first dice are rolled in this "
+"campaign."
+msgstr ""
+"Noch keine Würfe. Die Statistik erscheint, sobald in dieser Kampagne "
+"gewürfelt wurde."
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:8
+msgid "Luck"
+msgstr "Glück"
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:11
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:59
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:81
+msgid "Rolls"
+msgstr "Würfe"
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:16
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:34
+msgid "Luckiest player"
+msgstr "Meistes Glück"
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:19
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:28
+#, python-format
+msgid "%(percent)s%% of dice succeed, %(counter)s roll"
+msgid_plural "%(percent)s%% of dice succeed, %(counter)s rolls"
+msgstr[0] "%(percent)s %% der Würfel erfolgreich, %(counter)s Wurf"
+msgstr[1] "%(percent)s %% der Würfel erfolgreich, %(counter)s Würfe"
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:25
+msgid "Unluckiest player"
+msgstr "Meistes Pech"
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:35
+#, python-format
+msgid "Shown once a player character has rolled %(count)s times."
+msgstr "Erscheint, sobald ein Spielercharakter %(count)s-mal gewürfelt hat."
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:42
+msgid "Rolls per play day"
+msgstr "Würfe pro Spieltag"
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:43
+msgid "The latest days with rolls. Hover or focus a bar for its number."
+msgstr ""
+"Die letzten Tage, an denen gewürfelt wurde. Zeige auf einen Balken, um die "
+"Zahl zu sehen."
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:48
+#, python-format
+msgid "%(counter)s roll"
+msgid_plural "%(counter)s rolls"
+msgstr[0] "%(counter)s Wurf"
+msgstr[1] "%(counter)s Würfe"
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:54
+msgid "Show as table"
+msgstr "Als Tabelle anzeigen"
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:58
+msgid "Day"
+msgstr "Tag"
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:75
 #: apps/characters/templates/_main_nav.html:148
 #: apps/portal/templates/portal/_tabs.html:7 phasesix/admin_dashboard.py:84
 #: phasesix/settings.py:323
 msgid "Characters"
 msgstr "Charaktere"
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:12
-msgid "Campaign cast"
-msgstr "Besetzung der Kampagne"
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:80
+#: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:9
+#: apps/portal/templates/portal/sidebar/search_results.html:15
+msgid "Character"
+msgstr "Charakter"
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:20
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:29
-#: apps/campaigns/templates/campaigns/plot/_plot_element.html:95
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:82
+msgid "Dice succeeded"
+msgstr "Erfolgreiche Würfel"
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:92
 #: apps/characters/templates/characters/_character_list_widget.html:27
-#: apps/plots/templates/plots/_plot_element.html:149
 #: apps/portal/templates/portal/_tabs.html:16
 msgid "NPC"
 msgstr "NSC"
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:60
-msgid "Plot overview"
-msgstr "Abenteuerübersicht"
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:106
+msgid "Records"
+msgstr "Rekorde"
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:105
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:162
-msgid "Choose plot"
-msgstr "Wähle ein Abenteuer"
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:113
+msgid "Best"
+msgstr "Beste"
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:112
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:169
-msgid "Preview plot"
-msgstr "Abenteuervorschau"
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:117
+msgid "Worst"
+msgstr "Schlechteste"
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:124
-msgid "Create plot"
-msgstr "Abenteuer erstellen"
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:11
+msgid "Settings saved."
+msgstr "Einstellungen gespeichert."
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:128
-msgid "Create your own plot"
-msgstr "Abenteuer erstellen"
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:17
+#, python-format
+msgid ""
+"Some content no longer belongs to the rules of this campaign (%(epoch)s and "
+"its extensions). It stays in the campaign, but you may want to replace it."
+msgstr ""
+"Einige Inhalte passen nicht mehr zu den Regeln dieser Kampagne (%(epoch)s und"
+" ihre Erweiterungen). Sie bleiben in der Kampagne, du kannst sie aber "
+"ersetzen."
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:191
-msgid "Previous"
-msgstr "Vorheriges"
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:21
+msgid "Foes in the plot"
+msgstr "Gegner im Abenteuer"
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:197
-msgid "Next"
-msgstr "Weiter"
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:27
+msgid "Forbidden templates"
+msgstr "Verbotene Schablonen"
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:202
-msgid "No plot assigned yet."
-msgstr "Kein Abenteuer zugewiesen."
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:44
+#, python-format
+msgid "Also apply to the player character?"
+msgid_plural "Also apply to all %(counter)s player characters?"
+msgstr[0] "Auch auf den Spielercharakter anwenden?"
+msgstr[1] "Auch auf alle %(counter)s Spielercharaktere anwenden?"
 
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:7
-#: apps/campaigns/tests.py:205
-msgid "No homebrew exists for this campaign yet."
-msgstr "Für diese Kampagne gibt es noch kein Homebrew."
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:48
+msgid ""
+"Their epoch, extensions and currency are set to the campaign's. Money is "
+"converted into the new currency. NPCs keep their settings."
+msgstr ""
+"Epoche, Erweiterungen und Währung werden auf die der Kampagne gesetzt. Geld "
+"wird in die neue Währung umgerechnet. NSCs behalten ihre Einstellungen."
 
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:18
-msgid "Create custom object"
-msgstr "Individuelles Objekt erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:27
-msgid "Create Item"
-msgstr "Gegenstand erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:28
-msgid "Create custom item"
-msgstr "Individuellen Gegenstand erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:35
-msgid "Create Weapon"
-msgstr "Waffe erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:36
-msgid "Create custom weapon"
-msgstr "Individuelle Waffe erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:43
-msgid "Create Armor"
-msgstr "Rüstung anlegen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:44
-msgid "Create custom armor"
-msgstr "Individuelle Rüstung erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:51
-msgid "Create Spell"
-msgstr "Zauber erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:52
-msgid "Create custom spell"
-msgstr "Individuellen Zauber erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:59
-msgid "Create Template"
-msgstr "Charakterschablone erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:60
-msgid "Create custom template"
-msgstr "Individuelle Charakterschablone erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:67
-msgid "Create Quirk"
-msgstr "Tick erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:68
-msgid "Create custom quirk"
-msgstr "Individuellen Tick erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:75
-msgid "Create Language"
-msgstr "Sprache erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:76
-msgid "Create custom language"
-msgstr "Individuelle Sprache erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:83
-msgid "Create Foe"
-msgstr "Gegner anlegen"
-
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:84
-msgid "Create custom foe"
-msgstr "Individuellen Gegner erstellen"
-
-#: apps/campaigns/templates/campaigns/fragments/select_npc.html:22
-msgid "Clone"
-msgstr "Klon"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:5
-msgid "Game Options"
-msgstr "Spieleinstellungen"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:11
-msgid "The game world this campaign is set in"
-msgstr "Die Spielwelt, in der diese Kampagne spielt"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:20
-msgid "The time period of the campaign"
-msgstr "Der Zeitraum der Kampagne"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:29
-msgid "Additional rule sets enabled for this campaign"
-msgstr "Zusätzliche aktivierte Regelerweiterungen"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:37
-#: apps/characters/forms.py:85 apps/characters/views/creation.py:331
-msgid "Currency Map"
-msgstr "Währungstabelle"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:38
-msgid "Defines the monetary system used"
-msgstr "Definiert das monetäre System, welches benutzt wird"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:46
-#: apps/characters/forms.py:88 apps/characters/views/creation.py:302
-msgid "Seed Money"
-msgstr "Startkapital"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:47
-msgid "Starting money for new characters"
-msgstr "Das Startguthaben für neue Charaktere"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:55
-msgid "Additional starting career points"
-msgstr "Zusätzliche Werdegangspunkte"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:56
-msgid "Extra points for character creation"
-msgstr "Extrapunkte für die Charaktererschaffung"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:68
-#: apps/campaigns/templates/campaigns/fragments/settings.html:119
-msgid "Edit settings"
-msgstr "Einstellungen bearbeiten"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:69
-#: apps/campaigns/templates/campaigns/fragments/settings.html:121
-#: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:29
-#: apps/worlds/templates/worlds/_actions.html:18
-msgid "Edit"
-msgstr "Editieren"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:81
-msgid "Phase Six Rolls"
-msgstr "Phase Six Würfel"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:82
-msgid "Roll dice on this platform"
-msgstr "Würfe auf dieser Plattform anzeigen"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:85
-#: apps/campaigns/templates/campaigns/fragments/settings.html:110
-#: phasesix/admin_filters.py:16
-msgid "Yes"
-msgstr "Ja"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:85
-#: apps/campaigns/templates/campaigns/fragments/settings.html:110
-#: phasesix/admin_filters.py:17
-msgid "No"
-msgstr "Nein"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:106
-msgid "Discord Integration"
-msgstr "Discord Integration"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:107
-msgid "Send dice roll results to Discord"
-msgstr "Sendet die Würfelergebnisse nach Discord"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:132
-msgid "Clone campaign"
-msgstr "Kampagne klonen"
-
-#: apps/campaigns/templates/campaigns/fragments/settings.html:135
-#: apps/campaigns/templates/campaigns/modals/clone_campaign.html:21
-msgid "Clone Campaign"
-msgstr "Kampagne klonen"
-
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:6
-msgid "Crit Count"
-msgstr "Anzahl kritischer Erfolge"
-
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:14
-msgid "Crit Sum"
-msgstr "Summe kritischer Erfolge"
-
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:22
-msgid "Exploding Dice Count"
-msgstr "Anzahl Exploding Dice"
-
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:30
-msgid "Exploding Dice Sum"
-msgstr "Summe Exploding Dice"
-
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:38
-msgid "Successes Count"
-msgstr "Anzahl Erfolge"
-
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:46
-msgid "Successes Sum"
-msgstr "Summe Erfolge"
-
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:54
-msgid "Fails Count"
-msgstr "Anzahl Misserfolge"
-
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:62
-msgid "Fails Sum"
-msgstr "Summe Misserfolge"
-
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:70
-msgid "Highest single dice roll"
-msgstr "Höchster einzelner Erfolg"
-
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:78
-msgid "Total Sum"
-msgstr "Gesamtsumme"
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:56
+msgid "Done"
+msgstr "Fertig"
 
 #: apps/campaigns/templates/campaigns/modals/clone_campaign.html:3
 msgid "Clone this campaign?"
@@ -1851,77 +1988,49 @@ msgstr "Diese Kampagne klonen?"
 
 #: apps/campaigns/templates/campaigns/modals/clone_campaign.html:5
 msgid ""
-"This will create a duplicate campaign. Everything except player characters "
-"is copied."
+"This will create a duplicate campaign. Everything except player characters is"
+" copied."
 msgstr ""
 "Dies erstellt eine doppelte Kampagne. Alles außer Spielercharakteren wird "
 "kopiert."
 
 #: apps/campaigns/templates/campaigns/modals/clone_campaign.html:17
-#: apps/campaigns/templates/campaigns/modals/remove_plot.html:13
+#: apps/campaigns/templates/campaigns/modals/remove_plot.html:17
 #: apps/characters/templates/base.html:87
 #: apps/characters/templates/characters/modals/add_to_start_page.html:16
 #: apps/characters/templates/characters/modals/remove_from_start_page.html:25
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: apps/campaigns/templates/campaigns/modals/plot_preview.html:14
-msgid "Player description"
-msgstr "Spielerbeschreibung"
-
-#: apps/campaigns/templates/campaigns/modals/plot_preview.html:18
+#: apps/campaigns/templates/campaigns/modals/plot_preview.html:22
+#: apps/campaigns/templates/campaigns/plot/_plot_details_form.html:19
+#: apps/plots/templates/plots/fragments/campaign_plot_view.html:26
 msgid "GM description"
 msgstr "SL Beschreibung"
 
-#: apps/campaigns/templates/campaigns/modals/plot_preview.html:26
-#: apps/plots/templates/plots/fragments/campaign_plot_view.html:3
-#: apps/plots/templates/plots/includes/editor_layout.html:4
-msgid "Same Level / Top Level"
-msgstr "Gleiche Ebene / Oberste Ebene"
-
-#: apps/campaigns/templates/campaigns/modals/plot_preview.html:27
-#: apps/plots/templates/plots/fragments/campaign_plot_view.html:4
-#: apps/plots/templates/plots/includes/editor_layout.html:5
-msgid "Move as Child"
-msgstr "Als Unterelement verschieben"
-
-#: apps/campaigns/templates/campaigns/modals/plot_preview.html:28
-#: apps/plots/templates/plots/fragments/campaign_plot_view.html:5
-#: apps/plots/templates/plots/includes/editor_layout.html:6
-msgid "Same Level"
-msgstr "Selbe Ebene"
-
-#: apps/campaigns/templates/campaigns/modals/plot_preview.html:29
-#: apps/plots/templates/plots/fragments/campaign_plot_view.html:6
-#: apps/plots/templates/plots/includes/editor_layout.html:7
-msgid "Drop here for children"
-msgstr "Hier ablegen für Unterelemente"
-
-#: apps/campaigns/templates/campaigns/modals/plot_preview.html:34
-#: apps/plots/templates/plots/fragments/campaign_plot_view.html:29
-msgid "No plot elements yet."
-msgstr "Noch keine Abenteuerelemente."
+#: apps/campaigns/templates/campaigns/modals/plot_preview.html:35
+#: apps/plots/templates/plots/fragments/campaign_plot_view.html:52
+msgid "This plot has no chapters yet."
+msgstr "Dieses Abenteuer hat noch keine Kapitel."
 
 #: apps/campaigns/templates/campaigns/modals/remove_plot.html:3
 msgid "Remove this plot from the campaign?"
 msgstr "Dieses Abenteuer aus der Kampagne entfernen?"
 
-#: apps/campaigns/templates/campaigns/modals/remove_plot.html:5
+#: apps/campaigns/templates/campaigns/modals/remove_plot.html:6
+#, python-format
 msgid ""
-"This will delete the campaign plot, its plot elements and the handouts and "
-"locations only it uses. Its NPCs stay with the campaign. This cannot be "
-"undone."
+"This deletes the plot “%(name)s” with all its plot elements, its NPCs and the"
+" locations and handouts only it uses. Choosing another plot afterwards does "
+"not bring them back. This cannot be undone."
 msgstr ""
-"Dies löscht das Kampagnenabenteuer, seine Handlungselemente und die Handouts"
-" und Orte, die nur es verwendet. Seine NSCs bleiben in der Kampagne. Dies "
-"kann nicht rückgängig gemacht werden."
+"Das löscht das Abenteuer „%(name)s“ mit allen Teilen, seinen NSCs und den "
+"Orten und Handouts, die nur es verwendet. Wählst du danach ein anderes "
+"Abenteuer, kommen sie nicht zurück. Das lässt sich nicht rückgängig machen."
 
-#: apps/campaigns/templates/campaigns/modals/remove_plot.html:19
-#: apps/plots/templates/plots/fragments/properties.html:41
-#: apps/plots/templates/plots/fragments/properties.html:43
-#: apps/plots/templates/plots/fragments/properties.html:44
-msgid "Remove plot"
-msgstr "Abenteuer entfernen"
+#: apps/campaigns/templates/campaigns/modals/remove_plot.html:23
+msgid "Delete plot and its NPCs"
+msgstr "Abenteuer und seine NSCs löschen"
 
 #: apps/campaigns/templates/campaigns/modals/settings.html:12
 #: apps/characters/templates/base.html:88
@@ -1939,39 +2048,287 @@ msgstr "Abenteuer entfernen"
 msgid "Save"
 msgstr "Speichern"
 
-#: apps/campaigns/templates/campaigns/plot/_plot_element.html:18
-msgid "Toggle children"
-msgstr "Unterelemente ein-/ausblenden"
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:11
+#: apps/campaigns/templates/campaigns/plot/_plot_details_form.html:11
+#: apps/characters/forms.py:74 apps/characters/views/creation.py:265
+#: apps/forum/forms.py:6 apps/plots/forms.py:82
+#: apps/table/prop_import/views.py:95
+msgid "Name"
+msgstr "Name"
 
-#: apps/campaigns/templates/campaigns/plot/_plot_element.html:27
-#: apps/plots/templates/plots/_plot_element.html:16
-msgid "Show details"
-msgstr "Details anzeigen"
-
-#: apps/campaigns/templates/campaigns/plot/_plot_element.html:33
-#: apps/campaigns/templates/campaigns/plot/_plot_element.html:34
-msgid "Highest section visibility"
-msgstr "Höchste Abschnittssichtbarkeit"
-
-#: apps/campaigns/templates/campaigns/plot/_plot_element.html:50
-#: apps/plots/templates/plots/_plot_element.html:62
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:21
 msgid "Player summary"
 msgstr "Spielerzusammenfassung"
 
-#: apps/campaigns/templates/campaigns/plot/_plot_element.html:57
-#: apps/plots/models.py:327 apps/plots/templates/plots/_plot_element.html:80
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:22
+msgid "Who can see the player summary"
+msgstr "Wer die Zusammenfassung für Spieler sieht"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:32
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:71
+#: apps/plots/models.py:361
 msgid "GM notes"
 msgstr "SL Notizen"
 
-#: apps/campaigns/templates/campaigns/plot/_plot_element.html:64
-#: apps/plots/templates/plots/_plot_element.html:105
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:33
+msgid "Who can see the GM notes"
+msgstr "Wer die SL-Notizen sieht"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:42
+msgid "Saved"
+msgstr "Gespeichert"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:42
+msgid "Not saved"
+msgstr "Nicht gespeichert"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:44
+msgid "Save text"
+msgstr "Text speichern"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:60
+msgid "Show to everyone"
+msgstr "Allen zeigen"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:67
+msgid "Hide all"
+msgstr "Alles verbergen"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:72
+msgid "Move up"
+msgstr "Nach oben"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:75
+msgid "Move down"
+msgstr "Nach unten"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:80
+#, python-format
+msgid "Delete “%(name)s”? Its parts move up one level."
+msgstr "„%(name)s“ löschen? Seine Teile rücken eine Ebene nach oben."
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:82
+#: apps/plots/templates/plots/xhr_handout_modal.html:112
+#: apps/plots/templates/plots/xhr_location_modal.html:112
+#: apps/plots/templates/plots/xhr_plot_npc_modal.html:35
+msgid "Delete"
+msgstr "Löschen"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:34
+#, python-format
+msgid ""
+"Remove %(name)s from this part? If it is used nowhere else in the plot, it is"
+" deleted."
+msgstr ""
+"%(name)s aus diesem Teil entfernen? Wird es sonst nirgends im Abenteuer "
+"verwendet, wird es gelöscht."
+
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:36
+#: apps/characters/templates/characters/sidebar/body_modification.html:114
+#: apps/characters/templates/characters/sidebar/item.html:12
+#: apps/characters/templates/characters/sidebar/quirk.html:13
+#: apps/characters/templates/characters/sidebar/riot_gear.html:25
+#: apps/characters/templates/characters/sidebar/template.html:13
+#: apps/characters/templates/characters/sidebar/weapon.html:63
+#: apps/characters/templates/characters/sidebar/weapon.html:143
+#: apps/plots/templates/plots/xhr_plot_foe_modal.html:15
+msgid "Remove"
+msgstr "Entfernen"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:38
+#, python-format
+msgid "Remove %(name)s"
+msgstr "%(name)s entfernen"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:46
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:47
+msgid "Add NPC"
+msgstr "NSC hinzufügen"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:52
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:53
+msgid "Add foe"
+msgstr "Gegner hinzufügen"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:58
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:59
+msgid "Add location"
+msgstr "Ort hinzufügen"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:64
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:65
+msgid "Add handout"
+msgstr "Handout hinzufügen"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:6
+#: apps/campaigns/templates/campaigns/plot/_register.html:12
+msgid "NPCs"
+msgstr "NSCs"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:6
+msgid "Who can see the NPCs"
+msgstr "Wer die NSCs sieht"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:8
+msgid "Who can see the foes"
+msgstr "Wer die Gegner sieht"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:10
+#: apps/campaigns/templates/campaigns/plot/_register.html:16
+msgid "Locations"
+msgstr "Orte"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:10
+msgid "Who can see the locations"
+msgstr "Wer die Orte sieht"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:12
+#: apps/campaigns/templates/campaigns/plot/_register.html:18
 msgid "Handouts"
 msgstr "Handouts"
 
-#: apps/campaigns/templates/campaigns/plot/_plot_element.html:151
-#: apps/plots/templates/plots/_plot_element.html:228
-msgid "Locations"
-msgstr "Orte"
+#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:12
+msgid "Who can see the handouts"
+msgstr "Wer die Handouts sieht"
+
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:13
+msgid "View as player"
+msgstr "Als Spieler ansehen"
+
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:23
+msgid "Edit plot details"
+msgstr "Abenteuer bearbeiten"
+
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:31
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:32
+msgid "Create from description"
+msgstr "Aus Beschreibung erstellen"
+
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:39
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:40
+msgid "Master this plot"
+msgstr "Vorlage aus diesem Abenteuer erstellen"
+
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:46
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:47
+msgid "Remove plot"
+msgstr "Abenteuer entfernen"
+
+#: apps/campaigns/templates/campaigns/plot/_plot_choice.html:23
+msgid "Choose plot"
+msgstr "Wähle ein Abenteuer"
+
+#: apps/campaigns/templates/campaigns/plot/_plot_choice.html:31
+msgid "Preview plot"
+msgstr "Abenteuervorschau"
+
+#: apps/campaigns/templates/campaigns/plot/_plot_details_form.html:15
+msgid "Description for everyone"
+msgstr "Beschreibung für alle"
+
+#: apps/campaigns/templates/campaigns/plot/_plot_details_form.html:23
+msgid "Save plot"
+msgstr "Abenteuer speichern"
+
+#: apps/campaigns/templates/campaigns/plot/_register.html:9
+msgid "Cast and material"
+msgstr "Figuren und Material"
+
+#: apps/campaigns/templates/campaigns/plot/_register.html:10
+#: apps/campaigns/templates/campaigns/plot/_visibility_switch.html:28
+msgid "Players"
+msgstr "Spieler"
+
+#: apps/campaigns/templates/campaigns/plot/_register_group.html:13
+msgid "Filter by name"
+msgstr "Nach Namen filtern"
+
+#: apps/campaigns/templates/campaigns/plot/_register_group.html:14
+#, python-format
+msgid "Filter %(group)s by name"
+msgstr "%(group)s nach Namen filtern"
+
+#: apps/campaigns/templates/campaigns/plot/_register_group.html:29
+#: apps/campaigns/templates/campaigns/plot/_register_group.html:30
+#, python-format
+msgid "Show all %(count)s"
+msgstr "Alle %(count)s anzeigen"
+
+#: apps/campaigns/templates/campaigns/plot/_register_group.html:30
+msgid "Show fewer"
+msgstr "Weniger anzeigen"
+
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:13
+#, python-format
+msgid "Chapter %(numeral)s:"
+msgstr "Kapitel %(numeral)s:"
+
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:29
+#: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:29
+#: apps/worlds/templates/worlds/_actions.html:18
+msgid "Edit"
+msgstr "Editieren"
+
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:31
+#, python-format
+msgid "Edit %(name)s"
+msgstr "%(name)s bearbeiten"
+
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:37
+msgid "Add a part below"
+msgstr "Teil darunter hinzufügen"
+
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:39
+#, python-format
+msgid "Add a part below %(name)s"
+msgstr "Teil unter %(name)s hinzufügen"
+
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:41
+msgid "Drag to move"
+msgstr "Zum Verschieben ziehen"
+
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:54
+#, python-format
+msgid "Show or hide the parts of %(name)s"
+msgstr "Teile von %(name)s ein- oder ausblenden"
+
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:62
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:74
+msgid "Read more"
+msgstr "Weiterlesen"
+
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:62
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:74
+msgid "Show less"
+msgstr "Weniger anzeigen"
+
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:81
+#, python-format
+msgid "Linked to %(name)s"
+msgstr "Verknüpft mit %(name)s"
+
+#: apps/campaigns/templates/campaigns/plot/_visibility_mark.html:4
+#: apps/campaigns/templates/campaigns/plot/_visibility_mark.html:6
+#: apps/campaigns/templates/campaigns/plot/_visibility_switch.html:15
+msgid "Only you can see this"
+msgstr "Nur du siehst das"
+
+#: apps/campaigns/templates/campaigns/plot/_visibility_mark.html:9
+#: apps/campaigns/templates/campaigns/plot/_visibility_mark.html:11
+msgid "Only players can see this"
+msgstr "Nur die Spieler sehen das"
+
+#: apps/campaigns/templates/campaigns/plot/_visibility_switch.html:27
+msgid "You and the players can see this"
+msgstr "Du und die Spieler sehen das"
+
+#: apps/campaigns/templates/campaigns/plot/_visibility_switch.html:39
+msgid "Everyone who opens the campaign can see this"
+msgstr "Alle, die die Kampagne öffnen, sehen das"
+
+#: apps/campaigns/templates/campaigns/plot/_visibility_switch.html:40
+msgid "Everyone"
+msgstr "Alle"
 
 #: apps/campaigns/templates/campaigns/roll_list.html:30
 msgid "Show older rolls"
@@ -2088,56 +2445,8 @@ msgid "Remove character from campaign?"
 msgstr "Charakter aus der Kampagne entfernen?"
 
 #: apps/campaigns/templates/campaigns/sidebar/character.html:156
-#: apps/campaigns/templates/campaigns/sidebar/foe.html:37
 msgid "Remove from campaign"
 msgstr "Aus der Kampagne entfernen"
-
-#: apps/campaigns/templates/campaigns/sidebar/foe.html:17
-#: apps/characters/templates/characters/sidebar/foe.html:50
-msgid "Go to the wiki page"
-msgstr "Gehe zur Wikiseite"
-
-#: apps/campaigns/templates/campaigns/sidebar/foe.html:26
-#: apps/campaigns/templates/campaigns/sidebar/plot_foe.html:27
-#: apps/characters/templates/characters/fragments/combat.html:9
-#: apps/characters/templates/characters/sidebar/foe.html:27
-#: apps/table/consumers.py:618 apps/table/consumers.py:631
-#: apps/table/consumers.py:641 apps/table/templates/table/foe_panel.html:65
-msgid "Initiative"
-msgstr "Initiative"
-
-#: apps/campaigns/templates/campaigns/sidebar/foe.html:27
-#: apps/campaigns/templates/campaigns/sidebar/plot_foe.html:28
-#: apps/characters/templates/characters/sidebar/foe.html:28
-#: apps/table/consumers.py:632 apps/table/consumers.py:642
-#: apps/table/templates/table/foe_panel.html:66
-msgid "Initiative (*Dexterity*d6)"
-msgstr "Initiative (Gewandtheit*w6)"
-
-#: apps/campaigns/templates/campaigns/sidebar/foe.html:29
-#: apps/campaigns/templates/campaigns/sidebar/plot_foe.html:29
-#: apps/characters/templates/characters/fragments/combat.html:12
-#: apps/characters/templates/characters/sidebar/foe.html:30
-#: apps/table/templates/table/foe_panel.html:68
-msgid "Roll Initiative"
-msgstr "Initiative würfeln"
-
-#: apps/campaigns/templates/campaigns/sidebar/foe.html:30
-#: apps/campaigns/templates/campaigns/sidebar/foe.html:63
-#: apps/campaigns/templates/campaigns/sidebar/plot_foe.html:30
-#: apps/characters/templates/characters/fragments/combat.html:13
-#: apps/characters/templates/characters/sidebar/body_modification.html:70
-#: apps/characters/templates/characters/sidebar/body_modification.html:85
-#: apps/characters/templates/characters/sidebar/body_modification.html:99
-#: apps/characters/templates/characters/sidebar/foe.html:31
-#: apps/characters/templates/characters/sidebar/foe.html:69
-#: apps/characters/templates/characters/sidebar/item.html:79
-#: apps/characters/templates/characters/sidebar/item.html:92
-#: apps/characters/templates/characters/sidebar/item.html:106
-#: apps/table/templates/table/foe_panel.html:69
-#: apps/table/templates/table/foe_panel.html:80
-msgid "d6"
-msgstr "W6"
 
 #: apps/campaigns/templates/campaigns/sidebar/handout.html:12
 #: apps/campaigns/templates/campaigns/sidebar/location.html:12
@@ -2178,6 +2487,43 @@ msgstr ""
 msgid "No NPCs found in this plot."
 msgstr "Keine NSCs in diesem Abenteuer gefunden."
 
+#: apps/campaigns/templates/campaigns/sidebar/plot_foe.html:27
+#: apps/characters/templates/characters/fragments/combat.html:9
+#: apps/characters/templates/characters/sidebar/foe.html:27
+#: apps/table/consumers.py:607 apps/table/consumers.py:620
+#: apps/table/consumers.py:631 apps/table/templates/table/foe_panel.html:65
+msgid "Initiative"
+msgstr "Initiative"
+
+#: apps/campaigns/templates/campaigns/sidebar/plot_foe.html:28
+#: apps/characters/templates/characters/sidebar/foe.html:28
+#: apps/table/consumers.py:621 apps/table/consumers.py:632
+#: apps/table/templates/table/foe_panel.html:66
+msgid "Initiative (*Dexterity*d6)"
+msgstr "Initiative (Gewandtheit*w6)"
+
+#: apps/campaigns/templates/campaigns/sidebar/plot_foe.html:29
+#: apps/characters/templates/characters/fragments/combat.html:12
+#: apps/characters/templates/characters/sidebar/foe.html:30
+#: apps/table/templates/table/foe_panel.html:68
+msgid "Roll Initiative"
+msgstr "Initiative würfeln"
+
+#: apps/campaigns/templates/campaigns/sidebar/plot_foe.html:30
+#: apps/characters/templates/characters/fragments/combat.html:13
+#: apps/characters/templates/characters/sidebar/body_modification.html:70
+#: apps/characters/templates/characters/sidebar/body_modification.html:85
+#: apps/characters/templates/characters/sidebar/body_modification.html:99
+#: apps/characters/templates/characters/sidebar/foe.html:31
+#: apps/characters/templates/characters/sidebar/foe.html:69
+#: apps/characters/templates/characters/sidebar/item.html:79
+#: apps/characters/templates/characters/sidebar/item.html:92
+#: apps/characters/templates/characters/sidebar/item.html:106
+#: apps/table/templates/table/foe_panel.html:69
+#: apps/table/templates/table/foe_panel.html:80
+msgid "d6"
+msgstr "W6"
+
 #: apps/campaigns/templates/campaigns/sidebar/roll.html:5
 #: apps/characters/templates/characters/sidebar/dice.html:79
 msgid ""
@@ -2200,44 +2546,23 @@ msgstr "W6"
 msgid "Custom Roll"
 msgstr "Individueller Wurf"
 
-#: apps/campaigns/templates/campaigns/sidebar/search_foe.html:20
-#: apps/plots/templates/plots/sidebar/select_foe.html:19
-msgid "Foe names"
-msgstr "Gegnernamen"
-
-#: apps/campaigns/templates/campaigns/sidebar/search_foe.html:22
-#: apps/characters/templates/_main_nav.html:70
-#: apps/characters/templates/_main_nav.html:73
-#: apps/plots/templates/plots/sidebar/select_foe.html:21
-#: apps/portal/templates/portal/_searchable_object_card_list.html:40
-#: apps/table/prop_import/views.py:128
-#: apps/table/templates/admin/table/tableprop/import.html:74
-#: apps/table/templates/admin/table/tableprop/import.html:79
-#: apps/worlds/templates/worlds/sidebar/links.html:15
-#: apps/worlds/templates/worlds/sidebar/links.html:16
-msgid "Search"
-msgstr "Suchen"
-
-#: apps/campaigns/templates/campaigns/statistics/roll_list.html:15
-msgid "No rolls yet."
-msgstr "Noch keine Würfe."
-
-#: apps/campaigns/views.py:162
+#: apps/campaigns/views.py:163
 msgid "Selected plot does not match the chosen world or epoch."
 msgstr "Das ausgewählte Abenteuer passt nicht zur gewählten Welt oder Epoche."
 
-#: apps/campaigns/views.py:191 apps/plots/views.py:252
+#: apps/campaigns/views.py:192 apps/plots/views.py:328
 msgid "How to edit this plot"
 msgstr "So bearbeitest du dieses Abenteuer"
 
-#: apps/campaigns/views.py:193 apps/plots/views.py:254
+#: apps/campaigns/views.py:194 apps/plots/views.py:330
 msgid ""
-"Toggle the Edit plot switch, then use Add Element in the properties panel."
+"Hover a part of the plot and use the pencil to edit it, or add a chapter "
+"below the plot."
 msgstr ""
-"Aktiviere den Schalter „Abenteuer bearbeiten“ und nutze dann „Element "
-"hinzufügen“ im Eigenschaftenbereich."
+"Zeige auf einen Teil des Abenteuers und bearbeite ihn mit dem Stift, oder "
+"füge unter dem Abenteuer ein Kapitel hinzu."
 
-#: apps/campaigns/views.py:291
+#: apps/campaigns/views.py:293
 msgid ""
 "Campaign cloned. You are now viewing the duplicate. Everything but player "
 "characters is copied."
@@ -2245,29 +2570,29 @@ msgstr ""
 "Kampagne geklont. Du siehst jetzt den Klon. Alles bis auf Spielercharaktere "
 "wurde kopiert."
 
-#: apps/campaigns/views.py:600
+#: apps/campaigns/views.py:597
 msgid "Added to player contacts"
 msgstr "Zu Spielerkontakten hinzugefügt"
 
-#: apps/campaigns/views.py:747
-msgid "NPC assigned to this campaign."
-msgstr "Der Kampagne zugewiesene NSC."
-
-#: apps/characters/admin.py:85
+#: apps/characters/admin.py:86
 msgid "Character values"
 msgstr "Charakterwerte"
 
-#: apps/characters/admin.py:98
+#: apps/characters/admin.py:99
 #: apps/characters/templates/characters/_tabs.html:58
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:27
 #: apps/table/templates/table/character_panel.html:113
 msgid "Horror"
 msgstr "Horror"
 
-#: apps/characters/admin.py:102
+#: apps/characters/admin.py:103
 #: apps/worlds/templates/worlds/_edit_actions.html:22
 msgid "Images"
 msgstr "Bilder"
+
+#: apps/characters/admin.py:125
+msgid "NPC of campaign"
+msgstr "NSC der Kampagne"
 
 #: apps/characters/character_objects.py:226
 msgid "Money"
@@ -2326,14 +2651,6 @@ msgstr "Neue Gegenstände, Schablonen und andere Dinge in Phase Six"
 msgid "Phase Six latest updates"
 msgstr "Phase Six letzte Aktualisierungen"
 
-#: apps/characters/forms.py:74 apps/characters/views/creation.py:265
-#: apps/forum/forms.py:6 apps/plots/forms.py:82
-#: apps/plots/templates/plots/_plot_element.html:51
-#: apps/plots/templates/plots/fragments/properties.html:57
-#: apps/table/prop_import/views.py:95
-msgid "Name"
-msgstr "Name"
-
 #: apps/characters/forms.py:76
 #: apps/characters/templates/characters/fragments/description.html:59
 #: apps/characters/views/creation.py:287
@@ -2345,6 +2662,14 @@ msgstr "Pronomen"
 msgid "Lineage"
 msgstr "Abstammung"
 
+#: apps/characters/forms.py:85 apps/characters/views/creation.py:331
+msgid "Currency Map"
+msgstr "Währungstabelle"
+
+#: apps/characters/forms.py:88 apps/characters/views/creation.py:302
+msgid "Seed Money"
+msgstr "Startkapital"
+
 #: apps/characters/forms.py:106
 #: apps/characters/templates/characters/fragments/description.html:38
 #: apps/characters/views/creation.py:272
@@ -2355,27 +2680,17 @@ msgstr "Größe"
 msgid "Date of birth"
 msgstr "Geburtsdatum"
 
-#: apps/characters/forms.py:112
-#: apps/plots/templates/plots/fragments/properties.html:78
-#: apps/rules/models.py:525
-msgid "None"
-msgstr "Keine"
-
 #: apps/characters/forms.py:113 apps/characters/views/creation.py:248
 msgid "Entity"
 msgstr "Gottheit"
 
-#: apps/characters/forms.py:115 apps/characters/forms.py:121
+#: apps/characters/forms.py:115
 #: apps/characters/templates/characters/fragments/pantheon.html:11
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:52
 #: apps/characters/templates/characters/sidebar/grace.html:66
 #: apps/characters/views/creation.py:320
 msgid "Attitude"
 msgstr "Gesinnung"
-
-#: apps/characters/forms.py:119
-msgid "Starting Reputation"
-msgstr "Startreputation"
 
 #: apps/characters/models/character.py:60
 msgid "nominative"
@@ -2404,121 +2719,121 @@ msgstr "Kontakt"
 msgid "Contacts"
 msgstr "Kontakte"
 
-#: apps/characters/models/character.py:135
+#: apps/characters/models/character.py:142
 msgid ""
 "This character may appear on the anonymous start page (i.E. if it has only "
 "free images"
 msgstr ""
-"Dieser Charakter darf auf der Startseite für anonyme Besucher erscheinen "
-"(hat z.B. nur freie Bilder)"
+"Dieser Charakter darf auf der Startseite für anonyme Besucher erscheinen (hat"
+" z.B. nur freie Bilder)"
 
-#: apps/characters/models/character.py:140 apps/vehicles/models.py:75
+#: apps/characters/models/character.py:147 apps/vehicles/models.py:75
 msgid "size"
 msgstr "Größe"
 
-#: apps/characters/models/character.py:143
+#: apps/characters/models/character.py:150
 msgid "date of birth"
 msgstr "Geburtsdatum"
 
-#: apps/characters/models/character.py:147 apps/pantheon/models.py:59
+#: apps/characters/models/character.py:154 apps/pantheon/models.py:59
 msgid "entity"
 msgstr "Gottheit"
 
-#: apps/characters/models/character.py:152
+#: apps/characters/models/character.py:159
 msgid "attitude"
 msgstr "Gesinnung"
 
-#: apps/characters/models/character.py:153
+#: apps/characters/models/character.py:160
 msgid "grace"
 msgstr "Gunst"
 
-#: apps/characters/models/character.py:173
+#: apps/characters/models/character.py:180
 msgid "pronoun"
 msgstr "Pronomen"
 
-#: apps/characters/models/character.py:183
+#: apps/characters/models/character.py:190
 msgid "Characters without user will be cleaned daily."
 msgstr "Charaktere ohne Benutzer werden täglich gelöscht."
 
-#: apps/characters/models/character.py:204 apps/rules/models.py:444
+#: apps/characters/models/character.py:211 apps/rules/models.py:444
 msgid "lineage"
 msgstr "Abstammung"
 
-#: apps/characters/models/character.py:208
+#: apps/characters/models/character.py:215
 msgid "currency map"
 msgstr "Währungstabelle"
 
-#: apps/characters/models/character.py:220
-msgid "NPC Campaign"
-msgstr "Kampagne NPC"
-
-#: apps/characters/models/character.py:228 apps/plots/models.py:320
-#: apps/plots/templates/plots/fragments/properties.html:5
+#: apps/characters/models/character.py:227 apps/plots/models.py:354
 msgid "Plot"
 msgstr "Abenteuer"
 
-#: apps/characters/models/character.py:235
+#: apps/characters/models/character.py:234
 msgid "reputation"
 msgstr "Reputation"
 
-#: apps/characters/models/character.py:238 apps/characters/models/foes.py:16
+#: apps/characters/models/character.py:236 apps/characters/models/foes.py:14
+#: apps/rules/models.py:810 apps/worlds/models.py:438
+msgid "health"
+msgstr "Lebenspunkte"
+
+#: apps/characters/models/character.py:237 apps/characters/models/foes.py:16
 msgid "boost"
 msgstr "Boost"
 
-#: apps/characters/models/character.py:239 apps/worlds/models.py:439
+#: apps/characters/models/character.py:238 apps/worlds/models.py:439
 msgid "arcana"
 msgstr "Arkana"
 
-#: apps/characters/models/character.py:240 apps/rules/models.py:39
+#: apps/characters/models/character.py:239 apps/rules/models.py:39
 msgid "base stress"
 msgstr "Basisstress"
 
-#: apps/characters/models/character.py:241
+#: apps/characters/models/character.py:240
 msgid "stress"
 msgstr "Stress"
 
-#: apps/characters/models/character.py:243
+#: apps/characters/models/character.py:242
 msgid "Bonus dice used"
 msgstr "Benutzte Bonuswürfel"
 
-#: apps/characters/models/character.py:244
+#: apps/characters/models/character.py:243
 msgid "Destiny dice used"
 msgstr "Benutzte Schicksalswürfel"
 
-#: apps/characters/models/character.py:245
+#: apps/characters/models/character.py:244
 msgid "Rerolls used"
 msgstr "Benutzte Wiederholungswürfe"
 
-#: apps/characters/models/character.py:247
+#: apps/characters/models/character.py:246
 msgid "latest initiative"
 msgstr "Letzte Initiative"
 
-#: apps/characters/models/character.py:251
+#: apps/characters/models/character.py:250
 msgid "quirks gained"
 msgstr "Erhaltene Eigenarten"
 
-#: apps/characters/models/character.py:253
+#: apps/characters/models/character.py:252
 msgid "The amount of quirks gained by excess stress"
 msgstr ""
 "Die Anzahl an Eigenarten, die durch überschüssigen Stress verursacht wurden"
 
-#: apps/characters/models/character.py:256
+#: apps/characters/models/character.py:255
 msgid "quirks healed"
 msgstr "Kurierte Eigenarten"
 
-#: apps/characters/models/character.py:258
+#: apps/characters/models/character.py:257
 msgid "The amount of quirks healed by treatment."
 msgstr "Die Anzahl an Eigenarten, die durch Behandlung geheilt wurden."
 
-#: apps/characters/models/character.py:496
+#: apps/characters/models/character.py:492
 msgid ""
 "Your character has arcana or spell points, but you don't have any spell "
 "origins unlocked. You will not be able to add spells. Choose an occupation "
 "with a magic origin."
 msgstr ""
 "Dein Charakter hat Arkana oder Zauberpunkte, aber du hast keine "
-"Magieursprünge freigeschaltet. Du wirst keine Zauber hinzufügen können. "
-"Wähle einen Beruf mit einem magischen Ursprung."
+"Magieursprünge freigeschaltet. Du wirst keine Zauber hinzufügen können. Wähle"
+" einen Beruf mit einem magischen Ursprung."
 
 #: apps/characters/models/foes.py:15 apps/rules/models.py:28
 #: apps/rules/models.py:408
@@ -2538,7 +2853,7 @@ msgid "character foes"
 msgstr "Charakter Gegner"
 
 #: apps/characters/models/gear.py:42 apps/rules/models.py:319
-#: apps/rules/models.py:719 apps/table/models.py:437 apps/worlds/models.py:74
+#: apps/rules/models.py:719 apps/table/models.py:438 apps/worlds/models.py:74
 #: apps/worlds/models.py:270
 msgid "is active"
 msgstr "Ist aktiv"
@@ -2587,6 +2902,11 @@ msgstr "Ist Privat"
 msgid "subject"
 msgstr "Thema"
 
+#: apps/characters/models/notes.py:17 apps/forum/models.py:124
+#: apps/worlds/models.py:264
+msgid "text"
+msgstr "Text"
+
 #: apps/characters/models/recipes.py:35
 msgid "prepared amount"
 msgstr "Vorbereitete Menge"
@@ -2599,8 +2919,7 @@ msgstr "Rezept"
 #: apps/characters/templates/characters/_tabs.html:72
 #: apps/characters/templates/characters/fragments/recipes.html:12
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:61
-#: apps/table/templates/table/character_panel.html:125
-#: phasesix/settings.py:371
+#: apps/table/templates/table/character_panel.html:125 phasesix/settings.py:371
 msgid "Recipes"
 msgstr "Rezepte"
 
@@ -2648,6 +2967,18 @@ msgstr "Welten"
 msgid "Forum"
 msgstr "Forum"
 
+#: apps/characters/templates/_main_nav.html:70
+#: apps/characters/templates/_main_nav.html:73
+#: apps/plots/templates/plots/sidebar/select_foe.html:21
+#: apps/portal/templates/portal/_searchable_object_card_list.html:40
+#: apps/table/prop_import/views.py:128
+#: apps/table/templates/admin/table/tableprop/import.html:74
+#: apps/table/templates/admin/table/tableprop/import.html:79
+#: apps/worlds/templates/worlds/sidebar/links.html:15
+#: apps/worlds/templates/worlds/sidebar/links.html:16
+msgid "Search"
+msgstr "Suchen"
+
 #: apps/characters/templates/_main_nav.html:112
 msgid "Show profile"
 msgstr "Profil anzeigen"
@@ -2692,12 +3023,6 @@ msgstr "Abmelden"
 msgid "Login"
 msgstr "Anmelden"
 
-#: apps/characters/templates/base.html:77
-#: apps/modals_sidebars/templates/modals_sidebars/sidebar_right.html:5
-#: templates/shared/page_index.html:12
-msgid "Close"
-msgstr "Schließen"
-
 #: apps/characters/templates/base.html:80
 msgid "Click the most important point in the image."
 msgstr "Klick auf den wichtigsten Punkt im Bild."
@@ -2724,6 +3049,29 @@ msgstr "Erstelle einen Charakter"
 #: apps/characters/templates/base.html:158
 msgid "Privacy"
 msgstr "Privatsphäre"
+
+#: apps/characters/templates/characters/_actions.html:9
+#: apps/characters/templates/characters/_actions.html:11
+#: apps/characters/templates/characters/fragments/combat.html:181
+#: apps/characters/templates/characters/fragments/status.html:23
+#: apps/characters/templates/characters/includes/character_spell_cards.html:34
+#: apps/characters/templates/characters/pdf/cards/combat/combat.html:93
+#: apps/characters/templates/characters/pdf/cards/magic/spells.html:35
+#: apps/characters/templates/characters/pdf/cards/overview/game_values.html:6
+#: apps/characters/templates/characters/sidebar/spell.html:78
+#: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:12
+#: apps/magic/models.py:17 apps/magic/templates/magic/_basespell_widget.html:33
+#: apps/magic/templates/magic/basespell_detail.html:50
+#: apps/rulebook/templates/rulebook/pdf/appendix/spells.html:26
+#: apps/rules/templates/rules/_foe_card_stat_block.html:69
+#: apps/rules/templates/rules/_foe_stat_block.html:16
+#: apps/rules/templates/rules/foe_detail.html:37
+#: apps/worlds/templates/worlds/_actions.html:27
+#: apps/worlds/templates/worlds/_actions.html:29
+#: apps/worlds/templates/worlds/_edit_actions.html:12
+#: apps/worlds/templates/worlds/_edit_actions.html:14
+msgid "Actions"
+msgstr "Aktionen"
 
 #: apps/characters/templates/characters/_actions.html:18
 #: apps/characters/templates/characters/_actions.html:21
@@ -2854,7 +3202,6 @@ msgstr ""
 #: apps/characters/templates/characters/create_character_constructed.html:4
 #: apps/characters/templates/characters/create_character_epoch.html:4
 #: apps/characters/templates/characters/create_character_extensions.html:4
-#: apps/characters/templates/characters/random_npc_form.html:4
 #: apps/characters/templates/index.html:47
 #: apps/characters/templates/index.html:114
 #: apps/portal/templates/portal/profile.html:50
@@ -2894,8 +3241,7 @@ msgstr ""
 "erhalten."
 
 #: apps/characters/templates/characters/character_form.html:78
-msgid ""
-"Your lineage can grant an initial template with bonus stats and skills."
+msgid "Your lineage can grant an initial template with bonus stats and skills."
 msgstr ""
 "Deine Abstammung kann eine anfängliche Schablone mit Bonuswerten und "
 "-fertigkeiten gewähren."
@@ -3090,7 +3436,7 @@ msgid "Right Leg"
 msgstr "Rechtes Bein"
 
 #: apps/characters/templates/characters/fragments/combat.html:10
-#: apps/table/consumers.py:619
+#: apps/table/consumers.py:608
 msgid "Initiative (*Quickness*d6)"
 msgstr "Initiative (Schnelligkeit*w6)"
 
@@ -3126,8 +3472,7 @@ msgstr "Kap."
 #: apps/characters/templates/characters/includes/character_spell_cards.html:32
 #: apps/characters/templates/characters/pdf/cards/magic/spells.html:27
 #: apps/characters/templates/characters/sidebar/spell.html:68
-#: apps/magic/models.py:16
-#: apps/magic/templates/magic/_basespell_widget.html:32
+#: apps/magic/models.py:16 apps/magic/templates/magic/_basespell_widget.html:32
 #: apps/magic/templates/magic/basespell_detail.html:46
 #: apps/rulebook/templates/rulebook/pdf/appendix/spells.html:23
 msgid "Range"
@@ -3310,12 +3655,6 @@ msgstr "von <a href=\"%(t_created_by_url)s\">%(t_created_by)s</a>"
 msgid "Born"
 msgstr "Geboren"
 
-#: apps/characters/templates/characters/fragments/description.html:64
-#: apps/characters/templates/characters/pdf/cards/story/story.html:25
-#: phasesix/settings.py:335
-msgid "Languages"
-msgstr "Sprachen"
-
 #: apps/characters/templates/characters/fragments/description.html:71
 #, python-format
 msgid "Spoken by %(t_amount)s individuals"
@@ -3437,11 +3776,6 @@ msgstr "Waffe hinzufügen"
 #: apps/characters/templates/characters/fragments/gear.html:42
 msgid "Add item"
 msgstr "Gegenstand hinzufügen"
-
-#: apps/characters/templates/characters/fragments/gear.html:49
-#: apps/characters/templates/characters/pdf/cards/gear/currency.html:4
-msgid "Currency"
-msgstr "Währung"
 
 #: apps/characters/templates/characters/fragments/horror.html:13
 msgid ""
@@ -3793,10 +4127,6 @@ msgstr "Speziell"
 msgid "Shadows"
 msgstr "Schatten"
 
-#: apps/characters/templates/characters/includes/shadows_table.html:18
-msgid "Quirk"
-msgstr "Eigenart"
-
 #: apps/characters/templates/characters/modals/add_spell_template.html:40
 #: apps/characters/templates/characters/modals/add_spell_template.html:41
 #: apps/rulebook/templates/rulebook/pdf/appendix/spell_templates.html:31
@@ -3819,8 +4149,7 @@ msgstr "Modifikation hinzufügen"
 #: apps/characters/templates/characters/modals/add_to_start_page.html:9
 #, python-format
 msgid "Should <strong>%(character)s</strong> be shown on the start page?"
-msgstr ""
-"Soll <strong>%(character)s</strong> auf der Startseite gezeigt werden?"
+msgstr "Soll <strong>%(character)s</strong> auf der Startseite gezeigt werden?"
 
 #: apps/characters/templates/characters/modals/add_to_start_page.html:12
 msgid ""
@@ -3992,11 +4321,6 @@ msgstr "Keine Rezepte."
 msgid "Items on body"
 msgstr "Gegenstände am Körper"
 
-#: apps/characters/templates/characters/pdf/cards/gear/weapons.html:7
-#: apps/curators_desk/forms.py:28
-msgid "Weapon"
-msgstr "Waffe"
-
 #: apps/characters/templates/characters/pdf/cards/magic/spells.html:40
 #: apps/characters/templates/characters/sidebar/weapon.html:52
 msgid "Modifications"
@@ -4056,33 +4380,6 @@ msgstr "Beruf"
 #: apps/characters/templates/characters/pdf/character_pdf.html:172
 msgid "Education"
 msgstr "Bildung"
-
-#: apps/characters/templates/characters/random_npc_form.html:7
-#: apps/characters/templates/characters/random_npc_form.html:20
-msgid "New Random NPC"
-msgstr "Neuer Zufalls-NSC"
-
-#: apps/characters/templates/characters/random_npc_form.html:9
-#, python-format
-msgid "Create a new NPC for %(campaign)s."
-msgstr "Erstelle einen neuen NSC für %(campaign)s."
-
-#: apps/characters/templates/characters/random_npc_form.html:11
-msgid "Create a random NPC with a name and extensions."
-msgstr "Erstelle einen zufälligen NSC mit Namen und Erweiterungen."
-
-#: apps/characters/templates/characters/random_npc_form.html:23
-msgid "Choose a name and a lineage"
-msgstr "Wähle einen Namen und eine Abstammung"
-
-#: apps/characters/templates/characters/random_npc_form.html:25
-msgid "Choose a name and additional extensions for your character"
-msgstr "Wähle einen Namen und zusätzliche Erweiterungen für deinen Charakter"
-
-#: apps/characters/templates/characters/random_npc_form.html:56
-#: apps/plots/templates/plots/sidebar/select_npc.html:5
-msgid "Create NPC"
-msgstr "NSC erstellen"
 
 #: apps/characters/templates/characters/sidebar/attribute.html:20
 msgid "Minus"
@@ -4148,17 +4445,6 @@ msgstr "Ausschalten"
 msgid "Turn on"
 msgstr "Einschalten"
 
-#: apps/characters/templates/characters/sidebar/body_modification.html:114
-#: apps/characters/templates/characters/sidebar/item.html:12
-#: apps/characters/templates/characters/sidebar/quirk.html:13
-#: apps/characters/templates/characters/sidebar/riot_gear.html:25
-#: apps/characters/templates/characters/sidebar/template.html:13
-#: apps/characters/templates/characters/sidebar/weapon.html:63
-#: apps/characters/templates/characters/sidebar/weapon.html:143
-#: apps/plots/templates/plots/xhr_plot_foe_modal.html:15
-msgid "Remove"
-msgstr "Entfernen"
-
 #: apps/characters/templates/characters/sidebar/body_modification.html:152
 #: apps/characters/templates/characters/sidebar/item.html:161
 msgid "Type"
@@ -4177,7 +4463,6 @@ msgid "Automatic"
 msgstr "Automatisch"
 
 #: apps/characters/templates/characters/sidebar/character.html:25
-#: apps/plots/templates/plots/_plot_element.html:97
 msgid "Save changes"
 msgstr "Änderungen speichern"
 
@@ -4323,10 +4608,9 @@ msgid ""
 "action in combat at any time.<br><br>Bonus dice are expended on use and "
 "refresh at any rest."
 msgstr ""
-"Füge Bonuswürfel zu jedem Wurf im Spiel hinzu, oder benutze sie, um "
-"jederzeit im Kampf eine zusätzliche Aktion zu erzeugen.<br><br>Bonuswüfel "
-"werden bei der Verwendung erschöpft und frischen sich bei jeder Rast wieder "
-"auf."
+"Füge Bonuswürfel zu jedem Wurf im Spiel hinzu, oder benutze sie, um jederzeit"
+" im Kampf eine zusätzliche Aktion zu erzeugen.<br><br>Bonuswüfel werden bei "
+"der Verwendung erschöpft und frischen sich bei jeder Rast wieder auf."
 
 #: apps/characters/templates/characters/sidebar/dice.html:110
 msgid ""
@@ -4364,6 +4648,10 @@ msgstr "Schaden"
 msgid "Heal"
 msgstr "Heilen"
 
+#: apps/characters/templates/characters/sidebar/foe.html:50
+msgid "Go to the wiki page"
+msgstr "Gehe zur Wikiseite"
+
 #: apps/characters/templates/characters/sidebar/grace.html:12
 msgid "Lose Grace"
 msgstr "Gunst verlieren"
@@ -4398,21 +4686,20 @@ msgstr "+Gesinnung"
 
 #: apps/characters/templates/characters/sidebar/grace.html:62
 msgid ""
-"You can receive grace by doing things for your deity, or act on their "
-"behalf."
+"You can receive grace by doing things for your deity, or act on their behalf."
 msgstr ""
 "Du kannst Gunst erhalten, wenn du Dinge für deine Gottheit tust, oder in "
 "ihrem Sinne handelst."
 
 #: apps/characters/templates/characters/sidebar/grace.html:69
 msgid ""
-"Attitude describes the basic orientation of your character. The value ranges"
-" from 1 to 100, where 1 stands for abysmally evil, 100 for exceptionally "
-"good-natured."
+"Attitude describes the basic orientation of your character. The value ranges "
+"from 1 to 100, where 1 stands for abysmally evil, 100 for exceptionally good-"
+"natured."
 msgstr ""
-"Gesinnung beschreibt die grundlegende Ausrichtung deines Charakters. Der "
-"Wert reicht von 1 bis 100, wobei 1 für abgrundtief böse, 100 für "
-"außerordentlich gutmütig steht."
+"Gesinnung beschreibt die grundlegende Ausrichtung deines Charakters. Der Wert"
+" reicht von 1 bis 100, wobei 1 für abgrundtief böse, 100 für außerordentlich "
+"gutmütig steht."
 
 #: apps/characters/templates/characters/sidebar/horror.html:23
 #: apps/characters/templates/characters/sidebar/horror.html:28
@@ -4653,8 +4940,8 @@ msgstr "Wie funktioniert Reputation?"
 
 #: apps/characters/templates/characters/sidebar/reputation.html:90
 msgid ""
-"Reputation represents the characters degree of popularity. Reputation may be"
-" spent to get new character templates."
+"Reputation represents the characters degree of popularity. Reputation may be "
+"spent to get new character templates."
 msgstr ""
 "Reputation stellt die Bekanntheit eines Charakters dar. Reputation kann für "
 "neue Charakterschablonen ausgegeben werden."
@@ -4815,8 +5102,7 @@ msgstr "Kontakt / Datenschutz"
 #: apps/characters/templates/contact.html:8
 #, python-format
 msgid "Contact details, privacy policy, and licenses for %(brand_name)s."
-msgstr ""
-"Kontaktdaten, Datenschutzbestimmungen und Lizenzen für %(brand_name)s."
+msgstr "Kontaktdaten, Datenschutzbestimmungen und Lizenzen für %(brand_name)s."
 
 #: apps/characters/templates/contact.html:20
 msgid "Licenses"
@@ -5013,11 +5299,11 @@ msgstr "Gib das Gewicht deines Charakters in %(unit)s an."
 
 #: apps/characters/views/creation.py:289
 msgid ""
-"At several places in the interface, your character will be referred to using"
-" their pronouns. Choose the pronouns that best describe your character."
+"At several places in the interface, your character will be referred to using "
+"their pronouns. Choose the pronouns that best describe your character."
 msgstr ""
-"An verschiedenen Stellen wird dein Charakter mit Pronomen angesprochen. "
-"Wähle die Pronomen, die am besten passen."
+"An verschiedenen Stellen wird dein Charakter mit Pronomen angesprochen. Wähle"
+" die Pronomen, die am besten passen."
 
 #: apps/characters/views/creation.py:297
 msgid "Enter the birthdate of your character."
@@ -5179,10 +5465,6 @@ msgstr "Rüstungsgrid"
 msgid "Foe Grid"
 msgstr "Gegnertabelle"
 
-#: apps/curators_desk/templates/curators_desk/fragments/extension_grid.html:35
-msgid "Template"
-msgstr "Schablone"
-
 #: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_form.html:25
 msgid "Translate"
 msgstr "Übersetzen"
@@ -5198,11 +5480,6 @@ msgstr "Speichern und akzeptieren"
 #: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_form.html:67
 msgid "Save and keep as Homebrew"
 msgstr "Speichern und als Homebrew belassen"
-
-#: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:9
-#: apps/portal/templates/portal/sidebar/search_results.html:15
-msgid "Character"
-msgstr "Charakter"
 
 #: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:11
 msgid "Created by"
@@ -5253,18 +5530,16 @@ msgid "Text"
 msgstr "Text"
 
 #: apps/forum/models.py:9 apps/plots/forms.py:75 apps/portal/models.py:90
-#: apps/worlds/templates/worlds/wiki_page_edit.html:32
-#: phasesix/settings.py:232
+#: apps/worlds/templates/worlds/wiki_page_edit.html:32 phasesix/settings.py:232
 msgid "German"
 msgstr "Deutsch"
 
 #: apps/forum/models.py:10 apps/plots/forms.py:74 apps/portal/models.py:89
-#: apps/worlds/templates/worlds/wiki_page_edit.html:35
-#: phasesix/settings.py:233
+#: apps/worlds/templates/worlds/wiki_page_edit.html:35 phasesix/settings.py:233
 msgid "English"
 msgstr "Englisch"
 
-#: apps/forum/models.py:40 apps/plots/models.py:61 apps/worlds/models.py:573
+#: apps/forum/models.py:40 apps/plots/models.py:83 apps/worlds/models.py:573
 msgid "language"
 msgstr "Sprache"
 
@@ -5730,10 +6005,6 @@ msgstr "Kampagnenabenteuer"
 msgid "Content"
 msgstr "Inhalt"
 
-#: apps/plots/admin.py:122
-msgid "Copy"
-msgstr "Kopie"
-
 #: apps/plots/admin.py:127
 msgid "Publish master"
 msgstr "Vorlage veröffentlichen"
@@ -5743,8 +6014,7 @@ msgstr "Vorlage veröffentlichen"
 msgid "%(count)d templates published."
 msgstr "%(count)d Vorlagen veröffentlicht."
 
-#: apps/plots/admin.py:136
-#: apps/plots/templates/plots/fragments/masters.html:28
+#: apps/plots/admin.py:136 apps/plots/templates/plots/fragments/masters.html:28
 msgid "Make private"
 msgstr "Privat machen"
 
@@ -5766,11 +6036,6 @@ msgstr "%(count)d private Vorlagen erstellt."
 msgid "Plot description"
 msgstr "Abenteuerbeschreibung"
 
-#: apps/plots/forms.py:72
-#: apps/plots/templates/plots/fragments/properties.html:61
-msgid "Language"
-msgstr "Sprache"
-
 #: apps/plots/forms.py:84
 msgid "Hide everything from players again"
 msgstr "Alles wieder vor Spielern verbergen"
@@ -5780,152 +6045,83 @@ msgid "Sets every element of the master to GM only."
 msgstr "Setzt jedes Element der Vorlage auf „Nur SL“."
 
 #: apps/plots/migrations/0021_plotelement_visibility.py:6
-#: apps/plots/models.py:315
+#: apps/plots/models.py:349
 msgid "GM Only"
 msgstr "Nur SL"
 
 #: apps/plots/migrations/0021_plotelement_visibility.py:6
-#: apps/plots/models.py:316
+#: apps/plots/models.py:350
 msgid "GM and Players"
 msgstr "SL und Spieler"
 
 #: apps/plots/migrations/0021_plotelement_visibility.py:6
-#: apps/plots/models.py:317
+#: apps/plots/models.py:351
 msgid "All"
 msgstr "Alle"
 
-#: apps/plots/models.py:64
+#: apps/plots/models.py:86
 msgid "abstract for players"
 msgstr "Zusammenfassung für Spieler"
 
-#: apps/plots/models.py:65
+#: apps/plots/models.py:87
 msgid "gm description"
 msgstr "SL Beschreibung"
 
-#: apps/plots/models.py:100 apps/table/models.py:28
+#: apps/plots/models.py:122 apps/table/models.py:28
 msgid "campaign"
 msgstr "Kampagne"
 
-#: apps/plots/models.py:111
+#: apps/plots/models.py:133
 msgid "plot"
 msgstr "Abenteuer"
 
-#: apps/plots/models.py:112
+#: apps/plots/models.py:134
 msgid "plots"
 msgstr "Abenteuer"
 
-#: apps/plots/models.py:328
+#: apps/plots/models.py:362
 msgid "player summary"
 msgstr "Spielerzusammenfassung"
 
-#: apps/plots/models.py:330
+#: apps/plots/models.py:364
 msgid "player summary visibility"
 msgstr "Sichtbarkeit der Spielerzusammenfassung"
 
-#: apps/plots/models.py:336
+#: apps/plots/models.py:370
 msgid "GM notes visibility"
 msgstr "Sichtbarkeit der SL Notizen"
 
-#: apps/plots/models.py:339
+#: apps/plots/models.py:373
 msgid "NPC visibility"
 msgstr "NSC Sichtbarkeit"
 
-#: apps/plots/models.py:342
+#: apps/plots/models.py:376
 msgid "handouts visibility"
 msgstr "Sichtbarkeit der Handouts"
 
-#: apps/plots/models.py:348
+#: apps/plots/models.py:382
 msgid "foes visibility"
 msgstr "Gegnersichtbarkeit"
 
-#: apps/plots/models.py:351
+#: apps/plots/models.py:385
 msgid "locations visibility"
 msgstr "Sichtbarkeit der Orte"
 
-#: apps/plots/templates/plots/_plot_element.html:25
-#: apps/plots/templates/plots/_plot_element.html:26
-msgid "Create element"
-msgstr "Element erstellen"
-
-#: apps/plots/templates/plots/_plot_element.html:32
-msgid "Delete this plot element? Children will be moved to its parent."
-msgstr ""
-"Dieses Handlungselement löschen? Unterelemente werden dem übergeordneten "
-"Element zugeordnet."
-
-#: apps/plots/templates/plots/_plot_element.html:34
-#: apps/plots/templates/plots/_plot_element.html:35
-msgid "Delete element"
-msgstr "Element löschen"
-
-#: apps/plots/templates/plots/_plot_element.html:68
-#: apps/plots/templates/plots/_plot_element.html:69
-#: apps/plots/templates/plots/_plot_element.html:86
-#: apps/plots/templates/plots/_plot_element.html:87
-msgid "Focus writing"
-msgstr "Schreibfokus"
-
-#: apps/plots/templates/plots/_plot_element.html:110
-msgid "Create handout"
-msgstr "Handout erstellen"
-
-#: apps/plots/templates/plots/_plot_element.html:113
-msgid "Add handout"
-msgstr "Handout hinzufügen"
-
-#: apps/plots/templates/plots/_plot_element.html:141
-msgid "No handouts yet."
-msgstr "Noch keine Handouts."
-
-#: apps/plots/templates/plots/_plot_element.html:155
-msgid "Select NPC"
-msgstr "NSC wählen"
-
-#: apps/plots/templates/plots/_plot_element.html:156
-msgid "Add npc"
-msgstr "NSC erstellen"
-
-#: apps/plots/templates/plots/_plot_element.html:184
-msgid "No NPC assigned."
-msgstr "Kein NSC zugewiesen."
-
-#: apps/plots/templates/plots/_plot_element.html:198
-msgid "Select foe"
-msgstr "Gegner wählen"
-
-#: apps/plots/templates/plots/_plot_element.html:199
-msgid "Add foe"
-msgstr "Gegner hinzufügen"
-
-#: apps/plots/templates/plots/_plot_element.html:220
-msgid "No foes assigned."
-msgstr "Keine Gegner zugewiesen."
-
-#: apps/plots/templates/plots/_plot_element.html:233
-msgid "Create location"
-msgstr "Ort erstellen"
-
-#: apps/plots/templates/plots/_plot_element.html:236
-msgid "Add location"
-msgstr "Ort hinzufügen"
-
-#: apps/plots/templates/plots/_plot_element.html:264
-msgid "No locations assigned."
-msgstr "Keine Orte zugewiesen."
-
-#: apps/plots/templates/plots/fragments/campaign_plot_view.html:16
-#: apps/plots/templates/plots/includes/editor_layout.html:15
-msgid "Collapse all"
-msgstr "Alle einklappen"
-
-#: apps/plots/templates/plots/fragments/campaign_plot_view.html:22
-#: apps/plots/templates/plots/includes/editor_layout.html:21
+#: apps/plots/templates/plots/fragments/campaign_plot_view.html:40
 msgid "Expand all"
 msgstr "Alle ausklappen"
 
-#: apps/plots/templates/plots/fragments/elements.html:7
-msgid "No plot elements yet. Add an element to get started."
-msgstr "Noch keine Handlungselemente. Füge ein Element hinzu, um zu beginnen."
+#: apps/plots/templates/plots/fragments/campaign_plot_view.html:43
+msgid "Collapse all"
+msgstr "Alle einklappen"
+
+#: apps/plots/templates/plots/fragments/campaign_plot_view.html:54
+msgid "Nothing to read here yet."
+msgstr "Hier gibt es noch nichts zu lesen."
+
+#: apps/plots/templates/plots/fragments/campaign_plot_view.html:62
+msgid "Add chapter"
+msgstr "Kapitel hinzufügen"
 
 #: apps/plots/templates/plots/fragments/masters.html:7
 msgid ""
@@ -5955,35 +6151,6 @@ msgstr "Im Admin öffnen"
 msgid "No masters yet."
 msgstr "Noch keine Vorlagen."
 
-#: apps/plots/templates/plots/fragments/properties.html:13
-#: apps/plots/templates/plots/fragments/properties.html:14
-#: apps/plots/templates/plots/fragments/properties.html:15
-msgid "Create from description"
-msgstr "Aus Beschreibung erstellen"
-
-#: apps/plots/templates/plots/fragments/properties.html:23
-#: apps/plots/templates/plots/fragments/properties.html:24
-msgid "Add Element"
-msgstr "Element hinzufügen"
-
-#: apps/plots/templates/plots/fragments/properties.html:31
-#: apps/plots/templates/plots/fragments/properties.html:32
-#: apps/plots/templates/plots/fragments/properties.html:33
-msgid "Master this plot"
-msgstr "Vorlage aus diesem Abenteuer erstellen"
-
-#: apps/plots/templates/plots/fragments/properties.html:83
-msgid "Player abstract"
-msgstr "Spielerzusammenfassung"
-
-#: apps/plots/templates/plots/fragments/properties.html:87
-msgid "GM Description"
-msgstr "SL Beschreibung"
-
-#: apps/plots/templates/plots/fragments/properties.html:90
-msgid "Save plot"
-msgstr "Abenteuer speichern"
-
 #: apps/plots/templates/plots/includes/_private_badge.html:2
 msgid "Only its owner and staff can see this master."
 msgstr ""
@@ -5993,13 +6160,17 @@ msgstr ""
 msgid "Private"
 msgstr "Privat"
 
-#: apps/plots/templates/plots/includes/campaign_plot_editor.html:14
-msgid "Edit plot"
-msgstr "Abenteuer editieren"
+#: apps/plots/templates/plots/sidebar/select_foe.html:19
+msgid "Foe names"
+msgstr "Gegnernamen"
 
 #: apps/plots/templates/plots/sidebar/select_foe.html:41
 msgid "No foes available."
 msgstr "Keine Gegner vorhanden."
+
+#: apps/plots/templates/plots/sidebar/select_npc.html:5
+msgid "Create NPC"
+msgstr "NSC erstellen"
 
 #: apps/plots/templates/plots/sidebar/select_npc.html:10
 msgid "Already in this plot"
@@ -6037,29 +6208,23 @@ msgstr "Neu erstellen"
 msgid "Assign existing"
 msgstr "Bestehenden zuweisen"
 
-#: apps/plots/templates/plots/xhr_handout_modal.html:112
-#: apps/plots/templates/plots/xhr_location_modal.html:112
-#: apps/plots/templates/plots/xhr_plot_npc_modal.html:35
-msgid "Delete"
-msgstr "Löschen"
-
 #: apps/plots/templates/plots/xhr_master_plot_modal.html:8
 msgid ""
 "A master is a copy of this plot that other campaigns can adopt as their "
-"starting point. It includes the elements, handouts, locations and NPCs. Your"
-" campaign stays unchanged."
+"starting point. It includes the elements, handouts, locations and NPCs. Your "
+"campaign stays unchanged."
 msgstr ""
 "Eine Vorlage ist eine Kopie dieses Abenteuers, die andere Kampagnen als "
-"Ausgangspunkt übernehmen können. Sie enthält die Elemente, Handouts, Orte "
-"und NSCs. Deine Kampagne bleibt unverändert."
+"Ausgangspunkt übernehmen können. Sie enthält die Elemente, Handouts, Orte und"
+" NSCs. Deine Kampagne bleibt unverändert."
 
 #: apps/plots/templates/plots/xhr_master_plot_modal.html:21
 msgid ""
-"The master starts private: only you and staff can see it until staff publish"
-" it."
+"The master starts private: only you and staff can see it until staff publish "
+"it."
 msgstr ""
-"Die Vorlage ist zunächst privat: Nur du und das Team sehen sie, bis das Team"
-" sie veröffentlicht."
+"Die Vorlage ist zunächst privat: Nur du und das Team sehen sie, bis das Team "
+"sie veröffentlicht."
 
 #: apps/plots/templates/plots/xhr_master_plot_modal.html:27
 msgid "Create master"
@@ -6088,15 +6253,15 @@ msgstr ""
 msgid "Go to Character"
 msgstr "Gehe zum Charakter"
 
-#: apps/plots/views.py:183
+#: apps/plots/views.py:261
 msgid "New plot element"
 msgstr "Neues Abenteuerelement"
 
-#: apps/plots/views.py:291
+#: apps/plots/views.py:366
 msgid "Please provide a plot description."
 msgstr "Bitte gib eine Abenteuerbeschreibung an."
 
-#: apps/plots/views.py:302
+#: apps/plots/views.py:377
 msgid "Plot generation failed. Please try again."
 msgstr "Handlungsgenerierung fehlgeschlagen. Bitte versuche es erneut."
 
@@ -6292,11 +6457,6 @@ msgstr "Die meisten Erfolge"
 msgid "Highest single roll"
 msgstr "Höchster einzelner Wurf"
 
-#: apps/portal/templates/portal/yearly_wrapup.html:94
-#: apps/portal/templates/portal/yearly_wrapup.html:167
-msgid "Total sum"
-msgstr "Gesamtsumme"
-
 #: apps/portal/templates/portal/yearly_wrapup.html:104
 msgid "Your worst roll"
 msgstr "Dein schlechtester Wurf"
@@ -6425,10 +6585,6 @@ msgstr "Charakterschablonen"
 msgid "Spell Templates"
 msgstr "Zauberschablonen"
 
-#: apps/rulebook/appendixes.py:107 phasesix/settings.py:387
-msgid "Quirks"
-msgstr "Eigenarten"
-
 #: apps/rulebook/templates/rulebook/chapter_detail.html:5
 #: phasesix/settings.py:391
 msgid "Rulebook"
@@ -6483,8 +6639,7 @@ msgstr "Werte"
 #: apps/rules/migrations/0024_extension_image_prompt_prefix.py:18
 #: apps/rules/models.py:331
 msgid "Optional prompt text prepended to AI image generation."
-msgstr ""
-"Optionaler Prompt-Text, der der KI-Bildgenerierung vorangestellt wird."
+msgstr "Optionaler Prompt-Text, der der KI-Bildgenerierung vorangestellt wird."
 
 #: apps/rules/migrations/0024_extension_image_prompt_prefix.py:21
 #: apps/rules/models.py:328
@@ -6599,10 +6754,10 @@ msgstr "Epochensprachen nicht erlauben, wenn dies gesetzt ist."
 msgid "extension"
 msgstr "Erweiterung"
 
-#: apps/rules/models.py:369 apps/table/models.py:397
-#: apps/vehicles/models.py:35 apps/vehicles/models.py:95
-#: apps/vehicles/models.py:152 apps/vehicles/models.py:191
-#: apps/vehicles/models.py:311 apps/worlds/models.py:567
+#: apps/rules/models.py:369 apps/table/models.py:398 apps/vehicles/models.py:35
+#: apps/vehicles/models.py:95 apps/vehicles/models.py:152
+#: apps/vehicles/models.py:191 apps/vehicles/models.py:311
+#: apps/worlds/models.py:567
 msgid "extensions"
 msgstr "Erweiterungen"
 
@@ -6746,13 +6901,11 @@ msgstr "In Angriffswürfen anzeigen"
 msgid "Show the name in attack dice rolls."
 msgstr "Namen in Angriffswürfen anzeigen."
 
-#: apps/rules/models.py:638
-#: apps/rules/templates/rules/_template_widget.html:38
+#: apps/rules/models.py:638 apps/rules/templates/rules/_template_widget.html:38
 msgid "cost"
 msgstr "Kosten"
 
-#: apps/rules/models.py:639
-#: apps/rules/templates/rules/_template_widget.html:39
+#: apps/rules/models.py:639 apps/rules/templates/rules/_template_widget.html:39
 #: apps/rules/templates/rules/template_detail.html:21
 msgid "is mastery"
 msgstr "Ist Meisterschaft"
@@ -6829,7 +6982,7 @@ msgstr "Widerstände"
 msgid "weaknesses"
 msgstr "Schwächen"
 
-#: apps/rules/models.py:843 apps/rules/models.py:892
+#: apps/rules/models.py:843 apps/rules/models.py:892 apps/table/models.py:160
 msgid "foe"
 msgstr "Gegner"
 
@@ -7063,7 +7216,7 @@ msgstr "Ungültige Nachricht."
 msgid "not allowed to move this object"
 msgstr "Du darfst dieses Objekt nicht bewegen."
 
-#: apps/table/consumers.py:271 apps/table/consumers.py:382
+#: apps/table/consumers.py:271 apps/table/consumers.py:381
 msgid "measures lie on the objects layer"
 msgstr "Messungen liegen auf der Objektebene"
 
@@ -7075,25 +7228,24 @@ msgstr "Unbekannte Objektart."
 msgid "only tokens are made from plot foes"
 msgstr "aus Abenteuergegnern werden nur Spielfiguren erstellt"
 
-#: apps/table/consumers.py:424 apps/table/consumers.py:428
-#: apps/table/consumers.py:438 apps/table/consumers.py:469
+#: apps/table/consumers.py:427 apps/table/consumers.py:458
 msgid "unknown token source"
 msgstr "Unbekannte Vorlage für die Spielfigur."
 
-#: apps/table/consumers.py:534
+#: apps/table/consumers.py:523
 msgid "from and to must be points"
 msgstr "from und to müssen Punkte sein"
 
-#: apps/table/consumers.py:604 apps/table/labels.py:248
+#: apps/table/consumers.py:593 apps/table/labels.py:247
 msgctxt "table"
 msgid "Roll your dice and enter the result"
 msgstr "Würfle selbst und trage das Ergebnis ein"
 
-#: apps/table/defaults.py:146
+#: apps/table/defaults.py:147
 msgid "Welcome"
 msgstr "Willkommen"
 
-#: apps/table/defaults.py:153
+#: apps/table/defaults.py:154
 #, python-format
 msgid ""
 "Welcome to %(campaign)s!\n"
@@ -7104,12 +7256,12 @@ msgstr ""
 "\n"
 "Füge Bilder, Karten, Musik und Videos ein oder zieh sie auf den Spieltisch. Mit einem Rechtsklick auf ein Objekt findest du weitere Optionen. Über den Knopf „Spielfiguren“ setzt du Charaktere und Gegner auf den Tisch."
 
-#: apps/table/defaults.py:169
+#: apps/table/defaults.py:170
 #: apps/table/templates/table/_table_create_card.html:9
 msgid "Game master"
 msgstr "Spielleitung"
 
-#: apps/table/defaults.py:177
+#: apps/table/defaults.py:178
 msgid ""
 "Game master – only visible to you\n"
 "\n"
@@ -7119,32 +7271,32 @@ msgstr ""
 "\n"
 "NSCs und Gegner warten hier verborgen. Zeig sie über das Rechtsklick-Menü, sobald sie die Szene betreten."
 
-#: apps/table/dice.py:78
+#: apps/table/dice.py:80
 msgid "Expected a JSON object."
 msgstr "Erwartet wurde ein JSON-Objekt."
 
-#: apps/table/dice.py:82
+#: apps/table/dice.py:84
 #, python-format
 msgid "Unknown field: %(field)s"
 msgstr "Unbekanntes Feld: %(field)s"
 
-#: apps/table/dice.py:87
+#: apps/table/dice.py:89
 msgid "Unknown dice skin."
 msgstr "Unbekanntes Würfeldesign."
 
-#: apps/table/dice.py:92
+#: apps/table/dice.py:94
 msgid "effects must be a JSON object."
 msgstr "effects muss ein JSON-Objekt sein."
 
-#: apps/table/dice.py:95
+#: apps/table/dice.py:97
 msgid "Unknown dice event."
 msgstr "Unbekanntes Würfelereignis."
 
-#: apps/table/dice.py:97
+#: apps/table/dice.py:99
 msgid "Unknown dice effect."
 msgstr "Unbekannter Würfeleffekt."
 
-#: apps/table/labels.py:15 apps/table/labels.py:190
+#: apps/table/labels.py:15 apps/table/labels.py:189
 msgctxt "table"
 msgid "Table"
 msgstr "Spieltisch"
@@ -7196,7 +7348,7 @@ msgctxt "table"
 msgid "Snap to grid"
 msgstr "Am Raster ausrichten"
 
-#: apps/table/labels.py:27 apps/table/labels.py:201
+#: apps/table/labels.py:27 apps/table/labels.py:200
 msgctxt "table"
 msgid "Uploading…"
 msgstr "Wird hochgeladen…"
@@ -7384,7 +7536,7 @@ msgctxt "table"
 msgid "Map"
 msgstr "Karte"
 
-#: apps/table/labels.py:68 apps/table/labels.py:210 apps/table/labels.py:211
+#: apps/table/labels.py:68 apps/table/labels.py:209 apps/table/labels.py:210
 msgctxt "table"
 msgid "Objects"
 msgstr "Objekte"
@@ -7399,7 +7551,7 @@ msgctxt "table"
 msgid "Token border"
 msgstr "Rahmen der Spielfigur"
 
-#: apps/table/labels.py:71 apps/table/labels.py:195 apps/table/labels.py:227
+#: apps/table/labels.py:71 apps/table/labels.py:194 apps/table/labels.py:226
 msgctxt "table"
 msgid "Colour"
 msgstr "Farbe"
@@ -7419,7 +7571,7 @@ msgctxt "table"
 msgid "Glow"
 msgstr "Leuchten"
 
-#: apps/table/labels.py:75 apps/table/labels.py:222
+#: apps/table/labels.py:75 apps/table/labels.py:221
 msgctxt "table"
 msgid "Shape"
 msgstr "Form"
@@ -7694,7 +7846,7 @@ msgctxt "table"
 msgid "Saved"
 msgstr "Gespeichert"
 
-#: apps/table/labels.py:135 apps/table/labels.py:193
+#: apps/table/labels.py:135 apps/table/labels.py:192
 #, python-brace-format
 msgctxt "table"
 msgid "Could not save: {message}"
@@ -7753,401 +7905,396 @@ msgstr "NSCs"
 
 #: apps/table/labels.py:153
 msgctxt "table"
-msgid "Foes"
-msgstr "Gegner"
-
-#: apps/table/labels.py:154
-msgctxt "table"
 msgid "Companions"
 msgstr "Begleiter"
 
-#: apps/table/labels.py:155
+#: apps/table/labels.py:154
 msgctxt "table"
 msgid "Adventure foes"
 msgstr "Abenteuergegner"
 
-#: apps/table/labels.py:157
+#: apps/table/labels.py:156
 msgctxt "table"
 msgid "Each one placed is a new foe with its own health"
 msgstr "Jeder platzierte ist ein neuer Gegner mit eigener Gesundheit"
 
-#: apps/table/labels.py:159
+#: apps/table/labels.py:158
 #, python-brace-format
 msgctxt "table"
 msgid "Health {value} / {max}"
 msgstr "Lebenspunkte {value} / {max}"
 
-#: apps/table/labels.py:160 apps/table/labels.py:174 apps/table/labels.py:191
+#: apps/table/labels.py:159 apps/table/labels.py:173 apps/table/labels.py:190
 msgctxt "table"
 msgid "Close"
 msgstr "Schließen"
 
-#: apps/table/labels.py:161
+#: apps/table/labels.py:160
 msgctxt "table"
 msgid "You"
 msgstr "Du"
 
-#: apps/table/labels.py:162
+#: apps/table/labels.py:161
 #, python-brace-format
 msgctxt "table"
 msgid "{name} (GM)"
 msgstr "{name} (SL)"
 
-#: apps/table/labels.py:163
+#: apps/table/labels.py:162
 msgctxt "table"
 msgid "The players now see your view"
 msgstr "Die Spieler sehen jetzt deinen Ausschnitt"
 
-#: apps/table/labels.py:164
+#: apps/table/labels.py:163
 msgctxt "table"
 msgid "Open character sheet"
 msgstr "Charakterbogen öffnen"
 
-#: apps/table/labels.py:165
+#: apps/table/labels.py:164
 msgctxt "table"
 msgid "My character"
 msgstr "Mein Charakter"
 
-#: apps/table/labels.py:166
+#: apps/table/labels.py:165
 msgctxt "table"
 msgid "Open your character sheet"
 msgstr "Deinen Charakterbogen öffnen"
 
-#: apps/table/labels.py:167
+#: apps/table/labels.py:166
 msgctxt "table"
 msgid "Close character sheet"
 msgstr "Charakterbogen schließen"
 
-#: apps/table/labels.py:168
+#: apps/table/labels.py:167
 #, python-brace-format
 msgctxt "table"
 msgid "Character sheet of {name}"
 msgstr "Charakterbogen von {name}"
 
-#: apps/table/labels.py:169
+#: apps/table/labels.py:168
 msgctxt "table"
 msgid "Open foe panel"
 msgstr "Gegnerpanel öffnen"
 
-#: apps/table/labels.py:170
+#: apps/table/labels.py:169
 msgctxt "table"
 msgid "Open companion"
 msgstr "Begleiter öffnen"
 
-#: apps/table/labels.py:171
+#: apps/table/labels.py:170
 #, python-brace-format
 msgctxt "table"
 msgid "Foe panel of {name}"
 msgstr "Gegnerpanel von {name}"
 
-#: apps/table/labels.py:172
+#: apps/table/labels.py:171
 #, python-brace-format
 msgctxt "table"
 msgid "Show the image of {name} to everyone"
 msgstr "Bild von {name} allen zeigen"
 
-#: apps/table/labels.py:173
+#: apps/table/labels.py:172
 msgctxt "table"
 msgid "Show image to everyone"
 msgstr "Bild allen zeigen"
 
-#: apps/table/labels.py:175
+#: apps/table/labels.py:174
 msgctxt "table"
 msgid "Hide for everyone"
 msgstr "Für alle ausblenden"
 
-#: apps/table/labels.py:176
+#: apps/table/labels.py:175
 msgctxt "table"
 msgid "From adventure"
 msgstr "Aus Abenteuer"
 
-#: apps/table/labels.py:177
+#: apps/table/labels.py:176
 msgctxt "table"
 msgid "Add from the adventure"
 msgstr "Aus dem Abenteuer hinzufügen"
 
-#: apps/table/labels.py:178
+#: apps/table/labels.py:177
 msgctxt "table"
 msgid "Locations"
 msgstr "Orte"
 
-#: apps/table/labels.py:179
+#: apps/table/labels.py:178
 msgctxt "table"
 msgid "Handouts"
 msgstr "Handouts"
 
-#: apps/table/labels.py:180
+#: apps/table/labels.py:179
 msgctxt "table"
 msgid "The adventure has nothing to add yet."
 msgstr "Das Abenteuer hat noch nichts zum Hinzufügen."
 
-#: apps/table/labels.py:181
+#: apps/table/labels.py:180
 msgctxt "table"
 msgid "Player summary"
 msgstr "Spielerzusammenfassung"
 
-#: apps/table/labels.py:182
+#: apps/table/labels.py:181
 msgctxt "table"
 msgid "GM notes"
 msgstr "SL-Notizen"
 
-#: apps/table/labels.py:183
+#: apps/table/labels.py:182
 msgctxt "table"
 msgid "Text as note"
 msgstr "Text als Notiz"
 
-#: apps/table/labels.py:184
+#: apps/table/labels.py:183
 msgctxt "table"
 msgid "This campaign has no adventure."
 msgstr "Diese Kampagne hat kein Abenteuer."
 
-#: apps/table/labels.py:185
+#: apps/table/labels.py:184
 #, python-brace-format
 msgctxt "table"
 msgid "Could not load the adventure: {message}"
 msgstr "Das Abenteuer konnte nicht geladen werden: {message}"
 
-#: apps/table/labels.py:186
+#: apps/table/labels.py:185
 msgctxt "table"
 msgid "Bring players here"
 msgstr "Spieler hierher holen"
 
-#: apps/table/labels.py:187 apps/table/labels.py:188
+#: apps/table/labels.py:186 apps/table/labels.py:187
 msgctxt "table"
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: apps/table/labels.py:189
+#: apps/table/labels.py:188
 msgctxt "table"
 msgid "Dice"
 msgstr "Würfel"
 
-#: apps/table/labels.py:192
+#: apps/table/labels.py:191
 msgctxt "table"
 msgid "Table name"
 msgstr "Name des Tisches"
 
-#: apps/table/labels.py:194
+#: apps/table/labels.py:193
 msgctxt "table"
 msgid "Table cloth"
 msgstr "Tischtuch"
 
-#: apps/table/labels.py:196
+#: apps/table/labels.py:195
 msgctxt "table"
 msgid "Image…"
 msgstr "Bild…"
 
-#: apps/table/labels.py:197
+#: apps/table/labels.py:196
 msgctxt "table"
 msgid "Remove image"
 msgstr "Bild entfernen"
 
-#: apps/table/labels.py:198
+#: apps/table/labels.py:197
 msgctxt "table"
 msgid "Image display"
 msgstr "Bilddarstellung"
 
-#: apps/table/labels.py:199
+#: apps/table/labels.py:198
 msgctxt "table"
 msgid "Fill"
 msgstr "Füllend"
 
-#: apps/table/labels.py:200
+#: apps/table/labels.py:199
 msgctxt "table"
 msgid "Tile"
 msgstr "Kacheln"
 
-#: apps/table/labels.py:202
+#: apps/table/labels.py:201
 msgctxt "table"
 msgid "New battlemaps"
 msgstr "Neue Kampfkarten"
 
-#: apps/table/labels.py:204
+#: apps/table/labels.py:203
 msgctxt "table"
 msgid "Used when a grid is switched on for the first time."
 msgstr "Gilt, wenn ein Raster zum ersten Mal eingeschaltet wird."
 
-#: apps/table/labels.py:206
+#: apps/table/labels.py:205
 msgctxt "table"
 msgid "Distance per cell"
 msgstr "Distanz pro Feld"
 
-#: apps/table/labels.py:207
+#: apps/table/labels.py:206
 msgctxt "table"
 msgid "metres"
 msgstr "Meter"
 
-#: apps/table/labels.py:208
+#: apps/table/labels.py:207
 msgctxt "table"
 msgid "feet"
 msgstr "Fuß"
 
-#: apps/table/labels.py:209 apps/table/labels.py:221
+#: apps/table/labels.py:208 apps/table/labels.py:220
 msgctxt "table"
 msgid "Measurement"
 msgstr "Messung"
 
-#: apps/table/labels.py:212
+#: apps/table/labels.py:211
 msgctxt "table"
 msgid "No objects for this world yet"
 msgstr "Für diese Welt gibt es noch keine Objekte"
 
-#: apps/table/labels.py:214
+#: apps/table/labels.py:213
 msgctxt "table prop"
 msgid "Light"
 msgstr "Licht"
 
-#: apps/table/labels.py:215
+#: apps/table/labels.py:214
 msgctxt "table"
 msgid "Turn light on"
 msgstr "Licht an"
 
-#: apps/table/labels.py:216
+#: apps/table/labels.py:215
 msgctxt "table"
 msgid "Turn light off"
 msgstr "Licht aus"
 
-#: apps/table/labels.py:217
+#: apps/table/labels.py:216
 msgctxt "table"
 msgid "Credits"
 msgstr "Quellen & Lizenzen"
 
-#: apps/table/labels.py:218
+#: apps/table/labels.py:217
 msgctxt "table"
 msgid "by"
 msgstr "von"
 
-#: apps/table/labels.py:219
+#: apps/table/labels.py:218
 msgctxt "table"
 msgid "License"
 msgstr "Lizenz"
 
-#: apps/table/labels.py:220
+#: apps/table/labels.py:219
 msgctxt "table"
 msgid "Source"
 msgstr "Quelle"
 
-#: apps/table/labels.py:223
+#: apps/table/labels.py:222
 msgctxt "table"
 msgid "Line"
 msgstr "Linie"
 
-#: apps/table/labels.py:224
+#: apps/table/labels.py:223
 msgctxt "table"
 msgid "Circle"
 msgstr "Kreis"
 
-#: apps/table/labels.py:225
+#: apps/table/labels.py:224
 msgctxt "table"
 msgid "Cone"
 msgstr "Kegel"
 
-#: apps/table/labels.py:226
+#: apps/table/labels.py:225
 msgctxt "table"
 msgid "Rectangle"
 msgstr "Rechteck"
 
-#: apps/table/labels.py:228
+#: apps/table/labels.py:227
 msgctxt "table"
 msgid "Angle"
 msgstr "Winkel"
 
-#: apps/table/labels.py:229
+#: apps/table/labels.py:228
 msgctxt "table"
 msgid "Move"
 msgstr "Verschieben"
 
-#: apps/table/labels.py:230
+#: apps/table/labels.py:229
 msgctxt "table"
 msgid "Drag to change length and direction"
 msgstr "Ziehen ändert Länge und Richtung"
 
-#: apps/table/labels.py:231
+#: apps/table/labels.py:230
 msgctxt "table"
 msgid "Drag to change the size"
 msgstr "Ziehen ändert die Größe"
 
-#: apps/table/labels.py:232
+#: apps/table/labels.py:231
 msgctxt "table"
 msgid "Ruler"
 msgstr "Lineal"
 
-#: apps/table/labels.py:233
+#: apps/table/labels.py:232
 msgctxt "table"
 msgid "Measure distances (M)"
 msgstr "Entfernungen messen (M)"
 
-#: apps/table/labels.py:234
+#: apps/table/labels.py:233
 msgctxt "table"
 msgid "Keep as measurement"
 msgstr "Als Messung ablegen"
 
-#: apps/table/labels.py:235
+#: apps/table/labels.py:234
 msgctxt "table"
 msgid "Add to combat"
 msgstr "Zum Kampf hinzufügen"
 
-#: apps/table/labels.py:236
+#: apps/table/labels.py:235
 msgctxt "table"
 msgid "Remove from combat"
 msgstr "Aus dem Kampf entfernen"
 
-#: apps/table/labels.py:237
+#: apps/table/labels.py:236
 msgctxt "table"
 msgid "Roll initiative"
 msgstr "Initiative würfeln"
 
-#: apps/table/labels.py:238
+#: apps/table/labels.py:237
 msgctxt "table"
 msgid "Roll for all NPCs"
 msgstr "Alle NSC würfeln"
 
-#: apps/table/labels.py:239
+#: apps/table/labels.py:238
 msgctxt "table"
 msgid "Start round"
 msgstr "Runde beginnen"
 
-#: apps/table/labels.py:240
+#: apps/table/labels.py:239
 msgctxt "table"
 msgid "Next"
 msgstr "Weiter"
 
-#: apps/table/labels.py:241
+#: apps/table/labels.py:240
 msgctxt "table"
 msgid "Back"
 msgstr "Zurück"
 
-#: apps/table/labels.py:242
+#: apps/table/labels.py:241
 msgctxt "table"
 msgid "Done"
 msgstr "Fertig"
 
-#: apps/table/labels.py:243
+#: apps/table/labels.py:242
 msgctxt "table"
 msgid "End combat"
 msgstr "Kampf beenden"
 
-#: apps/table/labels.py:244
+#: apps/table/labels.py:243
 msgctxt "table combat"
 msgid "Round"
 msgstr "Runde"
 
-#: apps/table/labels.py:245
+#: apps/table/labels.py:244
 msgctxt "table"
 msgid "GM's turn"
 msgstr "SL ist am Zug"
 
-#: apps/table/labels.py:246
+#: apps/table/labels.py:245
 msgctxt "table"
 msgid "Initiative"
 msgstr "Initiative"
 
-#: apps/table/labels.py:247
+#: apps/table/labels.py:246
 msgctxt "table"
 msgid "Enter initiative"
 msgstr "Initiative eintragen"
 
-#: apps/table/labels.py:249
+#: apps/table/labels.py:248
 msgctxt "table"
 msgid "Your turn"
 msgstr "Du bist dran"
@@ -8176,7 +8323,7 @@ msgstr "Tischtuch-Darstellung"
 msgid "settings"
 msgstr "Einstellungen"
 
-#: apps/table/models.py:54 apps/table/models.py:124 apps/table/models.py:278
+#: apps/table/models.py:54 apps/table/models.py:124 apps/table/models.py:279
 msgid "table"
 msgstr "Spieltisch"
 
@@ -8188,7 +8335,7 @@ msgstr "Spieltische"
 msgid "map"
 msgstr "Karte"
 
-#: apps/table/models.py:106 apps/table/models.py:312
+#: apps/table/models.py:106 apps/table/models.py:313
 msgid "token"
 msgstr "Spielfigur"
 
@@ -8268,172 +8415,167 @@ msgstr "gesteuert von"
 msgid "character"
 msgstr "Charakter"
 
-#: apps/table/models.py:159
-msgid "campaign foe"
-msgstr "Kampagnen-Gegner"
-
-#: apps/table/models.py:167
+#: apps/table/models.py:168
 msgid "pet"
 msgstr "Haustier"
 
-#: apps/table/models.py:169
+#: apps/table/models.py:170
 msgid "data"
 msgstr "Daten"
 
-#: apps/table/models.py:181
+#: apps/table/models.py:182
 msgid "table object"
 msgstr "Spieltisch-Objekt"
 
-#: apps/table/models.py:182
+#: apps/table/models.py:183
 msgid "table objects"
 msgstr "Spieltisch-Objekte"
 
-#: apps/table/models.py:257
+#: apps/table/models.py:258
 msgid "user"
 msgstr "Benutzer"
 
-#: apps/table/models.py:259
+#: apps/table/models.py:260
 msgid "dice skin"
 msgstr "Würfeldesign"
 
-#: apps/table/models.py:260
+#: apps/table/models.py:261
 msgid "dice effects"
 msgstr "Würfeleffekte"
 
-#: apps/table/models.py:263 apps/table/models.py:264
+#: apps/table/models.py:264 apps/table/models.py:265
 msgid "dice preferences"
 msgstr "Würfeleinstellungen"
 
-#: apps/table/models.py:280
+#: apps/table/models.py:281
 msgid "round"
 msgstr "Runde"
 
-#: apps/table/models.py:281
+#: apps/table/models.py:282
 msgid "started"
 msgstr "begonnen"
 
-#: apps/table/models.py:288
+#: apps/table/models.py:289
 msgid "active combatant"
 msgstr "aktiver Kampfteilnehmer"
 
-#: apps/table/models.py:292 apps/table/models.py:306
+#: apps/table/models.py:293 apps/table/models.py:307
 msgid "combat"
 msgstr "Kampf"
 
-#: apps/table/models.py:293
+#: apps/table/models.py:294
 msgid "combats"
 msgstr "Kämpfe"
 
-#: apps/table/models.py:315
+#: apps/table/models.py:316
 msgid "initiative"
 msgstr "Initiative"
 
-#: apps/table/models.py:317
+#: apps/table/models.py:318
 msgid "tiebreak"
 msgstr "Gleichstandsentscheid"
 
-#: apps/table/models.py:318
+#: apps/table/models.py:319
 msgid "joined in round"
 msgstr "beigetreten in Runde"
 
-#: apps/table/models.py:327
+#: apps/table/models.py:328
 msgid "combatant"
 msgstr "Kampfteilnehmer"
 
-#: apps/table/models.py:328
+#: apps/table/models.py:329
 msgid "combatants"
 msgstr "Kampfteilnehmer"
 
-#: apps/table/models.py:360 apps/table/models.py:372
+#: apps/table/models.py:361 apps/table/models.py:373
 msgid "own work"
 msgstr "eigenes Werk"
 
-#: apps/table/models.py:364 apps/table/prop_import/sources.py:419
+#: apps/table/models.py:365 apps/table/prop_import/sources.py:419
 msgid "direct link"
 msgstr "direkter Link"
 
-#: apps/table/models.py:388
+#: apps/table/models.py:389
 msgid "candle"
 msgstr "Kerze"
 
-#: apps/table/models.py:389
+#: apps/table/models.py:390
 msgid "electric lamp"
 msgstr "Elektrische Lampe"
 
-#: apps/table/models.py:400
+#: apps/table/models.py:401
 msgid "3D model (.glb)"
 msgstr "3D-Modell (.glb)"
 
-#: apps/table/models.py:407
+#: apps/table/models.py:408
 msgid "procedural mesh"
 msgstr "Prozedurales Modell"
 
-#: apps/table/models.py:410
+#: apps/table/models.py:411
 msgid "preview image"
 msgstr "Vorschaubild"
 
-#: apps/table/models.py:413
+#: apps/table/models.py:414
 msgid "size in metres"
 msgstr "Größe in Metern"
 
-#: apps/table/models.py:415
+#: apps/table/models.py:416
 msgid "The longest horizontal extent."
 msgstr "Die größte waagerechte Ausdehnung."
 
-#: apps/table/models.py:419
+#: apps/table/models.py:420
 msgid "light colour"
 msgstr "Lichtfarbe"
 
-#: apps/table/models.py:422
+#: apps/table/models.py:423
 msgid "Like #ffb35c; empty for a prop that gives no light."
 msgstr "Wie #ffb35c; leer für ein Objekt ohne Licht."
 
-#: apps/table/models.py:426
+#: apps/table/models.py:427
 msgid "light radius in metres"
 msgstr "Lichtradius in Metern"
 
-#: apps/table/models.py:431
+#: apps/table/models.py:432
 msgid "light intensity"
 msgstr "Lichtstärke"
 
-#: apps/table/models.py:435
+#: apps/table/models.py:436
 msgid "light flickers"
 msgstr "Licht flackert"
 
-#: apps/table/models.py:440
+#: apps/table/models.py:441
 msgid "source"
 msgstr "Quelle"
 
-#: apps/table/models.py:443
+#: apps/table/models.py:444
 msgid "source link"
 msgstr "Link zur Quelle"
 
-#: apps/table/models.py:447
+#: apps/table/models.py:448
 msgid "The model's page; importing it again updates this prop."
-msgstr ""
-"Die Seite des Modells; ein erneuter Import aktualisiert dieses Objekt."
+msgstr "Die Seite des Modells; ein erneuter Import aktualisiert dieses Objekt."
 
-#: apps/table/models.py:449
+#: apps/table/models.py:450
 msgid "author"
 msgstr "Urheber"
 
-#: apps/table/models.py:450
+#: apps/table/models.py:451
 msgid "author link"
 msgstr "Link zum Urheber"
 
-#: apps/table/models.py:452
+#: apps/table/models.py:453
 msgid "license"
 msgstr "Lizenz"
 
-#: apps/table/models.py:458
+#: apps/table/models.py:459
 msgid "table prop"
 msgstr "3D-Objekt"
 
-#: apps/table/models.py:459
+#: apps/table/models.py:460
 msgid "table props"
 msgstr "3D-Objekte"
 
-#: apps/table/models.py:466 apps/table/models.py:478
+#: apps/table/models.py:467 apps/table/models.py:479
 msgid "Give either a 3D model or a procedural mesh, not both."
 msgstr ""
 "Entweder ein 3D-Modell oder ein prozedurales Modell angeben, nicht beides."
@@ -8527,8 +8669,8 @@ msgstr "Die .glb-Datei enthält fehlerhaftes JSON."
 #: apps/table/prop_import/glb.py:74
 msgid "The model refers to external files; upload a self-contained .glb."
 msgstr ""
-"Das Modell verweist auf externe Dateien; lade eine in sich geschlossene .glb"
-" hoch."
+"Das Modell verweist auf externe Dateien; lade eine in sich geschlossene .glb "
+"hoch."
 
 #: apps/table/prop_import/glb.py:78
 msgid "The model contains no mesh."
@@ -8835,38 +8977,34 @@ msgstr "controlled_by darf nur Mitglieder der Kampagne enthalten."
 msgid "unknown character"
 msgstr "Unbekannter Charakter."
 
-#: apps/table/protocol.py:285
-msgid "unknown campaign foe"
-msgstr "Unbekannter Gegner der Kampagne."
-
-#: apps/table/protocol.py:294
+#: apps/table/protocol.py:287
 msgid "unknown pet"
 msgstr "unbekanntes Haustier"
 
-#: apps/table/protocol.py:301
+#: apps/table/protocol.py:294
 msgid "unknown plot foe"
 msgstr "unbekannter Abenteuergegner"
 
-#: apps/table/protocol.py:303 apps/table/table_settings.py:74
+#: apps/table/protocol.py:296 apps/table/table_settings.py:74
 #: apps/table/table_settings.py:84
 #, python-format
 msgid "unknown field %(field)s"
 msgstr "Unbekanntes Feld %(field)s."
 
-#: apps/table/protocol.py:314
+#: apps/table/protocol.py:307
 msgid "patch must be an object"
 msgstr "patch muss ein Objekt sein."
 
-#: apps/table/protocol.py:318
+#: apps/table/protocol.py:311
 #, python-format
 msgid "not allowed to change %(fields)s"
 msgstr "Du darfst %(fields)s nicht ändern."
 
-#: apps/table/protocol.py:603
+#: apps/table/protocol.py:596
 msgid "data is too large"
 msgstr "data ist zu groß."
 
-#: apps/table/protocol.py:689
+#: apps/table/protocol.py:682
 msgid "rect must be an object"
 msgstr "rect muss ein Objekt sein."
 
@@ -8897,9 +9035,9 @@ msgid ""
 "them. Only CC0, CC-BY and CC-BY-SA models are accepted; author and license "
 "are shown to everyone at the table."
 msgstr ""
-"Importierte Objekte bleiben inaktiv, bis du sie angesehen und aktiviert "
-"hast. Nur Modelle unter CC0, CC-BY und CC-BY-SA werden angenommen; Urheber "
-"und Lizenz sehen alle am Spieltisch."
+"Importierte Objekte bleiben inaktiv, bis du sie angesehen und aktiviert hast."
+" Nur Modelle unter CC0, CC-BY und CC-BY-SA werden angenommen; Urheber und "
+"Lizenz sehen alle am Spieltisch."
 
 #: apps/table/templates/admin/table/tableprop/import.html:26
 msgid "Results"
@@ -9006,8 +9144,8 @@ msgstr "Für diese Kampagne gibt es noch keinen Spieltisch."
 msgid ""
 "Create a table to lay out maps, tokens, notes and music for your players."
 msgstr ""
-"Leg einen Spieltisch an, um Karten, Spielfiguren, Notizen und Musik für "
-"deine Spieler bereitzulegen."
+"Leg einen Spieltisch an, um Karten, Spielfiguren, Notizen und Musik für deine"
+" Spieler bereitzulegen."
 
 #: apps/table/templates/table/table_list.html:28
 msgid "Once your game master sets one up, you will find it here."
@@ -9022,44 +9160,44 @@ msgstr "Nicht unterstütztes Bildformat."
 msgid "The image has more than %(megapixels)s megapixels."
 msgstr "Das Bild hat mehr als %(megapixels)s Megapixel."
 
-#: apps/table/views.py:309
+#: apps/table/views.py:359
 msgid "Invalid JSON."
 msgstr "Ungültiges JSON."
 
-#: apps/table/views.py:351
+#: apps/table/views.py:401
 #, python-format
 msgid "The file is larger than %(size)s MB."
 msgstr "Die Datei ist größer als %(size)s MB."
 
-#: apps/table/views.py:359 apps/table/views.py:428
+#: apps/table/views.py:409 apps/table/views.py:478
 msgid "No file uploaded."
 msgstr "Keine Datei hochgeladen."
 
-#: apps/table/views.py:367 apps/table/views.py:487
+#: apps/table/views.py:417 apps/table/views.py:537
 msgid "Invalid position."
 msgstr "Ungültige Position."
 
-#: apps/table/views.py:381
+#: apps/table/views.py:431
 msgid "The file content does not match its type."
 msgstr "Der Inhalt der Datei passt nicht zu ihrem Dateityp."
 
-#: apps/table/views.py:386
+#: apps/table/views.py:436
 msgid "Only images, videos and audio files are allowed."
 msgstr "Nur Bilder, Videos und Audiodateien sind erlaubt."
 
-#: apps/table/views.py:433
+#: apps/table/views.py:483
 msgid "Only images can be a table cloth."
 msgstr "Nur Bilder können ein Tischtuch sein."
 
-#: apps/table/views.py:490
+#: apps/table/views.py:540
 msgid "Unknown kind of addition."
 msgstr "Unbekannte Art von Ergänzung."
 
-#: apps/table/views.py:499
+#: apps/table/views.py:549
 msgid "Not found in the adventure."
 msgstr "Im Abenteuer nicht gefunden."
 
-#: apps/table/views.py:508
+#: apps/table/views.py:558
 msgid "The image can't be used on the table."
 msgstr "Das Bild kann nicht auf dem Spieltisch verwendet werden."
 
@@ -9475,14 +9613,14 @@ msgstr "Domains und Einheiten"
 msgid ""
 "Phase Six is a simple, adaptable set of rules for roleplaying adventures, "
 "designed to suit a wide variety of settings and themes. The system requires "
-"only a few standard six-sided dice and some paper. You can start by "
-"exploring the rules or creating your own character."
+"only a few standard six-sided dice and some paper. You can start by exploring"
+" the rules or creating your own character."
 msgstr ""
 "Phase Six ist ein einfaches und anpassungsfähiges Regelsystem für "
 "Rollenspielabenteuer, das sich für eine Vielzahl von Szenarien und Themen "
 "eignet. Das System benötigt nur ein paar sechsseitige Standardwürfel und "
-"etwas Papier. Du kannst damit beginnen, die Regeln zu erforschen oder deinen"
-" eigenen Charakter zu erschaffen."
+"etwas Papier. Du kannst damit beginnen, die Regeln zu erforschen oder deinen "
+"eigenen Charakter zu erschaffen."
 
 #: apps/worlds/models.py:48
 msgid "dns domain name"
@@ -9872,6 +10010,14 @@ msgstr "%(count)s aktiv in den letzten %(days)s Tagen"
 msgid "Short or no value"
 msgstr "Kurz oder kein Wert"
 
+#: phasesix/admin_filters.py:16
+msgid "Yes"
+msgstr "Ja"
+
+#: phasesix/admin_filters.py:17
+msgid "No"
+msgstr "Nein"
+
 #: phasesix/admin_filters.py:32 phasesix/admin_filters.py:44
 msgid "Short or no description"
 msgstr "Kurze oder keine Beschreibung"
@@ -10137,8 +10283,8 @@ msgid ""
 "Your registration is almost complete. Check your inbox for an activation "
 "email."
 msgstr ""
-"Deine Registrierung ist fast abgeschlossen. Prüfe deinen Posteingang auf "
-"eine Aktivierungs-E-Mail."
+"Deine Registrierung ist fast abgeschlossen. Prüfe deinen Posteingang auf eine"
+" Aktivierungs-E-Mail."
 
 #: templates/django_registration/registration_complete.html:29
 msgid "Thanks!"
@@ -10179,11 +10325,11 @@ msgstr "Konto erstellen"
 
 #: templates/django_registration/registration_form.html:10
 msgid ""
-"Create an account to build characters, manage adventures, and participate in"
-" the community."
+"Create an account to build characters, manage adventures, and participate in "
+"the community."
 msgstr ""
-"Erstelle ein Konto, um Charaktere zu erstellen, Abenteuer zu verwalten und "
-"an der Community teilzunehmen."
+"Erstelle ein Konto, um Charaktere zu erstellen, Abenteuer zu verwalten und an"
+" der Community teilzunehmen."
 
 #: templates/django_registration/registration_form.html:18
 msgid ""
@@ -10225,8 +10371,7 @@ msgstr "Passwortreset vollständig"
 #: templates/registration/password_reset_complete.html:8
 #: templates/registration/password_reset_complete.html:12
 msgid "Your password has been set. You may go ahead and log in now."
-msgstr ""
-"Dein neues Passwort wurde gespeichert. Du kannst dich jetzt einloggen."
+msgstr "Dein neues Passwort wurde gespeichert. Du kannst dich jetzt einloggen."
 
 #: templates/registration/password_reset_complete.html:19
 msgid "Log in"
@@ -10251,8 +10396,7 @@ msgstr "Gib dein neues Passwort ein."
 #: templates/registration/password_reset_confirm.html:11
 msgid "Enter your new password to finish resetting your account."
 msgstr ""
-"Gib dein neues Passwort ein, um das Zurücksetzen deines Kontos "
-"abzuschließen."
+"Gib dein neues Passwort ein, um das Zurücksetzen deines Kontos abzuschließen."
 
 #: templates/registration/password_reset_confirm.html:21
 msgid "Save password"
@@ -10274,12 +10418,12 @@ msgstr ""
 
 #: templates/registration/password_reset_done.html:19
 msgid ""
-"If you do not receive an email, please make sure you have entered the "
-"address you registered with, and check your spam folder."
+"If you do not receive an email, please make sure you have entered the address"
+" you registered with, and check your spam folder."
 msgstr ""
 "Wenn du die Mail nicht erhalten hast, stelle bitte sicher dass du die "
-"richtige E-Mail Adresse eingegeben hast und unsere Mail nicht im Spam Ordner"
-" gelandet ist."
+"richtige E-Mail Adresse eingegeben hast und unsere Mail nicht im Spam Ordner "
+"gelandet ist."
 
 #: templates/registration/password_reset_email.html:4
 #, python-format
@@ -10303,11 +10447,11 @@ msgstr "Passwort zurücksetzen"
 
 #: templates/registration/password_reset_email_html.html:6
 msgid ""
-"Someone requested a password reset for your account. If this was not you, "
-"you can ignore this email."
+"Someone requested a password reset for your account. If this was not you, you"
+" can ignore this email."
 msgstr ""
-"Jemand hat eine Zurücksetzung des Passworts für dein Konto angefordert. Wenn"
-" du das nicht warst, kannst du diese E-Mail ignorieren."
+"Jemand hat eine Zurücksetzung des Passworts für dein Konto angefordert. Wenn "
+"du das nicht warst, kannst du diese E-Mail ignorieren."
 
 #: templates/registration/password_reset_email_html.html:7
 #: templates/registration/password_reset_form.html:21
@@ -10550,17 +10694,11 @@ msgstr "Seitenaktionen"
 #~ msgid "Character Visibility"
 #~ msgstr "Charaktersichtbarkeit"
 
-#~ msgid "Who can see player characters"
-#~ msgstr "Wer kann Spielercharaktere sehen"
-
 #~ msgid "Who can see non-player characters"
 #~ msgstr "Wer kann NPC sehen"
 
 #~ msgid "Foe Visibility"
 #~ msgstr "Gegnersichtbarkeit"
-
-#~ msgid "Who can see enemies and opponents"
-#~ msgstr "Wer kann Gegner sehen"
 
 #~ msgid "Game Log Visibility"
 #~ msgstr "Spielprotokollsichtbarkeit"
@@ -10576,9 +10714,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Delete Character"
 #~ msgstr "Charakter löschen"
-
-#~ msgid "Edit plot element"
-#~ msgstr "Abenteuerelement editieren"
 
 #~ msgid "Edit summary"
 #~ msgstr "Zusammenfassung editieren"
@@ -10663,9 +10798,6 @@ msgstr "Seitenaktionen"
 #~ msgid "Integration with TaleSpire virtual tabletop"
 #~ msgstr "Integration für TaleSpire VTT"
 
-#~ msgid "Settings saved."
-#~ msgstr "Einstellungen gespeichert."
-
 #~ msgid ""
 #~ "\n"
 #~ "                                  You can perform an action while walking. The minimum roll for this action is raised by\n"
@@ -10718,9 +10850,6 @@ msgstr "Seitenaktionen"
 #~ msgid "Add Item"
 #~ msgstr "Gegenstand hinzufügen"
 
-#~ msgid "Saved"
-#~ msgstr "Gespeichert"
-
 #~ msgid "power"
 #~ msgstr "Stärke"
 
@@ -10753,9 +10882,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "actions heading"
 #~ msgstr "Aktionen Überschrift"
-
-#~ msgid "Foe"
-#~ msgstr "Gegner"
 
 #~ msgid "Animals, enemies, magical creatures to befriend or attack"
 #~ msgstr ""
@@ -10814,9 +10940,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Status"
 #~ msgstr "Status"
-
-#~ msgid "Game Log"
-#~ msgstr "Spielprotokoll"
 
 #~ msgid "Walking Range"
 #~ msgstr "Bewegungsreichweite"
@@ -10911,9 +11034,9 @@ msgstr "Seitenaktionen"
 #~ " "
 
 #~ msgid ""
-#~ "Do you need a simple and fast rulebook to play your stories as a pen'n'paper"
-#~ " roleplaying game? Phase Six is a quick to play roleplaying game rulebook "
-#~ "that can be used in any setting."
+#~ "Do you need a simple and fast rulebook to play your stories as a pen'n'paper "
+#~ "roleplaying game? Phase Six is a quick to play roleplaying game rulebook that"
+#~ " can be used in any setting."
 #~ msgstr ""
 #~ "Brauchst du ein simples und schnelles Regelwerk um deine Geschichten als "
 #~ "Pen'n'Paper Rollenspiel zu spielen? Phase Six ist ein schnell spielbares "
@@ -11167,9 +11290,6 @@ msgstr "Seitenaktionen"
 #~ msgid "Realms of Tirakan"
 #~ msgstr "Tirakans Reiche"
 
-#~ msgid "Read ahead"
-#~ msgstr "Weiterlesen"
-
 #, python-format
 #~ msgid ""
 #~ "\n"
@@ -11259,11 +11379,7 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Lookup foes in a world description and add them there."
 #~ msgstr ""
-#~ "Schlage Gegner in den Beschreibungen einer Welt nach und füge sie dort "
-#~ "hinzu."
-
-#~ msgid "is homebrew"
-#~ msgstr "Ist Homebrew"
+#~ "Schlage Gegner in den Beschreibungen einer Welt nach und füge sie dort hinzu."
 
 #~ msgid "keep as homebrew"
 #~ msgstr "Als Homebrew belassen"
@@ -11276,8 +11392,7 @@ msgstr "Seitenaktionen"
 #~ msgstr "Diese Waffe wurde nicht als Generell akzeptiert und bleibt Homebrew."
 
 #~ msgid "This was not accepted as general riot gear and is kept as homebrew."
-#~ msgstr ""
-#~ "Diese Rüstung wurde nicht als Generell akzeptiert und bleibt Homebrew."
+#~ msgstr "Diese Rüstung wurde nicht als Generell akzeptiert und bleibt Homebrew."
 
 #~ msgid "DE"
 #~ msgstr "DE"
@@ -11285,12 +11400,8 @@ msgstr "Seitenaktionen"
 #~ msgid "EN"
 #~ msgstr "EN"
 
-#~ msgid "Spell"
-#~ msgstr "Zauber"
-
 #~ msgid "This was not accepted as general spell and is kept as homebrew."
-#~ msgstr ""
-#~ "Dieser Zauber wurde nicht als Generell akzeptiert und bleibt Homebrew."
+#~ msgstr "Dieser Zauber wurde nicht als Generell akzeptiert und bleibt Homebrew."
 
 #~ msgid "Menu"
 #~ msgstr "Menü"
@@ -11553,8 +11664,8 @@ msgstr "Seitenaktionen"
 #~ msgid ""
 #~ "Destiny dice may be added to rolls just like bonus dice, but they always "
 #~ "succeed on a 4+ roll. Additionally they may be used to steal an action in "
-#~ "combat at any time.<br><br>Destiny dice are expended on use and refresh at a"
-#~ " rest of at least 10 hours."
+#~ "combat at any time.<br><br>Destiny dice are expended on use and refresh at a "
+#~ "rest of at least 10 hours."
 #~ msgstr ""
 #~ "Schicksalswüfel können, wie Bonuswürfel, zu jedem Wurf hinzugefügt werden, "
 #~ "sie erreichen allerdings immer auf 4+ einen Erfolg. Zusätzlich können sie "
@@ -11754,8 +11865,8 @@ msgstr "Seitenaktionen"
 #~ msgstr "Konstruierter Charakter"
 
 #~ msgid ""
-#~ "Create a character by choosing your background step by step and buy "
-#~ "templates for creation points."
+#~ "Create a character by choosing your background step by step and buy templates"
+#~ " for creation points."
 #~ msgstr ""
 #~ "Erschaffe einen Charakter Schritt für Schritt und wähle die Schablonen des "
 #~ "Werdegangs für Erschaffungspunkte."
@@ -11767,8 +11878,8 @@ msgstr "Seitenaktionen"
 #~ msgstr "Charakter ziehen"
 
 #~ msgid ""
-#~ "Draft one character template from three, and that multiple times. Useful for"
-#~ " short fun sessions."
+#~ "Draft one character template from three, and that multiple times. Useful for "
+#~ "short fun sessions."
 #~ msgstr ""
 #~ "Ziehe jeweils eine Schablone von dreien, und das mehrere Male. Nützlich für "
 #~ "kleine schnelle Abenteuer."
@@ -11794,9 +11905,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "number"
 #~ msgstr "Nummer"
-
-#~ msgid "chapter"
-#~ msgstr "Kapitel"
 
 #~ msgid "Rule book"
 #~ msgstr "Regelbuch"
@@ -11825,14 +11933,8 @@ msgstr "Seitenaktionen"
 #~ msgid "Bonus Action"
 #~ msgstr "Bonusaktion"
 
-#~ msgid "Rolls"
-#~ msgstr "Würfe"
-
 #~ msgid "Construct Character"
 #~ msgstr "Charakter konstruieren"
-
-#~ msgid "Done"
-#~ msgstr "Fertig"
 
 #~ msgid "Buy item"
 #~ msgstr "Gegenstand kaufen"
@@ -11874,6 +11976,3 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Story"
 #~ msgstr "Geschichte"
-
-#~ msgid "More actions"
-#~ msgstr "Weitere Aktionen"
