@@ -22,6 +22,7 @@ from django.views.generic import (
 )
 
 from apps.campaigns.forms import (
+    ApplyCampaignSettingsForm,
     CampaignSettingsGameForm,
     CampaignSettingsIntegrationForm,
 )
@@ -444,6 +445,52 @@ class XhrCampaignSettingsView(UpdateView):
         elif self.kwargs["mode"] == "game":
             return CampaignSettingsGameForm
         raise Exception(f"Unknown mode: {self.kwargs['mode']}")
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        changed = getattr(form, "changed_character_fields", [])
+        if {"epoch_extension", "extensions"} & set(changed):
+            self.object.sync_plot_scope()
+        if not changed:
+            return response
+        context = _apply_settings_context(self.object, ApplyCampaignSettingsForm())
+        if not (
+            context["character_count"]
+            or context["out_of_scope_foes"]
+            or context["out_of_scope_templates"]
+        ):
+            return response
+        return render(self.request, "campaigns/modals/apply_settings.html", context)
+
+
+def _apply_settings_context(campaign, form):
+    out_of_scope = campaign.out_of_scope_content()
+    return {
+        "object": campaign,
+        "form": form,
+        "character_count": campaign.player_characters().count(),
+        "out_of_scope_foes": list(out_of_scope["foes"]),
+        "out_of_scope_templates": list(out_of_scope["templates"]),
+    }
+
+
+class XhrApplyCampaignSettingsView(View):
+    """Second step of the game settings: hand the changes on to the PCs."""
+
+    def post(self, request, *args, **kwargs):
+        campaign = get_object_or_404(Campaign, id=kwargs["pk"])
+        if not campaign.may_edit(request.user):
+            raise PermissionDenied()
+        form = ApplyCampaignSettingsForm(request.POST)
+        if not form.is_valid():
+            return render(
+                request,
+                "campaigns/modals/apply_settings.html",
+                _apply_settings_context(campaign, form),
+            )
+        if form.cleaned_data["apply_to_characters"]:
+            campaign.apply_settings_to_characters()
+        return HttpResponseRedirect(campaign.get_absolute_url())
 
 
 class BaseSidebarView(DetailView):

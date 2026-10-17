@@ -1849,3 +1849,314 @@ class CampaignPlotContentEntryPointTests(TestCase):
         ):
             with self.subTest(name=name), self.assertRaises(NoReverseMatch):
                 reverse(name, args=[1, 1])
+
+
+class CampaignSettingsTests(TestCase):
+    """Editing epoch, extensions and currency, and handing them on to the PCs."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap, CurrencyMapUnit
+        from apps.characters.models import Pronoun
+        from apps.rules.models import (
+            Extension,
+            Foe,
+            FoeType,
+            Lineage,
+            Template,
+            TemplateCategory,
+        )
+
+        cls.game_master = User.objects.create_user("settings-gm")
+        cls.player = User.objects.create_user("settings-player")
+        cls.coins = CurrencyMap.objects.create(name="Coins")
+        cls.gold = CurrencyMapUnit.objects.create(
+            currency_map=cls.coins, name_de="Gold", value=10
+        )
+        cls.copper = CurrencyMapUnit.objects.create(
+            currency_map=cls.coins, name_de="Copper", value=1, is_common=True
+        )
+        cls.credits = CurrencyMap.objects.create(name="Credits")
+        cls.credit = CurrencyMapUnit.objects.create(
+            currency_map=cls.credits, name_de="Credit", value=1, is_common=True
+        )
+        cls.world = Extension.objects.create(
+            name_de="World", identifier="settings-world", type="w"
+        )
+        cls.epoch = Extension.objects.create(
+            name_de="Old days", identifier="settings-old", type="e"
+        )
+        cls.new_epoch = Extension.objects.create(
+            name_de="New days", identifier="settings-new", type="e"
+        )
+        cls.magic = Extension.objects.create(
+            name_de="Magic", identifier="settings-magic", type="x"
+        )
+        cls.inactive = Extension.objects.create(
+            name_de="Hidden", identifier="settings-hidden", type="x", is_active=False
+        )
+        cls.campaign = Campaign.objects.create(
+            name="Settings campaign",
+            created_by=cls.game_master,
+            world_extension=cls.world,
+            epoch_extension=cls.epoch,
+            currency_map=cls.coins,
+        )
+        pronoun = Pronoun.objects.create(
+            nominative_de="they",
+            dative_de="them",
+            possessive_de="their",
+            copula_verb_de="are",
+        )
+        lineage = Lineage.objects.create(name_de="Human")
+        cls.pc = Character.objects.create(
+            name="PC",
+            pronoun=pronoun,
+            lineage=lineage,
+            currency_map=cls.coins,
+            created_by=cls.player,
+            campaign=cls.campaign,
+        )
+        cls.pc.extensions.set([cls.world, cls.epoch])
+        cls.pc.charactercurrency_set.create(currency_map_unit=cls.gold, quantity=2)
+        cls.pc.charactercurrency_set.create(currency_map_unit=cls.copper, quantity=5)
+        cls.npc = Character.objects.create(
+            name="NPC",
+            pronoun=pronoun,
+            lineage=lineage,
+            currency_map=cls.coins,
+            created_by=cls.game_master,
+            plot=cls.campaign.get_or_create_plot(),
+        )
+        cls.npc.extensions.set([cls.world, cls.epoch])
+
+        cls.old_foe = Foe.objects.create(
+            name_de="Old wolf", type=FoeType.objects.create(name_de="Beasts")
+        )
+        cls.old_foe.extensions.add(cls.epoch)
+        cls.campaign.get_or_create_plot().get_or_create_holding_element().foes.add(
+            cls.old_foe
+        )
+        cls.old_template = Template.objects.create(
+            name_de="Old craft",
+            category=TemplateCategory.objects.create(name_de="Crafts"),
+        )
+        cls.old_template.extensions.add(cls.epoch)
+        cls.campaign.forbidden_templates.add(cls.old_template)
+
+    def settings_url(self, mode="game"):
+        return reverse(
+            "campaigns:xhr_campaign_settings",
+            kwargs={"pk": self.campaign.pk, "mode": mode},
+        )
+
+    def apply_url(self):
+        return reverse(
+            "campaigns:xhr_apply_campaign_settings", kwargs={"pk": self.campaign.pk}
+        )
+
+    def game_data(self, **overrides):
+        data = {
+            "name": self.campaign.name,
+            "abstract": "",
+            "epoch_extension": self.epoch.pk,
+            "extensions": [],
+            "currency_map": self.coins.pk,
+            "seed_money": 2000,
+            "starting_template_points": 0,
+        }
+        data.update(overrides)
+        return data
+
+    def test_game_form_offers_the_creation_choices(self):
+        from apps.campaigns.forms import CampaignSettingsGameForm
+
+        form = CampaignSettingsGameForm(instance=self.campaign)
+
+        epochs = form.fields["epoch_extension"].queryset
+        extensions = form.fields["extensions"].queryset
+        self.assertIn(self.new_epoch, epochs)
+        self.assertNotIn(self.magic, epochs)
+        self.assertIn(self.magic, extensions)
+        self.assertNotIn(self.inactive, extensions)
+        self.assertNotIn(self.new_epoch, extensions)
+
+    def test_game_form_keeps_a_worlds_fixed_epoch_and_extensions(self):
+        from apps.campaigns.forms import CampaignSettingsGameForm
+
+        self.world.fixed_epoch = self.epoch
+        self.world.save()
+        self.world.fixed_extensions.add(self.magic)
+
+        form = CampaignSettingsGameForm(instance=self.campaign)
+
+        self.assertNotIn("epoch_extension", form.fields)
+        self.assertNotIn("extensions", form.fields)
+
+    def test_unchanged_rules_save_without_confirm_step(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(self.settings_url(), self.game_data(name="Renamed"))
+
+        self.assertEqual(response.status_code, 302)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.name, "Renamed")
+
+    def test_changed_epoch_asks_to_apply_to_player_characters(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(
+            self.settings_url(),
+            self.game_data(
+                epoch_extension=self.new_epoch.pk, extensions=[self.magic.pk]
+            ),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "campaigns/modals/apply_settings.html")
+        self.assertContains(response, "Also apply to the player character?")
+        self.assertContains(response, 'name="apply_to_characters"')
+        self.assertContains(response, "checked")
+        self.assertContains(response, "Old wolf")
+        self.assertContains(response, "Old craft")
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.epoch_extension, self.new_epoch)
+        self.assertEqual(list(self.campaign.extensions.all()), [self.magic])
+        plot = self.campaign.get_or_create_plot()
+        self.assertEqual(plot.epoch_extension, self.new_epoch)
+        self.assertEqual(list(plot.extensions.all()), [self.magic])
+        # Saving alone does not touch the characters.
+        self.assertIn(self.epoch, self.pc.extensions.all())
+
+    def test_confirm_step_applies_to_player_characters_by_default(self):
+        from apps.campaigns.forms import ApplyCampaignSettingsForm
+
+        self.assertTrue(
+            ApplyCampaignSettingsForm().fields["apply_to_characters"].initial
+        )
+        self.campaign.epoch_extension = self.new_epoch
+        self.campaign.currency_map = self.credits
+        self.campaign.save()
+        self.campaign.extensions.set([self.magic])
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(self.apply_url(), {"apply_to_characters": "on"})
+
+        self.assertEqual(response.status_code, 302)
+        self.pc.refresh_from_db()
+        self.assertEqual(
+            set(self.pc.extensions.all()), {self.world, self.new_epoch, self.magic}
+        )
+        self.assertEqual(self.pc.currency_map, self.credits)
+        self.assertEqual(
+            list(
+                self.pc.charactercurrency_set.values_list(
+                    "currency_map_unit", "quantity"
+                )
+            ),
+            [(self.credit.pk, 25)],
+        )
+        self.npc.refresh_from_db()
+        self.assertEqual(set(self.npc.extensions.all()), {self.world, self.epoch})
+        self.assertEqual(self.npc.currency_map, self.coins)
+
+    def test_confirm_step_opt_out_leaves_player_characters_alone(self):
+        self.campaign.epoch_extension = self.new_epoch
+        self.campaign.save()
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(self.apply_url(), {})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(set(self.pc.extensions.all()), {self.world, self.epoch})
+
+    def test_stranger_cannot_apply_settings(self):
+        self.campaign.epoch_extension = self.new_epoch
+        self.campaign.save()
+        self.client.force_login(self.player)
+
+        response = self.client.post(self.apply_url(), {"apply_to_characters": "on"})
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(set(self.pc.extensions.all()), {self.world, self.epoch})
+
+    def test_stranger_cannot_change_game_settings(self):
+        self.client.force_login(self.player)
+
+        response = self.client.post(
+            self.settings_url(), self.game_data(epoch_extension=self.new_epoch.pk)
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.epoch_extension, self.epoch)
+
+    def test_settings_fragment_lists_extensions_and_clone_for_owner(self):
+        self.campaign.extensions.set([self.magic])
+        url = reverse(
+            "campaigns:xhr_campaign_fragment",
+            kwargs={"pk": self.campaign.pk, "fragment_template": "settings"},
+        )
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(url)
+
+        self.assertContains(response, "<li>Magic</li>", html=True)
+        self.assertContains(
+            response, reverse("campaigns:xhr_clone_modal", args=[self.campaign.slug])
+        )
+        self.assertNotContains(response, "modal-md")
+
+        self.client.force_login(self.player)
+        response = self.client.get(url)
+        self.assertNotContains(
+            response, reverse("campaigns:xhr_clone_modal", args=[self.campaign.slug])
+        )
+
+    def test_owner_sees_clone_modal(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(
+            reverse("campaigns:xhr_clone_modal", args=[self.campaign.slug])
+        )
+
+        self.assertContains(
+            response, reverse("campaigns:clone", args=[self.campaign.slug])
+        )
+
+    def test_stranger_cannot_open_clone_modal(self):
+        self.client.force_login(self.player)
+
+        response = self.client.get(
+            reverse("campaigns:xhr_clone_modal", args=[self.campaign.slug])
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_clone_post_creates_copy_and_redirects_to_it(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(
+            reverse("campaigns:clone", args=[self.campaign.slug])
+        )
+
+        clone = Campaign.objects.get(cloned_from=self.campaign)
+        self.assertRedirects(
+            response, clone.get_absolute_url(), fetch_redirect_response=False
+        )
+        self.assertNotEqual(clone.slug, self.campaign.slug)
+        self.assertEqual(clone.name, "Settings campaign (copy)")
+        self.assertEqual(clone.player_characters().count(), 0)
+        self.assertEqual(Character.objects.npcs_of(clone).get().name, self.npc.name)
+
+    def test_stranger_cannot_clone(self):
+        self.client.force_login(self.player)
+
+        response = self.client.post(
+            reverse("campaigns:clone", args=[self.campaign.slug])
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Campaign.objects.filter(cloned_from=self.campaign).exists())

@@ -1,6 +1,8 @@
 import hashlib
+import math
 import os
 import uuid
+from decimal import Decimal
 
 from django.apps import apps
 from django.conf import settings
@@ -34,6 +36,27 @@ def _copy_field_file(field_file):
     new_path = os.path.join(base_dir, new_filename)
 
     return default_storage.save(new_path, ContentFile(file_data))
+
+
+def _convert_currency(character, common_unit):
+    """Replace a character's money in other currency maps by the common unit."""
+    foreign = character.charactercurrency_set.exclude(
+        currency_map_unit__currency_map=common_unit.currency_map
+    ).select_related("currency_map_unit")
+    total = sum(
+        (cc.quantity * cc.currency_map_unit.value for cc in foreign), Decimal(0)
+    )
+    foreign.delete()
+    if total:
+        own = character.charactercurrency_set.filter(
+            currency_map_unit=common_unit
+        ).last()
+        if own is None:
+            own = character.charactercurrency_set.model(
+                character=character, currency_map_unit=common_unit
+            )
+        own.quantity += math.floor(total / common_unit.value)
+        own.save()
 
 
 class CampaignQuerySet(models.QuerySet):
@@ -191,6 +214,67 @@ class Campaign(ModelWithImage):
             return False
         return self.character_set.filter(created_by=user).exists()
 
+    def player_characters(self):
+        """The player characters of this campaign, without NPCs."""
+        return self.character_set.filter(plot__isnull=True)
+
+    def rule_extensions(self):
+        """World, epoch and extensions: what a character of this campaign uses."""
+        Extension = apps.get_model("rules", "Extension")
+        return Extension.objects.filter(
+            models.Q(pk__in=[self.world_extension_id, self.epoch_extension_id])
+            | models.Q(pk__in=self.extensions.all())
+        )
+
+    def sync_plot_scope(self):
+        """Move the campaign plot to the campaign's epoch and extensions."""
+        Plot = apps.get_model("plots", "Plot")
+        plot = Plot.objects.filter(campaign=self).first()
+        if plot is None:
+            return
+        plot.epoch_extension = self.epoch_extension
+        plot.world_extension = self.world_extension
+        plot.save(update_fields=["epoch_extension", "world_extension"])
+        plot.extensions.set(self.extensions.all())
+
+    def out_of_scope_content(self):
+        """Plot foes and forbidden templates outside the campaign's extensions."""
+        Foe = apps.get_model("rules", "Foe")
+        Template = apps.get_model("rules", "Template")
+        extensions = self.rule_extensions()
+        plot_foes = Foe.objects.filter(plotelement__plot__campaign=self).distinct()
+        templates = self.forbidden_templates.all()
+        return {
+            "foes": plot_foes.exclude(pk__in=Foe.objects.for_extensions(extensions)),
+            "templates": templates.exclude(
+                pk__in=Template.objects.for_extensions(extensions)
+            ),
+        }
+
+    def apply_settings_to_characters(self):
+        """Give every player character the campaign's extensions and currency map.
+
+        Money in another currency map is converted at its value into the common
+        unit of the campaign's map. NPCs keep their settings. Returns the number
+        of characters changed.
+        """
+        CurrencyMapUnit = apps.get_model("armory", "CurrencyMapUnit")
+        common_unit = CurrencyMapUnit.objects.filter(
+            currency_map=self.currency_map, is_common=True
+        ).first()
+        extensions = list(self.rule_extensions())
+        characters = list(self.player_characters())
+        with transaction.atomic():
+            for character in characters:
+                character.extensions.set(extensions)
+                if character.currency_map_id == self.currency_map_id:
+                    continue
+                character.currency_map = self.currency_map
+                character.save(update_fields=["currency_map"])
+                if common_unit is not None:
+                    _convert_currency(character, common_unit)
+        return len(characters)
+
     @property
     def extension_string(self):
         return ", ".join([e.name for e in self.extensions.all()])
@@ -234,10 +318,16 @@ class Campaign(ModelWithImage):
             crop = source.get_image_crop(crop, field_name)
         return get_thumbnail(image, geometry, crop=crop, quality=99).url
 
+    def copy_name(self):
+        """The name of a clone, so it differs from this campaign at a glance."""
+        max_length = self._meta.get_field("name").max_length
+        suffix = " " + str(_("(copy)"))
+        return self.name[: max_length - len(suffix)] + suffix
+
     def clone(self):
         with transaction.atomic():
             clone = Campaign(
-                name=self.name,
+                name=self.copy_name(),
                 ingame_act_date=self.ingame_act_date,
                 image=_copy_field_file(self.image),
                 image_copyright=self.image_copyright,
