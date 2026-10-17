@@ -4,7 +4,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import F, Q
-from django.http import HttpResponseRedirect, JsonResponse
+from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
@@ -28,8 +28,9 @@ from apps.plots.openai import PlotOpenAIService
 from apps.plots.signals import bump_export_versions
 from apps.plots.visibility import (
     PLOT_ELEMENT_VISIBILITY_FIELDS,
+    PlotContent,
     campaign_plot_context,
-    prepare_campaign_plot_elements,
+    find_display_element,
 )
 from apps.portal.models import user_may_use_ai
 from apps.rules.models import Extension, Foe
@@ -131,33 +132,79 @@ class XhrPlotFragmentView(PlotEditMixin, DetailView):
         return ["plots/fragments/" + self.kwargs["fragment_template"] + ".html"]
 
 
+def _campaign_plot(campaign_pk, plot_pk):
+    plot = get_object_or_404(Plot, id=plot_pk)
+    campaign = get_object_or_404(Campaign, id=campaign_pk)
+    if plot.campaign_id != campaign.id:
+        raise PermissionDenied()
+    return plot, campaign
+
+
 class XhrCampaignPlotViewFragment(View):
     def get(self, request, *args, **kwargs):
-        plot = get_object_or_404(Plot, id=kwargs["plot_pk"])
-        campaign = get_object_or_404(Campaign, id=kwargs["campaign_pk"])
-        if plot.campaign_id != campaign.id:
-            raise PermissionDenied()
+        plot, campaign = _campaign_plot(kwargs["campaign_pk"], kwargs["plot_pk"])
         return render(
             request,
             "plots/fragments/campaign_plot_view.html",
-            campaign_plot_context(plot, campaign, request.user),
+            campaign_plot_context(
+                plot, campaign, request.user, as_player="as_player" in request.GET
+            ),
+        )
+
+
+class XhrCampaignPlotRegisterView(View):
+    def get(self, request, *args, **kwargs):
+        plot, campaign = _campaign_plot(kwargs["campaign_pk"], kwargs["plot_pk"])
+        return render(
+            request,
+            "campaigns/plot/_register.html",
+            {
+                "plot": plot,
+                "campaign": campaign,
+                "content": PlotContent(plot, campaign, request.user),
+                "may_edit": campaign.may_edit(request.user),
+            },
         )
 
 
 class XhrCampaignPlotElementView(View):
+    """One spine node without its children, as the viewer sees it."""
+
     def get(self, request, *args, **kwargs):
         campaign = get_object_or_404(Campaign, id=kwargs["campaign_pk"])
         element = get_object_or_404(
             PlotElement, id=kwargs["pk"], plot__campaign=campaign
         )
-        prepare_campaign_plot_elements([element], campaign, request.user)
+        context = campaign_plot_context(element.plot, campaign, request.user)
+        context["element"] = find_display_element(context["chapters"], element.id)
+        if context["element"] is None:
+            return HttpResponse("")
+        return render(request, "campaigns/plot/_spine_node_main.html", context)
+
+
+class XhrCampaignPlotElementDrawerView(PlotElementEditMixin, View):
+    """The game master's inline editor under a spine node."""
+
+    plot_element_kwarg = "pk"
+
+    def get(self, request, *args, **kwargs):
+        element = self.plot_element
+        if element.plot.campaign_id is None:
+            raise PermissionDenied()
+        template = (
+            "campaigns/plot/_drawer_slots.html"
+            if request.GET.get("part") == "slots"
+            else "campaigns/plot/_drawer.html"
+        )
         return render(
             request,
-            "campaigns/plot/_plot_element.html",
+            template,
             {
                 "element": element,
-                "object": campaign,
-                "may_edit": campaign.may_edit(request.user),
+                "plot": element.plot,
+                "campaign": element.plot.campaign,
+                "may_edit": True,
+                "visibility_choices": PlotElement.VISIBILITY_CHOICES,
             },
         )
 
@@ -185,6 +232,13 @@ class XhrPlotElementVisibilityView(View):
             bump_export_versions([element.plot_id])
         elif field in self.visibility_fields and action == "cycle":
             setattr(element, field, self.visibility_cycle[getattr(element, field)])
+            element.save(update_fields=[field])
+        elif (
+            field in self.visibility_fields
+            and action == "set"
+            and kwargs.get("value") in self.visibility_cycle
+        ):
+            setattr(element, field, kwargs["value"])
             element.save(update_fields=[field])
         else:
             raise PermissionDenied()
@@ -296,7 +350,7 @@ class XhrCreatePlotView(LoginRequiredMixin, CreateView):
                 plot=self.object,
                 name=_("How to edit this plot"),
                 gm_notes=_(
-                    "Toggle the Edit plot switch, then use Add Element in the properties panel."
+                    "Hover a part of the plot and use the pencil to edit it, or add a chapter below the plot."
                 ),
             )
         return response

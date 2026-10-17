@@ -1,0 +1,17 @@
+{% load portal_extras thumbnail %}
+<span class="dramaturgy-avatar" aria-hidden="true">
+  {% if kind == "location" or kind == "handout" %}
+    {% if item.image %}
+      {% focal_crop item as image_crop %}
+      {% thumbnail item.image "96x96" crop=image_crop as im %}
+        <img src="{{ im.url }}" alt="" loading="lazy">
+      {% endthumbnail %}
+    {% elif kind == "location" %}
+      <i class="gi gi-delapouite-position-marker"></i>
+    {% else %}
+      <i class="gi gi-delapouite-scroll-quill"></i>
+    {% endif %}
+  {% else %}
+    <img src="{% image_url item "96x96" crop="center" %}" alt="" loading="lazy">
+  {% endif %}
+</span>

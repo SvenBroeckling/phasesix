@@ -1,0 +1,28 @@
+{% load i18n %}
+<div class="collapse" id="dramaturgy-plot-details-{{ plot.id }}">
+  <div class="spine-drawer-inner fetch-form-container">
+    <form action="{% url 'plots:inline_update_plot' pk=plot.id %}"
+          data-fetch-form="true"
+          data-fetch-form-event-after="refresh-campaign-plot"
+          method="post"
+          class="spine-drawer-form">
+      {% csrf_token %}
+      <div class="spine-drawer-field">
+        <label class="form-label" for="plot-name-{{ plot.id }}">{% trans "Name" %}</label>
+        <input id="plot-name-{{ plot.id }}" class="form-control form-control-sm" name="name" value="{{ plot.name }}" required>
+      </div>
+      <div class="spine-drawer-field">
+        <label class="form-label" for="plot-abstract-{{ plot.id }}">{% trans "Description for everyone" %}</label>
+        <textarea id="plot-abstract-{{ plot.id }}" class="form-control form-control-sm" name="player_abstract" rows="4">{{ plot.player_abstract|default_if_none:"" }}</textarea>
+      </div>
+      <div class="spine-drawer-field">
+        <label class="form-label" for="plot-gm-description-{{ plot.id }}">{% trans "GM description" %}</label>
+        <textarea id="plot-gm-description-{{ plot.id }}" class="form-control form-control-sm" name="gm_description" rows="6">{{ plot.gm_description|default_if_none:"" }}</textarea>
+      </div>
+      <div class="spine-drawer-actions">
+        <button type="submit" class="btn btn-primary btn-sm">{% trans "Save plot" %}</button>
+        <button type="button" class="btn btn-link btn-sm" data-bs-toggle="collapse" data-bs-target="#dramaturgy-plot-details-{{ plot.id }}">{% trans "Close" %}</button>
+      </div>
+    </form>
+  </div>
+</div>

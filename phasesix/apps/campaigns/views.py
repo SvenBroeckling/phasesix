@@ -193,7 +193,7 @@ class CreateCampaignDataView(CreateView):
                 plot=plot,
                 name=_("How to edit this plot"),
                 gm_notes=_(
-                    "Toggle the Edit plot switch, then use Add Element in the properties panel."
+                    "Hover a part of the plot and use the pencil to edit it, or add a chapter below the plot."
                 ),
             )
         return super().form_valid(form)

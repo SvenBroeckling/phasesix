@@ -28,7 +28,7 @@
     <div class="col-12 search-results">
       {% for foe in foes %}
         <div data-action-trigger-url="{% url 'plots:assign_plot_foe' pk=object.id foe_pk=foe.id %}"
-             data-action-trigger-event-after="refresh-plot,sidebar-right-hide"
+             data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
              class="card flex-row mb-2"
              x-show="matches('{{ foe.name|escapejs }}')">
           <img src="{% image_url foe "80x80" crop="center" %}"

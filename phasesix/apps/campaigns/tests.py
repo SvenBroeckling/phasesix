@@ -345,6 +345,8 @@ class CampaignDramaturgyFragmentTests(TestCase):
         self.assertContains(response, "The abbot is still alive.")
         self.assertContains(response, "The abbot rang it.")
         self.assertContains(response, "is-veiled")
+        self.assertContains(response, "spine-node-controls")
+        self.assertNotContains(response, "data-plot-mode-toggle")
         self.assertContains(response, ">I</span>")
         self.assertContains(
             response,

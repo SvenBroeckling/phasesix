@@ -20,7 +20,7 @@
               <div class="d-flex w-100 justify-content-end mt-2">
                 <button class="btn btn-sm btn-primary"
                         data-action-trigger-url="{% url 'plots:assign_plot_npc' pk=object.id character_pk=character.id %}"
-                        data-action-trigger-event-after="refresh-plot,sidebar-right-hide">
+                        data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide">
                   {% trans "Assign" %}
                 </button>
               </div>
@@ -49,7 +49,7 @@
             <div class="d-flex w-100 justify-content-end mt-2">
               <button class="btn btn-sm btn-primary"
                       data-action-trigger-url="{% url 'plots:add_plot_npc' pk=object.id character_pk=character.id %}"
-                      data-action-trigger-event-after="refresh-plot,sidebar-right-hide">
+                      data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide">
                 {% trans "Clone & Assign" %}
               </button>
             </div>
