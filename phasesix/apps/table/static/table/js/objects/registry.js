@@ -4,6 +4,7 @@ import { FallbackObject } from "./FallbackObject.js";
 import { ImageObject } from "./ImageObject.js";
 import { MeasureObject } from "./MeasureObject.js";
 import { NoteObject } from "./NoteObject.js";
+import { PathObject } from "./PathObject.js";
 import { PropObject } from "./PropObject.js";
 import { TokenObject } from "./TokenObject.js";
 import { VideoObject } from "./VideoObject.js";
@@ -21,6 +22,7 @@ const classes = new Map(/** @type {[string, ObjectClass][]} */ ([
   ["token", TokenObject],
   ["measure", MeasureObject],
   ["prop", PropObject],
+  ["path", PathObject],
 ]));
 
 /**

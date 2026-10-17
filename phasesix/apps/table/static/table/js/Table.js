@@ -18,6 +18,9 @@ import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, readGrid, snapPosition } from "./objects/grid.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
 import { ObjectStore } from "./ObjectStore.js";
+import { PATH_KIND, setPathCameraScale } from "./objects/PathObject.js";
+import { PathBar } from "./PathBar.js";
+import { PathTool } from "./PathTool.js";
 import { pingColor, Pings } from "./Ping.js";
 import { PropLayer } from "./PropLayer.js";
 import { PropPicker } from "./PropPicker.js";
@@ -168,6 +171,7 @@ export class Table {
       canEdit: (object) => this.canEdit(object),
       canEditContent: () => this.canEditContent(),
       snap: (object, box) => this._snap(object, box),
+      onPathNode: (id, index) => this.pathTool.selectNode(id, index),
       trail: (from, to, radius = 0) => {
         if (from && to) {
           this.rulers.show("trail", { from, to, color: "rgba(255, 255, 255, 0.75)", dashed: true, requireMap: true, gap: radius });
@@ -205,6 +209,39 @@ export class Table {
         this.selection.remove(id);
       },
     });
+    /** Paths: the GM's pen tool, edit mode, and the bar of a selected path. */
+    this.pathTool = new PathTool({
+      world: this.world,
+      viewport: this.viewport,
+      camera: this.camera,
+      store: this.store,
+      selection: this.selection,
+      sync,
+      canEdit: (object) => this.canEdit(object),
+      onChange: () => {
+        this.pathBar?.update();
+        // Edit mode swaps the selection frame for the node grips.
+        this.transformer.scheduleUpdate();
+      },
+    });
+    this.pathBar = new PathBar({
+      overlay: this.overlay,
+      camera: this.camera,
+      store: this.store,
+      selection: this.selection,
+      tool: this.pathTool,
+      canEdit: (object) => this.canEdit(object),
+      canDelete: () => this.store.me.is_gm,
+      onPatch: (id, patch, final) => {
+        this.store.patchLocal(id, patch);
+        if (final) this.sync.update(id, patch);
+      },
+      onDelete: (id) => {
+        this.sync.delete(id);
+        this.selection.remove(id);
+      },
+    });
+    this.camera.on("change", (camera) => setPathCameraScale(camera.scale));
     this.actions = new GmActions(this.store, sync);
     this.inspector = new Inspector({
       root,
@@ -788,9 +825,14 @@ export class Table {
       });
     }
     viewport.addEventListener("dblclick", (event) => {
+      if (this.pathTool.drawing) {
+        this.pathTool.finishDraw();
+        return;
+      }
       // A double click whose second press was held into a ping opens nothing.
       if (this._pressPinged) return;
       const object = this._objectAt(event);
+      if (object?.kind === PATH_KIND && this._onPathDoubleClick(event, object)) return;
       if (this.canOpenCharacter(object)) this.openCharacter(object);
     });
     viewport.addEventListener("table-object-edit", (event) => {
@@ -827,6 +869,8 @@ export class Table {
       this.camera.startPan(event);
       return;
     }
+    // While drawing a path, presses add its nodes (Space still pans).
+    if (this.pathTool.drawing && !this._spaceHeld && this.pathTool.handlePointerDown(event)) return;
     if (target.closest(INTERACTIVE)) return;
     // With the ruler on, a left drag measures; panning keeps working as usual.
     if (this.rulerTool.active && event.button === 0 && !this._spaceHeld && !this.mapPanel.fitting) {
@@ -966,6 +1010,17 @@ export class Table {
       { id: "note", label: "add.note", icon: "note", group: "table", when: gm, run: () => this.addNote(this.camera.center()) },
       { id: "measure", label: "add.measure", icon: "measureLine", group: "table", run: () => this.addMeasure(this.camera.center()) },
       {
+        id: "path",
+        label: "add.path",
+        icon: "path",
+        group: "table",
+        when: () => this.store.me.is_gm,
+        run: () => {
+          this.pathTool.startDraw();
+          this.hud.notify(t("path.drawHint"));
+        },
+      },
+      {
         id: "adventure",
         label: "add.fromAdventure",
         icon: "book",
@@ -1099,6 +1154,7 @@ export class Table {
     // Touch browsers open the context menu on a long press, which just pinged.
     if (performance.now() - this._longPressAt < 1500) return;
     const object = this._objectAt(event);
+    const path = object && object.kind === PATH_KIND && this.canEdit(object) ? object : null;
     /** @type {import("./ContextMenu.js").MenuItem | null} */
     const openCharacter = this.canOpenCharacter(object)
       ? {
@@ -1107,7 +1163,9 @@ export class Table {
           ),
           action: () => this.openCharacter(object),
         }
-      : null;
+      : path
+        ? { label: t("menu.editPath"), action: () => this.pathTool.edit(path.id) }
+        : null;
     if (!this.store.me.is_gm) {
       // Players get a menu only on the tokens they control: their character, the combat.
       const own = object && this.selection.has(object.id) ? this._selectedObjects() : object ? [object] : [];
@@ -1270,6 +1328,7 @@ export class Table {
   /** @param {KeyboardEvent} event */
   _onKeyDown(event) {
     if (isEditable(event.target)) return;
+    if (this._onPathKey(event)) return;
     switch (event.key) {
       case "Delete":
       case "Backspace":
@@ -1308,6 +1367,55 @@ export class Table {
           this._setSpace(true);
         }
     }
+  }
+
+  /**
+   * Keys of the pen tool and of a path's edit mode: Enter finishes a drawing, Escape cancels it
+   * or leaves edit mode, Delete/Backspace takes a drawn node back or deletes the selected node.
+   * @param {KeyboardEvent} event
+   * @returns {boolean} whether the key was handled
+   */
+  _onPathKey(event) {
+    const tool = this.pathTool;
+    if (tool.drawing) {
+      if (event.key === "Enter") tool.finishDraw();
+      else if (event.key === "Escape") tool.cancelDraw();
+      else if (event.key === "Delete" || event.key === "Backspace") tool.undoNode();
+      else return false;
+      event.preventDefault();
+      return true;
+    }
+    if (!tool.editing) return false;
+    if (event.key === "Escape") tool.stopEditing();
+    else if ((event.key === "Delete" || event.key === "Backspace") && tool.deleteNode()) {
+      // Deleted a node, not the path.
+    } else return false;
+    event.preventDefault();
+    return true;
+  }
+
+  /**
+   * A double click on a path: enter edit mode; in edit mode a node switches between smooth
+   * and corner, and the curve gets a new node.
+   * @param {MouseEvent} event
+   * @param {TableObject} object
+   * @returns {boolean} whether it was handled
+   */
+  _onPathDoubleClick(event, object) {
+    if (!this.canEdit(object)) return false;
+    const tool = this.pathTool;
+    if (tool.editing?.id !== object.id) {
+      tool.edit(object.id);
+      return true;
+    }
+    const grip = /** @type {Element} */ (event.target).closest("[data-handle]");
+    if (grip instanceof HTMLElement && grip.dataset.handle === "path-node") {
+      tool.selectNode(object.id, Number(grip.dataset.node));
+      tool.toggleNodeType();
+      return true;
+    }
+    if (!grip) tool.insertAt(event.clientX, event.clientY);
+    return true;
   }
 
   /** @param {boolean} held */
