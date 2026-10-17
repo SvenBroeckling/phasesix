@@ -225,6 +225,7 @@ class CampaignDetailView(DetailView):
         context["may_join"] = self.kwargs.get("hash", "") == self.object.campaign_hash
         context["may_edit"] = self.object.may_edit(self.request.user)
         context["is_player"] = self.object.is_player(self.request.user)
+        context["may_view_rolls"] = self.object.may_view_rolls(self.request.user)
         context["invite_link"] = self.request.build_absolute_uri(
             reverse(
                 "campaigns:detail",
@@ -302,8 +303,10 @@ class XhrDiceLogView(ListView):
     paginate_by = 8
 
     def get_queryset(self):
-        campaign = Campaign.objects.get(id=self.kwargs["pk"])
-        return Roll.objects.filter(campaign=campaign)
+        campaign = get_object_or_404(Campaign, id=self.kwargs["pk"])
+        if not campaign.may_view_rolls(self.request.user):
+            raise PermissionDenied()
+        return Roll.objects.filter(campaign=campaign).select_related("character")
 
 
 class XhrCampaignFragmentView(DetailView):

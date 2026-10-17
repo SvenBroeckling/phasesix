@@ -16,51 +16,52 @@
 
 {% campaign_table_action object %}
 
-<div class="dropdown">
+{% if may_edit %}
   <button type="button"
-          class="btn btn-outline-primary btn-sm dropdown-toggle"
-          data-bs-toggle="dropdown"
-          aria-expanded="false"
-          title="{% trans 'Actions' %}">
-    <i class="gi gi-lorc-gears" aria-hidden="true"></i>
-    <span class="page-action-label">{% trans 'Actions' %}</span>
+          class="btn btn-outline-primary btn-sm"
+          title="{% trans 'Roll dice' %}"
+          data-sidebar-right-title="{{ object }}"
+          data-sidebar-right-url="{% url 'campaigns:xhr_sidebar' pk=object.id sidebar_template="roll" %}">
+    <i class="fas fa-dice-d6" aria-hidden="true"></i>
+    <span class="page-action-label page-action-label-wide">{% trans "Roll dice" %}</span>
   </button>
-  <ul class="dropdown-menu dropdown-menu-end">
-    {% if may_edit %}
-      <li>
-        <button type="button"
-                class="dropdown-item"
-                data-sidebar-right-title="{{ object }}"
-                data-sidebar-right-url="{% url 'campaigns:xhr_sidebar' pk=object.id sidebar_template="roll" %}">
-          <i class="fas fa-dice-d6" aria-hidden="true"></i>
-          {% trans "Roll dice" %}
-        </button>
-      </li>
-    {% endif %}
-    <li>
+{% endif %}
+
+{% if may_view_rolls %}
+  <button type="button"
+          class="btn btn-outline-primary btn-sm"
+          title="{% trans 'Dice Log' %}"
+          aria-controls="dice-log"
+          aria-expanded="false"
+          hx-get="{% url 'campaigns:xhr_dice_log' pk=object.id %}"
+          hx-target="#dice-log-entries"
+          onclick="toggleDiceLog()">
+    <i class="gi gi-delapouite-dice-six-faces-five" aria-hidden="true"></i>
+    <span class="page-action-label page-action-label-wide">{% trans "Dice Log" %}</span>
+  </button>
+{% endif %}
+
+{% if may_edit %}
+  <a href="{{ invite_link }}"
+     class="btn btn-outline-primary btn-sm campaign-link"
+     title="{% trans 'Invite Player' %}"
+     data-title="{% trans 'Invite Player' %}"
+     data-msg="{% trans 'Invite link copied' %}">
+    <i class="fas fa-user-plus invite-icon" aria-hidden="true"></i>
+    <span class="page-action-label page-action-label-wide invite-text">{% trans 'Invite Player' %}</span>
+  </a>
+
+  {% if foundry_manifest_link %}
+    <div class="dropdown">
       <button type="button"
-              class="dropdown-item"
-              aria-controls="dice-log"
+              class="btn btn-outline-primary btn-sm dropdown-toggle"
+              data-bs-toggle="dropdown"
               aria-expanded="false"
-              hx-get="{% url 'campaigns:xhr_dice_log' pk=object.id %}"
-              hx-target="#dice-log-entries"
-              onclick="toggleDiceLog()">
-        <i class="gi gi-delapouite-dice-six-faces-five" aria-hidden="true"></i>
-        {% trans "Dice Log" %}
+              title="{% trans 'More actions' %}">
+        <i class="fas fa-ellipsis-h" aria-hidden="true"></i>
+        <span class="visually-hidden">{% trans 'More actions' %}</span>
       </button>
-    </li>
-    {% if may_edit %}
-      <li><hr class="dropdown-divider"></li>
-      <li>
-        <a href="{{ invite_link }}"
-           class="dropdown-item campaign-link"
-           data-title="{% trans 'Invite Player' %}"
-           data-msg="{% trans 'Invite link copied' %}">
-          <i class="fas fa-user-plus invite-icon" aria-hidden="true"></i>
-          <span class="invite-text">{% trans 'Invite Player' %}</span>
-        </a>
-      </li>
-      {% if foundry_manifest_link %}
+      <ul class="dropdown-menu dropdown-menu-end">
         <li>
           <a href="{{ foundry_manifest_link }}"
              class="dropdown-item campaign-link"
@@ -70,11 +71,17 @@
             <span class="invite-text">{% trans 'Foundry compendia' %}</span>
           </a>
         </li>
-      {% endif %}
-    {% endif %}
-  </ul>
-</div>
+      </ul>
+    </div>
+  {% endif %}
+{% endif %}
 
-<div id="dice-log" class="card">
-  <div id="dice-log-entries" class="card-body"></div>
-</div>
+{% if may_view_rolls %}
+  <section id="dice-log" class="card" aria-labelledby="dice-log-title">
+    <header class="dice-log-header">
+      <h2 id="dice-log-title">{% trans "Dice Log" %}</h2>
+      <button type="button" class="btn-close" aria-label="{% trans 'Close' %}" onclick="toggleDiceLog()"></button>
+    </header>
+    <div id="dice-log-entries" class="card-body"></div>
+  </section>
+{% endif %}

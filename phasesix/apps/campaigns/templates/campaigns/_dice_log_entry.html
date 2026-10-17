@@ -1,0 +1,8 @@
+{% load i18n %}
+<article class="dice-log-entry">
+  <header class="dice-log-entry-head">
+    <span class="dice-log-entry-roller">{% if roll.character %}{{ roll.character }}{% else %}{% trans "GM" %}{% endif %}</span>
+    <span class="dice-log-entry-title">{{ roll.header }}</span>
+  </header>
+  {% include "campaigns/_dice_socket_results.html" with roll=roll %}
+</article>

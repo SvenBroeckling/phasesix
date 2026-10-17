@@ -126,6 +126,7 @@ class CampaignCreationTests(SimpleTestCase):
             campaign_hash="invite-hash",
             may_edit=Mock(return_value=False),
             is_player=Mock(return_value=False),
+            may_view_rolls=Mock(return_value=False),
         )
         view = CampaignDetailView()
         view.request = request
@@ -150,6 +151,7 @@ class CampaignCreationTests(SimpleTestCase):
             plot=SimpleNamespace(),
             may_edit=Mock(return_value=True),
             is_player=Mock(return_value=False),
+            may_view_rolls=Mock(return_value=False),
         )
         view = CampaignDetailView()
         view.request = request
@@ -2259,3 +2261,137 @@ class CampaignSettingsTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Campaign.objects.filter(cloned_from=self.campaign).exists())
+
+
+class CampaignActionBarTests(TestCase):
+    """Roll dice, dice log and invite are direct toolbar buttons per role."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from apps.armory.models import CurrencyMap
+        from apps.characters.models import Pronoun
+        from apps.rules.models import Extension, Lineage
+
+        cls.game_master = User.objects.create_user("actions-gm")
+        cls.player = User.objects.create_user("actions-player")
+        cls.stranger = User.objects.create_user("actions-stranger")
+        currency = CurrencyMap.objects.create(name="Coins")
+        cls.campaign = Campaign.objects.create(
+            name="Action campaign",
+            created_by=cls.game_master,
+            world_extension=Extension.objects.create(
+                name_de="World", identifier="actions-world", type="w"
+            ),
+            epoch_extension=Extension.objects.create(
+                name_de="Epoch", identifier="actions-epoch", type="e"
+            ),
+            currency_map=currency,
+            # The page header needs a backdrop; the test extensions have no image.
+            backdrop_image=SimpleUploadedFile(
+                "backdrop.gif",
+                b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!"
+                b"\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00"
+                b"\x00\x02\x02D\x01\x00;",
+                content_type="image/gif",
+            ),
+        )
+        Character.objects.create(
+            name="Player character",
+            pronoun=Pronoun.objects.create(
+                nominative_de="they",
+                dative_de="them",
+                possessive_de="their",
+                copula_verb_de="are",
+            ),
+            lineage=Lineage.objects.create(name_de="Human"),
+            currency_map=currency,
+            created_by=cls.player,
+            campaign=cls.campaign,
+        )
+        cls.roll_url = reverse(
+            "campaigns:xhr_sidebar",
+            kwargs={"pk": cls.campaign.pk, "sidebar_template": "roll"},
+        )
+        cls.invite_path = reverse(
+            "campaigns:detail",
+            kwargs={"slug": cls.campaign.slug, "hash": cls.campaign.campaign_hash},
+        )
+        cls.dice_log_url = reverse(
+            "campaigns:xhr_dice_log", kwargs={"pk": cls.campaign.pk}
+        )
+
+    def detail(self, user=None):
+        if user:
+            self.client.force_login(user)
+        return self.client.get(self.campaign.get_absolute_url())
+
+    def test_game_master_sees_roll_dice_log_and_invite_buttons(self):
+        response = self.detail(self.game_master)
+
+        self.assertContains(response, f'data-sidebar-right-url="{self.roll_url}"')
+        self.assertContains(response, f'hx-get="{self.dice_log_url}"')
+        self.assertContains(response, self.invite_path)
+        self.assertContains(response, 'id="dice-log"')
+        self.assertNotContains(response, "dropdown-item campaign-link")
+
+    def test_player_sees_only_dice_log_button(self):
+        response = self.detail(self.player)
+
+        self.assertNotContains(response, self.roll_url)
+        self.assertContains(response, f'hx-get="{self.dice_log_url}"')
+        self.assertNotContains(response, self.invite_path)
+
+    def test_anonymous_sees_no_campaign_actions(self):
+        response = self.detail()
+
+        self.assertNotContains(response, self.roll_url)
+        self.assertNotContains(response, self.dice_log_url)
+        self.assertNotContains(response, 'id="dice-log"')
+        self.assertNotContains(response, self.invite_path)
+
+    def test_anonymous_sees_dice_log_of_public_campaign(self):
+        self.campaign.may_appear_on_start_page = True
+        self.campaign.save()
+
+        response = self.detail()
+
+        self.assertContains(response, f'hx-get="{self.dice_log_url}"')
+        self.assertNotContains(response, self.roll_url)
+
+    def test_members_may_read_dice_log(self):
+        from apps.campaigns.models import Roll
+
+        Roll.objects.create(
+            campaign=self.campaign, header="Perception", results_csv="4,9"
+        )
+        for user in (self.game_master, self.player):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+
+                response = self.client.get(self.dice_log_url)
+
+                self.assertContains(response, "Perception")
+                self.assertContains(response, 'class="dice-log-entry"')
+
+    def test_outsiders_may_not_read_dice_log_of_private_campaign(self):
+        self.assertEqual(self.client.get(self.dice_log_url).status_code, 403)
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.get(self.dice_log_url).status_code, 403)
+
+    def test_anyone_may_read_dice_log_of_public_campaign(self):
+        self.campaign.may_appear_on_start_page = True
+        self.campaign.save()
+
+        response = self.client.get(self.dice_log_url)
+
+        self.assertContains(response, 'class="dice-log-empty"')
+
+    def test_dice_log_of_unknown_campaign_is_not_found(self):
+        response = self.client.get(
+            reverse("campaigns:xhr_dice_log", kwargs={"pk": 999999})
+        )
+
+        self.assertEqual(response.status_code, 404)
