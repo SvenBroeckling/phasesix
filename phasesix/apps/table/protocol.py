@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.characters.models import CharacterFoe
-from apps.table.models import TableObject
+from apps.table.models import Table, TableObject
 from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
 from apps.table.sources import plot_foes
 
@@ -937,6 +937,12 @@ def set_showcase(table, showcase):
     message = {"type": "showcase", "showcase": showcase}
     group_send(table.gm_group, message)
     group_send(table.players_group, message)
+
+
+def show_on_campaign_tables(campaign, showcase):
+    """Show ``showcase`` on every table of ``campaign``, e.g. from the campaign page."""
+    for table in Table.objects.filter(campaign=campaign):
+        set_showcase(table, showcase)
 
 
 def broadcast_preview(table, object_id, hidden, patch, user_id, exclude):

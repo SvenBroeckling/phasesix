@@ -17,7 +17,9 @@ from apps.characters.dice import roll
 from apps.characters.models import Character
 from apps.plots.models import Handout, Location
 from apps.rules.models import Foe
+from apps.table import sources
 from apps.table.dice import broadcast_roll, foe_token_of
+from apps.table.protocol import show_on_campaign_tables
 
 logger = logging.getLogger(__name__)
 
@@ -214,6 +216,13 @@ class DiceConsumer(WebsocketConsumer):
         "show_location": Location,
         "show_foe": Foe,
     }
+    # What the table's image showcase calls the revealed item.
+    showcase_kinds = {
+        "show_npc": sources.KIND_NPC,
+        "show_handout": sources.KIND_HANDOUT,
+        "show_location": sources.KIND_LOCATION,
+        "show_foe": sources.KIND_PLOT_FOE,
+    }
 
     def connect(self):
         self.room_name = self.scope["url_route"]["kwargs"]["room_name"]
@@ -345,6 +354,14 @@ class DiceConsumer(WebsocketConsumer):
                 "message": {"image_url": item.image.url, "name": item.name},
             },
         )
+        # The campaign's tables show it too, in their showcase; a failure there
+        # must not cost the campaign page its reveal.
+        try:
+            show_on_campaign_tables(
+                campaign, sources.showcase(self.showcase_kinds[message_type], item)
+            )
+        except Exception:
+            logger.exception("Could not show %s on the campaign's tables", item)
 
     # group receive
     def dice_roll(self, event):
