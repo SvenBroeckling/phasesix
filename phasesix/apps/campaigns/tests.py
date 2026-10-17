@@ -217,15 +217,13 @@ class CampaignDramaturgyFragmentTests(TestCase):
             plot=plot,
             name="The bell tolls",
             player_summary="Fishers hear a bell at night.",
-            player_summary_visibility="A",
+            is_visible=True,
             gm_notes="The abbot is still alive.",
-            foes_visibility="P",
-            locations_visibility="A",
-            handouts_visibility="A",
         )
-        chapter.foes.add(cls.foe)
-        chapter.locations.add(cls.location)
-        chapter.handouts.add(cls.handout)
+        shown = {"is_visible": True}
+        chapter.foes.add(cls.foe, through_defaults=shown)
+        chapter.locations.add(cls.location, through_defaults=shown)
+        chapter.handouts.add(cls.handout, through_defaults=shown)
         secret = PlotElement.objects.create(
             plot=plot, parent=chapter, name="Into the crypt"
         )
@@ -244,7 +242,7 @@ class CampaignDramaturgyFragmentTests(TestCase):
             )
         )
 
-    def test_anonymous_visitors_see_public_foes_locations_and_handouts(self):
+    def test_anonymous_visitors_see_visible_foes_locations_and_handouts(self):
         response = self.fragment()
 
         self.assertContains(response, "The Drowned Bell")
@@ -266,14 +264,16 @@ class CampaignDramaturgyFragmentTests(TestCase):
                 kwargs={"campaign_pk": self.campaign.pk, "pk": self.handout.pk},
             ),
         )
-        self.assertNotContains(response, "Lake wraith")
+        self.assertContains(response, "Lake wraith")
         self.assertNotContains(response, "Abbot&#x27;s crypt")
         self.assertNotContains(response, "Into the crypt")
         self.assertNotContains(response, "The abbot is still alive.")
         self.assertNotContains(response, "The abbot rang it.")
         self.assertNotContains(response, "is-veiled")
 
-    def test_players_see_foes_shared_with_players(self):
+    def test_players_see_visible_foes_but_not_hidden_ones(self):
+        from apps.plots.models import PlotElementFoe
+
         response = self.fragment(self.player)
 
         self.assertContains(response, "Lake wraith")
@@ -285,6 +285,9 @@ class CampaignDramaturgyFragmentTests(TestCase):
             ),
         )
         self.assertNotContains(response, "Abbot&#x27;s crypt")
+
+        PlotElementFoe.objects.filter(foe=self.foe).update(is_visible=False)
+        self.assertNotContains(self.fragment(self.player), "Lake wraith")
 
     def test_game_master_sees_veiled_gm_content(self):
         response = self.fragment(self.game_master)
@@ -406,7 +409,7 @@ class CampaignCharacterIntegrationTests(TestCase):
             epoch_extension=epoch,
         )
         cls.element = PlotElement.objects.create(
-            plot=cls.plot, name="Opening", npc_visibility="P", player_summary="A road"
+            plot=cls.plot, name="Opening", player_summary="A road"
         )
         cls.character = Character.objects.create(
             name="Player character",
@@ -425,7 +428,7 @@ class CampaignCharacterIntegrationTests(TestCase):
             currency_map=currency,
         )
         cls.npc.extensions.add(cls.world_extension, epoch)
-        cls.element.npc.add(cls.npc)
+        cls.element.npc.add(cls.npc, through_defaults={"is_visible": True})
 
     @patch(
         "apps.campaigns.models.get_thumbnail",
@@ -471,22 +474,27 @@ class CampaignCharacterIntegrationTests(TestCase):
             clone_npcs.filter(id__in=[self.npc.id, loose_plot_npc.id]).exists()
         )
 
-    def test_npc_sidebar_retains_player_visibility(self):
+    def test_npc_sidebar_follows_the_link_visibility(self):
         from apps.campaigns.views import XhrSidebarView
 
-        for user, expected in (
-            (self.owner, [self.npc]),
-            (self.player, [self.npc]),
-            (self.visitor, []),
-            (AnonymousUser(), []),
-        ):
+        def characters(user):
+            request = RequestFactory().get("/")
+            request.user = user
+            view = XhrSidebarView()
+            view.setup(request, sidebar_template="npc")
+            view.object = self.campaign
+            return list(view.get_context_data()["characters"])
+
+        users = (self.owner, self.player, self.visitor, AnonymousUser())
+        for user in users:
             with self.subTest(user=str(user)):
-                request = RequestFactory().get("/")
-                request.user = user
-                view = XhrSidebarView()
-                view.setup(request, sidebar_template="npc")
-                view.object = self.campaign
-                self.assertEqual(list(view.get_context_data()["characters"]), expected)
+                self.assertEqual(characters(user), [self.npc])
+        self.element.plotelementnpc_set.update(is_visible=False)
+        for user in users:
+            with self.subTest(user=str(user), hidden=True):
+                self.assertEqual(
+                    characters(user), [self.npc] if user == self.owner else []
+                )
         self.assertTrue(self.campaign.is_player(self.player))
         self.assertFalse(self.campaign.is_player(self.visitor))
 
@@ -1815,8 +1823,7 @@ class CampaignPlotContentEntryPointTests(TestCase):
         self.assertEqual(element.name, HOLDING_ELEMENT_NAME)
         self.assertIsNone(element.parent)
         self.assertEqual(element.ordering, 5)
-        self.assertEqual(element.npc_visibility, "G")
-        self.assertEqual(element.foes_visibility, "G")
+        self.assertFalse(element.is_visible)
         self.assertEqual(plot.get_or_create_holding_element(), element)
 
     def test_adding_a_wiki_foe_puts_it_into_the_holding_element(self):

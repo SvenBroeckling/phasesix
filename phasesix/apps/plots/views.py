@@ -55,6 +55,32 @@ def may_manage_plot_npc(user, plot, character):
     return character.created_by_id == user.id
 
 
+def delete_if_orphaned(kind, item, plot):
+    """Delete a handout, location or plot NPC that no element links any more.
+
+    Foes are rules content and stay; an NPC is deleted only if it is this
+    plot's own copy.
+    """
+    if kind == "foe" or item.plotelement_set.exists():
+        return
+    if kind == "npc" and item.plot_id != plot.id:
+        return
+    item.delete()
+
+
+def may_delete_linked(kind, item, plot):
+    """Whether removing a link may delete the linked object completely.
+
+    Foes are rules content; of NPCs only the plot's own copies may go, and
+    handouts and locations only if no other plot links them.
+    """
+    if kind == "foe":
+        return False
+    if kind == "npc":
+        return item.plot_id == plot.id and item.campaign_id is None
+    return not item.plotelement_set.exclude(plot=plot).exists()
+
+
 class PlotEditMixin(LoginRequiredMixin):
     """Only users who may edit the plot (its campaign's game master) get through.
 
@@ -223,7 +249,7 @@ class XhrPlotElementVisibilityView(PlotElementEditMixin, View):
             element.is_visible = action == "show-all"
             with transaction.atomic():
                 element.save(update_fields=["is_visible"])
-                for relation, through in PLOT_ELEMENT_LINKS.values():
+                for _relation, through in PLOT_ELEMENT_LINKS.values():
                     through.objects.filter(plotelement=element).update(
                         is_visible=element.is_visible
                     )
@@ -295,9 +321,7 @@ class XhrRemovePlotElementLinkView(PlotElementLinkMixin, View):
             if scope == "delete":
                 item.delete()
             else:
-                links = self.through.objects.filter(
-                    **{self.through.item_field: item}
-                )
+                links = self.through.objects.filter(**{self.through.item_field: item})
                 if scope == "here":
                     links = links.filter(plotelement=self.plot_element)
                 else:

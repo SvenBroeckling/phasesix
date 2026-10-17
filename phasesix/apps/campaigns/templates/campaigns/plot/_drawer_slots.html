@@ -3,12 +3,12 @@
      hx-get="{% url 'plots:xhr_campaign_plot_element_drawer' pk=element.id %}?part=slots"
      hx-trigger="refresh-campaign-plot-element-{{ element.id }} from:document"
      hx-swap="outerHTML">
-  {% trans "NPCs" as title %}{% trans "Who can see the NPCs" as switch_label %}
-  {% include 'campaigns/plot/_drawer_slot.html' with kind="npc" items=element.npc.all field="npc_visibility" value=element.npc_visibility %}
-  {% trans "Foes" as title %}{% trans "Who can see the foes" as switch_label %}
-  {% include 'campaigns/plot/_drawer_slot.html' with kind="foe" items=element.foes.all field="foes_visibility" value=element.foes_visibility %}
-  {% trans "Locations" as title %}{% trans "Who can see the locations" as switch_label %}
-  {% include 'campaigns/plot/_drawer_slot.html' with kind="location" items=element.locations.all field="locations_visibility" value=element.locations_visibility %}
-  {% trans "Handouts" as title %}{% trans "Who can see the handouts" as switch_label %}
-  {% include 'campaigns/plot/_drawer_slot.html' with kind="handout" items=element.handouts.all field="handouts_visibility" value=element.handouts_visibility %}
+  {% trans "NPCs" as title %}
+  {% include 'campaigns/plot/_drawer_slot.html' with kind="npc" items=element.npc.all %}
+  {% trans "Foes" as title %}
+  {% include 'campaigns/plot/_drawer_slot.html' with kind="foe" items=element.foes.all %}
+  {% trans "Locations" as title %}
+  {% include 'campaigns/plot/_drawer_slot.html' with kind="location" items=element.locations.all %}
+  {% trans "Handouts" as title %}
+  {% include 'campaigns/plot/_drawer_slot.html' with kind="handout" items=element.handouts.all %}
 </div>

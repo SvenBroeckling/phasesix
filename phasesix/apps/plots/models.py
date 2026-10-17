@@ -267,7 +267,9 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 new_element = element_map[element.id]
                 for through, (copied, copy) in copies.items():
                     field = through.item_field
-                    for link in getattr(element, f"{through._meta.model_name}_set").all():
+                    for link in getattr(
+                        element, f"{through._meta.model_name}_set"
+                    ).all():
                         item_id = getattr(link, f"{field}_id")
                         if copied is not None:
                             if item_id not in copied:

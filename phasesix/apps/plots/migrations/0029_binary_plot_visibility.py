@@ -19,6 +19,13 @@ LINKS = {
 SHOWN = ("P", "A")
 
 
+def _fire_pending_triggers(schema_editor):
+    # Postgres refuses to alter a table with pending deferred FK checks, and
+    # the schema changes after the data updates run in the same transaction.
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
+
 def to_binary(apps, schema_editor):
     PlotElement = apps.get_model("plots", "PlotElement")
     PlotElement.objects.filter(player_summary_visibility__in=SHOWN).update(
@@ -28,6 +35,7 @@ def to_binary(apps, schema_editor):
         apps.get_model("plots", model_name).objects.filter(
             **{f"plotelement__{relation}_visibility__in": SHOWN}
         ).update(is_visible=True)
+    _fire_pending_triggers(schema_editor)
 
 
 def to_levels(apps, schema_editor):
@@ -40,6 +48,7 @@ def to_levels(apps, schema_editor):
             .objects.filter(is_visible=True)
             .values("plotelement_id")
         ).update(**{f"{relation}_visibility": "A"})
+    _fire_pending_triggers(schema_editor)
 
 
 def link_operations(model_name, relation, target, to, table):

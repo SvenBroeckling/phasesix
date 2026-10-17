@@ -17,7 +17,7 @@
       <ul class="dramaturgy-register-list">
         {% for item in items %}
           <li{% if forloop.counter > 8 %} class="is-overflow"{% endif %} data-register-name="{{ item|lower }}">
-            {% include 'campaigns/plot/_content_link.html' with variant="entry" visibility=item.visibility %}
+            {% include 'campaigns/plot/_content_link.html' with variant="entry" visible=item.is_visible %}
           </li>
         {% endfor %}
       </ul>
