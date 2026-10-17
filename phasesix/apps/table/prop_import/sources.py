@@ -28,6 +28,7 @@ from urllib.parse import quote, urlsplit
 from django.conf import settings
 from django.core.cache import cache
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from apps.table.models import TableProp
 from apps.table.prop_import import glb
@@ -416,7 +417,7 @@ def unpack_archive(archive):
 
 class Direct:
     key = TableProp.SOURCE_DIRECT
-    label = _("direct link")
+    label = gettext_lazy("direct link")
     # Any public https host; the admin typed the link.
     hosts = None
 
