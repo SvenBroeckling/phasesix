@@ -306,9 +306,6 @@ export class Table {
     /** @type {Marquee | null} */
     this._marquee = null;
     this._spaceHeld = false;
-    /** Right press on the empty table: a click (no pan) opens the table menu on release. */
-    /** @type {{pointerId: number, x: number, y: number} | null} */
-    this._rightPress = null;
     /** A press that pings its spot when held (see `_startLongPress`). */
     /** @type {{pointerId: number, x: number, y: number, timer: number, selection: string[]} | null} */
     this._longPress = null;
@@ -743,13 +740,18 @@ export class Table {
     viewport.addEventListener("pointerup", (event) => {
       this._cancelLongPress(event.pointerId);
       this._onMarqueeEnd(event);
-      this._onRightRelease(event);
     });
     viewport.addEventListener("pointercancel", (event) => {
       this._cancelLongPress(event.pointerId);
       this._onMarqueeEnd(event, true);
     });
     viewport.addEventListener("contextmenu", (event) => this._onContextMenu(event));
+    // The middle button only pans: no autoscroll, no paste, no link opened in a new tab.
+    for (const type of ["mousedown", "auxclick"]) {
+      viewport.addEventListener(type, (event) => {
+        if (/** @type {MouseEvent} */ (event).button === 1) event.preventDefault();
+      });
+    }
     viewport.addEventListener("dblclick", (event) => {
       // A double click whose second press was held into a ping opens nothing.
       if (this._pressPinged) return;
@@ -783,6 +785,13 @@ export class Table {
     }
     if (this.transformer.isActive || this.camera.isPanning || this._marquee) return;
     const target = /** @type {Element} */ (event.target);
+    // The middle button pans anywhere on the table: over objects, handles and their controls too.
+    if (event.button === 1) {
+      event.preventDefault();
+      this.viewport.focus({ preventScroll: true });
+      this.camera.startPan(event);
+      return;
+    }
     if (target.closest(INTERACTIVE)) return;
     // With the ruler on, a left drag measures; panning keeps working as usual.
     if (this.rulerTool.active && event.button === 0 && !this._spaceHeld && !this.mapPanel.fitting) {
@@ -793,12 +802,10 @@ export class Table {
     if (this.mapPanel.handlePointerDown(event)) return;
     const objectElement = /** @type {HTMLElement | null} */ (target.closest("[data-object-id]"));
     const object = objectElement ? this.store.get(objectElement.dataset.objectId || "") : undefined;
-    const pan = event.button === 1 || (event.button === 0 && this._spaceHeld) || (event.button === 2 && !object);
     this.viewport.focus({ preventScroll: true });
 
-    if (pan) {
+    if (event.button === 0 && this._spaceHeld) {
       event.preventDefault();
-      if (event.button === 2) this._rightPress = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
       this.camera.startPan(event);
       return;
     }
@@ -883,17 +890,13 @@ export class Table {
   }
 
   /**
-   * Right click without dragging on the empty table (GM): add a note there or bring the players
-   * there.
-   * @param {PointerEvent} event
+   * The GM's menu of the empty table: add a note at the clicked spot or bring the players there.
+   * @param {number} clientX
+   * @param {number} clientY
    */
-  _onRightRelease(event) {
-    const press = this._rightPress;
-    if (!press || event.pointerId !== press.pointerId || event.button !== 2) return;
-    this._rightPress = null;
-    if (!this.store.me.is_gm || Math.hypot(event.clientX - press.x, event.clientY - press.y) > CLICK_TOLERANCE) return;
-    const at = this.camera.screenToWorld(event.clientX, event.clientY);
-    this.menu.open(event.clientX, event.clientY, [
+  _openTableMenu(clientX, clientY) {
+    const at = this.camera.screenToWorld(clientX, clientY);
+    this.menu.open(clientX, clientY, [
       { label: t("menu.addNote"), action: () => this.addNote(at) },
       { label: t("menu.pull"), action: () => this.pullPlayers(at), separator: true },
     ]);
@@ -1080,7 +1083,10 @@ export class Table {
       }
       return;
     }
-    if (!object) return;
+    if (!object) {
+      this._openTableMenu(event.clientX, event.clientY);
+      return;
+    }
     if (!this.selection.has(object.id)) this.selection.set([object.id]);
     const objects = this._selectedObjects();
     const ids = objects.map((o) => o.id);

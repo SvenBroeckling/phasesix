@@ -100,11 +100,24 @@
   transform-origin: 0 0;
   will-change: transform;
   pointer-events: none;
+  /* Zoomed out, Camera thins the dots out (dotLevels): the coarse period doubles and the dots
+     between coarse ones (three offset layers, so they never draw over a coarse dot) fade with
+     --dots-between, the fine dots with --dots-fine. */
+  --dots-between: 0;
+  --dots-fine: 1;
+  --dot-between: radial-gradient(
+    circle,
+    rgba(var(--table-white-rgb), calc(0.07 * var(--dots-between))) 1px,
+    transparent 1.6px
+  );
   background-image:
     radial-gradient(circle, rgba(var(--table-white-rgb), 0.07) 1px, transparent 1.6px),
-    radial-gradient(circle, rgba(var(--table-white-rgb), 0.035) 1px, transparent 1.4px);
-  background-size: 128px 128px, 32px 32px;
-  background-position: 0 0;
+    var(--dot-between),
+    var(--dot-between),
+    var(--dot-between),
+    radial-gradient(circle, rgba(var(--table-white-rgb), calc(0.035 * var(--dots-fine))) 1px, transparent 1.4px);
+  background-size: 128px 128px, 128px 128px, 128px 128px, 128px 128px, 32px 32px;
+  background-position: 0 0, 64px 0, 0 64px, 64px 64px, 0 0;
 }
 
 .table-viewport.is-space-held {

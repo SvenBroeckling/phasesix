@@ -263,7 +263,7 @@ Robustness and language:
   gesture is dropped (`Transformer.abandon`, the marquee ends) and the selection is restored
   to what it was before the press: moving on or releasing then drags, selects and deselects
   nothing, and a double click whose second press became a ping opens no character sheet.
-  Right/middle/space pans never ping. A second finger cancels the long press, and the
+  Middle-button and Space pans never ping. A second finger cancels the long press, and the
   browser's touch context menu right after a long-press ping is ignored. Alt keeps its meaning
   from the press on: drag without snapping.
 
@@ -403,8 +403,8 @@ controllers and carrying work unchanged; the client draws the shape inside it.
   language ("4,5 m"). Without a gridded map under the start there is no number.
 - **Ruler tool** (client `Ruler.js`): the ruler button in the HUD or the key `M` turns it on.
   While it is on, a left drag on the table (over objects too) measures from the press to the
-  pointer instead of selecting or moving; panning with Space, the middle or the right button
-  works as usual.
+  pointer instead of selecting or moving; panning with Space or the middle button works as
+  usual.
   - Shift snaps the end to the centre of a cell of the battlemap under the start.
   - A right click or Escape cancels the measurement; another Escape turns the tool off.
   - The line is thin and drawn in the measurer's ping colour, with the distance in a pill
@@ -617,17 +617,27 @@ the `data` editors, the inspector or the map panel.
 `js/types.js`, which exports nothing at runtime. Styles are in `css/table.css`.
 
 - **`Table`** builds the DOM (viewport, world, one element per layer) and wires the other parts
-  together. It handles pointer input on the empty table (marquee selection, pan) and the
-  keyboard: Delete/Backspace deletes the selection (GM), Escape deselects or cancels "fit grid",
+  together. It handles pointer input on the table (marquee selection on the empty table, pan;
+  a right click on the empty table opens the GM's table menu) and the keyboard: Delete/Backspace deletes the selection (GM), Escape deselects or cancels "fit grid",
   Home fits everything into view, `+`/`-` zoom. It also keeps the snap-to-grid preference in
   `localStorage`, turns long presses into pings and handles `ping`/`view.pull`
   messages, which pass the store by.
 - **`Camera`** owns the world element's transform: `screen = world * scale + (x, y)`. It pans
-  with the middle mouse button, space + drag, or right drag on the empty table, and zooms with
-  the wheel around the cursor (scale clamped to 0.1–6, eased; ctrl+wheel pinch included). It provides
+  with the middle mouse button (anywhere on the table, over objects and handles too; the
+  browser's middle-click autoscroll and paste are suppressed) or space + left drag, and zooms
+  with the wheel around the cursor (scale clamped to 0.1–6, eased; ctrl+wheel pinch included).
+  The right button doesn't pan: it opens the context menus. It provides
   `screenToWorld`/`worldToScreen` and sets `--cam-scale` for zoom-independent line widths.
+  It also moves the background dot grid (`.table-dots`) by transform only. Zoomed out, the
+  dots thin out with the scale (`dotLevels`, applied when the dot layer is re-anchored): the
+  fine dots fade out between 16 and 8 px spacing on screen, and below 32 px the coarse period
+  doubles while the dots in between fade out, so the grid never turns into a dense mesh.
   `viewRect()` is the world rectangle in view, and `flyTo(rect)` animates there (see "Pings and
   bringing players here").
+- **`Cloth`** draws the table cloth image (see "Table settings"): `cover` stays put behind
+  everything, `tile` follows the camera. Small tiles on screen get a veil in the image's
+  average colour (from about 160 px down to 32 px of the shorter tile side, up to 85 %), so a
+  zoomed-out table shows a calm cloth instead of a busy repeat.
 - **`Pings`** (`Ping.js`) draws ping ripples and edge arrows in a screen-space layer of the
   overlay and keeps the local ping throttle.
 - **`ObjectStore`** maps id → object instance. It applies server messages, keeps the last
