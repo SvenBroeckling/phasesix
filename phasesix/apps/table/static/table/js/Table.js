@@ -1221,6 +1221,7 @@ export class Table {
         separator: index === 0,
       }),
     );
+    items.push({ label: t("menu.pull"), action: () => this.pullPlayers(boundsCenter(objects)), separator: true });
     items.push(...this._combatItems(objects), ...this._lightItems(objects), ...this._creditItems(object, event));
     const source = objects.length === 1 ? showcaseSourceOf(objects[0]) : null;
     if (source) {
@@ -1316,16 +1317,18 @@ export class Table {
     const maxX = Math.max(a.x, b.x);
     const minY = Math.min(a.y, b.y);
     const maxY = Math.max(a.y, b.y);
-    const hits = this.store
-      .all()
-      .filter((object) => {
-        if (object.data.locked) return false;
-        const box = worldBounds(object);
-        return box.minX < maxX && box.maxX > minX && box.minY < maxY && box.maxY > minY;
-      })
-      .map((object) => object.id);
-    if (marquee.additive) this.selection.add(hits);
-    else this.selection.set(hits);
+    let hits = this.store.all().filter((object) => {
+      if (object.data.locked) return false;
+      const box = worldBounds(object);
+      return box.minX < maxX && box.maxX > minX && box.minY < maxY && box.maxY > minY;
+    });
+    // Tokens first: a box around tokens leaves the map and props under them. Alt takes every kind.
+    if (!event.altKey && hits.some((object) => object.kind === "token")) {
+      hits = hits.filter((object) => object.kind === "token");
+    }
+    const ids = hits.map((object) => object.id);
+    if (marquee.additive) this.selection.add(ids);
+    else this.selection.set(ids);
   }
 
   /** @param {import("./types.js").DiceRoll} roll */
@@ -1544,6 +1547,18 @@ function worldBounds(object) {
   const cx = x + width / 2;
   const cy = y + height / 2;
   return { minX: cx - halfW, maxX: cx + halfW, minY: cy - halfH, maxY: cy + halfH };
+}
+
+/**
+ * The centre of the objects' world bounding box.
+ * @param {TableObject[]} objects
+ */
+function boundsCenter(objects) {
+  const boxes = objects.map(worldBounds);
+  return {
+    x: (Math.min(...boxes.map((box) => box.minX)) + Math.max(...boxes.map((box) => box.maxX))) / 2,
+    y: (Math.min(...boxes.map((box) => box.minY)) + Math.max(...boxes.map((box) => box.maxY))) / 2,
+  };
 }
 
 /**

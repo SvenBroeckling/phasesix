@@ -119,13 +119,14 @@ export class MediaObject extends TableObject {
     });
   }
 
-  destroy() {
+  /** @param {boolean} [fade] */
+  destroy(fade = false) {
     const media = this.media;
     if (media) {
       media.pause();
       media.removeAttribute("src");
       media.load();
     }
-    super.destroy();
+    super.destroy(fade);
   }
 }

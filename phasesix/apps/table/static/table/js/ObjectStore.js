@@ -43,6 +43,8 @@ export class ObjectStore extends Emitter {
     this.me = { user_id: null, is_gm: false };
     /** @type {TableInfo | null} */
     this.table = null;
+    /** True while a `state` is applied: its objects appear without a fade. */
+    this._resetting = false;
     /**
      * Ids of the tokens a battlemap carries while someone else moves it, per map id: chosen at
      * its first preview, until the server confirms the map again. Reverting the map reverts them.
@@ -86,7 +88,8 @@ export class ObjectStore extends Emitter {
         this.emit("table", message.table);
         break;
       case "object.deleted":
-        this.remove(message.id);
+        // Players lose objects the GM hides as deletions: they fade out.
+        this.remove(message.id, !this.me.is_gm);
         break;
       case "error":
         if (message.id) this.revert(message.id);
@@ -105,6 +108,8 @@ export class ObjectStore extends Emitter {
     const existing = this.objects.get(data.id);
     if (!existing) {
       const object = createObject(data);
+      // Players get objects the GM reveals as new ones: they fade in (not those of a state).
+      if (!this._resetting && this.table !== null && !this.me.is_gm) object.fadeIn();
       this.objects.set(data.id, object);
       this.emit("added", object);
       return;
@@ -121,15 +126,19 @@ export class ObjectStore extends Emitter {
     this.emit("moved", existing);
   }
 
-  /** @param {string} id */
-  remove(id) {
+  /**
+   * Drop an object at once; with `fade` only its element lingers while fading out.
+   * @param {string} id
+   * @param {boolean} [fade]
+   */
+  remove(id, fade = false) {
     const object = this.objects.get(id);
     this.confirmed.delete(id);
     this.interacting.delete(id);
     this.carrying.delete(id);
     if (!object) return;
     this.objects.delete(id);
-    object.destroy();
+    object.destroy(fade);
     this.emit("removed", object);
   }
 
@@ -217,7 +226,12 @@ export class ObjectStore extends Emitter {
     for (const id of [...this.objects.keys()]) {
       if (!ids.has(id)) this.remove(id);
     }
-    for (const object of state.objects) this.upsert(object);
+    this._resetting = true;
+    try {
+      for (const object of state.objects) this.upsert(object);
+    } finally {
+      this._resetting = false;
+    }
     this.emit("state", { me: state.me, table: state.table, first });
   }
 }
