@@ -64,6 +64,8 @@ export class Camera extends Emitter {
 
     /** @type {{pointerId: number, startX: number, startY: number, camX: number, camY: number} | null} */
     this._pan = null;
+    /** A touch pinch (TouchGestures) moves the camera meanwhile. */
+    this._gesture = false;
 
     this._onWheel = this._onWheel.bind(this);
     this._onPanMove = this._onPanMove.bind(this);
@@ -248,7 +250,48 @@ export class Camera extends Emitter {
   }
 
   get isPanning() {
-    return this._pan !== null;
+    return this._pan !== null || this._gesture;
+  }
+
+  /** Stop a pan started with `startPan`, wherever its pointer is. */
+  endPan() {
+    if (!this._pan) return;
+    this._pan = null;
+    this._markMoving();
+    this.viewport.classList.remove("is-panning");
+    this.viewport.removeEventListener("pointermove", this._onPanMove);
+    this.viewport.removeEventListener("pointerup", this._onPanEnd);
+    this.viewport.removeEventListener("pointercancel", this._onPanEnd);
+  }
+
+  /**
+   * A touch pinch starts (true) or ends (false): the camera counts as panning meanwhile and
+   * settles only afterwards.
+   * @param {boolean} active
+   */
+  holdGesture(active) {
+    if (active) this._stopAnimations();
+    this._gesture = active;
+    this.viewport.classList.toggle("is-panning", active);
+    if (!active) this._markMoving();
+  }
+
+  /**
+   * One pinch frame: the world point under the previous midpoint (viewport-relative) moves to
+   * the new one, zoomed by `factor`.
+   * @param {number} fromX
+   * @param {number} fromY
+   * @param {number} toX
+   * @param {number} toY
+   * @param {number} factor
+   */
+  pinch(fromX, fromY, toX, toY, factor) {
+    const worldX = (fromX - this.x) / this.scale;
+    const worldY = (fromY - this.y) / this.scale;
+    this.scale = this._targetScale = clamp(this.scale * factor, MIN_SCALE, MAX_SCALE);
+    this.x = toX - worldX * this.scale;
+    this.y = toY - worldY * this.scale;
+    this.apply();
   }
 
   /** Write the transforms to the DOM and notify listeners; called every frame while moving. */
@@ -268,7 +311,7 @@ export class Camera extends Emitter {
     this.world.classList.add("is-moving");
     window.clearTimeout(this._settleTimer);
     this._settleTimer = window.setTimeout(() => {
-      if (!this._pan) this._settle();
+      if (!this.isPanning) this._settle();
     }, SETTLE_MS);
   }
 
@@ -363,13 +406,7 @@ export class Camera extends Emitter {
 
   /** @param {PointerEvent} event */
   _onPanEnd(event) {
-    if (!this._pan || event.pointerId !== this._pan.pointerId) return;
-    this._pan = null;
-    this._markMoving();
-    this.viewport.classList.remove("is-panning");
-    this.viewport.removeEventListener("pointermove", this._onPanMove);
-    this.viewport.removeEventListener("pointerup", this._onPanEnd);
-    this.viewport.removeEventListener("pointercancel", this._onPanEnd);
+    if (this._pan && event.pointerId === this._pan.pointerId) this.endPan();
   }
 }
 

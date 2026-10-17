@@ -5,6 +5,7 @@ import { battlemapAt, carriedPatch, carryChange, readGrid, scaledTokenBox, scale
 import { cleanNodes } from "./objects/pathData.js";
 import { cloneNode, fitBox, roundNodes, scaleNodes } from "./objects/pathGeometry.js";
 import { PATH_KIND } from "./objects/PathObject.js";
+import { isTouch, TOUCH_SLOP } from "./TouchGestures.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -36,6 +37,7 @@ const DRAG_THRESHOLD = 3;
  * @property {number} pointerId
  * @property {number} startX  client coordinates of the press
  * @property {number} startY
+ * @property {number} threshold  travel in screen px before the press counts as a drag
  * @property {boolean} started  true once the pointer travelled beyond the threshold
  * @property {Map<string, Transform>} start  transforms at the start, per object id
  * @property {Map<string, Transform>} carried  tokens on a moved battlemap, at the start: moved
@@ -426,6 +428,7 @@ export class Transformer {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
+      threshold: isTouch(event) ? TOUCH_SLOP : DRAG_THRESHOLD,
       started: false,
       start,
       carried: new Map(carriedTokens.map((token) => [token.id, token.start])),
@@ -469,7 +472,7 @@ export class Transformer {
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     if (!gesture.started) {
       const distance = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY);
-      if (distance < DRAG_THRESHOLD) return;
+      if (distance < gesture.threshold) return;
       gesture.started = true;
       this.camera.viewport.setPointerCapture(event.pointerId);
     }
@@ -489,6 +492,16 @@ export class Transformer {
     return true;
   }
 
+  /**
+   * End this pointer's gesture where it is, as if released: a second finger turned it into a
+   * pinch. An unmoved press does nothing.
+   * @param {number} [pointerId]  only this pointer's gesture; any when omitted
+   */
+  finish(pointerId) {
+    const gesture = this._gesture;
+    if (gesture && (pointerId === undefined || gesture.pointerId === pointerId)) this._end(gesture, false);
+  }
+
   /** @param {Gesture} gesture */
   _teardown(gesture) {
     this._gesture = null;
@@ -505,13 +518,21 @@ export class Transformer {
   _onUp(event) {
     const gesture = this._gesture;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
+    this._end(gesture, event.type === "pointercancel");
+  }
+
+  /**
+   * @param {Gesture} gesture
+   * @param {boolean} cancelled  put everything back instead of sending the result
+   */
+  _end(gesture, cancelled) {
     this._teardown(gesture);
     if (!gesture.started) return;
-    if (event.type === "pointercancel") for (const id of gesture.carried.keys()) this.store.revert(id);
+    if (cancelled) for (const id of gesture.carried.keys()) this.store.revert(id);
     for (const [id, before] of gesture.start) {
       const object = this.store.get(id);
       if (!object) continue;
-      if (event.type === "pointercancel") {
+      if (cancelled) {
         this.store.revert(id);
         continue;
       }
