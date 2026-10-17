@@ -57,6 +57,54 @@ class TableLinkTests(TestCase):
             with self.subTest(user=user):
                 self.assertEqual(campaign_table_link(self.campaign, user), link)
 
+    def test_viewers_watch_the_newest_table_of_a_world_viewable_campaign(self):
+        viewer_link = {
+            "url": self.detail_url(self.table),
+            "has_table": True,
+            "viewer": True,
+            "campaign_id": self.campaign.pk,
+        }
+        for user in (self.stranger, AnonymousUser(), None):
+            with self.subTest(user=user):
+                self.assertEqual(
+                    campaign_table_link(self.campaign, user, viewers=True),
+                    viewer_link,
+                )
+                # Only the campaign page offers it.
+                self.assertIsNone(campaign_table_link(self.campaign, user))
+        for user in (self.gm, self.player):
+            with self.subTest(user=user):
+                self.assertEqual(
+                    campaign_table_link(self.campaign, user, viewers=True)["open_url"],
+                    self.open_url,
+                )
+
+    def test_viewers_get_nothing_without_a_table_or_on_participants_only(self):
+        self.campaign.visibility = self.campaign.Visibility.PARTICIPANTS
+        self.campaign.save()
+        for user in (self.stranger, AnonymousUser()):
+            with self.subTest(user=user):
+                self.assertIsNone(
+                    campaign_table_link(self.campaign, user, viewers=True)
+                )
+        self.assertTrue(
+            campaign_table_link(self.campaign, self.player, viewers=True)["has_table"]
+        )
+        self.campaign.visibility = self.campaign.Visibility.PUBLIC
+        self.campaign.save()
+        self.table.delete()
+        for user in (self.stranger, AnonymousUser()):
+            with self.subTest(user=user, table=None):
+                self.assertIsNone(
+                    campaign_table_link(self.campaign, user, viewers=True)
+                )
+
+    def test_npc_and_pc_pages_never_offer_watching(self):
+        for character in (self.character, self.npc):
+            for user in (self.stranger, AnonymousUser()):
+                with self.subTest(character=character, user=user):
+                    self.assertIsNone(character_table_link(character, user))
+
     def test_newest_of_several_tables_wins(self):
         newer = Table.objects.create(campaign=self.campaign, name="Harbour")
         now = timezone.now()
@@ -170,14 +218,60 @@ class TableLinkPageTests(TestCase):
 
     def test_campaign_page(self):
         url = self.campaign.get_absolute_url()
-        for user, visible in (
-            (self.gm, True),
-            (self.player, True),
-            (self.stranger, False),
-            (None, False),
-        ):
+        for user in (self.gm, self.player, self.stranger, None):
             with self.subTest(user=user):
-                self.assert_action(url, user, visible)
+                self.assert_action(url, user, True)
+
+    def test_campaign_page_lets_viewers_watch_the_table(self):
+        url = self.campaign.get_absolute_url()
+        open_url = reverse("table:open", kwargs={"campaign_slug": self.campaign.slug})
+        for user in (self.stranger, None):
+            with self.subTest(user=user):
+                self.client.logout()
+                if user:
+                    self.client.force_login(user)
+                response = self.client.get(url)
+                # The eye of "Watch table", without the participants' menu.
+                self.assertContains(response, "fa-eye")
+                self.assertContains(response, f'href="{self.table_url}"')
+                self.assertNotContains(response, open_url)
+                self.assertNotContains(response, "dropdown-toggle-split")
+        self.client.force_login(self.player)
+        response = self.client.get(url)
+        self.assertContains(response, "dropdown-toggle-split")
+        self.assertNotContains(response, "fa-eye")
+
+    def test_campaign_page_without_table_offers_viewers_nothing(self):
+        self.table.delete()
+        for user in (self.stranger, None):
+            with self.subTest(user=user):
+                self.client.logout()
+                if user:
+                    self.client.force_login(user)
+                self.assertNotContains(
+                    self.client.get(self.campaign.get_absolute_url()),
+                    "page-action-primary",
+                )
+
+    def test_participants_only_campaign_page_offers_viewers_nothing(self):
+        self.campaign.visibility = self.campaign.Visibility.PARTICIPANTS
+        self.campaign.save()
+        url = self.campaign.get_absolute_url()
+        for user in (self.gm, self.player):
+            with self.subTest(user=user):
+                self.assert_action(url, user, True)
+        # The page itself is closed to them; the invite link shows no action.
+        invite = reverse(
+            "campaigns:detail",
+            kwargs={"slug": self.campaign.slug, "hash": self.campaign.campaign_hash},
+        )
+        for user in (self.stranger, None):
+            with self.subTest(user=user):
+                self.client.logout()
+                if user:
+                    self.client.force_login(user)
+                self.assertEqual(self.client.get(url).status_code, 403)
+                self.assert_action(invite, user, False)
 
     def test_pages_without_tables_post_to_the_open_view(self):
         self.table.delete()
