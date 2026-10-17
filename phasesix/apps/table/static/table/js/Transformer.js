@@ -1,7 +1,7 @@
 // @ts-check
 import { t } from "./i18n.js";
 import { boxForEnd, MEASURE_KIND, readMeasure } from "./objects/measure.js";
-import { battlemapAt, carriedLikeMeasure, carriedTokenBox, carryChange, readGrid, scaledTokenBox, scaleGrid, tokensOn } from "./objects/grid.js";
+import { battlemapAt, carriedPatch, carryChange, readGrid, scaledTokenBox, scaleGrid, tokensOn } from "./objects/grid.js";
 import { cleanNodes } from "./objects/pathData.js";
 import { cloneNode, fitBox, roundNodes, scaleNodes } from "./objects/pathGeometry.js";
 import { PATH_KIND } from "./objects/PathObject.js";
@@ -401,7 +401,7 @@ export class Transformer {
     event.preventDefault();
     // Battlemaps carry their tokens (`carriedTokenBox`); a selected token on a moved map is
     // carried, not moved twice.
-    /** @type {{id: string, start: Transform, locked: boolean, measure: boolean, mapId: string, map: ObjectData}[]} */
+    /** @type {{id: string, start: Transform, object: ObjectData, mapId: string, map: ObjectData}[]} */
     const carriedTokens = [];
     const table = this.store.all().map((object) => object.data);
     for (const map of objects) {
@@ -412,8 +412,7 @@ export class Transformer {
         carriedTokens.push({
           id: token.id,
           start: { x, y, width, height, rotation },
-          locked: token.locked,
-          measure: carriedLikeMeasure(token),
+          object: structuredClone(token),
           mapId: map.id,
           map: before,
         });
@@ -449,8 +448,9 @@ export class Transformer {
         for (const token of carriedTokens) {
           const map = this.store.get(token.mapId)?.data;
           if (!map) continue;
-          const box = carryChange(token.map, map) ? carriedTokenBox(token.start, token.map, map, token) : token.start;
-          this.store.patchLocal(token.id, box);
+          // Back where it started, a path also gets its nodes back.
+          const back = token.object.kind === "path" ? { ...token.start, data: { nodes: token.object.data.nodes } } : token.start;
+          this.store.patchLocal(token.id, carryChange(token.map, map) ? carriedPatch(token.object, token.map, map) : back);
         }
       },
     };

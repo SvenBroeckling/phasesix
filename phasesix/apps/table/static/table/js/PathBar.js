@@ -124,6 +124,11 @@ export class PathBar {
     const labels = group();
     labels.append(this.label, this.side);
 
+    // The whole path smooth (automatic handles everywhere) or cornered (straight segments).
+    this.smoothButton = iconButton("pathSmooth", t("path.smoothToggle"), () => {
+      const target = this.target;
+      if (target) this.tool.setSmooth(target.id, this.smoothButton.getAttribute("aria-pressed") !== "true");
+    });
     this.editButton = iconButton("pathNodes", t("path.edit"), () => {
       const target = this.target;
       if (!target) return;
@@ -133,7 +138,7 @@ export class PathBar {
     this.nodeType = iconButton("nodeSmooth", t("path.nodeType"), () => this.tool.toggleNodeType());
     this.deleteNode = iconButton("nodeDelete", t("path.deleteNode"), () => this.tool.deleteNode());
     const editing = group();
-    editing.append(this.editButton, this.nodeType, this.deleteNode);
+    editing.append(this.smoothButton, this.editButton, this.nodeType, this.deleteNode);
 
     const remove = iconButton("trash", t("menu.delete"), () => {
       if (this.target) this.onDelete(this.target.id);
@@ -188,6 +193,10 @@ export class PathBar {
     this.side.setAttribute("aria-label", sideLabel);
     const editing = this.tool.editing?.id === this.target.id;
     this.editButton.setAttribute("aria-pressed", String(editing));
+    const smooth = data.nodes.every((node) => node.type === "smooth");
+    this.smoothButton.setAttribute("aria-pressed", String(smooth));
+    this.smoothButton.title = t(smooth ? "path.smooth" : "path.cornered");
+    this.smoothButton.replaceChildren(icon(smooth ? "pathSmooth" : "pathCorner"));
     const nodeType = editing ? this.tool.selectedNodeType : null;
     this.nodeType.hidden = !nodeType;
     this.deleteNode.hidden = !nodeType;

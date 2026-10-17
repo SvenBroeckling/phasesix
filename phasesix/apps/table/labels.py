@@ -300,7 +300,12 @@ def table_labels() -> dict[str, str]:
         ),
         "path.drawHint": pgettext(
             "table",
-            "Click to add corners, drag for curves. Enter or a double click finishes, Esc cancels.",
+            "Click to add points, drag to shape a curve, Alt+click for a corner. Enter or a double click finishes, Esc cancels.",
+        ),
+        "path.smoothToggle": pgettext("table", "Smooth curve"),
+        "path.smooth": pgettext("table", "Smooth curve – click for straight corners"),
+        "path.cornered": pgettext(
+            "table", "Straight corners – click for a smooth curve"
         ),
         "menu.editPath": pgettext("table", "Edit nodes"),
         "measure.size": pgettext("table", "Drag to change the size"),
