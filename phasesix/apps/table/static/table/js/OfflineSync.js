@@ -243,6 +243,60 @@ export class OfflineSync extends Emitter {
     return structuredClone(this.table);
   }
 
+  /**
+   * Like the consumer's `object.duplicate`: the copies keep their offsets around the sources'
+   * bounding box centre, which moves to x/y, and go on top in the sources' order. File objects
+   * share the object URL (there is no storage to copy). A player copies only the measures they
+   * may move, and controls the copies.
+   * @param {string[]} ids
+   * @param {number} x
+   * @param {number} y
+   * @returns {Promise<string[]>}
+   */
+  async duplicate(ids, x, y) {
+    const sources = ids.map((id) => this.objects.get(id));
+    const allowed = (/** @type {ObjectData | undefined} */ object) =>
+      !!object &&
+      (this.me.is_gm ||
+        (object.kind === "measure" &&
+          !object.hidden &&
+          !object.locked &&
+          this.me.user_id !== null &&
+          object.controlled_by.includes(this.me.user_id)));
+    if (!ids.length || ids.length > 50 || !sources.every(allowed)) {
+      this._reply({ type: "error", message: "not allowed to copy these objects" });
+      return [];
+    }
+    const objects = /** @type {ObjectData[]} */ (sources);
+    const left = Math.min(...objects.map((object) => object.x));
+    const top = Math.min(...objects.map((object) => object.y));
+    const right = Math.max(...objects.map((object) => object.x + object.width));
+    const bottom = Math.max(...objects.map((object) => object.y + object.height));
+    const dx = x - (left + right) / 2;
+    const dy = y - (top + bottom) / 2;
+    const maxZ = Math.max(0, ...[...this.objects.values()].map((other) => other.z));
+    const byZ = [...objects].sort((a, b) => a.z - b.z);
+    const copies = objects.map((source) => {
+      const { id: _id, ...rest } = structuredClone(source);
+      return this._complete({
+        ...rest,
+        x: source.x + dx,
+        y: source.y + dy,
+        z: maxZ + 1 + byZ.indexOf(source),
+        ...(this.me.is_gm ? {} : { controlled_by: [this.me.user_id ?? 0] }),
+      });
+    });
+    for (const copy of copies) {
+      this.objects.set(copy.id, copy);
+      this._reply({ type: "object.upserted", object: structuredClone(copy) });
+    }
+    const request = "offline";
+    this._reply({ type: "object.duplicated", request, ids: copies.map((copy) => copy.id) });
+    // Answered after the copies' upserts, like the server.
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+    return copies.map((copy) => copy.id);
+  }
+
   /** @param {string} id */
   delete(id) {
     this.objects.delete(id);

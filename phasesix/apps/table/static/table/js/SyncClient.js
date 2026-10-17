@@ -1,6 +1,7 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
 import { fetchJson } from "./http.js";
+import { t } from "./i18n.js";
 import { serverClock } from "./ServerClock.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -15,6 +16,8 @@ import { serverClock } from "./ServerClock.js";
 const PREVIEW_INTERVAL_MS = 50;
 const RECONNECT_MIN_MS = 500;
 const RECONNECT_MAX_MS = 15000;
+/** How long a paste waits for `object.duplicated`; a refused one only gets an `error`. */
+const DUPLICATE_TIMEOUT_MS = 15000;
 
 /**
  * Websocket connection to the table consumer. Reconnects with exponential backoff; the server
@@ -48,6 +51,10 @@ export class SyncClient extends Emitter {
     this._queuedDeletes = new Set();
     /** @type {Record<string, any>[]} */
     this._queuedCreates = [];
+    /** Pastes waiting for their `object.duplicated`, by request. */
+    /** @type {Map<string, (ids: string[]) => void>} */
+    this._duplicates = new Map();
+    this._requestCounter = 0;
   }
 
   connect() {
@@ -70,12 +77,15 @@ export class SyncClient extends Emitter {
       }
       // The clock offset must be current before the store (and the media) see the new state.
       if (message && message.type === "state") serverClock.update(message.server_time, receivedAt);
+      if (message && message.type === "object.duplicated") this._duplicates.get(message.request)?.(message.ids);
       this.emit("message", message);
       if (message && message.type === "state") this._flushQueue();
     });
     socket.addEventListener("close", () => {
       if (this.socket !== socket) return;
       this.socket = null;
+      // The answers of pending pastes are lost with the connection.
+      for (const resolve of [...this._duplicates.values()]) resolve([]);
       this.emit("status", "closed");
       this._scheduleReconnect();
     });
@@ -153,6 +163,33 @@ export class SyncClient extends Emitter {
       method: "POST",
       body,
       headers: { "X-CSRFToken": this.config.csrf_token },
+    });
+  }
+
+  /**
+   * Copy objects of this table, centred on x/y. Live only: the server answers the sender with
+   * the new ids (in the order of `ids`) after broadcasting the copies; a refused request
+   * resolves with none after a while (the `error` carries no request).
+   * @param {string[]} ids
+   * @param {number} x
+   * @param {number} y
+   * @returns {Promise<string[]>}
+   */
+  duplicate(ids, x, y) {
+    this._requestCounter += 1;
+    const request = `d${this._requestCounter}`;
+    if (!this._send({ type: "object.duplicate", ids, x, y, request })) {
+      return Promise.reject(new Error(t("paste.offline")));
+    }
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => done([]), DUPLICATE_TIMEOUT_MS);
+      /** @param {string[]} copies */
+      const done = (copies) => {
+        window.clearTimeout(timer);
+        this._duplicates.delete(request);
+        resolve(Array.isArray(copies) ? copies.map(String) : []);
+      };
+      this._duplicates.set(request, done);
     });
   }
 

@@ -17,15 +17,19 @@ const MB_FORMAT = new Intl.NumberFormat(document.documentElement.lang || undefin
 
 /**
  * Turns pasted images (Ctrl+V) and files dropped onto the table into uploads at the world
- * position of the cursor or the drop.
+ * position of the cursor or the drop. Other pastes go to `onPasteText` (copied table objects).
  */
 export class Uploader {
   /**
    * @param {{viewport: HTMLElement, camera: Camera, sync: Sync, enabled: () => boolean,
    *   onUploaded: (object: ObjectData) => void, onError: (message: string) => void,
-   *   onBusy: (busy: boolean) => void, maxUploadMb?: number}} options
+   *   onBusy: (busy: boolean) => void, maxUploadMb?: number,
+   *   onPasteText?: (text: string, at: {x: number, y: number}) => boolean}} options
+   *   `enabled`: whether files may be uploaded; `onPasteText`: a paste without files outside
+   *   text fields, with the cursor's world position (the camera centre when it is off the
+   *   viewport); true when it was handled
    */
-  constructor({ viewport, camera, sync, enabled, onUploaded, onError, onBusy, maxUploadMb }) {
+  constructor({ viewport, camera, sync, enabled, onUploaded, onError, onBusy, maxUploadMb, onPasteText }) {
     this.viewport = viewport;
     this.camera = camera;
     this.sync = sync;
@@ -33,6 +37,7 @@ export class Uploader {
     this.onUploaded = onUploaded;
     this.onError = onError;
     this.onBusy = onBusy;
+    this.onPasteText = onPasteText;
     /** Files above this size are refused before uploading (the server would reject them too). */
     this.maxUploadMb =
       typeof maxUploadMb === "number" && Number.isFinite(maxUploadMb) && maxUploadMb > 0
@@ -93,14 +98,19 @@ export class Uploader {
 
   /** @param {ClipboardEvent} event */
   _onPaste(event) {
-    if (!this.enabled() || isEditable(event.target)) return;
+    if (isEditable(event.target)) return;
     const files = [...(event.clipboardData?.files || [])];
-    if (!files.length) return;
-    event.preventDefault();
     const at = this._pointer
       ? this.camera.screenToWorld(this._pointer.x, this._pointer.y)
       : this.camera.center();
-    this.uploadFiles(files, at);
+    if (files.length) {
+      if (!this.enabled()) return;
+      event.preventDefault();
+      this.uploadFiles(files, at);
+      return;
+    }
+    const text = event.clipboardData?.getData("text/plain") || "";
+    if (text && this.onPasteText?.(text, at)) event.preventDefault();
   }
 
   /** @param {DragEvent} event */

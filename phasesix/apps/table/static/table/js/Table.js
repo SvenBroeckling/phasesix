@@ -56,6 +56,12 @@ const LONG_PRESS_MS = 500;
 const LONG_PRESS_TOLERANCE = CLICK_TOLERANCE;
 const ZOOM_STEP = 1.25;
 const SNAP_STORAGE_KEY = "table.snap";
+/** Offset in world px between copies pasted again at the same spot. */
+const PASTE_CASCADE = 32;
+/** The server copies at most this many objects per request. */
+const MAX_COPY = 50;
+/** Custom clipboard type next to `text/plain`, with the same JSON. */
+const OBJECTS_MIME = "application/x-phasesix-table-objects";
 /** World size of a new note, as the server's default. */
 const NOTE_SIZE = { width: 240, height: 180 };
 /** Elements inside the table that handle their own pointer input. */
@@ -316,7 +322,11 @@ export class Table {
         this._busyToast?.();
         this._busyToast = busy ? this.hud.notify(t("upload.busy"), "info", true) : null;
       },
+      onPasteText: (text, at) => this._pasteObjects(text, at),
     });
+    /** The last paste of copied objects, to cascade the next one at the same spot. */
+    /** @type {{text: string, at: {x: number, y: number}, count: number} | null} */
+    this._lastPaste = null;
     this.dice = new DiceTray({ root, viewport: this.viewport, camera: this.camera, store: this.store, players });
     /** The user's dice preferences (settings dialog), when the page has the endpoint. */
     this.dicePanel = dicePrefs
@@ -372,6 +382,8 @@ export class Table {
     });
     sync.on("message", (message) => {
       if (this._onLiveMessage(message)) return;
+      // The sync answers its own paste requests.
+      if (message.type === "object.duplicated") return;
       // The showcase and dice rolls are no table objects: they bypass the store.
       if (message.type === "showcase") {
         this.showcase.set(message.showcase);
@@ -842,6 +854,7 @@ export class Table {
       this.sync.update(id, patch);
     });
     window.addEventListener("keydown", (event) => this._onKeyDown(event));
+    window.addEventListener("copy", (event) => this._onCopy(event));
     window.addEventListener("keyup", (event) => {
       if (event.code === "Space") this._setSpace(false);
     });
@@ -1325,6 +1338,82 @@ export class Table {
       .finally(() => restore?.());
   }
 
+  /**
+   * Ctrl+C with selected objects puts their ids on the clipboard (not inside text fields, nor
+   * over a text selection). A player copies only the measures they may move.
+   * @param {ClipboardEvent} event
+   */
+  _onCopy(event) {
+    if (isEditable(event.target) || hasTextSelection() || !event.clipboardData || !this.store.table) return;
+    const ids = this._copyableIds([...this.selection.ids]);
+    if (!ids.length) return;
+    const text = JSON.stringify({ phasesix_table: this.store.table.id, ids });
+    event.clipboardData.setData("text/plain", text);
+    event.clipboardData.setData(OBJECTS_MIME, text);
+    event.preventDefault();
+  }
+
+  /**
+   * Paste objects copied on this table, centred on `at`; the copies become the selection. The
+   * same payload pasted again at the same spot cascades.
+   * @param {string} text  the clipboard's text
+   * @param {{x: number, y: number}} at
+   * @returns {boolean} whether the text was copied objects of this table
+   */
+  _pasteObjects(text, at) {
+    const payload = readCopiedObjects(text);
+    if (!payload || !this.store.table || String(payload.table) !== String(this.store.table.id)) return false;
+    if (this.pathTool.drawing || this.pathTool.editing) return true;
+    const ids = this._copyableIds(payload.ids);
+    if (!ids.length) return true;
+    const last = this._lastPaste;
+    const count = last && last.text === text && Math.hypot(last.at.x - at.x, last.at.y - at.y) < 1 ? last.count + 1 : 0;
+    this._lastPaste = { text, at, count };
+    this.sync
+      .duplicate(ids, at.x + count * PASTE_CASCADE, at.y + count * PASTE_CASCADE)
+      .then((copies) => this._selectWhenAdded(copies))
+      .catch((error) => this.hud.notify(error instanceof Error ? error.message : String(error), "error"));
+    return true;
+  }
+
+  /**
+   * The ids the local user may copy, in order: any object for the GM, the measures they may
+   * move for a player. Objects that are gone are skipped.
+   * @param {string[]} ids
+   */
+  _copyableIds(ids) {
+    return ids
+      .filter((id) => {
+        const object = this.store.get(id);
+        return !!object && (this.store.me.is_gm || (object.kind === MEASURE_KIND && this.canEdit(object)));
+      })
+      .slice(0, MAX_COPY);
+  }
+
+  /**
+   * Select objects once they are all in the store: the server may answer a paste before the
+   * copies' broadcasts arrive.
+   * @param {string[]} ids
+   */
+  _selectWhenAdded(ids) {
+    if (!ids.length) return;
+    const present = () => ids.every((id) => this.store.get(id));
+    if (present()) {
+      this.selection.set(ids);
+      return;
+    }
+    const stop = () => {
+      window.clearTimeout(timer);
+      off();
+    };
+    const timer = window.setTimeout(stop, 5000);
+    const off = this.store.on("added", () => {
+      if (!present()) return;
+      stop();
+      this.selection.set(ids);
+    });
+  }
+
   /** @param {KeyboardEvent} event */
   _onKeyDown(event) {
     if (isEditable(event.target)) return;
@@ -1485,6 +1574,30 @@ function showcaseSourceOf(object) {
 /** @param {EventTarget | null} target */
 function isActivatable(target) {
   return target instanceof Element && !!target.closest("button, a[href], [role='menuitem']");
+}
+
+/** Whether the user selected text on the page (a copy then copies that text). */
+function hasTextSelection() {
+  const selection = window.getSelection();
+  return !!selection && !selection.isCollapsed && selection.toString().trim() !== "";
+}
+
+/**
+ * The table and object ids of a clipboard text written by `_onCopy`, or null.
+ * @param {string} text
+ * @returns {{table: number | string, ids: string[]} | null}
+ */
+function readCopiedObjects(text) {
+  if (!text.startsWith("{")) return null;
+  try {
+    const json = JSON.parse(text);
+    if (json && json.phasesix_table != null && Array.isArray(json.ids)) {
+      return { table: json.phasesix_table, ids: json.ids.map(String) };
+    }
+  } catch {
+    // Some other text.
+  }
+  return null;
 }
 
 /** @param {EventTarget | null} target */

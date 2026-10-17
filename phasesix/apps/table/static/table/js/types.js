@@ -85,6 +85,7 @@
  *   | {type: "object.upserted", object: ObjectData}
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
  *   | {type: "object.deleted", id: string}
+ *   | {type: "object.duplicated", request: string, ids: string[]}
  *   | {type: "error", message: string, id?: string, code?: string}
  *   | {type: "ping", x: number, y: number, by: number, name: string, gm: boolean}
  *   | {type: "ruler", by: number, name: string, gm: boolean, from?: {x: number, y: number},
@@ -299,6 +300,9 @@
  * @property {(id: string, patch: ObjectPatch) => void} preview  live drag feedback, throttled
  * @property {(kind: ObjectKind, props: Record<string, any>) => void} create
  * @property {(id: string) => void} delete
+ * @property {(ids: string[], x: number, y: number) => Promise<string[]>} duplicate  copy objects
+ *   of this table centred on x/y; resolves with the copies' ids after they arrived (none when
+ *   refused), rejects when not connected
  * @property {(file: File, x: number, y: number) => Promise<ObjectData>} upload
  * @property {() => Promise<TokenSource[]>} fetchSources  campaign token sources (GM only)
  * @property {() => Promise<PropDef[]>} fetchProps  the campaign's props for the picker (GM only)
