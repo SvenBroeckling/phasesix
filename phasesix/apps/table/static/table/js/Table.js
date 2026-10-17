@@ -277,6 +277,7 @@ export class Table {
       selection: this.selection,
       actions: this.actions,
       players,
+      camera: this.camera,
     });
     this.menu = new ContextMenu(root);
     /** The turn order at the top centre while a combat runs. */
@@ -407,6 +408,7 @@ export class Table {
     // Before the table's own pointerdown (`_bindInput`): a second finger becomes a pinch, nothing else.
     this.touch = new TouchGestures({
       viewport: this.viewport,
+      root,
       camera: this.camera,
       onStart: () => this._onPinchStart(),
       onEnd: () => this.stepArrows.suspend(false),

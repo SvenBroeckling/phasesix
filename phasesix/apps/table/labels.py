@@ -67,6 +67,8 @@ def table_labels() -> dict[str, str]:
         "inspector.noPlayers": pgettext("table", "No players in this campaign"),
         "inspector.front": pgettext("table", "Bring to front"),
         "inspector.back": pgettext("table", "Send to back"),
+        "inspector.expand": pgettext("table", "Show details"),
+        "inspector.collapse": pgettext("table", "Hide details"),
         "layer.map": pgettext("table", "Map"),
         "layer.objects": pgettext("table", "Objects"),
         "layer.tokens": pgettext("table", "Tokens"),

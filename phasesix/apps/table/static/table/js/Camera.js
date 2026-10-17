@@ -23,6 +23,8 @@ const DOT_MIN_FACTOR = 0.5;
 const DOT_MAX_FACTOR = 2;
 /** Duration of `flyTo`, the animated move to a world rectangle. */
 const FLY_MS = 700;
+/** Duration of `panBy`. */
+const PAN_MS = 250;
 
 /**
  * Pan and zoom of the table. The camera owns the world element's CSS transform: a world point
@@ -158,6 +160,42 @@ export class Camera extends Emitter {
         from.y + (to.y - from.y) * eased,
         progress === 1 ? scale : from.scale * (scale / from.scale) ** eased,
       );
+      if (progress < 1) {
+        this._fly = requestAnimationFrame(step);
+      } else {
+        this._fly = 0;
+        this._settle();
+      }
+    };
+    this._fly = requestAnimationFrame(step);
+  }
+
+  /**
+   * Move the view by screen px, eased over `duration` ms (a jump with reduced motion). Panning,
+   * zooming or a fit by the user stops it, as a `flyTo`.
+   * @param {number} dx
+   * @param {number} dy
+   * @param {number} [duration]
+   */
+  panBy(dx, dy, duration = PAN_MS) {
+    this._stopAnimations();
+    const from = { x: this.x, y: this.y };
+    if (duration <= 0 || prefersReducedMotion()) {
+      this.x += dx;
+      this.y += dy;
+      this.apply();
+      this._settle();
+      return;
+    }
+    let start = 0;
+    /** @param {number} now */
+    const step = (now) => {
+      if (!start) start = now;
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = easeInOutCubic(progress);
+      this.x = from.x + dx * eased;
+      this.y = from.y + dy * eased;
+      this.apply();
       if (progress < 1) {
         this._fly = requestAnimationFrame(step);
       } else {

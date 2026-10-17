@@ -52,6 +52,8 @@ const ENGLISH = {
   "inspector.noPlayers": "No players in this campaign",
   "inspector.front": "Bring to front",
   "inspector.back": "Send to back",
+  "inspector.expand": "Show details",
+  "inspector.collapse": "Hide details",
   "layer.map": "Map",
   "layer.objects": "Objects",
   "layer.tokens": "Tokens",

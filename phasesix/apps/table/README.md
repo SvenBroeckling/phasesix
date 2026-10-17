@@ -286,6 +286,9 @@ Touch is told apart by `pointerType === "touch"`; mouse and pen work as describe
 - **Long press** pings as above, buzzes briefly where `navigator.vibrate` exists, and stops a
   one-finger pan. Android's long-press context menu, the iOS callout and image drag, and
   Safari's gesture zoom are suppressed on the table.
+- **No page zoom.** The page takes no pinch or double-tap zoom anywhere (`touch-action: pan-x
+  pan-y` on the body, Safari's `gesture*` events cancelled on the table root), so a pinch over a
+  panel or the HUD does nothing while panels still scroll.
 
 ## HTTP endpoints
 
@@ -890,6 +893,12 @@ the `data` editors, the inspector or the map panel.
 - **`Inspector`** is the GM panel for the selection: name, hidden, locked, layer, front/back,
   `controlled_by` (from `players`) and the token border editor with live preview. With several
   objects selected, a change applies to all of them, and mixed values show as indeterminate.
+  On phones (max-width 576px) it is a bottom sheet above the HUD bar: collapsed to its title by
+  default, expanded (up to 40% of the height, scrolling under a sticky title) with its arrow
+  button; the choice is kept in `localStorage`. When a new selection, or expanding the sheet,
+  would leave the selection and its step arrows under the sheet, the camera pans them above it
+  (`Camera.panBy`, after any drag or pan ends); a selection larger than the free room, such as a
+  battlemap, doesn't move the view. The map panel moves to the top meanwhile.
 - **`ContextMenu`** is the right-click menu with the same quick actions. It works with the
   keyboard and closes on Escape, an outside press, wheel or blur. On the empty table it offers
   "Add a note here".
