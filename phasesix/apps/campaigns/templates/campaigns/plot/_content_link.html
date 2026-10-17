@@ -1,6 +1,6 @@
 {% load i18n %}
 {% if read_only %}
-  <span class="dramaturgy-{{ variant }}{% if may_edit and visibility == 'G' %} is-veiled{% endif %}">
+  <span class="dramaturgy-{{ variant }}{% if may_edit and not visible %} is-veiled{% endif %}">
   {% include 'campaigns/plot/_content_avatar.html' %}
   <span class="dramaturgy-{{ variant }}-name">{{ item }}</span>
   {% include 'campaigns/plot/_visibility_mark.html' %}
@@ -16,7 +16,7 @@
   {% url 'campaigns:xhr_handout_sidebar' campaign_pk=campaign.id pk=item.id as sidebar_url %}
 {% endif %}
 <button type="button"
-        class="dramaturgy-{{ variant }}{% if may_edit and visibility == 'G' %} is-veiled{% endif %}"
+        class="dramaturgy-{{ variant }}{% if may_edit and not visible %} is-veiled{% endif %}"
         data-sidebar-right-title="{{ item }}"
         data-sidebar-right-url="{{ sidebar_url }}{% if as_player %}?as_player=1{% endif %}"
         {% if variant == "entry" %}

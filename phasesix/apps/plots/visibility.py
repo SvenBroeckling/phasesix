@@ -3,9 +3,13 @@ from collections import defaultdict
 from django.db.models import prefetch_related_objects
 from django.utils.functional import cached_property
 
-from apps.plots.models import PlotElement
+from apps.plots.models import PLOT_ELEMENT_LINKS, PlotElement
 
-PLOT_ELEMENT_VISIBILITY_FIELDS = PlotElement.VISIBILITY_FIELDS
+# Link kind -> an element's accessor for its links of that kind.
+_LINK_ACCESSORS = {
+    kind: f"{through._meta.model_name}_set"
+    for kind, (relation, through) in PLOT_ELEMENT_LINKS.items()
+}
 
 
 class _CampaignRole:
@@ -24,15 +28,28 @@ class _CampaignRole:
 
 
 def prepare_campaign_plot_elements(elements, campaign, user, role=None):
-    """Set the viewer's ``may_view_*`` flags on elements and all descendants.
+    """Set what the viewer sees of elements and all their descendants.
 
-    Each level is loaded with one query and its relations prefetched. The
-    annotated children are stored as ``element.prepared_children`` for the
-    templates, so every nesting level keeps its flags.
+    Players see a part fully if it ``is_visible``: its title, player summary
+    and visible links. A hidden part with a visible link or a shown
+    descendant is shown as context, with its title and visible links only
+    (``is_title_only``). GM notes are for the game master alone.
+
+    ``<kind>_links`` (``npc_links``, ``foe_links``, ...) are the links the
+    viewer sees; ``link.item`` is the linked object. Each level is loaded with
+    one query and its links prefetched. The annotated children are stored as
+    ``element.prepared_children`` for the templates.
     """
     role = role or _CampaignRole(campaign, user)
+    may_edit = role.may_edit(user)
     elements = list(elements)
-    prefetch_related_objects(elements, "npc", "foes", "handouts", "locations")
+    prefetch_related_objects(
+        elements,
+        *(
+            f"{_LINK_ACCESSORS[kind]}__{through.item_field}"
+            for kind, (relation, through) in PLOT_ELEMENT_LINKS.items()
+        ),
+    )
 
     children_by_parent = defaultdict(list)
     for child in PlotElement.objects.filter(parent__in=elements):
@@ -42,107 +59,100 @@ def prepare_campaign_plot_elements(elements, campaign, user, role=None):
         prepare_campaign_plot_elements(children, campaign, user, role)
 
     for element in elements:
-        for field in PLOT_ELEMENT_VISIBILITY_FIELDS:
+        element.prepared_children = children_by_parent[element.id]
+        has_visible_link = False
+        for kind, accessor in _LINK_ACCESSORS.items():
+            links = list(getattr(element, accessor).all())
+            has_visible_link = has_visible_link or any(
+                link.is_visible for link in links
+            )
             setattr(
                 element,
-                f"may_view_{field.removesuffix('_visibility')}",
-                element.may_view(user, role, field),
+                f"{kind}_links",
+                links if may_edit else [link for link in links if link.is_visible],
             )
-        element.prepared_children = children_by_parent[element.id]
-        element.may_view_any = role.may_edit(user) or any(
-            (
-                bool(element.player_summary) and element.may_view_player_summary,
-                bool(element.gm_notes) and element.may_view_gm_notes,
-                bool(element.npc.all()) and element.may_view_npc,
-                bool(element.foes.all()) and element.may_view_foes,
-                bool(element.handouts.all()) and element.may_view_handouts,
-                bool(element.locations.all()) and element.may_view_locations,
-            )
+        element.shown_to_players = (
+            element.is_visible
+            or has_visible_link
+            or any(child.shown_to_players for child in element.prepared_children)
         )
+        element.is_title_only = element.shown_to_players and not element.is_visible
+        element.may_view_player_summary = may_edit or element.is_visible
+        element.may_view_gm_notes = may_edit
+        element.may_view_any = may_edit or element.shown_to_players
 
 
-def visible_levels(campaign, user, role=None):
-    """The visibility levels (``G``/``P``/``A``) the viewer may see in ``campaign``."""
-    role = role or _CampaignRole(campaign, user)
-    if role.may_edit(user):
-        return ("G", "P", "A")
-    if role.is_player(user):
-        return ("P", "A")
-    return ("A",)
-
-
-# Register kind -> PlotElement relation; the relation's visibility field is
-# ``<relation>_visibility``.
-PLOT_CONTENT_RELATIONS = {
+# Register kind -> link kind.
+PLOT_CONTENT_KINDS = {
     "npcs": "npc",
-    "foes": "foes",
-    "locations": "locations",
-    "handouts": "handouts",
+    "foes": "foe",
+    "locations": "location",
+    "handouts": "handout",
 }
-_VISIBILITY_RANK = {"G": 0, "P": 1, "A": 2}
 
 
 class PlotContent:
     """Everything a campaign plot links, as far as the viewer may see it.
 
     ``pcs`` are the campaign's player characters. ``npcs``, ``foes``,
-    ``locations`` and ``handouts`` come from the plot elements, filtered by
-    each element's section visibility and deduplicated. Every item carries
-    ``element_ids`` (the visible elements it appears in) and ``visibility``,
-    the widest section visibility it has, so the GM can tell veiled content.
+    ``locations`` and ``handouts`` come from the plot elements' links:
+    players see an object if one of its links is visible. Every item carries
+    ``element_ids`` (the elements it is visibly linked from) and
+    ``is_visible``, so the game master can tell veiled content.
     """
 
     def __init__(self, plot, campaign, user, role=None, as_player=False):
         self.plot = plot
         self.campaign = campaign
         self.role = role or _CampaignRole(campaign, user, as_player=as_player)
-        self.levels = visible_levels(campaign, user, self.role)
+        self.may_edit = self.role.may_edit(user)
+
+    def _links(self, kind):
+        """The links of ``kind`` the viewer sees, with their through model."""
+        through = PLOT_ELEMENT_LINKS[PLOT_CONTENT_KINDS[kind]][1]
+        links = through.objects.filter(plotelement__plot=self.plot)
+        if not self.may_edit:
+            links = links.filter(is_visible=True)
+        return links, through
 
     def queryset(self, kind):
         """The visible objects of ``kind`` as a queryset, for detail lookups."""
-        relation = PLOT_CONTENT_RELATIONS[kind]
-        model = PlotElement._meta.get_field(relation).related_model
+        links, through = self._links(kind)
+        model = through._meta.get_field(through.item_field).related_model
         if self.plot is None:
             return model.objects.none()
-        return model.objects.filter(
-            plotelement__plot=self.plot,
-            **{f"plotelement__{relation}_visibility__in": self.levels},
-        ).distinct()
+        return model.objects.filter(id__in=links.values(f"{through.item_field}_id"))
 
     def _items(self, kind):
         if self.plot is None:
             return []
-        relation = PLOT_CONTENT_RELATIONS[kind]
-        field = PlotElement._meta.get_field(relation)
-        through = field.remote_field.through
-        target = f"{field.m2m_reverse_field_name()}_id"
-        rows = through.objects.filter(
-            plotelement__plot=self.plot,
-            **{f"plotelement__{relation}_visibility__in": self.levels},
-        ).values_list("plotelement_id", target, f"plotelement__{relation}_visibility")
+        links, through = self._links(kind)
+        rows = links.values_list(
+            "plotelement_id", f"{through.item_field}_id", "is_visible"
+        )
 
-        element_ids = defaultdict(list)
-        visibility = {}
-        for element_id, object_id, level in rows:
-            if element_id not in element_ids[object_id]:
-                element_ids[object_id].append(element_id)
-            if _VISIBILITY_RANK[level] > _VISIBILITY_RANK.get(
-                visibility.get(object_id), -1
-            ):
-                visibility[object_id] = level
+        element_ids = defaultdict(set)
+        visible = defaultdict(bool)
+        for element_id, object_id, is_visible in rows:
+            element_ids[object_id].add(element_id)
+            visible[object_id] = visible[object_id] or is_visible
 
-        items = list(field.related_model.objects.filter(id__in=element_ids))
+        model = through._meta.get_field(through.item_field).related_model
+        items = list(model.objects.filter(id__in=element_ids))
         for item in items:
             item.element_ids = sorted(element_ids[item.id])
-            item.visibility = visibility[item.id]
+            item.is_visible = visible[item.id]
         # What players can see first, then the GM's own material.
         return sorted(
-            items, key=lambda item: (item.visibility == "G", str(item).casefold())
+            items, key=lambda item: (not item.is_visible, str(item).casefold())
         )
 
     @cached_property
     def pcs(self):
-        return list(self.campaign.character_set.order_by("name"))
+        pcs = list(self.campaign.character_set.order_by("name"))
+        for pc in pcs:
+            pc.is_visible = True
+        return pcs
 
     @cached_property
     def npcs(self):
@@ -191,47 +201,22 @@ def roman_numeral(number):
 
 
 def _display_tree(elements):
-    """Visible elements; a hidden element hands its place to its visible children."""
-    visible = []
+    """The elements the viewer sees; a hidden part above a shown one stays as context."""
+    shown = []
     for element in elements:
-        children = _display_tree(element.prepared_children)
         if element.may_view_any:
-            element.display_children = children
-            visible.append(element)
-        else:
-            visible.extend(children)
-    return visible
-
-
-def _set_player_visibility(element):
-    """Flag what players may see of an element, so the GM can tell veiled parts."""
-    sections = {
-        "player_summary": bool(element.player_summary),
-        "gm_notes": bool(element.gm_notes),
-        "npc": bool(element.npc.all()),
-        "foes": bool(element.foes.all()),
-        "handouts": bool(element.handouts.all()),
-        "locations": bool(element.locations.all()),
-    }
-    element.shown_to_players = any(
-        filled and getattr(element, f"{section}_visibility") != "G"
-        for section, filled in sections.items()
-    )
-    for child in element.display_children:
-        _set_player_visibility(child)
+            element.display_children = _display_tree(element.prepared_children)
+            shown.append(element)
+    return shown
 
 
 def _set_collapsed_summary(element):
     """What a collapsed node hides, so its title row can still show it."""
     element.part_count = len(element.display_children)
-    element.npc_count = len(element.npc.all()) if element.may_view_npc else 0
-    element.foe_count = len(element.foes.all()) if element.may_view_foes else 0
-    element.location_count = (
-        len(element.locations.all()) if element.may_view_locations else 0
-    )
-    element.handout_count = (
-        len(element.handouts.all()) if element.may_view_handouts else 0
-    )
+    element.npc_count = len(element.npc_links)
+    element.foe_count = len(element.foe_links)
+    element.location_count = len(element.location_links)
+    element.handout_count = len(element.handout_links)
     element.has_text = bool(
         (element.player_summary and element.may_view_player_summary)
         or (element.gm_notes and element.may_view_gm_notes)
@@ -269,7 +254,6 @@ def campaign_plot_context(plot, campaign, user, as_player=False):
     chapters = _display_tree(root_elements)
     for number, chapter in enumerate(chapters, start=1):
         chapter.chapter_numeral = roman_numeral(number)
-        _set_player_visibility(chapter)
         _set_collapsed_summary(chapter)
     return {
         "plot": plot,

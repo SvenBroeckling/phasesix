@@ -2,7 +2,6 @@
 <section class="spine-slot" aria-labelledby="spine-slot-{{ kind }}-{{ element.id }}">
   <div class="spine-slot-head">
     <h5 class="spine-slot-title" id="spine-slot-{{ kind }}-{{ element.id }}">{{ title }}</h5>
-    {% include 'campaigns/plot/_visibility_switch.html' with field=field value=value label=switch_label %}
   </div>
   <ul class="spine-slot-items">
     {% for item in items %}

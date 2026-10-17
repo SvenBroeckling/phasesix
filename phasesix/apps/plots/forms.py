@@ -82,7 +82,7 @@ class MasterPlotForm(forms.Form):
     name = forms.CharField(label=_("Name"), max_length=128)
     reset_visibility = forms.BooleanField(
         label=_("Hide everything from players again"),
-        help_text=_("Sets every element of the master to GM only."),
+        help_text=_("Hides every part and link of the master from players."),
         initial=True,
         required=False,
     )

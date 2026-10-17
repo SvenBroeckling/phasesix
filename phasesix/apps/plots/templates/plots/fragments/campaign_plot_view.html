@@ -21,7 +21,7 @@
         <details class="spine-node-notes dramaturgy-gm-description">
           <summary class="spine-node-notes-label">
             {% trans "GM description" %}
-            {% include 'campaigns/plot/_visibility_mark.html' with visibility="G" %}
+            {% include 'campaigns/plot/_visibility_mark.html' with visible=False %}
           </summary>
           {{ plot.gm_description|phasesix_markup }}
         </details>

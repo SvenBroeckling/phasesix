@@ -12,15 +12,21 @@ from phasesix.migration_testing import MigratedBackTestCase
 
 
 class PlotElementVisibilityTests(SimpleTestCase):
-    def setUp(self):
-        self.element = PlotElement(name="Ambush")
-        self.campaign = SimpleNamespace(
-            may_edit=lambda user: user == "gm",
-            is_player=lambda user: user == "player",
-        )
+    def test_parts_and_links_default_to_hidden(self):
+        from apps.plots.models import PLOT_ELEMENT_LINKS
 
-    def test_visibility_fields_default_to_gm_only(self):
-        for field_name in (
+        self.assertFalse(PlotElement._meta.get_field("is_visible").default)
+        for relation, through in PLOT_ELEMENT_LINKS.values():
+            with self.subTest(relation=relation):
+                self.assertFalse(through._meta.get_field("is_visible").default)
+                self.assertIs(
+                    PlotElement._meta.get_field(relation).remote_field.through,
+                    through,
+                )
+
+    def test_the_section_flags_are_gone(self):
+        names = {field.name for field in PlotElement._meta.get_fields()}
+        for name in (
             "player_summary_visibility",
             "gm_notes_visibility",
             "npc_visibility",
@@ -28,30 +34,28 @@ class PlotElementVisibilityTests(SimpleTestCase):
             "foes_visibility",
             "locations_visibility",
         ):
-            self.assertEqual(PlotElement._meta.get_field(field_name).default, "G")
+            self.assertNotIn(name, names)
 
-    def test_visibility_allows_the_configured_audience(self):
-        self.element.npc_visibility = "P"
-
-        self.assertTrue(self.element.may_view("gm", self.campaign, "npc_visibility"))
-        self.assertTrue(
-            self.element.may_view("player", self.campaign, "npc_visibility")
-        )
-        self.assertFalse(
-            self.element.may_view("visitor", self.campaign, "npc_visibility")
-        )
-
-    def test_visibility_control_url_resolves(self):
+    def test_visibility_control_urls_resolve(self):
         self.assertEqual(
             reverse(
-                "plots:plot_element_visibility",
-                kwargs={
-                    "pk": 1,
-                    "visibility_field": "npc_visibility",
-                    "action": "cycle",
-                },
+                "plots:plot_element_visibility", kwargs={"pk": 1, "action": "toggle"}
             ),
-            "/plots/plot_element/1/visibility/npc_visibility/cycle",
+            "/plots/plot_element/1/visibility/toggle",
+        )
+        self.assertEqual(
+            reverse(
+                "plots:plot_element_link_visibility",
+                kwargs={"pk": 1, "kind": "npc", "object_pk": 2},
+            ),
+            "/plots/plot_element/1/link/npc/2/visibility",
+        )
+        self.assertEqual(
+            reverse(
+                "plots:remove_plot_element_link",
+                kwargs={"pk": 1, "kind": "foe", "object_pk": 2},
+            ),
+            "/plots/plot_element/1/link/foe/2/remove",
         )
 
     def test_dedicated_plot_editor_routes_are_unavailable(self):
@@ -111,7 +115,7 @@ class CampaignPlotViewTests(TestCase):
             parent=child,
             name="Hidden clue",
             player_summary="Only players know",
-            player_summary_visibility="P",
+            is_visible=True,
         )
         PlotElement.objects.create(
             plot=cls.plot, parent=child, name="GM secret", gm_notes="Secret"
@@ -212,18 +216,12 @@ class PlotContentTests(TestCase):
         cls.location = Location.objects.create(name="Cellar", description="Damp")
         cls.handout = Handout.objects.create(name="Letter", description="Sealed")
 
-        cls.act_one = PlotElement.objects.create(
-            plot=cls.plot,
-            name="Act one",
-            npc_visibility="A",
-            foes_visibility="P",
-            locations_visibility="G",
-            handouts_visibility="A",
-        )
-        cls.act_one.npc.add(cls.npc)
-        cls.act_one.foes.add(cls.foe)
+        cls.act_one = PlotElement.objects.create(plot=cls.plot, name="Act one")
+        shown = {"is_visible": True}
+        cls.act_one.npc.add(cls.npc, through_defaults=shown)
+        cls.act_one.foes.add(cls.foe, through_defaults=shown)
         cls.act_one.locations.add(cls.location)
-        cls.act_one.handouts.add(cls.handout)
+        cls.act_one.handouts.add(cls.handout, through_defaults=shown)
         cls.act_two = PlotElement.objects.create(
             plot=cls.plot, parent=cls.act_one, name="Act two"
         )
@@ -240,53 +238,68 @@ class PlotContentTests(TestCase):
         self.assertEqual(
             content.npcs[0].element_ids, sorted([self.act_one.id, self.act_two.id])
         )
-        self.assertEqual(content.npcs[0].visibility, "A")
+        self.assertTrue(content.npcs[0].is_visible)
         self.assertEqual(content.foes, [self.foe])
-        self.assertEqual(content.foes[0].visibility, "P")
+        self.assertTrue(content.foes[0].is_visible)
         self.assertEqual(content.locations, [self.location])
-        self.assertEqual(content.locations[0].visibility, "G")
+        self.assertFalse(content.locations[0].is_visible)
         self.assertEqual(content.handouts, [self.handout])
         self.assertEqual(content.pcs, [self.pc])
 
-    def test_player_sees_player_and_public_sections_only(self):
-        content = self.content(self.player)
-
-        self.assertEqual(content.npcs[0].element_ids, [self.act_one.id])
-        self.assertEqual(content.foes, [self.foe])
-        self.assertEqual(content.locations, [])
-        self.assertEqual(content.handouts[0].element_ids, [self.act_one.id])
-
-    def test_anonymous_and_outsiders_see_public_sections_only(self):
+    def test_players_and_outsiders_see_the_visible_links_only(self):
         from django.contrib.auth.models import AnonymousUser
 
-        for user in (AnonymousUser(), self.visitor):
+        for user in (self.player, AnonymousUser(), self.visitor):
             with self.subTest(user=user):
                 content = self.content(user)
 
                 self.assertEqual(content.npcs, [self.npc])
-                self.assertEqual(content.foes, [])
+                self.assertEqual(content.npcs[0].element_ids, [self.act_one.id])
+                self.assertEqual(content.foes, [self.foe])
                 self.assertEqual(content.locations, [])
-                self.assertEqual(content.handouts, [self.handout])
+                self.assertEqual(content.handouts[0].element_ids, [self.act_one.id])
                 self.assertEqual(content.pcs, [self.pc])
 
-    def test_queryset_follows_the_viewer_visibility(self):
+    def test_one_visible_link_makes_an_object_visible(self):
+        self.act_two.locations.add(self.location, through_defaults={"is_visible": True})
+
+        content = self.content(self.player)
+
+        self.assertEqual(content.locations, [self.location])
+        self.assertEqual(content.locations[0].element_ids, [self.act_two.id])
+        self.assertTrue(self.content(self.game_master).locations[0].is_visible)
+
+    def test_player_preview_sees_what_players_see(self):
+        from apps.plots.visibility import PlotContent
+
+        content = PlotContent(
+            self.plot, self.campaign, self.game_master, as_player=True
+        )
+
+        self.assertEqual(content.locations, [])
+        self.assertEqual(content.npcs[0].element_ids, [self.act_one.id])
+
+    def test_queryset_follows_the_link_visibility(self):
         from django.contrib.auth.models import AnonymousUser
 
-        self.assertFalse(self.content(AnonymousUser()).queryset("foes").exists())
-        self.assertEqual(list(self.content(self.player).queryset("foes")), [self.foe])
+        self.assertEqual(
+            list(self.content(AnonymousUser()).queryset("foes")), [self.foe]
+        )
         self.assertFalse(self.content(self.player).queryset("locations").exists())
         self.assertEqual(
             list(self.content(self.game_master).queryset("locations")),
             [self.location],
         )
+        self.act_one.plotelementfoe_set.update(is_visible=False)
+        self.assertFalse(self.content(self.player).queryset("foes").exists())
 
     def test_content_players_can_see_comes_before_gm_only_content(self):
         hidden = Location.objects.create(name="Attic", description="-")
         self.act_two.locations.add(hidden)
         shared = Location.objects.create(name="Square", description="-")
-        PlotElement.objects.create(
-            plot=self.plot, name="Act three", locations_visibility="P"
-        ).locations.add(shared)
+        PlotElement.objects.create(plot=self.plot, name="Act three").locations.add(
+            shared, through_defaults={"is_visible": True}
+        )
 
         locations = self.content(self.game_master).locations
 
@@ -545,18 +558,14 @@ class PlotMasterTests(TestCase):
         )
         cls.plot.extensions.add(cls.plot_extension)
         cls.root = PlotElement.objects.create(
-            plot=cls.plot, name="Act one", player_summary_visibility="A"
+            plot=cls.plot, name="Act one", is_visible=True
         )
         cls.child = PlotElement.objects.create(
-            plot=cls.plot,
-            parent=cls.root,
-            name="Scene",
-            npc_visibility="P",
-            handouts_visibility="A",
+            plot=cls.plot, parent=cls.root, name="Scene"
         )
         cls.handout = Handout.objects.create(name="Letter", description="Dear GM")
         cls.root.handouts.add(cls.handout)
-        cls.child.handouts.add(cls.handout)
+        cls.child.handouts.add(cls.handout, through_defaults={"is_visible": True})
         cls.location = Location.objects.create(name="Inn", description="Cosy")
         cls.child.locations.add(cls.location)
 
@@ -586,7 +595,8 @@ class PlotMasterTests(TestCase):
             plot=cls.plot,
             **character_fields,
         )
-        cls.child.npc.add(cls.npc, cls.editor_npc)
+        cls.child.npc.add(cls.npc, through_defaults={"is_visible": True})
+        cls.child.npc.add(cls.editor_npc)
 
     @classmethod
     def create_campaign(cls, name):
@@ -640,18 +650,31 @@ class PlotMasterTests(TestCase):
     def test_master_hides_elements_from_players_by_default(self):
         master = self.plot.make_master(self.game_master)
 
-        for element in master.plotelement_set.all():
-            for field in PlotElement.VISIBILITY_FIELDS:
-                self.assertEqual(getattr(element, field), "G")
+        from apps.plots.models import PLOT_ELEMENT_LINKS
 
-    def test_master_can_keep_the_element_visibility(self):
+        self.assertFalse(master.plotelement_set.filter(is_visible=True).exists())
+        for _relation, through in PLOT_ELEMENT_LINKS.values():
+            links = through.objects.filter(plotelement__plot=master)
+            self.assertFalse(links.filter(is_visible=True).exists())
+        self.assertEqual(master.plotelement_set.get(name="Scene").npc.count(), 2)
+
+    def test_master_can_keep_the_element_and_link_visibility(self):
         master = self.plot.make_master(self.game_master, reset_visibility=False)
 
         root = master.plotelement_set.get(name="Act one")
         child = master.plotelement_set.get(name="Scene")
-        self.assertEqual(root.player_summary_visibility, "A")
-        self.assertEqual(child.npc_visibility, "P")
-        self.assertEqual(child.handouts_visibility, "A")
+        self.assertTrue(root.is_visible)
+        self.assertFalse(child.is_visible)
+        self.assertEqual(
+            {
+                (link.character.name, link.is_visible)
+                for link in child.plotelementnpc_set.all()
+            },
+            {("Guide", True), ("Innkeeper", False)},
+        )
+        self.assertTrue(child.plotelementhandout_set.get().is_visible)
+        self.assertFalse(root.plotelementhandout_set.get().is_visible)
+        self.assertFalse(child.plotelementlocation_set.get().is_visible)
 
     def test_private_masters_are_only_available_to_their_owner_and_staff(self):
         from django.contrib.auth.models import AnonymousUser
@@ -886,9 +909,7 @@ class PlotMasterViewTests(TestCase):
             created_by=cls.game_master,
             campaign=cls.campaign,
         )
-        PlotElement.objects.create(
-            plot=cls.plot, name="Start", player_summary_visibility="A"
-        )
+        PlotElement.objects.create(plot=cls.plot, name="Start", is_visible=True)
         cls.plain_plot = Plot.objects.create(
             name="Plain plot",
             player_abstract="",
@@ -934,7 +955,7 @@ class PlotMasterViewTests(TestCase):
         self.assertEqual(master.name, "My master")
         self.assertTrue(master.is_homebrew)
         self.assertEqual(master.created_by, self.game_master)
-        self.assertEqual(master.plotelement_set.get().player_summary_visibility, "G")
+        self.assertFalse(master.plotelement_set.get().is_visible)
         self.assertContains(response, "Private master created")
         self.assertContains(response, "My master")
         self.assertContains(
@@ -947,7 +968,7 @@ class PlotMasterViewTests(TestCase):
         self.client.post(self.master_url(), {"name": "Open master"})
 
         master = Plot.objects.templates().get()
-        self.assertEqual(master.plotelement_set.get().player_summary_visibility, "A")
+        self.assertTrue(master.plotelement_set.get().is_visible)
 
     def test_staff_toggle_publishes_and_hides_templates_only(self):
         master = self.plot.make_master(self.game_master)
@@ -1301,6 +1322,143 @@ class PlotEditPermissionTests(TestCase):
         self.assertEqual(self.client.post(url).status_code, 200)
 
 
+class BinaryVisibilityMigrationTests(MigratedBackTestCase):
+    """plots/0029: the G/P/A section flags become binary part and link flags."""
+
+    migrate_to = [("plots", "0028_remove_foundry_export")]
+    migrated = [("plots", "0029_binary_plot_visibility")]
+    add_missing_columns = False
+
+    def setUp(self):
+        super().setUp()
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.characters.models import Character, Pronoun
+        from apps.rules.models import Extension, Foe, FoeType, Lineage
+
+        OldPlot = self.old_apps.get_model("plots", "Plot")
+        OldPlotElement = self.old_apps.get_model("plots", "PlotElement")
+        OldHandout = self.old_apps.get_model("plots", "Handout")
+        OldLocation = self.old_apps.get_model("plots", "Location")
+
+        gm = User.objects.create_user("binary-gm")
+        epoch = Extension.objects.create(name_de="Epoch", identifier="b-e", type="e")
+        world = Extension.objects.create(name_de="World", identifier="b-w", type="w")
+        plot = OldPlot.objects.create(
+            name="Plot",
+            player_abstract="",
+            gm_description="",
+            created_by_id=gm.pk,
+            world_extension_id=world.pk,
+            epoch_extension_id=epoch.pk,
+        )
+        self.npc = Character.objects.create(
+            name="Innkeeper",
+            created_by=gm,
+            lineage=Lineage.objects.create(name_de="Human"),
+            pronoun=Pronoun.objects.create(nominative_de="they", dative_de="them"),
+            currency_map=CurrencyMap.objects.create(name="Coins"),
+        )
+        self.foe = Foe.objects.create(
+            name_de="Wolf", type=FoeType.objects.create(name_de="Beasts")
+        )
+        self.handout = OldHandout.objects.create(name="Letter", description="-")
+        self.location = OldLocation.objects.create(name="Cellar", description="-")
+
+        def element(name, **visibility):
+            created = OldPlotElement.objects.create(plot=plot, name=name, **visibility)
+            created.npc.add(self.npc.pk)
+            created.foes.add(self.foe.pk)
+            created.handouts.add(self.handout)
+            created.locations.add(self.location)
+            return created.pk
+
+        self.hidden = element("Hidden", gm_notes_visibility="A")
+        self.players = element(
+            "For players",
+            player_summary_visibility="P",
+            npc_visibility="P",
+            locations_visibility="A",
+        )
+        self.everyone = element(
+            "For everyone",
+            player_summary_visibility="A",
+            foes_visibility="A",
+            handouts_visibility="P",
+        )
+
+    def migrate(self, targets):
+        from django.db import connection
+        from django.db.migrations.executor import MigrationExecutor
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(targets)
+        return executor.loader.project_state(targets).apps
+
+    def visible_links(self, apps, element_id):
+        return {
+            kind
+            for kind, model_name in (
+                ("npc", "PlotElementNpc"),
+                ("foe", "PlotElementFoe"),
+                ("handout", "PlotElementHandout"),
+                ("location", "PlotElementLocation"),
+            )
+            if apps.get_model("plots", model_name)
+            .objects.get(plotelement_id=element_id)
+            .is_visible
+        }
+
+    def test_forwards_keeps_the_links_and_reveals_what_players_saw(self):
+        apps = self.migrate(self.migrated)
+
+        PlotElement = apps.get_model("plots", "PlotElement")
+        self.assertEqual(
+            dict(PlotElement.objects.values_list("id", "is_visible")),
+            {self.hidden: False, self.players: True, self.everyone: True},
+        )
+        self.assertEqual(self.visible_links(apps, self.hidden), set())
+        self.assertEqual(self.visible_links(apps, self.players), {"npc", "location"})
+        self.assertEqual(self.visible_links(apps, self.everyone), {"foe", "handout"})
+        self.assertEqual(apps.get_model("plots", "PlotElementNpc").objects.count(), 3)
+
+    def test_backwards_turns_visible_links_into_public_sections(self):
+        self.migrate(self.migrated)
+
+        apps = self.migrate(self.migrate_to)
+
+        rows = {
+            row["id"]: row
+            for row in apps.get_model("plots", "PlotElement").objects.values()
+        }
+        self.assertEqual(rows[self.hidden]["player_summary_visibility"], "G")
+        self.assertEqual(rows[self.hidden]["gm_notes_visibility"], "G")
+        self.assertEqual(
+            {
+                field: rows[self.players][field]
+                for field in (
+                    "player_summary_visibility",
+                    "npc_visibility",
+                    "foes_visibility",
+                    "handouts_visibility",
+                    "locations_visibility",
+                )
+            },
+            {
+                "player_summary_visibility": "A",
+                "npc_visibility": "A",
+                "foes_visibility": "G",
+                "handouts_visibility": "G",
+                "locations_visibility": "A",
+            },
+        )
+        self.assertEqual(rows[self.everyone]["foes_visibility"], "A")
+        self.assertEqual(rows[self.everyone]["handouts_visibility"], "A")
+        element = apps.get_model("plots", "PlotElement").objects.get(pk=self.players)
+        self.assertEqual(list(element.npc.values_list("pk", flat=True)), [self.npc.pk])
+
+
 class CampaignNpcsAndFoesIntoPlotsMigrationTests(MigratedBackTestCase):
     """plots/0027: campaign NPCs and foes move into the campaign plot.
 
@@ -1425,8 +1583,7 @@ class CampaignNpcsAndFoesIntoPlotsMigrationTests(MigratedBackTestCase):
         self.assertEqual(list(stub.extensions.all()), [self.extra])
         element = self.holding_element(stub)
         self.assertEqual(element.ordering, 0)
-        self.assertEqual(element.npc_visibility, "G")
-        self.assertEqual(element.foes_visibility, "G")
+        self.assertFalse(element.is_visible)
         self.assertEqual(
             set(element.npc.all()), {self.innkeeper, self.guard, self.pc_and_npc}
         )
@@ -1558,7 +1715,7 @@ class CampaignPlotInlineEditingTests(TestCase):
             plot=cls.plot,
             name="Open chapter",
             player_summary="Everyone reads this.",
-            player_summary_visibility="A",
+            is_visible=True,
         )
         cls.secret = PlotElement.objects.create(
             plot=cls.plot, parent=cls.chapter, name="Secret scene", gm_notes="Shh"
@@ -1581,18 +1738,30 @@ class CampaignPlotInlineEditingTests(TestCase):
         )
         cls.secret.npc.add(cls.npc)
 
-    def post_visibility(self, user, field, value, element=None):
+    def post_visibility(self, user, action, element=None):
         self.client.force_login(user)
         return self.client.post(
             reverse(
-                "plots:plot_element_visibility_set",
-                kwargs={
-                    "pk": (element or self.chapter).pk,
-                    "visibility_field": field,
-                    "action": "set",
-                    "value": value,
-                },
+                "plots:plot_element_visibility",
+                kwargs={"pk": (element or self.chapter).pk, "action": action},
             )
+        )
+
+    def link_url(self, name, kind, object_pk, element=None):
+        return reverse(
+            name,
+            kwargs={
+                "pk": (element or self.chapter).pk,
+                "kind": kind,
+                "object_pk": object_pk,
+            },
+        )
+
+    def remove_link(self, kind, object_pk, scope, element=None, user=None):
+        self.client.force_login(user or self.game_master)
+        return self.client.post(
+            self.link_url("plots:remove_plot_element_link", kind, object_pk, element),
+            {"scope": scope},
         )
 
     def drawer_url(self, element=None, part=""):
@@ -1623,46 +1792,263 @@ class CampaignPlotInlineEditingTests(TestCase):
         )
         return self.client.get(f"{url}?as_player=1" if as_player else url)
 
-    def test_game_master_sets_a_section_visibility(self):
-        response = self.post_visibility(self.game_master, "foes_visibility", "P")
+    def test_game_master_toggles_a_part(self):
+        response = self.post_visibility(self.game_master, "toggle", self.secret)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["visibility"]["foes_visibility"], "P")
-        self.chapter.refresh_from_db()
-        self.assertEqual(self.chapter.foes_visibility, "P")
-
-    def test_set_visibility_rejects_unknown_values_and_fields(self):
         self.assertEqual(
-            self.post_visibility(self.game_master, "foes_visibility", "X").status_code,
-            403,
+            response.json(),
+            {"status": "ok", "element_id": self.secret.pk, "is_visible": True},
         )
+        self.secret.refresh_from_db()
+        self.assertTrue(self.secret.is_visible)
+        self.assertFalse(
+            self.post_visibility(self.game_master, "toggle", self.secret).json()[
+                "is_visible"
+            ]
+        )
+
+    def test_show_all_and_hide_all_set_the_part_and_its_links(self):
+        self.secret.foes.add(self.foe)
+
+        self.post_visibility(self.game_master, "show-all", self.secret)
+
+        self.secret.refresh_from_db()
+        self.assertTrue(self.secret.is_visible)
+        self.assertTrue(self.secret.plotelementnpc_set.get().is_visible)
+        self.assertTrue(self.secret.plotelementfoe_set.get().is_visible)
+        # Other parts keep their links.
+        self.assertFalse(self.chapter.plotelementlocation_set.get().is_visible)
+
+        self.post_visibility(self.game_master, "hide-all", self.secret)
+
+        self.secret.refresh_from_db()
+        self.assertFalse(self.secret.is_visible)
+        self.assertFalse(self.secret.plotelementnpc_set.get().is_visible)
+        self.assertFalse(self.secret.plotelementfoe_set.get().is_visible)
+
+    def test_unknown_visibility_actions_are_not_found(self):
         self.assertEqual(
-            self.post_visibility(self.game_master, "name", "A").status_code, 403
+            self.post_visibility(self.game_master, "cycle").status_code, 404
         )
-        self.chapter.refresh_from_db()
-        self.assertEqual(self.chapter.foes_visibility, "G")
 
-    def test_only_the_game_master_sets_visibility(self):
-        for user in (self.player, self.stranger):
-            with self.subTest(user=user):
-                response = self.post_visibility(user, "gm_notes_visibility", "A")
-
-                self.assertEqual(response.status_code, 403)
-        self.client.logout()
-        response = self.client.post(
+    def test_only_the_game_master_changes_visibility(self):
+        urls = (
             reverse(
-                "plots:plot_element_visibility_set",
-                kwargs={
-                    "pk": self.chapter.pk,
-                    "visibility_field": "gm_notes_visibility",
-                    "action": "set",
-                    "value": "A",
-                },
-            )
+                "plots:plot_element_visibility",
+                kwargs={"pk": self.secret.pk, "action": "toggle"},
+            ),
+            self.link_url(
+                "plots:plot_element_link_visibility", "npc", self.npc.pk, self.secret
+            ),
+            self.link_url(
+                "plots:remove_plot_element_link", "npc", self.npc.pk, self.secret
+            ),
         )
+        for url in urls:
+            for user in (self.player, self.stranger):
+                with self.subTest(url=url, user=user):
+                    self.client.force_login(user)
+                    self.assertEqual(
+                        self.client.post(url, {"scope": "delete"}).status_code, 403
+                    )
+            with self.subTest(url=url, user="anonymous"):
+                self.client.logout()
+                self.assertEqual(self.client.post(url).status_code, 302)
+        self.secret.refresh_from_db()
+        self.assertFalse(self.secret.is_visible)
+        self.assertFalse(self.secret.plotelementnpc_set.get().is_visible)
+        self.assertTrue(type(self.npc).objects.filter(pk=self.npc.pk).exists())
+
+    def test_game_master_toggles_one_link(self):
+        self.client.force_login(self.game_master)
+        url = self.link_url(
+            "plots:plot_element_link_visibility", "location", self.location.pk
+        )
+
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["is_visible"], True)
+        self.assertTrue(self.chapter.plotelementlocation_set.get().is_visible)
+        self.assertContains(self.register(self.player), "Old mill")
+        self.client.force_login(self.game_master)
+        self.assertFalse(self.client.post(url).json()["is_visible"])
+        self.assertNotContains(self.register(self.player), "Old mill")
+
+    def test_links_are_looked_up_through_the_part(self):
+        self.client.force_login(self.game_master)
+        for kind, object_pk in (
+            ("npc", self.npc.pk),  # linked to the secret scene, not the chapter
+            ("foe", self.foe.pk),
+            ("castle", self.location.pk),
+        ):
+            with self.subTest(kind=kind):
+                response = self.client.post(
+                    self.link_url("plots:plot_element_link_visibility", kind, object_pk)
+                )
+                self.assertEqual(response.status_code, 404)
+
+    def test_a_visible_link_shows_its_hidden_part_as_title_only_context(self):
+        self.secret.plotelementnpc_set.update(is_visible=True)
+        self.secret.player_summary = "Not for players"
+        self.secret.save()
+
+        response = self.plot_view(self.player)
+
+        self.assertContains(response, "Secret scene")
+        self.assertContains(response, "Hidden informant")
+        self.assertNotContains(response, "Not for players")
+        self.assertNotContains(response, "Shh")
+
+    def test_hidden_ancestors_of_a_shown_part_stay_as_context(self):
+        from apps.plots.visibility import campaign_plot_context
+
+        PlotElement.objects.filter(pk=self.chapter.pk).update(is_visible=False)
+        clue = PlotElement.objects.create(
+            plot=self.plot,
+            parent=self.secret,
+            name="Clue",
+            player_summary="A torn map",
+            is_visible=True,
+        )
+
+        chapters = campaign_plot_context(self.plot, self.campaign, self.player)[
+            "chapters"
+        ]
+
+        self.assertEqual([chapter.id for chapter in chapters], [self.chapter.id])
+        chapter = chapters[0]
+        self.assertTrue(chapter.is_title_only)
+        self.assertFalse(chapter.may_view_player_summary)
+        scene = chapter.display_children[0]
+        self.assertEqual(scene.id, self.secret.id)
+        self.assertTrue(scene.is_title_only)
+        self.assertEqual(scene.npc_links, [])
+        self.assertEqual([part.id for part in scene.display_children], [clue.id])
+        self.assertFalse(scene.display_children[0].is_title_only)
+
+        response = self.plot_view(self.player)
+        self.assertContains(response, "Open chapter")
+        self.assertNotContains(response, "Everyone reads this.")
+        self.assertContains(response, "A torn map")
+        self.assertNotContains(response, "Hidden informant")
+        self.assertNotContains(response, "Shh")
+
+    def test_game_master_notes_are_never_shown_to_players(self):
+        PlotElement.objects.filter(pk=self.secret.pk).update(is_visible=True)
+
+        self.assertContains(self.plot_view(self.game_master), "Shh")
+        self.assertNotContains(self.plot_view(self.player), "Shh")
+        self.assertNotContains(self.plot_view(self.game_master, as_player=True), "Shh")
+
+    def test_removing_a_link_here_keeps_it_elsewhere_in_the_plot(self):
+        self.secret.locations.add(self.location)
+
+        response = self.remove_link("location", self.location.pk, "here")
+
+        self.assertEqual(response.json(), {"status": "ok", "scope": "here"})
+        self.assertFalse(self.chapter.locations.exists())
+        self.assertEqual(self.secret.locations.get(), self.location)
+
+    def test_removing_the_last_link_deletes_orphaned_material(self):
+        self.remove_link("location", self.location.pk, "here")
+
+        self.assertFalse(Location.objects.filter(pk=self.location.pk).exists())
+
+    def test_removing_a_link_from_the_plot_unlinks_every_part(self):
+        from apps.characters.models import Character
+
+        self.chapter.npc.add(self.npc)
+        self.secret.foes.add(self.foe)
+        self.chapter.foes.add(self.foe)
+
+        self.remove_link("foe", self.foe.pk, "plot")
+
+        self.assertFalse(self.chapter.foes.exists())
+        self.assertFalse(self.secret.foes.exists())
+        self.assertTrue(type(self.foe).objects.filter(pk=self.foe.pk).exists())
+
+        self.remove_link("npc", self.npc.pk, "plot")
+
+        self.assertFalse(self.chapter.npc.exists())
+        self.assertFalse(self.secret.npc.exists())
+        # An orphaned plot NPC goes, as when it is removed from its last part.
+        self.assertFalse(Character.objects.filter(pk=self.npc.pk).exists())
+
+    def test_removing_from_the_plot_keeps_links_of_other_plots(self):
+        other = PlotElement.objects.create(
+            plot=Plot.objects.create(
+                name="Other plot",
+                epoch_extension=self.plot.epoch_extension,
+                world_extension=self.plot.world_extension,
+                created_by=self.game_master,
+            ),
+            name="Elsewhere",
+        )
+        other.locations.add(self.location)
+
+        self.remove_link("location", self.location.pk, "plot")
+
+        self.assertFalse(self.chapter.locations.exists())
+        self.assertEqual(other.locations.get(), self.location)
+
+    def test_deleting_a_link_deletes_the_object(self):
+        from apps.characters.models import Character
+
+        handout = Handout.objects.create(name="Note", description="-")
+        self.chapter.handouts.add(handout)
+        self.secret.handouts.add(handout)
+
+        self.assertEqual(
+            self.remove_link("handout", handout.pk, "delete").status_code, 200
+        )
+        self.assertFalse(Handout.objects.filter(pk=handout.pk).exists())
+
+        self.assertEqual(
+            self.remove_link("npc", self.npc.pk, "delete", self.secret).status_code,
+            200,
+        )
+        self.assertFalse(Character.objects.filter(pk=self.npc.pk).exists())
+
+    def test_foes_and_foreign_npcs_cannot_be_deleted(self):
+        from apps.characters.models import Character
+
+        self.chapter.foes.add(self.foe)
+        player_character = Character.objects.get(slug="inline-player-character")
+        self.chapter.npc.add(player_character)
+
+        self.assertEqual(
+            self.remove_link("foe", self.foe.pk, "delete").status_code, 403
+        )
+        self.assertEqual(
+            self.remove_link("npc", player_character.pk, "delete").status_code, 403
+        )
+        self.assertTrue(self.chapter.foes.exists())
+        self.assertTrue(Character.objects.filter(pk=player_character.pk).exists())
+        self.assertTrue(self.chapter.npc.filter(pk=player_character.pk).exists())
+
+    def test_material_another_plot_uses_cannot_be_deleted(self):
+        PlotElement.objects.create(
+            plot=Plot.objects.create(
+                name="Other plot",
+                epoch_extension=self.plot.epoch_extension,
+                world_extension=self.plot.world_extension,
+                created_by=self.game_master,
+            ),
+            name="Elsewhere",
+        ).locations.add(self.location)
+
+        response = self.remove_link("location", self.location.pk, "delete")
+
         self.assertEqual(response.status_code, 403)
-        self.chapter.refresh_from_db()
-        self.assertEqual(self.chapter.gm_notes_visibility, "G")
+        self.assertTrue(Location.objects.filter(pk=self.location.pk).exists())
+
+    def test_unknown_remove_scopes_are_rejected(self):
+        response = self.remove_link("location", self.location.pk, "everywhere")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(self.chapter.locations.exists())
 
     def test_drawer_offers_every_slot_to_the_game_master(self):
         self.client.force_login(self.game_master)
@@ -1836,7 +2222,7 @@ class CampaignPlotInlineEditingTests(TestCase):
         self.assertNotContains(response, "hx-get")
 
     def test_preview_chips_open_preview_sidebars(self):
-        PlotElement.objects.filter(pk=self.chapter.pk).update(locations_visibility="A")
+        self.chapter.plotelementlocation_set.update(is_visible=True)
         sidebar_url = reverse(
             "campaigns:xhr_location_sidebar",
             kwargs={"campaign_pk": self.campaign.pk, "pk": self.location.pk},
@@ -1872,7 +2258,7 @@ class CampaignPlotInlineEditingTests(TestCase):
                 )
 
     def test_player_preview_sidebars_offer_no_game_master_controls(self):
-        PlotElement.objects.filter(pk=self.chapter.pk).update(locations_visibility="A")
+        self.chapter.plotelementlocation_set.update(is_visible=True)
         self.client.force_login(self.game_master)
         url = reverse(
             "campaigns:xhr_location_sidebar",

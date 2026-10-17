@@ -179,7 +179,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         """Copy the plot with its elements, handouts, locations and NPCs.
 
         ``owner`` owns the copy and its NPCs (default: this plot's author).
-        ``reset_visibility`` hides every element from players again.
+        ``reset_visibility`` hides every element and link from players again.
         ``master`` makes a private template (see ``make_master``).
         """
         npc_map = {} if npc_map is None else npc_map
@@ -209,14 +209,15 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             elements = list(
                 self.plotelement_set.all()
                 .select_related("parent")
-                .prefetch_related("handouts", "locations", "npc", "foes")
+                .prefetch_related(
+                    "plotelementhandout_set__handout",
+                    "plotelementlocation_set__location",
+                    "plotelementnpc_set__character",
+                    "plotelementfoe_set",
+                )
             )
             element_map = {}
             for element in elements:
-                visibility = {
-                    field: "G" if reset_visibility else getattr(element, field)
-                    for field in PlotElement.VISIBILITY_FIELDS
-                }
                 element_map[element.id] = PlotElement.objects.create(
                     plot=clone,
                     parent=None,
@@ -224,7 +225,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                     gm_notes=element.gm_notes,
                     player_summary=element.player_summary,
                     ordering=element.ordering,
-                    **visibility,
+                    is_visible=False if reset_visibility else element.is_visible,
                 )
 
             for element in elements:
@@ -232,49 +233,59 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                     element_map[element.id].parent = element_map[element.parent_id]
                     element_map[element.id].save(update_fields=["parent"])
 
-            handout_map = {}
-            location_map = {}
+            def copy_handout(handout):
+                return Handout.objects.create(
+                    name=handout.name,
+                    description=handout.description,
+                    image=_copy_field_file(handout.image),
+                    image_focal_x=handout.image_focal_x,
+                    image_focal_y=handout.image_focal_y,
+                )
+
+            def copy_location(location):
+                return Location.objects.create(
+                    name=location.name,
+                    description=location.description,
+                    image=_copy_field_file(location.image),
+                    image_focal_x=location.image_focal_x,
+                    image_focal_y=location.image_focal_y,
+                )
+
+            def copy_npc(npc):
+                return npc.clone(plot=clone, created_by=owner)
+
+            # Through model -> copies of its linked objects by id, and how
+            # to copy one; foes are rules content and are linked as they are.
+            copies = {
+                PlotElementHandout: ({}, copy_handout),
+                PlotElementLocation: ({}, copy_location),
+                PlotElementNpc: (npc_map, copy_npc),
+                PlotElementFoe: (None, None),
+            }
+            links = {through: [] for through in copies}
             for element in elements:
                 new_element = element_map[element.id]
-
-                new_handouts = []
-                for handout in element.handouts.all():
-                    if handout.id not in handout_map:
-                        handout_map[handout.id] = Handout.objects.create(
-                            name=handout.name,
-                            description=handout.description,
-                            image=_copy_field_file(handout.image),
-                            image_focal_x=handout.image_focal_x,
-                            image_focal_y=handout.image_focal_y,
+                for through, (copied, copy) in copies.items():
+                    field = through.item_field
+                    for link in getattr(
+                        element, f"{through._meta.model_name}_set"
+                    ).all():
+                        item_id = getattr(link, f"{field}_id")
+                        if copied is not None:
+                            if item_id not in copied:
+                                copied[item_id] = copy(link.item)
+                            item_id = copied[item_id].id
+                        links[through].append(
+                            through(
+                                plotelement=new_element,
+                                is_visible=False
+                                if reset_visibility
+                                else link.is_visible,
+                                **{f"{field}_id": item_id},
+                            )
                         )
-                    new_handouts.append(handout_map[handout.id])
-                if new_handouts:
-                    new_element.handouts.set(new_handouts)
-
-                new_locations = []
-                for location in element.locations.all():
-                    if location.id not in location_map:
-                        location_map[location.id] = Location.objects.create(
-                            name=location.name,
-                            description=location.description,
-                            image=_copy_field_file(location.image),
-                            image_focal_x=location.image_focal_x,
-                            image_focal_y=location.image_focal_y,
-                        )
-                    new_locations.append(location_map[location.id])
-                if new_locations:
-                    new_element.locations.set(new_locations)
-
-                new_npcs = []
-                for npc in element.npc.all():
-                    if npc.id not in npc_map:
-                        npc_map[npc.id] = npc.clone(plot=clone, created_by=owner)
-                    new_npcs.append(npc_map[npc.id])
-                if new_npcs:
-                    new_element.npc.set(new_npcs)
-
-                if element.foes.exists():
-                    new_element.foes.set(element.foes.all())
+            for through, new_links in links.items():
+                through.objects.bulk_create(new_links)
 
             if master:
                 clone.plot_npc_set.update(may_appear_on_start_page=False)
@@ -344,12 +355,6 @@ class Handout(ImageFocalPointMixin, metaclass=TransMeta):
 
 
 class PlotElement(models.Model, metaclass=TransMeta):
-    VISIBILITY_CHOICES = (
-        ("G", _("GM Only")),
-        ("P", _("GM and Players")),
-        ("A", _("All")),
-    )
-
     plot = models.ForeignKey(Plot, verbose_name=_("Plot"), on_delete=models.CASCADE)
     parent = models.ForeignKey(
         "self", on_delete=models.CASCADE, related_name="children", null=True, blank=True
@@ -359,48 +364,19 @@ class PlotElement(models.Model, metaclass=TransMeta):
 
     gm_notes = models.TextField(_("GM notes"), blank=True, null=True)
     player_summary = models.TextField(_("player summary"), blank=True, null=True)
-    player_summary_visibility = models.CharField(
-        _("player summary visibility"),
-        max_length=1,
-        default="G",
-        choices=VISIBILITY_CHOICES,
-    )
-    gm_notes_visibility = models.CharField(
-        _("GM notes visibility"), max_length=1, default="G", choices=VISIBILITY_CHOICES
-    )
-    npc_visibility = models.CharField(
-        _("NPC visibility"), max_length=1, default="G", choices=VISIBILITY_CHOICES
-    )
-    handouts_visibility = models.CharField(
-        _("handouts visibility"),
-        max_length=1,
-        default="G",
-        choices=VISIBILITY_CHOICES,
-    )
-    foes_visibility = models.CharField(
-        _("foes visibility"), max_length=1, default="G", choices=VISIBILITY_CHOICES
-    )
-    locations_visibility = models.CharField(
-        _("locations visibility"),
-        max_length=1,
-        default="G",
-        choices=VISIBILITY_CHOICES,
-    )
+    # Reveals the title, the player summary and the visible links to players.
+    # GM notes are never shown to players.
+    is_visible = models.BooleanField(_("visible to players"), default=False)
 
-    npc = models.ManyToManyField("characters.Character", blank=True)
-    foes = models.ManyToManyField("rules.Foe", blank=True)
-    handouts = models.ManyToManyField(Handout, blank=True)
-    locations = models.ManyToManyField(Location, blank=True)
+    npc = models.ManyToManyField(
+        "characters.Character", blank=True, through="PlotElementNpc"
+    )
+    foes = models.ManyToManyField("rules.Foe", blank=True, through="PlotElementFoe")
+    handouts = models.ManyToManyField(Handout, blank=True, through="PlotElementHandout")
+    locations = models.ManyToManyField(
+        Location, blank=True, through="PlotElementLocation"
+    )
     ordering = models.PositiveIntegerField(_("ordering"), default=0)
-
-    VISIBILITY_FIELDS = (
-        "player_summary_visibility",
-        "gm_notes_visibility",
-        "npc_visibility",
-        "handouts_visibility",
-        "foes_visibility",
-        "locations_visibility",
-    )
 
     class Meta:
         ordering = ["ordering"]
@@ -408,10 +384,67 @@ class PlotElement(models.Model, metaclass=TransMeta):
     def __str__(self):
         return self.name
 
-    def may_view(self, user, campaign, visibility_field):
-        visibility = getattr(self, visibility_field)
-        return (
-            campaign.may_edit(user)
-            or visibility == "A"
-            or (visibility == "P" and campaign.is_player(user))
-        )
+
+class PlotElementLink(models.Model):
+    """What a plot element links, with its own visibility for players."""
+
+    # The former automatic M2M tables have integer keys.
+    id = models.AutoField(primary_key=True)
+    plotelement = models.ForeignKey(PlotElement, on_delete=models.CASCADE)
+    is_visible = models.BooleanField(_("visible to players"), default=False)
+
+    # The field holding the linked object.
+    item_field = None
+
+    class Meta:
+        abstract = True
+
+    @property
+    def item(self):
+        return getattr(self, self.item_field)
+
+
+# The through models keep the former automatic M2M tables (plots/0029).
+class PlotElementNpc(PlotElementLink):
+    character = models.ForeignKey("characters.Character", on_delete=models.CASCADE)
+    item_field = "character"
+
+    class Meta:
+        db_table = "plots_plotelement_npc"
+        unique_together = [("plotelement", "character")]
+
+
+class PlotElementFoe(PlotElementLink):
+    foe = models.ForeignKey("rules.Foe", on_delete=models.CASCADE)
+    item_field = "foe"
+
+    class Meta:
+        db_table = "plots_plotelement_foes"
+        unique_together = [("plotelement", "foe")]
+
+
+class PlotElementHandout(PlotElementLink):
+    handout = models.ForeignKey(Handout, on_delete=models.CASCADE)
+    item_field = "handout"
+
+    class Meta:
+        db_table = "plots_plotelement_handouts"
+        unique_together = [("plotelement", "handout")]
+
+
+class PlotElementLocation(PlotElementLink):
+    location = models.ForeignKey(Location, on_delete=models.CASCADE)
+    item_field = "location"
+
+    class Meta:
+        db_table = "plots_plotelement_locations"
+        unique_together = [("plotelement", "location")]
+
+
+# Link kind -> its PlotElement relation and through model.
+PLOT_ELEMENT_LINKS = {
+    "npc": ("npc", PlotElementNpc),
+    "foe": ("foes", PlotElementFoe),
+    "location": ("locations", PlotElementLocation),
+    "handout": ("handouts", PlotElementHandout),
+}

@@ -24,10 +24,12 @@ from .views import (
     XhrPlotElementVisibilityView,
     XhrPlotMastersView,
     XhrQuickCreatePlotElementView,
+    XhrRemovePlotElementLinkView,
     XhrReorderPlotElementView,
     XhrSelectPlotFoeView,
     XhrSelectPlotNpcView,
     XhrToggleMasterPublishedView,
+    XhrTogglePlotElementLinkVisibilityView,
     XhrUpdateHandoutView,
     XhrUpdateLocationView,
     XhrUpdatePlotElementView,
@@ -80,14 +82,19 @@ urlpatterns = [
         name="xhr_campaign_plot_element_drawer",
     ),
     path(
-        "plot_element/<int:pk>/visibility/<str:visibility_field>/<str:action>/<str:value>",
-        XhrPlotElementVisibilityView.as_view(),
-        name="plot_element_visibility_set",
-    ),
-    path(
-        "plot_element/<int:pk>/visibility/<str:visibility_field>/<str:action>",
+        "plot_element/<int:pk>/visibility/<str:action>",
         XhrPlotElementVisibilityView.as_view(),
         name="plot_element_visibility",
+    ),
+    path(
+        "plot_element/<int:pk>/link/<str:kind>/<int:object_pk>/visibility",
+        XhrTogglePlotElementLinkVisibilityView.as_view(),
+        name="plot_element_link_visibility",
+    ),
+    path(
+        "plot_element/<int:pk>/link/<str:kind>/<int:object_pk>/remove",
+        XhrRemovePlotElementLinkView.as_view(),
+        name="remove_plot_element_link",
     ),
     path(
         "<int:plot_pk>/plot_element/quick-create",
