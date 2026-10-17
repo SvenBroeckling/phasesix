@@ -22,6 +22,9 @@ from apps.table.protocol import ProtocolError
 
 logger = logging.getLogger(__name__)
 
+# Close code for users who may not (or no longer) see the table; the client
+# shows why instead of reconnecting.
+CLOSE_DENIED = 4403
 # How often a player's campaign membership is checked again while connected.
 MEMBERSHIP_CHECK_SECONDS = 10
 # Previews of one object closer together than this are dropped; the client
@@ -86,13 +89,18 @@ class TableConsumer(WebsocketConsumer):
             .filter(pk=self.scope["url_route"]["kwargs"]["table_id"])
             .first()
         )
-        if table is None or not table.may_view(user):
-            self.close()
+        role = table.role_for(user) if table is not None else Table.ROLE_DENIED
+        if role == Table.ROLE_DENIED:
+            # Accept first, so the browser sees the close code and stops reconnecting.
+            self.accept()
+            self.close(code=CLOSE_DENIED)
             return
 
         self.table = table
         self.user = user
-        self.is_gm = table.is_gm(user)
+        self.role = role
+        self.is_gm = role == Table.ROLE_GM
+        self.is_viewer = role == Table.ROLE_VIEWER
         self.membership_checked_at = time.monotonic()
         self.removed = False
         # object id -> monotonic time of the last accepted preview
@@ -103,6 +111,7 @@ class TableConsumer(WebsocketConsumer):
         self.ping_times = deque(maxlen=PING_LIMIT)
         self.ruler_at = None
         self.view_pulled_at = None
+        # Viewers see exactly what players see.
         self.group = table.gm_group if self.is_gm else table.players_group
         async_to_sync(self.channel_layer.group_add)(self.group, self.channel_name)
         self.accept()
@@ -130,7 +139,11 @@ class TableConsumer(WebsocketConsumer):
             {
                 "type": "state",
                 "server_time": protocol.server_time(),
-                "me": {"user_id": self.user.pk, "is_gm": self.is_gm},
+                "me": {
+                    "user_id": self.user.pk if self.user else None,
+                    "is_gm": self.is_gm,
+                    "role": self.role,
+                },
                 "table": self.table.as_dict(),
                 "objects": [obj.as_dict() for obj in objects],
                 "showcase": protocol.get_showcase(self.table),
@@ -171,11 +184,14 @@ class TableConsumer(WebsocketConsumer):
     }
 
     def is_still_member(self):
-        """Check the player's membership again, closing the socket if it ended.
+        """Check the player's membership (a viewer's: the campaign's visibility)
+        again, closing the socket if it ended.
 
         Throttled to one query per ``MEMBERSHIP_CHECK_SECONDS``, so previews
         at ~20/s stay cheap. Once removed, everything is dropped until the
-        socket is gone.
+        socket is gone. A viewer who becomes a player keeps viewing until they
+        reconnect; a player who left a world viewable campaign is closed with
+        an ordinary code, so the client reconnects as a viewer.
         """
         if self.is_gm:
             return True
@@ -185,12 +201,18 @@ class TableConsumer(WebsocketConsumer):
         if now - self.membership_checked_at < MEMBERSHIP_CHECK_SECONDS:
             return True
         self.membership_checked_at = now
-        if self.table.campaign.is_player(self.user):
+        campaign = self.table.campaign
+        campaign.refresh_from_db(fields=["visibility"])
+        public = campaign.visibility == campaign.Visibility.PUBLIC
+        if self.is_viewer and public:
+            return True
+        if not self.is_viewer and campaign.is_player(self.user):
             return True
         self.removed = True
         with translation.override(self.language):
             self.send_error(_("not a member of this campaign"))
-        self.close()
+        # A former player of a world viewable campaign reconnects as a viewer.
+        self.close(code=None if public else CLOSE_DENIED)
         return False
 
     def receive(self, text_data=None, bytes_data=None):
@@ -213,6 +235,9 @@ class TableConsumer(WebsocketConsumer):
         object_id = content.get("id")
         if not isinstance(object_id, str) or len(object_id) > 64:
             object_id = None
+        if self.is_viewer:
+            self.send_error(_("viewers cannot change the table"), object_id)
+            return
         try:
             getattr(self, self.handlers[message_type])(content)
         except ProtocolError as error:

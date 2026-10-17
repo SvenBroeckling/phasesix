@@ -101,10 +101,27 @@ class Table(PhaseSixModel):
             and self.campaign.may_edit(user)
         )
 
+    ROLE_GM = "gm"
+    ROLE_PLAYER = "player"
+    ROLE_VIEWER = "viewer"
+    ROLE_DENIED = "denied"
+
+    def role_for(self, user):
+        """``gm``, ``player``, ``viewer`` (anyone, on a world viewable campaign's
+        table: sees what players see, changes nothing) or ``denied``."""
+        if not self.campaign_id:
+            return self.ROLE_DENIED
+        if self.is_gm(user):
+            return self.ROLE_GM
+        if self.campaign.is_player(user):
+            return self.ROLE_PLAYER
+        if self.campaign.visibility == self.campaign.Visibility.PUBLIC:
+            return self.ROLE_VIEWER
+        return self.ROLE_DENIED
+
     def may_view(self, user):
-        return bool(self.campaign_id) and (
-            self.is_gm(user) or self.campaign.is_player(user)
-        )
+        """Whether ``user`` takes part: the GM or a player. Viewers do not."""
+        return self.role_for(user) in (self.ROLE_GM, self.ROLE_PLAYER)
 
     @property
     def gm_group(self):

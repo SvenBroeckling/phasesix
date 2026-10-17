@@ -430,4 +430,8 @@ class PlotTableConsumerTests(TransactionTestCase):
 
         connected, _code = await socket.connect()
 
-        self.assertFalse(connected)
+        self.assertTrue(connected)
+        self.assertEqual(
+            await socket.receive_output(), {"type": "websocket.close", "code": 4403}
+        )
+        await socket.disconnect()

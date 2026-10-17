@@ -63,10 +63,29 @@ class TableOpenViewTests(TestCase):
         )
         self.assertEqual(Table.objects.filter(campaign=self.campaign).count(), 2)
 
-    def test_strangers_and_anonymous_are_refused(self):
-        self.table.delete()
+    def test_strangers_and_anonymous_are_refused_on_participants_only_campaigns(self):
+        self.campaign.visibility = self.campaign.Visibility.PARTICIPANTS
+        self.campaign.save()
         self.assertEqual(self.post(self.stranger).status_code, 403)
         self.assertEqual(self.post(None).status_code, 403)
+
+    def test_viewers_open_the_newest_table_of_a_world_viewable_campaign(self):
+        for user in (self.stranger, None):
+            with self.subTest(user=user):
+                self.assertRedirects(
+                    self.post(user),
+                    self.table.get_absolute_url(),
+                    fetch_redirect_response=False,
+                )
+
+    def test_viewers_never_create_a_table(self):
+        self.table.delete()
+        list_url = reverse("table:list", kwargs={"campaign_slug": self.campaign.slug})
+        for user in (self.stranger, None):
+            with self.subTest(user=user):
+                self.assertRedirects(
+                    self.post(user), list_url, fetch_redirect_response=False
+                )
         self.assertFalse(Table.objects.exists())
 
     def test_get_is_not_allowed(self):

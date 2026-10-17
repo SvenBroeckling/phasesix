@@ -67,6 +67,10 @@ class CampaignQuerySet(models.QuerySet):
 
 
 class Campaign(ModelWithImage):
+    class Visibility(models.TextChoices):
+        PUBLIC = "public", _("World viewable")
+        PARTICIPANTS = "participants", _("Only participants")
+
     objects = CampaignQuerySet.as_manager()
     image_upload_to = "campaign_images"
     image = models.ImageField(
@@ -177,6 +181,18 @@ class Campaign(ModelWithImage):
     currency_map = models.ForeignKey("armory.CurrencyMap", on_delete=models.CASCADE)
     seed_money = models.IntegerField(_("seed money"), default=2000)
 
+    visibility = models.CharField(
+        _("visibility"),
+        max_length=20,
+        choices=Visibility.choices,
+        default=Visibility.PUBLIC,
+        help_text=_(
+            "World viewable: anyone with the link sees the campaign page and can watch "
+            "its tables without changing anything. Only participants: only the game "
+            "master and the players; the invite link still works."
+        ),
+    )
+
     class Meta:
         verbose_name = _("Campaign")
         verbose_name_plural = _("Campaigns")
@@ -275,6 +291,16 @@ class Campaign(ModelWithImage):
                 if common_unit is not None:
                     _convert_currency(character, common_unit)
         return len(characters)
+
+    def is_participant(self, user):
+        """The game master or a player."""
+        return bool(user and user.is_authenticated) and (
+            self.may_edit(user) or self.is_player(user)
+        )
+
+    def may_view(self, user):
+        """Anyone may view a world viewable campaign, only participants the others."""
+        return self.visibility == self.Visibility.PUBLIC or self.is_participant(user)
 
     def may_view_settings(self, user):
         """Only the game master and the players see the campaign's settings."""

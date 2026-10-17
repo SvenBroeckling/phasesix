@@ -2020,6 +2020,7 @@ class CampaignSettingsTests(TestCase):
             "currency_map": self.coins.pk,
             "seed_money": 2000,
             "starting_template_points": 0,
+            "visibility": Campaign.Visibility.PUBLIC,
         }
         data.update(overrides)
         return data
@@ -2048,6 +2049,21 @@ class CampaignSettingsTests(TestCase):
 
         self.assertNotIn("epoch_extension", form.fields)
         self.assertNotIn("extensions", form.fields)
+
+    def test_game_form_sets_the_visibility(self):
+        self.client.force_login(self.game_master)
+        self.assertContains(
+            self.client.get(self.settings_url()), 'value="participants"'
+        )
+
+        response = self.client.post(
+            self.settings_url(),
+            self.game_data(visibility=Campaign.Visibility.PARTICIPANTS),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.visibility, Campaign.Visibility.PARTICIPANTS)
 
     def test_unchanged_rules_save_without_confirm_step(self):
         self.client.force_login(self.game_master)
@@ -2927,3 +2943,90 @@ class CampaignHomebrewTabTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, 'class="campaign-homebrew-empty"')
         self.assertNotContains(response, "campaign_pk=")
+
+
+class CampaignVisibilityTests(TestCase):
+    """A world viewable campaign's page is open to everyone, a participants-only
+    one to its game master and players, and to the invite link."""
+
+    @classmethod
+    def setUpTestData(cls):
+        DiceConsumerAuthorisationTests.setUpTestData.__func__(cls)
+        from django.contrib.auth.models import User
+
+        cls.stranger = User.objects.create_user("visibility-stranger")
+
+    def setUp(self):
+        # The page header needs a backdrop; the test extensions have no images.
+        patcher = patch.object(Campaign, "get_backdrop_image_url", return_value="")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def status_by_user(self, url):
+        statuses = {}
+        for name, user in (
+            ("anonymous", None),
+            ("stranger", self.stranger),
+            ("player", self.player),
+            ("gm", self.game_master),
+        ):
+            self.client.logout()
+            if user:
+                self.client.force_login(user)
+            statuses[name] = self.client.get(url).status_code
+        return statuses
+
+    def test_new_campaigns_are_world_viewable(self):
+        self.assertEqual(self.campaign.visibility, Campaign.Visibility.PUBLIC)
+
+    def test_world_viewable_campaign_page_is_open_to_everyone(self):
+        self.assertEqual(
+            self.status_by_user(self.campaign.get_absolute_url()),
+            {"anonymous": 200, "stranger": 200, "player": 200, "gm": 200},
+        )
+
+    def test_participants_only_campaign_page_is_closed_to_others(self):
+        self.campaign.visibility = Campaign.Visibility.PARTICIPANTS
+        self.campaign.save()
+
+        self.assertEqual(
+            self.status_by_user(self.campaign.get_absolute_url()),
+            {"anonymous": 403, "stranger": 403, "player": 200, "gm": 200},
+        )
+
+    def test_invite_link_opens_a_participants_only_campaign(self):
+        self.campaign.visibility = Campaign.Visibility.PARTICIPANTS
+        self.campaign.save()
+        url = reverse(
+            "campaigns:detail",
+            kwargs={"slug": self.campaign.slug, "hash": self.campaign.campaign_hash},
+        )
+        wrong = reverse(
+            "campaigns:detail", kwargs={"slug": self.campaign.slug, "hash": "nope"}
+        )
+
+        self.assertEqual(
+            self.status_by_user(url),
+            {"anonymous": 200, "stranger": 200, "player": 200, "gm": 200},
+        )
+        self.assertEqual(self.status_by_user(wrong)["stranger"], 403)
+
+    def test_may_view(self):
+        for visibility, expected in (
+            (Campaign.Visibility.PUBLIC, (True, True, True, True)),
+            (Campaign.Visibility.PARTICIPANTS, (False, False, True, True)),
+        ):
+            self.campaign.visibility = visibility
+            with self.subTest(visibility=visibility):
+                self.assertEqual(
+                    tuple(
+                        self.campaign.may_view(user)
+                        for user in (
+                            AnonymousUser(),
+                            self.stranger,
+                            self.player,
+                            self.game_master,
+                        )
+                    ),
+                    expected,
+                )
