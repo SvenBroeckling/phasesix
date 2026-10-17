@@ -47,13 +47,15 @@
           </div>
         </div>
 
-        <div class="tab-pane fade" id="v-statistics" role="tabpanel" aria-labelledby="tab-statistics" tabindex="0">
-          <div
-            data-pane-loader
-            hx-trigger="pane-shown, refresh-fragments from:document, refresh-campaign-statistics from:document"
-            hx-get="{% url 'campaigns:xhr_campaign_fragment' pk=object.id fragment_template="statistics" %}">
+        {% if may_view_rolls %}
+          <div class="tab-pane fade" id="v-statistics" role="tabpanel" aria-labelledby="tab-statistics" tabindex="0">
+            <div
+              data-pane-loader
+              hx-trigger="pane-shown, refresh-fragments from:document, refresh-campaign-statistics from:document"
+              hx-get="{% url 'campaigns:xhr_campaign_fragment' pk=object.id fragment_template="statistics" %}">
+            </div>
           </div>
-        </div>
+        {% endif %}
 
         <div class="tab-pane fade" id="v-settings" role="tabpanel" aria-labelledby="tab-settings" tabindex="0">
           <div

@@ -1,5 +1,6 @@
 import json
 import logging
+from functools import cached_property
 
 import requests
 from asgiref.sync import async_to_sync
@@ -222,6 +223,19 @@ class DiceConsumer(WebsocketConsumer):
         async_to_sync(self.channel_layer.group_add)(self.room_name, self.channel_name)
         self.accept()
 
+    @cached_property
+    def may_view_rolls(self):
+        """Rolls in a campaign room reach only who may see the campaign's rolls.
+
+        Checked once per connection; a character room (a character without a
+        campaign) is open to everyone with its name.
+        """
+        kind, _, rest = self.room_name.partition("-")
+        if kind != "campaign":
+            return True
+        campaign = self.room_campaign(rest.partition("-")[0])
+        return campaign is not None and campaign.may_view_rolls(self.user)
+
     def disconnect(self, code):
         async_to_sync(self.channel_layer.group_discard)(
             self.room_name, self.channel_name
@@ -334,7 +348,8 @@ class DiceConsumer(WebsocketConsumer):
 
     # group receive
     def dice_roll(self, event):
-        self.send(text_data=json.dumps(event))
+        if self.may_view_rolls:
+            self.send(text_data=json.dumps(event))
 
     def tale_spire_roll_link(self, event):
         self.send(text_data=json.dumps(event))
