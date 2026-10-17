@@ -45,7 +45,7 @@ with no framework and no build step.
 |---|---|
 | `id` | UUID, assigned by the server; clients never choose ids |
 | `table` | FK, cascade |
-| `kind` | `image`, `map`, `token`, `audio`, `video`, `note`, `measure` |
+| `kind` | `image`, `map`, `token`, `audio`, `video`, `note`, `measure`, `prop`, `path` |
 | `name` | up to 120 chars, may be blank |
 | `x`, `y`, `width`, `height`, `rotation` | floats, world px; `x`/`y` is the top-left corner, rotation in degrees |
 | `z` | int, stacking order inside a layer |
@@ -417,6 +417,56 @@ controllers and carrying work unchanged; the client draws the shape inside it.
   - A ruler without news for 6 s is dropped, in case its `clear` was lost.
 - **Drag distance** (client): while dragging a token whose start lies on a battlemap, a
   dashed line from the start and a pill with the straight distance follow it, local only.
+
+## Paths
+
+A `path` is an editable cubic Bézier curve, for connections and the party's routes. Its box is
+an ordinary object box (`x`, `y`, `width`, `height`, `rotation`). Name, hidden, locked, layer
+and controllers work as for other objects.
+
+- **`data`** (contract in `objects/pathData.js`, checked by `protocol.path_data`):
+  - `nodes`: 2..200 of `{x, y, in, out, type}` in **box-local px**, origin at the top left of
+    the unrotated box. `in`/`out` are `[dx, dy]` offsets from the node, or null (that end of
+    the segment is straight). `type` is `smooth` or `corner`.
+  - `closed`, `style` (default `solid`), `opacity` (0.1..1, default 1), `start`/`end` markers
+    (default `none`), `label` (cut to 120 chars), `label_side` (`above`/`below`) and `animate`.
+  - `color` (`#rrggbb`), `width` (1..80 world px) and `spacing` (0.25..4) are optional; the
+    client takes the style's defaults.
+  - Unknown keys, styles and markers are refused. Numbers are rounded to 2 decimals.
+- **Styles and markers** are whitelisted on the server in `path_styles.py` (`PATH_STYLES`,
+  `PATH_MARKERS`). They mirror the client registries `PATH_STYLES` in `objects/pathStyles.js`
+  and `PATH_MARKERS` in `objects/pathExtras.js`; `tests/test_paths.py` reads the ids from both
+  JS files and fails when they differ. A new style is an entry in `pathStyles.js` (a top-level
+  key at two spaces of indentation), its id in `path_styles.py` and its label
+  `path.style.<id>`. A style's `render(ctx)` draws into an SVG group: `ctx` has the group, the
+  path `d`, an arc-length `sampler` (`pointAt`, `tangentAt`, `length`), the complete `data`, a
+  `random()` seeded with the object id (the same on every client), the settled camera `scale`
+  and a unique `id` prefix for `<defs>`. `pathGeometry.js` has the shared geometry.
+- **Who:** only the GM creates paths. A player may change the transform, `name` and `data` of
+  paths they control while they are visible and unlocked (`PLAYER_PATH_FIELDS`). Locked means
+  nobody edits.
+- **Previews** of a path may carry `data: {nodes}` besides the transform fields, so others see a
+  node drag live. Other data keys in a preview are refused, and so is `data` in a preview of
+  any other kind. The permission check stays cached per socket (with the object's kind).
+- **Client:**
+  - `PathObject` draws the style, then the markers and the label (`renderPathExtras`), into an
+    SVG in the box. It re-renders on data or size changes only. A wide invisible stroke along
+    the curve picks it; the GM can always pick a path, others only paths they may change.
+  - Resizing scales the nodes with the box. After every edit the box re-fits the curve's
+    bounding box, with the nodes rebased into it (`fitBox`, rotation included).
+  - **Edit mode** (double click, "Edit nodes" in the bar or the context menu) shows node and
+    handle grips at a constant screen size:
+    - dragging a smooth node's handle keeps the opposite one in line; Alt breaks that and
+      makes the node a corner;
+    - a double click on a node switches smooth/corner, on the curve inserts a node
+      (de Casteljau split, the shape stays);
+    - Delete removes the selected node (at least 2 stay); Escape leaves edit mode.
+  - **Pen tool** ("Path" in the GM's Add menu, `PathTool`): a click adds a corner, a drag pulls
+    out a smooth node's handles, a click on the first node closes the path, Enter or a double
+    click finishes, Backspace takes the last node back, Escape cancels.
+  - **`PathBar`** below a selected path: style, colour, width, start and end markers, label and
+    its side, edit mode with the node tools, and delete (GM). A style switch also sets that
+    style's colour, width and spacing.
 
 ## Combat tracker
 
@@ -835,6 +885,8 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   player moves, broadcasts).
 - `test_measures.py`: measure data, player creation, updates and deletes, hiding, carrying with
   battlemaps, and `ruler` broadcast, validation and throttle.
+- `test_paths.py`: path data validation, the style/marker whitelist sync with the JS registries,
+  GM creation, controller edits, locks, hidden paths and node previews.
 - `test_table_settings.py`: the table dict, `table.update` (permission, validation, broadcast),
   the cloth endpoint, grid measurement and grid defaults on the seeded map.
 - `test_ping.py`: pings and `view.pull` over the socket (routing, validation, throttles, GM only,

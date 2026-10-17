@@ -35,6 +35,16 @@ const PATHS = {
   // A viewfinder: going to the start view.
   viewfinder: "M4 4h5v2H6v3H4zM15 4h5v5h-2V6h-3zM4 15h2v3h3v2H4zM18 15h2v5h-5v-2h3zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z",
   book: "M3 4h6.5A2.5 2.5 0 0 1 12 6a2.5 2.5 0 0 1 2.5-2H21v15h-6.5a2.5 2.5 0 0 0-2.5 2 2.5 2.5 0 0 0-2.5-2H3zM11.25 7v12h1.5V7z",
+  // A curve between two anchors: path objects.
+  path: "M3 16h4v4H3zM17 4h4v4h-4zM6.4 15.2C8 8.6 12.3 12.6 13.7 9.3 14.6 7.2 15.7 6 17 5.7l.4 1.5c-.9.2-1.7 1.1-2.3 2.6-2 4.8-6.4.7-7.3 5.8z",
+  // Anchors with handles: edit a path's nodes.
+  pathNodes: "M10 10h4v4h-4zM2 11.25h6v1.5H2zM16 11.25h6v1.5h-6zM1 10.5h3v3H1zM20 10.5h3v3h-3z",
+  // A smooth node: a round anchor on its tangent.
+  nodeSmooth: "M2 11.25h20v1.5H2zM12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z",
+  // A corner node: a square anchor at a bend.
+  nodeCorner: "M4.2 20.6L2.9 19.8 10.4 8.5h3.2l7.5 11.3-1.3.8L12.7 10h-1.4zM10 5h4v4h-4z",
+  // An anchor with a minus: delete the selected node.
+  nodeDelete: "M3 9h6v6H3zM12 11.25h9v1.5h-9z",
 };
 
 /** Icons whose inner shapes are holes. */

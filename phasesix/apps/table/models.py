@@ -104,6 +104,7 @@ class TableObject(PhaseSixModel):
     KIND_NOTE = "note"
     KIND_MEASURE = "measure"
     KIND_PROP = "prop"
+    KIND_PATH = "path"
     KIND_CHOICES = (
         (KIND_IMAGE, _("image")),
         (KIND_MAP, _("map")),
@@ -113,6 +114,7 @@ class TableObject(PhaseSixModel):
         (KIND_NOTE, _("note")),
         (KIND_MEASURE, _("measure")),
         (KIND_PROP, _("prop")),
+        (KIND_PATH, _("path")),
     )
 
     LAYER_MAP = "map"

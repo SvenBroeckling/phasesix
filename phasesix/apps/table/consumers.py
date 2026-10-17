@@ -259,10 +259,13 @@ class TableConsumer(WebsocketConsumer):
             obj = self.get_object(content, locked)
             self.check_player_may_move(obj)
             is_measure = obj.kind == TableObject.KIND_MEASURE
+            is_path = obj.kind == TableObject.KIND_PATH
             if self.is_gm:
                 fields = protocol.GM_FIELDS
             elif is_measure:
                 fields = protocol.PLAYER_MEASURE_FIELDS
+            elif is_path:
+                fields = protocol.PLAYER_PATH_FIELDS
             else:
                 fields = protocol.PLAYER_FIELDS
             patch = protocol.clean_patch(self.table, content.get("patch"), fields)
@@ -271,6 +274,8 @@ class TableConsumer(WebsocketConsumer):
                     raise ProtocolError(_("measures lie on the objects layer"))
                 if "data" in patch:
                     patch["data"] = protocol.measure_data(obj.data, patch["data"])
+            if is_path and "data" in patch:
+                patch["data"] = protocol.path_data(obj.data, patch["data"])
             if obj.kind == TableObject.KIND_PROP and "data" in patch:
                 patch["data"] = props.prop_data(self.table, obj.data, patch["data"])
             was_hidden = obj.hidden
@@ -306,13 +311,26 @@ class TableConsumer(WebsocketConsumer):
         now = time.monotonic()
         # Refused previews always get their error; only allowed ones are
         # thinned out.
-        hidden = self.check_preview(object_id, now)
+        hidden, kind = self.check_preview(object_id, now)
         last = self.preview_times.get(object_id)
         if last is not None and now - last < PREVIEW_MIN_INTERVAL:
             return
-        patch = protocol.clean_patch(
-            self.table, content.get("patch"), protocol.TRANSFORM_FIELDS
-        )
+        patch = content.get("patch")
+        # A path's previews may carry its nodes, so others see vertex drags live.
+        nodes = None
+        if (
+            kind == TableObject.KIND_PATH
+            and isinstance(patch, dict)
+            and "data" in patch
+        ):
+            patch = dict(patch)
+            data = patch.pop("data")
+            if not isinstance(data, dict) or set(data) != {"nodes"}:
+                raise ProtocolError(_("previews may only change a path's nodes"))
+            nodes = protocol.path_nodes(data["nodes"])
+        patch = protocol.clean_patch(self.table, patch, protocol.TRANSFORM_FIELDS)
+        if nodes is not None:
+            patch["data"] = {"nodes": nodes}
         if len(self.preview_times) >= PREVIEW_CACHE_SIZE:
             self.preview_times.clear()
         self.preview_times[object_id] = now
@@ -321,22 +339,22 @@ class TableConsumer(WebsocketConsumer):
         )
 
     def check_preview(self, object_id, now):
-        """Whether the object is hidden; raise if this user may not move it."""
+        """The object's hidden flag and kind; raise if this user may not move it."""
         check = self.preview_checks.get(object_id)
         if check is None or check[0] < now:
             try:
                 obj = self.get_object({"id": str(object_id)})
                 self.check_player_may_move(obj)
-                check = (now + PREVIEW_CACHE_SECONDS, obj.hidden, None)
+                check = (now + PREVIEW_CACHE_SECONDS, obj.hidden, obj.kind, None)
             except ProtocolError as error:
-                check = (now + PREVIEW_CACHE_SECONDS, False, str(error))
+                check = (now + PREVIEW_CACHE_SECONDS, False, None, str(error))
             if len(self.preview_checks) >= PREVIEW_CACHE_SIZE:
                 self.preview_checks.clear()
             self.preview_checks[object_id] = check
-        _expires, hidden, error = check
+        _expires, hidden, kind, error = check
         if error is not None:
             raise ProtocolError(error)
-        return hidden
+        return hidden, kind
 
     def create_object(self, content):
         kind = content.get("kind")
@@ -359,6 +377,8 @@ class TableConsumer(WebsocketConsumer):
                 patch = self.measure_patch(patch)
             if kind == TableObject.KIND_PROP:
                 patch = self.prop_patch(patch)
+            if kind == TableObject.KIND_PATH:
+                patch["data"] = protocol.path_data({}, patch.get("data", {}))
             # Saved through apply_patch, which also bounds the size of data.
             related = {"data": patch.pop("data", {})}
             if "controlled_by" in patch:
