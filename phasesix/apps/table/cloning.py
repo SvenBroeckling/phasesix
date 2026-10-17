@@ -50,7 +50,6 @@ def clone_table(table, *, campaign=None, plot=None, npc_map=None, created_by=Non
             plot=plot,
             name=table.name,
             background_color=table.background_color,
-            cloth_mode=table.cloth_mode,
             settings=copy.deepcopy(table.settings),
             start_view=copy.deepcopy(table.start_view),
         )

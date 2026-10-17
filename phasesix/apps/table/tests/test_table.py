@@ -510,7 +510,13 @@ class TableConsumerTests(TransactionTestCase):
                 "name": "Ruins",
                 "background_color": "#1b1d22",
                 "cloth_image_url": None,
-                "cloth_mode": "cover",
+                "pattern": {
+                    "enabled": False,
+                    "key": "linen",
+                    "color": None,
+                    "opacity": 0.3,
+                    "scale": 1.0,
+                },
                 "grid_defaults": {
                     "size": 64,
                     "color": "#000000",

@@ -1,5 +1,5 @@
-"""Settings of a whole table: name, table cloth, defaults for new battlemaps
-and the start view.
+"""Settings of a whole table: name, table cloth (colour, image, pattern),
+defaults for new battlemaps and the start view.
 
 The GM changes them with the websocket message ``table.update`` (the cloth
 image through ``table:cloth``); everyone gets ``table.updated`` with the
@@ -34,10 +34,40 @@ GRID_DEFAULTS = {
 TABLE_FIELDS = (
     "name",
     "background_color",
-    "cloth_mode",
+    "pattern",
     "grid_defaults",
     "start_view",
 )
+# The cloth's patterns: the bundled ones (``static/table/patterns/<key>.svg``,
+# the client's ``clothPatterns.js`` lists the same keys) and ``image``, the
+# uploaded cloth image repeated on the table.
+PATTERN_IMAGE = "image"
+PATTERNS = (
+    "grain",
+    "linen",
+    "marble",
+    "planks",
+    "flagstones",
+    "cobbles",
+    "hex",
+    "argyle",
+    "scales",
+    "damask",
+    "stars",
+    "topo",
+    "circuit",
+    PATTERN_IMAGE,
+)
+# ``color`` None: derived from the background colour on the client.
+PATTERN_DEFAULTS = {
+    "enabled": False,
+    "key": "linen",
+    "color": None,
+    "opacity": 0.3,
+    "scale": 1.0,
+}
+MIN_PATTERN_SCALE = 0.25
+MAX_PATTERN_SCALE = 4
 # The camera's zoom limits (``Camera.js`` MIN_SCALE, MAX_SCALE).
 MIN_VIEW_SCALE = 0.1
 MAX_VIEW_SCALE = 6
@@ -87,6 +117,47 @@ def clean_grid_default(key, value):
     raise ProtocolError(_("unknown field %(field)s") % {"field": key})
 
 
+def clean_pattern_value(key, value):
+    if key == "enabled":
+        if not isinstance(value, bool):
+            raise ProtocolError(_("%(field)s must be a boolean") % {"field": "enabled"})
+        return value
+    if key == "key":
+        if value not in PATTERNS:
+            raise ProtocolError(_("unknown pattern"))
+        return value
+    if key == "color":
+        return None if value is None else _color("color", value)
+    if key == "opacity":
+        return round(_number("opacity", value, 0, 1), 2)
+    if key == "scale":
+        return round(_number("scale", value, MIN_PATTERN_SCALE, MAX_PATTERN_SCALE), 2)
+    raise ProtocolError(_("unknown field %(field)s") % {"field": key})
+
+
+def pattern(table):
+    """The cloth's pattern, complete and valid (``PATTERN_DEFAULTS`` fill in)."""
+    stored = (table.settings or {}).get("pattern")
+    result = dict(PATTERN_DEFAULTS)
+    if isinstance(stored, dict):
+        for key, value in stored.items():
+            try:
+                result[key] = clean_pattern_value(key, value)
+            except ProtocolError:
+                pass
+    return result
+
+
+def clean_pattern(table, value):
+    """A (partial) pattern change merged over the table's current pattern."""
+    if not isinstance(value, dict):
+        raise ProtocolError(_("pattern must be an object"))
+    merged = pattern(table)
+    for key, item in value.items():
+        merged[key] = clean_pattern_value(key, item)
+    return merged
+
+
 def clean_start_view(value):
     """A start view ``{x, y, scale}``, rounded; ``None`` clears it."""
     if value is None:
@@ -125,11 +196,8 @@ def clean_table_patch(table, patch):
             cleaned["name"] = value.strip()[:max_length]
         elif field == "background_color":
             cleaned["background_color"] = _color("background_color", value)
-        elif field == "cloth_mode":
-            modes = [mode for mode, _label in table.CLOTH_MODE_CHOICES]
-            if value not in modes:
-                raise ProtocolError(_("cloth_mode must be tile or cover"))
-            cleaned["cloth_mode"] = value
+        elif field == "pattern":
+            cleaned["pattern"] = clean_pattern(table, value)
         elif field == "start_view":
             cleaned["start_view"] = clean_start_view(value)
         else:
@@ -145,15 +213,15 @@ def clean_table_patch(table, patch):
 def apply_table_patch(table, cleaned):
     """Save cleaned ``table.update`` values."""
     fields = []
-    for field in ("name", "background_color", "cloth_mode", "start_view"):
+    for field in ("name", "background_color", "start_view"):
         if field in cleaned:
             setattr(table, field, cleaned[field])
             fields.append(field)
-    if "grid_defaults" in cleaned:
-        table.settings = {
-            **(table.settings or {}),
-            "grid_defaults": cleaned["grid_defaults"],
-        }
+    stored = {
+        key: cleaned[key] for key in ("grid_defaults", "pattern") if key in cleaned
+    }
+    if stored:
+        table.settings = {**(table.settings or {}), **stored}
         fields.append("settings")
     table.save(update_fields=[*fields, "modified_at"])
 

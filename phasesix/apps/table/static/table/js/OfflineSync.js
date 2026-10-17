@@ -1,4 +1,5 @@
 // @ts-check
+import { IMAGE_PATTERN, PATTERNS, readPattern } from "./clothPatterns.js";
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
 import { OfflineCombat } from "./OfflineCombat.js";
@@ -47,7 +48,12 @@ export class OfflineSync extends Emitter {
   }) {
     super();
     // The server's table dict always has the cloth and the battlemap defaults.
-    table = { cloth_image_url: null, cloth_mode: "cover", ...table, grid_defaults: readGridDefaults(table.grid_defaults) };
+    table = {
+      cloth_image_url: null,
+      ...table,
+      pattern: readPattern(table.pattern),
+      grid_defaults: readGridDefaults(table.grid_defaults),
+    };
     this.sources = sources;
     this.props = props;
     this.plot = plot;
@@ -220,7 +226,7 @@ export class OfflineSync extends Emitter {
     if (typeof patch.background_color === "string" && /^#[0-9a-f]{6}$/i.test(patch.background_color)) {
       table.background_color = patch.background_color;
     }
-    if (patch.cloth_mode === "cover" || patch.cloth_mode === "tile") table.cloth_mode = patch.cloth_mode;
+    if (patch.pattern) table.pattern = mergePattern(table.pattern, patch.pattern);
     if (patch.grid_defaults) table.grid_defaults = readGridDefaults({ ...table.grid_defaults, ...patch.grid_defaults });
     if (patch.start_view === null) table.start_view = null;
     else if (patch.start_view) {
@@ -531,4 +537,20 @@ function sourceMatches(source, link) {
   if (link.character_foe_id != null) return source.kind === "pet" && source.id === link.character_foe_id;
   if (link.foe_id != null) return source.kind === "plot_foe" && source.id === link.foe_id;
   return (source.kind === "character" || source.kind === "npc") && source.id === link.character_id;
+}
+
+/**
+ * A pattern change merged over the current pattern, invalid values dropped (like
+ * `table_settings.clean_pattern`, which refuses them instead).
+ * @param {import("./clothPatterns.js").PatternSettings | undefined} current
+ * @param {Partial<import("./clothPatterns.js").PatternSettings>} patch
+ */
+function mergePattern(current, patch) {
+  const pattern = readPattern(current);
+  if (typeof patch.enabled === "boolean") pattern.enabled = patch.enabled;
+  if (typeof patch.key === "string" && (Object.hasOwn(PATTERNS, patch.key) || patch.key === IMAGE_PATTERN)) pattern.key = patch.key;
+  if (patch.color === null || (typeof patch.color === "string" && /^#[0-9a-f]{6}$/i.test(patch.color))) pattern.color = patch.color;
+  if (typeof patch.opacity === "number" && patch.opacity >= 0 && patch.opacity <= 1) pattern.opacity = patch.opacity;
+  if (typeof patch.scale === "number" && patch.scale >= 0.25 && patch.scale <= 4) pattern.scale = patch.scale;
+  return pattern;
 }
