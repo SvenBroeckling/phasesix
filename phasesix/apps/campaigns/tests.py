@@ -127,6 +127,7 @@ class CampaignCreationTests(SimpleTestCase):
             may_edit=Mock(return_value=False),
             is_player=Mock(return_value=False),
             may_view_rolls=Mock(return_value=False),
+            may_view_settings=Mock(return_value=False),
         )
         view = CampaignDetailView()
         view.request = request
@@ -152,6 +153,7 @@ class CampaignCreationTests(SimpleTestCase):
             may_edit=Mock(return_value=True),
             is_player=Mock(return_value=False),
             may_view_rolls=Mock(return_value=False),
+            may_view_settings=Mock(return_value=False),
         )
         view = CampaignDetailView()
         view.request = request
@@ -2147,7 +2149,10 @@ class CampaignSettingsTests(TestCase):
         self.campaign.extensions.set([self.magic])
         self.client.force_login(self.game_master)
 
-        response = self.client.post(self.apply_url(), {"apply_to_characters": "on"})
+        response = self.client.post(
+            self.apply_url(),
+            {"apply_to_characters": "on", "changed": ["rules", "currency"]},
+        )
 
         self.assertEqual(response.status_code, 302)
         self.pc.refresh_from_db()
@@ -2166,6 +2171,92 @@ class CampaignSettingsTests(TestCase):
         self.npc.refresh_from_db()
         self.assertEqual(set(self.npc.extensions.all()), {self.world, self.epoch})
         self.assertEqual(self.npc.currency_map, self.coins)
+
+    def test_changed_currency_alone_is_named_and_applied_alone(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(
+            self.settings_url(), self.game_data(currency_map=self.credits.pk)
+        )
+
+        self.assertContains(response, 'name="changed" value="currency"')
+        self.assertNotContains(response, 'value="rules"')
+        self.assertContains(
+            response, gettext("Money is converted into the new currency.")
+        )
+        self.assertContains(
+            response,
+            gettext("Sets their %(fields)s to the campaign's.")
+            % {"fields": gettext("currency")},
+        )
+        # The PC carries an extra extension the campaign doesn't: it survives.
+        self.pc.extensions.add(self.magic)
+
+        self.client.post(
+            self.apply_url(), {"apply_to_characters": "on", "changed": ["currency"]}
+        )
+
+        self.pc.refresh_from_db()
+        self.assertEqual(self.pc.currency_map, self.credits)
+        self.assertEqual(
+            set(self.pc.extensions.all()), {self.world, self.epoch, self.magic}
+        )
+
+    def test_changed_epoch_alone_leaves_the_currency(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(
+            self.settings_url(), self.game_data(epoch_extension=self.new_epoch.pk)
+        )
+
+        self.assertContains(response, 'name="changed" value="rules"')
+        self.assertNotContains(
+            response, gettext("Money is converted into the new currency.")
+        )
+        self.client.post(
+            self.apply_url(), {"apply_to_characters": "on", "changed": ["rules"]}
+        )
+
+        self.pc.refresh_from_db()
+        self.assertIn(self.new_epoch, self.pc.extensions.all())
+        self.assertEqual(self.pc.currency_map, self.coins)
+
+    def test_settings_are_shown_only_to_game_master_and_players(self):
+        from django.contrib.auth.models import User
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        # The page header needs a backdrop; the test extensions have no image.
+        self.campaign.backdrop_image = SimpleUploadedFile(
+            "backdrop.gif",
+            b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!"
+            b"\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00"
+            b"\x00\x02\x02D\x01\x00;",
+            content_type="image/gif",
+        )
+        self.campaign.save()
+        fragment = reverse(
+            "campaigns:xhr_campaign_fragment",
+            kwargs={"pk": self.campaign.pk, "fragment_template": "settings"},
+        )
+        stranger = User.objects.create_user("settings-stranger")
+
+        for user, allowed in (
+            (self.game_master, True),
+            (self.player, True),
+            (stranger, False),
+            (None, False),
+        ):
+            with self.subTest(user=user):
+                self.client.logout()
+                if user:
+                    self.client.force_login(user)
+
+                page = self.client.get(self.campaign.get_absolute_url())
+                response = self.client.get(fragment)
+
+                self.assertEqual('id="tab-settings"' in page.text, allowed)
+                self.assertEqual(fragment in page.text, allowed)
+                self.assertEqual(response.status_code, 200 if allowed else 403)
 
     def test_confirm_step_opt_out_leaves_player_characters_alone(self):
         self.campaign.epoch_extension = self.new_epoch
@@ -2535,6 +2626,35 @@ class CampaignStatisticsTests(TestCase):
         self.assertEqual(fails["best"][0].fails_count, 0)
         self.assertEqual(fails["worst"][0].fails_count, 2)
 
+    def test_records_skip_rolls_without_dice_and_never_repeat_a_roll(self):
+        from apps.campaigns.models import Roll
+        from apps.campaigns.statistics import roll_records
+
+        for _ in range(3):
+            Roll.objects.create(
+                campaign=self.campaign,
+                character=self.lucky,
+                header="Empty",
+                results_csv="",
+            )
+
+        sums = roll_records(self.campaign, "total_sum", count=6)
+        records = sums["best"] + sums["worst"]
+
+        self.assertNotIn("Empty", [roll.header for roll in records])
+        self.assertEqual(len({roll.pk for roll in records}), len(records))
+
+    def test_day_labels_carry_the_year_across_years(self):
+        from datetime import date
+
+        from apps.campaigns.statistics import day_label_format
+
+        same_year = [{"day": date(2026, 1, 3)}, {"day": date(2026, 4, 8)}]
+        two_years = [{"day": date(2025, 12, 22)}, {"day": date(2026, 4, 8)}]
+
+        self.assertEqual(day_label_format(same_year), "j M")
+        self.assertEqual(day_label_format(two_years), "j M Y")
+
     def test_fragment_shows_luck_chart_and_records_to_members(self):
         for user in (self.game_master, self.player):
             with self.subTest(user=user.username):
@@ -2805,7 +2925,7 @@ class CampaignHomebrewTabTests(TestCase):
                 reverse("characters:xhr_character_objects", kwargs={"object_type": key})
                 + f"?campaign_pk={self.campaign.pk}",
             )
-        self.assertContains(response, 'class="campaign-homebrew-count">2<', count=8)
+        self.assertContains(response, 'class="campaign-tab-count">2<', count=8)
         self.assertContains(response, "Alchemist")
         self.assertContains(response, "fa-crown", count=8)
         self.assertContains(

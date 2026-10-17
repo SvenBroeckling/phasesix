@@ -1,0 +1,47 @@
+// Shared opening and section headings of the campaign tabs (Homebrew, Statistics, Settings).
+// Matches the Dramaturgy tab's opening (.dramaturgy-title / .dramaturgy-register-count in _campaign_dramaturgy.scss).
+
+.campaign-tab-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.75rem;
+}
+
+.campaign-tab-title {
+  margin-bottom: 0.6rem;
+  font-family: $headings-font-family;
+  font-size: calc(1.4rem + 0.6vw);
+  line-height: 1.15;
+}
+
+.campaign-tab-lead {
+  max-width: 70ch;
+  margin-bottom: 0;
+  font-size: 1.05rem;
+  line-height: 1.65;
+}
+
+.campaign-tab-section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-family: $headings-font-family;
+  font-size: 1.2rem;
+
+  .gi {
+    align-self: center;
+    color: var(--bs-primary);
+  }
+}
+
+.campaign-tab-count {
+  color: var(--bs-secondary-color);
+  font-family: $font-family-sans-serif;
+  font-size: 0.825rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}

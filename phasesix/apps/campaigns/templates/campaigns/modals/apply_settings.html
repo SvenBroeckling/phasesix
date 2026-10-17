@@ -6,6 +6,7 @@
   action="{% url 'campaigns:xhr_apply_campaign_settings' pk=object.id %}"
   method="post">
   {% csrf_token %}
+  {{ form.changed }}
 
   <p class="fw-semibold mb-1">
     <i class="fas fa-check text-success me-1" aria-hidden="true"></i>{% trans "Settings saved." %}
@@ -45,8 +46,11 @@
         </label>
       </div>
       <p class="text-body-secondary small mt-1 mb-0">
-        {% trans "Their epoch, extensions and currency are set to the campaign's. Money is converted into the new currency. NPCs keep their settings." %}
+        {% blocktrans with fields=changed_list %}Sets their {{ fields }} to the campaign's.{% endblocktrans %}
+        {% if currency_changed %}{% trans "Money is converted into the new currency." %}{% endif %}
+        {% trans "NPCs keep their settings." %}
       </p>
+      <p class="text-body-secondary small mt-1 mb-0">{% trans "Untick the box or close this window to leave the player characters as they are." %}</p>
     </div>
   {% endif %}
 

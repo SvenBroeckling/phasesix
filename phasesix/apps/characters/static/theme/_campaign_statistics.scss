@@ -3,12 +3,6 @@
 
 .campaign-statistics {
   --campaign-stats-rule: rgba(var(--bs-primary-rgb), 0.22);
-
-  h3 {
-    margin-bottom: 0.75rem;
-    font-family: $headings-font-family;
-    font-size: 1.2rem;
-  }
 }
 
 .campaign-stats-empty,
@@ -25,7 +19,7 @@
   padding: 1.5rem 0;
   border-top: 1px solid var(--campaign-stats-rule);
 
-  &:first-child {
+  &:first-of-type {
     padding-top: 0.5rem;
     border-top: 0;
   }
@@ -143,10 +137,31 @@
   transform: translateX(-50%);
 }
 
-// On narrow screens every second day keeps its label, so the dates do not collide.
+// The outermost labels align with the chart edges instead of hanging over them.
+.campaign-stats-bars li:first-child .campaign-stats-bar-label {
+  left: 0;
+  transform: none;
+}
+
+.campaign-stats-bars li:last-child .campaign-stats-bar-label {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+// On narrow screens only every second (with years: every third) day keeps its label, counted from the
+// latest day, so the dates do not collide.
 @media (max-width: 575.98px) {
   .campaign-stats-bars li:nth-last-child(even) .campaign-stats-bar-label {
     visibility: hidden;
+  }
+
+  .campaign-stats-bars.has-years li .campaign-stats-bar-label {
+    visibility: hidden;
+  }
+
+  .campaign-stats-bars.has-years li:nth-last-child(3n + 1) .campaign-stats-bar-label {
+    visibility: visible;
   }
 }
 
@@ -171,6 +186,41 @@
   th[scope="row"] {
     font-weight: 600;
     background: none;
+  }
+
+  // On phones each character becomes a small block of label/value rows.
+  @media (max-width: 575.98px) {
+    thead {
+      @include visually-hidden;
+    }
+
+    tr,
+    th[scope="row"],
+    td {
+      display: block;
+    }
+
+    tr {
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--campaign-stats-rule);
+    }
+
+    th[scope="row"],
+    td {
+      padding: 0.15rem 0.75rem;
+      border: 0;
+    }
+
+    td {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+
+      &::before {
+        content: attr(data-label);
+        color: var(--bs-secondary-color);
+      }
+    }
   }
 }
 

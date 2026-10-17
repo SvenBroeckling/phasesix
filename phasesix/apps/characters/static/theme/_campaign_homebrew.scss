@@ -4,12 +4,6 @@
   --campaign-homebrew-rule: rgba(var(--bs-primary-rgb), 0.22);
 }
 
-.campaign-homebrew-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 0.5rem;
-}
-
 .campaign-homebrew-section {
   padding: 1.25rem 0 0.5rem;
   border-top: 1px solid var(--campaign-homebrew-rule);
@@ -27,25 +21,9 @@
   gap: 0.25rem 1rem;
   margin-bottom: 0.85rem;
 
-  h3 {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+  .campaign-tab-section-title {
     margin: 0;
-    font-family: $headings-font-family;
-    font-size: 1.2rem;
-
-    .gi {
-      color: var(--bs-primary);
-    }
   }
-}
-
-.campaign-homebrew-count {
-  color: var(--bs-secondary-color);
-  font-family: $font-family-sans-serif;
-  font-size: 0.9rem;
-  font-weight: 400;
 }
 
 // Quiet per-section create action: text link in the secondary colour, primary on hover

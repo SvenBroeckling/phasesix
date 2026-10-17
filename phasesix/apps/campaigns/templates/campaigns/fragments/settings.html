@@ -1,10 +1,16 @@
 {% load i18n %}
 
 <div class="campaign-settings">
+  <header class="campaign-tab-header">
+    <div>
+      <h2 class="campaign-tab-title">{% trans "Settings" %}</h2>
+      <p class="campaign-tab-lead">{% trans "The rules, money and integrations of this campaign." %}</p>
+    </div>
+  </header>
 
   <section class="campaign-settings-section" aria-labelledby="campaign-settings-game">
     <header class="campaign-settings-intro">
-      <h3 id="campaign-settings-game">{% trans "Game" %}</h3>
+      <h3 class="campaign-tab-section-title" id="campaign-settings-game">{% trans "Game" %}</h3>
       <p>{% trans "The rules the campaign is played with and what new characters start with." %}</p>
       {% if may_edit %}
         <button
@@ -79,7 +85,7 @@
 
   <section class="campaign-settings-section" aria-labelledby="campaign-settings-integrations">
     <header class="campaign-settings-intro">
-      <h3 id="campaign-settings-integrations">{% trans "Integrations" %}</h3>
+      <h3 class="campaign-tab-section-title" id="campaign-settings-integrations">{% trans "Integrations" %}</h3>
       <p>{% trans "Where dice results are shown." %}</p>
       {% if may_edit %}
         <button
@@ -126,7 +132,7 @@
   {% if may_edit %}
     <section class="campaign-settings-section" aria-labelledby="campaign-settings-copy">
       <header class="campaign-settings-intro">
-        <h3 id="campaign-settings-copy">{% trans "Copy" %}</h3>
+        <h3 class="campaign-tab-section-title" id="campaign-settings-copy">{% trans "Copy" %}</h3>
         <p>{% trans "Start a new campaign from this one. Everything except player characters is copied." %}</p>
       </header>
       <div class="campaign-settings-list">

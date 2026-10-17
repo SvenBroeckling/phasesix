@@ -10,6 +10,7 @@ from django.http import (
 )
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils.text import get_text_list
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import (
@@ -224,6 +225,7 @@ class CampaignDetailView(DetailView):
         context["may_edit"] = self.object.may_edit(self.request.user)
         context["is_player"] = self.object.is_player(self.request.user)
         context["may_view_rolls"] = self.object.may_view_rolls(self.request.user)
+        context["may_view_settings"] = self.object.may_view_settings(self.request.user)
         context["invite_link"] = self.request.build_absolute_uri(
             reverse(
                 "campaigns:detail",
@@ -314,11 +316,16 @@ class XhrCampaignFragmentView(DetailView):
         context = super().get_context_data(**kwargs)
         context["fragment_template"] = self.kwargs["fragment_template"]
         context["may_edit"] = self.object.may_edit(self.request.user)
-        if self.kwargs["fragment_template"] == "homebrew":
+        fragment = self.kwargs["fragment_template"]
+        if fragment == "homebrew":
             sections = homebrew_sections(self.object)
             context["homebrew_sections"] = sections
             context["homebrew_has_objects"] = any(s["objects"] for s in sections)
-        if self.kwargs["fragment_template"] == "statistics":
+        if fragment == "settings" and not self.object.may_view_settings(
+            self.request.user
+        ):
+            raise PermissionDenied()
+        if fragment == "statistics":
             if not self.object.may_view_rolls(self.request.user):
                 raise PermissionDenied()
             context.update(campaign_statistics(self.object))
@@ -470,7 +477,10 @@ class XhrCampaignSettingsView(UpdateView):
             self.object.sync_plot_scope()
         if not changed:
             return response
-        context = _apply_settings_context(self.object, ApplyCampaignSettingsForm())
+        form = ApplyCampaignSettingsForm(
+            initial={"changed": ApplyCampaignSettingsForm.changed_groups(changed)}
+        )
+        context = _apply_settings_context(self.object, form, changed)
         if not (
             context["character_count"]
             or context["out_of_scope_foes"]
@@ -480,12 +490,21 @@ class XhrCampaignSettingsView(UpdateView):
         return render(self.request, "campaigns/modals/apply_settings.html", context)
 
 
-def _apply_settings_context(campaign, form):
+def _apply_settings_context(campaign, form, changed_fields=()):
+    """Context of the apply step; ``changed_fields`` names what the GM changed."""
     out_of_scope = campaign.out_of_scope_content()
+    labels = {
+        "epoch_extension": _("epoch"),
+        "extensions": _("extensions"),
+        "currency_map": _("currency"),
+    }
+    changed_labels = [labels[f] for f in labels if f in changed_fields]
     return {
         "object": campaign,
         "form": form,
         "character_count": campaign.player_characters().count(),
+        "changed_list": get_text_list(changed_labels, _("and")),
+        "currency_changed": "currency_map" in changed_fields,
         "out_of_scope_foes": list(out_of_scope["foes"]),
         "out_of_scope_templates": list(out_of_scope["templates"]),
     }
@@ -506,7 +525,11 @@ class XhrApplyCampaignSettingsView(View):
                 _apply_settings_context(campaign, form),
             )
         if form.cleaned_data["apply_to_characters"]:
-            campaign.apply_settings_to_characters()
+            changed = form.cleaned_data["changed"]
+            campaign.apply_settings_to_characters(
+                rules=ApplyCampaignSettingsForm.RULES in changed,
+                currency=ApplyCampaignSettingsForm.CURRENCY in changed,
+            )
         return HttpResponseRedirect(campaign.get_absolute_url())
 
 

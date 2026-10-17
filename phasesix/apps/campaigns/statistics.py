@@ -55,16 +55,20 @@ class CharacterStats:
 
 
 def roll_records(campaign, field, lower_is_better=False, count=3):
-    """The best and the worst rolls of the campaign by ``field``."""
-    rolls = campaign.roll_set.select_related("character")
-    ascending, descending = (
-        rolls.order_by(field, "-created_at"),
-        rolls.order_by(f"-{field}", "-created_at"),
-    )
+    """The best and the worst rolls of the campaign by ``field``.
+
+    Rolls without dice (only a modifier, or recorded empty) are no records, and
+    a roll is never both among the best and the worst.
+    """
+    rolls = campaign.roll_set.exclude(results_csv="").select_related("character")
+    ascending = rolls.order_by(field, "-created_at")
+    descending = rolls.order_by(f"-{field}", "-created_at")
     best, worst = (
         (ascending, descending) if lower_is_better else (descending, ascending)
     )
-    return {"best": list(best[:count]), "worst": list(worst[:count])}
+    best = list(best[:count])
+    worst = list(worst.exclude(pk__in=[roll.pk for roll in best])[:count])
+    return {"best": best, "worst": worst}
 
 
 def character_stats(campaign):
@@ -139,16 +143,23 @@ def rolls_per_day(campaign, days=CHART_DAYS):
     return rows
 
 
+def day_label_format(days):
+    """Date format of the chart's day labels: with the year once the days span years."""
+    return "j M Y" if len({row["day"].year for row in days}) > 1 else "j M"
+
+
 def campaign_statistics(campaign):
     stats = character_stats(campaign)
     luckiest, unluckiest = luck(stats)
+    days = rolls_per_day(campaign)
     return {
         "roll_count": sum(s.rolls for s in stats),
         "character_stats": stats,
         "luckiest": luckiest,
         "unluckiest": unluckiest,
         "luck_min_rolls": LUCK_MIN_ROLLS,
-        "rolls_per_day": rolls_per_day(campaign),
+        "rolls_per_day": days,
+        "day_label_format": day_label_format(days),
         "records": [
             {"label": label, **roll_records(campaign, field, lower_is_better)}
             for field, label, lower_is_better in RECORD_STATS

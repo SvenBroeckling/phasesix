@@ -1,7 +1,11 @@
 {% load armory_extras i18n %}
 <div class="campaign-homebrew">
-  {% if may_edit %}
-    <div class="campaign-homebrew-toolbar">
+  <header class="campaign-tab-header">
+    <div>
+      <h2 class="campaign-tab-title">{% trans "Homebrew" %}</h2>
+      <p class="campaign-tab-lead">{% trans "Items, rules and foes made for this campaign." %}</p>
+    </div>
+    {% if may_edit %}
       <div class="dropdown">
         <button type="button"
                 class="btn btn-outline-secondary btn-sm dropdown-toggle"
@@ -25,17 +29,17 @@
           {% endfor %}
         </ul>
       </div>
-    </div>
-  {% endif %}
+    {% endif %}
+  </header>
 
   {% for section in homebrew_sections %}
     {% if section.objects %}
       <section class="campaign-homebrew-section" aria-labelledby="homebrew-{{ section.key }}">
         <header class="campaign-homebrew-heading">
-          <h3 id="homebrew-{{ section.key }}">
+          <h3 class="campaign-tab-section-title" id="homebrew-{{ section.key }}">
             <i class="gi {{ section.icon }}" aria-hidden="true"></i>
             {{ section.title }}
-            <span class="campaign-homebrew-count">{{ section.objects|length }}</span>
+            <span class="campaign-tab-count">{{ section.objects|length }}</span>
           </h3>
           {% if may_edit %}
             <button type="button"
