@@ -1,7 +1,7 @@
 {% load i18n %}
 <div class="dramaturgy-register-wrap"
      {% if plot and can_edit %}
-       hx-get="{% url 'plots:xhr_campaign_plot_register' campaign_pk=campaign.id plot_pk=plot.id %}"
+       hx-get="{% url 'plots:xhr_campaign_plot_register' campaign_pk=campaign.id plot_pk=plot.id %}{% if as_player %}?as_player=1{% endif %}"
        hx-trigger="refresh-plot-register from:document"
        hx-swap="outerHTML"
      {% endif %}>

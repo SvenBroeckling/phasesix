@@ -33,7 +33,11 @@ from apps.characters.forms import CreateCharacterExtensionsForm
 from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
 from apps.plots.models import Handout, Location, Plot, PlotElement, _copy_field_file
-from apps.plots.visibility import PlotContent, campaign_plot_context
+from apps.plots.visibility import (
+    PlotContent,
+    campaign_plot_context,
+    is_player_preview,
+)
 from apps.rules.models import Extension, Foe
 
 
@@ -527,13 +531,22 @@ class XhrCharacterSidebarView(BaseSidebarView):
         context = super().get_context_data(**kwargs)
         campaign = self.object.pc_or_npc_campaign
         context["campaign"] = campaign
+        as_player = bool(campaign) and is_player_preview(self.request, campaign)
+        context["as_player"] = as_player
         context["may_edit"] = (
-            campaign.may_edit(self.request.user) if campaign else False
+            campaign.may_edit(self.request.user) and not as_player
+            if campaign
+            else False
         )
         if campaign:
             if self.object.plot_id:
                 context["may_view"] = (
-                    PlotContent(self.object.plot, campaign, self.request.user)
+                    PlotContent(
+                        self.object.plot,
+                        campaign,
+                        self.request.user,
+                        as_player=as_player,
+                    )
                     .queryset("npcs")
                     .filter(pk=self.object.pk)
                     .exists()
@@ -573,6 +586,16 @@ class XhrAddNpcToPlayerContactsView(View):
         )
 
 
+def plot_sidebar_context(context, request, kwargs):
+    """Campaign and edit rights of a plot sidebar; a player preview may not edit."""
+    campaign = get_object_or_404(Campaign, id=kwargs["campaign_pk"])
+    as_player = is_player_preview(request, campaign)
+    context["campaign"] = campaign
+    context["as_player"] = as_player
+    context["may_edit"] = campaign.may_edit(request.user) and not as_player
+    return context
+
+
 class XhrPlotHandoutSidebarView(DetailView):
     model = Handout
     template_name = "campaigns/sidebar/handout.html"
@@ -580,14 +603,17 @@ class XhrPlotHandoutSidebarView(DetailView):
     def get_queryset(self):
         campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
         plot = Plot.objects.filter(campaign=campaign).first()
-        return PlotContent(plot, campaign, self.request.user).queryset("handouts")
+        return PlotContent(
+            plot,
+            campaign,
+            self.request.user,
+            as_player=is_player_preview(self.request, campaign),
+        ).queryset("handouts")
 
     def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
-        context["campaign"] = campaign
-        context["may_edit"] = campaign.may_edit(self.request.user)
-        return context
+        return plot_sidebar_context(
+            super().get_context_data(**kwargs), self.request, self.kwargs
+        )
 
 
 class XhrPlotLocationSidebarView(DetailView):
@@ -597,14 +623,17 @@ class XhrPlotLocationSidebarView(DetailView):
     def get_queryset(self):
         campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
         plot = Plot.objects.filter(campaign=campaign).first()
-        return PlotContent(plot, campaign, self.request.user).queryset("locations")
+        return PlotContent(
+            plot,
+            campaign,
+            self.request.user,
+            as_player=is_player_preview(self.request, campaign),
+        ).queryset("locations")
 
     def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
-        context["campaign"] = campaign
-        context["may_edit"] = campaign.may_edit(self.request.user)
-        return context
+        return plot_sidebar_context(
+            super().get_context_data(**kwargs), self.request, self.kwargs
+        )
 
 
 class XhrPlotFoeSidebarView(DetailView):
@@ -614,14 +643,17 @@ class XhrPlotFoeSidebarView(DetailView):
     def get_queryset(self):
         campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
         plot = Plot.objects.filter(campaign=campaign).first()
-        return PlotContent(plot, campaign, self.request.user).queryset("foes")
+        return PlotContent(
+            plot,
+            campaign,
+            self.request.user,
+            as_player=is_player_preview(self.request, campaign),
+        ).queryset("foes")
 
     def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
-        context["campaign"] = campaign
-        context["may_edit"] = campaign.may_edit(self.request.user)
-        return context
+        return plot_sidebar_context(
+            super().get_context_data(**kwargs), self.request, self.kwargs
+        )
 
 
 class XhrCampaignGameLogView(ListView):

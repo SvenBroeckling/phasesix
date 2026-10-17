@@ -92,10 +92,10 @@ class PlotContent:
     the widest section visibility it has, so the GM can tell veiled content.
     """
 
-    def __init__(self, plot, campaign, user, role=None):
+    def __init__(self, plot, campaign, user, role=None, as_player=False):
         self.plot = plot
         self.campaign = campaign
-        self.role = role or _CampaignRole(campaign, user)
+        self.role = role or _CampaignRole(campaign, user, as_player=as_player)
         self.levels = visible_levels(campaign, user, self.role)
 
     def queryset(self, kind):
@@ -246,6 +246,14 @@ def _set_collapsed_summary(element):
     )
     for child in element.display_children:
         _set_collapsed_summary(child)
+
+
+def is_player_preview(request, campaign):
+    """Whether a game master asked (``?as_player=1``) to see what players see.
+
+    The flag is ignored for everyone else, so it can never widen a view.
+    """
+    return "as_player" in request.GET and campaign.may_edit(request.user)
 
 
 def campaign_plot_context(plot, campaign, user, as_player=False):
