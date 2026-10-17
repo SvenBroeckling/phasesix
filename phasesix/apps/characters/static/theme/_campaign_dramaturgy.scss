@@ -208,11 +208,14 @@
   background: transparent;
   color: var(--bs-secondary-color);
 
-  i {
+  // Font Awesome's JS replaces the <i> with an inline <svg>; match both.
+  i,
+  .svg-inline--fa {
     transition: transform 200ms ease;
   }
 
-  &[aria-expanded="false"] i {
+  &[aria-expanded="false"] i,
+  &[aria-expanded="false"] .svg-inline--fa {
     transform: rotate(-90deg);
   }
 
@@ -399,10 +402,6 @@
 .spine-node-main.is-veiled > .spine-node-body,
 .spine-node-summary.is-veiled {
   opacity: 0.62;
-}
-
-.spine-node-main.is-veiled > .spine-node-marker {
-  border-style: dashed;
 }
 
 .dramaturgy-chip.is-veiled {
@@ -619,7 +618,8 @@
   border-style: dashed;
   color: var(--bs-body-color);
 
-  i {
+  i,
+  .svg-inline--fa {
     color: var(--bs-primary);
     font-size: 1.75rem;
   }
@@ -952,7 +952,7 @@
   background: transparent;
   color: var(--bs-primary);
 
-  i {
+  .dramaturgy-add-chapter-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1007,22 +1007,73 @@
   }
 }
 
-.spine-node-collapsed-summary {
+// What a collapsed node holds: one fixed-width slot per content type, in a
+// fixed order, right-aligned before the chevron, so counts form columns.
+.spine-node-meta {
   display: none;
+  flex: none;
   align-items: center;
-  gap: 0.65rem;
+  align-self: center;
+  margin-left: auto;
   color: var(--bs-secondary-color);
   font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
 
-  i {
-    margin-right: 0.2rem;
-    color: rgba(var(--bs-primary-rgb), 0.75);
+.spine-meta-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.3rem;
+  width: 2.9rem;
+
+  i,
+  .svg-inline--fa {
+    opacity: 0.7;
   }
 }
 
-.spine-node.is-collapsed > .spine-node-main .spine-node-collapsed-summary {
+.spine-node.is-collapsed > .spine-node-main .spine-node-meta {
   display: inline-flex;
+
+  // The chevron follows the meta group directly.
+  + .spine-collapse-toggle {
+    margin-left: 0.25rem;
+  }
+}
+
+// Phones: the meta group drops below the title and leaves out empty slots.
+@media (max-width: 575.98px) {
+  .spine-node-head {
+    flex-wrap: wrap;
+
+    // The title takes the free width and wraps its own text, so the controls
+    // and the chevron stay on its line; only the meta group drops below.
+    > .spine-node-title {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+  }
+
+  .spine-node-meta {
+    order: 10;
+    flex-basis: 100%;
+    margin-left: 0;
+    gap: 0.75rem;
+  }
+
+  .spine-meta-slot {
+    width: auto;
+
+    &.is-empty {
+      display: none;
+    }
+  }
+
+  .spine-node.is-collapsed > .spine-node-main .spine-node-meta + .spine-collapse-toggle {
+    margin-left: auto;
+  }
 }
 
 // The marker gets a second ring and a tint, unlike a marked (filled) node.
@@ -1119,6 +1170,7 @@
 @media (prefers-reduced-motion: reduce) {
   .spine-node-marker,
   .spine-collapse-toggle i,
+  .spine-collapse-toggle .svg-inline--fa,
   .dramaturgy-chip,
   .dramaturgy-entry {
     transition: none;

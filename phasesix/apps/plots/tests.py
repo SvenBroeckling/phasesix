@@ -1757,7 +1757,12 @@ class CampaignPlotInlineEditingTests(TestCase):
             response,
             ngettext("%(counter)s part", "%(counter)s parts", 1) % {"counter": 1},
         )
-        self.assertContains(response, f'title="{gettext("Locations")}"')
+        location_label = ngettext(
+            "%(counter)s location", "%(counter)s locations", 1
+        ) % {"counter": 1}
+        self.assertContains(response, f'title="{location_label}"')
+        # Every collapsible node has one slot per content type, filled or empty.
+        self.assertContains(response, 'class="spine-meta-slot', count=10)
 
         # The player sees no parts below the open chapter, only its text.
         response = self.plot_view(self.player)

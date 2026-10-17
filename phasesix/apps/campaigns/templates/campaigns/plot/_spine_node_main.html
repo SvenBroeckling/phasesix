@@ -44,25 +44,28 @@
         </div>
       {% endif %}
       {% if element.has_body %}
-        <span class="spine-node-collapsed-summary">
+        {# Fixed slots in a fixed order, so counts line up in columns across rows. #}
+        <span class="spine-node-meta">
           {% if element.part_count %}
-            <span>{% blocktrans count counter=element.part_count %}{{ counter }} part{% plural %}{{ counter }} parts{% endblocktrans %}</span>
-          {% endif %}
-          {% if element.has_text %}
-            <span title="{% trans 'Text' %}"><i class="fas fa-align-left" aria-hidden="true"></i><span class="visually-hidden">{% trans "Text" %}</span></span>
-          {% endif %}
+            {% blocktrans count counter=element.part_count asvar label %}{{ counter }} part{% plural %}{{ counter }} parts{% endblocktrans %}
+            <span class="spine-meta-slot" title="{{ label }}"><i class="fas fa-sitemap" aria-hidden="true"></i>{{ element.part_count }}<span class="visually-hidden"> {{ label }}</span></span>
+          {% else %}<span class="spine-meta-slot is-empty"></span>{% endif %}
           {% if element.npc_count %}
-            <span title="{% trans 'NPCs' %}"><i class="fas fa-user" aria-hidden="true"></i> {{ element.npc_count }}<span class="visually-hidden"> {% trans "NPCs" %}</span></span>
-          {% endif %}
+            {% blocktrans count counter=element.npc_count asvar label %}{{ counter }} NPC{% plural %}{{ counter }} NPCs{% endblocktrans %}
+            <span class="spine-meta-slot" title="{{ label }}"><i class="fas fa-user" aria-hidden="true"></i>{{ element.npc_count }}<span class="visually-hidden"> {{ label }}</span></span>
+          {% else %}<span class="spine-meta-slot is-empty"></span>{% endif %}
           {% if element.foe_count %}
-            <span title="{% trans 'Foes' %}"><i class="fas fa-skull" aria-hidden="true"></i> {{ element.foe_count }}<span class="visually-hidden"> {% trans "Foes" %}</span></span>
-          {% endif %}
+            {% blocktrans count counter=element.foe_count asvar label %}{{ counter }} foe{% plural %}{{ counter }} foes{% endblocktrans %}
+            <span class="spine-meta-slot" title="{{ label }}"><i class="fas fa-skull" aria-hidden="true"></i>{{ element.foe_count }}<span class="visually-hidden"> {{ label }}</span></span>
+          {% else %}<span class="spine-meta-slot is-empty"></span>{% endif %}
           {% if element.location_count %}
-            <span title="{% trans 'Locations' %}"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ element.location_count }}<span class="visually-hidden"> {% trans "Locations" %}</span></span>
-          {% endif %}
+            {% blocktrans count counter=element.location_count asvar label %}{{ counter }} location{% plural %}{{ counter }} locations{% endblocktrans %}
+            <span class="spine-meta-slot" title="{{ label }}"><i class="fas fa-map-marker-alt" aria-hidden="true"></i>{{ element.location_count }}<span class="visually-hidden"> {{ label }}</span></span>
+          {% else %}<span class="spine-meta-slot is-empty"></span>{% endif %}
           {% if element.handout_count %}
-            <span title="{% trans 'Handouts' %}"><i class="fas fa-scroll" aria-hidden="true"></i> {{ element.handout_count }}<span class="visually-hidden"> {% trans "Handouts" %}</span></span>
-          {% endif %}
+            {% blocktrans count counter=element.handout_count asvar label %}{{ counter }} handout{% plural %}{{ counter }} handouts{% endblocktrans %}
+            <span class="spine-meta-slot" title="{{ label }}"><i class="fas fa-scroll" aria-hidden="true"></i>{{ element.handout_count }}<span class="visually-hidden"> {{ label }}</span></span>
+          {% else %}<span class="spine-meta-slot is-empty"></span>{% endif %}
         </span>
         <button type="button"
                 class="spine-collapse-toggle"
