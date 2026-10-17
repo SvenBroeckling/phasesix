@@ -29,6 +29,10 @@ SKINS = (
     "galaxy",
     "molten",
     "glass",
+    "bone",
+    "clockwork",
+    "ruby",
+    "neon",
 )
 EFFECTS = (
     "none",
@@ -40,6 +44,9 @@ EFFECTS = (
     "runes",
     "shockwave",
     "crack",
+    "lightning",
+    "frostbloom",
+    "starfall",
 )
 EVENTS = ("one", "six", "explode", "crit", "megacrit")
 DEFAULT_SKIN = "light"
