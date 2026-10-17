@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 02:52+0000\n"
+"POT-Creation-Date: 2026-10-17 06:30+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -21,7 +21,7 @@ msgstr ""
 #: apps/campaigns/templates/campaigns/_tabs.html:14
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:5
 #: apps/horror/admin.py:45 apps/magic/admin.py:79 apps/pantheon/admin.py:47
-#: apps/pantheon/admin.py:84 apps/plots/admin.py:106
+#: apps/pantheon/admin.py:84 apps/plots/admin.py:115
 #: apps/portal/templates/portal/_searchable_object_card_list.html:64
 #: apps/potions/admin.py:74 apps/rulebook/admin.py:45 apps/rules/admin.py:163
 #: apps/rules/admin.py:308 apps/rules/admin.py:420 apps/vehicles/admin.py:18
@@ -196,14 +196,14 @@ msgstr "Legendär"
 #: apps/magic/models.py:49 apps/magic/models.py:72 apps/magic/models.py:171
 #: apps/magic/models.py:230 apps/magic/models.py:257 apps/pantheon/models.py:12
 #: apps/pantheon/models.py:45 apps/pantheon/models.py:84
-#: apps/plots/models.py:81 apps/plots/models.py:317 apps/plots/models.py:332
-#: apps/plots/models.py:358 apps/potions/models.py:17 apps/potions/models.py:38
+#: apps/plots/models.py:81 apps/plots/models.py:328 apps/plots/models.py:343
+#: apps/plots/models.py:363 apps/potions/models.py:17 apps/potions/models.py:38
 #: apps/potions/models.py:79 apps/potions/models.py:119
 #: apps/rules/models.py:324 apps/rules/models.py:390 apps/rules/models.py:456
 #: apps/rules/models.py:476 apps/rules/models.py:507 apps/rules/models.py:537
 #: apps/rules/models.py:608 apps/rules/models.py:729 apps/rules/models.py:744
 #: apps/rules/models.py:772 apps/rules/models.py:800 apps/rules/models.py:893
-#: apps/table/models.py:30 apps/table/models.py:126 apps/table/models.py:395
+#: apps/table/models.py:30 apps/table/models.py:132 apps/table/models.py:401
 #: apps/vehicles/models.py:25 apps/vehicles/models.py:53
 #: apps/vehicles/models.py:113 apps/vehicles/models.py:180
 #: apps/vehicles/models.py:222 apps/vehicles/models.py:430
@@ -221,7 +221,7 @@ msgstr "Name"
 #: apps/campaigns/models.py:426 apps/characters/models/character.py:82
 #: apps/characters/models/character.py:137 apps/horror/models.py:52
 #: apps/pantheon/models.py:13 apps/pantheon/models.py:53
-#: apps/plots/models.py:318 apps/plots/models.py:333 apps/potions/models.py:39
+#: apps/plots/models.py:329 apps/plots/models.py:344 apps/potions/models.py:39
 #: apps/potions/models.py:80 apps/rules/models.py:326 apps/rules/models.py:398
 #: apps/rules/models.py:458 apps/rules/models.py:477 apps/rules/models.py:509
 #: apps/rules/models.py:552 apps/vehicles/models.py:26
@@ -235,8 +235,8 @@ msgstr "Beschreibung"
 #: apps/armory/models.py:480 apps/armory/models.py:513
 #: apps/armory/models.py:663 apps/characters/models/notes.py:18
 #: apps/pantheon/models.py:14 apps/pantheon/models.py:55
-#: apps/plots/models.py:394 apps/potions/models.py:40 apps/rules/models.py:340
-#: apps/rules/models.py:731 apps/table/models.py:437 apps/worlds/models.py:110
+#: apps/plots/models.py:379 apps/potions/models.py:40 apps/rules/models.py:340
+#: apps/rules/models.py:731 apps/table/models.py:443 apps/worlds/models.py:110
 #: apps/worlds/models.py:271
 msgid "ordering"
 msgstr "Sortierung"
@@ -296,7 +296,7 @@ msgstr "Verborgenheit"
 #: apps/magic/models.py:129 apps/pantheon/models.py:34
 #: apps/pantheon/models.py:77 apps/plots/models.py:118
 #: apps/potions/models.py:87 apps/rules/models.py:394 apps/rules/models.py:614
-#: apps/rules/models.py:795 apps/table/models.py:177 apps/worlds/models.py:44
+#: apps/rules/models.py:795 apps/table/models.py:183 apps/worlds/models.py:44
 #: apps/worlds/models.py:235 apps/worlds/models.py:370
 msgid "created by"
 msgstr "Erzeugt von"
@@ -408,7 +408,7 @@ msgid "weapons"
 msgstr "Waffen"
 
 #: apps/armory/models.py:324 apps/body_modifications/models.py:18
-#: apps/rules/models.py:325 apps/rules/models.py:457 apps/table/models.py:396
+#: apps/rules/models.py:325 apps/rules/models.py:457 apps/table/models.py:402
 msgid "identifier"
 msgstr "Identifier"
 
@@ -692,7 +692,6 @@ msgstr "Material"
 #: apps/armory/templates/armory/_tabs.html:13
 #: apps/armory/templates/armory/material_overview.html:30
 #: apps/campaigns/homebrew.py:44
-#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:8
 #: apps/campaigns/templates/campaigns/plot/_register.html:14
 #: apps/characters/templates/base.html:156 apps/rulebook/appendixes.py:125
 #: apps/rules/templates/rules/foetype_list.html:7
@@ -957,7 +956,7 @@ msgstr "Alle möglichen nützlichen Dinge"
 
 #: apps/body_modifications/admin.py:31 apps/body_modifications/admin.py:107
 #: apps/forum/views.py:109 apps/magic/admin.py:126 apps/magic/admin.py:152
-#: apps/pantheon/admin.py:36 apps/plots/admin.py:95 apps/rulebook/admin.py:34
+#: apps/pantheon/admin.py:36 apps/plots/admin.py:104 apps/rulebook/admin.py:34
 #: apps/rules/admin.py:409 apps/vehicles/admin.py:29 apps/worlds/admin.py:78
 #: apps/worlds/admin.py:165
 msgid "Image"
@@ -1213,8 +1212,8 @@ msgid "Foe"
 msgstr "Gegner"
 
 #: apps/campaigns/models.py:73 apps/characters/models/foes.py:20
-#: apps/forum/models.py:33 apps/plots/models.py:89 apps/plots/models.py:320
-#: apps/plots/models.py:335 apps/portal/models.py:30 apps/table/models.py:104
+#: apps/forum/models.py:33 apps/plots/models.py:89 apps/plots/models.py:331
+#: apps/plots/models.py:346 apps/portal/models.py:30 apps/table/models.py:109
 #: apps/worlds/models.py:198 apps/worlds/models.py:352 phasesix/models.py:50
 msgid "image"
 msgstr "Bild"
@@ -1356,7 +1355,7 @@ msgstr "Kampagne"
 msgid "Campaigns"
 msgstr "Kampagnen"
 
-#: apps/campaigns/models.py:338 apps/campaigns/tests.py:2291
+#: apps/campaigns/models.py:338 apps/campaigns/tests.py:2298
 msgid "(copy)"
 msgstr "(Kopie)"
 
@@ -1496,7 +1495,7 @@ msgid "Invite link copied"
 msgstr "Einladungslink kopiert"
 
 #: apps/campaigns/templates/campaigns/_actions.html:59
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:46
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:38
 #: apps/campaigns/templates/campaigns/plot/_plot_details_form.html:24
 #: apps/characters/templates/base.html:77
 #: apps/modals_sidebars/templates/modals_sidebars/sidebar_right.html:5
@@ -1516,7 +1515,6 @@ msgstr "Zu Favoriten hinzufügen"
 
 #: apps/campaigns/templates/campaigns/_dice_log_entry.html:4
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:98
-#: apps/campaigns/templates/campaigns/plot/_visibility_switch.html:16
 #: apps/campaigns/templates/campaigns/roll_list.html:9
 #: apps/campaigns/templates/campaigns/statistics/roll_list.html:6
 msgid "GM"
@@ -1623,7 +1621,7 @@ msgstr "Wähle Erweiterungen"
 
 #: apps/campaigns/templates/campaigns/create_campaign_start.html:5
 #: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:12
-#: apps/campaigns/tests.py:308 apps/campaigns/tests.py:317
+#: apps/campaigns/tests.py:311 apps/campaigns/tests.py:320
 msgid "Choose a plot"
 msgstr "Wähle ein Abenteuer"
 
@@ -1669,7 +1667,7 @@ msgid "More plots"
 msgstr "Weitere Abenteuer"
 
 #: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:69
-#: apps/campaigns/tests.py:315
+#: apps/campaigns/tests.py:318
 msgid "The game master has not chosen a plot yet."
 msgstr "Die Spielleitung hat noch kein Abenteuer gewählt."
 
@@ -1821,7 +1819,7 @@ msgid "Send dice roll results to Discord"
 msgstr "Sendet die Würfelergebnisse nach Discord"
 
 #: apps/campaigns/templates/campaigns/fragments/settings.html:135
-#: apps/plots/admin.py:122
+#: apps/plots/admin.py:131
 msgid "Copy"
 msgstr "Kopie"
 
@@ -1974,7 +1972,7 @@ msgid "Forbidden templates"
 msgstr "Verbotene Schablonen"
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:45
-#: apps/campaigns/tests.py:2067
+#: apps/campaigns/tests.py:2074
 #, python-format
 msgid "Also apply to the player character?"
 msgid_plural "Also apply to all %(counter)s player characters?"
@@ -1982,13 +1980,13 @@ msgstr[0] "Auch auf den Spielercharakter anwenden?"
 msgstr[1] "Auch auf alle %(counter)s Spielercharaktere anwenden?"
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:49
-#: apps/campaigns/tests.py:2134
+#: apps/campaigns/tests.py:2141
 #, python-format
 msgid "Sets their %(fields)s to the campaign's."
 msgstr "Setzt ihre %(fields)s auf die der Kampagne."
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:50
-#: apps/campaigns/tests.py:2130 apps/campaigns/tests.py:2159
+#: apps/campaigns/tests.py:2137 apps/campaigns/tests.py:2166
 msgid "Money is converted into the new currency."
 msgstr "Geld wird in die neue Währung umgerechnet."
 
@@ -2025,6 +2023,7 @@ msgstr ""
 #: apps/characters/templates/base.html:87
 #: apps/characters/templates/characters/modals/add_to_start_page.html:16
 #: apps/characters/templates/characters/modals/remove_from_start_page.html:25
+#: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:56
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -2055,7 +2054,7 @@ msgstr ""
 "Abenteuer, kommen sie nicht zurück. Das lässt sich nicht rückgängig machen."
 
 #: apps/campaigns/templates/campaigns/modals/remove_plot.html:23
-#: apps/campaigns/tests.py:1751
+#: apps/campaigns/tests.py:1759
 msgid "Delete plot and its NPCs"
 msgstr "Abenteuer und seine NSCs löschen"
 
@@ -2072,81 +2071,58 @@ msgstr "Abenteuer und seine NSCs löschen"
 msgid "Save"
 msgstr "Speichern"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:11
-#: apps/campaigns/templates/campaigns/plot/_plot_details_form.html:11
-#: apps/characters/forms.py:74 apps/characters/views/creation.py:265
-#: apps/forum/forms.py:6 apps/plots/forms.py:82
-#: apps/table/prop_import/views.py:95
-msgid "Name"
-msgstr "Name"
+#: apps/campaigns/templates/campaigns/plot/_add_link.html:4
+msgid "Add NPC"
+msgstr "NSC hinzufügen"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:21
-msgid "Player summary"
-msgstr "Spielerzusammenfassung"
+#: apps/campaigns/templates/campaigns/plot/_add_link.html:7
+msgid "Add foe"
+msgstr "Gegner hinzufügen"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:22
-msgid "Who can see the player summary"
-msgstr "Wer die Zusammenfassung für Spieler sieht"
+#: apps/campaigns/templates/campaigns/plot/_add_link.html:10
+msgid "Add location"
+msgstr "Ort hinzufügen"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:32
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:92
-#: apps/plots/models.py:360
-msgid "GM notes"
-msgstr "SL Notizen"
+#: apps/campaigns/templates/campaigns/plot/_add_link.html:13
+msgid "Add handout"
+msgstr "Handout hinzufügen"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:33
-msgid "Who can see the GM notes"
-msgstr "Wer die SL-Notizen sieht"
+#: apps/campaigns/templates/campaigns/plot/_content_link.html:55
+#: apps/campaigns/templates/campaigns/plot/_content_link.html:58
+msgid "Visible to players: click to hide"
+msgstr "Für Spieler sichtbar – zum Verbergen klicken"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:42
-msgid "Saved"
-msgstr "Gespeichert"
+#: apps/campaigns/templates/campaigns/plot/_content_link.html:56
+#: apps/campaigns/templates/campaigns/plot/_content_link.html:58
+msgid "Hidden from players: click to show"
+msgstr "Vor Spielern verborgen – zum Zeigen klicken"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:42
-msgid "Not saved"
-msgstr "Nicht gespeichert"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:44
-msgid "Save text"
-msgstr "Text speichern"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:60
-msgid "Show to everyone"
-msgstr "Allen zeigen"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:67
-msgid "Hide all"
-msgstr "Alles verbergen"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:72
-msgid "Move up"
-msgstr "Nach oben"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:75
-msgid "Move down"
-msgstr "Nach unten"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:80
+#: apps/campaigns/templates/campaigns/plot/_content_link.html:60
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:32
 #, python-format
-msgid "Delete “%(name)s”? Its parts move up one level."
-msgstr "„%(name)s“ löschen? Seine Teile rücken eine Ebene nach oben."
+msgid "Show %(name)s to players"
+msgstr "%(name)s den Spielern zeigen"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer.html:82
-#: apps/plots/templates/plots/xhr_plot_npc_modal.html:35
-msgid "Delete"
-msgstr "Löschen"
+#: apps/campaigns/templates/campaigns/plot/_content_link.html:74
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:46
+#: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:29
+#: apps/worlds/templates/worlds/_actions.html:18
+msgid "Edit"
+msgstr "Editieren"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:39
-#: apps/plots/templates/plots/sidebar/edit_material.html:36
+#: apps/campaigns/templates/campaigns/plot/_content_link.html:76
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:48
 #, python-format
-msgid ""
-"Remove %(name)s from this part? If it is used nowhere else in the plot, it is"
-" deleted."
-msgstr ""
-"%(name)s aus diesem Teil entfernen? Wird es sonst nirgends im Abenteuer "
-"verwendet, wird es gelöscht."
+msgid "Edit %(name)s"
+msgstr "%(name)s bearbeiten"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:41
+#: apps/campaigns/templates/campaigns/plot/_content_link.html:81
+#: apps/campaigns/templates/campaigns/plot/_content_link.html:84
+#, python-format
+msgid "Remove %(name)s"
+msgstr "%(name)s entfernen"
+
+#: apps/campaigns/templates/campaigns/plot/_content_link.html:82
 #: apps/characters/templates/characters/sidebar/body_modification.html:114
 #: apps/characters/templates/characters/sidebar/item.html:12
 #: apps/characters/templates/characters/sidebar/quirk.html:13
@@ -2158,83 +2134,82 @@ msgstr ""
 msgid "Remove"
 msgstr "Entfernen"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:43
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:11
+#: apps/campaigns/templates/campaigns/plot/_plot_details_form.html:11
+#: apps/characters/forms.py:74 apps/characters/views/creation.py:265
+#: apps/forum/forms.py:6 apps/plots/forms.py:82
+#: apps/table/prop_import/views.py:95
+msgid "Name"
+msgstr "Name"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:20
+msgid "Player summary"
+msgstr "Spielerzusammenfassung"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:27
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:126
+#: apps/plots/models.py:365 apps/plots/tests.py:2544
+msgid "GM notes"
+msgstr "SL Notizen"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:34
+msgid "Saved"
+msgstr "Gespeichert"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:34
+msgid "Not saved"
+msgstr "Nicht gespeichert"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:36
+msgid "Save text"
+msgstr "Text speichern"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:46
+msgid "Move up"
+msgstr "Nach oben"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:49
+msgid "Move down"
+msgstr "Nach unten"
+
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:56
 #, python-format
-msgid "Remove %(name)s"
-msgstr "%(name)s entfernen"
+msgid "Delete “%(name)s”? Its parts move up one level."
+msgstr "„%(name)s“ löschen? Seine Teile rücken eine Ebene nach oben."
 
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:51
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:52
-msgid "Add NPC"
-msgstr "NSC hinzufügen"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:57
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:58
-msgid "Add foe"
-msgstr "Gegner hinzufügen"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:63
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:64
-msgid "Add location"
-msgstr "Ort hinzufügen"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:69
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:70
-msgid "Add handout"
-msgstr "Handout hinzufügen"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:6
-#: apps/campaigns/templates/campaigns/plot/_register.html:12
-msgid "NPCs"
-msgstr "NSCs"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:6
-msgid "Who can see the NPCs"
-msgstr "Wer die NSCs sieht"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:8
-msgid "Who can see the foes"
-msgstr "Wer die Gegner sieht"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:10
-#: apps/campaigns/templates/campaigns/plot/_register.html:16
-msgid "Locations"
-msgstr "Orte"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:10
-msgid "Who can see the locations"
-msgstr "Wer die Orte sieht"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:12
-#: apps/campaigns/templates/campaigns/plot/_register.html:18
-msgid "Handouts"
-msgstr "Handouts"
-
-#: apps/campaigns/templates/campaigns/plot/_drawer_slots.html:12
-msgid "Who can see the handouts"
-msgstr "Wer die Handouts sieht"
+#: apps/campaigns/templates/campaigns/plot/_drawer.html:58
+#: apps/plots/templates/plots/xhr_plot_npc_modal.html:35
+msgid "Delete"
+msgstr "Löschen"
 
 #: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:13
-#: apps/plots/tests.py:1731 apps/plots/tests.py:1744
-msgid "View as player"
-msgstr "Als Spieler ansehen"
+#: apps/plots/tests.py:2156 apps/plots/tests.py:2169 apps/plots/tests.py:2325
+#: apps/plots/tests.py:2331
+msgid "Player preview"
+msgstr "Spielervorschau"
 
-#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:23
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:24
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:26
 msgid "Edit plot details"
 msgstr "Abenteuer bearbeiten"
 
-#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:31
-#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:32
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:33
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:35
+msgid "More plot actions"
+msgstr "Weitere Aktionen zum Abenteuer"
+
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:45
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:46
 msgid "Create from description"
 msgstr "Aus Beschreibung erstellen"
 
-#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:39
-#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:40
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:55
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:56
 msgid "Master this plot"
 msgstr "Vorlage aus diesem Abenteuer erstellen"
 
-#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:46
-#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:47
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:67
+#: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:68
 msgid "Remove plot"
 msgstr "Abenteuer entfernen"
 
@@ -2259,9 +2234,20 @@ msgid "Cast and material"
 msgstr "Figuren und Material"
 
 #: apps/campaigns/templates/campaigns/plot/_register.html:10
-#: apps/campaigns/templates/campaigns/plot/_visibility_switch.html:28
 msgid "Players"
 msgstr "Spieler"
+
+#: apps/campaigns/templates/campaigns/plot/_register.html:12
+msgid "NPCs"
+msgstr "NSCs"
+
+#: apps/campaigns/templates/campaigns/plot/_register.html:16
+msgid "Locations"
+msgstr "Orte"
+
+#: apps/campaigns/templates/campaigns/plot/_register.html:18
+msgid "Handouts"
+msgstr "Handouts"
 
 #: apps/campaigns/templates/campaigns/plot/_register_group.html:13
 #: apps/plots/templates/plots/sidebar/_picker_search.html:6
@@ -2289,109 +2275,107 @@ msgstr "Weniger anzeigen"
 msgid "Chapter %(numeral)s:"
 msgstr "Kapitel %(numeral)s:"
 
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:25
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:29
-#: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:29
-#: apps/worlds/templates/worlds/_actions.html:18
-msgid "Edit"
-msgstr "Editieren"
+msgid "Visible to players"
+msgstr "Für Spieler sichtbar"
 
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:31
-#, python-format
-msgid "Edit %(name)s"
-msgstr "%(name)s bearbeiten"
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:26
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:29
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:33
+#: apps/plots/tests.py:2554
+msgid "Players see only the title"
+msgstr "Spieler sehen nur den Titel"
 
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:37
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:27
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:29
+msgid "Hidden from players"
+msgstr "Vor Spielern verborgen"
+
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:54
 msgid "Add a part below"
 msgstr "Teil darunter hinzufügen"
 
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:39
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:56
 #, python-format
 msgid "Add a part below %(name)s"
 msgstr "Teil unter %(name)s hinzufügen"
 
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:41
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:64
+msgid "Link NPCs, foes, locations or handouts"
+msgstr "NSCs, Gegner, Orte oder Handouts verknüpfen"
+
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:66
+#, python-format
+msgid "Link content to %(name)s"
+msgstr "Inhalte mit %(name)s verknüpfen"
+
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:76
 msgid "Drag to move, or press Alt and an arrow key"
 msgstr "Zum Verschieben ziehen oder Alt und eine Pfeiltaste drücken"
 
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:50
-#: apps/plots/tests.py:1755 apps/plots/tests.py:1769
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:85
+#: apps/plots/tests.py:2180 apps/plots/tests.py:2194
 #, python-format
 msgid "%(counter)s part"
 msgid_plural "%(counter)s parts"
 msgstr[0] "%(counter)s Teil"
 msgstr[1] "%(counter)s Teile"
 
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:54
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:89
 #, python-format
 msgid "%(counter)s NPC"
 msgid_plural "%(counter)s NPCs"
 msgstr[0] "%(counter)s NSC"
 msgstr[1] "%(counter)s NSCs"
 
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:58
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:93
 #, python-format
 msgid "%(counter)s foe"
 msgid_plural "%(counter)s foes"
 msgstr[0] "%(counter)s Gegner"
 msgstr[1] "%(counter)s Gegner"
 
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:62
-#: apps/plots/tests.py:1758
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:97
+#: apps/plots/tests.py:2183
 #, python-format
 msgid "%(counter)s location"
 msgid_plural "%(counter)s locations"
 msgstr[0] "%(counter)s Ort"
 msgstr[1] "%(counter)s Orte"
 
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:66
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:101
 #, python-format
 msgid "%(counter)s handout"
 msgid_plural "%(counter)s handouts"
 msgstr[0] "%(counter)s Handout"
 msgstr[1] "%(counter)s Handouts"
 
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:75
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:110
 #, python-format
 msgid "Show or hide %(name)s"
 msgstr "%(name)s ein- oder ausblenden"
 
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:83
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:95
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:117
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:129
 msgid "Read more"
 msgstr "Weiterlesen"
 
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:83
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:95
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:117
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:129
 msgid "Show less"
 msgstr "Weniger anzeigen"
 
-#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:102
+#: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:136
 #, python-format
 msgid "Linked to %(name)s"
 msgstr "Verknüpft mit %(name)s"
 
-#: apps/campaigns/templates/campaigns/plot/_visibility_mark.html:4
-#: apps/campaigns/templates/campaigns/plot/_visibility_mark.html:6
-#: apps/campaigns/templates/campaigns/plot/_visibility_switch.html:15
+#: apps/campaigns/templates/campaigns/plot/_visibility_mark.html:5
+#: apps/campaigns/templates/campaigns/plot/_visibility_mark.html:7
+#: apps/plots/tests.py:2525
 msgid "Only you can see this"
 msgstr "Nur du siehst das"
-
-#: apps/campaigns/templates/campaigns/plot/_visibility_mark.html:9
-#: apps/campaigns/templates/campaigns/plot/_visibility_mark.html:11
-msgid "Only players can see this"
-msgstr "Nur die Spieler sehen das"
-
-#: apps/campaigns/templates/campaigns/plot/_visibility_switch.html:27
-msgid "You and the players can see this"
-msgstr "Du und die Spieler sehen das"
-
-#: apps/campaigns/templates/campaigns/plot/_visibility_switch.html:39
-msgid "Everyone who opens the campaign can see this"
-msgstr "Alle, die die Kampagne öffnen, sehen das"
-
-#: apps/campaigns/templates/campaigns/plot/_visibility_switch.html:40
-msgid "Everyone"
-msgstr "Alle"
 
 #: apps/campaigns/templates/campaigns/roll_list.html:30
 msgid "Show older rolls"
@@ -2551,14 +2535,14 @@ msgstr "Keine NSCs in diesem Abenteuer gefunden."
 #: apps/campaigns/templates/campaigns/sidebar/plot_foe.html:27
 #: apps/characters/templates/characters/fragments/combat.html:9
 #: apps/characters/templates/characters/sidebar/foe.html:27
-#: apps/table/consumers.py:607 apps/table/consumers.py:620
-#: apps/table/consumers.py:631 apps/table/templates/table/foe_panel.html:65
+#: apps/table/consumers.py:627 apps/table/consumers.py:640
+#: apps/table/consumers.py:651 apps/table/templates/table/foe_panel.html:65
 msgid "Initiative"
 msgstr "Initiative"
 
 #: apps/campaigns/templates/campaigns/sidebar/plot_foe.html:28
 #: apps/characters/templates/characters/sidebar/foe.html:28
-#: apps/table/consumers.py:621 apps/table/consumers.py:632
+#: apps/table/consumers.py:641 apps/table/consumers.py:652
 #: apps/table/templates/table/foe_panel.html:66
 msgid "Initiative (*Dexterity*d6)"
 msgstr "Initiative (Gewandtheit*w6)"
@@ -2603,19 +2587,19 @@ msgstr "W6"
 msgid "Custom Roll"
 msgstr "Individueller Wurf"
 
-#: apps/campaigns/tests.py:2135 apps/campaigns/views.py:450
+#: apps/campaigns/tests.py:2142 apps/campaigns/views.py:454
 msgid "currency"
 msgstr "Währung"
 
-#: apps/campaigns/views.py:162
+#: apps/campaigns/views.py:166
 msgid "Selected plot does not match the chosen world or epoch."
 msgstr "Das ausgewählte Abenteuer passt nicht zur gewählten Welt oder Epoche."
 
-#: apps/campaigns/views.py:191 apps/plots/views.py:319
+#: apps/campaigns/views.py:195 apps/plots/views.py:463
 msgid "How to edit this plot"
 msgstr "So bearbeitest du dieses Abenteuer"
 
-#: apps/campaigns/views.py:193 apps/plots/views.py:321
+#: apps/campaigns/views.py:197 apps/plots/views.py:465
 msgid ""
 "Hover a part of the plot and use the pencil to edit it, or add a chapter "
 "below the plot."
@@ -2623,7 +2607,7 @@ msgstr ""
 "Zeige auf einen Teil des Abenteuers und bearbeite ihn mit dem Stift, oder "
 "füge unter dem Abenteuer ein Kapitel hinzu."
 
-#: apps/campaigns/views.py:246
+#: apps/campaigns/views.py:250
 msgid ""
 "Campaign cloned. You are now viewing the duplicate. Everything but player "
 "characters is copied."
@@ -2631,23 +2615,23 @@ msgstr ""
 "Kampagne geklont. Du siehst jetzt den Klon. Alles bis auf Spielercharaktere "
 "wurde kopiert."
 
-#: apps/campaigns/views.py:448
+#: apps/campaigns/views.py:452
 msgid "epoch"
 msgstr "Epoche"
 
-#: apps/campaigns/views.py:449 apps/rules/models.py:369
-#: apps/table/models.py:398 apps/vehicles/models.py:35
+#: apps/campaigns/views.py:453 apps/rules/models.py:369
+#: apps/table/models.py:404 apps/vehicles/models.py:35
 #: apps/vehicles/models.py:95 apps/vehicles/models.py:152
 #: apps/vehicles/models.py:191 apps/vehicles/models.py:311
 #: apps/worlds/models.py:567
 msgid "extensions"
 msgstr "Erweiterungen"
 
-#: apps/campaigns/views.py:457
+#: apps/campaigns/views.py:461
 msgid "and"
 msgstr "und"
 
-#: apps/campaigns/views.py:571
+#: apps/campaigns/views.py:584
 msgid "Added to player contacts"
 msgstr "Zu Spielerkontakten hinzugefügt"
 
@@ -2840,7 +2824,7 @@ msgstr "Abstammung"
 msgid "currency map"
 msgstr "Währungstabelle"
 
-#: apps/characters/models/character.py:227 apps/plots/models.py:353
+#: apps/characters/models/character.py:227 apps/plots/models.py:358
 msgid "Plot"
 msgstr "Abenteuer"
 
@@ -2930,7 +2914,7 @@ msgid "character foes"
 msgstr "Charakter Gegner"
 
 #: apps/characters/models/gear.py:42 apps/rules/models.py:319
-#: apps/rules/models.py:719 apps/table/models.py:438 apps/worlds/models.py:74
+#: apps/rules/models.py:719 apps/table/models.py:444 apps/worlds/models.py:74
 #: apps/worlds/models.py:270
 msgid "is active"
 msgstr "Ist aktiv"
@@ -3511,7 +3495,7 @@ msgid "Right Leg"
 msgstr "Rechtes Bein"
 
 #: apps/characters/templates/characters/fragments/combat.html:10
-#: apps/table/consumers.py:608
+#: apps/table/consumers.py:628
 msgid "Initiative (*Quickness*d6)"
 msgstr "Initiative (Schnelligkeit*w6)"
 
@@ -6059,50 +6043,50 @@ msgstr "Priesteraktion Wurf"
 msgid "priest action rolls"
 msgstr "Priesteraktion Würfe"
 
-#: apps/plots/admin.py:47 apps/plots/admin.py:117 apps/rules/models.py:459
-#: apps/rules/models.py:478 apps/table/models.py:125
+#: apps/plots/admin.py:56 apps/plots/admin.py:126 apps/rules/models.py:459
+#: apps/rules/models.py:478 apps/table/models.py:131
 msgid "kind"
 msgstr "Art"
 
-#: apps/plots/admin.py:52 apps/plots/admin.py:125
+#: apps/plots/admin.py:61 apps/plots/admin.py:134
 msgid "Published template"
 msgstr "Veröffentlichte Vorlage"
 
-#: apps/plots/admin.py:53 apps/plots/admin.py:124
+#: apps/plots/admin.py:62 apps/plots/admin.py:133
 msgid "Private master"
 msgstr "Private Vorlage"
 
-#: apps/plots/admin.py:54 apps/plots/admin.py:120
+#: apps/plots/admin.py:63 apps/plots/admin.py:129
 msgid "Campaign plot"
 msgstr "Kampagnenabenteuer"
 
-#: apps/plots/admin.py:93 apps/worlds/admin.py:163
+#: apps/plots/admin.py:102 apps/worlds/admin.py:163
 msgid "Content"
 msgstr "Inhalt"
 
-#: apps/plots/admin.py:127
+#: apps/plots/admin.py:136
 msgid "Publish master"
 msgstr "Vorlage veröffentlichen"
 
-#: apps/plots/admin.py:132
+#: apps/plots/admin.py:141
 #, python-format
 msgid "%(count)d templates published."
 msgstr "%(count)d Vorlagen veröffentlicht."
 
-#: apps/plots/admin.py:136 apps/plots/templates/plots/fragments/masters.html:28
+#: apps/plots/admin.py:145 apps/plots/templates/plots/fragments/masters.html:28
 msgid "Make private"
 msgstr "Privat machen"
 
-#: apps/plots/admin.py:141
+#: apps/plots/admin.py:150
 #, python-format
 msgid "%(count)d templates made private."
 msgstr "%(count)d Vorlagen privat gemacht."
 
-#: apps/plots/admin.py:146
+#: apps/plots/admin.py:155
 msgid "Make master from this campaign plot"
 msgstr "Vorlage aus diesem Kampagnenabenteuer erstellen"
 
-#: apps/plots/admin.py:154
+#: apps/plots/admin.py:163
 #, python-format
 msgid "%(count)d private masters created."
 msgstr "%(count)d private Vorlagen erstellt."
@@ -6116,21 +6100,18 @@ msgid "Hide everything from players again"
 msgstr "Alles wieder vor Spielern verbergen"
 
 #: apps/plots/forms.py:85
-msgid "Sets every element of the master to GM only."
-msgstr "Setzt jedes Element der Vorlage auf „Nur SL“."
+msgid "Hides every part and link of the master from players."
+msgstr "Verbirgt jeden Teil und jede Verknüpfung der Vorlage vor den Spielern."
 
 #: apps/plots/migrations/0021_plotelement_visibility.py:6
-#: apps/plots/models.py:348
 msgid "GM Only"
 msgstr "Nur SL"
 
 #: apps/plots/migrations/0021_plotelement_visibility.py:6
-#: apps/plots/models.py:349
 msgid "GM and Players"
 msgstr "SL und Spieler"
 
 #: apps/plots/migrations/0021_plotelement_visibility.py:6
-#: apps/plots/models.py:350
 msgid "All"
 msgstr "Alle"
 
@@ -6154,33 +6135,13 @@ msgstr "Abenteuer"
 msgid "plots"
 msgstr "Abenteuer"
 
-#: apps/plots/models.py:361
+#: apps/plots/models.py:366
 msgid "player summary"
 msgstr "Spielerzusammenfassung"
 
-#: apps/plots/models.py:363
-msgid "player summary visibility"
-msgstr "Sichtbarkeit der Spielerzusammenfassung"
-
-#: apps/plots/models.py:369
-msgid "GM notes visibility"
-msgstr "Sichtbarkeit der SL Notizen"
-
-#: apps/plots/models.py:372
-msgid "NPC visibility"
-msgstr "NSC Sichtbarkeit"
-
-#: apps/plots/models.py:375
-msgid "handouts visibility"
-msgstr "Sichtbarkeit der Handouts"
-
-#: apps/plots/models.py:381
-msgid "foes visibility"
-msgstr "Gegnersichtbarkeit"
-
-#: apps/plots/models.py:384
-msgid "locations visibility"
-msgstr "Sichtbarkeit der Orte"
+#: apps/plots/models.py:369 apps/plots/models.py:394
+msgid "visible to players"
+msgstr "für Spieler sichtbar"
 
 #: apps/plots/templates/plots/fragments/campaign_plot_view.html:37
 msgid "Expand all"
@@ -6242,6 +6203,15 @@ msgstr ""
 #: apps/plots/templates/plots/includes/_private_badge.html:4
 msgid "Private"
 msgstr "Privat"
+
+#: apps/plots/templates/plots/sidebar/edit_material.html:36
+#, python-format
+msgid ""
+"Remove %(name)s from this part? If it is used nowhere else in the plot, it is"
+" deleted."
+msgstr ""
+"%(name)s aus diesem Teil entfernen? Wird es sonst nirgends im Abenteuer "
+"verwendet, wird es gelöscht."
 
 #: apps/plots/templates/plots/sidebar/edit_material.html:38
 msgid "Remove from this part"
@@ -6370,15 +6340,67 @@ msgstr ""
 msgid "Go to Character"
 msgstr "Gehe zum Charakter"
 
-#: apps/plots/views.py:252
+#: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:5
+#, python-format
+msgid "How should “%(name)s” be removed from “%(part)s”?"
+msgstr "Wie soll „%(name)s“ aus „%(part)s“ entfernt werden?"
+
+#: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:14
+#: apps/plots/tests.py:2361
+msgid "Remove and delete"
+msgstr "Entfernen und löschen"
+
+#: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:14
+#: apps/plots/tests.py:2381
+msgid "Unlink from this part"
+msgstr "Nur aus diesem Teil lösen"
+
+#: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:18
+msgid "It is used nowhere else, so it is deleted."
+msgstr "Es wird sonst nirgends verwendet und deshalb gelöscht."
+
+#: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:20
+#, python-format
+msgid "It stays linked to %(counter)s other part."
+msgid_plural "It stays linked to %(counter)s other parts."
+msgstr[0] "Es bleibt mit %(counter)s weiteren Teil verknüpft."
+msgstr[1] "Es bleibt mit %(counter)s weiteren Teilen verknüpft."
+
+#: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:22
+msgid "It is not deleted."
+msgstr "Es wird nicht gelöscht."
+
+#: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:33
+msgid "Remove from all parts of this plot"
+msgstr "Aus allen Teilen dieses Abenteuers entfernen"
+
+#: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:36
+#, python-format
+msgid "Unlinks it from %(counter)s part. It is not deleted."
+msgid_plural "Unlinks it from %(counter)s parts. It is not deleted."
+msgstr[0] "Löst es aus %(counter)s Teil. Es wird nicht gelöscht."
+msgstr[1] "Löst es aus %(counter)s Teilen. Es wird nicht gelöscht."
+
+#: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:47
+msgid "Delete completely"
+msgstr "Ganz löschen"
+
+#: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:50
+#, python-format
+msgid "Deletes it and removes it from %(counter)s part."
+msgid_plural "Deletes it and removes it from %(counter)s parts."
+msgstr[0] "Löscht es und entfernt es aus %(counter)s Teil."
+msgstr[1] "Löscht es und entfernt es aus %(counter)s Teilen."
+
+#: apps/plots/views.py:396
 msgid "New plot element"
 msgstr "Neues Abenteuerelement"
 
-#: apps/plots/views.py:357
+#: apps/plots/views.py:501
 msgid "Please provide a plot description."
 msgstr "Bitte gib eine Abenteuerbeschreibung an."
 
-#: apps/plots/views.py:368
+#: apps/plots/views.py:512
 msgid "Plot generation failed. Please try again."
 msgstr "Handlungsgenerierung fehlgeschlagen. Bitte versuche es erneut."
 
@@ -7092,7 +7114,7 @@ msgstr "Widerstände"
 msgid "weaknesses"
 msgstr "Schwächen"
 
-#: apps/rules/models.py:843 apps/rules/models.py:892 apps/table/models.py:160
+#: apps/rules/models.py:843 apps/rules/models.py:892 apps/table/models.py:166
 msgid "foe"
 msgstr "Gegner"
 
@@ -7274,7 +7296,7 @@ msgstr "Das darf nur die Spielleitung."
 
 #: apps/table/combat.py:118 apps/table/combat.py:149
 #: apps/table/consumers.py:228 apps/table/consumers.py:241
-#: apps/table/consumers.py:305
+#: apps/table/consumers.py:310
 msgid "unknown object"
 msgstr "Unbekanntes Objekt."
 
@@ -7326,27 +7348,31 @@ msgstr "Ungültige Nachricht."
 msgid "not allowed to move this object"
 msgstr "Du darfst dieses Objekt nicht bewegen."
 
-#: apps/table/consumers.py:271 apps/table/consumers.py:381
+#: apps/table/consumers.py:274 apps/table/consumers.py:401
 msgid "measures lie on the objects layer"
 msgstr "Messungen liegen auf der Objektebene"
 
-#: apps/table/consumers.py:347
+#: apps/table/consumers.py:329
+msgid "previews may only change a path's nodes"
+msgstr "Vorschauen dürfen nur die Punkte eines Pfads ändern."
+
+#: apps/table/consumers.py:365
 msgid "unknown kind"
 msgstr "Unbekannte Objektart."
 
-#: apps/table/consumers.py:354
+#: apps/table/consumers.py:372
 msgid "only tokens are made from plot foes"
 msgstr "aus Abenteuergegnern werden nur Spielfiguren erstellt"
 
-#: apps/table/consumers.py:427 apps/table/consumers.py:458
+#: apps/table/consumers.py:447 apps/table/consumers.py:478
 msgid "unknown token source"
 msgstr "Unbekannte Vorlage für die Spielfigur."
 
-#: apps/table/consumers.py:523
+#: apps/table/consumers.py:543
 msgid "from and to must be points"
 msgstr "from und to müssen Punkte sein"
 
-#: apps/table/consumers.py:593 apps/table/labels.py:247
+#: apps/table/consumers.py:613 apps/table/labels.py:344
 msgctxt "table"
 msgid "Roll your dice and enter the result"
 msgstr "Würfle selbst und trage das Ergebnis ein"
@@ -7458,7 +7484,7 @@ msgctxt "table"
 msgid "Snap to grid"
 msgstr "Am Raster ausrichten"
 
-#: apps/table/labels.py:27 apps/table/labels.py:200
+#: apps/table/labels.py:27 apps/table/labels.py:253
 msgctxt "table"
 msgid "Uploading…"
 msgstr "Wird hochgeladen…"
@@ -7646,7 +7672,7 @@ msgctxt "table"
 msgid "Map"
 msgstr "Karte"
 
-#: apps/table/labels.py:68 apps/table/labels.py:209 apps/table/labels.py:210
+#: apps/table/labels.py:68 apps/table/labels.py:262 apps/table/labels.py:263
 msgctxt "table"
 msgid "Objects"
 msgstr "Objekte"
@@ -7661,17 +7687,18 @@ msgctxt "table"
 msgid "Token border"
 msgstr "Rahmen der Spielfigur"
 
-#: apps/table/labels.py:71 apps/table/labels.py:194 apps/table/labels.py:226
+#: apps/table/labels.py:71 apps/table/labels.py:247 apps/table/labels.py:279
+#: apps/table/labels.py:296
 msgctxt "table"
 msgid "Colour"
 msgstr "Farbe"
 
-#: apps/table/labels.py:72
+#: apps/table/labels.py:72 apps/table/labels.py:297
 msgctxt "table"
 msgid "Width"
 msgstr "Breite"
 
-#: apps/table/labels.py:73
+#: apps/table/labels.py:73 apps/table/labels.py:285
 msgctxt "table"
 msgid "Style"
 msgstr "Stil"
@@ -7681,7 +7708,7 @@ msgctxt "table"
 msgid "Glow"
 msgstr "Leuchten"
 
-#: apps/table/labels.py:75 apps/table/labels.py:221
+#: apps/table/labels.py:75 apps/table/labels.py:274
 msgctxt "table"
 msgid "Shape"
 msgstr "Form"
@@ -7895,7 +7922,7 @@ msgctxt "table"
 msgid "Mega critical (17+)"
 msgstr "Mega-kritisch (17+)"
 
-#: apps/table/labels.py:122
+#: apps/table/labels.py:122 apps/table/labels.py:300
 msgctxt "table"
 msgid "None"
 msgstr "Keiner"
@@ -7915,7 +7942,7 @@ msgctxt "table"
 msgid "Flash"
 msgstr "Blitz"
 
-#: apps/table/labels.py:127
+#: apps/table/labels.py:127 apps/table/labels.py:238
 msgctxt "table"
 msgid "Embers"
 msgstr "Glut"
@@ -8186,225 +8213,602 @@ msgstr "Name des Tisches"
 
 #: apps/table/labels.py:193
 msgctxt "table"
+msgid "Save this view as the start view"
+msgstr "Diese Ansicht als Startansicht speichern"
+
+#: apps/table/labels.py:195
+msgctxt "table"
+msgid "Start view saved: players open the table here"
+msgstr "Startansicht gespeichert: Spieler öffnen den Tisch hier"
+
+#: apps/table/labels.py:197
+msgctxt "table"
+msgid "Go to the start view"
+msgstr "Zur Startansicht"
+
+#: apps/table/labels.py:198
+msgctxt "table"
+msgid "Start view"
+msgstr "Startansicht"
+
+#: apps/table/labels.py:201
+msgctxt "table"
+msgid ""
+"None yet: the table opens showing everything. Save one with the camera button"
+" next to the zoom."
+msgstr ""
+"Noch keine: Der Tisch zeigt beim Öffnen alles. Speichere eine mit dem Kamera-"
+"Knopf neben dem Zoom."
+
+#: apps/table/labels.py:205
+msgctxt "table"
+msgid ""
+"The table opens at the saved view. The camera button next to the zoom saves a"
+" new one."
+msgstr ""
+"Der Tisch öffnet sich in der gespeicherten Ansicht. Der Kamera-Knopf neben "
+"dem Zoom speichert eine neue."
+
+#: apps/table/labels.py:207
+msgctxt "table"
+msgid "Remove start view"
+msgstr "Startansicht entfernen"
+
+#: apps/table/labels.py:208
+msgctxt "table"
+msgid "Spacing"
+msgstr "Abstand"
+
+#: apps/table/labels.py:209
+msgctxt "table"
+msgid "Motion"
+msgstr "Bewegung"
+
+#: apps/table/labels.py:210
+msgctxt "table"
+msgid "Motion speed"
+msgstr "Tempo der Bewegung"
+
+#: apps/table/labels.py:211
+msgctxt "table"
+msgid "Slow"
+msgstr "Langsam"
+
+#: apps/table/labels.py:212
+msgctxt "table"
+msgid "Normal speed"
+msgstr "Normales Tempo"
+
+#: apps/table/labels.py:213
+msgctxt "table"
+msgid "Fast"
+msgstr "Schnell"
+
+#: apps/table/labels.py:214
+msgctxt "table"
+msgid "Still"
+msgstr "Ruhig"
+
+#: apps/table/labels.py:215
+msgctxt "table"
+msgid "The style's own"
+msgstr "Wie der Stil"
+
+#: apps/table/labels.py:216
+msgctxt "table"
+msgid "Step by step"
+msgstr "Schritt für Schritt"
+
+#: apps/table/labels.py:217
+msgctxt "table"
+msgid "Draw itself"
+msgstr "Zeichnet sich selbst"
+
+#: apps/table/labels.py:218
+msgctxt "table"
+msgid "Glint"
+msgstr "Aufblitzen"
+
+#: apps/table/labels.py:219
+msgctxt "table"
+msgid "Float"
+msgstr "Schweben"
+
+#: apps/table/labels.py:220
+msgctxt "table"
+msgid "Wave"
+msgstr "Welle"
+
+#: apps/table/labels.py:221
+msgctxt "table"
+msgid "Sway"
+msgstr "Wiegen"
+
+#: apps/table/labels.py:222
+msgctxt "table"
+msgid "Breathe"
+msgstr "Atmen"
+
+#: apps/table/labels.py:223
+msgctxt "table"
+msgid "Flicker"
+msgstr "Flackern"
+
+#: apps/table/labels.py:224
+msgctxt "table"
+msgid "Spin"
+msgstr "Drehen"
+
+#: apps/table/labels.py:225
+msgctxt "table"
+msgid "Turbulence"
+msgstr "Wirbeln"
+
+#: apps/table/labels.py:226
+msgctxt "table"
+msgid "Footprints"
+msgstr "Fußspuren"
+
+#: apps/table/labels.py:227
+msgctxt "table"
+msgid "Boot prints"
+msgstr "Stiefelabdrücke"
+
+#: apps/table/labels.py:228
+msgctxt "table"
+msgid "Bare feet"
+msgstr "Barfußspuren"
+
+#: apps/table/labels.py:229
+msgctxt "table"
+msgid "Paw prints"
+msgstr "Pfotenabdrücke"
+
+#: apps/table/labels.py:230
+msgctxt "table"
+msgid "Hoof prints"
+msgstr "Hufabdrücke"
+
+#: apps/table/labels.py:231
+msgctxt "table"
+msgid "Claw tracks"
+msgstr "Krallenspuren"
+
+#: apps/table/labels.py:232
+msgctxt "table"
+msgid "Leaves"
+msgstr "Blätter"
+
+#: apps/table/labels.py:233
+msgctxt "table"
+msgid "Petals"
+msgstr "Blütenblätter"
+
+#: apps/table/labels.py:234
+msgctxt "table"
+msgid "Stepping stones"
+msgstr "Trittsteine"
+
+#: apps/table/labels.py:235
+msgctxt "table"
+msgid "River"
+msgstr "Fluss"
+
+#: apps/table/labels.py:236
+msgctxt "table"
+msgid "Thorny vines"
+msgstr "Dornenranken"
+
+#: apps/table/labels.py:237
+msgctxt "table"
+msgid "Blood trail"
+msgstr "Blutspur"
+
+#: apps/table/labels.py:239
+msgctxt "table"
+msgid "Sparkles"
+msgstr "Funkeln"
+
+#: apps/table/labels.py:240
+msgctxt "table"
+msgid "Runes"
+msgstr "Runen"
+
+#: apps/table/labels.py:241
+msgctxt "table"
+msgid "Chevrons"
+msgstr "Richtungspfeile"
+
+#: apps/table/labels.py:242
+msgctxt "table"
+msgid "Red string"
+msgstr "Roter Faden"
+
+#: apps/table/labels.py:243
+msgctxt "table"
+msgid "Rope"
+msgstr "Seil"
+
+#: apps/table/labels.py:244
+msgctxt "table"
+msgid "Chain"
+msgstr "Kette"
+
+#: apps/table/labels.py:245
+msgctxt "table"
+msgid "Old map route"
+msgstr "Route wie auf alten Karten"
+
+#: apps/table/labels.py:246
+msgctxt "table"
 msgid "Table cloth"
 msgstr "Tischtuch"
 
-#: apps/table/labels.py:195
+#: apps/table/labels.py:248
 msgctxt "table"
 msgid "Image…"
 msgstr "Bild…"
 
-#: apps/table/labels.py:196
+#: apps/table/labels.py:249
 msgctxt "table"
 msgid "Remove image"
 msgstr "Bild entfernen"
 
-#: apps/table/labels.py:197
+#: apps/table/labels.py:250
 msgctxt "table"
 msgid "Image display"
 msgstr "Bilddarstellung"
 
-#: apps/table/labels.py:198
+#: apps/table/labels.py:251
 msgctxt "table"
 msgid "Fill"
 msgstr "Füllend"
 
-#: apps/table/labels.py:199
+#: apps/table/labels.py:252
 msgctxt "table"
 msgid "Tile"
 msgstr "Kacheln"
 
-#: apps/table/labels.py:201
+#: apps/table/labels.py:254
 msgctxt "table"
 msgid "New battlemaps"
 msgstr "Neue Kampfkarten"
 
-#: apps/table/labels.py:203
+#: apps/table/labels.py:256
 msgctxt "table"
 msgid "Used when a grid is switched on for the first time."
 msgstr "Gilt, wenn ein Raster zum ersten Mal eingeschaltet wird."
 
-#: apps/table/labels.py:205
+#: apps/table/labels.py:258
 msgctxt "table"
 msgid "Distance per cell"
 msgstr "Distanz pro Feld"
 
-#: apps/table/labels.py:206
+#: apps/table/labels.py:259
 msgctxt "table"
 msgid "metres"
 msgstr "Meter"
 
-#: apps/table/labels.py:207
+#: apps/table/labels.py:260
 msgctxt "table"
 msgid "feet"
 msgstr "Fuß"
 
-#: apps/table/labels.py:208 apps/table/labels.py:220
+#: apps/table/labels.py:261 apps/table/labels.py:273
 msgctxt "table"
 msgid "Measurement"
 msgstr "Messung"
 
-#: apps/table/labels.py:211
+#: apps/table/labels.py:264
 msgctxt "table"
 msgid "No objects for this world yet"
 msgstr "Für diese Welt gibt es noch keine Objekte"
 
-#: apps/table/labels.py:213
+#: apps/table/labels.py:266
 msgctxt "table prop"
 msgid "Light"
 msgstr "Licht"
 
-#: apps/table/labels.py:214
+#: apps/table/labels.py:267
 msgctxt "table"
 msgid "Turn light on"
 msgstr "Licht an"
 
-#: apps/table/labels.py:215
+#: apps/table/labels.py:268
 msgctxt "table"
 msgid "Turn light off"
 msgstr "Licht aus"
 
-#: apps/table/labels.py:216
+#: apps/table/labels.py:269
 msgctxt "table"
 msgid "Credits"
 msgstr "Quellen & Lizenzen"
 
-#: apps/table/labels.py:217
+#: apps/table/labels.py:270
 msgctxt "table"
 msgid "by"
 msgstr "von"
 
-#: apps/table/labels.py:218
+#: apps/table/labels.py:271
 msgctxt "table"
 msgid "License"
 msgstr "Lizenz"
 
-#: apps/table/labels.py:219
+#: apps/table/labels.py:272
 msgctxt "table"
 msgid "Source"
 msgstr "Quelle"
 
-#: apps/table/labels.py:222
+#: apps/table/labels.py:275
 msgctxt "table"
 msgid "Line"
 msgstr "Linie"
 
-#: apps/table/labels.py:223
+#: apps/table/labels.py:276
 msgctxt "table"
 msgid "Circle"
 msgstr "Kreis"
 
-#: apps/table/labels.py:224
+#: apps/table/labels.py:277
 msgctxt "table"
 msgid "Cone"
 msgstr "Kegel"
 
-#: apps/table/labels.py:225
+#: apps/table/labels.py:278
 msgctxt "table"
 msgid "Rectangle"
 msgstr "Rechteck"
 
-#: apps/table/labels.py:227
+#: apps/table/labels.py:280
 msgctxt "table"
 msgid "Angle"
 msgstr "Winkel"
 
-#: apps/table/labels.py:228
+#: apps/table/labels.py:281
 msgctxt "table"
 msgid "Move"
 msgstr "Verschieben"
 
-#: apps/table/labels.py:229
+#: apps/table/labels.py:282
 msgctxt "table"
 msgid "Drag to change length and direction"
 msgstr "Ziehen ändert Länge und Richtung"
 
-#: apps/table/labels.py:230
+#: apps/table/labels.py:283 apps/table/labels.py:284
+msgctxt "table"
+msgid "Path"
+msgstr "Pfad"
+
+#: apps/table/labels.py:286
+msgctxt "table"
+msgid "Solid line"
+msgstr "Durchgezogene Linie"
+
+#: apps/table/labels.py:287
+msgctxt "table"
+msgid "Dashed line"
+msgstr "Gestrichelte Linie"
+
+#: apps/table/labels.py:288
+msgctxt "table"
+msgid "Dotted line"
+msgstr "Gepunktete Linie"
+
+#: apps/table/labels.py:289
+msgctxt "table"
+msgid "Double line"
+msgstr "Doppellinie"
+
+#: apps/table/labels.py:290
+msgctxt "table"
+msgid "Lines"
+msgstr "Linien"
+
+#: apps/table/labels.py:291
+msgctxt "table"
+msgid "Tracks"
+msgstr "Spuren"
+
+#: apps/table/labels.py:292
+msgctxt "table"
+msgid "Nature"
+msgstr "Natur"
+
+#: apps/table/labels.py:293
+msgctxt "table"
+msgid "Gore and magic"
+msgstr "Blut und Magie"
+
+#: apps/table/labels.py:294
+msgctxt "table"
+msgid "Directions"
+msgstr "Richtungen"
+
+#: apps/table/labels.py:295
+msgctxt "table"
+msgid "Old map"
+msgstr "Alte Karte"
+
+#: apps/table/labels.py:298
+msgctxt "table"
+msgid "Start"
+msgstr "Anfang"
+
+#: apps/table/labels.py:299
+msgctxt "table"
+msgid "End"
+msgstr "Ende"
+
+#: apps/table/labels.py:301
+msgctxt "table"
+msgid "Arrow"
+msgstr "Pfeil"
+
+#: apps/table/labels.py:302
+msgctxt "table"
+msgid "Dot"
+msgstr "Punkt"
+
+#: apps/table/labels.py:303
+msgctxt "table"
+msgid "Cross"
+msgstr "Kreuz"
+
+#: apps/table/labels.py:304
+msgctxt "table"
+msgid "Flag"
+msgstr "Fahne"
+
+#: apps/table/labels.py:305
+msgctxt "table"
+msgid "Label"
+msgstr "Beschriftung"
+
+#: apps/table/labels.py:306
+msgctxt "table"
+msgid "Label above the path – click for below"
+msgstr "Beschriftung über dem Pfad – klicken für darunter"
+
+#: apps/table/labels.py:307
+msgctxt "table"
+msgid "Label below the path – click for above"
+msgstr "Beschriftung unter dem Pfad – klicken für darüber"
+
+#: apps/table/labels.py:308 apps/table/labels.py:326
+msgctxt "table"
+msgid "Edit nodes"
+msgstr "Punkte bearbeiten"
+
+#: apps/table/labels.py:309
+msgctxt "table"
+msgid "Switch between smooth and corner node"
+msgstr "Zwischen rundem und eckigem Punkt wechseln"
+
+#: apps/table/labels.py:310
+msgctxt "table"
+msgid "Delete node"
+msgstr "Punkt löschen"
+
+#: apps/table/labels.py:312
+msgctxt "table"
+msgid "Node: drag to move, double-click for smooth or corner"
+msgstr "Punkt: Ziehen verschiebt ihn, Doppelklick macht ihn rund oder eckig"
+
+#: apps/table/labels.py:315
+msgctxt "table"
+msgid "Curve handle: drag to bend, Alt breaks the symmetry"
+msgstr "Kurvengriff: Ziehen biegt die Kurve, Alt hebt die Symmetrie auf"
+
+#: apps/table/labels.py:319
+msgctxt "table"
+msgid ""
+"Click to add points, drag to shape a curve, Alt+click for a corner. Enter or "
+"a double click finishes, Esc cancels."
+msgstr ""
+"Klick setzt einen Punkt, Ziehen formt eine Kurve, Alt+Klick setzt eine Ecke. "
+"Enter oder Doppelklick beendet, Esc bricht ab."
+
+#: apps/table/labels.py:321
+msgctxt "table"
+msgid "Smooth curve"
+msgstr "Glatte Kurve"
+
+#: apps/table/labels.py:322
+msgctxt "table"
+msgid "Smooth curve – click for straight corners"
+msgstr "Glatte Kurve – klicken für gerade Ecken"
+
+#: apps/table/labels.py:324
+msgctxt "table"
+msgid "Straight corners – click for a smooth curve"
+msgstr "Gerade Ecken – klicken für eine glatte Kurve"
+
+#: apps/table/labels.py:327
 msgctxt "table"
 msgid "Drag to change the size"
 msgstr "Ziehen ändert die Größe"
 
-#: apps/table/labels.py:231
+#: apps/table/labels.py:328
 msgctxt "table"
 msgid "Ruler"
 msgstr "Lineal"
 
-#: apps/table/labels.py:232
+#: apps/table/labels.py:329
 msgctxt "table"
 msgid "Measure distances (M)"
 msgstr "Entfernungen messen (M)"
 
-#: apps/table/labels.py:233
+#: apps/table/labels.py:330
 msgctxt "table"
 msgid "Keep as measurement"
 msgstr "Als Messung ablegen"
 
-#: apps/table/labels.py:234
+#: apps/table/labels.py:331
 msgctxt "table"
 msgid "Add to combat"
 msgstr "Zum Kampf hinzufügen"
 
-#: apps/table/labels.py:235
+#: apps/table/labels.py:332
 msgctxt "table"
 msgid "Remove from combat"
 msgstr "Aus dem Kampf entfernen"
 
-#: apps/table/labels.py:236
+#: apps/table/labels.py:333
 msgctxt "table"
 msgid "Roll initiative"
 msgstr "Initiative würfeln"
 
-#: apps/table/labels.py:237
+#: apps/table/labels.py:334
 msgctxt "table"
 msgid "Roll for all NPCs"
 msgstr "Alle NSC würfeln"
 
-#: apps/table/labels.py:238
+#: apps/table/labels.py:335
 msgctxt "table"
 msgid "Start round"
 msgstr "Runde beginnen"
 
-#: apps/table/labels.py:239
+#: apps/table/labels.py:336
 msgctxt "table"
 msgid "Next"
 msgstr "Weiter"
 
-#: apps/table/labels.py:240
+#: apps/table/labels.py:337
 msgctxt "table"
 msgid "Back"
 msgstr "Zurück"
 
-#: apps/table/labels.py:241
+#: apps/table/labels.py:338
 msgctxt "table"
 msgid "Done"
 msgstr "Fertig"
 
-#: apps/table/labels.py:242
+#: apps/table/labels.py:339
 msgctxt "table"
 msgid "End combat"
 msgstr "Kampf beenden"
 
-#: apps/table/labels.py:243
+#: apps/table/labels.py:340
 msgctxt "table combat"
 msgid "Round"
 msgstr "Runde"
 
-#: apps/table/labels.py:244
+#: apps/table/labels.py:341
 msgctxt "table"
 msgid "GM's turn"
 msgstr "SL ist am Zug"
 
-#: apps/table/labels.py:245
+#: apps/table/labels.py:342
 msgctxt "table"
 msgid "Initiative"
 msgstr "Initiative"
 
-#: apps/table/labels.py:246
+#: apps/table/labels.py:343
 msgctxt "table"
 msgid "Enter initiative"
 msgstr "Initiative eintragen"
 
-#: apps/table/labels.py:248
+#: apps/table/labels.py:345
 msgctxt "table"
 msgid "Your turn"
 msgstr "Du bist dran"
@@ -8433,259 +8837,267 @@ msgstr "Tischtuch-Darstellung"
 msgid "settings"
 msgstr "Einstellungen"
 
-#: apps/table/models.py:54 apps/table/models.py:124 apps/table/models.py:279
+#: apps/table/models.py:53
+msgid "start view"
+msgstr "Startansicht"
+
+#: apps/table/models.py:57 apps/table/models.py:130 apps/table/models.py:285
 msgid "table"
 msgstr "Spieltisch"
 
-#: apps/table/models.py:55
+#: apps/table/models.py:58
 msgid "tables"
 msgstr "Spieltische"
 
-#: apps/table/models.py:105 apps/table/models.py:118
+#: apps/table/models.py:110 apps/table/models.py:124
 msgid "map"
 msgstr "Karte"
 
-#: apps/table/models.py:106 apps/table/models.py:313
+#: apps/table/models.py:111 apps/table/models.py:319
 msgid "token"
 msgstr "Spielfigur"
 
-#: apps/table/models.py:107
+#: apps/table/models.py:112
 msgid "audio"
 msgstr "Audio"
 
-#: apps/table/models.py:108
+#: apps/table/models.py:113
 msgid "video"
 msgstr "Video"
 
-#: apps/table/models.py:109
+#: apps/table/models.py:114
 msgid "note"
 msgstr "Notiz"
 
-#: apps/table/models.py:110
+#: apps/table/models.py:115
 msgid "measure"
 msgstr "Messung"
 
-#: apps/table/models.py:111
+#: apps/table/models.py:116
 msgid "prop"
 msgstr "3D-Objekt"
 
-#: apps/table/models.py:119
+#: apps/table/models.py:117
+msgid "path"
+msgstr "Pfad"
+
+#: apps/table/models.py:125
 msgid "objects"
 msgstr "Objekte"
 
-#: apps/table/models.py:120
+#: apps/table/models.py:126
 msgid "tokens"
 msgstr "Spielfiguren"
 
-#: apps/table/models.py:127
+#: apps/table/models.py:133
 msgid "x"
 msgstr "x"
 
-#: apps/table/models.py:128
+#: apps/table/models.py:134
 msgid "y"
 msgstr "y"
 
-#: apps/table/models.py:129 apps/vehicles/models.py:277
+#: apps/table/models.py:135 apps/vehicles/models.py:277
 msgid "width"
 msgstr "Breite"
 
-#: apps/table/models.py:130 apps/vehicles/models.py:278
+#: apps/table/models.py:136 apps/vehicles/models.py:278
 msgid "height"
 msgstr "Höhe"
 
-#: apps/table/models.py:131
+#: apps/table/models.py:137
 msgid "rotation"
 msgstr "Drehung"
 
-#: apps/table/models.py:132
+#: apps/table/models.py:138
 msgid "z"
 msgstr "z"
 
-#: apps/table/models.py:134
+#: apps/table/models.py:140
 msgid "layer"
 msgstr "Ebene"
 
-#: apps/table/models.py:136
+#: apps/table/models.py:142
 msgid "hidden"
 msgstr "verborgen"
 
-#: apps/table/models.py:137
+#: apps/table/models.py:143
 msgid "locked"
 msgstr "gesperrt"
 
-#: apps/table/models.py:139
+#: apps/table/models.py:145
 msgid "file"
 msgstr "Datei"
 
-#: apps/table/models.py:145
+#: apps/table/models.py:151
 msgid "controlled by"
 msgstr "gesteuert von"
 
-#: apps/table/models.py:152 apps/worlds/models.py:204
+#: apps/table/models.py:158 apps/worlds/models.py:204
 msgid "character"
 msgstr "Charakter"
 
-#: apps/table/models.py:168
+#: apps/table/models.py:174
 msgid "pet"
 msgstr "Haustier"
 
-#: apps/table/models.py:170
+#: apps/table/models.py:176
 msgid "data"
 msgstr "Daten"
 
-#: apps/table/models.py:182
+#: apps/table/models.py:188
 msgid "table object"
 msgstr "Spieltisch-Objekt"
 
-#: apps/table/models.py:183
+#: apps/table/models.py:189
 msgid "table objects"
 msgstr "Spieltisch-Objekte"
 
-#: apps/table/models.py:258
+#: apps/table/models.py:264
 msgid "user"
 msgstr "Benutzer"
 
-#: apps/table/models.py:260
+#: apps/table/models.py:266
 msgid "dice skin"
 msgstr "Würfeldesign"
 
-#: apps/table/models.py:261
+#: apps/table/models.py:267
 msgid "dice effects"
 msgstr "Würfeleffekte"
 
-#: apps/table/models.py:264 apps/table/models.py:265
+#: apps/table/models.py:270 apps/table/models.py:271
 msgid "dice preferences"
 msgstr "Würfeleinstellungen"
 
-#: apps/table/models.py:281
+#: apps/table/models.py:287
 msgid "round"
 msgstr "Runde"
 
-#: apps/table/models.py:282
+#: apps/table/models.py:288
 msgid "started"
 msgstr "begonnen"
 
-#: apps/table/models.py:289
+#: apps/table/models.py:295
 msgid "active combatant"
 msgstr "aktiver Kampfteilnehmer"
 
-#: apps/table/models.py:293 apps/table/models.py:307
+#: apps/table/models.py:299 apps/table/models.py:313
 msgid "combat"
 msgstr "Kampf"
 
-#: apps/table/models.py:294
+#: apps/table/models.py:300
 msgid "combats"
 msgstr "Kämpfe"
 
-#: apps/table/models.py:316
+#: apps/table/models.py:322
 msgid "initiative"
 msgstr "Initiative"
 
-#: apps/table/models.py:318
+#: apps/table/models.py:324
 msgid "tiebreak"
 msgstr "Gleichstandsentscheid"
 
-#: apps/table/models.py:319
+#: apps/table/models.py:325
 msgid "joined in round"
 msgstr "beigetreten in Runde"
 
-#: apps/table/models.py:328
+#: apps/table/models.py:334
 msgid "combatant"
 msgstr "Kampfteilnehmer"
 
-#: apps/table/models.py:329
+#: apps/table/models.py:335
 msgid "combatants"
 msgstr "Kampfteilnehmer"
 
-#: apps/table/models.py:361 apps/table/models.py:373
+#: apps/table/models.py:367 apps/table/models.py:379
 msgid "own work"
 msgstr "eigenes Werk"
 
-#: apps/table/models.py:365 apps/table/prop_import/sources.py:419
+#: apps/table/models.py:371 apps/table/prop_import/sources.py:419
 msgid "direct link"
 msgstr "direkter Link"
 
-#: apps/table/models.py:389
+#: apps/table/models.py:395
 msgid "candle"
 msgstr "Kerze"
 
-#: apps/table/models.py:390
+#: apps/table/models.py:396
 msgid "electric lamp"
 msgstr "Elektrische Lampe"
 
-#: apps/table/models.py:401
+#: apps/table/models.py:407
 msgid "3D model (.glb)"
 msgstr "3D-Modell (.glb)"
 
-#: apps/table/models.py:408
+#: apps/table/models.py:414
 msgid "procedural mesh"
 msgstr "Prozedurales Modell"
 
-#: apps/table/models.py:411
+#: apps/table/models.py:417
 msgid "preview image"
 msgstr "Vorschaubild"
 
-#: apps/table/models.py:414
+#: apps/table/models.py:420
 msgid "size in metres"
 msgstr "Größe in Metern"
 
-#: apps/table/models.py:416
+#: apps/table/models.py:422
 msgid "The longest horizontal extent."
 msgstr "Die größte waagerechte Ausdehnung."
 
-#: apps/table/models.py:420
+#: apps/table/models.py:426
 msgid "light colour"
 msgstr "Lichtfarbe"
 
-#: apps/table/models.py:423
+#: apps/table/models.py:429
 msgid "Like #ffb35c; empty for a prop that gives no light."
 msgstr "Wie #ffb35c; leer für ein Objekt ohne Licht."
 
-#: apps/table/models.py:427
+#: apps/table/models.py:433
 msgid "light radius in metres"
 msgstr "Lichtradius in Metern"
 
-#: apps/table/models.py:432
+#: apps/table/models.py:438
 msgid "light intensity"
 msgstr "Lichtstärke"
 
-#: apps/table/models.py:436
+#: apps/table/models.py:442
 msgid "light flickers"
 msgstr "Licht flackert"
 
-#: apps/table/models.py:441
+#: apps/table/models.py:447
 msgid "source"
 msgstr "Quelle"
 
-#: apps/table/models.py:444
+#: apps/table/models.py:450
 msgid "source link"
 msgstr "Link zur Quelle"
 
-#: apps/table/models.py:448
+#: apps/table/models.py:454
 msgid "The model's page; importing it again updates this prop."
 msgstr "Die Seite des Modells; ein erneuter Import aktualisiert dieses Objekt."
 
-#: apps/table/models.py:450
+#: apps/table/models.py:456
 msgid "author"
 msgstr "Urheber"
 
-#: apps/table/models.py:451
+#: apps/table/models.py:457
 msgid "author link"
 msgstr "Link zum Urheber"
 
-#: apps/table/models.py:453
+#: apps/table/models.py:459
 msgid "license"
 msgstr "Lizenz"
 
-#: apps/table/models.py:459
+#: apps/table/models.py:465
 msgid "table prop"
 msgstr "3D-Objekt"
 
-#: apps/table/models.py:460
+#: apps/table/models.py:466
 msgid "table props"
 msgstr "3D-Objekte"
 
-#: apps/table/models.py:467 apps/table/models.py:479
+#: apps/table/models.py:473 apps/table/models.py:485
 msgid "Give either a 3D model or a procedural mesh, not both."
 msgstr ""
 "Entweder ein 3D-Modell oder ein prozedurales Modell angeben, nicht beides."
@@ -8982,160 +9394,203 @@ msgstr "Unbekannte Objektdaten %(keys)s"
 msgid "light must be a boolean"
 msgstr "light muss ein Wahrheitswert sein"
 
-#: apps/table/protocol.py:95 apps/table/protocol.py:116
-#: apps/table/protocol.py:159 apps/table/table_settings.py:36
+#: apps/table/protocol.py:147 apps/table/protocol.py:168
+#: apps/table/protocol.py:211 apps/table/protocol.py:221
+#: apps/table/table_settings.py:49
 #, python-format
 msgid "%(field)s must be a number"
 msgstr "%(field)s muss eine Zahl sein."
 
-#: apps/table/protocol.py:99 apps/table/protocol.py:101
-#: apps/table/protocol.py:118 apps/table/protocol.py:161
-#: apps/table/protocol.py:171 apps/table/table_settings.py:38
+#: apps/table/protocol.py:151 apps/table/protocol.py:153
+#: apps/table/protocol.py:170 apps/table/protocol.py:213
+#: apps/table/protocol.py:223 apps/table/protocol.py:310
+#: apps/table/table_settings.py:51
 #, python-format
 msgid "%(field)s is out of range"
 msgstr "%(field)s liegt außerhalb des erlaubten Bereichs."
 
-#: apps/table/protocol.py:103
+#: apps/table/protocol.py:155
 #, python-format
 msgid "%(field)s must be positive"
 msgstr "%(field)s muss größer als null sein."
 
-#: apps/table/protocol.py:109
+#: apps/table/protocol.py:161
 msgid "unit must be m or ft"
 msgstr "unit muss m oder ft sein"
 
-#: apps/table/protocol.py:144 apps/table/protocol.py:248
+#: apps/table/protocol.py:196 apps/table/protocol.py:272
+#: apps/table/protocol.py:387
 msgid "data must be an object"
 msgstr "data muss ein Objekt sein."
 
-#: apps/table/protocol.py:148
+#: apps/table/protocol.py:200
 #, python-format
 msgid "unknown measure data %(keys)s"
 msgstr "unbekannte Messungsdaten %(keys)s"
 
-#: apps/table/protocol.py:152
+#: apps/table/protocol.py:204
 msgid "shape must be line, circle, cone or rect"
 msgstr "shape muss line, circle, cone oder rect sein"
 
-#: apps/table/protocol.py:155
+#: apps/table/protocol.py:207 apps/table/protocol.py:296
 msgid "color must be a colour like #1a2b3c"
 msgstr "color muss eine Farbe wie #1a2b3c sein"
 
-#: apps/table/protocol.py:169
+#: apps/table/protocol.py:229
+#, python-format
+msgid "unknown %(field)s"
+msgstr "Unbekannter Wert für %(field)s."
+
+#: apps/table/protocol.py:241
+msgid "nodes must be a list"
+msgstr "nodes muss eine Liste sein."
+
+#: apps/table/protocol.py:244
+#, python-format
+msgid "a path has %(min)s to %(max)s nodes"
+msgstr "Ein Pfad hat %(min)s bis %(max)s Punkte."
+
+#: apps/table/protocol.py:250 apps/table/protocol.py:256
+msgid "invalid path node"
+msgstr "Ungültiger Pfadpunkt."
+
+#: apps/table/protocol.py:276
+#, python-format
+msgid "unknown path data %(keys)s"
+msgstr "Unbekannte Pfaddaten %(keys)s"
+
+#: apps/table/protocol.py:280
+msgid "a path needs nodes"
+msgstr "Ein Pfad braucht Punkte."
+
+#: apps/table/protocol.py:284
+#, python-format
+msgid "%(field)s must be true or false"
+msgstr "%(field)s muss wahr oder falsch sein."
+
+#: apps/table/protocol.py:301
+msgid "label must be text"
+msgstr "label muss ein Text sein."
+
+#: apps/table/protocol.py:308
 #, python-format
 msgid "%(field)s must be an integer"
 msgstr "%(field)s muss eine ganze Zahl sein."
 
-#: apps/table/protocol.py:207
+#: apps/table/protocol.py:346
 msgid "playback must be an object"
 msgstr "playback muss ein Objekt sein."
 
-#: apps/table/protocol.py:211
+#: apps/table/protocol.py:350
 #, python-format
 msgid "unknown playback field %(field)s"
 msgstr "Unbekanntes Wiedergabefeld %(field)s."
 
-#: apps/table/protocol.py:216
+#: apps/table/protocol.py:355
 #, python-format
 msgid "playback %(field)s must be a boolean"
 msgstr "Wiedergabefeld %(field)s muss wahr oder falsch sein."
 
-#: apps/table/protocol.py:224
+#: apps/table/protocol.py:363
 #, python-format
 msgid "playback %(field)s must be a number"
 msgstr "Wiedergabefeld %(field)s muss eine Zahl sein."
 
-#: apps/table/protocol.py:228
+#: apps/table/protocol.py:367
 #, python-format
 msgid "playback %(field)s is out of range"
 msgstr "Wiedergabefeld %(field)s liegt außerhalb des erlaubten Bereichs."
 
-#: apps/table/protocol.py:238
+#: apps/table/protocol.py:377
 msgid "z must be an integer"
 msgstr "z muss eine ganze Zahl sein."
 
-#: apps/table/protocol.py:240
+#: apps/table/protocol.py:379
 msgid "z is out of range"
 msgstr "z liegt außerhalb des erlaubten Bereichs."
 
-#: apps/table/protocol.py:244
+#: apps/table/protocol.py:383
 msgid "name must be a string"
 msgstr "Der Name muss ein Text sein."
 
-#: apps/table/protocol.py:250
+#: apps/table/protocol.py:389
 msgid "data is nested too deeply"
 msgstr "data ist zu tief verschachtelt."
 
-#: apps/table/protocol.py:258
+#: apps/table/protocol.py:397
 #, python-format
 msgid "%(field)s must be a boolean"
 msgstr "%(field)s muss wahr oder falsch sein."
 
-#: apps/table/protocol.py:262
+#: apps/table/protocol.py:401
 msgid "unknown layer"
 msgstr "Unbekannte Ebene."
 
-#: apps/table/protocol.py:269
+#: apps/table/protocol.py:408
 msgid "controlled_by must be a list of user ids"
 msgstr "controlled_by muss eine Liste von Benutzer-IDs sein."
 
-#: apps/table/protocol.py:271
+#: apps/table/protocol.py:410
 msgid "controlled_by may only name campaign members"
 msgstr "controlled_by darf nur Mitglieder der Kampagne enthalten."
 
-#: apps/table/protocol.py:278
+#: apps/table/protocol.py:417
 msgid "unknown character"
 msgstr "Unbekannter Charakter."
 
-#: apps/table/protocol.py:287
+#: apps/table/protocol.py:426
 msgid "unknown pet"
 msgstr "unbekanntes Haustier"
 
-#: apps/table/protocol.py:294
+#: apps/table/protocol.py:433
 msgid "unknown plot foe"
 msgstr "unbekannter Abenteuergegner"
 
-#: apps/table/protocol.py:296 apps/table/table_settings.py:74
-#: apps/table/table_settings.py:84
+#: apps/table/protocol.py:435 apps/table/table_settings.py:87
+#: apps/table/table_settings.py:120
 #, python-format
 msgid "unknown field %(field)s"
 msgstr "Unbekanntes Feld %(field)s."
 
-#: apps/table/protocol.py:307
+#: apps/table/protocol.py:446
 msgid "patch must be an object"
 msgstr "patch muss ein Objekt sein."
 
-#: apps/table/protocol.py:311
+#: apps/table/protocol.py:450
 #, python-format
 msgid "not allowed to change %(fields)s"
 msgstr "Du darfst %(fields)s nicht ändern."
 
-#: apps/table/protocol.py:596
+#: apps/table/protocol.py:807
 msgid "data is too large"
 msgstr "data ist zu groß."
 
-#: apps/table/protocol.py:682
+#: apps/table/protocol.py:893
 msgid "rect must be an object"
 msgstr "rect muss ein Objekt sein."
 
-#: apps/table/table_settings.py:45
+#: apps/table/table_settings.py:58
 #, python-format
 msgid "%(field)s must be a colour like #1a2b3c"
 msgstr "%(field)s muss eine Farbe wie #1a2b3c sein"
 
-#: apps/table/table_settings.py:80
+#: apps/table/table_settings.py:95
+msgid "start_view must be an object with x, y and scale"
+msgstr "start_view muss ein Objekt mit x, y und scale sein."
+
+#: apps/table/table_settings.py:116
 msgid "patch must be a non-empty object"
 msgstr "patch muss ein nicht leeres Objekt sein"
 
-#: apps/table/table_settings.py:87
+#: apps/table/table_settings.py:123
 msgid "name must not be empty"
 msgstr "name darf nicht leer sein"
 
-#: apps/table/table_settings.py:95
+#: apps/table/table_settings.py:131
 msgid "cloth_mode must be tile or cover"
 msgstr "cloth_mode muss tile oder cover sein"
 
-#: apps/table/table_settings.py:99
+#: apps/table/table_settings.py:137
 msgid "grid_defaults must be an object"
 msgstr "grid_defaults muss ein Objekt sein"
 
@@ -10596,6 +11051,64 @@ msgstr "Bereiche"
 msgid "Page actions"
 msgstr "Seitenaktionen"
 
+#~ msgctxt "table"
+#~ msgid "Animate"
+#~ msgstr "Animieren"
+
+#~ msgid "Who can see the player summary"
+#~ msgstr "Wer die Zusammenfassung für Spieler sieht"
+
+#~ msgid "Who can see the GM notes"
+#~ msgstr "Wer die SL-Notizen sieht"
+
+#~ msgid "Show to everyone"
+#~ msgstr "Allen zeigen"
+
+#~ msgid "Hide all"
+#~ msgstr "Alles verbergen"
+
+#~ msgid "Who can see the NPCs"
+#~ msgstr "Wer die NSCs sieht"
+
+#~ msgid "Who can see the foes"
+#~ msgstr "Wer die Gegner sieht"
+
+#~ msgid "Who can see the locations"
+#~ msgstr "Wer die Orte sieht"
+
+#~ msgid "Who can see the handouts"
+#~ msgstr "Wer die Handouts sieht"
+
+#~ msgid "Only players can see this"
+#~ msgstr "Nur die Spieler sehen das"
+
+#~ msgid "You and the players can see this"
+#~ msgstr "Du und die Spieler sehen das"
+
+#~ msgid "Everyone who opens the campaign can see this"
+#~ msgstr "Alle, die die Kampagne öffnen, sehen das"
+
+#~ msgid "Everyone"
+#~ msgstr "Alle"
+
+#~ msgid "player summary visibility"
+#~ msgstr "Sichtbarkeit der Spielerzusammenfassung"
+
+#~ msgid "GM notes visibility"
+#~ msgstr "Sichtbarkeit der SL Notizen"
+
+#~ msgid "NPC visibility"
+#~ msgstr "NSC Sichtbarkeit"
+
+#~ msgid "handouts visibility"
+#~ msgstr "Sichtbarkeit der Handouts"
+
+#~ msgid "foes visibility"
+#~ msgstr "Gegnersichtbarkeit"
+
+#~ msgid "locations visibility"
+#~ msgstr "Sichtbarkeit der Orte"
+
 #~ msgid "Combat Actions"
 #~ msgstr "Kampfaktionen"
 
@@ -11265,9 +11778,6 @@ msgstr "Seitenaktionen"
 #~ msgid "Wins Player 2"
 #~ msgstr "Gewinne Spieler 2"
 
-#~ msgid "Draws"
-#~ msgstr "Unentschieden"
-
 #~ msgid "Longest Round"
 #~ msgstr "Längste Runde"
 
@@ -11277,9 +11787,6 @@ msgstr "Seitenaktionen"
 #~ msgid "Round"
 #~ msgstr "Runde"
 
-#~ msgid "piercing"
-#~ msgstr "Durchschlag"
-
 #~ msgid "damage potential"
 #~ msgstr "Schadenspotential"
 
@@ -11288,9 +11795,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "crit minimum roll"
 #~ msgstr "Kritische Treffer Mindestwurf"
-
-#~ msgid "reload actions"
-#~ msgstr "Nachladeaktionen"
 
 #~ msgid "actions to ready"
 #~ msgstr "Aktionen zum Bereitmachen"
@@ -11598,9 +12102,6 @@ msgstr "Seitenaktionen"
 #~ "\n"
 #~ "\t\tDer Durchschlag eines waffenlosen Nahkampfangriffs beträgt 0, die Reichweite beträgt 1 Meter.\n"
 #~ "\t"
-
-#~ msgid "points"
-#~ msgstr "Punkte"
 
 #~ msgid "A short summary of the wiki page. This may contain Wiki links."
 #~ msgstr ""
