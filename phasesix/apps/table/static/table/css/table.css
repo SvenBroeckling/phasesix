@@ -2191,6 +2191,18 @@ body.is-transforming .table-step-arrows {
   width: 240px;
 }
 
+.table-inspector__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* The bottom sheet's handle, phones only. */
+.table-inspector__toggle {
+  display: none;
+}
+
 /* Choices like "Typewritten page" need more room than a number: after a short label column,
    so the selects line up, the select takes the rest. */
 .table-inspector .table-panel__field:has(> select) {
@@ -2628,6 +2640,9 @@ body.is-transforming .table-step-arrows {
 body:has(.table-root) {
   margin: 0;
   background: #0c0e12;
+  /* No page pinch or double-tap zoom anywhere on the table page; panels still scroll. The table
+     viewport itself takes no browser gestures at all (touch-action: none). */
+  touch-action: pan-x pan-y;
 }
 
 /* ---- Dice ------------------------------------------------------------------------------- */
@@ -4604,13 +4619,62 @@ body:has(.table-root) {
     max-height: 45%;
   }
 
+  /* A bottom sheet, collapsed to its title by default, so the selected token and its step
+     arrows stay in sight above it (Inspector pans them there). */
   .table-inspector {
-    top: 64px;
     right: 16px;
-    bottom: auto;
     left: 16px;
     width: auto;
-    max-height: 35%;
+    max-height: min(40dvh, 360px);
+    padding-top: 0;
+  }
+
+  .table-inspector__head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 -12px;
+    padding: 0 4px 0 12px;
+    background: rgba(var(--table-panel-rgb), 0.96);
+  }
+
+  .table-inspector__toggle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--table-accent);
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .table-inspector__toggle svg {
+    width: 20px;
+    height: 20px;
+    transition: rotate 0.2s ease;
+  }
+
+  .table-inspector:not(.is-collapsed) .table-inspector__toggle svg {
+    rotate: 180deg;
+  }
+
+  .table-inspector.is-collapsed {
+    padding-bottom: 0;
+  }
+
+  .table-inspector.is-collapsed > :not(.table-inspector__head) {
+    display: none;
+  }
+
+  /* The map panel makes way for the sheet at the top. */
+  .table-root:has(> .table-inspector:not([hidden])) .table-map-panel {
+    top: 64px;
+    bottom: auto;
+    max-height: 30%;
   }
 
   .table-token-picker {

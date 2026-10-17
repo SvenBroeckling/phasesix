@@ -1,8 +1,10 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { icon } from "./objects/icons.js";
 import { NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
 import { BORDER_STYLES, MAX_BORDER_WIDTH, MAX_GLOW, readBorder, readShape, SHAPES } from "./objects/token.js";
 
+/** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./GmActions.js").GmActions} GmActions */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
 /** @typedef {import("./Selection.js").Selection} Selection */
@@ -14,6 +16,17 @@ import { BORDER_STYLES, MAX_BORDER_WIDTH, MAX_GLOW, readBorder, readShape, SHAPE
 /** @typedef {import("./objects/noteStyles.js").NoteSize} NoteSize */
 
 const LAYERS = /** @type {const} */ (["map", "objects", "tokens"]);
+/** Phones: the panel is a bottom sheet (see table.css), collapsed to its title by default. */
+const SHEET_QUERY = "(max-width: 576px)";
+const SHEET_STORAGE_KEY = "table.inspectorExpanded";
+/**
+ * Room in screen px kept around the selection when the camera brings it above the sheet: the
+ * step arrows (44 px and an 8 px gap) and a little air; below a token, also its name, which the
+ * lower arrow sits under. The top keeps clear of the back link.
+ */
+const REVEAL_MARGIN = 60;
+const REVEAL_BELOW = 92;
+const REVEAL_TOP = 56;
 const BORDER_STYLE_LABELS = /** @type {const} */ ({
   solid: "border.solid",
   double: "border.double",
@@ -25,14 +38,19 @@ const BORDER_STYLE_LABELS = /** @type {const} */ ({
  * GM panel for the selected object(s): name, visibility, lock, layer, stacking, which players
  * control them, for tokens the border and for notes their paper, font and size. With several objects selected, every change applies to
  * all of them; mixed values show as indeterminate / empty.
+ *
+ * On phones it is a bottom sheet that shows only its title until expanded. When a new selection
+ * or expanding it would put the selection (with its step arrows) under the sheet, the camera
+ * pans it into view above.
  */
 export class Inspector {
   /**
    * @param {{root: HTMLElement, store: ObjectStore, selection: Selection, actions: GmActions,
-   *   players: Player[], onError?: (message: string) => void}} options
+   *   players: Player[], camera?: Camera, onError?: (message: string) => void}} options
    */
-  constructor({ root, store, selection, actions, players, onError = () => {} }) {
+  constructor({ root, store, selection, actions, players, camera, onError = () => {} }) {
     this.onError = onError;
+    this.camera = camera || null;
     this.store = store;
     this.selection = selection;
     this.actions = actions;
@@ -47,6 +65,20 @@ export class Inspector {
 
     this.title = document.createElement("div");
     this.title.className = "table-panel__title";
+    // The sheet's handle on phones; hidden on wider screens, where the panel is always open.
+    this.toggle = document.createElement("button");
+    this.toggle.type = "button";
+    this.toggle.className = "table-inspector__toggle";
+    this.toggle.append(icon("arrowUp"));
+    this.toggle.addEventListener("click", () => this._setExpanded(!this.expanded));
+    const head = document.createElement("div");
+    head.className = "table-inspector__head";
+    head.append(this.title, this.toggle);
+    this._sheet = typeof window.matchMedia === "function" ? window.matchMedia(SHEET_QUERY) : null;
+    /** Ids of the selection last brought into view, so store updates don't pan again. */
+    this._revealed = "";
+    this._revealFrame = 0;
+    this._setExpanded(readExpanded(), false);
 
     this.nameInput = input("text");
     this.nameInput.maxLength = 200;
@@ -155,7 +187,7 @@ export class Inspector {
     });
 
     this.element.append(
-      this.title,
+      head,
       this.nameField,
       field(t("inspector.hidden"), this.hiddenInput, "is-check"),
       field(t("inspector.locked"), this.lockedInput, "is-check"),
@@ -183,7 +215,15 @@ export class Inspector {
       .filter(/** @returns {o is TableObject} */ (o) => !!o);
     const objects = this.objects;
     this.element.hidden = !this.store.me.is_gm || !objects.length;
-    if (this.element.hidden) return;
+    if (this.element.hidden) {
+      this._revealed = "";
+      return;
+    }
+    const key = this._ids().join(" ");
+    if (key !== this._revealed) {
+      this._revealed = key;
+      this._scheduleReveal();
+    }
 
     const single = objects.length === 1;
     this.title.textContent = single ? objects[0].data.name || t("inspector.title") : t("inspector.titleMany", { count: objects.length });
@@ -223,6 +263,74 @@ export class Inspector {
 
   }
 
+  /** Whether the sheet is expanded on phones (it is always open on wider screens). */
+  get isSheet() {
+    return !!this._sheet?.matches;
+  }
+
+  /**
+   * @param {boolean} expanded
+   * @param {boolean} [remember]
+   */
+  _setExpanded(expanded, remember = true) {
+    this.expanded = expanded;
+    this.element.classList.toggle("is-collapsed", !expanded);
+    this.toggle.setAttribute("aria-expanded", String(expanded));
+    const label = t(expanded ? "inspector.collapse" : "inspector.expand");
+    this.toggle.title = label;
+    this.toggle.setAttribute("aria-label", label);
+    if (!remember) return;
+    try {
+      localStorage.setItem(SHEET_STORAGE_KEY, expanded ? "1" : "0");
+    } catch {
+      // storage unavailable: the choice lasts for this page only
+    }
+    this._scheduleReveal();
+  }
+
+  /**
+   * Bring the selection into view above the sheet on the next frame, once no drag or pan holds
+   * it: a press that selects a token may go on to drag it.
+   */
+  _scheduleReveal() {
+    if (!this.camera || this._revealFrame) return;
+    this._revealFrame = requestAnimationFrame(() => {
+      this._revealFrame = 0;
+      const camera = this.camera;
+      if (!camera || !this.isSheet || this.element.hidden) return;
+      if (camera.isPanning || document.body.classList.contains("is-transforming")) {
+        window.addEventListener("pointerup", () => this._scheduleReveal(), { once: true });
+        return;
+      }
+      this._reveal(camera);
+    });
+  }
+
+  /** @param {Camera} camera */
+  _reveal(camera) {
+    if (!this.objects.length) return;
+    const rect = camera.rect;
+    const sheetTop = this.element.getBoundingClientRect().top - rect.top;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const object of this.objects) {
+      const { x, y, width, height } = object.data;
+      const a = camera.worldToScreen(x, y);
+      const b = camera.worldToScreen(x + width, y + height);
+      minX = Math.min(minX, a.x);
+      minY = Math.min(minY, a.y);
+      maxX = Math.max(maxX, b.x);
+      maxY = Math.max(maxY, b.y);
+    }
+    const top = REVEAL_TOP;
+    const bottom = sheetTop;
+    const dy = shiftInto(minY - REVEAL_MARGIN, maxY + REVEAL_BELOW, top, bottom);
+    const dx = shiftInto(minX - REVEAL_MARGIN, maxX + REVEAL_MARGIN, 0, rect.width);
+    if (dx || dy) camera.panBy(dx, dy);
+  }
+
   _ids() {
     return this.objects.map((object) => object.id);
   }
@@ -242,6 +350,30 @@ export class Inspector {
   _border(change, final) {
     this.actions.setBorder(this._tokenIds(), change, final);
   }
+}
+
+/** The remembered sheet state; collapsed when nothing is stored. */
+function readExpanded() {
+  try {
+    return localStorage.getItem(SHEET_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * How far to move the span [from, to] so it lies within [min, max]; not at all when it is longer
+ * than the room (a battlemap): the view stays where the user put it.
+ * @param {number} from
+ * @param {number} to
+ * @param {number} min
+ * @param {number} max
+ */
+function shiftInto(from, to, min, max) {
+  if (to - from > max - min) return 0;
+  if (from < min) return min - from;
+  if (to > max) return max - to;
+  return 0;
 }
 
 /**

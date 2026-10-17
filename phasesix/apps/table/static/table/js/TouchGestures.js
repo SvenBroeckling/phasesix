@@ -55,16 +55,18 @@ export function touchTarget(objects, camera, clientX, clientY, direct) {
  * Two fingers on the table pinch-zoom around their midpoint and pan with it. The second finger
  * takes over from whatever the first one started (`onStart` ends that); a finger left on the
  * table after a pinch keeps panning until it lifts. Safari's own gesture zoom is suppressed on
- * the table. Mouse and pen input pass through untouched.
+ * the table page. Mouse and pen input pass through untouched.
  *
  * Its pointerdown listener must be added before the table's, so it can keep the second finger
  * from starting a gesture of its own.
  */
 export class TouchGestures {
   /**
-   * @param {{viewport: HTMLElement, camera: Camera, onStart: () => void, onEnd?: () => void}} options
+   * @param {{viewport: HTMLElement, root?: HTMLElement, camera: Camera, onStart: () => void,
+   *   onEnd?: () => void}} options  `root`: the whole table page, where Safari's gesture zoom
+   *   is suppressed (panels outside the viewport included); the viewport when omitted
    */
-  constructor({ viewport, camera, onStart, onEnd }) {
+  constructor({ viewport, root, camera, onStart, onEnd }) {
     this.viewport = viewport;
     this.camera = camera;
     this.onStart = onStart;
@@ -82,7 +84,7 @@ export class TouchGestures {
     viewport.addEventListener("pointerup", (event) => this._onUp(event));
     viewport.addEventListener("pointercancel", (event) => this._onUp(event));
     for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
-      viewport.addEventListener(type, (event) => event.preventDefault());
+      (root || viewport).addEventListener(type, (event) => event.preventDefault());
     }
   }
 
