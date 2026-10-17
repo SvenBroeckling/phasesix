@@ -190,6 +190,21 @@ def table_labels() -> dict[str, str]:
         "settings.close": pgettext("table", "Close"),
         "settings.name": pgettext("table", "Table name"),
         "settings.saveError": pgettext("table", "Could not save: {message}"),
+        "startView.save": pgettext("table", "Save this view as the start view"),
+        "startView.saved": pgettext(
+            "table", "Start view saved: players open the table here"
+        ),
+        "startView.go": pgettext("table", "Go to the start view"),
+        "startView.title": pgettext("table", "Start view"),
+        "startView.none": pgettext(
+            "table",
+            "None yet: the table opens showing everything. Save one with the camera button next to the zoom.",
+        ),
+        "startView.set": pgettext(
+            "table",
+            "The table opens at the saved view. The camera button next to the zoom saves a new one.",
+        ),
+        "startView.clear": pgettext("table", "Remove start view"),
         "cloth.title": pgettext("table", "Table cloth"),
         "cloth.color": pgettext("table", "Colour"),
         "cloth.image": pgettext("table", "Image…"),

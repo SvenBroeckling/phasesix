@@ -29,11 +29,16 @@ const PATHS = {
   cube: "M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5zM6 8.3v7.3l5 2.8v-7.3zm12 0l-5 2.8v7.3l5-2.8zM7.1 6.6L12 9.3l4.9-2.7L12 3.9z",
   // A game piece (pawn): campaign tokens.
   pawn: "M12 2.5a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2zM9.1 10.8h5.8l1.8 6.7H7.3zM5.5 18.5h13v3h-13z",
+  // A camera: saving the current view as the table's start view.
+  camera:
+    "M9 4h6l1.5 2H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3.5zM12 8.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 10.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4z",
+  // A viewfinder: going to the start view.
+  viewfinder: "M4 4h5v2H6v3H4zM15 4h5v5h-2V6h-3zM4 15h2v3h3v2H4zM18 15h2v5h-5v-2h3zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z",
   book: "M3 4h6.5A2.5 2.5 0 0 1 12 6a2.5 2.5 0 0 1 2.5-2H21v15h-6.5a2.5 2.5 0 0 0-2.5 2 2.5 2.5 0 0 0-2.5-2H3zM11.25 7v12h1.5V7z",
 };
 
 /** Icons whose inner shapes are holes. */
-const EVEN_ODD = new Set(["ruler", "dice"]);
+const EVEN_ODD = new Set(["ruler", "dice", "camera"]);
 
 /** @typedef {keyof typeof PATHS} IconName */
 

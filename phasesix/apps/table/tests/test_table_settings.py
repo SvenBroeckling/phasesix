@@ -1,4 +1,5 @@
-"""Table settings: name, table cloth, battlemap defaults and grid measurement."""
+"""Table settings: name, table cloth, battlemap defaults, start view and grid
+measurement."""
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
@@ -36,8 +37,15 @@ class TableDictTests(TestCase):
                 "cloth_image_url": None,
                 "cloth_mode": "cover",
                 "grid_defaults": DEFAULTS,
+                "start_view": None,
             },
         )
+
+    def test_broken_stored_start_view_reads_as_none(self):
+        for stored in ({"x": 1, "y": 2}, {"x": 1, "y": 2, "scale": 99}, [1, 2, 3]):
+            with self.subTest(stored=stored):
+                self.table.start_view = stored
+                self.assertIsNone(self.table.as_dict()["start_view"])
 
     def test_broken_stored_defaults_fall_back(self):
         self.table.settings = {
@@ -195,6 +203,7 @@ class TableUpdateTests(TransactionTestCase):
             "cloth_image_url": None,
             "cloth_mode": "tile",
             "grid_defaults": {**DEFAULTS, "size": 50, "unit": "ft", "amount": 5.56},
+            "start_view": None,
         }
         for socket in (gm, player):
             self.assertEqual(
@@ -214,6 +223,44 @@ class TableUpdateTests(TransactionTestCase):
             {**DEFAULTS, "size": 50, "unit": "ft", "amount": 5.56, "opacity": 0.8},
         )
         await player.receive_json_from()
+
+    async def test_gm_saves_and_clears_the_start_view(self):
+        gm, _ = await self.join(self.gm)
+        player, _ = await self.join(self.player)
+        view = {"x": -120.456, "y": 300.004, "scale": 1.234567}
+        await gm.send_json_to({"type": "table.update", "patch": {"start_view": view}})
+        saved = {"x": -120.46, "y": 300.0, "scale": 1.2346}
+        for socket in (gm, player):
+            message = await socket.receive_json_from()
+            self.assertEqual(message["type"], "table.updated")
+            self.assertEqual(message["table"]["start_view"], saved)
+        self.assertEqual((await self.refreshed()).start_view, saved)
+
+        # Players who join later start there.
+        late, state = await self.join(self.player)
+        self.assertEqual(state["table"]["start_view"], saved)
+
+        await gm.send_json_to({"type": "table.update", "patch": {"start_view": None}})
+        for socket in (gm, player, late):
+            message = await socket.receive_json_from()
+            self.assertIsNone(message["table"]["start_view"])
+        self.assertIsNone((await self.refreshed()).start_view)
+
+    async def test_players_may_not_save_a_start_view(self):
+        gm, _ = await self.join(self.gm)
+        player, _ = await self.join(self.player)
+        await player.send_json_to(
+            {
+                "type": "table.update",
+                "patch": {"start_view": {"x": 0, "y": 0, "scale": 1}},
+            }
+        )
+        self.assertEqual(
+            await player.receive_json_from(),
+            {"type": "error", "message": "only the game master may do this"},
+        )
+        self.assertTrue(await gm.receive_nothing())
+        self.assertIsNone((await self.refreshed()).start_view)
 
     async def test_players_may_not_update_the_table(self):
         gm, _ = await self.join(self.gm)
@@ -252,6 +299,23 @@ class TableUpdateTests(TransactionTestCase):
             ({"grid_defaults": {"amount": 0.001}}, "amount is out of range"),
             ({"grid_defaults": {"amount": 1001}}, "amount is out of range"),
             ({"grid_defaults": {"offsetX": 3}}, "unknown field offsetX"),
+            (
+                {"start_view": {"x": 0, "y": 0}},
+                "start_view must be an object with x, y and scale",
+            ),
+            (
+                {"start_view": {"x": 0, "y": 0, "scale": 1, "rotation": 0}},
+                "start_view must be an object with x, y and scale",
+            ),
+            (
+                {"start_view": [0, 0, 1]},
+                "start_view must be an object with x, y and scale",
+            ),
+            ({"start_view": {"x": "0", "y": 0, "scale": 1}}, "x must be a number"),
+            ({"start_view": {"x": 0, "y": True, "scale": 1}}, "y must be a number"),
+            ({"start_view": {"x": 2e6, "y": 0, "scale": 1}}, "x is out of range"),
+            ({"start_view": {"x": 0, "y": 0, "scale": 0.05}}, "scale is out of range"),
+            ({"start_view": {"x": 0, "y": 0, "scale": 7}}, "scale is out of range"),
         ):
             with self.subTest(patch=patch):
                 await gm.send_json_to({"type": "table.update", "patch": patch})
@@ -260,6 +324,7 @@ class TableUpdateTests(TransactionTestCase):
                 )
         table = await self.refreshed()
         self.assertEqual(table.as_dict()["grid_defaults"], DEFAULTS)
+        self.assertIsNone(table.start_view)
 
     async def test_grid_measurement_is_validated(self):
         def create_map():

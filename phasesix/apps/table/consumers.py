@@ -549,7 +549,7 @@ class TableConsumer(WebsocketConsumer):
         protocol.broadcast_view_pull(self.table, rect, self.user.pk)
 
     def update_table(self, content):
-        """GM: change the table's name, cloth or battlemap defaults."""
+        """GM: change the table's name, cloth, battlemap defaults or start view."""
         self.require_gm()
         with transaction.atomic():
             table = Table.objects.select_for_update().get(pk=self.table.pk)

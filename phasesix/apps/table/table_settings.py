@@ -1,9 +1,12 @@
-"""Settings of a whole table: name, table cloth and defaults for new battlemaps.
+"""Settings of a whole table: name, table cloth, defaults for new battlemaps
+and the start view.
 
 The GM changes them with the websocket message ``table.update`` (the cloth
 image through ``table:cloth``); everyone gets ``table.updated`` with the
 table dict. ``grid_defaults`` fill a battlemap's grid when it is switched on
-for the first time, and the grid of the seeded campaign map.
+for the first time, and the grid of the seeded campaign map. ``start_view``
+is where the camera starts: the world point in the middle of the screen and
+the zoom, so it suits any screen size.
 """
 
 import math
@@ -28,7 +31,17 @@ GRID_DEFAULTS = {
     "unit": "m",
     "amount": 1,
 }
-TABLE_FIELDS = ("name", "background_color", "cloth_mode", "grid_defaults")
+TABLE_FIELDS = (
+    "name",
+    "background_color",
+    "cloth_mode",
+    "grid_defaults",
+    "start_view",
+)
+# The camera's zoom limits (``Camera.js`` MIN_SCALE, MAX_SCALE).
+MIN_VIEW_SCALE = 0.1
+MAX_VIEW_SCALE = 6
+MAX_VIEW_COORD = 1e6
 
 
 def _number(field, value, low, high):
@@ -74,6 +87,29 @@ def clean_grid_default(key, value):
     raise ProtocolError(_("unknown field %(field)s") % {"field": key})
 
 
+def clean_start_view(value):
+    """A start view ``{x, y, scale}``, rounded; ``None`` clears it."""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) != {"x", "y", "scale"}:
+        raise ProtocolError(_("start_view must be an object with x, y and scale"))
+    return {
+        "x": round(_number("x", value["x"], -MAX_VIEW_COORD, MAX_VIEW_COORD), 2),
+        "y": round(_number("y", value["y"], -MAX_VIEW_COORD, MAX_VIEW_COORD), 2),
+        "scale": round(
+            _number("scale", value["scale"], MIN_VIEW_SCALE, MAX_VIEW_SCALE), 4
+        ),
+    }
+
+
+def start_view(table):
+    """The table's start view, or ``None`` if it has none or it is broken."""
+    try:
+        return clean_start_view(table.start_view)
+    except ProtocolError:
+        return None
+
+
 def clean_table_patch(table, patch):
     """Validate a ``table.update`` patch; returns the cleaned values."""
     if not isinstance(patch, dict) or not patch:
@@ -94,6 +130,8 @@ def clean_table_patch(table, patch):
             if value not in modes:
                 raise ProtocolError(_("cloth_mode must be tile or cover"))
             cleaned["cloth_mode"] = value
+        elif field == "start_view":
+            cleaned["start_view"] = clean_start_view(value)
         else:
             if not isinstance(value, dict):
                 raise ProtocolError(_("grid_defaults must be an object"))
@@ -107,7 +145,7 @@ def clean_table_patch(table, patch):
 def apply_table_patch(table, cleaned):
     """Save cleaned ``table.update`` values."""
     fields = []
-    for field in ("name", "background_color", "cloth_mode"):
+    for field in ("name", "background_color", "cloth_mode", "start_view"):
         if field in cleaned:
             setattr(table, field, cleaned[field])
             fields.append(field)
