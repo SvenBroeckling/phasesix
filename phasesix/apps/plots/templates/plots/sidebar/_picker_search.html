@@ -1,0 +1,12 @@
+{% load i18n %}
+{% comment %}Filter input of a content picker; the picker's x-data holds q and matches().{% endcomment %}
+<div class="plot-picker-search">
+  <i class="fas fa-search" aria-hidden="true"></i>
+  <label class="visually-hidden" for="plot-picker-search-{{ picker_id }}">{% trans "Filter by name" %}</label>
+  <input type="search"
+         class="form-control form-control-sm"
+         id="plot-picker-search-{{ picker_id }}"
+         placeholder="{% trans 'Filter by name' %}"
+         autocomplete="off"
+         x-model="q">
+</div>

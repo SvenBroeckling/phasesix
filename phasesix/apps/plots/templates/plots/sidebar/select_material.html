@@ -1,0 +1,66 @@
+{% load i18n django_bootstrap5 %}
+{% comment %}
+  Locations and handouts: assign one this plot already has, or create a new one.
+  Context: kind ("location" or "handout"), plot_element, existing, form, post_url.
+{% endcomment %}
+<div class="plot-picker"
+     x-data="{ q: '', matches(name) { const query = this.q.toLowerCase().trim(); return !query || (name || '').toLowerCase().includes(query); } }">
+  {% if existing|length > 6 %}
+    {% include "plots/sidebar/_picker_search.html" with picker_id=plot_element.pk %}
+  {% endif %}
+
+  <section class="plot-picker-group" aria-labelledby="picker-existing-{{ kind }}">
+    <h3 class="plot-picker-title" id="picker-existing-{{ kind }}">
+      {% if kind == "location" %}{% trans "Locations of this plot" %}{% else %}{% trans "Handouts of this plot" %}{% endif %}
+      {% if existing %}<span class="plot-picker-count">{{ existing|length }}</span>{% endif %}
+    </h3>
+    {% if existing %}
+      <ul class="plot-picker-list">
+        {% for item in existing %}
+          <li class="plot-picker-row" data-picker-name="{{ item.name }}" x-show="matches($el.dataset.pickerName)">
+            {% include "plots/sidebar/_picker_avatar.html" %}
+            <span class="plot-picker-text">
+              <span class="plot-picker-name">{{ item.name }}</span>
+              {% if item.description %}<span class="plot-picker-meta">{{ item.description|truncatechars:70 }}</span>{% endif %}
+            </span>
+            <button type="button"
+                    class="btn btn-sm btn-outline-primary plot-picker-action"
+                    {% if kind == "location" %}
+                      data-action-trigger-url="{% url 'plots:assign_location' plot_element_pk=plot_element.id location_pk=item.id %}"
+                    {% else %}
+                      data-action-trigger-url="{% url 'plots:assign_handout' plot_element_pk=plot_element.id handout_pk=item.id %}"
+                    {% endif %}
+                    data-action-trigger-event-after="refresh-campaign-plot-element-{{ plot_element.id }},sidebar-right-hide"
+                    aria-label="{% blocktrans with name=item.name %}Add {{ name }}{% endblocktrans %}">
+              <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
+            </button>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="plot-picker-empty">
+        {% if kind == "location" %}{% trans "No other locations in this plot yet." %}{% else %}{% trans "No other handouts in this plot yet." %}{% endif %}
+      </p>
+    {% endif %}
+  </section>
+
+  <details class="plot-picker-create" {% if not existing or form.errors %}open{% endif %}>
+    <summary>
+      <i class="fas fa-plus" aria-hidden="true"></i>
+      {% if kind == "location" %}{% trans "Create a new location" %}{% else %}{% trans "Create a new handout" %}{% endif %}
+    </summary>
+    <form action="{{ post_url }}"
+          data-fetch-form="true"
+          data-fetch-form-close="sidebar"
+          data-fetch-form-event-after="refresh-campaign-plot-element-{{ plot_element.id }}"
+          method="post"
+          enctype="multipart/form-data">
+      {% csrf_token %}
+      {% bootstrap_form form size="sm" %}
+      <button type="submit" class="btn btn-primary btn-sm">
+        <span class="form-submit-spinner spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
+        {% trans "Create and add" %}
+      </button>
+    </form>
+  </details>
+</div>

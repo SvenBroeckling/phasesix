@@ -1766,3 +1766,205 @@ class CampaignPlotInlineEditingTests(TestCase):
         self.assertNotContains(response, "View as player")
         self.assertNotContains(response, "spine-node-controls")
         self.assertNotContains(response, "Secret scene")
+
+
+class PlotContentPickerTests(TestCase):
+    """The sidebars that add NPCs, foes, locations and handouts to a plot part."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign
+        from apps.characters.models import Character, Pronoun
+        from apps.rules.models import Extension, Lineage
+
+        cls.game_master = User.objects.create_user("picker-gm")
+        cls.player = User.objects.create_user("picker-player")
+        currency = CurrencyMap.objects.create(name="Coins")
+        epoch = Extension.objects.create(name_de="Epoch", identifier="epoch", type="e")
+        world = Extension.objects.create(name_de="World", identifier="world", type="w")
+        campaign = Campaign.objects.create(
+            name="Picker campaign",
+            created_by=cls.game_master,
+            world_extension=world,
+            epoch_extension=epoch,
+            currency_map=currency,
+        )
+        cls.plot = Plot.objects.create(
+            name="Picker plot",
+            epoch_extension=epoch,
+            world_extension=world,
+            created_by=cls.game_master,
+            campaign=campaign,
+        )
+        cls.chapter = PlotElement.objects.create(plot=cls.plot, name="Chapter")
+        cls.other = PlotElement.objects.create(plot=cls.plot, name="Other part")
+        pronoun = Pronoun.objects.create(nominative_de="they", dative_de="them")
+        lineage = Lineage.objects.create(name_de="Human")
+
+        def character(name, **kwargs):
+            return Character.objects.create(
+                name=name,
+                pronoun=pronoun,
+                lineage=lineage,
+                currency_map=currency,
+                created_by=cls.game_master,
+                **kwargs,
+            )
+
+        cls.plot_npc = character("Innkeeper", plot=cls.plot)
+        cls.other.npc.add(cls.plot_npc)
+        cls.own_characters = [character(f"Hero {n}") for n in range(6)]
+        cls.mill = Location.objects.create(name="Old mill", description="A ruin")
+        cls.other.locations.add(cls.mill)
+        cls.letter = Handout.objects.create(name="Letter", description="Sealed")
+        cls.chapter.handouts.add(cls.letter)
+
+    def setUp(self):
+        self.client.force_login(self.game_master)
+
+    def test_npc_picker_splits_plot_npcs_from_own_characters(self):
+        response = self.client.get(
+            reverse("plots:select_plot_npc", kwargs={"pk": self.chapter.pk})
+        )
+
+        content = response.content.decode()
+        self.assertLess(content.index("Innkeeper"), content.index("Hero 0"))
+        self.assertContains(
+            response,
+            reverse(
+                "plots:assign_plot_npc",
+                kwargs={"pk": self.chapter.pk, "character_pk": self.plot_npc.pk},
+            ),
+        )
+        self.assertContains(
+            response,
+            reverse(
+                "plots:add_plot_npc",
+                kwargs={
+                    "pk": self.chapter.pk,
+                    "character_pk": self.own_characters[0].pk,
+                },
+            ),
+        )
+        # 7 rows: long enough for the filter; every row has the same avatar box.
+        self.assertContains(response, 'class="plot-picker-search"')
+        self.assertContains(response, 'class="plot-picker-avatar"', count=7)
+        self.assertNotContains(response, "silhouette")
+
+    def test_short_lists_have_no_filter(self):
+        response = self.client.get(
+            reverse(
+                "plots:create_location", kwargs={"plot_element_pk": self.chapter.pk}
+            )
+        )
+
+        self.assertNotContains(response, 'class="plot-picker-search"')
+
+    def test_location_picker_assigns_plot_locations_and_creates_new_ones(self):
+        response = self.client.get(
+            reverse(
+                "plots:create_location", kwargs={"plot_element_pk": self.chapter.pk}
+            )
+        )
+
+        self.assertTemplateUsed(response, "plots/sidebar/select_material.html")
+        self.assertContains(
+            response,
+            reverse(
+                "plots:assign_location",
+                kwargs={
+                    "plot_element_pk": self.chapter.pk,
+                    "location_pk": self.mill.pk,
+                },
+            ),
+        )
+        self.assertContains(response, 'data-fetch-form-close="sidebar"')
+        self.assertContains(
+            response,
+            f'data-fetch-form-event-after="refresh-campaign-plot-element-{self.chapter.pk}"',
+        )
+
+        response = self.client.post(
+            reverse(
+                "plots:create_location", kwargs={"plot_element_pk": self.chapter.pk}
+            ),
+            {"name": "Cave", "description": "Dark"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(self.chapter.locations.filter(name="Cave").exists())
+
+    def test_handout_picker_leaves_out_handouts_of_this_part(self):
+        response = self.client.get(
+            reverse("plots:create_handout", kwargs={"plot_element_pk": self.chapter.pk})
+        )
+
+        self.assertNotContains(response, "Sealed")
+        self.assertContains(response, '<details class="plot-picker-create" open>')
+
+    def test_invalid_new_location_stays_in_the_sidebar_with_errors(self):
+        response = self.client.post(
+            reverse(
+                "plots:create_location", kwargs={"plot_element_pk": self.chapter.pk}
+            ),
+            {"name": "", "description": ""},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "plots/sidebar/select_material.html")
+        self.assertContains(response, "is-invalid")
+
+    def test_handout_edit_sidebar_offers_save_and_remove(self):
+        response = self.client.get(
+            reverse(
+                "plots:update_handout",
+                kwargs={"plot_element_pk": self.chapter.pk, "pk": self.letter.pk},
+            )
+        )
+
+        self.assertTemplateUsed(response, "plots/sidebar/edit_material.html")
+        self.assertContains(response, 'class="plot-material-sigil"')
+        self.assertContains(
+            response,
+            reverse(
+                "plots:delete_handout",
+                kwargs={"plot_element_pk": self.chapter.pk, "pk": self.letter.pk},
+            ),
+        )
+
+    def test_pickers_stay_closed_to_players(self):
+        self.client.force_login(self.player)
+
+        for name, kwargs in (
+            ("plots:select_plot_npc", {"pk": self.chapter.pk}),
+            ("plots:select_plot_foe", {"pk": self.chapter.pk}),
+            ("plots:create_location", {"plot_element_pk": self.chapter.pk}),
+            ("plots:create_handout", {"plot_element_pk": self.chapter.pk}),
+        ):
+            with self.subTest(url=name):
+                response = self.client.get(reverse(name, kwargs=kwargs))
+                self.assertEqual(response.status_code, 403)
+
+    def test_drawer_opens_locations_and_handouts_in_the_sidebar(self):
+        response = self.client.get(
+            reverse(
+                "plots:xhr_campaign_plot_element_drawer",
+                kwargs={"pk": self.chapter.pk},
+            )
+        )
+
+        for name, kwargs in (
+            ("plots:create_location", {"plot_element_pk": self.chapter.pk}),
+            ("plots:create_handout", {"plot_element_pk": self.chapter.pk}),
+            (
+                "plots:update_handout",
+                {"plot_element_pk": self.chapter.pk, "pk": self.letter.pk},
+            ),
+        ):
+            with self.subTest(url=name):
+                self.assertContains(
+                    response, f'data-sidebar-right-url="{reverse(name, kwargs=kwargs)}"'
+                )

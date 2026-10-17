@@ -1,0 +1,21 @@
+{% load portal_extras thumbnail %}
+{% comment %}
+  A fixed-size portrait for the content pickers: the item's image cropped to the box, or a Game Icon sigil of the same size.
+  item: the object; kind: npc, foe, location or handout.
+{% endcomment %}
+<span class="plot-picker-avatar" aria-hidden="true">
+  {% if item.image %}
+    {% focal_crop item as image_crop %}
+    {% thumbnail item.image "96x96" crop=image_crop as im %}
+      <img src="{{ im.url }}" alt="" loading="lazy">
+    {% endthumbnail %}
+  {% elif kind == "npc" %}
+    <i class="gi gi-lorc-cowled"></i>
+  {% elif kind == "foe" %}
+    <i class="gi gi-lorc-wolf-head"></i>
+  {% elif kind == "location" %}
+    <i class="gi gi-delapouite-position-marker"></i>
+  {% else %}
+    <i class="gi gi-delapouite-scroll-quill"></i>
+  {% endif %}
+</span>

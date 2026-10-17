@@ -1,0 +1,203 @@
+// Content pickers in the right sidebar (plots/sidebar/): NPCs, foes, locations and handouts for a plot part,
+// and the edit sidebar of a location or handout.
+
+.plot-picker {
+  --plot-picker-rule: rgba(var(--bs-primary-rgb), 0.18);
+  --plot-picker-avatar: 3rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.plot-picker-search {
+  position: relative;
+
+  > .fa-search,
+  > svg {
+    position: absolute;
+    top: 50%;
+    left: 0.7rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.8rem;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .form-control {
+    padding-left: 2rem;
+  }
+}
+
+.plot-picker-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 0 0 0.35rem;
+  font-family: $font-family-sans-serif;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.plot-picker-count {
+  color: var(--bs-secondary-color);
+  font-size: 0.825rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.plot-picker-hint,
+.plot-picker-empty {
+  margin: 0 0 0.5rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+}
+
+.plot-picker-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plot-picker-row {
+  display: grid;
+  grid-template-columns: var(--plot-picker-avatar) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0.25rem;
+  border-bottom: 1px solid var(--plot-picker-rule);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &:hover {
+    background: rgba(var(--bs-primary-rgb), 0.05);
+  }
+}
+
+// One box for every portrait: images are cropped into it, missing ones show a sigil of the same size.
+.plot-picker-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--plot-picker-avatar);
+  height: var(--plot-picker-avatar);
+  overflow: hidden;
+  color: rgba(var(--bs-primary-rgb), 0.85);
+  font-size: 1.5rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.3);
+  border-radius: var(--bs-border-radius);
+  background: rgba(var(--bs-primary-rgb), 0.08);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.plot-picker-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.plot-picker-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plot-picker-meta {
+  overflow: hidden;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plot-picker-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.plot-picker-create-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.9rem;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-primary);
+  }
+}
+
+.plot-picker-create {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--plot-picker-rule);
+  border-radius: var(--bs-border-radius);
+  background: rgba(var(--bs-primary-rgb), 0.035);
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    i,
+    svg {
+      color: var(--bs-primary);
+    }
+  }
+
+  &[open] summary {
+    margin-bottom: 0.75rem;
+  }
+}
+
+// Edit sidebar of a location or handout
+.plot-material-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.plot-material-preview {
+  margin: 0;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.24);
+  border-radius: var(--bs-border-radius);
+  background: rgba(var(--bs-primary-rgb), 0.06);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.plot-material-sigil {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: rgba(var(--bs-primary-rgb), 0.55);
+  font-size: 3.5rem;
+}
+
+.plot-material-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
