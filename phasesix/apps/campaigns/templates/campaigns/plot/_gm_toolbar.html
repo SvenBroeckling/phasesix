@@ -13,39 +13,63 @@
     <label class="form-check-label" for="dramaturgy-as-player-{{ plot.id }}">{% trans "Player preview" %}</label>
   </div>
   {% if not as_player %}
+    {# The frequent action stays a direct button; everything else sits in one menu. #}
     <div class="dramaturgy-gm-actions">
       <button type="button"
-              class="btn btn-link btn-sm"
+              class="dramaturgy-gm-action"
               data-bs-toggle="collapse"
               data-bs-target="#dramaturgy-plot-details-{{ plot.id }}"
               aria-expanded="false"
-              aria-controls="dramaturgy-plot-details-{{ plot.id }}">
-        <i class="fas fa-pen me-1" aria-hidden="true"></i>{% trans "Edit plot details" %}
+              aria-controls="dramaturgy-plot-details-{{ plot.id }}"
+              title="{% trans 'Edit plot details' %}">
+        <i class="fas fa-pen" aria-hidden="true"></i>
+        <span class="dramaturgy-gm-action-label">{% trans "Edit plot details" %}</span>
       </button>
-      {% if request.user.profile.may_use_ai %}
+      <div class="dropdown">
         <button type="button"
-                class="btn btn-link btn-sm"
-                data-modal-url="{% url 'plots:create_plot_from_description' pk=plot.id %}"
-                data-modal-event-after="refresh-campaign-plot"
-                data-modal-size-class="modal-xl"
-                data-modal-title="{% trans 'Create from description' %}">
-          <i class="fas fa-magic me-1" aria-hidden="true"></i>{% trans "Create from description" %}
+                class="dramaturgy-gm-action"
+                data-bs-toggle="dropdown"
+                aria-expanded="false"
+                title="{% trans 'More plot actions' %}">
+          <i class="fas fa-ellipsis-h" aria-hidden="true"></i>
+          <span class="visually-hidden">{% trans "More plot actions" %}</span>
         </button>
-      {% endif %}
-      {% if request.user.is_staff %}
-        <button type="button"
-                class="btn btn-link btn-sm"
-                data-modal-url="{% url 'plots:master_plot' pk=plot.id %}"
-                data-modal-title="{% trans 'Master this plot' %}">
-          <i class="fas fa-crown me-1" aria-hidden="true"></i>{% trans "Master this plot" %}
-        </button>
-      {% endif %}
-      <button type="button"
-              class="btn btn-link btn-sm text-danger"
-              data-modal-url="{% url 'campaigns:xhr_remove_plot_modal' pk=campaign.id %}"
-              data-modal-title="{% trans 'Remove plot' %}">
-        <i class="fas fa-trash me-1" aria-hidden="true"></i>{% trans "Remove plot" %}
-      </button>
+        <ul class="dropdown-menu dropdown-menu-end dramaturgy-gm-menu">
+          {% if request.user.profile.may_use_ai %}
+            <li>
+              <button type="button"
+                      class="dropdown-item"
+                      data-modal-url="{% url 'plots:create_plot_from_description' pk=plot.id %}"
+                      data-modal-event-after="refresh-campaign-plot"
+                      data-modal-size-class="modal-xl"
+                      data-modal-title="{% trans 'Create from description' %}">
+                <i class="fas fa-magic fa-fw" aria-hidden="true"></i>{% trans "Create from description" %}
+              </button>
+            </li>
+          {% endif %}
+          {% if request.user.is_staff %}
+            <li>
+              <button type="button"
+                      class="dropdown-item"
+                      data-modal-url="{% url 'plots:master_plot' pk=plot.id %}"
+                      data-modal-title="{% trans 'Master this plot' %}">
+                <i class="fas fa-crown fa-fw" aria-hidden="true"></i>{% trans "Master this plot" %}
+              </button>
+            </li>
+          {% endif %}
+          {% if request.user.profile.may_use_ai or request.user.is_staff %}
+            <li><hr class="dropdown-divider"></li>
+          {% endif %}
+          <li>
+            <button type="button"
+                    class="dropdown-item text-danger"
+                    data-modal-url="{% url 'campaigns:xhr_remove_plot_modal' pk=campaign.id %}"
+                    data-modal-title="{% trans 'Remove plot' %}">
+              <i class="fas fa-trash fa-fw" aria-hidden="true"></i>{% trans "Remove plot" %}
+            </button>
+          </li>
+        </ul>
+      </div>
     </div>
   {% endif %}
 </div>

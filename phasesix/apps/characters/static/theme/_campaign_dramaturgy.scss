@@ -650,36 +650,75 @@
 
 .dramaturgy-gm-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
   margin-bottom: 1.25rem;
-  padding-bottom: 0.75rem;
+  padding-bottom: 0.6rem;
   border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.18);
 
   .form-check {
+    min-width: 0;
     margin: 0;
   }
 }
 
 .dramaturgy-gm-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
+  flex: none;
+  align-items: center;
+  gap: 0.15rem;
+}
 
-  .btn:not(.text-danger) {
-    color: var(--bs-secondary-color);
-    text-decoration: none;
+.dramaturgy-gm-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: var(--bs-border-radius);
+  background: transparent;
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+  white-space: nowrap;
 
-    &:hover,
-    &:focus-visible {
-      color: var(--bs-primary);
-    }
+  &:hover,
+  &:focus-visible,
+  &[aria-expanded="true"] {
+    border-color: rgba(var(--bs-primary-rgb), 0.35);
+    background: rgba(var(--bs-primary-rgb), 0.08);
+    color: var(--bs-primary);
+  }
+}
+
+.dramaturgy-gm-menu {
+  font-size: 0.875rem;
+
+  .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
 
-  .btn.text-danger {
-    text-decoration: none;
+  .svg-inline--fa {
+    color: var(--bs-secondary-color);
+  }
+
+  .text-danger .svg-inline--fa {
+    color: inherit;
+  }
+}
+
+// Phones: the edit button keeps only its pen.
+@media (max-width: 575.98px) {
+  .dramaturgy-gm-action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
   }
 }
 

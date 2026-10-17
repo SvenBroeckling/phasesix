@@ -2302,6 +2302,21 @@ class CampaignPlotInlineEditingTests(TestCase):
                 )
                 self.assertEqual(self.client.get(f"{url}?as_player=1").status_code, 404)
 
+    def test_gm_toolbar_keeps_rare_actions_in_one_menu(self):
+        response = self.plot_view(self.game_master)
+
+        self.assertContains(
+            response, f'data-bs-target="#dramaturgy-plot-details-{self.plot.pk}"'
+        )
+        self.assertContains(response, "dramaturgy-gm-menu", count=1)
+        self.assertContains(
+            response,
+            reverse("campaigns:xhr_remove_plot_modal", kwargs={"pk": self.campaign.pk}),
+        )
+        preview = self.plot_view(self.game_master, as_player=True)
+        self.assertContains(preview, gettext("Player preview"))
+        self.assertNotContains(preview, "dramaturgy-gm-menu")
+
     def test_players_cannot_use_the_player_preview_to_see_controls(self):
         response = self.plot_view(self.player, as_player=True)
 
