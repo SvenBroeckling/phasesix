@@ -36,7 +36,7 @@ with no framework and no build step.
 ## Data model
 
 `Table(PhaseSixModel)`: `campaign` FK (cascade), `name`, `background_color` (default
-`#1b1d22`), `cloth_image`, `cloth_mode`, `settings` (JSON, `grid_defaults`) and `start_view`
+`#1b1d22`), `cloth_image`, `settings` (JSON, `grid_defaults` and the cloth's `pattern`) and `start_view`
 (JSON `{x, y, scale}` or null, see "Start view"). Ordered by name.
 
 `TableObject(PhaseSixModel)`, ordered by `(z, created_at)`:
@@ -105,7 +105,7 @@ users, strangers and foreign origins are closed without being accepted.
 | `view.pull` | GM | `rect` `{x, y, width, height}` (world, width/height > 0), optional `x`, `y`: centre the rect there |
 | `showcase.show` | GM | `character_id`, `character_foe_id` or `foe_id` of this campaign (see "Image showcase") |
 | `showcase.hide` | GM | – |
-| `table.update` | GM | `patch` with any of `name`, `background_color`, `cloth_mode`, `grid_defaults`, `start_view` (see "Table settings") |
+| `table.update` | GM | `patch` with any of `name`, `background_color`, `pattern`, `grid_defaults`, `start_view` (see "Table settings") |
 | `combat.add`, `combat.remove` | GM, player (tokens they control) | `token_ids` |
 | `combat.roll` | same; GM only for `who` | `token_ids`, or `who: "npcs"` |
 | `combat.set_initiative` | same as roll | `token_id`, `value` (-99..999) |
@@ -639,12 +639,13 @@ switched them on, one by one or with the "Activate"/"Deactivate" bulk actions.
 
 The GM's settings modal (client) changes the whole table; `table_settings.py` checks and saves
 them. `state.table` and `table.updated.table` carry the table dict
-`{id, name, background_color, cloth_image_url, cloth_mode, grid_defaults, start_view}`.
+`{id, name, background_color, cloth_image_url, pattern, grid_defaults, start_view}`.
 
 - **`table.update`** (GM only, else "only the game master may do this") takes a `patch` with:
   - `name`: 1..80 characters, stripped;
   - `background_color`: `#rrggbb` (stored lower case);
-  - `cloth_mode`: `cover` or `tile`;
+  - `pattern`: `{enabled bool, key, color #rrggbb|null, opacity 0..1, scale 0.25..4}`, partial
+    and merged over the stored pattern (see "Cloth pattern");
   - `grid_defaults`: `{size 8..1000, color #rrggbb, opacity 0..1, unit m|ft, amount (0, 1000]}`.
     It may be partial and is merged over the stored values;
   - `start_view`: `{x, y, scale}` with exactly these keys (`x`/`y` finite, |v| ≤ 1e6, rounded
@@ -660,6 +661,29 @@ them. `state.table` and `table.updated.table` carry the table dict
   (`table_settings.grid_defaults`: missing or broken values fall back to 64 px, black, 0.4,
   1 m). They fill the grid of the seeded campaign map (`defaults.default_grid`, still switched
   off) and, on the client, a grid switched on for the first time. Existing maps keep theirs.
+
+## Cloth pattern
+
+A pattern over the cloth's colour, stored as `Table.settings["pattern"]` and always read complete
+(`table_settings.pattern`: missing or broken values fall back to `PATTERN_DEFAULTS`, off).
+`key` is one of `table_settings.PATTERNS`:
+
+- a bundled pattern: a seamless SVG tile in `static/table/patterns/<key>.svg` (CC0, drawn for
+  PhaseSix, see the `LICENSE.md` there). The client (`clothPatterns.js`, which lists the same
+  keys, and `ClothPattern.js`) uses it as a CSS mask over a layer in the pattern `color`. A
+  `null` colour is derived from the background colour (lighter on a dark cloth, darker on a
+  light one). The layer sits above the colour and a cover image;
+- `image`: the uploaded cloth image repeated on the table (`Cloth.js` "tile"), in its own
+  colours. Without it the image fills the screen behind everything like a backdrop
+  ("cover"). Migration 0018 turned every table with the old `cloth_mode` "tile" into this
+  pattern at opacity 1, and 0019 removed `cloth_mode`.
+
+A pattern is fixed to the table: one tile px per world px times `scale`, so it pans and zooms
+with the objects. Only mask size, position and opacity follow the camera, and only while it
+moves. Patterns fade as their features (a board, a hexagon) shrink below 24 px on screen, down
+to 15 % of the opacity at 6 px, so a zoomed-out table stays calm (an image tile keeps its veil
+in its average colour). The dot grid hides while a pattern shows. Cloning a table (`cloning.py`)
+copies `settings`, so the pattern travels with it.
 
 ## Start view
 

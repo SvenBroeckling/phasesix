@@ -1,4 +1,5 @@
 // @ts-check
+import { IMAGE_PATTERN, readPattern } from "./clothPatterns.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./types.js").TableInfo} TableInfo */
@@ -18,8 +19,9 @@ const VEIL_MAX = 0.85;
 /**
  * The table cloth behind everything: its colour (`--table-bg` on the viewport) and an optional
  * image. `cover` fills the viewport and stays put like a backdrop, whatever the camera does;
- * `tile` repeats the image on the table itself, one image px per world px, so it pans and zooms
- * with the objects.
+ * `tile` repeats the image on the table itself, one image px per world px times the pattern's
+ * scale, so it pans and zooms with the objects. The image tiles when it is the table's pattern
+ * (`pattern.key` "image", see `clothPatterns.js`); bundled patterns are `ClothPattern`'s.
  *
  * The tiled cloth is one viewport-sized layer whose background size and position follow the
  * camera. Small tiles on screen are veiled in the image's average colour (see `VEIL_START`); the
@@ -44,6 +46,10 @@ export class Cloth {
     /** The image as a CSS `url()`. */
     this.image = "";
     this.mode = "cover";
+    /** The pattern's scale (tile mode). */
+    this.scale = 1;
+    /** @type {{width: number, height: number} | null} the image's size, once loaded */
+    this.natural = null;
     this._load = 0;
     /** The tile image's average colour as `r, g, b`, once known (tile mode). */
     /** @type {string | null} */
@@ -56,8 +62,18 @@ export class Cloth {
     if (table.background_color) this.viewport.style.setProperty("--table-bg", table.background_color);
     else this.viewport.style.removeProperty("--table-bg");
     const url = table.cloth_image_url || null;
-    const mode = table.cloth_mode === "tile" ? "tile" : "cover";
-    if (url === this.url && mode === this.mode) return;
+    const pattern = readPattern(table.pattern);
+    const mode = pattern.enabled && pattern.key === IMAGE_PATTERN ? "tile" : "cover";
+    this.element.style.opacity = mode === "tile" ? String(pattern.opacity) : "";
+    if (url === this.url && mode === this.mode) {
+      if (mode === "tile" && pattern.scale !== this.scale) {
+        this.scale = pattern.scale;
+        this._sizeTile();
+        this._follow();
+      }
+      return;
+    }
+    this.scale = pattern.scale;
     this.url = url;
     this.mode = mode;
     this.viewport.classList.toggle("has-cloth-image", !!url);
@@ -75,16 +91,14 @@ export class Cloth {
       return;
     }
     this.tile = null;
+    this.natural = null;
     this.average = null;
     const load = ++this._load;
     const image = new Image();
     image.onload = () => {
       if (load !== this._load) return;
-      const scale = Math.min(1, MAX_TILE / Math.max(image.naturalWidth, image.naturalHeight, 1));
-      this.tile = {
-        width: Math.max(MIN_TILE, image.naturalWidth * scale),
-        height: Math.max(MIN_TILE, image.naturalHeight * scale),
-      };
+      this.natural = { width: image.naturalWidth, height: image.naturalHeight };
+      this._sizeTile();
       this.average = averageColor(image);
       this.element.style.backgroundImage = this.average
         ? `linear-gradient(rgba(${this.average}, var(--cloth-veil, 0)), rgba(${this.average}, var(--cloth-veil, 0))), ${this.image}`
@@ -92,6 +106,17 @@ export class Cloth {
       this._follow();
     };
     image.src = url;
+  }
+
+  /** The tile in world px: the image's size (within bounds) times the pattern's scale. */
+  _sizeTile() {
+    if (!this.natural) return;
+    const { width, height } = this.natural;
+    const fit = Math.min(1, MAX_TILE / Math.max(width, height, 1));
+    this.tile = {
+      width: Math.max(MIN_TILE, width * fit) * this.scale,
+      height: Math.max(MIN_TILE, height * fit) * this.scale,
+    };
   }
 
   /** Keep the tiles fixed to the table: world point (0, 0) is a tile corner. */

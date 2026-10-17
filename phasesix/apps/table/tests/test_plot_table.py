@@ -48,7 +48,10 @@ def build_plot_table_world(test):
     )
     test.pet = CharacterFoe.objects.create(character=test.character, foe=test.foe)
     test.table.background_color = "#123456"
-    test.table.settings = {"grid_defaults": {"size": 70}}
+    test.table.settings = {
+        "grid_defaults": {"size": 70},
+        "pattern": {"enabled": True, "key": "damask", "opacity": 0.4},
+    }
     test.table.start_view = {"x": 10, "y": 20, "scale": 1.5}
     test.table.cloth_image.save("cloth.png", ContentFile(image_bytes()), save=False)
     test.table.save()
@@ -104,6 +107,7 @@ class PlotTableModelTests(TestCase):
         self.assertEqual(copy.name, self.table.name)
         self.assertEqual(copy.background_color, "#123456")
         self.assertEqual(copy.settings, self.table.settings)
+        self.assertEqual(copy.as_dict()["pattern"]["key"], "damask")
         self.assertEqual(copy.start_view, self.table.start_view)
         self.assertTrue(copy.cloth_image)
         self.assertNotEqual(copy.cloth_image.name, self.table.cloth_image.name)

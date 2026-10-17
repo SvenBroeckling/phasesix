@@ -60,22 +60,14 @@ class Table(PhaseSixModel):
     background_color = models.CharField(
         _("background color"), max_length=32, default="#1b1d22"
     )
-    CLOTH_COVER = "cover"
-    CLOTH_TILE = "tile"
-    CLOTH_MODE_CHOICES = ((CLOTH_COVER, _("cover")), (CLOTH_TILE, _("tile")))
     cloth_image = models.FileField(
         _("table cloth image"),
         upload_to=table_cloth_upload_path,
         max_length=256,
         blank=True,
     )
-    cloth_mode = models.CharField(
-        _("table cloth mode"),
-        max_length=10,
-        choices=CLOTH_MODE_CHOICES,
-        default=CLOTH_COVER,
-    )
-    # ``grid_defaults`` for new battlemaps, see ``table_settings``.
+    # ``grid_defaults`` for new battlemaps and the cloth's ``pattern``, see
+    # ``table_settings``.
     settings = models.JSONField(_("settings"), default=dict, blank=True)
     # ``{x, y, scale}``: the world point in the middle of the screen and the zoom
     # a table opens with; null shows everything. See ``table_settings.start_view``.
@@ -123,14 +115,19 @@ class Table(PhaseSixModel):
         return f"table-{self.pk}-players"
 
     def as_dict(self):
-        from apps.table.table_settings import grid_defaults, start_view, table_effect
+        from apps.table.table_settings import (
+            grid_defaults,
+            pattern,
+            start_view,
+            table_effect,
+        )
 
         return {
             "id": self.pk,
             "name": self.name,
             "background_color": self.background_color,
             "cloth_image_url": self.cloth_image.url if self.cloth_image else None,
-            "cloth_mode": self.cloth_mode,
+            "pattern": pattern(self),
             "grid_defaults": grid_defaults(self),
             "start_view": start_view(self),
             "effect": table_effect(self),

@@ -21,6 +21,13 @@ from apps.table.tests.utils import (
 )
 
 DEFAULTS = {"size": 64, "color": "#000000", "opacity": 0.4, "unit": "m", "amount": 1}
+PATTERN = {
+    "enabled": False,
+    "key": "linen",
+    "color": None,
+    "opacity": 0.3,
+    "scale": 1.0,
+}
 
 
 class TableDictTests(TestCase):
@@ -35,7 +42,7 @@ class TableDictTests(TestCase):
                 "name": self.table.name,
                 "background_color": "#1b1d22",
                 "cloth_image_url": None,
-                "cloth_mode": "cover",
+                "pattern": PATTERN,
                 "grid_defaults": DEFAULTS,
                 "start_view": None,
                 "effect": {"kind": "none", "layer": "below", "intensity": 0.6},
@@ -180,7 +187,7 @@ class TableUpdateTests(TransactionTestCase):
     async def test_state_carries_the_table_settings(self):
         _socket, state = await self.join(self.player)
         self.assertEqual(state["table"]["grid_defaults"], DEFAULTS)
-        self.assertEqual(state["table"]["cloth_mode"], "cover")
+        self.assertEqual(state["table"]["pattern"], PATTERN)
         self.assertIsNone(state["table"]["cloth_image_url"])
 
     async def test_gm_updates_and_everyone_hears_it(self):
@@ -192,7 +199,7 @@ class TableUpdateTests(TransactionTestCase):
                 "patch": {
                     "name": "  Crypt  ",
                     "background_color": "#AABBCC",
-                    "cloth_mode": "tile",
+                    "pattern": {"enabled": True, "key": "hex", "opacity": 0.456},
                     "grid_defaults": {"size": 50, "unit": "ft", "amount": 5.5551},
                 },
             }
@@ -202,7 +209,7 @@ class TableUpdateTests(TransactionTestCase):
             "name": "Crypt",
             "background_color": "#aabbcc",
             "cloth_image_url": None,
-            "cloth_mode": "tile",
+            "pattern": {**PATTERN, "enabled": True, "key": "hex", "opacity": 0.46},
             "grid_defaults": {**DEFAULTS, "size": 50, "unit": "ft", "amount": 5.56},
             "start_view": None,
             "effect": {"kind": "none", "layer": "below", "intensity": 0.6},
@@ -287,7 +294,15 @@ class TableUpdateTests(TransactionTestCase):
                 {"background_color": "red"},
                 "background_color must be a colour like #1a2b3c",
             ),
-            ({"cloth_mode": "stretch"}, "cloth_mode must be tile or cover"),
+            ({"cloth_mode": "tile"}, "unknown field cloth_mode"),
+            ({"pattern": "hex"}, "pattern must be an object"),
+            ({"pattern": {"key": "plaid"}}, "unknown pattern"),
+            ({"pattern": {"enabled": 1}}, "enabled must be a boolean"),
+            ({"pattern": {"color": "red"}}, "color must be a colour like #1a2b3c"),
+            ({"pattern": {"opacity": 1.2}}, "opacity is out of range"),
+            ({"pattern": {"scale": 0.1}}, "scale is out of range"),
+            ({"pattern": {"scale": "2"}}, "scale must be a number"),
+            ({"pattern": {"tint": 1}}, "unknown field tint"),
             ({"grid_defaults": []}, "grid_defaults must be an object"),
             ({"grid_defaults": {"size": 4}}, "size is out of range"),
             ({"grid_defaults": {"size": "64"}}, "size must be a number"),

@@ -4,6 +4,7 @@ import { AddMenu } from "./AddMenu.js";
 import { Camera } from "./Camera.js";
 import { CharacterPanel } from "./CharacterPanel.js";
 import { Cloth } from "./Cloth.js";
+import { ClothPattern } from "./ClothPattern.js";
 import { CombatTracker, mayControl } from "./CombatTracker.js";
 import { ContextMenu } from "./ContextMenu.js";
 import { DicePanel } from "./DicePanel.js";
@@ -126,6 +127,9 @@ export class Table {
     /** The table cloth beneath the dot grid: colour and optional image. */
     this.cloth = new Cloth({ viewport: this.viewport, camera: this.camera });
     this.viewport.prepend(this.cloth.element);
+    /** A bundled pattern over the cloth's colour and cover image. */
+    this.clothPattern = new ClothPattern({ viewport: this.viewport, camera: this.camera });
+    this.cloth.element.after(this.clothPattern.element);
     /** The animated effect over the table (rain, fog, ...), when the GM chose one. */
     this.effects = new TableEffects({ viewport: this.viewport, world: this.world, camera: this.camera });
     this.pings = new Pings({ overlay: this.overlay, camera: this.camera });
@@ -694,6 +698,7 @@ export class Table {
    */
   _applyTable(table) {
     this.cloth.apply(table);
+    this.clothPattern.apply(table);
     this.effects.apply(table.effect);
     this.settings.setTable(table);
     // Saving a new start view never moves anyone's camera; "pull players" does that.
