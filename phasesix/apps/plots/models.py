@@ -139,6 +139,12 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             return self.campaign.may_edit(user)
         return user.is_staff
 
+    def content_for(self, campaign, user):
+        """The PCs, NPCs, foes, locations and handouts ``user`` may see."""
+        from apps.plots.visibility import PlotContent
+
+        return PlotContent(self, campaign, user)
+
     def get_or_create_holding_element(self):
         """The GM-only root element for NPCs and foes without a scene."""
         element = self.plotelement_set.filter(

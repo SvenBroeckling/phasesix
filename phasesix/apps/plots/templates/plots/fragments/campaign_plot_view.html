@@ -1,32 +1,49 @@
-{% load i18n %}
-<div class="plot-tree plot-editor-container"
-     style="--plot-placeholder-root-label: '{% trans "Same Level / Top Level" %}';
-       --plot-placeholder-child-label: '{% trans "Move as Child" %}';
-       --plot-same-level-label: '{% trans "Same Level" %}';
-       --plot-drop-children-label: '{% trans "Drop here for children" %}';"
-     data-campaign-plot-storage-key="campaignPlotElements-{{ campaign.id }}"
-      hx-get="{% url 'plots:xhr_campaign_plot_view' campaign_pk=campaign.id plot_pk=plot.id %}"
-      hx-trigger="refresh-plot from:document"
-      hx-swap="outerHTML">
-  <div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
-    <button type="button"
-            class="btn btn-outline-secondary btn-sm"
-            data-plot-collapse-all>
-      <i class="fas fa-compress-alt me-1" aria-hidden="true"></i>
-      {% trans "Collapse all" %}
-    </button>
-    <button type="button"
-            class="btn btn-outline-primary btn-sm"
-            data-plot-expand-all>
-      <i class="fas fa-expand-alt me-1" aria-hidden="true"></i>
-      {% trans "Expand all" %}
-    </button>
+{% load i18n rules_extras %}
+<div class="dramaturgy row g-4"
+     data-dramaturgy
+     data-dramaturgy-storage-key="campaignPlotBranches-{{ campaign.id }}"
+     hx-get="{% url 'plots:xhr_campaign_plot_view' campaign_pk=campaign.id plot_pk=plot.id %}"
+     hx-trigger="refresh-plot from:document"
+     hx-swap="outerHTML">
+  <div class="col-12 col-lg-4 order-lg-last">
+    {% include 'campaigns/plot/_register.html' %}
   </div>
-  <div class="sortable" data-parent-id="root">
-    {% for element in root_elements|default:plot.root_elements %}
-      {% include 'campaigns/plot/_plot_element.html' with element=element object=campaign %}
-    {% empty %}
-      <div class="text-muted fst-italic">{% trans 'No plot elements yet.' %}</div>
-    {% endfor %}
+
+  <div class="col-12 col-lg-8">
+    <header class="dramaturgy-header">
+      <h2 class="dramaturgy-title">{{ plot.name }}</h2>
+      {% if plot.player_abstract %}
+        <div class="dramaturgy-abstract">{{ plot.player_abstract|phasesix_markup }}</div>
+      {% endif %}
+      {% if may_edit and plot.gm_description %}
+        <details class="spine-node-notes dramaturgy-gm-description">
+          <summary class="spine-node-notes-label">
+            {% trans "GM description" %}
+            {% include 'campaigns/plot/_visibility_mark.html' with visibility="G" %}
+          </summary>
+          {{ plot.gm_description|phasesix_markup }}
+        </details>
+      {% endif %}
+    </header>
+
+    {% if chapters %}
+      <div class="dramaturgy-tools">
+        <button type="button" class="btn btn-link btn-sm" data-dramaturgy-expand-all>
+          <i class="fas fa-expand-alt me-1" aria-hidden="true"></i>{% trans "Expand all" %}
+        </button>
+        <button type="button" class="btn btn-link btn-sm" data-dramaturgy-collapse-all>
+          <i class="fas fa-compress-alt me-1" aria-hidden="true"></i>{% trans "Collapse all" %}
+        </button>
+      </div>
+      <ol class="dramaturgy-spine">
+        {% for element in chapters %}
+          {% include 'campaigns/plot/_spine_node.html' %}
+        {% endfor %}
+      </ol>
+    {% elif may_edit %}
+      <p class="dramaturgy-empty">{% trans "This plot has no chapters yet. Turn on Edit plot to add the first one." %}</p>
+    {% else %}
+      <p class="dramaturgy-empty">{% trans "Nothing to read here yet." %}</p>
+    {% endif %}
   </div>
 </div>

@@ -1,6 +1,7 @@
 from collections import defaultdict
 
 from django.db.models import prefetch_related_objects
+from django.utils.functional import cached_property
 
 from apps.plots.models import PlotElement
 
@@ -57,3 +58,178 @@ def prepare_campaign_plot_elements(elements, campaign, user, role=None):
                 bool(element.locations.all()) and element.may_view_locations,
             )
         )
+
+
+def visible_levels(campaign, user, role=None):
+    """The visibility levels (``G``/``P``/``A``) the viewer may see in ``campaign``."""
+    role = role or _CampaignRole(campaign, user)
+    if role.may_edit(user):
+        return ("G", "P", "A")
+    if role.is_player(user):
+        return ("P", "A")
+    return ("A",)
+
+
+# Register kind -> PlotElement relation; the relation's visibility field is
+# ``<relation>_visibility``.
+PLOT_CONTENT_RELATIONS = {
+    "npcs": "npc",
+    "foes": "foes",
+    "locations": "locations",
+    "handouts": "handouts",
+}
+_VISIBILITY_RANK = {"G": 0, "P": 1, "A": 2}
+
+
+class PlotContent:
+    """Everything a campaign plot links, as far as the viewer may see it.
+
+    ``pcs`` are the campaign's player characters. ``npcs``, ``foes``,
+    ``locations`` and ``handouts`` come from the plot elements, filtered by
+    each element's section visibility and deduplicated. Every item carries
+    ``element_ids`` (the visible elements it appears in) and ``visibility``,
+    the widest section visibility it has, so the GM can tell veiled content.
+    """
+
+    def __init__(self, plot, campaign, user, role=None):
+        self.plot = plot
+        self.campaign = campaign
+        self.role = role or _CampaignRole(campaign, user)
+        self.levels = visible_levels(campaign, user, self.role)
+
+    def queryset(self, kind):
+        """The visible objects of ``kind`` as a queryset, for detail lookups."""
+        relation = PLOT_CONTENT_RELATIONS[kind]
+        model = PlotElement._meta.get_field(relation).related_model
+        if self.plot is None:
+            return model.objects.none()
+        return model.objects.filter(
+            plotelement__plot=self.plot,
+            **{f"plotelement__{relation}_visibility__in": self.levels},
+        ).distinct()
+
+    def _items(self, kind):
+        if self.plot is None:
+            return []
+        relation = PLOT_CONTENT_RELATIONS[kind]
+        field = PlotElement._meta.get_field(relation)
+        through = field.remote_field.through
+        target = f"{field.m2m_reverse_field_name()}_id"
+        rows = through.objects.filter(
+            plotelement__plot=self.plot,
+            **{f"plotelement__{relation}_visibility__in": self.levels},
+        ).values_list("plotelement_id", target, f"plotelement__{relation}_visibility")
+
+        element_ids = defaultdict(list)
+        visibility = {}
+        for element_id, object_id, level in rows:
+            if element_id not in element_ids[object_id]:
+                element_ids[object_id].append(element_id)
+            if _VISIBILITY_RANK[level] > _VISIBILITY_RANK.get(
+                visibility.get(object_id), -1
+            ):
+                visibility[object_id] = level
+
+        items = list(field.related_model.objects.filter(id__in=element_ids))
+        for item in items:
+            item.element_ids = sorted(element_ids[item.id])
+            item.visibility = visibility[item.id]
+        return sorted(items, key=lambda item: str(item).casefold())
+
+    @cached_property
+    def pcs(self):
+        return list(self.campaign.character_set.order_by("name"))
+
+    @cached_property
+    def npcs(self):
+        return self._items("npcs")
+
+    @cached_property
+    def foes(self):
+        return self._items("foes")
+
+    @cached_property
+    def locations(self):
+        return self._items("locations")
+
+    @cached_property
+    def handouts(self):
+        return self._items("handouts")
+
+    @property
+    def is_empty(self):
+        return not any((self.pcs, self.npcs, self.foes, self.locations, self.handouts))
+
+
+_ROMAN_NUMERALS = (
+    (1000, "M"),
+    (900, "CM"),
+    (500, "D"),
+    (400, "CD"),
+    (100, "C"),
+    (90, "XC"),
+    (50, "L"),
+    (40, "XL"),
+    (10, "X"),
+    (9, "IX"),
+    (5, "V"),
+    (4, "IV"),
+    (1, "I"),
+)
+
+
+def roman_numeral(number):
+    numeral = ""
+    for value, letters in _ROMAN_NUMERALS:
+        count, number = divmod(number, value)
+        numeral += letters * count
+    return numeral
+
+
+def _display_tree(elements):
+    """Visible elements; a hidden element hands its place to its visible children."""
+    visible = []
+    for element in elements:
+        children = _display_tree(element.prepared_children)
+        if element.may_view_any:
+            element.display_children = children
+            visible.append(element)
+        else:
+            visible.extend(children)
+    return visible
+
+
+def _set_player_visibility(element):
+    """Flag what players may see of an element, so the GM can tell veiled parts."""
+    sections = {
+        "player_summary": bool(element.player_summary),
+        "gm_notes": bool(element.gm_notes),
+        "npc": bool(element.npc.all()),
+        "foes": bool(element.foes.all()),
+        "handouts": bool(element.handouts.all()),
+        "locations": bool(element.locations.all()),
+    }
+    element.shown_to_players = any(
+        filled and getattr(element, f"{section}_visibility") != "G"
+        for section, filled in sections.items()
+    )
+    for child in element.display_children:
+        _set_player_visibility(child)
+
+
+def campaign_plot_context(plot, campaign, user):
+    """Context for the campaign's plot read view: the spine and its register."""
+    role = _CampaignRole(campaign, user)
+    root_elements = list(plot.root_elements)
+    prepare_campaign_plot_elements(root_elements, campaign, user, role)
+    chapters = _display_tree(root_elements)
+    for number, chapter in enumerate(chapters, start=1):
+        chapter.chapter_numeral = roman_numeral(number)
+        _set_player_visibility(chapter)
+    return {
+        "plot": plot,
+        "campaign": campaign,
+        "chapters": chapters,
+        "content": PlotContent(plot, campaign, user, role),
+        "may_edit": role.may_edit(user),
+    }

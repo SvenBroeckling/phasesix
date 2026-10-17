@@ -18,9 +18,7 @@
     </div>
 
     <div data-plot-mode="view">
-      <div hx-get="{% url 'plots:xhr_campaign_plot_view' campaign_pk=campaign.id plot_pk=plot.id %}"
-           hx-trigger="load">
-      </div>
+      {% include 'plots/fragments/campaign_plot_view.html' %}
     </div>
 
     {% if may_edit %}

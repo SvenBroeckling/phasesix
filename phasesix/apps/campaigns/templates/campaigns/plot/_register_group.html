@@ -1,0 +1,15 @@
+{% load i18n %}
+{% if items %}
+  <section class="dramaturgy-register-group" aria-labelledby="register-{{ kind }}">
+    <h3 class="dramaturgy-register-title" id="register-{{ kind }}">
+      {{ title }} <span class="dramaturgy-register-count">{{ items|length }}</span>
+    </h3>
+    <ul class="dramaturgy-register-list">
+      {% for item in items %}
+        <li>
+          {% include 'campaigns/plot/_content_link.html' with variant="entry" visibility=item.visibility %}
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}

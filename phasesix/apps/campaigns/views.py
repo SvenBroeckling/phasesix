@@ -31,7 +31,11 @@ from apps.characters.forms import CreateCharacterExtensionsForm
 from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
 from apps.plots.models import Handout, Location, Plot, PlotElement, _copy_field_file
-from apps.plots.visibility import prepare_campaign_plot_elements
+from apps.plots.visibility import (
+    PlotContent,
+    campaign_plot_context,
+    prepare_campaign_plot_elements,
+)
 from apps.rules.models import Extension, Foe
 
 
@@ -309,11 +313,18 @@ class XhrCampaignFragmentView(DetailView):
         context["fragment_template"] = self.kwargs["fragment_template"]
         context["may_edit"] = self.object.may_edit(self.request.user)
         if self.kwargs["fragment_template"] == "dramaturgy":
-            context["available_plots"] = (
-                Plot.objects.available_to(self.request.user)
-                .for_campaign(self.object)
-                .order_by("name")
-            )
+            plot = Plot.objects.filter(campaign=self.object).first()
+            if plot:
+                context.update(
+                    campaign_plot_context(plot, self.object, self.request.user)
+                )
+            else:
+                context["content"] = PlotContent(None, self.object, self.request.user)
+                context["available_plots"] = (
+                    Plot.objects.available_to(self.request.user)
+                    .for_campaign(self.object)
+                    .order_by("name")
+                )
         return context
 
     def get_template_names(self):
@@ -476,26 +487,9 @@ class XhrSidebarView(BaseSidebarView):
         context = super().get_context_data(**kwargs)
         if self.kwargs["sidebar_template"] == "npc":
             plot = Plot.objects.filter(campaign=self.object).first()
-            if plot:
-                visible_to = (
-                    ("G", "P", "A")
-                    if self.object.may_edit(self.request.user)
-                    else (
-                        ("P", "A")
-                        if self.object.is_player(self.request.user)
-                        else ("A",)
-                    )
-                )
-                context["characters"] = (
-                    Character.objects.filter(
-                        plotelement__plot=plot,
-                        plotelement__npc_visibility__in=visible_to,
-                    )
-                    .distinct()
-                    .order_by("name")
-                )
-            else:
-                context["characters"] = Character.objects.none()
+            context["characters"] = (
+                PlotContent(plot, self.object, self.request.user).npcs if plot else []
+            )
         return context
 
 
@@ -511,18 +505,12 @@ class XhrCharacterSidebarView(BaseSidebarView):
         )
         if campaign:
             if self.object.plot_id:
-                visible_to = (
-                    ("G", "P", "A")
-                    if campaign.may_edit(self.request.user)
-                    else ("P", "A")
-                    if campaign.is_player(self.request.user)
-                    else ("A",)
+                context["may_view"] = (
+                    PlotContent(self.object.plot, campaign, self.request.user)
+                    .queryset("npcs")
+                    .filter(pk=self.object.pk)
+                    .exists()
                 )
-                context["may_view"] = PlotElement.objects.filter(
-                    plot=self.object.plot,
-                    npc=self.object,
-                    npc_visibility__in=visible_to,
-                ).exists()
             else:
                 context["may_view"] = True
             if not context["may_view"]:
@@ -564,15 +552,8 @@ class XhrPlotHandoutSidebarView(DetailView):
 
     def get_queryset(self):
         campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
-        visible_to = (
-            ("G", "P", "A")
-            if campaign.may_edit(self.request.user)
-            else (("P", "A") if campaign.is_player(self.request.user) else ("A",))
-        )
-        return Handout.objects.filter(
-            plotelement__plot__campaign=campaign,
-            plotelement__handouts_visibility__in=visible_to,
-        ).distinct()
+        plot = Plot.objects.filter(campaign=campaign).first()
+        return PlotContent(plot, campaign, self.request.user).queryset("handouts")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -588,15 +569,8 @@ class XhrPlotLocationSidebarView(DetailView):
 
     def get_queryset(self):
         campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
-        visible_to = (
-            ("G", "P", "A")
-            if campaign.may_edit(self.request.user)
-            else (("P", "A") if campaign.is_player(self.request.user) else ("A",))
-        )
-        return Location.objects.filter(
-            plotelement__plot__campaign=campaign,
-            plotelement__locations_visibility__in=visible_to,
-        ).distinct()
+        plot = Plot.objects.filter(campaign=campaign).first()
+        return PlotContent(plot, campaign, self.request.user).queryset("locations")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -612,15 +586,8 @@ class XhrPlotFoeSidebarView(DetailView):
 
     def get_queryset(self):
         campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
-        visible_to = (
-            ("G", "P", "A")
-            if campaign.may_edit(self.request.user)
-            else (("P", "A") if campaign.is_player(self.request.user) else ("A",))
-        )
-        return Foe.objects.filter(
-            plotelement__plot__campaign=campaign,
-            plotelement__foes_visibility__in=visible_to,
-        ).distinct()
+        plot = Plot.objects.filter(campaign=campaign).first()
+        return PlotContent(plot, campaign, self.request.user).queryset("foes")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

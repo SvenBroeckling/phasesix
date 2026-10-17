@@ -154,6 +154,144 @@ class CampaignPlotViewTests(TestCase):
         self.assertContains(response, "GM secret")
 
 
+class PlotContentTests(TestCase):
+    """``Plot.content_for`` lists what the viewer may see, once per object."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign
+        from apps.characters.models import Character, Pronoun
+        from apps.rules.models import Extension, Foe, FoeType, Lineage
+
+        cls.game_master = User.objects.create_user("content-gm")
+        cls.player = User.objects.create_user("content-player")
+        cls.visitor = User.objects.create_user("content-visitor")
+        currency = CurrencyMap.objects.create(name="Coins")
+        epoch = Extension.objects.create(name_de="Epoch", identifier="epoch", type="e")
+        world = Extension.objects.create(name_de="World", identifier="world", type="w")
+        cls.campaign = Campaign.objects.create(
+            name="Content campaign",
+            created_by=cls.game_master,
+            world_extension=world,
+            epoch_extension=epoch,
+            currency_map=currency,
+        )
+        pronoun = Pronoun.objects.create(nominative_de="they", dative_de="them")
+        lineage = Lineage.objects.create(name_de="Human")
+        cls.pc = Character.objects.create(
+            name="Player character",
+            slug="content-player-character",
+            pronoun=pronoun,
+            lineage=lineage,
+            currency_map=currency,
+            created_by=cls.player,
+            campaign=cls.campaign,
+        )
+        cls.plot = Plot.objects.create(
+            name="Plot",
+            epoch_extension=epoch,
+            world_extension=world,
+            created_by=cls.game_master,
+            campaign=cls.campaign,
+        )
+        cls.npc = Character.objects.create(
+            name="Innkeeper",
+            slug="content-innkeeper",
+            pronoun=pronoun,
+            lineage=lineage,
+            currency_map=currency,
+            created_by=cls.game_master,
+            plot=cls.plot,
+        )
+        cls.foe = Foe.objects.create(
+            name_en="Wolf",
+            name_de="Wolf",
+            type=FoeType.objects.create(name_en="Beasts"),
+        )
+        cls.location = Location.objects.create(name="Cellar", description="Damp")
+        cls.handout = Handout.objects.create(name="Letter", description="Sealed")
+
+        cls.act_one = PlotElement.objects.create(
+            plot=cls.plot,
+            name="Act one",
+            npc_visibility="A",
+            foes_visibility="P",
+            locations_visibility="G",
+            handouts_visibility="A",
+        )
+        cls.act_one.npc.add(cls.npc)
+        cls.act_one.foes.add(cls.foe)
+        cls.act_one.locations.add(cls.location)
+        cls.act_one.handouts.add(cls.handout)
+        cls.act_two = PlotElement.objects.create(
+            plot=cls.plot, parent=cls.act_one, name="Act two"
+        )
+        cls.act_two.npc.add(cls.npc)
+        cls.act_two.handouts.add(cls.handout)
+
+    def content(self, user):
+        return self.plot.content_for(self.campaign, user)
+
+    def test_game_master_sees_everything_once_with_every_element(self):
+        content = self.content(self.game_master)
+
+        self.assertEqual(content.npcs, [self.npc])
+        self.assertEqual(
+            content.npcs[0].element_ids, sorted([self.act_one.id, self.act_two.id])
+        )
+        self.assertEqual(content.npcs[0].visibility, "A")
+        self.assertEqual(content.foes, [self.foe])
+        self.assertEqual(content.foes[0].visibility, "P")
+        self.assertEqual(content.locations, [self.location])
+        self.assertEqual(content.locations[0].visibility, "G")
+        self.assertEqual(content.handouts, [self.handout])
+        self.assertEqual(content.pcs, [self.pc])
+
+    def test_player_sees_player_and_public_sections_only(self):
+        content = self.content(self.player)
+
+        self.assertEqual(content.npcs[0].element_ids, [self.act_one.id])
+        self.assertEqual(content.foes, [self.foe])
+        self.assertEqual(content.locations, [])
+        self.assertEqual(content.handouts[0].element_ids, [self.act_one.id])
+
+    def test_anonymous_and_outsiders_see_public_sections_only(self):
+        from django.contrib.auth.models import AnonymousUser
+
+        for user in (AnonymousUser(), self.visitor):
+            with self.subTest(user=user):
+                content = self.content(user)
+
+                self.assertEqual(content.npcs, [self.npc])
+                self.assertEqual(content.foes, [])
+                self.assertEqual(content.locations, [])
+                self.assertEqual(content.handouts, [self.handout])
+                self.assertEqual(content.pcs, [self.pc])
+
+    def test_queryset_follows_the_viewer_visibility(self):
+        from django.contrib.auth.models import AnonymousUser
+
+        self.assertFalse(self.content(AnonymousUser()).queryset("foes").exists())
+        self.assertEqual(list(self.content(self.player).queryset("foes")), [self.foe])
+        self.assertFalse(self.content(self.player).queryset("locations").exists())
+        self.assertEqual(
+            list(self.content(self.game_master).queryset("locations")),
+            [self.location],
+        )
+
+    def test_campaign_without_plot_lists_only_player_characters(self):
+        from apps.plots.visibility import PlotContent
+
+        content = PlotContent(None, self.campaign, self.game_master)
+
+        self.assertEqual(content.pcs, [self.pc])
+        self.assertEqual(content.npcs, [])
+        self.assertFalse(content.queryset("handouts").exists())
+
+
 class PlotNpcCampaignTests(TestCase):
     """NPCs of a campaign plot belong to the campaign and its game master manages them."""
 
