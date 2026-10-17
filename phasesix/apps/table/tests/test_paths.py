@@ -45,6 +45,10 @@ class PathStyleSyncTests(SimpleTestCase):
             sorted(registry_ids("pathExtras.js", "PATH_MARKERS")),
             sorted(path_styles.PATH_MARKERS),
         )
+        self.assertEqual(
+            sorted(registry_ids("pathMotions.js", "PATH_MOTIONS")),
+            sorted(path_styles.PATH_MOTIONS),
+        )
 
     def test_the_built_in_line_styles_are_registered(self):
         for style in ("solid", "dashed", "dotted", "double"):
@@ -64,8 +68,28 @@ class PathDataTests(SimpleTestCase):
                 "end": "none",
                 "label": "",
                 "label_side": "above",
-                "animate": False,
+                "motion": "none",
+                "motion_speed": 1.0,
             },
+        )
+
+    def test_motions_are_checked(self):
+        data = protocol.path_data(
+            {}, {"nodes": NODES, "motion": "trail", "motion_speed": 2}
+        )
+        self.assertEqual((data["motion"], data["motion_speed"]), ("trail", 2))
+
+    def test_the_old_animate_flag_becomes_the_styles_own_motion(self):
+        data = protocol.path_data({}, {"nodes": NODES, "animate": True})
+        self.assertEqual(data["motion"], "own")
+        self.assertNotIn("animate", data)
+        # A chosen motion wins, and switching the flag off changes nothing.
+        data = protocol.path_data(
+            {}, {"nodes": NODES, "animate": True, "motion": "wave"}
+        )
+        self.assertEqual(data["motion"], "wave")
+        self.assertEqual(
+            protocol.path_data({}, {"nodes": NODES, "animate": False})["motion"], "none"
         )
 
     def test_nodes_are_completed_and_rounded(self):
@@ -120,6 +144,20 @@ class PathDataTests(SimpleTestCase):
             ({"nodes": [node, node], "closed": 1}, "closed must be true or false"),
             ({"nodes": [node, node], "label": 5}, "label must be text"),
             ({"nodes": [node, node], "shape": "line"}, "unknown path data shape"),
+            ({"nodes": [node, node], "motion": "dance"}, "unknown motion"),
+            ({"nodes": [node, node], "motion": None}, "unknown motion"),
+            (
+                {"nodes": [node, node], "motion_speed": 0.1},
+                "motion_speed is out of range",
+            ),
+            (
+                {"nodes": [node, node], "motion_speed": 5},
+                "motion_speed is out of range",
+            ),
+            (
+                {"nodes": [node, node], "animate": "yes"},
+                "animate must be true or false",
+            ),
         ):
             with self.subTest(data=data), translation.override("en"):
                 with self.assertRaisesMessage(protocol.ProtocolError, error):

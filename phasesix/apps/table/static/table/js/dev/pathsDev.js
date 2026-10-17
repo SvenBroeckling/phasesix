@@ -27,7 +27,8 @@ for (const [label, key, value] of /** @type {const} */ ([
   ["Table", "bg", ""],
   ["Parchment", "bg", "parchment"],
   ["Grass", "bg", "grass"],
-  ["Animate", "animate", "1"],
+  ["Own motion", "motion", "own"],
+  ["Step by step", "motion", "trail"],
   ["Extras", "extras", "1"],
 ])) {
   const link = document.createElement("a");
@@ -58,7 +59,8 @@ for (const [id, style] of Object.entries(PATH_STYLES)) {
       viewBox: `0 0 ${DEMO_BOX.width} ${DEMO_BOX.height}`,
       seed: `demo-${id}`,
       data: {
-        animate: params.has("animate"),
+        motion: params.get("motion") || "none",
+        motion_speed: Number(params.get("speed")) || 1,
         ...(extras ? { start: "dot", end: zoom === 1 ? "cross" : zoom === 2 ? "flag" : "arrow", label: "To the old mill", label_side: zoom === 1 ? "below" : "above" } : {}),
       },
       render: extras ? renderPathExtras : undefined,

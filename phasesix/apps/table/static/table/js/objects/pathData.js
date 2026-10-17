@@ -14,7 +14,8 @@
  *   opacity: 1,               // 0.1..1
  *   start: "none", end: "none",  // PATH_MARKERS ids (pathExtras.js; server: path_styles.py)
  *   label: "", label_side: "above" | "below",  // text along the path, at most 120 chars
- *   animate: false            // honoured by animatable styles only
+ *   motion: "none",           // a PATH_MOTIONS id (pathMotions.js; server: path_styles.py)
+ *   motion_speed: 1           // 0.25..4, divides the motion's durations
  * }
  * ```
  *
@@ -45,7 +46,8 @@
  * @property {string} end
  * @property {string} label
  * @property {"above" | "below"} label_side
- * @property {boolean} animate
+ * @property {string} motion
+ * @property {number} motion_speed
  */
 
 export const PATH_LIMITS = {
@@ -58,6 +60,8 @@ export const PATH_LIMITS = {
   minOpacity: 0.1,
   maxOpacity: 1,
   maxLabel: 120,
+  minMotionSpeed: 0.25,
+  maxMotionSpeed: 4,
 };
 
 /** Defaults that don't depend on the style. */
@@ -69,7 +73,8 @@ export const PATH_DEFAULTS = {
   end: "none",
   label: "",
   label_side: /** @type {"above" | "below"} */ ("above"),
-  animate: false,
+  motion: "none",
+  motion_speed: 1,
 };
 
 /**
@@ -95,7 +100,9 @@ export function completePathData(data, styleDefaults) {
     end: typeof value.end === "string" ? value.end : PATH_DEFAULTS.end,
     label: typeof value.label === "string" ? value.label.slice(0, PATH_LIMITS.maxLabel) : "",
     label_side: value.label_side === "below" ? "below" : "above",
-    animate: value.animate === true,
+    // Paths saved before motions: `animate: true` played the style's own animation.
+    motion: typeof value.motion === "string" && value.motion !== "none" ? value.motion : value.animate === true ? "own" : "none",
+    motion_speed: number(value.motion_speed, PATH_DEFAULTS.motion_speed, PATH_LIMITS.minMotionSpeed, PATH_LIMITS.maxMotionSpeed),
   };
 }
 

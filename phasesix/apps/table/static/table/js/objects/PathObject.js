@@ -1,6 +1,7 @@
 // @ts-check
 import { t } from "../i18n.js";
 import { renderPathExtras } from "./pathExtras.js";
+import { activeMotion, applyPathMotion } from "./pathMotions.js";
 import { completePathData } from "./pathData.js";
 import { createSampler, pathD, seededRandom } from "./pathGeometry.js";
 import { pathStyle } from "./pathStyles.js";
@@ -71,7 +72,8 @@ export class PathObject extends TableObject {
     drawing.replaceChildren();
     drawing.setAttribute("opacity", String(data.opacity));
     drawing.dataset.style = data.style;
-    drawing.toggleAttribute("data-animate", style.animatable && data.animate);
+    const motion = activeMotion(style, data);
+    drawing.dataset.motion = motion ? motion.id : "none";
     hit.setAttribute("d", d);
     hit.style.setProperty("--path-hit", String(data.width + 10));
     if (data.nodes.length >= 2) {
@@ -83,9 +85,11 @@ export class PathObject extends TableObject {
         random: seededRandom(this.id),
         scale: cameraScale,
         id: `path-${this.id}-${++renders}`,
+        motion,
       };
       try {
         style.render(ctx);
+        applyPathMotion(ctx);
         renderPathExtras(ctx);
       } catch (error) {
         console.error("[table] path style failed", data.style, error);

@@ -341,6 +341,8 @@ export class Camera extends Emitter {
 
   /** @param {WheelEvent} event */
   _onWheel(event) {
+    // Menus and panels on the table (the path style picker, …) scroll instead of zooming.
+    if (insideScrollable(event.target, this.viewport)) return;
     event.preventDefault();
     const rect = this.rect;
     // Normalize line/page scrolling to pixels; pinch gestures arrive as ctrl+wheel with small deltas.
@@ -417,4 +419,19 @@ function clamp01(value) {
  */
 function mod(value, period) {
   return ((value % period) + period) % period;
+}
+
+/**
+ * Whether `target` sits in an element between it and `root` that can scroll vertically.
+ * @param {EventTarget | null} target
+ * @param {HTMLElement} root
+ */
+export function insideScrollable(target, root) {
+  for (let node = target instanceof Element ? target : null; node && node !== root; node = node.parentElement) {
+    if (node.scrollHeight > node.clientHeight + 1) {
+      const overflow = getComputedStyle(node).overflowY;
+      if (overflow === "auto" || overflow === "scroll") return true;
+    }
+  }
+  return false;
 }

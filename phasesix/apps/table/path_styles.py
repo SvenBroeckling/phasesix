@@ -1,11 +1,11 @@
-"""Ids of the path styles and markers the table client draws.
+"""Ids of the path styles, markers and motions the table client draws.
 
-The server's whitelist for ``data.style`` and ``data.start``/``data.end`` of a
-``path`` object (``protocol.path_data``). The client's registries are
-``PATH_STYLES`` in ``static/table/js/objects/pathStyles.js`` and
-``PATH_MARKERS`` in ``static/table/js/objects/pathExtras.js``;
-``tests/test_paths.py`` keeps both in sync. A new style or marker goes into
-both files.
+The server's whitelist for ``data.style``, ``data.start``/``data.end`` and
+``data.motion`` of a ``path`` object (``protocol.path_data``). The client's
+registries are ``PATH_STYLES`` in ``static/table/js/objects/pathStyles.js``,
+``PATH_MARKERS`` in ``static/table/js/objects/pathExtras.js`` and
+``PATH_MOTIONS`` in ``static/table/js/objects/pathMotions.js``;
+``tests/test_paths.py`` keeps them in sync. A new id goes into both files.
 """
 
 PATH_STYLES = (
@@ -41,4 +41,19 @@ PATH_MARKERS = (
     "dot",
     "cross",
     "flag",
+)
+
+PATH_MOTIONS = (
+    "none",
+    "own",
+    "trail",
+    "draw",
+    "glint",
+    "float",
+    "wave",
+    "sway",
+    "pulse",
+    "flicker",
+    "spin",
+    "turbulence",
 )

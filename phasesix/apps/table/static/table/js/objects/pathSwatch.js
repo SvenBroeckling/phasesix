@@ -1,6 +1,7 @@
 // @ts-check
 import { completePathData } from "./pathData.js";
 import { createSampler, pathD, seededRandom } from "./pathGeometry.js";
+import { activeMotion, applyPathMotion } from "./pathMotions.js";
 import { pathStyle } from "./pathStyles.js";
 
 /**
@@ -49,8 +50,10 @@ export function pathStyleSwatch(styleId, options = {}) {
     random: seededRandom(options.seed || `swatch-${styleId}`),
     scale: 1,
     id: `path-swatch-${++swatchCount}`,
+    motion: activeMotion(style, data),
   };
   style.render(ctx);
+  applyPathMotion(ctx);
   options.render?.(ctx);
   return root;
 }

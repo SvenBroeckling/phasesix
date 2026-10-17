@@ -42,20 +42,20 @@ export const PATH_MARKERS = {
       const size = markerSize(ctx, 3.4, 16);
       const angle = (Math.atan2(direction.y, direction.x) * 180) / Math.PI + STAMP_ROTATION;
       const tip = { x: at.x + direction.x * size * 0.35, y: at.y + direction.y * size * 0.35 };
-      placeStamps(ctx, [{ name: "arrow", x: tip.x, y: tip.y, angle, size }]);
+      placeStamps(ctx, [{ name: "arrow", x: tip.x, y: tip.y, angle, size }], ctx.group, { still: true });
     },
   },
   dot: {
     label: "path.marker.dot",
     render(ctx, at) {
-      placeStamps(ctx, [{ name: "dot", x: at.x, y: at.y, angle: 0, size: markerSize(ctx, 2.6, 12) }]);
+      placeStamps(ctx, [{ name: "dot", x: at.x, y: at.y, angle: 0, size: markerSize(ctx, 2.6, 12) }], ctx.group, { still: true });
     },
   },
   cross: {
     label: "path.marker.cross",
     render(ctx, at) {
       // "X marks the spot": upright, like on an old map.
-      placeStamps(ctx, [{ name: "cross", x: at.x, y: at.y, angle: 0, size: markerSize(ctx, 4, 18) }]);
+      placeStamps(ctx, [{ name: "cross", x: at.x, y: at.y, angle: 0, size: markerSize(ctx, 4, 18) }], ctx.group, { still: true });
     },
   },
   flag: {
@@ -63,7 +63,7 @@ export const PATH_MARKERS = {
     render(ctx, at) {
       // Upright, its pole standing on the end of the curve.
       const size = markerSize(ctx, 4.6, 22);
-      placeStamps(ctx, [{ name: "flag", x: at.x + size * 0.13, y: at.y - size * 0.42, angle: 0, size }]);
+      placeStamps(ctx, [{ name: "flag", x: at.x + size * 0.13, y: at.y - size * 0.42, angle: 0, size }], ctx.group, { still: true });
     },
   },
 };

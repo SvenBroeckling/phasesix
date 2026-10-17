@@ -4,6 +4,7 @@ import { icon } from "./objects/icons.js";
 import { PATH_MARKERS } from "./objects/pathExtras.js";
 import { PATH_LIMITS } from "./objects/pathData.js";
 import { PATH_KIND } from "./objects/PathObject.js";
+import { MOTION_SPEEDS, motionFits, PATH_MOTIONS } from "./objects/pathMotions.js";
 import { PATH_STYLES, pathStyle } from "./objects/pathStyles.js";
 import { PathStylePicker } from "./PathStylePicker.js";
 
@@ -88,13 +89,31 @@ export class PathBar {
     this.spacing.addEventListener("input", () => this._patchData({ spacing: Number(this.spacing.value) }, false));
     this.spacing.addEventListener("change", () => this._patchData({ spacing: Number(this.spacing.value) }));
 
-    /** Gentle motion for the styles that have it (river, embers, sparkles, runes, chevrons). */
-    this.animate = iconButton("motion", t("path.animate"), () => {
-      this._patchData({ animate: !this.target?.pathData.animate });
-    });
-
     const looks = group();
-    looks.append(this.style.element, this.color, this.width, this.spacing, this.animate);
+    looks.append(this.style.element, this.color, this.width, this.spacing);
+
+    /** The path's motion (only those that fit its style) and how fast it plays. */
+    this.motion = document.createElement("select");
+    this.motion.className = "table-path-bar__select table-path-bar__motion";
+    this.motion.title = t("path.motion");
+    this.motion.setAttribute("aria-label", t("path.motion"));
+    this.motion.addEventListener("change", () => this._patchData({ motion: this.motion.value }));
+    /** The style the motion options were built for. */
+    this._motionStyle = "";
+    this.speed = document.createElement("select");
+    this.speed.className = "table-path-bar__select";
+    this.speed.title = t("path.motionSpeed");
+    this.speed.setAttribute("aria-label", t("path.motionSpeed"));
+    for (const [value, key] of /** @type {const} */ ([
+      [MOTION_SPEEDS[0], "path.speed.slow"],
+      [MOTION_SPEEDS[1], "path.speed.normal"],
+      [MOTION_SPEEDS[2], "path.speed.fast"],
+    ])) {
+      this.speed.append(new Option(t(key), String(value)));
+    }
+    this.speed.addEventListener("change", () => this._patchData({ motion_speed: Number(this.speed.value) }));
+    const motion = group();
+    motion.append(this.motion, this.speed);
 
     this.start = markerSelect(t("path.start"));
     this.start.addEventListener("change", () => this._patchData({ start: this.start.value }));
@@ -147,7 +166,7 @@ export class PathBar {
     this.removeGroup = group();
     this.removeGroup.append(remove);
 
-    this.element.append(looks, markers, labels, editing, this.removeGroup);
+    this.element.append(looks, motion, markers, labels, editing, this.removeGroup);
     overlay.append(this.element);
 
     const refresh = () => this.update();
@@ -178,8 +197,7 @@ export class PathBar {
     this.style.set(data.style, data.color);
     if (document.activeElement !== this.spacing) this.spacing.value = String(data.spacing);
     this.spacing.hidden = style.spaced === false;
-    this.animate.hidden = !style.animatable;
-    this.animate.setAttribute("aria-pressed", String(data.animate));
+    this._showMotion(data.style, data);
     if (document.activeElement !== this.color) this.color.value = data.color;
     if (document.activeElement !== this.width) this.width.value = String(Math.round(data.width));
     this.width.title = `${t("path.width")} ${Math.round(data.width)}`;
@@ -206,6 +224,30 @@ export class PathBar {
     }
     this.removeGroup.hidden = !this.canDelete();
     this._place();
+  }
+
+  /**
+   * The motion menu offers what fits the style; the speed shows while something moves.
+   * @param {string} styleId
+   * @param {import("./objects/pathData.js").PathData} data
+   */
+  _showMotion(styleId, data) {
+    const style = pathStyle(styleId);
+    if (this._motionStyle !== styleId) {
+      this._motionStyle = styleId;
+      this.motion.replaceChildren(
+        ...Object.entries(PATH_MOTIONS)
+          .filter(([id]) => motionFits(style, id))
+          .map(([id, motion]) => new Option(`${t("path.motion")}: ${labelText(motion.label)}`, id)),
+      );
+    }
+    const playing = data.motion !== "none" && motionFits(style, data.motion);
+    this.motion.value = playing ? data.motion : "none";
+    this.speed.hidden = !playing;
+    const nearest = MOTION_SPEEDS.reduce((best, speed) =>
+      Math.abs(speed - data.motion_speed) < Math.abs(best - data.motion_speed) ? speed : best,
+    );
+    this.speed.value = String(nearest);
   }
 
   /** Centred below the path (above it when there is no room), inside the viewport. */

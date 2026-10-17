@@ -4260,6 +4260,360 @@ button.table-adventure-picker__thumb:focus-visible {
   }
 }
 
+/* Motions any path can play (objects/pathMotions.js). "Step by step" reveals stamps in turn:
+   each stamp's delay is its place on the path and the cycle is the whole path; the variant sets
+   how much of the cycle a stamp stays visible (about six stamps at once). */
+.table-path-anim[class*="table-path-anim--trail-"] {
+  animation-timing-function: linear;
+  animation-fill-mode: backwards;
+}
+
+.table-path-anim--trail-50 {
+  animation-name: table-path-trail-50;
+}
+
+@keyframes table-path-trail-50 {
+  0% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+
+  2% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  22% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.table-path-anim--trail-25 {
+  animation-name: table-path-trail-25;
+}
+
+@keyframes table-path-trail-25 {
+  0% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+
+  1.5% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  11% {
+    opacity: 1;
+  }
+
+  25%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.table-path-anim--trail-12 {
+  animation-name: table-path-trail-12;
+}
+
+@keyframes table-path-trail-12 {
+  0% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+
+  1% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  5.4% {
+    opacity: 1;
+  }
+
+  12%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.table-path-anim--trail-6 {
+  animation-name: table-path-trail-6;
+}
+
+@keyframes table-path-trail-6 {
+  0% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+
+  0.6% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  2.7% {
+    opacity: 1;
+  }
+
+  6%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.table-path-anim--trail-3 {
+  animation-name: table-path-trail-3;
+}
+
+@keyframes table-path-trail-3 {
+  0% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+
+  0.4% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  1.4% {
+    opacity: 1;
+  }
+
+  3%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.table-path-anim--wave-side {
+  animation-name: table-path-wave-side;
+}
+
+@keyframes table-path-wave-side {
+  0%,
+  100% {
+    transform: translateX(-22%);
+  }
+
+  50% {
+    transform: translateX(22%);
+  }
+}
+
+.table-path-anim--sway {
+  animation-name: table-path-sway;
+}
+
+@keyframes table-path-sway {
+  0%,
+  100% {
+    transform: rotate(-11deg);
+  }
+
+  50% {
+    transform: rotate(11deg);
+  }
+}
+
+.table-path-anim--breathe {
+  animation-name: table-path-breathe;
+}
+
+@keyframes table-path-breathe {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(0.84);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+.table-path-anim--breathe-line {
+  animation-name: table-path-breathe-line;
+}
+
+@keyframes table-path-breathe-line {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+.table-path-anim--blink {
+  animation-name: table-path-blink;
+  animation-timing-function: steps(1, end);
+}
+
+@keyframes table-path-blink {
+  0% {
+    opacity: 1;
+  }
+
+  14% {
+    opacity: 0.45;
+  }
+
+  22% {
+    opacity: 0.95;
+  }
+
+  48% {
+    opacity: 0.6;
+  }
+
+  57% {
+    opacity: 1;
+  }
+
+  80% {
+    opacity: 0.35;
+  }
+
+  88% {
+    opacity: 0.85;
+  }
+}
+
+.table-path-anim--spin,
+.table-path-anim--spin-back {
+  animation-name: table-path-spin;
+  animation-timing-function: linear;
+}
+
+.table-path-anim--spin-back {
+  animation-direction: reverse;
+}
+
+@keyframes table-path-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.table-path-anim--turbulence {
+  animation-name: table-path-turbulence;
+}
+
+@keyframes table-path-turbulence {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0);
+  }
+
+  17% {
+    transform: translate(7%, -9%) rotate(6deg);
+  }
+
+  34% {
+    transform: translate(-6%, 4%) rotate(-5deg);
+  }
+
+  51% {
+    transform: translate(9%, 6%) rotate(3deg);
+  }
+
+  68% {
+    transform: translate(-8%, -5%) rotate(-7deg);
+  }
+
+  85% {
+    transform: translate(4%, 8%) rotate(4deg);
+  }
+}
+
+.table-path-anim--float {
+  animation-name: table-path-float;
+}
+
+@keyframes table-path-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(var(--path-float, -4px));
+  }
+}
+
+/* "Draw itself": the mask's stroke grows along the curve, holds, and the drawing fades. */
+.table-path-anim--draw {
+  animation-name: table-path-draw;
+}
+
+@keyframes table-path-draw {
+  0% {
+    stroke-dashoffset: 1;
+  }
+
+  65%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.table-path-anim--draw-fade {
+  animation-name: table-path-draw-fade;
+  animation-timing-function: linear;
+}
+
+@keyframes table-path-draw-fade {
+  0%,
+  85% {
+    opacity: 1;
+  }
+
+  95%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* "Glint": a bead of light running along the path, then a pause. */
+.table-path-glint {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.table-path-anim--glint {
+  animation-name: table-path-glint;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes table-path-glint {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: var(--glint-from, 0.05);
+  }
+
+  6%,
+  62% {
+    opacity: 0.85;
+  }
+
+  70%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -1;
+  }
+}
+
 /* Runes glow softly in their own colour. */
 .table-path-runes {
   filter: drop-shadow(0 0 2px currentColor);
@@ -4409,6 +4763,14 @@ button.table-adventure-picker__thumb:focus-visible {
 .table-path-picker__item[aria-pressed="true"] {
   background: rgba(var(--table-accent-rgb), 0.18);
   border-color: rgba(var(--table-accent-rgb), 0.6);
+}
+
+.table-path-bar__select.table-path-bar__motion {
+  max-width: 180px;
+}
+
+.table-path-bar__select[hidden] {
+  display: none;
 }
 
 .table-path-bar__spacing[hidden] {

@@ -17,7 +17,7 @@ from django.utils.translation import gettext as _
 
 from apps.characters.models import CharacterFoe
 from apps.table.models import TableObject
-from apps.table.path_styles import PATH_MARKERS, PATH_STYLES
+from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
 from apps.table.sources import plot_foes
 
 TRANSFORM_FIELDS = ("x", "y", "width", "height", "rotation")
@@ -58,6 +58,9 @@ PATH_DATA_KEYS = (
     "end",
     "label",
     "label_side",
+    "motion",
+    "motion_speed",
+    # Before motions: ``animate: true`` played the style's own animation.
     "animate",
 )
 PATH_NODE_KEYS = ("x", "y", "in", "out", "type")
@@ -72,11 +75,17 @@ PATH_DEFAULTS = {
     "end": "none",
     "label": "",
     "label_side": "above",
-    "animate": False,
+    "motion": "none",
+    "motion_speed": 1.0,
 }
 PATH_MIN_NODES = 2
 PATH_MAX_NODES = 200
-PATH_RANGES = {"width": (1, 80), "spacing": (0.25, 4), "opacity": (0.1, 1)}
+PATH_RANGES = {
+    "width": (1, 80),
+    "spacing": (0.25, 4),
+    "opacity": (0.1, 1),
+    "motion_speed": (0.25, 4),
+}
 PATH_MAX_LABEL = 120
 
 CREATE_DEFAULTS = {
@@ -271,8 +280,12 @@ def path_data(current, patch):
         raise ProtocolError(_("a path needs nodes"))
     data["nodes"] = path_nodes(data["nodes"])
     for flag in ("closed", "animate"):
-        if not isinstance(data[flag], bool):
+        if flag in data and not isinstance(data[flag], bool):
             raise ProtocolError(_("%(field)s must be true or false") % {"field": flag})
+    # The old flag becomes the style's own motion.
+    if data.pop("animate", False) and data["motion"] == "none":
+        data["motion"] = "own"
+    data["motion"] = _choice("motion", data["motion"], PATH_MOTIONS)
     data["style"] = _choice("style", data["style"], PATH_STYLES)
     data["start"] = _choice("start", data["start"], PATH_MARKERS)
     data["end"] = _choice("end", data["end"], PATH_MARKERS)

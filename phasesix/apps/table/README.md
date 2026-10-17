@@ -430,19 +430,23 @@ and controllers work as for other objects.
     the unrotated box. `in`/`out` are `[dx, dy]` offsets from the node, or null (that end of
     the segment is straight). `type` is `smooth` or `corner`.
   - `closed`, `style` (default `solid`), `opacity` (0.1..1, default 1), `start`/`end` markers
-    (default `none`), `label` (cut to 120 chars), `label_side` (`above`/`below`) and `animate`.
+    (default `none`), `label` (cut to 120 chars), `label_side` (`above`/`below`), `motion`
+    (default `none`, see "Path motions") and `motion_speed` (0.25..4, default 1). The older
+    `animate: true` is still accepted and stored as `motion: "own"`.
   - `color` (`#rrggbb`), `width` (1..80 world px) and `spacing` (0.25..4) are optional; the
     client takes the style's defaults.
   - Unknown keys, styles and markers are refused. Numbers are rounded to 2 decimals.
-- **Styles and markers** are whitelisted on the server in `path_styles.py` (`PATH_STYLES`,
-  `PATH_MARKERS`). They mirror the client registries `PATH_STYLES` in `objects/pathStyles.js`
-  and `PATH_MARKERS` in `objects/pathExtras.js`; `tests/test_paths.py` reads the ids from both
-  JS files and fails when they differ. A new style is an entry in `pathStyles.js` (a top-level
+- **Styles, markers and motions** are whitelisted on the server in `path_styles.py`
+  (`PATH_STYLES`, `PATH_MARKERS`, `PATH_MOTIONS`). They mirror the client registries
+  `PATH_STYLES` in `objects/pathStyles.js`, `PATH_MARKERS` in `objects/pathExtras.js` and
+  `PATH_MOTIONS` in `objects/pathMotions.js`; `tests/test_paths.py` reads the ids from the JS
+  files and fails when they differ. A new style is an entry in `pathStyles.js` (a top-level
   key at two spaces of indentation), its id in `path_styles.py` and its label
   `path.style.<id>`. A style's `render(ctx)` draws into an SVG group: `ctx` has the group, the
   path `d`, an arc-length `sampler` (`pointAt`, `tangentAt`, `length`), the complete `data`, a
   `random()` seeded with the object id (the same on every client), the settled camera `scale`
-  and a unique `id` prefix for `<defs>`. `pathGeometry.js` has the shared geometry.
+  and a unique `id` prefix for `<defs>`, plus the `motion` the render plays.
+  `pathGeometry.js` has the shared geometry.
 - **Who:** only the GM creates paths. A player may change the transform, `name` and `data` of
   paths they control while they are visible and unlocked (`PLAYER_PATH_FIELDS`). Locked means
   nobody edits.
@@ -477,7 +481,23 @@ and controllers work as for other objects.
   - **`PathBar`** below a selected path: style, colour, width, start and end markers, label and
     its side, one toggle that makes the whole path smooth (automatic handles on every node) or
     cornered (no handles), edit mode with the node tools, and delete (GM). A style switch also
-    sets that style's colour, width and spacing.
+    sets that style's colour, width and spacing. The motion menu offers the motions that fit the
+    style; a speed menu (slow, normal, fast) shows while one is chosen.
+- **Path motions** (`objects/pathMotions.js`): gentle animations any path can play.
+  - Whole path, every style: *Draw itself* (a mask grows along the curve, holds, fades,
+    loops), *Glint* (a bead of light runs along it), *Float* (it bobs up and down).
+  - Per stamp, styles made of stamps only (`stamped`): *Step by step* (stamps appear one after
+    another and fade behind, like someone walking; the cycle is the whole path), *Wave*,
+    *Sway*, *Spin*, *Turbulence*.
+  - Both: *Breathe* and *Flicker* (per stamp and out of phase on stamp styles, the whole
+    path on line styles). *The style's own* plays the animation a style was made with (river,
+    embers, sparkles, runes, chevrons).
+  - CSS only: opacity, the transform of a stamp's wrapper, `stroke-dashoffset`. No script per
+    frame. Phases come from the stamp's index, so everyone sees the same. Off under
+    `prefers-reduced-motion` and "reduce effects" (not rendered), paused while the page is
+    hidden. `PathObject` computes the motion (`activeMotion`), stamps take theirs in
+    `placeStamps`, path motions wrap the drawing (`applyPathMotion`) before markers and label,
+    which stay still.
 
 ## Combat tracker
 
@@ -711,6 +731,8 @@ the `data` editors, the inspector or the map panel.
   with the middle mouse button (anywhere on the table, over objects and handles too; the
   browser's middle-click autoscroll and paste are suppressed) or space + left drag, and zooms
   with the wheel around the cursor (scale clamped to 0.1–6, eased; ctrl+wheel pinch included).
+  A wheel over something scrollable on the table (the path style picker) scrolls it instead
+  (`insideScrollable`).
   The right button doesn't pan: it opens the context menus. It provides
   `screenToWorld`/`worldToScreen` and sets `--cam-scale` for zoom-independent line widths.
   It also moves the background dot grid (`.table-dots`) by transform only. Zoomed out, the
@@ -896,7 +918,7 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   player moves, broadcasts).
 - `test_measures.py`: measure data, player creation, updates and deletes, hiding, carrying with
   battlemaps, and `ruler` broadcast, validation and throttle.
-- `test_paths.py`: path data validation, the style/marker whitelist sync with the JS registries,
+- `test_paths.py`: path data validation, the style/marker/motion whitelist sync with the JS registries,
   GM creation, controller edits, locks, hidden paths, node previews, and carrying with
   battlemaps (only paths completely on the map, rotated boxes, resize with nodes, grid-only
   changes).
