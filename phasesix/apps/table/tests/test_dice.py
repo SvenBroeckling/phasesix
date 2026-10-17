@@ -455,6 +455,21 @@ class DicePreferencesViewTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json()["skin"], skin)
 
+    def test_the_newer_skins_and_effects_are_stored(self):
+        self.client.force_login(self.user)
+        for skin, effect in (
+            ("bone", "lightning"),
+            ("clockwork", "frostbloom"),
+            ("ruby", "starfall"),
+            ("neon", "lightning"),
+        ):
+            with self.subTest(skin=skin, effect=effect):
+                response = self.post({"skin": skin, "effects": {"megacrit": effect}})
+                self.assertEqual(response.status_code, 200)
+                prefs = DicePreferences.objects.get(user=self.user)
+                self.assertEqual(prefs.skin, skin)
+                self.assertEqual(prefs.effects["megacrit"], effect)
+
     def test_invalid_values_are_refused(self):
         self.client.force_login(self.user)
 

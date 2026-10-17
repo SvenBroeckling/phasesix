@@ -161,6 +161,58 @@ const SKINS = {
     paint: paintGlass,
     numeral: inkNumeral,
   },
+  // Old bone, porous and stained, the numbers cut in and filled with hatched ink (scrimshaw).
+  bone: {
+    face: "#e2d2ab",
+    edge: "#9c8358",
+    pip: "#24180f",
+    oneColor: "#6e1a12",
+    roughness: 0.68,
+    metalness: 0,
+    glyph: "numerals",
+    paint: paintBone,
+    numeral: scrimshawNumeral,
+  },
+  // Polished brass with engraved gears and rivets, the number on a white enamel dial.
+  clockwork: {
+    face: "#c9a14c",
+    edge: "#5e4316",
+    pip: "#15110c",
+    oneColor: "#8c1d18",
+    roughness: 0.3,
+    metalness: 0.75,
+    glyph: "numerals",
+    paint: paintClockwork,
+    numeral: dialNumeral,
+  },
+  // A cut ruby: facets in deep reds around a flat table, glints, silver numerals; the 1 in gold.
+  ruby: {
+    face: "#a3111f",
+    edge: "#3d020a",
+    pip: "#fbf3f4",
+    oneColor: "#ffd27a",
+    roughness: 0.12,
+    metalness: 0.1,
+    clearcoat: 1,
+    clearcoatRoughness: 0.04,
+    glyph: "numerals",
+    paint: paintRuby,
+    numeral: inlaidNumeral,
+  },
+  // Synthwave: a glowing magenta grid running to a hot horizon, neon numerals.
+  neon: {
+    face: "#14061f",
+    edge: "#05010a",
+    pip: "#effcff",
+    oneColor: "#ffd0f6",
+    roughness: 0.35,
+    metalness: 0,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.12,
+    glyph: "numerals",
+    paint: paintNeon,
+    numeral: glowNumeral({ "#effcff": "#19e3ff", "#ffd0f6": "#ff2bd6" }),
+  },
 };
 
 /** Numerals in a book face, which every system has in some form. */
@@ -922,4 +974,383 @@ function paintGlass(context, size, random) {
     context.lineWidth = size * 0.01;
     context.stroke();
   }
+}
+
+/**
+ * Old bone: a yellowed base with brown stains, pores along the grain and a few hairline cracks.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {() => number} random
+ */
+function paintBone(context, size, random) {
+  const base = context.createRadialGradient(size * 0.45, size * 0.4, 0, size / 2, size / 2, size * 0.78);
+  base.addColorStop(0, "#efe3c4");
+  base.addColorStop(0.6, "#dcc79a");
+  base.addColorStop(1, "#bfa271");
+  context.fillStyle = base;
+  context.fillRect(0, 0, size, size);
+  // Age: tea-coloured stains, strongest towards the rim.
+  blots(context, size, random, { count: 12, rgb: "150, 108, 58", alpha: [0.12, 0.3], radius: [0.08, 0.24], edgeBias: 0.6 });
+  // Grain: faint pale streaks, all leaning one way.
+  const lean = (random() - 0.5) * 0.5;
+  context.lineCap = "round";
+  for (let i = 0; i < 26; i++) {
+    const x = random() * size;
+    const y = random() * size;
+    const length = size * (0.15 + random() * 0.35);
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + Math.cos(lean) * length, y + Math.sin(lean) * length);
+    context.strokeStyle = random() < 0.5 ? "rgba(255, 248, 228, 0.22)" : "rgba(150, 118, 70, 0.14)";
+    context.lineWidth = Math.max(1, size * (0.003 + random() * 0.006));
+    context.stroke();
+  }
+  // Pores: tiny dark ovals along the grain.
+  context.fillStyle = "rgba(96, 66, 30, 0.35)";
+  for (let i = 0; i < size * 0.5; i++) {
+    context.save();
+    context.translate(random() * size, random() * size);
+    context.rotate(lean);
+    context.beginPath();
+    context.ellipse(0, 0, size * (0.004 + random() * 0.008), size * 0.0025, 0, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+  // Hairline cracks.
+  for (let i = 0; i < 2; i++) {
+    wander(context, size, random);
+    context.strokeStyle = "rgba(70, 48, 22, 0.35)";
+    context.lineWidth = Math.max(1, size * 0.003);
+    context.stroke();
+  }
+}
+
+/**
+ * Scrimshaw: the numeral cut into the bone, its outline inked and its body shaded with fine
+ * diagonal hatching.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {string} text
+ * @param {string} color
+ */
+function scrimshawNumeral(context, size, text, color) {
+  const x = size / 2;
+  const y = size * 0.53;
+  // The hatched body, drawn apart and laid in through the glyph's shape.
+  const body = document.createElement("canvas");
+  body.width = body.height = size;
+  const ink = /** @type {CanvasRenderingContext2D} */ (body.getContext("2d"));
+  setNumeralFont(ink, size);
+  ink.fillStyle = "#000";
+  ink.fillText(text, x, y);
+  ink.globalCompositeOperation = "source-in";
+  ink.strokeStyle = color;
+  ink.lineWidth = Math.max(1, size * 0.011);
+  ink.beginPath();
+  for (let offset = -size; offset < size; offset += size * 0.024) {
+    ink.moveTo(offset, size);
+    ink.lineTo(offset + size, 0);
+  }
+  ink.stroke();
+  // A soft cut shadow below, then the hatching, then the inked outline.
+  setNumeralFont(context, size);
+  context.fillStyle = "rgba(90, 60, 25, 0.28)";
+  context.fillText(text, x, y + size * 0.01);
+  context.drawImage(body, 0, 0);
+  context.lineJoin = "round";
+  context.strokeStyle = color;
+  context.lineWidth = size * 0.016;
+  context.strokeText(text, x, y);
+}
+
+/**
+ * The outline of a gear: `teeth` square teeth around a ring, a hub hole and spokes.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} x
+ * @param {number} y
+ * @param {number} radius  to the tips of the teeth
+ * @param {number} teeth
+ * @param {number} turn  radians
+ */
+function gearPath(context, x, y, radius, teeth, turn) {
+  const inner = radius * 0.84;
+  const step = (Math.PI * 2) / teeth;
+  context.beginPath();
+  for (let i = 0; i < teeth; i++) {
+    const a = turn + i * step;
+    const points = [
+      [inner, a],
+      [radius, a + step * 0.12],
+      [radius, a + step * 0.45],
+      [inner, a + step * 0.57],
+    ];
+    for (const [r, angle] of points) {
+      const px = x + Math.cos(angle) * r;
+      const py = y + Math.sin(angle) * r;
+      if (i === 0 && r === inner && angle === a) context.moveTo(px, py);
+      else context.lineTo(px, py);
+    }
+  }
+  context.closePath();
+  context.moveTo(x + radius * 0.62, y);
+  context.arc(x, y, radius * 0.62, 0, Math.PI * 2);
+  context.moveTo(x + radius * 0.16, y);
+  context.arc(x, y, radius * 0.16, 0, Math.PI * 2);
+  for (let i = 0; i < 4; i++) {
+    const angle = turn + (i * Math.PI) / 2;
+    context.moveTo(x + Math.cos(angle) * radius * 0.16, y + Math.sin(angle) * radius * 0.16);
+    context.lineTo(x + Math.cos(angle) * radius * 0.62, y + Math.sin(angle) * radius * 0.62);
+  }
+}
+
+/**
+ * Clockwork: lathe-turned brass, gears engraved round the corners, rivets, and a white
+ * enamel dial with twelve ticks in the middle for the numeral.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {() => number} random
+ */
+function paintClockwork(context, size, random) {
+  const base = context.createRadialGradient(size * 0.38, size * 0.32, 0, size / 2, size / 2, size * 0.8);
+  base.addColorStop(0, "#f0d58a");
+  base.addColorStop(0.5, "#c9a14c");
+  base.addColorStop(1, "#7d5a1e");
+  context.fillStyle = base;
+  context.fillRect(0, 0, size, size);
+  // Lathe marks: fine rings around the centre.
+  for (let r = size * 0.05; r < size * 0.75; r += size * 0.012) {
+    context.beginPath();
+    context.arc(size / 2, size / 2, r, 0, Math.PI * 2);
+    context.strokeStyle = random() < 0.5 ? "rgba(255, 240, 200, 0.08)" : "rgba(80, 55, 15, 0.07)";
+    context.lineWidth = Math.max(1, size * 0.004);
+    context.stroke();
+  }
+  // Gears in two or three corners, engraved: a dark cut with a bright lower edge.
+  const corners = [
+    [0.08, 0.1],
+    [0.92, 0.12],
+    [0.1, 0.9],
+    [0.9, 0.9],
+  ];
+  context.lineJoin = "round";
+  for (const [cx, cy] of corners) {
+    if (random() < 0.3) continue;
+    const radius = size * (0.2 + random() * 0.1);
+    const teeth = 10 + Math.floor(random() * 6);
+    const turn = random() * Math.PI;
+    gearPath(context, cx * size, cy * size + size * 0.006, radius, teeth, turn);
+    context.strokeStyle = "rgba(255, 238, 190, 0.45)";
+    context.lineWidth = size * 0.008;
+    context.stroke();
+    gearPath(context, cx * size, cy * size, radius, teeth, turn);
+    context.strokeStyle = "rgba(70, 45, 10, 0.75)";
+    context.lineWidth = size * 0.007;
+    context.stroke();
+  }
+  // Rivets: little domes.
+  for (const [rx, ry] of [
+    [0.5, 0.07],
+    [0.07, 0.5],
+    [0.93, 0.5],
+  ]) {
+    const x = rx * size;
+    const y = ry * size;
+    const r = size * 0.028;
+    const dome = context.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r);
+    dome.addColorStop(0, "#fff3c6");
+    dome.addColorStop(0.5, "#c9a14c");
+    dome.addColorStop(1, "#5e4316");
+    context.fillStyle = dome;
+    context.beginPath();
+    context.arc(x, y, r, 0, Math.PI * 2);
+    context.fill();
+  }
+  // The dial: a bezel, white enamel and twelve ticks.
+  const cx = size / 2;
+  const cy = size * 0.53;
+  const dial = size * 0.32;
+  const bezel = context.createLinearGradient(0, cy - dial, 0, cy + dial);
+  bezel.addColorStop(0, "#fff0b8");
+  bezel.addColorStop(0.5, "#a8802f");
+  bezel.addColorStop(1, "#5e4316");
+  context.fillStyle = bezel;
+  context.beginPath();
+  context.arc(cx, cy, dial + size * 0.025, 0, Math.PI * 2);
+  context.fill();
+  const enamel = context.createRadialGradient(cx - dial * 0.3, cy - dial * 0.35, 0, cx, cy, dial);
+  enamel.addColorStop(0, "#fffdf6");
+  enamel.addColorStop(1, "#e9e1cd");
+  context.fillStyle = enamel;
+  context.beginPath();
+  context.arc(cx, cy, dial, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = "rgba(30, 24, 16, 0.75)";
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    const long = i % 3 === 0;
+    context.lineWidth = Math.max(1, size * (long ? 0.008 : 0.004));
+    context.beginPath();
+    context.moveTo(cx + Math.cos(angle) * dial * 0.92, cy + Math.sin(angle) * dial * 0.92);
+    context.lineTo(cx + Math.cos(angle) * dial * (long ? 0.78 : 0.84), cy + Math.sin(angle) * dial * (long ? 0.78 : 0.84));
+    context.stroke();
+  }
+}
+
+/**
+ * A dial numeral: a little smaller than the others, so it sits inside the ticks.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {string} text
+ * @param {string} color
+ */
+function dialNumeral(context, size, text, color) {
+  context.font = `bold ${Math.round(size * 0.4)}px ${NUMERAL_FONT}`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = color;
+  context.fillText(text, size / 2, size * 0.545);
+}
+
+/**
+ * A cut ruby seen from above: a ring of crown facets in deep to bright reds around a flat
+ * octagonal table, thin bright facet edges and a few star glints.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {() => number} random
+ */
+function paintRuby(context, size, random) {
+  context.fillStyle = "#6e0712";
+  context.fillRect(0, 0, size, size);
+  const cx = size / 2;
+  const cy = size * 0.53;
+  const table = size * 0.3;
+  const facets = 8;
+  const turn = Math.PI / facets;
+  /** @param {number} i @param {number} r */
+  const corner = (i, r) => {
+    const angle = turn + (i / facets) * Math.PI * 2;
+    return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r];
+  };
+  // Crown facets: from each table edge out past the face's corners, lit by their direction.
+  for (let i = 0; i < facets; i++) {
+    const [ax, ay] = corner(i, table);
+    const [bx, by] = corner(i + 1, table);
+    const [cx2, cy2] = corner(i + 1, size);
+    const [dx, dy] = corner(i, size);
+    const light = 0.5 + 0.5 * Math.cos(turn + (i + 0.5) * ((Math.PI * 2) / facets) + Math.PI * 1.25);
+    const shade = 0.55 + light * 0.5 + (random() - 0.5) * 0.15;
+    context.fillStyle = `rgb(${Math.min(255, 200 * shade)}, ${Math.min(255, 22 * shade)}, ${Math.min(255, 42 * shade)})`;
+    context.beginPath();
+    context.moveTo(ax, ay);
+    context.lineTo(bx, by);
+    context.lineTo(cx2, cy2);
+    context.lineTo(dx, dy);
+    context.closePath();
+    context.fill();
+    // A star facet splits each crown facet in two.
+    const [mx, my] = corner(i + 0.5, size * 0.55);
+    context.fillStyle = `rgba(${light > 0.5 ? "255, 120, 130" : "40, 0, 6"}, 0.18)`;
+    context.beginPath();
+    context.moveTo(ax, ay);
+    context.lineTo(mx, my);
+    context.lineTo(bx, by);
+    context.closePath();
+    context.fill();
+  }
+  // The table: a darker, clear window, so the numeral reads well.
+  const pane = context.createRadialGradient(cx - table * 0.3, cy - table * 0.4, 0, cx, cy, table);
+  pane.addColorStop(0, "#c21a2c");
+  pane.addColorStop(1, "#7a0815");
+  context.fillStyle = pane;
+  context.beginPath();
+  for (let i = 0; i < facets; i++) {
+    const [px, py] = corner(i, table);
+    if (i) context.lineTo(px, py);
+    else context.moveTo(px, py);
+  }
+  context.closePath();
+  context.fill();
+  // Facet edges.
+  context.strokeStyle = "rgba(255, 190, 195, 0.45)";
+  context.lineWidth = Math.max(1, size * 0.005);
+  context.stroke();
+  for (let i = 0; i < facets; i++) {
+    const [ax, ay] = corner(i, table);
+    const [bx, by] = corner(i, size);
+    context.beginPath();
+    context.moveTo(ax, ay);
+    context.lineTo(bx, by);
+    context.stroke();
+  }
+  // Glints: a few four-pointed stars of light.
+  for (let i = 0; i < 3; i++) {
+    const x = size * (0.1 + random() * 0.8);
+    const y = size * (0.08 + random() * 0.3);
+    const r = size * (0.03 + random() * 0.04);
+    const glow = context.createRadialGradient(x, y, 0, x, y, r);
+    glow.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+    glow.addColorStop(1, "rgba(255, 200, 210, 0)");
+    context.fillStyle = glow;
+    context.fillRect(x - r, y - r, r * 2, r * 2);
+    context.fillStyle = "rgba(255, 255, 255, 0.6)";
+    context.fillRect(x - r * 1.8, y - 0.5, r * 3.6, 1);
+    context.fillRect(x - 0.5, y - r * 1.8, 1, r * 3.6);
+  }
+}
+
+/**
+ * Synthwave: a dark violet sky with a hot band at the horizon, and a glowing magenta grid
+ * running towards it. The numeral sits on a darker haze so the grid never crosses it.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {() => number} random
+ */
+function paintNeon(context, size, random) {
+  const horizon = size * 0.38;
+  const sky = context.createLinearGradient(0, 0, 0, size);
+  sky.addColorStop(0, "#0d0420");
+  sky.addColorStop(0.36, "#3a0d4f");
+  sky.addColorStop(0.39, "#ff5fa8");
+  sky.addColorStop(0.42, "#2a0838");
+  sky.addColorStop(1, "#10031a");
+  context.fillStyle = sky;
+  context.fillRect(0, 0, size, size);
+  // Stars over the horizon.
+  for (let i = 0; i < size * 0.12; i++) {
+    context.fillStyle = `rgba(220, 230, 255, ${0.3 + random() * 0.5})`;
+    const r = Math.max(1, size * 0.004);
+    context.fillRect(random() * size, random() * horizon * 0.9, r, r);
+  }
+  // The grid: lines in perspective, glowing.
+  context.save();
+  context.shadowColor = "#ff2bd6";
+  context.shadowBlur = size * 0.03;
+  context.strokeStyle = "rgba(255, 70, 220, 0.85)";
+  context.lineWidth = Math.max(1, size * 0.007);
+  context.beginPath();
+  for (let i = 1; i < 9; i++) {
+    const t = i / 8;
+    const y = horizon + (size - horizon) * t * t;
+    context.moveTo(0, y);
+    context.lineTo(size, y);
+  }
+  for (let i = -6; i <= 6; i++) {
+    context.moveTo(size / 2 + i * size * 0.04, horizon);
+    context.lineTo(size / 2 + i * size * 0.3, size);
+  }
+  context.stroke();
+  context.restore();
+  // The cyan horizon line.
+  context.save();
+  context.shadowColor = "#19e3ff";
+  context.shadowBlur = size * 0.04;
+  context.fillStyle = "rgba(160, 245, 255, 0.9)";
+  context.fillRect(0, horizon - size * 0.004, size, Math.max(1, size * 0.008));
+  context.restore();
+  // Haze behind the numeral.
+  const haze = context.createRadialGradient(size / 2, size * 0.53, size * 0.1, size / 2, size * 0.53, size * 0.34);
+  haze.addColorStop(0, "rgba(12, 3, 22, 0.85)");
+  haze.addColorStop(1, "rgba(12, 3, 22, 0)");
+  context.fillStyle = haze;
+  context.fillRect(0, 0, size, size);
 }
