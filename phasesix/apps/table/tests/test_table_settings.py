@@ -38,6 +38,7 @@ class TableDictTests(TestCase):
                 "cloth_mode": "cover",
                 "grid_defaults": DEFAULTS,
                 "start_view": None,
+                "effect": {"kind": "none", "layer": "below", "intensity": 0.6},
             },
         )
 
@@ -204,6 +205,7 @@ class TableUpdateTests(TransactionTestCase):
             "cloth_mode": "tile",
             "grid_defaults": {**DEFAULTS, "size": 50, "unit": "ft", "amount": 5.56},
             "start_view": None,
+            "effect": {"kind": "none", "layer": "below", "intensity": 0.6},
         }
         for socket in (gm, player):
             self.assertEqual(

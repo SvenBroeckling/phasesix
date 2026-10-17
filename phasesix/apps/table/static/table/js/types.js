@@ -62,6 +62,13 @@
  * @property {"cover" | "tile"} [cloth_mode]
  * @property {import("./objects/grid.js").GridDefaults} [grid_defaults]  for new battlemaps
  * @property {StartView | null} [start_view]  where the camera starts; null shows everything
+ * @property {TableEffectSetting} [effect]  the animated effect over the table
+ */
+
+/**
+ * The table's animated effect (TableEffects.js): which one, below the objects or above
+ * everything, and how strong (0.1–1).
+ * @typedef {{kind: string, layer: "below" | "above", intensity: number}} TableEffectSetting
  */
 
 /**
@@ -73,7 +80,7 @@
  * A change of the table's settings (`table.update`, GM only).
  * @typedef {Partial<{name: string, background_color: string, cloth_mode: "cover" | "tile",
  *   grid_defaults: Partial<import("./objects/grid.js").GridDefaults>,
- *   start_view: StartView | null}>} TablePatch
+ *   start_view: StartView | null, effect: Partial<TableEffectSetting>}>} TablePatch
  */
 
 /**

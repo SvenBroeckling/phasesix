@@ -4,6 +4,7 @@ import { t } from "./i18n.js";
 import { OfflineCombat } from "./OfflineCombat.js";
 import { battlemapAt, carriedPatch, carryChange, keptOnGridChange, readGridDefaults, tokensOn } from "./objects/grid.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
+import { readEffect } from "./TableEffects.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
 /** @typedef {import("./types.js").ObjectData} ObjectData */
@@ -222,6 +223,7 @@ export class OfflineSync extends Emitter {
     }
     if (patch.cloth_mode === "cover" || patch.cloth_mode === "tile") table.cloth_mode = patch.cloth_mode;
     if (patch.grid_defaults) table.grid_defaults = readGridDefaults({ ...table.grid_defaults, ...patch.grid_defaults });
+    if (patch.effect) table.effect = readEffect({ ...table.effect, ...patch.effect });
     if (patch.start_view === null) table.start_view = null;
     else if (patch.start_view) {
       const { x, y, scale } = patch.start_view;
