@@ -9,12 +9,12 @@
   <div class="spine-node-body">
     <div class="spine-node-head">
       {% if element.chapter_numeral %}
-        <h3 class="spine-node-title">
+        <h3 class="spine-node-title" tabindex="0">
           <span class="visually-hidden">{% blocktrans with numeral=element.chapter_numeral %}Chapter {{ numeral }}:{% endblocktrans %}</span>
           {{ element.name }}
         </h3>
       {% else %}
-        <h4 class="spine-node-title">{{ element.name }}</h4>
+        <h4 class="spine-node-title" tabindex="0">{{ element.name }}</h4>
       {% endif %}
       {% if may_edit and not element.shown_to_players %}
         {% include 'campaigns/plot/_visibility_mark.html' with visibility="G" %}

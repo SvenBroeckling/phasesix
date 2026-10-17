@@ -156,6 +156,44 @@
   }
 }
 
+// Node titles are the spine's tab stops (see campaign_plot.js).
+.spine-node-title:focus {
+  outline: none;
+}
+
+.spine-node-title:focus-visible {
+  border-radius: var(--bs-border-radius-sm);
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 3px;
+}
+
+// Shown at the bottom of the screen while the keyboard is inside the spine,
+// so it never moves the plot.
+.dramaturgy-keyboard-hint {
+  position: fixed;
+  z-index: 1030;
+  bottom: 1rem;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  margin: 0;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.4);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-tertiary-bg);
+  box-shadow: 0 0.5rem 1.5rem rgba(var(--bs-black-rgb), 0.35);
+  color: var(--bs-secondary-color);
+  font-size: 0.825rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 150ms ease;
+}
+
+.dramaturgy:has(.dramaturgy-spine .spine-node-main :focus-visible) .dramaturgy-keyboard-hint {
+  opacity: 1;
+}
+
 .spine-branch-toggle {
   display: inline-flex;
   align-items: center;
@@ -483,6 +521,12 @@
     scrollbar-width: thin;
   }
 
+  // Every group is one row of entries, so no group is taller than the others
+  // and the strip has no empty band; the strip itself scrolls sideways.
+  .dramaturgy-register {
+    align-items: flex-start;
+  }
+
   .dramaturgy-register-group {
     flex: none;
     scroll-snap-align: start;
@@ -491,6 +535,15 @@
   .dramaturgy-register-list {
     display: flex;
     gap: 0.25rem;
+  }
+
+  .dramaturgy-register-group .is-overflow {
+    display: block !important;
+  }
+
+  .dramaturgy-register-filter,
+  .dramaturgy-register-more {
+    display: none !important;
   }
 
   .dramaturgy-entry {
@@ -1028,16 +1081,6 @@
   margin: 0.3rem 0 0 0.4rem;
 }
 
-@media (max-width: 991.98px) {
-  .dramaturgy-register-filter {
-    width: 11rem;
-  }
-
-  .dramaturgy-register-more {
-    margin: 0.3rem 0 0;
-    white-space: nowrap;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .spine-node-marker,
