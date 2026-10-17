@@ -11,7 +11,9 @@ from .views import (
     DeletePlotElementView,
     DeletePlotFoeView,
     DeletePlotNpcView,
+    XhrCampaignPlotElementDrawerView,
     XhrCampaignPlotElementView,
+    XhrCampaignPlotRegisterView,
     XhrCampaignPlotViewFragment,
     XhrCreateHandoutView,
     XhrCreateLocationView,
@@ -73,6 +75,21 @@ urlpatterns = [
         "xhr_campaign_plot_element/<int:campaign_pk>/<int:pk>",
         XhrCampaignPlotElementView.as_view(),
         name="xhr_campaign_plot_element",
+    ),
+    path(
+        "xhr_campaign_plot_register/<int:campaign_pk>/<int:plot_pk>",
+        XhrCampaignPlotRegisterView.as_view(),
+        name="xhr_campaign_plot_register",
+    ),
+    path(
+        "plot_element/<int:pk>/drawer",
+        XhrCampaignPlotElementDrawerView.as_view(),
+        name="xhr_campaign_plot_element_drawer",
+    ),
+    path(
+        "plot_element/<int:pk>/visibility/<str:visibility_field>/<str:action>/<str:value>",
+        XhrPlotElementVisibilityView.as_view(),
+        name="plot_element_visibility_set",
     ),
     path(
         "plot_element/<int:pk>/visibility/<str:visibility_field>/<str:action>",

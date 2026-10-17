@@ -1497,3 +1497,244 @@ class CampaignNpcsAndFoesIntoPlotsMigrationTests(MigratedBackTestCase):
         self.ghost.refresh_from_db()
         self.assertEqual(self.ghost.plot, self.plot)
         self.assertIsNone(self.pc_and_npc.campaign)
+
+
+class CampaignPlotInlineEditingTests(TestCase):
+    """The game master edits plot elements in place on the campaign page."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign
+        from apps.characters.models import Character, Pronoun
+        from apps.rules.models import Extension, Foe, FoeType, Lineage
+
+        cls.game_master = User.objects.create_user("inline-gm")
+        cls.player = User.objects.create_user("inline-player")
+        cls.stranger = User.objects.create_user("inline-stranger")
+        currency = CurrencyMap.objects.create(name="Coins")
+        epoch = Extension.objects.create(name_de="Epoch", identifier="epoch", type="e")
+        world = Extension.objects.create(name_de="World", identifier="world", type="w")
+        cls.campaign = Campaign.objects.create(
+            name="Inline campaign",
+            created_by=cls.game_master,
+            world_extension=world,
+            epoch_extension=epoch,
+            currency_map=currency,
+        )
+        Character.objects.create(
+            name="Player character",
+            slug="inline-player-character",
+            pronoun=Pronoun.objects.create(nominative_de="they", dative_de="them"),
+            lineage=Lineage.objects.create(name_de="Human"),
+            currency_map=currency,
+            created_by=cls.player,
+            campaign=cls.campaign,
+        )
+        cls.plot = Plot.objects.create(
+            name="Inline plot",
+            epoch_extension=epoch,
+            world_extension=world,
+            created_by=cls.game_master,
+            campaign=cls.campaign,
+        )
+        cls.chapter = PlotElement.objects.create(
+            plot=cls.plot,
+            name="Open chapter",
+            player_summary="Everyone reads this.",
+            player_summary_visibility="A",
+        )
+        cls.secret = PlotElement.objects.create(
+            plot=cls.plot, parent=cls.chapter, name="Secret scene", gm_notes="Shh"
+        )
+        cls.foe = Foe.objects.create(
+            name_en="Marsh troll",
+            name_de="Marsh troll",
+            type=FoeType.objects.create(name_en="Giants"),
+        )
+        cls.location = Location.objects.create(name="Old mill", description="-")
+        cls.chapter.locations.add(cls.location)
+
+    def post_visibility(self, user, field, value, element=None):
+        self.client.force_login(user)
+        return self.client.post(
+            reverse(
+                "plots:plot_element_visibility_set",
+                kwargs={
+                    "pk": (element or self.chapter).pk,
+                    "visibility_field": field,
+                    "action": "set",
+                    "value": value,
+                },
+            )
+        )
+
+    def drawer_url(self, element=None, part=""):
+        url = reverse(
+            "plots:xhr_campaign_plot_element_drawer",
+            kwargs={"pk": (element or self.chapter).pk},
+        )
+        return f"{url}?part={part}" if part else url
+
+    def node(self, user=None, element=None):
+        if user:
+            self.client.force_login(user)
+        return self.client.get(
+            reverse(
+                "plots:xhr_campaign_plot_element",
+                kwargs={
+                    "campaign_pk": self.campaign.pk,
+                    "pk": (element or self.chapter).pk,
+                },
+            )
+        )
+
+    def plot_view(self, user, as_player=False):
+        self.client.force_login(user)
+        url = reverse(
+            "plots:xhr_campaign_plot_view",
+            kwargs={"campaign_pk": self.campaign.pk, "plot_pk": self.plot.pk},
+        )
+        return self.client.get(f"{url}?as_player=1" if as_player else url)
+
+    def test_game_master_sets_a_section_visibility(self):
+        response = self.post_visibility(self.game_master, "foes_visibility", "P")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["visibility"]["foes_visibility"], "P")
+        self.chapter.refresh_from_db()
+        self.assertEqual(self.chapter.foes_visibility, "P")
+
+    def test_set_visibility_rejects_unknown_values_and_fields(self):
+        self.assertEqual(
+            self.post_visibility(self.game_master, "foes_visibility", "X").status_code,
+            403,
+        )
+        self.assertEqual(
+            self.post_visibility(self.game_master, "name", "A").status_code, 403
+        )
+        self.chapter.refresh_from_db()
+        self.assertEqual(self.chapter.foes_visibility, "G")
+
+    def test_only_the_game_master_sets_visibility(self):
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user):
+                response = self.post_visibility(user, "gm_notes_visibility", "A")
+
+                self.assertEqual(response.status_code, 403)
+        self.client.logout()
+        response = self.client.post(
+            reverse(
+                "plots:plot_element_visibility_set",
+                kwargs={
+                    "pk": self.chapter.pk,
+                    "visibility_field": "gm_notes_visibility",
+                    "action": "set",
+                    "value": "A",
+                },
+            )
+        )
+        self.assertEqual(response.status_code, 403)
+        self.chapter.refresh_from_db()
+        self.assertEqual(self.chapter.gm_notes_visibility, "G")
+
+    def test_drawer_offers_every_slot_to_the_game_master(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(self.drawer_url())
+
+        self.assertEqual(response.status_code, 200)
+        for name, kwargs in (
+            ("plots:select_plot_npc", {"pk": self.chapter.pk}),
+            ("plots:select_plot_foe", {"pk": self.chapter.pk}),
+            ("plots:create_location", {"plot_element_pk": self.chapter.pk}),
+            ("plots:create_handout", {"plot_element_pk": self.chapter.pk}),
+            (
+                "plots:delete_location",
+                {"plot_element_pk": self.chapter.pk, "pk": self.location.pk},
+            ),
+            ("plots:update_plot_element", {"pk": self.chapter.pk}),
+        ):
+            with self.subTest(url=name):
+                self.assertContains(response, reverse(name, kwargs=kwargs))
+        self.assertContains(
+            response,
+            f'hx-trigger="refresh-campaign-plot-element-{self.chapter.pk} from:document"',
+        )
+
+    def test_drawer_is_closed_to_players_and_visitors(self):
+        self.client.force_login(self.player)
+        self.assertEqual(self.client.get(self.drawer_url()).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(self.drawer_url()).status_code, 302)
+
+    def test_slot_endpoints_update_the_node_and_drawer(self):
+        self.client.force_login(self.game_master)
+
+        assign = self.client.post(
+            reverse(
+                "plots:assign_plot_foe",
+                kwargs={"pk": self.chapter.pk, "foe_pk": self.foe.pk},
+            )
+        )
+        self.assertEqual(assign.status_code, 200)
+        self.assertContains(self.node(), "Marsh troll")
+        self.assertContains(
+            self.client.get(self.drawer_url(part="slots")), "Marsh troll"
+        )
+        register = self.client.get(
+            reverse(
+                "plots:xhr_campaign_plot_register",
+                kwargs={"campaign_pk": self.campaign.pk, "plot_pk": self.plot.pk},
+            )
+        )
+        self.assertContains(register, "Marsh troll")
+
+        remove = self.client.post(
+            reverse(
+                "plots:delete_location",
+                kwargs={"plot_element_pk": self.chapter.pk, "pk": self.location.pk},
+            )
+        )
+        self.assertEqual(remove.status_code, 200)
+        self.assertNotContains(self.node(), "Old mill")
+        self.assertNotContains(
+            self.client.get(self.drawer_url(part="slots")), "Old mill"
+        )
+
+    def test_node_keeps_hidden_elements_from_players(self):
+        self.assertContains(self.node(self.player), "Everyone reads this.")
+        self.assertEqual(self.node(self.player, self.secret).content, b"")
+        self.assertContains(self.node(self.game_master, self.secret), "Secret scene")
+
+    def test_game_master_gets_inline_controls_without_an_edit_mode(self):
+        response = self.plot_view(self.game_master)
+
+        self.assertContains(response, "spine-node-controls")
+        self.assertContains(response, "Secret scene")
+        self.assertContains(response, "View as player")
+        self.assertNotContains(response, "data-plot-mode-toggle")
+        self.assertContains(
+            response,
+            reverse(
+                "plots:quick_create_plot_element", kwargs={"plot_pk": self.plot.pk}
+            ),
+        )
+
+    def test_view_as_player_hides_veiled_content_and_controls(self):
+        response = self.plot_view(self.game_master, as_player=True)
+
+        self.assertContains(response, "Everyone reads this.")
+        self.assertContains(response, "View as player")
+        self.assertNotContains(response, "Secret scene")
+        self.assertNotContains(response, "spine-node-controls")
+        self.assertNotContains(response, "is-veiled")
+
+    def test_players_cannot_use_the_player_preview_to_see_controls(self):
+        response = self.plot_view(self.player, as_player=True)
+
+        self.assertNotContains(response, "View as player")
+        self.assertNotContains(response, "spine-node-controls")
+        self.assertNotContains(response, "Secret scene")

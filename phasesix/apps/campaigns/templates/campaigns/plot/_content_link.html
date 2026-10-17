@@ -1,4 +1,4 @@
-{% load i18n portal_extras thumbnail %}
+{% load i18n %}
 {% if kind == "pc" or kind == "npc" %}
   {% url 'campaigns:xhr_character_sidebar' pk=item.id sidebar_template="character" as sidebar_url %}
 {% elif kind == "foe" %}
@@ -17,22 +17,7 @@
           data-plot-register-elements="{{ item.element_ids|join:' ' }}"
           aria-pressed="false"
         {% endif %}>
-  <span class="dramaturgy-avatar" aria-hidden="true">
-    {% if kind == "location" or kind == "handout" %}
-      {% if item.image %}
-        {% focal_crop item as image_crop %}
-        {% thumbnail item.image "96x96" crop=image_crop as im %}
-          <img src="{{ im.url }}" alt="" loading="lazy">
-        {% endthumbnail %}
-      {% elif kind == "location" %}
-        <i class="gi gi-delapouite-position-marker"></i>
-      {% else %}
-        <i class="gi gi-delapouite-scroll-quill"></i>
-      {% endif %}
-    {% else %}
-      <img src="{% image_url item "96x96" crop="center" %}" alt="" loading="lazy">
-    {% endif %}
-  </span>
+  {% include 'campaigns/plot/_content_avatar.html' %}
   <span class="dramaturgy-{{ variant }}-name">{{ item }}</span>
   {% include 'campaigns/plot/_visibility_mark.html' %}
 </button>

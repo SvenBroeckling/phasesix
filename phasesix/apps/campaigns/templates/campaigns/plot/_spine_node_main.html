@@ -1,0 +1,101 @@
+{% load i18n rules_extras %}
+<div class="spine-node-main{% if may_edit and not element.shown_to_players %} is-veiled{% endif %}"
+     {% if may_edit %}
+       hx-get="{% url 'plots:xhr_campaign_plot_element' campaign_pk=campaign.id pk=element.id %}"
+       hx-trigger="refresh-campaign-plot-element-{{ element.id }} from:document"
+       hx-swap="outerHTML"
+     {% endif %}>
+  <span class="spine-node-marker" aria-hidden="true">{{ element.chapter_numeral }}</span>
+  <div class="spine-node-body">
+    <div class="spine-node-head">
+      {% if element.chapter_numeral %}
+        <h3 class="spine-node-title">
+          <span class="visually-hidden">{% blocktrans with numeral=element.chapter_numeral %}Chapter {{ numeral }}:{% endblocktrans %}</span>
+          {{ element.name }}
+        </h3>
+      {% else %}
+        <h4 class="spine-node-title">{{ element.name }}</h4>
+      {% endif %}
+      {% if may_edit and not element.shown_to_players %}
+        {% include 'campaigns/plot/_visibility_mark.html' with visibility="G" %}
+      {% endif %}
+      {% if may_edit %}
+        <div class="spine-node-controls">
+          <button type="button"
+                  class="spine-control"
+                  data-spine-edit="{{ element.id }}"
+                  aria-expanded="false"
+                  aria-controls="spine-drawer-{{ element.id }}"
+                  title="{% trans 'Edit' %}">
+            <i class="fas fa-pen" aria-hidden="true"></i>
+            <span class="visually-hidden">{% blocktrans with name=element.name %}Edit {{ name }}{% endblocktrans %}</span>
+          </button>
+          <button type="button"
+                  class="spine-control"
+                  data-action-trigger-url="{% url 'plots:quick_create_plot_child' plot_pk=plot.id parent_pk=element.id %}"
+                  data-action-trigger-response-event="spine-element-created"
+                  title="{% trans 'Add a part below' %}">
+            <i class="fas fa-plus" aria-hidden="true"></i>
+            <span class="visually-hidden">{% blocktrans with name=element.name %}Add a part below {{ name }}{% endblocktrans %}</span>
+          </button>
+          <span class="spine-control spine-drag-handle" title="{% trans 'Drag to move' %}" aria-hidden="true">
+            <i class="fas fa-grip-vertical"></i>
+          </span>
+        </div>
+      {% endif %}
+      {% if element.display_children %}
+        <button type="button"
+                class="spine-branch-toggle"
+                data-bs-toggle="collapse"
+                data-bs-target="#spine-branch-{{ element.id }}"
+                aria-expanded="true"
+                aria-controls="spine-branch-{{ element.id }}">
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+          <span class="visually-hidden">{% blocktrans with name=element.name %}Show or hide the parts of {{ name }}{% endblocktrans %}</span>
+        </button>
+      {% endif %}
+    </div>
+
+    {% if element.player_summary and element.may_view_player_summary %}
+      <div class="spine-node-summary{% if may_edit and element.player_summary_visibility == 'G' %} is-veiled{% endif %}">
+        {% include 'campaigns/plot/_visibility_mark.html' with visibility=element.player_summary_visibility %}
+        {{ element.player_summary|phasesix_markup }}
+      </div>
+    {% endif %}
+
+    {% if element.gm_notes and element.may_view_gm_notes %}
+      <div class="spine-node-notes">
+        <div class="spine-node-notes-label">
+          {% trans "GM notes" %}
+          {% include 'campaigns/plot/_visibility_mark.html' with visibility=element.gm_notes_visibility %}
+        </div>
+        {{ element.gm_notes|phasesix_markup }}
+      </div>
+    {% endif %}
+
+    {% if element.npc.all and element.may_view_npc or element.foes.all and element.may_view_foes or element.locations.all and element.may_view_locations or element.handouts.all and element.may_view_handouts %}
+      <ul class="spine-node-content" aria-label="{% blocktrans with name=element.name %}Linked to {{ name }}{% endblocktrans %}">
+        {% if element.may_view_npc %}
+          {% for item in element.npc.all %}
+            <li>{% include 'campaigns/plot/_content_link.html' with variant="chip" kind="npc" visibility=element.npc_visibility %}</li>
+          {% endfor %}
+        {% endif %}
+        {% if element.may_view_foes %}
+          {% for item in element.foes.all %}
+            <li>{% include 'campaigns/plot/_content_link.html' with variant="chip" kind="foe" visibility=element.foes_visibility %}</li>
+          {% endfor %}
+        {% endif %}
+        {% if element.may_view_locations %}
+          {% for item in element.locations.all %}
+            <li>{% include 'campaigns/plot/_content_link.html' with variant="chip" kind="location" visibility=element.locations_visibility %}</li>
+          {% endfor %}
+        {% endif %}
+        {% if element.may_view_handouts %}
+          {% for item in element.handouts.all %}
+            <li>{% include 'campaigns/plot/_content_link.html' with variant="chip" kind="handout" visibility=element.handouts_visibility %}</li>
+          {% endfor %}
+        {% endif %}
+      </ul>
+    {% endif %}
+  </div>
+</div>

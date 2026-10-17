@@ -11,9 +11,10 @@ PLOT_ELEMENT_VISIBILITY_FIELDS = PlotElement.VISIBILITY_FIELDS
 class _CampaignRole:
     """The viewer's campaign role, checked once instead of per element and field."""
 
-    def __init__(self, campaign, user):
-        self._may_edit = campaign.may_edit(user)
-        self._is_player = campaign.is_player(user)
+    def __init__(self, campaign, user, as_player=False):
+        # A game master previewing the player view sees what a player sees.
+        self._may_edit = campaign.may_edit(user) and not as_player
+        self._is_player = as_player or campaign.is_player(user)
 
     def may_edit(self, user):
         return self._may_edit
@@ -217,9 +218,14 @@ def _set_player_visibility(element):
         _set_player_visibility(child)
 
 
-def campaign_plot_context(plot, campaign, user):
-    """Context for the campaign's plot read view: the spine and its register."""
-    role = _CampaignRole(campaign, user)
+def campaign_plot_context(plot, campaign, user, as_player=False):
+    """Context for the campaign's plot read view: the spine and its register.
+
+    ``as_player`` lets the game master read the plot as a player would.
+    """
+    is_game_master = campaign.may_edit(user)
+    as_player = as_player and is_game_master
+    role = _CampaignRole(campaign, user, as_player=as_player)
     root_elements = list(plot.root_elements)
     prepare_campaign_plot_elements(root_elements, campaign, user, role)
     chapters = _display_tree(root_elements)
@@ -232,4 +238,17 @@ def campaign_plot_context(plot, campaign, user):
         "chapters": chapters,
         "content": PlotContent(plot, campaign, user, role),
         "may_edit": role.may_edit(user),
+        "is_game_master": is_game_master,
+        "as_player": as_player,
     }
+
+
+def find_display_element(elements, element_id):
+    """The element with ``element_id`` in a display tree, or ``None``."""
+    for element in elements:
+        if element.id == element_id:
+            return element
+        found = find_display_element(element.display_children, element_id)
+        if found:
+            return found
+    return None

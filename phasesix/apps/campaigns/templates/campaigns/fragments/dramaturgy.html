@@ -2,11 +2,7 @@
 
 <div class="campaign-dramaturgy">
   {% if plot %}
-    {% if may_edit %}
-      {% include 'plots/includes/campaign_plot_editor.html' with plot=plot campaign=object may_edit=may_edit %}
-    {% else %}
-      {% include 'plots/fragments/campaign_plot_view.html' %}
-    {% endif %}
+    {% include 'plots/fragments/campaign_plot_view.html' %}
   {% else %}
     {% include 'campaigns/plot/_register.html' with campaign=object %}
 

@@ -1,0 +1,86 @@
+{% load i18n %}
+<div class="spine-drawer-inner">
+  <div class="fetch-form-container">
+    <form action="{% url 'plots:update_plot_element' pk=element.id %}"
+          data-fetch-form="true"
+          data-fetch-form-event-after="refresh-campaign-plot-element-{{ element.id }}"
+          method="post"
+          class="spine-drawer-form">
+      {% csrf_token %}
+      <div class="spine-drawer-field">
+        <label class="form-label" for="spine-name-{{ element.id }}">{% trans "Name" %}</label>
+        <input id="spine-name-{{ element.id }}"
+               class="form-control form-control-sm"
+               name="name"
+               value="{{ element.name }}"
+               maxlength="128"
+               required>
+      </div>
+      <div class="spine-drawer-field">
+        <div class="spine-drawer-field-head">
+          <label class="form-label" for="spine-summary-{{ element.id }}">{% trans "Player summary" %}</label>
+          {% trans "Who can see the player summary" as label %}
+          {% include 'campaigns/plot/_visibility_switch.html' with field="player_summary_visibility" value=element.player_summary_visibility label=label %}
+        </div>
+        <textarea id="spine-summary-{{ element.id }}"
+                  class="form-control form-control-sm"
+                  name="player_summary"
+                  rows="5">{{ element.player_summary|default_if_none:"" }}</textarea>
+      </div>
+      <div class="spine-drawer-field">
+        <div class="spine-drawer-field-head">
+          <label class="form-label" for="spine-notes-{{ element.id }}">{% trans "GM notes" %}</label>
+          {% trans "Who can see the GM notes" as label %}
+          {% include 'campaigns/plot/_visibility_switch.html' with field="gm_notes_visibility" value=element.gm_notes_visibility label=label %}
+        </div>
+        <textarea id="spine-notes-{{ element.id }}"
+                  class="form-control form-control-sm"
+                  name="gm_notes"
+                  rows="5">{{ element.gm_notes|default_if_none:"" }}</textarea>
+      </div>
+      <div class="spine-drawer-actions">
+        <button type="submit" class="btn btn-primary btn-sm" data-success="{% trans 'Saved' %}" data-danger="{% trans 'Not saved' %}">
+          <span class="form-submit-spinner spinner-border spinner-border-sm me-1 d-none" aria-hidden="true"></span>
+          {% trans "Save text" %}
+        </button>
+        <button type="button" class="btn btn-link btn-sm" data-spine-drawer-close="{{ element.id }}">{% trans "Close" %}</button>
+      </div>
+    </form>
+  </div>
+
+  {% include 'campaigns/plot/_drawer_slots.html' %}
+
+  <div class="spine-drawer-footer">
+    <div class="spine-drawer-footer-group">
+      <button type="button"
+              class="btn btn-link btn-sm"
+              data-action-trigger-url="{% url 'plots:plot_element_visibility' pk=element.id visibility_field='all' action='show-all' %}"
+              data-action-trigger-response-event="plot-visibility-updated"
+              data-action-trigger-event-after="refresh-campaign-plot-element-{{ element.id }}">
+        <i class="fas fa-globe me-1" aria-hidden="true"></i>{% trans "Show to everyone" %}
+      </button>
+      <button type="button"
+              class="btn btn-link btn-sm"
+              data-action-trigger-url="{% url 'plots:plot_element_visibility' pk=element.id visibility_field='all' action='hide-all' %}"
+              data-action-trigger-response-event="plot-visibility-updated"
+              data-action-trigger-event-after="refresh-campaign-plot-element-{{ element.id }}">
+        <i class="fas fa-eye-slash me-1" aria-hidden="true"></i>{% trans "Hide all" %}
+      </button>
+    </div>
+    <div class="spine-drawer-footer-group">
+      <button type="button" class="btn btn-link btn-sm" data-spine-move="up" data-spine-move-element="{{ element.id }}">
+        <i class="fas fa-arrow-up me-1" aria-hidden="true"></i>{% trans "Move up" %}
+      </button>
+      <button type="button" class="btn btn-link btn-sm" data-spine-move="down" data-spine-move-element="{{ element.id }}">
+        <i class="fas fa-arrow-down me-1" aria-hidden="true"></i>{% trans "Move down" %}
+      </button>
+      <button type="button"
+              class="btn btn-link btn-sm text-danger"
+              data-action-trigger-url="{% url 'plots:delete_plot_element' pk=element.id %}"
+              data-action-trigger-confirm="{% blocktrans with name=element.name %}Delete “{{ name }}”? Its parts move up one level.{% endblocktrans %}"
+              data-action-trigger-event-after="refresh-campaign-plot">
+        <i class="fas fa-trash me-1" aria-hidden="true"></i>{% trans "Delete" %}
+      </button>
+    </div>
+  </div>
+</div>
