@@ -547,6 +547,10 @@ class XhrMasterPlotView(CampaignPlotMasterMixin, FormView):
     def get_initial(self):
         return {**super().get_initial(), "name": self.plot.name}
 
+    def get_form_kwargs(self):
+        has_table = self.plot.campaign.table_set.exists()
+        return {**super().get_form_kwargs(), "has_table": has_table}
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["plot"] = self.plot
@@ -558,6 +562,7 @@ class XhrMasterPlotView(CampaignPlotMasterMixin, FormView):
             self.request.user,
             name=form.cleaned_data["name"],
             reset_visibility=form.cleaned_data["reset_visibility"],
+            with_table=form.cleaned_data.get("with_table", False),
         )
         return super().form_valid(form)
 

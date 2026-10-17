@@ -542,6 +542,8 @@ class EssentialRemovalMigrationTests(TransactionTestCase):
         "armory": "0040_remove_item_brewing_effect",
         "magic": "0015_spellorigin_image_focal_x_spellorigin_image_focal_y_and_more",
         "rules": "0027_lineage_created_by_lineage_homebrew_campaign_and_more",
+        # table/0017 needs the newer plots and campaigns migrations.
+        "table": "0016_tableobject_path_kind",
     }
 
     def test_removal_preserves_campaigns_plots_and_shared_content(self):

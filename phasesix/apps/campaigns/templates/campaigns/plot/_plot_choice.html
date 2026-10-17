@@ -1,4 +1,5 @@
 {% load i18n thumbnail portal_extras %}
+{% with has_table=plot.has_table %}
 <article class="dramaturgy-choice">
   <div class="dramaturgy-choice-image">
     {% if plot.image %}
@@ -9,19 +10,34 @@
     {% else %}
       <span class="dramaturgy-choice-sigil" aria-hidden="true"><i class="gi gi-delapouite-scroll-quill"></i></span>
     {% endif %}
-    {% if plot.is_homebrew %}<span class="dramaturgy-choice-badge">{% include 'plots/includes/_private_badge.html' %}</span>{% endif %}
+    {% if plot.is_homebrew or has_table %}
+      <span class="dramaturgy-choice-badge">
+        {% if plot.is_homebrew %}{% include 'plots/includes/_private_badge.html' %}{% endif %}
+        {% if has_table %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
+      </span>
+    {% endif %}
   </div>
   <div class="dramaturgy-choice-body">
     <h3 class="dramaturgy-choice-title">{{ plot.name }}</h3>
     {% if plot.world_extension %}<div class="dramaturgy-choice-world">{{ plot.world_extension }}</div>{% endif %}
     <div class="dramaturgy-choice-actions">
-      <button type="button"
-              class="btn btn-primary btn-sm"
-              data-action-trigger-url="{% url 'campaigns:xhr_assign_plot' pk=object.id plot_pk=plot.id %}"
-              data-action-trigger-event-after="refresh-campaign-dramaturgy">
-        <span class="action-trigger-spinner spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
-        {% trans "Choose plot" %}
-      </button>
+      {% if has_table and object.table_set.exists %}
+        {# The campaign has a table already: ask before the plot's table overwrites it. #}
+        <button type="button"
+                class="btn btn-primary btn-sm"
+                data-modal-url="{% url 'campaigns:xhr_assign_plot_table' pk=object.id plot_pk=plot.id %}"
+                data-modal-title="{{ plot.name }}">
+          {% trans "Choose plot" %}
+        </button>
+      {% else %}
+        <button type="button"
+                class="btn btn-primary btn-sm"
+                data-action-trigger-url="{% url 'campaigns:xhr_assign_plot' pk=object.id plot_pk=plot.id %}"
+                data-action-trigger-event-after="refresh-campaign-dramaturgy">
+          <span class="action-trigger-spinner spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
+          {% trans "Choose plot" %}
+        </button>
+      {% endif %}
       <button type="button"
               class="btn btn-outline-secondary btn-sm"
               data-modal-url="{% url 'campaigns:xhr_plot_preview' pk=object.id plot_pk=plot.id %}"
@@ -33,3 +49,4 @@
     </div>
   </div>
 </article>
+{% endwith %}

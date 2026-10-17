@@ -81,7 +81,8 @@ class TableConsumer(WebsocketConsumer):
         self.table = None
         user = self.scope.get("user")
         table = (
-            Table.objects.select_related("campaign")
+            Table.objects.in_campaigns()
+            .select_related("campaign")
             .filter(pk=self.scope["url_route"]["kwargs"]["table_id"])
             .first()
         )

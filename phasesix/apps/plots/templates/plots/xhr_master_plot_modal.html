@@ -17,6 +17,11 @@
   <div class="mb-3">
     {% bootstrap_field form.reset_visibility %}
   </div>
+  {% if form.with_table %}
+    <div class="mb-3">
+      {% bootstrap_field form.with_table %}
+    </div>
+  {% endif %}
   <p class="text-muted small">
     {% blocktrans trimmed %}
       The master starts private: only you and staff can see it until staff publish it.

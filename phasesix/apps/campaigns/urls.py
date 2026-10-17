@@ -75,6 +75,11 @@ urlpatterns = [
         name="xhr_assign_plot",
     ),
     path(
+        "assign_plot_table/<int:pk>/<int:plot_pk>",
+        views.XhrAssignCampaignPlotTableView.as_view(),
+        name="xhr_assign_plot_table",
+    ),
+    path(
         "remove_plot/<int:pk>",
         views.XhrRemoveCampaignPlotView.as_view(),
         name="xhr_remove_plot",

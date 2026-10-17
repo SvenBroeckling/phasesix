@@ -1,0 +1,98 @@
+"""Copies of a table between a campaign and a master plot.
+
+A master plot may carry a copy of its campaign's table (``Plot.make_master``);
+a campaign that adopts the plot gets a copy of that table in turn. The copy
+has its own files and none of the campaign's players: tokens of player
+characters and pets are left out, controllers are cleared and no combat is
+copied. Tokens of the plot's NPCs follow the NPC copies of the plot clone.
+"""
+
+import copy
+import posixpath
+
+from django.core.files.base import ContentFile
+from django.db import transaction
+
+from apps.table.models import Table, TableObject
+from apps.table.uploads import remove_files_on_error, save_file
+
+
+def _copy_file(source, target):
+    """Store a copy of ``source``'s file in ``target`` (the row is saved later)."""
+    with source.open("rb") as file:
+        save_file(
+            target,
+            posixpath.basename(source.name),
+            ContentFile(file.read()),
+            save=False,
+        )
+
+
+def _npc_id(npc_map, character_id):
+    """The id of the NPC copy of ``character_id``, or None if it has none."""
+    npc = npc_map.get(character_id)
+    return getattr(npc, "pk", npc)
+
+
+def clone_table(table, *, campaign=None, plot=None, npc_map=None, created_by=None):
+    """Copy ``table`` with its objects to ``campaign`` or ``plot``; return the copy.
+
+    ``npc_map`` maps NPC ids of the source plot to their copies (or ids), as
+    ``Plot.clone`` fills it. A character token whose NPC has no copy (a
+    player character, an NPC outside the plot) and pet tokens are dropped;
+    rules foes stay linked. Files are copied and removed again if the copy
+    fails.
+    """
+    npc_map = npc_map or {}
+    with remove_files_on_error(), transaction.atomic():
+        clone = Table.objects.create(
+            campaign=campaign,
+            plot=plot,
+            name=table.name,
+            background_color=table.background_color,
+            cloth_mode=table.cloth_mode,
+            settings=copy.deepcopy(table.settings),
+            start_view=copy.deepcopy(table.start_view),
+        )
+        if table.cloth_image:
+            # The upload path needs the copy's pk.
+            _copy_file(table.cloth_image, clone.cloth_image)
+            clone.save(update_fields=["cloth_image"])
+        for source in table.tableobject_set.order_by("z", "created_at"):
+            character_id = None
+            if source.character_id:
+                character_id = _npc_id(npc_map, source.character_id)
+                if character_id is None:
+                    continue
+            if source.character_foe_id:
+                continue
+            obj = TableObject(
+                table=clone,
+                kind=source.kind,
+                name=source.name,
+                x=source.x,
+                y=source.y,
+                width=source.width,
+                height=source.height,
+                rotation=source.rotation,
+                z=source.z,
+                layer=source.layer,
+                hidden=source.hidden,
+                locked=source.locked,
+                character_id=character_id,
+                foe_id=source.foe_id,
+                data=copy.deepcopy(source.data),
+                created_by=created_by,
+            )
+            if source.file:
+                _copy_file(source.file, obj.file)
+            obj.save()
+        return clone
+
+
+def clone_plot_table(plot, campaign, npc_map=None, created_by=None):
+    """Copy the table ``plot`` carries into ``campaign``; None if it has none."""
+    table = plot.tables.newest()
+    if table is None:
+        return None
+    return clone_table(table, campaign=campaign, npc_map=npc_map, created_by=created_by)

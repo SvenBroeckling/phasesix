@@ -27,7 +27,12 @@
       {% endif %}
       <a href="{{ data_url }}?plot_pk={{ plot.id }}{% if not plot.world_extension.fixed_extensions.exists %}{% for extension in plot.extensions.all %}&extensions={{ extension.id }}{% endfor %}{% endif %}">
         <div class="plot-card rounded shadow-sm overflow-hidden transition position-relative">
-          {% if plot.is_homebrew %}<div class="position-absolute top-0 end-0 m-2">{% include 'plots/includes/_private_badge.html' %}</div>{% endif %}
+          {% if plot.is_homebrew or plot.has_table %}
+            <div class="position-absolute top-0 end-0 m-2 d-flex gap-1">
+              {% if plot.is_homebrew %}{% include 'plots/includes/_private_badge.html' %}{% endif %}
+              {% if plot.has_table %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
+            </div>
+          {% endif %}
           {% if plot.image %}
             {% focal_crop plot as image_crop %}
             {% thumbnail plot.image "600x400" crop=image_crop as im %}

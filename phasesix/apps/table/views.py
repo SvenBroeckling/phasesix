@@ -56,7 +56,7 @@ def get_campaign(slug):
 
 def newest_table(campaign):
     """The campaign's most recently modified table, or None."""
-    return campaign.table_set.order_by("-modified_at", "-pk").first()
+    return campaign.table_set.newest()
 
 
 class TableListView(TemplateView):
@@ -131,7 +131,7 @@ class TableDetailView(TemplateView):
 
     def dispatch(self, request, *args, **kwargs):
         self.table = get_object_or_404(
-            Table.objects.select_related("campaign"), pk=kwargs["pk"]
+            Table.objects.in_campaigns().select_related("campaign"), pk=kwargs["pk"]
         )
         if not self.table.may_view(request.user):
             raise PermissionDenied
@@ -318,7 +318,9 @@ class TableSourcesView(View):
     http_method_names = ["get"]
 
     def get(self, request, pk):
-        table = get_object_or_404(Table.objects.select_related("campaign"), pk=pk)
+        table = get_object_or_404(
+            Table.objects.in_campaigns().select_related("campaign"), pk=pk
+        )
         if not table.is_gm(request.user):
             raise PermissionDenied
         return JsonResponse({"sources": token_sources(table.campaign)})
@@ -330,7 +332,9 @@ class TablePropsView(View):
     http_method_names = ["get"]
 
     def get(self, request, pk):
-        table = get_object_or_404(Table.objects.select_related("campaign"), pk=pk)
+        table = get_object_or_404(
+            Table.objects.in_campaigns().select_related("campaign"), pk=pk
+        )
         if not table.is_gm(request.user):
             raise PermissionDenied
         return JsonResponse({"props": props.library(table.campaign)})
@@ -381,7 +385,9 @@ class TableUploadView(View):
     http_method_names = ["post"]
 
     def post(self, request, pk):
-        table = get_object_or_404(Table.objects.select_related("campaign"), pk=pk)
+        table = get_object_or_404(
+            Table.objects.in_campaigns().select_related("campaign"), pk=pk
+        )
         if not table.is_gm(request.user):
             raise PermissionDenied
         try:
@@ -510,7 +516,9 @@ class TablePlotView(View):
     http_method_names = ["get"]
 
     def get(self, request, pk):
-        table = get_object_or_404(Table.objects.select_related("campaign"), pk=pk)
+        table = get_object_or_404(
+            Table.objects.in_campaigns().select_related("campaign"), pk=pk
+        )
         if not table.is_gm(request.user):
             raise PermissionDenied
         return JsonResponse({"plot": plot_items.plot_listing(table.campaign)})

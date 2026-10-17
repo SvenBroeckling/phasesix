@@ -292,19 +292,39 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
             return clone
 
-    def make_master(self, user, name=None, reset_visibility=True):
+    def make_master(self, user, name=None, reset_visibility=True, with_table=False):
         """Copy this plot into a private template owned by ``user``.
 
         The master has no campaign and no ``cloned_from``, so it is offered
         like any template, but only to its owner until staff publish it
         (``is_homebrew=False``). ``homebrew_campaign`` records the source.
+        ``with_table`` also copies the campaign's newest table onto the master,
+        with the master's NPCs on its tokens (see ``apps.table.cloning``).
         """
-        return self.clone(
-            owner=user, reset_visibility=reset_visibility, master=True, name=name
-        )
+        from apps.table.cloning import clone_table
+        from apps.table.uploads import remove_files_on_error
+
+        npc_map = {}
+        with remove_files_on_error(), transaction.atomic():
+            master = self.clone(
+                npc_map=npc_map,
+                owner=user,
+                reset_visibility=reset_visibility,
+                master=True,
+                name=name,
+            )
+            table = self.campaign.table_set.newest() if self.campaign else None
+            if with_table and table is not None:
+                clone_table(table, plot=master, npc_map=npc_map, created_by=user)
+            return master
+
+    @property
+    def has_table(self):
+        """Whether the plot carries a table that adopting campaigns get a copy of."""
+        return self.tables.exists()
 
     def delete_with_content(self):
-        """Delete the plot with its NPCs and its own handouts and locations.
+        """Delete the plot with its NPCs, own handouts and locations, and table.
 
         The plot's NPCs are its private copies and go with it; a player
         character that is also listed as one of them only loses the plot.
