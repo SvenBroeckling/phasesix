@@ -1,4 +1,5 @@
-"""The "Open campaign table" action for the campaign and character pages.
+"""The "Open campaign table" action for the campaign and character pages, and
+"Watch table" for viewers of a world viewable campaign.
 
 Those pages only load this library and include the tags, so they never import
 table internals.
@@ -12,18 +13,25 @@ from apps.table.models import Table
 register = template.Library()
 
 
-def campaign_table_link(campaign, user, gm_only=False):
+def campaign_table_link(campaign, user, gm_only=False, viewers=False):
     """Where the table action of ``campaign`` leads ``user``, or None to hide it.
 
     Returns ``{"url", "open_url", "list_url", "has_table", "campaign_id"}``.
     ``url`` is the campaign's most recently modified table, or None when the
     campaign has none yet: then the button posts to ``open_url``, which
     creates the first table. ``gm_only`` hides the action from players (NPC
-    pages).
+    pages). With ``viewers``, anyone else gets ``{"url", "has_table",
+    "viewer", "campaign_id"}`` to watch the newest table of a world viewable
+    campaign; without a table they get nothing, they never create one.
     """
-    if campaign is None or not user or not user.is_authenticated:
+    if campaign is None:
         return None
-    if not campaign.may_edit(user) and (gm_only or not campaign.is_player(user)):
+    participant = bool(user and user.is_authenticated) and (
+        campaign.may_edit(user) or (not gm_only and campaign.is_player(user))
+    )
+    if not participant and not (
+        viewers and campaign.visibility == campaign.Visibility.PUBLIC
+    ):
         return None
     table_id = (
         Table.objects.filter(campaign=campaign)
@@ -31,6 +39,15 @@ def campaign_table_link(campaign, user, gm_only=False):
         .values_list("pk", flat=True)
         .first()
     )
+    if not participant:
+        if table_id is None:
+            return None
+        return {
+            "url": reverse("table:detail", kwargs={"pk": table_id}),
+            "has_table": True,
+            "viewer": True,
+            "campaign_id": campaign.pk,
+        }
     return {
         "url": None
         if table_id is None
@@ -55,7 +72,7 @@ def character_table_link(character, user):
 @register.inclusion_tag("table/_open_table_action.html", takes_context=True)
 def campaign_table_action(context, campaign):
     return {
-        "link": campaign_table_link(campaign, context["request"].user),
+        "link": campaign_table_link(campaign, context["request"].user, viewers=True),
         "csrf_token": context.get("csrf_token"),
     }
 
