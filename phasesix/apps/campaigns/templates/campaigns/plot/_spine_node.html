@@ -7,11 +7,8 @@
          data-spine-drawer
          data-drawer-url="{% url 'plots:xhr_campaign_plot_element_drawer' pk=element.id %}"></div>
   {% endif %}
-  {% if element.display_children or can_edit %}
-    <ol class="spine-branch collapse show{% if can_edit %} spine-sortable{% endif %}{% if not element.display_children %} is-empty{% endif %}"
-        id="spine-branch-{{ element.id }}"
-        data-spine-branch
-        data-parent-id="{{ element.id }}">
+  {% if element.display_children %}
+    <ol class="spine-branch" data-parent-id="{{ element.id }}">
       {% for child in element.display_children %}
         {% include 'campaigns/plot/_spine_node.html' with element=child %}
       {% endfor %}

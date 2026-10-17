@@ -38,20 +38,38 @@
             <i class="fas fa-plus" aria-hidden="true"></i>
             <span class="visually-hidden">{% blocktrans with name=element.name %}Add a part below {{ name }}{% endblocktrans %}</span>
           </button>
-          <span class="spine-control spine-drag-handle" title="{% trans 'Drag to move' %}" aria-hidden="true">
+          <span class="spine-control spine-drag-handle" title="{% trans 'Drag to move, or press Alt and an arrow key' %}" aria-hidden="true">
             <i class="fas fa-grip-vertical"></i>
           </span>
         </div>
       {% endif %}
-      {% if element.display_children %}
+      {% if element.has_body %}
+        <span class="spine-node-collapsed-summary">
+          {% if element.part_count %}
+            <span>{% blocktrans count counter=element.part_count %}{{ counter }} part{% plural %}{{ counter }} parts{% endblocktrans %}</span>
+          {% endif %}
+          {% if element.has_text %}
+            <span title="{% trans 'Text' %}"><i class="fas fa-align-left" aria-hidden="true"></i><span class="visually-hidden">{% trans "Text" %}</span></span>
+          {% endif %}
+          {% if element.npc_count %}
+            <span title="{% trans 'NPCs' %}"><i class="fas fa-user" aria-hidden="true"></i> {{ element.npc_count }}<span class="visually-hidden"> {% trans "NPCs" %}</span></span>
+          {% endif %}
+          {% if element.foe_count %}
+            <span title="{% trans 'Foes' %}"><i class="fas fa-skull" aria-hidden="true"></i> {{ element.foe_count }}<span class="visually-hidden"> {% trans "Foes" %}</span></span>
+          {% endif %}
+          {% if element.location_count %}
+            <span title="{% trans 'Locations' %}"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ element.location_count }}<span class="visually-hidden"> {% trans "Locations" %}</span></span>
+          {% endif %}
+          {% if element.handout_count %}
+            <span title="{% trans 'Handouts' %}"><i class="fas fa-scroll" aria-hidden="true"></i> {{ element.handout_count }}<span class="visually-hidden"> {% trans "Handouts" %}</span></span>
+          {% endif %}
+        </span>
         <button type="button"
-                class="spine-branch-toggle"
-                data-bs-toggle="collapse"
-                data-bs-target="#spine-branch-{{ element.id }}"
-                aria-expanded="true"
-                aria-controls="spine-branch-{{ element.id }}">
+                class="spine-collapse-toggle"
+                data-spine-collapse
+                aria-expanded="true">
           <i class="fas fa-chevron-down" aria-hidden="true"></i>
-          <span class="visually-hidden">{% blocktrans with name=element.name %}Show or hide the parts of {{ name }}{% endblocktrans %}</span>
+          <span class="visually-hidden">{% blocktrans with name=element.name %}Show or hide {{ name }}{% endblocktrans %}</span>
         </button>
       {% endif %}
     </div>

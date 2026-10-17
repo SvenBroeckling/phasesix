@@ -4,7 +4,7 @@ from unittest.mock import patch
 from django.conf import settings
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import Resolver404, resolve, reverse
-from django.utils.translation import gettext
+from django.utils.translation import gettext, ngettext
 
 from apps.plots.models import Handout, Location, Plot, PlotElement
 from apps.plots.openai import PlotOpenAIService
@@ -1748,6 +1748,24 @@ class CampaignPlotInlineEditingTests(TestCase):
         self.assertNotContains(response, "Secret scene")
         self.assertNotContains(response, "spine-node-controls")
         self.assertNotContains(response, "is-veiled")
+
+    def test_nodes_can_collapse_and_tell_what_they_hide(self):
+        response = self.plot_view(self.game_master)
+
+        self.assertContains(response, "data-spine-collapse", count=2)
+        self.assertContains(
+            response,
+            ngettext("%(counter)s part", "%(counter)s parts", 1) % {"counter": 1},
+        )
+        self.assertContains(response, f'title="{gettext("Locations")}"')
+
+        # The player sees no parts below the open chapter, only its text.
+        response = self.plot_view(self.player)
+        self.assertContains(response, "data-spine-collapse", count=1)
+        self.assertNotContains(
+            response,
+            ngettext("%(counter)s part", "%(counter)s parts", 1) % {"counter": 1},
+        )
 
     def test_long_register_groups_offer_show_all(self):
         for number in range(10):

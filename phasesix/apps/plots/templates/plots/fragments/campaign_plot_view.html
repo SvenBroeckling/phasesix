@@ -43,7 +43,7 @@
       <p class="dramaturgy-keyboard-hint" id="dramaturgy-keys-{{ plot.id }}">
         {% trans "Up and down arrows move between parts, left and right reach the buttons and links of a part." %}
       </p>
-      <ol class="dramaturgy-spine{% if can_edit %} spine-sortable{% endif %}"
+      <ol class="dramaturgy-spine"
           data-parent-id="root"
           aria-describedby="dramaturgy-keys-{{ plot.id }}">
         {% for element in chapters %}
