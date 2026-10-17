@@ -92,10 +92,25 @@ export class TokenObject extends TableObject {
     if (this.ring) this.ring.style.display = active ? "" : "none";
   }
 
+  /**
+   * Name and health bar grow with the square root of the token size: unchanged up to the default
+   * grid cell, twice as large at four cells.
+   */
+  applyTransform() {
+    super.applyTransform();
+    const size = Math.min(this.data.width, this.data.height);
+    const scale = Math.min(Math.max(Math.sqrt(size / LABEL_BASE_SIZE), 1), LABEL_MAX_SCALE);
+    this.element.style.setProperty("--token-scale", scale.toFixed(3));
+  }
+
   get minSize() {
     return 24;
   }
 }
+
+/** World px of a default token (one grid cell), at which name and health bar have their base size. */
+const LABEL_BASE_SIZE = 100;
+const LABEL_MAX_SCALE = 2;
 
 /** @param {string} name */
 function initials(name) {
