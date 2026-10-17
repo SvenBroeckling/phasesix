@@ -50,6 +50,13 @@
  * @typedef {Object} Me
  * @property {number | null} user_id
  * @property {boolean} is_gm
+ * @property {"gm" | "player" | "viewer"} [role]  "viewer": sees what players see, changes nothing
+ */
+
+/**
+ * Who the page is for (`config.me`): a viewer gets the read-only table, "denied" only the
+ * access dialog. `login_url` (with `?next=` back here) is set for anonymous users.
+ * @typedef {{role: "gm" | "player" | "viewer" | "denied", login_url?: string | null}} ConfigMe
  */
 
 /**
@@ -167,7 +174,7 @@
  */
 
 /**
- * @typedef {"connecting" | "open" | "closed" | "offline"} SyncStatus
+ * @typedef {"connecting" | "open" | "closed" | "offline" | "denied"} SyncStatus
  */
 
 /**
@@ -224,6 +231,7 @@
  * @property {OwnCharacter[]} [my_characters]  the user's own player characters in the campaign
  * @property {string} [dice_prefs_url]  the user's dice preferences (GET, POST a partial update)
  * @property {DicePreferences} [dice_prefs]  their current value
+ * @property {ConfigMe} [me]  the user's role on this table
  */
 
 /**

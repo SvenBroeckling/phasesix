@@ -72,7 +72,14 @@ export class Hud {
     this.add.textContent = t("add.open");
     this.add.title = t("add.title");
     this.add.hidden = true;
+    /** Shown to viewers, who see the table but change nothing. */
+    this.viewOnly = document.createElement("span");
+    this.viewOnly.className = "table-hud__view-only";
+    this.viewOnly.textContent = t("viewer.badge");
+    this.viewOnly.title = t("viewer.badgeTitle");
+    this.viewOnly.hidden = true;
     bar.append(
+      this.viewOnly,
       this.status,
       this.add,
       this.character,
@@ -105,6 +112,11 @@ export class Hud {
   setStatus(status) {
     this.status.dataset.status = status;
     this.status.textContent = t(`status.${status}`);
+  }
+
+  /** @param {boolean} visible */
+  setViewOnly(visible) {
+    this.viewOnly.hidden = !visible;
   }
 
   /** @param {boolean} active */

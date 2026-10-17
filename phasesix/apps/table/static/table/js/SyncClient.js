@@ -18,10 +18,14 @@ const RECONNECT_MIN_MS = 500;
 const RECONNECT_MAX_MS = 15000;
 /** How long a paste waits for `object.duplicated`; a refused one only gets an `error`. */
 const DUPLICATE_TIMEOUT_MS = 15000;
+/** The server's close code for a user who may not see the table (any more). */
+const CLOSE_DENIED = 4403;
 
 /**
  * Websocket connection to the table consumer. Reconnects with exponential backoff; the server
- * sends a full `state` after every (re)connect, which the store uses to re-sync.
+ * sends a full `state` after every (re)connect, which the store uses to re-sync. A close with
+ * 4403 (no access) ends it for good: status `denied`, no reconnect. A viewer (`me.role` in the
+ * config or the `state`) sends nothing at all; the server would reject it anyway.
  *
  * @extends {Emitter<SyncEvents>}
  * @implements {Sync}
@@ -55,10 +59,15 @@ export class SyncClient extends Emitter {
     /** @type {Map<string, (ids: string[]) => void>} */
     this._duplicates = new Map();
     this._requestCounter = 0;
+    /** View only: every outgoing message is dropped, nothing is queued. */
+    this.readOnly = config.me?.role === "viewer";
+    /** The server refused the user (close code 4403): the connection stays closed. */
+    this.denied = false;
   }
 
   connect() {
     window.clearTimeout(this._reconnectTimer);
+    if (this.denied) return;
     this.emit("status", "connecting");
     const socket = new WebSocket(this._socketUrl());
     this.socket = socket;
@@ -76,16 +85,24 @@ export class SyncClient extends Emitter {
         return;
       }
       // The clock offset must be current before the store (and the media) see the new state.
-      if (message && message.type === "state") serverClock.update(message.server_time, receivedAt);
+      if (message && message.type === "state") {
+        serverClock.update(message.server_time, receivedAt);
+        if (message.me?.role === "viewer") this.readOnly = true;
+      }
       if (message && message.type === "object.duplicated") this._duplicates.get(message.request)?.(message.ids);
       this.emit("message", message);
       if (message && message.type === "state") this._flushQueue();
     });
-    socket.addEventListener("close", () => {
+    socket.addEventListener("close", (event) => {
       if (this.socket !== socket) return;
       this.socket = null;
       // The answers of pending pastes are lost with the connection.
       for (const resolve of [...this._duplicates.values()]) resolve([]);
+      if (event.code === CLOSE_DENIED) {
+        this.denied = true;
+        this.emit("status", "denied");
+        return;
+      }
       this.emit("status", "closed");
       this._scheduleReconnect();
     });
@@ -316,6 +333,8 @@ export class SyncClient extends Emitter {
 
   /** @param {Record<string, any>} message */
   _send(message) {
+    // Dropped, not queued: a viewer's change would never be accepted.
+    if (this.readOnly) return true;
     const socket = this.socket;
     if (!socket || socket.readyState !== WebSocket.OPEN) return false;
     socket.send(JSON.stringify(message));

@@ -38,6 +38,7 @@ export function parseInitiative(text) {
  */
 export function mayControl(me, token) {
   if (me.is_gm) return true;
+  if (me.role === "viewer") return false;
   return !token.hidden && me.user_id !== null && token.controlled_by.includes(me.user_id);
 }
 

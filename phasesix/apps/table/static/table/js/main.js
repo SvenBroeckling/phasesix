@@ -13,6 +13,7 @@ if (!configElement || !root) {
 /** @type {TableConfig} */
 const config = JSON.parse(configElement.textContent || "{}");
 setLabels(config.labels);
+const role = config.me?.role;
 const table = new Table(root, {
   sync: new SyncClient(config),
   players: config.players || [],
@@ -23,6 +24,9 @@ const table = new Table(root, {
   dicePrefs: config.dice_prefs_url
     ? { url: config.dice_prefs_url, csrfToken: config.csrf_token, initial: config.dice_prefs || null }
     : null,
+  role,
+  loginUrl: config.me?.login_url || null,
+  backUrl: document.querySelector(".table-back-link")?.getAttribute("href") || null,
 });
 table.start();
 // Debugging handle for the browser console and end-to-end checks, only with DEBUG on.
