@@ -176,6 +176,8 @@ const ENGLISH = {
   "startView.none": "None yet: the table opens showing everything. Save one with the camera button next to the zoom.",
   "startView.set": "The table opens at the saved view. The camera button next to the zoom saves a new one.",
   "startView.clear": "Remove start view",
+  "path.spacing": "Spacing",
+  "path.animate": "Animate",
   "path.style.footprints": "Footprints",
   "path.style.boots": "Boot prints",
   "path.style.barefoot": "Bare feet",

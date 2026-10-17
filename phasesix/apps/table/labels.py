@@ -205,6 +205,8 @@ def table_labels() -> dict[str, str]:
             "The table opens at the saved view. The camera button next to the zoom saves a new one.",
         ),
         "startView.clear": pgettext("table", "Remove start view"),
+        "path.spacing": pgettext("table", "Spacing"),
+        "path.animate": pgettext("table", "Animate"),
         "path.style.footprints": pgettext("table", "Footprints"),
         "path.style.boots": pgettext("table", "Boot prints"),
         "path.style.barefoot": pgettext("table", "Bare feet"),

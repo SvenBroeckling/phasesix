@@ -36,6 +36,7 @@ import { alongCurve, animated, beside, between, jitterColor, layer, pick, placeS
  * @property {PathStyleGroup} group
  * @property {{color: string, width: number, spacing: number}} defaults
  * @property {boolean} animatable  honours `data.animate`
+ * @property {boolean} [spaced]  false when `data.spacing` changes nothing (the bar hides it)
  * @property {(ctx: PathRenderContext) => void} render
  */
 
@@ -79,6 +80,7 @@ export const PATH_STYLES = {
     group: "lines",
     defaults: { color: "#e8b04a", width: 6, spacing: 1 },
     animatable: false,
+    spaced: false,
     render(ctx) {
       strokeCurve(ctx);
     },
@@ -108,6 +110,7 @@ export const PATH_STYLES = {
     group: "lines",
     defaults: { color: "#c9b27c", width: 12, spacing: 1 },
     animatable: false,
+    spaced: false,
     render(ctx) {
       // Two lines with a see-through gap: a wide stroke with a narrower one masked out.
       const width = ctx.data.width;
@@ -452,6 +455,7 @@ export const PATH_STYLES = {
     group: "lines",
     defaults: { color: "#c0262d", width: 3, spacing: 1 },
     animatable: false,
+    spaced: false,
     render(ctx) {
       // A detective's red string: a soft shadow, the thread and a pin at every node.
       const { color, width } = ctx.data;
@@ -470,6 +474,7 @@ export const PATH_STYLES = {
     group: "lines",
     defaults: { color: "#a57d4c", width: 8, spacing: 1 },
     animatable: false,
+    spaced: false,
     render(ctx) {
       const { color, width } = ctx.data;
       stroke(ctx, ctx.d, { stroke: shade(color, -0.18), "stroke-width": width * 1.15 });
@@ -492,6 +497,7 @@ export const PATH_STYLES = {
     group: "lines",
     defaults: { color: "#9aa0a6", width: 5, spacing: 1 },
     animatable: false,
+    spaced: false,
     render(ctx) {
       // Links alternate between face-on rings and edge-on bars.
       const { color, width } = ctx.data;
@@ -511,7 +517,7 @@ export const PATH_STYLES = {
   route: {
     label: "path.style.route",
     group: "map",
-    defaults: { color: "#7a2e1f", width: 4, spacing: 1 },
+    defaults: { color: "#b5533a", width: 4, spacing: 1 },
     animatable: false,
     render(ctx) {
       // An old map's route: inked dashes and dots, pairs well with the cross marker.

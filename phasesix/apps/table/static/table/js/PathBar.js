@@ -4,7 +4,8 @@ import { icon } from "./objects/icons.js";
 import { PATH_MARKERS } from "./objects/pathExtras.js";
 import { PATH_LIMITS } from "./objects/pathData.js";
 import { PATH_KIND } from "./objects/PathObject.js";
-import { PATH_STYLE_GROUPS, PATH_STYLES } from "./objects/pathStyles.js";
+import { PATH_STYLES, pathStyle } from "./objects/pathStyles.js";
+import { PathStylePicker } from "./PathStylePicker.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -49,22 +50,12 @@ export class PathBar {
     // Part of the table's overlay: keep presses (and keys typed into the fields) from the table.
     this.element.addEventListener("pointerdown", (event) => event.stopPropagation());
 
-    this.style = document.createElement("select");
-    this.style.className = "table-path-bar__select";
-    this.style.title = t("path.style");
-    this.style.setAttribute("aria-label", t("path.style"));
-    for (const group of PATH_STYLE_GROUPS) {
-      const ids = Object.keys(PATH_STYLES).filter((id) => PATH_STYLES[id].group === group);
-      if (!ids.length) continue;
-      const optgroup = document.createElement("optgroup");
-      optgroup.label = t(`path.group.${group}`);
-      for (const id of ids) optgroup.append(new Option(labelText(PATH_STYLES[id].label), id));
-      this.style.append(optgroup);
-    }
     // A new style starts with its own colour, width and spacing.
-    this.style.addEventListener("change", () => {
-      const style = PATH_STYLES[this.style.value];
-      if (style) this._patchData({ style: this.style.value, ...style.defaults });
+    this.style = new PathStylePicker({
+      onPick: (id) => {
+        const style = PATH_STYLES[id];
+        if (style) this._patchData({ style: id, ...style.defaults });
+      },
     });
 
     this.color = document.createElement("input");
@@ -85,8 +76,25 @@ export class PathBar {
     this.width.addEventListener("input", () => this._patchData({ width: Number(this.width.value) }, false));
     this.width.addEventListener("change", () => this._patchData({ width: Number(this.width.value) }));
 
+    /** Distance between stamps (footprints, leaves, dashes), for styles that have any. */
+    this.spacing = document.createElement("input");
+    this.spacing.type = "range";
+    this.spacing.min = String(PATH_LIMITS.minSpacing);
+    this.spacing.max = String(PATH_LIMITS.maxSpacing);
+    this.spacing.step = "0.05";
+    this.spacing.className = "table-measure-bar__angle table-path-bar__spacing";
+    this.spacing.title = t("path.spacing");
+    this.spacing.setAttribute("aria-label", t("path.spacing"));
+    this.spacing.addEventListener("input", () => this._patchData({ spacing: Number(this.spacing.value) }, false));
+    this.spacing.addEventListener("change", () => this._patchData({ spacing: Number(this.spacing.value) }));
+
+    /** Gentle motion for the styles that have it (river, embers, sparkles, runes, chevrons). */
+    this.animate = iconButton("motion", t("path.animate"), () => {
+      this._patchData({ animate: !this.target?.pathData.animate });
+    });
+
     const looks = group();
-    looks.append(this.style, this.color, this.width);
+    looks.append(this.style.element, this.color, this.width, this.spacing, this.animate);
 
     this.start = markerSelect(t("path.start"));
     this.start.addEventListener("change", () => this._patchData({ start: this.start.value }));
@@ -156,9 +164,17 @@ export class PathBar {
     const object = ids.length === 1 ? this.store.get(ids[0]) : undefined;
     this.target = object && object.kind === PATH_KIND && this.canEdit(object) ? /** @type {PathObject} */ (object) : null;
     this.element.hidden = !this.target;
-    if (!this.target) return;
+    if (!this.target) {
+      this.style.close();
+      return;
+    }
     const data = this.target.pathData;
-    this.style.value = data.style;
+    const style = pathStyle(data.style);
+    this.style.set(data.style, data.color);
+    if (document.activeElement !== this.spacing) this.spacing.value = String(data.spacing);
+    this.spacing.hidden = style.spaced === false;
+    this.animate.hidden = !style.animatable;
+    this.animate.setAttribute("aria-pressed", String(data.animate));
     if (document.activeElement !== this.color) this.color.value = data.color;
     if (document.activeElement !== this.width) this.width.value = String(Math.round(data.width));
     this.width.title = `${t("path.width")} ${Math.round(data.width)}`;
