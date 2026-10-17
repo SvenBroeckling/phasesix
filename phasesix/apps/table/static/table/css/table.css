@@ -1175,6 +1175,83 @@ body.is-transforming .table-measure-bar {
   color: var(--table-danger);
 }
 
+/* Step arrows around the selected token on touch devices (StepArrows.js): one cell per tap. */
+.table-step-arrows {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.table-step-arrows[hidden],
+.table-step-arrows.is-off-screen,
+.table-viewport.is-panning .table-step-arrows,
+body.is-transforming .table-step-arrows {
+  display: none;
+}
+
+.table-step-arrows__button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--table-text);
+  background: rgba(var(--table-panel-rgb), 0.88);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.45);
+  border-radius: 50%;
+  box-shadow:
+    0 4px 12px rgba(var(--table-black-rgb), 0.45),
+    0 0 10px rgba(var(--table-accent-rgb), 0.18);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+.table-step-arrows__button:active,
+.table-step-arrows__button:focus-visible {
+  color: var(--table-text);
+  background: rgba(var(--table-accent-rgb), 0.3);
+  border-color: var(--table-accent);
+  outline: none;
+}
+
+.table-step-arrows__button .table-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.table-step-arrows__button--right .table-icon {
+  transform: rotate(90deg);
+}
+
+.table-step-arrows__button--down .table-icon {
+  transform: rotate(180deg);
+}
+
+.table-step-arrows__button--left .table-icon {
+  transform: rotate(-90deg);
+}
+
+/* A stepped token glides into its next cell. */
+.table-object.is-stepping {
+  transition: transform 0.15s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-object.is-stepping {
+    transition: none;
+  }
+}
+
 .table-measure-bar__swatch {
   width: 18px;
   height: 18px;
