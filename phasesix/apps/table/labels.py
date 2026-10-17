@@ -211,6 +211,11 @@ def table_labels() -> dict[str, str]:
             "table", "Each one placed is a new foe with its own health"
         ),
         "tokens.health": pgettext("table", "Health {value} / {max}"),
+        "step.title": pgettext("table", "Move token"),
+        "step.up": pgettext("table", "Move up one square"),
+        "step.down": pgettext("table", "Move down one square"),
+        "step.left": pgettext("table", "Move left one square"),
+        "step.right": pgettext("table", "Move right one square"),
         "tokens.close": pgettext("table", "Close"),
         "ping.you": pgettext("table", "You"),
         "ping.gm": pgettext("table", "{name} (GM)"),
