@@ -1279,13 +1279,13 @@ body.is-transforming .table-measure-bar {
 
 .table-token__name {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 4px * var(--token-scale, 1));
   left: 50%;
   max-width: 180%;
-  padding: 1px 7px;
+  padding: calc(1px * var(--token-scale, 1)) calc(7px * var(--token-scale, 1));
   overflow: hidden;
   color: var(--table-text);
-  font-size: 12px;
+  font-size: calc(12px * var(--token-scale, 1));
   white-space: nowrap;
   text-overflow: ellipsis;
   background: rgba(var(--table-panel-rgb), 0.85);
@@ -1296,14 +1296,15 @@ body.is-transforming .table-measure-bar {
 
 .table-token__health {
   position: absolute;
-  right: 12%;
-  bottom: -3px;
-  left: 12%;
-  height: 6px;
+  bottom: calc(-3px * var(--token-scale, 1));
+  left: 50%;
+  width: min(76%, 76px * var(--token-scale, 1));
+  height: calc(6px * var(--token-scale, 1));
   overflow: hidden;
   background: rgba(var(--table-black-rgb), 0.7);
   border: 1px solid rgba(var(--table-black-rgb), 0.8);
-  border-radius: 3px;
+  border-radius: calc(3px * var(--token-scale, 1));
+  transform: translateX(-50%);
 }
 
 .table-token__health[hidden],
