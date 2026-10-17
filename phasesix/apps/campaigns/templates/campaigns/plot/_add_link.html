@@ -1,0 +1,29 @@
+{% load i18n %}
+{% if kind == "npc" %}
+  {% url 'plots:select_plot_npc' pk=element.id as add_url %}
+  {% trans "Add NPC" as add_label %}
+{% elif kind == "foe" %}
+  {% url 'plots:select_plot_foe' pk=element.id as add_url %}
+  {% trans "Add foe" as add_label %}
+{% elif kind == "location" %}
+  {% url 'plots:create_location' plot_element_pk=element.id as add_url %}
+  {% trans "Add location" as add_label %}
+{% else %}
+  {% url 'plots:create_handout' plot_element_pk=element.id as add_url %}
+  {% trans "Add handout" as add_label %}
+{% endif %}
+{% if menu_item %}
+  <button type="button"
+          class="dropdown-item"
+          data-sidebar-right-url="{{ add_url }}"
+          data-sidebar-right-title="{{ add_label }}">{{ add_label }}</button>
+{% else %}
+  <button type="button"
+          class="spine-add-link"
+          data-sidebar-right-url="{{ add_url }}"
+          data-sidebar-right-title="{{ add_label }}"
+          title="{{ add_label }}">
+    <i class="fas fa-plus" aria-hidden="true"></i>
+    <span class="visually-hidden">{{ add_label }}</span>
+  </button>
+{% endif %}

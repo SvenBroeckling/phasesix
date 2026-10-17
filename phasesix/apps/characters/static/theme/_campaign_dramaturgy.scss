@@ -697,11 +697,10 @@
   opacity: 1;
 }
 
-// While the drawer is open it replaces the node's read view.
+// While the drawer is open it replaces the node's texts; links stay editable.
 .spine-node.is-editing > .spine-node-main {
   .spine-node-summary,
-  .spine-node-notes,
-  .spine-node-content {
+  .spine-node-notes {
     display: none;
   }
 }
@@ -734,6 +733,268 @@
   }
 }
 
+// The dropdown keeps its control visible while its menu is open.
+.spine-add-menu {
+  display: inline-flex;
+
+  .dropdown-menu {
+    font-size: 0.875rem;
+  }
+}
+
+.spine-node-controls:has(.show) {
+  opacity: 1;
+}
+
+/* Game master visibility and link tools ----------------------------------- */
+
+// One click shows or hides a part. Hidden parts and title-only context parts
+// keep the eye in view; a visible part's eye stays quiet until hover or focus.
+.spine-part-eye {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  transition: opacity 120ms ease, color 120ms ease, background-color 120ms ease;
+
+  &.is-title-only {
+    border-color: rgba(var(--bs-primary-rgb), 0.35);
+    border-style: dashed;
+    color: rgba(var(--bs-primary-rgb), 0.85);
+  }
+
+  &.is-visible {
+    color: var(--bs-primary);
+    opacity: 0.45;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-primary);
+    background: rgba(var(--bs-primary-rgb), 0.1);
+    opacity: 1;
+  }
+}
+
+.spine-node-main:hover .spine-part-eye.is-visible,
+.spine-node-main:focus-within .spine-part-eye.is-visible {
+  opacity: 0.85;
+}
+
+// A GM chip: the pill holds the chip itself and its eye; edit and remove
+// float above it on hover or focus, so nothing shifts in the row.
+.dramaturgy-chip-group {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 18rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.22);
+  border-radius: 999px;
+  background: rgba(var(--bs-primary-rgb), 0.04);
+
+  > .dramaturgy-chip {
+    padding-right: 0.25rem;
+    border-color: transparent;
+    background: transparent;
+
+    &:hover,
+    &:focus-visible {
+      border-color: transparent;
+      background: rgba(var(--bs-primary-rgb), 0.08);
+    }
+  }
+
+  &:hover,
+  &:focus-within {
+    border-color: rgba(var(--bs-primary-rgb), 0.5);
+  }
+
+  &.is-veiled {
+    border-style: dashed;
+    border-color: var(--spine-veil-edge);
+
+    > .dramaturgy-chip,
+    > .is-eye {
+      opacity: 0.68;
+    }
+  }
+}
+
+.dramaturgy-chip-tool {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--bs-secondary-color);
+  font-size: 0.72rem;
+
+  &.is-eye {
+    margin-right: 0.15rem;
+  }
+
+  &.is-eye[aria-pressed="true"] {
+    color: rgba(var(--bs-primary-rgb), 0.7);
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-primary);
+    background: rgba(var(--bs-primary-rgb), 0.12);
+  }
+
+  &.is-remove:hover,
+  &.is-remove:focus-visible {
+    color: var(--bs-danger);
+    background: rgba(var(--bs-danger-rgb), 0.12);
+  }
+}
+
+.dramaturgy-chip-tools {
+  position: absolute;
+  z-index: 3;
+  right: 0.5rem;
+  bottom: calc(100% - 0.2rem);
+  display: inline-flex;
+  gap: 0.1rem;
+  padding: 0.1rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.3);
+  border-radius: 999px;
+  background: var(--bs-body-bg);
+  box-shadow: 0 0.25rem 0.75rem rgba(var(--bs-black-rgb), 0.25);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.dramaturgy-chip-group:hover .dramaturgy-chip-tools,
+.dramaturgy-chip-group:focus-within .dramaturgy-chip-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+// The small "+" after a kind's chips adds another one of that kind.
+.spine-add-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 1px dashed rgba(var(--bs-primary-rgb), 0.3);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--bs-secondary-color);
+  font-size: 0.72rem;
+  opacity: 0.55;
+  transition: opacity 120ms ease;
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(var(--bs-primary-rgb), 0.6);
+    color: var(--bs-primary);
+    background: rgba(var(--bs-primary-rgb), 0.08);
+    opacity: 1;
+  }
+}
+
+.spine-node-main:hover .spine-add-link,
+.spine-node-main:focus-within .spine-add-link {
+  opacity: 0.85;
+}
+
+// Touch screens have no hover: keep the tools in the row, visible but quiet.
+@media (hover: none) {
+  .dramaturgy-chip-tools {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    opacity: 0.75;
+    pointer-events: auto;
+  }
+
+  .spine-part-eye.is-visible,
+  .spine-add-link {
+    opacity: 0.75;
+  }
+}
+
+/* Remove-link modal ------------------------------------------------------- */
+
+.plot-link-remove-intro {
+  margin-bottom: 0.85rem;
+}
+
+.plot-link-remove-options {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.plot-link-remove-option {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.25);
+  border-radius: var(--bs-border-radius);
+  background: rgba(var(--bs-primary-rgb), 0.04);
+  color: var(--bs-body-color);
+  text-align: left;
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(var(--bs-primary-rgb), 0.6);
+    background: rgba(var(--bs-primary-rgb), 0.1);
+  }
+
+  &.is-destructive {
+    border-color: rgba(var(--bs-danger-rgb), 0.35);
+
+    .plot-link-remove-option-title {
+      color: var(--bs-danger);
+    }
+
+    &:hover,
+    &:focus-visible {
+      border-color: rgba(var(--bs-danger-rgb), 0.7);
+      background: rgba(var(--bs-danger-rgb), 0.08);
+    }
+  }
+}
+
+.plot-link-remove-option-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
+.plot-link-remove-option-text {
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+}
+
+.plot-link-remove-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}
+
 .spine-drag-handle {
   cursor: grab;
   // Pointer events drive the drag, also on touch screens.
@@ -759,156 +1020,11 @@
   margin-top: 0.85rem;
 }
 
-.spine-drawer-field-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.35rem 0.75rem;
-  margin-bottom: 0.25rem;
-
-  .form-label {
-    margin-bottom: 0;
-  }
-}
-
 .spine-drawer-actions {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.85rem;
-}
-
-.spine-visibility {
-  display: inline-flex;
-  overflow: hidden;
-  border: 1px solid rgba(var(--bs-primary-rgb), 0.3);
-  border-radius: 999px;
-}
-
-.spine-visibility-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.15rem 0.6rem;
-  border: 0;
-  background: transparent;
-  color: var(--bs-secondary-color);
-  font-size: 0.75rem;
-  line-height: 1.4;
-
-  & + & {
-    border-left: 1px solid rgba(var(--bs-primary-rgb), 0.3);
-  }
-
-  &:hover,
-  &:focus-visible {
-    color: var(--bs-body-color);
-    background: rgba(var(--bs-primary-rgb), 0.08);
-  }
-
-  &[aria-pressed="true"] {
-    color: var(--bs-primary);
-    background: rgba(var(--bs-primary-rgb), 0.18);
-    font-weight: 600;
-  }
-}
-
-.spine-drawer-slots {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 1rem 1.5rem;
-  margin-top: 1.25rem;
-  padding-top: 1rem;
-  border-top: 1px solid rgba(var(--bs-primary-rgb), 0.15);
-}
-
-.spine-slot-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.35rem;
-  margin-bottom: 0.4rem;
-}
-
-.spine-slot-title {
-  margin: 0;
-  font-size: 0.925rem;
-  font-weight: 650;
-}
-
-.spine-slot-items {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.spine-slot-item {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.spine-slot-open,
-.spine-slot-add {
-  display: inline-flex;
-  flex: 1;
-  align-items: center;
-  gap: 0.45rem;
-  min-width: 0;
-  padding: 0.2rem 0.35rem;
-  border: 1px solid transparent;
-  border-radius: var(--bs-border-radius-sm);
-  background: transparent;
-  color: var(--bs-body-color);
-  font-size: 0.875rem;
-  text-align: left;
-
-  .dramaturgy-avatar {
-    width: 1.6rem;
-    height: 1.6rem;
-  }
-
-  &:hover,
-  &:focus-visible {
-    border-color: rgba(var(--bs-primary-rgb), 0.45);
-    background: rgba(var(--bs-primary-rgb), 0.08);
-  }
-}
-
-.spine-slot-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.spine-slot-add {
-  flex: none;
-  color: var(--bs-primary);
-}
-
-.spine-slot-remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 1.6rem;
-  height: 1.6rem;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--bs-secondary-color);
-
-  &:hover,
-  &:focus-visible {
-    color: var(--bs-danger);
-    background: rgba(var(--bs-danger-rgb), 0.1);
-  }
 }
 
 .spine-drawer-footer {

@@ -1764,12 +1764,12 @@ class CampaignPlotInlineEditingTests(TestCase):
             {"scope": scope},
         )
 
-    def drawer_url(self, element=None, part=""):
+    def drawer_url(self, element=None):
         url = reverse(
             "plots:xhr_campaign_plot_element_drawer",
             kwargs={"pk": (element or self.chapter).pk},
         )
-        return f"{url}?part={part}" if part else url
+        return url
 
     def node(self, user=None, element=None):
         if user:
@@ -2050,29 +2050,56 @@ class CampaignPlotInlineEditingTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertTrue(self.chapter.locations.exists())
 
-    def test_drawer_offers_every_slot_to_the_game_master(self):
+    def test_node_offers_link_tools_to_the_game_master(self):
+        self.client.force_login(self.game_master)
+
+        response = self.node()
+
+        self.assertEqual(response.status_code, 200)
+        link = {
+            "pk": self.chapter.pk,
+            "kind": "location",
+            "object_pk": self.location.pk,
+        }
+        for name, kwargs in (
+            # Kinds without links are offered in the part's link menu ...
+            ("plots:select_plot_npc", {"pk": self.chapter.pk}),
+            ("plots:select_plot_foe", {"pk": self.chapter.pk}),
+            ("plots:create_handout", {"plot_element_pk": self.chapter.pk}),
+            # ... a linked kind gets a "+" after its chips.
+            ("plots:create_location", {"plot_element_pk": self.chapter.pk}),
+            (
+                "plots:update_location",
+                {"plot_element_pk": self.chapter.pk, "pk": self.location.pk},
+            ),
+            ("plots:plot_element_link_visibility", link),
+            ("plots:remove_plot_element_link_modal", link),
+            (
+                "plots:plot_element_visibility",
+                {"pk": self.chapter.pk, "action": "toggle"},
+            ),
+        ):
+            with self.subTest(url=name):
+                self.assertContains(response, reverse(name, kwargs=kwargs))
+
+    def test_drawer_holds_only_texts_and_part_actions(self):
         self.client.force_login(self.game_master)
 
         response = self.client.get(self.drawer_url())
 
-        self.assertEqual(response.status_code, 200)
-        for name, kwargs in (
-            ("plots:select_plot_npc", {"pk": self.chapter.pk}),
-            ("plots:select_plot_foe", {"pk": self.chapter.pk}),
-            ("plots:create_location", {"plot_element_pk": self.chapter.pk}),
-            ("plots:create_handout", {"plot_element_pk": self.chapter.pk}),
-            (
-                "plots:delete_location",
-                {"plot_element_pk": self.chapter.pk, "pk": self.location.pk},
-            ),
-            ("plots:update_plot_element", {"pk": self.chapter.pk}),
-        ):
-            with self.subTest(url=name):
-                self.assertContains(response, reverse(name, kwargs=kwargs))
         self.assertContains(
             response,
-            f'hx-trigger="refresh-campaign-plot-element-{self.chapter.pk} from:document"',
+            reverse("plots:update_plot_element", kwargs={"pk": self.chapter.pk}),
         )
+        self.assertContains(
+            response,
+            reverse("plots:delete_plot_element", kwargs={"pk": self.chapter.pk}),
+        )
+        self.assertContains(response, "data-spine-move")
+        self.assertNotContains(
+            response, reverse("plots:select_plot_npc", kwargs={"pk": self.chapter.pk})
+        )
+        self.assertNotContains(response, "show-all")
 
     def test_drawer_is_closed_to_players_and_visitors(self):
         self.client.force_login(self.player)
@@ -2091,9 +2118,6 @@ class CampaignPlotInlineEditingTests(TestCase):
         )
         self.assertEqual(assign.status_code, 200)
         self.assertContains(self.node(), "Marsh troll")
-        self.assertContains(
-            self.client.get(self.drawer_url(part="slots")), "Marsh troll"
-        )
         register = self.client.get(
             reverse(
                 "plots:xhr_campaign_plot_register",
@@ -2110,9 +2134,6 @@ class CampaignPlotInlineEditingTests(TestCase):
         )
         self.assertEqual(remove.status_code, 200)
         self.assertNotContains(self.node(), "Old mill")
-        self.assertNotContains(
-            self.client.get(self.drawer_url(part="slots")), "Old mill"
-        )
 
     def test_node_keeps_hidden_elements_from_players(self):
         self.assertContains(self.node(self.player), "Everyone reads this.")
@@ -2287,6 +2308,128 @@ class CampaignPlotInlineEditingTests(TestCase):
         self.assertNotContains(response, gettext("Player preview"))
         self.assertNotContains(response, "spine-node-controls")
         self.assertNotContains(response, "Secret scene")
+
+    def remove_modal(self, kind, object_pk, element=None, user=None):
+        self.client.force_login(user or self.game_master)
+        return self.client.get(
+            self.link_url(
+                "plots:remove_plot_element_link_modal", kind, object_pk, element
+            )
+        )
+
+    def remove_options(self, response):
+        return {
+            key: response.context[key]
+            for key in ("here_deletes", "offer_plot", "offer_delete", "other_parts")
+        }
+
+    def test_remove_modal_warns_when_unlinking_deletes(self):
+        response = self.remove_modal("location", self.location.pk)
+
+        self.assertEqual(
+            self.remove_options(response),
+            {
+                "here_deletes": True,
+                "offer_plot": False,
+                "offer_delete": False,
+                "other_parts": 0,
+            },
+        )
+        self.assertContains(response, gettext("Remove and delete"))
+        self.assertContains(response, "?scope=here")
+        self.assertNotContains(response, "?scope=plot")
+        self.assertNotContains(response, "?scope=delete")
+
+    def test_remove_modal_offers_the_whole_plot_for_shared_foes(self):
+        self.chapter.foes.add(self.foe)
+        self.secret.foes.add(self.foe)
+
+        response = self.remove_modal("foe", self.foe.pk)
+
+        self.assertEqual(
+            self.remove_options(response),
+            {
+                "here_deletes": False,
+                "offer_plot": True,
+                "offer_delete": False,
+                "other_parts": 1,
+            },
+        )
+        self.assertContains(response, gettext("Unlink from this part"))
+        self.assertContains(response, "?scope=plot")
+
+    def test_remove_modal_offers_deleting_material_used_in_several_parts(self):
+        self.secret.locations.add(self.location)
+
+        response = self.remove_modal("location", self.location.pk)
+
+        # Unlinking from every part would delete it, so that is "Delete completely".
+        self.assertEqual(
+            self.remove_options(response),
+            {
+                "here_deletes": False,
+                "offer_plot": False,
+                "offer_delete": True,
+                "other_parts": 1,
+            },
+        )
+        self.assertContains(response, "?scope=delete")
+
+    def test_remove_modal_is_for_the_game_master_and_linked_items_only(self):
+        self.assertEqual(
+            self.remove_modal(
+                "location", self.location.pk, user=self.player
+            ).status_code,
+            403,
+        )
+        self.assertEqual(self.remove_modal("foe", self.foe.pk).status_code, 404)
+        self.assertEqual(self.remove_modal("spell", self.foe.pk).status_code, 404)
+        self.client.logout()
+        response = self.client.get(
+            self.link_url(
+                "plots:remove_plot_element_link_modal", "location", self.location.pk
+            )
+        )
+        self.assertEqual(response.status_code, 302)
+
+    def test_remove_scope_may_come_in_the_query(self):
+        self.chapter.foes.add(self.foe)
+        self.secret.foes.add(self.foe)
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(
+            self.link_url("plots:remove_plot_element_link", "foe", self.foe.pk)
+            + "?scope=plot"
+        )
+
+        self.assertEqual(response.json()["scope"], "plot")
+        self.assertFalse(self.foe.plotelement_set.exists())
+
+    def test_part_eye_tells_hidden_visible_and_title_only_parts(self):
+        PlotElement.objects.filter(pk=self.chapter.pk).update(is_visible=False)
+        PlotElement.objects.filter(pk=self.secret.pk).update(is_visible=True)
+
+        response = self.plot_view(self.game_master)
+
+        self.assertContains(response, 'class="spine-part-eye is-title-only"', count=1)
+        self.assertContains(response, 'class="spine-part-eye is-visible"', count=1)
+        self.assertContains(response, gettext("Players see only the title"))
+
+    def test_player_preview_has_no_link_or_visibility_tools(self):
+        self.chapter.foes.add(self.foe)
+
+        gm_view = self.plot_view(self.game_master)
+        preview = self.plot_view(self.game_master, as_player=True)
+
+        for marker in (
+            "spine-part-eye",
+            "dramaturgy-chip-tool",
+            "spine-add-link",
+            "spine-add-menu",
+        ):
+            with self.subTest(marker=marker):
+                self.assertContains(gm_view, marker)
+                self.assertNotContains(preview, marker)
 
 
 class PlotContentPickerTests(TestCase):
@@ -2469,11 +2612,11 @@ class PlotContentPickerTests(TestCase):
                 response = self.client.get(reverse(name, kwargs=kwargs))
                 self.assertEqual(response.status_code, 403)
 
-    def test_drawer_opens_locations_and_handouts_in_the_sidebar(self):
+    def test_node_opens_locations_and_handouts_in_the_sidebar(self):
         response = self.client.get(
             reverse(
-                "plots:xhr_campaign_plot_element_drawer",
-                kwargs={"pk": self.chapter.pk},
+                "plots:xhr_campaign_plot_element",
+                kwargs={"campaign_pk": self.plot.campaign_id, "pk": self.chapter.pk},
             )
         )
 

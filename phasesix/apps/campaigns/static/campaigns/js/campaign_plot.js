@@ -190,6 +190,7 @@
 
     const NODE_ITEMS = [
         ".spine-node-title",
+        ".spine-part-eye",
         ".spine-node-controls button",
         ".spine-collapse-toggle",
         ".spine-clamp-toggle",
@@ -198,6 +199,10 @@
 
     function nodeItems(main) {
         return Array.from(main.querySelectorAll(NODE_ITEMS)).filter(function (item) {
+            if (item.closest(".dropdown-menu")) {
+                // A menu's own keyboard handling moves through its entries.
+                return false;
+            }
             return item.matches(".spine-node-title") || item.offsetParent !== null;
         });
     }
@@ -246,6 +251,7 @@
         if (
             !item.matches ||
             !item.matches(NODE_ITEMS) ||
+            item.closest(".dropdown-menu") ||
             event.altKey ||
             event.ctrlKey ||
             event.metaKey
@@ -633,22 +639,31 @@
         }
     });
 
-    // Keep every segmented switch of an element in step with the server.
-    document.addEventListener("plot-visibility-updated", function (event) {
-        const data = event.detail && event.detail.data;
-        if (!data || !data.visibility) {
+    // A visibility toggle re-renders the plot (ancestors may become context
+    // parts); the toggle that was used gets focus back afterwards.
+    let refocusAfterRefresh = null;
+
+    document.addEventListener("click", function (event) {
+        const toggle = event.target.closest("[data-spine-refocus]");
+        if (toggle) {
+            refocusAfterRefresh = toggle.dataset.spineRefocus;
+        }
+    });
+
+    function refocus(root) {
+        const key = refocusAfterRefresh;
+        refocusAfterRefresh = null;
+        const target = key && root.querySelector('[data-spine-refocus="' + key + '"]');
+        if (!target) {
             return;
         }
-        document
-            .querySelectorAll('[data-visibility-switch="' + data.element_id + '"]')
-            .forEach(function (option) {
-                const current = data.visibility[option.dataset.visibilityField];
-                option.setAttribute(
-                    "aria-pressed",
-                    current === option.dataset.visibilityValue ? "true" : "false",
-                );
-            });
-    });
+        const main = target.closest(".spine-node-main");
+        if (main && target.matches(NODE_ITEMS)) {
+            focusItem(main, target);
+        } else {
+            target.focus();
+        }
+    }
 
     // A quick-created element: re-render the plot and open its drawer.
     document.addEventListener("spine-element-created", function (event) {
@@ -705,6 +720,7 @@
         if (!root) {
             return;
         }
+        refocus(root);
         if (focusAfterRefresh) {
             const title = root.querySelector(
                 '[data-spine-node="' + focusAfterRefresh + '"] > .spine-node-main .spine-node-title',

@@ -15,6 +15,10 @@
 {% else %}
   {% url 'campaigns:xhr_handout_sidebar' campaign_pk=campaign.id pk=item.id as sidebar_url %}
 {% endif %}
+{% if variant == "chip" and can_edit %}
+  {# The game master's chip: open it, or show/hide, edit or remove this link. #}
+  <span class="dramaturgy-chip-group{% if not visible %} is-veiled{% endif %}">
+{% endif %}
 <button type="button"
         class="dramaturgy-{{ variant }}{% if may_edit and not visible %} is-veiled{% endif %}"
         data-sidebar-right-title="{{ item }}"
@@ -26,6 +30,55 @@
         {% endif %}>
   {% include 'campaigns/plot/_content_avatar.html' %}
   <span class="dramaturgy-{{ variant }}-name">{{ item }}</span>
-  {% include 'campaigns/plot/_visibility_mark.html' %}
+  {% if variant != "chip" or not can_edit %}
+    {% include 'campaigns/plot/_visibility_mark.html' %}
+  {% endif %}
 </button>
+{% if variant == "chip" and can_edit %}
+  {% if kind == "npc" %}
+    {% url 'plots:update_plot_npc' plot_element_pk=element.id pk=item.id as edit_url %}
+  {% elif kind == "foe" %}
+    {% url 'plots:update_plot_foe' plot_element_pk=element.id pk=item.id as edit_url %}
+  {% elif kind == "location" %}
+    {% url 'plots:update_location' plot_element_pk=element.id pk=item.id as edit_url %}
+  {% else %}
+    {% url 'plots:update_handout' plot_element_pk=element.id pk=item.id as edit_url %}
+  {% endif %}
+  <button type="button"
+          class="dramaturgy-chip-tool is-eye"
+          data-action-trigger-url="{% url 'plots:plot_element_link_visibility' pk=element.id kind=kind object_pk=item.id %}"
+          data-action-trigger-event-after="refresh-campaign-plot"
+          data-spine-refocus="link-visibility-{{ element.id }}-{{ kind }}-{{ item.id }}"
+          aria-pressed="{% if visible %}true{% else %}false{% endif %}"
+          title="{% if visible %}{% trans 'Visible to players: click to hide' %}{% else %}{% trans 'Hidden from players: click to show' %}{% endif %}">
+    <i class="fas {% if visible %}fa-eye{% else %}fa-eye-slash{% endif %}" aria-hidden="true"></i>
+    <span class="visually-hidden">{% blocktrans with name=item %}Show {{ name }} to players{% endblocktrans %}</span>
+  </button>
+  <span class="dramaturgy-chip-tools">
+    <button type="button"
+            class="dramaturgy-chip-tool"
+            {% if kind == "location" or kind == "handout" %}
+              data-sidebar-right-url="{{ edit_url }}"
+              data-sidebar-right-title="{{ item }}"
+            {% else %}
+              data-modal-url="{{ edit_url }}"
+              data-modal-title="{{ item }}"
+              data-modal-size-class="modal-xl"
+              data-modal-event-after="refresh-campaign-plot-element-{{ element.id }}"
+            {% endif %}
+            title="{% trans 'Edit' %}">
+      <i class="fas fa-pen" aria-hidden="true"></i>
+      <span class="visually-hidden">{% blocktrans with name=item %}Edit {{ name }}{% endblocktrans %}</span>
+    </button>
+    <button type="button"
+            class="dramaturgy-chip-tool is-remove"
+            data-modal-url="{% url 'plots:remove_plot_element_link_modal' pk=element.id kind=kind object_pk=item.id %}"
+            data-modal-title="{% blocktrans with name=item %}Remove {{ name }}{% endblocktrans %}"
+            title="{% trans 'Remove' %}">
+      <i class="fas fa-times" aria-hidden="true"></i>
+      <span class="visually-hidden">{% blocktrans with name=item %}Remove {{ name }}{% endblocktrans %}</span>
+    </button>
+  </span>
+  </span>
+{% endif %}
 {% endif %}

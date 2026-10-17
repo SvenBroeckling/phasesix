@@ -40,23 +40,7 @@
     </form>
   </div>
 
-  {% include 'campaigns/plot/_drawer_slots.html' %}
-
   <div class="spine-drawer-footer">
-    <div class="spine-drawer-footer-group">
-      <button type="button"
-              class="btn btn-link btn-sm"
-              data-action-trigger-url="{% url 'plots:plot_element_visibility' pk=element.id action='show-all' %}"
-              data-action-trigger-event-after="refresh-campaign-plot-element-{{ element.id }}">
-        <i class="fas fa-globe me-1" aria-hidden="true"></i>{% trans "Show to everyone" %}
-      </button>
-      <button type="button"
-              class="btn btn-link btn-sm"
-              data-action-trigger-url="{% url 'plots:plot_element_visibility' pk=element.id action='hide-all' %}"
-              data-action-trigger-event-after="refresh-campaign-plot-element-{{ element.id }}">
-        <i class="fas fa-eye-slash me-1" aria-hidden="true"></i>{% trans "Hide all" %}
-      </button>
-    </div>
     <div class="spine-drawer-footer-group">
       <button type="button" class="btn btn-link btn-sm" data-spine-move="up" data-spine-move-element="{{ element.id }}">
         <i class="fas fa-arrow-up me-1" aria-hidden="true"></i>{% trans "Move up" %}
@@ -64,6 +48,8 @@
       <button type="button" class="btn btn-link btn-sm" data-spine-move="down" data-spine-move-element="{{ element.id }}">
         <i class="fas fa-arrow-down me-1" aria-hidden="true"></i>{% trans "Move down" %}
       </button>
+    </div>
+    <div class="spine-drawer-footer-group">
       <button type="button"
               class="btn btn-link btn-sm text-danger"
               data-action-trigger-url="{% url 'plots:delete_plot_element' pk=element.id %}"
