@@ -362,6 +362,21 @@ export function scaleNodes(nodes, sx, sy) {
 }
 
 /**
+ * Nodes rounded to 2 decimals, as the server stores them.
+ * @param {PathNode[]} nodes
+ * @returns {PathNode[]}
+ */
+export function roundNodes(nodes) {
+  return nodes.map((node) => ({
+    x: round(node.x),
+    y: round(node.y),
+    in: node.in ? [round(node.in[0]), round(node.in[1])] : null,
+    out: node.out ? [round(node.out[0]), round(node.out[1])] : null,
+    type: node.type,
+  }));
+}
+
+/**
  * @param {PathNode} node
  * @returns {PathNode}
  */

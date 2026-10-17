@@ -2,6 +2,9 @@
 import { t } from "./i18n.js";
 import { boxForEnd, MEASURE_KIND, readMeasure } from "./objects/measure.js";
 import { battlemapAt, carriedLikeMeasure, carriedTokenBox, carryChange, readGrid, scaledTokenBox, scaleGrid, tokensOn } from "./objects/grid.js";
+import { cleanNodes } from "./objects/pathData.js";
+import { cloneNode, fitBox, roundNodes, scaleNodes } from "./objects/pathGeometry.js";
+import { PATH_KIND } from "./objects/PathObject.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -38,6 +41,7 @@ const DRAG_THRESHOLD = 3;
  * @property {Map<string, Transform>} carried  tokens on a moved battlemap, at the start: moved
  *   locally only, the server carries them along with the map
  * @property {Map<string, string>} startGrids  JSON of each object's grid at the start
+ * @property {Map<string, string>} startNodes  JSON of each path's nodes at the start
  * @property {(event: PointerEvent) => void} move  computes and applies the new transforms
  */
 
@@ -51,9 +55,10 @@ export class Transformer {
    *   sync: Sync, canEdit: (object: TableObject) => boolean,
    *   canEditContent?: (object: TableObject) => boolean,
    *   snap?: (object: TableObject, box: Transform) => {x: number, y: number} | null,
-   *   trail?: (from: {x: number, y: number} | null, to?: {x: number, y: number}, radius?: number) => void}} options
+   *   trail?: (from: {x: number, y: number} | null, to?: {x: number, y: number}, radius?: number) => void,
+   *   onPathNode?: (id: string, index: number) => void}} options
    */
-  constructor({ overlay, camera, store, selection, sync, canEdit, canEditContent, snap, trail }) {
+  constructor({ overlay, camera, store, selection, sync, canEdit, canEditContent, snap, trail, onPathNode }) {
     this.overlay = overlay;
     this.camera = camera;
     this.store = store;
@@ -66,6 +71,8 @@ export class Transformer {
     this.snap = snap || (() => null);
     /** Shows how far a dragged token went from its start on a battlemap; null ends it. */
     this.trail = trail || (() => {});
+    /** A node handle of a path in edit mode was pressed: it becomes the selected node. */
+    this.onPathNode = onPathNode || (() => {});
     /** @type {Map<string, HTMLElement>} */
     this._frames = new Map();
     /** @type {Gesture | null} */
@@ -94,8 +101,11 @@ export class Transformer {
   /** Synchronise the frames with the selection, the objects and the camera. */
   update() {
     this._frame = 0;
-    // Measures draw their own handles instead of a frame.
-    const ids = [...this.selection.ids].filter((id) => this.store.get(id) && this.store.get(id)?.kind !== MEASURE_KIND);
+    // Measures, and paths in edit mode, draw their own handles instead of a frame.
+    const ids = [...this.selection.ids].filter((id) => {
+      const object = this.store.get(id);
+      return object && object.kind !== MEASURE_KIND && !(object.kind === PATH_KIND && /** @type {any} */ (object).editing);
+    });
     for (const [id, frame] of this._frames) {
       if (!ids.includes(id)) {
         frame.remove();
@@ -127,6 +137,12 @@ export class Transformer {
     if (handle.dataset.handle === "measure-end") {
       const id = /** @type {HTMLElement | null} */ (handle.closest("[data-object-id]"))?.dataset.objectId;
       if (id) this._startMeasureEnd(event, id);
+      return;
+    }
+    const role = handle.dataset.handle || "";
+    if (role === "path-node" || role === "path-in" || role === "path-out") {
+      const id = /** @type {HTMLElement | null} */ (handle.closest("[data-object-id]"))?.dataset.objectId;
+      if (id) this._startPathHandle(event, id, role, Number(handle.dataset.node));
       return;
     }
     const frame = /** @type {HTMLElement | null} */ (handle.closest("[data-selection-for]"));
@@ -240,6 +256,8 @@ export class Transformer {
     const aspect = start.width / start.height;
     // A battlemap grid is scaled along, so it stays aligned with the image.
     const grid = this.canEditContent(object) ? readGrid(object.data.data) : null;
+    // A path's nodes scale with its box.
+    const nodes = object.kind === PATH_KIND ? cleanNodes(object.data.data.nodes) : null;
 
     this._begin(event, [object], (move) => {
       const point = this.camera.screenToWorld(move.clientX, move.clientY);
@@ -273,6 +291,7 @@ export class Transformer {
       /** @type {ObjectPatch} */
       const patch = { x: ncx - width / 2, y: ncy - height / 2, width, height };
       if (grid) patch.data = { grid: scaleGrid(grid, width / start.width, height / start.height) };
+      if (nodes) patch.data = { nodes: scaleNodes(nodes, width / start.width, height / start.height) };
       return () => patch;
     });
   }
@@ -298,6 +317,59 @@ export class Transformer {
         rotation: round(box.rotation),
       };
       return () => patch;
+    });
+  }
+
+  /**
+   * Drag a node or one of its Bézier handles of a path in edit mode. A smooth node keeps its
+   * handles opposite each other (the other keeps its length); Alt breaks that, making the node
+   * a corner. The box re-fits the curve on release (`_onUp`).
+   * @param {PointerEvent} event
+   * @param {string} id
+   * @param {string} role  path-node, path-in or path-out
+   * @param {number} index
+   */
+  _startPathHandle(event, id, role, index) {
+    const object = this.store.get(id);
+    if (!object || !this.canEdit(object)) return;
+    const start = cleanNodes(object.data.data.nodes);
+    const node = start[index];
+    if (!node) return;
+    this.onPathNode(id, index);
+    const box = object.serializeTransform();
+    const angle = (box.rotation * Math.PI) / 180;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    /** A world point in the box's local px. */
+    const toLocal = (/** @type {{x: number, y: number}} */ point) => {
+      const dx = point.x - (box.x + box.width / 2);
+      const dy = point.y - (box.y + box.height / 2);
+      return { x: cos * dx + sin * dy + box.width / 2, y: -sin * dx + cos * dy + box.height / 2 };
+    };
+    const pressed = toLocal(this.camera.screenToWorld(event.clientX, event.clientY));
+    this._begin(event, [object], (move) => {
+      const point = toLocal(this.camera.screenToWorld(move.clientX, move.clientY));
+      const nodes = start.map(cloneNode);
+      const target = nodes[index];
+      if (role === "path-node") {
+        target.x = round(node.x + point.x - pressed.x);
+        target.y = round(node.y + point.y - pressed.y);
+      } else {
+        const side = role === "path-in" ? "in" : "out";
+        const other = side === "in" ? "out" : "in";
+        /** @type {[number, number]} */
+        const offset = [round(point.x - node.x), round(point.y - node.y)];
+        target[side] = offset;
+        if (move.altKey) target.type = "corner";
+        else if (target.type === "smooth") {
+          // Opposite direction, own length (a missing handle takes the dragged one's length).
+          const own = node[other];
+          const length = own ? Math.hypot(own[0], own[1]) : Math.hypot(offset[0], offset[1]);
+          const dragged = Math.hypot(offset[0], offset[1]) || 1;
+          target[other] = [round((-offset[0] / dragged) * length), round((-offset[1] / dragged) * length)];
+        }
+      }
+      return () => ({ data: { nodes } });
     });
   }
 
@@ -359,14 +431,19 @@ export class Transformer {
       start,
       carried: new Map(carriedTokens.map((token) => [token.id, token.start])),
       startGrids: new Map(objects.map((object) => [object.id, JSON.stringify(object.data.data.grid)])),
+      startNodes: new Map(
+        objects.filter((object) => object.kind === PATH_KIND).map((object) => [object.id, JSON.stringify(object.data.data.nodes)]),
+      ),
       move: (move) => {
         const patchFor = compute(move);
         for (const [id, transform] of start) {
           const patch = patchFor(transform, id);
           this.store.patchLocal(id, patch);
-          // Previews only carry the transform.
-          const { data: _data, ...preview } = patch;
-          this.sync.preview(id, preview);
+          // Previews only carry the transform, and a path's nodes.
+          const { data, ...preview } = patch;
+          /** @type {ObjectPatch} */
+          const sent = data?.nodes ? { ...preview, data: { nodes: data.nodes } } : preview;
+          if (Object.keys(sent).length) this.sync.preview(id, sent);
         }
         // Other clients carry the tokens along with the map's preview themselves.
         for (const token of carriedTokens) {
@@ -436,6 +513,15 @@ export class Transformer {
       if (!object) continue;
       if (event.type === "pointercancel") {
         this.store.revert(id);
+        continue;
+      }
+      // A reshaped path: the box re-fits the curve, which stays where it is.
+      if (gesture.startNodes.has(id) && JSON.stringify(object.data.data.nodes) !== gesture.startNodes.get(id)) {
+        const fitted = fitBox(object.serializeTransform(), cleanNodes(object.data.data.nodes), object.data.data.closed === true);
+        const box = { x: round(fitted.box.x), y: round(fitted.box.y), width: round(fitted.box.width), height: round(fitted.box.height) };
+        const nodes = roundNodes(fitted.nodes);
+        this.store.patchLocal(id, { ...box, data: { nodes } });
+        this.sync.update(id, { ...box, data: { nodes } });
         continue;
       }
       const after = object.serializeTransform();

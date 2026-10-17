@@ -516,6 +516,209 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--measure-color) 30%, transparent), 0 1px 4px rgba(var(--table-black-rgb), 0.5);
 }
 
+/* ---- Paths (PathObject.js): the style draws into the SVG; a wide invisible stroke along the
+   curve picks the path, so its box never covers what lies beneath. ------------------------ */
+
+.table-object[data-kind="path"] {
+  pointer-events: none;
+}
+
+.table-object__content.table-path {
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.table-object.is-hidden > .table-path {
+  outline: none;
+}
+
+.table-object.is-hidden .table-path__drawing {
+  opacity: 0.5;
+}
+
+.table-path__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.table-path__label {
+  fill: var(--table-text);
+  font-family: inherit;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: rgba(var(--table-black-rgb), 0.7);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.table-path__hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: max(calc(var(--path-hit, 16) * 1px), calc(14px / var(--cam-scale, 1)));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.table-object.is-path-interactive .table-path__hit {
+  pointer-events: stroke;
+}
+
+.table-object.is-selected .table-path__drawing {
+  filter: drop-shadow(0 0 calc(3px / var(--cam-scale, 1)) rgba(var(--table-accent-rgb), 0.9));
+}
+
+/* Edit mode: arms from each node to its handles, grips that keep their screen size. */
+.table-path__arms line {
+  stroke: rgba(var(--table-accent-rgb), 0.85);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.table-path__handles {
+  position: absolute;
+  inset: 0;
+}
+
+.table-path__node,
+.table-path__control {
+  position: absolute;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%) scale(calc(1 / var(--cam-scale, 1)));
+  box-shadow: 0 1px 4px rgba(var(--table-black-rgb), 0.5);
+  pointer-events: auto;
+  cursor: move;
+}
+
+.table-path__node {
+  width: 12px;
+  height: 12px;
+  background: rgba(var(--table-panel-rgb), 0.95);
+  border: 2px solid rgb(var(--table-accent-rgb));
+}
+
+.table-path__node.is-smooth {
+  border-radius: 50%;
+}
+
+.table-path__node.is-selected {
+  background: rgb(var(--table-accent-rgb));
+}
+
+.table-path__control {
+  width: 9px;
+  height: 9px;
+  background: rgb(var(--table-accent-rgb));
+  border-radius: 50%;
+  cursor: crosshair;
+}
+
+.table-path__node:hover,
+.table-path__control:hover {
+  box-shadow: 0 0 0 4px rgba(var(--table-accent-rgb), 0.3), 0 1px 4px rgba(var(--table-black-rgb), 0.5);
+}
+
+/* The pen tool's draft, in world space with screen-size lines. */
+.table-viewport.is-path-drawing,
+.table-viewport.is-path-drawing .table-object {
+  cursor: crosshair;
+}
+
+.table-path-draft {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.table-path-draft__curve,
+.table-path-draft__band {
+  fill: none;
+  stroke: rgb(var(--table-accent-rgb));
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.table-path-draft__band {
+  stroke-dasharray: 6 5;
+  opacity: 0.7;
+}
+
+.table-path-draft__arm {
+  stroke: rgba(var(--table-accent-rgb), 0.8);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.table-path-draft__node,
+.table-path-draft__control {
+  fill: rgb(var(--table-accent-rgb));
+  stroke: rgba(var(--table-panel-rgb), 0.95);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.table-path-draft__node {
+  fill: rgba(var(--table-panel-rgb), 0.95);
+  stroke: rgb(var(--table-accent-rgb));
+  stroke-width: 2px;
+}
+
+/* Clicking the first node closes the path. */
+.table-path-draft__node.is-first {
+  fill: rgb(var(--table-accent-rgb));
+}
+
+/* The path bar shares the measure bar's look; these are its fields. */
+.table-path-bar__select,
+.table-path-bar__label {
+  height: 28px;
+  padding: 0 8px;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 12px;
+  background: rgba(var(--table-white-rgb), 0.06);
+  border: 1px solid rgba(var(--table-white-rgb), 0.12);
+  border-radius: 14px;
+}
+
+.table-path-bar__select {
+  max-width: 150px;
+}
+
+.table-path-bar__select option,
+.table-path-bar__select optgroup {
+  color: initial;
+}
+
+.table-path-bar__label {
+  width: 130px;
+}
+
+.table-path-bar__color {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.table-path-bar__side {
+  font-size: 14px;
+}
+
+.table-measure-bar__button[hidden] {
+  display: none;
+}
+
 /* The bar below a selected measure: shape, colour, a cone's opening, delete. */
 .table-measure-bar {
   position: absolute;

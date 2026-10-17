@@ -17,6 +17,7 @@ from django.utils.translation import gettext as _
 
 from apps.characters.models import CharacterFoe
 from apps.table.models import TableObject
+from apps.table.path_styles import PATH_MARKERS, PATH_STYLES
 from apps.table.sources import plot_foes
 
 TRANSFORM_FIELDS = ("x", "y", "width", "height", "rotation")
@@ -34,6 +35,7 @@ CREATE_KINDS = (
     TableObject.KIND_MAP,
     TableObject.KIND_MEASURE,
     TableObject.KIND_PROP,
+    TableObject.KIND_PATH,
 )
 # Players create measures only, and may change the content of measures they
 # control; hidden, locked, layer and controllers stay with the GM.
@@ -42,6 +44,40 @@ PLAYER_MEASURE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 MEASURE_SHAPES = ("line", "circle", "cone", "rect")
 MEASURE_DEFAULTS = {"shape": "line", "color": "#e8b04a"}
 MEASURE_CONE_ANGLE = 60
+# Players may reshape and restyle the paths they control.
+PLAYER_PATH_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
+PATH_DATA_KEYS = (
+    "nodes",
+    "closed",
+    "style",
+    "color",
+    "width",
+    "spacing",
+    "opacity",
+    "start",
+    "end",
+    "label",
+    "label_side",
+    "animate",
+)
+PATH_NODE_KEYS = ("x", "y", "in", "out", "type")
+PATH_NODE_TYPES = ("smooth", "corner")
+PATH_LABEL_SIDES = ("above", "below")
+# color, width and spacing default to the style's own values on the client.
+PATH_DEFAULTS = {
+    "closed": False,
+    "style": "solid",
+    "opacity": 1.0,
+    "start": "none",
+    "end": "none",
+    "label": "",
+    "label_side": "above",
+    "animate": False,
+}
+PATH_MIN_NODES = 2
+PATH_MAX_NODES = 200
+PATH_RANGES = {"width": (1, 80), "spacing": (0.25, 4), "opacity": (0.1, 1)}
+PATH_MAX_LABEL = 120
 
 CREATE_DEFAULTS = {
     TableObject.KIND_NOTE: {
@@ -67,6 +103,11 @@ CREATE_DEFAULTS = {
     TableObject.KIND_PROP: {
         "width": 64,
         "height": 64,
+        "layer": TableObject.LAYER_OBJECTS,
+    },
+    TableObject.KIND_PATH: {
+        "width": 200,
+        "height": 100,
         "layer": TableObject.LAYER_OBJECTS,
     },
 }
@@ -161,6 +202,89 @@ def measure_data(current, patch):
             raise ProtocolError(_("%(field)s is out of range") % {"field": "angle"})
     elif data["shape"] == "cone":
         data["angle"] = MEASURE_CONE_ANGLE
+    return data
+
+
+def _in_range(field, value, low, high):
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ProtocolError(_("%(field)s must be a number") % {"field": field})
+    if not math.isfinite(value) or not low <= value <= high:
+        raise ProtocolError(_("%(field)s is out of range") % {"field": field})
+    return float(value)
+
+
+def _choice(field, value, choices):
+    if not isinstance(value, str) or value not in choices:
+        raise ProtocolError(_("unknown %(field)s") % {"field": field})
+    return value
+
+
+def path_nodes(nodes):
+    """A path's checked nodes: 2..200 points in box-local px with handles.
+
+    Each node is ``{x, y, in, out, type}``; ``in``/``out`` are ``[dx, dy]``
+    offsets from the node or null (missing ones read as null), ``type`` is
+    smooth or corner (default corner). Numbers are rounded to 2 decimals.
+    """
+    if not isinstance(nodes, list):
+        raise ProtocolError(_("nodes must be a list"))
+    if not PATH_MIN_NODES <= len(nodes) <= PATH_MAX_NODES:
+        raise ProtocolError(
+            _("a path has %(min)s to %(max)s nodes")
+            % {"min": PATH_MIN_NODES, "max": PATH_MAX_NODES}
+        )
+    cleaned = []
+    for node in nodes:
+        if not isinstance(node, dict) or set(node) - set(PATH_NODE_KEYS):
+            raise ProtocolError(_("invalid path node"))
+        point = {axis: round(_number(axis, node.get(axis)), 2) for axis in ("x", "y")}
+        for side in ("in", "out"):
+            handle = node.get(side)
+            if handle is not None:
+                if not isinstance(handle, list) or len(handle) != 2:
+                    raise ProtocolError(_("invalid path node"))
+                handle = [round(_number(side, value), 2) for value in handle]
+            point[side] = handle
+        point["type"] = _choice("type", node.get("type", "corner"), PATH_NODE_TYPES)
+        cleaned.append(point)
+    return cleaned
+
+
+def path_data(current, patch):
+    """A path's whole ``data`` after ``patch``, checked and completed.
+
+    See the data contract in ``static/table/js/objects/pathData.js``. Unknown
+    keys, styles and markers are refused; ``color``, ``width`` and
+    ``spacing`` are optional (the client takes the style's defaults).
+    """
+    if not isinstance(patch, dict):
+        raise ProtocolError(_("data must be an object"))
+    unknown = sorted(set(patch) - set(PATH_DATA_KEYS))
+    if unknown:
+        raise ProtocolError(
+            _("unknown path data %(keys)s") % {"keys": ", ".join(unknown)}
+        )
+    data = {**PATH_DEFAULTS, **(current or {}), **patch}
+    if "nodes" not in data:
+        raise ProtocolError(_("a path needs nodes"))
+    data["nodes"] = path_nodes(data["nodes"])
+    for flag in ("closed", "animate"):
+        if not isinstance(data[flag], bool):
+            raise ProtocolError(_("%(field)s must be true or false") % {"field": flag})
+    data["style"] = _choice("style", data["style"], PATH_STYLES)
+    data["start"] = _choice("start", data["start"], PATH_MARKERS)
+    data["end"] = _choice("end", data["end"], PATH_MARKERS)
+    data["label_side"] = _choice("label_side", data["label_side"], PATH_LABEL_SIDES)
+    if "color" in data:
+        color = data["color"]
+        if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            raise ProtocolError(_("color must be a colour like #1a2b3c"))
+    for field, (low, high) in PATH_RANGES.items():
+        if field in data:
+            data[field] = _in_range(field, data[field], low, high)
+    if not isinstance(data["label"], str):
+        raise ProtocolError(_("label must be text"))
+    data["label"] = data["label"][:PATH_MAX_LABEL]
     return data
 
 
