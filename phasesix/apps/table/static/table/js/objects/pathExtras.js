@@ -1,13 +1,18 @@
 // @ts-check
+import { placeStamps } from "./pathDecor.js";
+import { pathD } from "./pathGeometry.js";
+import { STAMP_ROTATION } from "./pathStamps.js";
 import { svg } from "./pathStyles.js";
 
 /**
  * What `PathObject` draws on top of a path's style: the start and end markers and the label
  * along the curve (`renderPathExtras`). Marker ids are mirrored by `PATH_MARKERS` in
- * `apps/table/path_styles.py`; their labels are `path.marker.<id>`.
+ * `apps/table/path_styles.py`; their labels are `path.marker.<id>`. The marker artwork is in
+ * `pathStamps.js`, in the path's colour.
  */
 
 /** @typedef {import("./pathStyles.js").PathRenderContext} PathRenderContext */
+/** @typedef {import("./pathData.js").PathNode} PathNode */
 /** @typedef {{x: number, y: number}} Point */
 
 /**
@@ -17,53 +22,48 @@ import { svg } from "./pathStyles.js";
  *   draws the marker at `at`, pointing along `direction` (a unit vector away from the curve)
  */
 
+/**
+ * The size of a marker: big enough to read on a thin path, in step with a thick one.
+ * @param {PathRenderContext} ctx
+ * @param {number} factor
+ * @param {number} minimum
+ */
+function markerSize(ctx, factor, minimum) {
+  return Math.max(minimum, ctx.data.width * factor);
+}
+
 /** @type {Record<string, PathMarker>} */
 export const PATH_MARKERS = {
   none: { label: "path.marker.none", render: null },
   arrow: {
     label: "path.marker.arrow",
     render(ctx, at, direction) {
-      const size = Math.max(10, ctx.data.width * 3);
-      svg(ctx.group, "path", {
-        d: "M0 0 L-1 -0.6 L-0.75 0 L-1 0.6 Z",
-        fill: ctx.data.color,
-        transform: placed(at, direction, size),
-      });
+      // The head sits on the end of the curve and points away from it.
+      const size = markerSize(ctx, 3.4, 16);
+      const angle = (Math.atan2(direction.y, direction.x) * 180) / Math.PI + STAMP_ROTATION;
+      const tip = { x: at.x + direction.x * size * 0.35, y: at.y + direction.y * size * 0.35 };
+      placeStamps(ctx, [{ name: "arrow", x: tip.x, y: tip.y, angle, size }]);
     },
   },
   dot: {
     label: "path.marker.dot",
     render(ctx, at) {
-      svg(ctx.group, "circle", { cx: at.x, cy: at.y, r: Math.max(5, ctx.data.width * 1.4), fill: ctx.data.color });
+      placeStamps(ctx, [{ name: "dot", x: at.x, y: at.y, angle: 0, size: markerSize(ctx, 2.6, 12) }]);
     },
   },
   cross: {
     label: "path.marker.cross",
     render(ctx, at) {
-      const size = Math.max(8, ctx.data.width * 2);
-      svg(ctx.group, "path", {
-        d: `M${at.x - size} ${at.y - size}L${at.x + size} ${at.y + size}M${at.x + size} ${at.y - size}L${at.x - size} ${at.y + size}`,
-        stroke: ctx.data.color,
-        "stroke-width": Math.max(3, ctx.data.width * 0.8),
-        "stroke-linecap": "round",
-      });
+      // "X marks the spot": upright, like on an old map.
+      placeStamps(ctx, [{ name: "cross", x: at.x, y: at.y, angle: 0, size: markerSize(ctx, 4, 18) }]);
     },
   },
   flag: {
     label: "path.marker.flag",
     render(ctx, at) {
-      const size = Math.max(14, ctx.data.width * 3);
-      const stroke = Math.max(2, ctx.data.width * 0.4);
-      svg(ctx.group, "path", {
-        d: `M${at.x} ${at.y}V${at.y - size * 1.6}`,
-        stroke: ctx.data.color,
-        "stroke-width": stroke,
-        "stroke-linecap": "round",
-      });
-      svg(ctx.group, "path", {
-        d: `M${at.x} ${at.y - size * 1.6}L${at.x + size} ${at.y - size * 1.3}L${at.x} ${at.y - size}Z`,
-        fill: ctx.data.color,
-      });
+      // Upright, its pole standing on the end of the curve.
+      const size = markerSize(ctx, 4.6, 22);
+      placeStamps(ctx, [{ name: "flag", x: at.x + size * 0.13, y: at.y - size * 0.42, angle: 0, size }]);
     },
   },
 };
@@ -92,28 +92,41 @@ export function renderPathExtras(ctx) {
     const end = pathMarker(data.end).render;
     if (end) end(ctx, sampler.pointAt(sampler.length), sampler.tangentAt(sampler.length));
   }
-  if (data.label) {
-    const defs = svg(ctx.group, "defs");
-    const id = `${ctx.id}-label`;
-    svg(defs, "path", { id, d: ctx.d });
-    const size = Math.max(14, data.width * 2);
-    const text = svg(ctx.group, "text", {
-      class: "table-path__label",
-      "font-size": size,
-      dy: data.label_side === "below" ? data.width / 2 + size : -(data.width / 2 + size * 0.35),
-    });
-    const textPath = svg(text, "textPath", { href: `#${id}`, startOffset: "50%", "text-anchor": "middle" });
-    textPath.textContent = data.label;
-  }
+  if (data.label && sampler.length > 0) renderLabel(ctx);
 }
 
 /**
- * A transform that places a unit shape (tip at the origin, pointing along +x) at `at`.
- * @param {Point} at
- * @param {Point} direction
- * @param {number} size
+ * The label along the curve, centred on it and kept upright: when the curve runs from right to
+ * left under the label, the text follows the reversed curve instead of standing on its head.
+ * @param {PathRenderContext} ctx
  */
-function placed(at, direction, size) {
-  const angle = (Math.atan2(direction.y, direction.x) * 180) / Math.PI;
-  return `translate(${at.x} ${at.y}) rotate(${angle}) scale(${size})`;
+function renderLabel(ctx) {
+  const { sampler, data } = ctx;
+  const middle = sampler.tangentAt(sampler.length / 2);
+  const reversed = middle.x < 0;
+  const defs = svg(ctx.group, "defs");
+  const id = `${ctx.id}-label`;
+  svg(defs, "path", { id, d: reversed ? pathD(reversedNodes(data.nodes), data.closed) : ctx.d });
+  const size = Math.max(14, data.width * 2);
+  // Clear of decorations that spread beside the curve (prints, leaves): about two widths.
+  const clearance = data.width * 2 + size * 0.3;
+  const text = svg(ctx.group, "text", {
+    class: "table-path__label",
+    "font-size": size,
+    dy: data.label_side === "below" ? clearance + size * 0.7 : -clearance,
+  });
+  const textPath = svg(text, "textPath", { href: `#${id}`, startOffset: "50%", "text-anchor": "middle" });
+  textPath.textContent = data.label;
+}
+
+/**
+ * The same nodes in the opposite direction, handles swapped.
+ * @param {PathNode[]} nodes
+ * @returns {PathNode[]}
+ */
+function reversedNodes(nodes) {
+  return nodes
+    .slice()
+    .reverse()
+    .map((node) => ({ ...node, in: node.out, out: node.in }));
 }

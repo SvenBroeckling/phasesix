@@ -1,0 +1,199 @@
+// @ts-check
+
+/**
+ * Artwork stamped along decorated paths (footprints, leaves, blood, runes, …) and drawn as path
+ * markers. Inline SVG path data, like `icons.js`, filled with `currentColor` so the path's colour
+ * applies. Uploaded SVGs are not used.
+ *
+ * Every shape lives in a 24×24 box centred on (12, 12) and points **up**: the top is the
+ * direction of travel. A stamp at tangent angle `a` (radians, SVG coordinates) is rotated by
+ * `a * 180 / π + 90` degrees. Left and right feet share one shape; the right one is mirrored.
+ */
+
+/** @param {number} cx  @param {number} cy  @param {number} r */
+function circle(cx, cy, r) {
+  return `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
+}
+
+/** @param {...[number, number, number]} circles */
+function circles(...circles) {
+  return circles.map(([cx, cy, r]) => circle(cx, cy, r)).join("");
+}
+
+/** @type {Record<string, {d: string, evenOdd?: boolean}>} */
+export const STAMPS = {
+  // A left shoe print: sole and a separate heel.
+  shoe: {
+    d:
+      "M11.2 2.5c2.9 0 4.6 2.4 4.6 6.1 0 2.8-.9 4.6-1.4 6.1H8.6C8 13.3 7 11.3 7.3 8.3 7.7 5 9 2.5 11.2 2.5z" +
+      "M8.4 16.6h5.7c.5 1.6.2 4.6-2.8 4.6s-3.4-3-2.9-4.6z",
+  },
+  // A left boot print: a squarish sole with tread bars and a block heel with a groove.
+  boot: {
+    d:
+      "M9 2.2h5.6c1.9 0 2.9 1.6 2.9 4.1v6.3c0 1.4-.8 2.4-2.2 2.4H8.6c-1.4 0-2.1-1-2.1-2.4V6.3C6.5 3.8 7.3 2.2 9 2.2z" +
+      "M8.6 5.3h6.8v1.3H8.6zM8.6 8.2h6.8v1.3H8.6zM8.6 11.1h6.8v1.3H8.6z" +
+      "M7.8 16.6h7.6v5.2H7.8zM9.2 18.6h4.8v1.2H9.2z",
+    evenOdd: true,
+  },
+  // A bare left foot: sole and five toes, the big toe on the inner (right) side.
+  bareFoot: {
+    d:
+      "M11.6 7.4c2.6 0 4.1 1.9 3.8 4.6-.2 2.1-1.3 3.4-1.5 5.3-.2 2.1-1 3.8-3 3.8s-3-1.6-2.8-3.6c.1-1.6 1-2.6.8-4.3C8.6 11.1 8.6 7.4 11.6 7.4z" +
+      circles([13.7, 4.6, 1.7], [11.1, 3.8, 1.15], [9, 4.4, 1], [7.4, 5.7, 0.9], [6.4, 7.5, 0.8]),
+  },
+  // A dog's or wolf's paw: main pad and four toes.
+  paw: {
+    d:
+      "M12 12.3c2.8 0 5 2.5 5 4.8 0 1.9-1.4 2.7-2.8 2.7-.9 0-1.4-.5-2.2-.5s-1.3.5-2.2.5C8.4 19.8 7 19 7 17.1c0-2.3 2.2-4.8 5-4.8z" +
+      circles([7.2, 10.1, 1.75], [10.2, 6.7, 1.85], [13.8, 6.7, 1.85], [16.8, 10.1, 1.75]),
+  },
+  // A horseshoe print, toe forward.
+  hoof: {
+    d:
+      "M12 3c4 0 6.5 3.4 6.5 7.9 0 4-1.5 7.5-3 9.6l-2.1-1.1c1.1-1.8 2.3-4.8 2.3-8.3 0-3.4-1.6-5.8-3.7-5.8s-3.7 2.4-3.7 5.8c0 3.5 1.2 6.5 2.3 8.3l-2.1 1.1C7 18.4 5.5 14.9 5.5 10.9 5.5 6.4 8 3 12 3z",
+  },
+  // A beast's or dragon's track: three clawed toes and a pad.
+  claw: {
+    d:
+      "M12 1.8l1.5 4.6c.5 1.6.6 3.6.1 5.6h-3.2c-.5-2-.4-4 .1-5.6z" +
+      "M5 5l3.3 3.6c1.1 1.2 2 3 2.1 4.8l-2.7 1.5c-1.3-1.6-2-3.5-2.2-5z" +
+      "M19 5l-3.3 3.6c-1.1 1.2-2 3-2.1 4.8l2.7 1.5c1.3-1.6 2-3.5 2.2-5z" +
+      "M12 13.2c2.6 0 4 1.6 4 3.6 0 2.2-1.8 4.4-4 4.4s-4-2.2-4-4.4c0-2 1.4-3.6 4-3.6z",
+  },
+  // A leaf with its midrib and veins cut out, stem at the bottom.
+  leaf: {
+    d:
+      "M12 1.8c4.6 3.6 6.1 7.6 6.1 11.1 0 4.2-2.7 7-6.1 7s-6.1-2.8-6.1-7c0-3.5 1.5-7.5 6.1-11.1z" +
+      "M11.6 5.5h.8v14h-.8zM12.4 10.6l2.9-2.1.5.6-3.4 2.5zM12.4 14.6l3.2-2.3.5.6-3.7 2.7z" +
+      "M11.6 10.6 8.7 8.5l-.5.6 3.4 2.5zM11.6 14.6l-3.2-2.3-.5.6 3.7 2.7z" +
+      "M11.6 19.9h.8v3h-.8z",
+    evenOdd: true,
+  },
+  // A blossom petal with a notch at its tip.
+  petal: {
+    d: "M12 5.6 10.3 3.3C8.4 5.7 7.4 8.6 7.4 12c0 3.6 2 6.2 4.6 6.2s4.6-2.6 4.6-6.2c0-3.4-1-6.3-2.9-8.7z",
+  },
+  // Three pebble outlines, picked at random.
+  pebbleA: {
+    d: "M7 8.5c1.5-2.8 6.5-3.6 9.3-1.6 2.6 1.9 3 6 1.2 8.6-1.9 2.7-6.6 3.4-9.3 1.6C5.5 15.3 5.4 11.4 7 8.5z",
+  },
+  pebbleB: {
+    d: "M6 12c0-3.4 2.8-5.6 6.3-5.4 3.4.2 5.9 2.3 5.7 5.6-.2 3-3 5.4-6.4 5.2C8.4 17.2 6 15.2 6 12z",
+  },
+  pebbleC: {
+    d: "M8 7.5c2.2-1.5 6.2-1.2 8.2.8 2 2 1.7 5.7.4 7.5-1.6 2.3-5.4 2.8-7.8 1.4C6.2 15.6 5 12 5.8 10c.4-1 1.2-1.9 2.2-2.5z",
+  },
+  // A falling drop, tip pointing back along the path.
+  drop: {
+    d: "M12 21c2.8-4.2 5.5-7.4 5.5-10.8a5.5 5.5 0 0 0-11 0c0 3.4 2.7 6.6 5.5 10.8z",
+  },
+  // A splat with satellite droplets.
+  splat: {
+    d:
+      "M11.5 6.5c1.2.2 1.4 1.8 2.6 1.9 1.3.1 2-1.4 3.1-.7 1 .7-.2 2.1.4 3.1.6 1 2.4.9 2.4 2.2 0 1.2-1.8 1.2-2.2 2.3-.4 1.2 1 2.6-.1 3.4-1 .7-2-.6-3.2-.4-1.2.2-1.6 1.9-2.9 1.7-1.2-.2-1-1.9-2.1-2.5-1-.6-2.6.2-3-1-.4-1.1 1.1-1.8 1.1-3s-1.6-1.8-1.2-2.9c.4-1.1 2-.6 2.9-1.4.9-.8.9-2.9 2.2-2.7z" +
+      circles([4.6, 5, 0.9], [19.6, 5.8, 0.7], [20.6, 17.6, 1], [4.8, 19, 0.8], [12.6, 21.6, 0.6]),
+  },
+  // A long smear in the direction of travel.
+  smear: {
+    d: "M11.1 2.5c-.9 3.4-1.1 9-.3 13.5.3 2.3.7 5.5 1.2 5.5s.9-3.2 1.2-5.5c.8-4.5.6-10.1-.3-13.5-.3-.7-1.5-.7-1.8 0z",
+  },
+  // An ember: a small flame.
+  ember: {
+    d: "M12 3.5c1.6 3.1 4.3 5.2 4.3 8.9a4.3 4.3 0 0 1-8.6 0c0-2 .9-3.2 1.9-4.2.1 1.3.7 2.1 1.4 2.4-.4-2.6.2-4.9 1-7.1z",
+  },
+  // A four-pointed sparkle and a small one.
+  sparkle: {
+    d: "M12 2l1.9 7.1L21 12l-7.1 1.9L12 21l-1.9-7.1L3 12l7.1-1.9z",
+  },
+  mote: {
+    d: "M12 7l1.1 3.9L17 12l-3.9 1.1L12 17l-1.1-3.9L7 12l3.9-1.1z",
+  },
+  // Runes in the manner of the elder futhark.
+  runeFehu: {
+    d: "M8 3h1.9v18H8zM9.9 7.4l6.1-3.6.9 1.6-7 4.1zM9.9 12.4l6.1-3.6.9 1.6-7 4.1z",
+  },
+  runeAlgiz: {
+    d: "M11.05 3h1.9v18h-1.9zM11.4 12.1 6.1 5.5l1.5-1.2 5.3 6.6zM12.6 12.1l5.3-6.6-1.5-1.2-5.3 6.6z",
+  },
+  runeTiwaz: {
+    d: "M11.05 4.5h1.9V21h-1.9zM12 2.6l6.4 6.4-1.4 1.4L12 5.4l-5 5-1.4-1.4z",
+  },
+  runeIngwaz: {
+    d: "M12 3.5l6.4 8.5-6.4 8.5L5.6 12zM12 7 8.2 12l3.8 5 3.8-5z",
+    evenOdd: true,
+  },
+  runeSowilo: {
+    d: "M14.4 2.8l1.6 1.1-5 7.2 4.7 1.3-5.3 8.8-1.6-1 4.1-6.8-4.7-1.3z",
+  },
+  runeKenaz: {
+    d: "M15.4 3.6l1.3 1.4L9.9 12l6.8 7-1.3 1.4L7.2 12z",
+  },
+  // A chevron pointing the way.
+  chevron: {
+    d: "M5.5 16.2 12 9.7l6.5 6.5-2.1 2.1-4.4-4.4-4.4 4.4z",
+  },
+  // A chain link seen from above, and the next one seen edge-on.
+  linkRing: {
+    d:
+      "M12 2.5c3.1 0 4.7 2 4.7 4.7v9.6c0 2.7-1.6 4.7-4.7 4.7s-4.7-2-4.7-4.7V7.2C7.3 4.5 8.9 2.5 12 2.5z" +
+      "M12 5c-1.5 0-2.3 1-2.3 2.6v8.8c0 1.6.8 2.6 2.3 2.6s2.3-1 2.3-2.6V7.6C14.3 6 13.5 5 12 5z",
+    evenOdd: true,
+  },
+  linkBar: {
+    d: "M10.8 2.5h2.4c.6 0 1 .4 1 1v17c0 .6-.4 1-1 1h-2.4c-.6 0-1-.4-1-1v-17c0-.6.4-1 1-1z",
+  },
+  // A slanted strand of a twisted rope.
+  ropeTwist: {
+    d: "M7 15.5 15.8 6.7c.6-.6 1.6-.6 2.2 0s.6 1.6 0 2.2L9.2 17.7c-.6.6-1.6.6-2.2 0s-.6-1.6 0-2.2z",
+  },
+  // A thorn, pointing outwards, and a small vine leaf.
+  thorn: {
+    d: "M9.5 21 12 4.5 14.5 21z",
+  },
+  vineLeaf: {
+    d: "M12 3c3.6 2.6 5 5.8 5 8.8 0 3.5-2.2 6.2-5 6.2s-5-2.7-5-6.2c0-3 1.4-6.2 5-8.8zM11.6 17.6h.8V22h-.8z",
+  },
+  // A drawing pin's round head (for the red string).
+  pin: {
+    d: circle(12, 12, 6) + circle(10, 10, 1.8),
+    evenOdd: true,
+  },
+  // Markers. The arrow points along the path; dot, cross and flag stay upright.
+  arrow: {
+    d: "M12 2.5 19.5 19 12 15.2 4.5 19z",
+  },
+  dot: {
+    d: circle(12, 12, 5.5),
+  },
+  cross: {
+    d: "M6.3 4.2 12 9.9l5.7-5.7 2.1 2.1-5.7 5.7 5.7 5.7-2.1 2.1-5.7-5.7-5.7 5.7-2.1-2.1 5.7-5.7-5.7-5.7z",
+  },
+  flag: {
+    d: "M6.5 2.5h1.7v19.5H6.5zM8.2 3.2h11L16.4 7.4l2.8 4.2h-11z",
+  },
+};
+
+/** @typedef {keyof typeof STAMPS} StampName */
+
+/** Degrees to add to a tangent's angle so that a stamp's top points along it. */
+export const STAMP_ROTATION = 90;
+
+/** The shapes are drawn in a 24 px box around (12, 12). */
+export const STAMP_BOX = 24;
+
+/**
+ * A `<path>` with a stamp's artwork, for a `<defs>` block: `<use>` elements then place it.
+ * @param {string} name
+ * @param {string} id
+ * @returns {SVGPathElement}
+ */
+export function stampPath(name, id) {
+  const stamp = STAMPS[name];
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.id = id;
+  path.setAttribute("d", stamp.d);
+  path.setAttribute("fill", "currentColor");
+  if (stamp.evenOdd) path.setAttribute("fill-rule", "evenodd");
+  return path;
+}

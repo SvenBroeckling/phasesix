@@ -3964,3 +3964,124 @@ button.table-adventure-picker__thumb:focus-visible {
     transition: none;
   }
 }
+
+/* Path decorations (objects/pathStyles.js, pathDecor.js) ----------------------------------- */
+
+/* Gentle, CSS-only animations of animatable path styles. A stamp's wrapper carries its
+   placement, so transforms here move the stamp around its own centre. */
+.table-path-anim {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.table-path-anim--flicker {
+  animation-name: table-path-flicker;
+  animation-direction: alternate;
+}
+
+.table-path-anim--twinkle {
+  animation-name: table-path-twinkle;
+}
+
+.table-path-anim--pulse {
+  animation-name: table-path-pulse;
+}
+
+.table-path-anim--wave {
+  animation-name: table-path-wave;
+}
+
+/* Dashes that move along the stroke (the river's highlight). */
+.table-path-anim--flow {
+  animation-name: table-path-flow;
+  animation-timing-function: linear;
+}
+
+@keyframes table-path-flicker {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  60% {
+    opacity: 0.55;
+    transform: translateY(-12%) scale(0.92);
+  }
+
+  100% {
+    opacity: 0.85;
+    transform: translateY(-4%) scale(1.04);
+  }
+}
+
+@keyframes table-path-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.6);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes table-path-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+
+  30% {
+    opacity: 1;
+  }
+}
+
+@keyframes table-path-wave {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+
+  25% {
+    opacity: 1;
+  }
+}
+
+@keyframes table-path-flow {
+  to {
+    stroke-dashoffset: var(--dash-period, -24px);
+  }
+}
+
+/* Runes glow softly in their own colour. */
+.table-path-runes {
+  filter: drop-shadow(0 0 2px currentColor);
+}
+
+/* Paused while the page is hidden; off when the system asks for less motion. */
+.is-page-hidden .table-path-anim {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-path-anim {
+    animation: none;
+  }
+}
+
+/* A path's label: light text with a dark halo, readable on maps and on the bare table. */
+.table-path__label {
+  fill: var(--table-text, #ece8e1);
+  stroke: rgba(var(--table-black-rgb, 0, 0, 0), 0.55);
+  stroke-width: 0.14em;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-family: var(--bs-body-font-family, system-ui, sans-serif);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  pointer-events: none;
+}

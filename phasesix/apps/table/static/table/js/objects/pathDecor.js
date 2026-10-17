@@ -1,0 +1,256 @@
+// @ts-check
+import { effectsReduced } from "../DiceEffects.js";
+import { stampOffsets } from "./pathGeometry.js";
+import { STAMP_BOX, STAMP_ROTATION, stampPath } from "./pathStamps.js";
+
+/**
+ * Helpers for the decorated path styles in `pathStyles.js`: stamping artwork from
+ * `pathStamps.js` along the curve by arc length, colour jitter and the gentle animations.
+ *
+ * Animations are CSS only (opacity, transforms of a stamp's own wrapper, `stroke-dashoffset`), so
+ * no script runs per frame. They are off under `prefers-reduced-motion` (table.css), with the
+ * table's "reduce effects" setting (not rendered at all) and while the page is hidden (paused).
+ */
+
+/** @typedef {import("./pathStyles.js").PathRenderContext} PathRenderContext */
+/** @typedef {{x: number, y: number}} Point */
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/**
+ * @param {Element} parent
+ * @param {string} tag
+ * @param {Record<string, string | number>} [attributes]
+ * @returns {SVGElement}
+ */
+function element(parent, tag, attributes = {}) {
+  const node = /** @type {SVGElement} */ (document.createElementNS(SVG_NS, tag));
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+  parent.append(node);
+  return node;
+}
+
+/**
+ * One stamp along the curve.
+ * @typedef {Object} Stamp
+ * @property {string} name  a `STAMPS` key
+ * @property {number} x
+ * @property {number} y
+ * @property {number} angle  degrees; 0 points the artwork up
+ * @property {number} size  px across
+ * @property {boolean} [mirror]  flip left/right (a right foot)
+ * @property {string} [color]  instead of the path colour
+ * @property {number} [opacity]
+ * @property {string} [animation]  a `table-path-anim--<name>` animation for this stamp
+ * @property {number} [delay]  of the animation, s
+ * @property {number} [duration]  of the animation, s
+ */
+
+/**
+ * Place stamps; each artwork is defined once per render in `<defs>` and drawn with `<use>`.
+ * @param {PathRenderContext} ctx
+ * @param {Stamp[]} stamps
+ * @param {Element} [parent]  defaults to the render group
+ */
+export function placeStamps(ctx, stamps, parent = ctx.group) {
+  if (!stamps.length) return;
+  const defs = element(parent, "defs");
+  /** @type {Set<string>} */
+  const defined = new Set();
+  for (const stamp of stamps) {
+    const id = `${ctx.id}-${stamp.name}`;
+    if (!defined.has(stamp.name)) {
+      defined.add(stamp.name);
+      defs.append(stampPath(stamp.name, id));
+    }
+    const scale = stamp.size / STAMP_BOX;
+    const placement =
+      `translate(${round(stamp.x)} ${round(stamp.y)}) rotate(${round(stamp.angle)}) ` +
+      `scale(${round(stamp.mirror ? -scale : scale, 4)} ${round(scale, 4)}) translate(-12 -12)`;
+    /** @type {Record<string, string | number>} */
+    const attributes = { href: `#${id}` };
+    // The artwork fills with currentColor: the stamp's colour, else the path's.
+    attributes.color = stamp.color || ctx.data.color;
+    if (stamp.opacity !== undefined && stamp.opacity < 1) attributes.opacity = round(stamp.opacity, 3);
+    if (stamp.animation) {
+      // A CSS transform animation would replace the transform attribute: place a wrapper and
+      // animate the stamp inside it.
+      const wrapper = element(parent, "g", { transform: placement });
+      element(wrapper, "use", {
+        ...attributes,
+        class: `table-path-anim table-path-anim--${stamp.animation}`,
+        style: `animation-delay: ${round(stamp.delay || 0, 2)}s; animation-duration: ${round(stamp.duration || 2, 2)}s`,
+      });
+    } else {
+      element(parent, "use", { ...attributes, transform: placement });
+    }
+  }
+}
+
+/**
+ * Walk the curve every `step` px (capped like every stamp style) and collect what `make`
+ * returns for each spot.
+ * @param {PathRenderContext} ctx
+ * @param {number} step
+ * @param {(spot: {at: Point, tangent: Point, angle: number, index: number, distance: number}) =>
+ *   Stamp | Stamp[] | null} make
+ * @returns {Stamp[]}
+ */
+export function alongCurve(ctx, step, make) {
+  /** @type {Stamp[]} */
+  const stamps = [];
+  stampOffsets(ctx.sampler.length, step).forEach((distance, index) => {
+    const at = ctx.sampler.pointAt(distance);
+    const tangent = ctx.sampler.tangentAt(distance);
+    const angle = (Math.atan2(tangent.y, tangent.x) * 180) / Math.PI + STAMP_ROTATION;
+    const made = make({ at, tangent, angle, index, distance });
+    if (Array.isArray(made)) stamps.push(...made);
+    else if (made) stamps.push(made);
+  });
+  return stamps;
+}
+
+/**
+ * A point beside the curve: `offset` px to the right of the direction of travel (negative: left).
+ * @param {Point} at
+ * @param {Point} tangent
+ * @param {number} offset
+ * @returns {Point}
+ */
+export function beside(at, tangent, offset) {
+  return { x: at.x - tangent.y * offset, y: at.y + tangent.x * offset };
+}
+
+/**
+ * A stroke along a path d string.
+ * @param {PathRenderContext} ctx
+ * @param {string} d
+ * @param {Record<string, string | number>} [attributes]
+ * @param {Element} [parent]
+ */
+export function stroke(ctx, d, attributes = {}, parent = ctx.group) {
+  return element(parent, "path", {
+    d,
+    fill: "none",
+    stroke: ctx.data.color,
+    "stroke-width": ctx.data.width,
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    ...attributes,
+  });
+}
+
+/**
+ * A group inside the render group, for layered styles.
+ * @param {PathRenderContext} ctx
+ * @param {Record<string, string | number>} [attributes]
+ */
+export function layer(ctx, attributes = {}) {
+  return element(ctx.group, "g", attributes);
+}
+
+/**
+ * Whether this render may animate: the style supports it, the path asks for it and the user
+ * hasn't reduced effects (`prefers-reduced-motion` is handled in table.css).
+ * @param {PathRenderContext} ctx
+ */
+export function animated(ctx) {
+  watchPageVisibility();
+  return ctx.data.animate === true && !effectsReduced();
+}
+
+let watchingVisibility = false;
+
+/** Pause path animations while the page is hidden (`.is-page-hidden` on the root element). */
+function watchPageVisibility() {
+  if (watchingVisibility || typeof document === "undefined") return;
+  watchingVisibility = true;
+  const update = () => document.documentElement.classList.toggle("is-page-hidden", document.hidden);
+  document.addEventListener("visibilitychange", update);
+  update();
+}
+
+/**
+ * A colour near `hex`: lightness (and a little hue) moved by up to `amount` (0..1).
+ * @param {string} hex  `#rrggbb`
+ * @param {() => number} random
+ * @param {number} amount
+ * @param {number} [hueDegrees]
+ */
+export function jitterColor(hex, random, amount, hueDegrees = 0) {
+  const [h, s, l] = hexToHsl(hex);
+  const lightness = clamp(l + (random() * 2 - 1) * amount, 0.04, 0.96);
+  const hue = (h + (random() * 2 - 1) * hueDegrees + 360) % 360;
+  return hslToHex(hue, s, lightness);
+}
+
+/**
+ * `hex` made lighter (positive) or darker (negative) by `amount` (0..1 of lightness).
+ * @param {string} hex
+ * @param {number} amount
+ */
+export function shade(hex, amount) {
+  const [h, s, l] = hexToHsl(hex);
+  return hslToHex(h, s, clamp(l + amount, 0, 1));
+}
+
+/**
+ * A number between `min` and `max`.
+ * @param {() => number} random
+ * @param {number} min
+ * @param {number} max
+ */
+export function between(random, min, max) {
+  return min + random() * (max - min);
+}
+
+/**
+ * @template T
+ * @param {() => number} random
+ * @param {T[]} items
+ * @returns {T}
+ */
+export function pick(random, items) {
+  return items[Math.min(items.length - 1, Math.floor(random() * items.length))];
+}
+
+/** @param {string} hex @returns {[number, number, number]} */
+function hexToHsl(hex) {
+  const value = /^#([0-9a-f]{6})$/i.exec(hex) ? parseInt(hex.slice(1), 16) : 0x888888;
+  const r = ((value >> 16) & 255) / 255;
+  const g = ((value >> 8) & 255) / 255;
+  const b = (value & 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h;
+  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+
+/** @param {number} h @param {number} s @param {number} l */
+function hslToHex(h, s, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const [r, g, b] =
+    h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  const channel = (/** @type {number} */ v) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
+  return `#${channel(r)}${channel(g)}${channel(b)}`;
+}
+
+/** @param {number} value @param {number} min @param {number} max */
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+/** @param {number} value @param {number} [digits] */
+function round(value, digits = 2) {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
