@@ -220,6 +220,11 @@ export class OfflineSync extends Emitter {
     }
     if (patch.cloth_mode === "cover" || patch.cloth_mode === "tile") table.cloth_mode = patch.cloth_mode;
     if (patch.grid_defaults) table.grid_defaults = readGridDefaults({ ...table.grid_defaults, ...patch.grid_defaults });
+    if (patch.start_view === null) table.start_view = null;
+    else if (patch.start_view) {
+      const { x, y, scale } = patch.start_view;
+      if ([x, y, scale].every(Number.isFinite) && scale >= 0.1 && scale <= 6) table.start_view = { x, y, scale };
+    }
     this.table = table;
     this._reply({ type: "table.updated", table: structuredClone(table) });
   }

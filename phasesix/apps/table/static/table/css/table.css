@@ -2727,6 +2727,50 @@ body:has(.table-root) {
   height: 16px;
 }
 
+/* Icon-only HUD buttons: the GM's camera (save the start view) and "go to the start view". */
+.table-hud__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--table-muted) !important;
+}
+
+.table-hud__icon[hidden] {
+  display: none;
+}
+
+.table-hud__icon .table-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.table-hud__icon:hover,
+.table-hud__icon:focus-visible {
+  color: var(--table-text) !important;
+}
+
+/* A shutter: the camera button flashes once when the view was saved. */
+.table-hud__save-view.is-flashing {
+  animation: table-shutter 0.45s ease-out;
+}
+
+@keyframes table-shutter {
+  0% {
+    color: rgb(var(--table-panel-rgb));
+    background: rgba(var(--table-white-rgb), 0.9);
+  }
+
+  100% {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-hud__save-view.is-flashing {
+    animation: none;
+  }
+}
+
 .table-hud__ruler.is-active,
 .table-hud__snap.is-active {
   color: var(--table-accent) !important;

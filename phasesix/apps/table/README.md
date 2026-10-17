@@ -36,7 +36,8 @@ with no framework and no build step.
 ## Data model
 
 `Table(PhaseSixModel)`: `campaign` FK (cascade), `name`, `background_color` (default
-`#1b1d22`). Ordered by name.
+`#1b1d22`), `cloth_image`, `cloth_mode`, `settings` (JSON, `grid_defaults`) and `start_view`
+(JSON `{x, y, scale}` or null, see "Start view"). Ordered by name.
 
 `TableObject(PhaseSixModel)`, ordered by `(z, created_at)`:
 
@@ -104,7 +105,7 @@ users, strangers and foreign origins are closed without being accepted.
 | `view.pull` | GM | `rect` `{x, y, width, height}` (world, width/height > 0), optional `x`, `y`: centre the rect there |
 | `showcase.show` | GM | `character_id`, `character_foe_id` or `foe_id` of this campaign (see "Image showcase") |
 | `showcase.hide` | GM | – |
-| `table.update` | GM | `patch` with any of `name`, `background_color`, `cloth_mode`, `grid_defaults` (see "Table settings") |
+| `table.update` | GM | `patch` with any of `name`, `background_color`, `cloth_mode`, `grid_defaults`, `start_view` (see "Table settings") |
 | `combat.add`, `combat.remove` | GM, player (tokens they control) | `token_ids` |
 | `combat.roll` | same; GM only for `who` | `token_ids`, or `who: "npcs"` |
 | `combat.set_initiative` | same as roll | `token_id`, `value` (-99..999) |
@@ -550,14 +551,17 @@ switched them on, one by one or with the "Activate"/"Deactivate" bulk actions.
 
 The GM's settings modal (client) changes the whole table; `table_settings.py` checks and saves
 them. `state.table` and `table.updated.table` carry the table dict
-`{id, name, background_color, cloth_image_url, cloth_mode, grid_defaults}`.
+`{id, name, background_color, cloth_image_url, cloth_mode, grid_defaults, start_view}`.
 
 - **`table.update`** (GM only, else "only the game master may do this") takes a `patch` with:
   - `name`: 1..80 characters, stripped;
   - `background_color`: `#rrggbb` (stored lower case);
   - `cloth_mode`: `cover` or `tile`;
   - `grid_defaults`: `{size 8..1000, color #rrggbb, opacity 0..1, unit m|ft, amount (0, 1000]}`.
-    It may be partial and is merged over the stored values.
+    It may be partial and is merged over the stored values;
+  - `start_view`: `{x, y, scale}` with exactly these keys (`x`/`y` finite, |v| ≤ 1e6, rounded
+    to 2 decimals; `scale` within the camera's limits 0.1..6, rounded to 4), or `null` to
+    remove it.
 
   Unknown fields are errors. The table row is locked while saving, then everyone gets
   `table.updated`.
@@ -568,6 +572,26 @@ them. `state.table` and `table.updated.table` carry the table dict
   (`table_settings.grid_defaults`: missing or broken values fall back to 64 px, black, 0.4,
   1 m). They fill the grid of the seeded campaign map (`defaults.default_grid`, still switched
   off) and, on the client, a grid switched on for the first time. Existing maps keep theirs.
+
+## Start view
+
+Where the camera starts when someone opens the table, like a photo the GM takes:
+
+- **Stored as centre and zoom.** `start_view` is the world point in the middle of the screen
+  plus the camera scale, not a rectangle, so every screen size shows the same spot at the same
+  zoom (`Table.goToStartView` turns it into a rectangle of the viewport's size for
+  `Camera.flyTo`, which also clamps the zoom). A broken stored value reads as null.
+- **Saving.** The GM's camera button in the HUD bar ("Save this view as the start view") sends
+  the current `camera.center()` and `camera.scale` as `table.update` `{start_view}`; the button
+  flashes like a shutter and a toast confirms. Saving moves nobody's camera: `table.updated`
+  only updates the stored view. To show players a place right away, use "pull players here".
+- **Removing.** The settings dialog's table section shows whether there is a start view and
+  removes it (`start_view: null`).
+- **Opening.** On the first `state`, everyone (GM and players) starts at the start view, and
+  at "show everything" (`fitAll`) without one. Reconnects keep the current camera.
+- **Going back.** While the table has a start view, the HUD bar shows a viewfinder button
+  ("Go to the start view") for everyone; it flies there. Home and the zoom percentage still
+  show everything.
 
 ## Image showcase
 

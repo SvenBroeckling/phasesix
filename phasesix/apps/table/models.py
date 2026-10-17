@@ -48,6 +48,9 @@ class Table(PhaseSixModel):
     )
     # ``grid_defaults`` for new battlemaps, see ``table_settings``.
     settings = models.JSONField(_("settings"), default=dict, blank=True)
+    # ``{x, y, scale}``: the world point in the middle of the screen and the zoom
+    # a table opens with; null shows everything. See ``table_settings.start_view``.
+    start_view = models.JSONField(_("start view"), null=True, blank=True)
 
     class Meta:
         ordering = ("name",)
@@ -75,7 +78,7 @@ class Table(PhaseSixModel):
         return f"table-{self.pk}-players"
 
     def as_dict(self):
-        from apps.table.table_settings import grid_defaults
+        from apps.table.table_settings import grid_defaults, start_view
 
         return {
             "id": self.pk,
@@ -84,6 +87,7 @@ class Table(PhaseSixModel):
             "cloth_image_url": self.cloth_image.url if self.cloth_image else None,
             "cloth_mode": self.cloth_mode,
             "grid_defaults": grid_defaults(self),
+            "start_view": start_view(self),
         }
 
 

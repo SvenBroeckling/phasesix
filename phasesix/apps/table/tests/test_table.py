@@ -518,6 +518,7 @@ class TableConsumerTests(TransactionTestCase):
                     "unit": "m",
                     "amount": 1,
                 },
+                "start_view": None,
             },
         )
         self.assertEqual(

@@ -151,7 +151,11 @@ export class Table {
       onEnableSound: () => soundGate.unlock(),
       onToggleCharacter: () => this.toggleMyCharacter(),
       onToggleRuler: () => this.setRulerMode(!this.rulerTool.active),
+      onSaveView: () => this.saveStartView(),
+      onStartView: () => this.goToStartView(),
     });
+    /** @type {import("./types.js").StartView | null} where the camera starts, see `goToStartView` */
+    this.startView = null;
     /** Snap moved objects to the grid of the battlemap under them (local preference). */
     this.snapEnabled = readSnapPreference();
     this.hud.setSnap(this.snapEnabled);
@@ -482,6 +486,31 @@ export class Table {
   }
 
   /**
+   * Show the table's start view: its world point in the middle of the viewport at its zoom,
+   * whatever the viewport's size.
+   * @param {number} [duration]  of the flight in ms; 0 jumps
+   */
+  goToStartView(duration) {
+    const view = this.startView;
+    const rect = this.camera.rect;
+    if (!view || !rect.width || !rect.height) return;
+    const width = rect.width / view.scale;
+    const height = rect.height / view.scale;
+    this.camera.flyTo({ x: view.x - width / 2, y: view.y - height / 2, width, height }, duration);
+  }
+
+  /** GM: take the current view as the table's start view, like a photo. */
+  saveStartView() {
+    if (!this.store.me.is_gm) return;
+    const { x, y } = this.camera.center();
+    this.sync.updateTable({
+      start_view: { x: round2(x), y: round2(y), scale: Math.round(this.camera.scale * 1e4) / 1e4 },
+    });
+    this.hud.flashSaveView();
+    this.hud.notify(t("startView.saved"));
+  }
+
+  /**
    * Ping a world position: shown here at once, and to everyone else through the server. Over the
    * server's limit (3 per 2 s) nothing happens, as the server would drop it.
    * @param {{x: number, y: number}} at
@@ -593,7 +622,10 @@ export class Table {
       // Players add measures only; the other entries follow the paste/drop rule.
       if (!this.addMenu.hasEntries) this.addMenu.close();
       this.hud.setAdd(this.addMenu.hasEntries);
-      if (first) this.fitAll();
+      if (first) {
+        if (this.startView) this.goToStartView(0);
+        else this.fitAll();
+      }
     });
     store.on("table", (table) => this._applyTable(table));
     store.on("error", ({ message }) => this.hud.notify(message, "error"));
@@ -611,6 +643,9 @@ export class Table {
   _applyTable(table) {
     this.cloth.apply(table);
     this.settings.setTable(table);
+    // Saving a new start view never moves anyone's camera; "pull players" does that.
+    this.startView = table.start_view || null;
+    this.hud.setStartView(!!this.store.me?.is_gm, !!this.startView);
   }
 
   /** The ring under the token whose turn it is (none while it is hidden from the user). */

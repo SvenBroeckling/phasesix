@@ -14,7 +14,8 @@ import { propLibrary } from "./props/library.js";
  * The settings dialog behind the HUD's gear button. Sections as tabs: "Dice" for everyone (the
  * user's dice preferences, when the page has them) and "Table" for the GM (the table's name,
  * its cloth and the defaults for new battlemaps), and "Credits" for everyone while a 3D prop of
- * the table has one (who made which model, under which licence). Table changes are sent right away
+ * the table has one (who made which model, under which licence). The table section can also
+ * remove the start view, which the HUD's camera button saves. Table changes are sent right away
  * (`table.update`, the cloth image over HTTP) and the fields follow `table.updated` from anyone.
  */
 export class SettingsDialog {
@@ -97,6 +98,8 @@ export class SettingsDialog {
     this.opacityInput = input("range", { min: "0", max: "100", step: "1" });
     this.amountInput = input("number", { min: "0.01", max: "1000", step: "0.5" });
     this.unitSelect = select(UNITS.map((unit) => [unit, t(`unit.${unit}`)]));
+    this.startViewStatus = element("p", "table-panel__muted table-settings__hint");
+    this.startViewClear = button(t("startView.clear"), () => this._update({ start_view: null }), "table-panel__button");
     this.tablePane = this._pane("table");
     this._buildTable();
 
@@ -267,7 +270,10 @@ export class SettingsDialog {
       field(t("map.distance"), distance),
     );
 
-    this.tablePane.append(field(t("settings.name"), this.nameInput, "is-wide"), cloth, defaults);
+    // The start view is saved with the HUD's camera button; here it can only be removed.
+    const startView = group(t("startView.title"), this.startViewStatus, this.startViewClear);
+
+    this.tablePane.append(field(t("settings.name"), this.nameInput, "is-wide"), cloth, defaults, startView);
   }
 
   /** @param {TableInfo} table */
@@ -286,6 +292,8 @@ export class SettingsDialog {
     setValue(this.opacityInput, Math.round(defaults.opacity * 100));
     setValue(this.amountInput, defaults.amount);
     setValue(this.unitSelect, defaults.unit);
+    this.startViewStatus.textContent = t(table.start_view ? "startView.set" : "startView.none");
+    this.startViewClear.hidden = !table.start_view;
   }
 
   _defaults() {

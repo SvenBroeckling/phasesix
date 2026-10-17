@@ -61,12 +61,19 @@
  * @property {string | null} [cloth_image_url]  the table cloth's image
  * @property {"cover" | "tile"} [cloth_mode]
  * @property {import("./objects/grid.js").GridDefaults} [grid_defaults]  for new battlemaps
+ * @property {StartView | null} [start_view]  where the camera starts; null shows everything
+ */
+
+/**
+ * The view a table opens with: the world point in the middle of the viewport and the zoom.
+ * @typedef {{x: number, y: number, scale: number}} StartView
  */
 
 /**
  * A change of the table's settings (`table.update`, GM only).
  * @typedef {Partial<{name: string, background_color: string, cloth_mode: "cover" | "tile",
- *   grid_defaults: Partial<import("./objects/grid.js").GridDefaults>}>} TablePatch
+ *   grid_defaults: Partial<import("./objects/grid.js").GridDefaults>,
+ *   start_view: StartView | null}>} TablePatch
  */
 
 /**

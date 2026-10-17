@@ -15,7 +15,7 @@ export class Hud {
    * @param {HTMLElement} root
    * @param {{onZoomIn: () => void, onZoomOut: () => void, onFit: () => void,
    *   onToggleSnap: () => void, onEnableSound: () => void, onToggleCharacter: () => void,
-   *   onToggleRuler: () => void}} actions
+   *   onToggleRuler: () => void, onSaveView: () => void, onStartView: () => void}} actions
    */
   constructor(root, actions) {
     this.element = document.createElement("div");
@@ -43,6 +43,14 @@ export class Hud {
     this.snap = button("#", t("snap.toggle"), actions.onToggleSnap);
     this.snap.classList.add("table-hud__snap");
     this.snap.setAttribute("aria-pressed", "false");
+    /** The GM's camera: saves the current view as the table's start view. */
+    this.saveView = iconButton("camera", t("startView.save"), actions.onSaveView);
+    this.saveView.classList.add("table-hud__save-view");
+    this.saveView.hidden = true;
+    /** Back to the start view, shown while the table has one. */
+    this.startView = iconButton("viewfinder", t("startView.go"), actions.onStartView);
+    this.startView.classList.add("table-hud__start-view");
+    this.startView.hidden = true;
     /** A player's "my character" button, opening their sheet in the character panel. */
     this.character = button(t("character.mine"), t("character.mineTitle"), actions.onToggleCharacter);
     this.character.classList.add("table-hud__character");
@@ -71,6 +79,8 @@ export class Hud {
       this.settings,
       this.ruler,
       this.snap,
+      this.saveView,
+      this.startView,
       button("−", t("zoom.out"), actions.onZoomOut),
       this.zoom,
       button("+", t("zoom.in"), actions.onZoomIn),
@@ -124,6 +134,23 @@ export class Hud {
     this.add.hidden = !visible;
   }
 
+  /**
+   * @param {boolean} canSave  the GM may save the view as the start view
+   * @param {boolean} hasStart  the table has a start view to go to
+   */
+  setStartView(canSave, hasStart) {
+    this.saveView.hidden = !canSave;
+    this.startView.hidden = !hasStart;
+  }
+
+  /** A short shutter flash on the camera button: the view was saved. */
+  flashSaveView() {
+    this.saveView.classList.remove("is-flashing");
+    // Restart the animation when saving twice in a row.
+    void this.saveView.offsetWidth;
+    this.saveView.classList.add("is-flashing");
+  }
+
   /** @param {boolean} visible */
   setSoundHint(visible) {
     this.soundHint.hidden = !visible;
@@ -164,6 +191,23 @@ function button(label, title, onClick) {
   element.textContent = label;
   element.title = title;
   element.setAttribute("aria-label", title);
+  element.addEventListener("click", onClick);
+  return element;
+}
+
+/**
+ * An icon-only HUD button.
+ * @param {import("./objects/icons.js").IconName} name
+ * @param {string} title
+ * @param {() => void} onClick
+ */
+function iconButton(name, title, onClick) {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.className = "table-hud__icon";
+  element.title = title;
+  element.setAttribute("aria-label", title);
+  element.append(icon(name));
   element.addEventListener("click", onClick);
   return element;
 }
