@@ -25,6 +25,7 @@
       <button type="button"
               class="btn btn-outline-secondary btn-sm"
               data-modal-url="{% url 'campaigns:xhr_plot_preview' pk=object.id plot_pk=plot.id %}"
+              data-modal-event-show="plot-preview-shown"
               data-modal-title="{{ plot.name }}"
               data-modal-size-class="modal-xl">
         {% trans "Preview plot" %}

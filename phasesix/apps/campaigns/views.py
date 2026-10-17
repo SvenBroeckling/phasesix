@@ -33,11 +33,7 @@ from apps.characters.forms import CreateCharacterExtensionsForm
 from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
 from apps.plots.models import Handout, Location, Plot, PlotElement, _copy_field_file
-from apps.plots.visibility import (
-    PlotContent,
-    campaign_plot_context,
-    prepare_campaign_plot_elements,
-)
+from apps.plots.visibility import PlotContent, campaign_plot_context
 from apps.rules.models import Extension, Foe
 
 
@@ -350,13 +346,10 @@ class XhrCampaignPlotPreviewView(View):
             Plot.objects.available_to(request.user).filter(pk=plot.pk).exists()
         ):
             raise PermissionDenied()
-        root_elements = list(plot.root_elements)
-        prepare_campaign_plot_elements(root_elements, campaign, request.user)
-        return render(
-            request,
-            "campaigns/modals/plot_preview.html",
-            {"campaign": campaign, "plot": plot, "root_elements": root_elements},
-        )
+        context = campaign_plot_context(plot, campaign, request.user)
+        # A preview is read-only and its content has no campaign sidebars yet.
+        context.update({"can_edit": False, "read_only": True})
+        return render(request, "campaigns/modals/plot_preview.html", context)
 
 
 class XhrAssignCampaignPlotView(View):

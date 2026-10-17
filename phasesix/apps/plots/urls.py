@@ -17,13 +17,11 @@ from .views import (
     XhrCampaignPlotViewFragment,
     XhrCreateHandoutView,
     XhrCreateLocationView,
-    XhrCreatePlotElementView,
     XhrCreatePlotFromDescriptionView,
     XhrCreatePlotView,
     XhrInlineUpdatePlotView,
     XhrMasterPlotView,
     XhrPlotElementVisibilityView,
-    XhrPlotFragmentView,
     XhrPlotMastersView,
     XhrQuickCreatePlotElementView,
     XhrReorderPlotElementView,
@@ -60,11 +58,6 @@ urlpatterns = [
         "<int:pk>/toggle-published",
         XhrToggleMasterPublishedView.as_view(),
         name="toggle_master_published",
-    ),
-    path(
-        "xhr_plot_fragment/<int:pk>/<fragment_template>",
-        XhrPlotFragmentView.as_view(),
-        name="xhr_plot_fragment",
     ),
     path(
         "xhr_campaign_plot_view/<int:campaign_pk>/<int:plot_pk>",
@@ -117,11 +110,6 @@ urlpatterns = [
         name="xhr_reorder_plot_element",
     ),
     # PlotElement
-    path(
-        "<int:plot_pk>/plot_element/create",
-        XhrCreatePlotElementView.as_view(),
-        name="create_plot_element",
-    ),
     path(
         "plot_element/<int:pk>/update",
         XhrUpdatePlotElementView.as_view(),

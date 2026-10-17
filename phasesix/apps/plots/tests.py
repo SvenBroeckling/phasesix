@@ -282,6 +282,18 @@ class PlotContentTests(TestCase):
             [self.location],
         )
 
+    def test_content_players_can_see_comes_before_gm_only_content(self):
+        hidden = Location.objects.create(name="Attic", description="-")
+        self.act_two.locations.add(hidden)
+        shared = Location.objects.create(name="Square", description="-")
+        PlotElement.objects.create(
+            plot=self.plot, name="Act three", locations_visibility="P"
+        ).locations.add(shared)
+
+        locations = self.content(self.game_master).locations
+
+        self.assertEqual(locations, [shared, hidden, self.location])
+
     def test_campaign_without_plot_lists_only_player_characters(self):
         from apps.plots.visibility import PlotContent
 
@@ -960,14 +972,22 @@ class PlotMasterViewTests(TestCase):
         master.refresh_from_db()
         self.assertTrue(master.is_homebrew)
 
-    def test_plot_properties_offer_mastering_to_staff_only(self):
-        url = reverse(
-            "plots:xhr_plot_fragment",
-            kwargs={"pk": self.plot.pk, "fragment_template": "properties"},
-        )
-        self.client.force_login(self.game_master)
+    def test_campaign_plot_offers_mastering_to_staff_only(self):
+        def plot_view(plot, campaign):
+            return self.client.get(
+                reverse(
+                    "plots:xhr_campaign_plot_view",
+                    kwargs={"campaign_pk": campaign.pk, "plot_pk": plot.pk},
+                )
+            )
 
-        self.assertContains(self.client.get(url), self.master_url())
+        self.client.force_login(self.game_master)
+        self.assertContains(plot_view(self.plot, self.campaign), self.master_url())
+        self.client.force_login(self.plain_game_master)
+        self.assertNotContains(
+            plot_view(self.plain_plot, self.plain_campaign),
+            self.master_url(self.plain_plot),
+        )
 
     def test_template_picker_and_preview_mark_private_masters(self):
         master = self.plot.make_master(self.game_master, name="Secret master")
@@ -1082,8 +1102,8 @@ class PlotEditPermissionTests(TestCase):
         return [
             (
                 "get",
-                "plots:xhr_plot_fragment",
-                {"pk": self.plot.pk, "fragment_template": "properties"},
+                "plots:xhr_campaign_plot_element_drawer",
+                {"pk": self.element.pk},
                 None,
                 200,
             ),
@@ -1093,13 +1113,6 @@ class PlotEditPermissionTests(TestCase):
                 {"plot_pk": self.plot.pk},
                 None,
                 200,
-            ),
-            (
-                "post",
-                "plots:create_plot_element",
-                {"plot_pk": self.plot.pk},
-                {"name": "Created"},
-                302,
             ),
             (
                 "post",
@@ -1200,7 +1213,7 @@ class PlotEditPermissionTests(TestCase):
                 response = self.request(method, url_name, kwargs, data)
                 self.assertEqual(response.status_code, status)
 
-        self.assertTrue(self.plot.plotelement_set.filter(name="Created").exists())
+        self.assertTrue(self.plot.plotelement_set.filter(name="Renamed").exists())
         self.assertTrue(self.element.handouts.filter(name="Map").exists())
         self.assertFalse(PlotElement.objects.filter(pk=self.spare_element.pk).exists())
         self.assertFalse(Handout.objects.filter(pk=self.handout.pk).exists())
@@ -1253,15 +1266,19 @@ class PlotEditPermissionTests(TestCase):
                 )
             ),
             self.client.post(
-                reverse("plots:create_plot_element", kwargs={"plot_pk": self.plot.pk})
-                + f"?parent_pk={self.other_element.pk}",
-                {"name": "Smuggled"},
+                reverse(
+                    "plots:quick_create_plot_child",
+                    kwargs={
+                        "plot_pk": self.plot.pk,
+                        "parent_pk": self.other_element.pk,
+                    },
+                )
             ),
         ]
 
         self.assertEqual([r.status_code for r in responses], [404] * 4)
         self.assertEqual(list(self.other_element.handouts.all()), [self.other_handout])
-        self.assertFalse(PlotElement.objects.filter(name="Smuggled").exists())
+        self.assertFalse(self.other_element.children.exists())
 
     def test_reordering_elements_of_another_plot_is_forbidden(self):
         self.client.force_login(self.game_master)
@@ -1277,14 +1294,13 @@ class PlotEditPermissionTests(TestCase):
 
     def test_template_plots_stay_staff_only(self):
         url = reverse(
-            "plots:xhr_plot_fragment",
-            kwargs={"pk": self.template.pk, "fragment_template": "elements"},
+            "plots:quick_create_plot_element", kwargs={"plot_pk": self.template.pk}
         )
 
         self.client.force_login(self.game_master)
-        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url).status_code, 403)
         self.client.force_login(self.staff)
-        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.post(url).status_code, 200)
 
 
 class CampaignNpcsAndFoesIntoPlotsMigrationTests(MigratedBackTestCase):
@@ -1731,6 +1747,17 @@ class CampaignPlotInlineEditingTests(TestCase):
         self.assertNotContains(response, "Secret scene")
         self.assertNotContains(response, "spine-node-controls")
         self.assertNotContains(response, "is-veiled")
+
+    def test_long_register_groups_offer_show_all(self):
+        for number in range(10):
+            location = Location.objects.create(name=f"Place {number}", description="-")
+            self.chapter.locations.add(location)
+
+        response = self.plot_view(self.game_master)
+
+        self.assertContains(response, "data-register-more", count=1)
+        self.assertContains(response, 'class="is-overflow"', count=3)
+        self.assertNotContains(response, "data-register-filter")
 
     def test_players_cannot_use_the_player_preview_to_see_controls(self):
         response = self.plot_view(self.player, as_player=True)

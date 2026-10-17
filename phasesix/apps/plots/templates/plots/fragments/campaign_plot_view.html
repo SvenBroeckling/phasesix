@@ -2,7 +2,7 @@
 <div class="dramaturgy row g-4{% if as_player %} is-player-view{% endif %}"
      data-dramaturgy
      data-dramaturgy-storage-key="campaignPlotBranches-{{ campaign.id }}"
-     {% if may_edit %}data-dramaturgy-reorder-url="{% url 'plots:xhr_reorder_plot_element' %}"{% endif %}
+     {% if can_edit %}data-dramaturgy-reorder-url="{% url 'plots:xhr_reorder_plot_element' %}"{% endif %}
      hx-get="{% url 'plots:xhr_campaign_plot_view' campaign_pk=campaign.id plot_pk=plot.id %}{% if as_player %}?as_player=1{% endif %}"
      hx-trigger="refresh-plot from:document, refresh-campaign-plot from:document"
      hx-swap="outerHTML">
@@ -29,7 +29,7 @@
           {{ plot.gm_description|phasesix_markup }}
         </details>
       {% endif %}
-      {% if may_edit %}
+      {% if can_edit %}
         {% include 'campaigns/plot/_plot_details_form.html' %}
       {% endif %}
     </header>
@@ -43,18 +43,18 @@
           <i class="fas fa-compress-alt me-1" aria-hidden="true"></i>{% trans "Collapse all" %}
         </button>
       </div>
-      <ol class="dramaturgy-spine{% if may_edit %} spine-sortable{% endif %}" data-parent-id="root">
+      <ol class="dramaturgy-spine{% if can_edit %} spine-sortable{% endif %}" data-parent-id="root">
         {% for element in chapters %}
           {% include 'campaigns/plot/_spine_node.html' %}
         {% endfor %}
       </ol>
-    {% elif may_edit %}
+    {% elif can_edit %}
       <p class="dramaturgy-empty">{% trans "This plot has no chapters yet." %}</p>
     {% else %}
       <p class="dramaturgy-empty">{% trans "Nothing to read here yet." %}</p>
     {% endif %}
 
-    {% if may_edit %}
+    {% if can_edit %}
       <button type="button"
               class="dramaturgy-add-chapter"
               data-action-trigger-url="{% url 'plots:quick_create_plot_element' plot_pk=plot.id %}"
