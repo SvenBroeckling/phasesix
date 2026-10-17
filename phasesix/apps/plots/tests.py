@@ -4,6 +4,7 @@ from unittest.mock import patch
 from django.conf import settings
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import Resolver404, resolve, reverse
+from django.utils import translation
 from django.utils.translation import gettext, ngettext
 
 from apps.plots.models import Handout, Location, Plot, PlotElement
@@ -66,6 +67,36 @@ class PlotElementVisibilityTests(SimpleTestCase):
 
 
 # Create your tests here.
+
+
+class PlotFormLabelTests(SimpleTestCase):
+    """Labels are translated when a form is shown, not frozen when it is imported."""
+
+    def test_form_labels_follow_the_active_language(self):
+        from apps.plots.forms import MasterPlotForm, PlotFromDescriptionForm
+
+        def labels():
+            form = PlotFromDescriptionForm()
+            return (
+                str(form.fields["description"].label),
+                str(form.fields["language"].label),
+                [str(label) for _value, label in form.fields["language"].choices],
+            )
+
+        with translation.override("en"):
+            self.assertEqual(
+                labels(), ("Plot description", "Language", ["English", "German"])
+            )
+        with translation.override("de"):
+            self.assertEqual(
+                labels(),
+                ("Abenteuerbeschreibung", "Sprache", ["Englisch", "Deutsch"]),
+            )
+        with translation.override("en"):
+            master = MasterPlotForm(has_table=True)
+            self.assertEqual(
+                str(master.fields["with_table"].label), "Also master the table"
+            )
 
 
 class CampaignPlotViewTests(TestCase):
