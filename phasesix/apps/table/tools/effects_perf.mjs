@@ -1,7 +1,9 @@
 // Performance test of the animated table effects (TableEffects.js) in the dev harness.
 //
-//   node apps/table/tools/effects_perf.mjs [--seconds 5] [--kinds rain,fog] [--json out.json]
+//   node apps/table/tools/effects_perf.mjs [--seconds 5] [--kinds rain,fog] [--viewports 0,1]
+//     [--gpu] [--json out.json]
 //
+// --gpu runs Chromium with the system's GPU (if headless can use it) instead of SwiftShader.
 // Starts a static server for apps/table/static/table and a headless Chromium (CHROMIUM, default
 // /usr/bin/chromium) with a fresh profile, opens dev.html on four viewports (1920x1080 and a
 // 390x844 phone, each at DPR 1 and 2), brings the table to ~100 objects, zooms in and keeps
@@ -26,22 +28,34 @@ const option = (name, fallback) => {
 const SECONDS = Number(option("seconds", "5"));
 const KINDS = option("kinds", "none,rain,thunderstorm,snow,fog,glow,embers,leaves,fireflies,sandstorm,starfield").split(",");
 const JSON_OUT = option("json", "");
+const GPU = args.includes("--gpu");
 const HTTP_PORT = 8199;
 const CDP_PORT = 9399;
 const STATIC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../static/table");
-const VIEWPORTS = [
+const ALL_VIEWPORTS = [
   { name: "desktop 1920x1080 @1", width: 1920, height: 1080, dpr: 1, mobile: false },
   { name: "desktop 1920x1080 @2", width: 1920, height: 1080, dpr: 2, mobile: false },
   { name: "phone 390x844 @1", width: 390, height: 844, dpr: 1, mobile: true },
   { name: "phone 390x844 @2", width: 390, height: 844, dpr: 2, mobile: true },
 ];
+const VIEWPORTS = option("viewports", "")
+  ? option("viewports", "").split(",").map((index) => ALL_VIEWPORTS[Number(index)])
+  : ALL_VIEWPORTS;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const server = spawn("python3", ["-m", "http.server", String(HTTP_PORT), "--bind", "127.0.0.1"], { cwd: STATIC, stdio: "ignore" });
 const profile = mkdtempSync(path.join(tmpdir(), "effects-perf-"));
 const chromium = spawn(
   process.env.CHROMIUM || "/usr/bin/chromium",
-  ["--headless=new", `--user-data-dir=${profile}`, `--remote-debugging-port=${CDP_PORT}`, "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "about:blank"],
+  [
+    "--headless=new",
+    `--user-data-dir=${profile}`,
+    `--remote-debugging-port=${CDP_PORT}`,
+    ...(GPU
+      ? ["--use-angle=default", "--enable-gpu", "--ignore-gpu-blocklist", "--enable-gpu-rasterization"]
+      : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]),
+    "about:blank",
+  ],
   { stdio: "ignore" },
 );
 const cleanup = () => {

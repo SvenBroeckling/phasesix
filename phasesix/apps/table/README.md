@@ -685,6 +685,29 @@ to 15 % of the opacity at 6 px, so a zoomed-out table stays calm (an image tile 
 in its average colour). The dot grid hides while a pattern shows. Cloning a table (`cloning.py`)
 copies `settings`, so the pattern travels with it.
 
+## Animated effect
+
+The GM picks an animated effect in the settings dialog ("Animated effect" in the Table tab):
+none, rain, thunderstorm, snowfall, fog, mystic glow, embers and ash, falling leaves, fireflies,
+sandstorm or starfield, with a layer (below the objects or above everything on the table, below
+the HUD) and an intensity (0.1–1). It is stored as `Table.settings["effect"]`
+(`table_settings.clean_effect`, `EFFECT_KINDS`), sent in the table dict as `effect` and copied with
+the table.
+
+`static/table/js/TableEffects.js` draws it on one screen-space canvas with `pointer-events: none`;
+the effects live in `tableEffects/` (`weather.js`, `magic.js`). Particle counts scale with the
+viewport area and the intensity, particles are pre-rendered sprites, still colour veils are the
+canvas' CSS background, and the canvas renders at most one pixel per CSS px (less for soft effects
+and on high-DPI screens). The animation loop stops for "none" and while the tab is hidden. With
+`prefers-reduced-motion` or the device's "reduce effects" setting (dice preferences) it draws one
+still frame. Lightning comes as at most two pulses followed by at least four dark seconds, so
+never more than three flashes in a second.
+
+`node apps/table/tools/effects_perf.mjs` measures every effect in the dev harness on 1920x1080
+and 390x844, at DPR 1 and 2, with about 100 objects and a panning camera. It reports frame times,
+the effect's drawing time and script time per frame. `--gpu` uses the system's GPU instead of
+SwiftShader; `--kinds` and `--viewports` limit the run.
+
 ## Start view
 
 Where the camera starts when someone opens the table, like a photo the GM takes:
