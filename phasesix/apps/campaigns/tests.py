@@ -205,64 +205,163 @@ class CampaignCreationTests(SimpleTestCase):
 
         self.assertIn(gettext("No homebrew exists for this campaign yet."), content)
 
-    def test_attached_plot_shows_npc_list_to_anonymous_visitors(self):
-        request = self.factory.get("/")
-        request.user = AnonymousUser()
-        empty_relation = SimpleNamespace(exists=lambda: False, all=lambda: [])
-        campaign = SimpleNamespace(
-            id=1,
-            plot=SimpleNamespace(id=1, player_abstract="", root_elements=[]),
-            character_set=empty_relation,
+
+@override_settings(COMPRESS_ENABLED=False)
+class CampaignDramaturgyFragmentTests(TestCase):
+    """The dramaturgy tab: plot spine and register, filtered per viewer."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.characters.models import Pronoun
+        from apps.plots.models import Handout, Location, Plot, PlotElement
+        from apps.rules.models import Extension, Foe, FoeType, Lineage
+
+        cls.game_master = User.objects.create_user("dramaturgy-gm")
+        cls.player = User.objects.create_user("dramaturgy-player")
+        currency = CurrencyMap.objects.create(name="Coins")
+        epoch = Extension.objects.create(name_de="Epoch", identifier="epoch", type="e")
+        world = Extension.objects.create(name_de="World", identifier="world", type="w")
+        campaign_kwargs = {
+            "created_by": cls.game_master,
+            "world_extension": world,
+            "epoch_extension": epoch,
+            "currency_map": currency,
+        }
+        cls.campaign = Campaign.objects.create(name="Dramaturgy", **campaign_kwargs)
+        cls.empty_campaign = Campaign.objects.create(name="No plot", **campaign_kwargs)
+        for campaign, slug in ((cls.campaign, "pc"), (cls.empty_campaign, "pc-2")):
+            Character.objects.create(
+                name="Brannoc the Bold",
+                slug=f"dramaturgy-{slug}",
+                pronoun=Pronoun.objects.create(nominative_de="they", dative_de="them"),
+                lineage=Lineage.objects.create(name_de="Human"),
+                currency_map=currency,
+                created_by=cls.player,
+                campaign=campaign,
+            )
+        plot = Plot.objects.create(
+            name="The Drowned Bell",
+            player_abstract="A bell rings under the lake.",
+            gm_description="The abbot rang it.",
+            epoch_extension=epoch,
+            world_extension=world,
+            created_by=cls.game_master,
+            campaign=cls.campaign,
+        )
+        cls.foe = Foe.objects.create(
+            name_en="Lake wraith",
+            name_de="Lake wraith",
+            type=FoeType.objects.create(name_en="Undead"),
+        )
+        cls.location = Location.objects.create(name="Sunken abbey", description="-")
+        cls.secret_location = Location.objects.create(
+            name="Abbot's crypt", description="-"
+        )
+        cls.handout = Handout.objects.create(name="Fisher's letter", description="-")
+
+        chapter = PlotElement.objects.create(
+            plot=plot,
+            name="The bell tolls",
+            player_summary="Fishers hear a bell at night.",
+            player_summary_visibility="A",
+            gm_notes="The abbot is still alive.",
+            foes_visibility="P",
+            locations_visibility="A",
+            handouts_visibility="A",
+        )
+        chapter.foes.add(cls.foe)
+        chapter.locations.add(cls.location)
+        chapter.handouts.add(cls.handout)
+        secret = PlotElement.objects.create(
+            plot=plot, parent=chapter, name="Into the crypt"
+        )
+        secret.locations.add(cls.secret_location)
+
+    def fragment(self, user=None, campaign=None):
+        if user:
+            self.client.force_login(user)
+        return self.client.get(
+            reverse(
+                "campaigns:xhr_campaign_fragment",
+                kwargs={
+                    "pk": (campaign or self.campaign).pk,
+                    "fragment_template": "dramaturgy",
+                },
+            )
         )
 
-        content = get_template("campaigns/fragments/dramaturgy.html").render(
-            {
-                "request": request,
-                "object": campaign,
-                "may_edit": False,
-            }
+    def test_anonymous_visitors_see_public_foes_locations_and_handouts(self):
+        response = self.fragment()
+
+        self.assertContains(response, "The Drowned Bell")
+        self.assertContains(response, "Fishers hear a bell at night.")
+        self.assertContains(response, "Brannoc the Bold")
+        self.assertContains(response, "Sunken abbey")
+        self.assertContains(response, "Fisher&#x27;s letter")
+        self.assertContains(
+            response,
+            reverse(
+                "campaigns:xhr_location_sidebar",
+                kwargs={"campaign_pk": self.campaign.pk, "pk": self.location.pk},
+            ),
+        )
+        self.assertContains(
+            response,
+            reverse(
+                "campaigns:xhr_handout_sidebar",
+                kwargs={"campaign_pk": self.campaign.pk, "pk": self.handout.pk},
+            ),
+        )
+        self.assertNotContains(response, "Lake wraith")
+        self.assertNotContains(response, "Abbot&#x27;s crypt")
+        self.assertNotContains(response, "Into the crypt")
+        self.assertNotContains(response, "The abbot is still alive.")
+        self.assertNotContains(response, "The abbot rang it.")
+        self.assertNotContains(response, "is-veiled")
+
+    def test_players_see_foes_shared_with_players(self):
+        response = self.fragment(self.player)
+
+        self.assertContains(response, "Lake wraith")
+        self.assertContains(
+            response,
+            reverse(
+                "campaigns:xhr_plot_foe_sidebar",
+                kwargs={"campaign_pk": self.campaign.pk, "pk": self.foe.pk},
+            ),
+        )
+        self.assertNotContains(response, "Abbot&#x27;s crypt")
+
+    def test_game_master_sees_veiled_gm_content(self):
+        response = self.fragment(self.game_master)
+
+        self.assertContains(response, "Abbot&#x27;s crypt")
+        self.assertContains(response, "Into the crypt")
+        self.assertContains(response, "The abbot is still alive.")
+        self.assertContains(response, "The abbot rang it.")
+        self.assertContains(response, "is-veiled")
+        self.assertContains(response, ">I</span>")
+        self.assertContains(
+            response,
+            f'data-plot-register-elements="{self.secret_location.plotelement_set.get().pk}"',
         )
 
-        self.assertIn('data-sidebar-right-url="/campaigns/sidebar/1/npc"', content)
+    def test_campaign_without_plot_offers_plots_to_the_game_master(self):
+        response = self.fragment(self.game_master, self.empty_campaign)
 
-    def test_character_cast_is_shown_to_anonymous_visitors(self):
-        request = self.factory.get("/")
-        request.user = AnonymousUser()
-        empty_relation = SimpleNamespace(exists=lambda: True, all=lambda: [])
-        campaign = SimpleNamespace(
-            id=1,
-            plot=None,
-            character_set=empty_relation,
+        self.assertContains(response, gettext("Choose a plot"))
+        self.assertContains(response, "Brannoc the Bold")
+
+    def test_campaign_without_plot_tells_players_to_wait(self):
+        response = self.fragment(self.player, self.empty_campaign)
+
+        self.assertContains(
+            response, gettext("The game master has not chosen a plot yet.")
         )
-
-        content = get_template("campaigns/fragments/dramaturgy.html").render(
-            {
-                "request": request,
-                "object": campaign,
-                "may_edit": False,
-            }
-        )
-
-        self.assertIn("campaign-section-heading", content)
-
-    def test_attached_plot_loads_for_anonymous_visitors(self):
-        request = self.factory.get("/")
-        request.user = AnonymousUser()
-        campaign = SimpleNamespace(
-            id=1,
-            plot=SimpleNamespace(id=1, root_elements=[]),
-        )
-
-        content = get_template("campaigns/fragments/dramaturgy.html").render(
-            {
-                "request": request,
-                "object": campaign,
-                "may_edit": False,
-            }
-        )
-
-        self.assertIn('hx-get="/plots/xhr_campaign_plot_view/1/1"', content)
-        self.assertIn('hx-trigger="load"', content)
+        self.assertNotContains(response, gettext("Choose a plot"))
 
 
 @override_settings(

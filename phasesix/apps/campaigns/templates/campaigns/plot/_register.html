@@ -1,0 +1,15 @@
+{% load i18n %}
+{% if not content.is_empty %}
+  <aside class="dramaturgy-register" aria-label="{% trans 'Cast and material' %}">
+    {% trans "Players" as title %}
+    {% include 'campaigns/plot/_register_group.html' with kind="pc" items=content.pcs title=title %}
+    {% trans "NPCs" as title %}
+    {% include 'campaigns/plot/_register_group.html' with kind="npc" items=content.npcs title=title %}
+    {% trans "Foes" as title %}
+    {% include 'campaigns/plot/_register_group.html' with kind="foe" items=content.foes title=title %}
+    {% trans "Locations" as title %}
+    {% include 'campaigns/plot/_register_group.html' with kind="location" items=content.locations title=title %}
+    {% trans "Handouts" as title %}
+    {% include 'campaigns/plot/_register_group.html' with kind="handout" items=content.handouts title=title %}
+  </aside>
+{% endif %}

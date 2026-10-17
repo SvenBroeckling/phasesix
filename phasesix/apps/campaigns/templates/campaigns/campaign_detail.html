@@ -21,9 +21,7 @@
   {% compress js %}
     <script src="{% static 'js/campaign_socket.js' %}"></script>
   {% endcompress %}
-  {% if object.plot %}
-    <script src="{% static 'campaigns/js/campaign_plot.js' %}"></script>
-  {% endif %}
+  <script src="{% static 'campaigns/js/campaign_plot.js' %}"></script>
 {% endblock %}
 
 {% block content %}

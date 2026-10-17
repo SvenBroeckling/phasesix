@@ -28,6 +28,7 @@ from apps.plots.openai import PlotOpenAIService
 from apps.plots.signals import bump_export_versions
 from apps.plots.visibility import (
     PLOT_ELEMENT_VISIBILITY_FIELDS,
+    campaign_plot_context,
     prepare_campaign_plot_elements,
 )
 from apps.portal.models import user_may_use_ai
@@ -136,22 +137,11 @@ class XhrCampaignPlotViewFragment(View):
         campaign = get_object_or_404(Campaign, id=kwargs["campaign_pk"])
         if plot.campaign_id != campaign.id:
             raise PermissionDenied()
-        root_elements = self._set_element_visibility(plot, campaign, request.user)
         return render(
             request,
             "plots/fragments/campaign_plot_view.html",
-            {
-                "plot": plot,
-                "campaign": campaign,
-                "root_elements": root_elements,
-                "may_edit": campaign.may_edit(request.user),
-            },
+            campaign_plot_context(plot, campaign, request.user),
         )
-
-    def _set_element_visibility(self, plot, campaign, user):
-        root_elements = list(plot.root_elements)
-        prepare_campaign_plot_elements(root_elements, campaign, user)
-        return root_elements
 
 
 class XhrCampaignPlotElementView(View):
