@@ -541,6 +541,13 @@ unique per combat), so two tokens of one foe are two participants; it stores `in
   (a character without `npc_campaign` and with an owner). Tokens without a character or
   foe, and every roll while the campaign's `roll_on_site` is off, answer with `error` and
   `"code": "combat.manual"`; the client then asks for the number.
+- **Initiative prompt** (`InitiativePrompt.js`, client only). A player gets a toast at the bottom
+  left for the tokens they control that are in the combat without an initiative. It shows on load
+  too, but each token only once per combat. Each token gets a dice button, which sends the same
+  `combat.roll` as the tracker. After `combat.manual` the buttons become number fields instead.
+  A row leaves once the initiative is in (from anyone) or the token leaves the combat, and the
+  close button puts the toast away. The GM never gets it. The tracker emits `render` and
+  `manual` for it.
 
 ## 3D props
 

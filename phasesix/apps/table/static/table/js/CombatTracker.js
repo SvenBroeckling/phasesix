@@ -1,4 +1,5 @@
 // @ts-check
+import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
 import { readBorder, readShape } from "./objects/token.js";
@@ -15,6 +16,19 @@ const LEAVE_MS = 240;
 const FLIP_MS = 420;
 /** Cards that join together drop in one after another. */
 const ENTER_STAGGER_MS = 60;
+const MIN_INITIATIVE = -99;
+const MAX_INITIATIVE = 999;
+
+/**
+ * An initiative typed by hand, or null when it is not a whole number in the allowed range.
+ * @param {string} text
+ * @returns {number | null}
+ */
+export function parseInitiative(text) {
+  const value = Number(text);
+  if (text.trim() === "" || !Number.isInteger(value) || value < MIN_INITIATIVE || value > MAX_INITIATIVE) return null;
+  return value;
+}
 
 /**
  * Whether the user may roll for, enter the initiative of or remove a token: the rule for moving
@@ -43,13 +57,18 @@ export function mayControl(me, token) {
  * per combatant with the token's portrait, its initiative or a dice button, the round and the
  * controls of the GM or of the player whose turn it is. Cards drop in when tokens join, leave
  * upwards, and slide into place (FLIP) when the order changes.
+ *
+ * Emits `render` after every render (snapshots and token changes) and `manual` when the server
+ * asked for initiative by hand, so the player's initiative prompt can follow along.
+ * @extends {Emitter<{render: Combat | null, manual: void}>}
  */
-export class CombatTracker {
+export class CombatTracker extends Emitter {
   /**
    * @param {{root: HTMLElement, store: ObjectStore, send: (request: CombatRequest) => void,
    *   onChange: (combat: Combat | null) => void}} options  `onChange`: after every snapshot
    */
   constructor({ root, store, send, onChange }) {
+    super();
     this.root = root;
     this.store = store;
     this.send = send;
@@ -176,6 +195,7 @@ export class CombatTracker {
   /** The server answered a roll with `combat.manual`: enter the pending rolls by hand. */
   manualNeeded() {
     this.manualMode = true;
+    this.emit("manual", undefined);
     const next = this.pending.find((id) => this.combatant(id)?.rolled === false);
     if (next) this.openEntry(next, true);
   }
@@ -208,6 +228,11 @@ export class CombatTracker {
   }
 
   render() {
+    this._render();
+    this.emit("render", this.combat);
+  }
+
+  _render() {
     const combat = this.combat;
     const me = this.store.me;
     this.element.hidden = !combat;
@@ -443,8 +468,8 @@ export class CombatTracker {
     text.textContent = t("combat.initiative");
     this.entryInput.type = "number";
     this.entryInput.inputMode = "numeric";
-    this.entryInput.min = "-99";
-    this.entryInput.max = "999";
+    this.entryInput.min = String(MIN_INITIATIVE);
+    this.entryInput.max = String(MAX_INITIATIVE);
     this.entryInput.step = "1";
     this.entryInput.required = true;
     label.append(text, this.entryInput);
@@ -455,9 +480,9 @@ export class CombatTracker {
     form.append(this.entryHint, this.entryName, label, submit);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      const value = Number(this.entryInput.value);
+      const value = parseInitiative(this.entryInput.value);
       const tokenId = this.entryToken;
-      if (!tokenId || this.entryInput.value.trim() === "" || !Number.isInteger(value) || value < -99 || value > 999) {
+      if (!tokenId || value === null) {
         this.entryInput.focus();
         this.entryInput.classList.add("is-invalid");
         return;

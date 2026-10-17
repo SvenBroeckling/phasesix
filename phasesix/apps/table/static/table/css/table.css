@@ -3525,6 +3525,390 @@ body:has(.table-root) {
   }
 }
 
+/* ---- Initiative prompt: a player's call to roll for their tokens (InitiativePrompt.js) ---- */
+
+.table-initiative {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  z-index: var(--table-z-hud);
+  display: grid;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 300px;
+  max-width: calc(100% - 32px);
+  padding: 12px 14px 14px;
+  overflow: hidden;
+  font-size: 13px;
+  pointer-events: auto;
+  background:
+    radial-gradient(ellipse 90% 70% at 0% 0%, rgba(var(--table-accent-rgb), 0.16), transparent 70%),
+    rgba(var(--table-panel-rgb), 0.92);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.45);
+  border-radius: 12px;
+  box-shadow:
+    0 12px 32px rgba(var(--table-black-rgb), 0.5),
+    0 0 24px rgba(var(--table-accent-rgb), 0.18);
+  backdrop-filter: blur(8px);
+}
+
+/* A thin line of light along the top edge. */
+.table-initiative::before {
+  position: absolute;
+  top: 0;
+  right: 18px;
+  left: 18px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--table-accent-rgb), 0.9), transparent);
+  content: "";
+}
+
+.table-initiative[hidden],
+.table-initiative [hidden] {
+  display: none !important;
+}
+
+.table-initiative.is-entering {
+  animation:
+    table-initiative-in 0.52s cubic-bezier(0.2, 1.25, 0.4, 1),
+    table-initiative-flare 1.4s ease-out;
+}
+
+@keyframes table-initiative-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.92);
+  }
+}
+
+@keyframes table-initiative-flare {
+  0% {
+    box-shadow:
+      0 12px 32px rgba(var(--table-black-rgb), 0.5),
+      0 0 0 rgba(var(--table-accent-rgb), 0);
+  }
+
+  35% {
+    box-shadow:
+      0 12px 32px rgba(var(--table-black-rgb), 0.5),
+      0 0 44px rgba(var(--table-accent-rgb), 0.55);
+  }
+}
+
+.table-initiative button {
+  color: var(--table-text);
+  font: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.table-initiative button:focus-visible,
+.table-initiative input:focus-visible {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 1px;
+}
+
+.table-initiative__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.table-initiative__die {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--table-accent);
+  filter: drop-shadow(0 0 6px rgba(var(--table-accent-rgb), 0.6));
+}
+
+.table-initiative__die svg {
+  width: 100%;
+  height: 100%;
+}
+
+.table-initiative__die-face {
+  fill: rgba(var(--table-accent-rgb), 0.28);
+}
+
+/* The die tumbles in, then rests with a slow glint. */
+.table-initiative.is-entering .table-initiative__die {
+  animation: table-initiative-tumble 0.9s cubic-bezier(0.2, 0.8, 0.3, 1.15);
+}
+
+.table-initiative__die svg {
+  animation: table-initiative-glint 3.2s ease-in-out 1s infinite;
+}
+
+@keyframes table-initiative-tumble {
+  0% {
+    opacity: 0;
+    transform: translate(-18px, -14px) rotate(-300deg) scale(0.4);
+  }
+
+  60% {
+    opacity: 1;
+    transform: translate(2px, 1px) rotate(18deg) scale(1.08);
+  }
+
+  80% {
+    transform: rotate(-6deg) scale(0.98);
+  }
+}
+
+@keyframes table-initiative-glint {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+
+  50% {
+    transform: rotate(8deg);
+  }
+}
+
+.table-initiative__title {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+.table-initiative__close {
+  flex: none;
+  align-self: flex-start;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--table-muted) !important;
+  font-size: 18px !important;
+  line-height: 1;
+  border-radius: 6px;
+}
+
+.table-initiative__close:hover {
+  color: var(--table-text) !important;
+  background: rgba(var(--table-white-rgb), 0.08) !important;
+}
+
+.table-initiative__hint {
+  color: var(--table-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.table-initiative__rows {
+  display: grid;
+  gap: 6px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.table-initiative__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 4px 4px 6px;
+  background: rgba(var(--table-white-rgb), 0.04);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.18);
+  border-radius: 10px;
+}
+
+.table-initiative__portrait {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  background: rgba(var(--table-black-rgb), 0.35);
+  border: 2px solid var(--token-color, var(--table-accent));
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(var(--table-accent-rgb), 0.3);
+}
+
+.table-initiative__portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.table-initiative__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.table-initiative__roll,
+.table-initiative__all {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px !important;
+  color: #fff !important;
+  font-weight: 600 !important;
+  background: var(--table-accent) !important;
+  border: 1px solid rgba(var(--table-white-rgb), 0.3) !important;
+  border-radius: 8px;
+  box-shadow: 0 3px 10px rgba(var(--table-black-rgb), 0.45);
+}
+
+.table-initiative__roll .table-icon,
+.table-initiative__all .table-icon {
+  width: 17px;
+  height: 17px;
+}
+
+/* Waiting for the player: the button breathes softly. */
+.table-initiative__roll:not(:disabled) {
+  animation: table-initiative-pulse 1.8s ease-out 0.6s infinite;
+}
+
+@keyframes table-initiative-pulse {
+  0% {
+    box-shadow:
+      0 3px 10px rgba(var(--table-black-rgb), 0.45),
+      0 0 0 0 rgba(var(--table-accent-rgb), 0.6);
+  }
+
+  70%,
+  100% {
+    box-shadow:
+      0 3px 10px rgba(var(--table-black-rgb), 0.45),
+      0 0 0 9px rgba(var(--table-accent-rgb), 0);
+  }
+}
+
+.table-initiative__roll:hover:not(:disabled),
+.table-initiative__all:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+.table-initiative__roll:disabled,
+.table-initiative__all:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+/* Rolling: the dice in the button spin until the result is in. */
+.table-initiative__row.is-rolling .table-initiative__roll .table-icon {
+  animation: table-initiative-spin 0.7s linear infinite;
+}
+
+@keyframes table-initiative-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.table-initiative__all {
+  justify-self: stretch;
+  background: transparent !important;
+  border-color: rgba(var(--table-accent-rgb), 0.55) !important;
+  color: var(--table-text) !important;
+  box-shadow: none;
+}
+
+.table-initiative__all:hover:not(:disabled) {
+  background: rgba(var(--table-accent-rgb), 0.18) !important;
+}
+
+.table-initiative__entry {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.table-initiative__entry input {
+  width: 64px;
+  height: 34px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  background: rgba(var(--table-black-rgb), 0.3);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.45);
+  border-radius: 8px;
+}
+
+.table-initiative__entry input:focus {
+  border-color: var(--table-accent);
+  outline: none;
+}
+
+.table-initiative__entry input.is-invalid {
+  border-color: var(--table-danger);
+}
+
+.table-initiative__submit {
+  width: 34px;
+  height: 34px;
+  padding: 0 !important;
+  color: #fff !important;
+  font-weight: 600 !important;
+  background: var(--table-accent) !important;
+  border-radius: 8px;
+}
+
+.table-initiative__live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-initiative.is-entering,
+  .table-initiative.is-entering .table-initiative__die,
+  .table-initiative__die svg,
+  .table-initiative__roll:not(:disabled),
+  .table-initiative__row.is-rolling .table-initiative__roll .table-icon {
+    animation: none;
+  }
+}
+
+/* Phones: across the bottom, above the HUD bar; only the dice icon on the roll buttons. */
+@media (max-width: 576px) {
+  .table-initiative {
+    right: 16px;
+    bottom: 60px;
+    width: auto;
+    max-width: none;
+    padding: 10px 12px 12px;
+  }
+
+  .table-initiative__rows {
+    max-height: 30vh;
+  }
+
+  .table-initiative__roll {
+    padding: 0 10px !important;
+  }
+
+  .table-initiative__roll > span {
+    display: none;
+  }
+}
+
 /* ---- Character panel: the sheet fly-in on the right (CharacterPanel.js) -------------------- */
 
 .table-root {
