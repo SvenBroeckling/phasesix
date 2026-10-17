@@ -6,7 +6,6 @@ from django.http import (
     HttpResponse,
     HttpResponseRedirect,
     JsonResponse,
-    StreamingHttpResponse,
 )
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -27,7 +26,6 @@ from apps.campaigns.forms import (
     CampaignSettingsGameForm,
     CampaignSettingsIntegrationForm,
 )
-from apps.campaigns.foundry import FoundryModule
 from apps.campaigns.homebrew import homebrew_sections
 from apps.campaigns.models import Campaign, Roll
 from apps.campaigns.statistics import campaign_statistics
@@ -232,54 +230,7 @@ class CampaignDetailView(DetailView):
                 kwargs={"slug": self.object.slug, "hash": self.object.campaign_hash},
             )
         )
-        if getattr(self.object, "plot", None):
-            context["foundry_manifest_link"] = self.request.build_absolute_uri(
-                reverse(
-                    "campaigns:foundry_manifest",
-                    kwargs={
-                        "slug": self.object.slug,
-                        "token": self.object.foundry_token,
-                    },
-                )
-            )
         return context
-
-
-def _foundry_module(request, campaign, slug, token):
-    url_kwargs = {"slug": slug, "token": token}
-    return FoundryModule(
-        campaign,
-        request.build_absolute_uri(
-            reverse("campaigns:foundry_manifest", kwargs=url_kwargs)
-        ),
-        request.build_absolute_uri(
-            reverse("campaigns:foundry_download", kwargs=url_kwargs)
-        ),
-    )
-
-
-class FoundryManifestView(View):
-    def get(self, request, slug, token, *args, **kwargs):
-        campaign = get_object_or_404(Campaign, slug=slug, foundry_token=token)
-        module = _foundry_module(request, campaign, slug, token)
-        return JsonResponse(module.manifest())
-
-
-class FoundryDownloadView(View):
-    def get(self, request, slug, token, *args, **kwargs):
-        campaign = get_object_or_404(
-            Campaign.objects.select_related("plot"), slug=slug, foundry_token=token
-        )
-        module = _foundry_module(request, campaign, slug, token)
-        archive = module.archive()
-
-        def chunks():
-            while chunk := archive.read(64 * 1024):
-                yield chunk
-
-        response = StreamingHttpResponse(chunks(), content_type="application/zip")
-        response["Content-Disposition"] = f'attachment; filename="{module.filename}"'
-        return response
 
 
 class CloneCampaignView(View):

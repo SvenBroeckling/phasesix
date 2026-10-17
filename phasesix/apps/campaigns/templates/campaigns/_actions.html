@@ -50,30 +50,6 @@
     <i class="fas fa-user-plus invite-icon" aria-hidden="true"></i>
     <span class="page-action-label page-action-label-wide invite-text">{% trans 'Invite Player' %}</span>
   </a>
-
-  {% if foundry_manifest_link %}
-    <div class="dropdown">
-      <button type="button"
-              class="btn btn-outline-primary btn-sm dropdown-toggle"
-              data-bs-toggle="dropdown"
-              aria-expanded="false"
-              title="{% trans 'More actions' %}">
-        <i class="fas fa-ellipsis-h" aria-hidden="true"></i>
-        <span class="visually-hidden">{% trans 'More actions' %}</span>
-      </button>
-      <ul class="dropdown-menu dropdown-menu-end">
-        <li>
-          <a href="{{ foundry_manifest_link }}"
-             class="dropdown-item campaign-link"
-             data-title="{% trans 'Foundry compendia' %}"
-             data-msg="{% trans 'Copied' %}">
-            <i class="fas fa-book-open invite-icon" aria-hidden="true"></i>
-            <span class="invite-text">{% trans 'Foundry compendia' %}</span>
-          </a>
-        </li>
-      </ul>
-    </div>
-  {% endif %}
 {% endif %}
 
 {% if may_view_rolls %}
