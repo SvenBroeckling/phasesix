@@ -4167,3 +4167,261 @@ button.table-adventure-picker__thumb:focus-visible {
     transition: none;
   }
 }
+
+/* Path decorations (objects/pathStyles.js, pathDecor.js) ----------------------------------- */
+
+/* Gentle, CSS-only animations of animatable path styles. A stamp's wrapper carries its
+   placement, so transforms here move the stamp around its own centre. */
+.table-path-anim {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.table-path-anim--flicker {
+  animation-name: table-path-flicker;
+  animation-direction: alternate;
+}
+
+.table-path-anim--twinkle {
+  animation-name: table-path-twinkle;
+}
+
+.table-path-anim--pulse {
+  animation-name: table-path-pulse;
+}
+
+.table-path-anim--wave {
+  animation-name: table-path-wave;
+}
+
+/* Dashes that move along the stroke (the river's highlight). */
+.table-path-anim--flow {
+  animation-name: table-path-flow;
+  animation-timing-function: linear;
+}
+
+@keyframes table-path-flicker {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  60% {
+    opacity: 0.55;
+    transform: translateY(-12%) scale(0.92);
+  }
+
+  100% {
+    opacity: 0.85;
+    transform: translateY(-4%) scale(1.04);
+  }
+}
+
+@keyframes table-path-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.6);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes table-path-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+
+  30% {
+    opacity: 1;
+  }
+}
+
+@keyframes table-path-wave {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+
+  25% {
+    opacity: 1;
+  }
+}
+
+@keyframes table-path-flow {
+  to {
+    stroke-dashoffset: var(--dash-period, -24px);
+  }
+}
+
+/* Runes glow softly in their own colour. */
+.table-path-runes {
+  filter: drop-shadow(0 0 2px currentColor);
+}
+
+/* Paused while the page is hidden; off when the system asks for less motion. */
+.is-page-hidden .table-path-anim {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-path-anim {
+    animation: none;
+  }
+}
+
+/* A path's label: light text with a dark halo, readable on maps and on the bare table. */
+.table-path__label {
+  fill: var(--table-text, #ece8e1);
+  stroke: rgba(var(--table-black-rgb, 0, 0, 0), 0.55);
+  stroke-width: 0.14em;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-family: var(--bs-body-font-family, system-ui, sans-serif);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  pointer-events: none;
+}
+
+/* The path bar's style picker: the current style as a little preview, and a menu of all
+   styles drawn by the table's own renderer. */
+.table-path-picker {
+  position: relative;
+}
+
+.table-path-picker__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  max-width: 170px;
+  padding: 0 10px 0 4px;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 12px;
+  background: rgba(var(--table-white-rgb), 0.06);
+  border: 1px solid rgba(var(--table-white-rgb), 0.12);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.table-path-picker__button:hover,
+.table-path-picker__button:focus-visible,
+.table-path-picker__button[aria-expanded="true"] {
+  border-color: rgba(var(--table-accent-rgb), 0.6);
+  outline: none;
+}
+
+.table-path-picker__preview .table-path-swatch {
+  display: block;
+  width: 46px;
+  height: 18px;
+}
+
+.table-path-picker__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-path-picker__menu {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  z-index: 1;
+  width: 330px;
+  max-height: min(420px, 60vh);
+  padding: 8px;
+  overflow: auto;
+  background: rgba(var(--table-panel-rgb), 0.97);
+  border: 1px solid rgba(var(--table-white-rgb), 0.12);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(var(--table-black-rgb), 0.5);
+}
+
+.table-path-picker__menu.is-below {
+  top: calc(100% + 10px);
+  bottom: auto;
+}
+
+.table-path-picker__menu[hidden] {
+  display: none;
+}
+
+.table-path-picker__group {
+  margin: 6px 4px 4px;
+  color: var(--table-muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.table-path-picker__group:first-child {
+  margin-top: 0;
+}
+
+.table-path-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.table-path-picker__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 4px 5px;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 11px;
+  background: rgba(var(--table-white-rgb), 0.03);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.table-path-picker__item .table-path-swatch {
+  width: 90px;
+  height: 35px;
+}
+
+.table-path-picker__item > span {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-path-picker__item:hover,
+.table-path-picker__item:focus-visible {
+  background: rgba(var(--table-white-rgb), 0.08);
+  outline: none;
+}
+
+.table-path-picker__item[aria-pressed="true"] {
+  background: rgba(var(--table-accent-rgb), 0.18);
+  border-color: rgba(var(--table-accent-rgb), 0.6);
+}
+
+.table-path-bar__spacing[hidden] {
+  display: none;
+}
+
+/* Narrow screens: the menu spans the bar and shows two columns. */
+@media (max-width: 576px) {
+  .table-path-picker__menu {
+    width: min(330px, calc(100vw - 24px));
+  }
+
+  .table-path-picker__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

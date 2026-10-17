@@ -29,6 +29,8 @@ const PATHS = {
   cube: "M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5zM6 8.3v7.3l5 2.8v-7.3zm12 0l-5 2.8v7.3l5-2.8zM7.1 6.6L12 9.3l4.9-2.7L12 3.9z",
   // A game piece (pawn): campaign tokens.
   pawn: "M12 2.5a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2zM9.1 10.8h5.8l1.8 6.7H7.3zM5.5 18.5h13v3h-13z",
+  // A sparkle: gentle motion for animated path styles.
+  motion: "M12 2l1.9 7.1L21 12l-7.1 1.9L12 21l-1.9-7.1L3 12l7.1-1.9zM19 2.5l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7z",
   // A camera: saving the current view as the table's start view.
   camera:
     "M9 4h6l1.5 2H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3.5zM12 8.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 10.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4z",
