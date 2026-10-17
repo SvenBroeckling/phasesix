@@ -275,6 +275,15 @@ class Campaign(ModelWithImage):
                     _convert_currency(character, common_unit)
         return len(characters)
 
+    def may_view_rolls(self, user):
+        """Game master and players see the dice log; anyone does for a public campaign.
+
+        A campaign is public when it may appear on the anonymous start page.
+        """
+        return (
+            self.may_appear_on_start_page or self.may_edit(user) or self.is_player(user)
+        )
+
     @property
     def extension_string(self):
         return ", ".join([e.name for e in self.extensions.all()])

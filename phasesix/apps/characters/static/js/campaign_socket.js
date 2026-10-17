@@ -64,8 +64,22 @@ $(function () {
 
             let diceLogEntries = document.querySelector("#dice-log-entries")
             if (diceLogEntries) {
-                let html = `${data.message.character} - ${data.message.header} ${data.message.result_html}<hr>`
-                diceLogEntries.innerHTML = html + diceLogEntries.innerHTML;
+                // Same markup as campaigns/_dice_log_entry.html
+                const entry = document.createElement("article")
+                entry.className = "dice-log-entry"
+                const head = document.createElement("header")
+                head.className = "dice-log-entry-head"
+                const roller = document.createElement("span")
+                roller.className = "dice-log-entry-roller"
+                roller.textContent = data.message.character
+                const title = document.createElement("span")
+                title.className = "dice-log-entry-title"
+                title.textContent = data.message.header
+                head.append(roller, title)
+                entry.append(head)
+                entry.insertAdjacentHTML("beforeend", data.message.result_html)
+                diceLogEntries.querySelector(".dice-log-empty")?.remove()
+                diceLogEntries.prepend(entry)
                 diceLogEntries.scrollTop = 0
             }
 

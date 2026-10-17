@@ -1,0 +1,75 @@
+// Campaign page actions (campaigns/_actions.html) and the dice log panel they open.
+
+// Secondary actions show their label only where the row has room, so the section tabs keep theirs.
+@media (max-width: 1199.98px) {
+  .page-toolbar .page-action-label-wide {
+    @include visually-hidden;
+  }
+}
+
+.page-actions-nav > .btn,
+.page-actions-nav > .dropdown > .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+#dice-log {
+  .dice-log-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.6rem 0.75rem 0.6rem 1rem;
+    border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.24);
+
+    h2 {
+      margin: 0;
+      font-family: $headings-font-family;
+      font-size: 1rem;
+    }
+
+    .btn-close {
+      font-size: 0.75rem;
+    }
+  }
+
+  #dice-log-entries {
+    padding: 0.25rem 1rem;
+  }
+}
+
+.dice-log-entry {
+  padding: 0.6rem 0;
+
+  + .dice-log-entry {
+    border-top: 1px solid rgba(var(--bs-primary-rgb), 0.12);
+  }
+
+  .ws-dice-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 0.35rem;
+  }
+}
+
+.dice-log-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  line-height: 1.3;
+}
+
+.dice-log-entry-roller {
+  font-weight: 600;
+}
+
+.dice-log-entry-title {
+  color: var(--bs-secondary-color);
+}
+
+.dice-log-empty {
+  margin: 0.75rem 0;
+  color: var(--bs-secondary-color);
+}
