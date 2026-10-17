@@ -30,6 +30,9 @@ def table_labels() -> dict[str, str]:
         "upload.tooLarge": pgettext(
             "table", "{name} is too large ({size} MB); the limit is {limit} MB"
         ),
+        "paste.offline": pgettext(
+            "table", "Not connected – the copies could not be pasted"
+        ),
         "transform.rotate": pgettext("table", "Rotate (Shift: 15° steps)"),
         "sound.enable": pgettext("table", "Click to enable sound"),
         "media.play": pgettext("table", "Play"),
