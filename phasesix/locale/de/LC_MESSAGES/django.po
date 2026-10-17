@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 01:56+0000\n"
+"POT-Creation-Date: 2026-10-17 02:17+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -643,6 +643,9 @@ msgstr "Hinzugefügt"
 #: apps/characters/templates/characters/fragments/gear.html:13
 #: apps/characters/templates/characters/fragments/gear.html:27
 #: apps/characters/templates/characters/fragments/gear.html:43
+#: apps/plots/templates/plots/sidebar/select_foe.html:27
+#: apps/plots/templates/plots/sidebar/select_material.html:35
+#: apps/plots/templates/plots/sidebar/select_npc.html:26
 #: apps/rules/templates/rules/_foe_widget.html:48
 #: apps/rules/templates/rules/_template_widget.html:75
 #: apps/worlds/templates/worlds/_language_widget.html:31
@@ -1353,7 +1356,7 @@ msgstr "Kampagne"
 msgid "Campaigns"
 msgstr "Kampagnen"
 
-#: apps/campaigns/models.py:339 apps/campaigns/tests.py:2255
+#: apps/campaigns/models.py:339 apps/campaigns/tests.py:2346
 msgid "(copy)"
 msgstr "(Kopie)"
 
@@ -1636,7 +1639,7 @@ msgstr "Wähle Erweiterungen"
 
 #: apps/campaigns/templates/campaigns/create_campaign_start.html:5
 #: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:12
-#: apps/campaigns/tests.py:354 apps/campaigns/tests.py:363
+#: apps/campaigns/tests.py:356 apps/campaigns/tests.py:365
 msgid "Choose a plot"
 msgstr "Wähle ein Abenteuer"
 
@@ -1682,7 +1685,7 @@ msgid "More plots"
 msgstr "Weitere Abenteuer"
 
 #: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:69
-#: apps/campaigns/tests.py:361
+#: apps/campaigns/tests.py:363
 msgid "The game master has not chosen a plot yet."
 msgstr "Die Spielleitung hat noch kein Abenteuer gewählt."
 
@@ -1716,7 +1719,7 @@ msgid "Brewed by the game master"
 msgstr "Von der Spielleitung"
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:79
-#: apps/campaigns/tests.py:202
+#: apps/campaigns/tests.py:204
 msgid "No homebrew yet"
 msgstr "Noch kein Homebrew"
 
@@ -1987,7 +1990,7 @@ msgid "Forbidden templates"
 msgstr "Verbotene Schablonen"
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:45
-#: apps/campaigns/tests.py:2120
+#: apps/campaigns/tests.py:2122
 #, python-format
 msgid "Also apply to the player character?"
 msgid_plural "Also apply to all %(counter)s player characters?"
@@ -1995,11 +1998,13 @@ msgstr[0] "Auch auf den Spielercharakter anwenden?"
 msgstr[1] "Auch auf alle %(counter)s Spielercharaktere anwenden?"
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:49
+#: apps/campaigns/tests.py:2189
 #, python-format
 msgid "Sets their %(fields)s to the campaign's."
 msgstr "Setzt ihre %(fields)s auf die der Kampagne."
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:50
+#: apps/campaigns/tests.py:2185 apps/campaigns/tests.py:2214
 msgid "Money is converted into the new currency."
 msgstr "Geld wird in die neue Währung umgerechnet."
 
@@ -2041,12 +2046,12 @@ msgstr "Abbrechen"
 
 #: apps/campaigns/templates/campaigns/modals/plot_preview.html:22
 #: apps/campaigns/templates/campaigns/plot/_plot_details_form.html:19
-#: apps/plots/templates/plots/fragments/campaign_plot_view.html:26
+#: apps/plots/templates/plots/fragments/campaign_plot_view.html:23
 msgid "GM description"
 msgstr "SL Beschreibung"
 
 #: apps/campaigns/templates/campaigns/modals/plot_preview.html:35
-#: apps/plots/templates/plots/fragments/campaign_plot_view.html:52
+#: apps/plots/templates/plots/fragments/campaign_plot_view.html:54
 msgid "This plot has no chapters yet."
 msgstr "Dieses Abenteuer hat noch keine Kapitel."
 
@@ -2066,7 +2071,7 @@ msgstr ""
 "Abenteuer, kommen sie nicht zurück. Das lässt sich nicht rückgängig machen."
 
 #: apps/campaigns/templates/campaigns/modals/remove_plot.html:23
-#: apps/campaigns/tests.py:1804
+#: apps/campaigns/tests.py:1806
 msgid "Delete plot and its NPCs"
 msgstr "Abenteuer und seine NSCs löschen"
 
@@ -2075,10 +2080,7 @@ msgstr "Abenteuer und seine NSCs löschen"
 #: apps/characters/templates/characters/modals/edit_description.html:9
 #: apps/characters/templates/characters/modals/edit_foe.html:10
 #: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_form.html:51
-#: apps/plots/templates/plots/xhr_handout_modal.html:44
-#: apps/plots/templates/plots/xhr_handout_modal.html:106
-#: apps/plots/templates/plots/xhr_location_modal.html:44
-#: apps/plots/templates/plots/xhr_location_modal.html:106
+#: apps/plots/templates/plots/sidebar/edit_material.html:31
 #: apps/plots/templates/plots/xhr_plot_element_modal.html:22
 #: apps/plots/templates/plots/xhr_plot_modal.html:35
 #: apps/plots/templates/plots/xhr_plot_npc_modal.html:30
@@ -2146,13 +2148,12 @@ msgid "Delete “%(name)s”? Its parts move up one level."
 msgstr "„%(name)s“ löschen? Seine Teile rücken eine Ebene nach oben."
 
 #: apps/campaigns/templates/campaigns/plot/_drawer.html:82
-#: apps/plots/templates/plots/xhr_handout_modal.html:112
-#: apps/plots/templates/plots/xhr_location_modal.html:112
 #: apps/plots/templates/plots/xhr_plot_npc_modal.html:35
 msgid "Delete"
 msgstr "Löschen"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:34
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:39
+#: apps/plots/templates/plots/sidebar/edit_material.html:36
 #, python-format
 msgid ""
 "Remove %(name)s from this part? If it is used nowhere else in the plot, it is"
@@ -2161,7 +2162,7 @@ msgstr ""
 "%(name)s aus diesem Teil entfernen? Wird es sonst nirgends im Abenteuer "
 "verwendet, wird es gelöscht."
 
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:36
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:41
 #: apps/characters/templates/characters/sidebar/body_modification.html:114
 #: apps/characters/templates/characters/sidebar/item.html:12
 #: apps/characters/templates/characters/sidebar/quirk.html:13
@@ -2173,28 +2174,28 @@ msgstr ""
 msgid "Remove"
 msgstr "Entfernen"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:38
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:43
 #, python-format
 msgid "Remove %(name)s"
 msgstr "%(name)s entfernen"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:46
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:47
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:51
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:52
 msgid "Add NPC"
 msgstr "NSC hinzufügen"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:52
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:53
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:57
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:58
 msgid "Add foe"
 msgstr "Gegner hinzufügen"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:58
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:59
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:63
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:64
 msgid "Add location"
 msgstr "Ort hinzufügen"
 
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:64
-#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:65
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:69
+#: apps/campaigns/templates/campaigns/plot/_drawer_slot.html:70
 msgid "Add handout"
 msgstr "Handout hinzufügen"
 
@@ -2279,6 +2280,8 @@ msgid "Players"
 msgstr "Spieler"
 
 #: apps/campaigns/templates/campaigns/plot/_register_group.html:13
+#: apps/plots/templates/plots/sidebar/_picker_search.html:6
+#: apps/plots/templates/plots/sidebar/_picker_search.html:10
 msgid "Filter by name"
 msgstr "Nach Namen filtern"
 
@@ -2489,8 +2492,6 @@ msgstr "Aus der Kampagne entfernen"
 
 #: apps/campaigns/templates/campaigns/sidebar/handout.html:12
 #: apps/campaigns/templates/campaigns/sidebar/location.html:12
-#: apps/plots/templates/plots/xhr_handout_modal.html:90
-#: apps/plots/templates/plots/xhr_location_modal.html:90
 #: apps/plots/templates/plots/xhr_plot_npc_modal.html:13
 msgid "No image uploaded."
 msgstr "Kein Bild hochgeladen."
@@ -2581,6 +2582,10 @@ msgstr "W6"
 msgid "Custom Roll"
 msgstr "Individueller Wurf"
 
+#: apps/campaigns/tests.py:2190 apps/campaigns/views.py:499
+msgid "currency"
+msgstr "Währung"
+
 #: apps/campaigns/views.py:164
 msgid "Selected plot does not match the chosen world or epoch."
 msgstr "Das ausgewählte Abenteuer passt nicht zur gewählten Welt oder Epoche."
@@ -2616,10 +2621,6 @@ msgstr "Epoche"
 #: apps/worlds/models.py:567
 msgid "extensions"
 msgstr "Erweiterungen"
-
-#: apps/campaigns/views.py:499
-msgid "currency"
-msgstr "Währung"
 
 #: apps/campaigns/views.py:506
 msgid "and"
@@ -3024,7 +3025,6 @@ msgstr "Forum"
 
 #: apps/characters/templates/_main_nav.html:70
 #: apps/characters/templates/_main_nav.html:73
-#: apps/plots/templates/plots/sidebar/select_foe.html:21
 #: apps/portal/templates/portal/_searchable_object_card_list.html:40
 #: apps/table/prop_import/views.py:128
 #: apps/table/templates/admin/table/tableprop/import.html:74
@@ -3097,7 +3097,6 @@ msgid "Open image"
 msgstr "Bild öffnen"
 
 #: apps/characters/templates/base.html:155
-#: apps/plots/templates/plots/sidebar/select_npc.html:62
 msgid "Create a character"
 msgstr "Erstelle einen Charakter"
 
@@ -6162,19 +6161,27 @@ msgstr "Gegnersichtbarkeit"
 msgid "locations visibility"
 msgstr "Sichtbarkeit der Orte"
 
-#: apps/plots/templates/plots/fragments/campaign_plot_view.html:40
+#: apps/plots/templates/plots/fragments/campaign_plot_view.html:37
 msgid "Expand all"
 msgstr "Alle ausklappen"
 
-#: apps/plots/templates/plots/fragments/campaign_plot_view.html:43
+#: apps/plots/templates/plots/fragments/campaign_plot_view.html:40
 msgid "Collapse all"
 msgstr "Alle einklappen"
 
-#: apps/plots/templates/plots/fragments/campaign_plot_view.html:54
+#: apps/plots/templates/plots/fragments/campaign_plot_view.html:44
+msgid ""
+"Up and down arrows move between parts, left and right reach the buttons and "
+"links of a part."
+msgstr ""
+"Mit den Pfeiltasten nach oben und unten wechselst du zwischen den Teilen, mit"
+" links und rechts erreichst du die Knöpfe und Links eines Teils."
+
+#: apps/plots/templates/plots/fragments/campaign_plot_view.html:56
 msgid "Nothing to read here yet."
 msgstr "Hier gibt es noch nichts zu lesen."
 
-#: apps/plots/templates/plots/fragments/campaign_plot_view.html:62
+#: apps/plots/templates/plots/fragments/campaign_plot_view.html:64
 msgid "Add chapter"
 msgstr "Kapitel hinzufügen"
 
@@ -6215,53 +6222,87 @@ msgstr ""
 msgid "Private"
 msgstr "Privat"
 
-#: apps/plots/templates/plots/sidebar/select_foe.html:19
-msgid "Foe names"
-msgstr "Gegnernamen"
+#: apps/plots/templates/plots/sidebar/edit_material.html:38
+msgid "Remove from this part"
+msgstr "Aus diesem Teil entfernen"
 
-#: apps/plots/templates/plots/sidebar/select_foe.html:41
+#: apps/plots/templates/plots/sidebar/select_foe.html:10
+msgid "Foes of this world"
+msgstr "Gegner dieser Welt"
+
+#: apps/plots/templates/plots/sidebar/select_foe.html:26
+#: apps/plots/templates/plots/sidebar/select_material.html:34
+#: apps/plots/templates/plots/sidebar/select_npc.html:25
+#, python-format
+msgid "Add %(name)s"
+msgstr "%(name)s hinzufügen"
+
+#: apps/plots/templates/plots/sidebar/select_foe.html:33
 msgid "No foes available."
 msgstr "Keine Gegner vorhanden."
 
-#: apps/plots/templates/plots/sidebar/select_npc.html:5
-msgid "Create NPC"
-msgstr "NSC erstellen"
+#: apps/plots/templates/plots/sidebar/select_material.html:14
+msgid "Locations of this plot"
+msgstr "Orte dieses Abenteuers"
 
-#: apps/plots/templates/plots/sidebar/select_npc.html:10
+#: apps/plots/templates/plots/sidebar/select_material.html:14
+msgid "Handouts of this plot"
+msgstr "Handouts dieses Abenteuers"
+
+#: apps/plots/templates/plots/sidebar/select_material.html:42
+msgid "No other locations in this plot yet."
+msgstr "Dieses Abenteuer hat noch keine weiteren Orte."
+
+#: apps/plots/templates/plots/sidebar/select_material.html:42
+msgid "No other handouts in this plot yet."
+msgstr "Dieses Abenteuer hat noch keine weiteren Handouts."
+
+#: apps/plots/templates/plots/sidebar/select_material.html:50
+msgid "Create a new location"
+msgstr "Neuen Ort erstellen"
+
+#: apps/plots/templates/plots/sidebar/select_material.html:50
+msgid "Create a new handout"
+msgstr "Neues Handout erstellen"
+
+#: apps/plots/templates/plots/sidebar/select_material.html:62
+msgid "Create and add"
+msgstr "Erstellen und hinzufügen"
+
+#: apps/plots/templates/plots/sidebar/select_npc.html:11
 msgid "Already in this plot"
 msgstr "Bereits in diesem Abenteuer"
 
-#: apps/plots/templates/plots/sidebar/select_npc.html:24
-msgid "Assign"
-msgstr "Zuweisen"
-
 #: apps/plots/templates/plots/sidebar/select_npc.html:36
-msgid "Your other characters"
-msgstr "Deine anderen Charaktere"
+msgid "Copy in one of your characters"
+msgstr "Einen deiner Charaktere übernehmen"
 
-#: apps/plots/templates/plots/sidebar/select_npc.html:53
-msgid "Clone & Assign"
-msgstr "Klonen & zuweisen"
-
-#: apps/plots/templates/plots/sidebar/select_npc.html:60
-msgid "No characters available. Your created characters will appear here."
+#: apps/plots/templates/plots/sidebar/select_npc.html:39
+msgid "The plot gets its own copy as an NPC; your character stays as it is."
 msgstr ""
-"Keine Charaktere vorhanden. Deine erstellten Charaktere werden hier "
-"angezeigt."
+"Das Abenteuer bekommt eine eigene Kopie als NSC, dein Charakter bleibt "
+"unverändert."
 
-#: apps/plots/templates/plots/sidebar/select_npc.html:66
-msgid "No characters available."
-msgstr "Keine Charaktere verfügbar."
+#: apps/plots/templates/plots/sidebar/select_npc.html:55
+#, python-format
+msgid "Copy %(name)s into the plot"
+msgstr "%(name)s ins Abenteuer kopieren"
 
-#: apps/plots/templates/plots/xhr_handout_modal.html:14
-#: apps/plots/templates/plots/xhr_location_modal.html:14
-msgid "Create new"
-msgstr "Neu erstellen"
+#: apps/plots/templates/plots/sidebar/select_npc.html:56
+msgid "Copy in"
+msgstr "Kopieren"
 
-#: apps/plots/templates/plots/xhr_handout_modal.html:25
-#: apps/plots/templates/plots/xhr_location_modal.html:25
-msgid "Assign existing"
-msgstr "Bestehenden zuweisen"
+#: apps/plots/templates/plots/sidebar/select_npc.html:62
+msgid "You have no other characters yet."
+msgstr "Du hast noch keine weiteren Charaktere."
+
+#: apps/plots/templates/plots/sidebar/select_npc.html:70
+msgid "Create a new NPC"
+msgstr "Neuen NSC erstellen"
+
+#: apps/plots/templates/plots/sidebar/select_npc.html:71
+msgid "(opens in a new tab)"
+msgstr "(öffnet in einem neuen Tab)"
 
 #: apps/plots/templates/plots/xhr_master_plot_modal.html:8
 msgid ""
@@ -11410,9 +11451,6 @@ msgstr "Seitenaktionen"
 #~ msgid "You can see these because you are an admin"
 #~ msgstr "Du kannst diese sehen da du Admin bist"
 
-#~ msgid "Anonymous characters"
-#~ msgstr "Anonyme Charaktere"
-
 #~ msgid ""
 #~ "\n"
 #~ "                        You don't have unspent reputation points.\n"
@@ -11550,9 +11588,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Pierce"
 #~ msgstr "Durchschlag"
-
-#~ msgid "Create an item"
-#~ msgstr "Erstelle einen Gegenstand"
 
 #~ msgid "Create a homebrew item for your party."
 #~ msgstr "Erstelle einen Homebrew Gegenstand für deine Gruppe."

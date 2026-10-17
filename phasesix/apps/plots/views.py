@@ -506,8 +506,10 @@ class DeletePlotElementView(PlotElementEditMixin, View):
 
 
 class XhrCreateHandoutView(PlotElementEditMixin, CreateView):
+    """Sidebar: assign a handout of this plot to the part, or create a new one."""
+
     model = Handout
-    template_name = "plots/xhr_handout_modal.html"
+    template_name = "plots/sidebar/select_material.html"
     form_class = HandoutForm
 
     def get_context_data(self, **kwargs):
@@ -517,11 +519,13 @@ class XhrCreateHandoutView(PlotElementEditMixin, CreateView):
             "plots:create_handout", kwargs={"plot_element_pk": plot_element.pk}
         )
         context["plot_element"] = plot_element
-        context["existing_handouts"] = (
+        context["existing"] = (
             Handout.objects.filter(plotelement__plot=plot_element.plot)
             .distinct()
             .exclude(id__in=plot_element.handouts.all())
+            .order_by("name")
         )
+        context["kind"] = "handout"
         return context
 
     def form_valid(self, form):
@@ -535,8 +539,10 @@ class XhrCreateHandoutView(PlotElementEditMixin, CreateView):
 
 
 class XhrUpdateHandoutView(PlotElementEditMixin, UpdateView):
+    """Sidebar: edit or delete a handout of this part."""
+
     model = Handout
-    template_name = "plots/xhr_handout_modal.html"
+    template_name = "plots/sidebar/edit_material.html"
     form_class = HandoutForm
 
     def get_queryset(self):
@@ -550,6 +556,11 @@ class XhrUpdateHandoutView(PlotElementEditMixin, UpdateView):
             kwargs={"plot_element_pk": plot_element.pk, "pk": self.object.pk},
         )
         context["plot_element"] = plot_element
+        context["delete_url"] = reverse(
+            "plots:delete_handout",
+            kwargs={"plot_element_pk": plot_element.pk, "pk": self.object.pk},
+        )
+        context["kind"] = "handout"
         return context
 
     def get_success_url(self):
@@ -580,8 +591,10 @@ class AssignHandoutView(PlotElementEditMixin, View):
 
 
 class XhrCreateLocationView(PlotElementEditMixin, CreateView):
+    """Sidebar: assign a location of this plot to the part, or create a new one."""
+
     model = Location
-    template_name = "plots/xhr_location_modal.html"
+    template_name = "plots/sidebar/select_material.html"
     form_class = LocationForm
 
     def get_context_data(self, **kwargs):
@@ -591,11 +604,13 @@ class XhrCreateLocationView(PlotElementEditMixin, CreateView):
             "plots:create_location", kwargs={"plot_element_pk": plot_element.pk}
         )
         context["plot_element"] = plot_element
-        context["existing_locations"] = (
+        context["existing"] = (
             Location.objects.filter(plotelement__plot=plot_element.plot)
             .distinct()
             .exclude(id__in=plot_element.locations.all())
+            .order_by("name")
         )
+        context["kind"] = "location"
         return context
 
     def form_valid(self, form):
@@ -609,8 +624,10 @@ class XhrCreateLocationView(PlotElementEditMixin, CreateView):
 
 
 class XhrUpdateLocationView(PlotElementEditMixin, UpdateView):
+    """Sidebar: edit or delete a location of this part."""
+
     model = Location
-    template_name = "plots/xhr_location_modal.html"
+    template_name = "plots/sidebar/edit_material.html"
     form_class = LocationForm
 
     def get_queryset(self):
@@ -624,6 +641,11 @@ class XhrUpdateLocationView(PlotElementEditMixin, UpdateView):
             kwargs={"plot_element_pk": plot_element.pk, "pk": self.object.pk},
         )
         context["plot_element"] = plot_element
+        context["delete_url"] = reverse(
+            "plots:delete_location",
+            kwargs={"plot_element_pk": plot_element.pk, "pk": self.object.pk},
+        )
+        context["kind"] = "location"
         return context
 
     def get_success_url(self):
@@ -670,11 +692,17 @@ class XhrSelectPlotNpcView(PlotElementEditMixin, DetailView):
             .distinct()
             .exclude(id__in=current.all())
         )
-        context["assigned_characters"] = assigned_characters
-        context["characters"] = (
+        characters = (
             Character.objects.filter(created_by=self.request.user)
             .exclude(id__in=current.all())
             .exclude(id__in=assigned_characters.values_list("id", flat=True))
+            .select_related("campaign", "plot__campaign")
+            .order_by("name")
+        )
+        context["assigned_characters"] = list(assigned_characters.order_by("name"))
+        context["characters"] = list(characters)
+        context["total"] = len(context["assigned_characters"]) + len(
+            context["characters"]
         )
         return context
 
@@ -697,8 +725,10 @@ class XhrSelectPlotFoeView(PlotElementEditMixin, DetailView):
                 | Q(id=plot.world_extension.id)
             )
             foes = foes.for_extensions(extensions)
-        context["foes"] = foes.exclude(id__in=self.object.foes.all()).order_by(
-            "name_de"
+        context["foes"] = list(
+            foes.exclude(id__in=self.object.foes.all())
+            .select_related("type")
+            .order_by("name_de")
         )
         return context
 

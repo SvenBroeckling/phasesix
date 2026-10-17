@@ -22,9 +22,14 @@
         {% endif %}
         <button type="button"
                 class="spine-slot-open"
-                data-modal-url="{{ edit_url }}"
-                data-modal-title="{{ item }}"
-                data-modal-size-class="modal-xl">
+                {% if kind == "location" or kind == "handout" %}
+                  data-sidebar-right-url="{{ edit_url }}"
+                  data-sidebar-right-title="{{ item }}"
+                {% else %}
+                  data-modal-url="{{ edit_url }}"
+                  data-modal-title="{{ item }}"
+                  data-modal-size-class="modal-xl"
+                {% endif %}>
           {% include 'campaigns/plot/_content_avatar.html' %}
           <span class="spine-slot-name">{{ item }}</span>
         </button>
@@ -54,14 +59,14 @@
         </button>
       {% elif kind == "location" %}
         <button type="button" class="spine-slot-add"
-                data-modal-url="{% url 'plots:create_location' plot_element_pk=element.id %}"
-                data-modal-title="{% trans 'Add location' %}">
+                data-sidebar-right-url="{% url 'plots:create_location' plot_element_pk=element.id %}"
+                data-sidebar-right-title="{% trans 'Add location' %}">
           <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add location" %}
         </button>
       {% else %}
         <button type="button" class="spine-slot-add"
-                data-modal-url="{% url 'plots:create_handout' plot_element_pk=element.id %}"
-                data-modal-title="{% trans 'Add handout' %}">
+                data-sidebar-right-url="{% url 'plots:create_handout' plot_element_pk=element.id %}"
+                data-sidebar-right-title="{% trans 'Add handout' %}">
           <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add handout" %}
         </button>
       {% endif %}

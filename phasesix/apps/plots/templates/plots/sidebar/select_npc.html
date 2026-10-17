@@ -1,67 +1,73 @@
-{% load i18n %}
-{% load portal_extras %}
+{% load i18n portal_extras %}
+<div class="plot-picker"
+     x-data="{ q: '', matches(name) { const query = this.q.toLowerCase().trim(); return !query || (name || '').toLowerCase().includes(query); } }">
+  {% if total > 6 %}
+    {% include "plots/sidebar/_picker_search.html" with picker_id=object.pk %}
+  {% endif %}
 
-<div class="d-grid mb-3">
-  <a class="btn btn-primary" href="{% url 'characters:create_character_data' world_pk=object.plot.world_extension.pk epoch_pk=object.plot.epoch_extension.pk %}?plot_element_pk={{ object.pk }}" target="_blank">{% trans "Create NPC" %}</a>
+  {% if assigned_characters %}
+    <section class="plot-picker-group" aria-labelledby="picker-plot-npcs">
+      <h3 class="plot-picker-title" id="picker-plot-npcs">
+        {% trans "Already in this plot" %}
+        <span class="plot-picker-count">{{ assigned_characters|length }}</span>
+      </h3>
+      <ul class="plot-picker-list">
+        {% for character in assigned_characters %}
+          <li class="plot-picker-row" data-picker-name="{{ character.name }}" x-show="matches($el.dataset.pickerName)">
+            {% include "plots/sidebar/_picker_avatar.html" with item=character kind="npc" %}
+            <span class="plot-picker-text">
+              <span class="plot-picker-name">{{ character.name }}</span>
+            </span>
+            <button type="button"
+                    class="btn btn-sm btn-outline-primary plot-picker-action"
+                    data-action-trigger-url="{% url 'plots:assign_plot_npc' pk=object.id character_pk=character.id %}"
+                    data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
+                    aria-label="{% blocktrans with name=character.name %}Add {{ name }}{% endblocktrans %}">
+              <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
+            </button>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <section class="plot-picker-group" aria-labelledby="picker-own-characters">
+    <h3 class="plot-picker-title" id="picker-own-characters">
+      {% trans "Copy in one of your characters" %}
+      {% if characters %}<span class="plot-picker-count">{{ characters|length }}</span>{% endif %}
+    </h3>
+    <p class="plot-picker-hint">{% trans "The plot gets its own copy as an NPC; your character stays as it is." %}</p>
+    {% if characters %}
+      <ul class="plot-picker-list">
+        {% for character in characters %}
+          <li class="plot-picker-row" data-picker-name="{{ character.name }}" x-show="matches($el.dataset.pickerName)">
+            {% include "plots/sidebar/_picker_avatar.html" with item=character kind="npc" %}
+            <span class="plot-picker-text">
+              <span class="plot-picker-name">{{ character.name }}</span>
+              {% if character.pc_or_npc_campaign %}
+                <span class="plot-picker-meta">{{ character.pc_or_npc_campaign }}</span>
+              {% endif %}
+            </span>
+            <button type="button"
+                    class="btn btn-sm btn-outline-primary plot-picker-action"
+                    data-action-trigger-url="{% url 'plots:add_plot_npc' pk=object.id character_pk=character.id %}"
+                    data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
+                    aria-label="{% blocktrans with name=character.name %}Copy {{ name }} into the plot{% endblocktrans %}">
+              <i class="fas fa-clone" aria-hidden="true"></i> {% trans "Copy in" %}
+            </button>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="plot-picker-empty">{% trans "You have no other characters yet." %}</p>
+    {% endif %}
+  </section>
+
+  <a class="plot-picker-create-link"
+     href="{% url 'characters:create_character_data' world_pk=object.plot.world_extension.pk epoch_pk=object.plot.epoch_extension.pk %}?plot_element_pk={{ object.pk }}"
+     target="_blank" rel="noopener">
+    <i class="fas fa-user-plus" aria-hidden="true"></i>
+    {% trans "Create a new NPC" %}
+    <span class="visually-hidden">{% trans "(opens in a new tab)" %}</span>
+  </a>
 </div>
-
-{% if assigned_characters %}
-  <div class="mb-3">
-    <div class="text-muted text-uppercase fw-semibold small mb-2">{% trans "Already in this plot" %}</div>
-    <div class="list-group">
-      {% for character in assigned_characters %}
-        <div class="card mb-2">
-          <div class="d-flex">
-            <img src="{% image_url character "80x80" crop="center" %}"
-                 alt="{{ character.name }}"
-                 style="width: 80px; height: 80px;">
-            <div class="card-body">
-              <h5 class="card-title">{{ character.name }}</h5>
-              <div class="d-flex w-100 justify-content-end mt-2">
-                <button class="btn btn-sm btn-primary"
-                        data-action-trigger-url="{% url 'plots:assign_plot_npc' pk=object.id character_pk=character.id %}"
-                        data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide">
-                  {% trans "Assign" %}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      {% endfor %}
-    </div>
-  </div>
-{% endif %}
-
-{% if characters %}
-  <div class="text-muted text-uppercase fw-semibold small mb-2">{% trans "Your other characters" %}</div>
-  <div class="list-group">
-    {% for character in characters %}
-      <div class="card mb-2">
-        <div class="d-flex">
-          <img src="{% image_url character "80x80" crop="center" %}"
-               alt="{{ character.name }}"
-               style="width: 80px; height: 80px;">
-          <div class="card-body">
-            <h5 class="card-title">{{ character.name }}</h5>
-            {% if character.campaign %}
-              <div class="text-muted small">{{ character.campaign }}</div>
-            {% endif %}
-            <div class="d-flex w-100 justify-content-end mt-2">
-              <button class="btn btn-sm btn-primary"
-                      data-action-trigger-url="{% url 'plots:add_plot_npc' pk=object.id character_pk=character.id %}"
-                      data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide">
-                {% trans "Clone & Assign" %}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    {% empty %}
-      <div class="text-muted fst-italic">{% trans "No characters available. Your created characters will appear here." %}</div>
-      {% create_character_url as create_char_url %}
-      <a target="_blank" href="{{ create_char_url }}" class="btn btn-primary">{% trans "Create a character" %}</a>
-    {% endfor %}
-  </div>
-{% elif not assigned_characters %}
-  <div class="text-muted fst-italic">{% trans "No characters available." %}</div>
-{% endif %}

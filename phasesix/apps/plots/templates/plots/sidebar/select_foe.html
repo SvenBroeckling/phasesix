@@ -1,46 +1,36 @@
-{% load portal_extras %}
 {% load i18n %}
+<div class="plot-picker"
+     x-data="{ q: '', matches(name) { const query = this.q.toLowerCase().trim(); return !query || (name || '').toLowerCase().includes(query); } }">
+  {% if foes|length > 6 %}
+    {% include "plots/sidebar/_picker_search.html" with picker_id=object.pk %}
+  {% endif %}
 
-<div x-data="{
-       q: '',
-       matches(name) {
-         const query = (this.q || '').toLowerCase().trim();
-         if (!query) return true;
-         return (name || '').toLowerCase().includes(query);
-       }
-     }">
-
-  <div class="row">
-    <div class="col-12 mb-3">
-      <form action="{% url 'portal:xhr_search_results' %}" class="search-form" @submit.prevent>
-        <div class="input-group">
-          <input class="form-control" type="search" name="q"
-                 autocomplete="off"
-                 placeholder="{% trans 'Foe names' %}"
-                 x-model="q">
-          <button class="btn btn-primary" type="submit">{% trans 'Search' %}</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <div class="row">
-    <div class="col-12 search-results">
-      {% for foe in foes %}
-        <div data-action-trigger-url="{% url 'plots:assign_plot_foe' pk=object.id foe_pk=foe.id %}"
-             data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
-             class="card flex-row mb-2"
-             x-show="matches('{{ foe.name|escapejs }}')">
-          <img src="{% image_url foe "80x80" crop="center" %}"
-               alt="{{ foe.name }}">
-          <div class="card-body">
-            {{ foe.name }}<br>
-          </div>
-        </div>
-      {% empty %}
-        <div class="text-muted fst-italic">{% trans 'No foes available.' %}</div>
-      {% endfor %}
-    </div>
-  </div>
-
+  <section class="plot-picker-group" aria-labelledby="picker-foes">
+    <h3 class="plot-picker-title" id="picker-foes">
+      {% trans "Foes of this world" %}
+      {% if foes %}<span class="plot-picker-count">{{ foes|length }}</span>{% endif %}
+    </h3>
+    {% if foes %}
+      <ul class="plot-picker-list">
+        {% for foe in foes %}
+          <li class="plot-picker-row" data-picker-name="{{ foe.name }}" x-show="matches($el.dataset.pickerName)">
+            {% include "plots/sidebar/_picker_avatar.html" with item=foe kind="foe" %}
+            <span class="plot-picker-text">
+              <span class="plot-picker-name">{{ foe.name }}</span>
+              {% if foe.type %}<span class="plot-picker-meta">{{ foe.type }}</span>{% endif %}
+            </span>
+            <button type="button"
+                    class="btn btn-sm btn-outline-primary plot-picker-action"
+                    data-action-trigger-url="{% url 'plots:assign_plot_foe' pk=object.id foe_pk=foe.id %}"
+                    data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
+                    aria-label="{% blocktrans with name=foe.name %}Add {{ name }}{% endblocktrans %}">
+              <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
+            </button>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="plot-picker-empty">{% trans "No foes available." %}</p>
+    {% endif %}
+  </section>
 </div>
