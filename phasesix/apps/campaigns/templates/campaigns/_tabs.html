@@ -25,10 +25,12 @@
   </li>
 {% endif %}
 
-<li class="nav-item" role="presentation">
-  <button type="button" class="nav-link" id="tab-settings" data-hash="settings"
-          data-bs-toggle="tab" data-bs-target="#v-settings" role="tab" aria-controls="v-settings" aria-selected="false">
-    <i class="fas fa-edit" aria-hidden="true"></i>
-    <span>{% trans "Settings" %}</span>
-  </button>
-</li>
+{% if may_view_settings %}
+  <li class="nav-item" role="presentation">
+    <button type="button" class="nav-link" id="tab-settings" data-hash="settings"
+            data-bs-toggle="tab" data-bs-target="#v-settings" role="tab" aria-controls="v-settings" aria-selected="false">
+      <i class="fas fa-edit" aria-hidden="true"></i>
+      <span>{% trans "Settings" %}</span>
+    </button>
+  </li>
+{% endif %}

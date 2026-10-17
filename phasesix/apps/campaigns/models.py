@@ -251,12 +251,13 @@ class Campaign(ModelWithImage):
             ),
         }
 
-    def apply_settings_to_characters(self):
-        """Give every player character the campaign's extensions and currency map.
+    def apply_settings_to_characters(self, rules=True, currency=True):
+        """Give every player character the campaign's rules and currency map.
 
-        Money in another currency map is converted at its value into the common
-        unit of the campaign's map. NPCs keep their settings. Returns the number
-        of characters changed.
+        ``rules`` sets the characters' extensions (world, epoch and extensions),
+        ``currency`` their currency map; money in another currency map is
+        converted at its value into the common unit of the campaign's map. NPCs
+        keep their settings. Returns the number of characters changed.
         """
         CurrencyMapUnit = apps.get_model("armory", "CurrencyMapUnit")
         common_unit = CurrencyMapUnit.objects.filter(
@@ -266,14 +267,19 @@ class Campaign(ModelWithImage):
         characters = list(self.player_characters())
         with transaction.atomic():
             for character in characters:
-                character.extensions.set(extensions)
-                if character.currency_map_id == self.currency_map_id:
+                if rules:
+                    character.extensions.set(extensions)
+                if not currency or character.currency_map_id == self.currency_map_id:
                     continue
                 character.currency_map = self.currency_map
                 character.save(update_fields=["currency_map"])
                 if common_unit is not None:
                     _convert_currency(character, common_unit)
         return len(characters)
+
+    def may_view_settings(self, user):
+        """Only the game master and the players see the campaign's settings."""
+        return self.may_edit(user) or self.is_player(user)
 
     def may_view_rolls(self, user):
         """Game master and players see the dice log; anyone does for a public campaign.

@@ -1,5 +1,12 @@
 {% load i18n %}
 <div class="campaign-statistics">
+  <header class="campaign-tab-header">
+    <div>
+      <h2 class="campaign-tab-title">{% trans "Statistics" %}</h2>
+      <p class="campaign-tab-lead">{% trans "How the dice have fallen in this campaign, per character and per play day." %}</p>
+    </div>
+  </header>
+
   {% if not roll_count %}
     <p class="campaign-stats-empty">{% trans "No rolls yet. Statistics appear here once the first dice are rolled in this campaign." %}</p>
   {% else %}
@@ -39,14 +46,14 @@
     </section>
 
     <section class="campaign-stats-section" aria-labelledby="campaign-stats-days">
-      <h3 id="campaign-stats-days">{% trans "Rolls per play day" %}</h3>
+      <h3 class="campaign-tab-section-title" id="campaign-stats-days">{% trans "Rolls per play day" %}</h3>
       <p class="campaign-stats-note">{% trans "The latest days with rolls. Hover or focus a bar for its number." %}</p>
-      <ol class="campaign-stats-bars">
+      <ol class="campaign-stats-bars{% if "Y" in day_label_format %} has-years{% endif %}">
         {% for day in rolls_per_day %}
           <li tabindex="0" style="--bar-height: {{ day.height }}%">
             <span class="campaign-stats-bar" aria-hidden="true"></span>
             <span class="campaign-stats-bar-value">{% blocktrans count counter=day.count %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktrans %}</span>
-            <span class="campaign-stats-bar-label">{{ day.day|date:"j M" }}</span>
+            <span class="campaign-stats-bar-label">{{ day.day|date:day_label_format }}</span>
           </li>
         {% endfor %}
       </ol>
@@ -72,7 +79,7 @@
     </section>
 
     <section class="campaign-stats-section" aria-labelledby="campaign-stats-characters">
-      <h3 id="campaign-stats-characters">{% trans "Characters" %}</h3>
+      <h3 class="campaign-tab-section-title" id="campaign-stats-characters">{% trans "Characters" %}</h3>
       <div class="table-responsive">
         <table class="table campaign-stats-table">
           <thead>
@@ -91,10 +98,10 @@
                   {% if stats.character %}{{ stats.character }}{% else %}{% trans "GM" %}{% endif %}
                   {% if stats.character and not stats.is_player %}<span class="campaign-stats-tag">{% trans "NPC" %}</span>{% endif %}
                 </th>
-                <td class="text-end">{{ stats.rolls }}</td>
-                <td class="text-end">{% if stats.success_percent is not None %}{{ stats.success_percent }}%{% else %}–{% endif %}</td>
-                <td class="text-end">{{ stats.crits }}</td>
-                <td class="text-end">{{ stats.exploded }}</td>
+                <td class="text-end" data-label="{% trans "Rolls" %}">{{ stats.rolls }}</td>
+                <td class="text-end" data-label="{% trans "Dice succeeded" %}">{% if stats.success_percent is not None %}{{ stats.success_percent }}%{% else %}–{% endif %}</td>
+                <td class="text-end" data-label="{% trans "Crits" %}">{{ stats.crits }}</td>
+                <td class="text-end" data-label="{% trans "Exploding dice" %}">{{ stats.exploded }}</td>
               </tr>
             {% endfor %}
           </tbody>
@@ -103,7 +110,7 @@
     </section>
 
     <section class="campaign-stats-section" aria-labelledby="campaign-stats-records">
-      <h3 id="campaign-stats-records">{% trans "Records" %}</h3>
+      <h3 class="campaign-tab-section-title" id="campaign-stats-records">{% trans "Records" %}</h3>
       <div class="campaign-stats-records">
         {% for record in records %}
           <article class="campaign-stats-record">

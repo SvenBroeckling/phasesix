@@ -76,10 +76,9 @@
 {% if may_edit %}
   <div class="row">
     <div class="col-12 mb-3 mt-2">
-      {% blocktrans %}
-      Roll a custom amount of dice here, just klick on the button with
-      the amount you'd like to roll.
-    {% endblocktrans %}
+      {% blocktrans trimmed %}
+        Roll a custom amount of dice here: click the button with the amount you'd like to roll.
+      {% endblocktrans %}
     </div>
     {% with ""|center:36 as range %}
       {% for _ in range %}

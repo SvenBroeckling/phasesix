@@ -75,8 +75,27 @@ class CampaignSettingsGameForm(forms.ModelForm):
 
 
 class ApplyCampaignSettingsForm(forms.Form):
+    RULES = "rules"
+    CURRENCY = "currency"
+
     apply_to_characters = forms.BooleanField(
         label=_("Also apply to all player characters"),
         required=False,
         initial=True,
     )
+    # What changed in the game settings step: only that is handed on.
+    changed = forms.MultipleChoiceField(
+        choices=((RULES, RULES), (CURRENCY, CURRENCY)),
+        required=False,
+        widget=forms.MultipleHiddenInput,
+    )
+
+    @classmethod
+    def changed_groups(cls, changed_fields):
+        """The groups of ``CampaignSettingsGameForm.changed_character_fields``."""
+        groups = []
+        if {"epoch_extension", "extensions"} & set(changed_fields):
+            groups.append(cls.RULES)
+        if "currency_map" in changed_fields:
+            groups.append(cls.CURRENCY)
+        return groups

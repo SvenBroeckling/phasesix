@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 01:32+0000\n"
+"POT-Creation-Date: 2026-10-17 01:56+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -18,9 +18,10 @@ msgstr ""
 
 #: apps/armory/admin.py:72 apps/armory/admin.py:172 apps/armory/admin.py:263
 #: apps/body_modifications/admin.py:121
-#: apps/campaigns/templates/campaigns/_tabs.html:14 apps/horror/admin.py:45
-#: apps/magic/admin.py:79 apps/pantheon/admin.py:47 apps/pantheon/admin.py:84
-#: apps/plots/admin.py:106
+#: apps/campaigns/templates/campaigns/_tabs.html:14
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:5
+#: apps/horror/admin.py:45 apps/magic/admin.py:79 apps/pantheon/admin.py:47
+#: apps/pantheon/admin.py:84 apps/plots/admin.py:106
 #: apps/portal/templates/portal/_searchable_object_card_list.html:64
 #: apps/potions/admin.py:74 apps/rulebook/admin.py:45 apps/rules/admin.py:163
 #: apps/rules/admin.py:308 apps/rules/admin.py:420 apps/vehicles/admin.py:18
@@ -217,7 +218,7 @@ msgstr "Name"
 #: apps/armory/models.py:376 apps/armory/models.py:418
 #: apps/armory/models.py:479 apps/armory/models.py:512
 #: apps/armory/models.py:561 apps/body_modifications/models.py:126
-#: apps/campaigns/models.py:421 apps/characters/models/character.py:82
+#: apps/campaigns/models.py:427 apps/characters/models/character.py:82
 #: apps/characters/models/character.py:137 apps/horror/models.py:52
 #: apps/pantheon/models.py:13 apps/pantheon/models.py:53
 #: apps/plots/models.py:319 apps/plots/models.py:334 apps/potions/models.py:39
@@ -1123,7 +1124,7 @@ msgid "Campaign settings"
 msgstr "Kampagneneinstellungen"
 
 #: apps/campaigns/admin.py:104
-#: apps/campaigns/templates/campaigns/fragments/settings.html:82
+#: apps/campaigns/templates/campaigns/fragments/settings.html:88
 msgid "Integrations"
 msgstr "Integrationen"
 
@@ -1150,7 +1151,7 @@ msgid "Only the game master may show this to the players."
 msgstr "Nur die Spielleitung darf das den Spielern zeigen."
 
 #: apps/campaigns/forms.py:13
-#: apps/campaigns/templates/campaigns/fragments/settings.html:39
+#: apps/campaigns/templates/campaigns/fragments/settings.html:45
 #: apps/characters/forms.py:67 apps/characters/forms.py:102
 #: phasesix/admin_dashboard.py:27 phasesix/settings.py:343
 msgid "Extensions"
@@ -1160,7 +1161,7 @@ msgstr "Erweiterungen"
 msgid "Additional rule sets enabled for this campaign."
 msgstr "Zusätzliche Regelerweiterungen für diese Kampagne."
 
-#: apps/campaigns/forms.py:79
+#: apps/campaigns/forms.py:82
 msgid "Also apply to all player characters"
 msgstr "Auch auf alle Spielercharaktere anwenden"
 
@@ -1256,7 +1257,7 @@ msgstr "Bild Copyright URL"
 msgid "abstract"
 msgstr "Zusammenfassung"
 
-#: apps/campaigns/models.py:115 apps/campaigns/models.py:419
+#: apps/campaigns/models.py:115 apps/campaigns/models.py:425
 #: apps/characters/models/gear.py:45 apps/characters/models/notes.py:14
 #: apps/characters/models/reputation.py:22 apps/characters/models/traits.py:50
 #: apps/characters/models/traits.py:209 apps/forum/models.py:21
@@ -1276,7 +1277,7 @@ msgid "cloned from"
 msgstr "Geklont von"
 
 #: apps/campaigns/models.py:131
-#: apps/campaigns/templates/campaigns/fragments/settings.html:32
+#: apps/campaigns/templates/campaigns/fragments/settings.html:38
 #: apps/characters/forms.py:92 apps/characters/forms.py:97
 #: apps/characters/templates/characters/create_character_epoch.html:31
 #: apps/plots/models.py:96 apps/rules/models.py:312
@@ -1284,7 +1285,7 @@ msgid "Epoch"
 msgstr "Epoche"
 
 #: apps/campaigns/models.py:138
-#: apps/campaigns/templates/campaigns/fragments/settings.html:25
+#: apps/campaigns/templates/campaigns/fragments/settings.html:31
 #: apps/characters/forms.py:17 apps/characters/templates/_main_nav.html:24
 #: apps/characters/templates/characters/create_character.html:39
 #: apps/plots/models.py:103 apps/rules/models.py:313
@@ -1352,68 +1353,68 @@ msgstr "Kampagne"
 msgid "Campaigns"
 msgstr "Kampagnen"
 
-#: apps/campaigns/models.py:333
+#: apps/campaigns/models.py:339 apps/campaigns/tests.py:2255
 msgid "(copy)"
 msgstr "(Kopie)"
 
-#: apps/campaigns/models.py:420
+#: apps/campaigns/models.py:426
 msgid "header"
 msgstr "Kopfzeile"
 
-#: apps/campaigns/models.py:423
+#: apps/campaigns/models.py:429
 msgid "roll string"
 msgstr "Würfelstring"
 
-#: apps/campaigns/models.py:425
+#: apps/campaigns/models.py:431
 msgid "results_csv"
 msgstr "Ergebniss csv"
 
-#: apps/campaigns/models.py:427
+#: apps/campaigns/models.py:433
 msgid "modifier"
 msgstr "Modifikator"
 
-#: apps/campaigns/models.py:428 apps/rules/models.py:32
+#: apps/campaigns/models.py:434 apps/rules/models.py:32
 #: apps/worlds/models.py:447
 msgid "minimum roll"
 msgstr "Mindestwurf"
 
-#: apps/campaigns/models.py:431
+#: apps/campaigns/models.py:437
 msgid "crit count"
 msgstr "Anzahl kritischer Erfolge"
 
-#: apps/campaigns/models.py:432
+#: apps/campaigns/models.py:438
 msgid "crit sum"
 msgstr "Summe kritischer Erfolge"
 
-#: apps/campaigns/models.py:433
+#: apps/campaigns/models.py:439
 msgid "exploded dice count"
 msgstr "Anzahl Exploding Dice"
 
-#: apps/campaigns/models.py:434
+#: apps/campaigns/models.py:440
 msgid "exploded dice sum"
 msgstr "Summe Exploding Dice"
 
-#: apps/campaigns/models.py:435
+#: apps/campaigns/models.py:441
 msgid "highest single roll"
 msgstr "Höchster einzelner Wurf"
 
-#: apps/campaigns/models.py:436
+#: apps/campaigns/models.py:442
 msgid "successes count"
 msgstr "Anzahl Erfolge"
 
-#: apps/campaigns/models.py:437
+#: apps/campaigns/models.py:443
 msgid "successes sum"
 msgstr "Summe Erfolge"
 
-#: apps/campaigns/models.py:438
+#: apps/campaigns/models.py:444
 msgid "fails count"
 msgstr "Anzahl Misserfolge"
 
-#: apps/campaigns/models.py:439
+#: apps/campaigns/models.py:445
 msgid "fails sum"
 msgstr "Anzahl Misserfolge"
 
-#: apps/campaigns/models.py:440
+#: apps/campaigns/models.py:446
 msgid "total sum"
 msgstr "Gesamtsumme"
 
@@ -1444,7 +1445,8 @@ msgid "Fails sum"
 msgstr "Summe der Misserfolge"
 
 #: apps/campaigns/statistics.py:19
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:83
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:90
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:103
 msgid "Crits"
 msgstr "Kritische Erfolge"
 
@@ -1453,7 +1455,8 @@ msgid "Crit sum"
 msgstr "Summe der kritischen Erfolge"
 
 #: apps/campaigns/statistics.py:21
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:84
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:91
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:104
 msgid "Exploding dice"
 msgstr "Explodierende Würfel"
 
@@ -1525,7 +1528,7 @@ msgid "Add to favorites"
 msgstr "Zu Favoriten hinzufügen"
 
 #: apps/campaigns/templates/campaigns/_dice_log_entry.html:4
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:91
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:98
 #: apps/campaigns/templates/campaigns/plot/_visibility_switch.html:16
 #: apps/campaigns/templates/campaigns/roll_list.html:9
 #: apps/campaigns/templates/campaigns/statistics/roll_list.html:6
@@ -1537,10 +1540,12 @@ msgid "Dramaturgy"
 msgstr "Dramaturgie"
 
 #: apps/campaigns/templates/campaigns/_tabs.html:23
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:5
 msgid "Statistics"
 msgstr "Statistiken"
 
-#: apps/campaigns/templates/campaigns/_tabs.html:32
+#: apps/campaigns/templates/campaigns/_tabs.html:33
+#: apps/campaigns/templates/campaigns/fragments/settings.html:6
 #: apps/portal/templates/portal/_tabs.html:44
 msgid "Settings"
 msgstr "Einstellungen"
@@ -1681,36 +1686,41 @@ msgstr "Weitere Abenteuer"
 msgid "The game master has not chosen a plot yet."
 msgstr "Die Spielleitung hat noch kein Abenteuer gewählt."
 
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:11
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:6
+msgid "Items, rules and foes made for this campaign."
+msgstr ""
+"Gegenstände, Regeln und Gegner, die für diese Kampagne erstellt wurden."
+
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:15
 msgid "Create homebrew"
 msgstr "Homebrew erstellen"
 
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:21
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:46
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:25
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:50
 #, python-format
 msgid "Create %(type)s"
 msgstr "%(type)s erstellen"
 
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:48
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:52
 #, python-format
 msgid "New %(type)s"
 msgstr "Neu: %(type)s"
 
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:59
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:63
 #, python-format
 msgid "Brewed by player character %(character)s"
 msgstr "Von Spielercharakter %(character)s"
 
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:62
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:66
 msgid "Brewed by the game master"
 msgstr "Von der Spielleitung"
 
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:75
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:79
 #: apps/campaigns/tests.py:202
 msgid "No homebrew yet"
 msgstr "Noch kein Homebrew"
 
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:77
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:81
 msgid ""
 "Make your own items, weapons, spells, foes and more for this campaign. Use "
 "Create homebrew above."
@@ -1718,7 +1728,7 @@ msgstr ""
 "Erstelle eigene Gegenstände, Waffen, Zauber, Gegner und mehr für diese "
 "Kampagne. Nutze dafür oben „Homebrew erstellen“."
 
-#: apps/campaigns/templates/campaigns/fragments/homebrew.html:79
+#: apps/campaigns/templates/campaigns/fragments/homebrew.html:83
 msgid ""
 "Items, spells, foes and other things made for this campaign appear here."
 msgstr ""
@@ -1726,105 +1736,109 @@ msgstr ""
 "Kampagne erstellt wurde."
 
 #: apps/campaigns/templates/campaigns/fragments/settings.html:7
+msgid "The rules, money and integrations of this campaign."
+msgstr "Regeln, Geld und Integrationen dieser Kampagne."
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:13
 msgid "Game"
 msgstr "Spiel"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:8
+#: apps/campaigns/templates/campaigns/fragments/settings.html:14
 msgid ""
 "The rules the campaign is played with and what new characters start with."
 msgstr ""
 "Nach welchen Regeln die Kampagne gespielt wird und womit neue Charaktere "
 "beginnen."
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:15
-#: apps/campaigns/templates/campaigns/fragments/settings.html:17
+#: apps/campaigns/templates/campaigns/fragments/settings.html:21
+#: apps/campaigns/templates/campaigns/fragments/settings.html:23
 msgid "Edit game settings"
 msgstr "Spieleinstellungen bearbeiten"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:26
+#: apps/campaigns/templates/campaigns/fragments/settings.html:32
 msgid "The game world this campaign is set in"
 msgstr "Die Spielwelt, in der diese Kampagne spielt"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:33
+#: apps/campaigns/templates/campaigns/fragments/settings.html:39
 msgid "The time period of the campaign"
 msgstr "Der Zeitraum der Kampagne"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:40
+#: apps/campaigns/templates/campaigns/fragments/settings.html:46
 msgid "Additional rule sets enabled for this campaign"
 msgstr "Zusätzliche aktivierte Regelerweiterungen"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:51
+#: apps/campaigns/templates/campaigns/fragments/settings.html:57
 #: apps/characters/forms.py:112 apps/rules/models.py:525
 msgid "None"
 msgstr "Keine"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:58
+#: apps/campaigns/templates/campaigns/fragments/settings.html:64
 #: apps/characters/templates/characters/fragments/gear.html:49
 #: apps/characters/templates/characters/pdf/cards/gear/currency.html:4
 msgid "Currency"
 msgstr "Währung"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:59
+#: apps/campaigns/templates/campaigns/fragments/settings.html:65
 msgid "The money system characters pay with"
 msgstr "Das Geld, mit dem Charaktere bezahlen"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:65
+#: apps/campaigns/templates/campaigns/fragments/settings.html:71
 msgid "Seed money"
 msgstr "Startkapital"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:66
+#: apps/campaigns/templates/campaigns/fragments/settings.html:72
 msgid "Starting money for new characters"
 msgstr "Das Startguthaben für neue Charaktere"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:72
+#: apps/campaigns/templates/campaigns/fragments/settings.html:78
 msgid "Additional starting career points"
 msgstr "Zusätzliche Werdegangspunkte"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:73
+#: apps/campaigns/templates/campaigns/fragments/settings.html:79
 msgid "Extra points for character creation"
 msgstr "Extrapunkte für die Charaktererschaffung"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:83
+#: apps/campaigns/templates/campaigns/fragments/settings.html:89
 msgid "Where dice results are shown."
 msgstr "Wo Würfelergebnisse angezeigt werden."
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:88
-#: apps/campaigns/templates/campaigns/fragments/settings.html:91
+#: apps/campaigns/templates/campaigns/fragments/settings.html:94
+#: apps/campaigns/templates/campaigns/fragments/settings.html:97
 msgid "Edit integrations"
 msgstr "Integrationen bearbeiten"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:99
+#: apps/campaigns/templates/campaigns/fragments/settings.html:105
 msgid "Phase Six Rolls"
 msgstr "Phase Six Würfel"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:100
+#: apps/campaigns/templates/campaigns/fragments/settings.html:106
 msgid "Roll dice on this platform"
 msgstr "Würfe auf dieser Plattform anzeigen"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:104
-#: apps/campaigns/templates/campaigns/fragments/settings.html:117
+#: apps/campaigns/templates/campaigns/fragments/settings.html:110
+#: apps/campaigns/templates/campaigns/fragments/settings.html:123
 msgid "On"
 msgstr "An"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:106
-#: apps/campaigns/templates/campaigns/fragments/settings.html:119
+#: apps/campaigns/templates/campaigns/fragments/settings.html:112
+#: apps/campaigns/templates/campaigns/fragments/settings.html:125
 msgid "Off"
 msgstr "Aus"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:112
+#: apps/campaigns/templates/campaigns/fragments/settings.html:118
 msgid "Discord Integration"
 msgstr "Discord Integration"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:113
+#: apps/campaigns/templates/campaigns/fragments/settings.html:119
 msgid "Send dice roll results to Discord"
 msgstr "Sendet die Würfelergebnisse nach Discord"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:129
+#: apps/campaigns/templates/campaigns/fragments/settings.html:135
 #: apps/plots/admin.py:122
 msgid "Copy"
 msgstr "Kopie"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:130
+#: apps/campaigns/templates/campaigns/fragments/settings.html:136
 msgid ""
 "Start a new campaign from this one. Everything except player characters is "
 "copied."
@@ -1832,16 +1846,23 @@ msgstr ""
 "Erstellt aus dieser Kampagne eine neue. Alles außer den Spielercharakteren "
 "wird kopiert."
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:137
+#: apps/campaigns/templates/campaigns/fragments/settings.html:143
 msgid "Clone campaign"
 msgstr "Kampagne klonen"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:138
+#: apps/campaigns/templates/campaigns/fragments/settings.html:144
 #: apps/campaigns/templates/campaigns/modals/clone_campaign.html:21
 msgid "Clone Campaign"
 msgstr "Kampagne klonen"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:4
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:6
+msgid ""
+"How the dice have fallen in this campaign, per character and per play day."
+msgstr ""
+"Wie die Würfel in dieser Kampagne gefallen sind, je Charakter und je "
+"Spieltag."
+
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:11
 msgid ""
 "No rolls yet. Statistics appear here once the first dice are rolled in this "
 "campaign."
@@ -1849,103 +1870,105 @@ msgstr ""
 "Noch keine Würfe. Die Statistik erscheint, sobald in dieser Kampagne "
 "gewürfelt wurde."
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:8
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:15
 msgid "Luck"
 msgstr "Glück"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:11
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:59
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:81
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:18
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:66
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:88
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:101
 msgid "Rolls"
 msgstr "Würfe"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:16
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:34
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:23
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:41
 msgid "Luckiest player"
 msgstr "Meistes Glück"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:19
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:28
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:26
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:35
 #, python-format
 msgid "%(percent)s%% of dice succeed, %(counter)s roll"
 msgid_plural "%(percent)s%% of dice succeed, %(counter)s rolls"
 msgstr[0] "%(percent)s %% der Würfel erfolgreich, %(counter)s Wurf"
 msgstr[1] "%(percent)s %% der Würfel erfolgreich, %(counter)s Würfe"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:25
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:32
 msgid "Unluckiest player"
 msgstr "Meistes Pech"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:35
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:42
 #, python-format
 msgid "Shown once a player character has rolled %(count)s times."
 msgstr "Erscheint, sobald ein Spielercharakter %(count)s-mal gewürfelt hat."
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:42
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:49
 msgid "Rolls per play day"
 msgstr "Würfe pro Spieltag"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:43
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:50
 msgid "The latest days with rolls. Hover or focus a bar for its number."
 msgstr ""
 "Die letzten Tage, an denen gewürfelt wurde. Zeige auf einen Balken, um die "
 "Zahl zu sehen."
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:48
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:55
 #, python-format
 msgid "%(counter)s roll"
 msgid_plural "%(counter)s rolls"
 msgstr[0] "%(counter)s Wurf"
 msgstr[1] "%(counter)s Würfe"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:54
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:61
 msgid "Show as table"
 msgstr "Als Tabelle anzeigen"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:58
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:65
 msgid "Day"
 msgstr "Tag"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:75
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:82
 #: apps/characters/templates/_main_nav.html:148
 #: apps/portal/templates/portal/_tabs.html:7 phasesix/admin_dashboard.py:84
 #: phasesix/settings.py:323
 msgid "Characters"
 msgstr "Charaktere"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:80
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:87
 #: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:9
 #: apps/portal/templates/portal/sidebar/search_results.html:15
 msgid "Character"
 msgstr "Charakter"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:82
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:89
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:102
 msgid "Dice succeeded"
 msgstr "Erfolgreiche Würfel"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:92
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:99
 #: apps/characters/templates/characters/_character_list_widget.html:27
 #: apps/portal/templates/portal/_tabs.html:16
 msgid "NPC"
 msgstr "NSC"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:106
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:113
 msgid "Records"
 msgstr "Rekorde"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:113
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:120
 msgid "Best"
 msgstr "Beste"
 
-#: apps/campaigns/templates/campaigns/fragments/statistics.html:117
+#: apps/campaigns/templates/campaigns/fragments/statistics.html:124
 msgid "Worst"
 msgstr "Schlechteste"
 
-#: apps/campaigns/templates/campaigns/modals/apply_settings.html:11
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:12
 msgid "Settings saved."
 msgstr "Einstellungen gespeichert."
 
-#: apps/campaigns/templates/campaigns/modals/apply_settings.html:17
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:18
 #, python-format
 msgid ""
 "Some content no longer belongs to the rules of this campaign (%(epoch)s and "
@@ -1955,30 +1978,44 @@ msgstr ""
 " ihre Erweiterungen). Sie bleiben in der Kampagne, du kannst sie aber "
 "ersetzen."
 
-#: apps/campaigns/templates/campaigns/modals/apply_settings.html:21
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:22
 msgid "Foes in the plot"
 msgstr "Gegner im Abenteuer"
 
-#: apps/campaigns/templates/campaigns/modals/apply_settings.html:27
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:28
 msgid "Forbidden templates"
 msgstr "Verbotene Schablonen"
 
-#: apps/campaigns/templates/campaigns/modals/apply_settings.html:44
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:45
+#: apps/campaigns/tests.py:2120
 #, python-format
 msgid "Also apply to the player character?"
 msgid_plural "Also apply to all %(counter)s player characters?"
 msgstr[0] "Auch auf den Spielercharakter anwenden?"
 msgstr[1] "Auch auf alle %(counter)s Spielercharaktere anwenden?"
 
-#: apps/campaigns/templates/campaigns/modals/apply_settings.html:48
-msgid ""
-"Their epoch, extensions and currency are set to the campaign's. Money is "
-"converted into the new currency. NPCs keep their settings."
-msgstr ""
-"Epoche, Erweiterungen und Währung werden auf die der Kampagne gesetzt. Geld "
-"wird in die neue Währung umgerechnet. NSCs behalten ihre Einstellungen."
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:49
+#, python-format
+msgid "Sets their %(fields)s to the campaign's."
+msgstr "Setzt ihre %(fields)s auf die der Kampagne."
 
-#: apps/campaigns/templates/campaigns/modals/apply_settings.html:56
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:50
+msgid "Money is converted into the new currency."
+msgstr "Geld wird in die neue Währung umgerechnet."
+
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:51
+msgid "NPCs keep their settings."
+msgstr "NSCs behalten ihre Einstellungen."
+
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:53
+msgid ""
+"Untick the box or close this window to leave the player characters as they "
+"are."
+msgstr ""
+"Entferne den Haken oder schließe das Fenster, damit die Spielercharaktere "
+"bleiben, wie sie sind."
+
+#: apps/campaigns/templates/campaigns/modals/apply_settings.html:60
 msgid "Done"
 msgstr "Fertig"
 
@@ -2029,6 +2066,7 @@ msgstr ""
 "Abenteuer, kommen sie nicht zurück. Das lässt sich nicht rückgängig machen."
 
 #: apps/campaigns/templates/campaigns/modals/remove_plot.html:23
+#: apps/campaigns/tests.py:1804
 msgid "Delete plot and its NPCs"
 msgstr "Abenteuer und seine NSCs löschen"
 
@@ -2192,6 +2230,7 @@ msgid "Who can see the handouts"
 msgstr "Wer die Handouts sieht"
 
 #: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:13
+#: apps/plots/tests.py:1734 apps/plots/tests.py:1747
 msgid "View as player"
 msgstr "Als Spieler ansehen"
 
@@ -2527,34 +2566,30 @@ msgstr "W6"
 #: apps/campaigns/templates/campaigns/sidebar/roll.html:5
 #: apps/characters/templates/characters/sidebar/dice.html:79
 msgid ""
-"\n"
-"      Roll a custom amount of dice here, just klick on the button with\n"
-"      the amount you'd like to roll.\n"
-"    "
+"Roll a custom amount of dice here: click the button with the amount you'd "
+"like to roll."
 msgstr ""
-"\n"
-"Würfel eine beliebige Anzahl an Würfeln hier, klick einfach auf den Button mit\n"
-"der passenden Anzahl.\n"
-"     "
+"Würfle hier beliebig viele Würfel: Klick auf den Knopf mit der gewünschten "
+"Anzahl."
 
-#: apps/campaigns/templates/campaigns/sidebar/roll.html:11
+#: apps/campaigns/templates/campaigns/sidebar/roll.html:10
 msgid "D6"
 msgstr "W6"
 
-#: apps/campaigns/templates/campaigns/sidebar/roll.html:19
-#: apps/characters/templates/characters/sidebar/dice.html:90
+#: apps/campaigns/templates/campaigns/sidebar/roll.html:18
+#: apps/characters/templates/characters/sidebar/dice.html:89
 msgid "Custom Roll"
 msgstr "Individueller Wurf"
 
-#: apps/campaigns/views.py:163
+#: apps/campaigns/views.py:164
 msgid "Selected plot does not match the chosen world or epoch."
 msgstr "Das ausgewählte Abenteuer passt nicht zur gewählten Welt oder Epoche."
 
-#: apps/campaigns/views.py:192 apps/plots/views.py:328
+#: apps/campaigns/views.py:193 apps/plots/views.py:328
 msgid "How to edit this plot"
 msgstr "So bearbeitest du dieses Abenteuer"
 
-#: apps/campaigns/views.py:194 apps/plots/views.py:330
+#: apps/campaigns/views.py:195 apps/plots/views.py:330
 msgid ""
 "Hover a part of the plot and use the pencil to edit it, or add a chapter "
 "below the plot."
@@ -2562,7 +2597,7 @@ msgstr ""
 "Zeige auf einen Teil des Abenteuers und bearbeite ihn mit dem Stift, oder "
 "füge unter dem Abenteuer ein Kapitel hinzu."
 
-#: apps/campaigns/views.py:293
+#: apps/campaigns/views.py:295
 msgid ""
 "Campaign cloned. You are now viewing the duplicate. Everything but player "
 "characters is copied."
@@ -2570,7 +2605,27 @@ msgstr ""
 "Kampagne geklont. Du siehst jetzt den Klon. Alles bis auf Spielercharaktere "
 "wurde kopiert."
 
-#: apps/campaigns/views.py:597
+#: apps/campaigns/views.py:497
+msgid "epoch"
+msgstr "Epoche"
+
+#: apps/campaigns/views.py:498 apps/rules/models.py:369
+#: apps/table/models.py:398 apps/vehicles/models.py:35
+#: apps/vehicles/models.py:95 apps/vehicles/models.py:152
+#: apps/vehicles/models.py:191 apps/vehicles/models.py:311
+#: apps/worlds/models.py:567
+msgid "extensions"
+msgstr "Erweiterungen"
+
+#: apps/campaigns/views.py:499
+msgid "currency"
+msgstr "Währung"
+
+#: apps/campaigns/views.py:506
+msgid "and"
+msgstr "und"
+
+#: apps/campaigns/views.py:620
 msgid "Added to player contacts"
 msgstr "Zu Spielerkontakten hinzugefügt"
 
@@ -4194,7 +4249,7 @@ msgstr "Grauen auflösen"
 #: apps/characters/templates/characters/sidebar/dice.html:15
 #: apps/characters/templates/characters/sidebar/dice.html:54
 #: apps/characters/templates/characters/sidebar/dice.html:55
-#: apps/characters/templates/characters/sidebar/dice.html:101
+#: apps/characters/templates/characters/sidebar/dice.html:100
 msgid "Bonus Dice"
 msgstr "Bonuswürfel"
 
@@ -4210,7 +4265,7 @@ msgstr "Erneuern"
 #: apps/characters/templates/characters/sidebar/dice.html:29
 #: apps/characters/templates/characters/sidebar/dice.html:60
 #: apps/characters/templates/characters/sidebar/dice.html:61
-#: apps/characters/templates/characters/sidebar/dice.html:107
+#: apps/characters/templates/characters/sidebar/dice.html:106
 msgid "Destiny Dice"
 msgstr "Schicksalswürfel"
 
@@ -4220,7 +4275,7 @@ msgstr "Schicksalswürfel"
 #: apps/characters/templates/characters/sidebar/dice.html:42
 #: apps/characters/templates/characters/sidebar/dice.html:66
 #: apps/characters/templates/characters/sidebar/dice.html:67
-#: apps/characters/templates/characters/sidebar/dice.html:113
+#: apps/characters/templates/characters/sidebar/dice.html:112
 msgid "Rerolls"
 msgstr "Wiederholungswürfe"
 
@@ -4602,7 +4657,7 @@ msgstr "-Wiederholung"
 msgid "+Reroll"
 msgstr "+Wiederholung"
 
-#: apps/characters/templates/characters/sidebar/dice.html:104
+#: apps/characters/templates/characters/sidebar/dice.html:103
 msgid ""
 "Add bonus dice to any roll in the game, or use them to create an additional "
 "action in combat at any time.<br><br>Bonus dice are expended on use and "
@@ -4612,7 +4667,7 @@ msgstr ""
 " im Kampf eine zusätzliche Aktion zu erzeugen.<br><br>Bonuswüfel werden bei "
 "der Verwendung erschöpft und frischen sich bei jeder Rast wieder auf."
 
-#: apps/characters/templates/characters/sidebar/dice.html:110
+#: apps/characters/templates/characters/sidebar/dice.html:109
 msgid ""
 "Destiny dice may be added to rolls just like bonus dice, but they always "
 "succeed on a 4+ roll. Additionally they may be used to steal an action in "
@@ -4625,7 +4680,7 @@ msgstr ""
 "stehlen.<br><br>Schicksalswürfel werden bei der Verwendung erschöpft und "
 "frischen sich bei jeder Rast wieder auf."
 
-#: apps/characters/templates/characters/sidebar/dice.html:116
+#: apps/characters/templates/characters/sidebar/dice.html:115
 msgid ""
 "Use a reroll to roll any complete roll.<br><br>Rerolls are expended on use "
 "and refresh at any rest."
@@ -6753,13 +6808,6 @@ msgstr "Epochensprachen nicht erlauben, wenn dies gesetzt ist."
 #: apps/rules/models.py:368 apps/worlds/models.py:78
 msgid "extension"
 msgstr "Erweiterung"
-
-#: apps/rules/models.py:369 apps/table/models.py:398 apps/vehicles/models.py:35
-#: apps/vehicles/models.py:95 apps/vehicles/models.py:152
-#: apps/vehicles/models.py:191 apps/vehicles/models.py:311
-#: apps/worlds/models.py:567
-msgid "extensions"
-msgstr "Erweiterungen"
 
 #: apps/rules/models.py:413
 msgid "base actions"
