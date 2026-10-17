@@ -268,6 +268,24 @@ Robustness and language:
   Middle-button and Space pans never ping. A second finger cancels the long press, and the
   browser's touch context menu right after a long-press ping is ignored. Alt keeps its meaning
   from the press on: drag without snapping.
+- **Touch.** A finger may move 10 px (`TOUCH_SLOP`) and still ping; see "Touch input".
+
+### Touch input
+
+Touch is told apart by `pointerType === "touch"`; mouse and pen work as described above.
+
+- **One finger** on an object the user may move (`canEdit`) selects it and drags it once it
+  travels 10 px, through the normal `Transformer.startMove` path. On the empty table, or on an
+  object the user may not move, it pans (no marquee); released within 10 px it taps like a
+  click: it selects the object under it (locked ones for the GM only) or clears the selection.
+  Tokens smaller than 44 px on screen are hit within 44 px around their centre (`touchTarget`).
+- **Two fingers** pinch-zoom around their midpoint and pan with it (`TouchGestures`,
+  `Camera.pinch`). The second finger ends what the first one started: a drag is committed where
+  it is (`Transformer.finish`), a pan, marquee, long press or measurement stops, and the step
+  arrows are suspended until the last finger lifts. A finger left on the table keeps panning.
+- **Long press** pings as above, buzzes briefly where `navigator.vibrate` exists, and stops a
+  one-finger pan. Android's long-press context menu, the iOS callout and image drag, and
+  Safari's gesture zoom are suppressed on the table.
 
 ## HTTP endpoints
 
@@ -800,7 +818,9 @@ the `data` editors, the inspector or the map panel.
   fine dots fade out between 16 and 8 px spacing on screen, and below 32 px the coarse period
   doubles while the dots in between fade out, so the grid never turns into a dense mesh.
   `viewRect()` is the world rectangle in view, and `flyTo(rect)` animates there (see "Pings and
-  bringing players here").
+  bringing players here"). `pinch()` and `holdGesture()` serve the touch pinch.
+- **`TouchGestures`** runs two-finger pinch zoom and pan, and exports the touch slop and
+  `touchTarget` (enlarged token hit area); see "Touch input".
 - **`Cloth`** draws the table cloth image (see "Table settings"): `cover` stays put behind
   everything, `tile` follows the camera. Small tiles on screen get a veil in the image's
   average colour (from about 160 px down to 32 px of the shorter tile side, up to 85 %), so a

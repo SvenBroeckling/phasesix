@@ -405,7 +405,12 @@ export class Table {
 
     this._bindStore();
     // Before the table's own pointerdown (`_bindInput`): a second finger becomes a pinch, nothing else.
-    this.touch = new TouchGestures({ viewport: this.viewport, camera: this.camera, onStart: () => this._onPinchStart() });
+    this.touch = new TouchGestures({
+      viewport: this.viewport,
+      camera: this.camera,
+      onStart: () => this._onPinchStart(),
+      onEnd: () => this.stepArrows.suspend(false),
+    });
     this._bindInput();
     this.camera.on("change", (camera) => this.hud.setZoom(camera.scale));
     this.hud.setZoom(this.camera.scale);
@@ -1068,6 +1073,7 @@ export class Table {
 
   /** A second finger came down: whatever the first one started ends, the pinch takes over. */
   _onPinchStart() {
+    this.stepArrows.suspend(true);
     this._cancelLongPress();
     if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
     this._touchPan = null;

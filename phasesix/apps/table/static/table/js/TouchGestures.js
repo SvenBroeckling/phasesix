@@ -62,12 +62,14 @@ export function touchTarget(objects, camera, clientX, clientY, direct) {
  */
 export class TouchGestures {
   /**
-   * @param {{viewport: HTMLElement, camera: Camera, onStart: () => void}} options
+   * @param {{viewport: HTMLElement, camera: Camera, onStart: () => void, onEnd?: () => void}} options
    */
-  constructor({ viewport, camera, onStart }) {
+  constructor({ viewport, camera, onStart, onEnd }) {
     this.viewport = viewport;
     this.camera = camera;
     this.onStart = onStart;
+    /** The last finger of a pinch lifted. */
+    this.onEnd = onEnd || (() => {});
     /** Touch pointers down on the table, by id, at their latest client position. */
     /** @type {Map<number, {x: number, y: number}>} */
     this._points = new Map();
@@ -143,6 +145,7 @@ export class TouchGestures {
     }
     this._pinch = null;
     this.camera.holdGesture(false);
+    this.onEnd();
   }
 
   /** Midpoint and distance of the first two fingers (or the position of a single one). */
