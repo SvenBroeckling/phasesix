@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 23:30+0000\n"
+"POT-Creation-Date: 2026-10-17 23:39+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -10346,20 +10346,24 @@ msgstr "Aktualisieren"
 msgid "Powered by Poly Haven"
 msgstr "Powered by Poly Haven"
 
-#: apps/table/templates/table/_open_table_action.html:13
-#: apps/table/templates/table/_open_table_action.html:21
+#: apps/table/templates/table/_open_table_action.html:6
+msgid "Watch table"
+msgstr "Spieltisch ansehen"
+
+#: apps/table/templates/table/_open_table_action.html:20
+#: apps/table/templates/table/_open_table_action.html:28
 msgid "Open campaign table"
 msgstr "Spieltisch öffnen"
 
-#: apps/table/templates/table/_open_table_action.html:19
+#: apps/table/templates/table/_open_table_action.html:26
 msgid "No table yet – create one"
 msgstr "Noch kein Spieltisch – jetzt anlegen"
 
-#: apps/table/templates/table/_open_table_action.html:28
+#: apps/table/templates/table/_open_table_action.html:35
 msgid "More tables"
 msgstr "Weitere Spieltische"
 
-#: apps/table/templates/table/_open_table_action.html:34
+#: apps/table/templates/table/_open_table_action.html:41
 msgid "All tables"
 msgstr "Alle Spieltische"
 
