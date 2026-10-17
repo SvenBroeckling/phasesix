@@ -10,7 +10,7 @@ with no framework and no build step.
 - **Server authoritative.** `consumers.TableConsumer` validates and permission-checks every
   websocket message, persists it, then broadcasts the result. Clients show changes locally right
   away and revert an object when the server answers with `error`.
-- **Two groups per table.** A GM socket joins `table-<id>-gm`, a player socket joins
+- **Two groups per table.** A GM socket joins `table-<id>-gm`, a player or viewer socket joins
   `table-<id>-players` (`Table.gm_group` / `players_group`).
 - **Hidden objects never reach players.** The filtering happens on the server, not in CSS:
   `state` leaves hidden objects out for players, and `protocol.broadcast_*` sends
@@ -755,10 +755,22 @@ picker.
 
 ## Permissions
 
-- **GM** is `campaign.may_edit(user)`, which means the campaign's creator. **Player** is
-  `campaign.is_player(user)`, which means the user owns a PC in the campaign. The role is
-  decided at connect; player membership is re-checked (see below). The GM may change every
-  field of every object.
+- **Roles.** `Table.role_for(user)` is `gm`, `player`, `viewer` or `denied`.
+  **GM** is `campaign.may_edit(user)`, which means the campaign's creator. **Player** is
+  `campaign.is_player(user)`, which means the user owns a PC in the campaign. **Viewer** is
+  anyone else, logged in or not, when the campaign is world viewable
+  (`Campaign.visibility == "public"`, the default); with "only participants" they are
+  **denied**. The role is decided at connect; membership is re-checked (see below). The GM
+  may change every field of every object.
+- **Viewers** join the players group and so see exactly what players see, live. Every message
+  a viewer sends is answered with "viewers cannot change the table" and changes nothing. The
+  table page gives the client its role in `config.me.role` (and `me.login_url` for anonymous
+  users); a denied user gets the page with status 403 and a config without any table details.
+  The table list follows `campaign.may_view`; the "open" endpoint opens the newest table for
+  viewers but never creates one. The GM endpoints (sources, props, plot, uploads, panels)
+  stay closed to viewers.
+- **Denied sockets** are accepted and closed at once with code 4403 (`CLOSE_DENIED`), so the
+  browser sees the code instead of a failed handshake.
 - **A player may update or preview an object** only when it is not hidden, not locked, and the
   player controls it. A player controls an object if they are in `controlled_by` or own the
   token's `character`. They may change transform fields only. To a player, a hidden object is
@@ -770,7 +782,10 @@ picker.
   `MEMBERSHIP_CHECK_SECONDS` (10 s). If the player has left the campaign, the event is dropped,
   they get "not a member of this campaign" and the socket closes; a `removed` flag drops
   everything that arrives before the disconnect. So a removed player sees at most 10 s of
-  further changes.
+  further changes. The close code is 4403 when the campaign is "only participants" and an
+  ordinary close otherwise, so a former player of a world viewable campaign reconnects as a
+  viewer. A viewer's socket is re-checked the same way against the campaign's visibility and
+  closed with 4403 once it is "only participants".
 
 The client mirrors these rules only to hide controls the server would refuse. Players never get
 the `data` editors, the inspector or the map panel.

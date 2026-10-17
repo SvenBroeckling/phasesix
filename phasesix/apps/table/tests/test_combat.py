@@ -3,6 +3,7 @@
 import asyncio
 from unittest.mock import patch
 
+from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
 from django.test import TestCase, TransactionTestCase, override_settings
@@ -415,9 +416,15 @@ class CombatSocketTests(TransactionTestCase):
             f"/ws/table/{self.table.pk}/",
             headers=[(b"origin", b"http://testserver")],
         )
+        self.campaign.visibility = self.campaign.Visibility.PARTICIPANTS
+        await database_sync_to_async(self.campaign.save)()
         socket.scope["user"] = self.stranger
         connected, _code = await socket.connect()
-        self.assertFalse(connected)
+        self.assertTrue(connected)
+        self.assertEqual(
+            await socket.receive_output(), {"type": "websocket.close", "code": 4403}
+        )
+        await socket.disconnect()
 
         player, _state = await self.join(self.player)
         await player.send_json_to(

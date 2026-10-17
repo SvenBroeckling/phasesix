@@ -48,8 +48,12 @@ class CampaignSettingsGameForm(forms.ModelForm):
             "starting_template_points",
             "image",
             "backdrop_image",
+            "visibility",
         )
-        widgets = {"extensions": forms.CheckboxSelectMultiple}
+        widgets = {
+            "extensions": forms.CheckboxSelectMultiple,
+            "visibility": forms.RadioSelect,
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

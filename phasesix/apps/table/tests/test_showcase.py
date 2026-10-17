@@ -194,9 +194,15 @@ class ShowcaseTests(TransactionTestCase):
             f"/ws/table/{self.table.pk}/",
             headers=[(b"origin", b"http://testserver")],
         )
+        self.campaign.visibility = self.campaign.Visibility.PARTICIPANTS
+        await database_sync_to_async(self.campaign.save)()
         socket.scope["user"] = self.stranger
         connected, _code = await socket.connect()
-        self.assertFalse(connected)
+        self.assertTrue(connected)
+        self.assertEqual(
+            await socket.receive_output(), {"type": "websocket.close", "code": 4403}
+        )
+        await socket.disconnect()
 
 
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)

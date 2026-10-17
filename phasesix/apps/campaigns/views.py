@@ -225,7 +225,17 @@ class CreateCampaignDataView(CreateView):
 
 
 class CampaignDetailView(DetailView):
+    """The campaign page; a participants-only campaign shows it to its game
+    master and players, and to whoever follows the invite link to join."""
+
     model = Campaign
+
+    def get_object(self, queryset=None):
+        campaign = super().get_object(queryset)
+        may_join = self.kwargs.get("hash", "") == campaign.campaign_hash
+        if not (may_join or campaign.may_view(self.request.user)):
+            raise PermissionDenied
+        return campaign
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

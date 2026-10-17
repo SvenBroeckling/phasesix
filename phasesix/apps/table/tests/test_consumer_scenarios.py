@@ -148,19 +148,34 @@ class TableScenarioTests(TransactionTestCase):
 
     # Access
 
+    async def participants_only(self):
+        self.campaign.visibility = self.campaign.Visibility.PARTICIPANTS
+        await database_sync_to_async(self.campaign.save)()
+
+    async def assert_denied(self, user):
+        connected, socket = await self.connect(user)
+        self.assertTrue(connected)
+        self.assertEqual(
+            await socket.receive_output(), {"type": "websocket.close", "code": 4403}
+        )
+
     @scenario
-    async def test_anonymous_and_strangers_are_rejected_while_members_connect(self):
+    async def test_anonymous_and_strangers_only_watch_while_members_connect(self):
         for user in (AnonymousUser(), self.stranger):
             with self.subTest(user=user):
-                connected, _socket = await self.connect(user)
-                self.assertFalse(connected)
+                _socket, state = await self.join(user)
+                self.assertEqual(state["me"]["role"], "viewer")
+        await self.participants_only()
+        for user in (AnonymousUser(), self.stranger):
+            with self.subTest(user=user):
+                await self.assert_denied(user)
         for user in (self.gm, self.player, self.other_player):
             with self.subTest(user=user):
                 _socket, state = await self.join(user)
                 self.assertEqual(state["me"]["user_id"], user.pk)
 
     @scenario
-    async def test_player_who_left_the_campaign_cannot_reconnect(self):
+    async def test_player_who_left_the_campaign_reconnects_only_as_viewer(self):
         player, _ = await self.join(self.player)
         await self.leave(player)
         await database_sync_to_async(
@@ -168,8 +183,11 @@ class TableScenarioTests(TransactionTestCase):
                 pk=self.character.pk
             ).update(campaign=None)
         )()
-        connected, _socket = await self.connect(self.player)
-        self.assertFalse(connected)
+        _socket, state = await self.join(self.player)
+        self.assertEqual(state["me"]["role"], "viewer")
+        await self.leave(_socket)
+        await self.participants_only()
+        await self.assert_denied(self.player)
 
     # Hide / unhide
 

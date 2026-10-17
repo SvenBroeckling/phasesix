@@ -2,6 +2,7 @@ import json
 import logging
 import posixpath
 import uuid
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -10,7 +11,7 @@ from django.db import transaction
 from django.db.models import Max
 from django.http import Http404, JsonResponse
 from django.middleware.csrf import get_token
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, resolve_url
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
@@ -66,7 +67,8 @@ class TableListView(TemplateView):
         self.campaign = get_campaign(kwargs["campaign_slug"])
         user = request.user
         self.is_gm = user.is_authenticated and self.campaign.may_edit(user)
-        if not self.is_gm and not self.campaign.is_player(user):
+        # Viewers of a world viewable campaign see its tables too.
+        if not self.campaign.may_view(user):
             raise PermissionDenied
         return super().dispatch(request, *args, **kwargs)
 
@@ -100,6 +102,8 @@ class TableOpenView(View):
     """Open the campaign's newest table, creating the first one if there is none.
 
     The "Open campaign table" button posts here, for the GM and the players.
+    Viewers of a world viewable campaign open its newest table but never create
+    one; without a table they land on the (empty) table list.
     """
 
     http_method_names = ["post"]
@@ -107,11 +111,13 @@ class TableOpenView(View):
     def post(self, request, campaign_slug):
         campaign = get_campaign(campaign_slug)
         user = request.user
-        if not (
-            user.is_authenticated
-            and (campaign.may_edit(user) or campaign.is_player(user))
-        ):
-            raise PermissionDenied
+        if not campaign.is_participant(user):
+            if not campaign.may_view(user):
+                raise PermissionDenied
+            table = newest_table(campaign)
+            if table is None:
+                return redirect("table:list", campaign_slug=campaign.slug)
+            return redirect(table)
         with remove_files_on_error(), transaction.atomic():
             # Locking the campaign row serializes concurrent clicks, so only the
             # first one creates a table and the others open it.
@@ -133,15 +139,26 @@ class TableDetailView(TemplateView):
         self.table = get_object_or_404(
             Table.objects.in_campaigns().select_related("campaign"), pk=kwargs["pk"]
         )
-        if not self.table.may_view(request.user):
-            raise PermissionDenied
+        self.role = self.table.role_for(request.user)
         return super().dispatch(request, *args, **kwargs)
+
+    def render_to_response(self, context, **response_kwargs):
+        # Denied users get the page with a 403 status: the client shows why.
+        if self.role == Table.ROLE_DENIED:
+            response_kwargs.setdefault("status", 403)
+        return super().render_to_response(context, **response_kwargs)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["table"] = self.table
+        context["role"] = self.role
+        if self.role == Table.ROLE_DENIED:
+            context["config"] = self.denied_config()
+            return context
+        participant = self.role in (Table.ROLE_GM, Table.ROLE_PLAYER)
         context["config"] = {
             "table_id": self.table.pk,
+            "me": self.me(),
             "ws_url": websocket_url(self.request, f"/ws/table/{self.table.pk}/"),
             "upload_url": reverse("table:upload", kwargs={"pk": self.table.pk}),
             "plot_add_url": reverse("table:plot_add", kwargs={"pk": self.table.pk}),
@@ -155,16 +172,34 @@ class TableDetailView(TemplateView):
             "foe_panel_url": reverse(
                 "table:foe_panel", kwargs={"pk": uuid.UUID(int=0)}
             ).replace("/00000000-0000-0000-0000-000000000000/", "/{id}/"),
-            "my_characters": self.my_characters(),
+            "my_characters": self.my_characters() if participant else [],
             "dice_prefs_url": reverse("table:dice_prefs"),
             "dice_prefs": dice.dice_preferences(self.request.user),
             "csrf_token": get_token(self.request),
             "max_upload_mb": settings.TABLE_MAX_UPLOAD_MB,
             "labels": table_labels(),
-            "players": self.players(),
+            "players": self.players() if participant else [],
             "debug": settings.DEBUG,
         }
         return context
+
+    def me(self):
+        """The user's role at this table, and where an anonymous viewer logs in."""
+        me = {"role": self.role}
+        if not self.request.user.is_authenticated:
+            me["login_url"] = (
+                f"{resolve_url(settings.LOGIN_URL)}?{urlencode({'next': self.request.get_full_path()})}"
+            )
+        return me
+
+    def denied_config(self):
+        """No table details, only what the client needs to say so."""
+        return {
+            "table_id": self.table.pk,
+            "me": self.me(),
+            "labels": table_labels(),
+            "debug": settings.DEBUG,
+        }
 
     def my_characters(self):
         """The user's own player characters here, for the "my character" button."""

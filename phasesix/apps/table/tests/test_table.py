@@ -81,12 +81,28 @@ class TableViewTests(TestCase):
                 response = getattr(self.client, method)(url, data or {})
                 self.assertEqual(response.status_code, expected[name])
 
-    def test_list_is_only_visible_to_campaign_members(self):
+    def participants_only(self):
+        self.campaign.visibility = self.campaign.Visibility.PARTICIPANTS
+        self.campaign.save()
+
+    def test_list_follows_the_campaign_visibility(self):
+        self.assert_status_by_user(
+            "get",
+            self.list_url,
+            {"anonymous": 200, "stranger": 200, "player": 200, "gm": 200},
+        )
+        self.participants_only()
         self.assert_status_by_user(
             "get",
             self.list_url,
             {"anonymous": 403, "stranger": 403, "player": 200, "gm": 200},
         )
+
+    def test_list_shows_no_create_form_to_viewers(self):
+        self.client.force_login(self.stranger)
+        response = self.client.get(self.list_url)
+        self.assertContains(response, self.detail_url)
+        self.assertNotContains(response, self.create_url)
 
     def test_list_shows_create_form_only_to_gm(self):
         self.client.force_login(self.player)
@@ -113,12 +129,98 @@ class TableViewTests(TestCase):
         self.assertEqual(self.client.post(self.create_url, {}).status_code, 400)
         self.assertEqual(Table.objects.count(), 1)
 
-    def test_detail_is_only_visible_to_campaign_members(self):
-        self.assert_status_by_user(
-            "get",
-            self.detail_url,
-            {"anonymous": 403, "stranger": 403, "player": 200, "gm": 200},
+    def config(self, response):
+        return json.loads(
+            response.content.decode()
+            .split('<script id="table-config" type="application/json">')[1]
+            .split("</script>")[0]
         )
+
+    def roles_by_user(self):
+        roles = {}
+        for name, user in (
+            ("anonymous", None),
+            ("stranger", self.stranger),
+            ("player", self.player),
+            ("gm", self.gm),
+        ):
+            self.client.logout()
+            if user:
+                self.client.force_login(user)
+            response = self.client.get(self.detail_url)
+            roles[name] = (response.status_code, self.config(response)["me"]["role"])
+        return roles
+
+    def test_detail_gives_everyone_their_role(self):
+        self.assertEqual(
+            self.roles_by_user(),
+            {
+                "anonymous": (200, "viewer"),
+                "stranger": (200, "viewer"),
+                "player": (200, "player"),
+                "gm": (200, "gm"),
+            },
+        )
+        self.participants_only()
+        self.assertEqual(
+            self.roles_by_user(),
+            {
+                "anonymous": (403, "denied"),
+                "stranger": (403, "denied"),
+                "player": (200, "player"),
+                "gm": (200, "gm"),
+            },
+        )
+
+    def test_anonymous_users_get_a_login_url_back_to_the_table(self):
+        response = self.client.get(self.detail_url)
+        self.assertEqual(
+            self.config(response)["me"]["login_url"],
+            f"/accounts/login/?next=%2Ftable%2F{self.table.pk}%2F",
+        )
+        self.client.force_login(self.stranger)
+        self.assertNotIn(
+            "login_url", self.config(self.client.get(self.detail_url))["me"]
+        )
+
+    def test_denied_page_hides_the_table_but_links_back_to_the_campaign(self):
+        self.participants_only()
+        self.client.force_login(self.stranger)
+        response = self.client.get(self.detail_url)
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(
+            response, '<div id="table-root"></div>', html=True, status_code=403
+        )
+        self.assertNotContains(response, "Ruins", status_code=403)
+        self.assertContains(response, self.campaign.get_absolute_url(), status_code=403)
+        self.assertEqual(
+            set(self.config(response)), {"table_id", "me", "labels", "debug"}
+        )
+
+    def test_viewers_get_no_player_details(self):
+        self.client.force_login(self.stranger)
+        config = self.config(self.client.get(self.detail_url))
+        self.assertEqual(config["players"], [])
+        self.assertEqual(config["my_characters"], [])
+        self.client.force_login(self.gm)
+        self.assertTrue(self.config(self.client.get(self.detail_url))["players"])
+
+    def test_gm_endpoints_stay_closed_to_viewers(self):
+        urls = [
+            reverse(f"table:{name}", kwargs={"pk": self.table.pk})
+            for name in ("sources", "props", "plot")
+        ]
+        for user in (None, self.stranger):
+            for url in urls:
+                with self.subTest(user=user, url=url):
+                    self.client.logout()
+                    if user:
+                        self.client.force_login(user)
+                    self.assertEqual(self.client.get(url).status_code, 403)
+            for name in ("upload", "cloth", "plot_add"):
+                with self.subTest(user=user, url=name):
+                    url = reverse(f"table:{name}", kwargs={"pk": self.table.pk})
+                    self.assertEqual(self.client.post(url).status_code, 403)
 
     def test_detail_renders_client_config(self):
         self.client.force_login(self.player)
@@ -126,12 +228,9 @@ class TableViewTests(TestCase):
         self.assertContains(response, '<div id="table-root"></div>', html=True)
         self.assertContains(response, "table/js/main.js")
         self.assertContains(response, "table/css/table.css")
-        config = json.loads(
-            response.content.decode()
-            .split('<script id="table-config" type="application/json">')[1]
-            .split("</script>")[0]
-        )
+        config = self.config(response)
         self.assertEqual(config["table_id"], self.table.pk)
+        self.assertEqual(config["me"], {"role": "player"})
         self.assertEqual(config["ws_url"], f"ws://testserver/ws/table/{self.table.pk}/")
         self.assertEqual(config["upload_url"], self.upload_url)
         self.assertTrue(config["csrf_token"])
@@ -481,10 +580,23 @@ class TableConsumerTests(TransactionTestCase):
     async def get(self, obj):
         return await database_sync_to_async(TableObject.objects.get)(pk=obj.pk)
 
+    async def participants_only(self):
+        self.campaign.visibility = self.campaign.Visibility.PARTICIPANTS
+        await database_sync_to_async(self.campaign.save)()
+
+    async def assert_denied(self, user):
+        """Accepted and closed at once with 4403, so the client sees why."""
+        connected, socket = await self.connect(user)
+        self.assertTrue(connected)
+        self.assertEqual(
+            await socket.receive_output(), {"type": "websocket.close", "code": 4403}
+        )
+
     async def test_strangers_and_foreign_origins_are_rejected(self):
+        await self.participants_only()
         for user in (AnonymousUser(), self.stranger):
-            connected, _socket = await self.connect(user)
-            self.assertFalse(connected)
+            with self.subTest(user=user):
+                await self.assert_denied(user)
         connected, _socket = await self.connect(self.gm, origin=b"http://evil.test")
         self.assertFalse(connected)
         connected, _socket = await self.connect(self.gm, origin=None)
@@ -498,11 +610,19 @@ class TableConsumerTests(TransactionTestCase):
         )
         socket.scope["user"] = self.gm
         connected, _code = await socket.connect()
-        self.assertFalse(connected)
+        self.assertTrue(connected)
+        try:
+            self.assertEqual(
+                await socket.receive_output(), {"type": "websocket.close", "code": 4403}
+            )
+        finally:
+            await socket.disconnect()
 
     async def test_state_on_connect_hides_hidden_objects_from_players(self):
         _gm, gm_state = await self.join(self.gm)
-        self.assertEqual(gm_state["me"], {"user_id": self.gm.pk, "is_gm": True})
+        self.assertEqual(
+            gm_state["me"], {"user_id": self.gm.pk, "is_gm": True, "role": "gm"}
+        )
         self.assertEqual(
             gm_state["table"],
             {
@@ -534,7 +654,8 @@ class TableConsumerTests(TransactionTestCase):
 
         _player, player_state = await self.join(self.player)
         self.assertEqual(
-            player_state["me"], {"user_id": self.player.pk, "is_gm": False}
+            player_state["me"],
+            {"user_id": self.player.pk, "is_gm": False, "role": "player"},
         )
         self.assertEqual(
             [obj["name"] for obj in player_state["objects"]], ["Visible", "Hero"]
@@ -550,6 +671,71 @@ class TableConsumerTests(TransactionTestCase):
                 "foe_id", "character_foe_id", "owner_character_id", "data",
             },
         )  # fmt: skip
+
+    async def test_viewers_see_what_players_see(self):
+        for user in (AnonymousUser(), self.stranger):
+            with self.subTest(user=user):
+                _viewer, state = await self.join(user)
+                self.assertEqual(
+                    state["me"], {"user_id": user.pk, "is_gm": False, "role": "viewer"}
+                )
+                self.assertEqual(
+                    [obj["name"] for obj in state["objects"]], ["Visible", "Hero"]
+                )
+
+    async def test_viewers_receive_live_changes_but_no_hidden_objects(self):
+        gm, _ = await self.join(self.gm)
+        viewer, _ = await self.join(self.stranger)
+        for obj, x in ((self.hidden, 7), (self.visible, 8)):
+            await gm.send_json_to(
+                {"type": "object.update", "id": str(obj.pk), "patch": {"x": x}}
+            )
+            await gm.receive_json_from()
+        message = await viewer.receive_json_from()
+        self.assertEqual(message["type"], "object.upserted")
+        self.assertEqual(message["object"]["id"], str(self.visible.pk))
+        self.assertTrue(await viewer.receive_nothing())
+
+    async def test_viewers_cannot_send_anything(self):
+        gm, _ = await self.join(self.gm)
+        viewer, _ = await self.join(self.stranger)
+        for message_type in TableConsumer.handlers:
+            with self.subTest(message_type=message_type):
+                await viewer.send_json_to(
+                    {
+                        "type": message_type,
+                        "id": str(self.visible.pk),
+                        "patch": {"x": 99},
+                        "kind": "note",
+                        "x": 0,
+                        "y": 0,
+                    }
+                )
+                self.assertEqual(
+                    await viewer.receive_json_from(),
+                    {
+                        "type": "error",
+                        "message": "viewers cannot change the table",
+                        "id": str(self.visible.pk),
+                    },
+                )
+        self.assertTrue(await gm.receive_nothing())
+        self.assertEqual((await self.get(self.visible)).x, 0)
+        self.assertEqual(await database_sync_to_async(TableObject.objects.count)(), 3)
+
+    async def test_viewers_are_closed_once_the_campaign_is_participants_only(self):
+        viewer, _ = await self.join(self.stranger)
+        await self.participants_only()
+        with mock.patch("apps.table.consumers.MEMBERSHIP_CHECK_SECONDS", 0):
+            await viewer.send_json_to({"type": "ping", "x": 0, "y": 0})
+            self.assertEqual(
+                await viewer.receive_json_from(),
+                {"type": "error", "message": "not a member of this campaign"},
+            )
+            self.assertEqual(
+                await viewer.receive_output(), {"type": "websocket.close", "code": 4403}
+            )
+        await self.assert_denied(self.stranger)
 
     async def test_player_moves_controlled_object(self):
         gm, _ = await self.join(self.gm)
@@ -1187,7 +1373,27 @@ class TableConsumerTests(TransactionTestCase):
                 await player.receive_json_from(),
                 {"type": "error", "message": "not a member of this campaign"},
             )
-            self.assertEqual((await player.receive_output())["type"], "websocket.close")
+            # Still allowed to watch: an ordinary close, the client reconnects.
+            self.assertEqual(await player.receive_output(), {"type": "websocket.close"})
+        _viewer, state = await self.join(self.player)
+        self.assertEqual(state["me"]["role"], "viewer")
+
+    async def test_player_who_left_a_participants_only_campaign_is_denied(self):
+        await self.participants_only()
+        player, _ = await self.join(self.player)
+        await database_sync_to_async(
+            type(self.character).objects.filter(pk=self.character.pk).update
+        )(campaign=None)
+        with mock.patch("apps.table.consumers.MEMBERSHIP_CHECK_SECONDS", 0):
+            await player.send_json_to({"type": "ping", "x": 0, "y": 0})
+            self.assertEqual(
+                (await player.receive_json_from())["message"],
+                "not a member of this campaign",
+            )
+            self.assertEqual(
+                await player.receive_output(), {"type": "websocket.close", "code": 4403}
+            )
+        await self.assert_denied(self.player)
 
     async def assert_still_serving_player(self, socket):
         await socket.send_json_to(
