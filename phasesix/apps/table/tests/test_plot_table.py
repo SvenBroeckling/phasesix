@@ -346,7 +346,7 @@ class AdoptPlotTableTests(TestCase):
         )
 
         response = self.client.get(url)
-        self.assertContains(response, "Includes table")
+        self.assertContains(response, "fa-chess-board")
         self.assertNotContains(response, question)
         Table.objects.create(campaign=self.target, name="Own")
         response = self.client.get(url)

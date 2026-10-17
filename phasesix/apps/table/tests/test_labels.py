@@ -65,5 +65,6 @@ class TableLabelsTest(SimpleTestCase):
                 "dice.skin.jade",
                 "dice.skin.frost",
                 "dice.skin.molten",
+                "note.style.tablet",
             },
         )
