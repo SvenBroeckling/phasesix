@@ -14,6 +14,9 @@ import { icon } from "./icons.js";
  * @property {boolean} canEditContent  may change `data` (note text, grid, playback, ...): GM only
  */
 
+/** Fallback for the end of the fade-out (`.is-vanishing` in table.css lasts 350 ms). */
+const VANISH_MS = 500;
+
 /** Patch keys that only move the element and never require re-rendering its content. */
 const TRANSFORM_KEYS = new Set(["x", "y", "width", "height", "rotation"]);
 
@@ -155,8 +158,35 @@ export class TableObject {
     return 16;
   }
 
-  /** Called when the element is removed from the table. */
-  destroy() {
-    this.element.remove();
+  /** Fade the element in as it is added (an object revealed to a player). */
+  fadeIn() {
+    const element = this.element;
+    element.classList.add("is-appearing");
+    element.addEventListener("animationend", () => element.classList.remove("is-appearing"), { once: true });
+  }
+
+  /**
+   * Called when the element is removed from the table. With `fade` it lingers while fading out,
+   * no longer the object's element: it takes no pointer input and is not found by its id.
+   * @param {boolean} [fade]
+   */
+  destroy(fade = false) {
+    const element = this.element;
+    if (!fade || !element.isConnected || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      element.remove();
+      return;
+    }
+    delete element.dataset.objectId;
+    element.classList.remove("is-appearing");
+    element.classList.add("is-vanishing");
+    const timer = window.setTimeout(() => element.remove(), VANISH_MS);
+    element.addEventListener(
+      "animationend",
+      (event) => {
+        if (event.target !== element) return;
+        window.clearTimeout(timer);
+        element.remove();
+      },
+    );
   }
 }

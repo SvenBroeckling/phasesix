@@ -4787,3 +4787,51 @@ button.table-adventure-picker__thumb:focus-visible {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ---- Reveal fades: objects the GM shows or hides (TableObject.fadeIn / destroy) ----------- */
+
+/* Players: a revealed object fades in, a hidden or deleted one fades out before it goes. */
+.table-object.is-appearing {
+  animation: table-object-appear 0.35s ease-out;
+}
+
+.table-object.is-vanishing {
+  animation: table-object-vanish 0.35s ease-in forwards;
+  pointer-events: none;
+}
+
+.table-object.is-vanishing * {
+  pointer-events: none;
+}
+
+@keyframes table-object-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes table-object-vanish {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The GM: the hidden look comes and goes gradually. */
+.table-object > .table-object__content,
+.table-path__drawing,
+.table-prop-light {
+  transition: opacity 0.35s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-object.is-appearing,
+  .table-object.is-vanishing {
+    animation: none;
+  }
+
+  .table-object > .table-object__content,
+  .table-path__drawing,
+  .table-prop-light {
+    transition: none;
+  }
+}
