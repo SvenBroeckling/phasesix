@@ -1570,6 +1570,16 @@ class CampaignPlotInlineEditingTests(TestCase):
         )
         cls.location = Location.objects.create(name="Old mill", description="-")
         cls.chapter.locations.add(cls.location)
+        cls.npc = Character.objects.create(
+            name="Hidden informant",
+            slug="inline-hidden-informant",
+            pronoun=Pronoun.objects.first(),
+            lineage=Lineage.objects.first(),
+            currency_map=currency,
+            created_by=cls.game_master,
+            plot=cls.plot,
+        )
+        cls.secret.npc.add(cls.npc)
 
     def post_visibility(self, user, field, value, element=None):
         self.client.force_login(user)
@@ -1728,7 +1738,7 @@ class CampaignPlotInlineEditingTests(TestCase):
 
         self.assertContains(response, "spine-node-controls")
         self.assertContains(response, "Secret scene")
-        self.assertContains(response, gettext("View as player"))
+        self.assertContains(response, gettext("Player preview"))
         self.assertNotContains(response, "data-plot-mode-toggle")
         self.assertContains(
             response,
@@ -1741,7 +1751,7 @@ class CampaignPlotInlineEditingTests(TestCase):
         response = self.plot_view(self.game_master, as_player=True)
 
         self.assertContains(response, "Everyone reads this.")
-        self.assertContains(response, gettext("View as player"))
+        self.assertContains(response, gettext("Player preview"))
         self.assertNotContains(response, "Secret scene")
         self.assertNotContains(response, "spine-node-controls")
         self.assertNotContains(response, "is-veiled")
@@ -1780,10 +1790,115 @@ class CampaignPlotInlineEditingTests(TestCase):
         self.assertContains(response, 'class="is-overflow"', count=3)
         self.assertNotContains(response, "data-register-filter")
 
+    def register(self, user, as_player=False):
+        self.client.force_login(user)
+        url = reverse(
+            "plots:xhr_campaign_plot_register",
+            kwargs={"campaign_pk": self.campaign.pk, "plot_pk": self.plot.pk},
+        )
+        return self.client.get(f"{url}?as_player=1" if as_player else url)
+
+    def test_parts_with_content_start_collapsed(self):
+        response = self.plot_view(self.game_master)
+
+        # Both parts with content render collapsed; the script opens stored ones.
+        self.assertContains(response, ' is-collapsed"', count=2)
+        self.assertNotContains(response, 'aria-expanded="true"')
+
+    def test_player_preview_survives_a_node_refresh(self):
+        PlotElement.objects.filter(pk=self.chapter.pk).update(gm_notes="GM only note")
+        self.client.force_login(self.game_master)
+        url = reverse(
+            "plots:xhr_campaign_plot_element",
+            kwargs={"campaign_pk": self.campaign.pk, "pk": self.chapter.pk},
+        )
+
+        self.assertContains(self.client.get(url), "GM only note")
+        response = self.client.get(f"{url}?as_player=1")
+        self.assertContains(response, "Everyone reads this.")
+        self.assertNotContains(response, "GM only note")
+        self.assertNotContains(response, "spine-node-controls")
+        self.assertNotContains(response, "is-veiled")
+        hidden = reverse(
+            "plots:xhr_campaign_plot_element",
+            kwargs={"campaign_pk": self.campaign.pk, "pk": self.secret.pk},
+        )
+        self.assertEqual(self.client.get(f"{hidden}?as_player=1").content, b"")
+
+    def test_player_preview_survives_a_register_refresh(self):
+        self.assertContains(self.register(self.game_master), "Hidden informant")
+
+        response = self.register(self.game_master, as_player=True)
+
+        self.assertNotContains(response, "Hidden informant")
+        self.assertNotContains(response, "Old mill")
+        self.assertNotContains(response, "is-veiled")
+        self.assertNotContains(response, "hx-get")
+
+    def test_preview_chips_open_preview_sidebars(self):
+        PlotElement.objects.filter(pk=self.chapter.pk).update(locations_visibility="A")
+        sidebar_url = reverse(
+            "campaigns:xhr_location_sidebar",
+            kwargs={"campaign_pk": self.campaign.pk, "pk": self.location.pk},
+        )
+
+        self.assertContains(
+            self.plot_view(self.game_master, as_player=True),
+            f'data-sidebar-right-url="{sidebar_url}?as_player=1"',
+        )
+        self.assertContains(
+            self.plot_view(self.game_master),
+            f'data-sidebar-right-url="{sidebar_url}"',
+        )
+        self.assertNotContains(self.plot_view(self.player), "?as_player=1")
+
+    def test_player_preview_sidebars_hide_veiled_content(self):
+        self.client.force_login(self.game_master)
+        sidebars = {
+            "location": reverse(
+                "campaigns:xhr_location_sidebar",
+                kwargs={"campaign_pk": self.campaign.pk, "pk": self.location.pk},
+            ),
+            "npc": reverse(
+                "campaigns:xhr_character_sidebar",
+                kwargs={"pk": self.npc.pk, "sidebar_template": "character"},
+            ),
+        }
+        for name, url in sidebars.items():
+            with self.subTest(sidebar=name):
+                self.assertEqual(self.client.get(url).status_code, 200)
+                self.assertIn(
+                    self.client.get(f"{url}?as_player=1").status_code, (403, 404)
+                )
+
+    def test_player_preview_sidebars_offer_no_game_master_controls(self):
+        PlotElement.objects.filter(pk=self.chapter.pk).update(locations_visibility="A")
+        self.client.force_login(self.game_master)
+        url = reverse(
+            "campaigns:xhr_location_sidebar",
+            kwargs={"campaign_pk": self.campaign.pk, "pk": self.location.pk},
+        )
+
+        self.assertTrue(self.client.get(url).context["may_edit"])
+        response = self.client.get(f"{url}?as_player=1")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["may_edit"])
+
+    def test_the_preview_flag_widens_nothing_for_other_users(self):
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user):
+                self.assertNotContains(self.register(user, as_player=True), "Old mill")
+                self.client.force_login(user)
+                url = reverse(
+                    "campaigns:xhr_location_sidebar",
+                    kwargs={"campaign_pk": self.campaign.pk, "pk": self.location.pk},
+                )
+                self.assertEqual(self.client.get(f"{url}?as_player=1").status_code, 404)
+
     def test_players_cannot_use_the_player_preview_to_see_controls(self):
         response = self.plot_view(self.player, as_player=True)
 
-        self.assertNotContains(response, "View as player")
+        self.assertNotContains(response, gettext("Player preview"))
         self.assertNotContains(response, "spine-node-controls")
         self.assertNotContains(response, "Secret scene")
 

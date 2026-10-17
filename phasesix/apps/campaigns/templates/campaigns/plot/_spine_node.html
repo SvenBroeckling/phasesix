@@ -1,4 +1,5 @@
-<li class="spine-node{% if element.chapter_numeral %} spine-chapter{% endif %}"
+{# Parts start collapsed; campaign_plot.js opens the ones the viewer opened before. #}
+<li class="spine-node{% if element.chapter_numeral %} spine-chapter{% endif %}{% if element.has_body and not read_only %} is-collapsed{% endif %}"
     data-spine-node="{{ element.id }}">
   {% include 'campaigns/plot/_spine_node_main.html' %}
   {% if can_edit %}

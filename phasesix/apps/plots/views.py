@@ -29,6 +29,7 @@ from apps.plots.visibility import (
     PlotContent,
     campaign_plot_context,
     find_display_element,
+    is_player_preview,
 )
 from apps.portal.models import user_may_use_ai
 from apps.rules.models import Extension, Foe
@@ -121,7 +122,10 @@ class XhrCampaignPlotViewFragment(View):
             request,
             "plots/fragments/campaign_plot_view.html",
             campaign_plot_context(
-                plot, campaign, request.user, as_player="as_player" in request.GET
+                plot,
+                campaign,
+                request.user,
+                as_player=is_player_preview(request, campaign),
             ),
         )
 
@@ -129,15 +133,20 @@ class XhrCampaignPlotViewFragment(View):
 class XhrCampaignPlotRegisterView(View):
     def get(self, request, *args, **kwargs):
         plot, campaign = _campaign_plot(kwargs["campaign_pk"], kwargs["plot_pk"])
+        as_player = is_player_preview(request, campaign)
+        may_edit = campaign.may_edit(request.user) and not as_player
         return render(
             request,
             "campaigns/plot/_register.html",
             {
                 "plot": plot,
                 "campaign": campaign,
-                "content": PlotContent(plot, campaign, request.user),
-                "may_edit": campaign.may_edit(request.user),
-                "can_edit": campaign.may_edit(request.user),
+                "content": PlotContent(
+                    plot, campaign, request.user, as_player=as_player
+                ),
+                "may_edit": may_edit,
+                "can_edit": may_edit,
+                "as_player": as_player,
             },
         )
 
@@ -150,7 +159,12 @@ class XhrCampaignPlotElementView(View):
         element = get_object_or_404(
             PlotElement, id=kwargs["pk"], plot__campaign=campaign
         )
-        context = campaign_plot_context(element.plot, campaign, request.user)
+        context = campaign_plot_context(
+            element.plot,
+            campaign,
+            request.user,
+            as_player=is_player_preview(request, campaign),
+        )
         context["element"] = find_display_element(context["chapters"], element.id)
         if context["element"] is None:
             return HttpResponse("")
