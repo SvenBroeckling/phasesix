@@ -151,6 +151,60 @@
         });
     });
 
+    // Long texts and long register groups ------------------------------
+
+    function clampAll() {
+        document.querySelectorAll("[data-spine-clamp]").forEach(function (clamp) {
+            if (clamp.dataset.clampReady || !clamp.offsetParent) {
+                return;
+            }
+            clamp.dataset.clampReady = "1";
+            if (clamp.scrollHeight <= clamp.clientHeight + 4) {
+                clamp.classList.add("is-short");
+                return;
+            }
+            const toggle = document.createElement("button");
+            toggle.type = "button";
+            toggle.className = "spine-clamp-toggle";
+            toggle.setAttribute("aria-expanded", "false");
+            toggle.textContent = clamp.dataset.moreLabel;
+            toggle.addEventListener("click", function () {
+                const open = clamp.classList.toggle("is-expanded");
+                toggle.setAttribute("aria-expanded", open ? "true" : "false");
+                toggle.textContent = open
+                    ? clamp.dataset.lessLabel
+                    : clamp.dataset.moreLabel;
+            });
+            clamp.after(toggle);
+        });
+    }
+
+    function filterRegister(input) {
+        const group = input.closest("[data-register-group]");
+        const query = input.value.trim().toLowerCase();
+        group.classList.toggle("is-filtering", query !== "");
+        group.querySelectorAll("[data-register-name]").forEach(function (item) {
+            item.hidden = query !== "" && !item.dataset.registerName.includes(query);
+        });
+    }
+
+    document.addEventListener("input", function (event) {
+        if (event.target.matches("[data-register-filter]")) {
+            filterRegister(event.target);
+        }
+    });
+
+    document.addEventListener("click", function (event) {
+        const more = event.target.closest("[data-register-more]");
+        if (!more) {
+            return;
+        }
+        const group = more.closest("[data-register-group]");
+        const open = group.classList.toggle("is-expanded");
+        more.setAttribute("aria-expanded", open ? "true" : "false");
+        more.textContent = open ? more.dataset.lessLabel : more.dataset.moreLabel;
+    });
+
     // Game master editing ------------------------------------------------
 
     // Drawers that should be open after the whole plot was re-rendered.
@@ -178,6 +232,7 @@
             return;
         }
         const show = function () {
+            drawer.closest("[data-spine-node]").classList.add("is-editing");
             bootstrap.Collapse.getOrCreateInstance(drawer, { toggle: false }).show();
             syncEditButtons(elementId, true);
             if (focus) {
@@ -205,8 +260,10 @@
         const drawer = drawerFor(elementId);
         if (drawer) {
             bootstrap.Collapse.getOrCreateInstance(drawer, { toggle: false }).hide();
+            drawer.closest("[data-spine-node]").classList.remove("is-editing");
         }
         syncEditButtons(elementId, false);
+        clampAll();
     }
 
     function postReorder(root, list) {
@@ -394,8 +451,16 @@
         }
     });
 
+    // Branches opened later reveal texts that could not be measured yet.
+    document.addEventListener("shown.bs.collapse", clampAll);
+    // The plot preview modal fills its body by fetch(), not by an HTMX swap.
+    document.addEventListener("plot-preview-shown", function () {
+        requestAnimationFrame(clampAll);
+    });
+
     document.addEventListener("htmx:afterSettle", function (event) {
         restoreAll();
+        clampAll();
         initAll();
         const root = document.querySelector("[data-dramaturgy]");
         if (!root) {
@@ -417,5 +482,6 @@
     document.addEventListener("DOMContentLoaded", function () {
         restoreAll();
         initAll();
+        clampAll();
     });
 })();

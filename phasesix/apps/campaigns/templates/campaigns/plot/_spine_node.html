@@ -1,14 +1,14 @@
 <li class="spine-node{% if element.chapter_numeral %} spine-chapter{% endif %}"
     data-spine-node="{{ element.id }}">
   {% include 'campaigns/plot/_spine_node_main.html' %}
-  {% if may_edit %}
+  {% if can_edit %}
     <div class="spine-drawer collapse"
          id="spine-drawer-{{ element.id }}"
          data-spine-drawer
          data-drawer-url="{% url 'plots:xhr_campaign_plot_element_drawer' pk=element.id %}"></div>
   {% endif %}
-  {% if element.display_children or may_edit %}
-    <ol class="spine-branch collapse show{% if may_edit %} spine-sortable{% endif %}{% if not element.display_children %} is-empty{% endif %}"
+  {% if element.display_children or can_edit %}
+    <ol class="spine-branch collapse show{% if can_edit %} spine-sortable{% endif %}{% if not element.display_children %} is-empty{% endif %}"
         id="spine-branch-{{ element.id }}"
         data-spine-branch
         data-parent-id="{{ element.id }}">

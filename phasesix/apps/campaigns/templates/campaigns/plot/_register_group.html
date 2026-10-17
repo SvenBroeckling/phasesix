@@ -1,15 +1,34 @@
 {% load i18n %}
 {% if items %}
-  <section class="dramaturgy-register-group" aria-labelledby="register-{{ kind }}">
-    <h3 class="dramaturgy-register-title" id="register-{{ kind }}">
-      {{ title }} <span class="dramaturgy-register-count">{{ items|length }}</span>
-    </h3>
-    <ul class="dramaturgy-register-list">
-      {% for item in items %}
-        <li>
-          {% include 'campaigns/plot/_content_link.html' with variant="entry" visibility=item.visibility %}
-        </li>
-      {% endfor %}
-    </ul>
-  </section>
+  {% with count=items|length %}
+    <section class="dramaturgy-register-group"
+             aria-labelledby="register-{{ kind }}"
+             data-register-group>
+      <h3 class="dramaturgy-register-title" id="register-{{ kind }}">
+        {{ title }} <span class="dramaturgy-register-count">{{ count }}</span>
+      </h3>
+      {% if count > 12 %}
+        <input type="search"
+               class="form-control form-control-sm dramaturgy-register-filter"
+               placeholder="{% trans 'Filter by name' %}"
+               aria-label="{% blocktrans with group=title %}Filter {{ group }} by name{% endblocktrans %}"
+               data-register-filter>
+      {% endif %}
+      <ul class="dramaturgy-register-list">
+        {% for item in items %}
+          <li{% if forloop.counter > 8 %} class="is-overflow"{% endif %} data-register-name="{{ item|lower }}">
+            {% include 'campaigns/plot/_content_link.html' with variant="entry" visibility=item.visibility %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if count > 8 %}
+        <button type="button"
+                class="dramaturgy-register-more"
+                aria-expanded="false"
+                data-register-more
+                data-more-label="{% blocktrans %}Show all {{ count }}{% endblocktrans %}"
+                data-less-label="{% trans 'Show fewer' %}">{% blocktrans %}Show all {{ count }}{% endblocktrans %}</button>
+      {% endif %}
+    </section>
+  {% endwith %}
 {% endif %}

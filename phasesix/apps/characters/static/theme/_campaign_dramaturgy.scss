@@ -650,8 +650,17 @@
 
 .spine-node-main:hover .spine-node-controls,
 .spine-node-main:focus-within .spine-node-controls,
-.spine-node:has(> .spine-drawer.show) > .spine-node-main .spine-node-controls {
+.spine-node.is-editing > .spine-node-main .spine-node-controls {
   opacity: 1;
+}
+
+// While the drawer is open it replaces the node's read view.
+.spine-node.is-editing > .spine-node-main {
+  .spine-node-summary,
+  .spine-node-notes,
+  .spine-node-content {
+    display: none;
+  }
 }
 
 // Touch devices have no hover: keep the controls visible but quiet.
@@ -933,6 +942,99 @@
   border: 1px dashed var(--bs-primary);
   background: rgba(var(--bs-primary-rgb), 0.08);
   list-style: none;
+}
+
+/* Clamped texts ----------------------------------------------------------- */
+
+.spine-clamp {
+  overflow: hidden;
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  &:not(.is-expanded):not(.is-short) {
+    mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  }
+
+  &.is-expanded {
+    max-height: none;
+  }
+}
+
+.spine-clamp-summary {
+  max-height: calc(1.6em * 8);
+}
+
+.spine-clamp-notes {
+  max-height: calc(1.55em * 4);
+}
+
+.spine-clamp-toggle,
+.dramaturgy-register-more {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--bs-primary);
+  font-size: 0.85rem;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
+.spine-clamp-toggle {
+  margin-top: 0.25rem;
+}
+
+/* Long register groups -------------------------------------------------- */
+
+.dramaturgy-register-group:not(.is-expanded):not(.is-filtering) .is-overflow {
+  display: none;
+}
+
+.dramaturgy-register-filter {
+  margin-bottom: 0.4rem;
+}
+
+.dramaturgy-register-group.is-filtering .dramaturgy-register-more {
+  display: none;
+}
+
+/* Plot preview modal (read-only spine) ----------------------------------- */
+
+.dramaturgy-preview-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+
+  @media (min-width: 768px) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}
+
+.dramaturgy-preview-image {
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.22);
+}
+
+.dramaturgy-register-more {
+  margin: 0.3rem 0 0 0.4rem;
+}
+
+@media (max-width: 991.98px) {
+  .dramaturgy-register-filter {
+    width: 11rem;
+  }
+
+  .dramaturgy-register-more {
+    margin: 0.3rem 0 0;
+    white-space: nowrap;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

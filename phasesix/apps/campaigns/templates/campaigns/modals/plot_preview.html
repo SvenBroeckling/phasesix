@@ -5,33 +5,33 @@
 {% if plot.is_homebrew %}
   <div class="mb-2">{% include 'plots/includes/_private_badge.html' %}</div>
 {% endif %}
-<div class="d-flex align-items-start">
-  {% focal_crop plot as image_crop %}
-  {% thumbnail plot.image "800x400" crop=image_crop as im %}
-    <img src="{{ im.url }}" alt="{{ plot }}" class="flex-shrink-0" style="width: 33.333%; object-fit: cover;" {% focal_image_attrs plot %}>
-  {% endthumbnail %}
-  <div class="flex-grow-1 ps-3">
-    <div class="text-uppercase text-muted small">{% trans "Player description" %}</div>
+<div class="campaign-dramaturgy dramaturgy-preview">
+  <div class="dramaturgy-preview-intro">
+    {% if plot.image %}
+      {% focal_crop plot as image_crop %}
+      {% thumbnail plot.image "800x400" crop=image_crop as im %}
+        <img src="{{ im.url }}" alt="" class="dramaturgy-preview-image" {% focal_image_attrs plot %}>
+      {% endthumbnail %}
+    {% endif %}
     <div>
-      {{ plot.player_abstract|phasesix_markup }}
-    </div>
-    <div class="text-uppercase text-muted small">{% trans "GM description" %}</div>
-    <div>
-      {{ plot.gm_description|phasesix_markup }}
+      {% if plot.player_abstract %}
+        <div class="dramaturgy-abstract">{{ plot.player_abstract|phasesix_markup }}</div>
+      {% endif %}
+      {% if plot.gm_description %}
+        <details class="spine-node-notes dramaturgy-gm-description">
+          <summary class="spine-node-notes-label">{% trans "GM description" %}</summary>
+          {{ plot.gm_description|phasesix_markup }}
+        </details>
+      {% endif %}
     </div>
   </div>
-</div>
-
-<div class="plot-tree plot-editor-container"
-     style="--plot-placeholder-root-label: '{% trans "Same Level / Top Level" %}';
-       --plot-placeholder-child-label: '{% trans "Move as Child" %}';
-       --plot-same-level-label: '{% trans "Same Level" %}';
-       --plot-drop-children-label: '{% trans "Drop here for children" %}';">
-  <div class="sortable py-3" data-parent-id="root">
-    {% for element in root_elements %}
-      {% include 'campaigns/plot/_plot_element.html' with element=element object=campaign may_edit=True %}
-    {% empty %}
-      <div class="text-muted fst-italic">{% trans 'No plot elements yet.' %}</div>
-    {% endfor %}
-  </div>
+  {% if chapters %}
+    <ol class="dramaturgy-spine">
+      {% for element in chapters %}
+        {% include 'campaigns/plot/_spine_node.html' %}
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p class="dramaturgy-empty">{% trans "This plot has no chapters yet." %}</p>
+  {% endif %}
 </div>

@@ -1,6 +1,6 @@
 {% load i18n rules_extras %}
 <div class="spine-node-main{% if may_edit and not element.shown_to_players %} is-veiled{% endif %}"
-     {% if may_edit %}
+     {% if can_edit %}
        hx-get="{% url 'plots:xhr_campaign_plot_element' campaign_pk=campaign.id pk=element.id %}"
        hx-trigger="refresh-campaign-plot-element-{{ element.id }} from:document"
        hx-swap="outerHTML"
@@ -19,7 +19,7 @@
       {% if may_edit and not element.shown_to_players %}
         {% include 'campaigns/plot/_visibility_mark.html' with visibility="G" %}
       {% endif %}
-      {% if may_edit %}
+      {% if can_edit %}
         <div class="spine-node-controls">
           <button type="button"
                   class="spine-control"
@@ -59,7 +59,9 @@
     {% if element.player_summary and element.may_view_player_summary %}
       <div class="spine-node-summary{% if may_edit and element.player_summary_visibility == 'G' %} is-veiled{% endif %}">
         {% include 'campaigns/plot/_visibility_mark.html' with visibility=element.player_summary_visibility %}
-        {{ element.player_summary|phasesix_markup }}
+        <div class="spine-clamp spine-clamp-summary" data-spine-clamp data-more-label="{% trans 'Read more' %}" data-less-label="{% trans 'Show less' %}">
+          {{ element.player_summary|phasesix_markup }}
+        </div>
       </div>
     {% endif %}
 
@@ -69,7 +71,9 @@
           {% trans "GM notes" %}
           {% include 'campaigns/plot/_visibility_mark.html' with visibility=element.gm_notes_visibility %}
         </div>
-        {{ element.gm_notes|phasesix_markup }}
+        <div class="spine-clamp spine-clamp-notes" data-spine-clamp data-more-label="{% trans 'Read more' %}" data-less-label="{% trans 'Show less' %}">
+          {{ element.gm_notes|phasesix_markup }}
+        </div>
       </div>
     {% endif %}
 

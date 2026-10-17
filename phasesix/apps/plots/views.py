@@ -6,7 +6,6 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
-from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext as _
 from django.views import View
@@ -114,24 +113,6 @@ class XhrReorderPlotElementView(LoginRequiredMixin, View):
         return JsonResponse({"status": "ok"})
 
 
-class XhrPlotFragmentView(PlotEditMixin, DetailView):
-    model = Plot
-
-    def get_plot(self):
-        return get_object_or_404(Plot, id=self.kwargs["pk"])
-
-    def get_object(self, queryset=None):
-        return self.plot
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["fragment_template"] = self.kwargs["fragment_template"]
-        return context
-
-    def get_template_names(self):
-        return ["plots/fragments/" + self.kwargs["fragment_template"] + ".html"]
-
-
 def _campaign_plot(campaign_pk, plot_pk):
     plot = get_object_or_404(Plot, id=plot_pk)
     campaign = get_object_or_404(Campaign, id=campaign_pk)
@@ -163,6 +144,7 @@ class XhrCampaignPlotRegisterView(View):
                 "campaign": campaign,
                 "content": PlotContent(plot, campaign, request.user),
                 "may_edit": campaign.may_edit(request.user),
+                "can_edit": campaign.may_edit(request.user),
             },
         )
 
@@ -285,11 +267,6 @@ class XhrQuickCreatePlotElementView(PlotEditMixin, View):
                 "plot_id": plot.id,
                 "parent_id": parent.id if parent else "root",
                 "element_id": element.id,
-                "element_html": render_to_string(
-                    "plots/_plot_element.html",
-                    {"element": element, "object": plot},
-                    request=request,
-                ),
             }
         )
 
@@ -476,32 +453,6 @@ class XhrToggleMasterPublishedView(LoginRequiredMixin, View):
         master.is_homebrew = not master.is_homebrew
         master.save(update_fields=["is_homebrew"])
         return JsonResponse({"status": "ok", "is_homebrew": master.is_homebrew})
-
-
-class XhrCreatePlotElementView(PlotEditMixin, CreateView):
-    model = PlotElement
-    template_name = "plots/xhr_plot_element_modal.html"
-    form_class = PlotElementForm
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        url = reverse("plots:create_plot_element", kwargs={"plot_pk": self.plot.pk})
-        if self.request.GET.get("parent_pk"):
-            url += "?parent_pk=" + self.request.GET.get("parent_pk")
-        context["post_url"] = url
-        return context
-
-    def form_valid(self, form):
-        obj = form.save(commit=False)
-        parent_pk = self.request.GET.get("parent_pk")
-        if parent_pk:
-            obj.parent = get_object_or_404(PlotElement, id=parent_pk, plot=self.plot)
-        obj.plot = self.plot
-        obj.save()
-        return super().form_valid(form)
-
-    def get_success_url(self):
-        return self.plot.campaign.get_absolute_url()
 
 
 class XhrUpdatePlotElementView(PlotElementEditMixin, UpdateView):

@@ -135,7 +135,10 @@ class PlotContent:
         for item in items:
             item.element_ids = sorted(element_ids[item.id])
             item.visibility = visibility[item.id]
-        return sorted(items, key=lambda item: str(item).casefold())
+        # What players can see first, then the GM's own material.
+        return sorted(
+            items, key=lambda item: (item.visibility == "G", str(item).casefold())
+        )
 
     @cached_property
     def pcs(self):
@@ -238,6 +241,7 @@ def campaign_plot_context(plot, campaign, user, as_player=False):
         "chapters": chapters,
         "content": PlotContent(plot, campaign, user, role),
         "may_edit": role.may_edit(user),
+        "can_edit": role.may_edit(user),
         "is_game_master": is_game_master,
         "as_player": as_player,
     }
