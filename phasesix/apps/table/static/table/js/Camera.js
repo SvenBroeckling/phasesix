@@ -9,6 +9,15 @@ const ZOOM_EASING = 0.35;
 const SETTLE_MS = 200;
 /** Period of the coarse background dots in world px; the fine dots use a quarter of it. */
 const DOT_PERIOD = 128;
+/**
+ * Level of detail of the dots, in screen px between neighbouring dots. Zoomed out, the fine dots
+ * fade out between these spacings, and the coarse period doubles whenever it would get closer
+ * than `COARSE_MIN`: the dots in between fade out from `COARSE_MIN` down to half of it. All
+ * alphas follow the scale continuously, so nothing pops.
+ */
+const FINE_FULL = 16;
+const FINE_GONE = 8;
+const COARSE_MIN = 32;
 /** The dot layer is re-anchored when the zoom since the last anchor leaves this range. */
 const DOT_MIN_FACTOR = 0.5;
 const DOT_MAX_FACTOR = 2;
@@ -39,6 +48,8 @@ export class Camera extends Emitter {
     this.dots = dots;
     /** Camera scale the dot layer's background size was last computed for. */
     this._dotsScale = 1;
+    /** Coarse dot period in world px at that scale (DOT_PERIOD times a power of two). */
+    this._dotsPeriod = DOT_PERIOD;
     this.x = 0;
     this.y = 0;
     this.scale = 1;
@@ -273,7 +284,8 @@ export class Camera extends Emitter {
    * Move the dot layer like the world, by transform only. The layer's background is sized for
    * `_dotsScale`; in between it is scaled by `scale / _dotsScale` and shifted by less than one
    * period, so it always covers the viewport. Anchoring (on settle, on resize, or when the zoom
-   * since the last anchor gets too far off) recomputes the background size and layer size.
+   * since the last anchor gets too far off) recomputes the background size and layer size, and
+   * the level of detail (`dotLevels`).
    * @param {boolean} anchor
    */
   _placeDots(anchor) {
@@ -283,14 +295,23 @@ export class Camera extends Emitter {
     if (anchor || factor < DOT_MIN_FACTOR || factor > DOT_MAX_FACTOR) {
       this._dotsScale = this.scale;
       factor = 1;
-      const period = DOT_PERIOD * this.scale;
+      const levels = dotLevels(this.scale);
+      this._dotsPeriod = levels.period;
+      const period = levels.period * this.scale;
+      const fine = (DOT_PERIOD / 4) * this.scale;
       const rect = this.rect;
       // Covers the viewport plus one period even when scaled down to DOT_MIN_FACTOR.
       dots.style.width = `${(rect.width + period) / DOT_MIN_FACTOR}px`;
       dots.style.height = `${(rect.height + period) / DOT_MIN_FACTOR}px`;
-      dots.style.backgroundSize = `${period}px ${period}px, ${period / 4}px ${period / 4}px`;
+      // Layers (see .table-dots): coarse dots, the three offset sets of in-between dots, fine dots.
+      const size = `${period}px ${period}px`;
+      dots.style.backgroundSize = `${size}, ${size}, ${size}, ${size}, ${fine}px ${fine}px`;
+      const half = period / 2;
+      dots.style.backgroundPosition = `0 0, ${half}px 0, 0 ${half}px, ${half}px ${half}px, 0 0`;
+      dots.style.setProperty("--dots-between", String(levels.between));
+      dots.style.setProperty("--dots-fine", String(levels.fine));
     }
-    const period = DOT_PERIOD * this.scale;
+    const period = this._dotsPeriod * this.scale;
     const offsetX = mod(this.x, period) - period;
     const offsetY = mod(this.y, period) - period;
     dots.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${factor})`;
@@ -366,6 +387,27 @@ function easeInOutCubic(t) {
 
 function prefersReducedMotion() {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * Level of detail of the background dots at a camera scale: the coarse period in world px, and
+ * the alphas (0…1) of the dots halfway between coarse ones and of the fine dots.
+ * @param {number} scale
+ * @returns {{period: number, between: number, fine: number}}
+ */
+export function dotLevels(scale) {
+  const fine = clamp01(((DOT_PERIOD / 4) * scale - FINE_GONE) / (FINE_FULL - FINE_GONE));
+  if (DOT_PERIOD * scale >= COARSE_MIN) return { period: DOT_PERIOD, between: 0, fine };
+  // The smallest doubled period that is at least COARSE_MIN on screen; its halves fade out.
+  const doublings = Math.ceil(Math.log2(COARSE_MIN / (DOT_PERIOD * scale)) - 1e-9);
+  const period = DOT_PERIOD * 2 ** doublings;
+  const between = clamp01(((period / 2) * scale - COARSE_MIN / 2) / (COARSE_MIN / 2));
+  return { period, between, fine };
+}
+
+/** @param {number} value */
+function clamp01(value) {
+  return Math.min(1, Math.max(0, value));
 }
 
 /**
