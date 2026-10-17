@@ -32,6 +32,7 @@ import { Rulers, RulerTool } from "./Ruler.js";
 import { Selection } from "./Selection.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 import { Showcase } from "./Showcase.js";
+import { StepArrows } from "./StepArrows.js";
 import { TableEffects } from "./TableEffects.js";
 import { soundGate } from "./SoundGate.js";
 import { TokenObject } from "./objects/TokenObject.js";
@@ -196,6 +197,16 @@ export class Table {
         }
         this.rulers.remove("trail");
       },
+    });
+    /** Touch devices: arrows around the selected token step it one cell; `suspend()` hides them. */
+    this.stepArrows = new StepArrows({
+      overlay: this.overlay,
+      camera: this.camera,
+      store: this.store,
+      selection: this.selection,
+      sync,
+      canEdit: (object) => this.canEdit(object),
+      snap: (object, box) => this._snap(object, box),
     });
     this.mapPanel = new MapPanel({
       root,

@@ -822,6 +822,13 @@ the `data` editors, the inspector or the map panel.
   at every zoom. It runs move, 8-handle resize (keeps the aspect ratio, also on the edge handles, which
   scale the other side around the centre line; Shift resizes freely) and rotate (Shift snaps to
   15°), with a 3 px drag threshold. It scales a battlemap's grid along with the image.
+- **`StepArrows`** shows four 44 px arrow buttons around the one selected token on touch devices
+  (the last pointer was not a mouse; at first `pointer: coarse`), if the user may move it and it
+  is not hidden. A tap moves the token one cell of the battlemap under it (the table's default
+  cell size off a map), snapped like a drag; holding repeats after 400 ms every 150 ms. Steps are
+  previews while held and one `object.update` on release, so the server's permission check is
+  the drag's. The arrows follow the token, stay inside the viewport and hide while panning
+  (`.is-panning`), dragging (`body.is-transforming`) or while `suspend(true)` is in effect.
 - **`Uploader`** turns Ctrl+V images and dropped files into `POST upload_url` at the world
   position of the cursor or the drop. Several dropped files are offset from each other.
 - **`Hud`** is the minimal chrome: connection status, the Add menu (the GM's Tokens and
