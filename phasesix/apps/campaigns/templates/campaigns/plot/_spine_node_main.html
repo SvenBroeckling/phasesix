@@ -16,7 +16,21 @@
       {% else %}
         <h4 class="spine-node-title" tabindex="0">{{ element.name }}</h4>
       {% endif %}
-      {% if may_edit and not element.shown_to_players %}
+      {% if can_edit %}
+        <button type="button"
+                class="spine-part-eye{% if element.is_visible %} is-visible{% elif element.is_title_only %} is-title-only{% endif %}"
+                data-action-trigger-url="{% url 'plots:plot_element_visibility' pk=element.id action='toggle' %}"
+                data-action-trigger-event-after="refresh-campaign-plot"
+                data-spine-refocus="part-visibility-{{ element.id }}"
+                aria-pressed="{% if element.is_visible %}true{% else %}false{% endif %}"
+                title="{% if element.is_visible %}{% trans 'Visible to players' %}{% elif element.is_title_only %}{% trans 'Players see only the title' %}{% else %}{% trans 'Hidden from players' %}{% endif %}">
+          <i class="fas {% if element.is_visible %}fa-eye{% elif element.is_title_only %}fa-low-vision{% else %}fa-eye-slash{% endif %}" aria-hidden="true"></i>
+          <span class="visually-hidden">
+            {% blocktrans with name=element.name %}Show {{ name }} to players{% endblocktrans %}
+            {% if element.is_title_only %}({% trans "Players see only the title" %}){% endif %}
+          </span>
+        </button>
+      {% elif may_edit and not element.shown_to_players %}
         {% include 'campaigns/plot/_visibility_mark.html' with visible=False %}
       {% endif %}
       {% if can_edit %}
@@ -38,6 +52,24 @@
             <i class="fas fa-plus" aria-hidden="true"></i>
             <span class="visually-hidden">{% blocktrans with name=element.name %}Add a part below {{ name }}{% endblocktrans %}</span>
           </button>
+          {% if not element.npc_links or not element.foe_links or not element.location_links or not element.handout_links %}
+            <div class="spine-add-menu dropdown">
+              <button type="button"
+                      class="spine-control"
+                      data-bs-toggle="dropdown"
+                      aria-expanded="false"
+                      title="{% trans 'Link NPCs, foes, locations or handouts' %}">
+                <i class="fas fa-link" aria-hidden="true"></i>
+                <span class="visually-hidden">{% blocktrans with name=element.name %}Link content to {{ name }}{% endblocktrans %}</span>
+              </button>
+              <ul class="dropdown-menu">
+                {% if not element.npc_links %}<li>{% include 'campaigns/plot/_add_link.html' with kind="npc" menu_item=True %}</li>{% endif %}
+                {% if not element.foe_links %}<li>{% include 'campaigns/plot/_add_link.html' with kind="foe" menu_item=True %}</li>{% endif %}
+                {% if not element.location_links %}<li>{% include 'campaigns/plot/_add_link.html' with kind="location" menu_item=True %}</li>{% endif %}
+                {% if not element.handout_links %}<li>{% include 'campaigns/plot/_add_link.html' with kind="handout" menu_item=True %}</li>{% endif %}
+              </ul>
+            </div>
+          {% endif %}
           <span class="spine-control spine-drag-handle" title="{% trans 'Drag to move, or press Alt and an arrow key' %}" aria-hidden="true">
             <i class="fas fa-grip-vertical"></i>
           </span>
@@ -103,15 +135,27 @@
         {% for link in element.npc_links %}
           <li>{% include 'campaigns/plot/_content_link.html' with variant="chip" kind="npc" item=link.item visible=link.is_visible %}</li>
         {% endfor %}
+        {% if can_edit and element.npc_links %}
+          <li>{% include 'campaigns/plot/_add_link.html' with kind="npc" %}</li>
+        {% endif %}
         {% for link in element.foe_links %}
           <li>{% include 'campaigns/plot/_content_link.html' with variant="chip" kind="foe" item=link.item visible=link.is_visible %}</li>
         {% endfor %}
+        {% if can_edit and element.foe_links %}
+          <li>{% include 'campaigns/plot/_add_link.html' with kind="foe" %}</li>
+        {% endif %}
         {% for link in element.location_links %}
           <li>{% include 'campaigns/plot/_content_link.html' with variant="chip" kind="location" item=link.item visible=link.is_visible %}</li>
         {% endfor %}
+        {% if can_edit and element.location_links %}
+          <li>{% include 'campaigns/plot/_add_link.html' with kind="location" %}</li>
+        {% endif %}
         {% for link in element.handout_links %}
           <li>{% include 'campaigns/plot/_content_link.html' with variant="chip" kind="handout" item=link.item visible=link.is_visible %}</li>
         {% endfor %}
+        {% if can_edit and element.handout_links %}
+          <li>{% include 'campaigns/plot/_add_link.html' with kind="handout" %}</li>
+        {% endif %}
       </ul>
     {% endif %}
   </div>

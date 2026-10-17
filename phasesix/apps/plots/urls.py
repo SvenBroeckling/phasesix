@@ -24,6 +24,7 @@ from .views import (
     XhrPlotElementVisibilityView,
     XhrPlotMastersView,
     XhrQuickCreatePlotElementView,
+    XhrRemovePlotElementLinkModalView,
     XhrRemovePlotElementLinkView,
     XhrReorderPlotElementView,
     XhrSelectPlotFoeView,
@@ -95,6 +96,11 @@ urlpatterns = [
         "plot_element/<int:pk>/link/<str:kind>/<int:object_pk>/remove",
         XhrRemovePlotElementLinkView.as_view(),
         name="remove_plot_element_link",
+    ),
+    path(
+        "plot_element/<int:pk>/link/<str:kind>/<int:object_pk>/remove-options",
+        XhrRemovePlotElementLinkModalView.as_view(),
+        name="remove_plot_element_link_modal",
     ),
     path(
         "<int:plot_pk>/plot_element/quick-create",

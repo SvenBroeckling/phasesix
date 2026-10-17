@@ -217,14 +217,9 @@ class XhrCampaignPlotElementDrawerView(PlotElementEditMixin, View):
         element = self.plot_element
         if element.plot.campaign_id is None:
             raise PermissionDenied()
-        template = (
-            "campaigns/plot/_drawer_slots.html"
-            if request.GET.get("part") == "slots"
-            else "campaigns/plot/_drawer.html"
-        )
         return render(
             request,
-            template,
+            "campaigns/plot/_drawer.html",
             {
                 "element": element,
                 "plot": element.plot,
@@ -307,7 +302,8 @@ class XhrRemovePlotElementLinkView(PlotElementLinkMixin, View):
     scopes = ("here", "plot", "delete")
 
     def post(self, request, *args, **kwargs):
-        scope = request.POST.get("scope", "here")
+        # Action triggers post no body, so the scope may come in the query.
+        scope = request.POST.get("scope") or request.GET.get("scope") or "here"
         if scope not in self.scopes:
             return HttpResponseBadRequest()
         item = self.link.item
@@ -329,6 +325,43 @@ class XhrRemovePlotElementLinkView(PlotElementLinkMixin, View):
                 links.delete()
                 delete_if_orphaned(self.kind, item, plot)
         return JsonResponse({"status": "ok", "scope": scope})
+
+
+class XhrRemovePlotElementLinkModalView(PlotElementLinkMixin, View):
+    """The ways to remove a link, worded by what each one deletes."""
+
+    def get(self, request, *args, **kwargs):
+        item = self.link.item
+        plot = self.plot
+        links = self.through.objects.filter(**{self.through.item_field: item})
+        other_parts = (
+            links.filter(plotelement__plot=plot)
+            .exclude(plotelement=self.plot_element)
+            .values("plotelement")
+            .distinct()
+            .count()
+        )
+        # Mirrors delete_if_orphaned: what unlinking leaves unused is deleted.
+        deleted_when_unused = (
+            self.kind != "foe"
+            and (self.kind != "npc" or item.plot_id == plot.id)
+            and not links.exclude(plotelement__plot=plot).exists()
+        )
+        here_deletes = deleted_when_unused and not other_parts
+        return render(
+            request,
+            "plots/xhr_remove_plot_element_link_modal.html",
+            {
+                "element": self.plot_element,
+                "kind": self.kind,
+                "item": item,
+                "other_parts": other_parts,
+                "here_deletes": here_deletes,
+                "offer_plot": bool(other_parts) and not deleted_when_unused,
+                "offer_delete": not here_deletes
+                and may_delete_linked(self.kind, item, plot),
+            },
+        )
 
 
 class XhrQuickCreatePlotElementView(PlotEditMixin, View):
