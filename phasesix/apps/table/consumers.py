@@ -1,6 +1,7 @@
 import copy
 import json
 import logging
+import posixpath
 import time
 import uuid
 from collections import deque
@@ -8,13 +9,14 @@ from collections import deque
 from asgiref.sync import async_to_sync
 from channels.generic.websocket import WebsocketConsumer
 from django.conf import settings
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Max
 from django.utils import translation
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 
-from apps.table import combat, props, protocol, sources, table_settings
+from apps.table import combat, props, protocol, sources, table_settings, uploads
 from apps.table.models import Table, TableObject
 from apps.table.protocol import ProtocolError
 
@@ -149,6 +151,7 @@ class TableConsumer(WebsocketConsumer):
         "object.preview": "preview_object",
         "object.create": "create_object",
         "object.delete": "delete_object",
+        "object.duplicate": "duplicate_objects",
         "ping": "ping",
         "view.pull": "pull_view",
         "showcase.show": "show_showcase",
@@ -394,6 +397,106 @@ class TableConsumer(WebsocketConsumer):
             )
             protocol.apply_patch(obj, related)
         protocol.broadcast_upserted(obj, was_hidden=True)
+
+    def duplicate_objects(self, content):
+        """Copy objects of this table, centred on x/y, on top of everything.
+
+        The copies keep their offsets to each other, their look, links and
+        controllers, and get their own copy of any uploaded file (deleting an
+        object deletes its file). Players copy only measures they may move;
+        their copies are theirs. Combat state is not copied. The sender alone
+        hears the new ids, in the order of ``ids``, after the upserts.
+        """
+        ids = protocol.clean_object_ids(content.get("ids"), protocol.MAX_DUPLICATE)
+        point = protocol.clean_point(content)
+        request = protocol.clean_request_id(content.get("request"))
+        originals = self.table.tableobject_set.filter(pk__in=ids)
+        if not self.is_gm:
+            originals = originals.filter(hidden=False)
+        originals = {
+            obj.pk: obj
+            for obj in originals.select_related(
+                "character", "foe", "character_foe__foe", "character_foe__character"
+            ).prefetch_related("controlled_by")
+        }
+        if len(originals) != len(ids):
+            raise ProtocolError(_("unknown object"))
+        if not self.is_gm:
+            for obj in originals.values():
+                if obj.kind != TableObject.KIND_MEASURE:
+                    self.require_gm()
+                self.check_player_may_move(obj)
+        dx = (
+            point["x"]
+            - (
+                min(obj.x for obj in originals.values())
+                + max(obj.x + obj.width for obj in originals.values())
+            )
+            / 2
+        )
+        dy = (
+            point["y"]
+            - (
+                min(obj.y for obj in originals.values())
+                + max(obj.y + obj.height for obj in originals.values())
+            )
+            / 2
+        )
+        copies = []
+        with uploads.remove_files_on_error(), transaction.atomic():
+            top = self.table.tableobject_set.aggregate(top=Max("z"))["top"]
+            stacked = sorted(
+                originals.values(), key=lambda obj: (obj.z, obj.created_at)
+            )
+            z = {obj.pk: (top or 0) + 1 + index for index, obj in enumerate(stacked)}
+            for object_id in ids:
+                source = originals[object_id]
+                obj = TableObject(
+                    table=self.table,
+                    kind=source.kind,
+                    name=source.name,
+                    x=protocol.clamp(source.x + dx),
+                    y=protocol.clamp(source.y + dy),
+                    width=source.width,
+                    height=source.height,
+                    rotation=source.rotation,
+                    z=z[object_id],
+                    layer=source.layer,
+                    hidden=source.hidden,
+                    locked=source.locked,
+                    character=source.character,
+                    foe=source.foe,
+                    character_foe=source.character_foe,
+                    data=copy.deepcopy(source.data),
+                    created_by=self.user,
+                )
+                if source.file:
+                    with source.file.open("rb") as file:
+                        uploads.save_file(
+                            obj.file,
+                            posixpath.basename(source.file.name),
+                            ContentFile(file.read()),
+                            save=False,
+                        )
+                obj.save()
+                obj.controlled_by.set(
+                    source.controlled_by.all() if self.is_gm else [self.user]
+                )
+                copies.append(obj)
+        for obj in copies:
+            protocol.broadcast_upserted(obj, was_hidden=True)
+        # Through the channel layer, so the reply arrives after the upserts.
+        async_to_sync(self.channel_layer.send)(
+            self.channel_name,
+            {
+                "type": "table.message",
+                "message": {
+                    "type": "object.duplicated",
+                    "request": request,
+                    "ids": [str(obj.pk) for obj in copies],
+                },
+            },
+        )
 
     def measure_patch(self, patch):
         """Complete a new measure: checked data, the objects layer, a controller."""

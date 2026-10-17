@@ -8,6 +8,7 @@ import json
 import math
 import re
 import time
+import uuid
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
@@ -136,10 +137,37 @@ MAX_ID = 2_147_483_647
 MAX_MEDIA_SECONDS = 1_000_000
 PLAYBACK_FLAGS = ("playing", "loop")
 LAYERS = {layer for layer, _label in TableObject.LAYER_CHOICES}
+# At most this many objects are copied by one ``object.duplicate``.
+MAX_DUPLICATE = 50
+MAX_REQUEST_ID = 64
 
 
 class ProtocolError(Exception):
     pass
+
+
+def clean_object_ids(value, limit):
+    """A list of 1..``limit`` distinct object ids (UUIDs), in the given order."""
+    if not isinstance(value, list) or not value:
+        raise ProtocolError(_("ids must be a list of object ids"))
+    if len(value) > limit:
+        raise ProtocolError(_("at most %(limit)s objects at once") % {"limit": limit})
+    try:
+        ids = [uuid.UUID(item) for item in value if isinstance(item, str)]
+    except ValueError:
+        raise ProtocolError(_("unknown object")) from None
+    if len(ids) != len(value):
+        raise ProtocolError(_("unknown object"))
+    if len(set(ids)) != len(ids):
+        raise ProtocolError(_("ids must not repeat"))
+    return ids
+
+
+def clean_request_id(value):
+    """The client's opaque request tag, echoed in the reply."""
+    if not isinstance(value, str) or len(value) > MAX_REQUEST_ID:
+        raise ProtocolError(_("request must be a short text"))
+    return value
 
 
 def _number(field, value):
@@ -615,7 +643,7 @@ def _to_world(obj, x, y):
     )
 
 
-def _clamp(value):
+def clamp(value):
     return max(-MAX_COORDINATE, min(MAX_COORDINATE, value))
 
 
@@ -674,8 +702,8 @@ def carried_token_box(token, before, after, locked=False, measure=False):
     cx, cy = _to_world(after, local_x, local_y)
     rotation = round((token.rotation + after.rotation - before.rotation) % 360, 2)
     return (
-        _clamp(round(cx - width / 2, 2)),
-        _clamp(round(cy - height / 2, 2)),
+        clamp(round(cx - width / 2, 2)),
+        clamp(round(cy - height / 2, 2)),
         width,
         height,
         0.0 if rotation == 360 else rotation,
