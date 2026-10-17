@@ -25,15 +25,18 @@ REMOVED_COLUMN_DEFAULTS = (
 # Columns of the current models that older schemas do not have yet. They are
 # added while the schema is migrated back, so the current models can read and
 # write rows, and dropped again before the latest migrations run.
-ADDED_COLUMNS = tuple(
-    (table, "is_visible", "boolean NOT NULL DEFAULT false")
-    for table in (
-        "plots_plotelement",
-        "plots_plotelement_npc",
-        "plots_plotelement_foes",
-        "plots_plotelement_handouts",
-        "plots_plotelement_locations",
-    )
+ADDED_COLUMNS = (
+    *(
+        (table, "is_visible", "boolean NOT NULL DEFAULT false")
+        for table in (
+            "plots_plotelement",
+            "plots_plotelement_npc",
+            "plots_plotelement_foes",
+            "plots_plotelement_handouts",
+            "plots_plotelement_locations",
+        )
+    ),
+    ("campaigns_campaign", "visibility", "varchar(20) NOT NULL DEFAULT 'public'"),
 )
 
 
