@@ -4558,6 +4558,155 @@ body:has(.table-root) {
   background: var(--table-accent);
 }
 
+.table-hud__status[data-status="denied"]::before {
+  background: var(--table-danger);
+}
+
+/* ---- View only and no access ------------------------------------------------------------- */
+
+/* A viewer keeps the camera controls; every tool that changes something is gone. */
+.table-root.is-viewer .table-hud__add,
+.table-root.is-viewer .table-hud__character,
+.table-root.is-viewer .table-hud__ruler,
+.table-root.is-viewer .table-hud__snap,
+.table-root.is-viewer .table-hud__save-view {
+  display: none !important;
+}
+
+.table-root.is-viewer .table-viewport {
+  cursor: grab;
+}
+
+.table-root.is-viewer .table-viewport.is-panning {
+  cursor: grabbing;
+}
+
+.table-hud__view-only {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  margin: 0 4px;
+  padding: 2px 9px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--table-accent);
+  background: rgba(var(--table-accent-rgb), 0.12);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.45);
+  border-radius: 999px;
+}
+
+.table-hud__view-only[hidden] {
+  display: none;
+}
+
+/* The access dialog covers everything, the back link included: its actions lead away. */
+.table-access {
+  position: absolute;
+  inset: 0;
+  z-index: var(--table-z-dialog);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--table-black-rgb), 0.55);
+  backdrop-filter: blur(4px);
+}
+
+.table-access[hidden] {
+  display: none;
+}
+
+.table-access__dialog {
+  position: static;
+  align-items: center;
+  gap: 12px;
+  width: min(400px, 100%);
+  max-height: none;
+  padding: 24px 24px 22px;
+  text-align: center;
+  background: rgba(var(--table-panel-rgb), 0.97);
+  border-color: rgba(var(--table-accent-rgb), 0.45);
+  box-shadow:
+    0 12px 40px rgba(var(--table-black-rgb), 0.55),
+    0 0 0 1px rgba(var(--table-accent-rgb), 0.08),
+    0 0 32px rgba(var(--table-accent-rgb), 0.12);
+}
+
+.table-access__sigil {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  color: var(--table-accent);
+  background: radial-gradient(circle, rgba(var(--table-accent-rgb), 0.18), transparent 70%);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.4);
+  border-radius: 50%;
+}
+
+.table-access__sigil svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.table-access__title {
+  margin: 0;
+  font-size: 13px;
+}
+
+.table-access__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--table-text);
+}
+
+.table-access__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.table-access__actions .table-panel__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 18px;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+/* "Log in" is the way in; "Back to campaign" stays quieter next to it. */
+.table-access__login {
+  color: var(--bs-white, #fff) !important;
+  background: rgba(var(--table-accent-rgb), 0.85) !important;
+  border-color: rgba(var(--table-accent-rgb), 1) !important;
+}
+
+.table-access__login:hover,
+.table-access__login:focus-visible {
+  background: rgba(var(--table-accent-rgb), 1) !important;
+}
+
+.table-access__login + .table-access__back {
+  background: transparent;
+}
+
+/* Nothing behind the dialog takes input; the back link is one of its actions now. */
+.table-root.is-denied > :not(.table-access) {
+  pointer-events: none;
+}
+
+body:has(.table-root.is-denied) .table-back-link {
+  display: none;
+}
+
 .table-hud__toasts {
   position: absolute;
   left: 50%;

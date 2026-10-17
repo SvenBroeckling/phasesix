@@ -1,4 +1,5 @@
 // @ts-check
+import { AccessDialog } from "./AccessDialog.js";
 import { AdventurePicker } from "./AdventurePicker.js";
 import { AddMenu } from "./AddMenu.js";
 import { Camera } from "./Camera.js";
@@ -87,16 +88,44 @@ const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable
 /**
  * The virtual table: builds the DOM inside the root element and wires camera, store, sync,
  * selection, transformer and uploader together.
+ *
+ * `role` "viewer" (config, or `me.role` in the state) shows the table read-only: every press pans,
+ * nothing selects, pings, measures, rolls or opens a menu, and the HUD keeps only the camera
+ * controls next to a "View only" badge. "denied", or the socket's 4403 close, shows the
+ * `AccessDialog` instead of connecting.
  */
 export class Table {
   /**
    * @param {HTMLElement} root
    * @param {{sync: Sync, players?: Player[], maxUploadMb?: number, characterPanelUrl?: string, foePanelUrl?: string,
-   *   myCharacters?: OwnCharacter[], dicePrefs?: DicePrefsConfig | null}} options
+   *   myCharacters?: OwnCharacter[], dicePrefs?: DicePrefsConfig | null,
+   *   role?: import("./types.js").ConfigMe["role"], loginUrl?: string | null, backUrl?: string | null}} options
    */
-  constructor(root, { sync, players = [], maxUploadMb, characterPanelUrl, foePanelUrl, myCharacters = [], dicePrefs = null }) {
+  constructor(root, {
+    sync,
+    players = [],
+    maxUploadMb,
+    characterPanelUrl,
+    foePanelUrl,
+    myCharacters = [],
+    dicePrefs = null,
+    role,
+    loginUrl = null,
+    backUrl = null,
+  }) {
     this.root = root;
     this.sync = sync;
+    /** The page config's role; the state's `me.role` can make the user a viewer too. */
+    this.role = role || null;
+    /** @type {AccessDialog | null} built when access is denied */
+    this.accessDialog = null;
+    this._access = { loginUrl, backUrl };
+    if (this.role === "viewer") {
+      // Nothing to roll, no sheets to open, no dice preferences to save.
+      characterPanelUrl = foePanelUrl = undefined;
+      myCharacters = [];
+      dicePrefs = null;
+    }
     /** Display names of the campaign's players ("mara (Sir Aldric)") for ping labels. */
     this.playerNames = new Map(players.map((player) => [player.user_id, player.name]));
     /** The user's own characters: a player may open only these in the character panel. */
@@ -419,6 +448,7 @@ export class Table {
     sync.on("status", (status) => {
       this.hud.setStatus(status);
       if (status === "open") this._queuedNotice = false;
+      if (status === "denied") this.denyAccess();
     });
     sync.on("message", (message) => {
       if (this._onLiveMessage(message)) return;
@@ -474,8 +504,38 @@ export class Table {
 
   /** Open the connection; the server answers with the full state. */
   start() {
+    if (this.role === "denied") {
+      this.denyAccess();
+      return;
+    }
+    if (this.isViewer) this._applyViewer();
     this.sync.connect();
     this.viewport.focus({ preventScroll: true });
+  }
+
+  /** Read-only: a viewer sees what players see and changes nothing. */
+  get isViewer() {
+    return this.role === "viewer" || this.store.me.role === "viewer";
+  }
+
+  /** The user may not see this table (any more): the access dialog, and nothing else works. */
+  denyAccess() {
+    this.hud.setStatus("denied");
+    this.root.classList.add("is-denied");
+    this.selection.clear();
+    if (!this.accessDialog) this.accessDialog = new AccessDialog(this.root, this._access);
+    this.accessDialog.open();
+  }
+
+  /** Strip the HUD down to the camera controls and show the "View only" badge. */
+  _applyViewer() {
+    this.root.classList.add("is-viewer");
+    this.hud.setViewOnly(true);
+    this.hud.setAdd(false);
+    this.hud.settings.hidden = !this.settings.available;
+    this.setRulerMode(false);
+    this.selection.clear();
+    this.menu.close();
   }
 
   /**
@@ -485,7 +545,7 @@ export class Table {
   canEdit(object) {
     const { me } = this.store;
     const { locked, hidden, controlled_by: controlledBy } = object.data;
-    if (locked) return false;
+    if (locked || this.isViewer) return false;
     if (me.is_gm) return true;
     return !hidden && me.user_id !== null && controlledBy.includes(me.user_id);
   }
@@ -503,7 +563,7 @@ export class Table {
    * @returns {object is TableObject}
    */
   canOpenCharacter(object) {
-    if (!this.characterPanel || !object) return false;
+    if (!this.characterPanel || !object || this.isViewer) return false;
     const characterId = sheetOf(object);
     if (characterId === null || characterId === undefined) {
       return this.store.me.is_gm && this.characterPanel.hasFoes && object.data.foe_id != null;
@@ -602,7 +662,7 @@ export class Table {
    * @param {{x: number, y: number}} at
    */
   ping(at) {
-    if (!this.pings?.take()) return;
+    if (this.isViewer || !this.pings?.take()) return;
     this.pings.show({ ...at, name: t("ping.you"), userId: this.store.me.user_id });
     this.sync.ping(Math.round(at.x), Math.round(at.y));
   }
@@ -708,6 +768,7 @@ export class Table {
       // Players add measures only; the other entries follow the paste/drop rule.
       if (!this.addMenu.hasEntries) this.addMenu.close();
       this.hud.setAdd(this.addMenu.hasEntries);
+      if (this.isViewer) this._applyViewer();
       if (first) {
         if (this.startView) this.goToStartView(0);
         else this.fitAll();
@@ -930,6 +991,15 @@ export class Table {
     // While drawing a path, presses add its nodes (Space still pans).
     if (this.pathTool.drawing && !this._spaceHeld && this.pathTool.handlePointerDown(event)) return;
     if (target.closest(INTERACTIVE)) return;
+    // A viewer only looks around: every press pans, nothing selects, pings or measures.
+    if (this.isViewer) {
+      if (event.button === 0) {
+        event.preventDefault();
+        this.viewport.focus({ preventScroll: true });
+        this.camera.startPan(event);
+      }
+      return;
+    }
     // With the ruler on, a left drag measures; panning keeps working as usual.
     if (this.rulerTool.active && event.button === 0 && !this._spaceHeld && !this.mapPanel.fitting) {
       this.viewport.focus({ preventScroll: true });
@@ -1202,6 +1272,7 @@ export class Table {
    * @param {boolean} active
    */
   setRulerMode(active) {
+    if (this.isViewer) active = false;
     this.rulerTool.setActive(active);
     this.hud.setRuler(active);
   }
@@ -1275,6 +1346,7 @@ export class Table {
    */
   _onContextMenu(event) {
     event.preventDefault();
+    if (this.isViewer) return;
     // A finger held on the table pings; Android's long-press menu never opens.
     if (/** @type {PointerEvent} */ (event).pointerType === "touch" || this.touch.touching) return;
     // A right click while measuring cancels the measurement instead of opening a menu.
@@ -1480,6 +1552,7 @@ export class Table {
    * @returns {boolean} whether the text was copied objects of this table
    */
   _pasteObjects(text, at) {
+    if (this.isViewer) return true;
     const payload = readCopiedObjects(text);
     if (!payload || !this.store.table || String(payload.table) !== String(this.store.table.id)) return false;
     if (this.pathTool.drawing || this.pathTool.editing) return true;

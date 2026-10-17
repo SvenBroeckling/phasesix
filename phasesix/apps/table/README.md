@@ -899,6 +899,15 @@ the `data` editors, the inspector or the map panel.
   would leave the selection and its step arrows under the sheet, the camera pans them above it
   (`Camera.panBy`, after any drag or pan ends); a selection larger than the free room, such as a
   battlemap, doesn't move the view. The map panel moves to the top meanwhile.
+- **Viewers and denied users** (`config.me.role`, see the views). A viewer (`role` "viewer" in
+  the config or in the state's `me`) gets the table read-only (`Table.isViewer`): every press
+  pans (mouse and one finger; two fingers pinch), nothing selects, pings, measures or opens a
+  menu, `canEdit` and `canOpenCharacter` are false, and the HUD keeps only the camera controls
+  (and the settings dialog when props have credits) next to a "View only" badge. No character
+  panel, dice preferences or uploads are wired. `SyncClient.readOnly` drops every outgoing
+  message as a backstop. `role` "denied", or a socket closed with 4403, shows `AccessDialog`:
+  why, "Log in" (`config.me.login_url`, anonymous users only) and "Back to campaign" (the page's
+  back link); the client never connects or reconnects then.
 - **`ContextMenu`** is the right-click menu with the same quick actions. It works with the
   keyboard and closes on Escape, an outside press, wheel or blur. On the empty table it offers
   "Add a note here".
@@ -992,6 +1001,8 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
 # http://localhost:8000/dev.html          as GM
 # http://localhost:8000/dev.html?player   as a player (hidden objects filtered)
 # http://localhost:8000/dev.html?de       with a few German labels
+# http://localhost:8000/dev.html?viewer   read-only, as a viewer
+# http://localhost:8000/dev.html?denied   the access dialog (&anon: with "Log in")
 ```
 
 `window.table` and `window.sync` are exposed there for the console.

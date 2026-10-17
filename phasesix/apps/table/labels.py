@@ -16,6 +16,7 @@ def table_labels() -> dict[str, str]:
         "status.connecting": pgettext("table", "Connecting…"),
         "status.open": pgettext("table", "Connected"),
         "status.closed": pgettext("table", "Connection lost – reconnecting…"),
+        "status.denied": pgettext("table", "No access"),
         "status.offline": pgettext("table", "Offline"),
         "status.queued": pgettext(
             "table", "Not connected – your changes will be sent on reconnect"
@@ -69,6 +70,23 @@ def table_labels() -> dict[str, str]:
         "inspector.back": pgettext("table", "Send to back"),
         "inspector.expand": pgettext("table", "Show details"),
         "inspector.collapse": pgettext("table", "Hide details"),
+        "viewer.badge": pgettext("table", "View only"),
+        "viewer.badgeTitle": pgettext(
+            "table",
+            "You are watching this table. Only the game master and the players can change it.",
+        ),
+        "access.title": pgettext("table", "No access to this table"),
+        "access.anonymous": pgettext(
+            "table",
+            "Only the game master and the players of this campaign can open this table. "
+            "Log in if you are one of them.",
+        ),
+        "access.member": pgettext(
+            "table",
+            "Only the game master and the players of this campaign can open this table.",
+        ),
+        "access.login": pgettext("table", "Log in"),
+        "access.back": pgettext("table", "Back to campaign"),
         "layer.map": pgettext("table", "Map"),
         "layer.objects": pgettext("table", "Objects"),
         "layer.tokens": pgettext("table", "Tokens"),
