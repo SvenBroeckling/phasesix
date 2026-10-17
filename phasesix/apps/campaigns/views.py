@@ -2,6 +2,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import (
     HttpResponse,
     HttpResponseRedirect,
@@ -39,6 +40,8 @@ from apps.plots.visibility import (
     is_player_preview,
 )
 from apps.rules.models import Extension, Foe
+from apps.table.cloning import clone_plot_table
+from apps.table.uploads import remove_files_on_error
 
 
 def campaign_character_creation_url(campaign):
@@ -177,7 +180,10 @@ class CreateCampaignDataView(CreateView):
             extensions = obj.world_extension.fixed_extensions.all()
         obj.extensions.set(extensions)
         if plot_pk:
-            plot.clone(campaign=obj, owner=self.request.user)
+            npc_map = {}
+            with remove_files_on_error(), transaction.atomic():
+                plot.clone(campaign=obj, npc_map=npc_map, owner=self.request.user)
+                clone_plot_table(plot, obj, npc_map, created_by=self.request.user)
         else:
             plot = Plot.objects.create(
                 name=obj.name,
@@ -319,21 +325,64 @@ class XhrCampaignPlotPreviewView(View):
         return render(request, "campaigns/modals/plot_preview.html", context)
 
 
-class XhrAssignCampaignPlotView(View):
-    def post(self, request, *args, **kwargs):
-        campaign = get_object_or_404(Campaign, id=kwargs["pk"])
-        if not campaign.may_edit(request.user):
+class AssignCampaignPlotMixin:
+    """The GM's campaign and a store plot they may adopt for it."""
+
+    def get_campaign_and_plot(self):
+        campaign = get_object_or_404(Campaign, id=self.kwargs["pk"])
+        if not campaign.may_edit(self.request.user):
             raise PermissionDenied()
         plot = (
-            Plot.objects.available_to(request.user).filter(id=kwargs["plot_pk"]).first()
+            Plot.objects.available_to(self.request.user)
+            .filter(id=self.kwargs["plot_pk"])
+            .first()
         )
         if plot is None:
             raise PermissionDenied()
-        existing_plot = Plot.objects.filter(campaign=campaign).first()
-        if existing_plot:
-            existing_plot.delete_with_content()
-        plot.clone(campaign=campaign, owner=request.user)
+        return campaign, plot
+
+
+class XhrAssignCampaignPlotView(AssignCampaignPlotMixin, View):
+    """Adopt a store plot, replacing the campaign's plot.
+
+    A plot that carries a table brings a copy of it along. If the campaign
+    already has a table, ``?table=overwrite`` replaces the campaign's tables
+    with it and ``?table=keep`` adopts the plot without its table; without
+    either the answer is 409 (the button asks first, see
+    ``XhrAssignCampaignPlotTableView``).
+    """
+
+    def post(self, request, *args, **kwargs):
+        campaign, plot = self.get_campaign_and_plot()
+        choice = request.GET.get("table")
+        with_table = plot.has_table
+        if with_table and campaign.table_set.exists():
+            if choice not in ("overwrite", "keep"):
+                return JsonResponse({"status": "table_exists"}, status=409)
+            with_table = choice == "overwrite"
+        npc_map = {}
+        with remove_files_on_error(), transaction.atomic():
+            existing_plot = Plot.objects.filter(campaign=campaign).first()
+            if existing_plot:
+                existing_plot.delete_with_content()
+            plot.clone(campaign=campaign, npc_map=npc_map, owner=request.user)
+            if with_table:
+                # Deleting the tables also deletes their files (apps.table.signals).
+                campaign.table_set.all().delete()
+                clone_plot_table(plot, campaign, npc_map, created_by=request.user)
         return JsonResponse({"status": "ok"})
+
+
+class XhrAssignCampaignPlotTableView(AssignCampaignPlotMixin, View):
+    """Ask whether the plot's table overwrites the campaign's before adopting it."""
+
+    def get(self, request, *args, **kwargs):
+        campaign, plot = self.get_campaign_and_plot()
+        return render(
+            request,
+            "campaigns/modals/plot_table_question.html",
+            {"object": campaign, "plot": plot},
+        )
 
 
 class XhrRemoveCampaignPlotView(View):

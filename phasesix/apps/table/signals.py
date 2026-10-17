@@ -10,14 +10,17 @@ the only one (see ``views.TokenHealthView``).
 The rule for edits on the table: the GM may set a token's health by hand, and
 that value stays until the source's health changes again. Saves that leave the
 source's health alone (a new description, boost, ...) never touch the tokens.
+
+Deleted tables and objects also delete their stored files, whichever way they
+are deleted (with their campaign or master plot, in the admin, ...).
 """
 
 from django.db import transaction
-from django.db.models.signals import post_init, post_save
+from django.db.models.signals import post_delete, post_init, post_save
 from django.dispatch import receiver
 
 from apps.characters.models import Character, CharacterFoe
-from apps.table.models import TableObject
+from apps.table.models import Table, TableObject
 from apps.table.protocol import broadcast_upserted
 from apps.table.sources import character_health, pet_health
 
@@ -68,7 +71,10 @@ def health_saved(sender, instance, created, update_fields=None, **kwargs):
 
 
 def _tokens_of(instance):
-    tokens = TableObject.objects.filter(kind=TableObject.KIND_TOKEN)
+    # A master plot's table is no one's to play on: its tokens keep their health.
+    tokens = TableObject.objects.filter(
+        kind=TableObject.KIND_TOKEN, table__campaign__isnull=False
+    )
     if isinstance(instance, CharacterFoe):
         return tokens.filter(character_foe_id=instance.pk)
     return tokens.filter(character_id=instance.pk)
@@ -124,3 +130,18 @@ def sync_token_health(instance):
         # Hidden tokens reach the GM only, and players get no object.deleted:
         # the token was hidden before and still is.
         broadcast_upserted(token, was_hidden=token.hidden)
+
+
+@receiver(post_delete, sender=Table)
+@receiver(post_delete, sender=TableObject)
+def remove_deleted_files(sender, instance, using, **kwargs):
+    """Delete the stored file of a deleted table (cloth) or object once committed.
+
+    Objects and tables are also deleted along with their campaign or master
+    plot, and every object owns its file (copies get their own).
+    """
+    field_file = instance.cloth_image if sender is Table else instance.file
+    if not field_file:
+        return
+    storage, name = field_file.storage, field_file.name
+    transaction.on_commit(lambda: storage.delete(name), using=using, robust=True)

@@ -86,3 +86,18 @@ class MasterPlotForm(forms.Form):
         initial=True,
         required=False,
     )
+    with_table = forms.BooleanField(
+        label=_("Also master the table"),
+        help_text=_(
+            "Copies the campaign's table with its maps, notes and the tokens of NPCs "
+            "and foes. Tokens of player characters and pets are left out."
+        ),
+        initial=False,
+        required=False,
+    )
+
+    def __init__(self, *args, has_table=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Only a campaign with a table has one to master.
+        if not has_table:
+            del self.fields["with_table"]

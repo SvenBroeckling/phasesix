@@ -32,10 +32,10 @@ class TableObjectInline(TabularInline):
 
 @admin.register(Table)
 class TableAdmin(ModelAdmin):
-    search_fields = ("name", "campaign__name")
-    list_display = ("name", "campaign", "modified_at")
-    list_select_related = ("campaign",)
-    raw_id_fields = ("campaign",)
+    search_fields = ("name", "campaign__name", "plot__name")
+    list_display = ("name", "campaign", "plot", "modified_at")
+    list_select_related = ("campaign", "plot")
+    raw_id_fields = ("campaign", "plot")
     inlines = (TableObjectInline,)
 
 

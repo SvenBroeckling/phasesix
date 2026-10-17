@@ -1,0 +1,27 @@
+{% load i18n %}
+<p>
+  {% blocktrans trimmed with name=plot.name %}
+    “{{ name }}” comes with a table. This campaign already has a table. Overwrite it with the plot's table?
+  {% endblocktrans %}
+</p>
+<p class="text-muted small">
+  {% blocktrans trimmed %}
+    Overwriting deletes the campaign's tables with everything on them. Keeping them adopts the plot without its table.
+  {% endblocktrans %}
+</p>
+<div class="d-flex flex-wrap gap-2">
+  <button type="button"
+          class="btn btn-danger"
+          data-action-trigger-url="{% url 'campaigns:xhr_assign_plot' pk=object.id plot_pk=plot.id %}?table=overwrite"
+          data-action-trigger-event-after="modal-hide,refresh-campaign-dramaturgy">
+    <span class="action-trigger-spinner spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
+    {% trans "Overwrite" %}
+  </button>
+  <button type="button"
+          class="btn btn-outline-secondary"
+          data-action-trigger-url="{% url 'campaigns:xhr_assign_plot' pk=object.id plot_pk=plot.id %}?table=keep"
+          data-action-trigger-event-after="modal-hide,refresh-campaign-dramaturgy">
+    <span class="action-trigger-spinner spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
+    {% trans "Keep my table" %}
+  </button>
+</div>

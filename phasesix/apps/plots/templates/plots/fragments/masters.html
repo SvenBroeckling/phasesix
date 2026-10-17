@@ -15,6 +15,7 @@
           <div class="fw-semibold">{{ master.name }}</div>
           <div class="text-muted small">{{ master.created_at|date:"SHORT_DATETIME_FORMAT" }}</div>
         </div>
+        {% if master.has_table %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
         {% if master.is_homebrew %}
           {% include 'plots/includes/_private_badge.html' %}
         {% else %}

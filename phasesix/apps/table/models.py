@@ -23,9 +23,38 @@ def table_cloth_upload_path(instance, filename):
     return posixpath.join("table", str(instance.pk), filename)
 
 
+class TableQuerySet(models.QuerySet):
+    def in_campaigns(self):
+        """Tables of campaigns; a plot's table is a template no one opens."""
+        return self.filter(campaign__isnull=False)
+
+    def newest(self):
+        """The most recently modified table, or None."""
+        return self.order_by("-modified_at", "-pk").first()
+
+
 class Table(PhaseSixModel):
+    """A campaign's table, or the copy of one that a master plot carries.
+
+    Exactly one of ``campaign`` and ``plot`` is set. Only campaign tables are
+    opened, listed and played on; adopting the plot clones its table into the
+    campaign (``apps.table.cloning``).
+    """
+
     campaign = models.ForeignKey(
-        "campaigns.Campaign", on_delete=models.CASCADE, verbose_name=_("campaign")
+        "campaigns.Campaign",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        verbose_name=_("campaign"),
+    )
+    plot = models.ForeignKey(
+        "plots.Plot",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="tables",
+        verbose_name=_("plot"),
     )
     name = models.CharField(_("name"), max_length=80)
     background_color = models.CharField(
@@ -52,8 +81,17 @@ class Table(PhaseSixModel):
     # a table opens with; null shows everything. See ``table_settings.start_view``.
     start_view = models.JSONField(_("start view"), null=True, blank=True)
 
+    objects = TableQuerySet.as_manager()
+
     class Meta:
         ordering = ("name",)
+        constraints = (
+            models.CheckConstraint(
+                condition=Q(campaign__isnull=False, plot__isnull=True)
+                | Q(campaign__isnull=True, plot__isnull=False),
+                name="table_table_campaign_xor_plot",
+            ),
+        )
         verbose_name = _("table")
         verbose_name_plural = _("tables")
 
@@ -64,10 +102,17 @@ class Table(PhaseSixModel):
         return reverse("table:detail", kwargs={"pk": self.pk})
 
     def is_gm(self, user):
-        return bool(user and user.is_authenticated and self.campaign.may_edit(user))
+        return bool(
+            self.campaign_id
+            and user
+            and user.is_authenticated
+            and self.campaign.may_edit(user)
+        )
 
     def may_view(self, user):
-        return self.is_gm(user) or self.campaign.is_player(user)
+        return bool(self.campaign_id) and (
+            self.is_gm(user) or self.campaign.is_player(user)
+        )
 
     @property
     def gm_group(self):
