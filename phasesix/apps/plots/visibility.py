@@ -221,6 +221,33 @@ def _set_player_visibility(element):
         _set_player_visibility(child)
 
 
+def _set_collapsed_summary(element):
+    """What a collapsed node hides, so its title row can still show it."""
+    element.part_count = len(element.display_children)
+    element.npc_count = len(element.npc.all()) if element.may_view_npc else 0
+    element.foe_count = len(element.foes.all()) if element.may_view_foes else 0
+    element.location_count = (
+        len(element.locations.all()) if element.may_view_locations else 0
+    )
+    element.handout_count = (
+        len(element.handouts.all()) if element.may_view_handouts else 0
+    )
+    element.has_text = bool(
+        (element.player_summary and element.may_view_player_summary)
+        or (element.gm_notes and element.may_view_gm_notes)
+    )
+    element.has_body = bool(
+        element.part_count
+        or element.has_text
+        or element.npc_count
+        or element.foe_count
+        or element.location_count
+        or element.handout_count
+    )
+    for child in element.display_children:
+        _set_collapsed_summary(child)
+
+
 def campaign_plot_context(plot, campaign, user, as_player=False):
     """Context for the campaign's plot read view: the spine and its register.
 
@@ -235,6 +262,7 @@ def campaign_plot_context(plot, campaign, user, as_player=False):
     for number, chapter in enumerate(chapters, start=1):
         chapter.chapter_numeral = roman_numeral(number)
         _set_player_visibility(chapter)
+        _set_collapsed_summary(chapter)
     return {
         "plot": plot,
         "campaign": campaign,

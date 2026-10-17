@@ -18,24 +18,31 @@
         }
     }
 
-    function setBranchOpen(branch, open) {
-        branch.classList.toggle("show", open);
-        document
-            .querySelectorAll('[data-bs-target="#' + branch.id + '"]')
-            .forEach(function (toggle) {
-                toggle.setAttribute("aria-expanded", open ? "true" : "false");
-                toggle.classList.toggle("collapsed", !open);
-            });
+    // A collapsed node keeps only its title row: its texts, chips and
+    // children are hidden, and the title row shows what it holds.
+    function setNodeOpen(node, open) {
+        node.classList.toggle("is-collapsed", !open);
+        const toggle = node.querySelector(":scope > .spine-node-main [data-spine-collapse]");
+        if (toggle) {
+            toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        }
+    }
+
+    function syncCollapseToggles(root) {
+        root.querySelectorAll(".spine-node").forEach(function (node) {
+            setNodeOpen(node, !node.classList.contains("is-collapsed"));
+        });
     }
 
     function restore(root) {
         const storageKey = root.dataset.dramaturgyStorageKey;
         readCollapsed(storageKey).forEach(function (id) {
-            const branch = root.querySelector("#" + CSS.escape(id));
-            if (branch) {
-                setBranchOpen(branch, false);
+            const node = root.querySelector('[data-spine-node="' + id + '"]');
+            if (node) {
+                setNodeOpen(node, false);
             }
         });
+        syncCollapseToggles(root);
     }
 
     function restoreAll() {
@@ -43,30 +50,34 @@
     }
 
     function saveState(root) {
-        const collapsed = Array.from(
-            root.querySelectorAll("[data-spine-branch]:not(.show)"),
-        ).map(function (branch) {
-            return branch.id;
-        });
+        const collapsed = Array.from(root.querySelectorAll(".spine-node.is-collapsed")).map(
+            function (node) {
+                return node.dataset.spineNode;
+            },
+        );
         writeCollapsed(root.dataset.dramaturgyStorageKey, collapsed);
     }
 
-    function setAll(root, open) {
-        root.querySelectorAll("[data-spine-branch]").forEach(function (branch) {
-            bootstrap.Collapse.getOrCreateInstance(branch, { toggle: false })[
-                open ? "show" : "hide"
-            ]();
+    function collapsibleNodes(root) {
+        return Array.from(root.querySelectorAll(".spine-node")).filter(function (node) {
+            return node.querySelector(":scope > .spine-node-main [data-spine-collapse]");
         });
-        writeCollapsed(
-            root.dataset.dramaturgyStorageKey,
-            open
-                ? []
-                : Array.from(root.querySelectorAll("[data-spine-branch]")).map(
-                      function (branch) {
-                          return branch.id;
-                      },
-                  ),
-        );
+    }
+
+    function setAll(root, open) {
+        collapsibleNodes(root).forEach(function (node) {
+            setNodeOpen(node, open);
+        });
+        saveState(root);
+        clampAll();
+    }
+
+    function openAncestors(node) {
+        let parent = node.parentElement.closest(".spine-node");
+        while (parent) {
+            setNodeOpen(parent, true);
+            parent = parent.parentElement.closest(".spine-node");
+        }
     }
 
     function clearMarks(root) {
@@ -97,14 +108,12 @@
             }
             node.classList.add("is-marked");
             first = first || node;
-            // Open every branch on the way down so the marked node is visible.
-            let branch = node.parentElement.closest("[data-spine-branch]");
-            while (branch) {
-                setBranchOpen(branch, true);
-                branch = branch.parentElement.closest("[data-spine-branch]");
-            }
+            // Open the node and every node above it so the mark is visible.
+            setNodeOpen(node, true);
+            openAncestors(node);
         });
         saveState(root);
+        clampAll();
 
         if (first) {
             const rect = first.getBoundingClientRect();
@@ -121,6 +130,17 @@
     }
 
     document.addEventListener("click", function (event) {
+        const collapseToggle = event.target.closest("[data-spine-collapse]");
+        if (collapseToggle) {
+            const node = collapseToggle.closest(".spine-node");
+            const root = collapseToggle.closest("[data-dramaturgy]");
+            setNodeOpen(node, node.classList.contains("is-collapsed"));
+            if (root) {
+                saveState(root);
+            }
+            clampAll();
+            return;
+        }
         const entry = event.target.closest("[data-plot-register-entry]");
         const expand = event.target.closest("[data-dramaturgy-expand-all]");
         const collapse = event.target.closest("[data-dramaturgy-collapse-all]");
@@ -139,18 +159,6 @@
         }
     });
 
-    ["shown.bs.collapse", "hidden.bs.collapse"].forEach(function (eventName) {
-        document.addEventListener(eventName, function (event) {
-            if (!event.target.matches("[data-spine-branch]")) {
-                return;
-            }
-            const root = event.target.closest("[data-dramaturgy]");
-            if (root) {
-                saveState(root);
-            }
-        });
-    });
-
     // Keyboard: one tab stop per spine node -------------------------------
     //
     // Tab reaches each node once, on its title. Left/right (and Home/End)
@@ -160,7 +168,7 @@
     const NODE_ITEMS = [
         ".spine-node-title",
         ".spine-node-controls button",
-        ".spine-branch-toggle",
+        ".spine-collapse-toggle",
         ".spine-clamp-toggle",
         ".spine-node-content button",
     ].join(",");
@@ -445,50 +453,135 @@
         });
     }
 
-    let sortRefresh = null;
+    // Drag to reorder a node among its siblings. While dragging, the sibling
+    // list shrinks to title rows so every drop position is close at hand.
 
-    function initSortable(root) {
-        if (!root.dataset.dramaturgyReorderUrl || typeof $ === "undefined") {
-            return;
-        }
-        const $lists = $(root).find(".spine-sortable");
-        if (!$lists.length || !$lists.sortable) {
-            return;
-        }
-        $lists
-            .sortable({
-                connectWith: ".spine-sortable",
-                items: ".spine-node",
-                handle: ".spine-drag-handle",
-                placeholderClass: "spine-placeholder",
-                forcePlaceholderSize: true,
-            })
-            .on("sortstart", function () {
-                root.classList.add("is-sorting");
-            })
-            .on("sortstop", function () {
-                root.classList.remove("is-sorting");
-            })
-            .on("sortupdate", function () {
-                const list = this;
-                postReorder(root, list).then(function () {
-                    // Moving between lists updates both; refresh once afterwards.
-                    clearTimeout(sortRefresh);
-                    sortRefresh = setTimeout(function () {
-                        refreshPlot(root);
-                    }, 250);
-                });
-            });
-    }
+    let drag = null;
+    // After a reorder re-renders the plot, the moved node gets focus back.
+    let focusAfterRefresh = null;
 
-    function initAll() {
-        document.querySelectorAll("[data-dramaturgy]").forEach(function (root) {
-            if (!root.dataset.sortableReady) {
-                root.dataset.sortableReady = "1";
-                initSortable(root);
-            }
+    function siblingNodes(list) {
+        return Array.from(list.children).filter(function (child) {
+            return child.matches(".spine-node");
         });
     }
+
+    function startDrag(event, handle) {
+        const root = handle.closest("[data-dramaturgy]");
+        if (!root || !root.dataset.dramaturgyReorderUrl) {
+            return;
+        }
+        const node = handle.closest(".spine-node");
+        const list = node.parentElement;
+        if (siblingNodes(list).length < 2) {
+            return;
+        }
+        event.preventDefault();
+        const top = node.getBoundingClientRect().top;
+        list.classList.add("is-sorting");
+        node.classList.add("is-dragging");
+        // Shrinking the list moves the node; keep it under the pointer.
+        window.scrollBy({ top: node.getBoundingClientRect().top - top, behavior: "instant" });
+        drag = {
+            root: root,
+            node: node,
+            list: list,
+            handle: handle,
+            original: siblingNodes(list),
+        };
+        handle.setPointerCapture(event.pointerId);
+    }
+
+    function moveDrag(event) {
+        const y = event.clientY;
+        const others = siblingNodes(drag.list).filter(function (sibling) {
+            return sibling !== drag.node;
+        });
+        const before = others.find(function (sibling) {
+            const rect = sibling.getBoundingClientRect();
+            return y < rect.top + rect.height / 2;
+        });
+        if (before) {
+            if (drag.node.nextElementSibling !== before) {
+                drag.list.insertBefore(drag.node, before);
+            }
+        } else if (others.length && drag.list.lastElementChild !== drag.node) {
+            others[others.length - 1].after(drag.node);
+        }
+        if (y < 60) {
+            window.scrollBy({ top: -12, behavior: "instant" });
+        } else if (y > window.innerHeight - 60) {
+            window.scrollBy({ top: 12, behavior: "instant" });
+        }
+    }
+
+    function endDrag(cancel) {
+        const current = drag;
+        drag = null;
+        current.list.classList.remove("is-sorting");
+        current.node.classList.remove("is-dragging");
+        const order = siblingNodes(current.list);
+        const changed = order.some(function (node, index) {
+            return node !== current.original[index];
+        });
+        if (cancel) {
+            current.original.forEach(function (node) {
+                current.list.append(node);
+            });
+            return;
+        }
+        if (changed) {
+            focusAfterRefresh = current.node.dataset.spineNode;
+            postReorder(current.root, current.list).then(function () {
+                refreshPlot(current.root);
+            });
+        }
+        current.node.scrollIntoView({ block: "nearest" });
+    }
+
+    document.addEventListener("pointerdown", function (event) {
+        const handle = event.target.closest(".spine-drag-handle");
+        if (handle && event.button === 0 && !drag) {
+            startDrag(event, handle);
+        }
+    });
+
+    document.addEventListener("pointermove", function (event) {
+        if (drag) {
+            moveDrag(event);
+        }
+    });
+
+    ["pointerup", "pointercancel"].forEach(function (eventName) {
+        document.addEventListener(eventName, function (event) {
+            if (drag) {
+                endDrag(event.type === "pointercancel");
+            }
+        });
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (drag && event.key === "Escape") {
+            event.preventDefault();
+            endDrag(true);
+        }
+    });
+
+    // Keyboard reordering: Alt + up/down on any item of a node.
+    document.addEventListener("keydown", function (event) {
+        if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) {
+            return;
+        }
+        const main = event.target.closest && event.target.closest(".spine-node-main");
+        const root = main && main.closest("[data-dramaturgy]");
+        if (!root || !root.dataset.dramaturgyReorderUrl) {
+            return;
+        }
+        event.preventDefault();
+        const node = main.closest(".spine-node");
+        focusAfterRefresh = node.dataset.spineNode;
+        moveNode(root, node.dataset.spineNode, event.key === "ArrowUp" ? "up" : "down");
+    });
 
     document.addEventListener("click", function (event) {
         const edit = event.target.closest("[data-spine-edit]");
@@ -544,9 +637,9 @@
         rememberOpenDrawers(root);
         drawersToOpen.push(String(data.element_id));
         if (data.parent_id && data.parent_id !== "root") {
-            const branch = document.getElementById("spine-branch-" + data.parent_id);
-            if (branch) {
-                setBranchOpen(branch, true);
+            const parent = root.querySelector('[data-spine-node="' + data.parent_id + '"]');
+            if (parent) {
+                setNodeOpen(parent, true);
                 saveState(root);
             }
         }
@@ -573,8 +666,6 @@
         }
     });
 
-    // Branches opened later reveal texts that could not be measured yet.
-    document.addEventListener("shown.bs.collapse", clampAll);
     // The plot preview modal fills its body by fetch(), not by an HTMX swap.
     document.addEventListener("plot-preview-shown", function () {
         requestAnimationFrame(function () {
@@ -586,11 +677,19 @@
     document.addEventListener("htmx:afterSettle", function (event) {
         restoreAll();
         clampAll();
-        initAll();
         initRoving();
         const root = document.querySelector("[data-dramaturgy]");
         if (!root) {
             return;
+        }
+        if (focusAfterRefresh) {
+            const title = root.querySelector(
+                '[data-spine-node="' + focusAfterRefresh + '"] > .spine-node-main .spine-node-title',
+            );
+            focusAfterRefresh = null;
+            if (title) {
+                focusItem(title.closest(".spine-node-main"), title);
+            }
         }
         if (drawersToOpen.length) {
             const ids = drawersToOpen;
@@ -607,7 +706,6 @@
 
     document.addEventListener("DOMContentLoaded", function () {
         restoreAll();
-        initAll();
         clampAll();
         initRoving();
     });
