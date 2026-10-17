@@ -282,6 +282,8 @@ class TableConsumer(WebsocketConsumer):
                 patch["data"] = protocol.path_data(obj.data, patch["data"])
             if obj.kind == TableObject.KIND_PROP and "data" in patch:
                 patch["data"] = props.prop_data(self.table, obj.data, patch["data"])
+            if obj.kind == TableObject.KIND_NOTE and "data" in patch:
+                patch["data"] = protocol.note_data(patch["data"])
             was_hidden = obj.hidden
             # apply_patch replaces data instead of changing it, so the copy
             # keeps the old grid.
@@ -383,6 +385,8 @@ class TableConsumer(WebsocketConsumer):
                 patch = self.prop_patch(patch)
             if kind == TableObject.KIND_PATH:
                 patch["data"] = protocol.path_data({}, patch.get("data", {}))
+            if kind == TableObject.KIND_NOTE and "data" in patch:
+                patch["data"] = protocol.note_data(patch["data"])
             # Saved through apply_patch, which also bounds the size of data.
             related = {"data": patch.pop("data", {})}
             if "controlled_by" in patch:

@@ -1,5 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
 import { BORDER_STYLES, MAX_BORDER_WIDTH, MAX_GLOW, readBorder, readShape, SHAPES } from "./objects/token.js";
 
 /** @typedef {import("./GmActions.js").GmActions} GmActions */
@@ -8,6 +9,9 @@ import { BORDER_STYLES, MAX_BORDER_WIDTH, MAX_GLOW, readBorder, readShape, SHAPE
 /** @typedef {import("./types.js").Player} Player */
 /** @typedef {import("./types.js").Layer} Layer */
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
+/** @typedef {import("./objects/noteStyles.js").NoteStyle} NoteStyle */
+/** @typedef {import("./objects/noteStyles.js").NoteFont} NoteFont */
+/** @typedef {import("./objects/noteStyles.js").NoteSize} NoteSize */
 
 const LAYERS = /** @type {const} */ (["map", "objects", "tokens"]);
 const BORDER_STYLE_LABELS = /** @type {const} */ ({
@@ -19,7 +23,7 @@ const BORDER_STYLE_LABELS = /** @type {const} */ ({
 
 /**
  * GM panel for the selected object(s): name, visibility, lock, layer, stacking, which players
- * control them and for tokens the border. With several objects selected, every change applies to
+ * control them, for tokens the border and for notes their paper, font and size. With several objects selected, every change applies to
  * all of them; mixed values show as indeterminate / empty.
  */
 export class Inspector {
@@ -123,6 +127,33 @@ export class Inspector {
       if (SHAPES.includes(shape)) this.actions.setShape(this._tokenIds(), shape);
     });
 
+    this.noteGroup = document.createElement("fieldset");
+    this.noteGroup.className = "table-panel__group";
+    const noteLegend = document.createElement("legend");
+    noteLegend.textContent = t("note.title");
+    this.noteStyleSelect = select(Object.entries(NOTE_STYLES).map(([id, style]) => [id, t(style.label)]));
+    this.noteFontSelect = select(Object.entries(NOTE_FONTS).map(([id, label]) => [id, t(label)]));
+    this.noteSizeSelect = select(Object.entries(NOTE_SIZES).map(([id, size]) => [id, t(size.label)]));
+    this.noteGroup.append(
+      noteLegend,
+      field(t("note.style"), this.noteStyleSelect),
+      field(t("note.font"), this.noteFontSelect),
+      field(t("note.size"), this.noteSizeSelect),
+    );
+    this.noteStyleSelect.addEventListener("change", () => {
+      const style = /** @type {NoteStyle} */ (this.noteStyleSelect.value);
+      // A new paper brings its own font.
+      if (Object.hasOwn(NOTE_STYLES, style)) this.actions.setNoteLook(this._noteIds(), { style, font: NOTE_STYLES[style].font });
+    });
+    this.noteFontSelect.addEventListener("change", () => {
+      const font = /** @type {NoteFont} */ (this.noteFontSelect.value);
+      if (Object.hasOwn(NOTE_FONTS, font)) this.actions.setNoteLook(this._noteIds(), { font });
+    });
+    this.noteSizeSelect.addEventListener("change", () => {
+      const size = /** @type {NoteSize} */ (this.noteSizeSelect.value);
+      if (Object.hasOwn(NOTE_SIZES, size)) this.actions.setNoteLook(this._noteIds(), { size });
+    });
+
     this.element.append(
       this.title,
       this.nameField,
@@ -132,6 +163,7 @@ export class Inspector {
       stack,
       this.controllers,
       this.borderGroup,
+      this.noteGroup,
     );
     root.append(this.element);
 
@@ -178,10 +210,25 @@ export class Inspector {
       setValue(this.shapeSelect, readShape(tokens[0].data.data));
     }
 
+    const notes = objects.filter((object) => object.kind === "note");
+    this.noteGroup.hidden = !notes.length;
+    if (notes.length) {
+      const looks = notes.map((note) => readNoteLook(note.data.data));
+      /** @param {"style" | "font" | "size"} key */
+      const shared = (key) => (looks.every((look) => look[key] === looks[0][key]) ? looks[0][key] : "");
+      setValue(this.noteStyleSelect, shared("style"));
+      setValue(this.noteFontSelect, shared("font"));
+      setValue(this.noteSizeSelect, shared("size"));
+    }
+
   }
 
   _ids() {
     return this.objects.map((object) => object.id);
+  }
+
+  _noteIds() {
+    return this.objects.filter((object) => object.kind === "note").map((object) => object.id);
   }
 
   _tokenIds() {
