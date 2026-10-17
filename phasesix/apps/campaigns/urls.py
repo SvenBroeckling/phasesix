@@ -59,6 +59,11 @@ urlpatterns = [
         name="detail",
     ),
     path(
+        "detail/settings/<int:pk>/apply",
+        views.XhrApplyCampaignSettingsView.as_view(),
+        name="xhr_apply_campaign_settings",
+    ),
+    path(
         "detail/settings/<int:pk>/<str:mode>",
         views.XhrCampaignSettingsView.as_view(),
         name="xhr_campaign_settings",

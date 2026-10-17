@@ -28,14 +28,55 @@ class CampaignSettingsIntegrationForm(forms.ModelForm):
 
 
 class CampaignSettingsGameForm(forms.ModelForm):
+    """Game options; epoch and extensions follow the creation wizard's choices.
+
+    A world with a fixed epoch or fixed extensions keeps them, as in the wizard.
+    """
+
+    #: Fields whose change can be handed on to the player characters.
+    CHARACTER_FIELDS = ("epoch_extension", "extensions", "currency_map")
+
     class Meta:
         model = Campaign
         fields = (
             "name",
             "abstract",
+            "epoch_extension",
+            "extensions",
             "currency_map",
             "seed_money",
             "starting_template_points",
             "image",
             "backdrop_image",
         )
+        widgets = {"extensions": forms.CheckboxSelectMultiple}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        world = self.instance.world_extension
+        self.fields["epoch_extension"].queryset = Extension.objects.selectable(
+            Extension.TYPE_EPOCH
+        )
+        self.fields["extensions"].queryset = Extension.objects.selectable(
+            Extension.TYPE_EXTENSION
+        )
+        self.fields["extensions"].help_text = _(
+            "Additional rule sets enabled for this campaign."
+        )
+        if world.fixed_epoch_id:
+            del self.fields["epoch_extension"]
+        if world.fixed_extensions.exists():
+            del self.fields["extensions"]
+
+    @property
+    def changed_character_fields(self):
+        """The changed fields that player characters can take over."""
+        return [f for f in self.CHARACTER_FIELDS if f in self.changed_data]
+
+
+class ApplyCampaignSettingsForm(forms.Form):
+    apply_to_characters = forms.BooleanField(
+        label=_("Also apply to all player characters"),
+        required=False,
+        initial=True,
+    )

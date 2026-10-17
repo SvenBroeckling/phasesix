@@ -1,138 +1,143 @@
 {% load i18n %}
 
-<div class="row campaign-settings">
-  <div class="col-12">
-    <h3>{% trans "Game Options" %}</h3>
-    <hr>
+<div class="campaign-settings">
 
-    <div class="d-flex">
-      <div>
-        <div>{% trans 'World' %}</div>
-        <div class="text-muted small">{% trans "The game world this campaign is set in" %}</div>
-      </div>
-      <div class="flex-grow-1 text-end">{{ object.world_extension }}</div>
-    </div>
-    <hr>
-
-    <div class="d-flex">
-      <div>
-        <div>{% trans 'Epoch' %}</div>
-        <div class="text-muted small">{% trans "The time period of the campaign" %}</div>
-      </div>
-      <div class="flex-grow-1 text-end">{{ object.epoch_extension }}</div>
-    </div>
-    <hr>
-
-    <div class="d-flex">
-      <div>
-        <div>{% trans 'Extensions' %}</div>
-        <div class="text-muted small">{% trans "Additional rule sets enabled for this campaign" %}</div>
-      </div>
-      <div class="flex-grow-1 text-end">{{ object.extension_string }}</div>
-    </div>
-    <hr>
-
-    <div class="d-flex">
-      <div>
-        <div>{% trans 'Currency Map' %}</div>
-        <div class="text-muted small">{% trans "Defines the monetary system used" %}</div>
-      </div>
-      <div class="flex-grow-1 text-end">{{ object.currency_map }}</div>
-    </div>
-    <hr>
-
-    <div class="d-flex">
-      <div>
-        <div>{% trans 'Seed Money' %}</div>
-        <div class="text-muted small">{% trans "Starting money for new characters" %}</div>
-      </div>
-      <div class="flex-grow-1 text-end">{{ object.seed_money }}</div>
-    </div>
-    <hr>
-
-    <div class="d-flex">
-      <div>
-        <div>{% trans 'Additional starting career points' %}</div>
-        <div class="text-muted small">{% trans "Extra points for character creation" %}</div>
-      </div>
-      <div class="flex-grow-1 text-end">{{ object.starting_template_points }}</div>
-    </div>
-    <hr>
-
-    {% if may_edit %}
-      <div class="d-flex justify-content-end">
+  <section class="campaign-settings-section" aria-labelledby="campaign-settings-game">
+    <header class="campaign-settings-intro">
+      <h3 id="campaign-settings-game">{% trans "Game" %}</h3>
+      <p>{% trans "The rules the campaign is played with and what new characters start with." %}</p>
+      {% if may_edit %}
         <button
+          type="button"
           data-modal-url="{% url 'campaigns:xhr_campaign_settings' pk=object.id mode='game' %}"
           data-modal-size-class="modal-lg"
           data-modal-event-after="refresh-fragments"
-          data-modal-title="{% trans 'Edit settings' %}"
-          class="btn btn-primary">{% trans 'Edit' %}</button>
-      </div>
-    {% endif %}
-  </div>
+          data-modal-title="{% trans 'Edit game settings' %}"
+          class="btn btn-outline-primary btn-sm">
+          <i class="fas fa-pencil-alt me-1" aria-hidden="true"></i>{% trans "Edit game settings" %}
+        </button>
+      {% endif %}
+    </header>
 
-
-  <div class="col-12 mt-2">
-    <h3>{% trans "Integrations" %}</h3>
-    <hr>
-
-    <div class="d-flex">
-      <div>
-        <div>{% trans 'Phase Six Rolls' %}</div>
-        <div class="text-muted small">{% trans "Roll dice on this platform" %}</div>
+    <dl class="campaign-settings-list">
+      <div class="campaign-settings-row">
+        <dt>
+          {% trans "World" %}
+          <span>{% trans "The game world this campaign is set in" %}</span>
+        </dt>
+        <dd>{{ object.world_extension }}</dd>
       </div>
-      <div class="flex-grow-1 text-end">
-        {% if object.roll_on_site %}{% trans 'Yes' %}{% else %}{% trans 'No' %}{% endif %}
+      <div class="campaign-settings-row">
+        <dt>
+          {% trans "Epoch" %}
+          <span>{% trans "The time period of the campaign" %}</span>
+        </dt>
+        <dd>{{ object.epoch_extension }}</dd>
       </div>
-    </div>
-    <hr>
+      <div class="campaign-settings-row">
+        <dt>
+          {% trans "Extensions" %}
+          <span>{% trans "Additional rule sets enabled for this campaign" %}</span>
+        </dt>
+        <dd>
+          {% with extensions=object.extensions.all %}
+            {% if extensions %}
+              <ul class="campaign-settings-chips">
+                {% for extension in extensions %}
+                  <li>{{ extension }}</li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <span class="text-body-secondary">{% trans "None" %}</span>
+            {% endif %}
+          {% endwith %}
+        </dd>
+      </div>
+      <div class="campaign-settings-row">
+        <dt>
+          {% trans "Currency" %}
+          <span>{% trans "The money system characters pay with" %}</span>
+        </dt>
+        <dd>{{ object.currency_map }}</dd>
+      </div>
+      <div class="campaign-settings-row">
+        <dt>
+          {% trans "Seed money" %}
+          <span>{% trans "Starting money for new characters" %}</span>
+        </dt>
+        <dd>{{ object.seed_money }}</dd>
+      </div>
+      <div class="campaign-settings-row">
+        <dt>
+          {% trans "Additional starting career points" %}
+          <span>{% trans "Extra points for character creation" %}</span>
+        </dt>
+        <dd>{{ object.starting_template_points }}</dd>
+      </div>
+    </dl>
+  </section>
 
-    {% comment %}
-      <div class="d-flex">
-        <div>
-          <div>{% trans 'TaleSpire Integration' %}</div>
-          <div class="text-muted small">{% trans "Integration with TaleSpire virtual tabletop" %}</div>
-        </div>
-        <div class="flex-grow-1 text-end">
-          {% if object.tale_spire_integration %}{% trans 'Yes' %}{% else %}{% trans 'No' %}{% endif %}
-        </div>
-      </div>
-      <hr>
-      {% endcomment %}
-
-    <div class="d-flex">
-      <div>
-        <div>{% trans 'Discord Integration' %}</div>
-        <div class="text-muted small">{% trans "Send dice roll results to Discord" %}</div>
-      </div>
-      <div class="flex-grow-1 text-end">
-        {% if object.discord_integration %}{% trans 'Yes' %}{% else %}{% trans 'No' %}{% endif %}
-      </div>
-    </div>
-    <hr>
-
-    {% if may_edit %}
-      <div class="d-flex justify-content-end">
+  <section class="campaign-settings-section" aria-labelledby="campaign-settings-integrations">
+    <header class="campaign-settings-intro">
+      <h3 id="campaign-settings-integrations">{% trans "Integrations" %}</h3>
+      <p>{% trans "Where dice results are shown." %}</p>
+      {% if may_edit %}
         <button
+          type="button"
           data-modal-url="{% url 'campaigns:xhr_campaign_settings' pk=object.id mode='integration' %}"
-          data-modal-title="{% trans 'Edit settings' %}"
+          data-modal-title="{% trans 'Edit integrations' %}"
           data-modal-event-after="refresh-fragments"
-          class="btn btn-primary">{% trans 'Edit' %}</button>
-      </div>
-    {% endif %}
+          class="btn btn-outline-primary btn-sm">
+          <i class="fas fa-pencil-alt me-1" aria-hidden="true"></i>{% trans "Edit integrations" %}
+        </button>
+      {% endif %}
+    </header>
 
-  </div>
+    <dl class="campaign-settings-list">
+      <div class="campaign-settings-row">
+        <dt>
+          {% trans "Phase Six Rolls" %}
+          <span>{% trans "Roll dice on this platform" %}</span>
+        </dt>
+        <dd>
+          {% if object.roll_on_site %}
+            <i class="fas fa-check text-success me-1" aria-hidden="true"></i>{% trans "On" %}
+          {% else %}
+            <span class="text-body-secondary">{% trans "Off" %}</span>
+          {% endif %}
+        </dd>
+      </div>
+      <div class="campaign-settings-row">
+        <dt>
+          {% trans "Discord Integration" %}
+          <span>{% trans "Send dice roll results to Discord" %}</span>
+        </dt>
+        <dd>
+          {% if object.discord_integration %}
+            <i class="fas fa-check text-success me-1" aria-hidden="true"></i>{% trans "On" %}
+          {% else %}
+            <span class="text-body-secondary">{% trans "Off" %}</span>
+          {% endif %}
+        </dd>
+      </div>
+    </dl>
+  </section>
 
   {% if may_edit %}
-    <div class="col-12 mt-4 d-flex justify-content-end">
-      <button
-        class="btn btn-secondary d-flex align-items-center"
-        data-modal-url="{% url 'campaigns:xhr_clone_modal' slug=object.slug %}"
-        data-modal-title="{% trans 'Clone campaign' %}"
-        data-modal-size-class="modal-md">
-        <i class="fas fa-clone me-2"></i>
-        {% trans "Clone Campaign" %}
-      </button>
-    </div>
+    <section class="campaign-settings-section" aria-labelledby="campaign-settings-copy">
+      <header class="campaign-settings-intro">
+        <h3 id="campaign-settings-copy">{% trans "Copy" %}</h3>
+        <p>{% trans "Start a new campaign from this one. Everything except player characters is copied." %}</p>
+      </header>
+      <div class="campaign-settings-list">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          data-modal-url="{% url 'campaigns:xhr_clone_modal' slug=object.slug %}"
+          data-modal-title="{% trans 'Clone campaign' %}">
+          <i class="fas fa-clone me-2" aria-hidden="true"></i>{% trans "Clone Campaign" %}
+        </button>
+      </div>
+    </section>
   {% endif %}
 </div>

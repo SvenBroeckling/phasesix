@@ -1,0 +1,59 @@
+{% load i18n %}
+<form
+  class="campaign-apply-settings"
+  data-fetch-form="true"
+  data-fetch-form-close="all"
+  action="{% url 'campaigns:xhr_apply_campaign_settings' pk=object.id %}"
+  method="post">
+  {% csrf_token %}
+
+  <p class="fw-semibold mb-1">
+    <i class="fas fa-check text-success me-1" aria-hidden="true"></i>{% trans "Settings saved." %}
+  </p>
+
+  {% if out_of_scope_foes or out_of_scope_templates %}
+    <div class="alert alert-warning mt-3" role="alert">
+      <p class="mb-2">
+        {% blocktrans with epoch=object.epoch_extension %}Some content no longer belongs to the rules of this campaign ({{ epoch }} and its extensions). It stays in the campaign, but you may want to replace it.{% endblocktrans %}
+      </p>
+      {% if out_of_scope_foes %}
+        <div class="small">
+          <span class="fw-semibold">{% trans "Foes in the plot" %}:</span>
+          {% for foe in out_of_scope_foes %}{{ foe }}{% if not forloop.last %}, {% endif %}{% endfor %}
+        </div>
+      {% endif %}
+      {% if out_of_scope_templates %}
+        <div class="small">
+          <span class="fw-semibold">{% trans "Forbidden templates" %}:</span>
+          {% for template in out_of_scope_templates %}{{ template }}{% if not forloop.last %}, {% endif %}{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if character_count %}
+    <div class="campaign-apply-settings-choice mt-3">
+      <div class="form-check">
+        <input
+          class="form-check-input"
+          type="checkbox"
+          name="{{ form.apply_to_characters.html_name }}"
+          id="{{ form.apply_to_characters.id_for_label }}"
+          {% if form.apply_to_characters.value %}checked{% endif %}>
+        <label class="form-check-label" for="{{ form.apply_to_characters.id_for_label }}">
+          {% blocktrans count counter=character_count %}Also apply to the player character?{% plural %}Also apply to all {{ counter }} player characters?{% endblocktrans %}
+        </label>
+      </div>
+      <p class="text-body-secondary small mt-1 mb-0">
+        {% trans "Their epoch, extensions and currency are set to the campaign's. Money is converted into the new currency. NPCs keep their settings." %}
+      </p>
+    </div>
+  {% endif %}
+
+  <div class="d-flex justify-content-end mt-4">
+    <button type="submit" class="btn btn-primary">
+      <span class="form-submit-spinner spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
+      {% trans "Done" %}
+    </button>
+  </div>
+</form>
