@@ -11,6 +11,7 @@ import { DiceTray } from "./DiceTray.js";
 import { GmActions } from "./GmActions.js";
 import { Hud } from "./Hud.js";
 import { t } from "./i18n.js";
+import { InitiativePrompt } from "./InitiativePrompt.js";
 import { Inspector } from "./Inspector.js";
 import { MapPanel } from "./MapPanel.js";
 import { MeasureBar } from "./MeasureBar.js";
@@ -264,6 +265,8 @@ export class Table {
       send: (request) => this.sync.combat(request),
       onChange: () => this._applyTurn(),
     });
+    /** A player's call to roll for their tokens that joined the combat. */
+    this.initiativePrompt = new InitiativePrompt({ root, tracker: this.combat });
     /** The character sheet fly-in; missing in the dev harness, which has no sheet pages. */
     this.characterPanel = characterPanelUrl
       ? new CharacterPanel({

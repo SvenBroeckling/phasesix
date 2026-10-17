@@ -303,6 +303,10 @@ const ENGLISH = {
   "combat.enterInitiative": "Enter initiative",
   "combat.manual": "Roll your dice and enter the result",
   "combat.yourTurn": "Your turn",
+  "initiative.title": "Roll for initiative",
+  "initiative.roll": "Roll",
+  "initiative.rollAll": "Roll all",
+  "initiative.close": "Close",
 };
 
 /** @typedef {keyof typeof ENGLISH} LabelKey */

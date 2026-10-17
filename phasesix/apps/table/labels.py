@@ -346,4 +346,8 @@ def table_labels() -> dict[str, str]:
         "combat.enterInitiative": pgettext("table", "Enter initiative"),
         "combat.manual": pgettext("table", "Roll your dice and enter the result"),
         "combat.yourTurn": pgettext("table", "Your turn"),
+        "initiative.title": pgettext("table", "Roll for initiative"),
+        "initiative.roll": pgettext("table", "Roll"),
+        "initiative.rollAll": pgettext("table", "Roll all"),
+        "initiative.close": pgettext("table", "Close"),
     }
