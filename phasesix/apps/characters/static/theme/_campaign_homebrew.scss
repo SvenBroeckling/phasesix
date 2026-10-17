@@ -1,0 +1,115 @@
+// Campaign homebrew tab (campaigns/fragments/homebrew.html): one section per object type with its cards.
+
+.campaign-homebrew {
+  --campaign-homebrew-rule: rgba(var(--bs-primary-rgb), 0.22);
+}
+
+.campaign-homebrew-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.5rem;
+}
+
+.campaign-homebrew-section {
+  padding: 1.25rem 0 0.5rem;
+  border-top: 1px solid var(--campaign-homebrew-rule);
+
+  &:first-of-type {
+    border-top: 0;
+  }
+}
+
+.campaign-homebrew-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.85rem;
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-family: $headings-font-family;
+    font-size: 1.2rem;
+
+    .gi {
+      color: var(--bs-primary);
+    }
+  }
+}
+
+.campaign-homebrew-count {
+  color: var(--bs-secondary-color);
+  font-family: $font-family-sans-serif;
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+// Quiet per-section create action: text link in the secondary colour, primary on hover
+.campaign-homebrew-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.25rem;
+  color: var(--bs-secondary-color);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-primary);
+  }
+}
+
+.campaign-homebrew-entry {
+  margin-bottom: 1rem;
+
+  > .catalog-card,
+  > .item-card,
+  > .foe-card,
+  > .card {
+    margin-bottom: 0 !important;
+  }
+}
+
+.campaign-homebrew-creator {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  border: 1px solid var(--campaign-homebrew-rule);
+  border-top: 0;
+  background: rgba(var(--bs-primary-rgb), 0.04);
+
+  svg,
+  i {
+    color: rgba(var(--bs-primary-rgb), 0.8);
+  }
+}
+
+.campaign-homebrew-empty {
+  max-width: 34rem;
+  margin: 2rem auto;
+  text-align: center;
+
+  > .gi {
+    display: block;
+    margin-bottom: 0.5rem;
+    color: rgba(var(--bs-primary-rgb), 0.75);
+    font-size: 2.75rem;
+  }
+
+  h3 {
+    font-family: $headings-font-family;
+    font-size: 1.25rem;
+  }
+
+  p {
+    color: var(--bs-secondary-color);
+  }
+}

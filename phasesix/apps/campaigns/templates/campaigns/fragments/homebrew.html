@@ -1,114 +1,83 @@
-{% load armory_extras %}
-{% load i18n %}
-<div class="column-container column-layout-3 campaign-homebrew">
-
-  {% if not request.user.is_authenticated and not object.homebrew_armory_item_set.exists and not object.homebrew_armory_weapon_set.exists and not object.homebrew_armory_riotgear_set.exists and not object.homebrew_magic_basespell_set.exists and not object.homebrew_worlds_language_set.exists and not object.homebrew_horror_quirk_set.exists and not object.homebrew_rules_template_set.exists and not object.homebrew_rules_foe_set.exists %}
-    <div class="alert alert-secondary column-span-full mb-2" role="status">
-      {% trans "No homebrew exists for this campaign yet." %}
-    </div>
-  {% endif %}
-
+{% load armory_extras i18n %}
+<div class="campaign-homebrew">
   {% if may_edit %}
-    <div class="dropdown mb-2">
-      <div class="card hover-cta pointer"
-           data-bs-popper-config='{"strategy":"fixed"}'
-           data-bs-toggle="dropdown">
-        <div class="card-body p-5 d-flex gap-3 flex-column align-items-center justify-content-center">
-          <i class="fas fa-plus fa-2x"></i>
-          <span class="text-center">{% trans "Create custom object" %}</span>
-        </div>
+    <div class="campaign-homebrew-toolbar">
+      <div class="dropdown">
+        <button type="button"
+                class="btn btn-outline-secondary btn-sm dropdown-toggle"
+                data-bs-toggle="dropdown"
+                data-bs-popper-config='{"strategy":"fixed"}'
+                aria-expanded="false">
+          <i class="fas fa-plus me-1" aria-hidden="true"></i>{% trans "Create homebrew" %}
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          {% for section in homebrew_sections %}
+            <li>
+              <button type="button"
+                      class="dropdown-item"
+                      data-modal-url="{% url 'characters:xhr_character_objects' object_type=section.key %}?campaign_pk={{ object.id }}&omit_category_list=true"
+                      data-modal-size-class="modal-xl"
+                      data-modal-event-after="refresh-campaign-homebrew"
+                      data-modal-title="{% blocktrans with type=section.create_label %}Create {{ type }}{% endblocktrans %}">
+                <i class="gi {{ section.icon }} me-2" aria-hidden="true"></i>{{ section.create_label }}
+              </button>
+            </li>
+          {% endfor %}
+        </ul>
       </div>
-      <ul class="dropdown-menu">
-        <li>
-          <a class="dropdown-item"
-             data-modal-url="{% url 'characters:xhr_character_objects' object_type="item" %}?campaign_pk={{ object.id }}&omit_category_list=true"
-             data-modal-size-class="modal-xl"
-             data-modal-event-after="refresh-campaign-homebrew"
-             data-modal-title="{% trans 'Create Item' %}"
-             href="">{% trans "Create custom item" %}</a>
-        </li>
-        <li>
-          <a class="dropdown-item"
-             data-modal-url="{% url 'characters:xhr_character_objects' object_type="weapon" %}?campaign_pk={{ object.id }}&omit_category_list=true"
-             data-modal-size-class="modal-xl"
-             data-modal-event-after="refresh-campaign-homebrew"
-             data-modal-title="{% trans 'Create Weapon' %}"
-             href="">{% trans "Create custom weapon" %}</a>
-        </li>
-        <li>
-          <a class="dropdown-item"
-             data-modal-url="{% url 'characters:xhr_character_objects' object_type="riot_gear" %}?campaign_pk={{ object.id }}&omit_category_list=true"
-             data-modal-size-class="modal-xl"
-             data-modal-event-after="refresh-campaign-homebrew"
-             data-modal-title="{% trans 'Create Armor' %}"
-             href="">{% trans "Create custom armor" %}</a>
-        </li>
-        <li>
-          <a class="dropdown-item"
-             data-modal-url="{% url 'characters:xhr_character_objects' object_type="spell" %}?campaign_pk={{ object.id }}&omit_category_list=true"
-             data-modal-size-class="modal-xl"
-             data-modal-event-after="refresh-campaign-homebrew"
-             data-modal-title="{% trans 'Create Spell' %}"
-             href="">{% trans "Create custom spell" %}</a>
-        </li>
-        <li>
-          <a class="dropdown-item"
-             data-modal-url="{% url 'characters:xhr_character_objects' object_type="template" %}?campaign_pk={{ object.id }}&omit_category_list=true"
-             data-modal-size-class="modal-xl"
-             data-modal-event-after="refresh-campaign-homebrew"
-             data-modal-title="{% trans 'Create Template' %}"
-             href="">{% trans "Create custom template" %}</a>
-        </li>
-        <li>
-          <a class="dropdown-item"
-             data-modal-url="{% url 'characters:xhr_character_objects' object_type="quirk" %}?campaign_pk={{ object.id }}&omit_category_list=true"
-             data-modal-size-class="modal-xl"
-             data-modal-event-after="refresh-campaign-homebrew"
-             data-modal-title="{% trans 'Create Quirk' %}"
-             href="">{% trans "Create custom quirk" %}</a>
-        </li>
-        <li>
-          <a class="dropdown-item"
-             data-modal-url="{% url 'characters:xhr_character_objects' object_type="language" %}?campaign_pk={{ object.id }}&omit_category_list=true"
-             data-modal-size-class="modal-xl"
-             data-modal-event-after="refresh-campaign-homebrew"
-             data-modal-title="{% trans 'Create Language' %}"
-             href="">{% trans "Create custom language" %}</a>
-        </li>
-        <li>
-          <a class="dropdown-item"
-             data-modal-url="{% url 'characters:xhr_character_objects' object_type="foe" %}?campaign_pk={{ object.id }}&omit_category_list=true"
-             data-modal-size-class="modal-xl"
-             data-modal-event-after="refresh-campaign-homebrew"
-             data-modal-title="{% trans 'Create Foe' %}"
-             href="">{% trans "Create custom foe" %}</a>
-        </li>
-      </ul>
     </div>
   {% endif %}
 
-  {% for item in object.homebrew_armory_item_set.all %}
-    {% object_widget item %}
+  {% for section in homebrew_sections %}
+    {% if section.objects %}
+      <section class="campaign-homebrew-section" aria-labelledby="homebrew-{{ section.key }}">
+        <header class="campaign-homebrew-heading">
+          <h3 id="homebrew-{{ section.key }}">
+            <i class="gi {{ section.icon }}" aria-hidden="true"></i>
+            {{ section.title }}
+            <span class="campaign-homebrew-count">{{ section.objects|length }}</span>
+          </h3>
+          {% if may_edit %}
+            <button type="button"
+                    class="btn btn-link btn-sm campaign-homebrew-add"
+                    data-modal-url="{% url 'characters:xhr_character_objects' object_type=section.key %}?campaign_pk={{ object.id }}&omit_category_list=true"
+                    data-modal-size-class="modal-xl"
+                    data-modal-event-after="refresh-campaign-homebrew"
+                    data-modal-title="{% blocktrans with type=section.create_label %}Create {{ type }}{% endblocktrans %}">
+              <i class="fas fa-plus" aria-hidden="true"></i>
+              <span>{% blocktrans with type=section.create_label %}New {{ type }}{% endblocktrans %}</span>
+            </button>
+          {% endif %}
+        </header>
+        <div class="column-container column-layout-3">
+          {% for obj in section.objects %}
+            <div class="campaign-homebrew-entry">
+              {% object_widget obj %}
+              <p class="campaign-homebrew-creator">
+                {% if obj.homebrew_character %}
+                  <i class="fas fa-user" aria-hidden="true"></i>
+                  {% blocktrans with character=obj.homebrew_character %}Brewed by player character {{ character }}{% endblocktrans %}
+                {% else %}
+                  <i class="fas fa-crown" aria-hidden="true"></i>
+                  {% trans "Brewed by the game master" %}
+                {% endif %}
+              </p>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
   {% endfor %}
-  {% for weapon in object.homebrew_armory_weapon_set.all %}
-    {% object_widget weapon %}
-  {% endfor %}
-  {% for riot_gear in object.homebrew_armory_riotgear_set.all %}
-    {% object_widget riot_gear %}
-  {% endfor %}
-  {% for spell in object.homebrew_magic_basespell_set.all %}
-    {% object_widget spell %}
-  {% endfor %}
-  {% for language in object.homebrew_worlds_language_set.all %}
-    {% object_widget language %}
-  {% endfor %}
-  {% for quirk in object.homebrew_horror_quirk_set.all %}
-    {% object_widget quirk %}
-  {% endfor %}
-  {% for template in object.homebrew_rules_template_set.all %}
-    {% object_widget template %}
-  {% endfor %}
-  {% for foe in object.homebrew_rules_foe_set.all %}
-    {% object_widget foe %}
-  {% endfor %}
+
+  {% if not homebrew_has_objects %}
+    <div class="campaign-homebrew-empty">
+      <i class="gi gi-lorc-cauldron" aria-hidden="true"></i>
+      <h3>{% trans "No homebrew yet" %}</h3>
+      {% if may_edit %}
+        <p>{% trans "Make your own items, weapons, spells, foes and more for this campaign. Use Create homebrew above." %}</p>
+      {% else %}
+        <p>{% trans "Items, spells, foes and other things made for this campaign appear here." %}</p>
+      {% endif %}
+    </div>
+  {% endif %}
 </div>

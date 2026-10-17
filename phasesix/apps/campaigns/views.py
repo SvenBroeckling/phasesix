@@ -27,6 +27,7 @@ from apps.campaigns.forms import (
     CampaignSettingsIntegrationForm,
 )
 from apps.campaigns.foundry import FoundryModule
+from apps.campaigns.homebrew import homebrew_sections
 from apps.campaigns.models import Campaign, Roll
 from apps.campaigns.statistics import campaign_statistics
 from apps.characters.forms import CreateCharacterExtensionsForm
@@ -317,6 +318,10 @@ class XhrCampaignFragmentView(DetailView):
         context = super().get_context_data(**kwargs)
         context["fragment_template"] = self.kwargs["fragment_template"]
         context["may_edit"] = self.object.may_edit(self.request.user)
+        if self.kwargs["fragment_template"] == "homebrew":
+            sections = homebrew_sections(self.object)
+            context["homebrew_sections"] = sections
+            context["homebrew_has_objects"] = any(s["objects"] for s in sections)
         if self.kwargs["fragment_template"] == "statistics":
             if not self.object.may_view_rolls(self.request.user):
                 raise PermissionDenied()
