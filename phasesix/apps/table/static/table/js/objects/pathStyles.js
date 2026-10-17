@@ -10,7 +10,9 @@
  * `path.style.<id>` to `labels.py` and `ENGLISH` in `i18n.js`.
  */
 
-import { alongCurve, animated, beside, between, jitterColor, layer, pick, placeStamps, shade, stroke } from "./pathDecor.js";
+import { alongCurve, beside, between, jitterColor, layer, pick, placeStamps, shade, stroke } from "./pathDecor.js";
+
+import { motionSpeed, ownMotion } from "./pathMotions.js";
 
 /** @typedef {import("./pathData.js").PathData} PathData */
 /** @typedef {import("./pathGeometry.js").PathSampler} PathSampler */
@@ -24,6 +26,8 @@ import { alongCurve, animated, beside, between, jitterColor, layer, pick, placeS
  * @property {() => number} random  deterministic in [0, 1), seeded with the object id
  * @property {number} scale  settled camera scale at render time
  * @property {string} id  unique per render, a prefix for ids in `<defs>`
+ * @property {{id: string, stamps: boolean} | null} [motion]  the motion this render plays
+ *   (`pathMotions.activeMotion`); none when missing
  */
 
 /**
@@ -36,6 +40,8 @@ import { alongCurve, animated, beside, between, jitterColor, layer, pick, placeS
  * @property {PathStyleGroup} group
  * @property {{color: string, width: number, spacing: number}} defaults
  * @property {boolean} animatable  honours `data.animate`
+ * @property {boolean} [stamped]  drawn as stamps, so per-stamp motions (step by step, wave, …)
+ *   fit it
  * @property {boolean} [spaced]  false when `data.spacing` changes nothing (the bar hides it)
  * @property {(ctx: PathRenderContext) => void} render
  */
@@ -140,6 +146,7 @@ export const PATH_STYLES = {
     group: "tracks",
     defaults: { color: "#8b6b4a", width: 6, spacing: 1 },
     animatable: false,
+    stamped: true,
     render(ctx) {
       track(ctx, "shoe", { size: 4, step: 0.95, side: 0.3 });
     },
@@ -149,6 +156,7 @@ export const PATH_STYLES = {
     group: "tracks",
     defaults: { color: "#6e5a46", width: 6, spacing: 1 },
     animatable: false,
+    stamped: true,
     render(ctx) {
       track(ctx, "boot", { size: 4.2, step: 1, side: 0.32 });
     },
@@ -158,6 +166,7 @@ export const PATH_STYLES = {
     group: "tracks",
     defaults: { color: "#9a7b5c", width: 6, spacing: 1 },
     animatable: false,
+    stamped: true,
     render(ctx) {
       track(ctx, "bareFoot", { size: 4, step: 0.9, side: 0.3 });
     },
@@ -167,6 +176,7 @@ export const PATH_STYLES = {
     group: "tracks",
     defaults: { color: "#7d6650", width: 5, spacing: 1 },
     animatable: false,
+    stamped: true,
     render(ctx) {
       track(ctx, "paw", { size: 3.2, step: 0.9, side: 0.32, wobble: 10, mirror: false });
     },
@@ -176,6 +186,7 @@ export const PATH_STYLES = {
     group: "tracks",
     defaults: { color: "#7a6a58", width: 6, spacing: 1 },
     animatable: false,
+    stamped: true,
     render(ctx) {
       track(ctx, "hoof", { size: 3.6, step: 1.1, side: 0.36, wobble: 6, mirror: false });
     },
@@ -185,6 +196,7 @@ export const PATH_STYLES = {
     group: "tracks",
     defaults: { color: "#5f5145", width: 7, spacing: 1 },
     animatable: false,
+    stamped: true,
     render(ctx) {
       // Big toes splay outwards, the stride is long.
       track(ctx, "claw", { size: 4.4, step: 1.25, side: 0.42, splay: 14, wobble: 6, mirror: false });
@@ -196,6 +208,7 @@ export const PATH_STYLES = {
     group: "nature",
     defaults: { color: "#7a9a3a", width: 6, spacing: 1 },
     animatable: false,
+    stamped: true,
     render(ctx) {
       const { color, width, spacing } = ctx.data;
       const size = width * 3.4;
@@ -222,6 +235,7 @@ export const PATH_STYLES = {
     group: "nature",
     defaults: { color: "#eaa3bd", width: 5, spacing: 1 },
     animatable: false,
+    stamped: true,
     render(ctx) {
       const { color, width, spacing } = ctx.data;
       const size = width * 2.6;
@@ -246,6 +260,7 @@ export const PATH_STYLES = {
     group: "nature",
     defaults: { color: "#a39d92", width: 6, spacing: 1 },
     animatable: false,
+    stamped: true,
     render(ctx) {
       // Stepping stones: irregular pebbles with a soft shadow.
       const { color, width, spacing } = ctx.data;
@@ -288,7 +303,7 @@ export const PATH_STYLES = {
         stroke: shade(color, 0.3),
         opacity: 0.8,
         "stroke-dasharray": `${dash} ${dash * 2}`,
-        ...(animated(ctx) ? { class: "table-path-anim table-path-anim--flow", style: `--dash-period: ${-period}px; animation-duration: ${(period / (width * 4)).toFixed(2)}s` } : {}),
+        ...(ownMotion(ctx) ? { class: "table-path-anim table-path-anim--flow", style: `--dash-period: ${-period}px; animation-duration: ${(period / (width * 4) / motionSpeed(ctx)).toFixed(2)}s` } : {}),
       });
     },
   },
@@ -297,6 +312,7 @@ export const PATH_STYLES = {
     group: "nature",
     defaults: { color: "#557f35", width: 5, spacing: 1 },
     animatable: false,
+    stamped: true,
     render(ctx) {
       const { color, width, spacing } = ctx.data;
       stroke(ctx, ctx.d, { "stroke-width": Math.max(1.5, width * 0.5), stroke: shade(color, -0.08) });
@@ -328,6 +344,7 @@ export const PATH_STYLES = {
     group: "magic",
     defaults: { color: "#8f1d1d", width: 6, spacing: 1 },
     animatable: false,
+    stamped: true,
     render(ctx) {
       const { color, width, spacing } = ctx.data;
       const size = width * 3;
@@ -352,11 +369,12 @@ export const PATH_STYLES = {
     group: "magic",
     defaults: { color: "#ff8a3d", width: 5, spacing: 1 },
     animatable: true,
+    stamped: true,
     render(ctx) {
       const { color, width, spacing } = ctx.data;
       const size = width * 2.2;
       const random = ctx.random;
-      const animate = animated(ctx);
+      const animate = ownMotion(ctx);
       // A faint smouldering line under the sparks.
       stroke(ctx, ctx.d, { "stroke-width": width * 0.5, opacity: 0.3 });
       const stamps = alongCurve(ctx, size * 0.5 * spacing, ({ at, tangent, angle }) => {
@@ -369,7 +387,7 @@ export const PATH_STYLES = {
           size: size * between(random, 0.45, 1.05),
           color: jitterColor(color, random, 0.12, 14),
           opacity: between(random, 0.7, 1),
-          ...(animate ? { animation: "flicker", delay: between(random, -3, 0), duration: between(random, 1.4, 2.6) } : {}),
+          ...(animate ? { animation: "flicker", delay: between(random, -3, 0), duration: between(random, 1.4, 2.6) / motionSpeed(ctx) } : {}),
         };
       });
       placeStamps(ctx, stamps);
@@ -380,11 +398,12 @@ export const PATH_STYLES = {
     group: "magic",
     defaults: { color: "#b9a7ff", width: 5, spacing: 1 },
     animatable: true,
+    stamped: true,
     render(ctx) {
       const { color, width, spacing } = ctx.data;
       const size = width * 2.4;
       const random = ctx.random;
-      const animate = animated(ctx);
+      const animate = ownMotion(ctx);
       const stamps = alongCurve(ctx, size * 0.55 * spacing, ({ at, tangent }) => {
         const spot = beside(at, tangent, between(random, -0.9, 0.9) * size);
         const big = random() < 0.35;
@@ -396,7 +415,7 @@ export const PATH_STYLES = {
           size: size * (big ? between(random, 0.8, 1.2) : between(random, 0.4, 0.8)),
           color: jitterColor(color, random, 0.12, 20),
           opacity: between(random, 0.65, 1),
-          ...(animate ? { animation: "twinkle", delay: between(random, -4, 0), duration: between(random, 1.8, 3.6) } : {}),
+          ...(animate ? { animation: "twinkle", delay: between(random, -4, 0), duration: between(random, 1.8, 3.6) / motionSpeed(ctx) } : {}),
         };
       });
       placeStamps(ctx, stamps);
@@ -407,11 +426,12 @@ export const PATH_STYLES = {
     group: "magic",
     defaults: { color: "#7fd3ff", width: 5, spacing: 1 },
     animatable: true,
+    stamped: true,
     render(ctx) {
       const { width, spacing } = ctx.data;
       const size = width * 3.2;
       const random = ctx.random;
-      const animate = animated(ctx);
+      const animate = ownMotion(ctx);
       const glyphs = ["runeFehu", "runeAlgiz", "runeTiwaz", "runeIngwaz", "runeSowilo", "runeKenaz"];
       const group = layer(ctx, { class: "table-path-runes", color: ctx.data.color });
       const stamps = alongCurve(ctx, size * 1.35 * spacing, ({ at, angle, index }) => ({
@@ -422,7 +442,7 @@ export const PATH_STYLES = {
         angle: upright(angle - 90),
         size,
         // A glow that travels along the inscription.
-        ...(animate ? { animation: "pulse", delay: index * 0.25, duration: 3 } : {}),
+        ...(animate ? { animation: "pulse", delay: (index * 0.25) / motionSpeed(ctx), duration: 3 / motionSpeed(ctx) } : {}),
       }));
       placeStamps(ctx, stamps, group);
     },
@@ -433,10 +453,11 @@ export const PATH_STYLES = {
     group: "directional",
     defaults: { color: "#f2c14e", width: 5, spacing: 1 },
     animatable: true,
+    stamped: true,
     render(ctx) {
       const { width, spacing } = ctx.data;
       const size = width * 3;
-      const animate = animated(ctx);
+      const animate = ownMotion(ctx);
       const stamps = alongCurve(ctx, size * 0.8 * spacing, ({ at, angle, index }) => ({
         name: "chevron",
         x: at.x,
@@ -444,7 +465,7 @@ export const PATH_STYLES = {
         angle,
         size,
         // A wave of light running in the direction of travel.
-        ...(animate ? { animation: "wave", delay: index * 0.12, duration: 1.6 } : {}),
+        ...(animate ? { animation: "wave", delay: (index * 0.12) / motionSpeed(ctx), duration: 1.6 / motionSpeed(ctx) } : {}),
       }));
       placeStamps(ctx, stamps);
     },
@@ -497,6 +518,7 @@ export const PATH_STYLES = {
     group: "lines",
     defaults: { color: "#9aa0a6", width: 5, spacing: 1 },
     animatable: false,
+    stamped: true,
     spaced: false,
     render(ctx) {
       // Links alternate between face-on rings and edge-on bars.

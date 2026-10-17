@@ -1,15 +1,13 @@
 // @ts-check
-import { effectsReduced } from "../DiceEffects.js";
 import { stampOffsets } from "./pathGeometry.js";
+import { stampMotion } from "./pathMotions.js";
 import { STAMP_BOX, STAMP_ROTATION, stampPath } from "./pathStamps.js";
 
 /**
  * Helpers for the decorated path styles in `pathStyles.js`: stamping artwork from
  * `pathStamps.js` along the curve by arc length, colour jitter and the gentle animations.
  *
- * Animations are CSS only (opacity, transforms of a stamp's own wrapper, `stroke-dashoffset`), so
- * no script runs per frame. They are off under `prefers-reduced-motion` (table.css), with the
- * table's "reduce effects" setting (not rendered at all) and while the page is hidden (paused).
+ * A path's motion (`pathMotions.js`) animates stamps one by one where it plays per stamp.
  */
 
 /** @typedef {import("./pathStyles.js").PathRenderContext} PathRenderContext */
@@ -48,16 +46,19 @@ function element(parent, tag, attributes = {}) {
 
 /**
  * Place stamps; each artwork is defined once per render in `<defs>` and drawn with `<use>`.
+ * Stamps take the path's per-stamp motion unless `still` (markers) or they bring their own
+ * animation (a style's own motion).
  * @param {PathRenderContext} ctx
  * @param {Stamp[]} stamps
  * @param {Element} [parent]  defaults to the render group
+ * @param {{still?: boolean}} [options]
  */
-export function placeStamps(ctx, stamps, parent = ctx.group) {
+export function placeStamps(ctx, stamps, parent = ctx.group, { still = false } = {}) {
   if (!stamps.length) return;
   const defs = element(parent, "defs");
   /** @type {Set<string>} */
   const defined = new Set();
-  for (const stamp of stamps) {
+  stamps.forEach((stamp, index) => {
     const id = `${ctx.id}-${stamp.name}`;
     if (!defined.has(stamp.name)) {
       defined.add(stamp.name);
@@ -72,6 +73,8 @@ export function placeStamps(ctx, stamps, parent = ctx.group) {
     // The artwork fills with currentColor: the stamp's colour, else the path's.
     attributes.color = stamp.color || ctx.data.color;
     if (stamp.opacity !== undefined && stamp.opacity < 1) attributes.opacity = round(stamp.opacity, 3);
+    const motion = stamp.animation || still ? null : stampMotion(ctx, index, stamps.length);
+    if (motion) stamp = { ...stamp, ...motion };
     if (stamp.animation) {
       // A CSS transform animation would replace the transform attribute: place a wrapper and
       // animate the stamp inside it.
@@ -84,7 +87,7 @@ export function placeStamps(ctx, stamps, parent = ctx.group) {
     } else {
       element(parent, "use", { ...attributes, transform: placement });
     }
-  }
+  });
 }
 
 /**
@@ -147,27 +150,6 @@ export function stroke(ctx, d, attributes = {}, parent = ctx.group) {
  */
 export function layer(ctx, attributes = {}) {
   return element(ctx.group, "g", attributes);
-}
-
-/**
- * Whether this render may animate: the style supports it, the path asks for it and the user
- * hasn't reduced effects (`prefers-reduced-motion` is handled in table.css).
- * @param {PathRenderContext} ctx
- */
-export function animated(ctx) {
-  watchPageVisibility();
-  return ctx.data.animate === true && !effectsReduced();
-}
-
-let watchingVisibility = false;
-
-/** Pause path animations while the page is hidden (`.is-page-hidden` on the root element). */
-function watchPageVisibility() {
-  if (watchingVisibility || typeof document === "undefined") return;
-  watchingVisibility = true;
-  const update = () => document.documentElement.classList.toggle("is-page-hidden", document.hidden);
-  document.addEventListener("visibilitychange", update);
-  update();
 }
 
 /**
