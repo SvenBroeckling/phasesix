@@ -2,7 +2,7 @@
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
 import { OfflineCombat } from "./OfflineCombat.js";
-import { battlemapAt, carriedLikeMeasure, carriedTokenBox, carryChange, keptOnGridChange, readGridDefaults, tokensOn } from "./objects/grid.js";
+import { battlemapAt, carriedPatch, carryChange, keptOnGridChange, readGridDefaults, tokensOn } from "./objects/grid.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -145,7 +145,9 @@ export class OfflineSync extends Emitter {
     for (const token of tokensOn(table, before)) {
       // Hidden tokens move with the GM only; locked ones only when the map's box changed.
       if ((token.hidden && !this.me.is_gm) || (keptOnGridChange(token) && !change.box)) continue;
-      Object.assign(token, carriedTokenBox(token, before, object, { locked: token.locked, measure: carriedLikeMeasure(token) }));
+      const { data, ...box } = carriedPatch(token, before, object);
+      Object.assign(token, box);
+      if (data) token.data = { ...token.data, ...data };
       this._reply({ type: "object.upserted", object: structuredClone(token) });
     }
   }

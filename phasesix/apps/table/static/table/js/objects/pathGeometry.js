@@ -362,6 +362,55 @@ export function scaleNodes(nodes, sx, sy) {
 }
 
 /**
+ * Automatic handles of a smooth node, Catmull-Rom style: along the line from its previous to
+ * its next neighbour, each a third of the way to that neighbour. An end node of an open path
+ * has one handle, pointing at its only neighbour.
+ * @param {PathNode[]} nodes
+ * @param {number} index
+ * @param {boolean} closed
+ * @returns {{in: [number, number] | null, out: [number, number] | null}}
+ */
+export function autoHandles(nodes, index, closed) {
+  const count = nodes.length;
+  const node = nodes[index];
+  const prev = index > 0 ? nodes[index - 1] : closed && count > 2 ? nodes[count - 1] : null;
+  const next = index < count - 1 ? nodes[index + 1] : closed && count > 2 ? nodes[0] : null;
+  const from = prev || node;
+  const to = next || node;
+  let dx = to.x - from.x;
+  let dy = to.y - from.y;
+  const length = Math.hypot(dx, dy) || 1;
+  dx /= length;
+  dy /= length;
+  const reach = (/** @type {PathNode | null} */ other) => (other ? Math.hypot(other.x - node.x, other.y - node.y) / 3 : 0);
+  const back = reach(prev);
+  const ahead = reach(next);
+  return {
+    in: back ? [round(-dx * back), round(-dy * back)] : null,
+    out: ahead ? [round(dx * ahead), round(dy * ahead)] : null,
+  };
+}
+
+/**
+ * Every node smooth with automatic handles (`autoHandles`).
+ * @param {PathNode[]} nodes
+ * @param {boolean} closed
+ * @returns {PathNode[]}
+ */
+export function smoothAll(nodes, closed) {
+  return nodes.map((node, index) => ({ ...cloneNode(node), ...autoHandles(nodes, index, closed), type: "smooth" }));
+}
+
+/**
+ * Every node a corner without handles: straight segments.
+ * @param {PathNode[]} nodes
+ * @returns {PathNode[]}
+ */
+export function cornerAll(nodes) {
+  return nodes.map((node) => ({ x: node.x, y: node.y, in: null, out: null, type: "corner" }));
+}
+
+/**
  * Nodes rounded to 2 decimals, as the server stores them.
  * @param {PathNode[]} nodes
  * @returns {PathNode[]}

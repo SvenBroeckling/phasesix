@@ -1,7 +1,18 @@
 // @ts-check
 import { t } from "./i18n.js";
 import { cleanNodes } from "./objects/pathData.js";
-import { cloneNode, fitBox, insertNode, nearestOnPath, pathD, roundNodes } from "./objects/pathGeometry.js";
+import {
+  autoHandles,
+  cloneNode,
+  cornerAll,
+  fitBox,
+  insertNode,
+  nearestOnPath,
+  pathD,
+  roundNodes,
+  segments,
+  smoothAll,
+} from "./objects/pathGeometry.js";
 import { PATH_KIND } from "./objects/PathObject.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
@@ -23,9 +34,11 @@ const INSERT_DISTANCE = 12;
 /**
  * Drawing new paths (the GM's pen tool) and the edit mode of a selected path.
  *
- * Drawing: a click adds a corner node, a click-drag adds a smooth node and pulls out its
- * handles. Enter or a double click finishes, Escape cancels, Backspace takes the last node
- * back, and a click on the first node closes the path. The draft is drawn in world space; the
+ * Drawing: a click adds a smooth node whose handles follow its neighbours (`autoHandles`,
+ * recomputed as nodes are added), a click-drag adds a smooth node and pulls out its handles,
+ * which then stay as dragged, and Alt+click adds a corner. Enter or a double click finishes,
+ * Escape cancels, Backspace takes the last node back, and a click on the first node closes the
+ * path. The draft is drawn in world space; the
  * finished path is created with its box fitted to the curve and selected once it arrives.
  *
  * Edit mode shows a path's node and handle grips (`PathObject.setEditing`); the Transformer
@@ -53,9 +66,12 @@ export class PathTool {
     /** @type {{id: string, node: number | null} | null} */
     this.editing = null;
 
-    /** The path being drawn: world-space nodes, the pressed pointer, the pointer's position. */
-    /** @type {{nodes: PathNode[], press: {pointerId: number, x: number, y: number, dragged: boolean} | null,
-     *   hover: {x: number, y: number} | null} | null} */
+    /**
+     * The path being drawn: world-space nodes, which of them get automatic handles, the pressed
+     * pointer, the pointer's position.
+     * @type {{nodes: PathNode[], auto: boolean[], press: {pointerId: number, x: number, y: number, dragged: boolean} | null,
+     *   hover: {x: number, y: number} | null} | null}
+     */
     this.draft = null;
     this.draftElement = /** @type {SVGSVGElement} */ (document.createElementNS(SVG, "svg"));
     this.draftElement.classList.add("table-path-draft");
@@ -167,9 +183,22 @@ export class PathTool {
       node.out = null;
     } else {
       node.type = "smooth";
-      Object.assign(node, smoothHandles(nodes, index, edited.closed));
+      Object.assign(node, autoHandles(nodes, index, edited.closed));
     }
     this._commit(edited.object, nodes, edited.closed);
+  }
+
+  /**
+   * Make a whole path smooth (every node with automatic handles) or cornered (no handles).
+   * @param {string} id
+   * @param {boolean} smooth
+   */
+  setSmooth(id, smooth) {
+    const object = this.store.get(id);
+    if (!object || object.kind !== PATH_KIND || !this.canEdit(object)) return;
+    const nodes = cleanNodes(object.data.data.nodes);
+    const closed = object.data.data.closed === true;
+    this._commit(object, smooth ? smoothAll(nodes, closed) : cornerAll(nodes), closed);
   }
 
   /**
@@ -243,7 +272,7 @@ export class PathTool {
   startDraw() {
     this.stopEditing();
     this.selection.clear();
-    this.draft = { nodes: [], press: null, hover: null };
+    this.draft = { nodes: [], auto: [], press: null, hover: null };
     if (!this.draftElement.isConnected) this.world.append(this.draftElement);
     this.draftElement.style.display = "";
     this.viewport.classList.add("is-path-drawing");
@@ -270,7 +299,19 @@ export class PathTool {
   undoNode() {
     if (!this.draft) return;
     this.draft.nodes.pop();
+    this.draft.auto.pop();
+    this._autoHandles();
     this._renderDraft();
+  }
+
+  /**
+   * Recompute the automatic handles of the drawn nodes from their neighbours.
+   * @param {boolean} [closed]
+   */
+  _autoHandles(closed = false) {
+    const draft = this.draft;
+    if (!draft) return;
+    draft.nodes = autoNodes(draft.nodes, draft.auto, closed);
   }
 
   /**
@@ -293,7 +334,10 @@ export class PathTool {
     // The second press of a double click lands on the node the first one made.
     if (nodes.length && near(nodes[nodes.length - 1], DRAG_THRESHOLD)) return true;
     if (nodes.length >= 200) return true;
-    nodes.push({ x: point.x, y: point.y, in: null, out: null, type: "corner" });
+    // Alt places a corner; otherwise the node is smooth, its handles following its neighbours.
+    nodes.push({ x: point.x, y: point.y, in: null, out: null, type: event.altKey ? "corner" : "smooth" });
+    draft.auto.push(!event.altKey);
+    this._autoHandles();
     draft.press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, dragged: false };
     this.viewport.setPointerCapture(event.pointerId);
     this._renderDraft();
@@ -309,11 +353,15 @@ export class PathTool {
     if (press && event.pointerId === press.pointerId) {
       if (!press.dragged && Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_THRESHOLD) return;
       press.dragged = true;
-      // Pull out the new node's handles: out follows the pointer, in mirrors it.
-      const node = draft.nodes[draft.nodes.length - 1];
+      // Pull out the new node's handles: out follows the pointer, in mirrors it. They stay as
+      // dragged from now on.
+      const last = draft.nodes.length - 1;
+      const node = draft.nodes[last];
+      draft.auto[last] = false;
       node.type = "smooth";
       node.out = [point.x - node.x, point.y - node.y];
       node.in = [node.x - point.x, node.y - point.y];
+      this._autoHandles();
     } else {
       draft.hover = point;
     }
@@ -333,10 +381,11 @@ export class PathTool {
   finishDraw(closed = false) {
     const draft = this.draft;
     if (!draft) return;
-    const nodes = draft.nodes;
+    const isClosed = closed && draft.nodes.length > 2;
+    // Closing gives the first and last node both neighbours.
+    const nodes = autoNodes(draft.nodes, draft.auto, isClosed);
     this.cancelDraw();
     if (nodes.length < 2) return;
-    const isClosed = closed && nodes.length > 2;
     const fitted = fitBox({ x: 0, y: 0, width: 0, height: 0, rotation: 0 }, nodes, isClosed);
     const round = (/** @type {number} */ value) => Math.round(value * 100) / 100;
     const box = {
@@ -372,12 +421,21 @@ export class PathTool {
       element.append(child);
       return child;
     };
-    if (nodes.length) add("path", { class: "table-path-draft__curve", d: pathD(nodes, false) });
-    const last = nodes[nodes.length - 1];
-    if (last && draft.hover && !draft.press) {
-      const hover = draft.hover;
-      const out = last.out ? { x: last.x + last.out[0], y: last.y + last.out[1] } : last;
-      add("path", { class: "table-path-draft__band", d: `M${last.x} ${last.y}Q${out.x} ${out.y} ${hover.x} ${hover.y}` });
+    if (nodes.length && draft.hover && !draft.press) {
+      // The curve as it would be with a node at the pointer; that last segment dashed.
+      const preview = autoNodes(
+        [...nodes, { x: draft.hover.x, y: draft.hover.y, in: null, out: null, type: "smooth" }],
+        [...draft.auto, true],
+        false,
+      );
+      add("path", { class: "table-path-draft__curve", d: pathD(preview.slice(0, -1), false) });
+      const [start, c1, c2, end] = segments(preview, false)[preview.length - 2];
+      add("path", {
+        class: "table-path-draft__band",
+        d: `M${start.x} ${start.y}C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${end.x} ${end.y}`,
+      });
+    } else if (nodes.length) {
+      add("path", { class: "table-path-draft__curve", d: pathD(nodes, false) });
     }
     const radius = 4 / this.camera.scale;
     for (const node of nodes) {
@@ -394,31 +452,12 @@ export class PathTool {
 }
 
 /**
- * Handles for a node turned smooth: along the line between its neighbours, each a third of
- * the way to its neighbour.
+ * The drawn nodes with automatic handles where `auto` says so.
  * @param {PathNode[]} nodes
- * @param {number} index
+ * @param {boolean[]} auto
  * @param {boolean} closed
- * @returns {{in: [number, number] | null, out: [number, number] | null}}
+ * @returns {PathNode[]}
  */
-function smoothHandles(nodes, index, closed) {
-  const count = nodes.length;
-  const node = nodes[index];
-  const prev = index > 0 ? nodes[index - 1] : closed ? nodes[count - 1] : null;
-  const next = index < count - 1 ? nodes[index + 1] : closed ? nodes[0] : null;
-  const from = prev || node;
-  const to = next || node;
-  let dx = to.x - from.x;
-  let dy = to.y - from.y;
-  const length = Math.hypot(dx, dy) || 1;
-  dx /= length;
-  dy /= length;
-  const reach = (/** @type {PathNode | null} */ other) => (other ? Math.hypot(other.x - node.x, other.y - node.y) / 3 : 0);
-  const back = reach(prev);
-  const ahead = reach(next);
-  const round = (/** @type {number} */ value) => Math.round(value * 100) / 100;
-  return {
-    in: back ? [round(-dx * back), round(-dy * back)] : null,
-    out: ahead ? [round(dx * ahead), round(dy * ahead)] : null,
-  };
+function autoNodes(nodes, auto, closed) {
+  return nodes.map((node, index) => (auto[index] ? { ...cloneNode(node), ...autoHandles(nodes, index, closed), type: "smooth" } : node));
 }

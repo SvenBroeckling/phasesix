@@ -112,7 +112,9 @@ CREATE_DEFAULTS = {
     },
 }
 # Carried like measures: they keep their size in metres, never cells.
-METRIC_KINDS = (TableObject.KIND_MEASURE, TableObject.KIND_PROP)
+# Paths too, but a map carries a path only when it lies completely on the map
+# (``battlemap_under_box``).
+METRIC_KINDS = (TableObject.KIND_MEASURE, TableObject.KIND_PROP, TableObject.KIND_PATH)
 
 MAX_COORDINATE = 1_000_000
 MIN_GRID_CELL = 8.0
@@ -485,6 +487,57 @@ def battlemap_at(maps, x, y, exclude=None, grid_sizes=None):
     return None
 
 
+def _corners(obj):
+    """The world corners of ``obj``'s rotated box."""
+    cx, cy = obj.x + obj.width / 2, obj.y + obj.height / 2
+    angle = math.radians(obj.rotation)
+    cos, sin = math.cos(angle), math.sin(angle)
+    return [
+        (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos)
+        for dx in (-obj.width / 2, obj.width / 2)
+        for dy in (-obj.height / 2, obj.height / 2)
+    ]
+
+
+def battlemap_under_box(maps, obj, exclude=None, grid_sizes=None):
+    """The topmost gridded object of ``maps`` that holds ``obj``'s whole box, or None.
+
+    The rule for paths: unlike tokens (judged by their centre), a path rides
+    along with a map only when it lies completely on it. Its box is fitted to
+    the curve. Arguments as for ``battlemap_at``.
+    """
+    corners = _corners(obj)
+    for candidate in maps:
+        if exclude is not None and candidate.pk == exclude:
+            continue
+        size = (grid_sizes or {}).get(candidate.pk) or _grid_size(candidate)
+        if size and all(_contains(candidate, x, y) for x, y in corners):
+            return candidate
+    return None
+
+
+def scaled_path_nodes(nodes, sx, sy):
+    """A path's nodes and handles scaled with its box, rounded to 2 decimals."""
+
+    def handle(value):
+        return (
+            None
+            if value is None
+            else [round(value[0] * sx, 2), round(value[1] * sy, 2)]
+        )
+
+    return [
+        {
+            **node,
+            "x": round(node["x"] * sx, 2),
+            "y": round(node["y"] * sy, 2),
+            "in": handle(node.get("in")),
+            "out": handle(node.get("out")),
+        }
+        for node in nodes
+    ]
+
+
 def grid_cell_at(table, x, y):
     """Cell size of the topmost gridded map-layer object under x/y, or None."""
     obj = battlemap_at(_battlemaps(table), x, y)
@@ -641,9 +694,10 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
     even if its old grid was off. Each token gets ``carried_token_box``.
     Locked tokens are carried only when the map's box changed, and keep
     their size; hidden ones only with ``include_hidden`` (the GM's
-    updates), so a player never shifts what they can't see. Measures and
-    props are carried like locked tokens, scaling with a map resize (see
-    ``carried_token_box``). Call inside the
+    updates), so a player never shifts what they can't see. Measures, props
+    and paths are carried like locked tokens, scaling with a map resize (see
+    ``carried_token_box``); a path only when it lies completely on the map
+    (``battlemap_under_box``), and its nodes scale with its box. Call inside the
     transaction that saves the map; the tokens are locked in ``pk`` order.
     """
     table = battlemap.table
@@ -676,9 +730,13 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
     changed = []
     now = timezone.now()
     fields = ("x", "y", "width", "height", "rotation")
+    reshaped = False
     for token in tokens:
-        cx, cy = token.x + token.width / 2, token.y + token.height / 2
-        on = battlemap_at(maps, cx, cy, exclude=token.pk, grid_sizes=sizes)
+        if token.kind == TableObject.KIND_PATH:
+            on = battlemap_under_box(maps, token, exclude=token.pk, grid_sizes=sizes)
+        else:
+            cx, cy = token.x + token.width / 2, token.y + token.height / 2
+            on = battlemap_at(maps, cx, cy, exclude=token.pk, grid_sizes=sizes)
         if on is not before:
             continue
         box = carried_token_box(
@@ -690,11 +748,27 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
         )
         if box == _box(token):
             continue
+        if token.kind == TableObject.KIND_PATH and box[2:4] != (
+            token.width,
+            token.height,
+        ):
+            # A path's nodes are box-local px: they scale with its box.
+            token.data = {
+                **token.data,
+                "nodes": scaled_path_nodes(
+                    token.data.get("nodes", []),
+                    box[2] / token.width,
+                    box[3] / token.height,
+                ),
+            }
+            reshaped = True
         for field, value in zip(fields, box, strict=True):
             setattr(token, field, value)
         token.modified_at = now
         changed.append(token)
-    TableObject.objects.bulk_update(changed, [*fields, "modified_at"])
+    TableObject.objects.bulk_update(
+        changed, [*fields, "modified_at", *(("data",) if reshaped else ())]
+    )
     return changed
 
 

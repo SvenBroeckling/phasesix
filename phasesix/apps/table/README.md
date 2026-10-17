@@ -169,9 +169,10 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
   grid and changes its box (move, resize, rotation) or its grid size (including switching
   the grid on), `update_object` carries the tokens on it in the same transaction
   (`protocol.battlemap_changed`, `protocol.carry_tokens_on`):
-  - affected are the `token` objects (and, on box changes, the `measure` objects, see
-    "Measuring") whose battlemap is this map, judged with the map's box before the update and
-    with the map counted as gridded. Notes, images and tokens on other maps stay put;
+  - affected are the `token` objects (and, on box changes, the `measure`, `prop` and `path`
+    objects, see "Measuring" and "Paths") whose battlemap is this map, judged with the map's box
+    before the update and with the map counted as gridded. Notes, images and tokens on other
+    maps stay put;
   - each token keeps **its place in the grid**, measured in the map's local frame
     (unrotated, origin top left): `cellpos = (centre - offset) / size` with the old box and
     grid, then `centre' = offset' + cellpos * size'` with the new ones
@@ -445,6 +446,13 @@ and controllers work as for other objects.
 - **Who:** only the GM creates paths. A player may change the transform, `name` and `data` of
   paths they control while they are visible and unlocked (`PLAYER_PATH_FIELDS`). Locked means
   nobody edits.
+- **Battlemaps** carry a path only when it lies **completely** on the map: all four corners of
+  its rotated box (fitted to the curve) inside the topmost gridded map that holds them all
+  (`protocol.battlemap_under_box`, client `grid.js` `battlemapUnderBox`). Partly or wholly off
+  the map, it stays put. Carried, it behaves like a measure: a move or rotation of the map
+  takes it along, a resize also scales it by the grid's factor (its nodes with it, they are
+  box-local), a locked path keeps its size, and a grid-only change leaves it alone. Clients
+  carry it the same way during the map's drag previews (`carriedPatch`).
 - **Previews** of a path may carry `data: {nodes}` besides the transform fields, so others see a
   node drag live. Other data keys in a preview are refused, and so is `data` in a preview of
   any other kind. The permission check stays cached per socket (with the object's kind).
@@ -461,12 +469,15 @@ and controllers work as for other objects.
     - a double click on a node switches smooth/corner, on the curve inserts a node
       (de Casteljau split, the shape stays);
     - Delete removes the selected node (at least 2 stay); Escape leaves edit mode.
-  - **Pen tool** ("Path" in the GM's Add menu, `PathTool`): a click adds a corner, a drag pulls
-    out a smooth node's handles, a click on the first node closes the path, Enter or a double
-    click finishes, Backspace takes the last node back, Escape cancels.
+  - **Pen tool** ("Path" in the GM's Add menu, `PathTool`): a click adds a smooth node whose
+    handles follow its neighbours (Catmull-Rom style, a third of the way to each neighbour,
+    `autoHandles`; recomputed while drawing), a drag pulls out the node's handles, which then
+    stay as dragged, and Alt+click adds a corner. A click on the first node closes the path,
+    Enter or a double click finishes, Backspace takes the last node back, Escape cancels.
   - **`PathBar`** below a selected path: style, colour, width, start and end markers, label and
-    its side, edit mode with the node tools, and delete (GM). A style switch also sets that
-    style's colour, width and spacing.
+    its side, one toggle that makes the whole path smooth (automatic handles on every node) or
+    cornered (no handles), edit mode with the node tools, and delete (GM). A style switch also
+    sets that style's colour, width and spacing.
 
 ## Combat tracker
 
@@ -886,7 +897,9 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
 - `test_measures.py`: measure data, player creation, updates and deletes, hiding, carrying with
   battlemaps, and `ruler` broadcast, validation and throttle.
 - `test_paths.py`: path data validation, the style/marker whitelist sync with the JS registries,
-  GM creation, controller edits, locks, hidden paths and node previews.
+  GM creation, controller edits, locks, hidden paths, node previews, and carrying with
+  battlemaps (only paths completely on the map, rotated boxes, resize with nodes, grid-only
+  changes).
 - `test_table_settings.py`: the table dict, `table.update` (permission, validation, broadcast),
   the cloth endpoint, grid measurement and grid defaults on the seeded map.
 - `test_ping.py`: pings and `view.pull` over the socket (routing, validation, throttles, GM only,

@@ -323,3 +323,163 @@ class PathSocketTests(TransactionTestCase):
                     (message["type"], message["message"]), ("error", error)
                 )
         self.assertTrue(await gm.receive_nothing(timeout=0.2))
+
+
+@disconnect_sockets
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
+class PathCarryTests(TransactionTestCase):
+    """A battlemap carries a path only when the path lies completely on it."""
+
+    def setUp(self):
+        create_table_world(self)
+        self.sockets = []
+
+    async def join(self, user):
+        socket = WebsocketCommunicator(
+            URLRouter(websocket_urlpatterns),
+            f"/ws/table/{self.table.pk}/",
+            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
+        )
+        socket.scope["user"] = user
+        connected, _code = await socket.connect()
+        self.assertTrue(connected)
+        self.sockets.append(socket)
+        await socket.receive_json_from()
+        return socket
+
+    async def drain(self, socket):
+        messages = []
+        while not await socket.receive_nothing(timeout=0.2):
+            messages.append(await socket.receive_json_from())
+        return messages
+
+    def make_path(self, x, y, **fields):
+        return TableObject.objects.create(
+            table=self.table,
+            kind="path",
+            layer="objects",
+            x=x,
+            y=y,
+            width=200,
+            height=100,
+            data=protocol.path_data({}, {"nodes": NODES}),
+            **fields,
+        )
+
+    def setup_map(self):
+        battlemap = TableObject.objects.create(
+            table=self.table,
+            kind="map",
+            layer="map",
+            width=1000,
+            height=1000,
+            data={"grid": {"enabled": True, "size": 50}},
+        )
+        return battlemap, {
+            "inside": self.make_path(100, 100),
+            "edge": self.make_path(800, 900),  # flush with the map's corner
+            "partly": self.make_path(900, 100),  # its right half hangs off
+            "off": self.make_path(3000, 0),
+            "locked": self.make_path(300, 500, locked=True),
+        }
+
+    async def update(self, gm, battlemap, patch):
+        await gm.send_json_to(
+            {"type": "object.update", "id": str(battlemap.pk), "patch": patch}
+        )
+        return {
+            message["object"]["id"]: message["object"]
+            for message in await self.drain(gm)
+            if message["object"]["kind"] == "path"
+        }
+
+    async def test_only_paths_completely_on_the_map_ride_along(self):
+        battlemap, paths = await database_sync_to_async(self.setup_map)()
+        gm = await self.join(self.gm)
+        moved = await self.update(gm, battlemap, {"x": 100, "y": 50})
+        self.assertEqual(
+            {pk: (obj["x"], obj["y"]) for pk, obj in moved.items()},
+            {
+                str(paths["inside"].pk): (200.0, 150.0),
+                str(paths["edge"].pk): (900.0, 950.0),
+                str(paths["locked"].pk): (400.0, 550.0),
+            },
+        )
+        stored = await database_sync_to_async(TableObject.objects.get)(
+            pk=paths["partly"].pk
+        )
+        self.assertEqual((stored.x, stored.y), (900.0, 100.0))
+
+    async def test_a_turned_path_counts_by_its_rotated_box(self):
+        def setup():
+            battlemap = TableObject.objects.create(
+                table=self.table,
+                kind="map",
+                layer="map",
+                width=1000,
+                height=1000,
+                data={"grid": {"enabled": True, "size": 50}},
+            )
+            # Its unrotated box is on the map; turned by 90 degrees it reaches
+            # 50 px above the map's top edge.
+            turned = self.make_path(400, 0, rotation=90)
+            return battlemap, turned
+
+        battlemap, turned = await database_sync_to_async(setup)()
+        gm = await self.join(self.gm)
+        self.assertEqual(await self.update(gm, battlemap, {"x": 10}), {})
+        stored = await database_sync_to_async(TableObject.objects.get)(pk=turned.pk)
+        self.assertEqual((stored.x, stored.y, stored.rotation), (400.0, 0.0, 90.0))
+
+    async def test_a_map_resize_scales_paths_with_their_nodes(self):
+        battlemap, paths = await database_sync_to_async(self.setup_map)()
+        gm = await self.join(self.gm)
+        resized = await self.update(
+            gm,
+            battlemap,
+            {
+                "width": 1500,
+                "height": 1500,
+                "data": {"grid": {"enabled": True, "size": 75}},
+            },
+        )
+        inside = resized[str(paths["inside"].pk)]
+        self.assertEqual((inside["width"], inside["height"]), (300.0, 150.0))
+        self.assertEqual(
+            inside["data"]["nodes"],
+            [
+                {
+                    "x": 0.0,
+                    "y": 75.0,
+                    "in": None,
+                    "out": [60.0, -75.0],
+                    "type": "smooth",
+                },
+                {
+                    "x": 300.0,
+                    "y": 75.0,
+                    "in": [-60.0, 75.0],
+                    "out": None,
+                    "type": "corner",
+                },
+            ],
+        )
+        stored = await database_sync_to_async(TableObject.objects.get)(
+            pk=paths["inside"].pk
+        )
+        self.assertEqual(stored.data["nodes"], inside["data"]["nodes"])
+        self.assertEqual(stored.data["style"], "solid")
+        # A locked path rides along but keeps its size and nodes.
+        locked = resized[str(paths["locked"].pk)]
+        self.assertEqual((locked["width"], locked["height"]), (200.0, 100.0))
+        self.assertEqual(locked["data"]["nodes"], NODES)
+
+    async def test_a_grid_only_change_leaves_paths_alone(self):
+        battlemap, _paths = await database_sync_to_async(self.setup_map)()
+        gm = await self.join(self.gm)
+        self.assertEqual(
+            await self.update(
+                gm, battlemap, {"data": {"grid": {"enabled": True, "size": 70}}}
+            ),
+            {},
+        )

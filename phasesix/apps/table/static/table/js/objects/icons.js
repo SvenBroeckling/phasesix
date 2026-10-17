@@ -39,6 +39,10 @@ const PATHS = {
   book: "M3 4h6.5A2.5 2.5 0 0 1 12 6a2.5 2.5 0 0 1 2.5-2H21v15h-6.5a2.5 2.5 0 0 0-2.5 2 2.5 2.5 0 0 0-2.5-2H3zM11.25 7v12h1.5V7z",
   // A curve between two anchors: path objects.
   path: "M3 16h4v4H3zM17 4h4v4h-4zM6.4 15.2C8 8.6 12.3 12.6 13.7 9.3 14.6 7.2 15.7 6 17 5.7l.4 1.5c-.9.2-1.7 1.1-2.3 2.6-2 4.8-6.4.7-7.3 5.8z",
+  // A wave: a smooth path.
+  pathSmooth: "M2 15.6C5.2 5.4 9.4 6.6 12.2 12c2.6 5 6.3 5.4 8.4-2.9l1.5.4c-2.5 10-8 9.5-11.2 3.3C8.4 8 5.8 8.2 3.4 16z",
+  // A zigzag: a path with straight corners.
+  pathCorner: "M2.4 16.6L8 8.2l5 7.2 4.6-9.4 4.2 5.4-1.2.9-2.7-3.5-4.7 9.6-5.1-7.3-4.4 6.4z",
   // Anchors with handles: edit a path's nodes.
   pathNodes: "M10 10h4v4h-4zM2 11.25h6v1.5H2zM16 11.25h6v1.5h-6zM1 10.5h3v3H1zM20 10.5h3v3h-3z",
   // A smooth node: a round anchor on its tangent.

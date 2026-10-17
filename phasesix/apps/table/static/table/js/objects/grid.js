@@ -1,4 +1,6 @@
 // @ts-check
+import { cleanNodes } from "./pathData.js";
+import { roundNodes, scaleNodes } from "./pathGeometry.js";
 /**
  * Battlemap grid helpers. A grid lives in `data.grid` of an image object and is measured in the
  * object's own (unrotated) frame in world px, with the origin at the object's top left corner.
@@ -196,16 +198,57 @@ export function scaledTokenBox(box, from, to) {
   return { x: round(cx - width / 2), y: round(cy - height / 2), width: round(width), height: round(height) };
 }
 
-/** Kinds a battlemap carries along. */
-const CARRIED_KINDS = new Set(["token", "measure", "prop"]);
+/** Kinds a battlemap carries along; paths only when they lie completely on it. */
+const CARRIED_KINDS = new Set(["token", "measure", "prop", "path"]);
 
 /**
  * Whether a battlemap carries the object like a measure: never rounded to cells, scaled by the
- * grid's size on a map resize so it keeps its metres. Measures and 3D props.
+ * grid's size on a map resize so it keeps its metres. Measures, 3D props and paths.
  * @param {{kind: string}} object
  */
 export function carriedLikeMeasure(object) {
-  return object.kind === "measure" || object.kind === "prop";
+  return object.kind === "measure" || object.kind === "prop" || object.kind === "path";
+}
+
+/**
+ * The battlemap holding a whole box (all four corners of the rotated box), by the battlemap
+ * rule: the topmost gridded map-layer object. A path rides along with a map only when it lies
+ * completely on it; its box is fitted to the curve. The server's `protocol.battlemap_under_box`.
+ * @param {Iterable<ObjectData>} objects
+ * @param {Transform} box
+ * @param {(object: ObjectData) => boolean} [skip]
+ * @returns {{map: ObjectData, grid: Grid} | null}
+ */
+export function battlemapUnderBox(objects, box, skip) {
+  const corners = [
+    [0, 0],
+    [box.width, 0],
+    [0, box.height],
+    [box.width, box.height],
+  ].map(([x, y]) => toWorld(box, x, y));
+  /** @type {{map: ObjectData, grid: Grid} | null} */
+  let found = null;
+  for (const object of objects) {
+    if (object.layer !== "map" || (found && object.z <= found.map.z) || skip?.(object)) continue;
+    const grid = readGrid(object.data);
+    if (grid && grid.enabled && corners.every((corner) => contains(object, corner.x, corner.y))) found = { map: object, grid };
+  }
+  return found;
+}
+
+/**
+ * The patch that carries an object along with its battlemap: its box (`carriedTokenBox`), and
+ * for a path whose size changes its nodes scaled along (they are box-local px).
+ * @param {Transform & {kind: string, locked: boolean, data: Record<string, any>}} object  as it was
+ * @param {Transform & {data: Record<string, any>}} before  the map before the change
+ * @param {Transform & {data: Record<string, any>}} after  the map after the change
+ * @returns {Transform & {data?: {nodes: import("./pathData.js").PathNode[]}}}
+ */
+export function carriedPatch(object, before, after) {
+  const box = carriedTokenBox(object, before, after, { locked: object.locked, measure: carriedLikeMeasure(object) });
+  if (object.kind !== "path" || (box.width === object.width && box.height === object.height)) return box;
+  const nodes = roundNodes(scaleNodes(cleanNodes(object.data.nodes), box.width / object.width, box.height / object.height));
+  return { ...box, data: { nodes } };
 }
 
 /**
@@ -242,8 +285,9 @@ export function carryChange(before, after) {
 }
 
 /**
- * The tokens and measures a map carries: those whose battlemap under their centre is this map,
- * judged with the map's old state and the map counted as gridded even if its grid was off.
+ * The tokens, measures, props and paths a map carries: those whose battlemap under their centre
+ * is this map (for a path: the battlemap under its whole box, see `battlemapUnderBox`), judged
+ * with the map's old state and the map counted as gridded even if its grid was off.
  * @param {Iterable<ObjectData>} objects  the table, with the map in its old state
  * @param {ObjectData} map  the map before the change
  * @returns {ObjectData[]}
@@ -251,12 +295,15 @@ export function carryChange(before, after) {
 export function tokensOn(objects, map) {
   const gridded = { ...map, data: { ...map.data, grid: { ...(readGrid(map.data) || defaultGrid()), enabled: true } } };
   const all = [...objects].map((object) => (object.id === map.id ? gridded : object));
-  return all.filter(
-    (token) =>
-      CARRIED_KINDS.has(token.kind) &&
-      battlemapAt(all, token.x + token.width / 2, token.y + token.height / 2, (other) => other.id === token.id)?.map.id ===
-        map.id,
-  );
+  return all.filter((token) => {
+    if (!CARRIED_KINDS.has(token.kind)) return false;
+    const skip = (/** @type {ObjectData} */ other) => other.id === token.id;
+    const on =
+      token.kind === "path"
+        ? battlemapUnderBox(all, token, skip)
+        : battlemapAt(all, token.x + token.width / 2, token.y + token.height / 2, skip);
+    return on?.map.id === map.id;
+  });
 }
 
 /**
