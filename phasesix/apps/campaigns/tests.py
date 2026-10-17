@@ -189,23 +189,18 @@ class CampaignCreationTests(SimpleTestCase):
     def test_empty_homebrew_notice_is_shown_to_anonymous_visitors(self):
         request = self.factory.get("/")
         request.user = AnonymousUser()
-        empty_relation = SimpleNamespace(exists=lambda: False, all=lambda: [])
-        campaign = SimpleNamespace(
-            homebrew_armory_item_set=empty_relation,
-            homebrew_armory_weapon_set=empty_relation,
-            homebrew_armory_riotgear_set=empty_relation,
-            homebrew_magic_basespell_set=empty_relation,
-            homebrew_worlds_language_set=empty_relation,
-            homebrew_horror_quirk_set=empty_relation,
-            homebrew_rules_template_set=empty_relation,
-            homebrew_rules_foe_set=empty_relation,
-        )
-
         content = get_template("campaigns/fragments/homebrew.html").render(
-            {"request": request, "object": campaign, "may_edit": False}
+            {
+                "request": request,
+                "object": SimpleNamespace(id=1),
+                "may_edit": False,
+                "homebrew_sections": [],
+                "homebrew_has_objects": False,
+            }
         )
 
-        self.assertIn(gettext("No homebrew exists for this campaign yet."), content)
+        self.assertIn(gettext("No homebrew yet"), content)
+        self.assertNotIn("campaign_pk=", content)
 
 
 @override_settings(COMPRESS_ENABLED=False)
@@ -2624,3 +2619,230 @@ class CampaignStatisticsTests(TestCase):
         consumer.dice_roll({"type": "dice_roll", "message": {}})
 
         self.assertTrue(consumer.send.called)
+
+
+class CampaignHomebrewTabTests(TestCase):
+    """The homebrew tab groups the campaign's homebrew by type and names its creator."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import (
+            CurrencyMap,
+            ItemType,
+            RiotGearType,
+            WeaponType,
+        )
+        from apps.characters.models import Pronoun
+        from apps.horror.models import QuirkCategory
+        from apps.magic.models import SpellOrigin, SpellType, SpellVariant
+        from apps.rules.models import (
+            Attribute,
+            Extension,
+            FoeType,
+            Lineage,
+            TemplateCategory,
+        )
+        from apps.worlds.models import LanguageGroup
+
+        cls.game_master = User.objects.create_user("brew-gm")
+        cls.player = User.objects.create_user("brew-player")
+        currency = CurrencyMap.objects.create(name="Coins")
+        cls.campaign = Campaign.objects.create(
+            name="Brew campaign",
+            created_by=cls.game_master,
+            world_extension=Extension.objects.create(
+                name_de="World", identifier="brew-world", type="w"
+            ),
+            epoch_extension=Extension.objects.create(
+                name_de="Epoch", identifier="brew-epoch", type="e"
+            ),
+            currency_map=currency,
+        )
+        cls.character = Character.objects.create(
+            name="Alchemist",
+            pronoun=Pronoun.objects.create(
+                nominative_de="they",
+                dative_de="them",
+                possessive_de="their",
+                copula_verb_de="are",
+            ),
+            lineage=Lineage.objects.create(name_de="Human"),
+            currency_map=currency,
+            created_by=cls.player,
+            campaign=cls.campaign,
+        )
+        cls.types = {
+            "item": ItemType.objects.create(name_de="Tools"),
+            "weapon": WeaponType.objects.create(name_de="Blades"),
+            "riot_gear": RiotGearType.objects.create(name_de="Armor"),
+            "quirk": QuirkCategory.objects.create(name_de="Mind"),
+            "template": TemplateCategory.objects.create(name_de="Crafts"),
+            "language": LanguageGroup.objects.create(name_de="Old tongues"),
+            "foe": FoeType.objects.create(name_de="Beasts"),
+            "spell": {
+                "type": SpellType.objects.create(
+                    name_de="Hex",
+                    reference_attribute=Attribute.objects.create(
+                        name_de="Mind", identifier="brew-mind", kind="per"
+                    ),
+                ),
+                "variant": SpellVariant.objects.create(name_de="Attack"),
+                "origin": SpellOrigin.objects.create(name_de="Arcane"),
+                "spell_point_cost": 1,
+            },
+        }
+        cls.url = reverse(
+            "campaigns:xhr_campaign_fragment",
+            kwargs={"pk": cls.campaign.pk, "fragment_template": "homebrew"},
+        )
+
+    def brew(self, count, character=None, created_by=None):
+        """``count`` homebrew objects of every type for the campaign."""
+        from apps.armory.models import Item, RiotGear, Weapon
+        from apps.horror.models import Quirk
+        from apps.magic.models import BaseSpell
+        from apps.rules.models import Foe, Template
+        from apps.worlds.models import Language
+
+        common = {
+            "is_homebrew": True,
+            "homebrew_campaign": self.campaign,
+            "homebrew_character": character,
+        }
+        owner = {"created_by": created_by or self.game_master}
+        for n in range(count):
+            name = f"Brew {n} {character or 'gm'}"
+            Item.objects.create(
+                name_de=name,
+                type=self.types["item"],
+                weight=1,
+                price=1,
+                **common,
+                **owner,
+            )
+            Weapon.objects.create(
+                name_de=name,
+                type=self.types["weapon"],
+                weight=1,
+                price=1,
+                **common,
+                **owner,
+            )
+            RiotGear.objects.create(
+                name_de=name,
+                type=self.types["riot_gear"],
+                weight=1,
+                price=1,
+                **common,
+                **owner,
+            )
+            BaseSpell.objects.create(
+                name_de=name, rules_de="Rules", **self.types["spell"], **common, **owner
+            )
+            Template.objects.create(
+                name_de=name, category=self.types["template"], **common, **owner
+            )
+            Quirk.objects.create(name_de=name, category=self.types["quirk"], **common)
+            Language.objects.create(
+                name_de=name,
+                country_name_de="Land",
+                amount_of_people_speaking=1,
+                group=self.types["language"],
+                **common,
+            )
+            Foe.objects.create(name_de=name, type=self.types["foe"], **common, **owner)
+
+    def fragment_queries(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self._last = [q["sql"] for q in queries.captured_queries]
+        return len(queries)
+
+    def test_queries_do_not_grow_per_card(self):
+        self.client.force_login(self.game_master)
+        self.brew(1)
+        one = self.fragment_queries()
+        self.brew(2)
+        three = self.fragment_queries()
+
+        # 16 more cards; only the shared modifier and protection widgets of
+        # armor, templates and quirks still query per card.
+        self.assertLessEqual(three - one, 10)
+
+    def test_game_master_sees_sections_creators_and_quiet_create_controls(self):
+        self.brew(1)
+        self.brew(1, character=self.character, created_by=self.player)
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(self.url)
+
+        for key in (
+            "item",
+            "weapon",
+            "riot_gear",
+            "spell",
+            "template",
+            "quirk",
+            "language",
+            "foe",
+        ):
+            self.assertContains(response, f'id="homebrew-{key}"')
+            self.assertContains(
+                response,
+                reverse("characters:xhr_character_objects", kwargs={"object_type": key})
+                + f"?campaign_pk={self.campaign.pk}",
+            )
+        self.assertContains(response, 'class="campaign-homebrew-count">2<', count=8)
+        self.assertContains(response, "Alchemist")
+        self.assertContains(response, "fa-crown", count=8)
+        self.assertContains(
+            response, 'class="btn btn-link btn-sm campaign-homebrew-add"', count=8
+        )
+        self.assertNotContains(response, "campaign-homebrew-empty")
+
+    def test_only_filled_sections_are_shown(self):
+        from apps.armory.models import Weapon
+
+        Weapon.objects.create(
+            name_de="Brew blade",
+            type=self.types["weapon"],
+            weight=1,
+            price=1,
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+        )
+        self.client.force_login(self.player)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'id="homebrew-weapon"')
+        self.assertNotContains(response, 'id="homebrew-item"')
+        self.assertContains(response, "Brew blade")
+
+    def test_player_sees_homebrew_without_create_controls(self):
+        self.brew(1)
+        self.client.force_login(self.player)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'id="homebrew-foe"')
+        self.assertNotContains(response, "campaign-homebrew-add")
+        self.assertNotContains(response, "xhr_character_objects")
+        self.assertNotContains(response, "campaign_pk=")
+
+    def test_empty_state_offers_creating_only_to_the_game_master(self):
+        self.client.force_login(self.game_master)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'class="campaign-homebrew-empty"')
+        self.assertContains(response, "campaign_pk=")
+
+        self.client.force_login(self.player)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'class="campaign-homebrew-empty"')
+        self.assertNotContains(response, "campaign_pk=")
