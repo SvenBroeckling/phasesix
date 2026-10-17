@@ -2,17 +2,25 @@
 // where its cast and material appear. The fragment is swapped in by HTMX, so
 // every handler is delegated and state is restored after each swap.
 (function () {
-    function readCollapsed(storageKey) {
+    // Parts are rendered collapsed. The viewer's choices are stored per node
+    // as { "<id>": true (open) | false (collapsed) }, so both directions stick.
+    function readOpenState(storageKey) {
+        let stored = null;
         try {
-            return JSON.parse(localStorage.getItem(storageKey)) || [];
+            stored = JSON.parse(localStorage.getItem(storageKey));
         } catch (e) {
-            return [];
+            return {};
         }
+        if (Array.isArray(stored)) {
+            // The old format listed the collapsed nodes; every other node was open.
+            return { collapsed: stored.map(String) };
+        }
+        return stored && typeof stored === "object" ? stored : {};
     }
 
-    function writeCollapsed(storageKey, ids) {
+    function writeOpenState(storageKey, state) {
         try {
-            localStorage.setItem(storageKey, JSON.stringify(ids));
+            localStorage.setItem(storageKey, JSON.stringify(state));
         } catch (e) {
             // Storage may be unavailable (private mode); collapse still works.
         }
@@ -36,12 +44,22 @@
 
     function restore(root) {
         const storageKey = root.dataset.dramaturgyStorageKey;
-        readCollapsed(storageKey).forEach(function (id) {
-            const node = root.querySelector('[data-spine-node="' + id + '"]');
-            if (node) {
-                setNodeOpen(node, false);
+        const state = readOpenState(storageKey);
+        collapsibleNodes(root).forEach(function (node) {
+            const id = node.dataset.spineNode;
+            let open;
+            if (state.collapsed) {
+                open = !state.collapsed.includes(id);
+            } else if (Object.prototype.hasOwnProperty.call(state, id)) {
+                open = Boolean(state[id]);
+            } else {
+                return;
             }
+            setNodeOpen(node, open);
         });
+        if (state.collapsed) {
+            saveState(root);
+        }
         syncCollapseToggles(root);
     }
 
@@ -50,12 +68,17 @@
     }
 
     function saveState(root) {
-        const collapsed = Array.from(root.querySelectorAll(".spine-node.is-collapsed")).map(
-            function (node) {
-                return node.dataset.spineNode;
-            },
-        );
-        writeCollapsed(root.dataset.dramaturgyStorageKey, collapsed);
+        const storageKey = root.dataset.dramaturgyStorageKey;
+        const state = readOpenState(storageKey);
+        if (state.collapsed) {
+            delete state.collapsed;
+        }
+        // Nodes not rendered right now (e.g. hidden in the player preview)
+        // keep their stored state.
+        collapsibleNodes(root).forEach(function (node) {
+            state[node.dataset.spineNode] = !node.classList.contains("is-collapsed");
+        });
+        writeOpenState(storageKey, state);
     }
 
     function collapsibleNodes(root) {

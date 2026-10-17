@@ -1,7 +1,7 @@
 {% load i18n rules_extras %}
 <div class="spine-node-main{% if may_edit and not element.shown_to_players %} is-veiled{% endif %}"
      {% if can_edit %}
-       hx-get="{% url 'plots:xhr_campaign_plot_element' campaign_pk=campaign.id pk=element.id %}"
+       hx-get="{% url 'plots:xhr_campaign_plot_element' campaign_pk=campaign.id pk=element.id %}{% if as_player %}?as_player=1{% endif %}"
        hx-trigger="refresh-campaign-plot-element-{{ element.id }} from:document"
        hx-swap="outerHTML"
      {% endif %}>
@@ -70,7 +70,7 @@
         <button type="button"
                 class="spine-collapse-toggle"
                 data-spine-collapse
-                aria-expanded="true">
+                aria-expanded="{% if read_only %}true{% else %}false{% endif %}">
           <i class="fas fa-chevron-down" aria-hidden="true"></i>
           <span class="visually-hidden">{% blocktrans with name=element.name %}Show or hide {{ name }}{% endblocktrans %}</span>
         </button>
