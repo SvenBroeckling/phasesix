@@ -112,6 +112,16 @@ export class GmActions {
   }
 
   /**
+   * Change the paper, font or text size of the notes among the objects.
+   * @param {Iterable<string>} ids
+   * @param {Partial<{style: import("./objects/noteStyles.js").NoteStyle,
+   *   font: import("./objects/noteStyles.js").NoteFont, size: import("./objects/noteStyles.js").NoteSize}>} change
+   */
+  setNoteLook(ids, change) {
+    this.apply(ids, (object) => (object.kind === "note" ? { data: change } : null));
+  }
+
+  /**
    * Put the objects above everything else on their layer, keeping their own order.
    * @param {Iterable<string>} ids
    */
