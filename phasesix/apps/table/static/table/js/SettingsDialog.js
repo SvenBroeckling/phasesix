@@ -1,6 +1,7 @@
 // @ts-check
 import { t } from "./i18n.js";
 import { MIN_CELL, readGridDefaults, UNITS } from "./objects/grid.js";
+import { PatternControls } from "./PatternControls.js";
 import { creditElement } from "./props/credits.js";
 import { propLibrary } from "./props/library.js";
 
@@ -89,10 +90,7 @@ export class SettingsDialog {
     this.clearButton = button(t("cloth.clear"), () => this._cloth(null), "table-panel__button");
     this.clothPreview = element("span", "table-settings__cloth-preview");
     this.clothStatus = element("span", "table-panel__muted");
-    this.modeSelect = select([
-      ["cover", t("cloth.cover")],
-      ["tile", t("cloth.tile")],
-    ]);
+    this.patternControls = new PatternControls({ update: (pattern) => this._update({ pattern }) });
     this.sizeInput = input("number", { min: String(MIN_CELL), max: "1000", step: "1" });
     this.gridColorInput = input("color");
     this.opacityInput = input("range", { min: "0", max: "100", step: "1" });
@@ -237,7 +235,7 @@ export class SettingsDialog {
       else if (this.table) this.nameInput.value = this.table.name;
     });
 
-    // Cloth: colour, image, display mode.
+    // Cloth: colour, image (a backdrop, unless it is the pattern), pattern.
     this.colorInput.addEventListener("change", () => this._update({ background_color: this.colorInput.value }));
     this.fileInput.hidden = true;
     this.fileInput.addEventListener("change", () => {
@@ -248,11 +246,7 @@ export class SettingsDialog {
     this.clothStatus.setAttribute("role", "status");
     const imageRow = element("div", "table-settings__row");
     imageRow.append(this.clothPreview, this.imageButton, this.clearButton, this.fileInput, this.clothStatus);
-    this.modeSelect.addEventListener("change", () =>
-      this._update({ cloth_mode: /** @type {"cover" | "tile"} */ (this.modeSelect.value) }),
-    );
-    this.modeField = field(t("cloth.mode"), this.modeSelect);
-    const cloth = group(t("cloth.title"), field(t("cloth.color"), this.colorInput), imageRow, this.modeField);
+    const cloth = group(t("cloth.title"), field(t("cloth.color"), this.colorInput), imageRow);
 
     // Defaults for new battlemaps.
     const distance = element("div", "table-settings__distance");
@@ -273,7 +267,13 @@ export class SettingsDialog {
     // The start view is saved with the HUD's camera button; here it can only be removed.
     const startView = group(t("startView.title"), this.startViewStatus, this.startViewClear);
 
-    this.tablePane.append(field(t("settings.name"), this.nameInput, "is-wide"), cloth, defaults, startView);
+    this.tablePane.append(
+      field(t("settings.name"), this.nameInput, "is-wide"),
+      cloth,
+      this.patternControls.element,
+      defaults,
+      startView,
+    );
   }
 
   /** @param {TableInfo} table */
@@ -285,7 +285,7 @@ export class SettingsDialog {
     this.clothPreview.hidden = !url;
     this.clearButton.hidden = !url;
     this.imageButton.disabled = this._uploading;
-    setValue(this.modeSelect, table.cloth_mode === "tile" ? "tile" : "cover");
+    this.patternControls.show(table);
     const defaults = readGridDefaults(table.grid_defaults);
     setValue(this.sizeInput, defaults.size);
     setValue(this.gridColorInput, defaults.color);

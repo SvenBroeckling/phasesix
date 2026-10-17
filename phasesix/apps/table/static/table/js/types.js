@@ -59,7 +59,8 @@
  * @property {string} name
  * @property {string} background_color  the table cloth's colour, `#rrggbb` (may be empty)
  * @property {string | null} [cloth_image_url]  the table cloth's image
- * @property {"cover" | "tile"} [cloth_mode]
+ * @property {import("./clothPatterns.js").PatternSettings} [pattern]  the cloth's pattern; with the
+ *   key "image" the cloth image is repeated as the pattern, else it fills the screen behind it
  * @property {import("./objects/grid.js").GridDefaults} [grid_defaults]  for new battlemaps
  * @property {StartView | null} [start_view]  where the camera starts; null shows everything
  */
@@ -71,7 +72,8 @@
 
 /**
  * A change of the table's settings (`table.update`, GM only).
- * @typedef {Partial<{name: string, background_color: string, cloth_mode: "cover" | "tile",
+ * @typedef {Partial<{name: string, background_color: string,
+ *   pattern: Partial<import("./clothPatterns.js").PatternSettings>,
  *   grid_defaults: Partial<import("./objects/grid.js").GridDefaults>,
  *   start_view: StartView | null}>} TablePatch
  */

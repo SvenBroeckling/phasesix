@@ -8,6 +8,7 @@ from django.test import TransactionTestCase, tag
 REMOVED_COLUMN_DEFAULTS = (
     ("campaigns_campaign", "foundry_token", "gen_random_uuid()"),
     ("plots_plot", "export_version", "1"),
+    ("table_table", "cloth_mode", "'cover'"),
     *(
         ("plots_plotelement", f"{section}_visibility", "'G'")
         for section in (
