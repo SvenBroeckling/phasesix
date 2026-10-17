@@ -28,6 +28,7 @@ from apps.campaigns.forms import (
 )
 from apps.campaigns.foundry import FoundryModule
 from apps.campaigns.models import Campaign, Roll
+from apps.campaigns.statistics import campaign_statistics
 from apps.characters.forms import CreateCharacterExtensionsForm
 from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
@@ -316,6 +317,10 @@ class XhrCampaignFragmentView(DetailView):
         context = super().get_context_data(**kwargs)
         context["fragment_template"] = self.kwargs["fragment_template"]
         context["may_edit"] = self.object.may_edit(self.request.user)
+        if self.kwargs["fragment_template"] == "statistics":
+            if not self.object.may_view_rolls(self.request.user):
+                raise PermissionDenied()
+            context.update(campaign_statistics(self.object))
         if self.kwargs["fragment_template"] == "dramaturgy":
             plot = Plot.objects.filter(campaign=self.object).first()
             if plot:

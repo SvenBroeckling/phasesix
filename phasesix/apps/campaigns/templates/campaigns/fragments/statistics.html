@@ -1,84 +1,126 @@
-{% load campaign_extras %}
 {% load i18n %}
-<div class="row campaign-statistics">
-  <div class="col-12 col-md-6">
-    <div class="card mb-3">
-      <div class="card-header">{% trans "Crit Count" %}</div>
-      <div class="card-body">
-        {% roll_list object "crit_count" %}
+<div class="campaign-statistics">
+  {% if not roll_count %}
+    <p class="campaign-stats-empty">{% trans "No rolls yet. Statistics appear here once the first dice are rolled in this campaign." %}</p>
+  {% else %}
+
+    <section class="campaign-stats-section campaign-stats-overview" aria-labelledby="campaign-stats-luck">
+      <h3 id="campaign-stats-luck" class="visually-hidden">{% trans "Luck" %}</h3>
+      <dl class="campaign-stats-luck">
+        <div>
+          <dt>{% trans "Rolls" %}</dt>
+          <dd>{{ roll_count }}</dd>
+        </div>
+        {% if luckiest %}
+          <div>
+            <dt><i class="fas fa-sun" aria-hidden="true"></i>{% trans "Luckiest player" %}</dt>
+            <dd>
+              {{ luckiest.character }}
+              <span>{% blocktrans with percent=luckiest.success_percent count counter=luckiest.rolls %}{{ percent }}% of dice succeed, {{ counter }} roll{% plural %}{{ percent }}% of dice succeed, {{ counter }} rolls{% endblocktrans %}</span>
+            </dd>
+          </div>
+        {% endif %}
+        {% if unluckiest %}
+          <div>
+            <dt><i class="fas fa-cloud-rain" aria-hidden="true"></i>{% trans "Unluckiest player" %}</dt>
+            <dd>
+              {{ unluckiest.character }}
+              <span>{% blocktrans with percent=unluckiest.success_percent count counter=unluckiest.rolls %}{{ percent }}% of dice succeed, {{ counter }} roll{% plural %}{{ percent }}% of dice succeed, {{ counter }} rolls{% endblocktrans %}</span>
+            </dd>
+          </div>
+        {% endif %}
+        {% if not luckiest %}
+          <div>
+            <dt>{% trans "Luckiest player" %}</dt>
+            <dd><span>{% blocktrans with count=luck_min_rolls %}Shown once a player character has rolled {{ count }} times.{% endblocktrans %}</span></dd>
+          </div>
+        {% endif %}
+      </dl>
+    </section>
+
+    <section class="campaign-stats-section" aria-labelledby="campaign-stats-days">
+      <h3 id="campaign-stats-days">{% trans "Rolls per play day" %}</h3>
+      <p class="campaign-stats-note">{% trans "The latest days with rolls. Hover or focus a bar for its number." %}</p>
+      <ol class="campaign-stats-bars">
+        {% for day in rolls_per_day %}
+          <li tabindex="0" style="--bar-height: {{ day.height }}%">
+            <span class="campaign-stats-bar" aria-hidden="true"></span>
+            <span class="campaign-stats-bar-value">{% blocktrans count counter=day.count %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktrans %}</span>
+            <span class="campaign-stats-bar-label">{{ day.day|date:"j M" }}</span>
+          </li>
+        {% endfor %}
+      </ol>
+      <details class="campaign-stats-table-toggle">
+        <summary>{% trans "Show as table" %}</summary>
+        <table class="table table-sm">
+          <thead>
+            <tr>
+              <th scope="col">{% trans "Day" %}</th>
+              <th scope="col" class="text-end">{% trans "Rolls" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for day in rolls_per_day %}
+              <tr>
+                <td>{{ day.day|date:"DATE_FORMAT" }}</td>
+                <td class="text-end">{{ day.count }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </details>
+    </section>
+
+    <section class="campaign-stats-section" aria-labelledby="campaign-stats-characters">
+      <h3 id="campaign-stats-characters">{% trans "Characters" %}</h3>
+      <div class="table-responsive">
+        <table class="table campaign-stats-table">
+          <thead>
+            <tr>
+              <th scope="col">{% trans "Character" %}</th>
+              <th scope="col" class="text-end">{% trans "Rolls" %}</th>
+              <th scope="col" class="text-end">{% trans "Dice succeeded" %}</th>
+              <th scope="col" class="text-end">{% trans "Crits" %}</th>
+              <th scope="col" class="text-end">{% trans "Exploding dice" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for stats in character_stats %}
+              <tr>
+                <th scope="row">
+                  {% if stats.character %}{{ stats.character }}{% else %}{% trans "GM" %}{% endif %}
+                  {% if stats.character and not stats.is_player %}<span class="campaign-stats-tag">{% trans "NPC" %}</span>{% endif %}
+                </th>
+                <td class="text-end">{{ stats.rolls }}</td>
+                <td class="text-end">{% if stats.success_percent is not None %}{{ stats.success_percent }}%{% else %}–{% endif %}</td>
+                <td class="text-end">{{ stats.crits }}</td>
+                <td class="text-end">{{ stats.exploded }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
-    </div>
-  </div>
-  <div class="col-12 col-md-6">
-    <div class="card mb-3">
-      <div class="card-header">{% trans "Crit Sum" %}</div>
-      <div class="card-body">
-        {% roll_list object "crit_sum" %}
+    </section>
+
+    <section class="campaign-stats-section" aria-labelledby="campaign-stats-records">
+      <h3 id="campaign-stats-records">{% trans "Records" %}</h3>
+      <div class="campaign-stats-records">
+        {% for record in records %}
+          <article class="campaign-stats-record">
+            <h4>{{ record.label }}</h4>
+            <div class="campaign-stats-record-columns">
+              <div>
+                <h5>{% trans "Best" %}</h5>
+                {% include "campaigns/statistics/roll_list.html" with rolls=record.best %}
+              </div>
+              <div>
+                <h5>{% trans "Worst" %}</h5>
+                {% include "campaigns/statistics/roll_list.html" with rolls=record.worst %}
+              </div>
+            </div>
+          </article>
+        {% endfor %}
       </div>
-    </div>
-  </div>
-  <div class="col-12 col-md-6">
-    <div class="card mb-3">
-      <div class="card-header">{% trans "Exploding Dice Count" %}</div>
-      <div class="card-body">
-        {% roll_list object "exploded_dice_count" %}
-      </div>
-    </div>
-  </div>
-  <div class="col-12 col-md-6">
-    <div class="card mb-3">
-      <div class="card-header">{% trans "Exploding Dice Sum" %}</div>
-      <div class="card-body">
-        {% roll_list object "exploded_dice_sum" %}
-      </div>
-    </div>
-  </div>
-  <div class="col-12 col-md-6">
-    <div class="card mb-3">
-      <div class="card-header">{% trans "Successes Count" %}</div>
-      <div class="card-body">
-        {% roll_list object "successes_count" %}
-      </div>
-    </div>
-  </div>
-  <div class="col-12 col-md-6">
-    <div class="card mb-3">
-      <div class="card-header">{% trans "Successes Sum" %}</div>
-      <div class="card-body">
-        {% roll_list object "successes_sum" %}
-      </div>
-    </div>
-  </div>
-  <div class="col-12 col-md-6">
-    <div class="card mb-3">
-      <div class="card-header">{% trans "Fails Count" %}</div>
-      <div class="card-body">
-        {% roll_list object "fails_count" %}
-      </div>
-    </div>
-  </div>
-  <div class="col-12 col-md-6">
-    <div class="card mb-3">
-      <div class="card-header">{% trans "Fails Sum" %}</div>
-      <div class="card-body">
-        {% roll_list object "fails_sum" %}
-      </div>
-    </div>
-  </div>
-  <div class="col-12 col-md-6">
-    <div class="card mb-3">
-      <div class="card-header">{% trans "Highest single dice roll" %}</div>
-      <div class="card-body">
-        {% roll_list object "highest_single_roll" %}
-      </div>
-    </div>
-  </div>
-  <div class="col-12 col-md-6">
-    <div class="card mb-3">
-      <div class="card-header">{% trans "Total Sum" %}</div>
-      <div class="card-body">
-        {% roll_list object "total_sum" %}
-      </div>
-    </div>
-  </div>
+    </section>
+  {% endif %}
 </div>

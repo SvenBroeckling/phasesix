@@ -15,13 +15,15 @@
   </button>
 </li>
 
-<li class="nav-item" role="presentation">
-  <button type="button" class="nav-link" id="tab-statistics" data-hash="statistics"
-          data-bs-toggle="tab" data-bs-target="#v-statistics" role="tab" aria-controls="v-statistics" aria-selected="false">
-    <i class="fas fa-chart-bar" aria-hidden="true"></i>
-    <span>{% trans "Statistics" %}</span>
-  </button>
-</li>
+{% if may_view_rolls %}
+  <li class="nav-item" role="presentation">
+    <button type="button" class="nav-link" id="tab-statistics" data-hash="statistics"
+            data-bs-toggle="tab" data-bs-target="#v-statistics" role="tab" aria-controls="v-statistics" aria-selected="false">
+      <i class="fas fa-chart-bar" aria-hidden="true"></i>
+      <span>{% trans "Statistics" %}</span>
+    </button>
+  </li>
+{% endif %}
 
 <li class="nav-item" role="presentation">
   <button type="button" class="nav-link" id="tab-settings" data-hash="settings"

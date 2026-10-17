@@ -139,10 +139,6 @@
     box-shadow: inset 3px 0 0 rgba(var(--bs-primary-rgb), 0.5);
   }
 
-  .campaign-statistics .card {
-    height: calc(100% - 1rem);
-  }
-
   .list-group:not(.atmospheric-navigation) {
     padding: 0.3rem;
     border: 1px solid var(--campaign-border);

@@ -1,17 +1,12 @@
 {% load i18n %}
-<ul class="list-group list-group-flush">
-  {% for object in object_list %}
-    <li class="list-group-item d-flex">
-      <span class="h4 p-0 me-4 d-flex align-items-center justify-content-center">{{ forloop.counter }}</span>
-      <div class="d-flex flex-column align-items-center justify-content-center">
-        <div>
-          {% trans 'GM' as character_default %}
-          {{ object.character|default:character_default }} - {{ object.header }}
-          {% include "campaigns/_dice_socket_results.html" with roll=object %}
-        </div>
+<ol class="campaign-stats-rolls">
+  {% for roll in rolls %}
+    <li>
+      <div class="campaign-stats-roll-head">
+        <span class="campaign-stats-roll-roller">{% if roll.character %}{{ roll.character }}{% else %}{% trans "GM" %}{% endif %}</span>
+        <span class="campaign-stats-roll-title">{{ roll.header }}</span>
       </div>
+      {% include "campaigns/_dice_socket_results.html" with roll=roll %}
     </li>
-  {% empty %}
-    {% trans "No rolls yet." %}
   {% endfor %}
-</ul>
+</ol>

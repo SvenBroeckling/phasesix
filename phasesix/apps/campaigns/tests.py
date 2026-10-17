@@ -2395,3 +2395,230 @@ class CampaignActionBarTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+
+class CampaignStatisticsTests(TestCase):
+    """Dice statistics: records, per-character numbers, luck, rolls per day, access."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from datetime import datetime, timedelta
+
+        from django.contrib.auth.models import User
+        from django.utils import timezone
+
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Roll
+        from apps.characters.models import Pronoun
+        from apps.rules.models import Extension, Lineage
+
+        cls.game_master = User.objects.create_user("stats-gm")
+        cls.player = User.objects.create_user("stats-player")
+        cls.stranger = User.objects.create_user("stats-stranger")
+        currency = CurrencyMap.objects.create(name="Coins")
+        cls.campaign = Campaign.objects.create(
+            name="Stats campaign",
+            created_by=cls.game_master,
+            world_extension=Extension.objects.create(
+                name_de="World", identifier="stats-world", type="w"
+            ),
+            epoch_extension=Extension.objects.create(
+                name_de="Epoch", identifier="stats-epoch", type="e"
+            ),
+            currency_map=currency,
+        )
+        pronoun = Pronoun.objects.create(
+            nominative_de="they",
+            dative_de="them",
+            possessive_de="their",
+            copula_verb_de="are",
+        )
+        lineage = Lineage.objects.create(name_de="Human")
+
+        def character(name, **kwargs):
+            return Character.objects.create(
+                name=name,
+                pronoun=pronoun,
+                lineage=lineage,
+                currency_map=currency,
+                created_by=cls.player,
+                **kwargs,
+            )
+
+        cls.lucky = character("Lucky", campaign=cls.campaign)
+        cls.unlucky = character("Unlucky", campaign=cls.campaign)
+        cls.newcomer = character("Newcomer", campaign=cls.campaign)
+        cls.npc = character("Innkeeper", plot=cls.campaign.get_or_create_plot())
+
+        day_one = timezone.make_aware(datetime(2026, 10, 1, 20))
+        day_two = day_one + timedelta(days=7)
+
+        def roll(who, dice, when, header="Roll"):
+            obj = Roll.objects.create(
+                campaign=cls.campaign, character=who, header=header, results_csv=dice
+            )
+            Roll.objects.filter(pk=obj.pk).update(created_at=when)
+            return obj
+
+        # Lucky: 6 of 6 dice succeed; one crit (12), and two exploding dice.
+        for dice in ("8,9", "7,12", "5,6"):
+            roll(cls.lucky, dice, day_one)
+        # Unlucky: 1 of 6 dice succeeds.
+        roll(cls.unlucky, "1,2", day_one, header="Climb")
+        roll(cls.unlucky, "3,5", day_two)
+        roll(cls.unlucky, "1,1", day_two, header="Fumble")
+        # Too few rolls to count for luck, and NPC and GM rolls never count.
+        roll(cls.newcomer, "10,10", day_two)
+        for _ in range(3):
+            roll(cls.npc, "12,12", day_two)
+        roll(None, "4", day_two)
+        cls.day_one, cls.day_two = day_one.date(), day_two.date()
+        cls.url = reverse(
+            "campaigns:xhr_campaign_fragment",
+            kwargs={"pk": cls.campaign.pk, "fragment_template": "statistics"},
+        )
+
+    def test_character_stats_count_dice_crits_and_exploding_dice(self):
+        from apps.campaigns.statistics import character_stats
+
+        stats = {s.character: s for s in character_stats(self.campaign)}
+
+        lucky = stats[self.lucky]
+        self.assertEqual((lucky.rolls, lucky.dice, lucky.successes), (3, 6, 6))
+        self.assertEqual(lucky.success_percent, 100)
+        self.assertEqual(lucky.crits, 1)
+        self.assertEqual(lucky.exploded, 5)
+        self.assertEqual(stats[self.unlucky].success_percent, 17)
+        self.assertTrue(stats[self.lucky].is_player)
+        self.assertFalse(stats[self.npc].is_player)
+        self.assertEqual(stats[None].rolls, 1)
+
+    def test_luck_needs_player_characters_with_enough_rolls(self):
+        from apps.campaigns.statistics import character_stats, luck
+
+        luckiest, unluckiest = luck(character_stats(self.campaign))
+
+        self.assertEqual(luckiest.character, self.lucky)
+        self.assertEqual(unluckiest.character, self.unlucky)
+
+    def test_luck_names_no_unluckiest_with_a_single_candidate(self):
+        from apps.campaigns.statistics import character_stats, luck
+
+        stats = [
+            s for s in character_stats(self.campaign) if s.character != self.unlucky
+        ]
+
+        self.assertEqual(luck(stats), (stats[0], None))
+
+    def test_rolls_per_day_counts_play_days_oldest_first(self):
+        from apps.campaigns.statistics import rolls_per_day
+
+        days = rolls_per_day(self.campaign)
+
+        self.assertEqual(
+            [(d["day"], d["count"], d["height"]) for d in days],
+            [(self.day_one, 4, 57), (self.day_two, 7, 100)],
+        )
+
+    def test_records_list_best_and_worst(self):
+        from apps.campaigns.statistics import roll_records
+
+        sums = roll_records(self.campaign, "total_sum")
+        fails = roll_records(self.campaign, "fails_count", lower_is_better=True)
+
+        self.assertEqual(sums["best"][0].total_sum, 24)
+        self.assertEqual(sums["worst"][0].header, "Fumble")
+        self.assertEqual(fails["best"][0].fails_count, 0)
+        self.assertEqual(fails["worst"][0].fails_count, 2)
+
+    def test_fragment_shows_luck_chart_and_records_to_members(self):
+        for user in (self.game_master, self.player):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+
+                response = self.client.get(self.url)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context["luckiest"].character, self.lucky)
+                self.assertContains(response, 'class="campaign-stats-bars"')
+                self.assertContains(response, "--bar-height: 100%")
+                self.assertContains(response, "Fumble")
+
+    def test_fragment_is_refused_to_outsiders_of_a_private_campaign(self):
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_fragment_is_open_for_a_public_campaign(self):
+        self.campaign.may_appear_on_start_page = True
+        self.campaign.save()
+
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    def test_fragment_without_rolls_says_so(self):
+        self.campaign.roll_set.all().delete()
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'class="campaign-stats-empty"')
+        self.assertNotContains(response, "campaign-stats-bars")
+
+    def test_statistics_tab_is_hidden_from_outsiders(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        # The page header needs a backdrop; the test extensions have no image.
+        self.campaign.backdrop_image = SimpleUploadedFile(
+            "backdrop.gif",
+            b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!"
+            b"\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00"
+            b"\x00\x02\x02D\x01\x00;",
+            content_type="image/gif",
+        )
+        self.campaign.save()
+
+        response = self.client.get(self.campaign.get_absolute_url())
+        self.assertNotContains(response, 'id="tab-statistics"')
+        self.assertNotContains(response, self.url)
+
+        self.client.force_login(self.player)
+        response = self.client.get(self.campaign.get_absolute_url())
+        self.assertContains(response, 'id="tab-statistics"')
+        self.assertContains(response, self.url)
+
+    def socket(self, user, room_name):
+        from apps.campaigns.consumers import DiceConsumer
+
+        consumer = DiceConsumer()
+        consumer.scope = {"user": user if user is not None else AnonymousUser()}
+        consumer.room_name = room_name
+        consumer.send = Mock()
+        return consumer
+
+    def test_live_rolls_reach_only_who_may_see_them(self):
+        from apps.campaigns.ws_rooms import room_name
+
+        event = {"type": "dice_roll", "message": {"header": "Hit"}}
+        for user, room, delivered in (
+            (self.game_master, self.campaign.ws_room_name, True),
+            (self.player, self.campaign.ws_room_name, True),
+            (self.stranger, self.campaign.ws_room_name, False),
+            (None, self.campaign.ws_room_name, False),
+            # A character without a campaign has its own room, open to its viewers.
+            (None, room_name("character", 1), True),
+        ):
+            with self.subTest(user=user, room=room):
+                consumer = self.socket(user, room)
+
+                consumer.dice_roll(event)
+
+                self.assertEqual(consumer.send.called, delivered)
+
+    def test_live_rolls_of_a_public_campaign_reach_everyone(self):
+        self.campaign.may_appear_on_start_page = True
+        self.campaign.save()
+        consumer = self.socket(None, self.campaign.ws_room_name)
+
+        consumer.dice_roll({"type": "dice_roll", "message": {}})
+
+        self.assertTrue(consumer.send.called)

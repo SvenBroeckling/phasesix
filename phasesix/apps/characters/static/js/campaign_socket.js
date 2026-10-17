@@ -1,3 +1,9 @@
+function escapeHtml(value) {
+    const element = document.createElement("span")
+    element.textContent = value ?? ""
+    return element.innerHTML
+}
+
 $(function () {
     let socket = new ReconnectingWebSocket($('#room-url').text(), null, {reconnectInterval: 3000})
     let indicator = $('#dice-ws-connected')
@@ -54,9 +60,11 @@ $(function () {
             if (!diceLogVisible && !embedded) {
                 Toast.setPlacement(TOAST_PLACEMENT.BOTTOM_LEFT)
                 Toast.setMaxCount(5)
+                // The toaster sets the message as HTML (the title as text): escape what players typed;
+                // result_html is rendered by the server.
                 Toast.create({
                     title: data.message.character,
-                    message: `${data.message.header} <small class="text-muted">${data.message.description}</small><br>${data.message.result_html}`,
+                    message: `${escapeHtml(data.message.header)} <small class="text-muted">${escapeHtml(data.message.description)}</small><br>${data.message.result_html}`,
                     status: TOAST_STATUS.SUCCESS,
                     timeout: 5000,
                 })
