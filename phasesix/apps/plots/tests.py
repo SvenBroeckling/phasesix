@@ -1798,7 +1798,15 @@ class CampaignPlotInlineEditingTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.json(),
-            {"status": "ok", "element_id": self.secret.pk, "is_visible": True},
+            {
+                "status": "ok",
+                "element_id": self.secret.pk,
+                "is_visible": True,
+                "parts": {
+                    str(self.secret.pk): "visible",
+                    str(self.chapter.pk): "visible",
+                },
+            },
         )
         self.secret.refresh_from_db()
         self.assertTrue(self.secret.is_visible)
@@ -2419,6 +2427,121 @@ class CampaignPlotInlineEditingTests(TestCase):
 
         self.assertEqual(response.json()["scope"], "plot")
         self.assertFalse(self.foe.plotelement_set.exists())
+
+    def test_part_toggle_reports_the_part_and_its_ancestors(self):
+        PlotElement.objects.filter(pk=self.chapter.pk).update(is_visible=False)
+        clue = PlotElement.objects.create(
+            plot=self.plot, parent=self.secret, name="Clue"
+        )
+        sibling = PlotElement.objects.create(
+            plot=self.plot, parent=self.chapter, name="Sibling"
+        )
+
+        shown = self.post_visibility(self.game_master, "toggle", clue).json()
+        hidden = self.post_visibility(self.game_master, "toggle", clue).json()
+
+        self.assertEqual(
+            shown["parts"],
+            {
+                str(clue.pk): "visible",
+                str(self.secret.pk): "title-only",
+                str(self.chapter.pk): "title-only",
+            },
+        )
+        self.assertEqual(
+            hidden["parts"],
+            {
+                str(clue.pk): "hidden",
+                str(self.secret.pk): "hidden",
+                str(self.chapter.pk): "hidden",
+            },
+        )
+        self.assertNotIn(str(sibling.pk), shown["parts"])
+
+    def test_link_toggle_reports_part_states_and_the_register_entry(self):
+        PlotElement.objects.filter(pk=self.chapter.pk).update(is_visible=False)
+        self.client.force_login(self.game_master)
+        url = self.link_url(
+            "plots:plot_element_link_visibility", "npc", self.npc.pk, self.secret
+        )
+
+        shown = self.client.post(url).json()
+
+        self.assertEqual(
+            shown["parts"],
+            {str(self.secret.pk): "title-only", str(self.chapter.pk): "title-only"},
+        )
+        self.assertTrue(shown["register_visible"])
+        self.assertEqual(
+            (shown["kind"], shown["object_id"], shown["is_visible"]),
+            ("npc", self.npc.pk, True),
+        )
+
+        # Another visible link keeps the register entry visible.
+        self.chapter.npc.add(self.npc, through_defaults={"is_visible": True})
+        hidden = self.client.post(url).json()
+
+        self.assertFalse(hidden["is_visible"])
+        self.assertTrue(hidden["register_visible"])
+        self.assertEqual(hidden["parts"][str(self.secret.pk)], "hidden")
+        self.assertEqual(hidden["parts"][str(self.chapter.pk)], "title-only")
+
+        self.chapter.plotelementnpc_set.update(is_visible=False)
+        self.assertTrue(self.client.post(url).json()["register_visible"])
+        self.assertFalse(self.client.post(url).json()["register_visible"])
+
+    def test_eyes_update_in_place_instead_of_refreshing_the_plot(self):
+        self.chapter.foes.add(self.foe)
+
+        response = self.plot_view(self.game_master)
+
+        # Two part eyes, three chip eyes (location, foe, NPC).
+        self.assertContains(
+            response,
+            'data-action-trigger-response-event="plot-visibility-toggled"',
+            count=5,
+        )
+        self.assertNotContains(response, "data-spine-refocus")
+        self.assertNotContains(
+            response, 'data-action-trigger-event-after="refresh-campaign-plot"'
+        )
+        self.assertContains(response, f'data-part-eye="{self.secret.pk}"')
+        self.assertContains(
+            response, f'data-plot-link="{self.chapter.pk}-foe-{self.foe.pk}"'
+        )
+        self.assertContains(
+            response, f'data-plot-register-item="location-{self.location.pk}"'
+        )
+        self.assertContains(response, "data-part-eye-note hidden")
+
+    def test_register_entries_keep_a_hidden_mark_for_visible_content(self):
+        self.chapter.plotelementlocation_set.update(is_visible=True)
+
+        response = self.register(self.game_master)
+
+        self.assertContains(
+            response,
+            'data-visibility-mark title="{}" hidden'.format(
+                gettext("Only you can see this")
+            ),
+        )
+        # The player's register has no marks at all.
+        self.assertNotContains(self.register(self.player), "data-visibility-mark")
+
+    def test_the_player_summary_carries_no_visibility_mark(self):
+        import re
+
+        PlotElement.objects.filter(pk=self.secret.pk).update(player_summary="Psst")
+
+        content = self.plot_view(self.game_master).content.decode()
+
+        summaries = re.findall(
+            r'<div class="spine-node-summary[^"]*">(.*?)</div>\s*</div>', content, re.S
+        )
+        self.assertEqual(len(summaries), 2)
+        for summary in summaries:
+            self.assertNotIn("dramaturgy-mark", summary)
+        self.assertIn("dramaturgy-mark", content.split(gettext("GM notes"), 1)[1])
 
     def test_part_eye_tells_hidden_visible_and_title_only_parts(self):
         PlotElement.objects.filter(pk=self.chapter.pk).update(is_visible=False)

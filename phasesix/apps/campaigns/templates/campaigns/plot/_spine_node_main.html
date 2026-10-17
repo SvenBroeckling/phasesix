@@ -20,14 +20,17 @@
         <button type="button"
                 class="spine-part-eye{% if element.is_visible %} is-visible{% elif element.is_title_only %} is-title-only{% endif %}"
                 data-action-trigger-url="{% url 'plots:plot_element_visibility' pk=element.id action='toggle' %}"
-                data-action-trigger-event-after="refresh-campaign-plot"
-                data-spine-refocus="part-visibility-{{ element.id }}"
+                data-action-trigger-response-event="plot-visibility-toggled"
+                data-part-eye="{{ element.id }}"
+                data-title-visible="{% trans 'Visible to players' %}"
+                data-title-title-only="{% trans 'Players see only the title' %}"
+                data-title-hidden="{% trans 'Hidden from players' %}"
                 aria-pressed="{% if element.is_visible %}true{% else %}false{% endif %}"
                 title="{% if element.is_visible %}{% trans 'Visible to players' %}{% elif element.is_title_only %}{% trans 'Players see only the title' %}{% else %}{% trans 'Hidden from players' %}{% endif %}">
           <i class="fas {% if element.is_visible %}fa-eye{% elif element.is_title_only %}fa-low-vision{% else %}fa-eye-slash{% endif %}" aria-hidden="true"></i>
           <span class="visually-hidden">
             {% blocktrans with name=element.name %}Show {{ name }} to players{% endblocktrans %}
-            {% if element.is_title_only %}({% trans "Players see only the title" %}){% endif %}
+            <span data-part-eye-note{% if not element.is_title_only %} hidden{% endif %}>({% trans "Players see only the title" %})</span>
           </span>
         </button>
       {% elif may_edit and not element.shown_to_players %}
@@ -111,7 +114,6 @@
 
     {% if element.player_summary and element.may_view_player_summary %}
       <div class="spine-node-summary{% if may_edit and not element.is_visible %} is-veiled{% endif %}">
-        {% include 'campaigns/plot/_visibility_mark.html' with visible=element.is_visible %}
         <div class="spine-clamp spine-clamp-summary" data-spine-clamp data-more-label="{% trans 'Read more' %}" data-less-label="{% trans 'Show less' %}">
           {{ element.player_summary|phasesix_markup }}
         </div>

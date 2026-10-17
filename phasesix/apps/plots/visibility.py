@@ -1,4 +1,5 @@
 from collections import defaultdict
+from functools import cache
 
 from django.db.models import prefetch_related_objects
 from django.utils.functional import cached_property
@@ -231,6 +232,52 @@ def _set_collapsed_summary(element):
     )
     for child in element.display_children:
         _set_collapsed_summary(child)
+
+
+def part_states(element):
+    """What players see of ``element`` and its ancestors, by element id.
+
+    ``visible``, ``title-only`` (context: hidden, but a visible link or a shown
+    descendant) or ``hidden``, as ``prepare_campaign_plot_elements`` decides it.
+    Toggling a part or one of its links can change only these parts.
+    """
+    rows = PlotElement.objects.filter(plot_id=element.plot_id).values_list(
+        "id", "parent_id", "is_visible"
+    )
+    parents = {}
+    is_visible = {}
+    children = defaultdict(list)
+    for element_id, parent_id, visible in rows:
+        parents[element_id] = parent_id
+        is_visible[element_id] = visible
+        children[parent_id].append(element_id)
+    with_visible_links = set()
+    for _relation, through in PLOT_ELEMENT_LINKS.values():
+        with_visible_links.update(
+            through.objects.filter(
+                plotelement__plot_id=element.plot_id, is_visible=True
+            ).values_list("plotelement_id", flat=True)
+        )
+
+    @cache
+    def shown(element_id):
+        return (
+            is_visible[element_id]
+            or element_id in with_visible_links
+            or any(shown(child) for child in children[element_id])
+        )
+
+    states = {}
+    element_id = element.id
+    while element_id is not None:
+        if is_visible[element_id]:
+            states[element_id] = "visible"
+        elif shown(element_id):
+            states[element_id] = "title-only"
+        else:
+            states[element_id] = "hidden"
+        element_id = parents[element_id]
+    return states
 
 
 def is_player_preview(request, campaign):

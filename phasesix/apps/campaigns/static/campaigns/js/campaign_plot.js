@@ -639,31 +639,117 @@
         }
     });
 
-    // A visibility toggle re-renders the plot (ancestors may become context
-    // parts); the toggle that was used gets focus back afterwards.
-    let refocusAfterRefresh = null;
+    // Visibility toggles patch the spine in place instead of re-rendering it,
+    // so the game master keeps their place. The response lists the toggled
+    // part and its ancestors (``parts``: visible, title-only or hidden) and,
+    // for a link, the link and its register entry.
+    const PART_EYE_ICONS = {
+        visible: "fa-eye",
+        "title-only": "fa-low-vision",
+        hidden: "fa-eye-slash",
+    };
 
-    document.addEventListener("click", function (event) {
-        const toggle = event.target.closest("[data-spine-refocus]");
-        if (toggle) {
-            refocusAfterRefresh = toggle.dataset.spineRefocus;
-        }
-    });
-
-    function refocus(root) {
-        const key = refocusAfterRefresh;
-        refocusAfterRefresh = null;
-        const target = key && root.querySelector('[data-spine-refocus="' + key + '"]');
-        if (!target) {
-            return;
-        }
-        const main = target.closest(".spine-node-main");
-        if (main && target.matches(NODE_ITEMS)) {
-            focusItem(main, target);
-        } else {
-            target.focus();
+    function setIcon(button, icon) {
+        // Font Awesome's script has replaced the <i> with an <svg>; a new <i>
+        // is turned into the matching icon by its DOM watcher.
+        const glyph = button.querySelector(":scope > i.fas, :scope > svg.svg-inline--fa");
+        if (glyph) {
+            const replacement = document.createElement("i");
+            replacement.className = "fas " + icon;
+            replacement.setAttribute("aria-hidden", "true");
+            glyph.replaceWith(replacement);
         }
     }
+
+    function applyPartState(root, elementId, state) {
+        const main = root.querySelector(
+            '[data-spine-node="' + elementId + '"] > .spine-node-main',
+        );
+        if (!main) {
+            return;
+        }
+        main.classList.toggle("is-veiled", state === "hidden");
+        const summary = main.querySelector(".spine-node-summary");
+        if (summary) {
+            summary.classList.toggle("is-veiled", state !== "visible");
+        }
+        const eye = main.querySelector("[data-part-eye]");
+        if (!eye) {
+            return;
+        }
+        eye.classList.toggle("is-visible", state === "visible");
+        eye.classList.toggle("is-title-only", state === "title-only");
+        eye.setAttribute("aria-pressed", state === "visible" ? "true" : "false");
+        eye.title = eye.dataset[
+            {
+                visible: "titleVisible",
+                "title-only": "titleTitleOnly",
+                hidden: "titleHidden",
+            }[state]
+        ];
+        setIcon(eye, PART_EYE_ICONS[state]);
+        const note = eye.querySelector("[data-part-eye-note]");
+        if (note) {
+            note.hidden = state !== "title-only";
+        }
+    }
+
+    function applyLinkState(root, data) {
+        const key = data.element_id + "-" + data.kind + "-" + data.object_id;
+        const group = root.querySelector('[data-plot-link="' + key + '"]');
+        if (group) {
+            group.classList.toggle("is-veiled", !data.is_visible);
+            const chip = group.querySelector(".dramaturgy-chip");
+            if (chip) {
+                chip.classList.toggle("is-veiled", !data.is_visible);
+            }
+            const eye = group.querySelector(".dramaturgy-chip-tool.is-eye");
+            if (eye) {
+                eye.setAttribute("aria-pressed", data.is_visible ? "true" : "false");
+                eye.title = data.is_visible ? eye.dataset.titleVisible : eye.dataset.titleHidden;
+                setIcon(eye, data.is_visible ? "fa-eye" : "fa-eye-slash");
+            }
+        }
+        const entry = root.querySelector(
+            '[data-plot-register-item="' + data.kind + "-" + data.object_id + '"]',
+        );
+        if (entry) {
+            entry.classList.toggle("is-veiled", !data.register_visible);
+            const mark = entry.querySelector("[data-visibility-mark]");
+            if (mark) {
+                mark.hidden = data.register_visible;
+            }
+        }
+    }
+
+    document.addEventListener("plot-visibility-toggled", function (event) {
+        const data = event.detail && event.detail.data;
+        const trigger = event.detail && event.detail.trigger;
+        const root = trigger && trigger.closest("[data-dramaturgy]");
+        if (!data || !root) {
+            return;
+        }
+        Object.keys(data.parts || {}).forEach(function (elementId) {
+            applyPartState(root, elementId, data.parts[elementId]);
+        });
+        if (data.kind) {
+            applyLinkState(root, data);
+        }
+        // The trigger is disabled while its request runs, which may drop
+        // focus; give it back once it is enabled again.
+        setTimeout(function () {
+            const active = document.activeElement;
+            if (active && active !== document.body && active !== trigger) {
+                return;
+            }
+            const main = trigger.closest(".spine-node-main");
+            if (main && trigger.matches(NODE_ITEMS)) {
+                focusItem(main, trigger);
+            } else {
+                trigger.focus();
+            }
+        });
+    });
 
     // A quick-created element: re-render the plot and open its drawer.
     document.addEventListener("spine-element-created", function (event) {
@@ -720,7 +806,6 @@
         if (!root) {
             return;
         }
-        refocus(root);
         if (focusAfterRefresh) {
             const title = root.querySelector(
                 '[data-spine-node="' + focusAfterRefresh + '"] > .spine-node-main .spine-node-title',

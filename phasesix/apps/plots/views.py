@@ -41,6 +41,7 @@ from apps.plots.visibility import (
     campaign_plot_context,
     find_display_element,
     is_player_preview,
+    part_states,
 )
 from apps.portal.models import user_may_use_ai
 from apps.rules.models import Extension, Foe
@@ -251,7 +252,13 @@ class XhrPlotElementVisibilityView(PlotElementEditMixin, View):
         else:
             raise Http404()
         return JsonResponse(
-            {"status": "ok", "element_id": element.id, "is_visible": element.is_visible}
+            {
+                "status": "ok",
+                "element_id": element.id,
+                "is_visible": element.is_visible,
+                # The part and its ancestors, for patching the spine in place.
+                "parts": part_states(element),
+            }
         )
 
 
@@ -280,6 +287,7 @@ class XhrTogglePlotElementLinkVisibilityView(PlotElementLinkMixin, View):
         link = self.link
         link.is_visible = not link.is_visible
         link.save(update_fields=["is_visible"])
+        field = self.through.item_field
         return JsonResponse(
             {
                 "status": "ok",
@@ -287,6 +295,13 @@ class XhrTogglePlotElementLinkVisibilityView(PlotElementLinkMixin, View):
                 "kind": self.kind,
                 "object_id": self.kwargs["object_pk"],
                 "is_visible": link.is_visible,
+                "parts": part_states(self.plot_element),
+                # The register lists the object as visible if any link is.
+                "register_visible": self.through.objects.filter(
+                    plotelement__plot=self.plot,
+                    is_visible=True,
+                    **{f"{field}_id": self.kwargs["object_pk"]},
+                ).exists(),
             }
         )
 
