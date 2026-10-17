@@ -79,7 +79,6 @@ class Campaign(ModelWithImage):
 
     slug = models.SlugField(_("slug"), max_length=220)
     name = models.CharField(_("name"), max_length=80)
-    foundry_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     ingame_act_date = models.CharField(
         _("in game act date"), max_length=40, blank=True, null=True
     )

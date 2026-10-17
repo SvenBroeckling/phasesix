@@ -20,7 +20,6 @@ from django.test import (
 from django.urls import Resolver404, resolve, reverse
 from django.utils.translation import gettext, ngettext
 
-from apps.campaigns.foundry import FoundryModule
 from apps.campaigns.models import Campaign
 from apps.campaigns.templatetags.campaign_extras import create_campaign_url
 from apps.campaigns.views import (
@@ -140,53 +139,6 @@ class CampaignCreationTests(SimpleTestCase):
             context["invite_link"],
             "https://tr.localhost:8000/campaigns/la-dame-blanche-2/invite/invite-hash",
         )
-
-    @override_settings(ALLOWED_HOSTS=["tr.localhost"])
-    def test_campaign_detail_exposes_a_foundry_manifest_for_attached_plots(self):
-        request = self.factory.get("/", secure=True, HTTP_HOST="tr.localhost:8000")
-        request.user = AnonymousUser()
-        campaign = SimpleNamespace(
-            slug="la-dame-blanche-2",
-            campaign_hash="invite-hash",
-            foundry_token=uuid4(),
-            plot=SimpleNamespace(),
-            may_edit=Mock(return_value=True),
-            is_player=Mock(return_value=False),
-            may_view_rolls=Mock(return_value=False),
-            may_view_settings=Mock(return_value=False),
-        )
-        view = CampaignDetailView()
-        view.request = request
-        view.kwargs = {}
-        view.object = campaign
-
-        context = view.get_context_data()
-
-        self.assertIn("/foundry/", context["foundry_manifest_link"])
-        self.assertTrue(context["foundry_manifest_link"].endswith("/module.json"))
-
-    def test_foundry_module_manifest_declares_v14_actor_type(self):
-        campaign = SimpleNamespace(
-            pk=42,
-            name="The Glass Road",
-            plot=SimpleNamespace(name="The Glass Road", export_version=7),
-        )
-
-        module = FoundryModule(
-            campaign,
-            "https://example.test/module.json",
-            "https://example.test/download.zip",
-        )
-        manifest = module.manifest()
-
-        self.assertEqual(manifest["version"], "6.0.7")
-        self.assertEqual(manifest["title"], "The Glass Road")
-        self.assertEqual(manifest["compatibility"]["minimum"], "14")
-        self.assertIn("phasesix", manifest["documentTypes"]["Actor"])
-        self.assertIn("handout", manifest["documentTypes"]["Item"])
-        self.assertEqual(manifest["styles"], ["styles/actor-sheet.css"])
-        self.assertIn("phasesix-actor-sheet__details", module.template())
-        self.assertIn("TextEditor.enrichHTML", module.script())
 
     def test_empty_homebrew_notice_is_shown_to_anonymous_visitors(self):
         request = self.factory.get("/")
@@ -537,13 +489,6 @@ class CampaignCharacterIntegrationTests(TestCase):
                 self.assertEqual(list(view.get_context_data()["characters"]), expected)
         self.assertTrue(self.campaign.is_player(self.player))
         self.assertFalse(self.campaign.is_player(self.visitor))
-
-    def test_foundry_export_contains_ordinary_npc(self):
-        module = FoundryModule(self.campaign, "/manifest", "/download")
-        documents = module.documents()
-        self.assertEqual([actor["name"] for actor in documents["actors"]], ["Guide"])
-        self.assertEqual(documents["actors"][0]["system"]["category"], "npc")
-        self.assertTrue(module.version.startswith("6.0."))
 
     def test_plot_npc_assignment_preserves_ownership_and_plot_scoping(self):
         from django.core.exceptions import PermissionDenied
