@@ -6,7 +6,6 @@ from unittest import mock
 from asgiref.sync import sync_to_async
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import AnonymousUser
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import (
@@ -24,6 +23,7 @@ from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
     MEDIA_HEADS,
+    WebsocketCommunicator,
     create_table_world,
     disconnect_sockets,
     image_bytes,

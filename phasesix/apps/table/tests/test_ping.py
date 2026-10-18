@@ -1,13 +1,13 @@
 from unittest import mock
 
 from channels.routing import URLRouter
-from channels.testing import WebsocketCommunicator
 from django.test import TransactionTestCase, override_settings
 
 from apps.table import consumers
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
+    WebsocketCommunicator,
     create_table_world,
     disconnect_sockets,
 )

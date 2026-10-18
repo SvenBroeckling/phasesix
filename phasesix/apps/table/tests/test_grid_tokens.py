@@ -2,7 +2,6 @@
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from channels.testing import WebsocketCommunicator
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
 
 from apps.table import protocol
@@ -10,8 +9,10 @@ from apps.table.models import TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
+    WebsocketCommunicator,
     create_table_world,
     disconnect_sockets,
+    receive_until,
 )
 
 
@@ -250,11 +251,19 @@ class GridChangeRescaleTests(TransactionTestCase):
         await socket.receive_json_from()
         return socket
 
-    async def drain(self, socket):
-        messages = []
-        while not await socket.receive_nothing(timeout=0.2):
-            messages.append(await socket.receive_json_from())
-        return messages
+    async def drain(self, socket, tokens=0):
+        """The upserts of one map change: the map's own, then ``tokens`` tokens."""
+
+        def until(messages):
+            kinds = [
+                m["object"]["kind"] for m in messages if m["type"] == "object.upserted"
+            ]
+            return (
+                len(kinds) - kinds.count("token") >= 1
+                and kinds.count("token") >= tokens
+            )
+
+        return await receive_until(socket, until)
 
     async def set_grid(self, socket, obj=None, **grid):
         obj = obj or self.map
@@ -296,8 +305,8 @@ class GridChangeRescaleTests(TransactionTestCase):
             str(self.big.pk): (210.0, 245.0, 140.0, 70.0),
             str(self.small.pk): (665.0, 665.0, 70.0, 70.0),
         }
-        self.assertEqual(self.changed(await self.drain(gm)), expected)
-        self.assertEqual(self.changed(await self.drain(player)), expected)
+        self.assertEqual(self.changed(await self.drain(gm, tokens=2)), expected)
+        self.assertEqual(self.changed(await self.drain(player, tokens=2)), expected)
         boxes = await self.boxes()
         self.assertEqual(boxes[self.big.pk], (210.0, 245.0, 140.0, 70.0))
 
@@ -310,7 +319,7 @@ class GridChangeRescaleTests(TransactionTestCase):
         gm = await self.join(self.gm)
         await self.set_grid(gm, enabled=True, size=60)
         self.assertEqual(
-            self.changed(await self.drain(gm)),
+            self.changed(await self.drain(gm, tokens=2)),
             {
                 str(self.big.pk): (170.0, 185.0, 60.0, 30.0),
                 str(self.small.pk): (470.0, 470.0, 60.0, 60.0),
@@ -365,7 +374,9 @@ class GridChangeRescaleTests(TransactionTestCase):
         gm = await self.join(self.gm)
         before = await self.boxes()
         await self.set_grid(gm, enabled=True, size=60)
-        self.assertEqual(set(self.changed(await self.drain(gm))), {str(self.big.pk)})
+        self.assertEqual(
+            set(self.changed(await self.drain(gm, tokens=1))), {str(self.big.pk)}
+        )
         after = await self.boxes()
         for unchanged in (self.small, locked, outside):
             self.assertEqual(after[unchanged.pk], before[unchanged.pk])
@@ -375,7 +386,7 @@ class GridChangeRescaleTests(TransactionTestCase):
         # The other battlemap's own change rescales the small token only.
         await self.set_grid(gm, obj=other, enabled=True, size=80)
         self.assertEqual(
-            self.changed(await self.drain(gm)),
+            self.changed(await self.drain(gm, tokens=1)),
             # Centre 500, 500 is cell 2.5, 2.5 of the other map: 600, 600 is its
             # corner, so the token is kept inside, centred on 560, 560.
             {str(self.small.pk): (520.0, 520.0, 80.0, 80.0)},
@@ -391,10 +402,10 @@ class GridChangeRescaleTests(TransactionTestCase):
         player = await self.join(self.player)
         await self.set_grid(gm, enabled=True, size=70)
         self.assertEqual(
-            set(self.changed(await self.drain(gm))),
+            set(self.changed(await self.drain(gm, tokens=2))),
             {str(self.big.pk), str(self.small.pk)},
         )
-        player_messages = await self.drain(player)
+        player_messages = await self.drain(player, tokens=1)
         self.assertEqual(set(self.changed(player_messages)), {str(self.big.pk)})
         self.assertNotIn(str(self.small.pk), [m.get("id") for m in player_messages])
 
@@ -412,7 +423,7 @@ class GridChangeRescaleTests(TransactionTestCase):
             }
         )
         self.assertEqual(
-            set(self.changed(await self.drain(gm))),
+            set(self.changed(await self.drain(gm, tokens=2))),
             {str(self.big.pk), str(self.small.pk)},
         )
 
@@ -468,10 +479,10 @@ class BattlemapCarryTests(GridChangeRescaleTests):
             str(locked.pk): (900.0, 500.0, 40.0, 40.0),
             str(hidden.pk): (1100.0, 0.0, 50.0, 50.0),
         }
-        self.assertEqual(self.changed(await self.drain(gm)), expected)
+        self.assertEqual(self.changed(await self.drain(gm, tokens=4)), expected)
         player_view = dict(expected)
         del player_view[str(hidden.pk)]
-        player_messages = await self.drain(player)
+        player_messages = await self.drain(player, tokens=3)
         self.assertEqual(self.changed(player_messages), player_view)
         self.assertNotIn(str(hidden.pk), str(player_messages))
         stored = await self.objects(note, outside)
@@ -481,7 +492,7 @@ class BattlemapCarryTests(GridChangeRescaleTests):
     async def test_turning_a_battlemap_turns_its_tokens(self):
         gm = await self.join(self.gm)
         await self.update(gm, self.map, rotation=90)
-        messages = await self.drain(gm)
+        messages = await self.drain(gm, tokens=2)
         tokens = {
             m["object"]["id"]: m["object"]
             for m in messages
@@ -511,10 +522,10 @@ class BattlemapCarryTests(GridChangeRescaleTests):
         gm = await self.join(self.gm)
         player = await self.join(self.player)
         await self.update(player, self.map, x=100)
-        changed = set(self.changed(await self.drain(gm)))
+        changed = set(self.changed(await self.drain(gm, tokens=2)))
         self.assertEqual(changed, {str(self.big.pk), str(self.small.pk)})
         self.assertEqual(
-            set(self.changed(await self.drain(player))),
+            set(self.changed(await self.drain(player, tokens=2))),
             {str(self.big.pk), str(self.small.pk)},
         )
         stored = await self.objects(hidden)

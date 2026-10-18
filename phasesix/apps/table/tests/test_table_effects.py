@@ -2,7 +2,6 @@ import re
 from pathlib import Path
 
 from channels.routing import URLRouter
-from channels.testing import WebsocketCommunicator
 from django.test import TestCase, TransactionTestCase, override_settings
 
 from apps.table import table_settings
@@ -18,6 +17,7 @@ from apps.table.table_settings import (
 )
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
+    WebsocketCommunicator,
     create_table_world,
     disconnect_sockets,
 )

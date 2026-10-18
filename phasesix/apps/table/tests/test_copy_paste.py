@@ -4,7 +4,6 @@ import uuid
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from channels.testing import WebsocketCommunicator
 from django.core.files.base import ContentFile
 from django.test import TransactionTestCase, override_settings
 
@@ -13,10 +12,19 @@ from apps.table.models import Combat, Combatant, Table, TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
+    WebsocketCommunicator,
     create_table_world,
     disconnect_sockets,
+    has_message,
     image_bytes,
+    receive_until,
 )
+
+
+def replied(messages):
+    """A duplicate request is answered: copied, or refused."""
+    return any(m["type"] in ("object.duplicated", "error") for m in messages)
+
 
 NODES = [
     {"x": 0, "y": 50, "in": None, "out": [40, -50], "type": "smooth"},
@@ -44,12 +52,6 @@ class DuplicateTests(TransactionTestCase):
         socket.state = await socket.receive_json_from()
         return socket
 
-    async def drain(self, socket):
-        messages = []
-        while not await socket.receive_nothing(timeout=0.2):
-            messages.append(await socket.receive_json_from())
-        return messages
-
     async def duplicate(self, socket, objects, x=0.0, y=0.0, request="r1"):
         await socket.send_json_to(
             {
@@ -60,7 +62,7 @@ class DuplicateTests(TransactionTestCase):
                 "request": request,
             }
         )
-        return await self.drain(socket)
+        return await receive_until(socket, replied)
 
     def make(self, **fields):
         defaults = {"table": self.table, "kind": "note", "layer": "objects"}
@@ -120,7 +122,7 @@ class DuplicateTests(TransactionTestCase):
         self.assertLess(messages.index(upserted[-1]), messages.index(reply))
 
         await gm.send_json_to({"type": "object.delete", "id": str(copy.pk)})
-        await self.drain(gm)
+        await receive_until(gm, has_message("object.deleted"))
         self.assertTrue(image.file.storage.exists(image.file.name))
         self.assertFalse(copy.file.storage.exists(copy.file.name))
 
@@ -190,7 +192,7 @@ class DuplicateTests(TransactionTestCase):
         gm = await self.join(self.gm)
         player = await self.join(self.player)
         reply = self.reply(await self.duplicate(gm, [hidden, visible]))
-        messages = await self.drain(player)
+        messages = await receive_until(player, has_message("object.upserted"))
         self.assertEqual(
             [m["object"]["id"] for m in messages if m["type"] == "object.upserted"],
             [reply["ids"][1]],
@@ -252,6 +254,6 @@ class DuplicateTests(TransactionTestCase):
         ):
             with self.subTest(content=content):
                 await gm.send_json_to({**base, **content})
-                messages = await self.drain(gm)
+                messages = await receive_until(gm, has_message("error"))
                 self.assertEqual(messages, [{"type": "error", "message": error}])
         self.assertEqual(await database_sync_to_async(TableObject.objects.count)(), 2)

@@ -2,7 +2,6 @@ from unittest import mock
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from channels.testing import WebsocketCommunicator
 from django.conf import settings
 from django.test import TestCase, TransactionTestCase, override_settings
 
@@ -22,8 +21,11 @@ from apps.table.tests.test_combat import fixed_roll
 from apps.table.tests.test_sources import png_file
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
+    WebsocketCommunicator,
     create_table_world,
     disconnect_sockets,
+    has_message,
+    receive_until,
 )
 
 
@@ -269,12 +271,6 @@ class PetTokenConsumerTests(TransactionTestCase):
         self.assertEqual(message["type"], "object.upserted")
         self.assertEqual(message["object"]["x"], 42)
 
-    async def drain(self, socket):
-        messages = []
-        while not await socket.receive_nothing(timeout=0.2):
-            messages.append(await socket.receive_json_from())
-        return messages
-
     @mock.patch("apps.campaigns.consumers._send_to_channel")
     async def test_the_owner_rolls_the_pets_initiative_on_its_token(self, _):
         token = await database_sync_to_async(TableObject.objects.create)(
@@ -282,13 +278,13 @@ class PetTokenConsumerTests(TransactionTestCase):
         )
         player = await self.join(self.player)
         await player.send_json_to({"type": "combat.add", "token_ids": [str(token.pk)]})
-        await self.drain(player)
+        await receive_until(player, has_message("combat"))
 
         with fixed_roll(4, 2, 1) as roll:
             await player.send_json_to(
                 {"type": "combat.roll", "token_ids": [str(token.pk)]}
             )
-            messages = await self.drain(player)
+            messages = await receive_until(player, has_message("dice.rolled"))
 
         roll.assert_called_once_with("3d6")
         [rolled] = [m for m in messages if m["type"] == "dice.rolled"]

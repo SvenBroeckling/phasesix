@@ -1,14 +1,17 @@
 from unittest.mock import patch
 
 from asgiref.sync import async_to_sync
-from channels.testing import WebsocketCommunicator
 from django.contrib.auth import BACKEND_SESSION_KEY, HASH_SESSION_KEY, SESSION_KEY
 from django.contrib.sessions.backends.db import SessionStore
 from django.test import TransactionTestCase, override_settings
 
 import apps.campaigns.routing
 import apps.table.routing
-from apps.table.tests.utils import IN_MEMORY_LAYERS, create_table_world
+from apps.table.tests.utils import (
+    IN_MEMORY_LAYERS,
+    WebsocketCommunicator,
+    create_table_world,
+)
 from phasesix.asgi import application
 
 HOSTS = ["phasesix.org", "tirakans-reiche.de", "division-v.de"]
