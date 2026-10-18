@@ -23,11 +23,15 @@ export class GmActions {
    * @param {Sync} sync
    * @param {(object: TableObject, change: ObjectPatch) => void} [onChange]  after every change
    *   that is sent (not after previews)
+   * @param {{noteLook?: (change: Record<string, any>) => Record<string, any>}} [options]
+   *   `noteLook`: the part of a note look change the user may make
    */
-  constructor(store, sync, onChange = () => {}) {
+  constructor(store, sync, onChange = () => {}, { noteLook = (change) => change } = {}) {
     this.store = store;
     this.sync = sync;
     this.onChange = onChange;
+    /** The part of a note look change the user may make (all for the GM, see permissions.js). */
+    this.noteLook = noteLook;
   }
 
   /**
@@ -128,7 +132,9 @@ export class GmActions {
    *   align: import("./objects/noteStyles.js").NoteAlign}>} change
    */
   setNoteLook(ids, change) {
-    this.apply(ids, (object) => (object.kind === "note" ? { data: change } : null));
+    const allowed = this.noteLook(change);
+    if (!Object.keys(allowed).length) return;
+    this.apply(ids, (object) => (object.kind === "note" ? { data: allowed } : null));
   }
 
   /**

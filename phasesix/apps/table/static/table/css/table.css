@@ -2238,6 +2238,11 @@ body.is-transforming .table-step-arrows {
   width: 240px;
 }
 
+/* A player's panel: only the look of the notes they control (Inspector.js, permissions.js). */
+.table-inspector.is-player > :not(.table-inspector__head, .table-inspector__notes) {
+  display: none;
+}
+
 .table-inspector__head {
   display: flex;
   align-items: center;
@@ -3334,6 +3339,43 @@ body:has(.table-root) {
 
 .table-settings__hint {
   margin: 0;
+  font-size: 12px;
+}
+
+/* The players section: per kind "May create", then the properties in columns. */
+.table-settings__subtitle {
+  margin: 4px 0 0;
+  color: var(--table-muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.table-settings__checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 16px;
+}
+
+.table-settings__create {
+  font-weight: 600;
+}
+
+/* A checklist: the box before its label. */
+.table-settings__permissions .table-panel__field.is-check {
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-content: start;
+}
+
+.table-settings__permissions .table-panel__field.is-check input {
+  order: -1;
+  width: auto;
+}
+
+.table-settings__gm-only {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--table-muted);
   font-size: 12px;
 }
 

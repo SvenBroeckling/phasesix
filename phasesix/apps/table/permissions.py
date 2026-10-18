@@ -1,0 +1,193 @@
+"""What players may create and change on a table (``settings["player_permissions"]``).
+
+The GM sets it in the settings dialog (``table.update``); the table dict
+carries it complete as ``player_permissions``. Per configurable kind there is
+a ``create`` switch and one switch per property; a property guards some data
+keys (and, for ``label``/``text``, the object's name). The defaults are what
+players could always do: create and change measures, change the paths they
+control, nothing on notes, and ping.
+
+A property switch applies to objects the player controls; moving, resizing
+and rotating them is always allowed. On create, a guarded value must be the
+kind's default (the shape is free: drawing it is creating it); on update it
+must stay as it is. See ``check_create`` and ``check_update``.
+"""
+
+from django.utils.translation import gettext as _
+from django.utils.translation import pgettext
+
+from apps.table.models import TableObject
+from apps.table.protocol import MEASURE_DEFAULTS, PATH_DEFAULTS, ProtocolError
+
+MEASURE = TableObject.KIND_MEASURE
+NOTE = TableObject.KIND_NOTE
+PATH = TableObject.KIND_PATH
+KINDS = (MEASURE, NOTE, PATH)
+NAME = "name"
+
+# Per kind: property -> the data keys it guards (``NAME``: the object's name).
+PROPERTIES = {
+    MEASURE: {
+        "shape": ("shape", "angle"),
+        "color": ("color",),
+        "label": (NAME,),
+    },
+    NOTE: {
+        "text": ("text", NAME),
+        "style": ("style",),
+        "font": ("font",),
+        "size": ("size",),
+        "color": ("color",),
+        "align": ("align",),
+    },
+    PATH: {
+        "shape": ("nodes", "closed"),
+        "style": ("style",),
+        "color": ("color",),
+        "width": ("width",),
+        "spacing": ("spacing",),
+        "opacity": ("opacity",),
+        "markers": ("start", "end"),
+        "label": ("label", "label_side", NAME),
+        "motion": ("motion", "motion_speed", "animate"),
+    },
+}
+DEFAULTS = {
+    MEASURE: {"create": True, **dict.fromkeys(PROPERTIES[MEASURE], True)},
+    NOTE: {"create": False, **dict.fromkeys(PROPERTIES[NOTE], False)},
+    PATH: {"create": False, **dict.fromkeys(PROPERTIES[PATH], True)},
+    "ping": True,
+}
+# What a new object of the kind has without the player choosing anything.
+CREATE_DEFAULTS = {MEASURE: MEASURE_DEFAULTS, NOTE: {"text": ""}, PATH: PATH_DEFAULTS}
+# Drawing a measure or path is choosing its shape.
+FREE_ON_CREATE = "shape"
+
+
+def _kind_name(kind):
+    return {
+        MEASURE: pgettext("table permissions", "measure"),
+        NOTE: pgettext("table permissions", "note"),
+        PATH: pgettext("table permissions", "path"),
+    }[kind]
+
+
+def _clean_switches(kind, value, current):
+    if not isinstance(value, dict):
+        raise ProtocolError(_("%(field)s must be an object") % {"field": kind})
+    merged = dict(current)
+    for key, switch in value.items():
+        if key not in DEFAULTS[kind]:
+            raise ProtocolError(_("unknown field %(field)s") % {"field": key})
+        if not isinstance(switch, bool):
+            raise ProtocolError(_("%(field)s must be a boolean") % {"field": key})
+        merged[key] = switch
+    return merged
+
+
+def player_permissions(table):
+    """The table's player permissions, complete; broken stored parts fall back."""
+    return permissions_from_settings(table.settings)
+
+
+def current_permissions(table):
+    """Like ``player_permissions``, read from the database: a player's socket
+    holds the table since it connected, and the GM may have changed them."""
+    settings = (
+        type(table).objects.filter(pk=table.pk).values_list("settings", flat=True)
+    )
+    return permissions_from_settings(settings.first())
+
+
+def permissions_from_settings(settings):
+    stored = (settings or {}).get("player_permissions")
+    result = {kind: dict(DEFAULTS[kind]) for kind in KINDS}
+    result["ping"] = DEFAULTS["ping"]
+    if not isinstance(stored, dict):
+        return result
+    for kind in KINDS:
+        if isinstance(stored.get(kind), dict):
+            for key, switch in stored[kind].items():
+                if key in DEFAULTS[kind] and isinstance(switch, bool):
+                    result[kind][key] = switch
+    if isinstance(stored.get("ping"), bool):
+        result["ping"] = stored["ping"]
+    return result
+
+
+def clean_permissions(table, value):
+    """The table's permissions after the partial ``value``."""
+    if not isinstance(value, dict):
+        raise ProtocolError(_("player_permissions must be an object"))
+    result = player_permissions(table)
+    for key, part in value.items():
+        if key in KINDS:
+            result[key] = _clean_switches(key, part, result[key])
+        elif key == "ping":
+            if not isinstance(part, bool):
+                raise ProtocolError(_("%(field)s must be a boolean") % {"field": key})
+            result["ping"] = part
+        else:
+            raise ProtocolError(_("unknown field %(field)s") % {"field": key})
+    return result
+
+
+def _guarded(kind):
+    """data key (or ``NAME``) -> property, for one kind."""
+    return {key: prop for prop, keys in PROPERTIES[kind].items() for key in keys}
+
+
+def _check(permissions, kind, before, after, free=()):
+    """Refuse a change of a guarded value whose switch is off.
+
+    ``before``/``after`` are ``(name, data)``. Keys a kind does not guard are
+    the GM's alone (a note's only data are its guarded keys).
+    """
+    guarded = _guarded(kind)
+    (name_before, data_before), (name_after, data_after) = before, after
+    changed = {
+        key
+        for key in {*data_before, *data_after}
+        if data_before.get(key) != data_after.get(key)
+    }
+    if name_before != name_after:
+        changed.add(NAME)
+    for key in sorted(changed):
+        prop = guarded.get(key)
+        if prop in free:
+            continue
+        if prop is None or not permissions[kind][prop]:
+            raise ProtocolError(
+                _("Players may not set the %(property)s of a %(kind)s.")
+                % {"property": prop or key, "kind": _kind_name(kind)}
+            )
+
+
+def may_create(permissions, kind):
+    return kind in KINDS and permissions[kind]["create"]
+
+
+def check_create(permissions, kind, name, data):
+    """Refuse a player's new object of a kind or with a value they may not choose."""
+    if not may_create(permissions, kind):
+        raise ProtocolError(_("only the game master may do this"))
+    before = ("", dict(CREATE_DEFAULTS[kind]))
+    after = (name, {**CREATE_DEFAULTS[kind], **data})
+    _check(permissions, kind, before, after, free=(FREE_ON_CREATE,))
+
+
+def check_update(permissions, obj, name, data):
+    """Refuse a player's change of a guarded value of ``obj`` whose switch is off.
+
+    ``name`` and ``data`` are the object's values after the change.
+    """
+    if obj.kind not in KINDS:
+        if name != obj.name or data != obj.data:
+            raise ProtocolError(_("only the game master may do this"))
+        return
+    _check(
+        permissions,
+        obj.kind,
+        (obj.name, obj.data or {}),
+        (name, data),
+    )

@@ -28,16 +28,19 @@ export class PathBar {
   /**
    * @param {{overlay: HTMLElement, camera: Camera, store: ObjectStore, selection: Selection,
    *   tool: PathTool, canEdit: (object: TableObject) => boolean, canDelete: () => boolean,
+   *   may?: (what: string) => boolean,
    *   onPatch: (id: string, patch: ObjectPatch, final: boolean) => void,
-   *   onDelete: (id: string) => void}} options
+   *   onDelete: (id: string) => void}} options  `may`: whether the user may change a property
+   *   (style, color, markers, ...) of paths, see permissions.js
    */
-  constructor({ overlay, camera, store, selection, tool, canEdit, canDelete, onPatch, onDelete }) {
+  constructor({ overlay, camera, store, selection, tool, canEdit, canDelete, may = () => true, onPatch, onDelete }) {
     this.camera = camera;
     this.store = store;
     this.selection = selection;
     this.tool = tool;
     this.canEdit = canEdit;
     this.canDelete = canDelete;
+    this.may = may;
     this.onPatch = onPatch;
     this.onDelete = onDelete;
     /** @type {PathObject | null} */
@@ -90,6 +93,7 @@ export class PathBar {
     this.spacing.addEventListener("change", () => this._patchData({ spacing: Number(this.spacing.value) }));
 
     const looks = group();
+    this.looksGroup = looks;
     looks.append(this.style.element, this.color, this.width, this.spacing);
 
     /** The path's motion (only those that fit its style) and how fast it plays. */
@@ -113,6 +117,7 @@ export class PathBar {
     }
     this.speed.addEventListener("change", () => this._patchData({ motion_speed: Number(this.speed.value) }));
     const motion = group();
+    this.motionGroup = motion;
     motion.append(this.motion, this.speed);
 
     this.start = markerSelect(t("path.start"));
@@ -120,6 +125,7 @@ export class PathBar {
     this.end = markerSelect(t("path.end"));
     this.end.addEventListener("change", () => this._patchData({ end: this.end.value }));
     const markers = group();
+    this.markersGroup = markers;
     markers.append(this.start, this.end);
 
     this.label = document.createElement("input");
@@ -141,6 +147,7 @@ export class PathBar {
       this._patchData({ label_side: below ? "above" : "below" });
     });
     const labels = group();
+    this.labelsGroup = labels;
     labels.append(this.label, this.side);
 
     // The whole path smooth (automatic handles everywhere) or cornered (straight segments).
@@ -157,6 +164,7 @@ export class PathBar {
     this.nodeType = iconButton("nodeSmooth", t("path.nodeType"), () => this.tool.toggleNodeType());
     this.deleteNode = iconButton("nodeDelete", t("path.deleteNode"), () => this.tool.deleteNode());
     const editing = group();
+    this.editingGroup = editing;
     editing.append(this.smoothButton, this.editButton, this.nodeType, this.deleteNode);
 
     const remove = iconButton("trash", t("menu.delete"), () => {
@@ -223,7 +231,25 @@ export class PathBar {
       this.deleteNode.disabled = data.nodes.length <= PATH_LIMITS.minNodes;
     }
     this.removeGroup.hidden = !this.canDelete();
+    this._applyPermissions(style.spaced === false);
     this._place();
+  }
+
+  /**
+   * A player sees only what the GM lets them change (permissions.js).
+   * @param {boolean} unspaced  the style has no spacing to set
+   */
+  _applyPermissions(unspaced) {
+    const may = this.may;
+    this.style.element.hidden = !may("style");
+    this.color.hidden = !may("color");
+    this.width.hidden = !may("width");
+    this.spacing.hidden = unspaced || !may("spacing");
+    this.looksGroup.hidden = !["style", "color", "width", "spacing"].some((what) => may(what));
+    this.motionGroup.hidden = !may("motion");
+    this.markersGroup.hidden = !may("markers");
+    this.labelsGroup.hidden = !may("label");
+    this.editingGroup.hidden = !may("shape");
   }
 
   /**

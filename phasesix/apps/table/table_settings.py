@@ -1,5 +1,6 @@
 """Settings of a whole table: name, table cloth (colour, image, pattern),
-defaults for new battlemaps and the start view.
+defaults for new battlemaps, the start view, the animated effect and what
+players may create and change (``permissions``).
 
 The GM changes them with the websocket message ``table.update`` (the cloth
 image through ``table:cloth``); everyone gets ``table.updated`` with the
@@ -14,6 +15,7 @@ import re
 
 from django.utils.translation import gettext as _
 
+from apps.table.permissions import clean_permissions
 from apps.table.protocol import (
     ProtocolError,
     clean_amount,
@@ -38,6 +40,7 @@ TABLE_FIELDS = (
     "grid_defaults",
     "start_view",
     "effect",
+    "player_permissions",
 )
 # The cloth's patterns: the bundled ones (``static/table/patterns/<key>.svg``,
 # the client's ``clothPatterns.js`` lists the same keys) and ``image``, the
@@ -266,6 +269,8 @@ def clean_table_patch(table, patch):
             cleaned["start_view"] = clean_start_view(value)
         elif field == "effect":
             cleaned["effect"] = clean_effect(table, value)
+        elif field == "player_permissions":
+            cleaned["player_permissions"] = clean_permissions(table, value)
         else:
             if not isinstance(value, dict):
                 raise ProtocolError(_("grid_defaults must be an object"))
@@ -285,7 +290,7 @@ def apply_table_patch(table, cleaned):
             fields.append(field)
     stored = {
         key: cleaned[key]
-        for key in ("grid_defaults", "pattern", "effect")
+        for key in ("grid_defaults", "pattern", "effect", "player_permissions")
         if key in cleaned
     }
     if stored:

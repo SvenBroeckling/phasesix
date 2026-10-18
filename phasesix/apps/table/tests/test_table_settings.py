@@ -10,6 +10,7 @@ from django.urls import reverse
 from apps.table import table_settings
 from apps.table.defaults import seed_default_table
 from apps.table.models import Table, TableObject
+from apps.table.permissions import DEFAULTS as PERMISSION_DEFAULTS
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
@@ -46,6 +47,7 @@ class TableDictTests(TestCase):
                 "grid_defaults": DEFAULTS,
                 "start_view": None,
                 "effect": {"kind": "none", "layer": "below", "intensity": 0.6},
+                "player_permissions": PERMISSION_DEFAULTS,
             },
         )
 
@@ -213,6 +215,7 @@ class TableUpdateTests(TransactionTestCase):
             "grid_defaults": {**DEFAULTS, "size": 50, "unit": "ft", "amount": 5.56},
             "start_view": None,
             "effect": {"kind": "none", "layer": "below", "intensity": 0.6},
+            "player_permissions": PERMISSION_DEFAULTS,
         }
         for socket in (gm, player):
             self.assertEqual(

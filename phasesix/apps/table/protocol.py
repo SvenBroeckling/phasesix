@@ -38,15 +38,18 @@ CREATE_KINDS = (
     TableObject.KIND_PROP,
     TableObject.KIND_PATH,
 )
-# Players create measures only, and may change the content of measures they
-# control; hidden, locked, layer and controllers stay with the GM.
+# Players create measures, notes and paths as the table's ``permissions``
+# allow, and may change the content of those they control; hidden, locked,
+# layer and controllers stay with the GM.
 PLAYER_CREATE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 PLAYER_MEASURE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 MEASURE_SHAPES = ("line", "circle", "cone", "rect")
 MEASURE_DEFAULTS = {"shape": "line", "color": "#e8b04a"}
 MEASURE_CONE_ANGLE = 60
-# Players may reshape and restyle the paths they control.
+# Players may reshape and restyle the paths they control, and change the notes
+# they control, as far as the table's ``permissions`` allow.
 PLAYER_PATH_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
+PLAYER_NOTE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 PATH_DATA_KEYS = (
     "nodes",
     "closed",

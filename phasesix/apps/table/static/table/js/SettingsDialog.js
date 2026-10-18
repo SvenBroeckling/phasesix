@@ -2,6 +2,7 @@
 import { t } from "./i18n.js";
 import { MIN_CELL, readGridDefaults, UNITS } from "./objects/grid.js";
 import { PatternControls } from "./PatternControls.js";
+import { PERMISSION_KINDS, PERMISSION_PROPERTIES, readPermissions } from "./permissions.js";
 import { creditElement } from "./props/credits.js";
 import { propLibrary } from "./props/library.js";
 import { EFFECT_KINDS, readEffect, TABLE_EFFECTS } from "./TableEffects.js";
@@ -10,12 +11,15 @@ import { EFFECT_KINDS, readEffect, TABLE_EFFECTS } from "./TableEffects.js";
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").TableInfo} TableInfo */
 /** @typedef {import("./types.js").TablePatch} TablePatch */
-/** @typedef {"dice" | "table" | "credits"} Section */
+/** @typedef {"dice" | "table" | "players" | "credits"} Section */
+/** Kinds only the GM places, listed in the players section so the GM sees they exist. */
+const GM_ONLY_KINDS = /** @type {const} */ (["perm.uploads", "perm.maps", "perm.tokens", "perm.props"]);
 
 /**
  * The settings dialog behind the HUD's gear button. Sections as tabs: "Dice" for everyone (the
- * user's dice preferences, when the page has them) and "Table" for the GM (the table's name,
- * its cloth and the defaults for new battlemaps), and "Credits" for everyone while a 3D prop of
+ * user's dice preferences, when the page has them), "Table" for the GM (the table's name, start
+ * view, cloth, animated effect and the defaults for new battlemaps), "Players" for the GM (what
+ * players may create and change, see permissions.js), and "Credits" for everyone while a 3D prop of
  * the table has one (who made which model, under which licence). The table section can also
  * remove the start view, which the HUD's camera button saves. Table changes are sent right away
  * (`table.update`, the cloth image over HTTP) and the fields follow `table.updated` from anyone.
@@ -68,8 +72,9 @@ export class SettingsDialog {
     this.tabs.setAttribute("role", "tablist");
     this.diceTab = this._tab("dice", t("settings.dice"));
     this.tableTab = this._tab("table", t("settings.table"));
+    this.playersTab = this._tab("players", t("settings.players"));
     this.creditsTab = this._tab("credits", t("props.credits"));
-    this.tabs.append(this.diceTab, this.tableTab, this.creditsTab);
+    this.tabs.append(this.diceTab, this.tableTab, this.playersTab, this.creditsTab);
     this.tabs.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       const tabs = this._visibleTabs();
@@ -112,10 +117,14 @@ export class SettingsDialog {
     this.effectIntensityField = field(t("effect.intensity"), this.effectIntensityInput);
     this.tablePane = this._pane("table");
     this._buildTable();
-    this._buildEffect();
+    /** The players section's switches: `kind.what` (or `ping`) -> checkbox. */
+    this.permissionInputs = new Map();
+    this.playersPane = this._pane("players");
+    this.playersPane.classList.add("table-settings__permissions");
+    this._buildPermissions();
 
     this.creditsPane = this._pane("credits");
-    this.element.append(head, this.tabs, this.dicePane, this.tablePane, this.creditsPane);
+    this.element.append(head, this.tabs, this.dicePane, this.tablePane, this.playersPane, this.creditsPane);
     propLibrary.on("change", () => this._applyRole());
     this.backdrop.append(this.element);
     root.append(this.backdrop);
@@ -164,6 +173,7 @@ export class SettingsDialog {
     for (const [tab, pane, name] of /** @type {const} */ ([
       [this.diceTab, this.dicePane, "dice"],
       [this.tableTab, this.tablePane, "table"],
+      [this.playersTab, this.playersPane, "players"],
       [this.creditsTab, this.creditsPane, "credits"],
     ])) {
       tab.setAttribute("aria-selected", String(name === section));
@@ -172,11 +182,12 @@ export class SettingsDialog {
     }
     if (section === "dice") this.dicePanel?.show();
     else if (section === "credits") this._showCredits();
+    else if (section === "players" && this.table) this._showPermissions(this.table);
     else if (this.table) this._showTable(this.table);
   }
 
   /**
-   * The user's role: only the GM gets the table section.
+   * The user's role: only the GM gets the table and players sections.
    * @param {boolean} isGm
    */
   setGm(isGm) {
@@ -191,11 +202,13 @@ export class SettingsDialog {
   setTable(table) {
     this.table = table;
     if (this.isOpen && this.section === "table") this._showTable(table);
+    if (this.isOpen && this.section === "players") this._showPermissions(table);
   }
 
   _applyRole() {
     this.diceTab.hidden = !this.dicePanel;
     this.tableTab.hidden = !this.isGm;
+    this.playersTab.hidden = !this.isGm;
     this.creditsTab.hidden = !propLibrary.credited().length;
     // A single section needs no tabs.
     this.tabs.hidden = this._visibleTabs().length < 2;
@@ -204,7 +217,7 @@ export class SettingsDialog {
   }
 
   _visibleTabs() {
-    return [this.diceTab, this.tableTab, this.creditsTab].filter((tab) => !tab.hidden);
+    return [this.diceTab, this.tableTab, this.playersTab, this.creditsTab].filter((tab) => !tab.hidden);
   }
 
   /** Every credited prop the table knows, by name. */
@@ -280,12 +293,14 @@ export class SettingsDialog {
     // The start view is saved with the HUD's camera button; here it can only be removed.
     const startView = group(t("startView.title"), this.startViewStatus, this.startViewClear);
 
+    // What the table is and where it opens, then its look, then the defaults for new maps.
     this.tablePane.append(
       field(t("settings.name"), this.nameInput, "is-wide"),
+      startView,
       cloth,
       this.patternControls.element,
+      this._buildEffect(),
       defaults,
-      startView,
     );
   }
 
@@ -312,6 +327,7 @@ export class SettingsDialog {
 
   // ---- Animated table effect (TableEffects.js) ----
 
+  /** @returns {HTMLElement} the effect's group */
   _buildEffect() {
     this.effectSelect.addEventListener("change", () => this._update({ effect: { kind: this.effectSelect.value } }));
     this.effectLayerSelect.addEventListener("change", () =>
@@ -321,9 +337,54 @@ export class SettingsDialog {
       this._update({ effect: { intensity: Number(this.effectIntensityInput.value) / 100 } }),
     );
     const hint = element("p", "table-panel__muted table-settings__hint", t("effect.hint"));
-    this.tablePane.append(
-      group(t("effect.title"), field(t("effect.kind"), this.effectSelect), this.effectLayerField, this.effectIntensityField, hint),
-    );
+    return group(t("effect.title"), field(t("effect.kind"), this.effectSelect), this.effectLayerField, this.effectIntensityField, hint);
+  }
+
+  // ---- What players may create and change (permissions.js) ----
+
+  _buildPermissions() {
+    /**
+     * @param {string} key  `kind.what` or `ping`
+     * @param {string} label
+     * @param {(checked: boolean) => TablePatch} patch
+     */
+    const check = (key, label, patch) => {
+      const box = input("checkbox");
+      box.addEventListener("change", () => this._update(patch(box.checked)));
+      this.permissionInputs.set(key, box);
+      return field(label, box, "is-check");
+    };
+    const intro = element("p", "table-panel__muted table-settings__hint", t("perm.hint"));
+    this.playersPane.append(intro);
+    for (const kind of PERMISSION_KINDS) {
+      const properties = element("div", "table-settings__checks");
+      properties.setAttribute("role", "group");
+      properties.setAttribute("aria-label", t("perm.change"));
+      for (const what of Object.keys(PERMISSION_PROPERTIES[kind])) {
+        properties.append(check(`${kind}.${what}`, t(/** @type {any} */ (`perm.prop.${what}`)), (on) => ({ player_permissions: { [kind]: { [what]: on } } })));
+      }
+      const create = check(`${kind}.create`, t("perm.create"), (on) => ({ player_permissions: { [kind]: { create: on } } }));
+      create.classList.add("table-settings__create");
+      const changeTitle = element("p", "table-settings__subtitle", t("perm.change"));
+      this.playersPane.append(group(t(/** @type {any} */ (`perm.${kind}`)), create, changeTitle, properties));
+    }
+    const ping = check("ping", t("perm.ping"), (on) => ({ player_permissions: { ping: on } }));
+    this.playersPane.append(group(t("perm.other"), ping));
+
+    // Listed so the GM sees they exist: players never place these.
+    const gmOnly = element("ul", "table-settings__gm-only");
+    for (const label of GM_ONLY_KINDS) gmOnly.append(element("li", "", t(label)));
+    this.playersPane.append(group(t("perm.gmOnly"), element("p", "table-panel__muted table-settings__hint", t("perm.gmOnlyHint")), gmOnly));
+  }
+
+  /** @param {TableInfo} table */
+  _showPermissions(table) {
+    const permissions = readPermissions(table.player_permissions);
+    for (const [key, box] of this.permissionInputs) {
+      const [kind, what] = key.split(".");
+      const value = what ? /** @type {Record<string, any>} */ (permissions)[kind][what] : permissions.ping;
+      if (document.activeElement !== box) box.checked = value === true;
+    }
   }
 
   /** @param {TableInfo} table */

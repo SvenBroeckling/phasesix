@@ -19,6 +19,7 @@ from PIL import Image, ImageFile
 
 from apps.table.consumers import TableConsumer
 from apps.table.models import Table, TableObject
+from apps.table.permissions import DEFAULTS as PERMISSION_DEFAULTS
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
@@ -646,6 +647,7 @@ class TableConsumerTests(TransactionTestCase):
                 },
                 "start_view": None,
                 "effect": {"kind": "none", "layer": "below", "intensity": 0.6},
+                "player_permissions": PERMISSION_DEFAULTS,
             },
         )
         self.assertEqual(

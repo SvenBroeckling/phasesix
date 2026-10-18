@@ -5,6 +5,7 @@ import { t } from "./i18n.js";
 import { OfflineCombat } from "./OfflineCombat.js";
 import { battlemapAt, carriedPatch, carryChange, keptOnGridChange, readGridDefaults, tokensOn } from "./objects/grid.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
+import { playerMay, readPermissions } from "./permissions.js";
 import { readEffect } from "./TableEffects.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -68,6 +69,7 @@ export class OfflineSync extends Emitter {
       ...table,
       pattern: readPattern(table.pattern),
       grid_defaults: readGridDefaults(table.grid_defaults),
+      player_permissions: readPermissions(table.player_permissions),
     };
     this.sources = sources;
     this.props = props;
@@ -220,12 +222,16 @@ export class OfflineSync extends Emitter {
     }
     /** @type {Record<string, any>} */
     let extra = {};
-    if (kind === "measure") {
-      // Like the server: measures lie on the objects layer, a player's own is visible and theirs.
+    if (!this.me.is_gm && !playerMay(readPermissions(this.table.player_permissions), kind, "create")) {
+      this._reply({ type: "error", message: "only the game master may do this" });
+      return;
+    }
+    if (kind === "measure") extra = { layer: "objects" };
+    if (!this.me.is_gm) {
+      // Like the server: what a player creates (measures; notes and paths if the GM allows) is
+      // visible and theirs.
       const z = Math.max(0, ...[...this.objects.values()].map((other) => other.z)) + 1;
-      extra = this.me.is_gm
-        ? { layer: "objects" }
-        : { layer: "objects", hidden: false, locked: false, controlled_by: [this.me.user_id], z };
+      extra = { ...extra, hidden: false, locked: false, controlled_by: [this.me.user_id], z };
     }
     const object = this._complete({ ...props, ...extra, kind });
     this.objects.set(object.id, object);
@@ -245,6 +251,15 @@ export class OfflineSync extends Emitter {
     if (patch.pattern) table.pattern = mergePattern(table.pattern, patch.pattern);
     if (patch.grid_defaults) table.grid_defaults = readGridDefaults({ ...table.grid_defaults, ...patch.grid_defaults });
     if (patch.effect) table.effect = readEffect({ ...table.effect, ...patch.effect });
+    if (patch.player_permissions) {
+      const current = readPermissions(table.player_permissions);
+      /** @type {Record<string, any>} */
+      const merged = { ...current };
+      for (const [key, value] of Object.entries(patch.player_permissions)) {
+        merged[key] = value && typeof value === "object" ? { ...merged[key], ...value } : value;
+      }
+      table.player_permissions = readPermissions(merged);
+    }
     if (patch.start_view === null) table.start_view = null;
     else if (patch.start_view) {
       const { x, y, scale } = patch.start_view;
