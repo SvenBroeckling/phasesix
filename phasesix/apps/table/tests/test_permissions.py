@@ -1,10 +1,17 @@
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.utils import translation
 
 from apps.table.cloning import clone_table
 from apps.table.models import TableObject
-from apps.table.permissions import DEFAULTS, PROPERTIES, player_permissions
+from apps.table.permissions import (
+    DEFAULTS,
+    KINDS,
+    PROPERTIES,
+    REFUSALS,
+    player_permissions,
+)
 from apps.table.protocol import ProtocolError
 from apps.table.routing import websocket_urlpatterns
 from apps.table.table_settings import apply_table_patch, clean_table_patch
@@ -22,6 +29,28 @@ def allow(table, permissions):
     apply_table_patch(
         table, clean_table_patch(table, {"player_permissions": permissions})
     )
+
+
+class RefusalTests(SimpleTestCase):
+    def test_every_property_and_unguarded_key_has_its_own_sentence(self):
+        expected = {
+            (kind, prop) for kind in KINDS for prop in (*PROPERTIES[kind], None)
+        }
+
+        self.assertEqual(set(REFUSALS), expected)
+        self.assertEqual(len({str(text) for text in REFUSALS.values()}), len(expected))
+
+    def test_refusals_read_naturally_in_german(self):
+        with translation.override("de"):
+            self.assertEqual(
+                str(REFUSALS["note", "style"]),
+                "Spieler dürfen den Stil einer Notiz nicht ändern.",
+            )
+            self.assertEqual(
+                str(REFUSALS["path", "markers"]),
+                "Spieler dürfen die Anfangs- und Endmarkierung eines Pfads nicht "
+                "ändern.",
+            )
 
 
 class PlayerPermissionSettingTests(TestCase):
@@ -97,11 +126,14 @@ class PlayerPermissionTests(TransactionTestCase):
         create_table_world(self)
         self.sockets = []
 
-    async def join(self, user):
+    async def join(self, user, language=b"en"):
         socket = WebsocketCommunicator(
             URLRouter(websocket_urlpatterns),
             f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
+            headers=[
+                (b"origin", b"http://testserver"),
+                (b"accept-language", language),
+            ],
         )
         socket.scope["user"] = user
         connected, _code = await socket.connect()
@@ -175,7 +207,9 @@ class PlayerPermissionTests(TransactionTestCase):
         accepted = await self.create(player, "note", data={"text": ""})
 
         self.assertEqual(refused["type"], "error")
-        self.assertIn("style", refused["message"])
+        self.assertEqual(
+            refused["message"], "Players may not change the style of a note."
+        )
         self.assertEqual(accepted["type"], "object.upserted")
 
     async def test_player_changes_only_the_allowed_properties_of_their_note(self):
@@ -228,9 +262,23 @@ class PlayerPermissionTests(TransactionTestCase):
         allowed = await self.update(player, note["id"], {"data": {"align": "right"}})
 
         self.assertEqual(refused["type"], "error")
-        self.assertIn("align", refused["message"])
+        self.assertEqual(
+            refused["message"], "Players may not change the alignment of a note."
+        )
         self.assertEqual(realigned["type"], "error")
         self.assertEqual(allowed["object"]["data"]["align"], "right")
+
+    async def test_refusals_name_the_property_in_the_players_language(self):
+        await self.allow({"note": {"create": True, "text": True}})
+        player = await self.join(self.player, language=b"de")
+
+        refused = await self.create(
+            player, "note", data={"text": "a", "style": "parchment"}
+        )
+
+        self.assertEqual(
+            refused["message"], "Spieler dürfen den Stil einer Notiz nicht ändern."
+        )
 
     async def test_players_still_change_no_note_they_do_not_control(self):
         await self.allow({"note": {"create": True, "text": True}})
@@ -262,7 +310,9 @@ class PlayerPermissionTests(TransactionTestCase):
         self.assertEqual(await self.controllers(path["id"]), [self.player.pk])
         self.assertEqual(len(reshaped["object"]["data"]["nodes"]), 3)
         self.assertEqual(recolored["type"], "error")
-        self.assertIn("color", recolored["message"])
+        self.assertEqual(
+            recolored["message"], "Players may not change the colour of a path."
+        )
 
     async def test_measures_follow_their_switches(self):
         await self.allow({"measure": {"color": False}})
