@@ -42,6 +42,7 @@ import { sourceLink, TokenPicker } from "./TokenPicker.js";
 import { isTouch, TOUCH_SLOP, TouchGestures, touchTarget } from "./TouchGestures.js";
 import { Transformer } from "./Transformer.js";
 import { Uploader } from "./Uploader.js";
+import { WorldPicker } from "./WorldPicker.js";
 
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").Layer} Layer */
@@ -351,6 +352,16 @@ export class Table {
       onError: (message) => this.hud.notify(message, "error"),
     });
     this.adventurePicker = new AdventurePicker({
+      root,
+      sync,
+      onError: (message) => this.hud.notify(message, "error"),
+      onCreated: (object) => {
+        this.store.upsert(object);
+        this.selection.set([object.id]);
+        this.glideTo(object);
+      },
+    });
+    this.worldPicker = new WorldPicker({
       root,
       sync,
       onError: (message) => this.hud.notify(message, "error"),
@@ -1320,6 +1331,7 @@ export class Table {
         when: gm,
         run: () => this.addFromAdventure(this.camera.center()),
       },
+      { id: "world", label: "add.fromWorld", icon: "globe", group: "campaign", when: gm, run: () => this.addFromWorld(this.camera.center()) },
     ];
   }
 
@@ -1390,6 +1402,14 @@ export class Table {
    */
   addFromAdventure(at) {
     if (this.store.me.is_gm) this.adventurePicker.open(at);
+  }
+
+  /**
+   * Open the world picker (wiki pages, foes) for an object centred on a world position (GM).
+   * @param {{x: number, y: number}} at
+   */
+  addFromWorld(at) {
+    if (this.store.me.is_gm) this.worldPicker.open(at);
   }
 
   /**

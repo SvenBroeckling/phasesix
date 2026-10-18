@@ -200,6 +200,16 @@
  */
 
 /**
+ * The campaign world's wiki pages as the world picker lists them (`world` null: the campaign has
+ * no world); pages with an image (`image_url`: a thumbnail) or a text, at most a few dozen
+ * (`more`: the search found more).
+ * @typedef {{world: {name: string} | null, pages: WikiPageInfo[], more: boolean}} WorldListing
+ * @typedef {{id: number, name: string, parent: string | null, image_url: string | null, has_text: boolean}} WikiPageInfo
+ * A wiki page's image (`image`) or text (`text`, a note) to add.
+ * @typedef {{x: number, y: number, page: number, what: "image" | "text"}} WorldAddRequest
+ */
+
+/**
  * The image the GM shows everyone (`showcase.show`); the server resolves name and image.
  * @typedef {Object} ShowcaseData
  * @property {string} key  new for every showcase
@@ -218,6 +228,10 @@
  * @property {string} [plot_url]  the campaign plot for the adventure picker (GET, GM only)
  * @property {string} [plot_add_url]  a plot image or text as a new image or note object (POST
  *   element, what, id, x, y; GM only)
+ * @property {string} [world_url]  the campaign world's wiki pages for the world picker (GET `q`,
+ *   GM only)
+ * @property {string} [world_add_url]  a wiki page's image or text as a new image or note object
+ *   (POST page, what, x, y; GM only)
  * @property {string} csrf_token
  * @property {Record<string, string>} [labels]  translated UI strings, see i18n.js
  * @property {Player[]} [players]  campaign players, for `controlled_by`
@@ -334,6 +348,10 @@
  * @property {(request: PlotAddRequest) => Promise<ObjectData>} addFromPlot  a new image or note
  *   object at (or, when that is taken, next to) x/y; the server answers with it and broadcasts
  *   it (GM only)
+ * @property {(query: string) => Promise<WorldListing>} fetchWorld  the campaign world's wiki
+ *   pages whose name contains the query (GM only)
+ * @property {(request: WorldAddRequest) => Promise<ObjectData>} addFromWorld  a new image or
+ *   note object from a wiki page, placed like `addFromPlot` (GM only)
  * @property {(patch: TablePatch) => void} updateTable  change the table's settings (GM only);
  *   everyone gets `table.updated`
  * @property {(file: File | null) => Promise<TableInfo>} setCloth  set or (null) remove the table

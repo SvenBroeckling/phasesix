@@ -305,6 +305,30 @@ export class SyncClient extends Emitter {
   }
 
   /**
+   * The campaign world's wiki pages matching a search, for the world picker (GM only).
+   * @param {string} query
+   * @returns {Promise<import("./types.js").WorldListing>}
+   */
+  async fetchWorld(query) {
+    if (!this.config.world_url) return { world: null, pages: [], more: false };
+    return fetchJson(`${this.config.world_url}?${new URLSearchParams({ q: query })}`);
+  }
+
+  /**
+   * Add a wiki page's image (image object) or text (note) over HTTP, like `addFromPlot`.
+   * @param {import("./types.js").WorldAddRequest} request
+   * @returns {Promise<ObjectData>}
+   */
+  async addFromWorld({ x, y, page, what }) {
+    const body = new FormData();
+    body.append("page", String(page));
+    body.append("what", what);
+    body.append("x", String(Math.round(x)));
+    body.append("y", String(Math.round(y)));
+    return this._post(this.config.world_add_url || "", body);
+  }
+
+  /**
    * Campaign characters, NPCs and foes that can become tokens (GM only).
    * @returns {Promise<TokenSource[]>}
    */

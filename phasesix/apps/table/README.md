@@ -322,6 +322,8 @@ Touch is told apart by `pointerType === "touch"`; mouse and pen work as describe
 | `POST /table/<id>/plot-add/` | `table:plot_add` | GM | `element`, `what`, optional `id`, `x`, `y`: adds an image or text of the campaign plot (see "From adventure"); 201 with the object |
 | `GET /table/<id>/sources/` | `table:sources` | GM | `{"sources": [...]}` for the token picker |
 | `GET /table/<id>/props/` | `table:props` | GM | `{"props": [PropDef, ...]}` in library order for the prop picker (see "3D props") |
+| `GET /table/<id>/world/` | `table:world` | GM | `?q=`: `{"world": {name} or null, "pages": [{id, name, parent, image_url or null, has_text}], "more"}`, the campaign world's wiki pages for the world picker (see "From world") |
+| `POST /table/<id>/world-add/` | `table:world_add` | GM | `page`, `what` (`image` or `text`), `x`, `y`: adds a wiki page's image or text; 201 with the object |
 
 Anyone else gets 403 (404 for unknown tables/campaigns).
 
@@ -411,6 +413,18 @@ land on each other.
 Migration 0004 turns scenes with an image into `map` objects (same file, geometry and name;
 `data.background` dropped) and deletes scenes without one; the objects that lay on them stay
 where they are.
+
+## From world
+
+"From world" in the GM's Add menu opens `WorldPicker.js`, a dialog with tabs. **Wiki** searches
+the wiki pages of the campaign's world, the active `World` whose `extension` is the campaign's
+`world_extension` (`world_items.py`). Only active pages that have an image or a text are listed,
+by name, matched case-insensitively in every language with `?q=`, at most 30 (`more` says there
+are others). A page's own image (not the parent's or the world's fallback) becomes an image
+object and its text a visible note, both created and placed like the plot additions above. The
+note text keeps the Markdown, turns wiki links (`[[slug]]`, `[[slug|text]]`) into their link text
+and drops gallery images (`{{...}}`). Pages that are inactive or belong to another world are 404,
+and without a world the listing has `world: null`. **Foes** is a placeholder for the world's foes.
 
 ## Measuring
 
@@ -1075,6 +1089,8 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   centring on a picked point).
 - `test_plot_items.py`: free placement, the plot listing and `table:plot_add` (images, texts,
   permissions, 404s, broadcasts) and the scene conversion of migration 0004.
+- `test_world_items.py`: the world picker's wiki search (scope, cap, no world) and
+  `table:world_add` (images, notes without wiki markup, permissions, 404s).
 - `test_health_sync.py`: token health following characters and pets (foe tokens keep their own),
   broadcasts and query counts.
 - `test_foe_panel.py`: the GM's foe panel of a foe token and its health endpoint.

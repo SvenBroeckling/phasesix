@@ -19,6 +19,13 @@ import { readEffect } from "./TableEffects.js";
 /** @typedef {import("./types.js").PlotListing} PlotListing */
 
 const MAX_IMAGE_SIDE = 1024;
+/** Most pages one wiki search lists (`world_items.MAX_RESULTS`). */
+const WIKI_RESULTS = 30;
+
+/**
+ * The campaign world's wiki for the dev harness: its pages with their texts.
+ * @typedef {{name: string, pages: (Omit<import("./types.js").WikiPageInfo, "has_text"> & {text: string | null})[]}} DemoWiki
+ */
 
 /**
  * In-memory stand-in for the server with the same interface as SyncClient. It answers like the
@@ -32,7 +39,8 @@ export class OfflineSync extends Emitter {
    * @param {{table: TableInfo, me?: Me, objects?: Partial<ObjectData>[], sources?: TokenSource[],
    *   plot?: PlotListing | null, plotTexts?: Record<string, string>,
    *   combat?: import("./OfflineCombat.js").CombatSeed | null, rollOnSite?: boolean,
-   *   props?: import("./types.js").PropDef[]}} options  `props`: the campaign's 3D props
+   *   props?: import("./types.js").PropDef[], wiki?: DemoWiki | null}} options  `props`: the
+   *   campaign's 3D props; `wiki`: the campaign world's wiki pages with their texts
    *   `plotTexts`: the plot's texts by `plotTextKey`; `combat`: a running combat; `rollOnSite`
    *   false: initiative is entered by hand, as with `campaign.roll_on_site` off
    */
@@ -46,6 +54,7 @@ export class OfflineSync extends Emitter {
     combat = null,
     rollOnSite = true,
     props = [],
+    wiki = null,
   }) {
     super();
     // The server's table dict always has the cloth and the battlemap defaults.
@@ -59,6 +68,7 @@ export class OfflineSync extends Emitter {
     this.props = props;
     this.plot = plot;
     this.plotTexts = plotTexts;
+    this.wiki = wiki;
     this.table = table;
     this.me = me;
     /** @type {Map<string, ObjectData>} */
@@ -383,6 +393,47 @@ export class OfflineSync extends Emitter {
         : null;
       const name = item ? item.name : what === "gm_notes" ? `${entry.name} (GM)` : entry.name;
       props = { kind: "note", name, hidden: what === "gm_notes", width: 320, height: 240, data: { text } };
+    }
+    const width = /** @type {number} */ (props.width);
+    const height = /** @type {number} */ (props.height);
+    const object = this._complete({ ...props, x: Math.round(x - width / 2), y: Math.round(y - height / 2) });
+    this.objects.set(object.id, object);
+    this._reply({ type: "object.upserted", object: structuredClone(object) });
+    return structuredClone(object);
+  }
+
+  /**
+   * The demo wiki's pages whose name contains the query, like the server's `table:world`.
+   * @param {string} query
+   * @returns {Promise<import("./types.js").WorldListing>}
+   */
+  async fetchWorld(query) {
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    if (!this.wiki) return { world: null, pages: [], more: false };
+    const needle = query.trim().toLowerCase();
+    const pages = this.wiki.pages
+      .filter((page) => page.name.toLowerCase().includes(needle))
+      .map(({ text, ...page }) => ({ ...page, has_text: !!text }));
+    return { world: { name: this.wiki.name }, pages: pages.slice(0, WIKI_RESULTS), more: pages.length > WIKI_RESULTS };
+  }
+
+  /**
+   * A wiki page's image or text as an image or note object centred on x/y, like the server.
+   * @param {import("./types.js").WorldAddRequest} request
+   * @returns {Promise<ObjectData>}
+   */
+  async addFromWorld({ x, y, page, what }) {
+    const entry = this.wiki?.pages.find((candidate) => candidate.id === page);
+    /** @type {Partial<ObjectData>} */
+    let props;
+    if (what === "image" && entry?.image_url) {
+      const size = await imageSize(entry.image_url);
+      const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(size.width, size.height, 1));
+      props = { kind: "image", name: entry.name, url: entry.image_url, width: Math.round(size.width * scale), height: Math.round(size.height * scale) };
+    } else if (what === "text" && entry?.text) {
+      props = { kind: "note", name: entry.name, width: 360, height: 240, data: { text: entry.text } };
+    } else {
+      throw new Error("Not found");
     }
     const width = /** @type {number} */ (props.width);
     const height = /** @type {number} */ (props.height);
