@@ -19,7 +19,7 @@ from django.utils.translation import gettext as _
 from apps.characters.models import CharacterFoe
 from apps.table.models import Table, TableObject
 from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
-from apps.table.sources import plot_foes
+from apps.table.sources import campaign_foes
 
 TRANSFORM_FIELDS = ("x", "y", "width", "height", "rotation")
 UPDATE_FIELDS = (*TRANSFORM_FIELDS, "z", "name", "data")
@@ -529,8 +529,8 @@ def _clean_value(table, field, value):
         if value is None:
             return None
         value = _database_id(field, value)
-        if not plot_foes(table.campaign).filter(pk=value).exists():
-            raise ProtocolError(_("unknown plot foe"))
+        if not campaign_foes(table.campaign).filter(pk=value).exists():
+            raise ProtocolError(_("unknown foe"))
         return value
     raise ProtocolError(_("unknown field %(field)s") % {"field": field})
 
