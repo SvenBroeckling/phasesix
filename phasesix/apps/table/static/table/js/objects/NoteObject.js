@@ -4,7 +4,8 @@ import { TableObject } from "./TableObject.js";
 
 /**
  * A note. `data.text` holds the text, `data.color` an optional paper colour (sticky notes and
- * index cards), `data.style`, `data.font` and `data.size` its look (see noteStyles.js).
+ * index cards), `data.style`, `data.font`, `data.size` and `data.align` its look (see
+ * noteStyles.js).
  * Double click starts editing; the change is reported with a bubbling `table-object-edit` event
  * whose detail is the patch, so the table can send it.
  */
@@ -34,6 +35,7 @@ export class NoteObject extends TableObject {
     this.content.dataset.noteStyle = look.style;
     this.content.dataset.noteFont = look.font;
     this.content.style.setProperty("--note-size", `${NOTE_SIZES[look.size].px}px`);
+    /** @type {HTMLElement} */ (text).style.textAlign = look.align === "left" ? "" : look.align;
     const color = this.data.data.color;
     if (color) this.content.style.setProperty("--note-color", color);
     else this.content.style.removeProperty("--note-color");

@@ -215,6 +215,23 @@ class PlayerPermissionTests(TransactionTestCase):
 
         self.assertEqual(message["object"]["data"], {"text": "b", "style": "parchment"})
 
+    async def test_the_alignment_of_a_note_follows_its_switch(self):
+        await self.allow({"note": {"create": True, "text": True}})
+        player = await self.join(self.player)
+
+        refused = await self.create(
+            player, "note", data={"text": "a", "align": "center"}
+        )
+        note = (await self.create(player, "note", data={"text": "a"}))["object"]
+        realigned = await self.update(player, note["id"], {"data": {"align": "right"}})
+        await self.allow({"note": {"align": True}})
+        allowed = await self.update(player, note["id"], {"data": {"align": "right"}})
+
+        self.assertEqual(refused["type"], "error")
+        self.assertIn("align", refused["message"])
+        self.assertEqual(realigned["type"], "error")
+        self.assertEqual(allowed["object"]["data"]["align"], "right")
+
     async def test_players_still_change_no_note_they_do_not_control(self):
         await self.allow({"note": {"create": True, "text": True}})
         gm = await self.join(self.gm)

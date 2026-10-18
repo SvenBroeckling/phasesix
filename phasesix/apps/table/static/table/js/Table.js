@@ -28,6 +28,7 @@ import { PathTool } from "./PathTool.js";
 import { pingColor, Pings } from "./Ping.js";
 import { PropLayer } from "./PropLayer.js";
 import { PropPicker } from "./PropPicker.js";
+import { RememberedLooks } from "./rememberedLooks.js";
 import { showCredits } from "./props/credits.js";
 import { hasCredit, propLibrary } from "./props/library.js";
 import { Rulers, RulerTool } from "./Ruler.js";
@@ -278,6 +279,8 @@ export class Table {
       },
     });
     /** Paths: the GM's pen tool, edit mode, and the bar of a selected path. */
+    /** The last look given to a note or path, for the next one (`addNote`, the path tool). */
+    this.looks = new RememberedLooks(() => this.store.table?.id);
     this.pathTool = new PathTool({
       world: this.world,
       viewport: this.viewport,
@@ -286,6 +289,8 @@ export class Table {
       selection: this.selection,
       sync,
       canEdit: (object) => this.canEdit(object),
+      // A player's new path takes only the remembered look they may set (permissions.js).
+      look: () => this._allowedLook("path", this.looks.get("path")),
       onChange: () => {
         this.pathBar?.update();
         // Edit mode swaps the selection frame for the node grips.
@@ -303,7 +308,9 @@ export class Table {
       may: (what) => this.may("path", what),
       onPatch: (id, patch, final) => {
         this.store.patchLocal(id, patch);
-        if (final) this.sync.update(id, patch);
+        if (!final) return;
+        this.sync.update(id, patch);
+        this.looks.remember("path", patch.data);
       },
       onDelete: (id) => {
         this.sync.delete(id);
@@ -311,7 +318,7 @@ export class Table {
       },
     });
     this.camera.on("change", (camera) => setPathCameraScale(camera.scale));
-    this.actions = new GmActions(this.store, sync, {
+    this.actions = new GmActions(this.store, sync, (object, change) => this.looks.remember(object.kind, change.data), {
       noteLook: (change) => (this.store.me.is_gm ? change : allowedLook(this.permissions, "note", change)),
     });
     this.inspector = new Inspector({
@@ -595,6 +602,17 @@ export class Table {
   canEditContent(object) {
     if (this.store.me.is_gm) return true;
     return !!object && object.kind === "note" && this.canEdit(object) && this.may("note", "text");
+  }
+
+  /**
+   * The part of a remembered look the local user may set on a new object: all for the GM.
+   * @template {Record<string, any>} T
+   * @param {"note" | "path"} kind
+   * @param {T} look
+   * @returns {Partial<T>}
+   */
+  _allowedLook(kind, look) {
+    return this.store.me.is_gm ? look : allowedLook(this.permissions, kind, look);
   }
 
   /**
@@ -1328,7 +1346,7 @@ export class Table {
       x: Math.round(at.x - NOTE_SIZE.width / 2),
       y: Math.round(at.y - NOTE_SIZE.height / 2),
       ...NOTE_SIZE,
-      data: { text: "" },
+      data: { ...this._allowedLook("note", this.looks.get("note")), text: "" },
     });
   }
 

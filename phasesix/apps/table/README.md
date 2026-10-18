@@ -85,7 +85,17 @@ checked by the server:
   Uploaded media start with a stopped default playback.
 - `border` `{color, width, style: solid|double|dashed|glow, glow}`, `shape` `round|square` and
   `health` `{value, max}` describe tokens.
-- `text` and an optional `color` belong to notes.
+- `text` and an optional `color` belong to notes, with their look: `style` (paper), `font`,
+  `size` and `align` (`left`, `center`, `right`, `justify`), all optional ids that the server
+  checks (`protocol.note_data`, lists in `noteStyles.js`). Notes too small for a line of their
+  text shrink their padding and frame in CSS (container query units on the note's element);
+  notes with room for a line look exactly as before.
+- **Remembered looks.** The look a user last gave a note (style, font, size, alignment,
+  colour) or a path (style, colour, width, spacing, opacity, markers, label side, motion and its
+  speed) in the inspector, context menu or path bar is kept in their browser per table
+  (`rememberedLooks.js`, localStorage `table.looks.<id>`) and given to the next note or path
+  they create. Text, labels, nodes and geometry are never carried over, and stale values are
+  dropped when read.
 - `effect` `{kind, intensity}` plays an animated effect over one image or battlemap
   (`ImageEffects.js`), clipped to it and turning with it. `kind` is one of the table effects
   (`EFFECT_KINDS`) and `intensity` 0.1–1; the server checks both (`protocol.clean_object_effect`),

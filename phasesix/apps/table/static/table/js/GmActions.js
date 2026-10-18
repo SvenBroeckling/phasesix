@@ -21,11 +21,15 @@ export class GmActions {
   /**
    * @param {ObjectStore} store
    * @param {Sync} sync
+   * @param {(object: TableObject, change: ObjectPatch) => void} [onChange]  after every change
+   *   that is sent (not after previews)
    * @param {{noteLook?: (change: Record<string, any>) => Record<string, any>}} [options]
+   *   `noteLook`: the part of a note look change the user may make
    */
-  constructor(store, sync, { noteLook = (change) => change } = {}) {
+  constructor(store, sync, onChange = () => {}, { noteLook = (change) => change } = {}) {
     this.store = store;
     this.sync = sync;
+    this.onChange = onChange;
     /** The part of a note look change the user may make (all for the GM, see permissions.js). */
     this.noteLook = noteLook;
   }
@@ -43,7 +47,9 @@ export class GmActions {
       const change = typeof patch === "function" ? patch(object) : patch;
       if (!change || !Object.keys(change).length) continue;
       this.store.patchLocal(id, change);
-      if (final) this.sync.update(id, change);
+      if (!final) continue;
+      this.sync.update(id, change);
+      this.onChange(object, change);
     }
   }
 
@@ -119,10 +125,11 @@ export class GmActions {
   }
 
   /**
-   * Change the paper, font or text size of the notes among the objects.
+   * Change the paper, font, text size or alignment of the notes among the objects.
    * @param {Iterable<string>} ids
    * @param {Partial<{style: import("./objects/noteStyles.js").NoteStyle,
-   *   font: import("./objects/noteStyles.js").NoteFont, size: import("./objects/noteStyles.js").NoteSize}>} change
+   *   font: import("./objects/noteStyles.js").NoteFont, size: import("./objects/noteStyles.js").NoteSize,
+   *   align: import("./objects/noteStyles.js").NoteAlign}>} change
    */
   setNoteLook(ids, change) {
     const allowed = this.noteLook(change);

@@ -91,7 +91,7 @@ PATH_RANGES = {
     "motion_speed": (0.25, 4),
 }
 PATH_MAX_LABEL = 120
-# A note's paper, font and text size; see static/table/js/objects/noteStyles.js.
+# A note's paper, font, text size and alignment; see static/table/js/objects/noteStyles.js.
 NOTE_STYLES = (
     "sticky",
     "parchment",
@@ -113,6 +113,7 @@ NOTE_FONTS = (
     "tech",
 )
 NOTE_SIZES = ("s", "m", "l", "xl")
+NOTE_ALIGNS = ("left", "center", "right", "justify")
 
 CREATE_DEFAULTS = {
     TableObject.KIND_NOTE: {
@@ -388,7 +389,7 @@ def path_data(current, patch):
 def note_data(patch):
     """A note's ``data`` patch with its look checked.
 
-    ``style``, ``font`` and ``size`` must be known ids when present; a note
+    ``style``, ``font``, ``size`` and ``align`` must be known ids when present; a note
     without them keeps the original sticky look. Text and colour stay as
     they are.
     """
@@ -398,6 +399,7 @@ def note_data(patch):
         ("style", NOTE_STYLES),
         ("font", NOTE_FONTS),
         ("size", NOTE_SIZES),
+        ("align", NOTE_ALIGNS),
     ):
         if field in patch:
             _choice(field, patch[field], choices)
