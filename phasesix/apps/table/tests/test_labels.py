@@ -67,5 +67,7 @@ class TableLabelsTest(SimpleTestCase):
                 "dice.skin.molten",
                 "note.style.tablet",
                 "world.wiki",
+                "perm.prop.text",
+                "perm.ping",
             },
         )
