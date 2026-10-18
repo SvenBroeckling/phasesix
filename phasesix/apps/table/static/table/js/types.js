@@ -207,13 +207,17 @@
  * @typedef {{id: number, name: string, parent: string | null, image_url: string | null, has_text: boolean}} WikiPageInfo
  * A wiki page's image (`image`) or text (`text`, a note) to add.
  * @typedef {{x: number, y: number, page: number, what: "image" | "text"}} WorldAddRequest
+ * A foe in the campaign's scope that is no plot foe, for the world picker's foes tab; it is
+ * placed with `object.create` and `foe_id`.
+ * @typedef {{id: number, name: string, image_url: string | null, health: number, type: string}} WorldFoeInfo
+ * @typedef {{foes: WorldFoeInfo[], truncated: boolean}} WorldFoeListing
  */
 
 /**
  * The image the GM shows everyone (`showcase.show`); the server resolves name and image.
  * @typedef {Object} ShowcaseData
  * @property {string} key  new for every showcase
- * @property {"character" | "npc" | "pet" | "plot_foe" | "handout" | "location"} kind  handouts and
+ * @property {"character" | "npc" | "pet" | "plot_foe" | "world_foe" | "handout" | "location"} kind  handouts and
  *   locations come from the campaign page's "Show to players"
  * @property {string} name
  * @property {string | null} image_url  the whole image, or null: a name-only card
@@ -232,6 +236,8 @@
  *   GM only)
  * @property {string} [world_add_url]  a wiki page's image or text as a new image or note object
  *   (POST page, what, x, y; GM only)
+ * @property {string} [world_foes_url]  the campaign's foes that are no plot foes, for the world
+ *   picker (GET `q`, GM only)
  * @property {string} csrf_token
  * @property {Record<string, string>} [labels]  translated UI strings, see i18n.js
  * @property {Player[]} [players]  campaign players, for `controlled_by`
@@ -277,9 +283,10 @@
 /**
  * A campaign character, NPC, plot foe or pet that can be placed as a token.
  * @typedef {Object} TokenSource
- * @property {"character" | "npc" | "pet" | "plot_foe"} kind
+ * @property {"character" | "npc" | "pet" | "plot_foe" | "world_foe"} kind
  * @property {number} id  Character id (character, npc), CharacterFoe id (pet) or Foe id
- *   (plot_foe: a foe of the campaign plot; every placed token has its own health)
+ *   (plot_foe: a foe of the campaign plot; world_foe: another foe in the campaign's scope, from
+ *   the world picker; every placed foe token has its own health)
  * @property {string} name
  * @property {string | null} image_url
  * @property {number | null} owner_user_id
@@ -352,6 +359,8 @@
  *   pages whose name contains the query (GM only)
  * @property {(request: WorldAddRequest) => Promise<ObjectData>} addFromWorld  a new image or
  *   note object from a wiki page, placed like `addFromPlot` (GM only)
+ * @property {(query: string) => Promise<WorldFoeListing>} fetchWorldFoes  the campaign's foes
+ *   that are no plot foes, whose name contains the query (GM only)
  * @property {(patch: TablePatch) => void} updateTable  change the table's settings (GM only);
  *   everyone gets `table.updated`
  * @property {(file: File | null) => Promise<TableInfo>} setCloth  set or (null) remove the table

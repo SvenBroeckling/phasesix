@@ -157,6 +157,24 @@ export function demoWiki() {
   return { name: "Tirakan", pages };
 }
 
+/**
+ * Foes of the campaign's world that are no plot foes, as the server's `table:world_foes`
+ * returns them; enough to see the "first 50" hint.
+ * @returns {import("../types.js").WorldFoeInfo[]}
+ */
+export function demoWorldFoes() {
+  const foes = [
+    { id: 501, name: "Marsh Troll", image_url: portrait("#3d5a3a", "T"), health: 18, type: "Giants" },
+    { id: 502, name: "Drowned Priest", image_url: portrait("#2f4a5f", "P"), health: 9, type: "Undead" },
+    { id: 503, name: "Bog Wisp", image_url: null, health: 4, type: "Spirits" },
+    { id: 504, name: "Reed Stalker with an unusually long name", image_url: portrait("#5a4a2a", "R"), health: 7, type: "Beasts" },
+  ];
+  for (let i = 1; i <= 50; i++) {
+    foes.push({ id: 600 + i, name: `Smuggler ${String(i).padStart(2, "0")}`, image_url: null, health: 6, type: "Humans" });
+  }
+  return foes;
+}
+
 /** Playback state as the GM leaves it: stopped. */
 const STOPPED = { playing: false, loop: true, volume: 0.6, position: 0, updated_at: 0 };
 

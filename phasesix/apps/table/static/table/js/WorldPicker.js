@@ -7,6 +7,8 @@ import { icon } from "./objects/icons.js";
 /** @typedef {import("./types.js").WorldListing} WorldListing */
 /** @typedef {import("./types.js").WikiPageInfo} WikiPageInfo */
 /** @typedef {import("./types.js").WorldAddRequest} WorldAddRequest */
+/** @typedef {import("./types.js").WorldFoeInfo} WorldFoeInfo */
+/** @typedef {import("./types.js").WorldFoeListing} WorldFoeListing */
 /** @typedef {"wiki" | "foes"} WorldTab */
 
 /** Pause after the last key before a search is sent. */
@@ -17,7 +19,9 @@ const TABS = ["wiki", "foes"];
 /**
  * The GM's "From world" dialog, in tabs. "Wiki" searches the wiki pages of the campaign's world:
  * a page's picture becomes an image object, its text a note; the server puts it where it covers
- * nothing and answers with it. "Foes" lists the world's foes as tokens.
+ * nothing and answers with it. "Foes" searches the campaign's foes that are no plot foes; one
+ * becomes a token at the view centre through `object.create` with `foe_id`, like a plot foe from
+ * the token picker, with its own health.
  *
  * It shares the look of the adventure picker (`table-adventure-picker` classes) and the tabs of
  * the settings dialog.
@@ -41,6 +45,10 @@ export class WorldPicker {
     /** Counts searches, so an older answer never replaces a newer one. */
     this._loads = 0;
     this._searchTimer = 0;
+    /** @type {WorldFoeListing | null} */
+    this.foeListing = null;
+    this._foeLoads = 0;
+    this._foeTimer = 0;
     /** @type {HTMLElement | null} */
     this._returnFocus = null;
 
@@ -100,10 +108,26 @@ export class WorldPicker {
     /** @type {Record<WorldTab, HTMLElement>} */
     this.panes = { wiki: this._pane("wiki"), foes: this._pane("foes") };
     this.panes.wiki.append(this.searchInput, this.list);
-    const soon = document.createElement("div");
-    soon.className = "table-panel__muted";
-    soon.textContent = t("world.foesSoon");
-    this.panes.foes.append(soon);
+    // Foes: the same, with foe cards.
+    this.foeSearch = document.createElement("input");
+    this.foeSearch.type = "search";
+    this.foeSearch.className = "table-world-picker__search";
+    this.foeSearch.placeholder = t("world.foeSearch");
+    this.foeSearch.setAttribute("aria-label", t("world.foeSearch"));
+    this.foeSearch.addEventListener("input", () => {
+      window.clearTimeout(this._foeTimer);
+      this._foeTimer = window.setTimeout(() => this._searchFoes(), SEARCH_DELAY_MS);
+    });
+    this.foeSearch.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        this._searchFoes();
+      }
+    });
+    this.foeList = document.createElement("div");
+    this.foeList.className = "table-adventure-picker__list";
+    this.foeList.setAttribute("aria-live", "polite");
+    this.panes.foes.append(this.foeSearch, this.foeList);
 
     this.element.append(header, this.tabList, this.panes.wiki, this.panes.foes);
     this.backdrop.append(this.element);
@@ -125,13 +149,15 @@ export class WorldPicker {
     this.backdrop.hidden = false;
     this._setBusy(false);
     this.select(this.tab);
-    // Searched again every time: the wiki may have changed meanwhile.
+    // Searched again every time: the wiki and the foes may have changed meanwhile.
     this._search();
+    this._searchFoes();
   }
 
   close() {
     if (!this.isOpen) return;
     window.clearTimeout(this._searchTimer);
+    window.clearTimeout(this._foeTimer);
     this.backdrop.hidden = true;
     this._returnFocus?.focus({ preventScroll: true });
   }
@@ -146,8 +172,7 @@ export class WorldPicker {
       this.panes[name].hidden = !selected;
     }
     if (!this.isOpen) return;
-    if (tab === "wiki") this.searchInput.focus({ preventScroll: true });
-    else this.tabs[tab].focus({ preventScroll: true });
+    (tab === "wiki" ? this.searchInput : this.foeSearch).focus({ preventScroll: true });
   }
 
   /** @param {WorldTab} tab @param {string} label */
@@ -288,6 +313,96 @@ export class WorldPicker {
     } finally {
       this._setBusy(false);
     }
+  }
+
+  async _searchFoes() {
+    window.clearTimeout(this._foeTimer);
+    const load = ++this._foeLoads;
+    this._foeMessage(t("tokens.loading"));
+    let listing;
+    try {
+      listing = await this.sync.fetchWorldFoes(this.foeSearch.value.trim());
+    } catch (error) {
+      if (load === this._foeLoads) {
+        this._foeMessage(t("world.foesError", { message: error instanceof Error ? error.message : String(error) }));
+      }
+      return;
+    }
+    if (load !== this._foeLoads) return;
+    this.foeListing = listing;
+    this.renderFoes();
+  }
+
+  renderFoes() {
+    const foes = this.foeListing?.foes || [];
+    if (!foes.length) {
+      this._foeMessage(t(this.foeSearch.value.trim() ? "world.foesNoMatch" : "world.foesEmpty"));
+      return;
+    }
+    const grid = document.createElement("div");
+    grid.className = "table-adventure-picker__grid";
+    for (const foe of foes) grid.append(this._foeCard(foe));
+    this.foeList.replaceChildren(grid);
+    if (this.foeListing?.truncated) {
+      const more = document.createElement("div");
+      more.className = "table-panel__muted";
+      more.textContent = t("world.foesMore", { count: foes.length });
+      this.foeList.append(more);
+    }
+  }
+
+  /**
+   * A foe: its picture (or a sigil) and "Place as token" put a token of it at the view centre.
+   * @param {WorldFoeInfo} foe
+   */
+  _foeCard(foe) {
+    const card = document.createElement("div");
+    card.className = "table-adventure-picker__item";
+    const label = t("world.placeFoe", { name: foe.name });
+    const thumb = button("", () => this._placeFoe(foe), "table-adventure-picker__thumb");
+    thumb.title = foe.name;
+    thumb.setAttribute("aria-label", label);
+    if (foe.image_url) {
+      const img = document.createElement("img");
+      img.src = foe.image_url;
+      img.alt = "";
+      img.loading = "lazy";
+      thumb.append(img);
+    } else {
+      thumb.classList.add("is-empty");
+      thumb.append(icon("pawn"));
+    }
+    const name = document.createElement("span");
+    name.className = "table-adventure-picker__name";
+    name.textContent = foe.name;
+    name.title = foe.name;
+    const meta = document.createElement("span");
+    meta.className = "table-world-picker__parent";
+    meta.textContent = t("world.foeMeta", { type: foe.type, health: foe.health });
+    const place = button("", () => this._placeFoe(foe), "table-adventure-picker__text");
+    place.setAttribute("aria-label", label);
+    const text = document.createElement("span");
+    text.textContent = t("world.asToken");
+    place.append(icon("pawn"), text);
+    card.append(thumb, name, meta, place);
+    return card;
+  }
+
+  /**
+   * Ask the server for a token of the foe at the view centre; it arrives like any new object.
+   * @param {WorldFoeInfo} foe
+   */
+  _placeFoe(foe) {
+    this.sync.create("token", { x: Math.round(this.at.x), y: Math.round(this.at.y), foe_id: foe.id });
+    this.close();
+  }
+
+  /** @param {string} text */
+  _foeMessage(text) {
+    const message = document.createElement("div");
+    message.className = "table-panel__muted";
+    message.textContent = text;
+    this.foeList.replaceChildren(message);
   }
 
   /** @param {boolean} busy */
