@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-18 23:32+0000\n"
+"POT-Creation-Date: 2026-10-18 23:37+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -7524,8 +7524,8 @@ msgid "no combat is running"
 msgstr "Es läuft kein Kampf"
 
 #: apps/table/combat.py:111 apps/table/combat.py:378
-#: apps/table/consumers.py:283 apps/table/permissions.py:173
-#: apps/table/permissions.py:186
+#: apps/table/consumers.py:283 apps/table/permissions.py:234
+#: apps/table/permissions.py:247
 msgid "only the game master may do this"
 msgstr "Das darf nur die Spielleitung."
 
@@ -9999,27 +9999,118 @@ msgid "Give either a 3D model or a procedural mesh, not both."
 msgstr ""
 "Entweder ein 3D-Modell oder ein prozedurales Modell angeben, nicht beides."
 
-#: apps/table/permissions.py:69
+#: apps/table/permissions.py:73
 msgctxt "table permissions"
-msgid "measure"
-msgstr "einer Messung"
+msgid "Players may not change the shape of a measure."
+msgstr "Spieler dürfen die Form einer Messung nicht ändern."
 
-#: apps/table/permissions.py:70
+#: apps/table/permissions.py:76
 msgctxt "table permissions"
-msgid "note"
-msgstr "einer Notiz"
+msgid "Players may not change the colour of a measure."
+msgstr "Spieler dürfen die Farbe einer Messung nicht ändern."
 
-#: apps/table/permissions.py:71
+#: apps/table/permissions.py:79
 msgctxt "table permissions"
-msgid "path"
-msgstr "einem Pfad"
+msgid "Players may not change the label of a measure."
+msgstr "Spieler dürfen die Beschriftung einer Messung nicht ändern."
 
-#: apps/table/permissions.py:77
+#: apps/table/permissions.py:82
+msgctxt "table permissions"
+msgid "Players may not change this on a measure."
+msgstr "Spieler dürfen das an einer Messung nicht ändern."
+
+#: apps/table/permissions.py:85
+msgctxt "table permissions"
+msgid "Players may not change the text of a note."
+msgstr "Spieler dürfen den Text einer Notiz nicht ändern."
+
+#: apps/table/permissions.py:88
+msgctxt "table permissions"
+msgid "Players may not change the style of a note."
+msgstr "Spieler dürfen den Stil einer Notiz nicht ändern."
+
+#: apps/table/permissions.py:91
+msgctxt "table permissions"
+msgid "Players may not change the font of a note."
+msgstr "Spieler dürfen die Schrift einer Notiz nicht ändern."
+
+#: apps/table/permissions.py:94
+msgctxt "table permissions"
+msgid "Players may not change the text size of a note."
+msgstr "Spieler dürfen die Textgröße einer Notiz nicht ändern."
+
+#: apps/table/permissions.py:97
+msgctxt "table permissions"
+msgid "Players may not change the colour of a note."
+msgstr "Spieler dürfen die Farbe einer Notiz nicht ändern."
+
+#: apps/table/permissions.py:100
+msgctxt "table permissions"
+msgid "Players may not change the alignment of a note."
+msgstr "Spieler dürfen die Ausrichtung einer Notiz nicht ändern."
+
+#: apps/table/permissions.py:103
+msgctxt "table permissions"
+msgid "Players may not change this on a note."
+msgstr "Spieler dürfen das an einer Notiz nicht ändern."
+
+#: apps/table/permissions.py:106
+msgctxt "table permissions"
+msgid "Players may not change the shape of a path."
+msgstr "Spieler dürfen die Form eines Pfads nicht ändern."
+
+#: apps/table/permissions.py:109
+msgctxt "table permissions"
+msgid "Players may not change the style of a path."
+msgstr "Spieler dürfen den Stil eines Pfads nicht ändern."
+
+#: apps/table/permissions.py:112
+msgctxt "table permissions"
+msgid "Players may not change the colour of a path."
+msgstr "Spieler dürfen die Farbe eines Pfads nicht ändern."
+
+#: apps/table/permissions.py:115
+msgctxt "table permissions"
+msgid "Players may not change the width of a path."
+msgstr "Spieler dürfen die Breite eines Pfads nicht ändern."
+
+#: apps/table/permissions.py:118
+msgctxt "table permissions"
+msgid "Players may not change the spacing of a path."
+msgstr "Spieler dürfen den Abstand eines Pfads nicht ändern."
+
+#: apps/table/permissions.py:121
+msgctxt "table permissions"
+msgid "Players may not change the opacity of a path."
+msgstr "Spieler dürfen die Deckkraft eines Pfads nicht ändern."
+
+#: apps/table/permissions.py:125
+msgctxt "table permissions"
+msgid "Players may not change the start and end markers of a path."
+msgstr ""
+"Spieler dürfen die Anfangs- und Endmarkierung eines Pfads nicht ändern."
+
+#: apps/table/permissions.py:128
+msgctxt "table permissions"
+msgid "Players may not change the label of a path."
+msgstr "Spieler dürfen die Beschriftung eines Pfads nicht ändern."
+
+#: apps/table/permissions.py:131
+msgctxt "table permissions"
+msgid "Players may not change the motion of a path."
+msgstr "Spieler dürfen die Bewegung eines Pfads nicht ändern."
+
+#: apps/table/permissions.py:134
+msgctxt "table permissions"
+msgid "Players may not change this on a path."
+msgstr "Spieler dürfen das an einem Pfad nicht ändern."
+
+#: apps/table/permissions.py:141
 #, python-format
 msgid "%(field)s must be an object"
 msgstr "%(field)s muss ein Objekt sein"
 
-#: apps/table/permissions.py:81 apps/table/permissions.py:131
+#: apps/table/permissions.py:145 apps/table/permissions.py:195
 #: apps/table/protocol.py:261 apps/table/protocol.py:540
 #: apps/table/table_settings.py:121 apps/table/table_settings.py:139
 #: apps/table/table_settings.py:222 apps/table/table_settings.py:258
@@ -10027,20 +10118,15 @@ msgstr "%(field)s muss ein Objekt sein"
 msgid "unknown field %(field)s"
 msgstr "Unbekanntes Feld %(field)s."
 
-#: apps/table/permissions.py:83 apps/table/permissions.py:128
+#: apps/table/permissions.py:147 apps/table/permissions.py:192
 #: apps/table/protocol.py:502 apps/table/table_settings.py:127
 #, python-format
 msgid "%(field)s must be a boolean"
 msgstr "%(field)s muss wahr oder falsch sein."
 
-#: apps/table/permissions.py:121
+#: apps/table/permissions.py:185
 msgid "player_permissions must be an object"
 msgstr "player_permissions muss ein Objekt sein"
-
-#: apps/table/permissions.py:161
-#, python-format
-msgid "Players may not set the %(property)s of a %(kind)s."
-msgstr "Spieler dürfen bei %(kind)s %(property)s nicht festlegen."
 
 #: apps/table/plot_items.py:137
 #, python-format
@@ -12034,6 +12120,18 @@ msgstr "Bereiche"
 #: templates/shared/page_toolbar.html:41
 msgid "Page actions"
 msgstr "Seitenaktionen"
+
+#~ msgctxt "table permissions"
+#~ msgid "measure"
+#~ msgstr "einer Messung"
+
+#~ msgctxt "table permissions"
+#~ msgid "note"
+#~ msgstr "einer Notiz"
+
+#~ msgctxt "table permissions"
+#~ msgid "path"
+#~ msgstr "einem Pfad"
 
 #~ msgid "unknown plot foe"
 #~ msgstr "unbekannter Abenteuergegner"

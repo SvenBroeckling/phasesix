@@ -14,7 +14,7 @@ must stay as it is. See ``check_create`` and ``check_update``.
 """
 
 from django.utils.translation import gettext as _
-from django.utils.translation import pgettext
+from django.utils.translation import pgettext_lazy
 
 from apps.table.models import TableObject
 from apps.table.protocol import MEASURE_DEFAULTS, PATH_DEFAULTS, ProtocolError
@@ -64,12 +64,76 @@ CREATE_DEFAULTS = {MEASURE: MEASURE_DEFAULTS, NOTE: {"text": ""}, PATH: PATH_DEF
 FREE_ON_CREATE = "shape"
 
 
-def _kind_name(kind):
-    return {
-        MEASURE: pgettext("table permissions", "measure"),
-        NOTE: pgettext("table permissions", "note"),
-        PATH: pgettext("table permissions", "path"),
-    }[kind]
+# Why a player's change is refused, per kind and property; ``None``: a key no
+# switch guards (the GM's alone). One sentence each, so that translations can
+# inflect the property and the kind together. The property names are those of
+# the ``perm.prop.*`` labels.
+REFUSALS = {
+    (MEASURE, "shape"): pgettext_lazy(
+        "table permissions", "Players may not change the shape of a measure."
+    ),
+    (MEASURE, "color"): pgettext_lazy(
+        "table permissions", "Players may not change the colour of a measure."
+    ),
+    (MEASURE, "label"): pgettext_lazy(
+        "table permissions", "Players may not change the label of a measure."
+    ),
+    (MEASURE, None): pgettext_lazy(
+        "table permissions", "Players may not change this on a measure."
+    ),
+    (NOTE, "text"): pgettext_lazy(
+        "table permissions", "Players may not change the text of a note."
+    ),
+    (NOTE, "style"): pgettext_lazy(
+        "table permissions", "Players may not change the style of a note."
+    ),
+    (NOTE, "font"): pgettext_lazy(
+        "table permissions", "Players may not change the font of a note."
+    ),
+    (NOTE, "size"): pgettext_lazy(
+        "table permissions", "Players may not change the text size of a note."
+    ),
+    (NOTE, "color"): pgettext_lazy(
+        "table permissions", "Players may not change the colour of a note."
+    ),
+    (NOTE, "align"): pgettext_lazy(
+        "table permissions", "Players may not change the alignment of a note."
+    ),
+    (NOTE, None): pgettext_lazy(
+        "table permissions", "Players may not change this on a note."
+    ),
+    (PATH, "shape"): pgettext_lazy(
+        "table permissions", "Players may not change the shape of a path."
+    ),
+    (PATH, "style"): pgettext_lazy(
+        "table permissions", "Players may not change the style of a path."
+    ),
+    (PATH, "color"): pgettext_lazy(
+        "table permissions", "Players may not change the colour of a path."
+    ),
+    (PATH, "width"): pgettext_lazy(
+        "table permissions", "Players may not change the width of a path."
+    ),
+    (PATH, "spacing"): pgettext_lazy(
+        "table permissions", "Players may not change the spacing of a path."
+    ),
+    (PATH, "opacity"): pgettext_lazy(
+        "table permissions", "Players may not change the opacity of a path."
+    ),
+    (PATH, "markers"): pgettext_lazy(
+        "table permissions",
+        "Players may not change the start and end markers of a path.",
+    ),
+    (PATH, "label"): pgettext_lazy(
+        "table permissions", "Players may not change the label of a path."
+    ),
+    (PATH, "motion"): pgettext_lazy(
+        "table permissions", "Players may not change the motion of a path."
+    ),
+    (PATH, None): pgettext_lazy(
+        "table permissions", "Players may not change this on a path."
+    ),
+}
 
 
 def _clean_switches(kind, value, current):
@@ -157,10 +221,7 @@ def _check(permissions, kind, before, after, free=()):
         if prop in free:
             continue
         if prop is None or not permissions[kind][prop]:
-            raise ProtocolError(
-                _("Players may not set the %(property)s of a %(kind)s.")
-                % {"property": prop or key, "kind": _kind_name(kind)}
-            )
+            raise ProtocolError(str(REFUSALS[kind, prop]))
 
 
 def may_create(permissions, kind):
