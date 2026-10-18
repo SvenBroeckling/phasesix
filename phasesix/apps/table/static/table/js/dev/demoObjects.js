@@ -142,6 +142,21 @@ export function demoPlotTexts() {
   };
 }
 
+/** The campaign world's wiki, with the texts the server would turn into notes. */
+/** @returns {import("../OfflineSync.js").DemoWiki} */
+export function demoWiki() {
+  const pages = [
+    { id: 301, name: "Saltmarsh", parent: null, image_url: vista("#2c4a5a", "#25321f", "Saltmarsh"), text: "A fishing town on stilts above the marsh. Its people distrust the crown." },
+    { id: 302, name: "The Drowned Bell", parent: "Saltmarsh", image_url: vista("#4a3a2a", "#1b1a19", "The Drowned Bell"), text: "A temple bell sunk in the great flood. Some say it still rings at low tide." },
+    { id: 303, name: "Order of the Tide", parent: null, image_url: null, text: "Monks who keep the dykes. They answer to no lord." },
+    { id: 304, name: "Marsh lights", parent: "Saltmarsh", image_url: vista("#1f3a3a", "#0f1a14", "Marsh lights"), text: null },
+  ];
+  for (let i = 1; i <= 34; i++) {
+    pages.push({ id: 400 + i, name: `Street ${String(i).padStart(2, "0")}`, parent: "Saltmarsh", image_url: null, text: "Cobbles and puddles." });
+  }
+  return { name: "Tirakan", pages };
+}
+
 /** Playback state as the GM leaves it: stopped. */
 const STOPPED = { playing: false, loop: true, volume: 0.6, position: 0, updated_at: 0 };
 

@@ -47,7 +47,7 @@ def campaign_plot(campaign):
     return Plot.objects.filter(campaign=campaign).first()
 
 
-def _thumbnail_url(item):
+def thumbnail_url(item):
     if not item.image:
         return None
     return get_thumbnail(
@@ -65,7 +65,7 @@ def _items(items):
                 {
                     "id": item.id,
                     "name": item.name,
-                    "image_url": _thumbnail_url(item),
+                    "image_url": thumbnail_url(item),
                     "has_text": has_text,
                 }
             )

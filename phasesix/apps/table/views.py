@@ -23,7 +23,7 @@ from apps.campaigns.models import Campaign
 from apps.campaigns.ws_rooms import room_url
 from apps.characters.models import Character
 from apps.characters.views import CharacterDetailView
-from apps.table import dice, plot_items, props, protocol, table_settings
+from apps.table import dice, plot_items, props, protocol, table_settings, world_items
 from apps.table.defaults import seed_default_table
 from apps.table.forms import TableForm
 from apps.table.labels import table_labels
@@ -163,6 +163,8 @@ class TableDetailView(TemplateView):
             "upload_url": reverse("table:upload", kwargs={"pk": self.table.pk}),
             "plot_add_url": reverse("table:plot_add", kwargs={"pk": self.table.pk}),
             "plot_url": reverse("table:plot", kwargs={"pk": self.table.pk}),
+            "world_url": reverse("table:world", kwargs={"pk": self.table.pk}),
+            "world_add_url": reverse("table:world_add", kwargs={"pk": self.table.pk}),
             "cloth_url": reverse("table:cloth", kwargs={"pk": self.table.pk}),
             "sources_url": reverse("table:sources", kwargs={"pk": self.table.pk}),
             "props_url": reverse("table:props", kwargs={"pk": self.table.pk}),
@@ -609,5 +611,66 @@ class TablePlotAddView(TableUploadView):
                 obj = plot_items.create_note(
                     table, request.user, name, text, x, y, hidden=hidden
                 )
+        protocol.broadcast_upserted(obj, was_hidden=True)
+        return JsonResponse(obj.as_dict(), status=201)
+
+
+class TableWorldView(View):
+    """The campaign world's wiki pages for the GM's world picker, searched by ``q``."""
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk):
+        table = get_object_or_404(
+            Table.objects.in_campaigns().select_related("campaign"), pk=pk
+        )
+        if not table.is_gm(request.user):
+            raise PermissionDenied
+        return JsonResponse(
+            world_items.wiki_listing(table.campaign, request.GET.get("q", ""))
+        )
+
+
+class TableWorldAddView(TableUploadView):
+    """GM: add a wiki page of the campaign world to the table.
+
+    POST ``page`` (a wiki page of the world), ``what`` (``image`` for its
+    image, ``text`` for its text as a note) and ``x``/``y``, placed like
+    ``TablePlotAddView``. Answers 201 with the object.
+    """
+
+    def upload(self, request, table):
+        try:
+            x = float(request.POST.get("x", 0))
+            y = float(request.POST.get("y", 0))
+            protocol.clean_patch(table, {"x": x, "y": y}, protocol.TRANSFORM_FIELDS)
+        except (ValueError, protocol.ProtocolError):
+            return self.error(_("Invalid position."))
+        what = request.POST.get("what")
+        if what not in world_items.WIKI_WHATS:
+            return self.error(_("Unknown kind of addition."))
+        try:
+            addition = world_items.get_wiki_addition(
+                table.campaign, request.POST.get("page"), what
+            )
+        except LookupError:
+            return self.error(_("Not found in the world."), status=404)
+        if addition[0] == "image":
+            page = addition[1]
+            try:
+                image = plot_items.item_image(page)
+            except (OSError, UploadError):
+                logger.warning(
+                    "Table %s: image of wiki page %s not usable", table.pk, page.pk
+                )
+                return self.error(_("The image can't be used on the table."))
+            with remove_files_on_error(), transaction.atomic():
+                obj = plot_items.create_image(
+                    table, request.user, page.name, x, y, image
+                )
+        else:
+            _kind, name, text = addition
+            with transaction.atomic():
+                obj = plot_items.create_note(table, request.user, name, text, x, y)
         protocol.broadcast_upserted(obj, was_hidden=True)
         return JsonResponse(obj.as_dict(), status=201)

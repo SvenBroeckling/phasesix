@@ -5274,6 +5274,38 @@ button.table-adventure-picker__thumb:focus-visible {
   font-size: 11px;
 }
 
+/* The world picker (WorldPicker.js) shares the adventure picker's dialog and the settings tabs. */
+.table-world-picker__pane {
+  min-height: 0;
+}
+
+.table-world-picker__pane:not([hidden]) {
+  flex: 1 1 auto;
+}
+
+.table-world-picker__search {
+  width: 100%;
+  padding: 6px 10px;
+  color: var(--table-text);
+  font: inherit;
+  background: rgba(var(--table-black-rgb), 0.25);
+  border: 1px solid rgba(var(--table-white-rgb), 0.16);
+  border-radius: 6px;
+}
+
+.table-world-picker__search:focus-visible {
+  border-color: var(--table-accent);
+  outline: none;
+}
+
+.table-world-picker__parent {
+  overflow: hidden;
+  color: var(--table-muted);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .table-adventure-picker__dialog.is-busy button:disabled {
   cursor: progress;
   opacity: 0.6;

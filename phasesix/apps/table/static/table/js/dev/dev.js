@@ -2,7 +2,7 @@
 import { setLabels } from "../i18n.js";
 import { OfflineSync } from "../OfflineSync.js";
 import { Table } from "../Table.js";
-import { demoCombat, demoObjects, demoPlot, demoPlotTexts, demoProps, demoSources } from "./demoObjects.js";
+import { demoCombat, demoObjects, demoPlot, demoPlotTexts, demoProps, demoSources, demoWiki } from "./demoObjects.js";
 
 const params = new URLSearchParams(window.location.search);
 // `?viewer`: the read-only table of a non-member; `?denied` the access dialog (`&anon`: with
@@ -31,6 +31,8 @@ const sync = new OfflineSync({
   combat: demoCombat(params.get("combat")),
   rollOnSite: !params.has("manual"),
   props: demoProps(),
+  // `?noworld`: a campaign whose world has no wiki.
+  wiki: params.has("noworld") ? null : demoWiki(),
 });
 const root = /** @type {HTMLElement} */ (document.getElementById("table-root"));
 const players = [
