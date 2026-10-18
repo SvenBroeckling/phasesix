@@ -21,10 +21,13 @@ export class GmActions {
   /**
    * @param {ObjectStore} store
    * @param {Sync} sync
+   * @param {(object: TableObject, change: ObjectPatch) => void} [onChange]  after every change
+   *   that is sent (not after previews)
    */
-  constructor(store, sync) {
+  constructor(store, sync, onChange = () => {}) {
     this.store = store;
     this.sync = sync;
+    this.onChange = onChange;
   }
 
   /**
@@ -40,7 +43,9 @@ export class GmActions {
       const change = typeof patch === "function" ? patch(object) : patch;
       if (!change || !Object.keys(change).length) continue;
       this.store.patchLocal(id, change);
-      if (final) this.sync.update(id, change);
+      if (!final) continue;
+      this.sync.update(id, change);
+      this.onChange(object, change);
     }
   }
 
@@ -116,10 +121,11 @@ export class GmActions {
   }
 
   /**
-   * Change the paper, font or text size of the notes among the objects.
+   * Change the paper, font, text size or alignment of the notes among the objects.
    * @param {Iterable<string>} ids
    * @param {Partial<{style: import("./objects/noteStyles.js").NoteStyle,
-   *   font: import("./objects/noteStyles.js").NoteFont, size: import("./objects/noteStyles.js").NoteSize}>} change
+   *   font: import("./objects/noteStyles.js").NoteFont, size: import("./objects/noteStyles.js").NoteSize,
+   *   align: import("./objects/noteStyles.js").NoteAlign}>} change
    */
   setNoteLook(ids, change) {
     this.apply(ids, (object) => (object.kind === "note" ? { data: change } : null));

@@ -3,7 +3,7 @@ import { IMAGE_KINDS } from "./GmActions.js";
 import { t } from "./i18n.js";
 import { readImageEffect } from "./ImageEffects.js";
 import { icon } from "./objects/icons.js";
-import { NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
+import { NOTE_ALIGNS, NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
 import { BORDER_STYLES, MAX_BORDER_WIDTH, MAX_GLOW, readBorder, readShape, SHAPES } from "./objects/token.js";
 import { EFFECT_KINDS, TABLE_EFFECTS } from "./TableEffects.js";
 
@@ -17,6 +17,7 @@ import { EFFECT_KINDS, TABLE_EFFECTS } from "./TableEffects.js";
 /** @typedef {import("./objects/noteStyles.js").NoteStyle} NoteStyle */
 /** @typedef {import("./objects/noteStyles.js").NoteFont} NoteFont */
 /** @typedef {import("./objects/noteStyles.js").NoteSize} NoteSize */
+/** @typedef {import("./objects/noteStyles.js").NoteAlign} NoteAlign */
 
 const LAYERS = /** @type {const} */ (["map", "objects", "tokens"]);
 /** Phones: the panel is a bottom sheet (see table.css), collapsed to its title by default. */
@@ -39,7 +40,7 @@ const BORDER_STYLE_LABELS = /** @type {const} */ ({
 
 /**
  * GM panel for the selected object(s): name, visibility, lock, layer, stacking, which players
- * control them, for tokens the border, for notes their paper, font and size and for images and battlemaps their
+ * control them, for tokens the border, for notes their paper, font, size and alignment and for images and battlemaps their
  * animated effect. With several objects selected, every change applies to
  * all of them; mixed values show as indeterminate / empty.
  *
@@ -170,11 +171,13 @@ export class Inspector {
     this.noteStyleSelect = select(Object.entries(NOTE_STYLES).map(([id, style]) => [id, t(style.label)]));
     this.noteFontSelect = select(Object.entries(NOTE_FONTS).map(([id, label]) => [id, t(label)]));
     this.noteSizeSelect = select(Object.entries(NOTE_SIZES).map(([id, size]) => [id, t(size.label)]));
+    this.noteAlignSelect = select(Object.entries(NOTE_ALIGNS).map(([id, label]) => [id, t(label)]));
     this.noteGroup.append(
       noteLegend,
       field(t("note.style"), this.noteStyleSelect),
       field(t("note.font"), this.noteFontSelect),
       field(t("note.size"), this.noteSizeSelect),
+      field(t("note.align"), this.noteAlignSelect),
     );
     this.noteStyleSelect.addEventListener("change", () => {
       const style = /** @type {NoteStyle} */ (this.noteStyleSelect.value);
@@ -188,6 +191,10 @@ export class Inspector {
     this.noteSizeSelect.addEventListener("change", () => {
       const size = /** @type {NoteSize} */ (this.noteSizeSelect.value);
       if (Object.hasOwn(NOTE_SIZES, size)) this.actions.setNoteLook(this._noteIds(), { size });
+    });
+    this.noteAlignSelect.addEventListener("change", () => {
+      const align = /** @type {NoteAlign} */ (this.noteAlignSelect.value);
+      if (Object.hasOwn(NOTE_ALIGNS, align)) this.actions.setNoteLook(this._noteIds(), { align });
     });
 
     this.effectGroup = document.createElement("fieldset");
@@ -283,11 +290,12 @@ export class Inspector {
     this.noteGroup.hidden = !notes.length;
     if (notes.length) {
       const looks = notes.map((note) => readNoteLook(note.data.data));
-      /** @param {"style" | "font" | "size"} key */
+      /** @param {"style" | "font" | "size" | "align"} key */
       const shared = (key) => (looks.every((look) => look[key] === looks[0][key]) ? looks[0][key] : "");
       setValue(this.noteStyleSelect, shared("style"));
       setValue(this.noteFontSelect, shared("font"));
       setValue(this.noteSizeSelect, shared("size"));
+      setValue(this.noteAlignSelect, shared("align"));
     }
 
     const images = objects.filter((object) => IMAGE_KINDS.has(object.kind));

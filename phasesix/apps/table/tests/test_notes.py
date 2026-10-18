@@ -33,6 +33,11 @@ class NoteDataTests(SimpleTestCase):
 
         self.assertEqual(protocol.note_data(patch), patch)
 
+    def test_every_alignment_is_accepted(self):
+        for align in ("left", "center", "right", "justify"):
+            with self.subTest(align=align):
+                self.assertEqual(protocol.note_data({"align": align}), {"align": align})
+
     def test_text_and_colour_alone_stay_as_they_are(self):
         patch = {"text": "Hi", "color": "#ffeeaa"}
 
@@ -45,6 +50,9 @@ class NoteDataTests(SimpleTestCase):
             {"size": "xxl"},
             {"style": None},
             {"size": 3},
+            {"align": "middle"},
+            {"align": None},
+            {"align": ["center"]},
         ):
             with self.subTest(patch=patch), self.assertRaises(ProtocolError):
                 protocol.note_data(patch)
@@ -59,6 +67,7 @@ class NoteDataTests(SimpleTestCase):
         self.assertEqual(js_keys(source, "NOTE_STYLES"), protocol.NOTE_STYLES)
         self.assertEqual(js_keys(source, "NOTE_FONTS"), protocol.NOTE_FONTS)
         self.assertEqual(js_keys(source, "NOTE_SIZES"), protocol.NOTE_SIZES)
+        self.assertEqual(js_keys(source, "NOTE_ALIGNS"), protocol.NOTE_ALIGNS)
 
 
 @disconnect_sockets
@@ -95,13 +104,26 @@ class NoteLookConsumerTests(TransactionTestCase):
             {
                 "type": "object.update",
                 "id": str(self.note.pk),
-                "patch": {"data": {"style": "parchment", "font": "serif", "size": "l"}},
+                "patch": {
+                    "data": {
+                        "style": "parchment",
+                        "font": "serif",
+                        "size": "l",
+                        "align": "center",
+                    }
+                },
             }
         )
 
         message = await socket.receive_json_from()
         self.assertEqual(message["type"], "object.upserted")
-        expected = {"text": "Hi", "style": "parchment", "font": "serif", "size": "l"}
+        expected = {
+            "text": "Hi",
+            "style": "parchment",
+            "font": "serif",
+            "size": "l",
+            "align": "center",
+        }
         self.assertEqual(message["object"]["data"], expected)
         self.assertEqual(await self.note_data(), expected)
 
