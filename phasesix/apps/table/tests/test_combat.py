@@ -1,11 +1,9 @@
 """The combat tracker: permissions, order, turns, hidden tokens and initiative rolls."""
 
-import asyncio
 from unittest.mock import patch
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from channels.testing import WebsocketCommunicator
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import translation
 
@@ -18,8 +16,10 @@ from apps.table.protocol import ProtocolError
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
+    WebsocketCommunicator,
     create_table_world,
     disconnect_sockets,
+    receive_until,
 )
 
 
@@ -366,21 +366,10 @@ class CombatSocketTests(TransactionTestCase):
         state = await socket.receive_json_from()
         return socket, state
 
-    async def drain(self, socket, until=None, timeout=5):
-        """The messages the socket gets now, up to a pause of 0.2 s.
-
-        A busy test run can pause longer between the messages of one action
-        (each roll saves and broadcasts on its own), so ``until(messages)``
-        names what must have arrived before a pause counts.
-        """
-        messages = []
-        if until is not None:
-            async with asyncio.timeout(timeout):
-                while not until(messages):
-                    messages.append(await socket.receive_json_from(timeout=timeout))
-        while not await socket.receive_nothing(timeout=0.2):
-            messages.append(await socket.receive_json_from())
-        return messages
+    async def drain(self, socket, until):
+        """The messages the socket gets until ``until(messages)`` holds, then
+        any that follow within 0.2 s (see ``receive_until``)."""
+        return await receive_until(socket, until)
 
     def count(self, message_type, number):
         return lambda messages: len(self.of_type(messages, message_type)) >= number
@@ -394,7 +383,7 @@ class CombatSocketTests(TransactionTestCase):
         await gm.send_json_to(
             {"type": "combat.add", "token_ids": ids(self.pc, self.hidden_wolf)}
         )
-        await self.drain(gm)
+        await self.drain(gm, self.count("combat", 1))
 
         _player, state = await self.join(self.player)
 
@@ -431,7 +420,7 @@ class CombatSocketTests(TransactionTestCase):
             {"type": "combat.add", "token_ids": ids(self.wolf_token)}
         )
         await player.send_json_to({"type": "combat.end"})
-        errors = self.of_type(await self.drain(player), "error")
+        errors = self.of_type(await self.drain(player, self.count("error", 2)), "error")
         self.assertEqual(
             [e["message"] for e in errors],
             ["not allowed to act for this token", "only the game master may do this"],
@@ -444,8 +433,8 @@ class CombatSocketTests(TransactionTestCase):
         await gm.send_json_to(
             {"type": "combat.add", "token_ids": ids(self.pc, self.hidden_wolf)}
         )
-        await self.drain(gm)
-        await self.drain(player)
+        await self.drain(gm, self.count("combat", 1))
+        await self.drain(player, self.count("combat", 1))
 
         with fixed_roll(5, 3):
             await player.send_json_to(
@@ -496,8 +485,8 @@ class CombatSocketTests(TransactionTestCase):
                 "token_ids": ids(self.npc_token, self.wolf_token, self.hidden_wolf),
             }
         )
-        await self.drain(gm)
-        await self.drain(player)
+        await self.drain(gm, self.count("combat", 1))
+        await self.drain(player, self.count("combat", 1))
 
         with fixed_roll(4):
             await gm.send_json_to({"type": "combat.roll", "who": "npcs"})
@@ -523,10 +512,10 @@ class CombatSocketTests(TransactionTestCase):
         await self.campaign.asave()
         player, _state = await self.join(self.player)
         await player.send_json_to({"type": "combat.add", "token_ids": ids(self.pc)})
-        await self.drain(player)
+        await self.drain(player, self.count("combat", 1))
 
         await player.send_json_to({"type": "combat.roll", "token_ids": ids(self.pc)})
-        messages = await self.drain(player)
+        messages = await self.drain(player, self.count("error", 1))
 
         self.assertEqual(
             self.of_type(messages, "error"),
@@ -542,7 +531,8 @@ class CombatSocketTests(TransactionTestCase):
         await player.send_json_to(
             {"type": "combat.set_initiative", "token_id": str(self.pc.pk), "value": 7}
         )
-        combat_message = self.of_type(await self.drain(player), "combat")[-1]
+        messages = await self.drain(player, self.count("combat", 1))
+        combat_message = self.of_type(messages, "combat")[-1]
         self.assertEqual(combat_message["combat"]["combatants"][0]["initiative"], 7)
         self.assertTrue(combat_message["combat"]["started"])
 
@@ -551,13 +541,13 @@ class CombatSocketTests(TransactionTestCase):
     ):
         player, _state = await self.join(self.player)
         await player.send_json_to({"type": "combat.add", "token_ids": ids(self.pc)})
-        await self.drain(player)
+        await self.drain(player, self.count("combat", 1))
         # The socket loaded the campaign at connect; the GM switches later.
         self.campaign.roll_on_site = False
         await self.campaign.asave()
 
         await player.send_json_to({"type": "combat.roll", "token_ids": ids(self.pc)})
-        errors = self.of_type(await self.drain(player), "error")
+        errors = self.of_type(await self.drain(player, self.count("error", 1)), "error")
 
         self.assertEqual([e.get("code") for e in errors], ["combat.manual"])
         self.assertEqual(await Roll.objects.acount(), 0)
@@ -576,12 +566,13 @@ class CombatSocketTests(TransactionTestCase):
                     "value": value,
                 }
             )
-        await self.drain(gm)
-        await self.drain(player)
+        await self.drain(gm, self.count("combat", 3))
+        await self.drain(player, self.count("combat", 3))
 
         await gm.send_json_to({"type": "object.delete", "id": str(self.wolf_token.pk)})
 
-        last = self.of_type(await self.drain(player), "combat")[-1]["combat"]
+        messages = await self.drain(player, self.count("combat", 1))
+        last = self.of_type(messages, "combat")[-1]["combat"]
         self.assertEqual(last["active"], str(self.pc.pk))
         self.assertEqual([c["token_id"] for c in last["combatants"]], [str(self.pc.pk)])
 
@@ -591,8 +582,8 @@ class CombatSocketTests(TransactionTestCase):
         await gm.send_json_to(
             {"type": "combat.add", "token_ids": ids(self.pc, self.wolf_token)}
         )
-        await self.drain(gm)
-        await self.drain(player)
+        await self.drain(gm, self.count("combat", 1))
+        await self.drain(player, self.count("combat", 1))
 
         await gm.send_json_to(
             {
@@ -601,7 +592,9 @@ class CombatSocketTests(TransactionTestCase):
                 "patch": {"hidden": True},
             }
         )
-        hidden = self.of_type(await self.drain(player), "combat")
+        hidden = self.of_type(
+            await self.drain(player, self.count("combat", 1)), "combat"
+        )
         await gm.send_json_to(
             {
                 "type": "object.update",
@@ -609,7 +602,9 @@ class CombatSocketTests(TransactionTestCase):
                 "patch": {"hidden": False},
             }
         )
-        shown = self.of_type(await self.drain(player), "combat")
+        shown = self.of_type(
+            await self.drain(player, self.count("combat", 1)), "combat"
+        )
 
         self.assertEqual(
             [c["token_id"] for c in hidden[-1]["combat"]["combatants"]],

@@ -1,8 +1,10 @@
+import asyncio
 import functools
 import inspect
 import io
 import os
 
+from channels.testing import WebsocketCommunicator as BaseCommunicator
 from django.conf import settings
 from django.contrib.auth.models import User
 from PIL import Image
@@ -11,6 +13,30 @@ from apps.campaigns.models import Campaign
 from apps.table.models import Table
 
 IN_MEMORY_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+
+# How long a test socket waits for what it expects. Channels' default of 1 s
+# is too short when a parallel test run keeps the database and CPUs busy;
+# waits that expect nothing (``receive_nothing``) keep their short window.
+RECEIVE_TIMEOUT = 10
+
+
+class WebsocketCommunicator(BaseCommunicator):
+    """Channels' test communicator with timeouts that hold under load."""
+
+    async def connect(self, timeout=RECEIVE_TIMEOUT):
+        return await super().connect(timeout)
+
+    async def receive_output(self, timeout=RECEIVE_TIMEOUT):
+        return await super().receive_output(timeout)
+
+    async def receive_from(self, timeout=RECEIVE_TIMEOUT):
+        return await super().receive_from(timeout)
+
+    async def receive_json_from(self, timeout=RECEIVE_TIMEOUT):
+        return await super().receive_json_from(timeout)
+
+    async def disconnect(self, code=1000, timeout=RECEIVE_TIMEOUT):
+        return await super().disconnect(code, timeout)
 
 
 def create_table_world(test):
@@ -131,3 +157,35 @@ def disconnect_sockets(cls):
         if name.startswith("test_") and inspect.iscoroutinefunction(method):
             setattr(cls, name, wrap(method))
     return cls
+
+
+async def receive_until(socket, until, timeout=10):
+    """The messages ``socket`` gets until ``until(messages)`` holds, then any
+    that follow within 0.2 s.
+
+    Waiting for a pause alone is flaky: under a parallel test run the server
+    can pause longer than that between the messages of one action.
+    """
+    messages = []
+    async with asyncio.timeout(timeout):
+        while not until(messages):
+            messages.append(await socket.receive_json_from(timeout=timeout))
+    while not await socket.receive_nothing(timeout=0.2):
+        messages.append(await socket.receive_json_from())
+    return messages
+
+
+def has_message(message_type, number=1, **fields):
+    """``until`` for ``receive_until``: ``number`` messages of the type whose
+    fields equal ``fields``."""
+
+    def until(messages):
+        found = [
+            message
+            for message in messages
+            if message.get("type") == message_type
+            and all(message.get(key) == value for key, value in fields.items())
+        ]
+        return len(found) >= number
+
+    return until

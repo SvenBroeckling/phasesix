@@ -2,7 +2,6 @@ from unittest import mock
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from channels.testing import WebsocketCommunicator
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
@@ -19,6 +18,7 @@ from apps.table.models import Table, TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
+    WebsocketCommunicator,
     create_table_world,
     image_bytes,
     plot_element,

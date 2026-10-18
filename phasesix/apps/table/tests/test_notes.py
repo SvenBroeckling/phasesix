@@ -3,7 +3,6 @@ from pathlib import Path
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from channels.testing import WebsocketCommunicator
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
 
 from apps.table import protocol
@@ -12,6 +11,7 @@ from apps.table.protocol import ProtocolError
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
+    WebsocketCommunicator,
     create_table_world,
     disconnect_sockets,
 )

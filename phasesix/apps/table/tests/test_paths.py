@@ -6,7 +6,6 @@ from unittest import mock
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from channels.testing import WebsocketCommunicator
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
 from django.utils import translation
 
@@ -15,8 +14,10 @@ from apps.table.models import TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
+    WebsocketCommunicator,
     create_table_world,
     disconnect_sockets,
+    receive_until,
 )
 
 OBJECTS_JS = Path(__file__).resolve().parents[1] / "static/table/js/objects"
@@ -385,12 +386,6 @@ class PathCarryTests(TransactionTestCase):
         await socket.receive_json_from()
         return socket
 
-    async def drain(self, socket):
-        messages = []
-        while not await socket.receive_nothing(timeout=0.2):
-            messages.append(await socket.receive_json_from())
-        return messages
-
     def make_path(self, x, y, **fields):
         return TableObject.objects.create(
             table=self.table,
@@ -421,20 +416,29 @@ class PathCarryTests(TransactionTestCase):
             "locked": self.make_path(300, 500, locked=True),
         }
 
-    async def update(self, gm, battlemap, patch):
+    async def update(self, gm, battlemap, patch, carried=0):
+        """The paths upserted after a change of ``battlemap``, by id.
+
+        The map's own upsert comes first, then one per ``carried`` path.
+        """
+
+        def until(messages):
+            kinds = [message["object"]["kind"] for message in messages]
+            return "map" in kinds and kinds.count("path") >= carried
+
         await gm.send_json_to(
             {"type": "object.update", "id": str(battlemap.pk), "patch": patch}
         )
         return {
             message["object"]["id"]: message["object"]
-            for message in await self.drain(gm)
+            for message in await receive_until(gm, until)
             if message["object"]["kind"] == "path"
         }
 
     async def test_only_paths_completely_on_the_map_ride_along(self):
         battlemap, paths = await database_sync_to_async(self.setup_map)()
         gm = await self.join(self.gm)
-        moved = await self.update(gm, battlemap, {"x": 100, "y": 50})
+        moved = await self.update(gm, battlemap, {"x": 100, "y": 50}, carried=3)
         self.assertEqual(
             {pk: (obj["x"], obj["y"]) for pk, obj in moved.items()},
             {
@@ -480,6 +484,7 @@ class PathCarryTests(TransactionTestCase):
                 "height": 1500,
                 "data": {"grid": {"enabled": True, "size": 75}},
             },
+            carried=3,
         )
         inside = resized[str(paths["inside"].pk)]
         self.assertEqual((inside["width"], inside["height"]), (300.0, 150.0))

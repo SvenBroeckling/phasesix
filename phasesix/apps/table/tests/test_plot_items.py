@@ -9,7 +9,6 @@ from unittest import mock
 from asgiref.sync import sync_to_async
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from channels.testing import WebsocketCommunicator
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
@@ -22,6 +21,7 @@ from apps.table.models import TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
+    WebsocketCommunicator,
     create_table_world,
     disconnect_sockets,
     image_bytes,
@@ -166,9 +166,11 @@ class FreePositionTests(SimpleTestCase):
             for row in range(45)
             for col in range(45)
         ]
-        start = time.perf_counter()
+        # CPU time of this process: a parallel test run makes it wait for a
+        # core, which wall-clock time would count.
+        start = time.process_time()
         x, y = placement.free_position(boxes, 3000, 3000, 1600, 1000)
-        elapsed = time.perf_counter() - start
+        elapsed = time.process_time() - start
         rect = (x, y, x + 1600, y + 1000)
         grown = [(a - 80, b - 80, c + 80, d + 80) for a, b, c, d in boxes]
         self.assertFalse(any(placement._overlaps(rect, b) for b in grown))

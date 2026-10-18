@@ -4,7 +4,6 @@ from unittest import mock
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from channels.testing import WebsocketCommunicator
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
 from django.utils import translation
 
@@ -13,8 +12,11 @@ from apps.table.models import TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
+    WebsocketCommunicator,
     create_table_world,
     disconnect_sockets,
+    has_message,
+    receive_until,
 )
 
 
@@ -108,12 +110,6 @@ class MeasureSocketTests(TransactionTestCase):
         self.sockets.append(socket)
         await socket.receive_json_from()
         return socket
-
-    async def drain(self, socket):
-        messages = []
-        while not await socket.receive_nothing(timeout=0.2):
-            messages.append(await socket.receive_json_from())
-        return messages
 
     async def create(self, socket, **fields):
         await socket.send_json_to(
@@ -288,7 +284,7 @@ class MeasureSocketTests(TransactionTestCase):
             await gm.receive_json_from(), {"type": "object.deleted", "id": str(mine.pk)}
         )
         self.assertIsNone(await self.stored(mine.pk))
-        await self.drain(player)
+        await receive_until(player, has_message("object.deleted"))
         for obj, error in (
             (locked, "not allowed to move this object"),
             (theirs, "not allowed to move this object"),
@@ -349,7 +345,16 @@ class MeasureSocketTests(TransactionTestCase):
         gm = await self.join(self.gm)
         player = await self.join(self.player)
 
-        async def update(patch):
+        def carried(measures):
+            """The map's upsert, then one per carried measure."""
+
+            def until(messages):
+                kinds = [m["object"]["kind"] for m in messages]
+                return "map" in kinds and kinds.count("measure") >= measures
+
+            return until
+
+        async def update(patch, measures=0):
             await gm.send_json_to(
                 {"type": "object.update", "id": str(battlemap.pk), "patch": patch}
             )
@@ -360,7 +365,7 @@ class MeasureSocketTests(TransactionTestCase):
                     m["object"]["width"],
                     m["object"]["height"],
                 )
-                for m in await self.drain(gm)
+                for m in await receive_until(gm, carried(measures))
                 if m["object"]["kind"] == "measure"
             }
 
@@ -369,7 +374,7 @@ class MeasureSocketTests(TransactionTestCase):
             await update({"data": {"grid": {"enabled": True, "size": 70}}}), {}
         )
         # A move carries them all, locked and hidden ones included.
-        moved = await update({"x": 100})
+        moved = await update({"x": 100}, measures=3)
         self.assertEqual(
             moved,
             {
@@ -378,7 +383,9 @@ class MeasureSocketTests(TransactionTestCase):
                 str(hidden.pk): (700.0, 96.0, 300.0, 8.0),
             },
         )
-        player_ids = {m["object"]["id"] for m in await self.drain(player)}
+        player_ids = {
+            m["object"]["id"] for m in await receive_until(player, carried(2))
+        }
         self.assertNotIn(str(hidden.pk), player_ids)
         self.assertNotIn(str(off_map.pk), player_ids)
         # A resize scales the grid and the unlocked measures with it.
@@ -387,7 +394,8 @@ class MeasureSocketTests(TransactionTestCase):
                 "width": 1400,
                 "height": 1400,
                 "data": {"grid": {"enabled": True, "size": 98}},
-            }
+            },
+            measures=3,
         )
         self.assertEqual(resized[str(on_map.pk)][2:], (420.0, 11.2))
         self.assertEqual(resized[str(locked.pk)][2:], (300.0, 8.0))
