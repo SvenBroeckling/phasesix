@@ -565,8 +565,9 @@ class TableConsumer(WebsocketConsumer):
         the message names a size itself. Other fields of the message win over
         the source's defaults; its data is merged over the default data.
 
-        A plot foe (``foe_id``) token starts at the foe's full health and
-        keeps its own health from then on.
+        A foe (``foe_id``, a plot foe or another foe in the campaign's scope)
+        token starts at the foe's full health and keeps its own health from
+        then on.
         """
         defaults = {}
         links = protocol.SOURCE_LINKS
@@ -596,7 +597,7 @@ class TableConsumer(WebsocketConsumer):
         """Show a campaign source's whole image to everyone (GM only).
 
         The image is looked up here from ``character_id``,
-        ``character_foe_id`` or ``foe_id`` (a plot foe) within the campaign;
+        ``character_foe_id`` or ``foe_id`` (a foe in its scope) within the campaign;
         the client never names a URL.
         """
         self.require_gm()

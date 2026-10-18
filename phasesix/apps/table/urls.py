@@ -39,4 +39,5 @@ urlpatterns = [
         name="foe_health",
     ),
     path("dice-preferences/", views.DicePreferencesView.as_view(), name="dice_prefs"),
+    path("<int:pk>/world-foes/", views.TableWorldFoesView.as_view(), name="world_foes"),
 ]

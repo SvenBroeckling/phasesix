@@ -28,7 +28,7 @@ from apps.table.defaults import seed_default_table
 from apps.table.forms import TableForm
 from apps.table.labels import table_labels
 from apps.table.models import Table, TableObject
-from apps.table.sources import token_sources
+from apps.table.sources import token_sources, world_foe_listing
 from apps.table.uploads import (
     MEDIA_EXTENSIONS,
     UploadError,
@@ -611,3 +611,22 @@ class TablePlotAddView(TableUploadView):
                 )
         protocol.broadcast_upserted(obj, was_hidden=True)
         return JsonResponse(obj.as_dict(), status=201)
+
+
+class TableWorldFoesView(View):
+    """GM: search the foes in the campaign's scope that are not plot foes.
+
+    ``?q=`` matches the name in any language. Answers ``{"foes": [{id, name,
+    image_url, health, type}], "truncated": bool}``; a foe is placed as a token
+    through ``object.create`` with ``foe_id``.
+    """
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk):
+        table = get_object_or_404(
+            Table.objects.in_campaigns().select_related("campaign"), pk=pk
+        )
+        if not table.is_gm(request.user):
+            raise PermissionDenied
+        return JsonResponse(world_foe_listing(table.campaign, request.GET.get("q", "")))

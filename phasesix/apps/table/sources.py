@@ -1,4 +1,4 @@
-"""Campaign characters, NPCs, plot foes and pets as token sources for the virtual table.
+"""Campaign characters, NPCs, foes and pets as token sources for the virtual table.
 
 This is the only module of the table app that knows the campaign and character
 models in depth. ``token_sources`` feeds the GM's token picker,
@@ -8,12 +8,17 @@ when it creates the token object.
 
 The foes of the campaign plot's elements are sources too (``plot_foe``):
 they are stateless ``rules.Foe`` templates, so every placed foe token links
-the foe and keeps its own health in ``data.health``.
+the foe and keeps its own health in ``data.health``. Any other foe in the
+campaign's scope (its world, epoch and extensions, the core, and its own
+homebrew) can be placed the same way (``world_foe``); the GM finds those with
+``world_foe_listing``.
 """
 
 import uuid
 
+from django.db.models import Q
 from sorl.thumbnail import get_thumbnail
+from transmeta import get_real_fieldname, get_real_fieldname_in_each_language
 
 from apps.characters.models import Character, CharacterFoe
 from apps.rules.models import Foe
@@ -24,6 +29,9 @@ KIND_NPC = "npc"
 KIND_PET = "pet"
 # A foe of the campaign plot's elements; each placed token has its own health.
 KIND_PLOT_FOE = "plot_foe"
+# Another foe in the campaign's scope, placed from the GM's world picker.
+KIND_WORLD_FOE = "world_foe"
+FOE_KINDS = (KIND_PLOT_FOE, KIND_WORLD_FOE)
 KIND_ORDER = (KIND_CHARACTER, KIND_PET, KIND_NPC, KIND_PLOT_FOE)
 # Handouts and locations of the plot are no token sources; the GM shows their
 # image in the showcase from the campaign page ("Show to players").
@@ -42,7 +50,10 @@ DEFAULT_BORDER_COLORS = {
     KIND_NPC: "#adb5bd",
     KIND_PET: "#20c997",
     KIND_PLOT_FOE: "#dc3545",
+    KIND_WORLD_FOE: "#dc3545",
 }
+# The world foe search answers at most this many foes.
+WORLD_FOE_LIMIT = 50
 
 
 def token_image_url(obj):
@@ -94,6 +105,54 @@ def source_name(source_kind, obj):
 def plot_foes(campaign):
     """The foes of the campaign plot's elements, each once."""
     return Foe.objects.filter(plotelement__plot__campaign=campaign).distinct()
+
+
+def campaign_foes(campaign):
+    """Every foe a token of this campaign may link: its plot foes, the foes of
+    its rule extensions (and the core) and its own homebrew foes."""
+    in_scope = (
+        Foe.objects.for_extensions(campaign.rule_extensions())
+        .without_homebrew()
+        .values("pk")
+    )
+    return Foe.objects.filter(
+        Q(pk__in=in_scope)
+        | Q(is_homebrew=True, homebrew_campaign=campaign)
+        | Q(pk__in=plot_foes(campaign).values("pk"))
+    )
+
+
+def world_foes(campaign):
+    """The campaign's foes that are not plot foes."""
+    return campaign_foes(campaign).exclude(pk__in=plot_foes(campaign).values("pk"))
+
+
+def world_foe_listing(campaign, query=""):
+    """World foes for the GM's picker, matching ``query`` in any language, by name.
+
+    At most ``WORLD_FOE_LIMIT``; ``truncated`` says whether there were more.
+    """
+    foes = world_foes(campaign).select_related("type")
+    query = query.strip()
+    if query:
+        match = Q()
+        for field in get_real_fieldname_in_each_language("name"):
+            match |= Q(**{f"{field}__icontains": query})
+        foes = foes.filter(match)
+    foes = list(foes.order_by(get_real_fieldname("name"), "pk")[: WORLD_FOE_LIMIT + 1])
+    return {
+        "foes": [
+            {
+                "id": foe.id,
+                "name": foe.name,
+                "image_url": token_image_url(foe),
+                "health": foe.health,
+                "type": foe.type.name,
+            }
+            for foe in foes[:WORLD_FOE_LIMIT]
+        ],
+        "truncated": len(foes) > WORLD_FOE_LIMIT,
+    }
 
 
 def foe_health(foe):
@@ -174,8 +233,9 @@ def get_source(campaign, kind, source_id):
     """Return the Character, CharacterFoe or Foe of a token source.
 
     ``kind`` is ``character`` (a PC of the campaign), ``npc`` (an NPC of the
-    campaign), ``pet`` (a CharacterFoe of one of its PCs) or ``plot_foe`` (a
-    Foe of the campaign plot). Raises
+    campaign), ``pet`` (a CharacterFoe of one of its PCs), ``plot_foe`` (a
+    Foe of the campaign plot) or ``world_foe`` (another Foe in the campaign's
+    scope). Raises
     ``LookupError`` for unknown kinds, malformed ids and sources that do not
     belong to the campaign as that kind; it never returns None.
     """
@@ -184,6 +244,7 @@ def get_source(campaign, kind, source_id):
         KIND_NPC: Character.objects.npcs_of(campaign).select_related("lineage"),
         KIND_PET: campaign_pets(campaign),
         KIND_PLOT_FOE: plot_foes(campaign),
+        KIND_WORLD_FOE: world_foes(campaign),
     }
     if kind not in querysets:
         raise LookupError("Unknown token source kind.")
@@ -207,8 +268,9 @@ def resolve_source(
 ):
     """Return ``(kind, obj)`` for a token source of this campaign.
 
-    Exactly one id must be given; ``foe_id`` names a foe of the campaign
-    plot. Raises ``LookupError`` for missing ids, malformed ids or sources
+    Exactly one id must be given; ``foe_id`` names a foe in the campaign's
+    scope, a ``plot_foe`` if the campaign plot has it, else a ``world_foe``.
+    Raises ``LookupError`` for missing ids, malformed ids or sources
     that do not belong to the campaign.
     """
     ids = (character_id, character_foe_id, foe_id)
@@ -216,7 +278,9 @@ def resolve_source(
         raise LookupError("Give one of character_id, character_foe_id or foe_id.")
     try:
         if foe_id is not None:
-            return KIND_PLOT_FOE, plot_foes(campaign).get(pk=int(foe_id))
+            foe = campaign_foes(campaign).get(pk=int(foe_id))
+            in_plot = plot_foes(campaign).filter(pk=foe.pk).exists()
+            return (KIND_PLOT_FOE if in_plot else KIND_WORLD_FOE), foe
         if character_foe_id is not None:
             return KIND_PET, campaign_pets(campaign).get(pk=int(character_foe_id))
         character = Character.objects.select_related("lineage", "plot").get(
@@ -242,10 +306,11 @@ def token_defaults(source_kind, obj):
 
     ``url`` is the token image (or None); the consumer may replace
     ``width``/``height`` with the grid cell size of the map under the drop
-    point. A ``plot_foe`` token links the foe and starts at its full health.
+    point. A foe token (``plot_foe`` or ``world_foe``) links the foe and starts
+    at its full health.
     """
     no_links = {"character_id": None, "foe_id": None, "character_foe_id": None}
-    if source_kind == KIND_PLOT_FOE:
+    if source_kind in FOE_KINDS:
         name = obj.name
         image_url = token_image_url(obj)
         health = foe_health(obj)
