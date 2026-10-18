@@ -5103,16 +5103,72 @@ body:has(.table-root.is-denied) .table-back-link {
   overflow: auto;
 }
 
-/* Nested plot elements are indented by their depth. */
 .table-adventure-picker__element {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-left: calc(var(--depth, 0) * 14px);
+}
+
+/* The element's name opens and closes its body. */
+.table-adventure-picker__toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 6px;
+  color: var(--table-text);
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.table-adventure-picker__toggle:hover,
+.table-adventure-picker__toggle:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.14);
+  outline: none;
+}
+
+.table-adventure-picker__toggle .table-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--table-accent);
+  transition: transform 0.15s ease;
+}
+
+.table-adventure-picker__toggle[aria-expanded="true"] .table-icon {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-adventure-picker__toggle .table-icon {
+    transition: none;
+  }
 }
 
 .table-adventure-picker__element-name {
+  min-width: 0;
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Child elements sit in their parent's body and are indented under its name. */
+.table-adventure-picker__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 28px;
+}
+
+.table-adventure-picker__body[hidden] {
+  display: none;
+}
+
+.table-adventure-picker__body > .table-adventure-picker__element {
+  margin-left: -14px;
 }
 
 .table-adventure-picker__section {
