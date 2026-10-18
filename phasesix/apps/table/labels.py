@@ -280,7 +280,18 @@ def table_labels() -> dict[str, str]:
         ),
         "world.addImage": pgettext("table", "Add the picture of {name}"),
         "world.addText": pgettext("table", "Add the text of {name} as a note"),
-        "world.foesSoon": pgettext("table", "The world's foes will be listed here."),
+        "world.foeSearch": pgettext("table", "Search foes"),
+        "world.foesEmpty": pgettext(
+            "table", "The campaign has no foes besides those of the adventure."
+        ),
+        "world.foesNoMatch": pgettext("table", "No foe matches."),
+        "world.foesError": pgettext("table", "Could not load the foes: {message}"),
+        "world.foesMore": pgettext(
+            "table", "Showing the first {count} foes. Refine the search to find others."
+        ),
+        "world.foeMeta": pgettext("table", "{type} · health {health}"),
+        "world.asToken": pgettext("table", "Place as token"),
+        "world.placeFoe": pgettext("table", "Place {name} as a token"),
         "adventure.noPlot": pgettext("table", "This campaign has no adventure."),
         "adventure.error": pgettext("table", "Could not load the adventure: {message}"),
         "menu.pull": pgettext("table", "Bring players here"),

@@ -329,6 +329,16 @@ export class SyncClient extends Emitter {
   }
 
   /**
+   * The campaign's foes that are no plot foes, matching a search, for the world picker (GM only).
+   * @param {string} query
+   * @returns {Promise<import("./types.js").WorldFoeListing>}
+   */
+  async fetchWorldFoes(query) {
+    if (!this.config.world_foes_url) return { foes: [], truncated: false };
+    return fetchJson(`${this.config.world_foes_url}?${new URLSearchParams({ q: query })}`);
+  }
+
+  /**
    * Campaign characters, NPCs and foes that can become tokens (GM only).
    * @returns {Promise<TokenSource[]>}
    */

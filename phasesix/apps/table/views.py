@@ -165,6 +165,7 @@ class TableDetailView(TemplateView):
             "plot_url": reverse("table:plot", kwargs={"pk": self.table.pk}),
             "world_url": reverse("table:world", kwargs={"pk": self.table.pk}),
             "world_add_url": reverse("table:world_add", kwargs={"pk": self.table.pk}),
+            "world_foes_url": reverse("table:world_foes", kwargs={"pk": self.table.pk}),
             "cloth_url": reverse("table:cloth", kwargs={"pk": self.table.pk}),
             "sources_url": reverse("table:sources", kwargs={"pk": self.table.pk}),
             "props_url": reverse("table:props", kwargs={"pk": self.table.pk}),

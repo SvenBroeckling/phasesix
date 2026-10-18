@@ -2,6 +2,7 @@ from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
 
 from apps.campaigns.models import Campaign
 from apps.rules.models import Extension, Foe, FoeType
@@ -75,6 +76,10 @@ class WorldFoeSourceTests(TestCase):
     def setUpTestData(cls):
         create_table_world(cls)
         create_world_foes(cls)
+
+    def setUp(self):
+        # Names come in the active language; an earlier test may leave English active.
+        self.enterContext(translation.override("de"))
 
     def names(self, listing):
         return [foe["name"] for foe in listing["foes"]]

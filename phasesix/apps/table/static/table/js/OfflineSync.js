@@ -21,6 +21,8 @@ import { readEffect } from "./TableEffects.js";
 const MAX_IMAGE_SIDE = 1024;
 /** Most pages one wiki search lists (`world_items.MAX_RESULTS`). */
 const WIKI_RESULTS = 30;
+/** The demo world foe search answers at most this many, like the server (`WORLD_FOE_LIMIT`). */
+const WORLD_FOE_RESULTS = 50;
 
 /**
  * The campaign world's wiki for the dev harness: its pages with their texts.
@@ -39,8 +41,10 @@ export class OfflineSync extends Emitter {
    * @param {{table: TableInfo, me?: Me, objects?: Partial<ObjectData>[], sources?: TokenSource[],
    *   plot?: PlotListing | null, plotTexts?: Record<string, string>,
    *   combat?: import("./OfflineCombat.js").CombatSeed | null, rollOnSite?: boolean,
-   *   props?: import("./types.js").PropDef[], wiki?: DemoWiki | null}} options  `props`: the
-   *   campaign's 3D props; `wiki`: the campaign world's wiki pages with their texts
+   *   props?: import("./types.js").PropDef[], wiki?: DemoWiki | null,
+   *   worldFoes?: import("./types.js").WorldFoeInfo[]}} options  `props`: the
+   *   campaign's 3D props; `wiki`: the campaign world's wiki pages with their texts;
+   *   `worldFoes`: the campaign's foes that are no plot foes
    *   `plotTexts`: the plot's texts by `plotTextKey`; `combat`: a running combat; `rollOnSite`
    *   false: initiative is entered by hand, as with `campaign.roll_on_site` off
    */
@@ -55,6 +59,7 @@ export class OfflineSync extends Emitter {
     rollOnSite = true,
     props = [],
     wiki = null,
+    worldFoes = [],
   }) {
     super();
     // The server's table dict always has the cloth and the battlemap defaults.
@@ -69,6 +74,7 @@ export class OfflineSync extends Emitter {
     this.plot = plot;
     this.plotTexts = plotTexts;
     this.wiki = wiki;
+    this.worldFoes = worldFoes;
     this.table = table;
     this.me = me;
     /** @type {Map<string, ObjectData>} */
@@ -122,9 +128,8 @@ export class OfflineSync extends Emitter {
     /** @type {import("./types.js").ShowcaseData | null} */
     let showcase = null;
     if (props) {
-      const source = this.sources.find((candidate) =>
-        sourceMatches(candidate, props),
-      );
+      const foeId = "foe_id" in props ? props.foe_id : null;
+      const source = this.sources.find((candidate) => sourceMatches(candidate, props)) || this._worldFoeSource(foeId);
       if (!source) {
         this._reply({ type: "error", message: "Unknown token source" });
         return;
@@ -443,6 +448,18 @@ export class OfflineSync extends Emitter {
     return structuredClone(object);
   }
 
+  /**
+   * The demo world's foes whose name contains the query, like the server's `table:world_foes`.
+   * @param {string} query
+   * @returns {Promise<import("./types.js").WorldFoeListing>}
+   */
+  async fetchWorldFoes(query) {
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const needle = query.trim().toLowerCase();
+    const foes = this.worldFoes.filter((foe) => foe.name.toLowerCase().includes(needle));
+    return { foes: structuredClone(foes.slice(0, WORLD_FOE_RESULTS)), truncated: foes.length > WORLD_FOE_RESULTS };
+  }
+
   /** The campaign's props, like the server's `table:props`. */
   async fetchProps() {
     await new Promise((resolve) => window.setTimeout(resolve, 50));
@@ -491,9 +508,7 @@ export class OfflineSync extends Emitter {
    * @param {Record<string, any>} props
    */
   _createToken(props) {
-    const source = this.sources.find((candidate) =>
-      sourceMatches(candidate, props),
-    );
+    const source = this.sources.find((candidate) => sourceMatches(candidate, props)) || this._worldFoeSource(props.foe_id);
     if (!source) {
       this._reply({ type: "error", message: "Unknown token source" });
       return;
@@ -511,7 +526,7 @@ export class OfflineSync extends Emitter {
       width: size,
       height: size,
       character_id: source.kind === "character" || source.kind === "npc" ? source.id : null,
-      foe_id: source.kind === "plot_foe" ? source.id : null,
+      foe_id: source.kind === "plot_foe" || source.kind === "world_foe" ? source.id : null,
       character_foe_id: source.kind === "pet" ? source.id : null,
       // Offline the pet's owner is unknown: it opens no sheet (the harness has none anyway).
       owner_character_id: null,
@@ -520,6 +535,18 @@ export class OfflineSync extends Emitter {
     });
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
+  }
+
+  /**
+   * A world foe as a token source, so it is placed like a plot foe.
+   * @param {unknown} foeId
+   * @returns {TokenSource | undefined}
+   */
+  _worldFoeSource(foeId) {
+    const foe = this.worldFoes.find((candidate) => candidate.id === foeId);
+    if (!foe) return undefined;
+    const health = { value: foe.health, max: foe.health };
+    return { kind: "world_foe", id: foe.id, name: foe.name, image_url: foe.image_url, owner_user_id: null, health };
   }
 
   /** @param {ServerMessage} message */
