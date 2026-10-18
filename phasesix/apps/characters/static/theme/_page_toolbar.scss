@@ -282,9 +282,14 @@
   top: calc(var(--page-toolbar-height, 0px) + 1rem);
 }
 
+/* Phones and small tablets: the actions get a row of their own below the section tabs, as equal
+   cells of one height, so the tabs keep their room. With several actions they show icons only
+   (the main one stands out by its fill and glow); a single action, like "Watch table" or
+   "Download PDF", keeps its label. */
 @media (max-width: 767.98px) {
   .page-toolbar-inner {
-    gap: 0.5rem;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.5rem;
   }
 
   .page-toolbar .atmospheric-tabs .nav-link,
@@ -292,18 +297,52 @@
     padding: 0.75rem 0.65rem;
   }
 
-  .page-toolbar .page-action-label {
-    @include visually-hidden;
-  }
+  .page-toolbar .page-actions-nav {
+    display: grid;
+    flex: 1 1 100%;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0.5rem;
+    margin-left: 0;
+    padding-block: 0 0.6rem;
 
-  // The main action keeps its label next to the icon-only actions, unless the screen is very narrow.
-  @media (max-width: 399.98px) {
-    .page-toolbar .page-action-primary-label {
-      @include visually-hidden;
+    > .btn,
+    > .btn-group,
+    > .dropdown,
+    > .dropdown > .btn {
+      width: 100%;
+    }
+
+    // One height for every action, whatever its icon (Font Awesome SVG or Game Icon glyph) and
+    // whether it is a link, a button, a split button or a dropdown: a 44 px touch target.
+    > .btn,
+    > .btn-group > .btn,
+    > .dropdown > .btn {
+      justify-content: center;
+      min-height: 2.75rem;
+    }
+
+    // The split toggle keeps a fixed width; the main button fills the rest of its cell, even a
+    // narrow one (four actions at 360 px).
+    > .btn-group > .btn:first-child {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    > .btn-group > .dropdown-toggle-split {
+      flex: none;
+      width: 2.25rem;
     }
   }
 
-  .page-toolbar .page-actions-nav {
-    gap: 0.35rem;
+  // Without section tabs the actions row is the first one and needs room above it.
+  .page-toolbar-inner > .page-actions-nav:first-child {
+    padding-top: 0.6rem;
+  }
+
+  // Two or more actions (the forum's subscribe switch counts): icons only.
+  .page-toolbar .page-actions-nav:has(> :nth-child(2 of .btn, .btn-group, .dropdown, .form-check))
+    :is(.page-action-label, .page-action-primary-label) {
+    @include visually-hidden;
   }
 }
