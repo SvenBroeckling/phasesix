@@ -102,6 +102,8 @@ const ENGLISH = {
   "effect.fireflies": "Fireflies",
   "effect.sandstorm": "Sandstorm",
   "effect.starfield": "Starfield",
+  "effect.ocean": "Ocean (calm)",
+  "effect.ocean_storm": "Ocean (stormy)",
   "effect.layer": "Layer",
   "effect.below": "Below the objects",
   "effect.above": "Above everything",

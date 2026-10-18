@@ -59,6 +59,22 @@ class TableEffectSettingTests(TestCase):
         self.assertEqual(self.table.settings["effect"]["kind"], "rain")
         self.assertEqual(self.table.settings["grid_defaults"]["size"], 70)
 
+    def test_ocean_effects_are_accepted_on_both_layers(self):
+        for kind in ("ocean", "ocean_storm"):
+            for layer in ("below", "above"):
+                with self.subTest(kind=kind, layer=layer):
+                    cleaned = clean_table_patch(
+                        self.table,
+                        {"effect": {"kind": kind, "layer": layer, "intensity": 0.8}},
+                    )
+                    apply_table_patch(self.table, cleaned)
+
+                    self.table.refresh_from_db()
+                    self.assertEqual(
+                        table_effect(self.table),
+                        {"kind": kind, "layer": layer, "intensity": 0.8},
+                    )
+
     def test_invalid_effects_are_refused(self):
         for value in (
             "rain",

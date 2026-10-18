@@ -197,6 +197,8 @@ EFFECT_KINDS = (
     "fireflies",
     "sandstorm",
     "starfield",
+    "ocean",
+    "ocean_storm",
 )
 EFFECT_LAYERS = ("below", "above")
 EFFECT_DEFAULTS = {"kind": "none", "layer": "below", "intensity": 0.6}

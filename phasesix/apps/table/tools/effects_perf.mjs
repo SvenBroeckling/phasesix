@@ -26,7 +26,7 @@ const option = (name, fallback) => {
   return index >= 0 ? args[index + 1] : fallback;
 };
 const SECONDS = Number(option("seconds", "5"));
-const KINDS = option("kinds", "none,rain,thunderstorm,snow,fog,glow,embers,leaves,fireflies,sandstorm,starfield").split(",");
+const KINDS = option("kinds", "none,rain,thunderstorm,snow,fog,glow,embers,leaves,fireflies,sandstorm,starfield,ocean,ocean_storm").split(",");
 const JSON_OUT = option("json", "");
 const GPU = args.includes("--gpu");
 const HTTP_PORT = 8199;

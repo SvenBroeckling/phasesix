@@ -12,6 +12,8 @@
  * @property {number} intensity  0.1–1
  * @property {number} camX  the camera's offset in screen px (for a slight parallax)
  * @property {number} camY
+ * @property {number} [zoom]  the camera's zoom, for effects anchored to the table (default 1)
+ * @property {"below" | "above"} [layer]  whether the effect is drawn under or over the objects
  *
  * @typedef {Object} TableEffect
  * @property {(view: EffectView) => void} resize  (re)create particles for a new size or intensity
@@ -22,8 +24,8 @@
  * @typedef {Object} EffectDef
  * @property {string} label  i18n key
  * @property {number} [resolution]  canvas resolution factor (soft effects render smaller)
- * @property {(intensity: number) => string} [tint]  a still colour veil behind the particles,
- *   painted as the canvas' CSS background so it costs nothing per frame
+ * @property {(intensity: number, layer: "below" | "above") => string} [tint]  a still colour veil
+ *   behind the particles, painted as the canvas' CSS background so it costs nothing per frame
  * @property {() => TableEffect} create
  */
 

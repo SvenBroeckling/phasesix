@@ -721,19 +721,25 @@ copies `settings`, so the pattern travels with it.
 
 The GM picks an animated effect in the settings dialog ("Animated effect" in the Table tab):
 none, rain, thunderstorm, snowfall, fog, mystic glow, embers and ash, falling leaves, fireflies,
-sandstorm or starfield, with a layer (below the objects or above everything on the table, below
+sandstorm, starfield, calm or stormy ocean, with a layer (below the objects or above everything on the table, below
 the HUD) and an intensity (0.1–1). It is stored as `Table.settings["effect"]`
 (`table_settings.clean_effect`, `EFFECT_KINDS`), sent in the table dict as `effect` and copied with
 the table.
 
 `static/table/js/TableEffects.js` draws it on one screen-space canvas with `pointer-events: none`;
-the effects live in `tableEffects/` (`weather.js`, `magic.js`). Particle counts scale with the
+the effects live in `tableEffects/` (`weather.js`, `magic.js`, `water.js`). Particle counts scale with the
 viewport area and the intensity, particles are pre-rendered sprites, still colour veils are the
 canvas' CSS background, and the canvas renders at most one pixel per CSS px (less for soft effects
 and on high-DPI screens). The animation loop stops for "none" and while the tab is hidden. With
 `prefers-reduced-motion` or the device's "reduce effects" setting (dice preferences) it draws one
 still frame. Lightning comes as at most two pulses followed by at least four dark seconds, so
 never more than three flashes in a second.
+
+The ocean effects (`water.js`) paint the sea itself: the tint is the water (nearly opaque below
+the objects, a veil above them, see `EffectDef.tint`'s layer argument), and the surface is a few
+small tileable textures computed once (swell bands, a caustic web) filled as sliding patterns.
+They follow the camera's offset and zoom (`EffectView.zoom`), so panning moves over the sea;
+glints, foam, wind streaks and the storm's passing showers are sprites on top.
 
 `node apps/table/tools/effects_perf.mjs` measures every effect in the dev harness on 1920x1080
 and 390x844, at DPR 1 and 2, with about 100 objects and a panning camera. It reports frame times,

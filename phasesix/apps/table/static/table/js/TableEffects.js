@@ -1,6 +1,7 @@
 // @ts-check
 import { effectsReduced, REDUCE_EFFECTS_EVENT } from "./DiceEffects.js";
 import { MAGIC } from "./tableEffects/magic.js";
+import { WATER } from "./tableEffects/water.js";
 import { WEATHER } from "./tableEffects/weather.js";
 
 /** @typedef {import("./tableEffects/common.js").EffectDef} EffectDef */
@@ -13,8 +14,8 @@ import { WEATHER } from "./tableEffects/weather.js";
  * (`EFFECT_KINDS` in `apps/table/table_settings.py`).
  * @type {Record<string, EffectDef>}
  */
-export const TABLE_EFFECTS = { ...WEATHER, ...MAGIC };
-export const EFFECT_KINDS = ["none", "rain", "thunderstorm", "snow", "fog", "glow", "embers", "leaves", "fireflies", "sandstorm", "starfield"];
+export const TABLE_EFFECTS = { ...WEATHER, ...MAGIC, ...WATER };
+export const EFFECT_KINDS = ["none", "rain", "thunderstorm", "snow", "fog", "glow", "embers", "leaves", "fireflies", "sandstorm", "starfield", "ocean", "ocean_storm"];
 export const EFFECT_LAYERS = /** @type {const} */ (["below", "above"]);
 export const DEFAULT_EFFECT = /** @type {TableEffectSetting} */ ({ kind: "none", layer: "below", intensity: 0.6 });
 /**
@@ -38,7 +39,7 @@ const MAX_DT = 0.05;
  */
 export class TableEffects {
   /**
-   * @param {{viewport: HTMLElement, world: HTMLElement, camera: {x: number, y: number}}} options
+   * @param {{viewport: HTMLElement, world: HTMLElement, camera: {x: number, y: number, scale?: number}}} options
    *   the canvas goes before `world` (below the objects) or after it (above)
    */
   constructor({ viewport, world, camera }) {
@@ -87,6 +88,7 @@ export class TableEffects {
     this.canvas.classList.toggle("is-above", above);
     const anchor = above ? this.world.nextSibling : this.world;
     if (this.canvas.nextSibling !== anchor) this.viewport.insertBefore(this.canvas, anchor);
+    this._tint();
     if (changed || !this.effect !== (next.kind === "none")) this._restart();
   }
 
@@ -100,10 +102,15 @@ export class TableEffects {
     this.def = def;
     this.effect = def ? def.create() : null;
     this.canvas.hidden = !def;
-    this.canvas.style.backgroundColor = def?.tint ? def.tint(this.setting.intensity) : "";
+    this._tint();
     this._start = performance.now();
     this._last = 0;
     this._resize();
+  }
+
+  /** The effect's still colour veil, which may differ above and below the objects. */
+  _tint() {
+    this.canvas.style.backgroundColor = this.def?.tint ? this.def.tint(this.setting.intensity, this.setting.layer) : "";
   }
 
   _resize() {
@@ -131,6 +138,8 @@ export class TableEffects {
       intensity: this.setting.intensity,
       camX: this.camera.x,
       camY: this.camera.y,
+      zoom: this.camera.scale ?? 1,
+      layer: this.setting.layer,
     };
   }
 

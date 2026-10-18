@@ -127,6 +127,8 @@ def table_labels() -> dict[str, str]:
         "effect.fireflies": pgettext("table", "Fireflies"),
         "effect.sandstorm": pgettext("table", "Sandstorm"),
         "effect.starfield": pgettext("table", "Starfield"),
+        "effect.ocean": pgettext("table", "Ocean (calm)"),
+        "effect.ocean_storm": pgettext("table", "Ocean (stormy)"),
         "effect.layer": pgettext("table", "Layer"),
         "effect.below": pgettext("table", "Below the objects"),
         "effect.above": pgettext("table", "Above everything"),
