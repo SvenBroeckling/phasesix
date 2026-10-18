@@ -66,5 +66,6 @@ class TableLabelsTest(SimpleTestCase):
                 "dice.skin.frost",
                 "dice.skin.molten",
                 "note.style.tablet",
+                "world.wiki",
             },
         )
