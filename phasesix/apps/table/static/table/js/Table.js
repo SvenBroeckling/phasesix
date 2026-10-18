@@ -55,7 +55,10 @@ const LAYERS = /** @type {Layer[]} */ (["map", "objects", "tokens"]);
 const CLICK_TOLERANCE = 3;
 /** A left press or touch held this long without moving pings its spot. */
 const LONG_PRESS_MS = 500;
-/** A ping by touch buzzes this long (ms) where the device can vibrate. */
+/** Two taps at most this far apart in time (ms) and space (CSS px) are a double-tap. */
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_TAP_DISTANCE = 30;
+/** A touch ping or long-press menu buzzes this long (ms) where the device can vibrate. */
 const PING_VIBRATE_MS = 15;
 /**
  * Moving this far (px) cancels a long press: the drag and marquee threshold, so a press either
@@ -411,10 +414,20 @@ export class Table {
     /** @type {Marquee | null} */
     this._marquee = null;
     this._spaceHeld = false;
-    /** A press that pings its spot when held (see `_startLongPress`). */
+    /** A press that pings its spot when held, or opens the context menu by touch (see `_startLongPress`). */
     /** @type {{pointerId: number, x: number, y: number, tolerance: number, touch: boolean, timer: number,
-     *   selection: string[]} | null} */
+     *   selection: string[], object: TableObject | null} | null} */
     this._longPress = null;
+    /**
+     * The finger on the table that may become a tap, and the last tap: two of them make a
+     * double-tap (see `_onTouchTapEnd`).
+     * @type {{pointerId: number, x: number, y: number, moved: boolean} | null}
+     */
+    this._touchTap = null;
+    /** @type {{x: number, y: number, at: number} | null} */
+    this._lastTap = null;
+    /** When the last tap ended: the browser's dblclick that follows two taps is ignored. */
+    this._lastTapAt = -Infinity;
     /**
      * A finger that pans the table from empty space or an object it may not move: released
      * within TOUCH_SLOP, it taps (selects that object or clears the selection).
@@ -428,10 +441,10 @@ export class Table {
       '<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="table-press-ring__track" cx="18" cy="18" r="15"/>' +
       '<circle class="table-press-ring__fill" cx="18" cy="18" r="15" pathLength="100"/></svg>';
     this.overlay.append(this.pressRing);
-    /** When the last long-press ping fired: the browser's touch context menu that follows is ignored. */
+    /** When the last long press fired: the browser's touch context menu that follows is ignored. */
     this._longPressAt = 0;
-    /** Whether the current (or last) press turned into a ping. */
-    this._pressPinged = false;
+    /** Whether the current (or last) press turned into a ping or opened the menu. */
+    this._pressFired = false;
 
     this._bindStore();
     // Before the table's own pointerdown (`_bindInput`): a second finger becomes a pinch, nothing else.
@@ -559,7 +572,7 @@ export class Table {
    * Whether the local user may open the object's character or foe in the character panel: the
    * GM any character or foe token, a player only their own character. A pet opens its owner's
    * sheet. The server checks again.
-   * @param {TableObject | undefined} object
+   * @param {TableObject | null | undefined} object
    * @returns {object is TableObject}
    */
   canOpenCharacter(object) {
@@ -845,14 +858,14 @@ export class Table {
 
   /**
    * "Credits" of a prop's model, for everyone.
-   * @param {TableObject | undefined} object
-   * @param {MouseEvent} event
+   * @param {TableObject | null | undefined} object
+   * @param {{clientX: number, clientY: number}} at  where the menu opened
    * @returns {import("./ContextMenu.js").MenuItem[]}
    */
-  _creditItems(object, event) {
+  _creditItems(object, at) {
     const def = object?.kind === "prop" ? propLibrary.get(object.data.data.prop) : undefined;
     if (!def || !hasCredit(def)) return [];
-    return [{ label: t("props.credits"), separator: true, action: () => showCredits(this.root, def, event.clientX, event.clientY) }];
+    return [{ label: t("props.credits"), separator: true, action: () => showCredits(this.root, def, at.clientX, at.clientY) }];
   }
 
   /**
@@ -922,6 +935,7 @@ export class Table {
     viewport.addEventListener("pointerdown", (event) => this._onPointerDown(event));
     viewport.addEventListener("pointermove", (event) => {
       this._onLongPressMove(event);
+      this._onTouchTapMove(event);
       this._onMarqueeMove(event);
       this._onTouchPanMove(event);
     });
@@ -929,9 +943,11 @@ export class Table {
       this._cancelLongPress(event.pointerId);
       this._onMarqueeEnd(event);
       this._onTouchPanEnd(event);
+      this._onTouchTapEnd(event);
     });
     viewport.addEventListener("pointercancel", (event) => {
       this._cancelLongPress(event.pointerId);
+      this._touchTap = null;
       this._onMarqueeEnd(event, true);
       this._onTouchPanEnd(event, true);
     });
@@ -943,12 +959,14 @@ export class Table {
       });
     }
     viewport.addEventListener("dblclick", (event) => {
+      // Two taps are handled as a double-tap already (`_onDoubleTap`).
+      if (performance.now() - this._lastTapAt < 1000) return;
       if (this.pathTool.drawing) {
         this.pathTool.finishDraw();
         return;
       }
       // A double click whose second press was held into a ping opens nothing.
-      if (this._pressPinged) return;
+      if (this._pressFired) return;
       const object = this._objectAt(event);
       if (object?.kind === PATH_KIND && this._onPathDoubleClick(event, object)) return;
       if (this.canOpenCharacter(object)) this.openCharacter(object);
@@ -988,6 +1006,11 @@ export class Table {
       this.camera.startPan(event);
       return;
     }
+    // A finger may tap (and tap twice): on the table and its objects, not on its controls.
+    if (isTouch(event)) {
+      const tappable = event.isPrimary && !this.isViewer && !this.rulerTool.active && !target.closest(INTERACTIVE);
+      this._touchTap = tappable ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false } : null;
+    }
     // While drawing a path, presses add its nodes (Space still pans).
     if (this.pathTool.drawing && !this._spaceHeld && this.pathTool.handlePointerDown(event)) return;
     if (target.closest(INTERACTIVE)) return;
@@ -1019,8 +1042,8 @@ export class Table {
       return;
     }
     if (event.button !== 0) return;
-    // Held still, any left press or touch pings: on the table, objects and handles.
-    if (event.isPrimary) this._startLongPress(event);
+    // Held still, a left press pings and a finger opens the context menu: on the table, objects and handles.
+    if (event.isPrimary) this._startLongPress(event, object || null);
 
     const handle = /** @type {HTMLElement | null} */ (target.closest("[data-handle]"));
     if (handle) {
@@ -1044,16 +1067,21 @@ export class Table {
   }
 
   /**
-   * Hold a left press or touch still for LONG_PRESS_MS to ping its spot, as in Foundry; a ring
-   * under the cursor fills meanwhile. The normal gesture (select, drag, marquee) starts as usual and takes over once the pointer moves LONG_PRESS_TOLERANCE px. When the
-   * ping fires, that gesture is dropped: the press drags nothing, and the selection is put back
+   * Hold a left press still for LONG_PRESS_MS to ping its spot, as in Foundry; a finger held
+   * TOUCH_SLOP still opens the context menu there instead, if there is one for the spot and
+   * user. A ring under the cursor fills meanwhile. The normal gesture (select, drag, marquee,
+   * pan) starts as usual and takes over once the pointer moves the tolerance. When the press
+   * fires, that gesture is dropped: the press drags nothing, and a ping puts the selection back
    * to what it was before the press, so the release neither selects nor deselects.
    * @param {PointerEvent} event
+   * @param {TableObject | null} object  the object under the press
    */
-  _startLongPress(event) {
+  _startLongPress(event, object) {
     this._cancelLongPress();
-    this._pressPinged = false;
+    this._pressFired = false;
     const touch = isTouch(event);
+    // A finger without a menu here holds for nothing: no ring.
+    if (touch && !this._menuAt(object, event.clientX, event.clientY)) return;
     const press = {
       pointerId: event.pointerId,
       x: event.clientX,
@@ -1061,6 +1089,7 @@ export class Table {
       tolerance: touch ? TOUCH_SLOP : LONG_PRESS_TOLERANCE,
       touch,
       selection: [...this.selection.ids],
+      object,
       timer: window.setTimeout(() => this._firePress(press), LONG_PRESS_MS),
     };
     this._longPress = press;
@@ -1079,15 +1108,19 @@ export class Table {
     if (this._longPress !== press) return;
     this._cancelLongPress();
     this._longPressAt = performance.now();
-    this._pressPinged = true;
+    this._pressFired = true;
     this.transformer.abandon(press.pointerId);
     if (press.touch) {
-      // The finger pinged instead of panning: it stops moving the table.
+      // The finger opens the menu instead of panning: it stops moving the table, and it taps nothing.
       if (this._touchPan?.pointerId === press.pointerId) {
         this._touchPan = null;
         this.camera.endPan();
       }
-      if (typeof navigator.vibrate === "function") navigator.vibrate(PING_VIBRATE_MS);
+      this._touchTap = null;
+      this._lastTap = null;
+      // Its lift must not choose the item that opened under it.
+      if (this._openMenu(press.object, press.x, press.y, { pointerId: press.pointerId })) vibrate();
+      return;
     }
     if (this._marquee && this._marquee.pointerId === press.pointerId) {
       this._marquee = null;
@@ -1095,6 +1128,62 @@ export class Table {
     }
     this.selection.set(press.selection);
     this.ping(this.camera.screenToWorld(press.x, press.y));
+  }
+
+  /** @param {PointerEvent} event */
+  _onTouchTapMove(event) {
+    const tap = this._touchTap;
+    if (!tap || tap.moved || event.pointerId !== tap.pointerId) return;
+    if (Math.hypot(event.clientX - tap.x, event.clientY - tap.y) >= TOUCH_SLOP) tap.moved = true;
+  }
+
+  /**
+   * A finger lifted within TOUCH_SLOP is a tap (its selecting happened already); a second tap
+   * within DOUBLE_TAP_MS and DOUBLE_TAP_DISTANCE of the first is a double-tap.
+   * @param {PointerEvent} event
+   */
+  _onTouchTapEnd(event) {
+    const tap = this._touchTap;
+    if (!tap || event.pointerId !== tap.pointerId) return;
+    this._touchTap = null;
+    if (tap.moved || this._pressFired) {
+      this._lastTap = null;
+      return;
+    }
+    const now = performance.now();
+    this._lastTapAt = now;
+    const last = this._lastTap;
+    if (last && now - last.at <= DOUBLE_TAP_MS && Math.hypot(tap.x - last.x, tap.y - last.y) <= DOUBLE_TAP_DISTANCE) {
+      this._lastTap = null;
+      this._onDoubleTap(tap.x, tap.y);
+      return;
+    }
+    this._lastTap = { x: tap.x, y: tap.y, at: now };
+  }
+
+  /**
+   * A double-tap does what a double click does (finish the drawn path, edit a path, open a
+   * character); anywhere else it pings.
+   * @param {number} clientX
+   * @param {number} clientY
+   */
+  _onDoubleTap(clientX, clientY) {
+    if (this.isViewer) return;
+    if (this.pathTool.drawing) {
+      this.pathTool.finishDraw();
+      return;
+    }
+    const target = document.elementFromPoint(clientX, clientY) || this.viewport;
+    const element = /** @type {HTMLElement | null} */ (target.closest("[data-object-id]"));
+    const hit = element ? this.store.get(element.dataset.objectId || "") : undefined;
+    const object = touchTarget(this.store.all(), this.camera, clientX, clientY, hit);
+    if (object?.kind === PATH_KIND && this._onPathDoubleClick({ target, clientX, clientY }, object)) return;
+    if (this.canOpenCharacter(object)) {
+      this.openCharacter(object);
+      return;
+    }
+    vibrate();
+    this.ping(this.camera.screenToWorld(clientX, clientY));
   }
 
   /** @param {PointerEvent} event */
@@ -1136,7 +1225,7 @@ export class Table {
     const pan = this._touchPan;
     if (!pan || event.pointerId !== pan.pointerId) return;
     this._touchPan = null;
-    if (cancelled || pan.moved || this._pressPinged) return;
+    if (cancelled || pan.moved || this._pressFired) return;
     // A tap selects like a click: unlocked objects for everyone, locked ones for the GM.
     const target = pan.object;
     if (target && (!target.data.locked || this.store.me.is_gm)) this.selection.set([target.id]);
@@ -1147,6 +1236,8 @@ export class Table {
   _onPinchStart() {
     this.stepArrows.suspend(true);
     this._cancelLongPress();
+    this._touchTap = null;
+    this._lastTap = null;
     if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
     this._touchPan = null;
     if (this._marquee) {
@@ -1169,13 +1260,14 @@ export class Table {
    * The GM's menu of the empty table: add a note at the clicked spot or bring the players there.
    * @param {number} clientX
    * @param {number} clientY
+   * @returns {import("./ContextMenu.js").MenuItem[]}
    */
-  _openTableMenu(clientX, clientY) {
+  _tableMenuItems(clientX, clientY) {
     const at = this.camera.screenToWorld(clientX, clientY);
-    this.menu.open(clientX, clientY, [
+    return [
       { label: t("menu.addNote"), action: () => this.addNote(at) },
       { label: t("menu.pull"), action: () => this.pullPlayers(at), separator: true },
-    ]);
+    ];
   }
 
   /**
@@ -1341,20 +1433,49 @@ export class Table {
   }
 
   /**
-   * Right click on an object (GM): quick actions for it, or for the selection it belongs to.
+   * Right click: the context menu of the object or the empty table (see `_menuAt`).
    * @param {MouseEvent} event
    */
   _onContextMenu(event) {
     event.preventDefault();
     if (this.isViewer) return;
-    // A finger held on the table pings; Android's long-press menu never opens.
+    // A finger held on the table opens the menu itself (`_firePress`); the browser's never opens.
     if (/** @type {PointerEvent} */ (event).pointerType === "touch" || this.touch.touching) return;
     // A right click while measuring cancels the measurement instead of opening a menu.
     if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
     if (performance.now() - this.rulerTool.cancelledAt < 1000) return;
-    // Touch browsers open the context menu on a long press, which just pinged.
+    // Touch browsers send a contextmenu after a long press, which opened the menu already.
     if (performance.now() - this._longPressAt < 1500) return;
-    const object = this._objectAt(event);
+    this._openMenu(this._objectAt(event), event.clientX, event.clientY);
+  }
+
+  /**
+   * Open the context menu of `object` (or the empty table) at a spot.
+   * @param {TableObject | null | undefined} object
+   * @param {number} clientX
+   * @param {number} clientY
+   * @param {{pointerId?: number}} [options]  see `ContextMenu.open`
+   * @returns {boolean} whether there was a menu to open
+   */
+  _openMenu(object, clientX, clientY, options) {
+    const menu = this._menuAt(object, clientX, clientY);
+    if (!menu) return false;
+    if (menu.select) this.selection.set(menu.select);
+    this.menu.open(clientX, clientY, menu.items, options);
+    return true;
+  }
+
+  /**
+   * The context menu of `object` or the empty table, without opening it: the GM's quick actions
+   * for the object, or for the selection it belongs to (`select` then names the object to select
+   * first); a player's entries for the tokens they control. Null when there is none.
+   * @param {TableObject | null | undefined} object
+   * @param {number} clientX
+   * @param {number} clientY
+   * @returns {{items: import("./ContextMenu.js").MenuItem[], select: string[] | null} | null}
+   */
+  _menuAt(object, clientX, clientY) {
+    const at = { clientX, clientY };
     const path = object && object.kind === PATH_KIND && this.canEdit(object) ? object : null;
     /** @type {import("./ContextMenu.js").MenuItem | null} */
     const openCharacter = this.canOpenCharacter(object)
@@ -1370,19 +1491,14 @@ export class Table {
     if (!this.store.me.is_gm) {
       // Players get a menu only on the tokens they control: their character, the combat.
       const own = object && this.selection.has(object.id) ? this._selectedObjects() : object ? [object] : [];
-      const items = [...(openCharacter ? [openCharacter] : []), ...this._combatItems(own), ...this._creditItems(object, event)];
-      if (items.length) {
-        items[0].separator = false;
-        this.menu.open(event.clientX, event.clientY, items);
-      }
-      return;
+      const items = [...(openCharacter ? [openCharacter] : []), ...this._combatItems(own), ...this._creditItems(object, at)];
+      if (!items.length) return null;
+      items[0].separator = false;
+      return { items, select: null };
     }
-    if (!object) {
-      this._openTableMenu(event.clientX, event.clientY);
-      return;
-    }
-    if (!this.selection.has(object.id)) this.selection.set([object.id]);
-    const objects = this._selectedObjects();
+    if (!object) return { items: this._tableMenuItems(clientX, clientY), select: null };
+    const selected = this.selection.has(object.id);
+    const objects = selected ? this._selectedObjects() : [object];
     const ids = objects.map((o) => o.id);
     const allHidden = objects.every((o) => o.data.hidden);
     const allLocked = objects.every((o) => o.data.locked);
@@ -1410,7 +1526,7 @@ export class Table {
       }),
     );
     items.push({ label: t("menu.pull"), action: () => this.pullPlayers(boundsCenter(objects)), separator: true });
-    items.push(...this._combatItems(objects), ...this._lightItems(objects), ...this._creditItems(object, event));
+    items.push(...this._combatItems(objects), ...this._lightItems(objects), ...this._creditItems(object, at));
     const source = objects.length === 1 ? showcaseSourceOf(objects[0]) : null;
     if (source) {
       items.push({ label: t("menu.showcase"), action: () => this.showcaseSource(source), separator: true });
@@ -1424,7 +1540,7 @@ export class Table {
         this.selection.clear();
       },
     });
-    this.menu.open(event.clientX, event.clientY, items);
+    return { items, select: selected ? null : [object.id] };
   }
 
   /** @returns {TableObject[]} */
@@ -1678,7 +1794,7 @@ export class Table {
   /**
    * A double click on a path: enter edit mode; in edit mode a node switches between smooth
    * and corner, and the curve gets a new node.
-   * @param {MouseEvent} event
+   * @param {{target: EventTarget | null, clientX: number, clientY: number}} event  a double click or tap
    * @param {TableObject} object
    * @returns {boolean} whether it was handled
    */
@@ -1710,6 +1826,11 @@ export class Table {
     const rect = this.camera.rect;
     this.camera.zoomAt(factor, rect.width / 2, rect.height / 2);
   }
+}
+
+/** A short buzz for a touch gesture that fired, where the device can vibrate. */
+function vibrate() {
+  if (typeof navigator.vibrate === "function") navigator.vibrate(PING_VIBRATE_MS);
 }
 
 /** @param {number} value */

@@ -9,8 +9,9 @@
  */
 
 /**
- * A small right-click menu. Closes on a choice, Escape, a press outside, wheel or window blur;
- * arrow keys move between the items.
+ * A small right-click menu, also opened by a long touch press. Closes on a choice, Escape, a
+ * press outside, wheel or window blur; arrow keys move between the items. On coarse pointers its
+ * items are at least 44 px tall (table.css).
  */
 export class ContextMenu {
   /** @param {HTMLElement} root */
@@ -26,6 +27,16 @@ export class ContextMenu {
     };
     this._onKey = (/** @type {KeyboardEvent} */ event) => this._key(event);
     this._onClose = () => this.close();
+    /** The finger that opened the menu while it is still down: its lift chooses nothing. */
+    /** @type {number | null} */
+    this._heldPointer = null;
+    this._onRelease = (/** @type {PointerEvent} */ event) => {
+      if (event.pointerId !== this._heldPointer) return;
+      window.removeEventListener("pointerup", this._onRelease, true);
+      window.removeEventListener("pointercancel", this._onRelease, true);
+      // After the click that may follow this release.
+      window.setTimeout(() => (this._heldPointer = null));
+    };
     this.element.addEventListener("contextmenu", (event) => event.preventDefault());
   }
 
@@ -37,8 +48,9 @@ export class ContextMenu {
    * @param {number} clientX
    * @param {number} clientY
    * @param {MenuItem[]} items
+   * @param {{pointerId?: number}} [options]  `pointerId`: the finger that opened it, still down
    */
-  open(clientX, clientY, items) {
+  open(clientX, clientY, items, { pointerId } = {}) {
     this.close();
     this.element.replaceChildren();
     for (const item of items) {
@@ -55,6 +67,7 @@ export class ContextMenu {
       button.classList.toggle("is-danger", !!item.danger);
       button.textContent = item.label;
       button.addEventListener("click", () => {
+        if (this._heldPointer !== null) return;
         this.close();
         item.action();
       });
@@ -69,6 +82,11 @@ export class ContextMenu {
     this.element.style.transform = `translate(${Math.max(8, left)}px, ${Math.max(8, top)}px)`;
     /** @type {HTMLElement | null} */ (this.element.querySelector("button"))?.focus({ preventScroll: true });
 
+    this._heldPointer = pointerId ?? null;
+    if (pointerId !== undefined) {
+      window.addEventListener("pointerup", this._onRelease, true);
+      window.addEventListener("pointercancel", this._onRelease, true);
+    }
     window.addEventListener("pointerdown", this._onOutside, true);
     window.addEventListener("keydown", this._onKey, true);
     window.addEventListener("wheel", this._onClose, true);
@@ -82,6 +100,9 @@ export class ContextMenu {
     window.removeEventListener("keydown", this._onKey, true);
     window.removeEventListener("wheel", this._onClose, true);
     window.removeEventListener("blur", this._onClose);
+    window.removeEventListener("pointerup", this._onRelease, true);
+    window.removeEventListener("pointercancel", this._onRelease, true);
+    this._heldPointer = null;
   }
 
   /** @param {KeyboardEvent} event */
