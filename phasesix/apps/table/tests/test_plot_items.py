@@ -166,11 +166,12 @@ class FreePositionTests(SimpleTestCase):
             for row in range(45)
             for col in range(45)
         ]
-        # CPU time of this process: a parallel test run makes it wait for a
-        # core, which wall-clock time would count.
-        start = time.process_time()
+        # CPU time of this thread: a parallel test run makes it wait for a
+        # core, which wall-clock time would count, and the process's other
+        # threads (consumers of earlier socket tests) may be busy meanwhile.
+        start = time.thread_time()
         x, y = placement.free_position(boxes, 3000, 3000, 1600, 1000)
-        elapsed = time.process_time() - start
+        elapsed = time.thread_time() - start
         rect = (x, y, x + 1600, y + 1000)
         grown = [(a - 80, b - 80, c + 80, d + 80) for a, b, c, d in boxes]
         self.assertFalse(any(placement._overlaps(rect, b) for b in grown))

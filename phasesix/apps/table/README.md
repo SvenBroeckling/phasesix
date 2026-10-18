@@ -238,8 +238,9 @@ Robustness and language:
 
 ### Pings and bringing players here
 
-- **Ping.** Everyone may ping a world position, as in Foundry: hold the left button (or a
-  touch) still for 500 ms, on the empty table, objects or handles. A ring
+- **Ping.** Everyone but viewers may ping a world position, as in Foundry: hold the left button
+  still for 500 ms, on the empty table, objects or handles (a finger double-taps instead, see
+  "Touch input"). A ring
   under the cursor fills meanwhile (it appears after 150 ms, so ordinary clicks never show it).
   The pinger sees a ripple at once, labelled "You"; everyone else gets `ping` and shows the
   ripple with the pinger's display name: the name from the config's `players` list
@@ -265,10 +266,8 @@ Robustness and language:
   gesture is dropped (`Transformer.abandon`, the marquee ends) and the selection is restored
   to what it was before the press: moving on or releasing then drags, selects and deselects
   nothing, and a double click whose second press became a ping opens no character sheet.
-  Middle-button and Space pans never ping. A second finger cancels the long press, and the
-  browser's touch context menu right after a long-press ping is ignored. Alt keeps its meaning
-  from the press on: drag without snapping.
-- **Touch.** A finger may move 10 px (`TOUCH_SLOP`) and still ping; see "Touch input".
+  Middle-button and Space pans never ping. A second finger cancels the long press. Alt keeps
+  its meaning from the press on: drag without snapping.
 
 ### Touch input
 
@@ -283,9 +282,21 @@ Touch is told apart by `pointerType === "touch"`; mouse and pen work as describe
   `Camera.pinch`). The second finger ends what the first one started: a drag is committed where
   it is (`Transformer.finish`), a pan, marquee, long press or measurement stops, and the step
   arrows are suspended until the last finger lifts. A finger left on the table keeps panning.
-- **Long press** pings as above, buzzes briefly where `navigator.vibrate` exists, and stops a
-  one-finger pan. Android's long-press context menu, the iOS callout and image drag, and
-  Safari's gesture zoom are suppressed on the table.
+- **Double-tap** (two taps, each within 10 px, at most 300 ms and 30 px apart; `_onTouchTapEnd`)
+  does what a double click does where that does something: finish the path being drawn, edit
+  a path or its nodes, open the character, pet or foe (`canOpenCharacter`). Anywhere else, on
+  the empty table or a token the user cannot open, it pings there, like the mouse's held press,
+  and buzzes briefly where `navigator.vibrate` exists. Each tap still selects or deselects at
+  once; the browser's `dblclick` after two taps is ignored, so nothing runs twice.
+- **Long press** (500 ms within 10 px) opens the context menu a right click would open there
+  (`_menuAt`): the GM's full menu, a player's entries for the tokens they control. Where there is
+  none, the press does nothing and shows no ring. A pan or drag past 10 px or a second finger
+  cancels it; when it fires, it stops a one-finger pan, drops a pending drag and buzzes. The menu
+  opens at the finger, stays inside the table (scrolling when it is taller), and has 44 px items
+  on coarse pointers; the lift of the finger that opened it chooses nothing
+  (`ContextMenu.open`'s `pointerId`). Android's long-press context menu, the iOS callout and image
+  drag, and Safari's gesture zoom are suppressed on the table.
+- **Viewers** pan and pinch only: taps, double-taps and long presses do nothing.
 - **No page zoom.** The page takes no pinch or double-tap zoom anywhere (`touch-action: pan-x
   pan-y` on the body, Safari's `gesture*` events cancelled on the table root), so a pinch over a
   panel or the HUD does nothing while panels still scroll.
@@ -821,7 +832,8 @@ the `data` editors, the inspector or the map panel.
   together. It handles pointer input on the table (marquee selection on the empty table, pan;
   a right click on the empty table opens the GM's table menu) and the keyboard: Delete/Backspace deletes the selection (GM), Escape deselects or cancels "fit grid",
   Home fits everything into view, `+`/`-` zoom. It also keeps the snap-to-grid preference in
-  `localStorage`, turns long presses into pings and handles `ping`/`view.pull`
+  `localStorage`, turns held presses into pings (a finger: double-taps into pings, long presses
+  into the context menu) and handles `ping`/`view.pull`
   messages, which pass the store by.
 - **`Camera`** owns the world element's transform: `screen = world * scale + (x, y)`. It pans
   with the middle mouse button (anywhere on the table, over objects and handles too; the

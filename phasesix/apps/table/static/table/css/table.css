@@ -2563,6 +2563,30 @@ body.is-transforming .table-step-arrows {
   display: none;
 }
 
+/* A long list (the GM's object menu on a phone) scrolls inside the table. */
+.table-menu {
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* Fingers (the long-press menu): items big enough to hit. */
+@media (pointer: coarse) {
+  .table-menu {
+    min-width: 220px;
+    font-size: 15px;
+  }
+
+  .table-menu__item {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+}
+
 .table-menu__item {
   padding: 6px 10px;
   color: var(--table-text);
