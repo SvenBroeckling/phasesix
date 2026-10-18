@@ -5991,3 +5991,13 @@ button.table-adventure-picker__thumb:focus-visible {
 .table-effects[hidden] {
   display: none;
 }
+
+/* An image's own effect (ImageEffects.js): inside the image, below its grid. */
+.table-image-effect {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}

@@ -1,4 +1,5 @@
 // @ts-check
+import { readImageEffect } from "./ImageEffects.js";
 import { readBorder } from "./objects/token.js";
 
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -8,6 +9,9 @@ import { readBorder } from "./objects/token.js";
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
 /** @typedef {import("./objects/token.js").Border} Border */
 /** @typedef {import("./objects/token.js").TokenShape} TokenShape */
+
+/** Kinds that can carry an animated effect (`data.effect`, ImageEffects.js). */
+export const IMAGE_KINDS = new Set(["image", "map"]);
 
 /**
  * GM operations on one or more objects, shared by the inspector and the context menu. Every
@@ -119,6 +123,21 @@ export class GmActions {
    */
   setNoteLook(ids, change) {
     this.apply(ids, (object) => (object.kind === "note" ? { data: change } : null));
+  }
+
+  /**
+   * Change the animated effect of the images and battlemaps among the objects.
+   * @param {Iterable<string>} ids
+   * @param {Partial<import("./ImageEffects.js").ImageEffectSetting>} change
+   * @param {boolean} [final]
+   */
+  setImageEffect(ids, change, final = true) {
+    this.apply(
+      ids,
+      (object) =>
+        IMAGE_KINDS.has(object.kind) ? { data: { effect: { ...readImageEffect(object.data.data), ...change } } } : null,
+      final,
+    );
   }
 
   /**

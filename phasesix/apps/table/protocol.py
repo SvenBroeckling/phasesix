@@ -235,6 +235,35 @@ def clean_grid_measure(grid):
     return grid
 
 
+def clean_object_effect(value):
+    """Validate an image's ``data.effect`` ``{kind, intensity}``; None removes it.
+
+    The kinds are the table effects'; missing keys read as no effect at 0.6.
+    """
+    # table_settings imports this module.
+    from apps.table.table_settings import (
+        EFFECT_DEFAULTS,
+        EFFECT_KINDS,
+        MIN_EFFECT_INTENSITY,
+    )
+
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ProtocolError(_("effect must be an object"))
+    unknown = set(value) - {"kind", "intensity"}
+    if unknown:
+        raise ProtocolError(
+            _("unknown field %(field)s") % {"field": sorted(unknown)[0]}
+        )
+    kind = value.get("kind", EFFECT_DEFAULTS["kind"])
+    if kind not in EFFECT_KINDS:
+        raise ProtocolError(_("unknown effect"))
+    intensity = value.get("intensity", EFFECT_DEFAULTS["intensity"])
+    intensity = _in_range("intensity", intensity, MIN_EFFECT_INTENSITY, 1)
+    return {"kind": kind, "intensity": round(intensity, 2)}
+
+
 def measure_data(current, patch):
     """A measure's whole ``data`` after ``patch``, checked and completed.
 
@@ -460,6 +489,8 @@ def _clean_value(table, field, value):
             value = {**value, "playback": clean_playback(value["playback"])}
         if isinstance(value.get("grid"), dict):
             value = {**value, "grid": clean_grid_measure(value["grid"])}
+        if "effect" in value:
+            value = {**value, "effect": clean_object_effect(value["effect"])}
         return value
     if field in ("hidden", "locked"):
         if not isinstance(value, bool):

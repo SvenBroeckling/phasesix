@@ -131,6 +131,9 @@ def table_labels() -> dict[str, str]:
         "effect.below": pgettext("table", "Below the objects"),
         "effect.above": pgettext("table", "Above everything"),
         "effect.intensity": pgettext("table", "Intensity"),
+        "effect.imageHint": pgettext(
+            "table", "Plays over this image only. Everyone sees it."
+        ),
         "effect.hint": pgettext(
             "table",
             "Everyone sees it. Devices that reduce motion or effects show it still, without lightning.",

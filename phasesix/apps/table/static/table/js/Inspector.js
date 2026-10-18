@@ -1,8 +1,11 @@
 // @ts-check
+import { IMAGE_KINDS } from "./GmActions.js";
 import { t } from "./i18n.js";
+import { readImageEffect } from "./ImageEffects.js";
 import { icon } from "./objects/icons.js";
 import { NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
 import { BORDER_STYLES, MAX_BORDER_WIDTH, MAX_GLOW, readBorder, readShape, SHAPES } from "./objects/token.js";
+import { EFFECT_KINDS, TABLE_EFFECTS } from "./TableEffects.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./GmActions.js").GmActions} GmActions */
@@ -36,7 +39,8 @@ const BORDER_STYLE_LABELS = /** @type {const} */ ({
 
 /**
  * GM panel for the selected object(s): name, visibility, lock, layer, stacking, which players
- * control them, for tokens the border and for notes their paper, font and size. With several objects selected, every change applies to
+ * control them, for tokens the border, for notes their paper, font and size and for images and battlemaps their
+ * animated effect. With several objects selected, every change applies to
  * all of them; mixed values show as indeterminate / empty.
  *
  * On phones it is a bottom sheet that shows only its title until expanded. When a new selection
@@ -186,6 +190,30 @@ export class Inspector {
       if (Object.hasOwn(NOTE_SIZES, size)) this.actions.setNoteLook(this._noteIds(), { size });
     });
 
+    this.effectGroup = document.createElement("fieldset");
+    this.effectGroup.className = "table-panel__group";
+    const effectLegend = document.createElement("legend");
+    effectLegend.textContent = t("effect.title");
+    this.effectSelect = select(
+      EFFECT_KINDS.filter((kind) => kind === "none" || TABLE_EFFECTS[kind]).map((kind) => [
+        kind,
+        t(kind === "none" ? "effect.none" : /** @type {any} */ (TABLE_EFFECTS[kind].label)),
+      ]),
+    );
+    this.effectIntensityInput = input("range", { min: "10", max: "100", step: "5" });
+    this.effectIntensityField = field(t("effect.intensity"), this.effectIntensityInput);
+    const effectHint = document.createElement("p");
+    effectHint.className = "table-panel__muted";
+    effectHint.textContent = t("effect.imageHint");
+    this.effectGroup.append(effectLegend, field(t("effect.kind"), this.effectSelect), this.effectIntensityField, effectHint);
+    this.effectSelect.addEventListener("change", () => {
+      const kind = this.effectSelect.value;
+      if (EFFECT_KINDS.includes(kind)) this.actions.setImageEffect(this._imageIds(), { kind });
+    });
+    const intensity = () => Number(this.effectIntensityInput.value) / 100;
+    this.effectIntensityInput.addEventListener("input", () => this.actions.setImageEffect(this._imageIds(), { intensity: intensity() }, false));
+    this.effectIntensityInput.addEventListener("change", () => this.actions.setImageEffect(this._imageIds(), { intensity: intensity() }));
+
     this.element.append(
       head,
       this.nameField,
@@ -196,6 +224,7 @@ export class Inspector {
       this.controllers,
       this.borderGroup,
       this.noteGroup,
+      this.effectGroup,
     );
     root.append(this.element);
 
@@ -259,6 +288,16 @@ export class Inspector {
       setValue(this.noteStyleSelect, shared("style"));
       setValue(this.noteFontSelect, shared("font"));
       setValue(this.noteSizeSelect, shared("size"));
+    }
+
+    const images = objects.filter((object) => IMAGE_KINDS.has(object.kind));
+    this.effectGroup.hidden = !images.length;
+    if (images.length) {
+      const effects = images.map((image) => readImageEffect(image.data.data));
+      const kinds = new Set(effects.map((effect) => effect.kind));
+      setValue(this.effectSelect, kinds.size === 1 ? effects[0].kind : "");
+      setValue(this.effectIntensityInput, String(Math.round(effects[0].intensity * 100)));
+      this.effectIntensityField.hidden = kinds.size === 1 && kinds.has("none");
     }
 
   }
@@ -337,6 +376,10 @@ export class Inspector {
 
   _noteIds() {
     return this.objects.filter((object) => object.kind === "note").map((object) => object.id);
+  }
+
+  _imageIds() {
+    return this.objects.filter((object) => IMAGE_KINDS.has(object.kind)).map((object) => object.id);
   }
 
   _tokenIds() {
