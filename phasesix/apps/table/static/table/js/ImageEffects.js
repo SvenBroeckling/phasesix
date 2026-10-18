@@ -145,11 +145,11 @@ export class ImageEffects {
         still: false,
       };
       this.entries.set(object.id, entry);
-      canvas.style.backgroundColor = def.tint ? def.tint(setting.intensity) : "";
+      canvas.style.backgroundColor = def.tint ? def.tint(setting.intensity, "above") : "";
       this._layout(entry, true);
     } else if (entry.intensity !== setting.intensity) {
       entry.intensity = setting.intensity;
-      entry.canvas.style.backgroundColor = def.tint ? def.tint(setting.intensity) : "";
+      entry.canvas.style.backgroundColor = def.tint ? def.tint(setting.intensity, "above") : "";
       this._layout(entry, true);
     } else {
       this._layout(entry, false);
@@ -222,7 +222,9 @@ export class ImageEffects {
    * @returns {EffectView}
    */
   _view(entry) {
-    return { width: entry.width, height: entry.height, intensity: entry.intensity, camX: 0, camY: 0 };
+    // An image effect always lies over the image (the ocean is a translucent sea, not a cloth).
+    // The view is already in image space: `zoom` keeps world-anchored textures at their world size.
+    return { width: entry.width, height: entry.height, intensity: entry.intensity, camX: 0, camY: 0, zoom: entry.unit, layer: "above" };
   }
 
   _refreshMotion() {
