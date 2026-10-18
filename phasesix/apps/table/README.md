@@ -86,6 +86,13 @@ checked by the server:
 - `border` `{color, width, style: solid|double|dashed|glow, glow}`, `shape` `round|square` and
   `health` `{value, max}` describe tokens.
 - `text` and an optional `color` belong to notes.
+- `effect` `{kind, intensity}` plays an animated effect over one image or battlemap
+  (`ImageEffects.js`), clipped to it and turning with it. `kind` is one of the table effects
+  (`EFFECT_KINDS`) and `intensity` 0.1–1; the server checks both (`protocol.clean_object_effect`),
+  fills in missing ones (`none`, 0.6) and accepts `null`. The GM sets it in the inspector. Each image
+  gets its own canvas, sized to its size on screen (capped); one animation loop serves all, and an
+  image off-screen keeps its last frame, while a hidden image (GM only) and reduced motion show a
+  still frame. Copies and cloned tables keep it.
 
 ## Websocket protocol
 

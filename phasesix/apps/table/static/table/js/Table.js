@@ -13,6 +13,7 @@ import { DiceTray } from "./DiceTray.js";
 import { GmActions } from "./GmActions.js";
 import { Hud } from "./Hud.js";
 import { t } from "./i18n.js";
+import { ImageEffects } from "./ImageEffects.js";
 import { InitiativePrompt } from "./InitiativePrompt.js";
 import { Inspector } from "./Inspector.js";
 import { MapPanel } from "./MapPanel.js";
@@ -170,6 +171,8 @@ export class Table {
     this.effects = new TableEffects({ viewport: this.viewport, world: this.world, camera: this.camera });
     this.pings = new Pings({ overlay: this.overlay, camera: this.camera });
     this.store = new ObjectStore();
+    /** Animated effects on single images and battlemaps (`data.effect`). */
+    this.imageEffects = new ImageEffects({ store: this.store, camera: this.camera });
     /** The 3D props: one three.js canvas between the objects and the tokens layer. */
     this.propLayer = new PropLayer({
       world: this.world,

@@ -106,6 +106,7 @@ const ENGLISH = {
   "effect.below": "Below the objects",
   "effect.above": "Above everything",
   "effect.intensity": "Intensity",
+  "effect.imageHint": "Plays over this image only. Everyone sees it.",
   "effect.hint": "Everyone sees it. Devices that reduce motion or effects show it still, without lightning.",
   "border.title": "Token border",
   "border.color": "Colour",

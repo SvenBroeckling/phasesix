@@ -1,8 +1,10 @@
 // Performance test of the animated table effects (TableEffects.js) in the dev harness.
 //
 //   node apps/table/tools/effects_perf.mjs [--seconds 5] [--kinds rain,fog] [--viewports 0,1]
-//     [--gpu] [--json out.json]
+//     [--gpu] [--json out.json] [--images]
 //
+// --images measures the effects on single images (ImageEffects.js) instead: each kind plays on
+// the four demo images and battlemaps (all on screen) while the table effect is off.
 // --gpu runs Chromium with the system's GPU (if headless can use it) instead of SwiftShader.
 // Starts a static server for apps/table/static/table and a headless Chromium (CHROMIUM, default
 // /usr/bin/chromium) with a fresh profile, opens dev.html on four viewports (1920x1080 and a
@@ -29,6 +31,7 @@ const SECONDS = Number(option("seconds", "5"));
 const KINDS = option("kinds", "none,rain,thunderstorm,snow,fog,glow,embers,leaves,fireflies,sandstorm,starfield").split(",");
 const JSON_OUT = option("json", "");
 const GPU = args.includes("--gpu");
+const IMAGES = args.includes("--images");
 const HTTP_PORT = 8199;
 const CDP_PORT = 9399;
 const STATIC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../static/table");
@@ -142,8 +145,17 @@ function quantile(values, q) {
 
 const round = (value) => Math.round(value * 100) / 100;
 
+// The demo images and battlemaps that get the effect in the --images scenario.
+const EFFECT_IMAGES = ["Crypt", "Ruins", "The Warden", "Ashen Hound"];
+
 async function measure(page, kind) {
-  await page.evaluate(`sync.updateTable({effect: {kind: "${kind}", layer: "below", intensity: 1}}); await new Promise((r) => setTimeout(r, 1200)); table.effects.resetStats();`);
+  const effects = IMAGES ? "table.imageEffects" : "table.effects";
+  const apply = IMAGES
+    ? `for (const object of table.store.all()) {
+        if (${JSON.stringify(EFFECT_IMAGES)}.includes(object.data.name)) sync.update(object.id, {data: {effect: {kind: "${kind}", intensity: 1}}});
+      }`
+    : `sync.updateTable({effect: {kind: "${kind}", layer: "below", intensity: 1}});`;
+  await page.evaluate(`${apply} await new Promise((r) => setTimeout(r, 1200)); ${effects}.resetStats();`);
   const scriptBefore = await page.scriptSeconds();
   const frames = await page.evaluate(`
     const times = [];
@@ -152,7 +164,7 @@ async function measure(page, kind) {
       const tick = (now) => { times.push(now); if (now < end) requestAnimationFrame(tick); else resolve(); };
       requestAnimationFrame(tick);
     });
-    const stats = table.effects.stats;
+    const stats = ${effects}.stats;
     return {times, samples: stats.samples, frames: stats.frames};
   `);
   const scriptAfter = await page.scriptSeconds();
