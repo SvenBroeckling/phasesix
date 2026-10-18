@@ -1,14 +1,16 @@
 // @ts-check
 /**
- * The looks of a note: paper (`data.style`), font (`data.font`) and text size (`data.size`).
- * All three are optional; a note without them looks like the original sticky note. The server
- * accepts the same ids (`NOTE_STYLES`, `NOTE_FONTS`, `NOTE_SIZES` in `apps/table/protocol.py`);
+ * The looks of a note: paper (`data.style`), font (`data.font`), text size (`data.size`) and
+ * alignment (`data.align`). All are optional; a note without them looks like the original
+ * sticky note. The server accepts the same ids (`NOTE_STYLES`, `NOTE_FONTS`, `NOTE_SIZES`,
+ * `NOTE_ALIGNS` in `apps/table/protocol.py`);
  * the looks themselves are in table.css (`.table-note[data-note-style]`).
  */
 
 /** @typedef {"sticky" | "parchment" | "tablet" | "slate" | "index" | "letter" | "typewriter" | "hologram"} NoteStyle */
 /** @typedef {"default" | "hand" | "serif" | "fantasy" | "typewriter" | "chalk" | "sans" | "tech"} NoteFont */
 /** @typedef {"s" | "m" | "l" | "xl"} NoteSize */
+/** @typedef {"left" | "center" | "right" | "justify"} NoteAlign */
 /** @typedef {import("../i18n.js").LabelKey} LabelKey */
 
 /**
@@ -50,13 +52,25 @@ export const NOTE_SIZES = {
 };
 
 /**
+ * Text alignments; `left` is the original.
+ * @type {Record<NoteAlign, LabelKey>}
+ */
+export const NOTE_ALIGNS = {
+  left: "note.align.left",
+  center: "note.align.center",
+  right: "note.align.right",
+  justify: "note.align.justify",
+};
+
+/**
  * The note's look with every missing or unknown part filled in.
  * @param {Record<string, any>} data  the note's `data`
- * @returns {{style: NoteStyle, font: NoteFont, size: NoteSize}}
+ * @returns {{style: NoteStyle, font: NoteFont, size: NoteSize, align: NoteAlign}}
  */
 export function readNoteLook(data) {
   const style = /** @type {NoteStyle} */ (Object.hasOwn(NOTE_STYLES, data.style) ? data.style : "sticky");
   const font = /** @type {NoteFont} */ (Object.hasOwn(NOTE_FONTS, data.font) ? data.font : NOTE_STYLES[style].font);
   const size = /** @type {NoteSize} */ (Object.hasOwn(NOTE_SIZES, data.size) ? data.size : "m");
-  return { style, font, size };
+  const align = /** @type {NoteAlign} */ (Object.hasOwn(NOTE_ALIGNS, data.align) ? data.align : "left");
+  return { style, font, size, align };
 }

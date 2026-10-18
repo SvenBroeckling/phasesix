@@ -432,12 +432,39 @@
     rgba(var(--table-panel-rgb), 0.9);
 }
 
-/* Notes look like a slip of paper. */
+/*
+ * Notes look like a slip of paper. Paddings and frames are unitless px values (--note-py,
+ * --note-px, optional --note-pb/--note-pl, --note-frame) so that tiny notes can shrink them:
+ * a note with room for a line of text keeps them exactly, a smaller one (a map label 44 px
+ * high) gives that room to its text.
+ */
+.table-object[data-kind="note"] {
+  container-type: size;
+}
+
 .table-note {
   --note-color: #e8dcb5;
+  --note-py: 14;
+  --note-px: 16;
+  --note-frame: 0;
 
   display: flex;
-  padding: 14px 16px;
+  /*
+   * The height a line of text needs with the full padding and frame (the line without most of
+   * its leading), and the width for a few letters. Below them, padding and frame shrink linearly (to 2 px over 24 px of height or
+   * 48 px of width); at or above them nothing changes.
+   */
+  --note-room-y: calc((var(--note-py) + var(--note-pb, var(--note-py)) + 2 * var(--note-frame)) * 1px + var(--note-size, 18px) * var(--note-font-scale, 1) * 1.3);
+  --note-room-x: calc((var(--note-px) + var(--note-pl, var(--note-px)) + 2 * var(--note-frame)) * 1px + 48px);
+  --note-fit-y: max(0px, calc(1px - (var(--note-room-y) - 100cqh) / 24));
+  --note-fit-x: max(0px, calc(1px - (var(--note-room-x) - 100cqw) / 48));
+
+  padding:
+    min(calc(var(--note-py) * 1px), max(2px, calc(var(--note-py) * var(--note-fit-y))))
+    min(calc(var(--note-px) * 1px), max(2px, calc(var(--note-px) * var(--note-fit-x))))
+    min(calc(var(--note-pb, var(--note-py)) * 1px), max(2px, calc(var(--note-pb, var(--note-py)) * var(--note-fit-y))))
+    min(calc(var(--note-pl, var(--note-px)) * 1px), max(2px, calc(var(--note-pl, var(--note-px)) * var(--note-fit-x))));
+  border-width: min(calc(var(--note-frame) * 1px), max(min(calc(var(--note-frame) * 1px), 2px), calc(var(--note-frame) * min(var(--note-fit-y), var(--note-fit-x)))));
   overflow: hidden;
   color: #2b2620;
   background:
@@ -449,7 +476,8 @@
 .table-note__text {
   flex: 1;
   overflow: hidden;
-  font-size: calc(var(--note-size, 18px) * var(--note-font-scale, 1));
+  /* A note too low for a line of its text size takes a smaller one. */
+  font-size: min(calc(var(--note-size, 18px) * var(--note-font-scale, 1)), 45cqh);
   line-height: 1.35;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -551,7 +579,9 @@
 
 /* Parchment: warm, uneven skin with darkened, worn edges. */
 .table-note[data-note-style="parchment"] {
-  padding: 22px 24px;
+  --note-py: 22;
+  --note-px: 24;
+
   color: #3b2a17;
   background:
     radial-gradient(ellipse at center, transparent 55%, rgba(96, 58, 20, 0.35) 100%),
@@ -568,16 +598,20 @@
 
 /* Tablet: a glowing screen in a dark bezel with a camera dot. */
 .table-note[data-note-style="tablet"] {
+  --note-py: 16;
+  --note-px: 18;
+  --note-frame: 12;
+
   box-sizing: border-box;
   /* The camera dot sits on the bezel. */
   overflow: clip;
   overflow-clip-margin: 12px;
-  padding: 16px 18px;
   color: #d8ecff;
   background:
     linear-gradient(160deg, rgba(255, 255, 255, 0.09), transparent 40%),
     radial-gradient(ellipse at 50% 0%, #1f4a6e, #0b1a2a 75%);
-  border: 12px solid #16181d;
+  border-style: solid;
+  border-color: #16181d;
   border-radius: 16px;
   box-shadow:
     0 0 0 1px #3a3f48,
@@ -601,14 +635,18 @@
 
 /* School slate: chalk on dark slate with smudges in a wooden frame. */
 .table-note[data-note-style="slate"] {
+  --note-py: 16;
+  --note-px: 18;
+  --note-frame: 11;
+
   box-sizing: border-box;
-  padding: 16px 18px;
   color: #f2f1ea;
   background:
     radial-gradient(ellipse at 30% 40%, rgba(255, 255, 255, 0.07), transparent 55%),
     radial-gradient(ellipse at 75% 70%, rgba(255, 255, 255, 0.05), transparent 45%),
     #2e3a37;
-  border: 11px solid #8a5a2b;
+  border-style: solid;
+  border-color: #8a5a2b;
   border-image: linear-gradient(135deg, #a8723d, #6e4521 40%, #9a6634 70%, #5c3a1c) 1;
   border-radius: 0;
   box-shadow:
@@ -621,8 +659,10 @@
 /* Index card: white or tinted card, red margin rule, blue lines that follow the text. */
 .table-note[data-note-style="index"] {
   --note-color: #fbfaf4;
+  --note-py: 10;
+  --note-px: 14;
+  --note-pl: 18;
 
-  padding: 10px 14px 10px 18px;
   color: #1f2a44;
   background:
     linear-gradient(90deg, transparent 10px, rgba(214, 74, 74, 0.55) 10px 11px, transparent 11px),
@@ -638,7 +678,10 @@
 
 /* Sealed letter: cream paper with a fold and a wax seal in the corner. */
 .table-note[data-note-style="letter"] {
-  padding: 18px 22px 30px;
+  --note-py: 18;
+  --note-px: 22;
+  --note-pb: 30;
+
   color: #2a2420;
   background:
     linear-gradient(transparent calc(50% - 1px), rgba(120, 100, 70, 0.18) calc(50% - 1px), rgba(255, 255, 255, 0.35) 50%, transparent calc(50% + 2px)),
@@ -662,7 +705,9 @@
 
 /* Typewritten page: bright paper with faint ribbon streaks. */
 .table-note[data-note-style="typewriter"] {
-  padding: 20px 22px;
+  --note-py: 20;
+  --note-px: 22;
+
   color: #26231f;
   background:
     repeating-linear-gradient(transparent 0 3px, rgba(0, 0, 0, 0.018) 3px 4px),
@@ -672,7 +717,9 @@
 
 /* Hologram: a translucent cyan projection with scan lines. */
 .table-note[data-note-style="hologram"] {
-  padding: 16px 18px;
+  --note-py: 16;
+  --note-px: 18;
+
   color: #b8fbff;
   background:
     repeating-linear-gradient(transparent 0 2px, rgba(120, 240, 255, 0.07) 2px 3px),

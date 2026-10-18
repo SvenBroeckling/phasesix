@@ -49,9 +49,10 @@ export class PathTool {
   /**
    * @param {{world: HTMLElement, viewport: HTMLElement, camera: Camera, store: ObjectStore,
    *   selection: Selection, sync: Sync, canEdit: (object: TableObject) => boolean,
-   *   onChange: () => void}} options
+   *   look?: () => Record<string, unknown>, onChange: () => void}} options  `look`: style data
+   *   for new paths
    */
-  constructor({ world, viewport, camera, store, selection, sync, canEdit, onChange }) {
+  constructor({ world, viewport, camera, store, selection, sync, canEdit, look = () => ({}), onChange }) {
     this.world = world;
     this.viewport = viewport;
     this.camera = camera;
@@ -59,6 +60,8 @@ export class PathTool {
     this.selection = selection;
     this.sync = sync;
     this.canEdit = canEdit;
+    /** The style data a new path starts with (the last one the user chose). */
+    this.look = look;
     /** Something the path bar shows changed (edit mode, selected node). */
     this.onChange = onChange;
 
@@ -404,7 +407,7 @@ export class PathTool {
       name: t("path.title"),
       ...box,
       rotation: 0,
-      data: { nodes: roundNodes(fitted.nodes), closed: isClosed },
+      data: { ...this.look(), nodes: roundNodes(fitted.nodes), closed: isClosed },
     });
   }
 

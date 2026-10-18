@@ -28,6 +28,7 @@ import { PathTool } from "./PathTool.js";
 import { pingColor, Pings } from "./Ping.js";
 import { PropLayer } from "./PropLayer.js";
 import { PropPicker } from "./PropPicker.js";
+import { RememberedLooks } from "./rememberedLooks.js";
 import { showCredits } from "./props/credits.js";
 import { hasCredit, propLibrary } from "./props/library.js";
 import { Rulers, RulerTool } from "./Ruler.js";
@@ -274,6 +275,8 @@ export class Table {
       },
     });
     /** Paths: the GM's pen tool, edit mode, and the bar of a selected path. */
+    /** The last look given to a note or path, for the next one (`addNote`, the path tool). */
+    this.looks = new RememberedLooks(() => this.store.table?.id);
     this.pathTool = new PathTool({
       world: this.world,
       viewport: this.viewport,
@@ -282,6 +285,7 @@ export class Table {
       selection: this.selection,
       sync,
       canEdit: (object) => this.canEdit(object),
+      look: () => this.looks.get("path"),
       onChange: () => {
         this.pathBar?.update();
         // Edit mode swaps the selection frame for the node grips.
@@ -298,7 +302,9 @@ export class Table {
       canDelete: () => this.store.me.is_gm,
       onPatch: (id, patch, final) => {
         this.store.patchLocal(id, patch);
-        if (final) this.sync.update(id, patch);
+        if (!final) return;
+        this.sync.update(id, patch);
+        this.looks.remember("path", patch.data);
       },
       onDelete: (id) => {
         this.sync.delete(id);
@@ -306,7 +312,7 @@ export class Table {
       },
     });
     this.camera.on("change", (camera) => setPathCameraScale(camera.scale));
-    this.actions = new GmActions(this.store, sync);
+    this.actions = new GmActions(this.store, sync, (object, change) => this.looks.remember(object.kind, change.data));
     this.inspector = new Inspector({
       root,
       store: this.store,
@@ -1293,7 +1299,7 @@ export class Table {
       x: Math.round(at.x - NOTE_SIZE.width / 2),
       y: Math.round(at.y - NOTE_SIZE.height / 2),
       ...NOTE_SIZE,
-      data: { text: "" },
+      data: { ...this.looks.get("note"), text: "" },
     });
   }
 
