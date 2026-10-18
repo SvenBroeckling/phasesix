@@ -132,6 +132,7 @@ class Table(PhaseSixModel):
         return f"table-{self.pk}-players"
 
     def as_dict(self):
+        from apps.table.permissions import player_permissions
         from apps.table.table_settings import (
             grid_defaults,
             pattern,
@@ -148,6 +149,7 @@ class Table(PhaseSixModel):
             "grid_defaults": grid_defaults(self),
             "start_view": start_view(self),
             "effect": table_effect(self),
+            "player_permissions": player_permissions(self),
         }
 
 

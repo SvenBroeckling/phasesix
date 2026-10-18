@@ -21,10 +21,13 @@ export class GmActions {
   /**
    * @param {ObjectStore} store
    * @param {Sync} sync
+   * @param {{noteLook?: (change: Record<string, any>) => Record<string, any>}} [options]
    */
-  constructor(store, sync) {
+  constructor(store, sync, { noteLook = (change) => change } = {}) {
     this.store = store;
     this.sync = sync;
+    /** The part of a note look change the user may make (all for the GM, see permissions.js). */
+    this.noteLook = noteLook;
   }
 
   /**
@@ -122,7 +125,9 @@ export class GmActions {
    *   font: import("./objects/noteStyles.js").NoteFont, size: import("./objects/noteStyles.js").NoteSize}>} change
    */
   setNoteLook(ids, change) {
-    this.apply(ids, (object) => (object.kind === "note" ? { data: change } : null));
+    const allowed = this.noteLook(change);
+    if (!Object.keys(allowed).length) return;
+    this.apply(ids, (object) => (object.kind === "note" ? { data: allowed } : null));
   }
 
   /**

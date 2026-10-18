@@ -71,6 +71,8 @@
  * @property {import("./objects/grid.js").GridDefaults} [grid_defaults]  for new battlemaps
  * @property {StartView | null} [start_view]  where the camera starts; null shows everything
  * @property {TableEffectSetting} [effect]  the animated effect over the table
+ * @property {import("./permissions.js").PlayerPermissions} [player_permissions]  what players may
+ *   create and change (see permissions.js)
  */
 
 /**
@@ -89,7 +91,8 @@
  * @typedef {Partial<{name: string, background_color: string,
  *   pattern: Partial<import("./clothPatterns.js").PatternSettings>,
  *   grid_defaults: Partial<import("./objects/grid.js").GridDefaults>,
- *   start_view: StartView | null, effect: Partial<TableEffectSetting>}>} TablePatch
+ *   start_view: StartView | null, effect: Partial<TableEffectSetting>,
+ *   player_permissions: Record<string, Record<string, boolean> | boolean>}>} TablePatch
  */
 
 /**

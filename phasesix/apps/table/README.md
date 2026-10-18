@@ -767,6 +767,39 @@ and 390x844, at DPR 1 and 2, with about 100 objects and a panning camera. It rep
 the effect's drawing time and script time per frame. `--gpu` uses the system's GPU instead of
 SwiftShader; `--kinds` and `--viewports` limit the run.
 
+## Player permissions
+
+The settings dialog's "Players" tab (GM only) says what players may do. It is stored as
+`Table.settings["player_permissions"]` (`permissions.py`), sent complete in the table dict as
+`player_permissions` and copied with the table.
+- **Kinds:** measures, notes and paths each have a "may create" switch and one switch per property
+  (a note's text, style, font, size, colour, alignment; a path's shape, style, colour, width,
+  markers, label, motion, ...).
+- **Properties:** each switch guards data keys, and for text and labels the name, of the objects
+  a player controls: what they create and what the GM gives them.
+- **Pings** can be switched off.
+- **Defaults** are what players could always do: measures, restyling the paths they control,
+  pings; nothing on notes.
+
+The consumer enforces it with `permissions.check_create` and `check_update`. It reads the
+permissions from the database for each check, because a player's socket holds the table from when
+it connected.
+- On create, a guarded value must be the kind's default (drawing the shape is free).
+- On update, it must stay as stored. The update check compares the merged data, so a client may
+  send partial or whole data.
+- Players may delete their notes and paths while they may create them, as they always could
+  their measures.
+
+Moving, resizing and rotating controlled objects is always allowed. Uploads, battlemaps, tokens and
+props stay GM only and are listed as such.
+
+On the client, `permissions.js` mirrors the server.
+- `Table.may(kind, what)` gates the add menu, the measure and path bars, pings and note text
+  editing.
+- For notes they control, players get the Inspector with only the allowed look controls.
+- `GmActions.setNoteLook` and `allowedLook()` drop look keys the player may not set.
+- Everything follows `table.updated` live.
+
 ## Start view
 
 Where the camera starts when someone opens the table, like a photo the GM takes:

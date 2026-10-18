@@ -16,7 +16,15 @@ from django.utils import translation
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 
-from apps.table import combat, props, protocol, sources, table_settings, uploads
+from apps.table import (
+    combat,
+    permissions,
+    props,
+    protocol,
+    sources,
+    table_settings,
+    uploads,
+)
 from apps.table.models import Table, TableObject
 from apps.table.protocol import ProtocolError
 
@@ -295,6 +303,8 @@ class TableConsumer(WebsocketConsumer):
                 fields = protocol.PLAYER_MEASURE_FIELDS
             elif is_path:
                 fields = protocol.PLAYER_PATH_FIELDS
+            elif obj.kind == TableObject.KIND_NOTE:
+                fields = protocol.PLAYER_NOTE_FIELDS
             else:
                 fields = protocol.PLAYER_FIELDS
             patch = protocol.clean_patch(self.table, content.get("patch"), fields)
@@ -309,6 +319,14 @@ class TableConsumer(WebsocketConsumer):
                 patch["data"] = props.prop_data(self.table, obj.data, patch["data"])
             if obj.kind == TableObject.KIND_NOTE and "data" in patch:
                 patch["data"] = protocol.note_data(patch["data"])
+            if not self.is_gm:
+                permissions.check_update(
+                    permissions.current_permissions(self.table),
+                    obj,
+                    patch.get("name", obj.name),
+                    # apply_patch merges data into the stored data.
+                    {**(obj.data or {}), **patch.get("data", {})},
+                )
             was_hidden = obj.hidden
             # apply_patch replaces data instead of changing it, so the copy
             # keeps the old grid.
@@ -389,8 +407,11 @@ class TableConsumer(WebsocketConsumer):
 
     def create_object(self, content):
         kind = content.get("kind")
-        # Players may create measures, which they then control.
-        if kind != TableObject.KIND_MEASURE:
+        # Players may create measures (and, if the GM allows, notes and paths),
+        # which they then control; ``permissions.check_create`` checks below.
+        if not self.is_gm and not permissions.may_create(
+            permissions.current_permissions(self.table), kind
+        ):
             self.require_gm()
         if kind not in protocol.CREATE_KINDS:
             raise ProtocolError(_("unknown kind"))
@@ -412,6 +433,14 @@ class TableConsumer(WebsocketConsumer):
                 patch["data"] = protocol.path_data({}, patch.get("data", {}))
             if kind == TableObject.KIND_NOTE and "data" in patch:
                 patch["data"] = protocol.note_data(patch["data"])
+            if not self.is_gm:
+                permissions.check_create(
+                    permissions.current_permissions(self.table),
+                    kind,
+                    patch.get("name", ""),
+                    patch.get("data", {}),
+                )
+                patch["controlled_by"] = [self.user]
             # Saved through apply_patch, which also bounds the size of data.
             related = {"data": patch.pop("data", {})}
             if "controlled_by" in patch:
@@ -452,8 +481,11 @@ class TableConsumer(WebsocketConsumer):
         if len(originals) != len(ids):
             raise ProtocolError(_("unknown object"))
         if not self.is_gm:
+            allowed = permissions.current_permissions(self.table)
             for obj in originals.values():
-                if obj.kind != TableObject.KIND_MEASURE:
+                if obj.kind != TableObject.KIND_MEASURE and not permissions.may_create(
+                    allowed, obj.kind
+                ):
                     self.require_gm()
                 self.check_player_may_move(obj)
         dx = (
@@ -618,8 +650,15 @@ class TableConsumer(WebsocketConsumer):
 
     def delete_object(self, content):
         obj = self.get_object(content)
-        # Players may delete the measures they control, like they move them.
-        if obj.kind != TableObject.KIND_MEASURE:
+        # Players may delete the measures they control, like they move them,
+        # and the notes and paths they control while they may create those.
+        if (
+            not self.is_gm
+            and obj.kind != TableObject.KIND_MEASURE
+            and not permissions.may_create(
+                permissions.current_permissions(self.table), obj.kind
+            )
+        ):
             self.require_gm()
         self.check_player_may_move(obj)
         object_id, was_hidden = obj.pk, obj.hidden
@@ -637,6 +676,8 @@ class TableConsumer(WebsocketConsumer):
         Pings beyond ``PING_LIMIT`` per ``PING_WINDOW`` are dropped without
         an error, like thinned-out previews; the client throttles the same way.
         """
+        if not self.is_gm and not permissions.current_permissions(self.table)["ping"]:
+            raise ProtocolError(_("The game master has switched pings off."))
         point = protocol.clean_point(content)
         now = time.monotonic()
         if (

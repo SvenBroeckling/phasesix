@@ -50,9 +50,14 @@ const BORDER_STYLE_LABELS = /** @type {const} */ ({
 export class Inspector {
   /**
    * @param {{root: HTMLElement, store: ObjectStore, selection: Selection, actions: GmActions,
-   *   players: Player[], camera?: Camera, onError?: (message: string) => void}} options
+   *   players: Player[], camera?: Camera, onError?: (message: string) => void,
+   *   canEdit?: (object: TableObject) => boolean, playerMay?: (what: string) => boolean}} options
+   *   `canEdit` and `playerMay` (a note property, see permissions.js): a player sees the panel
+   *   with the look controls the GM allows for the notes they control
    */
-  constructor({ root, store, selection, actions, players, camera, onError = () => {} }) {
+  constructor({ root, store, selection, actions, players, camera, onError = () => {}, canEdit = () => false, playerMay = () => false }) {
+    this.canEdit = canEdit;
+    this.playerMay = playerMay;
     this.onError = onError;
     this.camera = camera || null;
     this.store = store;
@@ -164,7 +169,7 @@ export class Inspector {
     });
 
     this.noteGroup = document.createElement("fieldset");
-    this.noteGroup.className = "table-panel__group";
+    this.noteGroup.className = "table-panel__group table-inspector__notes";
     const noteLegend = document.createElement("legend");
     noteLegend.textContent = t("note.title");
     this.noteStyleSelect = select(Object.entries(NOTE_STYLES).map(([id, style]) => [id, t(style.label)]));
@@ -176,6 +181,8 @@ export class Inspector {
       field(t("note.font"), this.noteFontSelect),
       field(t("note.size"), this.noteSizeSelect),
     );
+    /** The note look controls by the permission (permissions.js) that guards them. */
+    this.noteControls = { style: this.noteStyleSelect, font: this.noteFontSelect, size: this.noteSizeSelect };
     this.noteStyleSelect.addEventListener("change", () => {
       const style = /** @type {NoteStyle} */ (this.noteStyleSelect.value);
       // A new paper brings its own font.
@@ -243,7 +250,19 @@ export class Inspector {
       .map((id) => this.store.get(id))
       .filter(/** @returns {o is TableObject} */ (o) => !!o);
     const objects = this.objects;
-    this.element.hidden = !this.store.me.is_gm || !objects.length;
+    const gm = this.store.me.is_gm;
+    // A player gets the note look controls of the notes they control, as far as the GM allows.
+    const playerNotes =
+      !gm &&
+      objects.length > 0 &&
+      objects.every((object) => object.kind === "note" && this.canEdit(object)) &&
+      Object.keys(this.noteControls).some((what) => this.playerMay(what));
+    this.element.classList.toggle("is-player", playerNotes);
+    for (const [what, control] of Object.entries(this.noteControls)) {
+      const row = control.closest("label");
+      if (row) row.hidden = !gm && !this.playerMay(what);
+    }
+    this.element.hidden = !(gm || playerNotes) || !objects.length;
     if (this.element.hidden) {
       this._revealed = "";
       return;

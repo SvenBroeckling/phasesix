@@ -36,15 +36,17 @@ const GAP = 14;
 export class MeasureBar {
   /**
    * @param {{overlay: HTMLElement, camera: Camera, store: ObjectStore, selection: Selection,
-   *   canEdit: (object: TableObject) => boolean,
+   *   canEdit: (object: TableObject) => boolean, may?: (what: string) => boolean,
    *   onPatch: (id: string, patch: ObjectPatch, final: boolean) => void,
-   *   onDelete: (id: string) => void}} options
+   *   onDelete: (id: string) => void}} options  `may`: whether the user may change a property
+   *   (shape, color) of measures, see permissions.js
    */
-  constructor({ overlay, camera, store, selection, canEdit, onPatch, onDelete }) {
+  constructor({ overlay, camera, store, selection, canEdit, may = () => true, onPatch, onDelete }) {
     this.camera = camera;
     this.store = store;
     this.selection = selection;
     this.canEdit = canEdit;
+    this.may = may;
     this.onPatch = onPatch;
     this.onDelete = onDelete;
     /** @type {TableObject | null} */
@@ -61,6 +63,7 @@ export class MeasureBar {
     /** @type {Map<MeasureShape, HTMLButtonElement>} */
     this.shapeButtons = new Map();
     const shapes = group();
+    this.shapeGroup = shapes;
     for (const shape of SHAPES) {
       const button = iconButton(SHAPE_ICONS[shape], t(`measure.${shape}`), () => this._setShape(shape));
       button.setAttribute("aria-pressed", "false");
@@ -71,6 +74,7 @@ export class MeasureBar {
     /** @type {Map<string, HTMLButtonElement>} */
     this.colorButtons = new Map();
     const colors = group();
+    this.colorGroup = colors;
     for (const color of COLORS) {
       const button = document.createElement("button");
       button.type = "button";
@@ -132,7 +136,10 @@ export class MeasureBar {
     const { shape, color, angle } = readMeasure(this.target.data.data);
     for (const [name, button] of this.shapeButtons) button.setAttribute("aria-pressed", String(name === shape));
     for (const [name, button] of this.colorButtons) button.setAttribute("aria-pressed", String(name === color));
-    this.angleGroup.hidden = shape !== "cone";
+    // A player sees only what the GM lets them change (permissions.js).
+    this.shapeGroup.hidden = !this.may("shape");
+    this.colorGroup.hidden = !this.may("color");
+    this.angleGroup.hidden = shape !== "cone" || !this.may("shape");
     if (document.activeElement !== this.angleInput) this.angleInput.value = String(angle);
     this.angleValue.textContent = `${Math.round(angle)}°`;
     this._place();

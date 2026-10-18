@@ -15,7 +15,15 @@ if (params.has("de")) {
   setLabels({ "status.offline": "Offline-Modus", "map.title": "Kampfkarte", "map.use": "Als Kampfkarte nutzen" });
 }
 const sync = new OfflineSync({
-  table: { id: "dev", name: "The Sunken Crypt", background_color: "" },
+  // `?playerNotes`: players may create and style notes and draw paths.
+  table: {
+    id: "dev",
+    name: "The Sunken Crypt",
+    background_color: "",
+    player_permissions: params.has("playerNotes")
+      ? { note: { create: true, text: true, style: true, font: true, size: true, color: true, align: true }, path: { create: true } }
+      : undefined,
+  },
   me: viewer
     ? { user_id: 9, is_gm: false, role: /** @type {const} */ ("viewer") }
     : player

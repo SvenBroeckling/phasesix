@@ -43,6 +43,7 @@ import { isTouch, TOUCH_SLOP, TouchGestures, touchTarget } from "./TouchGestures
 import { Transformer } from "./Transformer.js";
 import { Uploader } from "./Uploader.js";
 import { WorldPicker } from "./WorldPicker.js";
+import { allowedLook, playerMay, readPermissions } from "./permissions.js";
 
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").Layer} Layer */
@@ -213,6 +214,8 @@ export class Table {
     });
     /** @type {import("./types.js").StartView | null} where the camera starts, see `goToStartView` */
     this.startView = null;
+    /** What players may create and change (`table.player_permissions`). */
+    this.permissions = readPermissions(null);
     /** Snap moved objects to the grid of the battlemap under them (local preference). */
     this.snapEnabled = readSnapPreference();
     this.hud.setSnap(this.snapEnabled);
@@ -223,7 +226,7 @@ export class Table {
       selection: this.selection,
       sync,
       canEdit: (object) => this.canEdit(object),
-      canEditContent: () => this.canEditContent(),
+      canEditContent: (object) => this.canEditContent(object),
       snap: (object, box) => this._snap(object, box),
       onPathNode: (id, index) => this.pathTool.selectNode(id, index),
       trail: (from, to, radius = 0) => {
@@ -264,6 +267,7 @@ export class Table {
       store: this.store,
       selection: this.selection,
       canEdit: (object) => this.canEdit(object),
+      may: (what) => this.may("measure", what),
       onPatch: (id, patch, final) => {
         this.store.patchLocal(id, patch);
         if (final) this.sync.update(id, patch);
@@ -295,7 +299,8 @@ export class Table {
       selection: this.selection,
       tool: this.pathTool,
       canEdit: (object) => this.canEdit(object),
-      canDelete: () => this.store.me.is_gm,
+      canDelete: () => this.may("path", "create"),
+      may: (what) => this.may("path", what),
       onPatch: (id, patch, final) => {
         this.store.patchLocal(id, patch);
         if (final) this.sync.update(id, patch);
@@ -306,7 +311,9 @@ export class Table {
       },
     });
     this.camera.on("change", (camera) => setPathCameraScale(camera.scale));
-    this.actions = new GmActions(this.store, sync);
+    this.actions = new GmActions(this.store, sync, {
+      noteLook: (change) => (this.store.me.is_gm ? change : allowedLook(this.permissions, "note", change)),
+    });
     this.inspector = new Inspector({
       root,
       store: this.store,
@@ -314,6 +321,8 @@ export class Table {
       actions: this.actions,
       players,
       camera: this.camera,
+      canEdit: (object) => this.canEdit(object),
+      playerMay: (what) => playerMay(this.permissions, "note", what),
     });
     this.menu = new ContextMenu(root);
     /** The turn order at the top centre while a combat runs. */
@@ -577,9 +586,25 @@ export class Table {
     return !hidden && me.user_id !== null && controlledBy.includes(me.user_id);
   }
 
-  /** Only the GM changes `data` (note text, grid, playback, border, ...); the server agrees. */
-  canEditContent() {
-    return this.store.me.is_gm;
+  /**
+   * Whether the local user may change the object's `data` in place (note text, grid, playback,
+   * border, ...): the GM any, a player the text of the notes they may move while the GM allows
+   * it. The server agrees.
+   * @param {TableObject} [object]
+   */
+  canEditContent(object) {
+    if (this.store.me.is_gm) return true;
+    return !!object && object.kind === "note" && this.canEdit(object) && this.may("note", "text");
+  }
+
+  /**
+   * Whether the local user may create a kind (`create`) or set one of its properties; the GM
+   * always, a player as the table's permissions say (see permissions.js).
+   * @param {string} kind
+   * @param {string} what
+   */
+  may(kind, what) {
+    return this.store.me.is_gm || playerMay(this.permissions, kind, what);
   }
 
   /**
@@ -689,7 +714,7 @@ export class Table {
    * @param {{x: number, y: number}} at
    */
   ping(at) {
-    if (this.isViewer || !this.pings?.take()) return;
+    if (this.isViewer || !(this.store.me.is_gm || this.permissions.ping) || !this.pings?.take()) return;
     this.pings.show({ ...at, name: t("ping.you"), userId: this.store.me.user_id });
     this.sync.ping(Math.round(at.x), Math.round(at.y));
   }
@@ -819,6 +844,16 @@ export class Table {
     this.clothPattern.apply(table);
     this.effects.apply(table.effect);
     this.settings.setTable(table);
+    // What players may create and change follows the GM's settings live.
+    this.permissions = readPermissions(table.player_permissions);
+    for (const object of this.store.all()) this._applyPermissions(object);
+    this.measureBar.update();
+    this.pathBar.update();
+    this.inspector.update();
+    if (this.store.me) {
+      if (!this.addMenu.hasEntries) this.addMenu.close();
+      this.hud.setAdd(this.addMenu.hasEntries);
+    }
     // Saving a new start view never moves anyone's camera; "pull players" does that.
     this.startView = table.start_view || null;
     this.hud.setStartView(!!this.store.me?.is_gm, !!this.startView);
@@ -922,7 +957,7 @@ export class Table {
     object.setViewer({
       isGm: this.store.me.is_gm,
       canEdit: this.canEdit(object),
-      canEditContent: this.canEditContent(),
+      canEditContent: this.canEditContent(object),
     });
   }
 
@@ -987,7 +1022,7 @@ export class Table {
     });
     viewport.addEventListener("table-object-edit", (event) => {
       const { id, patch } = /** @type {CustomEvent} */ (event).detail;
-      if (patch.data && !this.canEditContent()) return;
+      if (patch.data && !this.canEditContent(this.store.get(id))) return;
       this.store.patchLocal(id, patch);
       this.sync.update(id, patch);
     });
@@ -1310,14 +1345,14 @@ export class Table {
       { id: "tokens", label: "tokens.open", icon: "pawn", group: "tokens", when: () => this.store.me.is_gm, run: () => this.openPicker("tokens") },
       { id: "props", label: "add.props", icon: "cube", group: "tokens", when: () => this.store.me.is_gm, run: () => this.openPicker("props") },
       { id: "media", label: "add.media", icon: "image", group: "table", when: gm, run: () => this.addMenu.chooseFiles() },
-      { id: "note", label: "add.note", icon: "note", group: "table", when: gm, run: () => this.addNote(this.camera.center()) },
-      { id: "measure", label: "add.measure", icon: "measureLine", group: "table", run: () => this.addMeasure(this.camera.center()) },
+      { id: "note", label: "add.note", icon: "note", group: "table", when: () => this.may("note", "create"), run: () => this.addNote(this.camera.center()) },
+      { id: "measure", label: "add.measure", icon: "measureLine", group: "table", when: () => this.may("measure", "create"), run: () => this.addMeasure(this.camera.center()) },
       {
         id: "path",
         label: "add.path",
         icon: "path",
         group: "table",
-        when: () => this.store.me.is_gm,
+        when: () => this.may("path", "create"),
         run: () => {
           this.pathTool.startDraw();
           this.hud.notify(t("path.drawHint"));
