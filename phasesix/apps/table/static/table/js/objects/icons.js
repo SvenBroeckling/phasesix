@@ -51,6 +51,8 @@ const PATHS = {
   nodeDelete: "M3 9h6v6H3zM12 11.25h9v1.5h-9z",
   // An arrow pointing up; the step arrows rotate it for the other directions.
   arrowUp: "M12 3.5l7.5 7.5-1.6 1.6-4.8-4.8V20.5h-2.2V7.8l-4.8 4.8L4.5 11z",
+  // A chevron pointing right; turned down when what it opens is open.
+  chevron: "M8.6 5.6L10 4.2l7.8 7.8-7.8 7.8-1.4-1.4 6.4-6.4z",
 };
 
 /** Icons whose inner shapes are holes. */

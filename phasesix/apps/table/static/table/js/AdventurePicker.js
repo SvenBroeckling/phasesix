@@ -33,6 +33,11 @@ export class AdventurePicker {
     this._loads = 0;
     /** @type {HTMLElement | null} */
     this._returnFocus = null;
+    /**
+     * Elements the GM opened or closed, by id, so a reload of the plot keeps them as they were.
+     * @type {Map<number, boolean>}
+     */
+    this._expanded = new Map();
 
     this.backdrop = document.createElement("div");
     this.backdrop.className = "table-adventure-picker";
@@ -123,15 +128,15 @@ export class AdventurePicker {
       this._message(t("adventure.empty"));
       return;
     }
+    // With several top-level elements they start closed, so the list reads as a table of contents.
+    const topLevel = shown.filter((element) => element.depth === shown[0].depth).length;
     this.list.replaceChildren();
+    /** @type {{depth: number, body: HTMLElement}[]} open groups of the current element's ancestors */
+    const path = [];
     for (const element of shown) {
-      const group = document.createElement("section");
-      group.className = "table-adventure-picker__element";
-      group.style.setProperty("--depth", String(Math.min(element.depth, 6)));
-      const name = document.createElement("div");
-      name.className = "table-adventure-picker__element-name";
-      name.textContent = element.name;
-      group.append(name);
+      while (path.length && path[path.length - 1].depth >= element.depth) path.pop();
+      const expanded = this._expanded.get(element.id) ?? (path.length > 0 || topLevel === 1);
+      const { group, body } = this._group(element, expanded);
       if (element.has_player_summary || element.has_gm_notes) {
         const texts = document.createElement("div");
         texts.className = "table-adventure-picker__texts";
@@ -142,20 +147,49 @@ export class AdventurePicker {
           // Added hidden from the players.
           texts.append(this._textButton(t("adventure.gmNotes"), "eyeSlash", element, "gm_notes"));
         }
-        group.append(texts);
+        body.append(texts);
       }
       if (element.locations.length) {
-        group.append(this._section(t("adventure.locations"), element.locations, element, "location"));
+        body.append(this._section(t("adventure.locations"), element.locations, element, "location"));
       }
       if (element.handouts.length) {
-        group.append(this._section(t("adventure.handouts"), element.handouts, element, "handout"));
+        body.append(this._section(t("adventure.handouts"), element.handouts, element, "handout"));
       }
-      this.list.append(group);
+      (path.length ? path[path.length - 1].body : this.list).append(group);
+      path.push({ depth: element.depth, body });
     }
+    this._setBusy(this._busy);
     // Keep the keyboard in the dialog once the list is there.
     if (this.element.contains(document.activeElement) || document.activeElement === document.body) {
       /** @type {HTMLButtonElement | null} */ (this.list.querySelector("button"))?.focus({ preventScroll: true });
     }
+  }
+
+  /**
+   * A plot element: a header that opens and closes its body, which holds its texts, items and
+   * child elements.
+   * @param {PlotElementInfo} element
+   * @param {boolean} expanded
+   */
+  _group(element, expanded) {
+    const group = document.createElement("section");
+    group.className = "table-adventure-picker__element";
+    const body = document.createElement("div");
+    body.className = "table-adventure-picker__body";
+    body.id = `table-adventure-element-${element.id}`;
+    const toggle = button("", () => {
+      const open = toggle.getAttribute("aria-expanded") !== "true";
+      this._expanded.set(element.id, open);
+      setExpanded(toggle, body, open);
+    }, "table-adventure-picker__toggle");
+    toggle.setAttribute("aria-controls", body.id);
+    const name = document.createElement("span");
+    name.className = "table-adventure-picker__element-name";
+    name.textContent = element.name;
+    toggle.append(icon("chevron"), name);
+    setExpanded(toggle, body, expanded);
+    group.append(toggle, body);
+    return { group, body };
   }
 
   /**
@@ -240,7 +274,8 @@ export class AdventurePicker {
   _setBusy(busy) {
     this._busy = busy;
     this.element.classList.toggle("is-busy", busy);
-    for (const control of this.list.querySelectorAll("button")) {
+    // Opening and closing elements stays possible meanwhile.
+    for (const control of this.list.querySelectorAll("button:not(.table-adventure-picker__toggle)")) {
       /** @type {HTMLButtonElement} */ (control).disabled = busy;
     }
   }
@@ -274,6 +309,16 @@ export function elementsWithContent(elements) {
     path.push(element);
   }
   return elements.filter((element) => keep.has(element));
+}
+
+/**
+ * @param {HTMLButtonElement} toggle
+ * @param {HTMLElement} body
+ * @param {boolean} expanded
+ */
+function setExpanded(toggle, body, expanded) {
+  toggle.setAttribute("aria-expanded", String(expanded));
+  body.hidden = !expanded;
 }
 
 /**
