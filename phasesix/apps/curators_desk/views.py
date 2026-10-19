@@ -9,7 +9,7 @@ from django.db import models
 from django.db.models import Count, Max, Min, Q, Sum
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
-from django.urls import NoReverseMatch, reverse
+from django.urls import reverse
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -718,13 +718,11 @@ class GenerateHomebrewImageView(View):
 
 def master_table_urls(master):
     """Where to open a master's table, or create one (``apps.table``)."""
-    table = master.tables.all()[0] if master.tables.all() else None
-    if table is not None:
-        return reverse("table:detail", kwargs={"pk": table.pk}), None
-    try:
-        return None, reverse("table:create_master_table", kwargs={"pk": master.pk})
-    except NoReverseMatch:
-        return None, None
+    # ``tables`` is prefetched for the list, so take the first one from it.
+    tables = master.tables.all()
+    if tables:
+        return reverse("table:detail", kwargs={"pk": tables[0].pk}), None
+    return None, reverse("table:create_master_table", kwargs={"pk": master.pk})
 
 
 class MasterPlotsView(TemplateView):

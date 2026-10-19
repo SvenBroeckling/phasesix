@@ -22,6 +22,7 @@ from apps.characters.models import Character
 from apps.plots.forms import (
     HandoutForm,
     LocationForm,
+    MasterPlotDetailsForm,
     MasterPlotForm,
     PlotElementForm,
     PlotForm,
@@ -225,7 +226,7 @@ class MasterPlotMixin(PlotEditMixin):
 def master_plot_context(plot, user):
     """Context for a master's editor: the plot view without a campaign."""
     context = campaign_plot_context(plot, None, user)
-    context["master_form"] = PlotForm(instance=plot)
+    context["master_form"] = MasterPlotDetailsForm(instance=plot)
     return context
 
 
@@ -242,7 +243,7 @@ class XhrUpdateMasterPlotView(MasterPlotMixin, UpdateView):
     """A master's details, including what ``for_campaign`` matches it by."""
 
     model = Plot
-    form_class = PlotForm
+    form_class = MasterPlotDetailsForm
     template_name = "plots/includes/_master_details_form.html"
 
     def get_object(self, queryset=None):

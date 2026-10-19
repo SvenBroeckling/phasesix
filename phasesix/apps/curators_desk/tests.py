@@ -271,6 +271,20 @@ class MasterPlotCuratorsDeskTests(TestCase):
         response = self.client.get(reverse("curators_desk:master_plots"))
 
         self.assertContains(response, reverse("table:detail", kwargs={"pk": table.pk}))
+        self.assertNotContains(
+            response,
+            reverse("table:create_master_table", kwargs={"pk": self.master.pk}),
+        )
+
+    def test_master_without_a_table_offers_to_create_one(self):
+        response = self.client.get(
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk})
+        )
+
+        self.assertContains(
+            response,
+            reverse("table:create_master_table", kwargs={"pk": self.master.pk}),
+        )
 
     def test_editor_shows_the_master_without_campaign_controls(self):
         response = self.client.get(

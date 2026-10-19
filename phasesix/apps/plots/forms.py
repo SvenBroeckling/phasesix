@@ -25,6 +25,16 @@ class PlotForm(forms.ModelForm):
         }
 
 
+class MasterPlotDetailsForm(PlotForm):
+    """A master's details, inline above its spine on the curators desk."""
+
+    class Meta(PlotForm.Meta):
+        widgets = {
+            "gm_description": BootstrapTextarea({"rows": 6}),
+            "player_abstract": BootstrapTextarea({"rows": 4}),
+        }
+
+
 class PlotElementForm(forms.ModelForm):
     class Meta:
         model = PlotElement
