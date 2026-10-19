@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n campaign_extras %}
 {% if items %}
   {% with count=items|length %}
     <section class="dramaturgy-register-group"
@@ -31,4 +31,47 @@
       {% endif %}
     </section>
   {% endwith %}
+{% elif can_edit and empty_text %}
+  {# An empty group for the game master: what is missing and how to add it. Without a plot only the players. #}
+  {% if kind == "pc" or plot %}
+  <section class="dramaturgy-register-group is-empty" aria-labelledby="register-{{ kind }}" data-register-group>
+    <h3 class="dramaturgy-register-title" id="register-{{ kind }}">{{ title }}</h3>
+    <p class="dramaturgy-register-empty">{{ empty_text }}</p>
+    {% if kind == "pc" %}
+      {# campaign_detail.js copies the link, like "Invite Player" in the action bar. #}
+      <a href="{% invite_url campaign %}"
+         class="btn btn-outline-primary btn-sm campaign-link dramaturgy-register-action"
+         data-title="{% trans 'Invite players' %}"
+         data-msg="{% trans 'Invite link copied' %}">
+        <i class="fas fa-user-plus invite-icon" aria-hidden="true"></i>
+        <span class="invite-text">{% trans "Invite players" %}</span>
+      </a>
+    {% elif content.add_target %}
+      {% with target=content.add_target %}
+        {% if kind == "npc" %}
+          {% url 'plots:select_plot_npc' pk=target.id as add_url %}
+          {% trans "Add NPC" as add_label %}
+        {% elif kind == "location" %}
+          {% url 'plots:create_location' plot_element_pk=target.id as add_url %}
+          {% trans "Add location" as add_label %}
+        {% else %}
+          {% url 'plots:create_handout' plot_element_pk=target.id as add_url %}
+          {% trans "Add handout" as add_label %}
+        {% endif %}
+        <button type="button"
+                class="btn btn-outline-primary btn-sm dramaturgy-register-action"
+                data-sidebar-right-url="{{ add_url }}"
+                data-sidebar-right-title="{{ add_label }}"
+                data-sidebar-right-event-after="refresh-plot-register">
+          <i class="fas fa-plus" aria-hidden="true"></i> {{ add_label }}
+        </button>
+        <p class="dramaturgy-register-hint">
+          {% blocktrans with element=target.name %}It is linked to “{{ element }}”; link it to more parts of the plot as you go.{% endblocktrans %}
+        </p>
+      {% endwith %}
+    {% else %}
+      <p class="dramaturgy-register-hint">{% trans "Add a chapter first, then link it there." %}</p>
+    {% endif %}
+  </section>
+  {% endif %}
 {% endif %}

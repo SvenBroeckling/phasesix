@@ -75,6 +75,9 @@
   </div>
 
   <div class="col-12 col-lg-4 order-1 order-lg-2">
+    {% if campaign and is_game_master and not as_player %}
+      {% include 'campaigns/plot/_getting_started.html' %}
+    {% endif %}
     {% include 'campaigns/plot/_register.html' %}
   </div>
 </div>

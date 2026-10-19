@@ -1,0 +1,84 @@
+"""The game master's getting-started checklist on the campaign's plot page.
+
+Every step is read from data the campaign already has, so it ticks itself
+off: a player character, a chapter of the plot, an NPC, a location or
+handout linked into the plot, and a table. The template
+(``campaigns/plot/_getting_started.html``) knows each step's action.
+"""
+
+from dataclasses import dataclass
+
+from django.utils.functional import cached_property
+from django.utils.translation import gettext_lazy as _
+
+from apps.plots.models import (
+    HOLDING_ELEMENT_NAME,
+    Plot,
+    PlotElement,
+    PlotElementHandout,
+    PlotElementLocation,
+    PlotElementNpc,
+)
+from apps.plots.visibility import register_add_target
+
+
+@dataclass(frozen=True)
+class Step:
+    key: str
+    label: str
+    done: bool
+
+
+class GettingStarted:
+    def __init__(self, campaign, plot=None):
+        self.campaign = campaign
+        self.plot = plot or Plot.objects.filter(campaign=campaign).first()
+        self.steps = self._steps()
+
+    def _linked(self, *throughs):
+        if self.plot is None:
+            return False
+        return any(
+            through.objects.filter(plotelement__plot=self.plot).exists()
+            for through in throughs
+        )
+
+    def _steps(self):
+        has_chapter = (
+            self.plot is not None
+            and PlotElement.objects.filter(plot=self.plot, parent=None)
+            .exclude(name=HOLDING_ELEMENT_NAME)
+            .exists()
+        )
+        return [
+            Step(
+                "invite",
+                _("Invite players"),
+                self.campaign.character_set.exists(),
+            ),
+            Step("chapter", _("Create the first chapter"), has_chapter),
+            Step("npc", _("Add an NPC"), self._linked(PlotElementNpc)),
+            Step(
+                "material",
+                _("Add a location or handout"),
+                self._linked(PlotElementLocation, PlotElementHandout),
+            ),
+            # Opening the table for the first time creates it.
+            Step("table", _("Open the table"), self.campaign.table_set.exists()),
+        ]
+
+    @cached_property
+    def add_target(self):
+        """The element the checklist's add buttons link to, like the register's."""
+        return register_add_target(self.plot) if self.plot else None
+
+    @property
+    def done_count(self):
+        return sum(step.done for step in self.steps)
+
+    @property
+    def is_shown(self):
+        """Until every step is done or the game master hides the checklist."""
+        return not self.campaign.getting_started_hidden and self.done_count < len(
+            self.steps
+        )

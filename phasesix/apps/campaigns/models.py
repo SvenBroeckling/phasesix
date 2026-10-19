@@ -192,6 +192,10 @@ class Campaign(ModelWithImage):
             "master and the players; the invite link still works."
         ),
     )
+    # The game master closed the getting-started checklist on the plot page.
+    getting_started_hidden = models.BooleanField(
+        _("getting started checklist hidden"), default=False
+    )
 
     class Meta:
         verbose_name = _("Campaign")

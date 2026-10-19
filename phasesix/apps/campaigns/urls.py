@@ -139,4 +139,14 @@ urlpatterns = [
         views.XhrCampaignGameLogView.as_view(),
         name="xhr_game_log",
     ),
+    path(
+        "getting_started/<int:pk>",
+        views.XhrGettingStartedView.as_view(),
+        name="xhr_getting_started",
+    ),
+    path(
+        "getting_started/<int:pk>/hide",
+        views.HideGettingStartedView.as_view(),
+        name="hide_getting_started",
+    ),
 ]

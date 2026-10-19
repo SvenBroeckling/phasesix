@@ -3263,3 +3263,245 @@ class CampaignVisibilityTests(TestCase):
                     ),
                     expected,
                 )
+
+
+class PlotRegisterGettingStartedTests(TestCase):
+    """The plot page's right column: never empty for the game master, a
+    getting-started checklist that ticks itself off, nothing of it for players."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.characters.models import Pronoun
+        from apps.plots.models import Plot
+        from apps.rules.models import Extension, Lineage
+
+        cls.gm = User.objects.create_user("start-gm")
+        cls.player = User.objects.create_user("start-player")
+        cls.stranger = User.objects.create_user("start-stranger")
+        cls.currency = CurrencyMap.objects.create(name="Coins")
+        cls.world = Extension.objects.create(
+            name_de="World", identifier="start-world", type="w"
+        )
+        cls.epoch = Extension.objects.create(
+            name_de="Epoch", identifier="start-epoch", type="e"
+        )
+        cls.campaign = Campaign.objects.create(
+            name="Fresh campaign",
+            created_by=cls.gm,
+            world_extension=cls.world,
+            epoch_extension=cls.epoch,
+            currency_map=cls.currency,
+        )
+        cls.plot = Plot.objects.create(
+            name="Own plot",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=cls.epoch,
+            world_extension=cls.world,
+            created_by=cls.gm,
+            campaign=cls.campaign,
+        )
+        cls.lineage = Lineage.objects.create(name_de="Human")
+        cls.pronoun = Pronoun.objects.create(nominative_de="they", dative_de="them")
+
+    def character(self, name, user, **fields):
+        from apps.characters.models import Character
+
+        return Character.objects.create(
+            name=name,
+            created_by=user,
+            lineage=self.lineage,
+            pronoun=self.pronoun,
+            currency_map=self.currency,
+            **fields,
+        )
+
+    def dramaturgy(self, user, campaign=None):
+        self.client.force_login(user)
+        return self.client.get(
+            reverse(
+                "campaigns:xhr_campaign_fragment",
+                kwargs={
+                    "pk": (campaign or self.campaign).pk,
+                    "fragment_template": "dramaturgy",
+                },
+            ),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+    def invite_url(self, campaign=None):
+        campaign = campaign or self.campaign
+        return "http://testserver" + reverse(
+            "campaigns:detail",
+            kwargs={"slug": campaign.slug, "hash": campaign.campaign_hash},
+        )
+
+    def test_new_campaign_shows_headings_invite_and_checklist_to_the_gm(self):
+        response = self.dramaturgy(self.gm)
+
+        self.assertContains(response, 'class="getting-started"')
+        self.assertContains(response, "0 of 5 done")
+        for kind in ("pc", "npc", "location", "handout"):
+            self.assertContains(response, f'id="register-{kind}"')
+        self.assertNotContains(response, 'id="register-foe"')
+        self.assertContains(response, "No player has joined yet.")
+        # Register and checklist both copy the invite link.
+        self.assertContains(response, f'href="{self.invite_url()}"', count=2)
+        self.assertContains(response, "Add a chapter first, then link it there.")
+        self.assertContains(
+            response,
+            reverse(
+                "plots:quick_create_plot_element", kwargs={"plot_pk": self.plot.pk}
+            ),
+        )
+
+    def test_register_adds_link_to_the_holding_element_before_the_first_chapter(self):
+        from apps.plots.models import PlotElement
+
+        chapter = PlotElement.objects.create(plot=self.plot, name="Arrival")
+        response = self.dramaturgy(self.gm)
+        self.assertEqual(response.context["content"].add_target, chapter)
+        self.assertContains(
+            response,
+            reverse("plots:create_location", kwargs={"plot_element_pk": chapter.pk}),
+        )
+
+        holding = self.plot.get_or_create_holding_element()
+        response = self.dramaturgy(self.gm)
+        for name, kwarg in (
+            ("plots:select_plot_npc", "pk"),
+            ("plots:create_location", "plot_element_pk"),
+            ("plots:create_handout", "plot_element_pk"),
+        ):
+            self.assertContains(response, reverse(name, kwargs={kwarg: holding.pk}))
+        self.assertEqual(response.context["content"].add_target, holding)
+
+    def test_players_see_no_checklist_no_actions_and_no_empty_groups(self):
+        self.character("Hero", self.player, campaign=self.campaign)
+
+        response = self.dramaturgy(self.player)
+
+        self.assertContains(response, 'id="register-pc"')
+        self.assertContains(response, "Hero")
+        self.assertNotContains(response, "getting-started")
+        self.assertNotContains(response, "dramaturgy-register-action")
+        self.assertNotContains(response, 'id="register-npc"')
+        self.assertNotContains(response, self.invite_url())
+
+    def test_player_preview_hides_checklist_and_actions(self):
+        self.client.force_login(self.gm)
+
+        response = self.client.get(
+            reverse(
+                "plots:xhr_campaign_plot_view",
+                kwargs={"campaign_pk": self.campaign.pk, "plot_pk": self.plot.pk},
+            ),
+            {"as_player": 1},
+        )
+
+        self.assertNotContains(response, "getting-started")
+        self.assertNotContains(response, "dramaturgy-register-action")
+
+    def test_steps_tick_off_and_the_checklist_disappears(self):
+        from apps.campaigns.getting_started import GettingStarted
+        from apps.plots.models import Handout, PlotElement
+
+        def done():
+            return {
+                step.key for step in GettingStarted(self.campaign).steps if step.done
+            }
+
+        # The holding element alone is no chapter.
+        holding = self.plot.get_or_create_holding_element()
+        self.assertEqual(done(), set())
+        self.character("Hero", self.player, campaign=self.campaign)
+        chapter = PlotElement.objects.create(plot=self.plot, name="Arrival")
+        holding.npc.add(self.character("Innkeeper", self.gm, plot=self.plot))
+        self.assertEqual(done(), {"invite", "chapter", "npc"})
+        chapter.handouts.add(Handout.objects.create(name="Letter", description=""))
+        self.assertEqual(done(), {"invite", "chapter", "npc", "material"})
+        self.assertTrue(GettingStarted(self.campaign).is_shown)
+
+        self.campaign.table_set.create(name="Table")
+
+        self.assertFalse(GettingStarted(self.campaign).is_shown)
+        response = self.dramaturgy(self.gm)
+        self.assertContains(response, "getting-started-wrap")
+        self.assertNotContains(response, 'class="getting-started"')
+
+    def test_checklist_refreshes_with_the_register(self):
+        self.client.force_login(self.gm)
+        url = reverse("campaigns:xhr_getting_started", kwargs={"pk": self.campaign.pk})
+
+        response = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
+
+        self.assertContains(response, "refresh-plot-register from:document")
+        self.assertContains(response, "0 of 5 done")
+
+    def test_hiding_persists_and_is_for_the_gm_only(self):
+        url = reverse("campaigns:hide_getting_started", kwargs={"pk": self.campaign.pk})
+        self.character("Hero", self.player, campaign=self.campaign)
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                self.assertEqual(self.client.post(url).status_code, 403)
+                self.assertEqual(
+                    self.client.get(
+                        reverse(
+                            "campaigns:xhr_getting_started",
+                            kwargs={"pk": self.campaign.pk},
+                        )
+                    ).status_code,
+                    403,
+                )
+        self.campaign.refresh_from_db()
+        self.assertFalse(self.campaign.getting_started_hidden)
+
+        self.client.force_login(self.gm)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url).status_code, 204)
+
+        self.campaign.refresh_from_db()
+        self.assertTrue(self.campaign.getting_started_hidden)
+        self.assertNotContains(self.dramaturgy(self.gm), 'class="getting-started"')
+
+    def test_campaign_without_plot_shows_checklist_and_players_only(self):
+        campaign = Campaign.objects.create(
+            name="No plot yet",
+            created_by=self.gm,
+            world_extension=self.world,
+            epoch_extension=self.epoch,
+            currency_map=self.currency,
+        )
+
+        response = self.dramaturgy(self.gm, campaign)
+
+        self.assertContains(response, 'class="getting-started"')
+        self.assertContains(response, 'href="#dramaturgy-chooser-title"')
+        self.assertContains(response, f'href="{self.invite_url(campaign)}"', count=2)
+        self.assertContains(response, 'id="register-pc"')
+        self.assertNotContains(response, 'id="register-npc"')
+        self.assertContains(response, 'id="dramaturgy-chooser-title"')
+
+    def test_master_plot_register_has_add_buttons_but_no_players(self):
+        from django.contrib.auth.models import User
+
+        from apps.plots.models import PlotElement
+
+        PlotElement.objects.create(plot=self.plot, name="Arrival")
+        master = self.plot.make_master(self.gm)
+        staff = User.objects.create_user("start-staff", is_staff=True)
+        self.client.force_login(staff)
+
+        response = self.client.get(
+            reverse("plots:xhr_master_plot_register", kwargs={"plot_pk": master.pk}),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertContains(response, 'id="register-npc"')
+        self.assertContains(response, "dramaturgy-register-action")
+        self.assertNotContains(response, 'id="register-pc"')
+        self.assertNotContains(response, "getting-started")

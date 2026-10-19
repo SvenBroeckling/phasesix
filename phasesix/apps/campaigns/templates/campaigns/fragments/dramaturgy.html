@@ -4,7 +4,10 @@
   {% if plot %}
     {% include 'plots/fragments/campaign_plot_view.html' %}
   {% else %}
-    {% include 'campaigns/plot/_register.html' with campaign=object %}
+    {% if may_edit %}
+      {% include 'campaigns/plot/_getting_started.html' with campaign=object %}
+    {% endif %}
+    {% include 'campaigns/plot/_register.html' with campaign=object can_edit=may_edit %}
 
     {% if may_edit %}
       <section class="dramaturgy-chooser" aria-labelledby="dramaturgy-chooser-title">
