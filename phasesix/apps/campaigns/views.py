@@ -10,6 +10,7 @@ from django.http import (
 )
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils.functional import cached_property
 from django.utils.text import get_text_list
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -142,11 +143,41 @@ class CreateCampaignDataView(CreateView):
         "starting_template_points",
     )
 
+    @cached_property
+    def plot(self):
+        """The master plot the campaign starts from (``?plot_pk=``), or None."""
+        plot_pk = self.request.GET.get("plot_pk")
+        if not plot_pk:
+            return None
+        return get_object_or_404(
+            Plot.objects.available_to(self.request.user), pk=plot_pk
+        )
+
+    @cached_property
+    def world(self):
+        return get_object_or_404(Extension, pk=self.kwargs["world_pk"])
+
+    def selected_extensions(self):
+        """The extensions the campaign gets: the chosen ones, or the world's fixed ones."""
+        if self.world.fixed_extensions.exists():
+            return self.world.fixed_extensions.all()
+        return Extension.objects.filter(pk__in=self.request.GET.getlist("extensions"))
+
     def get_form(self, form_class=None):
         form = super().get_form(form_class)
         if is_tirakan_world(self.request.world):
             form.fields.pop("currency_map", None)
         return form
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["creation_summary"] = {
+            "world": self.world,
+            "epoch": get_object_or_404(Extension, pk=self.kwargs["epoch_pk"]),
+            "extensions": self.selected_extensions(),
+            "plot": self.plot,
+        }
+        return context
 
     def form_valid(self, form):
         obj = form.save(commit=False)
@@ -155,11 +186,8 @@ class CreateCampaignDataView(CreateView):
         obj.world_extension = Extension.objects.get(pk=self.kwargs["world_pk"])
         if is_tirakan_world(self.request.world):
             obj.currency_map = self.request.world.extension.currency_map
-        plot_pk = self.request.GET.get("plot_pk")
-        if plot_pk:
-            plot = get_object_or_404(
-                Plot.objects.available_to(self.request.user), pk=plot_pk
-            )
+        plot = self.plot
+        if plot:
             if (
                 plot.world_extension_id != obj.world_extension_id
                 or plot.epoch_extension_id != obj.epoch_extension_id
@@ -173,13 +201,8 @@ class CreateCampaignDataView(CreateView):
                 obj.image = _copy_field_file(plot.image)
         obj.save()
 
-        extensions = Extension.objects.filter(
-            pk__in=self.request.GET.getlist("extensions")
-        )
-        if obj.world_extension.fixed_extensions.exists():
-            extensions = obj.world_extension.fixed_extensions.all()
-        obj.extensions.set(extensions)
-        if plot_pk:
+        obj.extensions.set(self.selected_extensions())
+        if plot:
             npc_map = {}
             with remove_files_on_error(), transaction.atomic():
                 plot.clone(campaign=obj, npc_map=npc_map, owner=self.request.user)
@@ -210,12 +233,9 @@ class CreateCampaignDataView(CreateView):
 
     def get_initial(self):
         initial = super().get_initial()
-        plot_pk = self.request.GET.get("plot_pk")
-        if not plot_pk:
+        plot = self.plot
+        if plot is None:
             return initial
-        plot = get_object_or_404(
-            Plot.objects.available_to(self.request.user), pk=plot_pk
-        )
         initial.setdefault("name", plot.name)
         if plot.player_abstract:
             initial.setdefault("abstract", plot.player_abstract)

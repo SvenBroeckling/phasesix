@@ -18,11 +18,12 @@
 {% endblock %}
 
 {% block content %}
-  <div data-app="characters" class="character-details-flow">
+  <div data-app="characters" class="character-details-flow creation-form-flow">
     <form action="?{{ request.GET.urlencode }}" method="post" class="character-data-form"
           data-info-url="{% url 'characters:create_character_info' world_pk=world_pk epoch_pk=epoch_pk %}">
       {% csrf_token %}
       <div class="character-details-panel">
+        {% bootstrap_form_errors form type="non_fields" %}
         <div class="visually-hidden">
           {% for field in form.hidden_fields %}{{ field }}{% endfor %}
           {% bootstrap_field form.extensions show_label=False %}
@@ -31,18 +32,18 @@
         <section class="character-details-section">
           <h2>{% trans "Identity" %}</h2>
           <div class="character-details-grid character-details-grid-identity">
-            <div>{% bootstrap_field form.name %}</div>
-            <div>{% bootstrap_field form.pronoun %}</div>
-            <div class="character-details-grid-full">{% bootstrap_field form.lineage %}</div>
+            <div>{% bootstrap_field form.name layout="floating" %}</div>
+            <div>{% bootstrap_field form.pronoun layout="floating" %}</div>
+            <div class="character-details-grid-full">{% bootstrap_field form.lineage layout="floating" %}</div>
           </div>
         </section>
 
         <section class="character-details-section">
           <h2>{% trans "Background" %}</h2>
           <div class="character-details-grid">
-            <div>{% bootstrap_field form.date_of_birth %}</div>
-            <div>{% bootstrap_field form.size %}</div>
-            <div>{% bootstrap_field form.weight %}</div>
+            <div>{% bootstrap_field form.date_of_birth layout="floating" %}</div>
+            <div>{% bootstrap_field form.size layout="floating" %}</div>
+            <div>{% bootstrap_field form.weight layout="floating" %}</div>
           </div>
         </section>
 
@@ -50,8 +51,8 @@
           <section class="character-details-section">
             <h2>{% trans "Starting resources" %}</h2>
             <div class="character-details-grid">
-              {% if not form.currency_map.is_hidden %}<div>{% bootstrap_field form.currency_map %}</div>{% endif %}
-              {% if not form.seed_money.is_hidden %}<div{% if form.currency_map.is_hidden %} class="character-details-grid-full"{% endif %}>{% bootstrap_field form.seed_money %}</div>{% endif %}
+              {% if not form.currency_map.is_hidden %}<div>{% bootstrap_field form.currency_map layout="floating" %}</div>{% endif %}
+              {% if not form.seed_money.is_hidden %}<div{% if form.currency_map.is_hidden %} class="character-details-grid-full"{% endif %}>{% bootstrap_field form.seed_money layout="floating" %}</div>{% endif %}
             </div>
           </section>
         {% endif %}
@@ -60,8 +61,8 @@
           <section class="character-details-section character-details-section-optional">
             <h2>{% trans "Optional details" %}</h2>
             <div class="character-details-grid character-details-grid-identity">
-              {% if not form.entity.is_hidden %}<div>{% bootstrap_field form.entity %}</div>{% endif %}
-              {% if not form.attitude.is_hidden %}<div>{% bootstrap_field form.attitude %}</div>{% endif %}
+              {% if not form.entity.is_hidden %}<div>{% bootstrap_field form.entity layout="floating" %}</div>{% endif %}
+              {% if not form.attitude.is_hidden %}<div>{% bootstrap_field form.attitude layout="floating" %}</div>{% endif %}
             </div>
           </section>
         {% endif %}
@@ -72,10 +73,14 @@
       </div>
     </form>
 
-    <aside class="character-creation-info description" aria-live="polite">
-      <h2>{% trans 'Character information' %}</h2>
-      <p>{% trans "Choose a field to see helpful context while you create your character." %}</p>
-      <p>{% trans "Your lineage can grant an initial template with bonus stats and skills." %}</p>
+    <aside class="character-creation-info">
+      {% include "shared/creation_summary.html" with summary=creation_summary %}
+      {# character_creation.js replaces this with help for the focused field. #}
+      <div class="description" aria-live="polite">
+        <h2>{% trans 'Character information' %}</h2>
+        <p>{% trans "Choose a field to see helpful context while you create your character." %}</p>
+        <p>{% trans "Your lineage can grant an initial template with bonus stats and skills." %}</p>
+      </div>
     </aside>
   </div>
 {% endblock %}
