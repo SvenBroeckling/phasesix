@@ -955,6 +955,58 @@
   opacity: 0.85;
 }
 
+// "+ Foe": a kind the part has no link of yet, after its chips.
+.spine-add-link-kind {
+  gap: 0.3rem;
+  width: auto;
+  padding: 0 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+
+  i {
+    font-size: 0.65rem;
+  }
+}
+
+// A part without any link: its ways to link content, always visible but quiet.
+.spine-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.35rem;
+  margin-top: 0.45rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.82rem;
+}
+
+.spine-link-row-icon {
+  margin-right: 0.15rem;
+  color: rgba(var(--bs-primary-rgb), 0.7);
+  font-size: 0.7rem;
+}
+
+.spine-link-row-action {
+  padding: 0.1rem 0.15rem;
+  border: 0;
+  border-bottom: 1px dashed rgba(var(--bs-primary-rgb), 0.35);
+  background: transparent;
+  color: var(--bs-secondary-color);
+  line-height: 1.3;
+  transition: color 120ms ease, border-color 120ms ease;
+
+  &:hover,
+  &:focus-visible {
+    border-bottom-color: var(--bs-primary);
+    color: var(--bs-primary);
+    outline: 0;
+  }
+}
+
+.spine-link-row-separator {
+  color: rgba(var(--bs-primary-rgb), 0.4);
+}
+
 // Touch screens have no hover: keep the tools in the row, visible but quiet.
 @media (hover: none) {
   .dramaturgy-chip-tools {

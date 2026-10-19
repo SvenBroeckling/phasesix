@@ -2,21 +2,41 @@
 {% if kind == "npc" %}
   {% url 'plots:select_plot_npc' pk=element.id as add_url %}
   {% trans "Add NPC" as add_label %}
+  {% trans "NPC" as kind_label %}
 {% elif kind == "foe" %}
   {% url 'plots:select_plot_foe' pk=element.id as add_url %}
   {% trans "Add foe" as add_label %}
+  {% trans "Foe" as kind_label %}
 {% elif kind == "location" %}
   {% url 'plots:create_location' plot_element_pk=element.id as add_url %}
   {% trans "Add location" as add_label %}
+  {% trans "Location" as kind_label %}
 {% else %}
   {% url 'plots:create_handout' plot_element_pk=element.id as add_url %}
   {% trans "Add handout" as add_label %}
+  {% trans "Handout" as kind_label %}
 {% endif %}
+{# menu_item: an entry of the link dropdown; variant "row": a word in the link row of a part without links; #}
+{# variant "kind": a "+ Foe" pill after the chips for a kind the part has no link of yet; else the "+" after a kind's chips. #}
 {% if menu_item %}
   <button type="button"
           class="dropdown-item"
           data-sidebar-right-url="{{ add_url }}"
           data-sidebar-right-title="{{ add_label }}">{{ add_label }}</button>
+{% elif variant == "row" %}
+  <button type="button"
+          class="spine-link-row-action"
+          data-sidebar-right-url="{{ add_url }}"
+          data-sidebar-right-title="{{ add_label }}"
+          aria-label="{{ add_label }}">{{ kind_label }}</button>
+{% elif variant == "kind" %}
+  <button type="button"
+          class="spine-add-link spine-add-link-kind"
+          data-sidebar-right-url="{{ add_url }}"
+          data-sidebar-right-title="{{ add_label }}"
+          aria-label="{{ add_label }}">
+    <i class="fas fa-plus" aria-hidden="true"></i>{{ kind_label }}
+  </button>
 {% else %}
   <button type="button"
           class="spine-add-link"

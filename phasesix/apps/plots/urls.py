@@ -18,6 +18,7 @@ from .views import (
     XhrCreateHandoutView,
     XhrCreateLocationView,
     XhrCreatePlotFromDescriptionView,
+    XhrCreatePlotNpcView,
     XhrCreatePlotView,
     XhrInlineUpdatePlotView,
     XhrMasterPlotElementView,
@@ -214,6 +215,11 @@ urlpatterns = [
         "plot_element/<int:pk>/npc/select",
         XhrSelectPlotNpcView.as_view(),
         name="select_plot_npc",
+    ),
+    path(
+        "plot_element/<int:pk>/npc/create",
+        XhrCreatePlotNpcView.as_view(),
+        name="create_plot_npc",
     ),
     path(
         "plot_element/<int:pk>/foe/select",

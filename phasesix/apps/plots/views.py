@@ -28,6 +28,7 @@ from apps.plots.forms import (
     PlotForm,
     PlotFromDescriptionForm,
     PlotNpcForm,
+    QuickNpcForm,
 )
 from apps.plots.kickoff import (
     PlotKickoffForm,
@@ -42,6 +43,7 @@ from apps.plots.models import (
     Plot,
     PlotElement,
 )
+from apps.plots.npcs import NPC_ROLE_SUGGESTIONS, create_quick_npc
 from apps.plots.openai import PlotOpenAIService
 from apps.plots.visibility import (
     PLOT_CONTENT_KINDS,
@@ -934,36 +936,66 @@ class AssignLocationView(PlotElementEditMixin, View):
         return JsonResponse({"status": "ok"})
 
 
-class XhrSelectPlotNpcView(PlotElementEditMixin, DetailView):
-    model = PlotElement
-    template_name = "plots/sidebar/select_npc.html"
+def npc_picker_context(element, user, form=None):
+    """The NPC sidebar: the plot's other NPCs, the user's characters, a new NPC."""
+    plot = element.plot
+    current = element.npc
+    assigned_characters = (
+        Character.objects.filter(plotelement__plot=plot)
+        .distinct()
+        .exclude(id__in=current.all())
+    )
+    characters = (
+        Character.objects.filter(created_by=user)
+        .exclude(id__in=current.all())
+        .exclude(id__in=assigned_characters.values_list("id", flat=True))
+        .select_related("campaign", "plot__campaign")
+        .order_by("name")
+    )
+    context = {
+        "object": element,
+        "assigned_characters": list(assigned_characters.order_by("name")),
+        "characters": list(characters),
+        "form": form or QuickNpcForm(),
+        "role_suggestions": NPC_ROLE_SUGGESTIONS,
+    }
+    context["total"] = len(context["assigned_characters"]) + len(context["characters"])
+    return context
+
+
+class XhrSelectPlotNpcView(PlotElementEditMixin, View):
     plot_element_kwarg = "pk"
 
-    def get_object(self, queryset=None):
-        return self.plot_element
+    def get(self, request, *args, **kwargs):
+        return render(
+            request,
+            "plots/sidebar/select_npc.html",
+            npc_picker_context(self.plot_element, request.user),
+        )
 
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        plot = self.object.plot
-        current = self.object.npc
-        assigned_characters = (
-            Character.objects.filter(plotelement__plot=plot)
-            .distinct()
-            .exclude(id__in=current.all())
+
+class XhrCreatePlotNpcView(PlotElementEditMixin, View):
+    """Create a quick NPC in the sidebar and link it to the element."""
+
+    plot_element_kwarg = "pk"
+
+    def post(self, request, *args, **kwargs):
+        form = QuickNpcForm(request.POST)
+        if not form.is_valid():
+            return render(
+                request,
+                "plots/sidebar/select_npc.html",
+                npc_picker_context(self.plot_element, request.user, form),
+            )
+        create_quick_npc(
+            self.plot,
+            request.user,
+            form.cleaned_data["name"],
+            role=form.cleaned_data["role"],
+            note=form.cleaned_data["note"],
+            element=self.plot_element,
         )
-        characters = (
-            Character.objects.filter(created_by=self.request.user)
-            .exclude(id__in=current.all())
-            .exclude(id__in=assigned_characters.values_list("id", flat=True))
-            .select_related("campaign", "plot__campaign")
-            .order_by("name")
-        )
-        context["assigned_characters"] = list(assigned_characters.order_by("name"))
-        context["characters"] = list(characters)
-        context["total"] = len(context["assigned_characters"]) + len(
-            context["characters"]
-        )
-        return context
+        return HttpResponseRedirect(self.plot.get_editor_url())
 
 
 class XhrSelectPlotFoeView(PlotElementEditMixin, DetailView):
