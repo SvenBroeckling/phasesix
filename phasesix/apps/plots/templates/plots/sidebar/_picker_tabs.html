@@ -1,0 +1,35 @@
+{% load i18n %}
+{% comment %}
+  The tabs of a content picker: "Choose" (with its count) and "Create new".
+  Context: picker_id (unique per sidebar), count, create_first (start on "Create new").
+  The panes are "<picker_id>-choose" and "<picker_id>-create".
+{% endcomment %}
+<ul class="nav nav-pills atmospheric-tabs plot-picker-tabs" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button type="button"
+            class="nav-link{% if not create_first %} active{% endif %}"
+            id="{{ picker_id }}-choose-tab"
+            data-bs-toggle="tab"
+            data-bs-target="#{{ picker_id }}-choose"
+            role="tab"
+            aria-controls="{{ picker_id }}-choose"
+            aria-selected="{% if create_first %}false{% else %}true{% endif %}">
+      <i class="fas fa-list-ul" aria-hidden="true"></i>
+      {% trans "Choose" context "plot picker tab" %}
+      <span class="badge plot-picker-tab-count">{{ count }}</span>
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button type="button"
+            class="nav-link{% if create_first %} active{% endif %}"
+            id="{{ picker_id }}-create-tab"
+            data-bs-toggle="tab"
+            data-bs-target="#{{ picker_id }}-create"
+            role="tab"
+            aria-controls="{{ picker_id }}-create"
+            aria-selected="{% if create_first %}true{% else %}false{% endif %}">
+      <i class="fas fa-plus" aria-hidden="true"></i>
+      {% trans "Create new" %}
+    </button>
+  </li>
+</ul>

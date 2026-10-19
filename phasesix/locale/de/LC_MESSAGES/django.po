@@ -12557,6 +12557,30 @@ msgstr "Bereiche"
 msgid "Page actions"
 msgstr "Seitenaktionen"
 
+#: apps/plots/templates/plots/sidebar/_picker_tabs.html:18
+msgctxt "plot picker tab"
+msgid "Choose"
+msgstr "Auswählen"
+
+#: apps/plots/templates/plots/sidebar/_picker_tabs.html:32
+msgid "Create new"
+msgstr "Neu erstellen"
+
+#: apps/plots/templates/plots/sidebar/select_foe.html:55
+msgid ""
+"A new foe is homebrew of this campaign: you build it with stats and actions "
+"in the homebrew editor. It then waits in the plot's “NPCs and foes” part, "
+"and you can choose it here for any part."
+msgstr ""
+"Ein neuer Gegner ist Homebrew dieser Kampagne: Du baust ihn mit Werten und "
+"Aktionen im Homebrew-Editor. Danach wartet er im Teil „NPCs and foes“ des "
+"Abenteuers, und du kannst ihn hier für jeden Teil auswählen."
+
+#: apps/plots/templates/plots/sidebar/select_foe.html:63
+#: apps/plots/templates/plots/sidebar/select_foe.html:64
+msgid "Create homebrew foe"
+msgstr "Homebrew-Gegner erstellen"
+
 #~ msgid "Choose Extensions"
 #~ msgstr "Wähle Erweiterungen"
 

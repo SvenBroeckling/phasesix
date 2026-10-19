@@ -140,28 +140,39 @@
   }
 }
 
+// "Choose" and "Create new": two equal tabs above the list and the form.
+.plot-picker-tabs {
+  flex-wrap: nowrap;
+
+  .nav-item {
+    flex: 1 1 0;
+  }
+
+  .nav-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    width: 100%;
+  }
+}
+
+.plot-picker-tab-count {
+  color: inherit;
+  background: rgba(var(--bs-primary-rgb), 0.18);
+  font-variant-numeric: tabular-nums;
+}
+
+// The picker's gap between search, groups and form, inside a tab pane too.
+.plot-picker .tab-pane > * + * {
+  margin-top: 1.25rem;
+}
+
 .plot-picker-create {
   padding: 0.75rem 1rem;
   border: 1px solid var(--plot-picker-rule);
   border-radius: var(--bs-border-radius);
   background: rgba(var(--bs-primary-rgb), 0.035);
-
-  summary {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    font-weight: 600;
-    cursor: pointer;
-
-    i,
-    svg {
-      color: var(--bs-primary);
-    }
-  }
-
-  &[open] summary {
-    margin-bottom: 0.75rem;
-  }
 }
 
 // Edit sidebar of a location or handout

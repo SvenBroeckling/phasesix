@@ -789,6 +789,9 @@ class XhrCreateHandoutView(PlotElementEditMixin, CreateView):
             .order_by("name")
         )
         context["kind"] = "handout"
+        context["create_first"] = picker_starts_on_create(
+            context["existing"], context["form"]
+        )
         return context
 
     def form_valid(self, form):
@@ -873,6 +876,9 @@ class XhrCreateLocationView(PlotElementEditMixin, CreateView):
             .order_by("name")
         )
         context["kind"] = "location"
+        context["create_first"] = picker_starts_on_create(
+            context["existing"], context["form"]
+        )
         return context
 
     def form_valid(self, form):
@@ -936,6 +942,12 @@ class AssignLocationView(PlotElementEditMixin, View):
         return JsonResponse({"status": "ok"})
 
 
+def picker_starts_on_create(choices, form):
+    """A picker sidebar opens on "Create new" when there is nothing to choose
+    or its form came back with errors, else on "Choose"."""
+    return not choices or bool(form.errors)
+
+
 def npc_picker_context(element, user, form=None):
     """The NPC sidebar: the plot's other NPCs, the user's characters, a new NPC."""
     plot = element.plot
@@ -960,6 +972,7 @@ def npc_picker_context(element, user, form=None):
         "role_suggestions": NPC_ROLE_SUGGESTIONS,
     }
     context["total"] = len(context["assigned_characters"]) + len(context["characters"])
+    context["create_first"] = picker_starts_on_create(context["total"], context["form"])
     return context
 
 
@@ -1016,11 +1029,21 @@ class XhrSelectPlotFoeView(PlotElementEditMixin, DetailView):
                 | Q(id=plot.world_extension.id)
             )
             foes = foes.for_extensions(extensions)
+        if plot.campaign_id:
+            # The campaign's own homebrew foes, whatever extensions they carry.
+            foes = Foe.objects.filter(
+                Q(id__in=foes.values("id"))
+                | Q(is_homebrew=True, homebrew_campaign_id=plot.campaign_id)
+            )
         context["foes"] = list(
             foes.exclude(id__in=self.object.foes.all())
             .select_related("type")
             .order_by("name_de")
         )
+        # Homebrew foes are made in the campaign's homebrew editor; a master has
+        # none, so its picker has no "Create new" tab.
+        context["campaign"] = plot.campaign
+        context["create_first"] = not context["foes"]
         return context
 
 
