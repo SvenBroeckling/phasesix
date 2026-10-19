@@ -144,8 +144,9 @@
 .plot-picker-tabs {
   flex-wrap: nowrap;
 
+  // Sized by their labels, so a longer translation takes more room instead of wrapping.
   .nav-item {
-    flex: 1 1 0;
+    flex: 1 1 auto;
   }
 
   .nav-link {
@@ -154,6 +155,8 @@
     justify-content: center;
     gap: 0.4rem;
     width: 100%;
+    padding-inline: 0.75rem;
+    white-space: nowrap;
   }
 }
 
