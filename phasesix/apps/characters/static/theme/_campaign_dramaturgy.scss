@@ -601,6 +601,46 @@
   font-size: 0.875rem;
 }
 
+// A master of another epoch or other extensions: adopting it switches the campaign.
+.dramaturgy-choice-scope {
+  margin-top: 0.15rem;
+
+  .badge {
+    white-space: normal;
+  }
+}
+
+// The adoption question: what changes in the campaign's rules.
+.plot-adopt-scope-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.35rem 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0.75rem 1rem;
+  background: rgba(var(--bs-warning-rgb), 0.08);
+  border: 1px solid rgba(var(--bs-warning-rgb), 0.35);
+  border-radius: var(--bs-border-radius);
+
+  dt {
+    color: var(--bs-secondary-color);
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+@media (max-width: 575px) {
+  .plot-adopt-scope-list {
+    grid-template-columns: minmax(0, 1fr);
+
+    dd + dt {
+      margin-top: 0.35rem;
+    }
+  }
+}
+
 .dramaturgy-choice-actions {
   display: flex;
   flex-wrap: wrap;

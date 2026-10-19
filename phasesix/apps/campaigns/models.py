@@ -245,6 +245,49 @@ class Campaign(ModelWithImage):
             | models.Q(pk__in=self.extensions.all())
         )
 
+    def plot_scope(self, plot):
+        """The epoch and extensions the campaign takes over when it adopts ``plot``.
+
+        A world with a fixed epoch or fixed extensions keeps them, as in the
+        creation wizard and ``CampaignSettingsGameForm``.
+        """
+        world = self.world_extension
+        epoch = world.fixed_epoch if world.fixed_epoch_id else plot.epoch_extension
+        if world.fixed_extensions.exists():
+            extensions = world.fixed_extensions.all()
+        else:
+            extensions = plot.extensions.filter(is_mandatory=False)
+        return epoch, extensions
+
+    def plot_scope_change(self, plot):
+        """What adopting ``plot`` changes in the campaign's rules, or None.
+
+        Mandatory core extensions do not count. The player characters follow
+        the campaign (``adopt_plot_scope``), so their number is part of it.
+        """
+        epoch, extensions = self.plot_scope(plot)
+        current = set(self.extensions.filter(is_mandatory=False))
+        new = set(extensions)
+        if epoch.pk == self.epoch_extension_id and current == new:
+            return None
+        return {
+            "old_epoch": self.epoch_extension,
+            "new_epoch": epoch,
+            "epoch_changes": epoch.pk != self.epoch_extension_id,
+            "added": sorted(new - current, key=str),
+            "removed": sorted(current - new, key=str),
+            "character_count": self.player_characters().count(),
+        }
+
+    def adopt_plot_scope(self, plot):
+        """Take over the epoch and extensions of ``plot``, with every player character."""
+        epoch, extensions = self.plot_scope(plot)
+        with transaction.atomic():
+            self.epoch_extension = epoch
+            self.save(update_fields=["epoch_extension"])
+            self.extensions.set(list(extensions))
+            self.apply_settings_to_characters(rules=True, currency=False)
+
     def sync_plot_scope(self):
         """Move the campaign plot to the campaign's epoch and extensions."""
         Plot = apps.get_model("plots", "Plot")

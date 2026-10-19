@@ -20,9 +20,23 @@
   <div class="dramaturgy-choice-body">
     <h3 class="dramaturgy-choice-title">{{ plot.name }}</h3>
     {% if plot.world_extension %}<div class="dramaturgy-choice-world">{{ plot.world_extension }}</div>{% endif %}
+    {% if plot.scope_change %}
+      {# Adopting this master switches the campaign (and its player characters) to its rules. #}
+      <div class="dramaturgy-choice-scope">
+        {% if plot.scope_change.epoch_changes %}
+          <span class="badge text-bg-warning" title="{% trans 'Adopting it switches the campaign to this epoch.' %}">
+            <i class="fas fa-exchange-alt me-1" aria-hidden="true"></i>{{ plot.scope_change.new_epoch }}
+          </span>
+        {% else %}
+          <span class="badge text-bg-warning" title="{% trans 'Adopting it switches the campaign to these extensions.' %}">
+            <i class="fas fa-exchange-alt me-1" aria-hidden="true"></i>{% trans "Other extensions" %}
+          </span>
+        {% endif %}
+      </div>
+    {% endif %}
     <div class="dramaturgy-choice-actions">
-      {% if has_table and object.table_set.exists %}
-        {# The campaign has a table already: ask before the plot's table overwrites it. #}
+      {% if plot.scope_change or has_table and object.table_set.exists %}
+        {# Ask first: the campaign switches to the plot's rules, or the plot's table would overwrite the campaign's. #}
         <button type="button"
                 class="btn btn-primary btn-sm"
                 data-modal-url="{% url 'campaigns:xhr_assign_plot_table' pk=object.id plot_pk=plot.id %}"

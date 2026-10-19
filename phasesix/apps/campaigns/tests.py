@@ -1887,6 +1887,8 @@ class CampaignDataPageTests(TestCase):
             world_extension=cls.world,
             created_by=cls.user,
         )
+        # A campaign started from the master takes over its extensions.
+        cls.master.extensions.add(cls.extension)
         cls.url = reverse(
             "campaigns:create_data",
             kwargs={"world_pk": cls.world.pk, "epoch_pk": cls.epoch.pk},
@@ -1979,6 +1981,26 @@ class CampaignDataPageTests(TestCase):
         )
         self.assertEqual(list(campaign.extensions.all()), [self.extension])
         self.assertEqual(campaign.plot.cloned_from, self.master)
+
+    def test_campaign_from_a_master_takes_its_extensions_not_the_query(self):
+        from apps.rules.models import Extension
+
+        other = Extension.objects.create(
+            name_de="Steam", identifier="data-steam", type="x"
+        )
+
+        self.client.post(
+            f"{self.url}?extensions={other.pk}&plot_pk={self.master.pk}",
+            {
+                "name": "Master scope",
+                "currency_map": self.currency.pk,
+                "starting_template_points": 10,
+            },
+        )
+
+        campaign = Campaign.objects.get(name="Master scope")
+        self.assertEqual(campaign.epoch_extension, self.epoch)
+        self.assertEqual(list(campaign.extensions.all()), [self.extension])
 
     def test_own_plot_starts_without_chapters_for_the_kickoff_wizard(self):
         self.client.post(
@@ -3579,3 +3601,270 @@ class PlotRegisterGettingStartedTests(TestCase):
         self.assertContains(response, "dramaturgy-register-action")
         self.assertNotContains(response, 'id="register-pc"')
         self.assertNotContains(response, "getting-started")
+
+
+class PlotMasterScopeTests(TestCase):
+    """Adopting a master switches the campaign and its PCs to the master's rules."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.characters.models import Pronoun
+        from apps.plots.models import Plot
+        from apps.rules.models import Extension, Lineage
+
+        cls.gm = User.objects.create_user("scope-gm")
+        cls.player = User.objects.create_user("scope-player")
+        cls.currency = CurrencyMap.objects.create(name="Scope coins")
+        cls.world = Extension.objects.create(
+            name_en="Vellmoor", identifier="scope-world", type="w"
+        )
+        cls.other_world = Extension.objects.create(
+            name_en="Elsewhere", identifier="scope-elsewhere", type="w"
+        )
+        cls.modern = Extension.objects.create(
+            name_en="Modern", identifier="scope-modern", type="e"
+        )
+        cls.antiquity = Extension.objects.create(
+            name_en="Antiquity", identifier="scope-antiquity", type="e"
+        )
+        cls.magic = Extension.objects.create(
+            name_en="Magic", identifier="scope-magic", type="x"
+        )
+        cls.ghosts = Extension.objects.create(
+            name_en="Ghosts", identifier="scope-ghosts", type="x"
+        )
+        cls.core = Extension.objects.create(
+            name_en="Core", identifier="scope-core", type="x", is_mandatory=True
+        )
+        cls.campaign = Campaign.objects.create(
+            name="Scope campaign",
+            created_by=cls.gm,
+            world_extension=cls.world,
+            epoch_extension=cls.modern,
+            currency_map=cls.currency,
+        )
+        cls.campaign.extensions.set([cls.magic, cls.core])
+        character_fields = {
+            "pronoun": Pronoun.objects.create(nominative_en="they", dative_en="them"),
+            "lineage": Lineage.objects.create(name_en="Human"),
+            "currency_map": cls.currency,
+        }
+        cls.pc = Character.objects.create(
+            name="Hero",
+            created_by=cls.player,
+            campaign=cls.campaign,
+            **character_fields,
+        )
+        cls.pc.extensions.set([cls.world, cls.modern, cls.magic])
+        cls.campaign_plot = Plot.objects.create(
+            name="Current plot",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=cls.modern,
+            world_extension=cls.world,
+            created_by=cls.gm,
+            campaign=cls.campaign,
+        )
+        cls.npc = Character.objects.create(
+            name="Guide", created_by=cls.gm, plot=cls.campaign_plot, **character_fields
+        )
+        cls.npc.extensions.set([cls.world, cls.modern])
+
+        def master(name, epoch, extensions, world=None):
+            plot = Plot.objects.create(
+                name=name,
+                player_abstract="",
+                gm_description="",
+                epoch_extension=epoch,
+                world_extension=world or cls.world,
+                created_by=cls.gm,
+            )
+            plot.extensions.set(extensions)
+            return plot
+
+        cls.antique_master = master("Roman ghosts", cls.antiquity, [cls.ghosts])
+        cls.same_master = master("Modern magic", cls.modern, [cls.magic])
+        cls.foreign_master = master("Far away", cls.modern, [], world=cls.other_world)
+        cls.Plot = Plot
+
+    def setUp(self):
+        self.client.force_login(self.gm)
+
+    def assign(self, plot, query=""):
+        url = reverse(
+            "campaigns:xhr_assign_plot",
+            kwargs={"pk": self.campaign.pk, "plot_pk": plot.pk},
+        )
+        return self.client.post(url + query)
+
+    def question(self, plot):
+        return self.client.get(
+            reverse(
+                "campaigns:xhr_assign_plot_table",
+                kwargs={"pk": self.campaign.pk, "plot_pk": plot.pk},
+            ),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+    def test_other_scope_needs_a_confirmation(self):
+        response = self.assign(self.antique_master)
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json(), {"status": "scope_differs"})
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.epoch_extension, self.modern)
+        self.assertEqual(self.campaign.plot, self.campaign_plot)
+
+    def test_confirmed_adoption_switches_campaign_plot_and_player_characters(self):
+        response = self.assign(self.antique_master, "?scope=switch")
+
+        self.assertEqual(response.status_code, 200)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.epoch_extension, self.antiquity)
+        self.assertEqual(list(self.campaign.extensions.all()), [self.ghosts])
+        plot = self.campaign.plot
+        self.assertEqual(plot.cloned_from, self.antique_master)
+        self.assertEqual(plot.epoch_extension, self.antiquity)
+        self.assertEqual(list(plot.extensions.all()), [self.ghosts])
+        self.assertCountEqual(
+            self.pc.extensions.all(), [self.world, self.antiquity, self.ghosts]
+        )
+
+    def test_npcs_keep_their_rules(self):
+        other = Campaign.objects.create(
+            name="Other",
+            created_by=self.gm,
+            world_extension=self.world,
+            epoch_extension=self.modern,
+            currency_map=self.currency,
+        )
+        npc = Character.objects.create(
+            name="Hermit",
+            created_by=self.gm,
+            campaign=None,
+            plot=self.Plot.objects.create(
+                name="Other plot",
+                player_abstract="",
+                gm_description="",
+                epoch_extension=self.modern,
+                world_extension=self.world,
+                created_by=self.gm,
+                campaign=other,
+            ),
+            pronoun=self.pc.pronoun,
+            lineage=self.pc.lineage,
+            currency_map=self.currency,
+        )
+        npc.extensions.set([self.world, self.modern])
+
+        other.adopt_plot_scope(self.antique_master)
+
+        self.assertCountEqual(npc.extensions.all(), [self.world, self.modern])
+
+    def test_same_scope_is_adopted_without_question(self):
+        # The campaign's mandatory core extension does not count as a difference.
+        self.assertIsNone(self.campaign.plot_scope_change(self.same_master))
+
+        response = self.assign(self.same_master)
+
+        self.assertEqual(response.status_code, 200)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.plot.cloned_from, self.same_master)
+        self.assertCountEqual(self.campaign.extensions.all(), [self.magic, self.core])
+        self.assertCountEqual(
+            self.pc.extensions.all(), [self.world, self.modern, self.magic]
+        )
+
+    def test_world_fixed_epoch_and_extensions_stay(self):
+        self.world.fixed_epoch = self.modern
+        self.world.save()
+        self.world.fixed_extensions.set([self.magic])
+
+        self.assertEqual(self.campaign.plot_scope(self.antique_master)[0], self.modern)
+        self.assertEqual(
+            list(self.campaign.plot_scope(self.antique_master)[1]), [self.magic]
+        )
+
+    def test_chooser_lists_masters_of_every_epoch_with_a_badge(self):
+        self.campaign_plot.delete_with_content()
+
+        response = self.client.get(
+            reverse(
+                "campaigns:xhr_campaign_fragment",
+                kwargs={"pk": self.campaign.pk, "fragment_template": "dramaturgy"},
+            ),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertCountEqual(
+            response.context["available_plots"],
+            [self.antique_master, self.same_master],
+        )
+        self.assertContains(response, "dramaturgy-choice-scope", count=1)
+        self.assertContains(response, "fa-exchange-alt me-1")
+        self.assertContains(
+            response,
+            reverse(
+                "campaigns:xhr_assign_plot_table",
+                kwargs={"pk": self.campaign.pk, "plot_pk": self.antique_master.pk},
+            ),
+        )
+        self.assertNotContains(
+            response,
+            reverse(
+                "campaigns:xhr_assign_plot_table",
+                kwargs={"pk": self.campaign.pk, "plot_pk": self.same_master.pk},
+            ),
+        )
+
+    def test_question_names_the_changes_and_the_player_characters(self):
+        response = self.question(self.antique_master)
+
+        self.assertContains(response, "Modern")
+        self.assertContains(response, "<strong>Antiquity</strong>", html=False)
+        self.assertContains(response, "Ghosts")
+        self.assertContains(response, "Magic")
+        self.assertContains(
+            response, "The player character of this campaign is switched"
+        )
+        self.assertContains(response, "?scope=switch")
+        self.assertNotContains(response, "?table=")
+
+    def test_question_combines_scope_and_table(self):
+        from apps.table.models import Table
+
+        Table.objects.create(plot=self.antique_master, name="Master table")
+        Table.objects.create(campaign=self.campaign, name="Own table")
+
+        response = self.question(self.antique_master)
+
+        self.assertContains(response, "?table=overwrite&amp;scope=switch")
+        self.assertContains(response, "?table=keep&amp;scope=switch")
+        self.assertContains(response, "comes with a table")
+        self.assertEqual(
+            self.assign(self.antique_master, "?scope=switch").json(),
+            {"status": "table_exists"},
+        )
+        self.assertEqual(
+            self.assign(self.antique_master, "?table=keep").json(),
+            {"status": "scope_differs"},
+        )
+        self.assertEqual(
+            self.assign(self.antique_master, "?table=keep&scope=switch").status_code,
+            200,
+        )
+
+    def test_only_the_game_master_adopts_and_only_masters_of_the_world(self):
+        self.assertEqual(
+            self.assign(self.foreign_master, "?scope=switch").status_code, 403
+        )
+        self.client.force_login(self.player)
+        self.assertEqual(
+            self.assign(self.antique_master, "?scope=switch").status_code, 403
+        )
+        self.assertEqual(self.question(self.antique_master).status_code, 403)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.epoch_extension, self.modern)

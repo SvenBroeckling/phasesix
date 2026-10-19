@@ -14149,3 +14149,65 @@ msgstr "Homebrew-Gegner erstellen"
 
 #~ msgid "gifts"
 #~ msgstr "Gaben"
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
+#, python-format
+msgid ""
+"“%(name)s” uses other rules than this campaign. Adopting it switches the "
+"campaign to them:"
+msgstr ""
+"„%(name)s“ verwendet andere Regeln als diese Kampagne. Wenn du es "
+"übernimmst, wechselt die Kampagne zu diesen Regeln:"
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
+msgid "becomes"
+msgstr "wird zu"
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
+msgid "Extensions added"
+msgstr "Neue Erweiterungen"
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
+msgid "Extensions removed"
+msgstr "Entfallende Erweiterungen"
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
+#, python-format
+msgid ""
+"The player character of this campaign is switched to these rules as well."
+msgid_plural ""
+"All %(counter)s player characters of this campaign are switched to these "
+"rules as well."
+msgstr[0] ""
+"Der Spielercharakter dieser Kampagne wechselt ebenfalls zu diesen Regeln."
+msgstr[1] ""
+"Alle %(counter)s Spielercharaktere dieser Kampagne wechseln ebenfalls zu "
+"diesen Regeln."
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
+msgid "The campaign has no player characters yet."
+msgstr "Die Kampagne hat noch keine Spielercharaktere."
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
+msgid "Switch and overwrite the table"
+msgstr "Wechseln und Spieltisch überschreiben"
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
+msgid "Switch and keep my table"
+msgstr "Wechseln und meinen Spieltisch behalten"
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
+msgid "Switch and adopt"
+msgstr "Wechseln und übernehmen"
+
+#: apps/campaigns/templates/campaigns/plot/_plot_choice.html
+msgid "Adopting it switches the campaign to this epoch."
+msgstr "Wenn du es übernimmst, wechselt die Kampagne in diese Epoche."
+
+#: apps/campaigns/templates/campaigns/plot/_plot_choice.html
+msgid "Adopting it switches the campaign to these extensions."
+msgstr "Wenn du es übernimmst, wechselt die Kampagne zu diesen Erweiterungen."
+
+#: apps/campaigns/templates/campaigns/plot/_plot_choice.html
+msgid "Other extensions"
+msgstr "Andere Erweiterungen"
