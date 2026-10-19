@@ -14,6 +14,7 @@ from apps.plots.models import (
     HOLDING_ELEMENT_NAME,
     STUB_PLOT_MARKER,
     Location,
+    Plot,
     PlotElement,
 )
 from apps.plots.npcs import NPC_ROLE_SUGGESTIONS, create_quick_npc
@@ -133,6 +134,25 @@ STEPS = (
     (3, _("Key NPCs")),
     (4, _("Structure")),
 )
+
+
+def create_own_plot(campaign, user, language):
+    """The campaign's own plot, in its epoch and extensions and without chapters.
+
+    Its page then shows the kickoff wizard.
+    """
+    plot = Plot.objects.create(
+        name=campaign.name,
+        language=language,
+        player_abstract=campaign.abstract or "",
+        gm_description="",
+        epoch_extension=campaign.epoch_extension,
+        world_extension=campaign.world_extension,
+        created_by=user,
+        campaign=campaign,
+    )
+    plot.extensions.set(campaign.extensions.all())
+    return plot
 
 
 def needs_kickoff(plot):

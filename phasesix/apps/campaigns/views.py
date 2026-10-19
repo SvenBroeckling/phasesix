@@ -34,6 +34,7 @@ from apps.campaigns.statistics import campaign_statistics
 from apps.characters.forms import CreateCharacterExtensionsForm
 from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
+from apps.plots.kickoff import create_own_plot
 from apps.plots.models import Handout, Location, Plot, _copy_field_file
 from apps.plots.visibility import (
     PlotContent,
@@ -208,18 +209,7 @@ class CreateCampaignDataView(CreateView):
                 plot.clone(campaign=obj, npc_map=npc_map, owner=self.request.user)
                 clone_plot_table(plot, obj, npc_map, created_by=self.request.user)
         else:
-            plot = Plot.objects.create(
-                name=obj.name,
-                language=self.request.LANGUAGE_CODE,
-                player_abstract=obj.abstract or "",
-                gm_description="",
-                epoch_extension=obj.epoch_extension,
-                world_extension=obj.world_extension,
-                created_by=self.request.user,
-                campaign=obj,
-            )
-            # The plot starts without chapters: its page offers the kickoff wizard.
-            plot.extensions.set(obj.extensions.all())
+            create_own_plot(obj, self.request.user, self.request.LANGUAGE_CODE)
         return super().form_valid(form)
 
     def get_success_url(self):

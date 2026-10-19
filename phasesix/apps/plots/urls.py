@@ -17,9 +17,9 @@ from .views import (
     XhrCampaignPlotViewFragment,
     XhrCreateHandoutView,
     XhrCreateLocationView,
+    XhrCreateOwnPlotView,
     XhrCreatePlotFromDescriptionView,
     XhrCreatePlotNpcView,
-    XhrCreatePlotView,
     XhrInlineUpdatePlotView,
     XhrMasterPlotElementView,
     XhrMasterPlotRegisterView,
@@ -48,7 +48,11 @@ from .views import (
 app_name = "plots"
 
 urlpatterns = [
-    path("create", XhrCreatePlotView.as_view(), name="create_plot"),
+    path(
+        "campaign/<int:campaign_pk>/create",
+        XhrCreateOwnPlotView.as_view(),
+        name="create_own_plot",
+    ),
     path(
         "<int:pk>/from-description",
         XhrCreatePlotFromDescriptionView.as_view(),

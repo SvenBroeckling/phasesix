@@ -12,7 +12,7 @@ from django.http import (
     JsonResponse,
 )
 from django.shortcuts import get_object_or_404, render
-from django.urls import reverse, reverse_lazy
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import CreateView, DetailView, FormView, UpdateView
@@ -25,13 +25,13 @@ from apps.plots.forms import (
     MasterPlotDetailsForm,
     MasterPlotForm,
     PlotElementForm,
-    PlotForm,
     PlotFromDescriptionForm,
     PlotNpcForm,
     QuickNpcForm,
 )
 from apps.plots.kickoff import (
     PlotKickoffForm,
+    create_own_plot,
     kick_off_plot,
     kickoff_context,
     needs_kickoff,
@@ -549,48 +549,17 @@ class XhrInlineUpdatePlotView(PlotEditMixin, View):
         return HttpResponseRedirect(plot.get_editor_url())
 
 
-class XhrCreatePlotView(LoginRequiredMixin, CreateView):
-    model = Plot
-    template_name = "plots/xhr_plot_modal.html"
-    form_class = PlotForm
-    extra_context = {
-        "post_url": reverse_lazy("plots:create_plot"),
-    }
+class XhrCreateOwnPlotView(LoginRequiredMixin, View):
+    """Give a campaign without a plot its own plot; its page shows the kickoff wizard."""
 
-    def _get_campaign(self):
-        campaign_pk = self.request.GET.get("campaign_pk")
-        if not campaign_pk:
+    def post(self, request, *args, **kwargs):
+        campaign = get_object_or_404(Campaign, id=kwargs["campaign_pk"])
+        if not campaign.may_edit(request.user):
             raise PermissionDenied()
-        campaign = get_object_or_404(Campaign, id=campaign_pk)
-        if not campaign.may_edit(self.request.user):
-            raise PermissionDenied()
-        return campaign
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        campaign = self._get_campaign()
-        context["campaign"] = campaign
-        context["post_url"] = (
-            reverse("plots:create_plot") + "?campaign_pk=" + str(campaign.id)
-        )
-        context["fetch_form_event_after"] = "refresh-campaign-dramaturgy"
-        return context
-
-    def form_valid(self, form):
-        campaign = self._get_campaign()
-        if self.request.user.is_authenticated:
-            form.instance.created_by = self.request.user
-            form.instance.is_homebrew = False
-        form.instance.campaign = campaign
-        if not form.instance.world_extension_id:
-            form.instance.world_extension = campaign.world_extension
-        if not form.instance.epoch_extension_id:
-            form.instance.epoch_extension = campaign.epoch_extension
-        # The plot starts without chapters: its page offers the kickoff wizard.
-        return super().form_valid(form)
-
-    def get_success_url(self):
-        return self.object.campaign.get_absolute_url()
+        if Plot.objects.filter(campaign=campaign).exists():
+            return HttpResponse(status=409)
+        create_own_plot(campaign, request.user, request.LANGUAGE_CODE)
+        return JsonResponse({"status": "ok"})
 
 
 class XhrCreatePlotFromDescriptionView(PlotEditMixin, FormView):

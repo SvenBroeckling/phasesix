@@ -3126,20 +3126,55 @@ class PlotKickoffTests(OwnPlotTestCase):
         )
 
         response = self.client.post(
-            reverse("plots:create_plot") + f"?campaign_pk={campaign.pk}",
-            {
-                "name": "Own plot",
-                "epoch_extension": self.epoch.pk,
-                "world_extension": self.world.pk,
-                "gm_description": "Secret",
-                "player_abstract": "Premise",
-                "language": "en",
-            },
+            reverse("plots:create_own_plot", kwargs={"campaign_pk": campaign.pk})
         )
 
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 200)
         campaign.refresh_from_db()
         self.assertFalse(campaign.plot.plotelement_set.exists())
+
+    def test_an_own_plot_takes_the_campaign_name_epoch_and_extensions(self):
+        from apps.rules.models import Extension
+
+        extension = Extension.objects.create(
+            name_de="Own plot extension", identifier="own_plot_ext", type="x"
+        )
+        campaign = self.Campaign.objects.create(
+            name="Scoped campaign",
+            created_by=self.game_master,
+            world_extension=self.world,
+            epoch_extension=self.epoch,
+            currency_map=self.currency,
+        )
+        campaign.extensions.add(extension)
+
+        self.client.post(
+            reverse("plots:create_own_plot", kwargs={"campaign_pk": campaign.pk})
+        )
+
+        plot = Plot.objects.get(campaign=campaign)
+        self.assertEqual(plot.name, "Scoped campaign")
+        self.assertEqual(plot.epoch_extension, self.epoch)
+        self.assertEqual(plot.world_extension, self.world)
+        self.assertEqual(list(plot.extensions.all()), [extension])
+
+    def test_only_the_game_master_creates_an_own_plot_and_only_once(self):
+        campaign = self.Campaign.objects.create(
+            name="Guarded campaign",
+            created_by=self.game_master,
+            world_extension=self.world,
+            epoch_extension=self.epoch,
+            currency_map=self.currency,
+        )
+        url = reverse("plots:create_own_plot", kwargs={"campaign_pk": campaign.pk})
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        self.assertFalse(Plot.objects.filter(campaign=campaign).exists())
+
+        self.client.force_login(self.game_master)
+        self.client.post(url)
+        self.assertEqual(self.client.post(url).status_code, 409)
+        self.assertEqual(Plot.objects.filter(campaign=campaign).count(), 1)
 
     def test_quick_npc_belongs_to_the_plot_and_its_game_master(self):
         from apps.characters.models import CharacterSkill

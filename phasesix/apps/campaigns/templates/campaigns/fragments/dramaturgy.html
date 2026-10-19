@@ -27,9 +27,8 @@
                     <div class="col-12 col-md-4">
                       <button type="button"
                               class="dramaturgy-choice dramaturgy-choice-create"
-                              data-modal-url="{% url 'plots:create_plot' %}?campaign_pk={{ object.id }}"
-                              data-modal-title="{% trans 'Create plot' %}"
-                              data-modal-size-class="modal-xl">
+                              data-action-trigger-url="{% url 'plots:create_own_plot' campaign_pk=object.id %}"
+                              data-action-trigger-event-after="refresh-campaign-dramaturgy">
                         <i class="fas fa-feather-alt" aria-hidden="true"></i>
                         <span>{% trans "Write your own plot" %}</span>
                       </button>
