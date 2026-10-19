@@ -1,4 +1,4 @@
-{% load i18n rules_extras %}
+{% load i18n rules_extras plots_kickoff %}
 {# A master plot (curators desk) is shown without a campaign. #}
 <div class="dramaturgy row g-4{% if as_player %} is-player-view{% endif %}"
      data-dramaturgy
@@ -32,6 +32,12 @@
       {% endif %}
     </header>
 
+    {# A campaign plot without chapters starts with the kickoff wizard (apps.plots.kickoff). #}
+    {% if can_edit and campaign %}{% needs_plot_kickoff plot as show_kickoff %}{% endif %}
+    {% if show_kickoff %}
+      {% plot_kickoff plot %}
+    {% endif %}
+
     {% if chapters %}
       <div class="dramaturgy-tools">
         <button type="button" class="btn btn-link btn-sm" data-dramaturgy-expand-all>
@@ -51,13 +57,13 @@
           {% include 'campaigns/plot/_spine_node.html' %}
         {% endfor %}
       </ol>
-    {% elif can_edit %}
+    {% elif can_edit and not show_kickoff %}
       <p class="dramaturgy-empty">{% trans "This plot has no chapters yet." %}</p>
-    {% else %}
+    {% elif not can_edit %}
       <p class="dramaturgy-empty">{% trans "Nothing to read here yet." %}</p>
     {% endif %}
 
-    {% if can_edit %}
+    {% if can_edit and not show_kickoff %}
       <button type="button"
               class="dramaturgy-add-chapter"
               data-action-trigger-url="{% url 'plots:quick_create_plot_element' plot_pk=plot.id %}"

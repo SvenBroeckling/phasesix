@@ -1,0 +1,96 @@
+"""Minimal NPCs for a plot, made from a name, a role and a note."""
+
+from django.db import transaction
+from django.utils.translation import gettext_lazy as _
+
+from apps.armory.models import CurrencyMap, CurrencyMapUnit
+from apps.characters.models import (
+    Character,
+    CharacterAttribute,
+    CharacterSkill,
+    Pronoun,
+)
+from apps.rules.models import Attribute, Extension, Lineage, Skill
+
+# Suggestions for the role field; any other text is fine too.
+NPC_ROLE_SUGGESTIONS = (
+    _("Antagonist"),
+    _("Ally"),
+    _("Quest giver"),
+    _("Rival"),
+    _("Informant"),
+    _("Mentor"),
+)
+
+
+def quick_npc_description(role="", note=""):
+    """The NPC's description: the role in bold, then the note (Markdown)."""
+    parts = []
+    if role:
+        parts.append(f"**{role}**")
+    if note:
+        parts.append(note)
+    return "\n\n".join(parts)
+
+
+def _plot_extensions(plot):
+    """The world, epoch and extensions of the plot and of its campaign."""
+    ids = {plot.world_extension_id, plot.epoch_extension_id}
+    ids.update(plot.extensions.values_list("id", flat=True))
+    if plot.campaign_id:
+        ids.update(plot.campaign.extensions.values_list("id", flat=True))
+    return Extension.objects.filter(id__in=ids)
+
+
+def _currency_map(plot):
+    if plot.campaign_id:
+        return plot.campaign.currency_map
+    return (
+        plot.world_extension.currency_map or CurrencyMap.objects.order_by("id").first()
+    )
+
+
+@transaction.atomic
+def create_quick_npc(plot, created_by, name, role="", note="", element=None):
+    """Create a bare NPC that belongs to ``plot``, and link it to ``element``.
+
+    Follows character creation (``CreateCharacterDataView.form_valid``) with
+    defaults for what a quick NPC does not ask for: the first lineage and
+    pronoun of the plot's extensions, the campaign's currency without money.
+    The NPC is the plot's own copy (``character.plot``), so its campaign is
+    the plot's campaign. A new link to ``element`` is hidden from players.
+    """
+    extensions = _plot_extensions(plot)
+    lineage = (
+        Lineage.objects.for_extensions(extensions).distinct().order_by("id").first()
+        or Lineage.objects.order_by("id").first()
+    )
+    currency_map = _currency_map(plot)
+    npc = Character.objects.create(
+        name=name,
+        description=quick_npc_description(role, note),
+        lineage=lineage,
+        pronoun=Pronoun.objects.order_by("id").first(),
+        currency_map=currency_map,
+        created_by=created_by,
+        plot=plot,
+        may_appear_on_start_page=False,
+    )
+    npc.extensions.add(*extensions)
+    common_unit = CurrencyMapUnit.objects.filter(
+        currency_map=currency_map, is_common=True
+    ).first()
+    if common_unit is not None:
+        npc.charactercurrency_set.create(currency_map_unit=common_unit, quantity=0)
+    CharacterSkill.objects.bulk_create(
+        CharacterSkill(character=npc, skill=skill) for skill in Skill.objects.all()
+    )
+    CharacterAttribute.objects.bulk_create(
+        CharacterAttribute(character=npc, attribute=attribute)
+        for attribute in Attribute.objects.all()
+    )
+    if lineage.template is not None:
+        npc.add_template(lineage.template)
+    if element is not None:
+        element.npc.add(npc)
+    return npc

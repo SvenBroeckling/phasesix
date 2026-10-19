@@ -1,0 +1,100 @@
+{% load i18n django_bootstrap5 %}
+{# The steps are one form; plot_kickoff.js moves between them, every step may stay empty. #}
+<form action="{% url 'plots:plot_kickoff' plot_pk=plot.id %}"
+      method="post"
+      class="plot-kickoff-form creation-form-flow"
+      data-fetch-form="true"
+      data-fetch-form-event-after="refresh-campaign-plot"
+      data-plot-kickoff
+      data-step="{{ step }}"
+      data-last-step="{{ last_step }}">
+  {% csrf_token %}
+  <ol class="plot-kickoff-progress">
+    {% for number, label in steps %}
+      <li>
+        <button type="button"
+                class="plot-kickoff-progress-step"
+                data-plot-kickoff-goto="{{ number }}"
+                {% if number == step %}aria-current="step"{% endif %}>
+          <span class="plot-kickoff-progress-number" aria-hidden="true">{{ number }}</span>
+          <span class="plot-kickoff-progress-label">{{ label }}</span>
+        </button>
+      </li>
+    {% endfor %}
+  </ol>
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger small">{{ form.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <fieldset class="plot-kickoff-step" data-kickoff-step="1">
+    <legend class="plot-kickoff-step-title" tabindex="-1">{% trans "The hook" %}</legend>
+    <p class="plot-kickoff-step-help">{% trans "What is the plot about, and what do only you know?" %}</p>
+    {% bootstrap_field form.name layout="floating" %}
+    {% bootstrap_field form.player_abstract layout="floating" %}
+    {% bootstrap_field form.gm_description layout="floating" %}
+  </fieldset>
+
+  <fieldset class="plot-kickoff-step" data-kickoff-step="2">
+    <legend class="plot-kickoff-step-title" tabindex="-1">{% trans "Starting location" %}</legend>
+    <p class="plot-kickoff-step-help">{% trans "Where does the first scene take place?" %}</p>
+    {% bootstrap_field form.location_name layout="floating" %}
+    {% bootstrap_field form.location_description layout="floating" %}
+  </fieldset>
+
+  <fieldset class="plot-kickoff-step" data-kickoff-step="3">
+    <legend class="plot-kickoff-step-title" tabindex="-1">{% trans "Key NPCs" %}</legend>
+    <p class="plot-kickoff-step-help">{% trans "Up to three people who drive the story: an antagonist, an ally, someone who gives the characters a job." %}</p>
+    <datalist id="plot-kickoff-roles">
+      {% for role in role_suggestions %}<option value="{{ role }}"></option>{% endfor %}
+    </datalist>
+    {% for row in form.npc_rows %}
+      <div class="plot-kickoff-npc">
+        <span class="plot-kickoff-npc-number" aria-hidden="true">{{ forloop.counter }}</span>
+        {% for field in row %}
+          <div class="plot-kickoff-npc-field">{% bootstrap_field field layout="floating" %}</div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </fieldset>
+
+  <fieldset class="plot-kickoff-step" data-kickoff-step="4">
+    <legend class="plot-kickoff-step-title" tabindex="-1">{% trans "Structure" %}</legend>
+    <p class="plot-kickoff-step-help">{% trans "Which chapters should the plot start with? Each comes with notes on what belongs into it." %}</p>
+    <div class="plot-kickoff-structures">
+      {% for key, structure in structures %}
+        <div class="plot-kickoff-structure">
+          <input type="radio"
+                 class="btn-check"
+                 name="structure"
+                 id="plot-kickoff-{{ plot.id }}-{{ key }}"
+                 value="{{ key }}"
+                 {% if form.structure.value == key %}checked{% endif %}>
+          <label class="plot-kickoff-structure-card" for="plot-kickoff-{{ plot.id }}-{{ key }}">
+            <i class="{{ structure.icon }} plot-kickoff-structure-icon" aria-hidden="true"></i>
+            <span class="plot-kickoff-structure-label">{{ structure.label }}</span>
+            <span class="plot-kickoff-structure-description">{{ structure.description }}</span>
+            <span class="plot-kickoff-structure-chapters">
+              {% for part in structure.chapters %}{{ part.name }}{% if not forloop.last %} · {% endif %}{% endfor %}
+            </span>
+          </label>
+        </div>
+      {% endfor %}
+    </div>
+  </fieldset>
+
+  <div class="plot-kickoff-nav">
+    <button type="button" class="btn btn-link btn-sm plot-kickoff-back" data-plot-kickoff-back>
+      <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>{% trans "Back" %}
+    </button>
+    <span class="plot-kickoff-nav-spacer"></span>
+    <button type="button" class="btn btn-link btn-sm plot-kickoff-skip" data-plot-kickoff-skip>{% trans "Skip this step" %}</button>
+    <button type="button" class="btn btn-primary btn-sm plot-kickoff-next" data-plot-kickoff-next>
+      {% trans "Next" %}<i class="fas fa-arrow-right ms-1" aria-hidden="true"></i>
+    </button>
+    <button type="submit" class="btn btn-primary btn-sm plot-kickoff-submit" data-success="{% trans 'Created' %}" data-danger="{% trans 'Please check your entries' %}">
+      <span class="form-submit-spinner spinner-border spinner-border-sm me-1 d-none" aria-hidden="true"></span>
+      {% trans "Create plot" %}
+    </button>
+  </div>
+</form>

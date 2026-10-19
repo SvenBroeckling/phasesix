@@ -1980,6 +1980,20 @@ class CampaignDataPageTests(TestCase):
         self.assertEqual(list(campaign.extensions.all()), [self.extension])
         self.assertEqual(campaign.plot.cloned_from, self.master)
 
+    def test_own_plot_starts_without_chapters_for_the_kickoff_wizard(self):
+        self.client.post(
+            self.url,
+            {
+                "name": "Own campaign",
+                "currency_map": self.currency.pk,
+                "starting_template_points": 10,
+            },
+        )
+
+        plot = Campaign.objects.get(name="Own campaign").plot
+        self.assertIsNone(plot.cloned_from)
+        self.assertFalse(plot.plotelement_set.exists())
+
 
 class CampaignPlotContentEntryPointTests(TestCase):
     """Foes and characters added from outside the plot editor land in the plot."""
