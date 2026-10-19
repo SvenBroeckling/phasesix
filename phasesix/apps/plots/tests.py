@@ -1,3 +1,4 @@
+import re
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -10,6 +11,15 @@ from django.utils.translation import gettext, ngettext
 from apps.plots.models import Handout, Location, Plot, PlotElement
 from apps.plots.openai import PlotOpenAIService
 from phasesix.migration_testing import MigratedBackTestCase
+
+
+def active_picker_tab(response):
+    """Which tab a picker sidebar opens on: "choose" or "create" (None without tabs)."""
+    match = re.search(
+        r'class="nav-link active"\s+id="picker-[\w-]+-(choose|create)-tab"',
+        response.content.decode(),
+    )
+    return match and match.group(1)
 
 
 class PlotElementVisibilityTests(SimpleTestCase):
@@ -2755,7 +2765,7 @@ class PlotContentPickerTests(TestCase):
         )
 
         self.assertNotContains(response, "Sealed")
-        self.assertContains(response, '<details class="plot-picker-create" open>')
+        self.assertEqual(active_picker_tab(response), "create")
 
     def test_invalid_new_location_stays_in_the_sidebar_with_errors(self):
         response = self.client.post(
@@ -3243,7 +3253,7 @@ class PlotLinkDiscoveryTests(OwnPlotTestCase):
             response, reverse("plots:create_plot_npc", kwargs={"pk": self.element.pk})
         )
         self.assertContains(response, 'list="plot-npc-roles"')
-        self.assertContains(response, '<details class="plot-picker-create" open>')
+        self.assertEqual(active_picker_tab(response), "create")
         self.assertNotContains(response, 'target="_blank"')
         self.assertNotContains(
             response,
@@ -3286,7 +3296,7 @@ class PlotLinkDiscoveryTests(OwnPlotTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "is-invalid")
-        self.assertContains(response, '<details class="plot-picker-create" open>')
+        self.assertEqual(active_picker_tab(response), "create")
         self.assertEqual(self.Character.objects.count(), characters)
 
     def test_only_the_game_master_creates_npcs(self):
@@ -3320,3 +3330,142 @@ class PlotLinkDiscoveryTests(OwnPlotTestCase):
         npc = element.npc.get()
         self.assertEqual(npc.plot, master)
         self.assertIsNone(npc.npc_campaign)
+
+
+class PlotPickerTabTests(OwnPlotTestCase):
+    """The NPC, location, handout and foe pickers: "Choose" and "Create new" tabs."""
+
+    def setUp(self):
+        super().setUp()
+        self.element = PlotElement.objects.create(plot=self.plot, name="Arrival")
+        self.other = PlotElement.objects.create(plot=self.plot, name="Mill")
+        self.client.force_login(self.game_master)
+
+    def get(self, name, **kwargs):
+        return self.client.get(reverse(name, kwargs=kwargs), HTTP_ACCEPT_LANGUAGE="en")
+
+    def location_picker(self):
+        return self.get("plots:create_location", plot_element_pk=self.element.pk)
+
+    def npc_picker(self):
+        return self.get("plots:select_plot_npc", pk=self.element.pk)
+
+    def foe_picker(self, element=None):
+        return self.get("plots:select_plot_foe", pk=(element or self.element).pk)
+
+    def make_foe(self, name, **fields):
+        from apps.rules.models import Foe, FoeType
+
+        foe_type, _created = FoeType.objects.get_or_create(name_en="Beasts")
+        return Foe.objects.create(name_en=name, name_de=name, type=foe_type, **fields)
+
+    def test_nothing_to_choose_opens_create_new(self):
+        for response in (
+            self.location_picker(),
+            self.get("plots:create_handout", plot_element_pk=self.element.pk),
+            self.npc_picker(),
+        ):
+            with self.subTest(response=response.request["PATH_INFO"]):
+                self.assertEqual(active_picker_tab(response), "create")
+                self.assertContains(response, 'role="tablist"')
+                self.assertContains(response, 'aria-selected="true"', count=1)
+
+    def test_something_to_choose_opens_choose(self):
+        self.other.locations.add(Location.objects.create(name="Cave", description="."))
+        self.other.npc.add(
+            self.Character.objects.create(
+                name="Ferryman",
+                created_by=self.game_master,
+                plot=self.plot,
+                pronoun=self.pronoun,
+                lineage=self.lineage,
+                currency_map=self.currency,
+            )
+        )
+
+        location = self.location_picker()
+        npc = self.npc_picker()
+
+        self.assertEqual(active_picker_tab(location), "choose")
+        self.assertEqual(active_picker_tab(npc), "choose")
+        self.assertContains(location, "Cave")
+        # The tab counts what there is to choose.
+        self.assertContains(
+            location, '<span class="badge plot-picker-tab-count">1</span>'
+        )
+        self.assertContains(npc, '<span class="badge plot-picker-tab-count">1</span>')
+
+    def test_form_errors_open_create_new_even_with_choices(self):
+        self.other.locations.add(Location.objects.create(name="Cave", description="."))
+        self.other.npc.add(
+            self.Character.objects.create(
+                name="Ferryman",
+                created_by=self.game_master,
+                plot=self.plot,
+                pronoun=self.pronoun,
+                lineage=self.lineage,
+                currency_map=self.currency,
+            )
+        )
+
+        location = self.client.post(
+            reverse(
+                "plots:create_location", kwargs={"plot_element_pk": self.element.pk}
+            ),
+            {"name": "", "description": ""},
+        )
+        npc = self.client.post(
+            reverse("plots:create_plot_npc", kwargs={"pk": self.element.pk}),
+            {"role": "Ally"},
+        )
+
+        for response in (location, npc):
+            with self.subTest(response=response.request["PATH_INFO"]):
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "is-invalid")
+                self.assertEqual(active_picker_tab(response), "create")
+
+    def test_tab_ids_are_unique_per_picker(self):
+        response = self.npc_picker()
+
+        prefix = f"picker-npc-{self.element.pk}"
+        for tab in ("choose", "create"):
+            self.assertContains(response, f'id="{prefix}-{tab}-tab"', count=1)
+            self.assertContains(response, f'id="{prefix}-{tab}"', count=1)
+            self.assertContains(response, f'aria-controls="{prefix}-{tab}"', count=1)
+
+    def test_foe_picker_links_to_the_homebrew_editor(self):
+        world_foe = self.make_foe("Wolf")
+        world_foe.extensions.add(self.world)
+        homebrew = self.make_foe(
+            "Moor hag", is_homebrew=True, homebrew_campaign=self.campaign
+        )
+
+        response = self.foe_picker()
+
+        self.assertEqual(active_picker_tab(response), "choose")
+        self.assertContains(response, "Wolf")
+        # The campaign's own homebrew foes can be chosen, whatever their extensions.
+        self.assertContains(response, "Moor hag")
+        self.assertContains(
+            response,
+            reverse("characters:xhr_character_objects", kwargs={"object_type": "foe"})
+            + f"?campaign_pk={self.campaign.pk}",
+        )
+        self.assertContains(response, 'data-modal-event-show="sidebar-right-hide"')
+        self.element.foes.add(world_foe, homebrew)
+        self.assertEqual(active_picker_tab(self.foe_picker()), "create")
+
+    def test_master_foe_picker_has_no_tabs(self):
+        master = self.plot.make_master(self.game_master)
+        self.client.force_login(self.staff)
+
+        response = self.foe_picker(master.plotelement_set.first())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(active_picker_tab(response))
+        self.assertNotContains(response, 'role="tablist"')
+        self.assertNotContains(
+            response,
+            reverse("characters:xhr_character_objects", kwargs={"object_type": "foe"}),
+        )

@@ -1,36 +1,71 @@
 {% load i18n %}
+{% comment %}
+  Foes: "Choose" one of the world's or the campaign's own foes. A campaign plot
+  can also "Create new" homebrew foes in the campaign's homebrew editor; a master
+  plot has no campaign and only the list. Context: object, foes, campaign, create_first.
+{% endcomment %}
 <div class="plot-picker"
      x-data="{ q: '', matches(name) { const query = this.q.toLowerCase().trim(); return !query || (name || '').toLowerCase().includes(query); } }">
-  {% if foes|length > 6 %}
-    {% include "plots/sidebar/_picker_search.html" with picker_id=object.pk %}
-  {% endif %}
-
-  <section class="plot-picker-group" aria-labelledby="picker-foes">
-    <h3 class="plot-picker-title" id="picker-foes">
-      {% trans "Foes of this world" %}
-      {% if foes %}<span class="plot-picker-count">{{ foes|length }}</span>{% endif %}
-    </h3>
-    {% if foes %}
-      <ul class="plot-picker-list">
-        {% for foe in foes %}
-          <li class="plot-picker-row" data-picker-name="{{ foe.name }}" x-show="matches($el.dataset.pickerName)">
-            {% include "plots/sidebar/_picker_avatar.html" with item=foe kind="foe" %}
-            <span class="plot-picker-text">
-              <span class="plot-picker-name">{{ foe.name }}</span>
-              {% if foe.type %}<span class="plot-picker-meta">{{ foe.type }}</span>{% endif %}
-            </span>
-            <button type="button"
-                    class="btn btn-sm btn-outline-primary plot-picker-action"
-                    data-action-trigger-url="{% url 'plots:assign_plot_foe' pk=object.id foe_pk=foe.id %}"
-                    data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
-                    aria-label="{% blocktrans with name=foe.name %}Add {{ name }}{% endblocktrans %}">
-              <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
-            </button>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="plot-picker-empty">{% trans "No foes available." %}</p>
+  {% with element_pk=object.pk|stringformat:"s" %}{% with picker_id="picker-foe-"|add:element_pk %}
+    {% if campaign %}
+      {% include "plots/sidebar/_picker_tabs.html" with count=foes|length %}
     {% endif %}
-  </section>
+
+    <div class="{% if campaign %}tab-content{% endif %}">
+      <div {% if campaign %}class="tab-pane fade{% if not create_first %} show active{% endif %}" id="{{ picker_id }}-choose" role="tabpanel" aria-labelledby="{{ picker_id }}-choose-tab" tabindex="0"{% endif %}>
+        {% if foes|length > 6 %}
+          {% include "plots/sidebar/_picker_search.html" with picker_id=object.pk %}
+        {% endif %}
+
+        <section class="plot-picker-group" aria-labelledby="{{ picker_id }}-foes">
+          <h3 class="plot-picker-title" id="{{ picker_id }}-foes">
+            {% trans "Foes of this world" %}
+            {% if foes and not campaign %}<span class="plot-picker-count">{{ foes|length }}</span>{% endif %}
+          </h3>
+          {% if foes %}
+            <ul class="plot-picker-list">
+              {% for foe in foes %}
+                <li class="plot-picker-row" data-picker-name="{{ foe.name }}" x-show="matches($el.dataset.pickerName)">
+                  {% include "plots/sidebar/_picker_avatar.html" with item=foe kind="foe" %}
+                  <span class="plot-picker-text">
+                    <span class="plot-picker-name">{{ foe.name }}</span>
+                    {% if foe.type %}<span class="plot-picker-meta">{{ foe.type }}</span>{% endif %}
+                  </span>
+                  <button type="button"
+                          class="btn btn-sm btn-outline-primary plot-picker-action"
+                          data-action-trigger-url="{% url 'plots:assign_plot_foe' pk=object.id foe_pk=foe.id %}"
+                          data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
+                          aria-label="{% blocktrans with name=foe.name %}Add {{ name }}{% endblocktrans %}">
+                    <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
+                  </button>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="plot-picker-empty">{% trans "No foes available." %}</p>
+          {% endif %}
+        </section>
+      </div>
+
+      {% if campaign %}
+        <div class="tab-pane fade{% if create_first %} show active{% endif %}"
+             id="{{ picker_id }}-create" role="tabpanel" aria-labelledby="{{ picker_id }}-create-tab" tabindex="0">
+          <div class="plot-picker-create">
+            <p class="plot-picker-hint">
+              {% trans "A new foe is homebrew of this campaign: you build it with stats and actions in the homebrew editor. It then waits in the plot's “NPCs and foes” part, and you can choose it here for any part." %}
+            </p>
+            <button type="button"
+                    class="btn btn-primary btn-sm"
+                    data-modal-url="{% url 'characters:xhr_character_objects' object_type='foe' %}?campaign_pk={{ campaign.id }}&omit_category_list=true"
+                    data-modal-size-class="modal-xl"
+                    data-modal-event-show="sidebar-right-hide"
+                    data-modal-event-after="refresh-campaign-plot"
+                    data-modal-title="{% trans 'Create homebrew foe' %}">
+              <i class="gi gi-lorc-wolf-head me-1" aria-hidden="true"></i>{% trans "Create homebrew foe" %}
+            </button>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  {% endwith %}{% endwith %}
 </div>
