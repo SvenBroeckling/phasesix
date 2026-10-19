@@ -158,6 +158,100 @@ class CampaignCreationTests(SimpleTestCase):
 
 
 @override_settings(COMPRESS_ENABLED=False)
+class CampaignCreationTileTests(TestCase):
+    """The creation pages show the character creation cards, also without images."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.plots.models import Plot
+        from apps.rules.models import Extension
+
+        cls.user = User.objects.create_user("tile-gm")
+        extension_fields = {"is_active": True, "is_mandatory": False}
+        cls.world = Extension.objects.create(
+            name_en="Vellmoor", identifier="tile-world", type="w", **extension_fields
+        )
+        cls.epoch = Extension.objects.create(
+            name_en="Gaslight", identifier="tile-epoch", type="e", **extension_fields
+        )
+        cls.extension = Extension.objects.create(
+            name_en="Ghosts",
+            identifier="tile-ghosts",
+            type="x",
+            fa_icon_class="fas fa-ghost",
+            **extension_fields,
+        )
+        cls.plot = Plot.objects.create(
+            name="Imageless plot",
+            player_abstract="Fog over the moor.",
+            gm_description="",
+            epoch_extension=cls.epoch,
+            world_extension=cls.world,
+            created_by=cls.user,
+        )
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def get(self, name, **kwargs):
+        return self.client.get(
+            reverse(f"campaigns:{name}", kwargs=kwargs), HTTP_ACCEPT_LANGUAGE="en"
+        )
+
+    def test_plot_without_image_gets_a_sigil_tile(self):
+        response = self.get("create")
+
+        self.assertContains(
+            response, 'class="creation-choice-card plot-choice-card"', 1
+        )
+        self.assertContains(response, "gi-delapouite-scroll-quill")
+        self.assertContains(response, "Imageless plot")
+        self.assertContains(response, "Vellmoor · Gaslight")
+        self.assertContains(response, "Fog over the moor.")
+        self.assertContains(response, "plot-choice-card-own")
+        self.assertNotContains(response, "bg-light")
+
+    def test_world_and_epoch_pages_use_the_creation_cards(self):
+        for response in (
+            self.get("create_world"),
+            self.get("create_epoch", world_pk=self.world.pk),
+        ):
+            with self.subTest(response=response):
+                self.assertContains(response, "character-creation-grid")
+                self.assertContains(response, 'class="creation-choice-card"')
+                self.assertNotContains(response, "create-epoch-card")
+
+    def test_extension_without_image_is_a_selectable_tile(self):
+        response = self.get(
+            "create_extensions", world_pk=self.world.pk, epoch_pk=self.epoch.pk
+        )
+
+        self.assertContains(response, f'data-extension-id="{self.extension.pk}"')
+        self.assertContains(response, 'aria-pressed="false"')
+        self.assertContains(response, "fas fa-ghost creation-choice-card-sigil")
+        self.assertContains(response, 'name="extensions"')
+        self.assertContains(
+            response,
+            reverse(
+                "campaigns:create_data",
+                kwargs={"world_pk": self.world.pk, "epoch_pk": self.epoch.pk},
+            ),
+        )
+
+    def test_extensions_url_has_no_stray_parenthesis(self):
+        url = reverse(
+            "campaigns:create_extensions",
+            kwargs={"world_pk": self.world.pk, "epoch_pk": self.epoch.pk},
+        )
+
+        self.assertEqual(url, f"/campaigns/new/{self.world.pk}/{self.epoch.pk}/")
+        self.assertEqual(self.client.get(url).status_code, 200)
+        with self.assertRaises(Resolver404):
+            resolve(f"/campaigns/new/{self.world.pk}/{self.epoch.pk})/")
+
+
 class CampaignDramaturgyFragmentTests(TestCase):
     """The dramaturgy tab: plot spine and register, filtered per viewer."""
 

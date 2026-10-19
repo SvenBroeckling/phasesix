@@ -1,15 +1,15 @@
 document.addEventListener("DOMContentLoaded", function () {
     let body = $("body");
 
-    /* Extension Card selection */
+    /* Extension Card selection (character and campaign creation) */
     body.on(
         "click",
-        "[data-app='characters'] .create-extension-card",
+        "[data-app='characters'] .create-extension-card, [data-app='campaigns'] .create-extension-card",
         function () {
             let id = $(this).data("extension-id");
-            let option = $(
-                `[data-app='characters'] #id_extensions > option[value=${id}]`,
-            );
+            let option = $(this)
+                .closest("form")
+                .find(`select[name=extensions] > option[value=${id}]`);
             let was_selected = $(this).hasClass("selected");
             if (was_selected) {
                 option.prop("selected", false);

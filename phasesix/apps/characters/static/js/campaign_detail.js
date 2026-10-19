@@ -47,18 +47,4 @@ document.addEventListener("DOMContentLoaded", function () {
             },
         },
     });
-
-    // Campaign creation
-    body.on("click", "[data-app='campaigns'] .create-epoch-card", function () {
-        let id = $(this).data("extension-id");
-        let option = $(`#id_extensions > option[value=${id}]`);
-        let was_selected = $(this).hasClass("selected");
-        if (was_selected) {
-            option.removeAttr("selected");
-            $(this).removeClass("selected");
-        } else {
-            option.attr("selected", "selected");
-            $(this).addClass("selected");
-        }
-    });
 });
