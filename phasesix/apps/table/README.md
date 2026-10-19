@@ -35,9 +35,13 @@ with no framework and no build step.
 
 ## Data model
 
-`Table(PhaseSixModel)`: `campaign` FK (cascade), `name`, `background_color` (default
+`Table(PhaseSixModel)`: `campaign` FK or `plot` FK (cascade, exactly one is set), `name`, `background_color` (default
 `#1b1d22`), `cloth_image`, `settings` (JSON, `grid_defaults` and the cloth's `pattern`) and `start_view`
 (JSON `{x, y, scale}` or null, see "Start view"). Ordered by name.
+
+A table with `plot` set belongs to a master plot (`Table.is_master`: the plot is a template,
+see "Master tables"). `Table.scope` is the campaign, or that plot: the token sources, props,
+adventure and world pickers draw from it.
 
 `TableObject(PhaseSixModel)`, ordered by `(z, created_at)`:
 
@@ -325,6 +329,7 @@ Touch is told apart by `pointerType === "touch"`; mouse and pen work as describe
 | `GET /table/campaign/<slug>/` | `table:list` | GM, players | table cards; the GM also gets the create form |
 | `POST /table/campaign/<slug>/create/` | `table:create` | GM | creates a table, redirects to it (400 re-renders the form) |
 | `POST /table/campaign/<slug>/open/` | `table:open` | GM, players | redirects to the newest table (`-modified_at`, `-pk`); without one it creates a table named after the campaign. The campaign row is locked (`select_for_update`), so concurrent clicks create only one table |
+| `POST /table/master/<plot id>/create/` | `table:create_master_table` | staff | redirects to the master plot's table, creating an empty one named after the plot if it has none (the plot row is locked) |
 | `GET /table/<id>/` | `table:detail` | GM, players | full-viewport client page |
 | `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y` |
 | `GET /table/<id>/plot/` | `table:plot` | GM | `{"plot": {name, elements: [{id, name, depth, has_gm_notes, has_player_summary, locations: [item], handouts: [item]}]} or null}`, item = `{id, name, image_url or null, has_text}`, for the adventure picker |
@@ -888,6 +893,25 @@ picker.
   ordinary close otherwise, so a former player of a world viewable campaign reconnects as a
   viewer. A viewer's socket is re-checked the same way against the campaign's visibility and
   closed with 4403 once it is "only participants".
+
+### Master tables
+
+A master plot (`Plot.objects.templates()`) may carry a table: mastering copies the campaign's
+table onto it, or staff create an empty one (`table:create_master_table`). Staff open it like a
+campaign table to prepare it for adopting campaigns (`clone_plot_table`):
+
+- `role_for` is `gm` for `plot.may_edit(user)` (staff) and `denied` for everyone else, on the
+  page, the GM endpoints and the socket (`TableQuerySet.openable()` lets both open it).
+- The page says "Editing master table of plot …" and links to the plot's editor on the curators
+  desk (`curators_desk:master_plot`, the desk itself while that URL is missing). A denied user
+  gets no link and learns nothing about the plot.
+- The table has no players: `players`, `my_characters` and `controlled_by` stay empty, and
+  `state.table.master` is true, so the client hides the Players settings, "Bring players here",
+  the showcase and the combat menu. The socket refuses `combat.*` and `view.pull`.
+- The token picker offers the plot's NPCs (`plot.plot_npc_set`) and plot foes, the world picker
+  the foes of its world, epoch and extensions; the adventure picker shows the plot itself. A
+  foe panel has no dice there (there is no campaign to roll through).
+- Tokens of master tables keep their own health (`signals._tokens_of`).
 
 The client mirrors these rules only to hide controls the server would refuse. Players never get
 the `data` editors, the inspector or the map panel.

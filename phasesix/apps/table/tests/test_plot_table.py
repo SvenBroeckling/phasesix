@@ -1,7 +1,6 @@
-from channels.routing import URLRouter
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 
 from apps.campaigns.models import Campaign
@@ -11,12 +10,8 @@ from apps.plots.models import Plot, PlotElement
 from apps.rules.models import Foe, FoeType
 from apps.table.cloning import clone_table
 from apps.table.models import Combat, Combatant, Table, TableObject
-from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
     create_table_world,
-    disconnect_sockets,
     image_bytes,
     stored_table_files,
 )
@@ -382,56 +377,3 @@ class AdoptPlotTableTests(TestCase):
         self.assertEqual(
             table.tableobject_set.get(kind="token", name="Innkeeper").character, npc
         )
-
-
-class PlotTableAccessTests(TestCase):
-    @classmethod
-    def setUpTestData(cls):
-        build_plot_table_world(cls)
-        cls.master = cls.plot.make_master(cls.gm, with_table=True)
-        cls.plot_table = cls.master.tables.get()
-
-    def test_plot_tables_are_not_reachable_through_table_views(self):
-        self.client.force_login(self.gm)
-        for name in ("detail", "sources", "props", "plot"):
-            with self.subTest(name=name):
-                response = self.client.get(
-                    reverse(f"table:{name}", kwargs={"pk": self.plot_table.pk})
-                )
-                self.assertEqual(response.status_code, 404)
-
-    def test_plot_tables_are_not_listed_in_campaigns(self):
-        self.client.force_login(self.gm)
-
-        response = self.client.get(
-            reverse("table:list", kwargs={"campaign_slug": self.campaign.slug})
-        )
-
-        self.assertNotIn(self.plot_table, response.context["tables"])
-        self.assertFalse(self.plot_table.may_view(self.gm))
-        self.assertFalse(self.plot_table.is_gm(self.gm))
-
-
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class PlotTableConsumerTests(TransactionTestCase):
-    def setUp(self):
-        build_plot_table_world(self)
-        self.plot_table = self.plot.make_master(self.gm, with_table=True).tables.get()
-        self.sockets = []
-
-    async def test_plot_table_socket_is_rejected(self):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.plot_table.pk}/",
-            headers=[(b"origin", b"http://testserver")],
-        )
-        socket.scope["user"] = self.gm
-
-        connected, _code = await socket.connect()
-
-        self.assertTrue(connected)
-        self.assertEqual(
-            await socket.receive_output(), {"type": "websocket.close", "code": 4403}
-        )
-        await socket.disconnect()

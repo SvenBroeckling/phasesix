@@ -2,7 +2,7 @@
 
 The library (``TableProp``) is editorial content kept in the admin; a campaign
 sees the active props of its world, epoch and extensions plus the core
-(``TablePropQuerySet.for_campaign``). A table object of kind ``prop`` names
+(``TablePropQuerySet.for_campaign``); a master plot's table those of the plot. A table object of kind ``prop`` names
 one by ``data.prop``; ``data.light`` (default true) switches its light off.
 See contract-props.md.
 """
@@ -39,7 +39,7 @@ def state_props(table):
         ).values_list("data", flat=True)
         if isinstance(data, dict)
     }
-    available = TableProp.objects.for_campaign(table.campaign).values("pk")
+    available = TableProp.objects.for_campaign(table.scope).values("pk")
     props = TableProp.objects.filter(
         Q(pk__in=available) | Q(identifier__in=used - {None})
     )
@@ -51,7 +51,7 @@ def available_prop(table, identifier):
     if not isinstance(identifier, str):
         raise ProtocolError(_("unknown prop"))
     prop = (
-        TableProp.objects.for_campaign(table.campaign)
+        TableProp.objects.for_campaign(table.scope)
         .filter(identifier=identifier)
         .first()
     )
