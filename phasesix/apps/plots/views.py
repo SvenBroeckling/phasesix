@@ -29,6 +29,12 @@ from apps.plots.forms import (
     PlotFromDescriptionForm,
     PlotNpcForm,
 )
+from apps.plots.kickoff import (
+    PlotKickoffForm,
+    kick_off_plot,
+    kickoff_context,
+    needs_kickoff,
+)
 from apps.plots.models import (
     PLOT_ELEMENT_LINKS,
     Handout,
@@ -228,6 +234,28 @@ def master_plot_context(plot, user):
     context = campaign_plot_context(plot, None, user)
     context["master_form"] = MasterPlotDetailsForm(instance=plot)
     return context
+
+
+class XhrPlotKickoffView(PlotEditMixin, View):
+    """Create the first chapters of a campaign plot from the kickoff wizard."""
+
+    def get_plot(self):
+        return get_object_or_404(
+            Plot, id=self.kwargs["plot_pk"], campaign__isnull=False
+        )
+
+    def post(self, request, *args, **kwargs):
+        if not needs_kickoff(self.plot):
+            return HttpResponse(status=409)
+        form = PlotKickoffForm(request.POST)
+        if not form.is_valid():
+            return render(
+                request,
+                "plots/kickoff/_form.html",
+                kickoff_context(self.plot, form),
+            )
+        kick_off_plot(self.plot, request.user, form)
+        return HttpResponseRedirect(self.plot.get_editor_url())
 
 
 class XhrMasterPlotViewFragment(MasterPlotMixin, View):
@@ -556,16 +584,8 @@ class XhrCreatePlotView(LoginRequiredMixin, CreateView):
             form.instance.world_extension = campaign.world_extension
         if not form.instance.epoch_extension_id:
             form.instance.epoch_extension = campaign.epoch_extension
-        response = super().form_valid(form)
-        if not self.object.cloned_from_id and not self.object.plotelement_set.exists():
-            PlotElement.objects.create(
-                plot=self.object,
-                name=_("How to edit this plot"),
-                gm_notes=_(
-                    "Hover a part of the plot and use the pencil to edit it, or add a chapter below the plot."
-                ),
-            )
-        return response
+        # The plot starts without chapters: its page offers the kickoff wizard.
+        return super().form_valid(form)
 
     def get_success_url(self):
         return self.object.campaign.get_absolute_url()

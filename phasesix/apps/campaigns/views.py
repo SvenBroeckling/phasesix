@@ -34,7 +34,7 @@ from apps.campaigns.statistics import campaign_statistics
 from apps.characters.forms import CreateCharacterExtensionsForm
 from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
-from apps.plots.models import Handout, Location, Plot, PlotElement, _copy_field_file
+from apps.plots.models import Handout, Location, Plot, _copy_field_file
 from apps.plots.visibility import (
     PlotContent,
     campaign_plot_context,
@@ -218,14 +218,8 @@ class CreateCampaignDataView(CreateView):
                 created_by=self.request.user,
                 campaign=obj,
             )
+            # The plot starts without chapters: its page offers the kickoff wizard.
             plot.extensions.set(obj.extensions.all())
-            PlotElement.objects.create(
-                plot=plot,
-                name=_("How to edit this plot"),
-                gm_notes=_(
-                    "Hover a part of the plot and use the pencil to edit it, or add a chapter below the plot."
-                ),
-            )
         return super().form_valid(form)
 
     def get_success_url(self):

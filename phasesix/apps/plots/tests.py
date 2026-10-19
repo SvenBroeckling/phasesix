@@ -2820,3 +2820,338 @@ class PlotContentPickerTests(TestCase):
                 self.assertContains(
                     response, f'data-sidebar-right-url="{reverse(name, kwargs=kwargs)}"'
                 )
+
+
+class PlotKickoffTests(TestCase):
+    """An own plot starts with the kickoff wizard instead of a hint element."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap, CurrencyMapUnit
+        from apps.campaigns.models import Campaign
+        from apps.characters.models import Character, Pronoun
+        from apps.rules.models import Extension, Lineage
+
+        cls.game_master = User.objects.create_user("kickoff-gm")
+        cls.player = User.objects.create_user("kickoff-player")
+        cls.stranger = User.objects.create_user("kickoff-stranger")
+        cls.staff = User.objects.create_user("kickoff-staff", is_staff=True)
+        cls.currency = CurrencyMap.objects.create(name="Kickoff coins")
+        CurrencyMapUnit.objects.create(
+            currency_map=cls.currency, name_en="Coin", value=1, is_common=True
+        )
+        cls.epoch = Extension.objects.create(
+            name_en="Epoch", identifier="kickoff-epoch", type="e"
+        )
+        cls.world = Extension.objects.create(
+            name_en="World", identifier="kickoff-world", type="w"
+        )
+        cls.extension = Extension.objects.create(
+            name_en="Ghosts", identifier="kickoff-ghosts", type="x"
+        )
+        cls.pronoun = Pronoun.objects.create(nominative_en="they", dative_en="them")
+        cls.lineage = Lineage.objects.create(name_en="Human")
+        cls.Campaign = Campaign
+        cls.Character = Character
+        cls.campaign, cls.plot = cls.make_campaign("Moor")
+        Character.objects.create(
+            name="Hero",
+            created_by=cls.player,
+            campaign=cls.campaign,
+            pronoun=cls.pronoun,
+            lineage=cls.lineage,
+            currency_map=cls.currency,
+        )
+
+    @classmethod
+    def make_campaign(cls, name):
+        campaign = cls.Campaign.objects.create(
+            name=name,
+            created_by=cls.game_master,
+            world_extension=cls.world,
+            epoch_extension=cls.epoch,
+            currency_map=cls.currency,
+        )
+        campaign.extensions.add(cls.extension)
+        plot = Plot.objects.create(
+            name=name,
+            player_abstract="Old premise",
+            gm_description="",
+            epoch_extension=cls.epoch,
+            world_extension=cls.world,
+            created_by=cls.game_master,
+            campaign=campaign,
+        )
+        return campaign, plot
+
+    def setUp(self):
+        self.client.force_login(self.game_master)
+
+    def plot_view(self, plot=None, query=""):
+        plot = plot or self.plot
+        url = reverse(
+            "plots:xhr_campaign_plot_view",
+            kwargs={"campaign_pk": plot.campaign_id, "plot_pk": plot.pk},
+        )
+        return self.client.get(url + query, HTTP_ACCEPT_LANGUAGE="en")
+
+    def kickoff(self, data, plot=None):
+        plot = plot or self.plot
+        return self.client.post(
+            reverse("plots:plot_kickoff", kwargs={"plot_pk": plot.pk}),
+            data,
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+    def kickoff_url(self, plot=None):
+        return reverse("plots:plot_kickoff", kwargs={"plot_pk": (plot or self.plot).pk})
+
+    def test_game_master_sees_the_wizard_instead_of_the_empty_spine(self):
+        response = self.plot_view()
+
+        self.assertContains(response, self.kickoff_url())
+        self.assertContains(response, "Set up your plot")
+        self.assertContains(response, 'value="Old premise"', count=0)
+        self.assertContains(response, "Old premise")
+        self.assertContains(response, "Start empty")
+        self.assertNotContains(response, "This plot has no chapters yet.")
+        self.assertNotContains(response, "dramaturgy-add-chapter")
+
+    def test_players_and_the_player_preview_never_see_the_wizard(self):
+        preview = self.plot_view(query="?as_player=1")
+        self.client.force_login(self.player)
+        player = self.plot_view()
+
+        for response in (preview, player):
+            with self.subTest(response=response):
+                self.assertNotContains(response, self.kickoff_url())
+                self.assertContains(response, "Nothing to read here yet.")
+
+    def test_wizard_ignores_the_holding_element(self):
+        holding = self.plot.get_or_create_holding_element()
+
+        self.assertContains(self.plot_view(), self.kickoff_url())
+
+        PlotElement.objects.create(plot=self.plot, name="Act one")
+        response = self.plot_view()
+        self.assertNotContains(response, self.kickoff_url())
+        self.assertContains(response, "dramaturgy-add-chapter")
+        self.assertTrue(PlotElement.objects.filter(pk=holding.pk).exists())
+
+    def test_master_plots_keep_the_plain_empty_state(self):
+        master = Plot.objects.create(
+            name="Empty master",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=self.epoch,
+            world_extension=self.world,
+            created_by=self.staff,
+        )
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("plots:xhr_master_plot_view", kwargs={"plot_pk": master.pk}),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertContains(response, "This plot has no chapters yet.")
+        self.assertNotContains(response, "Set up your plot")
+        self.assertEqual(self.kickoff({}, plot=master).status_code, 404)
+
+    def test_each_structure_creates_its_chapters_with_the_location_and_npcs(self):
+        from apps.plots.kickoff import STRUCTURES
+
+        for key, structure in STRUCTURES.items():
+            with self.subTest(structure=key):
+                campaign, plot = self.make_campaign(f"Campaign {key}")
+
+                response = self.kickoff(
+                    {
+                        "structure": key,
+                        "location_name": "Old mill",
+                        "location_description": "Creaking wheels.",
+                        "npc_0_name": "Grey lady",
+                        "npc_0_role": "Antagonist",
+                        "npc_0_note": "Wants her ring back.",
+                        "npc_2_name": "Miller",
+                    },
+                    plot=plot,
+                )
+
+                self.assertRedirects(
+                    response,
+                    campaign.get_absolute_url(),
+                    fetch_redirect_response=False,
+                )
+                chapters = list(plot.plotelement_set.filter(parent=None))
+                self.assertEqual(
+                    [chapter.name for chapter in chapters],
+                    [str(part.name) for part in structure.chapters],
+                )
+                self.assertTrue(all(chapter.gm_notes for chapter in chapters))
+                self.assertFalse(any(chapter.is_visible for chapter in chapters))
+                first = chapters[0]
+                location = first.plotelementlocation_set.get()
+                self.assertEqual(location.location.name, "Old mill")
+                self.assertFalse(location.is_visible)
+                links = first.plotelementnpc_set.order_by("character__name")
+                self.assertEqual(
+                    [link.character.name for link in links], ["Grey lady", "Miller"]
+                )
+                self.assertFalse(any(link.is_visible for link in links))
+                for link in links:
+                    self.assertEqual(link.character.plot, plot)
+                    self.assertEqual(link.character.npc_campaign, campaign)
+                self.assertEqual(
+                    links[0].character.description,
+                    "**Antagonist**\n\nWants her ring back.",
+                )
+                children = list(first.children.all())
+                if structure.location_as_part:
+                    self.assertEqual([child.name for child in children], ["Old mill"])
+                    self.assertEqual(children[0].locations.get(), location.location)
+                else:
+                    self.assertEqual(children, [])
+
+    def test_every_step_may_stay_empty(self):
+        response = self.kickoff({})
+
+        self.assertEqual(response.status_code, 302)
+        self.plot.refresh_from_db()
+        self.assertEqual(self.plot.name, "Moor")
+        self.assertEqual(self.plot.player_abstract, "Old premise")
+        chapter = self.plot.plotelement_set.get()
+        self.assertEqual(chapter.name, "Chapter one")
+        self.assertFalse(chapter.locations.exists())
+        self.assertFalse(chapter.npc.exists())
+
+    def test_the_hook_updates_the_plot_texts(self):
+        self.kickoff(
+            {
+                "name": "The grey lady",
+                "player_abstract": "A ghost on the moor.",
+                "gm_description": "She was murdered.",
+                "structure": "three_acts",
+            }
+        )
+
+        self.plot.refresh_from_db()
+        self.assertEqual(
+            (self.plot.name, self.plot.player_abstract, self.plot.gm_description),
+            ("The grey lady", "A ghost on the moor.", "She was murdered."),
+        )
+
+    def test_invalid_input_creates_nothing_and_opens_the_step_with_the_error(self):
+        locations = Location.objects.count()
+        npcs = self.Character.objects.count()
+
+        response = self.kickoff(
+            {
+                "name": "Renamed",
+                "location_description": "A place without a name",
+                "npc_1_role": "Ally",
+                "structure": "five_rooms",
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-step="2"')
+        self.assertContains(response, "Give the location a name")
+        self.assertContains(response, "Give the NPC a name")
+        self.assertContains(response, 'value="five_rooms"\n                 checked')
+        self.plot.refresh_from_db()
+        self.assertEqual(self.plot.name, "Moor")
+        self.assertFalse(self.plot.plotelement_set.exists())
+        self.assertEqual(Location.objects.count(), locations)
+        self.assertEqual(self.Character.objects.count(), npcs)
+
+    def test_a_failing_npc_rolls_everything_back(self):
+        with patch("apps.plots.kickoff.create_quick_npc", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                self.kickoff({"location_name": "Mill", "npc_0_name": "Miller"})
+
+        self.assertFalse(self.plot.plotelement_set.exists())
+        self.assertFalse(Location.objects.filter(name="Mill").exists())
+
+    def test_only_the_game_master_may_kick_off(self):
+        for user, status in ((self.player, 403), (self.stranger, 403)):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                self.assertEqual(self.kickoff({}).status_code, status)
+        self.client.logout()
+        self.assertEqual(self.kickoff({}).status_code, 302)
+        self.assertFalse(self.plot.plotelement_set.exists())
+
+    def test_a_plot_with_chapters_is_not_kicked_off_again(self):
+        PlotElement.objects.create(plot=self.plot, name="Act one")
+
+        self.assertEqual(self.kickoff({}).status_code, 409)
+        self.assertEqual(self.plot.plotelement_set.count(), 1)
+
+    def test_new_chapters_come_before_the_holding_element(self):
+        holding = self.plot.get_or_create_holding_element()
+
+        self.kickoff({"structure": "three_acts"})
+
+        names = list(
+            self.plot.plotelement_set.filter(parent=None)
+            .order_by("ordering")
+            .values_list("name", flat=True)
+        )
+        self.assertEqual(names, ["Setup", "Confrontation", "Finale", holding.name])
+
+    def test_writing_an_own_plot_adds_no_hint_element(self):
+        campaign = self.Campaign.objects.create(
+            name="No plot yet",
+            created_by=self.game_master,
+            world_extension=self.world,
+            epoch_extension=self.epoch,
+            currency_map=self.currency,
+        )
+
+        response = self.client.post(
+            reverse("plots:create_plot") + f"?campaign_pk={campaign.pk}",
+            {
+                "name": "Own plot",
+                "epoch_extension": self.epoch.pk,
+                "world_extension": self.world.pk,
+                "gm_description": "Secret",
+                "player_abstract": "Premise",
+                "language": "en",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        campaign.refresh_from_db()
+        self.assertFalse(campaign.plot.plotelement_set.exists())
+
+    def test_quick_npc_belongs_to_the_plot_and_its_game_master(self):
+        from apps.characters.models import CharacterSkill
+        from apps.plots.npcs import create_quick_npc
+        from apps.rules.models import Skill
+
+        element = PlotElement.objects.create(plot=self.plot, name="Scene")
+
+        npc = create_quick_npc(
+            self.plot, self.game_master, "Innkeeper", role="Informant", element=element
+        )
+
+        self.assertEqual(npc.plot, self.plot)
+        self.assertIsNone(npc.campaign)
+        self.assertEqual(npc.npc_campaign, self.campaign)
+        self.assertEqual(npc.created_by, self.game_master)
+        self.assertEqual(npc.currency_map, self.currency)
+        self.assertEqual(npc.description, "**Informant**")
+        self.assertFalse(npc.may_appear_on_start_page)
+        self.assertCountEqual(
+            npc.extensions.all(), [self.world, self.epoch, self.extension]
+        )
+        self.assertEqual(
+            CharacterSkill.objects.filter(character=npc).count(), Skill.objects.count()
+        )
+        self.assertEqual(npc.charactercurrency_set.get().quantity, 0)
+        self.assertTrue(npc.may_edit(self.game_master))
+        self.assertFalse(npc.may_edit(self.player))
+        self.assertFalse(element.plotelementnpc_set.get(character=npc).is_visible)

@@ -1,0 +1,275 @@
+/* Kickoff wizard of a campaign plot without chapters (plots/kickoff/). Floating
+   fields come from .creation-form-flow (_creation_form.scss). */
+
+.plot-kickoff {
+  margin-bottom: 1.5rem;
+  padding: 1.35rem;
+  background:
+    linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.07), transparent 46%),
+    var(--bs-tertiary-bg);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.28);
+  border-radius: var(--bs-border-radius-lg);
+  box-shadow:
+    inset 0 1px 0 rgba(var(--bs-white-rgb), 0.04),
+    0 0.7rem 1.9rem rgba(var(--bs-black-rgb), 0.2);
+}
+
+.plot-kickoff-header {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  margin-bottom: 1.25rem;
+}
+
+.plot-kickoff-sigil {
+  flex: none;
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  color: var(--bs-primary);
+  font-size: 1.6rem;
+  background: rgba(var(--bs-primary-rgb), 0.1);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.3);
+  border-radius: 50%;
+  place-items: center;
+}
+
+.plot-kickoff-title {
+  margin: 0 0 0.35rem;
+  color: var(--bs-emphasis-color);
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.plot-kickoff-lead {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--bs-secondary-color);
+}
+
+// Progress: numbered steps, also buttons to jump to a step.
+.plot-kickoff-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.plot-kickoff-progress-step {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid rgba(var(--bs-primary-rgb), 0.18);
+
+  &[aria-current="step"] {
+    color: var(--bs-emphasis-color);
+    border-bottom-color: var(--bs-primary);
+  }
+
+  &:focus-visible {
+    outline: 0;
+    box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.3);
+  }
+}
+
+.plot-kickoff-progress-number {
+  flex: none;
+  display: grid;
+  width: 1.6rem;
+  height: 1.6rem;
+  font-weight: 700;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+  border-radius: 50%;
+  place-items: center;
+
+  [aria-current="step"] > & {
+    color: var(--bs-body-bg);
+    background: var(--bs-primary);
+    border-color: var(--bs-primary);
+  }
+}
+
+// Only the current step is shown (data-step on the form, see plot_kickoff.js).
+@for $step from 1 through 4 {
+  .plot-kickoff-form[data-step="#{$step}"] [data-kickoff-step]:not([data-kickoff-step="#{$step}"]) {
+    display: none;
+  }
+}
+
+.plot-kickoff-step {
+  min-width: 0;
+}
+
+.plot-kickoff-step-title {
+  margin-bottom: 0.25rem;
+  color: var(--bs-emphasis-color);
+  font-size: 1.05rem;
+  font-weight: 650;
+
+  &:focus {
+    outline: 0;
+  }
+}
+
+.plot-kickoff-step-help {
+  margin-bottom: 1rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.9rem;
+}
+
+.plot-kickoff-form .form-floating > textarea.form-control {
+  min-height: 6.5rem;
+}
+
+.plot-kickoff-npc {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 0.75rem;
+  align-items: start;
+
+  & + & {
+    margin-top: 0.25rem;
+  }
+}
+
+.plot-kickoff-npc-number {
+  display: grid;
+  height: 3.5rem;
+  color: rgba(var(--bs-primary-rgb), 0.8);
+  font-weight: 700;
+  place-items: center;
+}
+
+.plot-kickoff-structures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+}
+
+.plot-kickoff-structure-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  height: 100%;
+  padding: 0.9rem 1rem;
+  cursor: pointer;
+  background: rgba(var(--bs-body-bg-rgb), 0.45);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.25);
+  border-radius: var(--bs-border-radius);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+
+  &:hover {
+    border-color: rgba(var(--bs-primary-rgb), 0.6);
+  }
+
+  .btn-check:focus-visible + & {
+    box-shadow: 0 0 0 0.22rem rgba(var(--bs-primary-rgb), 0.3);
+  }
+
+  .btn-check:checked + & {
+    background: rgba(var(--bs-primary-rgb), 0.1);
+    border-color: var(--bs-primary);
+    box-shadow: inset 0 0 0 1px var(--bs-primary);
+  }
+}
+
+.plot-kickoff-structure-icon {
+  color: var(--bs-primary);
+  font-size: 1.3rem;
+}
+
+.plot-kickoff-structure-label {
+  color: var(--bs-emphasis-color);
+  font-weight: 650;
+}
+
+.plot-kickoff-structure-description {
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+}
+
+.plot-kickoff-structure-chapters {
+  margin-top: auto;
+  padding-top: 0.35rem;
+  color: rgba(var(--bs-primary-rgb), 0.9);
+  font-size: 0.78rem;
+  border-top: 1px solid rgba(var(--bs-primary-rgb), 0.16);
+}
+
+.plot-kickoff-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(var(--bs-primary-rgb), 0.16);
+}
+
+.plot-kickoff-nav-spacer {
+  flex: 1;
+}
+
+// Back on the first step; Skip, Next on the last; Create only on the last.
+.plot-kickoff-form[data-step="1"] .plot-kickoff-back,
+.plot-kickoff-form[data-step="4"] .plot-kickoff-skip,
+.plot-kickoff-form[data-step="4"] .plot-kickoff-next,
+.plot-kickoff-form:not([data-step="4"]) .plot-kickoff-submit {
+  display: none;
+}
+
+.plot-kickoff-alternatives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px dashed rgba(var(--bs-primary-rgb), 0.25);
+}
+
+.plot-kickoff-alternatives-label {
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 767px) {
+  .plot-kickoff {
+    padding: 1rem;
+  }
+
+  .plot-kickoff-progress-label {
+    display: none;
+  }
+
+  [aria-current="step"] > .plot-kickoff-progress-label {
+    display: inline;
+  }
+
+  .plot-kickoff-progress {
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+  }
+
+  .plot-kickoff-npc {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-top: 0.5rem;
+    border-top: 1px solid rgba(var(--bs-primary-rgb), 0.14);
+  }
+
+  .plot-kickoff-npc-number {
+    height: auto;
+    justify-content: start;
+    margin-bottom: 0.25rem;
+  }
+}

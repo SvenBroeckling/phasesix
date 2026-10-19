@@ -26,6 +26,7 @@ from .views import (
     XhrMasterPlotView,
     XhrMasterPlotViewFragment,
     XhrPlotElementVisibilityView,
+    XhrPlotKickoffView,
     XhrPlotMastersView,
     XhrQuickCreatePlotElementView,
     XhrRemovePlotElementLinkModalView,
@@ -141,6 +142,11 @@ urlpatterns = [
         "<int:plot_pk>/plot_element/<int:parent_pk>/quick-create",
         XhrQuickCreatePlotElementView.as_view(),
         name="quick_create_plot_child",
+    ),
+    path(
+        "<int:plot_pk>/kickoff",
+        XhrPlotKickoffView.as_view(),
+        name="plot_kickoff",
     ),
     path(
         "<int:pk>/inline-update",
