@@ -1,38 +1,44 @@
 {% load i18n thumbnail portal_extras %}
 {% with has_table=plot.has_table %}
-<article class="dramaturgy-choice">
-  <div class="dramaturgy-choice-image">
+{# The creation-choice-card of /campaigns/new/, with its own actions instead of one link. #}
+<article class="creation-choice-card plot-choice-card dramaturgy-choice">
+  <div class="creation-choice-card-visual">
     {% if plot.image %}
       {% focal_crop plot as image_crop %}
-      {% thumbnail plot.image "600x800" crop=image_crop as im %}
+      {% thumbnail plot.image "800x450" crop=image_crop as im %}
         <img src="{{ im.url }}" alt="" loading="lazy" {% focal_image_attrs plot %}>
       {% endthumbnail %}
     {% else %}
-      <span class="dramaturgy-choice-sigil" aria-hidden="true"><i class="gi gi-delapouite-scroll-quill"></i></span>
-    {% endif %}
-    {% if plot.is_homebrew or has_table %}
-      <span class="dramaturgy-choice-badge">
-        {% if plot.is_homebrew %}{% include 'plots/includes/_private_badge.html' %}{% endif %}
-        {% if has_table %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
-      </span>
+      <i class="gi gi-delapouite-scroll-quill creation-choice-card-sigil" aria-hidden="true"></i>
     {% endif %}
   </div>
-  <div class="dramaturgy-choice-body">
-    <h3 class="dramaturgy-choice-title">{{ plot.name }}</h3>
-    {% if plot.world_extension %}<div class="dramaturgy-choice-world">{{ plot.world_extension }}</div>{% endif %}
-    {% if plot.scope_change %}
-      {# Adopting this master switches the campaign (and its player characters) to its rules. #}
-      <div class="dramaturgy-choice-scope">
-        {% if plot.scope_change.epoch_changes %}
-          <span class="badge text-bg-warning" title="{% trans 'Adopting it switches the campaign to this epoch.' %}">
-            <i class="fas fa-exchange-alt me-1" aria-hidden="true"></i>{{ plot.scope_change.new_epoch }}
-          </span>
-        {% else %}
-          <span class="badge text-bg-warning" title="{% trans 'Adopting it switches the campaign to these extensions.' %}">
-            <i class="fas fa-exchange-alt me-1" aria-hidden="true"></i>{% trans "Other extensions" %}
+  <div class="creation-choice-card-body">
+    {% if plot.world_extension %}
+      <span class="creation-choice-card-type">{{ plot.world_extension }}{% if plot.epoch_extension %} · {{ plot.epoch_extension }}{% endif %}</span>
+    {% endif %}
+    <h3 class="creation-choice-card-title dramaturgy-choice-title">{{ plot.name }}</h3>
+    {% if plot.is_homebrew or has_table or plot.scope_change %}
+      <div class="plot-choice-card-badges">
+        {% if plot.is_homebrew %}{% include 'plots/includes/_private_badge.html' %}{% endif %}
+        {% if has_table %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
+        {% if plot.scope_change %}
+          {# Adopting this master switches the campaign (and its player characters) to its rules. #}
+          <span class="dramaturgy-choice-scope">
+            {% if plot.scope_change.epoch_changes %}
+              <span class="badge text-bg-warning" title="{% trans 'Adopting it switches the campaign to this epoch.' %}">
+                <i class="fas fa-exchange-alt me-1" aria-hidden="true"></i>{{ plot.scope_change.new_epoch }}
+              </span>
+            {% else %}
+              <span class="badge text-bg-warning" title="{% trans 'Adopting it switches the campaign to these extensions.' %}">
+                <i class="fas fa-exchange-alt me-1" aria-hidden="true"></i>{% trans "Other extensions" %}
+              </span>
+            {% endif %}
           </span>
         {% endif %}
       </div>
+    {% endif %}
+    {% if plot.player_abstract %}
+      <p class="creation-choice-card-description mb-0">{{ plot.player_abstract|striptags|truncatewords:24 }}</p>
     {% endif %}
     <div class="dramaturgy-choice-actions">
       {% if plot.scope_change or has_table and object.table_set.exists %}
@@ -41,7 +47,7 @@
                 class="btn btn-primary btn-sm"
                 data-modal-url="{% url 'campaigns:xhr_assign_plot_table' pk=object.id plot_pk=plot.id %}"
                 data-modal-title="{{ plot.name }}">
-          {% trans "Choose plot" %}
+          <i class="fas fa-check me-1" aria-hidden="true"></i>{% trans "Choose this plot" %}
         </button>
       {% else %}
         <button type="button"
@@ -49,7 +55,7 @@
                 data-action-trigger-url="{% url 'campaigns:xhr_assign_plot' pk=object.id plot_pk=plot.id %}"
                 data-action-trigger-event-after="refresh-campaign-dramaturgy">
           <span class="action-trigger-spinner spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
-          {% trans "Choose plot" %}
+          <i class="fas fa-check me-1" aria-hidden="true"></i>{% trans "Choose this plot" %}
         </button>
       {% endif %}
       <button type="button"
@@ -57,8 +63,9 @@
               data-modal-url="{% url 'campaigns:xhr_plot_preview' pk=object.id plot_pk=plot.id %}"
               data-modal-event-show="plot-preview-shown"
               data-modal-title="{{ plot.name }}"
-              data-modal-size-class="modal-xl">
-        {% trans "Preview plot" %}
+              data-modal-size-class="modal-xl"
+              title="{% trans 'Preview plot' %}">
+        <i class="fas fa-eye me-1" aria-hidden="true"></i>{% trans "Preview" %}
       </button>
     </div>
   </div>

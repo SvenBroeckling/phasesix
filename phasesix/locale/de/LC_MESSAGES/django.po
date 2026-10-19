@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-19 02:53+0000\n"
+"POT-Creation-Date: 2026-10-19 04:16+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -194,34 +194,31 @@ msgstr "Legendär"
 #: apps/forum/models.py:38 apps/forum/models.py:60 apps/horror/models.py:16
 #: apps/horror/models.py:46 apps/magic/models.py:23 apps/magic/models.py:36
 #: apps/magic/models.py:49 apps/magic/models.py:72 apps/magic/models.py:171
-#: apps/magic/models.py:230 apps/magic/models.py:257
-#: apps/pantheon/models.py:12 apps/pantheon/models.py:45
-#: apps/pantheon/models.py:84 apps/plots/models.py:82 apps/plots/models.py:361
-#: apps/plots/models.py:376 apps/plots/models.py:396 apps/potions/models.py:17
-#: apps/potions/models.py:38 apps/potions/models.py:79
-#: apps/potions/models.py:119 apps/rules/models.py:324
-#: apps/rules/models.py:390 apps/rules/models.py:456 apps/rules/models.py:476
-#: apps/rules/models.py:507 apps/rules/models.py:537 apps/rules/models.py:608
-#: apps/rules/models.py:729 apps/rules/models.py:744 apps/rules/models.py:772
-#: apps/rules/models.py:800 apps/rules/models.py:893 apps/table/models.py:71
-#: apps/table/models.py:223 apps/table/models.py:494
+#: apps/magic/models.py:230 apps/magic/models.py:257 apps/pantheon/models.py:12
+#: apps/pantheon/models.py:45 apps/pantheon/models.py:84
+#: apps/plots/models.py:82 apps/plots/models.py:361 apps/plots/models.py:376
+#: apps/plots/models.py:396 apps/potions/models.py:17 apps/potions/models.py:38
+#: apps/potions/models.py:79 apps/potions/models.py:119
+#: apps/rules/models.py:324 apps/rules/models.py:390 apps/rules/models.py:456
+#: apps/rules/models.py:476 apps/rules/models.py:507 apps/rules/models.py:537
+#: apps/rules/models.py:608 apps/rules/models.py:729 apps/rules/models.py:744
+#: apps/rules/models.py:772 apps/rules/models.py:800 apps/rules/models.py:893
+#: apps/table/models.py:71 apps/table/models.py:223 apps/table/models.py:494
 #: apps/vehicles/models.py:25 apps/vehicles/models.py:53
 #: apps/vehicles/models.py:113 apps/vehicles/models.py:180
 #: apps/vehicles/models.py:222 apps/vehicles/models.py:430
-#: apps/worlds/models.py:60 apps/worlds/models.py:238
-#: apps/worlds/models.py:402 apps/worlds/models.py:414
-#: apps/worlds/models.py:497 apps/worlds/models.py:532
-#: apps/worlds/models.py:553
+#: apps/worlds/models.py:60 apps/worlds/models.py:238 apps/worlds/models.py:402
+#: apps/worlds/models.py:414 apps/worlds/models.py:497
+#: apps/worlds/models.py:532 apps/worlds/models.py:553
 msgid "name"
 msgstr "Name"
 
-#: apps/armory/models.py:44 apps/armory/models.py:102
-#: apps/armory/models.py:199 apps/armory/models.py:278
-#: apps/armory/models.py:326 apps/armory/models.py:376
-#: apps/armory/models.py:418 apps/armory/models.py:479
-#: apps/armory/models.py:512 apps/armory/models.py:561
-#: apps/body_modifications/models.py:126 apps/campaigns/models.py:456
-#: apps/characters/models/character.py:82
+#: apps/armory/models.py:44 apps/armory/models.py:102 apps/armory/models.py:199
+#: apps/armory/models.py:278 apps/armory/models.py:326
+#: apps/armory/models.py:376 apps/armory/models.py:418
+#: apps/armory/models.py:479 apps/armory/models.py:512
+#: apps/armory/models.py:561 apps/body_modifications/models.py:126
+#: apps/campaigns/models.py:499 apps/characters/models/character.py:82
 #: apps/characters/models/character.py:137 apps/horror/models.py:52
 #: apps/pantheon/models.py:13 apps/pantheon/models.py:53
 #: apps/plots/models.py:362 apps/plots/models.py:377 apps/potions/models.py:39
@@ -234,13 +231,12 @@ msgstr "Name"
 msgid "description"
 msgstr "Beschreibung"
 
-#: apps/armory/models.py:45 apps/armory/models.py:200
-#: apps/armory/models.py:335 apps/armory/models.py:480
-#: apps/armory/models.py:513 apps/armory/models.py:663
-#: apps/characters/models/notes.py:18 apps/pantheon/models.py:14
-#: apps/pantheon/models.py:55 apps/plots/models.py:412
-#: apps/potions/models.py:40 apps/rules/models.py:340 apps/rules/models.py:731
-#: apps/table/models.py:536 apps/worlds/models.py:110
+#: apps/armory/models.py:45 apps/armory/models.py:200 apps/armory/models.py:335
+#: apps/armory/models.py:480 apps/armory/models.py:513
+#: apps/armory/models.py:663 apps/characters/models/notes.py:18
+#: apps/pantheon/models.py:14 apps/pantheon/models.py:55
+#: apps/plots/models.py:412 apps/potions/models.py:40 apps/rules/models.py:340
+#: apps/rules/models.py:731 apps/table/models.py:536 apps/worlds/models.py:110
 #: apps/worlds/models.py:271
 msgid "ordering"
 msgstr "Sortierung"
@@ -476,9 +472,8 @@ msgid "weapon modification types"
 msgstr "Waffenmodifikationstypen"
 
 #: apps/armory/models.py:420 apps/body_modifications/models.py:127
-#: apps/magic/models.py:172 apps/magic/models.py:264
-#: apps/pantheon/models.py:85 apps/rules/models.py:622
-#: apps/rules/models.py:730
+#: apps/magic/models.py:172 apps/magic/models.py:264 apps/pantheon/models.py:85
+#: apps/rules/models.py:622 apps/rules/models.py:730
 msgid "rules"
 msgstr "Regeln"
 
@@ -648,9 +643,9 @@ msgstr "Hinzugefügt"
 #: apps/characters/templates/characters/fragments/gear.html:13
 #: apps/characters/templates/characters/fragments/gear.html:27
 #: apps/characters/templates/characters/fragments/gear.html:43
-#: apps/plots/templates/plots/sidebar/select_foe.html:27
-#: apps/plots/templates/plots/sidebar/select_material.html:35
-#: apps/plots/templates/plots/sidebar/select_npc.html:26
+#: apps/plots/templates/plots/sidebar/select_foe.html:39
+#: apps/plots/templates/plots/sidebar/select_material.html:40
+#: apps/plots/templates/plots/sidebar/select_npc.html:36
 #: apps/rules/templates/rules/_foe_widget.html:48
 #: apps/rules/templates/rules/_template_widget.html:75
 #: apps/worlds/templates/worlds/_language_widget.html:31
@@ -715,8 +710,8 @@ msgstr "Schablonen"
 
 #: apps/armory/templates/armory/_tabs.html:29
 #: apps/armory/templates/armory/material_overview.html:60
-#: apps/armory/views.py:40 apps/armory/views.py:80
-#: apps/campaigns/homebrew.py:7 apps/characters/templates/base.html:166
+#: apps/armory/views.py:40 apps/armory/views.py:80 apps/campaigns/homebrew.py:7
+#: apps/characters/templates/base.html:166
 #: apps/characters/templates/characters/fragments/gear.html:36
 #: apps/rulebook/appendixes.py:80 phasesix/admin_dashboard.py:21
 #: phasesix/settings.py:359
@@ -788,8 +783,7 @@ msgstr "Fertigkeit"
 #: apps/characters/templates/characters/includes/knowledge_table.html:7
 #: apps/characters/templates/characters/pdf/cards/background/background.html:36
 #: apps/characters/templates/characters/sidebar/template.html:53
-#: apps/rules/templates/rules/_modifier_widget.html:27
-#: phasesix/settings.py:349
+#: apps/rules/templates/rules/_modifier_widget.html:27 phasesix/settings.py:349
 msgid "Knowledge"
 msgstr "Wissen"
 
@@ -892,8 +886,7 @@ msgstr "Schutz"
 #: apps/characters/templates/characters/pdf/cards/overview/arcana.html:4
 #: apps/characters/templates/characters/sidebar/magic.html:35
 #: apps/characters/templates/characters/sidebar/spell.html:40
-#: apps/magic/models.py:18
-#: apps/magic/templates/magic/_basespell_widget.html:31
+#: apps/magic/models.py:18 apps/magic/templates/magic/_basespell_widget.html:31
 #: apps/magic/templates/magic/basespell_detail.html:44
 #: apps/rulebook/templates/rulebook/pdf/appendix/spells.html:22
 msgid "Arcana"
@@ -1010,14 +1003,12 @@ msgid "energy consumption (mA)"
 msgstr "Energiebedarf (mA)"
 
 #: apps/body_modifications/models.py:128 apps/magic/models.py:173
-#: apps/magic/models.py:266 apps/pantheon/models.py:86
-#: apps/rules/models.py:633
+#: apps/magic/models.py:266 apps/pantheon/models.py:86 apps/rules/models.py:633
 msgid "quote"
 msgstr "Zitat"
 
 #: apps/body_modifications/models.py:130 apps/magic/models.py:175
-#: apps/magic/models.py:268 apps/pantheon/models.py:88
-#: apps/rules/models.py:635
+#: apps/magic/models.py:268 apps/pantheon/models.py:88 apps/rules/models.py:635
 msgid "quote author"
 msgstr "Zitatautor"
 
@@ -1139,8 +1130,8 @@ msgstr "Kampagneneinstellungen"
 msgid "Integrations"
 msgstr "Integrationen"
 
-#: apps/campaigns/admin.py:114 apps/rulebook/admin.py:98
-#: apps/rules/admin.py:66 apps/rules/admin.py:114
+#: apps/campaigns/admin.py:114 apps/rulebook/admin.py:98 apps/rules/admin.py:66
+#: apps/rules/admin.py:114
 msgid "Presentation"
 msgstr "Darstellung"
 
@@ -1303,7 +1294,7 @@ msgstr "Bild Copyright URL"
 msgid "abstract"
 msgstr "Zusammenfassung"
 
-#: apps/campaigns/models.py:118 apps/campaigns/models.py:454
+#: apps/campaigns/models.py:118 apps/campaigns/models.py:497
 #: apps/characters/models/gear.py:45 apps/characters/models/notes.py:14
 #: apps/characters/models/reputation.py:22 apps/characters/models/traits.py:50
 #: apps/characters/models/traits.py:209 apps/forum/models.py:21
@@ -1325,6 +1316,7 @@ msgstr "Geklont von"
 #: apps/campaigns/models.py:134
 #: apps/campaigns/templates/campaigns/create_campaign_epoch.html:31
 #: apps/campaigns/templates/campaigns/fragments/settings.html:38
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:15
 #: apps/characters/forms.py:92 apps/characters/forms.py:97
 #: apps/characters/templates/characters/create_character_epoch.html:31
 #: apps/plots/models.py:97 apps/rules/models.py:312
@@ -1400,8 +1392,8 @@ msgid ""
 "its tables without changing anything. Only participants: only the game "
 "master and the players; the invite link still works."
 msgstr ""
-"Für alle sichtbar: Wer den Link hat, sieht die Kampagnenseite und kann ihren"
-" Spieltischen zuschauen, ohne etwas zu ändern. Nur Beteiligte: nur die "
+"Für alle sichtbar: Wer den Link hat, sieht die Kampagnenseite und kann ihren "
+"Spieltischen zuschauen, ohne etwas zu ändern. Nur Beteiligte: nur die "
 "Spielleitung und die Spieler; der Einladungslink funktioniert weiterhin."
 
 #: apps/campaigns/models.py:197
@@ -1424,68 +1416,68 @@ msgstr "Kampagne"
 msgid "Campaigns"
 msgstr "Kampagnen"
 
-#: apps/campaigns/models.py:368 apps/campaigns/tests.py:2549
+#: apps/campaigns/models.py:411 apps/campaigns/tests.py:2571
 msgid "(copy)"
 msgstr "(Kopie)"
 
-#: apps/campaigns/models.py:455
+#: apps/campaigns/models.py:498
 msgid "header"
 msgstr "Kopfzeile"
 
-#: apps/campaigns/models.py:458
+#: apps/campaigns/models.py:501
 msgid "roll string"
 msgstr "Würfelstring"
 
-#: apps/campaigns/models.py:460
+#: apps/campaigns/models.py:503
 msgid "results_csv"
 msgstr "Ergebniss csv"
 
-#: apps/campaigns/models.py:462
+#: apps/campaigns/models.py:505
 msgid "modifier"
 msgstr "Modifikator"
 
-#: apps/campaigns/models.py:463 apps/rules/models.py:32
+#: apps/campaigns/models.py:506 apps/rules/models.py:32
 #: apps/worlds/models.py:447
 msgid "minimum roll"
 msgstr "Mindestwurf"
 
-#: apps/campaigns/models.py:466
+#: apps/campaigns/models.py:509
 msgid "crit count"
 msgstr "Anzahl kritischer Erfolge"
 
-#: apps/campaigns/models.py:467
+#: apps/campaigns/models.py:510
 msgid "crit sum"
 msgstr "Summe kritischer Erfolge"
 
-#: apps/campaigns/models.py:468
+#: apps/campaigns/models.py:511
 msgid "exploded dice count"
 msgstr "Anzahl Exploding Dice"
 
-#: apps/campaigns/models.py:469
+#: apps/campaigns/models.py:512
 msgid "exploded dice sum"
 msgstr "Summe Exploding Dice"
 
-#: apps/campaigns/models.py:470
+#: apps/campaigns/models.py:513
 msgid "highest single roll"
 msgstr "Höchster einzelner Wurf"
 
-#: apps/campaigns/models.py:471
+#: apps/campaigns/models.py:514
 msgid "successes count"
 msgstr "Anzahl Erfolge"
 
-#: apps/campaigns/models.py:472
+#: apps/campaigns/models.py:515
 msgid "successes sum"
 msgstr "Summe Erfolge"
 
-#: apps/campaigns/models.py:473
+#: apps/campaigns/models.py:516
 msgid "fails count"
 msgstr "Anzahl Misserfolge"
 
-#: apps/campaigns/models.py:474
+#: apps/campaigns/models.py:517
 msgid "fails sum"
 msgstr "Anzahl Misserfolge"
 
-#: apps/campaigns/models.py:475
+#: apps/campaigns/models.py:518
 msgid "total sum"
 msgstr "Gesamtsumme"
 
@@ -1704,8 +1696,8 @@ msgid ""
 "Choose an epoch to play in. The chosen epoch determines which weapons, "
 "armour and items are available."
 msgstr ""
-"Wähle eine Epoche, um darin zu spielen. Die gewählte Epoche gibt vor, welche"
-" Waffen, Rüstung und Gegenstände es gibt."
+"Wähle eine Epoche, um darin zu spielen. Die gewählte Epoche gibt vor, welche "
+"Waffen, Rüstung und Gegenstände es gibt."
 
 #: apps/campaigns/templates/campaigns/create_campaign_epoch.html:38
 #: apps/characters/templates/characters/create_character_epoch.html:38
@@ -1753,7 +1745,7 @@ msgid "Continue to campaign details"
 msgstr "Weiter zu den Kampagnendetails"
 
 #: apps/campaigns/templates/campaigns/create_campaign_start.html:5
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:15
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:13
 #: apps/campaigns/templates/campaigns/plot/_getting_started.html:72
 #: apps/campaigns/tests.py:405 apps/campaigns/tests.py:414
 msgid "Choose a plot"
@@ -1773,11 +1765,12 @@ msgid "Choose plot"
 msgstr "Abenteuer wählen"
 
 #: apps/campaigns/templates/campaigns/create_campaign_start.html:65
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:36
 msgid "Own plot"
 msgstr "Eigenes Abenteuer"
 
 #: apps/campaigns/templates/campaigns/create_campaign_start.html:66
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:36
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:37
 msgid "Write your own plot"
 msgstr "Eigenes Abenteuer schreiben"
 
@@ -1789,6 +1782,7 @@ msgstr ""
 "und nach hinzu."
 
 #: apps/campaigns/templates/campaigns/create_campaign_start.html:70
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:41
 msgctxt "campaign creation card CTA"
 msgid "Start from scratch"
 msgstr "Bei null anfangen"
@@ -1798,7 +1792,7 @@ msgstr "Bei null anfangen"
 msgid "No rolls yet."
 msgstr "Noch keine Würfe."
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:16
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:14
 msgid ""
 "Start from a prepared plot or write your own. You can change everything "
 "afterwards."
@@ -1806,20 +1800,21 @@ msgstr ""
 "Beginne mit einem vorbereiteten Abenteuer oder schreib ein eigenes. Du "
 "kannst später alles ändern."
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:33
-#: apps/plots/templates/plots/kickoff/_form.html:97
-msgid "Create plot"
-msgstr "Abenteuer erstellen"
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:38
+msgid "Start with an empty plot and add chapters, NPCs and handouts as you go."
+msgstr ""
+"Beginne mit einem leeren Abenteuer und füge Kapitel, NSCs und Handouts nach "
+"und nach hinzu."
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:59
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:66
 msgid "Previous plots"
 msgstr "Vorherige Abenteuer"
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:65
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:72
 msgid "More plots"
 msgstr "Weitere Abenteuer"
 
-#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:72
+#: apps/campaigns/templates/campaigns/fragments/dramaturgy.html:79
 #: apps/campaigns/tests.py:412
 msgid "The game master has not chosen a plot yet."
 msgstr "Die Spielleitung hat noch kein Abenteuer gewählt."
@@ -2128,7 +2123,7 @@ msgid "Forbidden templates"
 msgstr "Verbotene Schablonen"
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:45
-#: apps/campaigns/tests.py:2325
+#: apps/campaigns/tests.py:2347
 #, python-format
 msgid "Also apply to the player character?"
 msgid_plural "Also apply to all %(counter)s player characters?"
@@ -2136,17 +2131,18 @@ msgstr[0] "Auch auf den Spielercharakter anwenden?"
 msgstr[1] "Auch auf alle %(counter)s Spielercharaktere anwenden?"
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:49
-#: apps/campaigns/tests.py:2392
+#: apps/campaigns/tests.py:2414
 #, python-format
 msgid "Sets their %(fields)s to the campaign's."
 msgstr "Setzt ihre %(fields)s auf die der Kampagne."
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:50
-#: apps/campaigns/tests.py:2388 apps/campaigns/tests.py:2417
+#: apps/campaigns/tests.py:2410 apps/campaigns/tests.py:2439
 msgid "Money is converted into the new currency."
 msgstr "Geld wird in die neue Währung umgerechnet."
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:51
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:37
 msgid "NPCs keep their settings."
 msgstr "NSCs behalten ihre Einstellungen."
 
@@ -2175,6 +2171,7 @@ msgstr ""
 "kopiert."
 
 #: apps/campaigns/templates/campaigns/modals/clone_campaign.html:17
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:81
 #: apps/campaigns/templates/campaigns/modals/remove_plot.html:17
 #: apps/characters/templates/base.html:87
 #: apps/characters/templates/characters/modals/add_to_start_page.html:16
@@ -2195,7 +2192,45 @@ msgstr "SL Beschreibung"
 msgid "This plot has no chapters yet."
 msgstr "Dieses Abenteuer hat noch keine Kapitel."
 
-#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:3
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:9
+#, python-format
+msgid ""
+"“%(name)s” uses other rules than this campaign. Adopting it switches the "
+"campaign to them:"
+msgstr ""
+"„%(name)s“ verwendet andere Regeln als diese Kampagne. Wenn du es "
+"übernimmst, wechselt die Kampagne zu diesen Regeln:"
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:16
+msgid "becomes"
+msgstr "wird zu"
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:19
+msgid "Extensions added"
+msgstr "Neue Erweiterungen"
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:23
+msgid "Extensions removed"
+msgstr "Entfallende Erweiterungen"
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:29
+#, python-format
+msgid ""
+"The player character of this campaign is switched to these rules as well."
+msgid_plural ""
+"All %(counter)s player characters of this campaign are switched to these "
+"rules as well."
+msgstr[0] ""
+"Der Spielercharakter dieser Kampagne wechselt ebenfalls zu diesen Regeln."
+msgstr[1] ""
+"Alle %(counter)s Spielercharaktere dieser Kampagne wechseln ebenfalls zu "
+"diesen Regeln."
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:35
+msgid "The campaign has no player characters yet."
+msgstr "Die Kampagne hat noch keine Spielercharaktere."
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:44
 #, python-format
 msgid ""
 "“%(name)s” comes with a table. This campaign already has a table. Overwrite "
@@ -2204,7 +2239,7 @@ msgstr ""
 "„%(name)s“ bringt einen Spieltisch mit. Diese Kampagne hat bereits einen "
 "Spieltisch. Soll er durch den Spieltisch des Abenteuers ersetzt werden?"
 
-#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:8
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:49
 msgid ""
 "Overwriting deletes the campaign's tables with everything on them. Keeping "
 "them adopts the plot without its table."
@@ -2213,13 +2248,25 @@ msgstr ""
 "gelöscht. Behältst du sie, wird das Abenteuer ohne seinen Spieltisch "
 "übernommen."
 
-#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:18
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:63
+msgid "Switch and overwrite the table"
+msgstr "Wechseln und Spieltisch überschreiben"
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:63
 msgid "Overwrite"
 msgstr "Überschreiben"
 
-#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:25
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:70
+msgid "Switch and keep my table"
+msgstr "Wechseln und meinen Spieltisch behalten"
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:70
 msgid "Keep my table"
 msgstr "Meinen Spieltisch behalten"
+
+#: apps/campaigns/templates/campaigns/modals/plot_table_question.html:78
+msgid "Switch and adopt"
+msgstr "Wechseln und übernehmen"
 
 #: apps/campaigns/templates/campaigns/modals/remove_plot.html:3
 msgid "Remove this plot from the campaign?"
@@ -2248,7 +2295,6 @@ msgstr "Abenteuer und seine NSCs löschen"
 #: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_form.html:51
 #: apps/plots/templates/plots/sidebar/edit_material.html:31
 #: apps/plots/templates/plots/xhr_plot_element_modal.html:22
-#: apps/plots/templates/plots/xhr_plot_modal.html:35
 #: apps/plots/templates/plots/xhr_plot_npc_modal.html:30
 #: apps/worlds/templates/worlds/_edit_actions.html:4
 msgid "Save"
@@ -2339,7 +2385,7 @@ msgstr "Entfernen"
 #: apps/campaigns/templates/campaigns/plot/_plot_details_form.html:15
 #: apps/characters/forms.py:74 apps/characters/views/creation.py:271
 #: apps/forum/forms.py:6 apps/plots/forms.py:78 apps/plots/forms.py:110
-#: apps/plots/kickoff.py:195 apps/table/prop_import/views.py:95
+#: apps/plots/kickoff.py:215 apps/table/prop_import/views.py:95
 msgid "Name"
 msgstr "Name"
 
@@ -2349,7 +2395,7 @@ msgstr "Spielerzusammenfassung"
 
 #: apps/campaigns/templates/campaigns/plot/_drawer.html:27
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:126
-#: apps/plots/models.py:398 apps/plots/tests.py:2594
+#: apps/plots/models.py:398 apps/plots/tests.py:2604
 msgid "GM notes"
 msgstr "SL Notizen"
 
@@ -2430,8 +2476,8 @@ msgid "after the first chapter"
 msgstr "nach dem ersten Kapitel"
 
 #: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:15
-#: apps/plots/tests.py:2206 apps/plots/tests.py:2219 apps/plots/tests.py:2375
-#: apps/plots/tests.py:2381
+#: apps/plots/tests.py:2216 apps/plots/tests.py:2229 apps/plots/tests.py:2385
+#: apps/plots/tests.py:2391
 msgid "Player preview"
 msgstr "Spielervorschau"
 
@@ -2462,14 +2508,30 @@ msgstr "Vorlage aus diesem Abenteuer erstellen"
 msgid "Remove plot"
 msgstr "Abenteuer entfernen"
 
-#: apps/campaigns/templates/campaigns/plot/_plot_choice.html:30
-#: apps/campaigns/templates/campaigns/plot/_plot_choice.html:38
-msgid "Choose plot"
-msgstr "Wähle ein Abenteuer"
+#: apps/campaigns/templates/campaigns/plot/_plot_choice.html:28
+msgid "Adopting it switches the campaign to this epoch."
+msgstr "Wenn du es übernimmst, wechselt die Kampagne in diese Epoche."
 
-#: apps/campaigns/templates/campaigns/plot/_plot_choice.html:47
+#: apps/campaigns/templates/campaigns/plot/_plot_choice.html:32
+msgid "Adopting it switches the campaign to these extensions."
+msgstr "Wenn du es übernimmst, wechselt die Kampagne zu diesen Erweiterungen."
+
+#: apps/campaigns/templates/campaigns/plot/_plot_choice.html:33
+msgid "Other extensions"
+msgstr "Andere Erweiterungen"
+
+#: apps/campaigns/templates/campaigns/plot/_plot_choice.html:50
+#: apps/campaigns/templates/campaigns/plot/_plot_choice.html:58
+msgid "Choose this plot"
+msgstr "Wähle dieses Abenteuer"
+
+#: apps/campaigns/templates/campaigns/plot/_plot_choice.html:67
 msgid "Preview plot"
 msgstr "Abenteuervorschau"
+
+#: apps/campaigns/templates/campaigns/plot/_plot_choice.html:68
+msgid "Preview"
+msgstr "Vorschau"
 
 #: apps/campaigns/templates/campaigns/plot/_plot_details_form.html:19
 msgid "Description for everyone"
@@ -2571,7 +2633,7 @@ msgstr "Für Spieler sichtbar"
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:26
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:29
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:33
-#: apps/plots/tests.py:2604
+#: apps/plots/tests.py:2614
 msgid "Players see only the title"
 msgstr "Spieler sehen nur den Titel"
 
@@ -2604,7 +2666,7 @@ msgid "Drag to move, or press Alt and an arrow key"
 msgstr "Zum Verschieben ziehen oder Alt und eine Pfeiltaste drücken"
 
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:85
-#: apps/plots/tests.py:2230 apps/plots/tests.py:2244
+#: apps/plots/tests.py:2240 apps/plots/tests.py:2254
 #, python-format
 msgid "%(counter)s part"
 msgid_plural "%(counter)s parts"
@@ -2626,7 +2688,7 @@ msgstr[0] "%(counter)s Gegner"
 msgstr[1] "%(counter)s Gegner"
 
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:97
-#: apps/plots/tests.py:2233
+#: apps/plots/tests.py:2243
 #, python-format
 msgid "%(counter)s location"
 msgid_plural "%(counter)s locations"
@@ -2662,7 +2724,7 @@ msgstr "Verknüpft mit %(name)s"
 
 #: apps/campaigns/templates/campaigns/plot/_visibility_mark.html:5
 #: apps/campaigns/templates/campaigns/plot/_visibility_mark.html:7
-#: apps/plots/tests.py:2575
+#: apps/plots/tests.py:2585
 msgid "Only you can see this"
 msgstr "Nur du siehst das"
 
@@ -2798,7 +2860,8 @@ msgid ""
 "      "
 msgstr ""
 "\n"
-"                %(t_gm)s hat dich eingeladen der Kampagne %(t_campaign)s beizutreten.\n"
+"                %(t_gm)s hat dich eingeladen der Kampagne %(t_campaign)s "
+"beizutreten.\n"
 "            "
 
 #: apps/campaigns/templates/campaigns/sidebar/join.html:12
@@ -2809,12 +2872,15 @@ msgstr "Erstelle einen neuen Charakter"
 #, python-format
 msgid ""
 "\n"
-"          You have to be logged in to join a campaign. <a href=\"%(t_login)s\">Login</a> or\n"
+"          You have to be logged in to join a campaign. <a "
+"href=\"%(t_login)s\">Login</a> or\n"
 "          <a href=\"%(t_register)s\">create an account</a> to join.\n"
 "        "
 msgstr ""
 "\n"
-"                        Du musst angemeldet sein um einer Kampagne beitreten zu können. <a href=\"%(t_login)s\">Melde dich an</a> oder <a href=\"%(t_register)s\">erstelle ein Konto</a> um beizutreten.\n"
+"                        Du musst angemeldet sein um einer Kampagne beitreten "
+"zu können. <a href=\"%(t_login)s\">Melde dich an</a> oder <a "
+"href=\"%(t_register)s\">erstelle ein Konto</a> um beizutreten.\n"
 "                    "
 
 #: apps/campaigns/templates/campaigns/sidebar/npc.html:23
@@ -2876,15 +2942,15 @@ msgstr "W6"
 msgid "Custom Roll"
 msgstr "Individueller Wurf"
 
-#: apps/campaigns/tests.py:2393 apps/campaigns/views.py:527
+#: apps/campaigns/tests.py:2415 apps/campaigns/views.py:544
 msgid "currency"
 msgstr "Währung"
 
-#: apps/campaigns/views.py:197
+#: apps/campaigns/views.py:202
 msgid "Selected plot does not match the chosen world or epoch."
 msgstr "Das ausgewählte Abenteuer passt nicht zur gewählten Welt oder Epoche."
 
-#: apps/campaigns/views.py:280
+#: apps/campaigns/views.py:274
 msgid ""
 "Campaign cloned. You are now viewing the duplicate. Everything but player "
 "characters is copied."
@@ -2892,11 +2958,11 @@ msgstr ""
 "Kampagne geklont. Du siehst jetzt den Klon. Alles bis auf Spielercharaktere "
 "wurde kopiert."
 
-#: apps/campaigns/views.py:525
+#: apps/campaigns/views.py:542
 msgid "epoch"
 msgstr "Epoche"
 
-#: apps/campaigns/views.py:526 apps/rules/models.py:369
+#: apps/campaigns/views.py:543 apps/rules/models.py:369
 #: apps/table/models.py:497 apps/vehicles/models.py:35
 #: apps/vehicles/models.py:95 apps/vehicles/models.py:152
 #: apps/vehicles/models.py:191 apps/vehicles/models.py:311
@@ -2904,11 +2970,11 @@ msgstr "Epoche"
 msgid "extensions"
 msgstr "Erweiterungen"
 
-#: apps/campaigns/views.py:534
+#: apps/campaigns/views.py:551
 msgid "and"
 msgstr "und"
 
-#: apps/campaigns/views.py:657
+#: apps/campaigns/views.py:674
 msgid "Added to player contacts"
 msgstr "Zu Spielerkontakten hinzugefügt"
 
@@ -3258,8 +3324,7 @@ msgstr "Rezept"
 #: apps/characters/templates/characters/_tabs.html:72
 #: apps/characters/templates/characters/fragments/recipes.html:12
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:61
-#: apps/table/templates/table/character_panel.html:125
-#: phasesix/settings.py:371
+#: apps/table/templates/table/character_panel.html:125 phasesix/settings.py:371
 msgid "Recipes"
 msgstr "Rezepte"
 
@@ -3398,8 +3463,7 @@ msgstr "Privatsphäre"
 #: apps/characters/templates/characters/pdf/cards/overview/game_values.html:6
 #: apps/characters/templates/characters/sidebar/spell.html:78
 #: apps/curators_desk/templates/curators_desk/fragments/review_homebrew_table.html:12
-#: apps/magic/models.py:17
-#: apps/magic/templates/magic/_basespell_widget.html:33
+#: apps/magic/models.py:17 apps/magic/templates/magic/_basespell_widget.html:33
 #: apps/magic/templates/magic/basespell_detail.html:50
 #: apps/rulebook/templates/rulebook/pdf/appendix/spells.html:26
 #: apps/rules/templates/rules/_foe_card_stat_block.html:69
@@ -3576,8 +3640,7 @@ msgstr ""
 "erhalten."
 
 #: apps/characters/templates/characters/character_form.html:82
-msgid ""
-"Your lineage can grant an initial template with bonus stats and skills."
+msgid "Your lineage can grant an initial template with bonus stats and skills."
 msgstr ""
 "Deine Abstammung kann eine anfängliche Schablone mit Bonuswerten und "
 "-fertigkeiten gewähren."
@@ -3699,14 +3762,16 @@ msgstr "Biolast und Energie"
 #: apps/characters/templates/characters/fragments/body_modifications.html:10
 msgid ""
 "\n"
-"            Body modifications are permanent changes to your character's physique.\n"
+"            Body modifications are permanent changes to your character's "
+"physique.\n"
 "            These modifications introduce bio-strain, which can be\n"
 "            dangerous.\n"
 "          "
 msgstr ""
 "\n"
 "    Körpermodifikationen sind dauerhafte Veränderungen des Körperbaus.\n"
-"    Diese Veränderungen führen zu einer biologischen Belastung, die gefährlich sein kann.\n"
+"    Diese Veränderungen führen zu einer biologischen Belastung, die "
+"gefährlich sein kann.\n"
 "    "
 
 #: apps/characters/templates/characters/fragments/body_modifications.html:29
@@ -3716,13 +3781,17 @@ msgstr "Energiebedarf"
 #: apps/characters/templates/characters/fragments/body_modifications.html:31
 msgid ""
 "\n"
-"            Energy is the amount of power your body modifications have available.\n"
-"            The energy-producing body modifications and the energy-consuming body modifications need to be balanced.\n"
+"            Energy is the amount of power your body modifications have "
+"available.\n"
+"            The energy-producing body modifications and the energy-consuming "
+"body modifications need to be balanced.\n"
 "          "
 msgstr ""
 "\n"
-"Energie ist die Menge an Leistung, die den Körpermodifikationen zur Verfügung steht.\n"
-"Energieerzeugende und energieverbrauchende Körpermodifikationen müssen im Gleichgewicht sein.\n"
+"Energie ist die Menge an Leistung, die den Körpermodifikationen zur "
+"Verfügung steht.\n"
+"Energieerzeugende und energieverbrauchende Körpermodifikationen müssen im "
+"Gleichgewicht sein.\n"
 "     "
 
 #: apps/characters/templates/characters/fragments/body_modifications.html:52
@@ -3786,8 +3855,7 @@ msgstr "Kap."
 #: apps/characters/templates/characters/includes/character_spell_cards.html:32
 #: apps/characters/templates/characters/pdf/cards/magic/spells.html:27
 #: apps/characters/templates/characters/sidebar/spell.html:68
-#: apps/magic/models.py:16
-#: apps/magic/templates/magic/_basespell_widget.html:32
+#: apps/magic/models.py:16 apps/magic/templates/magic/_basespell_widget.html:32
 #: apps/magic/templates/magic/basespell_detail.html:46
 #: apps/rulebook/templates/rulebook/pdf/appendix/spells.html:23
 msgid "Range"
@@ -3877,12 +3945,14 @@ msgstr "Gehen"
 #: apps/characters/templates/characters/fragments/combat.html:227
 msgid ""
 "\n"
-"                  You can perform an action while walking. The minimum roll for this action is raised by\n"
+"                  You can perform an action while walking. The minimum roll "
+"for this action is raised by\n"
 "                  1.\n"
 "                "
 msgstr ""
 "\n"
-"                                    Du kannst eine Aktion beim Gehen ausführen. Der Mindestwurf für diese Aktion ist um 1 erhöht.\n"
+"                                    Du kannst eine Aktion beim Gehen "
+"ausführen. Der Mindestwurf für diese Aktion ist um 1 erhöht.\n"
 "                                "
 
 #: apps/characters/templates/characters/fragments/combat.html:240
@@ -3897,7 +3967,8 @@ msgid ""
 "                "
 msgstr ""
 "\n"
-"                                    Du kannst keine weitere Aktion beim Laufen ausführen.\n"
+"                                    Du kannst keine weitere Aktion beim "
+"Laufen ausführen.\n"
 "                                "
 
 #: apps/characters/templates/characters/fragments/combat.html:257
@@ -3923,13 +3994,16 @@ msgstr "In die Hocke gehen"
 #: apps/characters/templates/characters/fragments/combat.html:279
 msgid ""
 "\n"
-"              Applies the \"Hunkered\" status effect. Hunkered characters have a 6+ cover and a\n"
+"              Applies the \"Hunkered\" status effect. Hunkered characters "
+"have a 6+ cover and a\n"
 "              +1 minimum roll for physis, attacks and skills.\n"
 "            "
 msgstr ""
 "\n"
-"                            Aktiviert den \"In der Hocke\" Status Effekt. Charaktere \"in der Hocke\" haben eine 6+ Deckung und\n"
-"                            einen um 1 erhöhten Mindestwurf auf Physis, Angriffe und Fertigkeiten.\n"
+"                            Aktiviert den \"In der Hocke\" Status Effekt. "
+"Charaktere \"in der Hocke\" haben eine 6+ Deckung und\n"
+"                            einen um 1 erhöhten Mindestwurf auf Physis, "
+"Angriffe und Fertigkeiten.\n"
 "       "
 
 #: apps/characters/templates/characters/fragments/combat.html:289
@@ -3940,12 +4014,16 @@ msgstr "Zielen"
 #: apps/characters/templates/characters/fragments/combat.html:294
 msgid ""
 "\n"
-"                  Reduces the minimum roll for critical hits by 1 per action. This is not possible when\n"
-"                  using burst mode. The aim bonus is lost when the character is hit.\n"
+"                  Reduces the minimum roll for critical hits by 1 per "
+"action. This is not possible when\n"
+"                  using burst mode. The aim bonus is lost when the character "
+"is hit.\n"
 "                "
 msgstr ""
 "\n"
-"                                    Reduziert den Mindestwurf für kritische Treffer um 1 pro Aktion. Dies ist im Burst Modus nicht möglich. Der Zielen Bonus verfällt wenn der Charakter getroffen wird.\n"
+"                                    Reduziert den Mindestwurf für kritische "
+"Treffer um 1 pro Aktion. Dies ist im Burst Modus nicht möglich. Der Zielen "
+"Bonus verfällt wenn der Charakter getroffen wird.\n"
 "                                "
 
 #: apps/characters/templates/characters/fragments/description.html:7
@@ -4095,25 +4173,33 @@ msgstr "Gegenstand hinzufügen"
 #: apps/characters/templates/characters/fragments/horror.html:13
 msgid ""
 "\n"
-"            Your stress level is a measure of how much you have been exposed to the horrors of the world.\n"
-"            If it reaches your stress maximum, you will gain the condition <i>Consumed by dread</i>.\n"
+"            Your stress level is a measure of how much you have been exposed "
+"to the horrors of the world.\n"
+"            If it reaches your stress maximum, you will gain the condition "
+"<i>Consumed by dread</i>.\n"
 "          "
 msgstr ""
 "\n"
-"Dein Stresslevel ist ein Maß dafür, wie sehr du den Schrecken der Welt ausgesetzt warst.\n"
-"Wenn du dein Stressmaximum erreichst, bekommst du den Zustand <i>Von Grauen erfasst</i>.\n"
+"Dein Stresslevel ist ein Maß dafür, wie sehr du den Schrecken der Welt "
+"ausgesetzt warst.\n"
+"Wenn du dein Stressmaximum erreichst, bekommst du den Zustand <i>Von Grauen "
+"erfasst</i>.\n"
 "    "
 
 #: apps/characters/templates/characters/fragments/horror.html:40
 msgid ""
 "\n"
-"            If your stress level reaches your stress maximum, you will gain the condition <i>Consumed by dread</i>.\n"
-"            This condition will resolve at a rest and may result in base stress or a quirk.\n"
+"            If your stress level reaches your stress maximum, you will gain "
+"the condition <i>Consumed by dread</i>.\n"
+"            This condition will resolve at a rest and may result in base "
+"stress or a quirk.\n"
 "          "
 msgstr ""
 "\n"
-"       Wenn dein Stresslevel das Stressmaximum erreicht, bekommst du den Zustand <i>Von Grauen erfasst</i>.\n"
-"Dieser Zustand wird sich bei der nächsten Rast lösen, und kann zu Basisstress oder einer Eigenart führen.\n"
+"       Wenn dein Stresslevel das Stressmaximum erreicht, bekommst du den "
+"Zustand <i>Von Grauen erfasst</i>.\n"
+"Dieser Zustand wird sich bei der nächsten Rast lösen, und kann zu "
+"Basisstress oder einer Eigenart führen.\n"
 "     "
 
 #: apps/characters/templates/characters/fragments/horror.html:46
@@ -4139,9 +4225,12 @@ msgid ""
 "          "
 msgstr ""
 "\n"
-"Du hast eine Eigenart durch Stress bekommen, die du noch nicht gewählt hast. \n"
-"Wähle eine Eigenart aus der Liste der verfügbaren eigenarten oder erstelle eine neue.\n"
-"Sprich dich mit deinem Spielleiter ab, welche Eigenart am besten zur Situation passt.\n"
+"Du hast eine Eigenart durch Stress bekommen, die du noch nicht gewählt "
+"hast. \n"
+"Wähle eine Eigenart aus der Liste der verfügbaren eigenarten oder erstelle "
+"eine neue.\n"
+"Sprich dich mit deinem Spielleiter ab, welche Eigenart am besten zur "
+"Situation passt.\n"
 "    "
 
 #: apps/characters/templates/characters/fragments/horror.html:69
@@ -4166,12 +4255,14 @@ msgstr "Du hast zu viel gelernt!"
 #: apps/characters/templates/characters/fragments/magic.html:50
 msgid ""
 "\n"
-"              Your memorised spells use up more spell points than you have available. Either forget some spells or\n"
+"              Your memorised spells use up more spell points than you have "
+"available. Either forget some spells or\n"
 "              take character templates that increase your spell points.\n"
 "            "
 msgstr ""
 "\n"
-"Deine gelernten Zaubersprüche verbrauchen mehr Zauberpunkte als du zur Verfügung hast. Entweder vergisst du einige Zaubersprüche oder\n"
+"Deine gelernten Zaubersprüche verbrauchen mehr Zauberpunkte als du zur "
+"Verfügung hast. Entweder vergisst du einige Zaubersprüche oder\n"
 "wählst neue Charakterschablonen, die deine Zauberpunkte erhöhen.\n"
 "    "
 
@@ -4185,19 +4276,21 @@ msgid "Take a note"
 msgstr "Notiz anlegen"
 
 #: apps/characters/templates/characters/fragments/notes.html:18
-#: apps/plots/kickoff.py:204
+#: apps/plots/kickoff.py:224
 msgid "Note"
 msgstr "Notiz"
 
 #: apps/characters/templates/characters/fragments/pantheon.html:13
 msgid ""
 "\n"
-"            Your attitude describes the basic orientation of your character. The value ranges from 1 to 100, where 1\n"
+"            Your attitude describes the basic orientation of your character. "
+"The value ranges from 1 to 100, where 1\n"
 "            stands for abysmally evil, 100 for exceptionally good-natured.\n"
 "          "
 msgstr ""
 "\n"
-"Deine Gesinnung beschreibt die Grundausrichtung deines Charakters. Der Wert geht von 1 bis 100, wobei 1\n"
+"Deine Gesinnung beschreibt die Grundausrichtung deines Charakters. Der Wert "
+"geht von 1 bis 100, wobei 1\n"
 "für abgrundtief böse steht und 100 für außergewöhnlich gut.\n"
 "   "
 
@@ -4208,13 +4301,17 @@ msgstr "Deine Gesinnung ist"
 #: apps/characters/templates/characters/fragments/pantheon.html:32
 msgid ""
 "\n"
-"              Grace is a measure of your character's standing with their deity. You can receive grace by doing things\n"
-"              for your deity or acting on their behalf. Grace can be used to perform divine acts.\n"
+"              Grace is a measure of your character's standing with their "
+"deity. You can receive grace by doing things\n"
+"              for your deity or acting on their behalf. Grace can be used to "
+"perform divine acts.\n"
 "            "
 msgstr ""
 "\n"
-"      Gunst ist ein Maß für das Ansehen deines Charakters bei seiner Gottheit. Du kannst Gunst erlangen, indem du\n"
-"für deine Gottheit tust oder in ihrem Namen handelst. Gunst kann verwendet werden, um göttliche Taten auszuführen.\n"
+"      Gunst ist ein Maß für das Ansehen deines Charakters bei seiner "
+"Gottheit. Du kannst Gunst erlangen, indem du\n"
+"für deine Gottheit tust oder in ihrem Namen handelst. Gunst kann verwendet "
+"werden, um göttliche Taten auszuführen.\n"
 "      "
 
 #: apps/characters/templates/characters/fragments/pantheon.html:38
@@ -4228,11 +4325,13 @@ msgstr "Beschreibung lesen"
 #: apps/characters/templates/characters/fragments/recipes.html:14
 msgid ""
 "\n"
-"                    Learn recipes, track ingredients in your equipment, brew prepared doses, and spend them during play.\n"
+"                    Learn recipes, track ingredients in your equipment, brew "
+"prepared doses, and spend them during play.\n"
 "                  "
 msgstr ""
 "\n"
-"Lerne Rezepte, verwalte Zutaten in deiner Ausrüstung, braue Tränke und setze sie im Spiel ein."
+"Lerne Rezepte, verwalte Zutaten in deiner Ausrüstung, braue Tränke und setze "
+"sie im Spiel ein."
 
 #: apps/characters/templates/characters/fragments/recipes.html:24
 msgid "Learn a recipe"
@@ -4392,11 +4491,13 @@ msgstr "Du hast bislang keine Zauber."
 #: apps/characters/templates/characters/includes/character_spell_cards.html:62
 msgid ""
 "\n"
-"          Learn a spell or create a homebrew one, and it will be shown here. You can cast and modify learned spells.\n"
+"          Learn a spell or create a homebrew one, and it will be shown here. "
+"You can cast and modify learned spells.\n"
 "        "
 msgstr ""
 "\n"
-"Wenn du einen Zauber erlernt oder selbst erstellt hast, wird er hier angezeigt. Du kannst erlernte Zaubersprüche wirken und verändern.\n"
+"Wenn du einen Zauber erlernt oder selbst erstellt hast, wird er hier "
+"angezeigt. Du kannst erlernte Zaubersprüche wirken und verändern.\n"
 "   "
 
 #: apps/characters/templates/characters/includes/character_weapon_cards.html:75
@@ -4465,8 +4566,7 @@ msgstr "Modifikation hinzufügen"
 #: apps/characters/templates/characters/modals/add_to_start_page.html:9
 #, python-format
 msgid "Should <strong>%(character)s</strong> be shown on the start page?"
-msgstr ""
-"Soll <strong>%(character)s</strong> auf der Startseite gezeigt werden?"
+msgstr "Soll <strong>%(character)s</strong> auf der Startseite gezeigt werden?"
 
 #: apps/characters/templates/characters/modals/add_to_start_page.html:12
 msgid ""
@@ -4567,11 +4667,13 @@ msgstr "Keine Werdegangsschablonen."
 #: apps/characters/templates/characters/pdf/cards/combat/combat.html:132
 msgid ""
 "\n"
-"                      You can perform an action while walking. The minimum roll for this action is raised by 1.\n"
+"                      You can perform an action while walking. The minimum "
+"roll for this action is raised by 1.\n"
 "                    "
 msgstr ""
 "\n"
-"                                    Du kannst eine Aktion beim Gehen ausführen. Der Mindestwurf für diese Aktion ist um 1 erhöht.\n"
+"                                    Du kannst eine Aktion beim Gehen "
+"ausführen. Der Mindestwurf für diese Aktion ist um 1 erhöht.\n"
 "                                "
 
 #: apps/characters/templates/characters/pdf/cards/combat/combat.html:148
@@ -4581,7 +4683,8 @@ msgid ""
 "                    "
 msgstr ""
 "\n"
-"                                    Du kannst keine weitere Aktion beim Laufen ausführen.\n"
+"                                    Du kannst keine weitere Aktion beim "
+"Laufen ausführen.\n"
 "                                "
 
 #: apps/characters/templates/characters/pdf/cards/combat/combat.html:164
@@ -4597,24 +4700,30 @@ msgstr ""
 #: apps/characters/templates/characters/pdf/cards/combat/combat.html:180
 msgid ""
 "\n"
-"                  Applies the \"Hunkered\" status effect. Hunkered characters have a 6+ cover and a\n"
+"                  Applies the \"Hunkered\" status effect. Hunkered "
+"characters have a 6+ cover and a\n"
 "                  +1 minimum roll for physis, attacks and skills.\n"
 "                "
 msgstr ""
 "\n"
-"                            Aktiviert den \"In der Hocke\" Status Effekt. Charaktere \"in der Hocke\" haben eine 6+ Deckung und\n"
-"                            einen um 1 erhöhten Mindestwurf auf Physis, Angriffe und Fertigkeiten.\n"
+"                            Aktiviert den \"In der Hocke\" Status Effekt. "
+"Charaktere \"in der Hocke\" haben eine 6+ Deckung und\n"
+"                            einen um 1 erhöhten Mindestwurf auf Physis, "
+"Angriffe und Fertigkeiten.\n"
 "       "
 
 #: apps/characters/templates/characters/pdf/cards/combat/combat.html:194
 msgid ""
 "\n"
-"            Reduces the minimum roll for critical hits by 1 per action. This is not possible when using burst\n"
+"            Reduces the minimum roll for critical hits by 1 per action. This "
+"is not possible when using burst\n"
 "            mode. The aim bonus is lost when the character is hit.\n"
 "          "
 msgstr ""
 "\n"
-"                                    Reduziert den Mindestwurf für kritische Treffer um 1 pro Aktion. Dies ist im Burst Modus nicht möglich. Der Zielen Bonus verfällt wenn der Charakter getroffen wird.\n"
+"                                    Reduziert den Mindestwurf für kritische "
+"Treffer um 1 pro Aktion. Dies ist im Burst Modus nicht möglich. Der Zielen "
+"Bonus verfällt wenn der Charakter getroffen wird.\n"
 "                                "
 
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:5
@@ -4713,15 +4822,19 @@ msgstr "Plus"
 #: apps/characters/templates/characters/sidebar/biostrain.html:29
 msgid ""
 "\n"
-"      Body modifications require energy to function. Some body modifications feed energy into the local power grid.\n"
-"      However, functional body modifications usually require energy to function.\n"
+"      Body modifications require energy to function. Some body modifications "
+"feed energy into the local power grid.\n"
+"      However, functional body modifications usually require energy to "
+"function.\n"
 "      <br>\n"
 "      <br>\n"
 "      Energy is measured in milliamperes (mA).\n"
 "    "
 msgstr ""
 "\n"
-"    Körpermodifikationen benötigen Energie, um zu funktionieren. Einige Körpermodifikationen speisen Energie in das Netz ein. Funktionale Körpermodifikationen benötigen in der Regel Energie, um zu funktionieren.\n"
+"    Körpermodifikationen benötigen Energie, um zu funktionieren. Einige "
+"Körpermodifikationen speisen Energie in das Netz ein. Funktionale "
+"Körpermodifikationen benötigen in der Regel Energie, um zu funktionieren.\n"
 "  <br>\n"
 "  <br>\n"
 "   Energie wird in Milliampere (mA) gemessen.\n"
@@ -4730,18 +4843,23 @@ msgstr ""
 #: apps/characters/templates/characters/sidebar/biostrain.html:42
 msgid ""
 "\n"
-"      Each body modification affects the character's biological load. As a character integrates body modifications,\n"
+"      Each body modification affects the character's biological load. As a "
+"character integrates body modifications,\n"
 "      their biostrain increases.\n"
 "\n"
-"      Biostrain starts at 0; each character is initially unburdened by body modifications. Each body modification has a\n"
+"      Biostrain starts at 0; each character is initially unburdened by body "
+"modifications. Each body modification has a\n"
 "      biostrain value. This is added to the character's value.\n"
 "    "
 msgstr ""
 "\n"
-"    Jede Körpermodifikation wirkt sich auf die biologische Belastung des Charakters aus. Je mehr Körpermodifikationen ein Charakter integriert,\n"
+"    Jede Körpermodifikation wirkt sich auf die biologische Belastung des "
+"Charakters aus. Je mehr Körpermodifikationen ein Charakter integriert,\n"
 "desto höher ist seine Biolast.\n"
 "\n"
-"   Biostrain beginnt bei 0; jeder Charakter ist zu Beginn unbelastet von Körpermodifikationen. Jede Körpermodifikation hat einen Biostrain-Wert. Dieser wird zum Charakterwert addiert.\n"
+"   Biostrain beginnt bei 0; jeder Charakter ist zu Beginn unbelastet von "
+"Körpermodifikationen. Jede Körpermodifikation hat einen Biostrain-Wert. "
+"Dieser wird zum Charakterwert addiert.\n"
 "    "
 
 #: apps/characters/templates/characters/sidebar/body_modification.html:18
@@ -4840,31 +4958,48 @@ msgstr "Gesamte Belastung"
 #: apps/characters/templates/characters/sidebar/combat.html:39
 msgid ""
 "\n"
-"                The attacked character can dodge a melee attack as a reaction. This requires that the attacked character has an action available and can perceive the attacker. Thus, an attack from behind cannot be dodged.\n"
+"                The attacked character can dodge a melee attack as a "
+"reaction. This requires that the attacked character has an action available "
+"and can perceive the attacker. Thus, an attack from behind cannot be "
+"dodged.\n"
 "            "
 msgstr ""
 "\n"
-"\t\tDer Angegriffene kann einem Nahkampfangriff als Reaktion ausweichen. Voraussetzung hierfür ist, dass der angegriffene Charakter eine Aktion verfügbar hat und den Angreifer wahrnehmen kann. Einem Angriff von hinten kann also nicht ausgewichen werden.\n"
+"\t\tDer Angegriffene kann einem Nahkampfangriff als Reaktion ausweichen. "
+"Voraussetzung hierfür ist, dass der angegriffene Charakter eine Aktion "
+"verfügbar hat und den Angreifer wahrnehmen kann. Einem Angriff von hinten "
+"kann also nicht ausgewichen werden.\n"
 "\t"
 
 #: apps/characters/templates/characters/sidebar/combat.html:45
 msgid ""
 "\n"
-"                The Evasion value is equal to the Evasion value of the lineage plus the average of Quickness and Deftness (rounded up). The load of armor and weapons reduces this value. Character templates can change it.\n"
+"                The Evasion value is equal to the Evasion value of the "
+"lineage plus the average of Quickness and Deftness (rounded up). The load of "
+"armor and weapons reduces this value. Character templates can change it.\n"
 "            "
 msgstr ""
 "\n"
-"                Der Ausweichwert ist gleich dem Ausweichwert der Abstammung plus dem Durchschnitt von Schnelligkeit und Geschick (aufgerundet). Die Belastung durch Rüstung und Waffen verringert diesen Wert. Charaktervorlagen können ihn ändern.\n"
+"                Der Ausweichwert ist gleich dem Ausweichwert der Abstammung "
+"plus dem Durchschnitt von Schnelligkeit und Geschick (aufgerundet). Die "
+"Belastung durch Rüstung und Waffen verringert diesen Wert. Charaktervorlagen "
+"können ihn ändern.\n"
 "            "
 
 #: apps/characters/templates/characters/sidebar/combat.html:51
 msgid ""
 "\n"
-"                To evade an attack, the character rolls dice equal to his value in evasion. The minimum roll (5) for this is increased by the number of hits the opponent has. If the attacked person scores at least one success, he has completely dodged the attack.\n"
+"                To evade an attack, the character rolls dice equal to his "
+"value in evasion. The minimum roll (5) for this is increased by the number "
+"of hits the opponent has. If the attacked person scores at least one "
+"success, he has completely dodged the attack.\n"
 "            "
 msgstr ""
 "\n"
-"\t\tUm einem Angriff auszuweichen, wirft der Charakter einen Wurf auf seinen Wert in *Ausweichen*. Der Mindestwurf (5) hierfür ist um die Anzahl an Treffern des Gegners erhöht. Erzielt der Angegriffene mindestens einen Erfolg, so ist er dem Angriff komplett ausgewichen.\n"
+"\t\tUm einem Angriff auszuweichen, wirft der Charakter einen Wurf auf seinen "
+"Wert in *Ausweichen*. Der Mindestwurf (5) hierfür ist um die Anzahl an "
+"Treffern des Gegners erhöht. Erzielt der Angegriffene mindestens einen "
+"Erfolg, so ist er dem Angriff komplett ausgewichen.\n"
 "\n"
 "\t"
 
@@ -4939,9 +5074,9 @@ msgid ""
 msgstr ""
 "Schicksalswüfel können, wie Bonuswürfel, zu jedem Wurf hinzugefügt werden, "
 "sie erreichen allerdings immer auf 4+ einen Erfolg. Zusätzlich können sie "
-"jederzeit im Kampf verwendet werden um eine Aktion zu "
-"stehlen.<br><br>Schicksalswürfel werden bei der Verwendung erschöpft und "
-"frischen sich bei jeder Rast wieder auf."
+"jederzeit im Kampf verwendet werden um eine Aktion zu stehlen."
+"<br><br>Schicksalswürfel werden bei der Verwendung erschöpft und frischen "
+"sich bei jeder Rast wieder auf."
 
 #: apps/characters/templates/characters/sidebar/dice.html:115
 msgid ""
@@ -5004,17 +5139,16 @@ msgstr "+Gesinnung"
 
 #: apps/characters/templates/characters/sidebar/grace.html:62
 msgid ""
-"You can receive grace by doing things for your deity, or act on their "
-"behalf."
+"You can receive grace by doing things for your deity, or act on their behalf."
 msgstr ""
 "Du kannst Gunst erhalten, wenn du Dinge für deine Gottheit tust, oder in "
 "ihrem Sinne handelst."
 
 #: apps/characters/templates/characters/sidebar/grace.html:69
 msgid ""
-"Attitude describes the basic orientation of your character. The value ranges"
-" from 1 to 100, where 1 stands for abysmally evil, 100 for exceptionally "
-"good-natured."
+"Attitude describes the basic orientation of your character. The value ranges "
+"from 1 to 100, where 1 stands for abysmally evil, 100 for exceptionally good-"
+"natured."
 msgstr ""
 "Gesinnung beschreibt die grundlegende Ausrichtung deines Charakters. Der "
 "Wert reicht von 1 bis 100, wobei 1 für abgrundtief böse, 100 für "
@@ -5048,12 +5182,14 @@ msgstr "Stresstest würfeln"
 #: apps/characters/templates/characters/sidebar/horror.html:77
 msgid ""
 "\n"
-"      Your base stress level is a measure of how much exposure you have had to the horrors of the world.\n"
+"      Your base stress level is a measure of how much exposure you have had "
+"to the horrors of the world.\n"
 "      Your stress level cannot fall below your base stress level.\n"
 "    "
 msgstr ""
 "\n"
-"Dein Basisstress ist ein Maß dafür, wie sehr du den Schrecken der Welt ausgesetzt warst.\n"
+"Dein Basisstress ist ein Maß dafür, wie sehr du den Schrecken der Welt "
+"ausgesetzt warst.\n"
 "Dein Stresslevel kann nicht unter deinen Basisstress fallen.\n"
 "    "
 
@@ -5093,9 +5229,12 @@ msgid ""
 "        "
 msgstr ""
 "\n"
-"Du hast eine Eigenart durch Stress bekommen, die du noch nicht gewählt hast. \n"
-"Wähle eine Eigenart aus der Liste der verfügbaren eigenarten oder erstelle eine neue.\n"
-"Sprich dich mit deinem Spielleiter ab, welche Eigenart am besten zur Situation passt.\n"
+"Du hast eine Eigenart durch Stress bekommen, die du noch nicht gewählt "
+"hast. \n"
+"Wähle eine Eigenart aus der Liste der verfügbaren eigenarten oder erstelle "
+"eine neue.\n"
+"Sprich dich mit deinem Spielleiter ab, welche Eigenart am besten zur "
+"Situation passt.\n"
 "    "
 
 #: apps/characters/templates/characters/sidebar/horror.html:148
@@ -5154,12 +5293,14 @@ msgstr "Alle wiederherstellen"
 msgid ""
 "\n"
 "        Click on the shield icons above to spend protection points.\n"
-"        You can spend protection points whenever a hit is taken and not otherwise prevented.\n"
+"        You can spend protection points whenever a hit is taken and not "
+"otherwise prevented.\n"
 "      "
 msgstr ""
 "\n"
 "Klicke auf die Schildsymbole oben, um Schutzpunkte auszugeben.\n"
-"Du kannst immer dann Schutzpunkte ausgeben, wenn du einen Treffer hinnehmen musst und dieser nicht anderweitig verhindert werden kann.\n"
+"Du kannst immer dann Schutzpunkte ausgeben, wenn du einen Treffer hinnehmen "
+"musst und dieser nicht anderweitig verhindert werden kann.\n"
 "    "
 
 #: apps/characters/templates/characters/sidebar/protection.html:64
@@ -5169,12 +5310,17 @@ msgstr "Schutztypen"
 #: apps/characters/templates/characters/sidebar/protection.html:75
 msgid ""
 "\n"
-"        This is an innate protection that comes from your character's lineage. Unlike the other protection types, this\n"
-"        protection does not deplete until the end of combat; it refreshes at the start of the player's combat round.\n"
+"        This is an innate protection that comes from your character's "
+"lineage. Unlike the other protection types, this\n"
+"        protection does not deplete until the end of combat; it refreshes at "
+"the start of the player's combat round.\n"
 "      "
 msgstr ""
 "\n"
-"Dieser angeborene Schutz stammt aus der Abstammung des Charakters. Im Gegensatz zu den anderen Schutzarten bleibt dieser nicht bis zum Ende des Kampfes aufgebraucht, sondern wird zu Beginn jeder Kampfrunde des Spielers erneuert.\n"
+"Dieser angeborene Schutz stammt aus der Abstammung des Charakters. Im "
+"Gegensatz zu den anderen Schutzarten bleibt dieser nicht bis zum Ende des "
+"Kampfes aufgebraucht, sondern wird zu Beginn jeder Kampfrunde des Spielers "
+"erneuert.\n"
 "   "
 
 #: apps/characters/templates/characters/sidebar/quirk.html:13
@@ -5259,8 +5405,8 @@ msgstr "Wie funktioniert Reputation?"
 
 #: apps/characters/templates/characters/sidebar/reputation.html:90
 msgid ""
-"Reputation represents the characters degree of popularity. Reputation may be"
-" spent to get new character templates."
+"Reputation represents the characters degree of popularity. Reputation may be "
+"spent to get new character templates."
 msgstr ""
 "Reputation stellt die Bekanntheit eines Charakters dar. Reputation kann für "
 "neue Charakterschablonen ausgegeben werden."
@@ -5286,11 +5432,13 @@ msgstr "Ist ausgerüstet"
 #, python-format
 msgid ""
 "\n"
-"        This shield provides %(t_cover)s cover. Roll a d6 for each hit, a success prevents that hit.\n"
+"        This shield provides %(t_cover)s cover. Roll a d6 for each hit, a "
+"success prevents that hit.\n"
 "      "
 msgstr ""
 "\n"
-"     Dieses Schild bietet %(t_cover)s Deckung. Wirf für jeden Treffer einen W6, jeder Erfolg verhindert den jeweiligen Treffer.\n"
+"     Dieses Schild bietet %(t_cover)s Deckung. Wirf für jeden Treffer einen "
+"W6, jeder Erfolg verhindert den jeweiligen Treffer.\n"
 "     "
 
 #: apps/characters/templates/characters/sidebar/riot_gear.html:67
@@ -5353,42 +5501,52 @@ msgstr "Angriff"
 #: apps/characters/templates/characters/sidebar/weaponless.html:19
 msgid ""
 "\n"
-"          If the character attacks without a weapon, the player rolls hit dice equal to his Hand to hand combat value.\n"
-"          The minimum roll is equal to the character's minimum roll, which is usually 5+.\n"
+"          If the character attacks without a weapon, the player rolls hit "
+"dice equal to his Hand to hand combat value.\n"
+"          The minimum roll is equal to the character's minimum roll, which "
+"is usually 5+.\n"
 "        "
 msgstr ""
 "\n"
-"\t\tGreift der Character ohne Waffe an, so wirft der Spieler Trefferwürfel entsprechend seinem Wert Nahkampf. Der Mindestwurf entspricht dem Mindestwurf des Charakters, also in der Regel 5+.\n"
+"\t\tGreift der Character ohne Waffe an, so wirft der Spieler Trefferwürfel "
+"entsprechend seinem Wert Nahkampf. Der Mindestwurf entspricht dem "
+"Mindestwurf des Charakters, also in der Regel 5+.\n"
 "\t"
 
 #: apps/characters/templates/characters/sidebar/weaponless.html:25
 msgid ""
 "\n"
-"          If the character's Strength value is higher than 2, the successful attack gains piercing 1.\n"
+"          If the character's Strength value is higher than 2, the successful "
+"attack gains piercing 1.\n"
 "        "
 msgstr ""
 "\n"
-"\t\tIst der Wert Kraft des Charakters höher als 2, so verursacht der erfolgreiche Angriff 1 Durchschlag.\n"
+"\t\tIst der Wert Kraft des Charakters höher als 2, so verursacht der "
+"erfolgreiche Angriff 1 Durchschlag.\n"
 "\t"
 
 #: apps/characters/templates/characters/sidebar/weaponless.html:30
 msgid ""
 "\n"
-"          If the character's Quickness value is higher than 2, the character adds one die to the roll.\n"
+"          If the character's Quickness value is higher than 2, the character "
+"adds one die to the roll.\n"
 "        "
 msgstr ""
 "\n"
-"\t\tIst der Wert Schnelligkeit des Charakters höher als 2, so fügt der Charakter dem Wurf einen Würfel hinzu. \n"
+"\t\tIst der Wert Schnelligkeit des Charakters höher als 2, so fügt der "
+"Charakter dem Wurf einen Würfel hinzu. \n"
 "\t"
 
 #: apps/characters/templates/characters/sidebar/wounds.html:49
 msgid ""
 "\n"
-"      Status effects apply over time. Each status effect has a rule for when it expires from the character.\n"
+"      Status effects apply over time. Each status effect has a rule for when "
+"it expires from the character.\n"
 "    "
 msgstr ""
 "\n"
-"\tStatuseffekte gelten über Zeit. Jeder Statuseffekt hat eine Regel, wann er vom Charakter abfällt.\n"
+"\tStatuseffekte gelten über Zeit. Jeder Statuseffekt hat eine Regel, wann er "
+"vom Charakter abfällt.\n"
 "  "
 
 #: apps/characters/templates/characters/sidebar/wounds.html:84
@@ -5421,8 +5579,7 @@ msgstr "Kontakt / Datenschutz"
 #: apps/characters/templates/contact.html:8
 #, python-format
 msgid "Contact details, privacy policy, and licenses for %(brand_name)s."
-msgstr ""
-"Kontaktdaten, Datenschutzbestimmungen und Lizenzen für %(brand_name)s."
+msgstr "Kontaktdaten, Datenschutzbestimmungen und Lizenzen für %(brand_name)s."
 
 #: apps/characters/templates/contact.html:20
 msgid "Licenses"
@@ -5435,49 +5592,73 @@ msgid ""
 "\n"
 "            <h2>Game Content</h2>\n"
 "            Text content on this platform is licensed under the\n"
-"            <a href=\"https://creativecommons.org/licenses/by-nc-sa/4.0/\">CC BY NC SA</a> License. This affects\n"
-"            all content including rules and game content like character templates, spells etc. You may use the content\n"
+"            <a href=\"https://creativecommons.org/licenses/by-nc-sa/"
+"4.0/\">CC BY NC SA</a> License. This affects\n"
+"            all content including rules and game content like character "
+"templates, spells etc. You may use the content\n"
 "            of this game for own purposes,\n"
-"            but you have to state the origin of the material, and you have no permission to use this material\n"
+"            but you have to state the origin of the material, and you have "
+"no permission to use this material\n"
 "            commercially.\n"
 "\n"
 "            <h2 class=\"mt-3\">Images</h2>\n"
 "            Images on this platform are licensed under the\n"
-"            <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0</a> licence. You are free to use the images\n"
+"            <a href=\"https://creativecommons.org/publicdomain/zero/"
+"1.0/\">CC0</a> licence. You are free to use the images\n"
 "            from this game for your own purposes.\n"
 "\n"
 "            <h2 class=\"mt-3\">Source Code</h2>\n"
 "            This source code of this plattform is available in a\n"
-"            <a href=\"https://github.com/SvenBroeckling/phasesix\">git repository</a>.\n"
-"            The code is licensed under the GPL3 Licence, which allows free use. The Django Project can be used freely\n"
-"            and commercially too. This permission does not include the permission to use game content commercially (see\n"
+"            <a href=\"https://github.com/SvenBroeckling/phasesix\">git "
+"repository</a>.\n"
+"            The code is licensed under the GPL3 Licence, which allows free "
+"use. The Django Project can be used freely\n"
+"            and commercially too. This permission does not include the "
+"permission to use game content commercially (see\n"
 "            above).\n"
 "\n"
 "            <h2 class=\"mt-3\">Icons</h2>\n"
-"            This platform uses icons from the <a href=\"https://game-icons.net\">Game Icons</a> project. The icons\n"
-"            are licensed under the <a href=\"%(t_game_icons_license_url)s\">CC BY 3.0</a> license. The authors\n"
-"            of the icons can be found on the <a href=\"%(t_game_icons_page_url)s\">Game Icons</a> page.\n"
+"            This platform uses icons from the <a href=\"https://game-"
+"icons.net\">Game Icons</a> project. The icons\n"
+"            are licensed under the <a "
+"href=\"%(t_game_icons_license_url)s\">CC BY 3.0</a> license. The authors\n"
+"            of the icons can be found on the <a "
+"href=\"%(t_game_icons_page_url)s\">Game Icons</a> page.\n"
 "          "
 msgstr ""
 "\n"
 "                <h2>Spielinhalt</h2>\n"
-"                Alle Inhalte auf dieser Plattform sind unter der <a href=\"https://creativecommons.org/licenses/by-nc-sa/4.0/\">CC BY NC SA</a> Lizenz lizensiert. Dies betrifft\n"
-"                jeglichen Inhalt, unter Anderem Regeln, Zauber und Charakterschablonen. Du darfst diese Inhalte für deine eigenen Zwecke nutzen ,\n"
-"                aber du musst die Herkunft des Matierals benennen und darfst diese Inhalte nicht kommerziell nutzen .\n"
+"                Alle Inhalte auf dieser Plattform sind unter der <a "
+"href=\"https://creativecommons.org/licenses/by-nc-sa/4.0/\">CC BY NC SA</a> "
+"Lizenz lizensiert. Dies betrifft\n"
+"                jeglichen Inhalt, unter Anderem Regeln, Zauber und "
+"Charakterschablonen. Du darfst diese Inhalte für deine eigenen Zwecke "
+"nutzen ,\n"
+"                aber du musst die Herkunft des Matierals benennen und darfst "
+"diese Inhalte nicht kommerziell nutzen .\n"
 "\n"
 "            <h2 class=\"mt-3\">Bilder</h2>\n"
 "            Bilder auf dieser Plattform sind unter der\n"
-"            <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0</a> Lizenz lizensiert. Du darfst diese Bilder frei\n"
+"            <a href=\"https://creativecommons.org/publicdomain/zero/"
+"1.0/\">CC0</a> Lizenz lizensiert. Du darfst diese Bilder frei\n"
 "            für deine eigenen Zwecke verwenden.\n"
 "\n"
 "                <h2 class=\"mt-2\">Quellcode</h2>\n"
-"                Der Quellcode dieser Plattform ist in einem <a href=\"https://github.com/SvenBroeckling/phasesix\">git repository</a> verfügbar.\n"
-"                Dieser Code ist mit der GPL3 lizensiert und darf frei verwendet werden. Das Django Projekt darf frei und kommerziell genutzt werden. Diese\n"
+"                Der Quellcode dieser Plattform ist in einem <a "
+"href=\"https://github.com/SvenBroeckling/phasesix\">git repository</a> "
+"verfügbar.\n"
+"                Dieser Code ist mit der GPL3 lizensiert und darf frei "
+"verwendet werden. Das Django Projekt darf frei und kommerziell genutzt "
+"werden. Diese\n"
 "                Berechtigung schließt keine Spielinhalte ein.\n"
 "\n"
 "              <h2 class=\"mt-3\">Icons</h2>\n"
-"            Diese Plattform benutzt Icons vom  <a href=\"https://game-icons.net\">Game Icons</a> Projekt. Die Icons sind unter der <a href=\"%(t_game_icons_license_url)s\">CC BY 3.0</a> Lizenz lizensiert. \n"
-"           Die Ersteller die Icons können auf der <a href=\"%(t_game_icons_page_url)s\">Game Icons</a> Übersicht eingesehen werden.\n"
+"            Diese Plattform benutzt Icons vom  <a href=\"https://game-"
+"icons.net\">Game Icons</a> Projekt. Die Icons sind unter der <a "
+"href=\"%(t_game_icons_license_url)s\">CC BY 3.0</a> Lizenz lizensiert. \n"
+"           Die Ersteller die Icons können auf der <a "
+"href=\"%(t_game_icons_page_url)s\">Game Icons</a> Übersicht eingesehen "
+"werden.\n"
 "          "
 
 #: apps/characters/templates/index.html:41
@@ -5502,13 +5683,16 @@ msgstr "Charaktere erstellen"
 #: apps/characters/templates/index.html:83
 msgid ""
 "\n"
-"            This website lets you create and manage your characters as well as their equipment\n"
-"            and possessions. This makes it really easy to use a platform like\n"
+"            This website lets you create and manage your characters as well "
+"as their equipment\n"
+"            and possessions. This makes it really easy to use a platform "
+"like\n"
 "            <a href=\"https://roll20.net\">Roll20</a> for your sessions.\n"
 "          "
 msgstr ""
 "\n"
-"Auf dieser Webseite kannst du deine Charaktere erstellen und verwalten, zudem ihre Ausrüstung\n"
+"Auf dieser Webseite kannst du deine Charaktere erstellen und verwalten, "
+"zudem ihre Ausrüstung\n"
 "und ihren Besitz. Das macht es einfach Plattformen wie \n"
 "<a href=\"https://roll20.net\">Roll20</a> für deine Sitzungen zu benutzen.\n"
 " "
@@ -5520,14 +5704,18 @@ msgstr "Kampagnen verwalten"
 #: apps/characters/templates/index.html:126
 msgid ""
 "\n"
-"            Create and manage your campaigns. Invite your friends to join and play with you.\n"
-"            You can also add enemies and foes to your campaign to keep track of them. Dice rolls\n"
+"            Create and manage your campaigns. Invite your friends to join "
+"and play with you.\n"
+"            You can also add enemies and foes to your campaign to keep track "
+"of them. Dice rolls\n"
 "            may be sent to discord.\n"
 "          "
 msgstr ""
 "\n"
-"     Erstelle und verwalte deine Kampagnen. Lade Freunde ein, der Kampagne beizutreten.\n"
-"     Du kannst auch Feinde und NPC hinzufügen, um diese zu verwalten. Würfelwürfe\n"
+"     Erstelle und verwalte deine Kampagnen. Lade Freunde ein, der Kampagne "
+"beizutreten.\n"
+"     Du kannst auch Feinde und NPC hinzufügen, um diese zu verwalten. "
+"Würfelwürfe\n"
 "     können an Discord gesendet werden.\n"
 "   "
 
@@ -5560,15 +5748,21 @@ msgstr "OpenSource Rollenspiel"
 #, python-format
 msgid ""
 "\n"
-"              <em>%(t_brand_name)s</em> is an open source role playing game that is free to use, copy and modify.\n"
-"              The content, rules and code are all available, licensed under CC-BY-NC-SA, GPL and CC0 license.\n"
-"              Find out more on the <a href=\"%(t_contact_url)s\">contact page</a>.\n"
+"              <em>%(t_brand_name)s</em> is an open source role playing game "
+"that is free to use, copy and modify.\n"
+"              The content, rules and code are all available, licensed under "
+"CC-BY-NC-SA, GPL and CC0 license.\n"
+"              Find out more on the <a href=\"%(t_contact_url)s\">contact "
+"page</a>.\n"
 "            "
 msgstr ""
 "\n"
-"<em>%(t_brand_name)s</em> ist ein Open-Source-Rollenspiel, das frei verwendet, kopiert und verändert werden kann.\n"
-"Der Inhalt, die Regeln und der Code sind alle verfügbar, lizenziert unter CC-BY-NC-SA, GPL und CC0 Lizenz.\n"
-"Weitere Informationen findest du auf der <a href=\"%(t_contact_url)s\">Kontaktseite</a>.\n"
+"<em>%(t_brand_name)s</em> ist ein Open-Source-Rollenspiel, das frei "
+"verwendet, kopiert und verändert werden kann.\n"
+"Der Inhalt, die Regeln und der Code sind alle verfügbar, lizenziert unter CC-"
+"BY-NC-SA, GPL und CC0 Lizenz.\n"
+"Weitere Informationen findest du auf der <a "
+"href=\"%(t_contact_url)s\">Kontaktseite</a>.\n"
 "      "
 
 #: apps/characters/views/counters.py:47
@@ -5619,8 +5813,8 @@ msgstr "Gib das Gewicht deines Charakters in %(unit)s an."
 
 #: apps/characters/views/creation.py:295
 msgid ""
-"At several places in the interface, your character will be referred to using"
-" their pronouns. Choose the pronouns that best describe your character."
+"At several places in the interface, your character will be referred to using "
+"their pronouns. Choose the pronouns that best describe your character."
 msgstr ""
 "An verschiedenen Stellen wird dein Charakter mit Pronomen angesprochen. "
 "Wähle die Pronomen, die am besten passen."
@@ -5632,31 +5826,41 @@ msgstr "Gib das Geburtsdatum deines Charakters ein."
 #: apps/characters/views/creation.py:310
 msgid ""
 "Specify a starting capital for your character. The seed money is usually\n"
-"            defined by the game master and determines how much equipment the character can have at the\n"
+"            defined by the game master and determines how much equipment the "
+"character can have at the\n"
 "            beginning of the game."
 msgstr ""
-"Gib ein Startkapital für deinen Charakter an. Das Startkapital wird in der Regel\n"
-"       vom Spielleiter festgelegt und bestimmt, wie viel Ausrüstung der Charakter zu\n"
+"Gib ein Startkapital für deinen Charakter an. Das Startkapital wird in der "
+"Regel\n"
+"       vom Spielleiter festgelegt und bestimmt, wie viel Ausrüstung der "
+"Charakter zu\n"
 "      Beginn des Spiels haben kann."
 
 #: apps/characters/views/creation.py:328
 msgid ""
 "The attitude indicates the morality of the character. The value ranges\n"
-"            from 0 to 100, with an attitude of 0 corresponding to a deeply evil character and a value of 100\n"
-"            corresponding to a good character. The value is freely selectable and can be changed by actions in the game.\n"
+"            from 0 to 100, with an attitude of 0 corresponding to a deeply "
+"evil character and a value of 100\n"
+"            corresponding to a good character. The value is freely "
+"selectable and can be changed by actions in the game.\n"
 "            "
 msgstr ""
-"Die Gesinnung gibt die Moral des Charakters an. Der Wert geht von 0 bis 100, \n"
-"     wobei eine Gesinnung von 0 einem zutiefst bösen Charakter entspricht und ein Wert von 100\n"
-"     einem guten Charakter. Der Wert ist frei wählbar und kann durch Aktionen im Spiel verändert werden.\n"
+"Die Gesinnung gibt die Moral des Charakters an. Der Wert geht von 0 bis "
+"100, \n"
+"     wobei eine Gesinnung von 0 einem zutiefst bösen Charakter entspricht "
+"und ein Wert von 100\n"
+"     einem guten Charakter. Der Wert ist frei wählbar und kann durch "
+"Aktionen im Spiel verändert werden.\n"
 "     "
 
 #: apps/characters/views/creation.py:339
 msgid ""
-"The currency map specifies which currency units are available to the character.\n"
+"The currency map specifies which currency units are available to the "
+"character.\n"
 "            It is usually set by the campaign or the world."
 msgstr ""
-"Die Währungstabelle gibt vor, welche Währungseinheiten dem Charakter zur Verfügung stehen. \n"
+"Die Währungstabelle gibt vor, welche Währungseinheiten dem Charakter zur "
+"Verfügung stehen. \n"
 "     Sie wird normalerweise von der Kampagne oder der Welt vorgegeben."
 
 #: apps/characters/views/gear.py:267
@@ -5760,8 +5964,7 @@ msgid "Publish"
 msgstr "Veröffentlichen"
 
 #: apps/curators_desk/templates/curators_desk/fragments/_master_plot_actions.html:15
-#: apps/plots/admin.py:145
-#: apps/plots/templates/plots/fragments/masters.html:30
+#: apps/plots/admin.py:145 apps/plots/templates/plots/fragments/masters.html:30
 msgid "Make private"
 msgstr "Privat machen"
 
@@ -5789,8 +5992,8 @@ msgid ""
 "the locations and handouts only it uses. This cannot be undone."
 msgstr ""
 "Das löscht die Vorlage mit allen Abenteuerelementen, ihren NSCs, ihrem "
-"Spieltisch und den Orten und Handouts, die nur sie verwendet. Das lässt sich"
-" nicht rückgängig machen."
+"Spieltisch und den Orten und Handouts, die nur sie verwendet. Das lässt sich "
+"nicht rückgängig machen."
 
 #: apps/curators_desk/templates/curators_desk/fragments/delete_master_plot.html:13
 #, python-format
@@ -5934,8 +6137,8 @@ msgstr "Alle Abenteuervorlagen"
 
 #: apps/curators_desk/templates/curators_desk/master_plot.html:40
 msgid ""
-"Visibility marks set here become what players see at first in campaigns that"
-" adopt this master."
+"Visibility marks set here become what players see at first in campaigns that "
+"adopt this master."
 msgstr ""
 "Die hier gesetzten Sichtbarkeiten bestimmen, was Spieler in Kampagnen, die "
 "diese Vorlage übernehmen, zuerst sehen."
@@ -5961,14 +6164,12 @@ msgid "Text"
 msgstr "Text"
 
 #: apps/forum/models.py:9 apps/plots/forms.py:103 apps/portal/models.py:90
-#: apps/worlds/templates/worlds/wiki_page_edit.html:32
-#: phasesix/settings.py:232
+#: apps/worlds/templates/worlds/wiki_page_edit.html:32 phasesix/settings.py:232
 msgid "German"
 msgstr "Deutsch"
 
 #: apps/forum/models.py:10 apps/plots/forms.py:102 apps/portal/models.py:89
-#: apps/worlds/templates/worlds/wiki_page_edit.html:35
-#: phasesix/settings.py:233
+#: apps/worlds/templates/worlds/wiki_page_edit.html:35 phasesix/settings.py:233
 msgid "English"
 msgstr "Englisch"
 
@@ -6027,11 +6228,13 @@ msgstr "Bild hochladen"
 #, python-format
 msgid ""
 "\n"
-"              <b>%(t_created_by)s</b> <span class=\"small text-muted\">%(t_timesince)s ago</span>\n"
+"              <b>%(t_created_by)s</b> <span class=\"small text-"
+"muted\">%(t_timesince)s ago</span>\n"
 "            "
 msgstr ""
 "\n"
-"                            <b>%(t_created_by)s</b> vor <span class=\"small text-muted\">%(t_timesince)s</span>\n"
+"                            <b>%(t_created_by)s</b> vor <span class=\"small "
+"text-muted\">%(t_timesince)s</span>\n"
 "                        "
 
 #: apps/forum/templates/forum/subscription_notify_mail.html:4
@@ -6056,7 +6259,8 @@ msgid ""
 "below the message text to answer the post.\n"
 msgstr ""
 "\n"
-"%(user_t)s hat einen Beitrag zu dem Thema %(thread_t)s geschrieben. Benutz den Link\n"
+"%(user_t)s hat einen Beitrag zu dem Thema %(thread_t)s geschrieben. Benutz "
+"den Link\n"
 "unter dem Text um auf den Beitrag zu antworten.\n"
 
 #: apps/forum/templates/forum/subscription_notify_mail.txt:11
@@ -6073,11 +6277,13 @@ msgstr ""
 #, python-format
 msgid ""
 "\n"
-"              <b>%(t_created_by)s</b> <span class=\"text-muted small\">%(t_timesince)s ago</span>\n"
+"              <b>%(t_created_by)s</b> <span class=\"text-muted "
+"small\">%(t_timesince)s ago</span>\n"
 "            "
 msgstr ""
 "\n"
-"                            <b>%(t_created_by)s</b> vor <span class=\"text-muted small\">%(t_timesince)s</span>\n"
+"                            <b>%(t_created_by)s</b> vor <span class=\"text-"
+"muted small\">%(t_timesince)s</span>\n"
 "                        "
 
 #: apps/forum/templates/forum/thread_detail.html:46
@@ -6479,8 +6685,7 @@ msgstr "Alles wieder vor Spielern verbergen"
 
 #: apps/plots/forms.py:113
 msgid "Hides every part and link of the master from players."
-msgstr ""
-"Verbirgt jeden Teil und jede Verknüpfung der Vorlage vor den Spielern."
+msgstr "Verbirgt jeden Teil und jede Verknüpfung der Vorlage vor den Spielern."
 
 #: apps/plots/forms.py:118
 msgid "Also master the table"
@@ -6495,19 +6700,19 @@ msgstr ""
 "Spielfiguren von NSCs und Gegnern. Spielfiguren von Spielercharakteren und "
 "Begleitern werden ausgelassen."
 
-#: apps/plots/kickoff.py:43
+#: apps/plots/kickoff.py:44
 msgid "Three acts"
 msgstr "Drei Akte"
 
-#: apps/plots/kickoff.py:44
+#: apps/plots/kickoff.py:45
 msgid "Setup, confrontation and finale: the classic arc."
 msgstr "Exposition, Konfrontation und Finale: der klassische Bogen."
 
-#: apps/plots/kickoff.py:48
+#: apps/plots/kickoff.py:49
 msgid "Setup"
 msgstr "Exposition"
 
-#: apps/plots/kickoff.py:50
+#: apps/plots/kickoff.py:51
 msgid ""
 "Bring the characters together and show the normal world. End with the event "
 "that pulls them into the story."
@@ -6515,11 +6720,11 @@ msgstr ""
 "Führe die Charaktere zusammen und zeige ihre gewohnte Welt. Am Ende steht "
 "das Ereignis, das sie in die Geschichte zieht."
 
-#: apps/plots/kickoff.py:55
+#: apps/plots/kickoff.py:56
 msgid "Confrontation"
 msgstr "Konfrontation"
 
-#: apps/plots/kickoff.py:57
+#: apps/plots/kickoff.py:58
 msgid ""
 "Raise the stakes: obstacles, allies and enemies, a setback. The characters "
 "learn what they are really up against."
@@ -6527,11 +6732,11 @@ msgstr ""
 "Erhöhe den Einsatz: Hindernisse, Verbündete und Feinde, ein Rückschlag. Die "
 "Charaktere erfahren, womit sie es wirklich zu tun haben."
 
-#: apps/plots/kickoff.py:62
+#: apps/plots/kickoff.py:63
 msgid "Finale"
 msgstr "Finale"
 
-#: apps/plots/kickoff.py:64
+#: apps/plots/kickoff.py:65
 msgid ""
 "The decisive conflict and its consequences. Leave room for the players' "
 "choices and an epilogue."
@@ -6539,73 +6744,73 @@ msgstr ""
 "Der entscheidende Konflikt und seine Folgen. Lass Raum für die "
 "Entscheidungen der Spieler und einen Epilog."
 
-#: apps/plots/kickoff.py:71
+#: apps/plots/kickoff.py:72
 msgid "Five-room dungeon"
 msgstr "Fünf-Räume-Dungeon"
 
-#: apps/plots/kickoff.py:72
+#: apps/plots/kickoff.py:73
 msgid "A compact adventure in five scenes, not only for dungeons."
 msgstr "Ein kompaktes Abenteuer in fünf Szenen, nicht nur für Dungeons."
 
-#: apps/plots/kickoff.py:76
+#: apps/plots/kickoff.py:77
 msgid "Entrance"
 msgstr "Eingang"
 
-#: apps/plots/kickoff.py:77
+#: apps/plots/kickoff.py:78
 msgid "A guardian or obstacle that explains why nobody got here before."
 msgstr ""
 "Ein Wächter oder Hindernis, das erklärt, warum noch niemand hierhergekommen "
 "ist."
 
-#: apps/plots/kickoff.py:80
+#: apps/plots/kickoff.py:81
 msgid "Puzzle"
 msgstr "Rätsel"
 
-#: apps/plots/kickoff.py:82
+#: apps/plots/kickoff.py:83
 msgid ""
 "A riddle, a social challenge or a trap that needs wits rather than weapons."
 msgstr ""
 "Ein Rätsel, eine soziale Herausforderung oder eine Falle, die eher Köpfchen "
 "als Waffen verlangt."
 
-#: apps/plots/kickoff.py:87
+#: apps/plots/kickoff.py:88
 msgid "Setback"
 msgstr "Rückschlag"
 
-#: apps/plots/kickoff.py:88
+#: apps/plots/kickoff.py:89
 msgid "A twist, a betrayal or a trick that raises the tension."
 msgstr "Eine Wendung, ein Verrat oder ein Trick, der die Spannung steigert."
 
-#: apps/plots/kickoff.py:91
+#: apps/plots/kickoff.py:92
 msgid "Climax"
 msgstr "Höhepunkt"
 
-#: apps/plots/kickoff.py:92
+#: apps/plots/kickoff.py:93
 msgid "The big fight or the decisive confrontation."
 msgstr "Der große Kampf oder die entscheidende Auseinandersetzung."
 
-#: apps/plots/kickoff.py:95
+#: apps/plots/kickoff.py:96
 msgid "Reward"
 msgstr "Belohnung"
 
-#: apps/plots/kickoff.py:96
+#: apps/plots/kickoff.py:97
 msgid "Treasure, revelation or a hook that leads to the next adventure."
 msgstr ""
 "Ein Schatz, eine Enthüllung oder ein Aufhänger für das nächste Abenteuer."
 
-#: apps/plots/kickoff.py:101
+#: apps/plots/kickoff.py:102
 msgid "Open sandbox"
 msgstr "Offene Sandbox"
 
-#: apps/plots/kickoff.py:102
+#: apps/plots/kickoff.py:103
 msgid "A starting situation; the players decide where to go."
 msgstr "Eine Ausgangslage; die Spieler entscheiden, wohin es geht."
 
-#: apps/plots/kickoff.py:106
+#: apps/plots/kickoff.py:107
 msgid "Starting situation"
 msgstr "Ausgangslage"
 
-#: apps/plots/kickoff.py:108
+#: apps/plots/kickoff.py:109
 msgid ""
 "Describe the situation, the factions and what happens if the characters do "
 "nothing. Add places as parts below as they come up."
@@ -6613,77 +6818,77 @@ msgstr ""
 "Beschreibe die Lage, die Fraktionen und was passiert, wenn die Charaktere "
 "nichts tun. Lege Schauplätze als Teile darunter an, sobald sie auftauchen."
 
-#: apps/plots/kickoff.py:116
+#: apps/plots/kickoff.py:117
 msgid "Single chapter"
 msgstr "Ein einzelnes Kapitel"
 
-#: apps/plots/kickoff.py:117
+#: apps/plots/kickoff.py:118
 msgid "One chapter to start with; add more whenever you need them."
 msgstr ""
 "Ein Kapitel für den Anfang; weitere fügst du hinzu, wann immer du sie "
 "brauchst."
 
-#: apps/plots/kickoff.py:121
+#: apps/plots/kickoff.py:122
 msgid "Chapter one"
 msgstr "Erstes Kapitel"
 
-#: apps/plots/kickoff.py:122
+#: apps/plots/kickoff.py:123
 msgid "Write down what happens first. Add chapters and parts as you go."
 msgstr ""
 "Schreib auf, was zuerst passiert. Kapitel und Teile fügst du nach und nach "
 "hinzu."
 
-#: apps/plots/kickoff.py:131
+#: apps/plots/kickoff.py:132
 msgid "Hook"
 msgstr "Aufhänger"
 
-#: apps/plots/kickoff.py:132 apps/plots/kickoff.py:164
+#: apps/plots/kickoff.py:133 apps/plots/kickoff.py:184
 #: apps/plots/templates/plots/kickoff/_form.html:39
 msgid "Starting location"
 msgstr "Startort"
 
-#: apps/plots/kickoff.py:133 apps/plots/templates/plots/kickoff/_form.html:46
+#: apps/plots/kickoff.py:134 apps/plots/templates/plots/kickoff/_form.html:46
 msgid "Key NPCs"
 msgstr "Wichtige NSCs"
 
-#: apps/plots/kickoff.py:134 apps/plots/kickoff.py:172
+#: apps/plots/kickoff.py:135 apps/plots/kickoff.py:192
 #: apps/plots/templates/plots/kickoff/_form.html:62
 msgid "Structure"
 msgstr "Aufbau"
 
-#: apps/plots/kickoff.py:150
+#: apps/plots/kickoff.py:170
 msgid "Plot name"
 msgstr "Name des Abenteuers"
 
-#: apps/plots/kickoff.py:152
+#: apps/plots/kickoff.py:172
 msgid "Premise for everyone"
 msgstr "Ausgangslage für alle"
 
-#: apps/plots/kickoff.py:153
+#: apps/plots/kickoff.py:173
 msgid "What the players know when the campaign starts."
 msgstr "Was die Spieler zu Beginn der Kampagne wissen."
 
-#: apps/plots/kickoff.py:158
+#: apps/plots/kickoff.py:178
 msgid "The secret truth"
 msgstr "Die geheime Wahrheit"
 
-#: apps/plots/kickoff.py:159
+#: apps/plots/kickoff.py:179
 msgid "What is really going on. Only you see this."
 msgstr "Was wirklich vor sich geht. Nur du siehst das."
 
-#: apps/plots/kickoff.py:167
+#: apps/plots/kickoff.py:187
 msgid "What the characters find there"
 msgstr "Was die Charaktere dort vorfinden"
 
-#: apps/plots/kickoff.py:198
+#: apps/plots/kickoff.py:218
 msgid "Role"
 msgstr "Rolle"
 
-#: apps/plots/kickoff.py:224
+#: apps/plots/kickoff.py:244
 msgid "Give the location a name, or clear its text."
 msgstr "Gib dem Ort einen Namen oder lösche seinen Text."
 
-#: apps/plots/kickoff.py:231
+#: apps/plots/kickoff.py:251
 msgid "Give the NPC a name, or clear its row."
 msgstr "Gib dem NSC einen Namen oder leere seine Zeile."
 
@@ -6867,10 +7072,14 @@ msgstr "Erstellt"
 msgid "Please check your entries"
 msgstr "Bitte prüfe deine Eingaben"
 
+#: apps/plots/templates/plots/kickoff/_form.html:97
+msgid "Create plot"
+msgstr "Abenteuer erstellen"
+
 #: apps/plots/templates/plots/kickoff/_kickoff.html:9
 msgid ""
-"Four short steps give you a premise, a starting location, the first NPCs and"
-" a structure of chapters. Skip whatever you don't need yet; you can change "
+"Four short steps give you a premise, a starting location, the first NPCs and "
+"a structure of chapters. Skip whatever you don't need yet; you can change "
 "everything later."
 msgstr ""
 "In vier kurzen Schritten bekommst du eine Ausgangslage, einen Startort, die "
@@ -6885,6 +7094,15 @@ msgstr "Oder"
 msgid "Start empty"
 msgstr "Leer beginnen"
 
+#: apps/plots/templates/plots/sidebar/_picker_tabs.html:18
+msgctxt "plot picker tab"
+msgid "Choose"
+msgstr "Auswählen"
+
+#: apps/plots/templates/plots/sidebar/_picker_tabs.html:32
+msgid "Create new"
+msgstr "Neu erstellen"
+
 #: apps/plots/templates/plots/sidebar/edit_material.html:36
 #, python-format
 msgid ""
@@ -6898,86 +7116,89 @@ msgstr ""
 msgid "Remove from this part"
 msgstr "Aus diesem Teil entfernen"
 
-#: apps/plots/templates/plots/sidebar/select_foe.html:10
+#: apps/plots/templates/plots/sidebar/select_foe.html:22
 msgid "Foes of this world"
 msgstr "Gegner dieser Welt"
 
-#: apps/plots/templates/plots/sidebar/select_foe.html:26
-#: apps/plots/templates/plots/sidebar/select_material.html:34
-#: apps/plots/templates/plots/sidebar/select_npc.html:25
+#: apps/plots/templates/plots/sidebar/select_foe.html:38
+#: apps/plots/templates/plots/sidebar/select_material.html:39
+#: apps/plots/templates/plots/sidebar/select_npc.html:35
 #, python-format
 msgid "Add %(name)s"
 msgstr "%(name)s hinzufügen"
 
-#: apps/plots/templates/plots/sidebar/select_foe.html:33
+#: apps/plots/templates/plots/sidebar/select_foe.html:45
 msgid "No foes available."
 msgstr "Keine Gegner vorhanden."
 
-#: apps/plots/templates/plots/sidebar/select_material.html:14
+#: apps/plots/templates/plots/sidebar/select_foe.html:55
+msgid ""
+"A new foe is homebrew of this campaign: you build it with stats and actions "
+"in the homebrew editor. It then waits in the plot's “NPCs and foes” part, "
+"and you can choose it here for any part."
+msgstr ""
+"Ein neuer Gegner ist Homebrew dieser Kampagne: Du baust ihn mit Werten und "
+"Aktionen im Homebrew-Editor. Danach wartet er im Teil „NPCs and foes“ des "
+"Abenteuers, und du kannst ihn hier für jeden Teil auswählen."
+
+#: apps/plots/templates/plots/sidebar/select_foe.html:63
+#: apps/plots/templates/plots/sidebar/select_foe.html:64
+msgid "Create homebrew foe"
+msgstr "Homebrew-Gegner erstellen"
+
+#: apps/plots/templates/plots/sidebar/select_material.html:20
 msgid "Locations of this plot"
 msgstr "Orte dieses Abenteuers"
 
-#: apps/plots/templates/plots/sidebar/select_material.html:14
+#: apps/plots/templates/plots/sidebar/select_material.html:20
 msgid "Handouts of this plot"
 msgstr "Handouts dieses Abenteuers"
 
-#: apps/plots/templates/plots/sidebar/select_material.html:42
+#: apps/plots/templates/plots/sidebar/select_material.html:47
 msgid "No other locations in this plot yet."
 msgstr "Dieses Abenteuer hat noch keine weiteren Orte."
 
-#: apps/plots/templates/plots/sidebar/select_material.html:42
+#: apps/plots/templates/plots/sidebar/select_material.html:47
 msgid "No other handouts in this plot yet."
 msgstr "Dieses Abenteuer hat noch keine weiteren Handouts."
 
-#: apps/plots/templates/plots/sidebar/select_material.html:50
-msgid "Create a new location"
-msgstr "Neuen Ort erstellen"
-
-#: apps/plots/templates/plots/sidebar/select_material.html:50
-msgid "Create a new handout"
-msgstr "Neues Handout erstellen"
-
-#: apps/plots/templates/plots/sidebar/select_material.html:62
-#: apps/plots/templates/plots/sidebar/select_npc.html:84
+#: apps/plots/templates/plots/sidebar/select_material.html:66
+#: apps/plots/templates/plots/sidebar/select_npc.html:93
 msgid "Create and add"
 msgstr "Erstellen und hinzufügen"
 
-#: apps/plots/templates/plots/sidebar/select_npc.html:11
+#: apps/plots/templates/plots/sidebar/select_npc.html:21
 msgid "Already in this plot"
 msgstr "Bereits in diesem Abenteuer"
 
-#: apps/plots/templates/plots/sidebar/select_npc.html:36
+#: apps/plots/templates/plots/sidebar/select_npc.html:46
 msgid "Copy in one of your characters"
 msgstr "Einen deiner Charaktere übernehmen"
 
-#: apps/plots/templates/plots/sidebar/select_npc.html:39
+#: apps/plots/templates/plots/sidebar/select_npc.html:49
 msgid "The plot gets its own copy as an NPC; your character stays as it is."
 msgstr ""
 "Das Abenteuer bekommt eine eigene Kopie als NSC, dein Charakter bleibt "
 "unverändert."
 
-#: apps/plots/templates/plots/sidebar/select_npc.html:55
+#: apps/plots/templates/plots/sidebar/select_npc.html:65
 #, python-format
 msgid "Copy %(name)s into the plot"
 msgstr "%(name)s ins Abenteuer kopieren"
 
-#: apps/plots/templates/plots/sidebar/select_npc.html:56
+#: apps/plots/templates/plots/sidebar/select_npc.html:66
 msgid "Copy in"
 msgstr "Kopieren"
 
-#: apps/plots/templates/plots/sidebar/select_npc.html:62
+#: apps/plots/templates/plots/sidebar/select_npc.html:72
 msgid "You have no other characters yet."
 msgstr "Du hast noch keine weiteren Charaktere."
-
-#: apps/plots/templates/plots/sidebar/select_npc.html:70
-msgid "Create a new NPC"
-msgstr "Neuen NSC erstellen"
 
 #: apps/plots/templates/plots/xhr_master_plot_modal.html:8
 msgid ""
 "A master is a copy of this plot that other campaigns can adopt as their "
-"starting point. It includes the elements, handouts, locations and NPCs. Your"
-" campaign stays unchanged."
+"starting point. It includes the elements, handouts, locations and NPCs. Your "
+"campaign stays unchanged."
 msgstr ""
 "Eine Vorlage ist eine Kopie dieses Abenteuers, die andere Kampagnen als "
 "Ausgangspunkt übernehmen können. Sie enthält die Elemente, Handouts, Orte "
@@ -7020,12 +7241,12 @@ msgid "How should “%(name)s” be removed from “%(part)s”?"
 msgstr "Wie soll „%(name)s“ aus „%(part)s“ entfernt werden?"
 
 #: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:14
-#: apps/plots/tests.py:2411
+#: apps/plots/tests.py:2421
 msgid "Remove and delete"
 msgstr "Entfernen und löschen"
 
 #: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:14
-#: apps/plots/tests.py:2431
+#: apps/plots/tests.py:2441
 msgid "Unlink from this part"
 msgstr "Nur aus diesem Teil lösen"
 
@@ -7070,11 +7291,11 @@ msgstr[1] "Löscht es und entfernt es aus %(counter)s Teilen."
 msgid "New plot element"
 msgstr "Neues Abenteuerelement"
 
-#: apps/plots/views.py:623
+#: apps/plots/views.py:592
 msgid "Please provide a plot description."
 msgstr "Bitte gib eine Abenteuerbeschreibung an."
 
-#: apps/plots/views.py:634
+#: apps/plots/views.py:603
 msgid "Plot generation failed. Please try again."
 msgstr "Handlungsgenerierung fehlgeschlagen. Bitte versuche es erneut."
 
@@ -7239,7 +7460,8 @@ msgid ""
 "                "
 msgstr ""
 "\n"
-"                            Du hast %(t_rolls)s Würfe an %(t_days)s Tagen gemacht.\n"
+"                            Du hast %(t_rolls)s Würfe an %(t_days)s Tagen "
+"gemacht.\n"
 "                        "
 
 #: apps/portal/templates/portal/yearly_wrapup.html:68
@@ -7286,24 +7508,30 @@ msgstr "Was ist noch passiert?"
 #, python-format
 msgid ""
 "\n"
-"            <span class=\"fs-1\">%(t_roll_count)s</span><span class=\"fs-2\"> rolls were made on </span>\n"
-"            <span class=\"fs-1\">%(t_days)s</span><span class=\"fs-2\"> days.</span>\n"
+"            <span class=\"fs-1\">%(t_roll_count)s</span><span "
+"class=\"fs-2\"> rolls were made on </span>\n"
+"            <span class=\"fs-1\">%(t_days)s</span><span class=\"fs-2\"> days."
+"</span>\n"
 "          "
 msgstr ""
 "\n"
-"            <span class=\"fs-1\">%(t_roll_count)s</span><span class=\"fs-2\"> Würfe wurden an </span>\n"
-"            <span class=\"fs-1\">%(t_days)s</span><span class=\"fs-2\"> Tagen gemacht.</span>\n"
+"            <span class=\"fs-1\">%(t_roll_count)s</span><span "
+"class=\"fs-2\"> Würfe wurden an </span>\n"
+"            <span class=\"fs-1\">%(t_days)s</span><span class=\"fs-2\"> "
+"Tagen gemacht.</span>\n"
 "          "
 
 #: apps/portal/templates/portal/yearly_wrapup.html:133
 #, python-format
 msgid ""
 "\n"
-"            <span class=\"fs-1\">%(t_characters_created)s</span><span class=\"fs-2\"> characters have been created.</span>\n"
+"            <span class=\"fs-1\">%(t_characters_created)s</span><span "
+"class=\"fs-2\"> characters have been created.</span>\n"
 "          "
 msgstr ""
 "\n"
-"            <span class=\"fs-1\">%(t_characters_created)s</span><span class=\"fs-2\"> Charaktere wurden erstellt.</span>\n"
+"            <span class=\"fs-1\">%(t_characters_created)s</span><span "
+"class=\"fs-2\"> Charaktere wurden erstellt.</span>\n"
 "          "
 
 #: apps/portal/templates/portal/yearly_wrapup.html:142
@@ -7452,8 +7680,7 @@ msgstr "Werte"
 #: apps/rules/migrations/0024_extension_image_prompt_prefix.py:18
 #: apps/rules/models.py:331
 msgid "Optional prompt text prepended to AI image generation."
-msgstr ""
-"Optionaler Prompt-Text, der der KI-Bildgenerierung vorangestellt wird."
+msgstr "Optionaler Prompt-Text, der der KI-Bildgenerierung vorangestellt wird."
 
 #: apps/rules/migrations/0024_extension_image_prompt_prefix.py:21
 #: apps/rules/models.py:328
@@ -7708,13 +7935,11 @@ msgstr "In Angriffswürfen anzeigen"
 msgid "Show the name in attack dice rolls."
 msgstr "Namen in Angriffswürfen anzeigen."
 
-#: apps/rules/models.py:638
-#: apps/rules/templates/rules/_template_widget.html:38
+#: apps/rules/models.py:638 apps/rules/templates/rules/_template_widget.html:38
 msgid "cost"
 msgstr "Kosten"
 
-#: apps/rules/models.py:639
-#: apps/rules/templates/rules/_template_widget.html:39
+#: apps/rules/models.py:639 apps/rules/templates/rules/_template_widget.html:39
 #: apps/rules/templates/rules/template_detail.html:21
 msgid "is mastery"
 msgstr "Ist Meisterschaft"
@@ -8077,11 +8302,14 @@ msgstr "Willkommen"
 msgid ""
 "Welcome to %(campaign)s!\n"
 "\n"
-"Paste or drop images, maps, music and videos onto the table. Right-click an object for more options. The Tokens button places characters and foes."
+"Paste or drop images, maps, music and videos onto the table. Right-click an "
+"object for more options. The Tokens button places characters and foes."
 msgstr ""
 "Willkommen bei %(campaign)s!\n"
 "\n"
-"Füge Bilder, Karten, Musik und Videos ein oder zieh sie auf den Spieltisch. Mit einem Rechtsklick auf ein Objekt findest du weitere Optionen. Über den Knopf „Spielfiguren“ setzt du Charaktere und Gegner auf den Tisch."
+"Füge Bilder, Karten, Musik und Videos ein oder zieh sie auf den Spieltisch. "
+"Mit einem Rechtsklick auf ein Objekt findest du weitere Optionen. Über den "
+"Knopf „Spielfiguren“ setzt du Charaktere und Gegner auf den Tisch."
 
 #: apps/table/defaults.py:170
 #: apps/table/templates/table/_table_create_card.html:9
@@ -8092,11 +8320,13 @@ msgstr "Spielleitung"
 msgid ""
 "Game master – only visible to you\n"
 "\n"
-"NPCs and foes wait here hidden. Show them via the right-click menu when they enter the scene."
+"NPCs and foes wait here hidden. Show them via the right-click menu when they "
+"enter the scene."
 msgstr ""
 "Spielleitung – nur für dich sichtbar\n"
 "\n"
-"NSCs und Gegner warten hier verborgen. Zeig sie über das Rechtsklick-Menü, sobald sie die Szene betreten."
+"NSCs und Gegner warten hier verborgen. Zeig sie über das Rechtsklick-Menü, "
+"sobald sie die Szene betreten."
 
 #: apps/table/dice.py:87
 msgid "Expected a JSON object."
@@ -8387,11 +8617,11 @@ msgstr "Nur zuschauen"
 #: apps/table/labels.py:76
 msgctxt "table"
 msgid ""
-"You are watching this table. Only the game master and the players can change"
-" it."
+"You are watching this table. Only the game master and the players can change "
+"it."
 msgstr ""
-"Du schaust diesem Spieltisch zu. Nur die Spielleitung und die Spieler können"
-" ihn ändern."
+"Du schaust diesem Spieltisch zu. Nur die Spielleitung und die Spieler können "
+"ihn ändern."
 
 #: apps/table/labels.py:78
 msgctxt "table"
@@ -9289,8 +9519,8 @@ msgstr "Das Wiki konnte nicht geladen werden: {message}"
 msgctxt "table"
 msgid "Showing the first {count} pages. Refine the search to find others."
 msgstr ""
-"Die ersten {count} Seiten werden angezeigt. Verfeinere die Suche, um weitere"
-" zu finden."
+"Die ersten {count} Seiten werden angezeigt. Verfeinere die Suche, um weitere "
+"zu finden."
 
 #: apps/table/labels.py:286
 #, python-brace-format
@@ -9330,8 +9560,8 @@ msgstr "Die Gegner konnten nicht geladen werden: {message}"
 msgctxt "table"
 msgid "Showing the first {count} foes. Refine the search to find others."
 msgstr ""
-"Die ersten {count} Gegner werden angezeigt. Verfeinere die Suche, um weitere"
-" zu finden."
+"Die ersten {count} Gegner werden angezeigt. Verfeinere die Suche, um weitere "
+"zu finden."
 
 #: apps/table/labels.py:297
 #, python-brace-format
@@ -9508,8 +9738,8 @@ msgid ""
 "None yet: the table opens showing everything. Save one with the camera "
 "button next to the zoom."
 msgstr ""
-"Noch keine: Der Tisch zeigt beim Öffnen alles. Speichere eine mit dem "
-"Kamera-Knopf neben dem Zoom."
+"Noch keine: Der Tisch zeigt beim Öffnen alles. Speichere eine mit dem Kamera-"
+"Knopf neben dem Zoom."
 
 #: apps/table/labels.py:353
 msgctxt "table"
@@ -10038,11 +10268,11 @@ msgstr "Kurvengriff: Ziehen biegt die Kurve, Alt hebt die Symmetrie auf"
 #: apps/table/labels.py:488
 msgctxt "table"
 msgid ""
-"Click to add points, drag to shape a curve, Alt+click for a corner. Enter or"
-" a double click finishes, Esc cancels."
+"Click to add points, drag to shape a curve, Alt+click for a corner. Enter or "
+"a double click finishes, Esc cancels."
 msgstr ""
-"Klick setzt einen Punkt, Ziehen formt eine Kurve, Alt+Klick setzt eine Ecke."
-" Enter oder Doppelklick beendet, Esc bricht ab."
+"Klick setzt einen Punkt, Ziehen formt eine Kurve, Alt+Klick setzt eine Ecke. "
+"Enter oder Doppelklick beendet, Esc bricht ab."
 
 #: apps/table/labels.py:490
 msgctxt "table"
@@ -10414,8 +10644,7 @@ msgstr "Link zur Quelle"
 
 #: apps/table/models.py:547
 msgid "The model's page; importing it again updates this prop."
-msgstr ""
-"Die Seite des Modells; ein erneuter Import aktualisiert dieses Objekt."
+msgstr "Die Seite des Modells; ein erneuter Import aktualisiert dieses Objekt."
 
 #: apps/table/models.py:549
 msgid "author"
@@ -10660,8 +10889,8 @@ msgstr "Die .glb-Datei enthält fehlerhaftes JSON."
 #: apps/table/prop_import/glb.py:74
 msgid "The model refers to external files; upload a self-contained .glb."
 msgstr ""
-"Das Modell verweist auf externe Dateien; lade eine in sich geschlossene .glb"
-" hoch."
+"Das Modell verweist auf externe Dateien; lade eine in sich geschlossene .glb "
+"hoch."
 
 #: apps/table/prop_import/glb.py:78
 msgid "The model contains no mesh."
@@ -10762,8 +10991,8 @@ msgstr "Das Archiv enthält kein glTF-Modell."
 #: apps/table/prop_import/sources.py:466
 #, python-format
 msgid ""
-"Unknown site: %(url)s (Poly Pizza, Poly Haven, Sketchfab or a link to a "
-".glb)."
+"Unknown site: %(url)s (Poly Pizza, Poly Haven, Sketchfab or a link to "
+"a .glb)."
 msgstr ""
 "Unbekannte Seite: %(url)s (Poly Pizza, Poly Haven, Sketchfab oder ein Link "
 "auf eine .glb)."
@@ -10783,8 +11012,8 @@ msgstr "Links"
 #: apps/table/prop_import/views.py:59
 msgid "One per line: Poly Pizza, Poly Haven, Sketchfab or a link to a .glb."
 msgstr ""
-"Einer pro Zeile: Poly Pizza, Poly Haven, Sketchfab oder ein Link auf eine "
-".glb."
+"Einer pro Zeile: Poly Pizza, Poly Haven, Sketchfab oder ein Link auf "
+"eine .glb."
 
 #: apps/table/prop_import/views.py:63
 msgid "License of direct .glb links"
@@ -11688,8 +11917,8 @@ msgstr ""
 "Phase Six ist ein einfaches und anpassungsfähiges Regelsystem für "
 "Rollenspielabenteuer, das sich für eine Vielzahl von Szenarien und Themen "
 "eignet. Das System benötigt nur ein paar sechsseitige Standardwürfel und "
-"etwas Papier. Du kannst damit beginnen, die Regeln zu erforschen oder deinen"
-" eigenen Charakter zu erschaffen."
+"etwas Papier. Du kannst damit beginnen, die Regeln zu erforschen oder deinen "
+"eigenen Charakter zu erschaffen."
 
 #: apps/worlds/models.py:48
 msgid "dns domain name"
@@ -12291,10 +12520,12 @@ msgstr "Dieser Link läuft in %(t_days)s Tagen ab."
 #, python-format
 msgid ""
 "\n"
-"welcome to %(brand)s! To activate your account and create characters use the following link:\n"
+"welcome to %(brand)s! To activate your account and create characters use the "
+"following link:\n"
 msgstr ""
 "\n"
-"willkommen bei %(brand)s! Benutze den folgenden Link, um dein Konto zu aktivieren und Charaktere zu erstellen:\n"
+"willkommen bei %(brand)s! Benutze den folgenden Link, um dein Konto zu "
+"aktivieren und Charaktere zu erstellen:\n"
 
 #: templates/django_registration/activation_email_body.txt:6
 #, python-format
@@ -12325,12 +12556,14 @@ msgstr "Oh nein!"
 #: templates/django_registration/activation_failed.html:24
 msgid ""
 "\n"
-"                            There was an error activating your account. Maybe the activation link is too old.\n"
+"                            There was an error activating your account. "
+"Maybe the activation link is too old.\n"
 "                            Try to register again.\n"
 "                        "
 msgstr ""
 "\n"
-"\t\t\tEs gab einen Fehler beim Aktivieren deines Kontos. Vielleicht war der Link zu alt.\n"
+"\t\t\tEs gab einen Fehler beim Aktivieren deines Kontos. Vielleicht war der "
+"Link zu alt.\n"
 "\t\t\tVersuch dich noch einmal zu registrieren\n"
 " "
 
@@ -12367,13 +12600,16 @@ msgstr "Danke!"
 #: templates/django_registration/registration_complete.html:31
 msgid ""
 "\n"
-"                Your registration is almost complete. Check your inbox for an activation mail and\n"
+"                Your registration is almost complete. Check your inbox for "
+"an activation mail and\n"
 "                use the link inside to activate your account.\n"
 "              "
 msgstr ""
 "\n"
-"\t\t\t\tDeine Registrierung ist fast abgeschlossen. Schau in deinem Postfach nach einer \n"
-"\t\t\t\tAktivierungsmail und benutze den Link darin um dein Konto zu aktivieren. "
+"\t\t\t\tDeine Registrierung ist fast abgeschlossen. Schau in deinem Postfach "
+"nach einer \n"
+"\t\t\t\tAktivierungsmail und benutze den Link darin um dein Konto zu "
+"aktivieren. "
 
 #: templates/django_registration/registration_complete.html:37
 msgid "Check your inbox"
@@ -12399,8 +12635,8 @@ msgstr "Konto erstellen"
 
 #: templates/django_registration/registration_form.html:10
 msgid ""
-"Create an account to build characters, manage adventures, and participate in"
-" the community."
+"Create an account to build characters, manage adventures, and participate in "
+"the community."
 msgstr ""
 "Erstelle ein Konto, um Charaktere zu erstellen, Abenteuer zu verwalten und "
 "an der Community teilzunehmen."
@@ -12408,14 +12644,18 @@ msgstr ""
 #: templates/django_registration/registration_form.html:18
 msgid ""
 "\n"
-"          You have to create an account to create persistent characters and (some day) manage adventures, write in the\n"
-"          forums or do many more things. Choose an username and a password, and enter your mail address to\n"
+"          You have to create an account to create persistent characters and "
+"(some day) manage adventures, write in the\n"
+"          forums or do many more things. Choose an username and a password, "
+"and enter your mail address to\n"
 "          create an account.\n"
 "        "
 msgstr ""
 "\n"
-"       Du musst ein Konto anlegen um beständige Charaktere zu erschaffen und (eines Tages) Abenteuer zu verwalten,\n"
-"       im Forum zu schreiben und viele weitere Dinge zu tun. Wähle einen Benutzernamen und ein Passwort, und gib\n"
+"       Du musst ein Konto anlegen um beständige Charaktere zu erschaffen und "
+"(eines Tages) Abenteuer zu verwalten,\n"
+"       im Forum zu schreiben und viele weitere Dinge zu tun. Wähle einen "
+"Benutzernamen und ein Passwort, und gib\n"
 "      deine EMail Adresse an um ein Konto anzulegen.\n"
 "     "
 
@@ -12445,8 +12685,7 @@ msgstr "Passwortreset vollständig"
 #: templates/registration/password_reset_complete.html:8
 #: templates/registration/password_reset_complete.html:12
 msgid "Your password has been set. You may go ahead and log in now."
-msgstr ""
-"Dein neues Passwort wurde gespeichert. Du kannst dich jetzt einloggen."
+msgstr "Dein neues Passwort wurde gespeichert. Du kannst dich jetzt einloggen."
 
 #: templates/registration/password_reset_complete.html:19
 msgid "Log in"
@@ -12471,8 +12710,7 @@ msgstr "Gib dein neues Passwort ein."
 #: templates/registration/password_reset_confirm.html:11
 msgid "Enter your new password to finish resetting your account."
 msgstr ""
-"Gib dein neues Passwort ein, um das Zurücksetzen deines Kontos "
-"abzuschließen."
+"Gib dein neues Passwort ein, um das Zurücksetzen deines Kontos abzuschließen."
 
 #: templates/registration/password_reset_confirm.html:21
 msgid "Save password"
@@ -12498,18 +12736,21 @@ msgid ""
 "address you registered with, and check your spam folder."
 msgstr ""
 "Wenn du die Mail nicht erhalten hast, stelle bitte sicher dass du die "
-"richtige E-Mail Adresse eingegeben hast und unsere Mail nicht im Spam Ordner"
-" gelandet ist."
+"richtige E-Mail Adresse eingegeben hast und unsere Mail nicht im Spam Ordner "
+"gelandet ist."
 
 #: templates/registration/password_reset_email.html:4
 #, python-format
 msgid ""
 "\n"
-"  Someone asked for password reset for email %(t_email)s. If it was not you, please ignore this email. Otherwise,\n"
+"  Someone asked for password reset for email %(t_email)s. If it was not you, "
+"please ignore this email. Otherwise,\n"
 "  follow the link below to reset your password.\n"
 msgstr ""
 "\n"
-"  Jemand hat das Zurücksetzen des Passworts für die E-Mail Adresse %(t_email)s angefordert. Ignoriere diese E-Mail, wenn du es nicht warst. Wenn doch,\n"
+"  Jemand hat das Zurücksetzen des Passworts für die E-Mail Adresse "
+"%(t_email)s angefordert. Ignoriere diese E-Mail, wenn du es nicht warst. "
+"Wenn doch,\n"
 "  folge dem folgenden Link, um dein Passwort zurückzusetzen.\n"
 
 #: templates/registration/password_reset_email.html:10
@@ -12526,8 +12767,8 @@ msgid ""
 "Someone requested a password reset for your account. If this was not you, "
 "you can ignore this email."
 msgstr ""
-"Jemand hat eine Zurücksetzung des Passworts für dein Konto angefordert. Wenn"
-" du das nicht warst, kannst du diese E-Mail ignorieren."
+"Jemand hat eine Zurücksetzung des Passworts für dein Konto angefordert. Wenn "
+"du das nicht warst, kannst du diese E-Mail ignorieren."
 
 #: templates/registration/password_reset_email_html.html:7
 #: templates/registration/password_reset_form.html:21
@@ -12557,29 +12798,17 @@ msgstr "Bereiche"
 msgid "Page actions"
 msgstr "Seitenaktionen"
 
-#: apps/plots/templates/plots/sidebar/_picker_tabs.html:18
-msgctxt "plot picker tab"
-msgid "Choose"
-msgstr "Auswählen"
+#~ msgid "Choose plot"
+#~ msgstr "Wähle ein Abenteuer"
 
-#: apps/plots/templates/plots/sidebar/_picker_tabs.html:32
-msgid "Create new"
-msgstr "Neu erstellen"
+#~ msgid "Create a new location"
+#~ msgstr "Neuen Ort erstellen"
 
-#: apps/plots/templates/plots/sidebar/select_foe.html:55
-msgid ""
-"A new foe is homebrew of this campaign: you build it with stats and actions "
-"in the homebrew editor. It then waits in the plot's “NPCs and foes” part, "
-"and you can choose it here for any part."
-msgstr ""
-"Ein neuer Gegner ist Homebrew dieser Kampagne: Du baust ihn mit Werten und "
-"Aktionen im Homebrew-Editor. Danach wartet er im Teil „NPCs and foes“ des "
-"Abenteuers, und du kannst ihn hier für jeden Teil auswählen."
+#~ msgid "Create a new handout"
+#~ msgstr "Neues Handout erstellen"
 
-#: apps/plots/templates/plots/sidebar/select_foe.html:63
-#: apps/plots/templates/plots/sidebar/select_foe.html:64
-msgid "Create homebrew foe"
-msgstr "Homebrew-Gegner erstellen"
+#~ msgid "Create a new NPC"
+#~ msgstr "Neuen NSC erstellen"
 
 #~ msgid "Choose Extensions"
 #~ msgstr "Wähle Erweiterungen"
@@ -12602,17 +12831,18 @@ msgstr "Homebrew-Gegner erstellen"
 #~ msgstr "%(count)d private Vorlagen erstellt."
 
 #~ msgid ""
-#~ "Private master created. Only you and staff can see it until it is published."
+#~ "Private master created. Only you and staff can see it until it is "
+#~ "published."
 #~ msgstr ""
-#~ "Private Vorlage erstellt. Bis zur Veröffentlichung sehen sie nur du und das "
-#~ "Team."
+#~ "Private Vorlage erstellt. Bis zur Veröffentlichung sehen sie nur du und "
+#~ "das Team."
 
 #~ msgid ""
-#~ "The master starts private: only you and staff can see it until staff publish"
-#~ " it."
+#~ "The master starts private: only you and staff can see it until staff "
+#~ "publish it."
 #~ msgstr ""
-#~ "Die Vorlage ist zunächst privat: Nur du und das Team sehen sie, bis das Team"
-#~ " sie veröffentlicht."
+#~ "Die Vorlage ist zunächst privat: Nur du und das Team sehen sie, bis das "
+#~ "Team sie veröffentlicht."
 
 #~ msgctxt "table permissions"
 #~ msgid "measure"
@@ -12713,14 +12943,18 @@ msgstr "Homebrew-Gegner erstellen"
 
 #~ msgid ""
 #~ "\n"
-#~ "            Reputation represents the popularity of a character. Reputation can be\n"
-#~ "            to purchase new character templates. Reputation is distributed by the GM after each game session and for\n"
+#~ "            Reputation represents the popularity of a character. "
+#~ "Reputation can be\n"
+#~ "            to purchase new character templates. Reputation is "
+#~ "distributed by the GM after each game session and for\n"
 #~ "            special events.\n"
 #~ "          "
 #~ msgstr ""
 #~ "\n"
-#~ "Die Reputation entspricht der Beliebtheit eines Charakters. Reputation kann\n"
-#~ "zum Kauf neuer Charakterschablonen verwendet werden. Die Reputation wird vom Spielleiter nach jeder Spielsitzung und bei\n"
+#~ "Die Reputation entspricht der Beliebtheit eines Charakters. Reputation "
+#~ "kann\n"
+#~ "zum Kauf neuer Charakterschablonen verwendet werden. Die Reputation wird "
+#~ "vom Spielleiter nach jeder Spielsitzung und bei\n"
 #~ "besondere Ereignisse\n"
 #~ "  "
 
@@ -12729,18 +12963,23 @@ msgstr "Homebrew-Gegner erstellen"
 
 #~ msgid ""
 #~ "\n"
-#~ "            Any point of reputation not spent on character templates is available. You can add character\n"
-#~ "            templates for these points. This is usually done between game sessions.\n"
+#~ "            Any point of reputation not spent on character templates is "
+#~ "available. You can add character\n"
+#~ "            templates for these points. This is usually done between game "
+#~ "sessions.\n"
 #~ "          "
 #~ msgstr ""
 #~ "\n"
-#~ "Alle Reputationspunkte, die nicht für Charakterschablonen ausgegeben werden, stehen zur Verfügung. Du kannst\n"
-#~ "Charakterschablonen für diese Punkte hinzufügen. Dies geschieht in der Regel zwischen den Spielsitzungen.\n"
+#~ "Alle Reputationspunkte, die nicht für Charakterschablonen ausgegeben "
+#~ "werden, stehen zur Verfügung. Du kannst\n"
+#~ "Charakterschablonen für diese Punkte hinzufügen. Dies geschieht in der "
+#~ "Regel zwischen den Spielsitzungen.\n"
 #~ "   "
 
 #~ msgid ""
 #~ "\n"
-#~ "              You have unspent reputation points. Click here to add new templates to your\n"
+#~ "              You have unspent reputation points. Click here to add new "
+#~ "templates to your\n"
 #~ "              character and advance in your professions.\n"
 #~ "            "
 #~ msgstr ""
@@ -12758,22 +12997,26 @@ msgstr "Homebrew-Gegner erstellen"
 #, python-format
 #~ msgid ""
 #~ "\n"
-#~ "      <b>%(t_name)s</b> is a character created by <a href=\"%(t_created_by_url)s\">%(t_created_by)s</a>.\n"
+#~ "      <b>%(t_name)s</b> is a character created by <a "
+#~ "href=\"%(t_created_by_url)s\">%(t_created_by)s</a>.\n"
 #~ "    "
 #~ msgstr ""
 #~ "\n"
-#~ "        <b>%(t_name)s</b> ist ein Charakter von <a href=\"%(t_created_by_url)s\">%(t_created_by)s</a>.\n"
+#~ "        <b>%(t_name)s</b> ist ein Charakter von <a "
+#~ "href=\"%(t_created_by_url)s\">%(t_created_by)s</a>.\n"
 #~ "      "
 
 #, python-format
 #~ msgid ""
 #~ "\n"
-#~ "        %(t_pronoun)s %(t_copula_verb)s <b>%(t_size)s</b>&nbsp;%(t_size_unit)s tall and weigh\n"
+#~ "        %(t_pronoun)s %(t_copula_verb)s <b>%(t_size)s</b>&nbsp;"
+#~ "%(t_size_unit)s tall and weigh\n"
 #~ "        <b>%(t_weight)s</b>&nbsp;%(t_weight_unit)s.\n"
 #~ "      "
 #~ msgstr ""
 #~ "\n"
-#~ "          %(t_pronoun)s %(t_copula_verb)s <b>%(t_size)s</b>&nbsp;%(t_size_unit)s groß und wiegt\n"
+#~ "          %(t_pronoun)s %(t_copula_verb)s <b>%(t_size)s</b>&nbsp;"
+#~ "%(t_size_unit)s groß und wiegt\n"
 #~ "          <b>%(t_weight)s</b>&nbsp;%(t_weight_unit)s.\n"
 #~ "        "
 
@@ -12817,18 +13060,21 @@ msgstr "Homebrew-Gegner erstellen"
 
 #~ msgid ""
 #~ "\n"
-#~ "        Reputation represents the characters degree of popularity. Reputation may be\n"
+#~ "        Reputation represents the characters degree of popularity. "
+#~ "Reputation may be\n"
 #~ "        spent to get new character templates.\n"
 #~ "      "
 #~ msgstr ""
 #~ "\n"
-#~ "Die Reputation gibt den Bekanntheitsgrad des Charakters an. Reputation kann\n"
+#~ "Die Reputation gibt den Bekanntheitsgrad des Charakters an. Reputation "
+#~ "kann\n"
 #~ "für den Erwerb neuer Charakterschablonen ausgegeben werden.\n"
 #~ "   "
 
 #~ msgid ""
 #~ "\n"
-#~ "        The game master distributes reputation after each game session and for\n"
+#~ "        The game master distributes reputation after each game session "
+#~ "and for\n"
 #~ "        special events.\n"
 #~ "      "
 #~ msgstr ""
@@ -12839,7 +13085,8 @@ msgstr "Homebrew-Gegner erstellen"
 
 #~ msgid ""
 #~ "\n"
-#~ "            You have unspent reputation points. Use them to add new templates to your\n"
+#~ "            You have unspent reputation points. Use them to add new "
+#~ "templates to your\n"
 #~ "            character and advance in your professions.\n"
 #~ "          "
 #~ msgstr ""
@@ -12871,21 +13118,25 @@ msgstr "Homebrew-Gegner erstellen"
 
 #~ msgid ""
 #~ "\n"
-#~ "              Enter some background information about your character here, which will make him more vivid and give him a\n"
+#~ "              Enter some background information about your character "
+#~ "here, which will make him more vivid and give him a\n"
 #~ "              background.\n"
 #~ "              <br><br>\n"
-#~ "              In addition to the name, height and weight, you can choose the character's lineage. This gives him an\n"
-#~ "              initial character template, which can assign some bonus stats and skills.\n"
+#~ "              In addition to the name, height and weight, you can choose "
+#~ "the character's lineage. This gives him an\n"
+#~ "              initial character template, which can assign some bonus "
+#~ "stats and skills.\n"
 #~ "            "
 #~ msgstr ""
 #~ "\n"
-#~ "     Gib hier einige Hintergrundinformationen zu deinem Charakter ein, die ihn lebendiger macht und ihm einen Rahmen gibt.\n"
+#~ "     Gib hier einige Hintergrundinformationen zu deinem Charakter ein, "
+#~ "die ihn lebendiger macht und ihm einen Rahmen gibt.\n"
 #~ "     <br><br>\n"
-#~ "    Zusätzlich zum Namen, der Größe und dem Gewicht kannst du die Abstammung des Charakters wählen. Diese gibt ihm eine anfängliche Charakterschablone, welche einige Bonuswerte und -fertigkeiten vergeben kann.\n"
+#~ "    Zusätzlich zum Namen, der Größe und dem Gewicht kannst du die "
+#~ "Abstammung des Charakters wählen. Diese gibt ihm eine anfängliche "
+#~ "Charakterschablone, welche einige Bonuswerte und -fertigkeiten vergeben "
+#~ "kann.\n"
 #~ "     "
-
-#~ msgid "Preview"
-#~ msgstr "Vorschau"
 
 #~ msgid ""
 #~ "\n"
@@ -12903,8 +13154,8 @@ msgstr "Homebrew-Gegner erstellen"
 #~ msgstr "Charaktersichtbarkeit"
 
 #~ msgid ""
-#~ "You have been invited to join this campaign. Create a new character to join "
-#~ "the campaign."
+#~ "You have been invited to join this campaign. Create a new character to "
+#~ "join the campaign."
 #~ msgstr ""
 #~ "Du wurdest eingeladen, dieser Kampagne beizutreten. Erstelle einen neuen "
 #~ "Charakter, um beizutreten."
@@ -12980,12 +13231,14 @@ msgstr "Homebrew-Gegner erstellen"
 
 #~ msgid ""
 #~ "\n"
-#~ "            Roll a custom amount of dice here, just klick on the button with\n"
+#~ "            Roll a custom amount of dice here, just klick on the button "
+#~ "with\n"
 #~ "            the amount you'd like to roll.\n"
 #~ "          "
 #~ msgstr ""
 #~ "\n"
-#~ "Würfel eine beliebige Anzahl an Würfeln hier, klick einfach auf den Button mit\n"
+#~ "Würfel eine beliebige Anzahl an Würfeln hier, klick einfach auf den "
+#~ "Button mit\n"
 #~ "der passenden Anzahl.\n"
 #~ "     "
 
@@ -13009,26 +13262,31 @@ msgstr "Homebrew-Gegner erstellen"
 
 #~ msgid ""
 #~ "\n"
-#~ "                                  You can perform an action while walking. The minimum roll for this action is raised by\n"
+#~ "                                  You can perform an action while "
+#~ "walking. The minimum roll for this action is raised by\n"
 #~ "                                  1.\n"
 #~ "                                "
 #~ msgstr ""
 #~ "\n"
-#~ "                                    Du kannst eine Aktion beim Gehen ausführen. Der Mindestwurf für diese Aktion ist um 1 erhöht.\n"
+#~ "                                    Du kannst eine Aktion beim Gehen "
+#~ "ausführen. Der Mindestwurf für diese Aktion ist um 1 erhöht.\n"
 #~ "                                "
 
 #~ msgid ""
 #~ "\n"
-#~ "                                  You can't perform an action while running.\n"
+#~ "                                  You can't perform an action while "
+#~ "running.\n"
 #~ "                                "
 #~ msgstr ""
 #~ "\n"
-#~ "                                    Du kannst keine weitere Aktion beim Laufen ausführen.\n"
+#~ "                                    Du kannst keine weitere Aktion beim "
+#~ "Laufen ausführen.\n"
 #~ "                                "
 
 #~ msgid ""
 #~ "\n"
-#~ "                                  Crawling is only possible while hunkered.\n"
+#~ "                                  Crawling is only possible while "
+#~ "hunkered.\n"
 #~ "                                "
 #~ msgstr ""
 #~ "\n"
@@ -13037,23 +13295,31 @@ msgstr "Homebrew-Gegner erstellen"
 
 #~ msgid ""
 #~ "\n"
-#~ "                          Applies the \"Hunkered\" status effect. Hunkered characters have a 6+ cover and a\n"
-#~ "                          +1 minimum roll for physis, attacks and skills.\n"
+#~ "                          Applies the \"Hunkered\" status effect. "
+#~ "Hunkered characters have a 6+ cover and a\n"
+#~ "                          +1 minimum roll for physis, attacks and "
+#~ "skills.\n"
 #~ "                        "
 #~ msgstr ""
 #~ "\n"
-#~ "                            Aktiviert den \"In der Hocke\" Status Effekt. Charaktere \"in der Hocke\" haben eine 6+ Deckung und\n"
-#~ "                            einen um 1 erhöhten Mindestwurf auf Physis, Angriffe und Fertigkeiten.\n"
+#~ "                            Aktiviert den \"In der Hocke\" Status Effekt. "
+#~ "Charaktere \"in der Hocke\" haben eine 6+ Deckung und\n"
+#~ "                            einen um 1 erhöhten Mindestwurf auf Physis, "
+#~ "Angriffe und Fertigkeiten.\n"
 #~ "       "
 
 #~ msgid ""
 #~ "\n"
-#~ "                                  Reduces the minimum roll for critical hits by 1 per action. This is not possible when\n"
-#~ "                                  using burst mode. The aim bonus is lost when the character is hit.\n"
+#~ "                                  Reduces the minimum roll for critical "
+#~ "hits by 1 per action. This is not possible when\n"
+#~ "                                  using burst mode. The aim bonus is lost "
+#~ "when the character is hit.\n"
 #~ "                                "
 #~ msgstr ""
 #~ "\n"
-#~ "                                    Reduziert den Mindestwurf für kritische Treffer um 1 pro Aktion. Dies ist im Burst Modus nicht möglich. Der Zielen Bonus verfällt wenn der Charakter getroffen wird.\n"
+#~ "                                    Reduziert den Mindestwurf für "
+#~ "kritische Treffer um 1 pro Aktion. Dies ist im Burst Modus nicht möglich. "
+#~ "Der Zielen Bonus verfällt wenn der Charakter getroffen wird.\n"
 #~ "                                "
 
 #~ msgid "Add Item"
@@ -13101,11 +13367,11 @@ msgstr "Homebrew-Gegner erstellen"
 #~ msgstr "MW"
 
 #~ msgid ""
-#~ "This is your stress level. You will geht a quirk if it reaches your stress "
-#~ "maximum."
+#~ "This is your stress level. You will geht a quirk if it reaches your "
+#~ "stress maximum."
 #~ msgstr ""
-#~ "Dies ist dein Stresslevel. wenn du das Maximum an Stress erreichst wirst du "
-#~ "einen Tick bekommen."
+#~ "Dies ist dein Stresslevel. wenn du das Maximum an Stress erreichst wirst "
+#~ "du einen Tick bekommen."
 
 #~ msgid "// Background"
 #~ msgstr "// Werdegang"
@@ -13220,29 +13486,35 @@ msgstr "Homebrew-Gegner erstellen"
 #, python-format
 #~ msgid ""
 #~ "\n"
-#~ "              <em>%(t_brand_name)s</em> is a quick to play roleplaying game rulebook that can be used in\n"
+#~ "              <em>%(t_brand_name)s</em> is a quick to play roleplaying "
+#~ "game rulebook that can be used in\n"
 #~ "              any setting.\n"
-#~ "              All you need to play is a handful of regular six-sided dice and some paper.\n"
+#~ "              All you need to play is a handful of regular six-sided dice "
+#~ "and some paper.\n"
 #~ "            "
 #~ msgstr ""
 #~ "\n"
-#~ "<em>%(t_brand_name)s</em> ist ein schnell spielbares Rollenspiel Regelwerk welches in jedem Setting verwendet werden kann.\n"
-#~ "Alles was du brauchst ist eine Handvoll normaler sechsseitiger Würfel und etwas Papier.\n"
+#~ "<em>%(t_brand_name)s</em> ist ein schnell spielbares Rollenspiel "
+#~ "Regelwerk welches in jedem Setting verwendet werden kann.\n"
+#~ "Alles was du brauchst ist eine Handvoll normaler sechsseitiger Würfel und "
+#~ "etwas Papier.\n"
 #~ " "
 
 #~ msgid ""
 #~ "\n"
-#~ "              Start now by taking a look at the rules or creating a character.\n"
+#~ "              Start now by taking a look at the rules or creating a "
+#~ "character.\n"
 #~ "            "
 #~ msgstr ""
 #~ "\n"
-#~ "          Starte jetzt damit einen Blick auf die Regeln zu werfen oder einen Charakter zu erstellen.\n"
+#~ "          Starte jetzt damit einen Blick auf die Regeln zu werfen oder "
+#~ "einen Charakter zu erstellen.\n"
 #~ " "
 
 #~ msgid ""
-#~ "Do you need a simple and fast rulebook to play your stories as a pen'n'paper"
-#~ " roleplaying game? Phase Six is a quick to play roleplaying game rulebook "
-#~ "that can be used in any setting."
+#~ "Do you need a simple and fast rulebook to play your stories as a "
+#~ "pen'n'paper roleplaying game? Phase Six is a quick to play roleplaying "
+#~ "game rulebook that can be used in any setting."
 #~ msgstr ""
 #~ "Brauchst du ein simples und schnelles Regelwerk um deine Geschichten als "
 #~ "Pen'n'Paper Rollenspiel zu spielen? Phase Six ist ein schnell spielbares "
@@ -13288,11 +13560,13 @@ msgstr "Homebrew-Gegner erstellen"
 #, python-format
 #~ msgid ""
 #~ "\n"
-#~ "                      <a href=\"%(t_character_url)s\">Create a character</a>.\n"
+#~ "                      <a href=\"%(t_character_url)s\">Create a character</"
+#~ "a>.\n"
 #~ "                    "
 #~ msgstr ""
 #~ "\n"
-#~ "                            <a href=\"%(t_character_url)s\">Erstelle einen Charakter</a>.\n"
+#~ "                            <a href=\"%(t_character_url)s\">Erstelle "
+#~ "einen Charakter</a>.\n"
 #~ "                        "
 
 #~ msgid "You don't have any campaigns"
@@ -13301,13 +13575,16 @@ msgstr "Homebrew-Gegner erstellen"
 #, python-format
 #~ msgid ""
 #~ "\n"
-#~ "                      <a href=\"%(t_campaign_url)s\">Create a campaign</a> to invite players and\n"
+#~ "                      <a href=\"%(t_campaign_url)s\">Create a campaign</"
+#~ "a> to invite players and\n"
 #~ "                      add NPC\n"
 #~ "                      and foes.\n"
 #~ "                    "
 #~ msgstr ""
 #~ "\n"
-#~ "                                <a href=\"%(t_campaign_url)s\">Erstelle eine Kampagne</a> um Spieler einzuladen und NSC oder Gegner hinzuzufügen.\n"
+#~ "                                <a href=\"%(t_campaign_url)s\">Erstelle "
+#~ "eine Kampagne</a> um Spieler einzuladen und NSC oder Gegner "
+#~ "hinzuzufügen.\n"
 #~ "                            "
 
 #~ msgid "select spells by"
@@ -13433,20 +13710,24 @@ msgstr "Homebrew-Gegner erstellen"
 
 #~ msgid ""
 #~ "\n"
-#~ "            Choose an epoch to play in. The chosen epoch determines which weapons, armour and items are available.\n"
+#~ "            Choose an epoch to play in. The chosen epoch determines which "
+#~ "weapons, armour and items are available.\n"
 #~ "        "
 #~ msgstr ""
 #~ "\n"
-#~ "           Wähle eine Epoche, um darin zu spielen. Die gewählte Epoche gibt vor, welche Waffen, Rüstung und Gegenstände es gibt.\n"
+#~ "           Wähle eine Epoche, um darin zu spielen. Die gewählte Epoche "
+#~ "gibt vor, welche Waffen, Rüstung und Gegenstände es gibt.\n"
 #~ "     "
 
 #~ msgid ""
 #~ "\n"
-#~ "                Choose any number of additional extensions to add to your campaign.\n"
+#~ "                Choose any number of additional extensions to add to your "
+#~ "campaign.\n"
 #~ "            "
 #~ msgstr ""
 #~ "\n"
-#~ "                    Wähle eine beliebige Anzahl an zusätzlichen Erweiterungen, um sie deiner Kampagne hinzuzufügen..\n"
+#~ "                    Wähle eine beliebige Anzahl an zusätzlichen "
+#~ "Erweiterungen, um sie deiner Kampagne hinzuzufügen..\n"
 #~ "                "
 
 #~ msgid "Imprint"
@@ -13466,12 +13747,14 @@ msgstr "Homebrew-Gegner erstellen"
 
 #~ msgid ""
 #~ "\n"
-#~ "                    Roll a custom amount of dice here, just klick on the button with\n"
+#~ "                    Roll a custom amount of dice here, just klick on the "
+#~ "button with\n"
 #~ "                    the amount you'd like to roll.\n"
 #~ "                "
 #~ msgstr ""
 #~ "\n"
-#~ "Würfel eine beliebige Anzahl an Würfeln hier, klick einfach auf den Button mit\n"
+#~ "Würfel eine beliebige Anzahl an Würfeln hier, klick einfach auf den "
+#~ "Button mit\n"
 #~ "der passenden Anzahl.\n"
 #~ "\t"
 
@@ -13487,7 +13770,8 @@ msgstr "Homebrew-Gegner erstellen"
 #, python-format
 #~ msgid ""
 #~ "\n"
-#~ "                                            created by %(t_created_by)s %(t_timesince)s ago\n"
+#~ "                                            created by %(t_created_by)s "
+#~ "%(t_timesince)s ago\n"
 #~ "                                        "
 #~ msgstr ""
 #~ "\n"
@@ -13528,11 +13812,13 @@ msgstr "Homebrew-Gegner erstellen"
 #, python-format
 #~ msgid ""
 #~ "\n"
-#~ "                                <a href=\"%(t_login_url)s\">Log in</a> to create a campaign.\n"
+#~ "                                <a href=\"%(t_login_url)s\">Log in</a> to "
+#~ "create a campaign.\n"
 #~ "                            "
 #~ msgstr ""
 #~ "\n"
-#~ "                                <a href=\"%(t_login_url)s\">Melde dich an</a> um eine Kampagne zu erstellen.\n"
+#~ "                                <a href=\"%(t_login_url)s\">Melde dich "
+#~ "an</a> um eine Kampagne zu erstellen.\n"
 #~ "                            "
 
 #~ msgid "My Characters"
@@ -13575,7 +13861,8 @@ msgstr "Homebrew-Gegner erstellen"
 #~ "Dieser Gegenstand wurde nicht als Generell akzeptiert und bleibt Homebrew."
 
 #~ msgid "This was not accepted as general weapon and is kept as homebrew."
-#~ msgstr "Diese Waffe wurde nicht als Generell akzeptiert und bleibt Homebrew."
+#~ msgstr ""
+#~ "Diese Waffe wurde nicht als Generell akzeptiert und bleibt Homebrew."
 
 #~ msgid "This was not accepted as general riot gear and is kept as homebrew."
 #~ msgstr ""
@@ -13668,11 +13955,13 @@ msgstr "Homebrew-Gegner erstellen"
 
 #~ msgid ""
 #~ "\n"
-#~ "                    The piercing of an unarmed melee attack is 0, and the range is 1 meter.\n"
+#~ "                    The piercing of an unarmed melee attack is 0, and the "
+#~ "range is 1 meter.\n"
 #~ "                "
 #~ msgstr ""
 #~ "\n"
-#~ "\t\tDer Durchschlag eines waffenlosen Nahkampfangriffs beträgt 0, die Reichweite beträgt 1 Meter.\n"
+#~ "\t\tDer Durchschlag eines waffenlosen Nahkampfangriffs beträgt 0, die "
+#~ "Reichweite beträgt 1 Meter.\n"
 #~ "\t"
 
 #~ msgid "A short summary of the wiki page. This may contain Wiki links."
@@ -13698,7 +13987,8 @@ msgstr "Homebrew-Gegner erstellen"
 #~ msgstr "Sende den Einladungslink an deine Spieler um sie einzuladen."
 
 #~ msgid "You don't have a character matching the campaign's extensions."
-#~ msgstr "Du hast keinen Charakter, der die Anforderungen der Kampagne erfüllt."
+#~ msgstr ""
+#~ "Du hast keinen Charakter, der die Anforderungen der Kampagne erfüllt."
 
 #~ msgid "Add Scene"
 #~ msgstr "Szene hinzufügen"
@@ -13826,34 +14116,36 @@ msgstr "Homebrew-Gegner erstellen"
 
 #~ msgid ""
 #~ "\n"
-#~ "                Take a rest to refresh your health and endurance. The number of wounds healed\n"
+#~ "                Take a rest to refresh your health and endurance. The "
+#~ "number of wounds healed\n"
 #~ "                depends on the length of the rest.\n"
 #~ "            "
 #~ msgstr ""
 #~ "\n"
-#~ "\tMache eine Rast um Wunden zu heilen und dich zu erholen. Die Anzahl der zu heilenden Wunden\n"
+#~ "\tMache eine Rast um Wunden zu heilen und dich zu erholen. Die Anzahl der "
+#~ "zu heilenden Wunden\n"
 #~ "\thängt von der Länge der Rast ab.\n"
 #~ " "
 
 #~ msgid ""
-#~ "Use a reroll to roll any rolled die.<br><br>Rerolls are expended on use and "
-#~ "refresh at any rest."
+#~ "Use a reroll to roll any rolled die.<br><br>Rerolls are expended on use "
+#~ "and refresh at any rest."
 #~ msgstr ""
-#~ "Benutze einen Wiederholungswurf um einen beliebigen bereits geworfenen Wurf "
-#~ "im Spiel erneut zu würfeln.<br><br>Wiederholungswürfe werden bei der "
+#~ "Benutze einen Wiederholungswurf um einen beliebigen bereits geworfenen "
+#~ "Wurf im Spiel erneut zu würfeln.<br><br>Wiederholungswürfe werden bei der "
 #~ "Verwendung erschöpft und frischen sich bei jeder Rast wieder auf."
 
 #~ msgid ""
 #~ "Destiny dice may be added to rolls just like bonus dice, but they always "
 #~ "succeed on a 4+ roll. Additionally they may be used to steal an action in "
-#~ "combat at any time.<br><br>Destiny dice are expended on use and refresh at a"
-#~ " rest of at least 10 hours."
+#~ "combat at any time.<br><br>Destiny dice are expended on use and refresh "
+#~ "at a rest of at least 10 hours."
 #~ msgstr ""
-#~ "Schicksalswüfel können, wie Bonuswürfel, zu jedem Wurf hinzugefügt werden, "
-#~ "sie erreichen allerdings immer auf 4+ einen Erfolg. Zusätzlich können sie "
-#~ "jederzeit im Kampf verwendet werden um eine Aktion zu "
-#~ "stehlen.<br><br>Schicksalswürfel werden bei der Verwendung erschöpft und "
-#~ "frischen sich bei einer Rast von mindestens 10 Stunden wieder auf."
+#~ "Schicksalswüfel können, wie Bonuswürfel, zu jedem Wurf hinzugefügt "
+#~ "werden, sie erreichen allerdings immer auf 4+ einen Erfolg. Zusätzlich "
+#~ "können sie jederzeit im Kampf verwendet werden um eine Aktion zu stehlen."
+#~ "<br><br>Schicksalswürfel werden bei der Verwendung erschöpft und frischen "
+#~ "sich bei einer Rast von mindestens 10 Stunden wieder auf."
 
 #~ msgid "protection explosive"
 #~ msgstr "Explosivschutz"
@@ -14047,8 +14339,8 @@ msgstr "Homebrew-Gegner erstellen"
 #~ "Create a character by choosing your background step by step and buy "
 #~ "templates for creation points."
 #~ msgstr ""
-#~ "Erschaffe einen Charakter Schritt für Schritt und wähle die Schablonen des "
-#~ "Werdegangs für Erschaffungspunkte."
+#~ "Erschaffe einen Charakter Schritt für Schritt und wähle die Schablonen "
+#~ "des Werdegangs für Erschaffungspunkte."
 
 #~ msgid "New Constructed Character"
 #~ msgstr "Neuer konstruierter Charakter"
@@ -14057,11 +14349,11 @@ msgstr "Homebrew-Gegner erstellen"
 #~ msgstr "Charakter ziehen"
 
 #~ msgid ""
-#~ "Draft one character template from three, and that multiple times. Useful for"
-#~ " short fun sessions."
+#~ "Draft one character template from three, and that multiple times. Useful "
+#~ "for short fun sessions."
 #~ msgstr ""
-#~ "Ziehe jeweils eine Schablone von dreien, und das mehrere Male. Nützlich für "
-#~ "kleine schnelle Abenteuer."
+#~ "Ziehe jeweils eine Schablone von dreien, und das mehrere Male. Nützlich "
+#~ "für kleine schnelle Abenteuer."
 
 #~ msgid "New Draft Character"
 #~ msgstr "Neuer gezogener Charakter"
@@ -14138,7 +14430,8 @@ msgstr "Homebrew-Gegner erstellen"
 #~ "Leer lassen wenn Wissens- oder Fertigkeitsmodifikatoren benutzt werden."
 
 #~ msgid "Leave empty if the attribute or knowledge modifier is used."
-#~ msgstr "Leer lassen wenn Attribut- oder Wissensmodifikatoren benutzt werden."
+#~ msgstr ""
+#~ "Leer lassen wenn Attribut- oder Wissensmodifikatoren benutzt werden."
 
 #~ msgid "Leave empty if the skill or attribute modifier is used."
 #~ msgstr ""
@@ -14149,65 +14442,3 @@ msgstr "Homebrew-Gegner erstellen"
 
 #~ msgid "gifts"
 #~ msgstr "Gaben"
-
-#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
-#, python-format
-msgid ""
-"“%(name)s” uses other rules than this campaign. Adopting it switches the "
-"campaign to them:"
-msgstr ""
-"„%(name)s“ verwendet andere Regeln als diese Kampagne. Wenn du es "
-"übernimmst, wechselt die Kampagne zu diesen Regeln:"
-
-#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
-msgid "becomes"
-msgstr "wird zu"
-
-#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
-msgid "Extensions added"
-msgstr "Neue Erweiterungen"
-
-#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
-msgid "Extensions removed"
-msgstr "Entfallende Erweiterungen"
-
-#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
-#, python-format
-msgid ""
-"The player character of this campaign is switched to these rules as well."
-msgid_plural ""
-"All %(counter)s player characters of this campaign are switched to these "
-"rules as well."
-msgstr[0] ""
-"Der Spielercharakter dieser Kampagne wechselt ebenfalls zu diesen Regeln."
-msgstr[1] ""
-"Alle %(counter)s Spielercharaktere dieser Kampagne wechseln ebenfalls zu "
-"diesen Regeln."
-
-#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
-msgid "The campaign has no player characters yet."
-msgstr "Die Kampagne hat noch keine Spielercharaktere."
-
-#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
-msgid "Switch and overwrite the table"
-msgstr "Wechseln und Spieltisch überschreiben"
-
-#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
-msgid "Switch and keep my table"
-msgstr "Wechseln und meinen Spieltisch behalten"
-
-#: apps/campaigns/templates/campaigns/modals/plot_table_question.html
-msgid "Switch and adopt"
-msgstr "Wechseln und übernehmen"
-
-#: apps/campaigns/templates/campaigns/plot/_plot_choice.html
-msgid "Adopting it switches the campaign to this epoch."
-msgstr "Wenn du es übernimmst, wechselt die Kampagne in diese Epoche."
-
-#: apps/campaigns/templates/campaigns/plot/_plot_choice.html
-msgid "Adopting it switches the campaign to these extensions."
-msgstr "Wenn du es übernimmst, wechselt die Kampagne zu diesen Erweiterungen."
-
-#: apps/campaigns/templates/campaigns/plot/_plot_choice.html
-msgid "Other extensions"
-msgstr "Andere Erweiterungen"
