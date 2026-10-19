@@ -7,17 +7,28 @@
      hx-swap="outerHTML">
   {% if checklist.is_shown %}
     {% with total=checklist.steps|length done=checklist.done_count %}
-      <section class="getting-started" aria-labelledby="getting-started-title-{{ campaign.id }}">
-        <header class="getting-started-header">
-          <h3 class="getting-started-title" id="getting-started-title-{{ campaign.id }}">{% trans "Getting started" %}</h3>
-          <span class="getting-started-count">{% blocktrans %}{{ done }} of {{ total }} done{% endblocktrans %}</span>
-          <button type="button"
-                  class="btn-close getting-started-hide"
-                  data-action-trigger-url="{% url 'campaigns:hide_getting_started' pk=campaign.id %}"
-                  data-action-trigger-event-after="refresh-getting-started"
-                  title="{% trans 'Hide this checklist' %}"
-                  aria-label="{% trans 'Hide this checklist' %}"></button>
-        </header>
+      {% if checklist.needs_kickoff %}
+        {# While the kickoff wizard leads, the checklist waits folded and quiet beside it. #}
+        <details class="getting-started is-quiet" aria-labelledby="getting-started-title-{{ campaign.id }}">
+          <summary class="getting-started-header">
+            <span class="getting-started-title" id="getting-started-title-{{ campaign.id }}" role="heading" aria-level="3">{% trans "Getting started" %}</span>
+            <span class="getting-started-count">{% blocktrans %}{{ done }} of {{ total }} done{% endblocktrans %}</span>
+            <i class="fas fa-chevron-down getting-started-toggle" aria-hidden="true"></i>
+          </summary>
+      {% else %}
+        <section class="getting-started" aria-labelledby="getting-started-title-{{ campaign.id }}">
+          <header class="getting-started-header">
+            <h3 class="getting-started-title" id="getting-started-title-{{ campaign.id }}">{% trans "Getting started" %}</h3>
+            <span class="getting-started-count">{% blocktrans %}{{ done }} of {{ total }} done{% endblocktrans %}</span>
+          </header>
+      {% endif %}
+        {# Outside the summary, so hiding never toggles the folded checklist. #}
+        <button type="button"
+                class="btn-close getting-started-hide"
+                data-action-trigger-url="{% url 'campaigns:hide_getting_started' pk=campaign.id %}"
+                data-action-trigger-event-after="refresh-getting-started"
+                title="{% trans 'Hide this checklist' %}"
+                aria-label="{% trans 'Hide this checklist' %}"></button>
         <div class="progress getting-started-progress" role="progressbar"
              aria-label="{% trans 'Getting started' %}"
              aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ done }}">
@@ -45,7 +56,12 @@
                       <span class="invite-text">{% trans "Copy invite link" %}</span>
                     </a>
                   {% elif step.key == "chapter" %}
-                    {% if checklist.plot %}
+                    {% if checklist.needs_kickoff %}
+                      {# A quick chapter would skip the kickoff wizard; lead there instead. #}
+                      <a class="btn btn-outline-primary btn-sm" href="#plot-kickoff-{{ checklist.plot.id }}">
+                        <i class="gi gi-delapouite-scroll-quill" aria-hidden="true"></i> {% trans "Set up your plot" %}
+                      </a>
+                    {% elif checklist.plot %}
                       <button type="button"
                               class="btn btn-outline-primary btn-sm"
                               data-action-trigger-url="{% url 'plots:quick_create_plot_element' plot_pk=checklist.plot.id %}"
@@ -87,6 +103,8 @@
                         <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Handout" %}
                       </button>
                     {% endif %}
+                  {% elif checklist.needs_kickoff %}
+                    <a class="getting-started-hint" href="#plot-kickoff-{{ checklist.plot.id }}">{% trans "in “Set up your plot”" %}</a>
                   {% else %}
                     <span class="getting-started-hint">{% trans "after the first chapter" %}</span>
                   {% endif %}
@@ -95,7 +113,7 @@
             </li>
           {% endfor %}
         </ol>
-      </section>
+      {% if checklist.needs_kickoff %}</details>{% else %}</section>{% endif %}
     {% endwith %}
   {% endif %}
 </div>

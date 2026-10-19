@@ -1,5 +1,6 @@
 {% load i18n %}
-<section class="plot-kickoff" aria-labelledby="plot-kickoff-title-{{ plot.id }}">
+{# The anchor of the checklist's and the register's "Set up your plot" links; focusable for them. #}
+<section class="plot-kickoff" id="plot-kickoff-{{ plot.id }}" tabindex="-1" aria-labelledby="plot-kickoff-title-{{ plot.id }}">
   <header class="plot-kickoff-header">
     <span class="plot-kickoff-sigil" aria-hidden="true"><i class="gi gi-delapouite-scroll-quill"></i></span>
     <div>
