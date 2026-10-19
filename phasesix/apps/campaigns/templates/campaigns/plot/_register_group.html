@@ -69,6 +69,10 @@
           {% blocktrans with element=target.name %}It is linked to “{{ element }}”; link it to more parts of the plot as you go.{% endblocktrans %}
         </p>
       {% endwith %}
+    {% elif content.needs_kickoff %}
+      <p class="dramaturgy-register-hint">
+        {% blocktrans with anchor=plot.id %}Add the first ones in <a href="#plot-kickoff-{{ anchor }}">“Set up your plot”</a>.{% endblocktrans %}
+      </p>
     {% else %}
       <p class="dramaturgy-register-hint">{% trans "Add a chapter first, then link it there." %}</p>
     {% endif %}

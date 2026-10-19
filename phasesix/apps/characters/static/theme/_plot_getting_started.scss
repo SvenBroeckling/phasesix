@@ -6,6 +6,7 @@
 }
 
 .getting-started {
+  position: relative;
   margin-bottom: 1.25rem;
   padding: 1rem;
   border: 1px solid rgba(var(--bs-primary-rgb), 0.32);
@@ -21,6 +22,8 @@
   align-items: baseline;
   gap: 0.5rem;
   margin-bottom: 0.6rem;
+  // Room for the hide button in the corner.
+  padding-right: 1.5rem;
 }
 
 .getting-started-title {
@@ -36,9 +39,57 @@
 }
 
 .getting-started-hide {
-  margin-left: auto;
-  align-self: center;
+  position: absolute;
+  top: 1.05rem;
+  right: 1rem;
   font-size: 0.7rem;
+}
+
+// Folded beside the kickoff wizard: no card of its own, the register's quiet frame.
+.getting-started.is-quiet {
+  padding: 0.65rem 1rem;
+  background: rgba(var(--bs-primary-rgb), 0.035);
+  border-color: rgba(var(--bs-primary-rgb), 0.18);
+  box-shadow: none;
+
+  .getting-started-header {
+    margin: 0;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  .getting-started-title {
+    font-weight: 600;
+  }
+
+  .getting-started-toggle {
+    margin-left: auto;
+    color: var(--bs-secondary-color);
+    font-size: 0.75rem;
+    transition: transform 0.15s ease;
+  }
+
+  &[open] {
+    .getting-started-header {
+      margin-bottom: 0.6rem;
+    }
+
+    .getting-started-toggle {
+      transform: rotate(180deg);
+    }
+  }
+
+  .getting-started-hide {
+    top: 0.8rem;
+  }
+
+  .getting-started-progress {
+    margin-top: 0;
+  }
 }
 
 .getting-started-progress {
@@ -135,5 +186,21 @@
 
   .dramaturgy-register-group.is-empty .dramaturgy-register-hint {
     display: none;
+  }
+}
+
+// The wizard is the target of the checklist's and register's "Set up your plot"
+// links: clear of the sticky page toolbar, briefly marked when they focus it.
+.plot-kickoff {
+  scroll-margin-top: calc(var(--page-toolbar-height, 0px) + 1rem);
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible,
+  &:target {
+    border-color: rgba(var(--bs-primary-rgb), 0.6);
+    box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.18);
   }
 }

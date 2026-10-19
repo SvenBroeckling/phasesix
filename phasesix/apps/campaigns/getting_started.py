@@ -11,10 +11,9 @@ from dataclasses import dataclass
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
+from apps.plots.kickoff import needs_kickoff
 from apps.plots.models import (
-    HOLDING_ELEMENT_NAME,
     Plot,
-    PlotElement,
     PlotElementHandout,
     PlotElementLocation,
     PlotElementNpc,
@@ -44,12 +43,7 @@ class GettingStarted:
         )
 
     def _steps(self):
-        has_chapter = (
-            self.plot is not None
-            and PlotElement.objects.filter(plot=self.plot, parent=None)
-            .exclude(name=HOLDING_ELEMENT_NAME)
-            .exists()
-        )
+        has_chapter = self.plot is not None and not self.needs_kickoff
         return [
             Step(
                 "invite",
@@ -66,6 +60,13 @@ class GettingStarted:
             # Opening the table for the first time creates it.
             Step("table", _("Open the table"), self.campaign.table_set.exists()),
         ]
+
+    @cached_property
+    def needs_kickoff(self):
+        """Whether the plot page shows the kickoff wizard: the plot has no
+        chapter yet. The checklist then points to the wizard instead of
+        creating a chapter past it."""
+        return self.plot is not None and needs_kickoff(self.plot)
 
     @cached_property
     def add_target(self):

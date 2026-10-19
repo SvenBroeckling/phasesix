@@ -3342,7 +3342,7 @@ class PlotRegisterGettingStartedTests(TestCase):
     def test_new_campaign_shows_headings_invite_and_checklist_to_the_gm(self):
         response = self.dramaturgy(self.gm)
 
-        self.assertContains(response, 'class="getting-started"')
+        self.assertContains(response, "getting-started-steps")
         self.assertContains(response, "0 of 5 done")
         for kind in ("pc", "npc", "location", "handout"):
             self.assertContains(response, f'id="register-{kind}"')
@@ -3350,13 +3350,87 @@ class PlotRegisterGettingStartedTests(TestCase):
         self.assertContains(response, "No player has joined yet.")
         # Register and checklist both copy the invite link.
         self.assertContains(response, f'href="{self.invite_url()}"', count=2)
-        self.assertContains(response, "Add a chapter first, then link it there.")
-        self.assertContains(
-            response,
+
+    def getting_started(self):
+        self.client.force_login(self.gm)
+        return self.client.get(
+            reverse("campaigns:xhr_getting_started", kwargs={"pk": self.campaign.pk}),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+    def test_while_the_kickoff_wizard_shows_the_checklist_points_to_it(self):
+        from apps.campaigns.getting_started import GettingStarted
+
+        # The holding element alone still leaves the plot to the wizard.
+        holding = self.plot.get_or_create_holding_element()
+        wizard = f'href="#plot-kickoff-{self.plot.pk}"'
+
+        checklist = self.getting_started()
+        page = self.dramaturgy(self.gm)
+
+        self.assertTrue(GettingStarted(self.campaign).needs_kickoff)
+        self.assertTrue(page.context["content"].needs_kickoff)
+        # Folded beside the wizard, and no quick chapter that would skip it.
+        self.assertContains(checklist, 'class="getting-started is-quiet"')
+        self.assertContains(checklist, "Set up your plot")
+        self.assertContains(checklist, wizard)
+        self.assertNotContains(
+            checklist,
             reverse(
                 "plots:quick_create_plot_element", kwargs={"plot_pk": self.plot.pk}
             ),
         )
+        self.assertContains(page, f'id="plot-kickoff-{self.plot.pk}"')
+        # With the holding element as target, the register keeps its add buttons.
+        self.assertContains(
+            page, reverse("plots:select_plot_npc", kwargs={"pk": holding.pk})
+        )
+        self.assertNotContains(page, "Add a chapter first, then link it there.")
+
+    def test_without_any_element_the_hints_point_to_the_wizard(self):
+        page = self.dramaturgy(self.gm)
+
+        # Three register hints and the checklist's NPC and material steps.
+        self.assertContains(page, f'<a href="#plot-kickoff-{self.plot.pk}">', count=3)
+        self.assertContains(
+            page,
+            f'class="getting-started-hint" href="#plot-kickoff-{self.plot.pk}"',
+            count=2,
+        )
+        self.assertNotContains(page, "Add a chapter first, then link it there.")
+
+    def test_after_the_first_chapter_the_checklist_works_as_before(self):
+        from apps.campaigns.getting_started import GettingStarted
+        from apps.plots.models import PlotElement
+
+        chapter = PlotElement.objects.create(plot=self.plot, name="Arrival")
+
+        checklist = self.getting_started()
+        page = self.dramaturgy(self.gm)
+
+        self.assertFalse(GettingStarted(self.campaign).needs_kickoff)
+        self.assertFalse(page.context["content"].needs_kickoff)
+        self.assertContains(checklist, 'class="getting-started"')
+        self.assertNotContains(checklist, "is-quiet")
+        self.assertNotContains(checklist, "plot-kickoff")
+        self.assertContains(
+            checklist, reverse("plots:select_plot_npc", kwargs={"pk": chapter.pk})
+        )
+        self.assertNotContains(page, 'id="plot-kickoff-')
+
+    def test_master_register_without_elements_asks_for_a_chapter(self):
+        from django.contrib.auth.models import User
+
+        master = self.plot.make_master(self.gm)
+        self.client.force_login(User.objects.create_user("hint-staff", is_staff=True))
+
+        response = self.client.get(
+            reverse("plots:xhr_master_plot_register", kwargs={"plot_pk": master.pk}),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertContains(response, "Add a chapter first, then link it there.")
+        self.assertNotContains(response, "plot-kickoff")
 
     def test_register_adds_link_to_the_holding_element_before_the_first_chapter(self):
         from apps.plots.models import PlotElement
@@ -3430,7 +3504,7 @@ class PlotRegisterGettingStartedTests(TestCase):
         self.assertFalse(GettingStarted(self.campaign).is_shown)
         response = self.dramaturgy(self.gm)
         self.assertContains(response, "getting-started-wrap")
-        self.assertNotContains(response, 'class="getting-started"')
+        self.assertNotContains(response, "getting-started-steps")
 
     def test_checklist_refreshes_with_the_register(self):
         self.client.force_login(self.gm)
@@ -3466,7 +3540,7 @@ class PlotRegisterGettingStartedTests(TestCase):
 
         self.campaign.refresh_from_db()
         self.assertTrue(self.campaign.getting_started_hidden)
-        self.assertNotContains(self.dramaturgy(self.gm), 'class="getting-started"')
+        self.assertNotContains(self.dramaturgy(self.gm), "getting-started-steps")
 
     def test_campaign_without_plot_shows_checklist_and_players_only(self):
         campaign = Campaign.objects.create(
