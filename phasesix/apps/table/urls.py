@@ -20,6 +20,11 @@ urlpatterns = [
         views.TableOpenView.as_view(),
         name="open",
     ),
+    path(
+        "master/<int:pk>/create/",
+        views.MasterTableCreateView.as_view(),
+        name="create_master_table",
+    ),
     path("<int:pk>/", views.TableDetailView.as_view(), name="detail"),
     path("<int:pk>/upload/", views.TableUploadView.as_view(), name="upload"),
     path("<int:pk>/plot/", views.TablePlotView.as_view(), name="plot"),

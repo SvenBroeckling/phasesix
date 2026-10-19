@@ -48,6 +48,7 @@ class TableDictTests(TestCase):
                 "start_view": None,
                 "effect": {"kind": "none", "layer": "below", "intensity": 0.6},
                 "player_permissions": PERMISSION_DEFAULTS,
+                "master": False,
             },
         )
 
@@ -216,6 +217,7 @@ class TableUpdateTests(TransactionTestCase):
             "start_view": None,
             "effect": {"kind": "none", "layer": "below", "intensity": 0.6},
             "player_permissions": PERMISSION_DEFAULTS,
+            "master": False,
         }
         for socket in (gm, player):
             self.assertEqual(

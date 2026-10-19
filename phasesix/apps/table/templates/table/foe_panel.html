@@ -10,9 +10,12 @@
 
 {% block javascript %}
   {# Content-hashed URL when COMPRESS_ENABLED, so a deploy never leaves a stale copy cached. #}
-  {% compress js %}
-    <script src="{% static 'js/campaign_socket.js' %}"></script>
-  {% endcompress %}
+  {# A master plot's table has no campaign to roll through. #}
+  {% if room_url %}
+    {% compress js %}
+      <script src="{% static 'js/campaign_socket.js' %}"></script>
+    {% endcompress %}
+  {% endif %}
   <script src="{% table_asset_url 'table/js/panel_embed.js' %}"></script>
 {% endblock %}
 
@@ -56,34 +59,36 @@
       </div>
     </details>
 
-    <details class="character-panel-section">
-      <summary class="character-panel-title" id="panel-foe-rolls">
-        <i class="fas fa-dice-five" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Dice" %}</span>
-      </summary>
-      <button class="btn btn-primary btn-sm w-100 mb-2 dice-roll"
-              data-dice-roll="{{ foe.dexterity }}d6"
-              data-dice-header="{{ foe.name }}: {% trans 'Initiative' %}"
-              data-dice-description="{% trans 'Initiative (*Dexterity*d6)' %}"
-              data-dice-campaign="{{ token.table.campaign_id }}"
-              data-dice-foe-token="{{ token.pk }}">{% trans "Roll Initiative" %}
-        ({{ foe.dexterity }}{% trans 'd6' %})
-      </button>
-      {% for action in actions %}
-        <div class="card mb-2">
-          <div class="card-header d-flex align-items-center gap-2">
-            <span class="flex-fill">{{ action.name }}</span>
-            <button class="btn btn-primary btn-sm dice-roll"
-                    data-dice-roll="{{ action.skill }}d6"
-                    data-dice-header="{{ foe.name }}: {{ action.name }}"
-                    data-dice-description="{{ action.effect }}"
-                    data-dice-campaign="{{ token.table.campaign_id }}"
-                    data-dice-foe-token="{{ token.pk }}">{% trans "Roll" %} ({{ action.skill }}{% trans "d6" %})
-            </button>
+    {% if room_url %}
+      <details class="character-panel-section">
+        <summary class="character-panel-title" id="panel-foe-rolls">
+          <i class="fas fa-dice-five" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Dice" %}</span>
+        </summary>
+        <button class="btn btn-primary btn-sm w-100 mb-2 dice-roll"
+                data-dice-roll="{{ foe.dexterity }}d6"
+                data-dice-header="{{ foe.name }}: {% trans 'Initiative' %}"
+                data-dice-description="{% trans 'Initiative (*Dexterity*d6)' %}"
+                data-dice-campaign="{{ token.table.campaign_id }}"
+                data-dice-foe-token="{{ token.pk }}">{% trans "Roll Initiative" %}
+          ({{ foe.dexterity }}{% trans 'd6' %})
+        </button>
+        {% for action in actions %}
+          <div class="card mb-2">
+            <div class="card-header d-flex align-items-center gap-2">
+              <span class="flex-fill">{{ action.name }}</span>
+              <button class="btn btn-primary btn-sm dice-roll"
+                      data-dice-roll="{{ action.skill }}d6"
+                      data-dice-header="{{ foe.name }}: {{ action.name }}"
+                      data-dice-description="{{ action.effect }}"
+                      data-dice-campaign="{{ token.table.campaign_id }}"
+                      data-dice-foe-token="{{ token.pk }}">{% trans "Roll" %} ({{ action.skill }}{% trans "d6" %})
+              </button>
+            </div>
+            <div class="card-body small">{{ action.effect }}</div>
           </div>
-          <div class="card-body small">{{ action.effect }}</div>
-        </div>
-      {% endfor %}
-    </details>
+        {% endfor %}
+      </details>
+    {% endif %}
 
     <details class="character-panel-section">
       <summary class="character-panel-title" id="panel-foe-stats">

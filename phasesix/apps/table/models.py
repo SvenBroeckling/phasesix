@@ -25,8 +25,19 @@ def table_cloth_upload_path(instance, filename):
 
 class TableQuerySet(models.QuerySet):
     def in_campaigns(self):
-        """Tables of campaigns; a plot's table is a template no one opens."""
+        """Tables of campaigns, without the tables of master plots."""
         return self.filter(campaign__isnull=False)
+
+    def openable(self):
+        """Tables of campaigns and of master plots: the ones a page or socket opens.
+
+        Staff edit a master plot's table in the "master table" mode; see
+        ``Table.role_for``.
+        """
+        return self.filter(
+            Q(campaign__isnull=False)
+            | Q(plot__campaign__isnull=True, plot__cloned_from__isnull=True)
+        )
 
     def newest(self):
         """The most recently modified table, or None."""
@@ -34,11 +45,12 @@ class TableQuerySet(models.QuerySet):
 
 
 class Table(PhaseSixModel):
-    """A campaign's table, or the copy of one that a master plot carries.
+    """A campaign's table, or the one that a master plot carries.
 
-    Exactly one of ``campaign`` and ``plot`` is set. Only campaign tables are
-    opened, listed and played on; adopting the plot clones its table into the
-    campaign (``apps.table.cloning``).
+    Exactly one of ``campaign`` and ``plot`` is set. Campaign tables are
+    listed and played on. A master plot's table is only prepared by staff
+    (``is_master``: no players, no combat); adopting the plot clones it into
+    the campaign (``apps.table.cloning``).
     """
 
     campaign = models.ForeignKey(
@@ -93,13 +105,27 @@ class Table(PhaseSixModel):
     def get_absolute_url(self):
         return reverse("table:detail", kwargs={"pk": self.pk})
 
-    def is_gm(self, user):
+    @property
+    def is_master(self):
+        """Whether this is the table of a master plot (a template, see ``PlotQuerySet``)."""
         return bool(
-            self.campaign_id
-            and user
-            and user.is_authenticated
-            and self.campaign.may_edit(user)
+            self.plot_id
+            and self.plot.campaign_id is None
+            and self.plot.cloned_from_id is None
         )
+
+    @property
+    def scope(self):
+        """The campaign, or the master plot, whose characters, foes, plot and
+        world the table draws from."""
+        return self.campaign if self.campaign_id else self.plot
+
+    def is_gm(self, user):
+        if not user or not user.is_authenticated:
+            return False
+        if self.campaign_id:
+            return self.campaign.may_edit(user)
+        return self.is_master and self.plot.may_edit(user)
 
     ROLE_GM = "gm"
     ROLE_PLAYER = "player"
@@ -108,11 +134,13 @@ class Table(PhaseSixModel):
 
     def role_for(self, user):
         """``gm``, ``player``, ``viewer`` (anyone, on a world viewable campaign's
-        table: sees what players see, changes nothing) or ``denied``."""
-        if not self.campaign_id:
-            return self.ROLE_DENIED
+        table: sees what players see, changes nothing) or ``denied``.
+
+        A master plot's table has a GM (staff) and no one else."""
         if self.is_gm(user):
             return self.ROLE_GM
+        if not self.campaign_id:
+            return self.ROLE_DENIED
         if self.campaign.is_player(user):
             return self.ROLE_PLAYER
         if self.campaign.visibility == self.campaign.Visibility.PUBLIC:
@@ -150,6 +178,7 @@ class Table(PhaseSixModel):
             "start_view": start_view(self),
             "effect": table_effect(self),
             "player_permissions": player_permissions(self),
+            "master": self.is_master,
         }
 
 
@@ -405,7 +434,9 @@ class TablePropQuerySet(ExtensionSelectQuerySet):
         return self.filter(is_active=True)
 
     def for_campaign(self, campaign):
-        """The active props of the campaign's world, epoch, extensions and the core."""
+        """The active props of the campaign's world, epoch, extensions and the core.
+
+        A master plot has the same fields and may stand in for the campaign."""
         ids = [campaign.world_extension_id, campaign.epoch_extension_id]
         ids += campaign.extensions.values_list("pk", flat=True)
         extensions = Extension.objects.filter(pk__in=ids)

@@ -8,11 +8,11 @@ from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.http import Http404, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect, resolve_url
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views.decorators.clickjacking import xframe_options_sameorigin
@@ -23,6 +23,7 @@ from apps.campaigns.models import Campaign
 from apps.campaigns.ws_rooms import room_url
 from apps.characters.models import Character
 from apps.characters.views import CharacterDetailView
+from apps.plots.models import Plot
 from apps.table import dice, plot_items, props, protocol, table_settings, world_items
 from apps.table.defaults import seed_default_table
 from apps.table.forms import TableForm
@@ -132,12 +133,43 @@ class TableOpenView(View):
         return redirect(table)
 
 
+def master_plot_url(plot):
+    """The master plot's editor on the curators desk, else the desk itself."""
+    try:
+        return reverse("curators_desk:master_plot", kwargs={"pk": plot.pk})
+    except NoReverseMatch:
+        return reverse("curators_desk:dashboard")
+
+
+class MasterTableCreateView(View):
+    """Staff: open the master plot's table, creating an empty one if it has none.
+
+    The master table is edited like a campaign table, without players; a
+    campaign that adopts the plot gets a copy (``clone_plot_table``).
+    """
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        plot = get_object_or_404(Plot.objects.templates(), pk=pk)
+        if not request.user.is_authenticated or not plot.may_edit(request.user):
+            raise PermissionDenied
+        with transaction.atomic():
+            # Locking the plot row serializes concurrent clicks, like TableOpenView.
+            Plot.objects.select_for_update().filter(pk=plot.pk).first()
+            table = plot.tables.newest()
+            if table is None:
+                name_length = Table._meta.get_field("name").max_length
+                table = Table.objects.create(plot=plot, name=plot.name[:name_length])
+        return redirect(table)
+
+
 class TableDetailView(TemplateView):
     template_name = "table/table_detail.html"
 
     def dispatch(self, request, *args, **kwargs):
         self.table = get_object_or_404(
-            Table.objects.in_campaigns().select_related("campaign"), pk=kwargs["pk"]
+            Table.objects.openable().select_related("campaign", "plot"), pk=kwargs["pk"]
         )
         self.role = self.table.role_for(request.user)
         return super().dispatch(request, *args, **kwargs)
@@ -152,6 +184,9 @@ class TableDetailView(TemplateView):
         context = super().get_context_data(**kwargs)
         context["table"] = self.table
         context["role"] = self.role
+        context["back_url"] = self.back_url()
+        if self.table.is_master and self.role != Table.ROLE_DENIED:
+            context["master_plot"] = self.table.plot
         if self.role == Table.ROLE_DENIED:
             context["config"] = self.denied_config()
             return context
@@ -186,6 +221,17 @@ class TableDetailView(TemplateView):
         }
         return context
 
+    def back_url(self):
+        """The campaign page, or for staff the master plot's editor.
+
+        Someone denied a master plot's table learns nothing about the plot.
+        """
+        if self.table.campaign_id:
+            return self.table.campaign.get_absolute_url()
+        if self.role == Table.ROLE_DENIED:
+            return None
+        return master_plot_url(self.table.plot)
+
     def me(self):
         """The user's role at this table, and where an anonymous viewer logs in."""
         me = {"role": self.role}
@@ -206,6 +252,8 @@ class TableDetailView(TemplateView):
 
     def my_characters(self):
         """The user's own player characters here, for the "my character" button."""
+        if not self.table.campaign_id:
+            return []
         user = self.request.user
         characters = self.table.campaign.character_set.filter(created_by=user)
         return [
@@ -214,7 +262,11 @@ class TableDetailView(TemplateView):
         ]
 
     def players(self):
-        """Owners of the campaign's player characters, for ``controlled_by``."""
+        """Owners of the campaign's player characters, for ``controlled_by``.
+
+        A master plot's table has no players."""
+        if not self.table.campaign_id:
+            return []
         campaign = self.table.campaign
         characters = (
             campaign.character_set.exclude(created_by=None)
@@ -238,15 +290,17 @@ class TableDetailView(TemplateView):
 
 def may_open_character_panel(user, character):
     """The character's editors, among them the GM of its campaign and so of the
-    campaign's tables, or the GM of a table of a campaign the character belongs to."""
+    campaign's tables, or the GM of a table of a campaign the character belongs
+    to, or of the table of the master plot whose NPC it is."""
     if not user.is_authenticated:
         return False
     if character.may_edit(user):
         return True
     campaign_ids = {character.campaign_id, character.npc_campaign_id} - {None}
-    tables = Table.objects.filter(campaign_id__in=campaign_ids).select_related(
-        "campaign"
-    )
+    scope = Q(campaign_id__in=campaign_ids)
+    if character.campaign_id is None and character.plot_id is not None:
+        scope |= Q(plot_id=character.plot_id)
+    tables = Table.objects.filter(scope).select_related("campaign", "plot")
     return any(table.is_gm(user) for table in tables)
 
 
@@ -278,7 +332,9 @@ def foe_token_for_gm(user, pk, lock=False):
     tokens = TableObject.objects.filter(kind=TableObject.KIND_TOKEN, foe__isnull=False)
     if lock:
         tokens = tokens.select_for_update(of=("self",))
-    token = get_object_or_404(tokens.select_related("table__campaign", "foe"), pk=pk)
+    token = get_object_or_404(
+        tokens.select_related("table__campaign", "table__plot", "foe"), pk=pk
+    )
     if not token.table.is_gm(user):
         raise PermissionDenied
     return token
@@ -315,8 +371,10 @@ class FoePanelView(TemplateView):
         context["foe"] = foe
         context["health"], context["max_health"] = token_health(self.token)
         context["actions"] = foe.foeaction_set.all()
-        context["room_url"] = room_url(
-            self.request, self.token.table.campaign.ws_room_name
+        # A master plot's table has no campaign to roll through.
+        campaign = self.token.table.campaign
+        context["room_url"] = (
+            room_url(self.request, campaign.ws_room_name) if campaign else None
         )
         return context
 
@@ -357,11 +415,11 @@ class TableSourcesView(View):
 
     def get(self, request, pk):
         table = get_object_or_404(
-            Table.objects.in_campaigns().select_related("campaign"), pk=pk
+            Table.objects.openable().select_related("campaign", "plot"), pk=pk
         )
         if not table.is_gm(request.user):
             raise PermissionDenied
-        return JsonResponse({"sources": token_sources(table.campaign)})
+        return JsonResponse({"sources": token_sources(table.scope)})
 
 
 class TablePropsView(View):
@@ -371,11 +429,11 @@ class TablePropsView(View):
 
     def get(self, request, pk):
         table = get_object_or_404(
-            Table.objects.in_campaigns().select_related("campaign"), pk=pk
+            Table.objects.openable().select_related("campaign", "plot"), pk=pk
         )
         if not table.is_gm(request.user):
             raise PermissionDenied
-        return JsonResponse({"props": props.library(table.campaign)})
+        return JsonResponse({"props": props.library(table.scope)})
 
 
 class DicePreferencesView(LoginRequiredMixin, View):
@@ -424,7 +482,7 @@ class TableUploadView(View):
 
     def post(self, request, pk):
         table = get_object_or_404(
-            Table.objects.in_campaigns().select_related("campaign"), pk=pk
+            Table.objects.openable().select_related("campaign", "plot"), pk=pk
         )
         if not table.is_gm(request.user):
             raise PermissionDenied
@@ -555,11 +613,11 @@ class TablePlotView(View):
 
     def get(self, request, pk):
         table = get_object_or_404(
-            Table.objects.in_campaigns().select_related("campaign"), pk=pk
+            Table.objects.openable().select_related("campaign", "plot"), pk=pk
         )
         if not table.is_gm(request.user):
             raise PermissionDenied
-        return JsonResponse({"plot": plot_items.plot_listing(table.campaign)})
+        return JsonResponse({"plot": plot_items.plot_listing(table.scope)})
 
 
 class TablePlotAddView(TableUploadView):
@@ -586,7 +644,7 @@ class TablePlotAddView(TableUploadView):
             return self.error(_("Unknown kind of addition."))
         try:
             addition = plot_items.get_plot_addition(
-                table.campaign,
+                table.scope,
                 request.POST.get("element"),
                 what,
                 request.POST.get("id"),
@@ -623,12 +681,12 @@ class TableWorldView(View):
 
     def get(self, request, pk):
         table = get_object_or_404(
-            Table.objects.in_campaigns().select_related("campaign"), pk=pk
+            Table.objects.openable().select_related("campaign", "plot"), pk=pk
         )
         if not table.is_gm(request.user):
             raise PermissionDenied
         return JsonResponse(
-            world_items.wiki_listing(table.campaign, request.GET.get("q", ""))
+            world_items.wiki_listing(table.scope, request.GET.get("q", ""))
         )
 
 
@@ -652,7 +710,7 @@ class TableWorldAddView(TableUploadView):
             return self.error(_("Unknown kind of addition."))
         try:
             addition = world_items.get_wiki_addition(
-                table.campaign, request.POST.get("page"), what
+                table.scope, request.POST.get("page"), what
             )
         except LookupError:
             return self.error(_("Not found in the world."), status=404)
@@ -689,8 +747,8 @@ class TableWorldFoesView(View):
 
     def get(self, request, pk):
         table = get_object_or_404(
-            Table.objects.in_campaigns().select_related("campaign"), pk=pk
+            Table.objects.openable().select_related("campaign", "plot"), pk=pk
         )
         if not table.is_gm(request.user):
             raise PermissionDenied
-        return JsonResponse(world_foe_listing(table.campaign, request.GET.get("q", "")))
+        return JsonResponse(world_foe_listing(table.scope, request.GET.get("q", "")))

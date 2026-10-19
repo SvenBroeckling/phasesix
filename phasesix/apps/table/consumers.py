@@ -49,6 +49,8 @@ RULER_MIN_INTERVAL = 0.05
 PING_WINDOW = 2
 # Minimum time between two "bring players here" of one GM socket.
 VIEW_PULL_MIN_INTERVAL = 0.5
+# What a master plot's table, which has no players, does without.
+PLAYER_ONLY_MESSAGES = ("view.pull",)
 
 
 class TableConsumer(WebsocketConsumer):
@@ -59,7 +61,8 @@ class TableConsumer(WebsocketConsumer):
     ``players`` group, which never receives hidden objects.
 
     The role is fixed at connect; the GM is the campaign's creator and stays
-    one. A player's membership is checked again (at most every
+    one. A master plot's table has only a GM (staff), no players and no
+    combat. A player's membership is checked again (at most every
     ``MEMBERSHIP_CHECK_SECONDS``) for every message they send and every
     broadcast they would receive, and the socket is closed once their
     character has left the campaign.
@@ -92,8 +95,8 @@ class TableConsumer(WebsocketConsumer):
         self.table = None
         user = self.scope.get("user")
         table = (
-            Table.objects.in_campaigns()
-            .select_related("campaign")
+            Table.objects.openable()
+            .select_related("campaign", "plot")
             .filter(pk=self.scope["url_route"]["kwargs"]["table_id"])
             .first()
         )
@@ -109,6 +112,7 @@ class TableConsumer(WebsocketConsumer):
         self.role = role
         self.is_gm = role == Table.ROLE_GM
         self.is_viewer = role == Table.ROLE_VIEWER
+        self.is_master = table.is_master
         self.membership_checked_at = time.monotonic()
         self.removed = False
         # object id -> monotonic time of the last accepted preview
@@ -245,6 +249,11 @@ class TableConsumer(WebsocketConsumer):
             object_id = None
         if self.is_viewer:
             self.send_error(_("viewers cannot change the table"), object_id)
+            return
+        if self.is_master and (
+            message_type.startswith("combat.") or message_type in PLAYER_ONLY_MESSAGES
+        ):
+            self.send_error(_("a master table has no players or combat"), object_id)
             return
         try:
             getattr(self, self.handlers[message_type])(content)
@@ -606,7 +615,7 @@ class TableConsumer(WebsocketConsumer):
         if any(patch.get(field) for field in links):
             try:
                 source_kind, source = sources.resolve_source(
-                    self.table.campaign,
+                    self.table.scope,
                     **{field: patch.get(field) for field in links},
                 )
             except LookupError:
@@ -639,7 +648,7 @@ class TableConsumer(WebsocketConsumer):
         }
         ids = protocol.clean_patch(self.table, ids, links)
         try:
-            source_kind, source = sources.resolve_source(self.table.campaign, **ids)
+            source_kind, source = sources.resolve_source(self.table.scope, **ids)
         except LookupError:
             raise ProtocolError(_("unknown token source")) from None
         protocol.set_showcase(self.table, sources.showcase(source_kind, source))

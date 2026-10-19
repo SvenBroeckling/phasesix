@@ -16,10 +16,9 @@ from django.core.cache import cache
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from apps.characters.models import CharacterFoe
 from apps.table.models import Table, TableObject
 from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
-from apps.table.sources import campaign_foes
+from apps.table.sources import campaign_foes, campaign_pets, npcs
 
 TRANSFORM_FIELDS = ("x", "y", "width", "height", "rotation")
 UPDATE_FIELDS = (*TRANSFORM_FIELDS, "z", "name", "data")
@@ -518,23 +517,25 @@ def _clean_value(table, field, value):
         if value is None:
             return None
         value = _database_id(field, value)
-        if not table.campaign.characters().filter(pk=value).exists():
+        if table.campaign_id:
+            characters = table.campaign.characters()
+        else:
+            characters = npcs(table.scope)
+        if not characters.filter(pk=value).exists():
             raise ProtocolError(_("unknown character"))
         return value
     if field == "character_foe_id":
         if value is None:
             return None
         value = _database_id(field, value)
-        if not CharacterFoe.objects.filter(
-            pk=value, character__campaign=table.campaign
-        ).exists():
+        if not campaign_pets(table.scope).filter(pk=value).exists():
             raise ProtocolError(_("unknown pet"))
         return value
     if field == "foe_id":
         if value is None:
             return None
         value = _database_id(field, value)
-        if not campaign_foes(table.campaign).filter(pk=value).exists():
+        if not campaign_foes(table.scope).filter(pk=value).exists():
             raise ProtocolError(_("unknown foe"))
         return value
     raise ProtocolError(_("unknown field %(field)s") % {"field": field})
@@ -891,6 +892,9 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
 
 
 def participant_ids(table):
+    """The GM and the players; a master plot's table has neither to name."""
+    if not table.campaign_id:
+        return set()
     campaign = table.campaign
     ids = set(
         campaign.character_set.exclude(created_by=None).values_list(

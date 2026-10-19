@@ -942,6 +942,7 @@ export class Table {
    * @returns {import("./ContextMenu.js").MenuItem[]}
    */
   _combatItems(objects) {
+    if (this.isMaster) return [];
     const me = this.store.me;
     const tokens = objects.filter((object) => object.kind === "token" && mayControl(me, object.data)).map((object) => object.id);
     if (!tokens.length) return [];
@@ -1331,10 +1332,15 @@ export class Table {
    */
   _tableMenuItems(clientX, clientY) {
     const at = this.camera.screenToWorld(clientX, clientY);
-    return [
-      { label: t("menu.addNote"), action: () => this.addNote(at) },
-      { label: t("menu.pull"), action: () => this.pullPlayers(at), separator: true },
-    ];
+    /** @type {import("./ContextMenu.js").MenuItem[]} */
+    const items = [{ label: t("menu.addNote"), action: () => this.addNote(at) }];
+    if (!this.isMaster) items.push({ label: t("menu.pull"), action: () => this.pullPlayers(at), separator: true });
+    return items;
+  }
+
+  /** A master plot's table: staff prepare it for adopting campaigns, without players or combat. */
+  get isMaster() {
+    return !!this.store.table?.master;
   }
 
   /**
@@ -1601,10 +1607,10 @@ export class Table {
         separator: index === 0,
       }),
     );
-    items.push({ label: t("menu.pull"), action: () => this.pullPlayers(boundsCenter(objects)), separator: true });
+    if (!this.isMaster) items.push({ label: t("menu.pull"), action: () => this.pullPlayers(boundsCenter(objects)), separator: true });
     items.push(...this._combatItems(objects), ...this._lightItems(objects), ...this._creditItems(object, at));
     const source = objects.length === 1 ? showcaseSourceOf(objects[0]) : null;
-    if (source) {
+    if (source && !this.isMaster) {
       items.push({ label: t("menu.showcase"), action: () => this.showcaseSource(source), separator: true });
     }
     items.push({
