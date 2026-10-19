@@ -159,9 +159,13 @@ class CreateCampaignDataView(CreateView):
         return get_object_or_404(Extension, pk=self.kwargs["world_pk"])
 
     def selected_extensions(self):
-        """The extensions the campaign gets: the chosen ones, or the world's fixed ones."""
+        """The extensions the campaign gets: the world's fixed ones, the master's,
+        or the chosen ones."""
         if self.world.fixed_extensions.exists():
             return self.world.fixed_extensions.all()
+        if self.plot is not None:
+            # A campaign started from a master takes over its extensions.
+            return self.plot.extensions.filter(is_mandatory=False)
         return Extension.objects.filter(pk__in=self.request.GET.getlist("extensions"))
 
     def get_form(self, form_class=None):
@@ -312,11 +316,17 @@ class XhrCampaignFragmentView(DetailView):
                 )
             else:
                 context["content"] = PlotContent(None, self.object, self.request.user)
-                context["available_plots"] = (
+                # Masters of every epoch of the world: adopting one takes over
+                # its epoch and extensions (see XhrAssignCampaignPlotView).
+                available_plots = list(
                     Plot.objects.available_to(self.request.user)
-                    .for_campaign(self.object)
+                    .filter(world_extension=self.object.world_extension)
+                    .select_related("epoch_extension")
                     .order_by("name")
                 )
+                for plot in available_plots:
+                    plot.scope_change = self.object.plot_scope_change(plot)
+                context["available_plots"] = available_plots
         return context
 
     def get_template_names(self):
@@ -348,7 +358,7 @@ class AssignCampaignPlotMixin:
             raise PermissionDenied()
         plot = (
             Plot.objects.available_to(self.request.user)
-            .filter(id=self.kwargs["plot_pk"])
+            .filter(id=self.kwargs["plot_pk"], world_extension=campaign.world_extension)
             .first()
         )
         if plot is None:
@@ -359,15 +369,22 @@ class AssignCampaignPlotMixin:
 class XhrAssignCampaignPlotView(AssignCampaignPlotMixin, View):
     """Adopt a store plot, replacing the campaign's plot.
 
+    The campaign takes over the plot's epoch and extensions, and so do its
+    player characters. If they differ from the campaign's, ``?scope=switch``
+    confirms that; without it the answer is 409 ``scope_differs``.
+
     A plot that carries a table brings a copy of it along. If the campaign
     already has a table, ``?table=overwrite`` replaces the campaign's tables
     with it and ``?table=keep`` adopts the plot without its table; without
-    either the answer is 409 (the button asks first, see
-    ``XhrAssignCampaignPlotTableView``).
+    either the answer is 409 ``table_exists``. The button asks both in one
+    modal first, see ``XhrAssignCampaignPlotTableView``.
     """
 
     def post(self, request, *args, **kwargs):
         campaign, plot = self.get_campaign_and_plot()
+        scope_change = campaign.plot_scope_change(plot)
+        if scope_change and request.GET.get("scope") != "switch":
+            return JsonResponse({"status": "scope_differs"}, status=409)
         choice = request.GET.get("table")
         with_table = plot.has_table
         if with_table and campaign.table_set.exists():
@@ -380,6 +397,9 @@ class XhrAssignCampaignPlotView(AssignCampaignPlotMixin, View):
             if existing_plot:
                 existing_plot.delete_with_content()
             plot.clone(campaign=campaign, npc_map=npc_map, owner=request.user)
+            if scope_change:
+                campaign.adopt_plot_scope(plot)
+                campaign.sync_plot_scope()
             if with_table:
                 # Deleting the tables also deletes their files (apps.table.signals).
                 campaign.table_set.all().delete()
@@ -388,14 +408,21 @@ class XhrAssignCampaignPlotView(AssignCampaignPlotMixin, View):
 
 
 class XhrAssignCampaignPlotTableView(AssignCampaignPlotMixin, View):
-    """Ask whether the plot's table overwrites the campaign's before adopting it."""
+    """Ask before adopting a plot: whether the campaign switches to the plot's
+    epoch and extensions, and whether its table overwrites the campaign's.
+    One modal for both questions."""
 
     def get(self, request, *args, **kwargs):
         campaign, plot = self.get_campaign_and_plot()
         return render(
             request,
             "campaigns/modals/plot_table_question.html",
-            {"object": campaign, "plot": plot},
+            {
+                "object": campaign,
+                "plot": plot,
+                "scope_change": campaign.plot_scope_change(plot),
+                "table_conflict": plot.has_table and campaign.table_set.exists(),
+            },
         )
 
 

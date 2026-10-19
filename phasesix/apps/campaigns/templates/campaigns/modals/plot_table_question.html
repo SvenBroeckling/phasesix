@@ -1,27 +1,82 @@
 {% load i18n %}
-<p>
-  {% blocktrans trimmed with name=plot.name %}
-    “{{ name }}” comes with a table. This campaign already has a table. Overwrite it with the plot's table?
-  {% endblocktrans %}
-</p>
-<p class="text-muted small">
-  {% blocktrans trimmed %}
-    Overwriting deletes the campaign's tables with everything on them. Keeping them adopts the plot without its table.
-  {% endblocktrans %}
-</p>
+{% comment %}
+  Before adopting a plot: the campaign switches to its epoch and extensions (scope_change),
+  and/or its table would overwrite the campaign's (table_conflict). One modal for both.
+{% endcomment %}
+{% if scope_change %}
+  <div class="plot-adopt-scope">
+    <p>
+      {% blocktrans trimmed with name=plot.name %}
+        “{{ name }}” uses other rules than this campaign. Adopting it switches the campaign to them:
+      {% endblocktrans %}
+    </p>
+    <dl class="plot-adopt-scope-list">
+      {% if scope_change.epoch_changes %}
+        <dt>{% trans "Epoch" %}</dt>
+        <dd>{{ scope_change.old_epoch }} <i class="fas fa-arrow-right mx-1" aria-hidden="true"></i><span class="visually-hidden">{% trans "becomes" %}</span> <strong>{{ scope_change.new_epoch }}</strong></dd>
+      {% endif %}
+      {% if scope_change.added %}
+        <dt>{% trans "Extensions added" %}</dt>
+        <dd>{{ scope_change.added|join:", " }}</dd>
+      {% endif %}
+      {% if scope_change.removed %}
+        <dt>{% trans "Extensions removed" %}</dt>
+        <dd>{{ scope_change.removed|join:", " }}</dd>
+      {% endif %}
+    </dl>
+    <p class="text-body-secondary small">
+      {% if scope_change.character_count %}
+        {% blocktrans trimmed count counter=scope_change.character_count %}
+          The player character of this campaign is switched to these rules as well.
+        {% plural %}
+          All {{ counter }} player characters of this campaign are switched to these rules as well.
+        {% endblocktrans %}
+      {% else %}
+        {% trans "The campaign has no player characters yet." %}
+      {% endif %}
+      {% trans "NPCs keep their settings." %}
+    </p>
+  </div>
+{% endif %}
+
+{% if table_conflict %}
+  <p>
+    {% blocktrans trimmed with name=plot.name %}
+      “{{ name }}” comes with a table. This campaign already has a table. Overwrite it with the plot's table?
+    {% endblocktrans %}
+  </p>
+  <p class="text-muted small">
+    {% blocktrans trimmed %}
+      Overwriting deletes the campaign's tables with everything on them. Keeping them adopts the plot without its table.
+    {% endblocktrans %}
+  </p>
+{% endif %}
+
+{% url 'campaigns:xhr_assign_plot' pk=object.id plot_pk=plot.id as assign_url %}
 <div class="d-flex flex-wrap gap-2">
-  <button type="button"
-          class="btn btn-danger"
-          data-action-trigger-url="{% url 'campaigns:xhr_assign_plot' pk=object.id plot_pk=plot.id %}?table=overwrite"
-          data-action-trigger-event-after="modal-hide,refresh-campaign-dramaturgy">
-    <span class="action-trigger-spinner spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
-    {% trans "Overwrite" %}
-  </button>
-  <button type="button"
-          class="btn btn-outline-secondary"
-          data-action-trigger-url="{% url 'campaigns:xhr_assign_plot' pk=object.id plot_pk=plot.id %}?table=keep"
-          data-action-trigger-event-after="modal-hide,refresh-campaign-dramaturgy">
-    <span class="action-trigger-spinner spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
-    {% trans "Keep my table" %}
-  </button>
+  {% if table_conflict %}
+    <button type="button"
+            class="btn btn-danger"
+            data-action-trigger-url="{{ assign_url }}?table=overwrite{% if scope_change %}&amp;scope=switch{% endif %}"
+            data-action-trigger-event-after="modal-hide,refresh-campaign-dramaturgy">
+      <span class="action-trigger-spinner spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
+      {% if scope_change %}{% trans "Switch and overwrite the table" %}{% else %}{% trans "Overwrite" %}{% endif %}
+    </button>
+    <button type="button"
+            class="btn btn-outline-secondary"
+            data-action-trigger-url="{{ assign_url }}?table=keep{% if scope_change %}&amp;scope=switch{% endif %}"
+            data-action-trigger-event-after="modal-hide,refresh-campaign-dramaturgy">
+      <span class="action-trigger-spinner spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
+      {% if scope_change %}{% trans "Switch and keep my table" %}{% else %}{% trans "Keep my table" %}{% endif %}
+    </button>
+  {% else %}
+    <button type="button"
+            class="btn btn-primary"
+            data-action-trigger-url="{{ assign_url }}?scope=switch"
+            data-action-trigger-event-after="modal-hide,refresh-campaign-dramaturgy">
+      <span class="action-trigger-spinner spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
+      {% trans "Switch and adopt" %}
+    </button>
+  {% endif %}
+  <button type="button" class="btn btn-link" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
 </div>
