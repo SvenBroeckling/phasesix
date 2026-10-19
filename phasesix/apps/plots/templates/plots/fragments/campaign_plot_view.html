@@ -1,9 +1,10 @@
 {% load i18n rules_extras %}
+{# A master plot (curators desk) is shown without a campaign. #}
 <div class="dramaturgy row g-4{% if as_player %} is-player-view{% endif %}"
      data-dramaturgy
-     data-dramaturgy-storage-key="campaignPlotBranches-{{ campaign.id }}"
+     data-dramaturgy-storage-key="{% if campaign %}campaignPlotBranches-{{ campaign.id }}{% else %}masterPlotBranches-{{ plot.id }}{% endif %}"
      {% if can_edit %}data-dramaturgy-reorder-url="{% url 'plots:xhr_reorder_plot_element' %}"{% endif %}
-     hx-get="{% url 'plots:xhr_campaign_plot_view' campaign_pk=campaign.id plot_pk=plot.id %}{% if as_player %}?as_player=1{% endif %}"
+     hx-get="{% if campaign %}{% url 'plots:xhr_campaign_plot_view' campaign_pk=campaign.id plot_pk=plot.id %}{% if as_player %}?as_player=1{% endif %}{% else %}{% url 'plots:xhr_master_plot_view' plot_pk=plot.id %}{% endif %}"
      hx-trigger="refresh-plot from:document, refresh-campaign-plot from:document"
      hx-swap="outerHTML">
   {# The plot comes first for keyboards and screen readers; on phones the register strip is shown above it. #}

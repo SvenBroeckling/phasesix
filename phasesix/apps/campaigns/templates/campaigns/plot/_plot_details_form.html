@@ -1,6 +1,10 @@
 {% load i18n %}
 <div class="collapse" id="dramaturgy-plot-details-{{ plot.id }}">
   <div class="spine-drawer-inner fetch-form-container">
+    {% if not campaign %}
+      {# A master also sets its image, language, world, epoch and extensions. #}
+      {% include 'plots/includes/_master_details_form.html' with form=master_form %}
+    {% else %}
     <form action="{% url 'plots:inline_update_plot' pk=plot.id %}"
           data-fetch-form="true"
           data-fetch-form-event-after="refresh-campaign-plot"
@@ -24,5 +28,6 @@
         <button type="button" class="btn btn-link btn-sm" data-bs-toggle="collapse" data-bs-target="#dramaturgy-plot-details-{{ plot.id }}">{% trans "Close" %}</button>
       </div>
     </form>
+    {% endif %}
   </div>
 </div>

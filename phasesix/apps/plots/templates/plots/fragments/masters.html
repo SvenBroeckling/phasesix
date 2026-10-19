@@ -4,7 +4,8 @@
      hx-swap="outerHTML">
   {% if created %}
     <div class="alert alert-success" role="status">
-      {% trans "Private master created. Only you and staff can see it until it is published." %}
+      {% trans "Master created and published. Every game master can adopt it now." %}
+      <a class="alert-link" href="{% url 'curators_desk:master_plot' pk=created %}">{% trans "Edit it on the curators desk" %}</a>
     </div>
   {% endif %}
   <div class="text-uppercase text-muted small mb-2">{% trans "Masters of this campaign" %}</div>
@@ -28,6 +29,12 @@
                   data-action-trigger-event-after="refresh-plot-masters">
             {% if master.is_homebrew %}{% trans "Publish" %}{% else %}{% trans "Make private" %}{% endif %}
           </button>
+          <a class="btn btn-sm btn-outline-primary"
+             href="{% url 'curators_desk:master_plot' pk=master.id %}"
+             title="{% trans 'Edit on the curators desk' %}"
+             aria-label="{% trans 'Edit on the curators desk' %}">
+            <i class="fas fa-pen" aria-hidden="true"></i>
+          </a>
           <a class="btn btn-sm btn-outline-secondary"
              href="{% url 'admin:plots_plot_change' master.id %}"
              target="_blank"

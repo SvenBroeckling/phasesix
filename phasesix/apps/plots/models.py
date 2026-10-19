@@ -6,6 +6,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import models, transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from transmeta import TransMeta
 
@@ -138,6 +139,17 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             return self.campaign.may_edit(user)
         return user.is_staff
 
+    @property
+    def is_master(self):
+        """A template other campaigns adopt (see ``PlotQuerySet.templates``)."""
+        return self.campaign_id is None and self.cloned_from_id is None
+
+    def get_editor_url(self):
+        """The campaign page of a campaign plot, the curators desk page of a master."""
+        if self.campaign_id:
+            return self.campaign.get_absolute_url()
+        return reverse("curators_desk:master_plot", kwargs={"pk": self.pk})
+
     def content_for(self, campaign, user):
         """The PCs, NPCs, foes, locations and handouts ``user`` may see."""
         from apps.plots.visibility import PlotContent
@@ -180,7 +192,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
         ``owner`` owns the copy and its NPCs (default: this plot's author).
         ``reset_visibility`` hides every element and link from players again.
-        ``master`` makes a private template (see ``make_master``).
+        ``master`` makes a published template (see ``make_master``).
         """
         npc_map = {} if npc_map is None else npc_map
         owner = owner or self.created_by
@@ -198,7 +210,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 cloned_from=None if master else self,
                 created_by=owner,
                 campaign=campaign,
-                is_homebrew=master,
+                is_homebrew=False,
                 homebrew_campaign=self.campaign if master else None,
             )
             extensions = self.extensions.all()
@@ -293,11 +305,12 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             return clone
 
     def make_master(self, user, name=None, reset_visibility=True, with_table=False):
-        """Copy this plot into a private template owned by ``user``.
+        """Copy this plot into a published template owned by ``user``.
 
         The master has no campaign and no ``cloned_from``, so it is offered
-        like any template, but only to its owner until staff publish it
-        (``is_homebrew=False``). ``homebrew_campaign`` records the source.
+        like any template. Staff can make it private again
+        (``is_homebrew=True``) on the curators desk; then only its owner and
+        staff see it. ``homebrew_campaign`` records the source.
         ``with_table`` also copies the campaign's newest table onto the master,
         with the master's NPCs on its tokens (see ``apps.table.cloning``).
         """

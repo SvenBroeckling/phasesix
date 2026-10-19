@@ -1,7 +1,7 @@
 {% load i18n rules_extras %}
 <div class="spine-node-main{% if may_edit and not element.shown_to_players %} is-veiled{% endif %}"
      {% if can_edit %}
-       hx-get="{% url 'plots:xhr_campaign_plot_element' campaign_pk=campaign.id pk=element.id %}{% if as_player %}?as_player=1{% endif %}"
+       hx-get="{% if campaign %}{% url 'plots:xhr_campaign_plot_element' campaign_pk=campaign.id pk=element.id %}{% if as_player %}?as_player=1{% endif %}{% else %}{% url 'plots:xhr_master_plot_element' plot_pk=plot.id pk=element.id %}{% endif %}"
        hx-trigger="refresh-campaign-plot-element-{{ element.id }} from:document"
        hx-swap="outerHTML"
      {% endif %}>

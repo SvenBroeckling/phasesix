@@ -1,0 +1,36 @@
+{% load i18n %}
+<div class="d-flex flex-wrap gap-2 mt-3">
+  {% if not hide_edit %}
+    <a class="btn btn-sm btn-primary" href="{% url 'curators_desk:master_plot' pk=master.id %}">
+      <i class="fas fa-pen me-1" aria-hidden="true"></i>{% trans "Edit" %}
+    </a>
+  {% endif %}
+  <button type="button"
+          class="btn btn-sm btn-outline-primary"
+          data-action-trigger-url="{% url 'plots:toggle_master_published' pk=master.id %}"
+          data-action-trigger-event-after="{{ event_after }}">
+    {% if master.is_homebrew %}
+      <i class="fas fa-eye me-1" aria-hidden="true"></i>{% trans "Publish" %}
+    {% else %}
+      <i class="fas fa-lock me-1" aria-hidden="true"></i>{% trans "Make private" %}
+    {% endif %}
+  </button>
+  {% if master.table_url %}
+    <a class="btn btn-sm btn-outline-primary" href="{{ master.table_url }}">
+      <i class="fas fa-chess-board me-1" aria-hidden="true"></i>{% trans "Open master table" %}
+    </a>
+  {% elif master.create_table_url %}
+    <form method="post" action="{{ master.create_table_url }}" class="d-inline">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-outline-primary">
+        <i class="fas fa-chess-board me-1" aria-hidden="true"></i>{% trans "Create master table" %}
+      </button>
+    </form>
+  {% endif %}
+  <button type="button"
+          class="btn btn-sm btn-outline-danger ms-auto"
+          data-modal-url="{% url 'curators_desk:delete_master_plot' pk=master.id %}"
+          data-modal-title="{% trans 'Delete master plot' %}">
+    <i class="fas fa-trash me-1" aria-hidden="true"></i>{% trans "Delete" %}
+  </button>
+</div>

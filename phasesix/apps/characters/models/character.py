@@ -276,6 +276,10 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
             return True
         if self.pc_or_npc_campaign and self.pc_or_npc_campaign.may_edit(user):
             return True
+        # An NPC of a master plot belongs to whoever may edit the master (staff).
+        if self.campaign_id is None and self.plot_id and self.plot.is_master:
+            if self.plot.may_edit(user):
+                return True
         if not self.created_by:
             return True
         return False

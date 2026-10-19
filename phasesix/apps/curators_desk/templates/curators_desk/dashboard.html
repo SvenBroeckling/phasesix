@@ -61,6 +61,14 @@
           hx-get="{% url "curators_desk:review_homebrew" %}">
         </div>
       </div>
+      <div class="tab-pane fade" id="v-master-plots" role="tabpanel"
+           aria-labelledby="tab-master-plots" tabindex="0">
+        <div
+          data-pane-loader
+          hx-trigger="pane-shown, refresh-curators-desk-master-plots from:document"
+          hx-get="{% url "curators_desk:master_plots" %}">
+        </div>
+      </div>
       <div class="tab-pane fade" id="v-translation-status" role="tabpanel"
            aria-labelledby="tab-translation-status" tabindex="0">
         <div

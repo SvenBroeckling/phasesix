@@ -1,0 +1,70 @@
+{% load i18n thumbnail portal_extras %}
+<div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
+  <h2 class="h4 mb-0">{% trans "Master plots" %}</h2>
+  <p class="text-body-secondary small mb-0">
+    {% trans "Masters are created from a campaign plot with “Master this plot”. Published masters can be adopted by every game master." %}
+  </p>
+</div>
+
+<div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+  {% for master in masters %}
+    <div class="col">
+      <article class="catalog-card h-100 mb-0">
+        <div class="catalog-card-visual">
+          {% if master.image %}
+            {% focal_crop master as image_crop %}
+            {% thumbnail master.image "800x450" crop=image_crop as thumb %}
+              <img src="{{ thumb.url }}" alt="" loading="lazy" {% focal_image_attrs master %}>
+            {% endthumbnail %}
+          {% else %}
+            <span class="catalog-card-sigil" aria-hidden="true"><i class="gi gi-delapouite-scroll-quill"></i></span>
+          {% endif %}
+          <span class="catalog-card-shade"></span>
+          <div class="catalog-card-heading">
+            <span class="catalog-card-type">{{ master.world_extension }} · {{ master.epoch_extension }}</span>
+            <h3>
+              <a class="catalog-card-title-link" href="{% url 'curators_desk:master_plot' pk=master.id %}">{{ master.name }}</a>
+            </h3>
+          </div>
+        </div>
+
+        <div class="catalog-card-body">
+          <div class="d-flex flex-wrap gap-1 mb-2">
+            {% if master.is_homebrew %}
+              {% include 'plots/includes/_private_badge.html' %}
+            {% else %}
+              <span class="badge text-bg-success">{% trans "Published" %}</span>
+            {% endif %}
+            {% if master.tables.all %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
+          </div>
+          <dl class="small mb-2">
+            {% with extensions=master.extensions.all %}
+              {% if extensions %}
+                <dt class="text-body-secondary">{% trans "Extensions" %}</dt>
+                <dd class="mb-1">{{ extensions|join:", " }}</dd>
+              {% endif %}
+            {% endwith %}
+            <dt class="text-body-secondary">{% trans "Source campaign" %}</dt>
+            <dd class="mb-1">
+              {% if master.homebrew_campaign %}
+                <a href="{{ master.homebrew_campaign.get_absolute_url }}">{{ master.homebrew_campaign }}</a>
+              {% else %}
+                {% trans "None" %}
+              {% endif %}
+            </dd>
+          </dl>
+          <div class="catalog-card-meta">
+            <span title="{% trans 'Owner' %}"><i class="fas fa-user" aria-hidden="true"></i><span class="visually-hidden">{% trans "Owner" %}:</span> {{ master.created_by }}</span>
+            {% blocktrans count counter=master.adoption_count asvar adoptions %}Adopted once{% plural %}Adopted {{ counter }} times{% endblocktrans %}
+            <span title="{{ adoptions }}"><i class="fas fa-users" aria-hidden="true"></i>{{ master.adoption_count }}<span class="visually-hidden"> {{ adoptions }}</span></span>
+          </div>
+          {% include 'curators_desk/fragments/_master_plot_actions.html' with event_after="refresh-curators-desk-master-plots" %}
+        </div>
+      </article>
+    </div>
+  {% empty %}
+    <div class="col-12">
+      <p class="text-body-secondary">{% trans "No master plots yet. Open a campaign plot and choose “Master this plot” in its menu." %}</p>
+    </div>
+  {% endfor %}
+</div>

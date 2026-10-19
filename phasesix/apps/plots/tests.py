@@ -501,8 +501,22 @@ class PlotNpcCampaignTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertTrue(self.element.npc.filter(pk=npc.pk).exists())
 
-    def test_removing_from_a_template_still_needs_the_npc_author(self):
+    def test_staff_manage_the_own_npcs_of_a_master(self):
         npc = self.character("Template npc", self.author, plot=self.template)
+        self.template_element.npc.add(npc)
+
+        response = self.post(
+            self.other_staff,
+            "plots:delete_plot_npc",
+            plot_element_pk=self.template_element.pk,
+            pk=npc.pk,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(self.template_element.npc.exists())
+
+    def test_removing_a_foreign_npc_from_a_template_still_needs_its_author(self):
+        npc = self.character("Linked npc", self.author)
         self.template_element.npc.add(npc)
 
         response = self.post(
@@ -641,13 +655,13 @@ class PlotMasterTests(TestCase):
             currency_map=cls.currency,
         )
 
-    def test_master_is_a_private_template_owned_by_the_user(self):
+    def test_master_is_a_published_template_owned_by_the_user(self):
         master = self.plot.make_master(self.game_master, name="Master")
 
         self.assertEqual(master.name, "Master")
         self.assertIsNone(master.campaign)
         self.assertIsNone(master.cloned_from)
-        self.assertTrue(master.is_homebrew)
+        self.assertFalse(master.is_homebrew)
         self.assertEqual(master.homebrew_campaign, self.campaign)
         self.assertEqual(master.created_by, self.game_master)
         self.assertEqual(master.gm_description, "Secret story")
@@ -711,9 +725,9 @@ class PlotMasterTests(TestCase):
         from django.contrib.auth.models import AnonymousUser
 
         master = self.plot.make_master(self.game_master)
+        master.is_homebrew = True
+        master.save()
         published = self.plot.make_master(self.game_master, name="Published")
-        published.is_homebrew = False
-        published.save()
 
         for user, expected in (
             (self.game_master, [master, published]),
@@ -844,9 +858,9 @@ class PlotAdminTests(TestCase):
         )
         PlotElement.objects.create(plot=cls.campaign_plot, name="Start")
         cls.private_master = cls.campaign_plot.make_master(cls.admin, name="Private")
+        cls.private_master.is_homebrew = True
+        cls.private_master.save()
         cls.published = cls.campaign_plot.make_master(cls.admin, name="Published")
-        cls.published.is_homebrew = False
-        cls.published.save()
 
     def setUp(self):
         self.client.force_login(self.admin)
@@ -891,7 +905,7 @@ class PlotAdminTests(TestCase):
         self.run_action("make_masters", self.campaign_plot, self.published)
 
         masters = Plot.objects.templates().filter(
-            is_homebrew=True, name="Campaign plot"
+            is_homebrew=False, name="Campaign plot"
         )
         master = masters.get()
         self.assertEqual(master.created_by, self.admin)
@@ -972,7 +986,7 @@ class PlotMasterViewTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Plot.objects.templates().exists())
 
-    def test_creating_a_master_shows_it_as_private(self):
+    def test_creating_a_master_publishes_it(self):
         self.client.force_login(self.game_master)
 
         response = self.client.post(
@@ -984,10 +998,13 @@ class PlotMasterViewTests(TestCase):
 
         master = Plot.objects.templates().get()
         self.assertEqual(master.name, "My master")
-        self.assertTrue(master.is_homebrew)
+        self.assertFalse(master.is_homebrew)
         self.assertEqual(master.created_by, self.game_master)
         self.assertFalse(master.plotelement_set.get().is_visible)
-        self.assertContains(response, "Private master created")
+        self.assertContains(response, "Master created and published")
+        self.assertContains(
+            response, reverse("curators_desk:master_plot", kwargs={"pk": master.pk})
+        )
         self.assertContains(response, "My master")
         self.assertContains(
             response, reverse("plots:toggle_master_published", kwargs={"pk": master.pk})
@@ -1008,10 +1025,10 @@ class PlotMasterViewTests(TestCase):
 
         self.client.post(url)
         master.refresh_from_db()
-        self.assertFalse(master.is_homebrew)
+        self.assertTrue(master.is_homebrew)
         self.client.post(url)
         master.refresh_from_db()
-        self.assertTrue(master.is_homebrew)
+        self.assertFalse(master.is_homebrew)
 
         campaign_url = reverse(
             "plots:toggle_master_published", kwargs={"pk": self.plot.pk}
@@ -1020,7 +1037,7 @@ class PlotMasterViewTests(TestCase):
         self.client.force_login(self.plain_game_master)
         self.assertEqual(self.client.post(url).status_code, 403)
         master.refresh_from_db()
-        self.assertTrue(master.is_homebrew)
+        self.assertFalse(master.is_homebrew)
 
     def test_campaign_plot_offers_mastering_to_staff_only(self):
         def plot_view(plot, campaign):
@@ -1041,6 +1058,8 @@ class PlotMasterViewTests(TestCase):
 
     def test_template_picker_and_preview_mark_private_masters(self):
         master = self.plot.make_master(self.game_master, name="Secret master")
+        master.is_homebrew = True
+        master.save()
         self.client.force_login(self.game_master)
 
         picker = self.client.get(

@@ -14,12 +14,17 @@ _LINK_ACCESSORS = {
 
 
 class _CampaignRole:
-    """The viewer's campaign role, checked once instead of per element and field."""
+    """The viewer's campaign role, checked once instead of per element and field.
 
-    def __init__(self, campaign, user, as_player=False):
+    A master plot has no campaign: whoever may edit the plot (staff) is its
+    game master, and nobody plays it.
+    """
+
+    def __init__(self, campaign, user, as_player=False, plot=None):
         # A game master previewing the player view sees what a player sees.
-        self._may_edit = campaign.may_edit(user) and not as_player
-        self._is_player = as_player or campaign.is_player(user)
+        may_edit = campaign.may_edit(user) if campaign else plot.may_edit(user)
+        self._may_edit = may_edit and not as_player
+        self._is_player = as_player or bool(campaign and campaign.is_player(user))
 
     def may_edit(self, user):
         return self._may_edit
@@ -105,7 +110,9 @@ class PlotContent:
     def __init__(self, plot, campaign, user, role=None, as_player=False):
         self.plot = plot
         self.campaign = campaign
-        self.role = role or _CampaignRole(campaign, user, as_player=as_player)
+        self.role = role or _CampaignRole(
+            campaign, user, as_player=as_player, plot=plot
+        )
         self.may_edit = self.role.may_edit(user)
 
     def _links(self, kind):
@@ -150,6 +157,8 @@ class PlotContent:
 
     @cached_property
     def pcs(self):
+        if self.campaign is None:
+            return []
         pcs = list(self.campaign.character_set.order_by("name"))
         for pc in pcs:
             pc.is_visible = True
@@ -291,11 +300,12 @@ def is_player_preview(request, campaign):
 def campaign_plot_context(plot, campaign, user, as_player=False):
     """Context for the campaign's plot read view: the spine and its register.
 
-    ``as_player`` lets the game master read the plot as a player would.
+    ``as_player`` lets the game master read the plot as a player would. A
+    master plot is shown with ``campaign=None`` to whoever may edit it.
     """
-    is_game_master = campaign.may_edit(user)
+    is_game_master = campaign.may_edit(user) if campaign else plot.may_edit(user)
     as_player = as_player and is_game_master
-    role = _CampaignRole(campaign, user, as_player=as_player)
+    role = _CampaignRole(campaign, user, as_player=as_player, plot=plot)
     root_elements = list(plot.root_elements)
     prepare_campaign_plot_elements(root_elements, campaign, user, role)
     chapters = _display_tree(root_elements)
