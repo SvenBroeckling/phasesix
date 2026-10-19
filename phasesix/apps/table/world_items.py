@@ -25,7 +25,7 @@ WIKI_IMAGE_RE = re.compile(r"\{\{[^{}]*\}\}")
 
 
 def campaign_world(campaign):
-    """The active world of the campaign's world extension, or None."""
+    """The active world of the campaign's (or master plot's) world extension, or None."""
     return World.objects.filter(
         extension_id=campaign.world_extension_id, is_active=True
     ).first()

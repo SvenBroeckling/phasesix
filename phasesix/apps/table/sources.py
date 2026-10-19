@@ -12,6 +12,11 @@ the foe and keeps its own health in ``data.health``. Any other foe in the
 campaign's scope (its world, epoch and extensions, the core, and its own
 homebrew) can be placed the same way (``world_foe``); the GM finds those with
 ``world_foe_listing``.
+
+A master plot's table draws from the plot instead (``Table.scope``): every
+function that takes a ``campaign`` also takes a master plot, which has its
+own NPCs (``plot.plot_npc_set``) and plot foes, the foes of its world, epoch
+and extensions, and neither player characters nor pets.
 """
 
 import uuid
@@ -21,7 +26,8 @@ from sorl.thumbnail import get_thumbnail
 from transmeta import get_real_fieldname, get_real_fieldname_in_each_language
 
 from apps.characters.models import Character, CharacterFoe
-from apps.rules.models import Foe
+from apps.plots.models import Plot
+from apps.rules.models import Extension, Foe
 
 KIND_CHARACTER = "character"
 KIND_NPC = "npc"
@@ -102,24 +108,55 @@ def source_name(source_kind, obj):
     return str(obj) if source_kind == KIND_PET else obj.name
 
 
+def is_master(campaign):
+    """Whether the scope is a master plot rather than a campaign."""
+    return isinstance(campaign, Plot)
+
+
+def player_characters(campaign):
+    """The campaign's player characters; a master plot has none."""
+    if is_master(campaign):
+        return Character.objects.none()
+    return campaign.character_set.all()
+
+
+def npcs(campaign):
+    """The NPCs of the campaign plot, or of the master plot."""
+    if is_master(campaign):
+        return campaign.plot_npc_set.filter(campaign__isnull=True)
+    return Character.objects.npcs_of(campaign)
+
+
 def plot_foes(campaign):
-    """The foes of the campaign plot's elements, each once."""
+    """The foes of the campaign plot's (or master plot's) elements, each once."""
+    if is_master(campaign):
+        return Foe.objects.filter(plotelement__plot=campaign).distinct()
     return Foe.objects.filter(plotelement__plot__campaign=campaign).distinct()
+
+
+def rule_extensions(campaign):
+    """World, epoch and extensions of the campaign or the master plot."""
+    if not is_master(campaign):
+        return campaign.rule_extensions()
+    return Extension.objects.filter(
+        Q(pk__in=[campaign.world_extension_id, campaign.epoch_extension_id])
+        | Q(pk__in=campaign.extensions.all())
+    )
 
 
 def campaign_foes(campaign):
     """Every foe a token of this campaign may link: its plot foes, the foes of
-    its rule extensions (and the core) and its own homebrew foes."""
+    its rule extensions (and the core) and its own homebrew foes. A master
+    plot has no homebrew foes of its own."""
     in_scope = (
-        Foe.objects.for_extensions(campaign.rule_extensions())
+        Foe.objects.for_extensions(rule_extensions(campaign))
         .without_homebrew()
         .values("pk")
     )
-    return Foe.objects.filter(
-        Q(pk__in=in_scope)
-        | Q(is_homebrew=True, homebrew_campaign=campaign)
-        | Q(pk__in=plot_foes(campaign).values("pk"))
-    )
+    scope = Q(pk__in=in_scope) | Q(pk__in=plot_foes(campaign).values("pk"))
+    if not is_master(campaign):
+        scope |= Q(is_homebrew=True, homebrew_campaign=campaign)
+    return Foe.objects.filter(scope)
 
 
 def world_foes(campaign):
@@ -166,6 +203,8 @@ def pet_health(pet):
 
 def campaign_pets(campaign):
     """The pets of the campaign's player characters, with foe and owner."""
+    if is_master(campaign):
+        return CharacterFoe.objects.none()
     return CharacterFoe.objects.filter(character__campaign=campaign).select_related(
         "foe", "character"
     )
@@ -198,7 +237,7 @@ def token_sources(campaign):
             token_image_url(character),
             owner_user_id=character.created_by_id,
         )
-        for character in campaign.character_set.all()
+        for character in player_characters(campaign)
     ]
     sources += [
         _source(
@@ -213,7 +252,7 @@ def token_sources(campaign):
     ]
     sources += [
         _source(KIND_NPC, npc.id, npc.name, token_image_url(npc))
-        for npc in Character.objects.npcs_of(campaign)
+        for npc in npcs(campaign)
     ]
     sources += [
         _source(
@@ -240,8 +279,8 @@ def get_source(campaign, kind, source_id):
     belong to the campaign as that kind; it never returns None.
     """
     querysets = {
-        KIND_CHARACTER: campaign.character_set.select_related("lineage"),
-        KIND_NPC: Character.objects.npcs_of(campaign).select_related("lineage"),
+        KIND_CHARACTER: player_characters(campaign).select_related("lineage"),
+        KIND_NPC: npcs(campaign).select_related("lineage"),
         KIND_PET: campaign_pets(campaign),
         KIND_PLOT_FOE: plot_foes(campaign),
         KIND_WORLD_FOE: world_foes(campaign),
@@ -294,6 +333,10 @@ def resolve_source(
         Foe.DoesNotExist,
     ) as e:
         raise LookupError("Unknown token source.") from e
+    if is_master(campaign):
+        if character.campaign_id is None and character.plot_id == campaign.id:
+            return KIND_NPC, character
+        raise LookupError("Unknown token source.")
     if character.campaign_id == campaign.id:
         return KIND_CHARACTER, character
     if character.npc_campaign_id == campaign.id:

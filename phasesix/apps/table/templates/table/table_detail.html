@@ -6,12 +6,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {# A denied user does not learn the table's name #}
-  <title>{% if role == "denied" %}{% translate "Table" context "table" %}{% else %}{{ table }} - {{ table.campaign }}{% endif %}</title>
+  <title>{% if role == "denied" %}{% translate "Table" context "table" %}{% else %}{{ table }} - {{ table.scope }}{% endif %}</title>
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicon/favicon-32x32.png' %}">
   <link rel="stylesheet" href="{% table_asset_url 'table/css/table.css' %}">
 </head>
 <body>
-  <a class="table-back-link" href="{{ table.campaign.get_absolute_url }}">&larr; {{ table.campaign }}</a>
+  {% if master_plot %}
+    {# Staff prepare a master plot's table; adopting campaigns get a copy. #}
+    <a class="table-back-link table-back-link--master" href="{{ back_url }}">
+      &larr; {% blocktranslate with plot=master_plot.name %}Editing master table of plot {{ plot }}{% endblocktranslate %}
+    </a>
+  {% elif back_url %}
+    <a class="table-back-link" href="{{ back_url }}">&larr; {{ table.campaign }}</a>
+  {% endif %}
   <div id="table-root"></div>
   {{ config|json_script:"table-config" }}
   {# Versioned module URLs, so a deploy never mixes cached old modules with new ones #}

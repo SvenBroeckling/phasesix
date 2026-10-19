@@ -201,6 +201,8 @@ export class SettingsDialog {
    */
   setTable(table) {
     this.table = table;
+    // A master plot's table has no players to set permissions for.
+    if (this.playersTab.hidden !== this._playersHidden()) this._applyRole();
     if (this.isOpen && this.section === "table") this._showTable(table);
     if (this.isOpen && this.section === "players") this._showPermissions(table);
   }
@@ -208,12 +210,16 @@ export class SettingsDialog {
   _applyRole() {
     this.diceTab.hidden = !this.dicePanel;
     this.tableTab.hidden = !this.isGm;
-    this.playersTab.hidden = !this.isGm;
+    this.playersTab.hidden = this._playersHidden();
     this.creditsTab.hidden = !propLibrary.credited().length;
     // A single section needs no tabs.
     this.tabs.hidden = this._visibleTabs().length < 2;
     if (!this.available) this.close();
     else if (this.isOpen) this.select(this.section);
+  }
+
+  _playersHidden() {
+    return !this.isGm || !!this.table?.master;
   }
 
   _visibleTabs() {

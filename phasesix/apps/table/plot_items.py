@@ -44,6 +44,9 @@ WHATS = (
 
 
 def campaign_plot(campaign):
+    """The campaign's plot; a master plot (``Table.scope``) is its own plot."""
+    if isinstance(campaign, Plot):
+        return campaign
     return Plot.objects.filter(campaign=campaign).first()
 
 

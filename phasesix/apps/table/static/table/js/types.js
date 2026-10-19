@@ -73,6 +73,7 @@
  * @property {TableEffectSetting} [effect]  the animated effect over the table
  * @property {import("./permissions.js").PlayerPermissions} [player_permissions]  what players may
  *   create and change (see permissions.js)
+ * @property {boolean} [master]  a master plot's table: staff prepare it, it has no players and no combat
  */
 
 /**
