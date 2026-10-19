@@ -1,14 +1,26 @@
-/* Plot grid */
-.plot-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 20px;
+/* Plot choice on /campaigns/new/: creation-choice-card variants (_character_creation.scss). */
+
+.plot-choice-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
 }
 
-.plot-card {
-    aspect-ratio: 2/3;
+.plot-choice-card .creation-choice-card-description {
+  -webkit-line-clamp: 3;
 }
 
-.plot-card:hover {
-    transform: scale(1.05);
+// "Write your own plot": the same card, drawn as an open slot.
+.plot-choice-card-own {
+  background: rgba(var(--bs-primary-rgb), 0.04);
+  border-style: dashed;
+  box-shadow: none;
+
+  .creation-choice-card-visual {
+    background: radial-gradient(circle at 50% 50%, rgba(var(--bs-primary-rgb), 0.12), transparent 60%);
+
+    &::after {
+      content: none;
+    }
+  }
 }
