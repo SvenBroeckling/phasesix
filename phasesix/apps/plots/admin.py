@@ -160,7 +160,7 @@ class PlotAdmin(ModelAdmin):
             plot.make_master(request.user)
         self.message_user(
             request,
-            _("%(count)d private masters created.") % {"count": len(plots)},
+            _("%(count)d masters created and published.") % {"count": len(plots)},
             messages.SUCCESS,
         )
 

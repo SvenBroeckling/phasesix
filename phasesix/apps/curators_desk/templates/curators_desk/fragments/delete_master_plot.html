@@ -1,0 +1,25 @@
+{% load i18n %}
+<form method="post" action="{% url 'curators_desk:delete_master_plot' pk=master.id %}">
+  {% csrf_token %}
+  <div class="mb-3">
+    <div class="fw-semibold">{% blocktrans with name=master.name %}Delete the master plot “{{ name }}”?{% endblocktrans %}</div>
+    <div class="alert alert-danger small mt-2 mb-0" role="alert">
+      <i class="fas fa-exclamation-triangle fa-fw" aria-hidden="true"></i>
+      {% blocktrans trimmed %}
+        This deletes the master with all its plot elements, its NPCs, its table and the locations and handouts only it
+        uses. This cannot be undone.
+      {% endblocktrans %}
+      {% if adoption_count %}
+        {% blocktrans trimmed count counter=adoption_count %}
+          The campaign that adopted it keeps its copy.
+        {% plural %}
+          The {{ counter }} campaigns that adopted it keep their copies.
+        {% endblocktrans %}
+      {% endif %}
+    </div>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+    <button type="submit" class="btn btn-danger">{% trans "Delete master plot" %}</button>
+  </div>
+</form>

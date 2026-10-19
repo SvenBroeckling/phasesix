@@ -1653,10 +1653,11 @@ class CampaignPlotTemplateTests(TestCase):
             campaign=cls.author_campaign,
         )
         PlotElement.objects.create(plot=author_plot, name="Private start")
+        # Masters start published; staff can make one private again.
         cls.private_master = author_plot.make_master(cls.author, name="Private")
+        cls.private_master.is_homebrew = True
+        cls.private_master.save()
         cls.published_master = author_plot.make_master(cls.author, name="Published")
-        cls.published_master.is_homebrew = False
-        cls.published_master.save()
 
     def post(self, name, **kwargs):
         self.client.force_login(self.game_master)

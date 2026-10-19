@@ -7,8 +7,9 @@ from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.db import models
 from django.db.models import Count, Max, Min, Q, Sum
-from django.http import HttpResponse
-from django.shortcuts import render
+from django.http import HttpResponse, HttpResponseRedirect
+from django.shortcuts import get_object_or_404, render
+from django.urls import NoReverseMatch, reverse
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -24,6 +25,8 @@ from apps.curators_desk.utils import (
     get_models_with_translations,
 )
 from apps.magic.models import BaseSpell
+from apps.plots.models import Plot
+from apps.plots.views import master_plot_context
 from apps.portal.models import user_may_use_ai
 from apps.rules.models import (
     CHARACTER_ASPECT_CHOICES,
@@ -711,3 +714,80 @@ class GenerateHomebrewImageView(View):
 
         refreshed_form = form_class(instance=obj, prefix=prefix)
         return render_review_form(request, obj, refreshed_form)
+
+
+def master_table_urls(master):
+    """Where to open a master's table, or create one (``apps.table``)."""
+    table = master.tables.all()[0] if master.tables.all() else None
+    if table is not None:
+        return reverse("table:detail", kwargs={"pk": table.pk}), None
+    try:
+        return None, reverse("table:create_master_table", kwargs={"pk": master.pk})
+    except NoReverseMatch:
+        return None, None
+
+
+class MasterPlotsView(TemplateView):
+    """Every master plot, published or private, with how often it was adopted."""
+
+    template_name = "curators_desk/fragments/master_plots.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        masters = list(
+            Plot.objects.templates()
+            .select_related(
+                "world_extension", "epoch_extension", "homebrew_campaign", "created_by"
+            )
+            .prefetch_related("extensions", "tables")
+            .annotate(adoption_count=Count("plot", distinct=True))
+            .order_by("name")
+        )
+        for master in masters:
+            master.table_url, master.create_table_url = master_table_urls(master)
+        context["masters"] = masters
+        return context
+
+
+class MasterPlotView(TemplateView):
+    """The editor of one master plot, outside any campaign."""
+
+    template_name = "curators_desk/master_plot.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        plot = get_object_or_404(
+            Plot.objects.templates().select_related("homebrew_campaign"),
+            pk=self.kwargs["pk"],
+        )
+        plot.table_url, plot.create_table_url = master_table_urls(plot)
+        plot.adoption_count = Plot.objects.filter(cloned_from=plot).count()
+        context.update(master_plot_context(plot, self.request.user))
+        return context
+
+
+class DeleteMasterPlotView(View):
+    """Ask before deleting a master (GET), delete it with its content (POST).
+
+    Campaigns that adopted it keep their copies.
+    """
+
+    def get_master(self):
+        return get_object_or_404(Plot.objects.templates(), pk=self.kwargs["pk"])
+
+    def get(self, request, *args, **kwargs):
+        master = self.get_master()
+        return render(
+            request,
+            "curators_desk/fragments/delete_master_plot.html",
+            {
+                "master": master,
+                "adoption_count": Plot.objects.filter(cloned_from=master).count(),
+            },
+        )
+
+    def post(self, request, *args, **kwargs):
+        self.get_master().delete_with_content()
+        return HttpResponseRedirect(
+            reverse("curators_desk:dashboard") + "#master-plots"
+        )

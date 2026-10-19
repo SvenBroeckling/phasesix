@@ -37,6 +37,7 @@ from apps.plots.models import (
 )
 from apps.plots.openai import PlotOpenAIService
 from apps.plots.visibility import (
+    PLOT_CONTENT_KINDS,
     PlotContent,
     campaign_plot_context,
     find_display_element,
@@ -50,9 +51,14 @@ logger = logging.getLogger(__name__)
 
 
 def may_manage_plot_npc(user, plot, character):
-    """The game master manages the NPCs of a campaign plot; on a template, its creator."""
+    """The game master manages the NPCs of a campaign plot; on a template, its creator.
+
+    A master's own NPCs belong to whoever may edit the master (staff).
+    """
     if plot.campaign_id:
         return plot.campaign.may_edit(user)
+    if plot.is_master and character.plot_id == plot.id and plot.may_edit(user):
+        return True
     return character.created_by_id == user.id
 
 
@@ -209,6 +215,101 @@ class XhrCampaignPlotElementView(View):
         return render(request, "campaigns/plot/_spine_node_main.html", context)
 
 
+class MasterPlotMixin(PlotEditMixin):
+    """A master plot (no campaign), for those who may edit it: staff."""
+
+    def get_plot(self):
+        return get_object_or_404(Plot.objects.templates(), id=self.kwargs["plot_pk"])
+
+
+def master_plot_context(plot, user):
+    """Context for a master's editor: the plot view without a campaign."""
+    context = campaign_plot_context(plot, None, user)
+    context["master_form"] = PlotForm(instance=plot)
+    return context
+
+
+class XhrMasterPlotViewFragment(MasterPlotMixin, View):
+    def get(self, request, *args, **kwargs):
+        return render(
+            request,
+            "plots/fragments/campaign_plot_view.html",
+            master_plot_context(self.plot, request.user),
+        )
+
+
+class XhrUpdateMasterPlotView(MasterPlotMixin, UpdateView):
+    """A master's details, including what ``for_campaign`` matches it by."""
+
+    model = Plot
+    form_class = PlotForm
+    template_name = "plots/includes/_master_details_form.html"
+
+    def get_object(self, queryset=None):
+        return self.plot
+
+    def get_success_url(self):
+        return self.plot.get_editor_url()
+
+
+class XhrMasterPlotRegisterView(MasterPlotMixin, View):
+    def get(self, request, *args, **kwargs):
+        return render(
+            request,
+            "campaigns/plot/_register.html",
+            {
+                "plot": self.plot,
+                "campaign": None,
+                "content": PlotContent(self.plot, None, request.user),
+                "may_edit": True,
+                "can_edit": True,
+            },
+        )
+
+
+class XhrMasterPlotElementView(MasterPlotMixin, View):
+    """One spine node of a master without its children."""
+
+    def get(self, request, *args, **kwargs):
+        element = get_object_or_404(PlotElement, id=kwargs["pk"], plot=self.plot)
+        context = campaign_plot_context(self.plot, None, request.user)
+        context["element"] = find_display_element(context["chapters"], element.id)
+        if context["element"] is None:
+            return HttpResponse("")
+        return render(request, "campaigns/plot/_spine_node_main.html", context)
+
+
+class XhrMasterPlotSidebarView(MasterPlotMixin, DetailView):
+    """A master's NPC, foe, location or handout in the sidebar, read only.
+
+    The campaign sidebars show campaign actions (show to players, roll
+    initiative); a master has no players, so none of them apply.
+    """
+
+    templates = {
+        "npc": "campaigns/sidebar/character.html",
+        "foe": "campaigns/sidebar/plot_foe.html",
+        "location": "campaigns/sidebar/location.html",
+        "handout": "campaigns/sidebar/handout.html",
+    }
+
+    def get_queryset(self):
+        if self.kwargs["kind"] not in self.templates:
+            raise Http404()
+        kinds = {kind: register for register, kind in PLOT_CONTENT_KINDS.items()}
+        return PlotContent(self.plot, None, self.request.user).queryset(
+            kinds[self.kwargs["kind"]]
+        )
+
+    def get_template_names(self):
+        return [self.templates[self.kwargs["kind"]]]
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update({"campaign": None, "may_view": True, "may_edit": False})
+        return context
+
+
 class XhrCampaignPlotElementDrawerView(PlotElementEditMixin, View):
     """The game master's inline editor under a spine node."""
 
@@ -216,8 +317,6 @@ class XhrCampaignPlotElementDrawerView(PlotElementEditMixin, View):
 
     def get(self, request, *args, **kwargs):
         element = self.plot_element
-        if element.plot.campaign_id is None:
-            raise PermissionDenied()
         return render(
             request,
             "campaigns/plot/_drawer.html",
@@ -416,7 +515,7 @@ class XhrInlineUpdatePlotView(PlotEditMixin, View):
         plot.player_abstract = request.POST.get("player_abstract", "")
         plot.gm_description = request.POST.get("gm_description", "")
         plot.save(update_fields=["name", "player_abstract", "gm_description"])
-        return HttpResponseRedirect(plot.campaign.get_absolute_url())
+        return HttpResponseRedirect(plot.get_editor_url())
 
 
 class XhrCreatePlotView(LoginRequiredMixin, CreateView):
@@ -514,7 +613,7 @@ class XhrCreatePlotFromDescriptionView(PlotEditMixin, FormView):
         return super().form_valid(form)
 
     def get_success_url(self):
-        return self.plot.campaign.get_absolute_url()
+        return self.plot.get_editor_url()
 
 
 def campaign_masters(plot):
@@ -574,13 +673,14 @@ class XhrMasterPlotView(CampaignPlotMasterMixin, FormView):
 class XhrPlotMastersView(CampaignPlotMasterMixin, View):
     def get(self, request, *args, **kwargs):
         plot = self.get_campaign_plot()
+        created = request.GET.get("created", "")
         return render(
             request,
             "plots/fragments/masters.html",
             {
                 "plot": plot,
                 "masters": campaign_masters(plot),
-                "created": request.GET.get("created", ""),
+                "created": created if created.isdigit() else "",
             },
         )
 
@@ -605,7 +705,7 @@ class XhrUpdatePlotElementView(PlotElementEditMixin, UpdateView):
         return self.plot_element
 
     def get_success_url(self):
-        return self.object.plot.campaign.get_absolute_url()
+        return self.object.plot.get_editor_url()
 
 
 class DeletePlotElementView(PlotElementEditMixin, View):
@@ -675,7 +775,7 @@ class XhrCreateHandoutView(PlotElementEditMixin, CreateView):
 
     def get_success_url(self):
         plot_element = self.plot_element
-        return plot_element.plot.campaign.get_absolute_url()
+        return plot_element.plot.get_editor_url()
 
 
 class XhrUpdateHandoutView(PlotElementEditMixin, UpdateView):
@@ -705,7 +805,7 @@ class XhrUpdateHandoutView(PlotElementEditMixin, UpdateView):
 
     def get_success_url(self):
         plot_element = self.plot_element
-        return plot_element.plot.campaign.get_absolute_url()
+        return plot_element.plot.get_editor_url()
 
 
 class DeleteHandoutView(PlotElementEditMixin, View):
@@ -759,7 +859,7 @@ class XhrCreateLocationView(PlotElementEditMixin, CreateView):
 
     def get_success_url(self):
         plot_element = self.plot_element
-        return plot_element.plot.campaign.get_absolute_url()
+        return plot_element.plot.get_editor_url()
 
 
 class XhrUpdateLocationView(PlotElementEditMixin, UpdateView):
@@ -789,7 +889,7 @@ class XhrUpdateLocationView(PlotElementEditMixin, UpdateView):
 
     def get_success_url(self):
         plot_element = self.plot_element
-        return plot_element.plot.campaign.get_absolute_url()
+        return plot_element.plot.get_editor_url()
 
 
 class DeleteLocationView(PlotElementEditMixin, View):
@@ -961,7 +1061,7 @@ class XhrUpdatePlotNpcView(PlotElementEditMixin, UpdateView):
 
     def get_success_url(self):
         plot_element = self.plot_element
-        return plot_element.plot.campaign.get_absolute_url()
+        return plot_element.plot.get_editor_url()
 
 
 class XhrUpdatePlotFoeView(PlotElementEditMixin, DetailView):

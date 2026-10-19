@@ -127,3 +127,338 @@ class ParseJsonObjectTests(SimpleTestCase):
     def test_text_without_object_is_invalid(self):
         with self.assertRaises(ValueError):
             parse_json_object("nothing here", tolerant=True)
+
+
+class MasterPlotCuratorsDeskTests(TestCase):
+    """Staff list and edit master plots on the curators desk, outside any campaign."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign
+        from apps.characters.models import Character, Pronoun
+        from apps.plots.models import Handout, Location, Plot, PlotElement
+        from apps.rules.models import Extension, Lineage
+
+        cls.curator = User.objects.create_user("master-curator", is_staff=True)
+        cls.other_curator = User.objects.create_user("other-curator", is_staff=True)
+        cls.player = User.objects.create_user("master-player")
+        cls.epoch = Extension.objects.create(
+            name_de="Epoch", identifier="master-epoch", type="e"
+        )
+        cls.world = Extension.objects.create(
+            name_de="World", identifier="master-world", type="w"
+        )
+        cls.other_world = Extension.objects.create(
+            name_de="Other world", identifier="master-other-world", type="w"
+        )
+        currency = CurrencyMap.objects.create(name="Coins")
+        cls.campaign_fields = {
+            "world_extension": cls.world,
+            "epoch_extension": cls.epoch,
+            "currency_map": currency,
+        }
+        cls.campaign = Campaign.objects.create(
+            name="Source campaign", created_by=cls.curator, **cls.campaign_fields
+        )
+        cls.plot = Plot.objects.create(
+            name="Haunted manor",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=cls.epoch,
+            world_extension=cls.world,
+            created_by=cls.curator,
+            campaign=cls.campaign,
+        )
+        element = PlotElement.objects.create(plot=cls.plot, name="Arrival")
+        element.handouts.add(Handout.objects.create(name="Letter", description="."))
+        element.locations.add(Location.objects.create(name="Hall", description="."))
+        npc = Character.objects.create(
+            name="Butler",
+            created_by=cls.curator,
+            plot=cls.plot,
+            pronoun=Pronoun.objects.create(nominative_de="they", dative_de="them"),
+            lineage=Lineage.objects.create(name_de="Human"),
+            currency_map=currency,
+        )
+        element.npc.add(npc)
+        cls.Plot = Plot
+
+    def setUp(self):
+        self.master = self.plot.make_master(self.curator, name="Manor master")
+        self.master_element = self.master.plotelement_set.get()
+        self.client.force_login(self.curator)
+
+    def master_urls(self):
+        location = self.master_element.locations.get()
+        npc = self.master_element.npc.get()
+        return [
+            ("curators_desk:master_plots", {}),
+            ("curators_desk:master_plot", {"pk": self.master.pk}),
+            ("curators_desk:delete_master_plot", {"pk": self.master.pk}),
+            ("plots:xhr_master_plot_view", {"plot_pk": self.master.pk}),
+            ("plots:xhr_master_plot_register", {"plot_pk": self.master.pk}),
+            ("plots:update_master_plot", {"plot_pk": self.master.pk}),
+            (
+                "plots:xhr_master_plot_element",
+                {"plot_pk": self.master.pk, "pk": self.master_element.pk},
+            ),
+            (
+                "plots:xhr_master_plot_sidebar",
+                {"plot_pk": self.master.pk, "kind": "location", "pk": location.pk},
+            ),
+            (
+                "plots:xhr_master_plot_sidebar",
+                {"plot_pk": self.master.pk, "kind": "npc", "pk": npc.pk},
+            ),
+        ]
+
+    def test_staff_open_every_master_url(self):
+        for name, kwargs in self.master_urls():
+            with self.subTest(name=name, kwargs=kwargs):
+                response = self.client.get(reverse(name, kwargs=kwargs))
+
+                self.assertEqual(response.status_code, 200)
+
+    def test_non_staff_are_turned_away_from_every_master_url(self):
+        self.client.force_login(self.player)
+
+        for name, kwargs in self.master_urls():
+            with self.subTest(name=name, kwargs=kwargs):
+                url = reverse(name, kwargs=kwargs)
+
+                self.assertIn(self.client.get(url).status_code, (302, 403))
+                self.assertIn(self.client.post(url).status_code, (302, 403))
+        self.assertTrue(self.Plot.objects.filter(pk=self.master.pk).exists())
+
+    def test_master_urls_do_not_open_campaign_plots(self):
+        for name in ("curators_desk:master_plot", "plots:xhr_master_plot_view"):
+            key = "pk" if name.startswith("curators") else "plot_pk"
+            with self.subTest(name=name):
+                url = reverse(name, kwargs={key: self.plot.pk})
+
+                self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_tab_lists_masters_with_their_source_and_adoptions(self):
+        from apps.campaigns.models import Campaign
+
+        adopter = Campaign.objects.create(
+            name="Adopter", created_by=self.player, **self.campaign_fields
+        )
+        self.master.clone(campaign=adopter, owner=self.player)
+
+        response = self.client.get(
+            reverse("curators_desk:master_plots"), HTTP_ACCEPT_LANGUAGE="en"
+        )
+
+        self.assertContains(response, "Manor master")
+        self.assertContains(response, "Source campaign")
+        self.assertContains(response, "Published")
+        self.assertContains(response, "Adopted once")
+        self.assertContains(
+            response,
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
+        )
+        self.assertNotContains(
+            response, reverse("curators_desk:master_plot", kwargs={"pk": self.plot.pk})
+        )
+
+    def test_tab_links_the_master_table(self):
+        from apps.table.models import Table
+
+        table = Table.objects.create(plot=self.master, name="Manor table")
+
+        response = self.client.get(reverse("curators_desk:master_plots"))
+
+        self.assertContains(response, reverse("table:detail", kwargs={"pk": table.pk}))
+
+    def test_editor_shows_the_master_without_campaign_controls(self):
+        response = self.client.get(
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertContains(response, "Arrival")
+        self.assertContains(response, "Butler")
+        self.assertContains(
+            response,
+            reverse("plots:update_master_plot", kwargs={"plot_pk": self.master.pk}),
+        )
+        self.assertContains(
+            response,
+            reverse("plots:xhr_master_plot_view", kwargs={"plot_pk": self.master.pk}),
+        )
+        self.assertNotContains(response, "Player preview")
+        self.assertNotContains(response, "Master this plot")
+        self.assertNotContains(response, "Remove plot")
+
+    def test_editing_a_master_element_leaves_the_campaign_plot_alone(self):
+        response = self.client.post(
+            reverse("plots:update_plot_element", kwargs={"pk": self.master_element.pk}),
+            {"name": "Arrival at night", "gm_notes": "Fog", "player_summary": ""},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
+            fetch_redirect_response=False,
+        )
+        self.master_element.refresh_from_db()
+        self.assertEqual(self.master_element.name, "Arrival at night")
+        self.assertEqual(self.plot.plotelement_set.get().name, "Arrival")
+
+    def test_editing_the_campaign_plot_leaves_the_master_alone(self):
+        element = self.plot.plotelement_set.get()
+
+        self.client.post(
+            reverse("plots:update_plot_element", kwargs={"pk": element.pk}),
+            {"name": "Changed in campaign", "gm_notes": "", "player_summary": ""},
+        )
+
+        self.master_element.refresh_from_db()
+        self.assertEqual(self.master_element.name, "Arrival")
+
+    def test_staff_add_parts_and_links_to_a_master(self):
+        from apps.rules.models import Foe, FoeType
+
+        foe = Foe.objects.create(
+            name_de="Ghost", type=FoeType.objects.create(name_en="Spirits")
+        )
+        self.client.post(
+            reverse(
+                "plots:quick_create_plot_element", kwargs={"plot_pk": self.master.pk}
+            )
+        )
+        self.client.post(
+            reverse(
+                "plots:assign_plot_foe",
+                kwargs={"pk": self.master_element.pk, "foe_pk": foe.pk},
+            )
+        )
+        response = self.client.post(
+            reverse(
+                "plots:create_handout",
+                kwargs={"plot_element_pk": self.master_element.pk},
+            ),
+            {"name": "Map", "description": "Old map"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.master.plotelement_set.count(), 2)
+        self.assertEqual(self.master_element.foes.get(), foe)
+        self.assertCountEqual(
+            self.master_element.handouts.values_list("name", flat=True),
+            ["Letter", "Map"],
+        )
+        self.assertEqual(self.plot.plotelement_set.get().handouts.count(), 1)
+
+    def test_other_staff_manage_the_npcs_of_a_master(self):
+        npc = self.master_element.npc.get()
+        self.client.force_login(self.other_curator)
+
+        response = self.client.post(
+            reverse(
+                "plots:update_plot_npc",
+                kwargs={"plot_element_pk": self.master_element.pk, "pk": npc.pk},
+            ),
+            {"name": "Old butler", "description": "Grim"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        npc.refresh_from_db()
+        self.assertEqual(npc.name, "Old butler")
+        self.assertTrue(npc.may_edit(self.other_curator))
+        self.assertFalse(npc.may_edit(self.player))
+        self.assertEqual(self.plot.plotelement_set.get().npc.get().name, "Butler")
+
+    def test_details_form_moves_the_master_to_another_world(self):
+        response = self.client.post(
+            reverse("plots:update_master_plot", kwargs={"plot_pk": self.master.pk}),
+            {
+                "name": "Manor of another world",
+                "language": "en",
+                "epoch_extension": self.epoch.pk,
+                "world_extension": self.other_world.pk,
+                "player_abstract": "For everyone",
+                "gm_description": "Secret",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.master.refresh_from_db()
+        self.assertEqual(self.master.name, "Manor of another world")
+        self.assertEqual(self.master.world_extension, self.other_world)
+        self.plot.refresh_from_db()
+        self.assertEqual(self.plot.world_extension, self.world)
+
+    def test_publish_toggle_controls_who_can_adopt_the_master(self):
+        from apps.campaigns.models import Campaign
+
+        empty = Campaign.objects.create(
+            name="Empty", created_by=self.player, **self.campaign_fields
+        )
+        toggle = reverse("plots:toggle_master_published", kwargs={"pk": self.master.pk})
+        dramaturgy = reverse(
+            "campaigns:xhr_campaign_fragment",
+            kwargs={"pk": empty.pk, "fragment_template": "dramaturgy"},
+        )
+
+        self.client.post(toggle)
+        self.assertNotIn(self.master, self.Plot.objects.available_to(self.player))
+        self.client.force_login(self.player)
+        self.assertNotContains(self.client.get(dramaturgy), "Manor master")
+
+        self.client.force_login(self.curator)
+        self.client.post(toggle)
+        self.assertIn(self.master, self.Plot.objects.available_to(self.player))
+        self.client.force_login(self.player)
+        self.assertContains(self.client.get(dramaturgy), "Manor master")
+
+    def test_delete_removes_the_master_but_not_adopted_copies(self):
+        from apps.campaigns.models import Campaign
+
+        adopter = Campaign.objects.create(
+            name="Adopter", created_by=self.player, **self.campaign_fields
+        )
+        copy = self.master.clone(campaign=adopter, owner=self.player)
+        url = reverse("curators_desk:delete_master_plot", kwargs={"pk": self.master.pk})
+
+        modal = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
+        response = self.client.post(url)
+
+        self.assertContains(modal, "The campaign that adopted it keeps its copy.")
+        self.assertRedirects(
+            response,
+            reverse("curators_desk:dashboard") + "#master-plots",
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(self.Plot.objects.filter(pk=self.master.pk).exists())
+        copy.refresh_from_db()
+        self.assertEqual(copy.plotelement_set.get().npc.get().name, "Butler")
+        self.assertTrue(self.Plot.objects.filter(pk=self.plot.pk).exists())
+
+    def test_campaign_plot_view_keeps_its_campaign_controls(self):
+        location = self.plot.plotelement_set.get().locations.get()
+
+        response = self.client.get(
+            reverse(
+                "plots:xhr_campaign_plot_view",
+                kwargs={"campaign_pk": self.campaign.pk, "plot_pk": self.plot.pk},
+            ),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertContains(response, "Player preview")
+        self.assertContains(response, "Master this plot")
+        self.assertContains(
+            response,
+            reverse("campaigns:xhr_remove_plot_modal", kwargs={"pk": self.campaign.pk}),
+        )
+        self.assertContains(
+            response,
+            reverse(
+                "campaigns:xhr_location_sidebar",
+                kwargs={"campaign_pk": self.campaign.pk, "pk": location.pk},
+            ),
+        )
+        self.assertNotContains(response, "xhr_master_plot")
