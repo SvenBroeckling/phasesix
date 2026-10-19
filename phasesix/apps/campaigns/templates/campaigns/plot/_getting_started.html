@@ -1,0 +1,101 @@
+{% load i18n campaign_extras %}
+{# The game master's first steps; reloads with the register, so steps tick off as the plot grows. #}
+{% getting_started campaign as checklist %}
+<div class="getting-started-wrap"
+     hx-get="{% url 'campaigns:xhr_getting_started' pk=campaign.id %}"
+     hx-trigger="refresh-plot-register from:document, refresh-getting-started from:document"
+     hx-swap="outerHTML">
+  {% if checklist.is_shown %}
+    {% with total=checklist.steps|length done=checklist.done_count %}
+      <section class="getting-started" aria-labelledby="getting-started-title-{{ campaign.id }}">
+        <header class="getting-started-header">
+          <h3 class="getting-started-title" id="getting-started-title-{{ campaign.id }}">{% trans "Getting started" %}</h3>
+          <span class="getting-started-count">{% blocktrans %}{{ done }} of {{ total }} done{% endblocktrans %}</span>
+          <button type="button"
+                  class="btn-close getting-started-hide"
+                  data-action-trigger-url="{% url 'campaigns:hide_getting_started' pk=campaign.id %}"
+                  data-action-trigger-event-after="refresh-getting-started"
+                  title="{% trans 'Hide this checklist' %}"
+                  aria-label="{% trans 'Hide this checklist' %}"></button>
+        </header>
+        <div class="progress getting-started-progress" role="progressbar"
+             aria-label="{% trans 'Getting started' %}"
+             aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ done }}">
+          <div class="progress-bar" style="width: {% widthratio done total 100 %}%"></div>
+        </div>
+        <ol class="getting-started-steps">
+          {% for step in checklist.steps %}
+            <li class="getting-started-step{% if step.done %} is-done{% endif %}">
+              <span class="getting-started-mark" aria-hidden="true">
+                <i class="{% if step.done %}fas fa-check{% else %}far fa-circle{% endif %}"></i>
+              </span>
+              <span class="getting-started-label">
+                {{ step.label }}
+                {% if step.done %}<span class="visually-hidden">({% trans "done" %})</span>{% endif %}
+              </span>
+              {% if not step.done %}
+                <span class="getting-started-actions">
+                  {% if step.key == "invite" %}
+                    {# campaign_detail.js copies the link, like "Invite Player" in the action bar. #}
+                    <a href="{% invite_url campaign %}"
+                       class="btn btn-outline-primary btn-sm campaign-link"
+                       data-title="{% trans 'Invite players' %}"
+                       data-msg="{% trans 'Invite link copied' %}">
+                      <i class="fas fa-user-plus invite-icon" aria-hidden="true"></i>
+                      <span class="invite-text">{% trans "Copy invite link" %}</span>
+                    </a>
+                  {% elif step.key == "chapter" %}
+                    {% if checklist.plot %}
+                      <button type="button"
+                              class="btn btn-outline-primary btn-sm"
+                              data-action-trigger-url="{% url 'plots:quick_create_plot_element' plot_pk=checklist.plot.id %}"
+                              data-action-trigger-response-event="spine-element-created">
+                        <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add chapter" %}
+                      </button>
+                    {% else %}
+                      <a class="btn btn-outline-primary btn-sm" href="#dramaturgy-chooser-title">{% trans "Choose a plot" %}</a>
+                    {% endif %}
+                  {% elif step.key == "table" %}
+                    <form method="post" action="{% url 'table:open' campaign_slug=campaign.slug %}">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-outline-primary btn-sm">
+                        <i class="gi gi-delapouite-round-table" aria-hidden="true"></i> {% trans "Open the table" %}
+                      </button>
+                    </form>
+                  {% elif checklist.add_target %}
+                    {% if step.key == "npc" %}
+                      <button type="button"
+                              class="btn btn-outline-primary btn-sm"
+                              data-sidebar-right-url="{% url 'plots:select_plot_npc' pk=checklist.add_target.id %}"
+                              data-sidebar-right-title="{% trans 'Add NPC' %}"
+                              data-sidebar-right-event-after="refresh-plot-register">
+                        <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add NPC" %}
+                      </button>
+                    {% else %}
+                      <button type="button"
+                              class="btn btn-outline-primary btn-sm"
+                              data-sidebar-right-url="{% url 'plots:create_location' plot_element_pk=checklist.add_target.id %}"
+                              data-sidebar-right-title="{% trans 'Add location' %}"
+                              data-sidebar-right-event-after="refresh-plot-register">
+                        <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Location" %}
+                      </button>
+                      <button type="button"
+                              class="btn btn-outline-primary btn-sm"
+                              data-sidebar-right-url="{% url 'plots:create_handout' plot_element_pk=checklist.add_target.id %}"
+                              data-sidebar-right-title="{% trans 'Add handout' %}"
+                              data-sidebar-right-event-after="refresh-plot-register">
+                        <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Handout" %}
+                      </button>
+                    {% endif %}
+                  {% else %}
+                    <span class="getting-started-hint">{% trans "after the first chapter" %}</span>
+                  {% endif %}
+                </span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
+    {% endwith %}
+  {% endif %}
+</div>

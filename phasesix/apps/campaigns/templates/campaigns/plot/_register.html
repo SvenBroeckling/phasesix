@@ -5,17 +5,24 @@
        hx-trigger="refresh-plot-register from:document"
        hx-swap="outerHTML"
      {% endif %}>
-{% if not content.is_empty %}
+{# The game master always sees the groups, empty ones with a way to fill them; players only see what there is. #}
+{% if can_edit or not content.is_empty %}
   <aside class="dramaturgy-register" aria-label="{% trans 'Cast and material' %}">
-    {% trans "Players" as title %}
-    {% include 'campaigns/plot/_register_group.html' with kind="pc" items=content.pcs title=title %}
+    {% if campaign %}
+      {% trans "Players" as title %}
+      {% trans "No player has joined yet." as empty_text %}
+      {% include 'campaigns/plot/_register_group.html' with kind="pc" items=content.pcs title=title %}
+    {% endif %}
     {% trans "NPCs" as title %}
+    {% trans "No NPCs in this plot yet." as empty_text %}
     {% include 'campaigns/plot/_register_group.html' with kind="npc" items=content.npcs title=title %}
     {% trans "Foes" as title %}
-    {% include 'campaigns/plot/_register_group.html' with kind="foe" items=content.foes title=title %}
+    {% include 'campaigns/plot/_register_group.html' with kind="foe" items=content.foes title=title empty_text="" %}
     {% trans "Locations" as title %}
+    {% trans "No locations in this plot yet." as empty_text %}
     {% include 'campaigns/plot/_register_group.html' with kind="location" items=content.locations title=title %}
     {% trans "Handouts" as title %}
+    {% trans "No handouts in this plot yet." as empty_text %}
     {% include 'campaigns/plot/_register_group.html' with kind="handout" items=content.handouts title=title %}
   </aside>
 {% endif %}

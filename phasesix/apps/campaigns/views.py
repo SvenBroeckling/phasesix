@@ -760,3 +760,31 @@ class XhrCampaignToggleFavoriteView(View):
         icon_class = "fas" if campaign.is_favorite else "far"
         template = f'<i class="{icon_class} fa-star fa-2x text-warning"></i>'
         return HttpResponse(template)
+
+
+class GameMasterCampaignMixin:
+    """Resolves ``self.campaign`` from ``pk``; only its game master gets through."""
+
+    def dispatch(self, request, *args, **kwargs):
+        self.campaign = get_object_or_404(Campaign, pk=kwargs["pk"])
+        if not self.campaign.may_edit(request.user):
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+
+class XhrGettingStartedView(GameMasterCampaignMixin, View):
+    """The game master's getting-started checklist, refreshed after plot changes."""
+
+    def get(self, request, *args, **kwargs):
+        return render(
+            request,
+            "campaigns/plot/_getting_started.html",
+            {"campaign": self.campaign, "may_edit": True},
+        )
+
+
+class HideGettingStartedView(GameMasterCampaignMixin, View):
+    def post(self, request, *args, **kwargs):
+        self.campaign.getting_started_hidden = True
+        self.campaign.save(update_fields=["getting_started_hidden"])
+        return HttpResponse(status=204)

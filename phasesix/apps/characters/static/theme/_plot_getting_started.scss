@@ -1,0 +1,139 @@
+// The game master's getting-started checklist above the plot register, and
+// the register's empty groups with their add buttons.
+
+.getting-started-wrap {
+  display: contents;
+}
+
+.getting-started {
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.32);
+  background:
+    linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.09), transparent 55%),
+    var(--bs-tertiary-bg);
+  border-radius: var(--bs-border-radius);
+  box-shadow: 0 0.4rem 1.2rem rgba(var(--bs-black-rgb), 0.16);
+}
+
+.getting-started-header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.getting-started-title {
+  margin: 0;
+  font-family: $font-family-sans-serif;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.getting-started-count {
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+}
+
+.getting-started-hide {
+  margin-left: auto;
+  align-self: center;
+  font-size: 0.7rem;
+}
+
+.getting-started-progress {
+  height: 0.3rem;
+  margin-bottom: 0.85rem;
+  background: rgba(var(--bs-primary-rgb), 0.12);
+}
+
+.getting-started-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.getting-started-step {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.15rem 0.5rem;
+  align-items: baseline;
+  font-size: 0.9rem;
+}
+
+.getting-started-mark {
+  color: rgba(var(--bs-primary-rgb), 0.7);
+  text-align: center;
+}
+
+.getting-started-step.is-done {
+  color: var(--bs-secondary-color);
+
+  .getting-started-mark {
+    color: var(--bs-success);
+  }
+
+  .getting-started-label {
+    text-decoration: line-through;
+  }
+}
+
+.getting-started-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  grid-column: 2;
+
+  form {
+    display: contents;
+  }
+
+  .btn {
+    --bs-btn-padding-y: 0.15rem;
+    --bs-btn-padding-x: 0.55rem;
+    --bs-btn-font-size: 0.8rem;
+  }
+}
+
+.getting-started-hint,
+.dramaturgy-register-hint {
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+}
+
+// Empty register groups (game master only).
+.dramaturgy-register-group.is-empty {
+  .dramaturgy-register-title {
+    color: var(--bs-secondary-color);
+  }
+}
+
+.dramaturgy-register-empty {
+  margin: 0 0 0.45rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+}
+
+.dramaturgy-register-action {
+  --bs-btn-padding-y: 0.15rem;
+  --bs-btn-padding-x: 0.55rem;
+  --bs-btn-font-size: 0.8rem;
+}
+
+.dramaturgy-register-hint {
+  margin: 0.4rem 0 0;
+}
+
+// Below lg the register is one sideways strip: keep empty groups narrow.
+@media (max-width: 991.98px) {
+  .dramaturgy-register-group.is-empty {
+    max-width: 14rem;
+  }
+
+  .dramaturgy-register-group.is-empty .dramaturgy-register-hint {
+    display: none;
+  }
+}

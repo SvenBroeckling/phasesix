@@ -37,6 +37,7 @@ ADDED_COLUMNS = (
         )
     ),
     ("campaigns_campaign", "visibility", "varchar(20) NOT NULL DEFAULT 'public'"),
+    ("campaigns_campaign", "getting_started_hidden", "boolean NOT NULL DEFAULT false"),
 )
 
 

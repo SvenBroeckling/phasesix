@@ -4,7 +4,7 @@ from functools import cache
 from django.db.models import prefetch_related_objects
 from django.utils.functional import cached_property
 
-from apps.plots.models import PLOT_ELEMENT_LINKS, PlotElement
+from apps.plots.models import HOLDING_ELEMENT_NAME, PLOT_ELEMENT_LINKS, PlotElement
 
 # Link kind -> an element's accessor for its links of that kind.
 _LINK_ACCESSORS = {
@@ -86,6 +86,18 @@ def prepare_campaign_plot_elements(elements, campaign, user, role=None):
         element.may_view_player_summary = may_edit or element.is_visible
         element.may_view_gm_notes = may_edit
         element.may_view_any = may_edit or element.shown_to_players
+
+
+def register_add_target(plot):
+    """The element that NPCs, locations and handouts added outside the spine
+    (register, getting-started checklist) are linked to: the GM-only holding
+    element, where NPCs and foes without a scene already wait, else the first
+    chapter; None while the plot has no element."""
+    roots = plot.plotelement_set.filter(parent=None)
+    return (
+        roots.filter(name=HOLDING_ELEMENT_NAME).first()
+        or roots.order_by("ordering", "id").first()
+    )
 
 
 # Register kind -> link kind.
@@ -183,6 +195,14 @@ class PlotContent:
     @property
     def is_empty(self):
         return not any((self.pcs, self.npcs, self.foes, self.locations, self.handouts))
+
+    @cached_property
+    def add_target(self):
+        """Where the register's add buttons link to (``register_add_target``),
+        for those who may edit."""
+        if self.plot is None or not self.may_edit:
+            return None
+        return register_add_target(self.plot)
 
 
 _ROMAN_NUMERALS = (
