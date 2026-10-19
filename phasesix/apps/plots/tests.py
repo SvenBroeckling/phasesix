@@ -2822,8 +2822,8 @@ class PlotContentPickerTests(TestCase):
                 )
 
 
-class PlotKickoffTests(TestCase):
-    """An own plot starts with the kickoff wizard instead of a hint element."""
+class OwnPlotTestCase(TestCase):
+    """A campaign with an own plot, its game master, a player and a stranger."""
 
     @classmethod
     def setUpTestData(cls):
@@ -2896,6 +2896,10 @@ class PlotKickoffTests(TestCase):
             kwargs={"campaign_pk": plot.campaign_id, "plot_pk": plot.pk},
         )
         return self.client.get(url + query, HTTP_ACCEPT_LANGUAGE="en")
+
+
+class PlotKickoffTests(OwnPlotTestCase):
+    """An own plot starts with the kickoff wizard instead of a hint element."""
 
     def kickoff(self, data, plot=None):
         plot = plot or self.plot
@@ -3155,3 +3159,164 @@ class PlotKickoffTests(TestCase):
         self.assertTrue(npc.may_edit(self.game_master))
         self.assertFalse(npc.may_edit(self.player))
         self.assertFalse(element.plotelementnpc_set.get(character=npc).is_visible)
+
+
+class PlotLinkDiscoveryTests(OwnPlotTestCase):
+    """Parts show how to link content, and the NPC sidebar creates quick NPCs."""
+
+    def setUp(self):
+        super().setUp()
+        self.element = PlotElement.objects.create(plot=self.plot, name="Arrival")
+
+    def add_urls(self, element=None):
+        element = element or self.element
+        return {
+            "npc": reverse("plots:select_plot_npc", kwargs={"pk": element.pk}),
+            "foe": reverse("plots:select_plot_foe", kwargs={"pk": element.pk}),
+            "location": reverse(
+                "plots:create_location", kwargs={"plot_element_pk": element.pk}
+            ),
+            "handout": reverse(
+                "plots:create_handout", kwargs={"plot_element_pk": element.pk}
+            ),
+        }
+
+    def create_npc(self, data, element=None):
+        element = element or self.element
+        return self.client.post(
+            reverse("plots:create_plot_npc", kwargs={"pk": element.pk}),
+            data,
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+    def test_part_without_links_shows_the_link_row(self):
+        response = self.plot_view()
+
+        self.assertContains(response, 'class="spine-link-row"', count=1)
+        for kind, url in self.add_urls().items():
+            with self.subTest(kind=kind):
+                self.assertContains(
+                    response,
+                    f'class="spine-link-row-action"\n          data-sidebar-right-url="{url}"',
+                )
+
+    def test_players_and_the_preview_see_no_link_tools(self):
+        self.element.is_visible = True
+        self.element.save()
+        preview = self.plot_view(query="?as_player=1")
+        self.client.force_login(self.player)
+        player = self.plot_view()
+
+        for response in (preview, player):
+            with self.subTest(response=response):
+                self.assertContains(response, "Arrival")
+                self.assertNotContains(response, "spine-link-row")
+                self.assertNotContains(response, "spine-add-link")
+                for url in self.add_urls().values():
+                    self.assertNotContains(response, url)
+
+    def test_linked_part_offers_the_kinds_it_has_no_link_of(self):
+        Location.objects.create(name="Mill", description=".")
+        self.element.locations.add(Location.objects.get(name="Mill"))
+
+        response = self.plot_view()
+
+        self.assertNotContains(response, 'class="spine-link-row"')
+        urls = self.add_urls()
+        self.assertContains(response, "spine-add-link spine-add-link-kind", count=3)
+        for kind in ("npc", "handout", "foe"):
+            with self.subTest(kind=kind):
+                self.assertContains(
+                    response,
+                    f'class="spine-add-link spine-add-link-kind"\n          data-sidebar-right-url="{urls[kind]}"',
+                )
+        # The location keeps its plain "+" after its chip.
+        self.assertContains(
+            response,
+            f'class="spine-add-link"\n          data-sidebar-right-url="{urls["location"]}"',
+        )
+
+    def test_npc_sidebar_offers_an_inline_form_instead_of_a_new_tab(self):
+        response = self.client.get(self.add_urls()["npc"], HTTP_ACCEPT_LANGUAGE="en")
+
+        self.assertContains(
+            response, reverse("plots:create_plot_npc", kwargs={"pk": self.element.pk})
+        )
+        self.assertContains(response, 'list="plot-npc-roles"')
+        self.assertContains(response, '<details class="plot-picker-create" open>')
+        self.assertNotContains(response, 'target="_blank"')
+        self.assertNotContains(
+            response,
+            reverse(
+                "characters:create_character_data",
+                kwargs={"world_pk": self.world.pk, "epoch_pk": self.epoch.pk},
+            ),
+        )
+
+    def test_creating_an_npc_links_it_to_the_part(self):
+        response = self.create_npc(
+            {"name": "Ferryman", "role": "Informant", "note": "Knows the river."}
+        )
+
+        self.assertRedirects(
+            response, self.campaign.get_absolute_url(), fetch_redirect_response=False
+        )
+        link = self.element.plotelementnpc_set.get()
+        self.assertFalse(link.is_visible)
+        npc = link.character
+        self.assertEqual(npc.name, "Ferryman")
+        self.assertEqual(npc.plot, self.plot)
+        self.assertEqual(npc.npc_campaign, self.campaign)
+        self.assertEqual(npc.created_by, self.game_master)
+        self.assertEqual(npc.description, "**Informant**\n\nKnows the river.")
+
+        element_view = self.client.get(
+            reverse(
+                "plots:xhr_campaign_plot_element",
+                kwargs={"campaign_pk": self.campaign.pk, "pk": self.element.pk},
+            )
+        )
+        self.assertContains(element_view, "Ferryman")
+        self.assertNotContains(element_view, 'class="spine-link-row"')
+
+    def test_an_npc_needs_a_name(self):
+        characters = self.Character.objects.count()
+
+        response = self.create_npc({"role": "Ally"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "is-invalid")
+        self.assertContains(response, '<details class="plot-picker-create" open>')
+        self.assertEqual(self.Character.objects.count(), characters)
+
+    def test_only_the_game_master_creates_npcs(self):
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                self.assertEqual(self.create_npc({"name": "Spy"}).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.create_npc({"name": "Spy"}).status_code, 302)
+        self.assertFalse(self.element.npc.exists())
+
+    def test_staff_create_npcs_in_a_master(self):
+        master = Plot.objects.create(
+            name="Master",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=self.epoch,
+            world_extension=self.world,
+            created_by=self.staff,
+        )
+        element = PlotElement.objects.create(plot=master, name="Start")
+        self.client.force_login(self.staff)
+
+        response = self.create_npc({"name": "Hermit"}, element=element)
+
+        self.assertRedirects(
+            response,
+            reverse("curators_desk:master_plot", kwargs={"pk": master.pk}),
+            fetch_redirect_response=False,
+        )
+        npc = element.npc.get()
+        self.assertEqual(npc.plot, master)
+        self.assertIsNone(npc.npc_campaign)

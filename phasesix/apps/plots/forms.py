@@ -72,6 +72,24 @@ class PlotNpcForm(forms.ModelForm):
         }
 
 
+class QuickNpcForm(forms.Form):
+    """Name, role and a note: enough for an NPC to link to a plot element."""
+
+    name = forms.CharField(label=_("Name"), max_length=80)
+    role = forms.CharField(
+        label=_("Role or concept"),
+        max_length=60,
+        required=False,
+        widget=forms.TextInput(attrs={"list": "plot-npc-roles"}),
+    )
+    note = forms.CharField(
+        label=_("Short note"),
+        max_length=500,
+        required=False,
+        widget=BootstrapTextarea({"rows": 3}),
+    )
+
+
 class PlotFromDescriptionForm(forms.Form):
     description = forms.CharField(
         label=_("Plot description"),

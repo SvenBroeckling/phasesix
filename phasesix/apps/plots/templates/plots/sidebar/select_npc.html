@@ -1,4 +1,4 @@
-{% load i18n portal_extras %}
+{% load i18n portal_extras django_bootstrap5 %}
 <div class="plot-picker"
      x-data="{ q: '', matches(name) { const query = this.q.toLowerCase().trim(); return !query || (name || '').toLowerCase().includes(query); } }">
   {% if total > 6 %}
@@ -63,11 +63,26 @@
     {% endif %}
   </section>
 
-  <a class="plot-picker-create-link"
-     href="{% url 'characters:create_character_data' world_pk=object.plot.world_extension.pk epoch_pk=object.plot.epoch_extension.pk %}?plot_element_pk={{ object.pk }}"
-     target="_blank" rel="noopener">
-    <i class="fas fa-user-plus" aria-hidden="true"></i>
-    {% trans "Create a new NPC" %}
-    <span class="visually-hidden">{% trans "(opens in a new tab)" %}</span>
-  </a>
+  {# A quick NPC: name, role and a note; the full sheet can be filled in later. #}
+  <details class="plot-picker-create" {% if not assigned_characters or form.errors %}open{% endif %}>
+    <summary>
+      <i class="fas fa-user-plus" aria-hidden="true"></i>
+      {% trans "Create a new NPC" %}
+    </summary>
+    <form action="{% url 'plots:create_plot_npc' pk=object.pk %}"
+          data-fetch-form="true"
+          data-fetch-form-close="sidebar"
+          data-fetch-form-event-after="refresh-campaign-plot-element-{{ object.id }}"
+          method="post">
+      {% csrf_token %}
+      <datalist id="plot-npc-roles">
+        {% for role in role_suggestions %}<option value="{{ role }}"></option>{% endfor %}
+      </datalist>
+      {% bootstrap_form form size="sm" %}
+      <button type="submit" class="btn btn-primary btn-sm">
+        <span class="form-submit-spinner spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
+        {% trans "Create and add" %}
+      </button>
+    </form>
+  </details>
 </div>

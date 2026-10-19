@@ -158,7 +158,26 @@
         {% if can_edit and element.handout_links %}
           <li>{% include 'campaigns/plot/_add_link.html' with kind="handout" %}</li>
         {% endif %}
+        {% if can_edit %}
+          {# Kinds without a link yet stay reachable without the hover menu. #}
+          {% if not element.npc_links %}<li>{% include 'campaigns/plot/_add_link.html' with kind="npc" variant="kind" %}</li>{% endif %}
+          {% if not element.location_links %}<li>{% include 'campaigns/plot/_add_link.html' with kind="location" variant="kind" %}</li>{% endif %}
+          {% if not element.handout_links %}<li>{% include 'campaigns/plot/_add_link.html' with kind="handout" variant="kind" %}</li>{% endif %}
+          {% if not element.foe_links %}<li>{% include 'campaigns/plot/_add_link.html' with kind="foe" variant="kind" %}</li>{% endif %}
+        {% endif %}
       </ul>
+    {% elif can_edit %}
+      {# A part without links shows its ways to link content right away, also on touch screens. #}
+      <div class="spine-link-row" role="group" aria-label="{% blocktrans with name=element.name %}Link content to {{ name }}{% endblocktrans %}">
+        <i class="fas fa-plus spine-link-row-icon" aria-hidden="true"></i>
+        {% include 'campaigns/plot/_add_link.html' with kind="npc" variant="row" %}
+        <span class="spine-link-row-separator" aria-hidden="true">·</span>
+        {% include 'campaigns/plot/_add_link.html' with kind="location" variant="row" %}
+        <span class="spine-link-row-separator" aria-hidden="true">·</span>
+        {% include 'campaigns/plot/_add_link.html' with kind="handout" variant="row" %}
+        <span class="spine-link-row-separator" aria-hidden="true">·</span>
+        {% include 'campaigns/plot/_add_link.html' with kind="foe" variant="row" %}
+      </div>
     {% endif %}
   </div>
 </div>
