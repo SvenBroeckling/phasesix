@@ -13,13 +13,47 @@
 {% endblock %}
 
 {% block content %}
-  <div data-app="campaigns" class="row">
-    <div class="col-12 col-md-8">
-      <form action="" method="post">
-        {% csrf_token %}
-        {% bootstrap_form form %}
-        <button class="btn btn-primary mt-2">{% trans 'Create campaign' %}</button>
-      </form>
-    </div>
+  <div data-app="campaigns" class="character-details-flow creation-form-flow">
+    {# The query string carries the chosen extensions and plot_pk. #}
+    <form action="?{{ request.GET.urlencode }}" method="post" class="campaign-data-form">
+      {% csrf_token %}
+      <div class="character-details-panel">
+        {% bootstrap_form_errors form type="non_fields" %}
+
+        <section class="character-details-section">
+          <h2>{% trans "Campaign" %}</h2>
+          <div class="character-details-grid character-details-grid-identity">
+            <div>{% bootstrap_field form.name layout="floating" %}</div>
+            <div>{% bootstrap_field form.ingame_act_date layout="floating" %}</div>
+          </div>
+        </section>
+
+        <section class="character-details-section">
+          <h2>{% trans "Story" %}</h2>
+          {% bootstrap_field form.abstract layout="floating" %}
+        </section>
+
+        <section class="character-details-section">
+          <h2>{% trans "Starting resources" %}</h2>
+          <div class="character-details-grid">
+            {% if "currency_map" in form.fields %}<div>{% bootstrap_field form.currency_map layout="floating" %}</div>{% endif %}
+            <div{% if "currency_map" not in form.fields %} class="character-details-grid-full"{% endif %}>{% bootstrap_field form.starting_template_points layout="floating" %}</div>
+          </div>
+        </section>
+
+        <div class="character-details-submit">
+          <button type="submit" class="btn btn-primary">{% trans 'Create campaign' %}<i class="fas fa-arrow-right ms-2" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </form>
+
+    <aside class="character-creation-info">
+      {% include "shared/creation_summary.html" with summary=creation_summary %}
+      <h2>{% trans "Campaign information" %}</h2>
+      {% if creation_summary.plot %}
+        <p>{% trans "The campaign starts with a copy of the chosen plot, its NPCs and its table." %}</p>
+      {% endif %}
+      <p>{% trans "You can change the name, abstract and starting resources later in the campaign settings." %}</p>
+    </aside>
   </div>
 {% endblock %}

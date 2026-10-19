@@ -1,0 +1,30 @@
+{% load i18n %}
+{# What the creation steps chose so far: world, epoch, extensions and a plot or campaign. #}
+<dl class="creation-form-summary">
+  <div>
+    <dt>{% translate "World" %}</dt>
+    <dd>{{ summary.world }}</dd>
+  </div>
+  <div>
+    <dt>{% translate "Epoch" %}</dt>
+    <dd>{{ summary.epoch }}</dd>
+  </div>
+  {% if summary.extensions %}
+    <div>
+      <dt>{% translate "Extensions" %}</dt>
+      <dd>{{ summary.extensions|join:", " }}</dd>
+    </div>
+  {% endif %}
+  {% if summary.plot %}
+    <div>
+      <dt>{% translate "Plot" %}</dt>
+      <dd>{{ summary.plot }}</dd>
+    </div>
+  {% endif %}
+  {% if summary.campaign %}
+    <div>
+      <dt>{% translate "Campaign" %}</dt>
+      <dd>{{ summary.campaign }}</dd>
+    </div>
+  {% endif %}
+</dl>

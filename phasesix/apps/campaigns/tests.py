@@ -1,6 +1,6 @@
 import json
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 from uuid import uuid4
 
 from django.contrib.auth.models import AnonymousUser
@@ -1855,6 +1855,130 @@ class CampaignPlotTemplateTests(TestCase):
         self.assertContains(response, "alert-danger")
         self.assertContains(response, gettext("Delete plot and its NPCs"))
         self.assertContains(response, self.campaign_plot.name)
+
+
+class CampaignDataPageTests(TestCase):
+    """The last creation step: floating fields, a summary, plot_pk passthrough."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.plots.models import Plot
+        from apps.rules.models import Extension
+
+        cls.user = User.objects.create_user("data-gm")
+        cls.currency = CurrencyMap.objects.create(name="Coins")
+        cls.epoch = Extension.objects.create(
+            name_de="Epoch", identifier="data-epoch", type="e"
+        )
+        cls.world = Extension.objects.create(
+            name_de="World", identifier="data-world", type="w"
+        )
+        cls.extension = Extension.objects.create(
+            name_de="Magic", identifier="data-magic", type="x"
+        )
+        cls.master = Plot.objects.create(
+            name="The haunted mill",
+            player_abstract="Something walks at night.",
+            gm_description="",
+            epoch_extension=cls.epoch,
+            world_extension=cls.world,
+            created_by=cls.user,
+        )
+        cls.url = reverse(
+            "campaigns:create_data",
+            kwargs={"world_pk": cls.world.pk, "epoch_pk": cls.epoch.pk},
+        )
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def test_page_uses_floating_fields_and_sums_up_the_choices(self):
+        response = self.client.get(
+            self.url, {"extensions": self.extension.pk, "plot_pk": self.master.pk}
+        )
+
+        # name, in game date, abstract, currency map, career points
+        self.assertContains(response, 'form-floating"', count=5)
+        self.assertEqual(
+            response.context["creation_summary"],
+            {
+                "world": self.world,
+                "epoch": self.epoch,
+                "extensions": ANY,
+                "plot": self.master,
+            },
+        )
+        self.assertEqual(
+            list(response.context["creation_summary"]["extensions"]), [self.extension]
+        )
+        self.assertContains(response, "The haunted mill")
+        self.assertContains(
+            response,
+            f'action="?extensions={self.extension.pk}&amp;plot_pk={self.master.pk}"',
+        )
+
+    def test_invalid_data_shows_errors_and_keeps_the_query(self):
+        response = self.client.post(
+            f"{self.url}?plot_pk={self.master.pk}",
+            {"name": "", "currency_map": self.currency.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Campaign.objects.filter(created_by=self.user).exists())
+        self.assertRegex(
+            response.content.decode(),
+            r'form-floating">\s*<input[^>]*name="name"[^>]*is-invalid',
+        )
+        self.assertContains(response, f'action="?plot_pk={self.master.pk}"')
+
+    def test_plot_of_another_world_is_reported_as_a_form_error(self):
+        from apps.plots.models import Plot
+        from apps.rules.models import Extension
+
+        other = Plot.objects.create(
+            name="Elsewhere",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=self.epoch,
+            world_extension=Extension.objects.create(
+                name_de="Other", identifier="data-other", type="w"
+            ),
+            created_by=self.user,
+        )
+
+        response = self.client.post(
+            f"{self.url}?plot_pk={other.pk}",
+            {
+                "name": "Mismatch",
+                "currency_map": self.currency.pk,
+                "starting_template_points": 0,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["form"].non_field_errors()), 1)
+        self.assertFalse(Campaign.objects.filter(name="Mismatch").exists())
+        self.assertContains(response, 'class="list-unstyled text-danger"')
+
+    def test_valid_data_creates_the_campaign_from_the_plot(self):
+        response = self.client.post(
+            f"{self.url}?extensions={self.extension.pk}&plot_pk={self.master.pk}",
+            {
+                "name": "Mill campaign",
+                "currency_map": self.currency.pk,
+                "starting_template_points": 10,
+            },
+        )
+
+        campaign = Campaign.objects.get(name="Mill campaign")
+        self.assertRedirects(
+            response, campaign.get_absolute_url(), fetch_redirect_response=False
+        )
+        self.assertEqual(list(campaign.extensions.all()), [self.extension])
+        self.assertEqual(campaign.plot.cloned_from, self.master)
 
 
 class CampaignPlotContentEntryPointTests(TestCase):

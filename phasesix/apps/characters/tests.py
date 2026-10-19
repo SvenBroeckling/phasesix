@@ -1104,6 +1104,38 @@ class CharacterCreationDataTests(TestCase):
         self.assertEqual(character.characterattribute_set.count(), self.attribute_count)
         self.assertEqual(character.charactercurrency_set.get().quantity, 150)
 
+    def test_data_page_uses_floating_fields_and_sums_up_the_choices(self):
+        response = self.client.get(self.url)
+
+        # All but the hidden entity and attitude.
+        self.assertContains(response, 'form-floating"', count=8)
+        summary = response.context["creation_summary"]
+        self.assertEqual((summary["world"], summary["epoch"]), (self.world, self.epoch))
+        self.assertContains(response, "creation-form-summary")
+
+    def test_invalid_data_shows_the_errors_in_floating_fields(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            self.url,
+            {
+                "pronoun": self.pronoun.pk,
+                "lineage": self.lineage.pk,
+                "currency_map": self.currency_map.pk,
+                "seed_money": 150,
+                "epoch": self.epoch.pk,
+                "world": self.world.pk,
+                "attitude": 50,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Character.objects.filter(created_by=self.user).exists())
+        self.assertRegex(
+            response.content.decode(),
+            r'form-floating">\s*<input[^>]*name="name"[^>]*is-invalid',
+        )
+
     def test_campaign_invite_form_submits_its_rendered_hidden_fields(self):
         from apps.campaigns.models import Campaign
 

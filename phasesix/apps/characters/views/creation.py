@@ -223,6 +223,12 @@ class CreateCharacterDataView(FormView):
         context["campaign"] = self.campaign_to_join
         context["world_pk"] = self.kwargs["world_pk"]
         context["epoch_pk"] = self.kwargs["epoch_pk"]
+        context["creation_summary"] = {
+            "world": Extension.objects.get(id=self.kwargs["world_pk"]),
+            "epoch": Extension.objects.get(id=self.kwargs["epoch_pk"]),
+            "extensions": self.get_initial()["extensions"],
+            "campaign": self.campaign_to_join,
+        }
         return context
 
     def get_success_url(self):
