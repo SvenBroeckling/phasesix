@@ -4,72 +4,79 @@
   {% if plot %}
     {% include 'plots/fragments/campaign_plot_view.html' %}
   {% else %}
-    {% if may_edit %}
-      {% include 'campaigns/plot/_getting_started.html' with campaign=object %}
-    {% endif %}
-    {% include 'campaigns/plot/_register.html' with campaign=object can_edit=may_edit %}
-
-    {% if may_edit %}
-      <section class="dramaturgy-chooser" aria-labelledby="dramaturgy-chooser-title">
-        <header class="dramaturgy-header">
-          <h2 class="dramaturgy-title" id="dramaturgy-chooser-title">{% trans "Choose a plot" %}</h2>
-          <p class="dramaturgy-abstract">{% trans "Start from a prepared plot or write your own. You can change everything afterwards." %}</p>
-        </header>
-        <div id="campaign-plot-carousel-{{ object.id }}"
-             class="carousel slide"
-             data-bs-ride="false"
-             data-bs-interval="false"
-             data-bs-wrap="false">
-          <div class="carousel-inner">
-            <div class="carousel-item active">
-              <div class="row g-3">
-                {% for plot in available_plots|slice:":2" %}
+    {# Same columns as a campaign plot: the chooser where the plot goes, checklist and register beside it. #}
+    <div class="row g-4">
+      <div class="col-12 col-lg-8">
+        {% if may_edit %}
+          <section class="dramaturgy-chooser" aria-labelledby="dramaturgy-chooser-title">
+            <header class="dramaturgy-header">
+              <h2 class="dramaturgy-title" id="dramaturgy-chooser-title">{% trans "Choose a plot" %}</h2>
+              <p class="dramaturgy-abstract">{% trans "Start from a prepared plot or write your own. You can change everything afterwards." %}</p>
+            </header>
+            <div id="campaign-plot-carousel-{{ object.id }}"
+                 class="carousel slide"
+                 data-bs-ride="false"
+                 data-bs-interval="false"
+                 data-bs-wrap="false">
+              <div class="carousel-inner">
+                <div class="carousel-item active">
+                  <div class="row g-3">
+                    {% for plot in available_plots|slice:":2" %}
+                      <div class="col-12 col-md-4">{% include 'campaigns/plot/_plot_choice.html' %}</div>
+                    {% endfor %}
+                    <div class="col-12 col-md-4">
+                      <button type="button"
+                              class="dramaturgy-choice dramaturgy-choice-create"
+                              data-modal-url="{% url 'plots:create_plot' %}?campaign_pk={{ object.id }}"
+                              data-modal-title="{% trans 'Create plot' %}"
+                              data-modal-size-class="modal-xl">
+                        <i class="fas fa-feather-alt" aria-hidden="true"></i>
+                        <span>{% trans "Write your own plot" %}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                {% for plot in available_plots|slice:"2:" %}
+                  {% if forloop.counter0|divisibleby:3 %}
+                    <div class="carousel-item">
+                    <div class="row g-3">
+                  {% endif %}
                   <div class="col-12 col-md-4">{% include 'campaigns/plot/_plot_choice.html' %}</div>
+                  {% if forloop.counter|divisibleby:3 or forloop.last %}
+                    </div>
+                    </div>
+                  {% endif %}
                 {% endfor %}
-                <div class="col-12 col-md-4">
-                  <button type="button"
-                          class="dramaturgy-choice dramaturgy-choice-create"
-                          data-modal-url="{% url 'plots:create_plot' %}?campaign_pk={{ object.id }}"
-                          data-modal-title="{% trans 'Create plot' %}"
-                          data-modal-size-class="modal-xl">
-                    <i class="fas fa-feather-alt" aria-hidden="true"></i>
-                    <span>{% trans "Write your own plot" %}</span>
+              </div>
+              {% if available_plots|length > 2 %}
+                <div class="dramaturgy-chooser-nav">
+                  <button class="btn btn-outline-secondary btn-sm" type="button"
+                          data-bs-target="#campaign-plot-carousel-{{ object.id }}"
+                          data-bs-slide="prev">
+                    <i class="fas fa-chevron-left" aria-hidden="true"></i>
+                    <span class="visually-hidden">{% trans "Previous plots" %}</span>
+                  </button>
+                  <button class="btn btn-outline-secondary btn-sm" type="button"
+                          data-bs-target="#campaign-plot-carousel-{{ object.id }}"
+                          data-bs-slide="next">
+                    <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                    <span class="visually-hidden">{% trans "More plots" %}</span>
                   </button>
                 </div>
-              </div>
-            </div>
-            {% for plot in available_plots|slice:"2:" %}
-              {% if forloop.counter0|divisibleby:3 %}
-                <div class="carousel-item">
-                <div class="row g-3">
               {% endif %}
-              <div class="col-12 col-md-4">{% include 'campaigns/plot/_plot_choice.html' %}</div>
-              {% if forloop.counter|divisibleby:3 or forloop.last %}
-                </div>
-                </div>
-              {% endif %}
-            {% endfor %}
-          </div>
-          {% if available_plots|length > 2 %}
-            <div class="dramaturgy-chooser-nav">
-              <button class="btn btn-outline-secondary btn-sm" type="button"
-                      data-bs-target="#campaign-plot-carousel-{{ object.id }}"
-                      data-bs-slide="prev">
-                <i class="fas fa-chevron-left" aria-hidden="true"></i>
-                <span class="visually-hidden">{% trans "Previous plots" %}</span>
-              </button>
-              <button class="btn btn-outline-secondary btn-sm" type="button"
-                      data-bs-target="#campaign-plot-carousel-{{ object.id }}"
-                      data-bs-slide="next">
-                <i class="fas fa-chevron-right" aria-hidden="true"></i>
-                <span class="visually-hidden">{% trans "More plots" %}</span>
-              </button>
             </div>
-          {% endif %}
-        </div>
-      </section>
-    {% else %}
-      <p class="dramaturgy-empty">{% trans "The game master has not chosen a plot yet." %}</p>
-    {% endif %}
+          </section>
+        {% else %}
+          <p class="dramaturgy-empty">{% trans "The game master has not chosen a plot yet." %}</p>
+        {% endif %}
+      </div>
+
+      <div class="col-12 col-lg-4">
+        {% if may_edit %}
+          {% include 'campaigns/plot/_getting_started.html' with campaign=object %}
+        {% endif %}
+        {% include 'campaigns/plot/_register.html' with campaign=object can_edit=may_edit %}
+      </div>
+    </div>
   {% endif %}
 </div>
