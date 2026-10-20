@@ -34,7 +34,18 @@ TOKEN_FRAMES = (
     "gears",
     "neon",
 )
-PING_STYLES = ("ripple",)
+PING_STYLES = (
+    "ripple",
+    "beacon",
+    "starburst",
+    "crosshair",
+    "heart",
+    "runes",
+    "splash",
+    "lightning",
+    "arrow",
+    "flame",
+)
 DEFAULT_TOKEN_FRAME = "classic"
 DEFAULT_PING_STYLE = "ripple"
 FIELDS = {"token_frame": TOKEN_FRAMES, "ping_style": PING_STYLES}
@@ -54,6 +65,11 @@ def _values(prefs):
         if prefs.ping_style in PING_STYLES:
             ping_style = prefs.ping_style
     return {"token_frame": token_frame, "ping_style": ping_style}
+
+
+def ping_style(user):
+    """The style the user's pings show in, for everyone (``ping`` messages)."""
+    return preferences(user)["ping_style"]
 
 
 def preferences(user):
@@ -110,14 +126,14 @@ def table_looks(table):
 
     ``gm`` is the GM's frame; ``characters`` maps the id of every player
     character of the campaign to its player's frame (a pet uses its owner's).
-    Tokens of other characters (the GM's NPCs) and of foes use ``gm``.
+    Tokens of other characters (the plot's NPCs) and of foes use ``gm``.
     """
     gm_id = _gm_id(table)
     owners = {}
     if table.campaign_id:
         owners = dict(
-            table.campaign.character_set.exclude(created_by=None)
-            .exclude(created_by_id=gm_id)
+            table.campaign.player_characters()
+            .exclude(created_by=None)
             .values_list("pk", "created_by_id")
         )
     user_ids = {*owners.values(), *([gm_id] if gm_id else [])}
@@ -136,16 +152,23 @@ def table_looks(table):
 
 def broadcast_looks(user):
     """Send the new ``looks`` to every open table where ``user`` takes part."""
-    tables = (
+    _send_looks(
         Table.objects.filter(
             Q(campaign__created_by=user)
             | Q(campaign__character__created_by=user)
             | Q(campaign=None, plot__created_by=user)
         )
-        .distinct()
-        .select_related("campaign", "plot")
     )
-    for table in tables:
+
+
+def broadcast_campaign_looks(campaign_ids):
+    """Send fresh ``looks`` to the open tables of these campaigns: a player
+    character joined, left or became an NPC (see ``signals``)."""
+    _send_looks(Table.objects.filter(campaign_id__in=campaign_ids))
+
+
+def _send_looks(tables):
+    for table in tables.distinct().select_related("campaign", "plot"):
         message = {"type": "looks", "looks": table_looks(table)}
         protocol.group_send(table.gm_group, message)
         protocol.group_send(table.players_group, message)

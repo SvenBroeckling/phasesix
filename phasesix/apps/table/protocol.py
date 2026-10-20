@@ -1027,8 +1027,9 @@ def centre_rect(rect, x, y):
 def broadcast_ping(table, ping, exclude):
     """Send a ping to everyone at the table except the pinging socket.
 
-    A ping only carries a position and who sent it, so players may get the
-    GM's pings and each other's.
+    A ping only carries a position, who sent it and the sender's ping style
+    (``preferences.PING_STYLES``), so players may get the GM's pings and
+    each other's.
     """
     message = {"type": "ping", **ping}
     group_send(table.gm_group, message, exclude=exclude)

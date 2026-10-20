@@ -1954,6 +1954,90 @@ body.is-transforming .table-step-arrows {
   overflow-wrap: anywhere;
 }
 
+/* Ping styles: a tile per style with a stage that plays the ping (spot low in the stage, so a
+   beacon or an arrow drop has room above it) and a ▶ button. */
+.table-looks__pings {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 576px) {
+  .table-looks__pings {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.table-looks__ping {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: rgba(var(--table-white-rgb), 0.04);
+  border: 1px solid rgba(var(--table-white-rgb), 0.12);
+  border-radius: 8px;
+}
+
+.table-looks__ping:has(input:checked) {
+  background: rgba(var(--table-accent-rgb), 0.16);
+  border-color: var(--table-accent);
+}
+
+.table-looks__ping:has(input:focus-visible) {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 2px;
+}
+
+.table-looks__ping-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 2px 6px;
+  cursor: pointer;
+}
+
+.table-looks__ping-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.table-looks__stage {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 76px;
+  overflow: hidden;
+}
+
+.table-looks__stage .table-ping {
+  top: 72%;
+  left: 50%;
+  transform: scale(0.62);
+}
+
+.table-looks__play {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  color: var(--table-accent);
+  font-size: 9px;
+  background: rgba(var(--table-panel-rgb), 0.7);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.35);
+  border-radius: 5px;
+}
+
+.table-looks__play:hover,
+.table-looks__play:focus-visible {
+  color: var(--table-text);
+  background: rgba(var(--table-accent-rgb), 0.2);
+  outline: none;
+}
+
 .table-looks__status {
   min-height: 1.2em;
   margin: 0;
@@ -2488,6 +2572,425 @@ body.is-transforming .table-step-arrows {
   }
 }
 
+/* Ping styles (Ping.js `pingElement`): the parts sit around the spot, which is the 0×0 box of
+   .table-ping; SVG shapes use a viewBox of -40 -80 80 120 at 1 px per unit, so their (0 0) is
+   the spot too. Everything animates transform and opacity only and ends within PING_MS. */
+.table-ping__shape,
+.table-ping__circle {
+  position: absolute;
+  top: -80px;
+  left: -40px;
+  width: 80px;
+  height: 120px;
+  overflow: visible;
+  fill: var(--ping-color);
+  stroke: var(--ping-color);
+  transform-origin: 40px 80px;
+  filter: drop-shadow(0 0 5px var(--ping-color)) drop-shadow(0 1px 2px rgba(var(--table-black-rgb), 0.6));
+}
+
+.table-ping__shape {
+  stroke: none;
+}
+
+.table-ping__flash {
+  position: absolute;
+  top: -36px;
+  left: -36px;
+  width: 72px;
+  height: 72px;
+  background: radial-gradient(circle, rgba(var(--table-white-rgb), 0.9), var(--ping-color) 30%, transparent 70%);
+  border-radius: 50%;
+  opacity: 0;
+  animation: table-ping-flash 0.7s ease-out;
+}
+
+.table-ping__ground {
+  position: absolute;
+  top: -10px;
+  left: -30px;
+  width: 60px;
+  height: 20px;
+  border: 2px solid var(--ping-color);
+  border-radius: 50%;
+  box-shadow: 0 0 10px var(--ping-color);
+  opacity: 0;
+  animation: table-ping-ripple 1.1s ease-out 2;
+}
+
+.table-ping--beacon .table-ping__pillar {
+  position: absolute;
+  top: -140px;
+  left: -7px;
+  width: 14px;
+  height: 140px;
+  background: linear-gradient(to top, var(--ping-color), transparent);
+  border-radius: 7px 7px 3px 3px;
+  box-shadow: 0 0 16px var(--ping-color);
+  transform-origin: 50% 100%;
+  animation: table-ping-pillar 2.4s ease-out forwards;
+}
+
+.table-ping__ray {
+  position: absolute;
+  top: -9px;
+  left: -1.5px;
+  width: 3px;
+  height: 18px;
+  background: var(--ping-color);
+  border-radius: 2px;
+  box-shadow: 0 0 6px var(--ping-color);
+  opacity: 0;
+  animation: table-ping-ray 0.9s ease-out 2;
+}
+
+.table-ping__ray:nth-child(odd) {
+  animation-delay: 0.08s;
+}
+
+.table-ping__sight {
+  position: absolute;
+  top: -26px;
+  left: -26px;
+  width: 52px;
+  height: 52px;
+  border: 2.5px solid;
+  border-color: var(--ping-color) transparent;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 4px var(--ping-color));
+  animation: table-ping-sight 2.2s ease-out forwards;
+}
+
+.table-ping__tick {
+  position: absolute;
+  top: -7px;
+  left: -1.25px;
+  width: 2.5px;
+  height: 14px;
+  background: var(--ping-color);
+  box-shadow: 0 0 4px var(--ping-color);
+  animation: table-ping-tick 0.6s ease-out forwards;
+}
+
+.table-ping--heart .table-ping__shape {
+  animation: table-ping-beat 1.1s ease-in-out 2;
+}
+
+.table-ping__float {
+  position: absolute;
+  top: -8px;
+  left: -5px;
+  color: var(--ping-color);
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0;
+  animation: table-ping-float 1.6s ease-out forwards;
+  animation-delay: calc(var(--i) * 0.3s + 0.2s);
+}
+
+.table-ping__float::before {
+  content: "♥";
+}
+
+.table-ping--runes .table-ping__circle {
+  animation: table-ping-runes 2.4s ease-out forwards;
+}
+
+.table-ping__drop {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  background: var(--ping-color);
+  border-radius: 50% 50% 50% 0;
+  opacity: 0;
+  animation: table-ping-drop 0.9s ease-out 2;
+}
+
+.table-ping--lightning .table-ping__shape {
+  fill: color-mix(in srgb, var(--ping-color) 55%, #ffffff);
+  transform-origin: 40px 0;
+  animation: table-ping-strike 1.3s linear forwards;
+}
+
+.table-ping--lightning .table-ping__flash {
+  animation-delay: 0.12s;
+}
+
+.table-ping--lightning .table-ping__ring {
+  animation-delay: 0.15s;
+}
+
+.table-ping--arrow .table-ping__shape {
+  animation: table-ping-arrow-drop 1.2s ease-in forwards;
+}
+
+.table-ping--arrow .table-ping__ground {
+  animation-delay: 0.45s;
+}
+
+.table-ping--flame .table-ping__shape {
+  transform-origin: 40px 89px;
+  animation:
+    table-ping-flame-in 0.35s ease-out,
+    table-ping-flame 0.32s ease-in-out 0.35s infinite alternate;
+}
+
+.table-ping__core {
+  fill: color-mix(in srgb, var(--ping-color) 35%, #fff4c0);
+}
+
+.table-ping__ember {
+  position: absolute;
+  top: -2px;
+  left: calc((var(--i) - 2) * 6px - 2px);
+  width: 4px;
+  height: 4px;
+  background: color-mix(in srgb, var(--ping-color) 50%, #ffd36b);
+  border-radius: 50%;
+  opacity: 0;
+  animation: table-ping-ember 1.3s ease-out forwards;
+  animation-delay: calc(var(--i) * 0.22s + 0.2s);
+}
+
+/* With reduced motion: a still ring and dot that only fade with the ping. */
+.table-ping--still .table-ping__ring {
+  opacity: 0.85;
+  animation: none;
+}
+
+@keyframes table-ping-flash {
+  from {
+    opacity: 1;
+    transform: scale(0.2);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes table-ping-pillar {
+  0% {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+
+  18% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+
+  60% {
+    opacity: 0.85;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scaleY(1.05);
+  }
+}
+
+@keyframes table-ping-ray {
+  from {
+    opacity: 1;
+    transform: rotate(calc(var(--i) / var(--n) * 1turn)) translateY(-10px) scaleY(0.3);
+  }
+
+  to {
+    opacity: 0;
+    transform: rotate(calc(var(--i) / var(--n) * 1turn)) translateY(-46px) scaleY(1);
+  }
+}
+
+@keyframes table-ping-sight {
+  0% {
+    opacity: 0;
+    transform: scale(1.9) rotate(-90deg);
+  }
+
+  30% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+@keyframes table-ping-tick {
+  from {
+    opacity: 0;
+    transform: rotate(calc(var(--i) * 90deg)) translateY(-48px);
+  }
+
+  to {
+    opacity: 1;
+    transform: rotate(calc(var(--i) * 90deg)) translateY(-26px);
+  }
+}
+
+@keyframes table-ping-beat {
+  0% {
+    transform: scale(0);
+  }
+
+  30% {
+    transform: scale(1.25);
+  }
+
+  50% {
+    transform: scale(0.95);
+  }
+
+  70% {
+    transform: scale(1.12);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes table-ping-float {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.6);
+  }
+
+  25% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(calc((var(--i) - 1) * 16px), -56px) scale(1.1);
+  }
+}
+
+@keyframes table-ping-runes {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-120deg);
+  }
+
+  25% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+
+  100% {
+    opacity: 0.6;
+    transform: scale(1.05) rotate(70deg);
+  }
+}
+
+@keyframes table-ping-drop {
+  from {
+    opacity: 1;
+    transform: rotate(calc(var(--i) / var(--n) * 1turn)) translateY(-6px) rotate(-45deg);
+  }
+
+  to {
+    opacity: 0;
+    transform: rotate(calc(var(--i) / var(--n) * 1turn)) translateY(-36px) rotate(-45deg) scale(0.4);
+  }
+}
+
+@keyframes table-ping-strike {
+  0% {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+
+  12% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+
+  22% {
+    opacity: 0.3;
+  }
+
+  30% {
+    opacity: 1;
+  }
+
+  40% {
+    opacity: 0.5;
+  }
+
+  50%,
+  80% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes table-ping-arrow-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-70px);
+  }
+
+  35% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  48% {
+    transform: translateY(-12px);
+  }
+
+  60%,
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes table-ping-flame-in {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+
+@keyframes table-ping-flame {
+  from {
+    transform: scale(1, 1) skewX(-2deg);
+  }
+
+  to {
+    transform: scale(1.06, 0.92) skewX(3deg);
+  }
+}
+
+@keyframes table-ping-ember {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(calc((var(--i) - 2) * 3px), -60px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .table-ping__ring {
     opacity: 0.8;
@@ -2501,6 +3004,10 @@ body.is-transforming .table-step-arrows {
   .table-ping-arrow__head {
     animation: none;
   }
+}
+
+.table-root.is-effects-reduced .table-ping-arrow__head {
+  animation: none;
 }
 
 /* Fills under the cursor while a press is held for a ping (Table._startLongPress). It shows
@@ -3766,9 +4273,11 @@ body:has(.table-root) {
   outline: none;
 }
 
+/* Five tabs for the GM: they wrap rather than widen the dialog (a scrollbar takes its room). */
 .table-settings__tabs {
   display: flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 0 2px;
   border-bottom: 1px solid rgba(var(--table-white-rgb), 0.12);
 }
 
@@ -3779,7 +4288,7 @@ body:has(.table-root) {
 }
 
 .table-settings__tab {
-  padding: 6px 12px;
+  padding: 6px 10px;
   color: var(--table-muted);
   font: inherit;
   background: transparent;

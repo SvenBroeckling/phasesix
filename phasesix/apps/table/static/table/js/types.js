@@ -109,7 +109,7 @@
  *   | {type: "object.deleted", id: string}
  *   | {type: "object.duplicated", request: string, ids: string[]}
  *   | {type: "error", message: string, id?: string, code?: string}
- *   | {type: "ping", x: number, y: number, by: number, name: string, gm: boolean}
+ *   | {type: "ping", x: number, y: number, by: number, name: string, gm: boolean, style?: string}
  *   | {type: "ruler", by: number, name: string, gm: boolean, from?: {x: number, y: number},
  *       to?: {x: number, y: number}, clear?: boolean}
  *   | {type: "view.pull", rect: Rect, by: number}
