@@ -476,3 +476,107 @@ class MasterPlotCuratorsDeskTests(TestCase):
             ),
         )
         self.assertNotContains(response, "xhr_master_plot")
+
+
+class MasterPlotHeaderTests(TestCase):
+    """The master's metadata are inline controls in the curators desk header."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.plots.models import Plot
+        from apps.rules.models import Extension
+
+        cls.curator = User.objects.create_user("header-curator", is_staff=True)
+        cls.epoch = Extension.objects.create(
+            name_de="Header epoch", identifier="header-epoch", type="e"
+        )
+        cls.world = Extension.objects.create(
+            name_de="Header world", identifier="header-world", type="w"
+        )
+        cls.other_world = Extension.objects.create(
+            name_de="Header other world", identifier="header-other-world", type="w"
+        )
+        cls.extension = Extension.objects.create(
+            name_de="Header magic", identifier="header-magic", type="x"
+        )
+        cls.master = Plot.objects.create(
+            name="Header master",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=cls.epoch,
+            world_extension=cls.world,
+            created_by=cls.curator,
+        )
+        cls.master.extensions.add(cls.extension)
+
+    def setUp(self):
+        self.client.force_login(self.curator)
+
+    def get_page(self):
+        return self.client.get(
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+    def test_metadata_save_themselves_through_the_field_endpoint(self):
+        response = self.get_page()
+
+        field_url = reverse("plots:inline_plot_field", kwargs={"pk": self.master.pk})
+        self.assertContains(response, f'data-inline-edit-url="{field_url}"', count=5)
+        for field in ("world_extension", "epoch_extension", "language", "extensions"):
+            with self.subTest(field=field):
+                self.assertContains(response, f'data-inline-edit-field="{field}"')
+                self.assertContains(response, f'id="master-plot-{field}"')
+        self.assertContains(
+            response,
+            f'<option value="{self.world.pk}" selected>Header world</option>',
+            html=True,
+        )
+        self.assertContains(
+            response,
+            f'<option value="{self.other_world.pk}">Header other world</option>',
+            html=True,
+        )
+        self.assertContains(
+            response,
+            f'<option value="{self.extension.pk}" selected>Header magic</option>',
+            html=True,
+        )
+        self.assertContains(response, "multiple")
+        # A master always has a world and an epoch.
+        self.assertNotContains(response, '<option value="">---------</option>')
+
+    def test_image_is_a_picker_with_a_sigil_and_no_remove_action_without_one(self):
+        response = self.get_page()
+
+        self.assertContains(response, 'data-inline-edit-field="image"')
+        self.assertContains(response, 'type="file"')
+        self.assertContains(response, "plot-thumbnail-sigil")
+        self.assertNotContains(response, "data-inline-edit-clear")
+
+    def test_image_can_be_removed(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from apps.table.tests.utils import image_bytes
+
+        self.master.image = SimpleUploadedFile(
+            "cover.png", image_bytes((64, 36)), "image/png"
+        )
+        self.master.save()
+
+        response = self.get_page()
+
+        self.assertContains(response, "data-inline-edit-clear")
+        self.assertContains(response, 'class="plot-thumbnail"')
+        self.assertNotContains(response, "plot-thumbnail-sigil")
+
+    def test_refresh_also_updates_the_page_title(self):
+        response = self.get_page()
+
+        self.assertContains(
+            response, '<span id="master-plot-title">Header master</span>'
+        )
+        self.assertContains(response, 'hx-select-oob="#master-plot-title"')
+        self.assertContains(
+            response, 'hx-trigger="refresh-curators-desk-master-plot from:document"'
+        )
