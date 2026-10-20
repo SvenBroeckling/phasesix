@@ -1068,6 +1068,13 @@ def broadcast_ruler(table, ruler, exclude):
     group_send(table.players_group, message, exclude=exclude)
 
 
+def broadcast_cursor(table, cursor, exclude):
+    """Send a ghost cursor (``cursor``) or its end (``cursor.leave``) to
+    everyone at the table but its sender; nothing is stored."""
+    group_send(table.gm_group, cursor, exclude=exclude)
+    group_send(table.players_group, cursor, exclude=exclude)
+
+
 def broadcast_view_pull(table, rect, user_id):
     """Move every player's camera to the world rectangle the GM sees."""
     group_send(table.players_group, {"type": "view.pull", "rect": rect, "by": user_id})

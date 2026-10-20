@@ -51,8 +51,19 @@ PING_STYLES = (
     "arrow",
     "flame",
 )
-# The client's ghost cursor styles (GhostCursors.js).
-CURSOR_STYLES = ("arrow",)
+# The client's ghost cursor styles (cursorStyles.js CURSOR_STYLES).
+CURSOR_STYLES = (
+    "arrow",
+    "hand",
+    "crosshair",
+    "orb",
+    "quill",
+    "wand",
+    "comet",
+    "rune",
+    "compass",
+    "pixel",
+)
 DEFAULT_TOKEN_FRAME = "classic"
 DEFAULT_PING_STYLE = "ripple"
 DEFAULT_CURSOR_STYLE = "arrow"
@@ -90,6 +101,11 @@ def _values(prefs):
 def ping_style(user):
     """The style the user's pings show in, for everyone (``ping`` messages)."""
     return preferences(user)["ping_style"]
+
+
+def cursor_style(user):
+    """The style the user's ghost cursor shows in, for everyone (``cursor`` messages)."""
+    return preferences(user)["cursor_style"]
 
 
 def preferences(user):

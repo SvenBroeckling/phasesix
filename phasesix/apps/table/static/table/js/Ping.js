@@ -113,15 +113,6 @@ function pingParts(style) {
 }
 
 /**
- * The colour of a user's pings: their colour (userColors.js), kept under this name for older
- * callers.
- * @param {number | null} userId
- */
-export function pingColor(userId) {
-  return userColor(userId);
-}
-
-/**
  * Pings on the table: a marker in the pinger's style and colour at a world position, with their
  * name, or an arrow at the viewport edge pointing towards it while the spot is out of view. Both follow
  * the camera; per frame only their transforms change.

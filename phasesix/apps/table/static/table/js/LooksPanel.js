@@ -48,6 +48,9 @@ export class LooksPanel {
     this._previews = [];
     /** @type {Map<PingStyle, HTMLInputElement>} */
     this.pingInputs = new Map();
+    /** What the added sections show of the preferences (see `addSection`). */
+    /** @type {((prefs: TablePreferences) => void)[]} */
+    this._sectionShows = [];
     this.status = element("p", "table-looks__status");
     this.status.setAttribute("role", "status");
 
@@ -64,11 +67,22 @@ export class LooksPanel {
   }
 
   /**
-   * Add a section (a fieldset) below the token frames, before the status line.
+   * Add a section (a fieldset) below the token frames, before the status line. `show` puts the
+   * stored preferences into its controls, whenever the panel's own controls get them.
    * @param {HTMLElement} section
+   * @param {(prefs: TablePreferences) => void} [show]
    */
-  addSection(section) {
+  addSection(section, show) {
     this.element.insertBefore(section, this.status);
+    if (show) this._sectionShows.push(show);
+  }
+
+  /**
+   * Save a partial change of an added section (see `_save`).
+   * @param {Partial<TablePreferences>} patch
+   */
+  save(patch) {
+    return this._save(patch);
   }
 
   _build() {
@@ -252,6 +266,7 @@ export class LooksPanel {
     for (const [name, input] of this.frameInputs) input.checked = name === prefs.token_frame;
     for (const [name, input] of this.pingInputs) input.checked = name === prefs.ping_style;
     this._showColor(prefs.color);
+    for (const show of this._sectionShows) show(prefs);
   }
 
   /**

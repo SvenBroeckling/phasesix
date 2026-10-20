@@ -3177,6 +3177,291 @@ body.is-transforming .table-step-arrows {
   cursor: crosshair !important;
 }
 
+/* ---- Ghost cursors (GhostCursors.js, cursorStyles.js) ------------------------------------ */
+
+/* Everyone else's pointers: above the objects, below the HUD and menus. Placed by transform. */
+.table-ghost-cursors {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.table-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transition: opacity 0.35s ease;
+  will-change: transform;
+}
+
+.table-cursor.is-fading {
+  opacity: 0;
+}
+
+.table-cursor__shape {
+  position: absolute;
+  overflow: visible;
+  filter: drop-shadow(0 1px 2px rgba(var(--table-black-rgb), 0.55));
+}
+
+/* Shape parts: the user's colour, a pale edge drawn under it, dark ink and pale highlights. */
+.table-cursor .c-fill {
+  fill: var(--cursor-color);
+}
+
+.table-cursor .c-edge {
+  stroke: rgba(var(--table-white-rgb), 0.95);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.table-cursor .c-ink {
+  fill: rgba(var(--table-black-rgb), 0.85);
+}
+
+.table-cursor .c-light {
+  fill: rgba(var(--table-white-rgb), 0.9);
+}
+
+.table-cursor .c-ink-line,
+.table-cursor .c-outline,
+.table-cursor .c-stroke,
+.table-cursor .c-outline-wide,
+.table-cursor .c-ink-line-wide,
+.table-cursor .c-stroke-wide {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.table-cursor .c-ink-line {
+  stroke: rgba(var(--table-black-rgb), 0.5);
+  stroke-width: 1.3;
+}
+
+.table-cursor .c-outline {
+  stroke: rgba(var(--table-black-rgb), 0.6);
+  stroke-width: 4;
+}
+
+.table-cursor .c-stroke {
+  stroke: var(--cursor-color);
+  stroke-width: 2;
+}
+
+.table-cursor .c-outline-wide {
+  stroke: rgba(var(--table-white-rgb), 0.9);
+  stroke-width: 5.5;
+}
+
+.table-cursor .c-ink-line-wide {
+  stroke: rgba(var(--table-black-rgb), 0.85);
+  stroke-width: 3;
+}
+
+.table-cursor .c-stroke-wide {
+  stroke: var(--cursor-color);
+  stroke-width: 3.2;
+}
+
+.table-cursor .c-glow {
+  fill: var(--cursor-color);
+  opacity: 0.4;
+  filter: blur(2.5px);
+  transform-origin: 16px 16px;
+  animation: table-cursor-pulse 1.8s ease-in-out infinite;
+}
+
+.table-cursor__spin {
+  animation: table-cursor-spin 7s linear infinite;
+}
+
+/* The name chip, beside the pointer; centred styles keep it clear of their shape. */
+.table-cursor__name {
+  position: absolute;
+  top: 20px;
+  left: 14px;
+  max-width: 180px;
+  padding: 1px 7px;
+  overflow: hidden;
+  color: var(--cursor-ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: var(--cursor-color);
+  border-radius: 999px;
+  box-shadow: 0 1px 3px rgba(var(--table-black-rgb), 0.45);
+}
+
+.table-cursor--crosshair .table-cursor__name,
+.table-cursor--orb .table-cursor__name,
+.table-cursor--comet .table-cursor__name,
+.table-cursor--rune .table-cursor__name {
+  top: 12px;
+  left: 16px;
+}
+
+.table-cursor--quill .table-cursor__name {
+  top: 4px;
+  left: 12px;
+}
+
+/* Trails: sparkles behind the wand, a glowing tail behind the comet. */
+.table-cursor-trail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.table-cursor-trail--comet {
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  background: var(--cursor-color);
+  border-radius: 50%;
+  box-shadow: 0 0 8px 2px var(--cursor-color);
+}
+
+.table-cursor-trail--sparkle {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  filter: drop-shadow(0 0 3px var(--cursor-color));
+}
+
+.table-cursor-trail--sparkle::before {
+  position: absolute;
+  inset: 0;
+  background: var(--cursor-color);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: table-cursor-twinkle 0.7s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -0.13s);
+  content: "";
+}
+
+@keyframes table-cursor-pulse {
+  50% {
+    opacity: 0.6;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes table-cursor-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes table-cursor-twinkle {
+  from {
+    transform: scale(0.6) rotate(0deg);
+  }
+
+  to {
+    transform: scale(1.15) rotate(45deg);
+  }
+}
+
+/* Still cursors without trails (GhostCursors.js also stops laying them). */
+.table-root.is-effects-reduced .table-cursor .c-glow,
+.table-root.is-effects-reduced .table-cursor__spin,
+.table-root.is-effects-reduced .table-cursor-trail--sparkle::before {
+  animation: none;
+}
+
+.table-root.is-effects-reduced .table-cursor-trail {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-cursor .c-glow,
+  .table-cursor__spin,
+  .table-cursor-trail--sparkle::before {
+    animation: none;
+  }
+
+  .table-cursor-trail {
+    display: none;
+  }
+
+  .table-cursor {
+    transition: none;
+  }
+}
+
+/* The Appearance tab's cursor styles: five to a row, a preview cursor in the user's colour each. */
+.table-looks__cursors {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 400px) {
+  .table-looks__cursors {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.table-looks__cursor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 2px 6px;
+  background: rgba(var(--table-white-rgb), 0.04);
+  border: 1px solid rgba(var(--table-white-rgb), 0.12);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.table-looks__cursor input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.table-looks__cursor:has(input:checked) {
+  background: rgba(var(--table-accent-rgb), 0.16);
+  border-color: var(--table-accent);
+}
+
+.table-looks__cursor:has(input:focus-visible) {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 2px;
+}
+
+/* The preview's cursor sits in the middle of a small patch of table. */
+.table-looks__cursor-stage {
+  position: relative;
+  width: 100%;
+  height: 44px;
+  background: rgba(var(--table-black-rgb), 0.25);
+  border-radius: 6px;
+}
+
+.table-looks__cursor-stage .table-cursor {
+  top: 50%;
+  left: 50%;
+}
+
+/* The Appearance tab's cursor switch. */
+.table-looks__switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
 /* ---- Panels ------------------------------------------------------------------------------ */
 
 .table-panel {

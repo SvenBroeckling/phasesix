@@ -205,6 +205,14 @@ export class OfflineSync extends Emitter {
   rulerClear() {}
 
   /**
+   * @param {number} _x
+   * @param {number} _y
+   */
+  cursor(_x, _y) {}
+
+  cursorLeave() {}
+
+  /**
    * @param {import("./types.js").Rect} _rect
    * @param {{x: number, y: number}} _center
    */

@@ -243,6 +243,20 @@ export class SyncClient extends Emitter {
   }
 
   /**
+   * Live only, like pings: the user's pointer as a ghost cursor for everyone else.
+   * @param {number} x
+   * @param {number} y
+   */
+  cursor(x, y) {
+    this._send({ type: "cursor", x, y });
+  }
+
+  /** The pointer left the table; others drop its ghost cursor. */
+  cursorLeave() {
+    this._send({ type: "cursor.leave" });
+  }
+
+  /**
    * @param {import("./types.js").Rect} rect
    * @param {{x: number, y: number}} center  the players' new view centre
    */

@@ -11,6 +11,8 @@ import { ContextMenu } from "./ContextMenu.js";
 import { effectsReduced, REDUCE_EFFECTS_EVENT } from "./DiceEffects.js";
 import { DicePanel } from "./DicePanel.js";
 import { DiceTray } from "./DiceTray.js";
+import { CursorSection } from "./CursorSection.js";
+import { CursorShare, GhostCursors, shareCursor } from "./GhostCursors.js";
 import { GmActions } from "./GmActions.js";
 import { Hud } from "./Hud.js";
 import { t } from "./i18n.js";
@@ -202,6 +204,20 @@ export class Table {
     /** The animated effect over the table (rain, fog, ...), when the GM chose one. */
     this.effects = new TableEffects({ viewport: this.viewport, world: this.world, camera: this.camera });
     this.pings = new Pings({ overlay: this.overlay, camera: this.camera });
+    /** Everyone else's mouse pointers, while the GM shares them (`table.cursors`). */
+    this.ghostCursors = new GhostCursors({ overlay: this.overlay, camera: this.camera });
+    /** Whether the table shares ghost cursors (the GM's switch). */
+    this.cursorsOn = true;
+    /** Whether the connection is up: the user's pointer is only sent then. */
+    this._online = false;
+    /** Sends the user's own pointer, unless they are a viewer or switched it off here. */
+    this.cursorShare = new CursorShare({
+      viewport: this.viewport,
+      camera: this.camera,
+      send: (x, y) => this.sync.cursor(x, y),
+      leave: () => this.sync.cursorLeave(),
+      allowed: () => this._online && this.cursorsOn && !this.isViewer && shareCursor(),
+    });
     this.store = new ObjectStore();
     /** Animated effects on single images and battlemaps (`data.effect`). */
     this.imageEffects = new ImageEffects({ store: this.store, camera: this.camera });
@@ -466,11 +482,26 @@ export class Table {
           previewName: myCharacters[0]?.name || "",
           onFrame: (frame) => this._showOwnFrame(frame),
           onPingStyle: (style) => (this.pingStyle = style),
-          onColor: (color) => setUserColor(this.store.me.user_id, color),
+          onColor: (color) => {
+            setUserColor(this.store.me.user_id, color);
+            this.cursorSection?.recolor();
+          },
           userId: () => this.store.me.user_id,
           notify: (message) => this.hud.notify(message, "error"),
         })
       : null;
+    /** The Appearance tab's cursor section: share the own pointer or not (on this device). */
+    /** @type {CursorSection | null} */
+    this.cursorSection = null;
+    if (this.looksPanel) {
+      this.cursorSection = new CursorSection({
+        looks: this.looksPanel,
+        userId: () => this.store.me.user_id,
+        onShare: (share) => share || this.cursorShare.stop(),
+      });
+      const section = this.cursorSection;
+      this.looksPanel.addSection(section.element, (prefs) => section.show(prefs));
+    }
     this.settings = new SettingsDialog({
       root,
       button: this.hud.settings,
@@ -539,6 +570,12 @@ export class Table {
     this.hud.setZoom(this.camera.scale);
     sync.on("status", (status) => {
       this.hud.setStatus(status);
+      this._online = status === "open";
+      // Who is still there comes back with their next move.
+      if (!this._online) {
+        this.ghostCursors.clear();
+        this.cursorShare.shown = false;
+      }
       if (status === "open") this._queuedNotice = false;
       if (status === "denied") this.denyAccess();
     });
@@ -844,6 +881,16 @@ export class Table {
       this.rulers.show(key, { from: message.from, to: message.to, color: userColor(message.by), name });
       return true;
     }
+    if (message.type === "cursor") {
+      if (message.by === this.store.me.user_id) return true;
+      const name = message.gm ? t("ping.gm", { name: message.name }) : this.playerNames.get(message.by) || message.name;
+      this.ghostCursors.update({ by: message.by, x: message.x, y: message.y, name, style: message.style, color: userColor(message.by) });
+      return true;
+    }
+    if (message.type === "cursor.leave") {
+      this.ghostCursors.leave(message.by);
+      return true;
+    }
     if (message.type === "view.pull") {
       // The server sends pulls to players only; the GM's own view stays.
       if (!this.store.me.is_gm) this.camera.flyTo(message.rect);
@@ -925,6 +972,10 @@ export class Table {
     this.cloth.apply(table);
     this.clothPattern.apply(table);
     this.effects.apply(table.effect);
+    // The GM's switch: off hides everyone's cursors and stops sending the own one.
+    this.cursorsOn = table.cursors !== false;
+    this.ghostCursors.setEnabled(this.cursorsOn);
+    if (!this.cursorsOn) this.cursorShare.stop();
     this.settings.setTable(table);
     // What players may create and change follows the GM's settings live.
     this.permissions = readPermissions(table.player_permissions);

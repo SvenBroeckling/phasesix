@@ -120,6 +120,8 @@ export class SettingsDialog {
     ]);
     this.effectIntensityInput = input("range", { min: "10", max: "100", step: "5" });
     this.effectLayerField = field(t("effect.layer"), this.effectLayerSelect);
+    /** The GM's switch for everyone's ghost cursors. */
+    this.cursorsInput = input("checkbox");
     this.effectIntensityField = field(t("effect.intensity"), this.effectIntensityInput);
     this.tablePane = this._pane("table");
     this._buildTable();
@@ -305,6 +307,14 @@ export class SettingsDialog {
       field(t("map.distance"), distance),
     );
 
+    // Ghost cursors: everyone's pointer on everyone's screen, or nobody's.
+    this.cursorsInput.addEventListener("change", () => this._update({ cursors: this.cursorsInput.checked }));
+    const cursors = group(
+      t("cursors.title"),
+      field(t("cursors.share"), this.cursorsInput, "is-check"),
+      element("p", "table-panel__muted table-settings__hint", t("cursors.hint")),
+    );
+
     // The start view is saved with the HUD's camera button; here it can only be removed.
     const startView = group(t("startView.title"), this.startViewStatus, this.startViewClear);
 
@@ -315,6 +325,7 @@ export class SettingsDialog {
       cloth,
       this.patternControls.element,
       this._buildEffect(),
+      cursors,
       defaults,
     );
   }
@@ -338,6 +349,7 @@ export class SettingsDialog {
     this.startViewStatus.textContent = t(table.start_view ? "startView.set" : "startView.none");
     this.startViewClear.hidden = !table.start_view;
     this._showEffect(table);
+    if (document.activeElement !== this.cursorsInput) this.cursorsInput.checked = table.cursors !== false;
   }
 
   // ---- Animated table effect (TableEffects.js) ----
