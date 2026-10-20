@@ -9144,7 +9144,7 @@ msgstr "Irrlicht"
 #: apps/table/labels.py:188
 msgctxt "table"
 msgid "Watchful eye"
-msgstr "Wachendes Auge"
+msgstr "Wachsames Auge"
 
 #: apps/table/labels.py:189
 msgctxt "table"
@@ -10232,7 +10232,7 @@ msgstr "Ketten"
 #: apps/table/labels.py:442
 msgctxt "table"
 msgid "Radiant"
-msgstr "Strahlend"
+msgstr "Sonnenkranz"
 
 #: apps/table/labels.py:443
 msgctxt "table"
@@ -10496,7 +10496,7 @@ msgstr "Wellenringe"
 #: apps/table/labels.py:516
 msgctxt "table"
 msgid "Rising motes"
-msgstr "Aufsteigende Funken"
+msgstr "Aufsteigende Lichtpunkte"
 
 #: apps/table/labels.py:517
 msgctxt "table"
