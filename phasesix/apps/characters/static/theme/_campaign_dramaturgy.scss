@@ -1323,123 +1323,12 @@ article.dramaturgy-choice:hover {
   }
 }
 
-/* Inline editing (modals_sidebars/js/inline_edit.js) ----------------------- */
-
-// Every text region opens its editor on click, so it hints that on hover.
-[data-inline-edit]:not([data-inline-edit-auto]) {
-  position: relative;
-  border-radius: var(--bs-border-radius-sm);
-  cursor: text;
-  transition:
-    background-color 120ms ease,
-    box-shadow 120ms ease;
-
-  &:hover:not(.is-inline-editing) {
-    background: rgba(var(--bs-primary-rgb), 0.06);
-    box-shadow: 0 0 0 0.3rem rgba(var(--bs-primary-rgb), 0.06);
-  }
-
-  &:focus {
-    outline: none;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--bs-primary);
-    outline-offset: 3px;
-  }
-}
-
-// Empty fields show a quiet dashed placeholder to editors.
-[data-inline-edit]:not(.is-inline-editing):has(> [data-inline-edit-display]:empty)::after {
-  content: attr(data-inline-edit-placeholder);
-  display: block;
-  padding: 0.2rem 0.6rem;
-  border: 1px dashed var(--bs-border-color);
-  border-radius: var(--bs-border-radius-sm);
-  color: var(--bs-secondary-color);
-  font-size: 0.875rem;
-  font-style: italic;
-}
-
-// The editor takes the place and type of the text it edits.
-.inline-edit-editor {
-  width: calc(100% + 0.9rem);
-  margin: -0.25rem -0.45rem;
-  padding: 0.2rem 0.45rem;
-  background: var(--bs-body-bg);
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  line-height: inherit;
-}
+/* Inline editing in the spine (generic styles: _inline_edit.scss) ------- */
 
 // A title being renamed takes the free width of its row.
 .spine-node-title.is-inline-editing {
   flex: 1 1 auto;
   max-width: 36rem;
-}
-
-textarea.inline-edit-editor {
-  min-height: 4.5rem;
-  overflow: hidden;
-  resize: none;
-}
-
-.inline-edit-feedback {
-  margin-top: 0.5rem;
-  font-family: var(--bs-body-font-family);
-  font-size: 0.85rem;
-  font-weight: 400;
-}
-
-// A spinner while saving, then a short tick, in the region's top right
-// corner: outside it, it could widen the page on small screens.
-.inline-edit-status {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  right: 0;
-  display: inline-flex;
-  align-items: center;
-  padding: 0.1rem 0.3rem;
-  border-radius: var(--bs-border-radius-sm);
-  background: var(--bs-body-bg);
-  font-size: 0.85rem;
-  line-height: 1.5;
-  pointer-events: none;
-
-  &:empty {
-    display: none;
-  }
-
-  .spinner-border {
-    width: 0.85rem;
-    height: 0.85rem;
-    border-width: 0.15em;
-    color: var(--bs-primary);
-  }
-
-  .is-inline-saved > & {
-    color: var(--bs-success);
-    animation: inline-edit-saved 1.6s ease forwards;
-  }
-}
-
-@keyframes inline-edit-saved {
-  0%,
-  70% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-inline-edit] .inline-edit-status {
-    animation: none;
-  }
 }
 
 // A clamped text opens fully while it is edited.

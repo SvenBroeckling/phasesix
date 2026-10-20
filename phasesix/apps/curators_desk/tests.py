@@ -198,7 +198,6 @@ class MasterPlotCuratorsDeskTests(TestCase):
             ("curators_desk:delete_master_plot", {"pk": self.master.pk}),
             ("plots:xhr_master_plot_view", {"plot_pk": self.master.pk}),
             ("plots:xhr_master_plot_register", {"plot_pk": self.master.pk}),
-            ("plots:update_master_plot", {"plot_pk": self.master.pk}),
             (
                 "plots:xhr_master_plot_element",
                 {"plot_pk": self.master.pk, "pk": self.master_element.pk},
@@ -210,6 +209,21 @@ class MasterPlotCuratorsDeskTests(TestCase):
             (
                 "plots:xhr_master_plot_sidebar",
                 {"plot_pk": self.master.pk, "kind": "npc", "pk": npc.pk},
+            ),
+        ]
+
+    def master_field_urls(self):
+        """The inline field endpoints of a master and its parts, with a POST each."""
+        return [
+            (
+                "plots:inline_plot_field",
+                {"pk": self.master.pk},
+                {"field": "world_extension", "value": self.other_world.pk},
+            ),
+            (
+                "plots:inline_plot_element_field",
+                {"pk": self.master_element.pk},
+                {"field": "gm_notes", "value": "Fog"},
             ),
         ]
 
@@ -229,7 +243,21 @@ class MasterPlotCuratorsDeskTests(TestCase):
 
                 self.assertIn(self.client.get(url).status_code, (302, 403))
                 self.assertIn(self.client.post(url).status_code, (302, 403))
+        for name, kwargs, data in self.master_field_urls():
+            with self.subTest(name=name):
+                url = reverse(name, kwargs=kwargs)
+
+                self.assertEqual(self.client.post(url, data).status_code, 403)
         self.assertTrue(self.Plot.objects.filter(pk=self.master.pk).exists())
+        self.master.refresh_from_db()
+        self.assertEqual(self.master.world_extension, self.world)
+
+    def test_staff_save_every_master_field_url(self):
+        for name, kwargs, data in self.master_field_urls():
+            with self.subTest(name=name):
+                response = self.client.post(reverse(name, kwargs=kwargs), data)
+
+                self.assertEqual(response.status_code, 200)
 
     def test_master_urls_do_not_open_campaign_plots(self):
         for name in ("curators_desk:master_plot", "plots:xhr_master_plot_view"):
@@ -295,10 +323,7 @@ class MasterPlotCuratorsDeskTests(TestCase):
         self.assertContains(response, "Arrival")
         self.assertContains(response, "Butler")
         # Details are edited in place, not in a details form.
-        self.assertNotContains(
-            response,
-            reverse("plots:update_master_plot", kwargs={"plot_pk": self.master.pk}),
-        )
+        self.assertNotContains(response, "spine-drawer-form")
         self.assertContains(
             response,
             reverse("plots:inline_plot_field", kwargs={"pk": self.master.pk}),
@@ -313,15 +338,13 @@ class MasterPlotCuratorsDeskTests(TestCase):
 
     def test_editing_a_master_element_leaves_the_campaign_plot_alone(self):
         response = self.client.post(
-            reverse("plots:update_plot_element", kwargs={"pk": self.master_element.pk}),
-            {"name": "Arrival at night", "gm_notes": "Fog", "player_summary": ""},
+            reverse(
+                "plots:inline_plot_element_field", kwargs={"pk": self.master_element.pk}
+            ),
+            {"field": "name", "value": "Arrival at night"},
         )
 
-        self.assertRedirects(
-            response,
-            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
-            fetch_redirect_response=False,
-        )
+        self.assertEqual(response.status_code, 200)
         self.master_element.refresh_from_db()
         self.assertEqual(self.master_element.name, "Arrival at night")
         self.assertEqual(self.plot.plotelement_set.get().name, "Arrival")
@@ -329,10 +352,12 @@ class MasterPlotCuratorsDeskTests(TestCase):
     def test_editing_the_campaign_plot_leaves_the_master_alone(self):
         element = self.plot.plotelement_set.get()
 
-        self.client.post(
-            reverse("plots:update_plot_element", kwargs={"pk": element.pk}),
-            {"name": "Changed in campaign", "gm_notes": "", "player_summary": ""},
+        response = self.client.post(
+            reverse("plots:inline_plot_element_field", kwargs={"pk": element.pk}),
+            {"field": "name", "value": "Changed in campaign"},
         )
+
+        self.assertEqual(response.status_code, 200)
 
         self.master_element.refresh_from_db()
         self.assertEqual(self.master_element.name, "Arrival")
@@ -390,22 +415,14 @@ class MasterPlotCuratorsDeskTests(TestCase):
         self.assertFalse(npc.may_edit(self.player))
         self.assertEqual(self.plot.plotelement_set.get().npc.get().name, "Butler")
 
-    def test_details_form_moves_the_master_to_another_world(self):
+    def test_world_field_moves_the_master_to_another_world(self):
         response = self.client.post(
-            reverse("plots:update_master_plot", kwargs={"plot_pk": self.master.pk}),
-            {
-                "name": "Manor of another world",
-                "language": "en",
-                "epoch_extension": self.epoch.pk,
-                "world_extension": self.other_world.pk,
-                "player_abstract": "For everyone",
-                "gm_description": "Secret",
-            },
+            reverse("plots:inline_plot_field", kwargs={"pk": self.master.pk}),
+            {"field": "world_extension", "value": self.other_world.pk},
         )
 
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 200)
         self.master.refresh_from_db()
-        self.assertEqual(self.master.name, "Manor of another world")
         self.assertEqual(self.master.world_extension, self.other_world)
         self.plot.refresh_from_db()
         self.assertEqual(self.plot.world_extension, self.world)

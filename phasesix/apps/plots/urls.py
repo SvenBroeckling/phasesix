@@ -11,7 +11,6 @@ from .views import (
     DeletePlotElementView,
     DeletePlotFoeView,
     DeletePlotNpcView,
-    XhrCampaignPlotElementDrawerView,
     XhrCampaignPlotElementView,
     XhrCampaignPlotRegisterView,
     XhrCampaignPlotViewFragment,
@@ -20,7 +19,6 @@ from .views import (
     XhrCreateOwnPlotView,
     XhrCreatePlotFromDescriptionView,
     XhrCreatePlotNpcView,
-    XhrInlineUpdatePlotView,
     XhrMasterPlotElementView,
     XhrMasterPlotRegisterView,
     XhrMasterPlotSidebarView,
@@ -41,8 +39,6 @@ from .views import (
     XhrTogglePlotElementLinkVisibilityView,
     XhrUpdateHandoutView,
     XhrUpdateLocationView,
-    XhrUpdateMasterPlotView,
-    XhrUpdatePlotElementView,
     XhrUpdatePlotFoeView,
     XhrUpdatePlotNpcView,
 )
@@ -86,11 +82,6 @@ urlpatterns = [
         name="xhr_master_plot_view",
     ),
     path(
-        "xhr_master_plot_update/<int:plot_pk>",
-        XhrUpdateMasterPlotView.as_view(),
-        name="update_master_plot",
-    ),
-    path(
         "xhr_master_plot_element/<int:plot_pk>/<int:pk>",
         XhrMasterPlotElementView.as_view(),
         name="xhr_master_plot_element",
@@ -114,11 +105,6 @@ urlpatterns = [
         "xhr_campaign_plot_register/<int:campaign_pk>/<int:plot_pk>",
         XhrCampaignPlotRegisterView.as_view(),
         name="xhr_campaign_plot_register",
-    ),
-    path(
-        "plot_element/<int:pk>/drawer",
-        XhrCampaignPlotElementDrawerView.as_view(),
-        name="xhr_campaign_plot_element_drawer",
     ),
     path(
         "plot_element/<int:pk>/visibility/<str:action>",
@@ -156,11 +142,6 @@ urlpatterns = [
         name="plot_kickoff",
     ),
     path(
-        "<int:pk>/inline-update",
-        XhrInlineUpdatePlotView.as_view(),
-        name="inline_update_plot",
-    ),
-    path(
         "<int:pk>/field",
         XhrPlotFieldView.as_view(),
         name="inline_plot_field",
@@ -176,11 +157,6 @@ urlpatterns = [
         name="xhr_reorder_plot_element",
     ),
     # PlotElement
-    path(
-        "plot_element/<int:pk>/update",
-        XhrUpdatePlotElementView.as_view(),
-        name="update_plot_element",
-    ),
     path(
         "plot_element/<int:pk>/delete",
         DeletePlotElementView.as_view(),

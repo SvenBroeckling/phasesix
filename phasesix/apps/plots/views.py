@@ -239,9 +239,7 @@ class MasterPlotMixin(PlotEditMixin):
 
 def master_plot_context(plot, user):
     """Context for a master's editor: the plot view without a campaign."""
-    context = campaign_plot_context(plot, None, user)
-    context["master_form"] = MasterPlotDetailsForm(instance=plot)
-    return context
+    return campaign_plot_context(plot, None, user)
 
 
 class XhrPlotKickoffView(PlotEditMixin, View):
@@ -273,20 +271,6 @@ class XhrMasterPlotViewFragment(MasterPlotMixin, View):
             "plots/fragments/campaign_plot_view.html",
             master_plot_context(self.plot, request.user),
         )
-
-
-class XhrUpdateMasterPlotView(MasterPlotMixin, UpdateView):
-    """A master's details, including what ``for_campaign`` matches it by."""
-
-    model = Plot
-    form_class = MasterPlotDetailsForm
-    template_name = "plots/includes/_master_details_form.html"
-
-    def get_object(self, queryset=None):
-        return self.plot
-
-    def get_success_url(self):
-        return self.plot.get_editor_url()
 
 
 class XhrMasterPlotRegisterView(MasterPlotMixin, View):
@@ -345,25 +329,6 @@ class XhrMasterPlotSidebarView(MasterPlotMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context.update({"campaign": None, "may_view": True, "may_edit": False})
         return context
-
-
-class XhrCampaignPlotElementDrawerView(PlotElementEditMixin, View):
-    """The game master's inline editor under a spine node."""
-
-    plot_element_kwarg = "pk"
-
-    def get(self, request, *args, **kwargs):
-        element = self.plot_element
-        return render(
-            request,
-            "campaigns/plot/_drawer.html",
-            {
-                "element": element,
-                "plot": element.plot,
-                "campaign": element.plot.campaign,
-                "may_edit": True,
-            },
-        )
 
 
 class XhrPlotElementVisibilityView(PlotElementEditMixin, View):
@@ -540,19 +505,6 @@ class XhrQuickCreatePlotElementView(PlotEditMixin, View):
                 "element_id": element.id,
             }
         )
-
-
-class XhrInlineUpdatePlotView(PlotEditMixin, View):
-    def get_plot(self):
-        return get_object_or_404(Plot, id=self.kwargs["pk"])
-
-    def post(self, request, *args, **kwargs):
-        plot = self.plot
-        plot.name = request.POST["name"]
-        plot.player_abstract = request.POST.get("player_abstract", "")
-        plot.gm_description = request.POST.get("gm_description", "")
-        plot.save(update_fields=["name", "player_abstract", "gm_description"])
-        return HttpResponseRedirect(plot.get_editor_url())
 
 
 # Fields the inline editor (``inline_edit.js``) saves one at a time. A master
@@ -820,19 +772,6 @@ class XhrToggleMasterPublishedView(LoginRequiredMixin, View):
         master.is_homebrew = not master.is_homebrew
         master.save(update_fields=["is_homebrew"])
         return JsonResponse({"status": "ok", "is_homebrew": master.is_homebrew})
-
-
-class XhrUpdatePlotElementView(PlotElementEditMixin, UpdateView):
-    model = PlotElement
-    template_name = "plots/xhr_plot_element_modal.html"
-    form_class = PlotElementForm
-    plot_element_kwarg = "pk"
-
-    def get_object(self, queryset=None):
-        return self.plot_element
-
-    def get_success_url(self):
-        return self.object.plot.get_editor_url()
 
 
 class DeletePlotElementView(PlotElementEditMixin, View):

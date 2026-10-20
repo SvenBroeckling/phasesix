@@ -1180,13 +1180,6 @@ class PlotEditPermissionTests(TestCase):
         element = {"plot_element_pk": self.element.pk}
         return [
             (
-                "get",
-                "plots:xhr_campaign_plot_element_drawer",
-                {"pk": self.element.pk},
-                None,
-                200,
-            ),
-            (
                 "post",
                 "plots:quick_create_plot_element",
                 {"plot_pk": self.plot.pk},
@@ -1195,17 +1188,17 @@ class PlotEditPermissionTests(TestCase):
             ),
             (
                 "post",
-                "plots:update_plot_element",
+                "plots:inline_plot_element_field",
                 {"pk": self.element.pk},
-                {"name": "Renamed"},
-                302,
+                {"field": "name", "value": "Renamed"},
+                200,
             ),
             (
                 "post",
-                "plots:inline_update_plot",
+                "plots:inline_plot_field",
                 {"pk": self.plot.pk},
-                {"name": "Plot"},
-                302,
+                {"field": "name", "value": "Plot"},
+                200,
             ),
             (
                 "post",
@@ -1824,13 +1817,6 @@ class CampaignPlotInlineEditingTests(TestCase):
             {"scope": scope},
         )
 
-    def drawer_url(self, element=None):
-        url = reverse(
-            "plots:xhr_campaign_plot_element_drawer",
-            kwargs={"pk": (element or self.chapter).pk},
-        )
-        return url
-
     def node(self, user=None, element=None):
         if user:
             self.client.force_login(user)
@@ -2150,32 +2136,7 @@ class CampaignPlotInlineEditingTests(TestCase):
             with self.subTest(url=name):
                 self.assertContains(response, reverse(name, kwargs=kwargs))
 
-    def test_drawer_holds_only_texts_and_part_actions(self):
-        self.client.force_login(self.game_master)
-
-        response = self.client.get(self.drawer_url())
-
-        self.assertContains(
-            response,
-            reverse("plots:update_plot_element", kwargs={"pk": self.chapter.pk}),
-        )
-        self.assertContains(
-            response,
-            reverse("plots:delete_plot_element", kwargs={"pk": self.chapter.pk}),
-        )
-        self.assertContains(response, "data-spine-move")
-        self.assertNotContains(
-            response, reverse("plots:select_plot_npc", kwargs={"pk": self.chapter.pk})
-        )
-        self.assertNotContains(response, "show-all")
-
-    def test_drawer_is_closed_to_players_and_visitors(self):
-        self.client.force_login(self.player)
-        self.assertEqual(self.client.get(self.drawer_url()).status_code, 403)
-        self.client.logout()
-        self.assertEqual(self.client.get(self.drawer_url()).status_code, 302)
-
-    def test_slot_endpoints_update_the_node_and_drawer(self):
+    def test_slot_endpoints_update_the_node_and_register(self):
         self.client.force_login(self.game_master)
 
         assign = self.client.post(
@@ -2433,12 +2394,6 @@ class CampaignPlotInlineEditingTests(TestCase):
 
         self.assertNotContains(response, "data-spine-edit")
         self.assertNotContains(response, "data-spine-drawer")
-        self.assertNotContains(
-            response,
-            reverse(
-                "plots:xhr_campaign_plot_element_drawer", kwargs={"pk": self.chapter.pk}
-            ),
-        )
         self.assertContains(response, "spine-more-menu", count=2)
         self.assertContains(
             response, f'data-spine-move="up" data-spine-move-element="{self.secret.pk}"'
