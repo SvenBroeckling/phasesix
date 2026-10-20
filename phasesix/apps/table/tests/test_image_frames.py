@@ -37,7 +37,7 @@ class ImageFrameValidationTests(TestCase):
         create_table_world(self)
 
     def test_every_frame_is_accepted(self):
-        self.assertEqual(len(IMAGE_FRAMES), 15)
+        self.assertEqual(len(IMAGE_FRAMES), 25)
         for name in IMAGE_FRAMES:
             with self.subTest(name=name):
                 self.assertEqual(clean_image_frame(name), name)
@@ -96,7 +96,12 @@ class ImageFrameClientTests(SimpleTestCase):
 
     def test_every_drawn_frame_has_a_known_name(self):
         names = []
-        for module in ("imageFrames.js", "imageFramesSet2.js"):
+        for module in (
+            "imageFrames.js",
+            "imageFramesSet2.js",
+            "imageFramesSet3.js",
+            "imageFramesSet4.js",
+        ):
             source = (OBJECTS_JS / module).read_text(encoding="utf-8")
             names += re.findall(r'^\s*name: "(\w+)",$', source, re.MULTILINE)
         self.assertTrue(names)

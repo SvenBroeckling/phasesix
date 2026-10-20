@@ -36,6 +36,13 @@ const REVEAL_TOP = 56;
 /** The image frame previews draw the real frame around an image of this size (world px). */
 const FRAME_PREVIEW_WIDTH = 56;
 const FRAME_PREVIEW_HEIGHT = 38;
+/** The previews' picture, a small landscape; frames that read the image (the backlight) use it too. */
+const FRAME_PREVIEW_IMAGE = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 38" preserveAspectRatio="none">' +
+    '<defs><linearGradient id="s" x2="0" y2="1"><stop offset="0" stop-color="#4f7fae"/><stop offset="1" stop-color="#a9c6de"/></linearGradient></defs>' +
+    '<rect width="56" height="38" fill="url(#s)"/><circle cx="40" cy="11" r="3.5" fill="#f3dc8a"/>' +
+    '<path d="M0 25L56 15V38H0Z" fill="#3f6b3a"/><path d="M0 31L56 22V38H0Z" fill="#2e4f2c"/></svg>',
+)}`;
 
 /**
  * GM panel for the selected object(s): name, visibility, lock, layer, stacking, which players
@@ -324,10 +331,11 @@ export class Inspector {
       picture.className = "table-inspector__image-picture";
       picture.style.width = `${FRAME_PREVIEW_WIDTH}px`;
       picture.style.height = `${FRAME_PREVIEW_HEIGHT}px`;
+      picture.style.backgroundImage = `url("${FRAME_PREVIEW_IMAGE}")`;
       if (frame) {
         const layer = createFrameLayer();
         picture.append(layer);
-        drawImageFrame(layer, frame, FRAME_PREVIEW_WIDTH, FRAME_PREVIEW_HEIGHT);
+        drawImageFrame(layer, frame, FRAME_PREVIEW_WIDTH, FRAME_PREVIEW_HEIGHT, { url: FRAME_PREVIEW_IMAGE });
       }
       preview.append(picture);
       tile.append(radio, preview);
