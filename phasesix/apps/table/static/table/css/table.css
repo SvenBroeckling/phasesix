@@ -9793,3 +9793,284 @@ button.table-adventure-picker__thumb:focus-visible {
     animation-name: none;
   }
 }
+
+/* ---- Image frames, set 4: frames 21–25 (objects/imageFramesSet4.js) -------------------------
+   The quiet frames. Low contrast, slow, small motion on transform and opacity; paused at any
+   moment they still look calm, so none of them needs a resting state of its own. */
+
+/* Old film: grain at the edges, the gate's round corners, a rare scratch, a gentle flicker. */
+.table-image-frame.if-oldfilm {
+  --if-of-dark: rgba(20, 14, 8, 0.85);
+  --if-of-shade: rgba(24, 17, 10, 0.38);
+  --if-of-light: #fff6e2;
+
+  box-shadow: inset 0 0 calc(var(--if-t) * 1.2) calc(var(--if-t) * 0.1) var(--if-of-shade);
+}
+
+.if-oldfilm .if-of-gate { fill: var(--if-of-dark); }
+.if-oldfilm .if-of-grain { opacity: 0.55; }
+.if-oldfilm .if-of-grain--inner { opacity: 0.25; }
+.if-oldfilm .if-of-grain-light { stroke: rgba(255, 248, 230, 0.7); }
+.if-oldfilm .if-of-grain-dark { stroke: rgba(10, 8, 5, 0.7); }
+.if-oldfilm .if-of-scratch { stroke: rgba(255, 248, 230, 0.32); }
+.if-oldfilm .if-of-scratch--dark { stroke: rgba(10, 8, 5, 0.28); }
+
+/* Each set of scratches shows for a moment once per cycle. */
+.if-oldfilm .if-of-scratches {
+  opacity: 0;
+  animation: if-of-scratch 7.2s steps(1, end) infinite;
+}
+
+.if-oldfilm .if-of-scratches--1 {
+  animation-duration: 10.8s;
+  animation-delay: -4.8s;
+}
+
+.if-oldfilm .if-of-flicker {
+  opacity: 0.03;
+  background: var(--if-of-light);
+  animation: if-of-flicker 2.7s linear infinite;
+}
+
+@keyframes if-of-scratch {
+  0% {
+    opacity: 0;
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  73% {
+    opacity: 0.5;
+  }
+
+  76%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes if-of-flicker {
+  0%,
+  100% {
+    opacity: 0.03;
+  }
+
+  12% {
+    opacity: 0.06;
+  }
+
+  25% {
+    opacity: 0.02;
+  }
+
+  41% {
+    opacity: 0.055;
+  }
+
+  58% {
+    opacity: 0.03;
+  }
+
+  73% {
+    opacity: 0.065;
+  }
+
+  87% {
+    opacity: 0.025;
+  }
+}
+
+/* Candlelight: warm pools of light in the corners over a dim warm rim, flickering softly. */
+.table-image-frame.if-candlelight {
+  --if-cl-light: rgba(255, 170, 74, 0.3);
+  --if-cl-rim: rgba(255, 150, 60, 0.2);
+
+  box-shadow: inset 0 0 calc(var(--if-t) * 1.6) calc(var(--if-t) * 0.2) rgba(38, 18, 6, 0.42);
+}
+
+.if-candlelight .if-cl-glow {
+  opacity: 0.75;
+  animation: if-cl-flicker 3.1s ease-in-out infinite;
+}
+
+.if-candlelight .if-cl-glow--a {
+  background:
+    radial-gradient(circle at 0 100%, var(--if-cl-light), transparent calc(var(--if-t) * 5)),
+    radial-gradient(circle at 100% 0, var(--if-cl-light), transparent calc(var(--if-t) * 3.5));
+}
+
+.if-candlelight .if-cl-glow--b {
+  background:
+    radial-gradient(circle at 100% 100%, var(--if-cl-light), transparent calc(var(--if-t) * 5)),
+    radial-gradient(circle at 0 0, var(--if-cl-light), transparent calc(var(--if-t) * 3.5));
+  animation-duration: 2.3s;
+  animation-delay: -1.1s;
+}
+
+.if-candlelight .if-cl-glow--rim {
+  box-shadow: inset 0 0 calc(var(--if-t) * 0.9) var(--if-cl-rim);
+  animation-duration: 4.3s;
+  animation-delay: -2s;
+}
+
+@keyframes if-cl-flicker {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+
+  17% {
+    opacity: 0.9;
+  }
+
+  31% {
+    opacity: 0.68;
+  }
+
+  52% {
+    opacity: 0.86;
+  }
+
+  69% {
+    opacity: 0.62;
+  }
+
+  84% {
+    opacity: 0.82;
+  }
+}
+
+/* Mist: banks along the edges drift slowly; a third set thickens and thins. The banks move
+   inside a clipping box that stays on the image. */
+.table-image-frame.if-mist {
+  --if-mi-fog: rgba(226, 233, 241, 0.36);
+
+  box-shadow: inset 0 0 calc(var(--if-t) * 1.4) rgba(226, 233, 241, 0.14);
+}
+
+.if-mist .if-mi-clip {
+  overflow: hidden;
+}
+
+.table-image-frame.if-mist .if-mi-clip > .if-sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.if-mist .if-mi-fog { fill: var(--if-mi-fog); }
+.if-mist .if-mi-fog--thin { opacity: 0.7; }
+
+.if-mist .if-mi-bank--across {
+  animation: if-mi-drift-x 24s ease-in-out infinite alternate;
+}
+
+.if-mist .if-mi-bank--along {
+  animation: if-mi-drift-y 29s ease-in-out -9s infinite alternate;
+}
+
+.if-mist .if-mi-bank--breath {
+  opacity: 0.5;
+  animation: if-mi-breathe 13s ease-in-out infinite;
+}
+
+@keyframes if-mi-drift-x {
+  from {
+    transform: translateX(calc(var(--if-t) * -0.6));
+  }
+
+  to {
+    transform: translateX(calc(var(--if-t) * 0.6));
+  }
+}
+
+@keyframes if-mi-drift-y {
+  from {
+    transform: translateY(calc(var(--if-t) * -0.6));
+  }
+
+  to {
+    transform: translateY(calc(var(--if-t) * 0.6));
+  }
+}
+
+@keyframes if-mi-breathe {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+
+  50% {
+    opacity: 0.7;
+  }
+}
+
+/* CRT: faint scanlines, round dark corners, a glare and a slow refresh band. */
+.table-image-frame.if-crt {
+  --if-crt-line: max(1px, calc(var(--if-t) * 0.035));
+
+  box-shadow: inset 0 0 calc(var(--if-t) * 1.3) calc(var(--if-t) * 0.15) rgba(0, 0, 0, 0.42);
+}
+
+.if-crt .if-crt-lines {
+  opacity: 0.6;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.18) 0,
+    rgba(0, 0, 0, 0.18) var(--if-crt-line),
+    transparent var(--if-crt-line),
+    transparent calc(var(--if-crt-line) * 2)
+  );
+}
+
+.if-crt .if-crt-bezel { fill: rgba(6, 7, 8, 0.92); }
+.if-crt .if-crt-glass { stroke: rgba(255, 255, 255, 0.07); }
+.if-crt .if-crt-glare { stop-color: rgba(255, 255, 255, 0.07); }
+.if-crt .if-crt-glare--clear { stop-color: rgba(255, 255, 255, 0); }
+
+.if-crt .if-crt-refreshbox {
+  overflow: hidden;
+}
+
+/* The band sits at the bottom of a box as tall as the image, which runs from above the image
+   to below it. */
+.if-crt .if-crt-refresh {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent calc(100% - var(--if-t) * 3),
+    rgba(255, 255, 255, 0.05) calc(100% - var(--if-t) * 1.2),
+    transparent 100%
+  );
+  transform: translateY(-100%);
+  animation: if-crt-refresh 11s linear infinite;
+}
+
+@keyframes if-crt-refresh {
+  from {
+    transform: translateY(-100%);
+  }
+
+  to {
+    transform: translateY(calc(var(--if-t) * 3));
+  }
+}
+
+/* Tape: translucent strips across the corners. */
+.table-image-frame.if-tape {
+  --if-tp-tape: rgba(240, 234, 214, 0.42);
+}
+
+.if-tape .if-tp-strip {
+  fill: var(--if-tp-tape);
+  stroke: rgba(255, 255, 255, 0.2);
+}
+
+.if-tape .if-tp-shadow { fill: rgba(0, 0, 0, 0.18); }
+.if-tape .if-tp-shine { stroke: rgba(255, 255, 255, 0.07); }

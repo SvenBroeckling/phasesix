@@ -9,7 +9,8 @@ import { frameIdPrefix } from "./imageFrames.js";
  * an edge strip (`.if-edge`, one side of an outer frame, scaled from the image's edge) or a plain
  * element; table.css animates them, transform and opacity only. Shapes are seeded by the box
  * size, so rendering the same box again draws the same frame. Colours are classes whose custom
- * properties each frame sets on `.if-<name>`; SVG ids carry the layer's prefix.
+ * properties each frame sets on `.if-<name>`; SVG ids carry the layer's prefix. Set 4
+ * (imageFramesSet4.js) draws with the helpers exported here.
  */
 
 /** @typedef {import("./imageFrames.js").FrameBox} FrameBox */
@@ -23,7 +24,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const SIDES = /** @type {const} */ (["top", "right", "bottom", "left"]);
 
 /** World px with one decimal: plenty, and keeps the markup short. */
-const f = (/** @type {number} */ n) => String(Math.round(n * 10) / 10);
+export const f = (/** @type {number} */ n) => String(Math.round(n * 10) / 10);
 
 /**
  * A small seeded generator (mulberry32), seeded by the frame and the box size.
@@ -31,7 +32,7 @@ const f = (/** @type {number} */ n) => String(Math.round(n * 10) / 10);
  * @param {FrameBox} box
  * @returns {() => number}  numbers in [0, 1)
  */
-function seeded(name, box) {
+export function seeded(name, box) {
   let a = 2166136261;
   for (const char of `${name}/${Math.round(box.width)}x${Math.round(box.height)}`) {
     a = Math.imul(a ^ char.charCodeAt(0), 16777619);
@@ -51,7 +52,7 @@ function seeded(name, box) {
  * @param {"inner" | "outer"} placement
  * @returns {Area}
  */
-function area(box, placement) {
+export function area(box, placement) {
   const { width: w, height: h, thickness: t } = box;
   return placement === "outer"
     ? { w, h, t, x: t, y: t, width: w + 2 * t, height: h + 2 * t }
@@ -66,7 +67,7 @@ function area(box, placement) {
  * @param {string} markup
  * @param {{left: number, top: number} | null} [at]
  */
-function sheet(className, width, height, markup, at = null) {
+export function sheet(className, width, height, markup, at = null) {
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("class", `if-sheet ${className}`);
   svg.setAttribute("viewBox", `0 0 ${f(width)} ${f(height)}`);
@@ -82,21 +83,21 @@ function sheet(className, width, height, markup, at = null) {
 }
 
 /** @param {string} className */
-function div(className) {
+export function div(className) {
   const element = document.createElement("div");
   element.className = className;
   return element;
 }
 
 /** @param {number} x @param {number} y @param {number} w @param {number} h */
-const rectPath = (x, y, w, h) => `M${f(x)} ${f(y)}H${f(x + w)}V${f(y + h)}H${f(x)}Z`;
+export const rectPath = (x, y, w, h) => `M${f(x)} ${f(y)}H${f(x + w)}V${f(y + h)}H${f(x)}Z`;
 
 /** @param {Point[]} points @param {boolean} [close] */
-const polyPath = (points, close = true) =>
+export const polyPath = (points, close = true) =>
   points.map(([x, y], i) => `${i ? "L" : "M"}${f(x)} ${f(y)}`).join("") + (close ? "Z" : "");
 
 /** A dot for a path with round caps: a zero-length line. @param {number} x @param {number} y */
-const dot = (x, y) => `M${f(x)} ${f(y)}h0`;
+export const dot = (x, y) => `M${f(x)} ${f(y)}h0`;
 
 /** @param {number} x @param {number} y @param {number} r */
 const circlePath = (x, y, r) => `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
@@ -1161,7 +1162,7 @@ function renderStainedGlass(/** @type {HTMLElement} */ layer, /** @type {FrameBo
  * @param {(layer: HTMLElement, box: FrameBox) => void} draw
  * @returns {(layer: HTMLElement, box: FrameBox) => void}
  */
-const fresh = (draw) => (layer, box) => {
+export const fresh = (draw) => (layer, box) => {
   layer.replaceChildren();
   draw(layer, box);
 };

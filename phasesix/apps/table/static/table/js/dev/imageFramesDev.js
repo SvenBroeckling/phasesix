@@ -1,5 +1,6 @@
 // @ts-check
-import { createFrameLayer, drawImageFrame, frameThickness, imageFrameList } from "../objects/imageFrames.js";
+import { createFrameLayer, drawImageFrame, frameThickness, getImageFrame, imageFrameList } from "../objects/imageFrames.js";
+import { IMAGE_FRAMES_SET4 } from "../objects/imageFramesSet4.js";
 
 /**
  * Every image frame on boxes from a 64 px image to a big battlemap, on the table background,
@@ -71,7 +72,9 @@ for (const [label, key, value] of /** @type {const} */ ([
 }
 
 const only = params.get("frame");
-for (const frame of imageFrameList()) {
+// Set 4 straight from its module too, while the registry may not list it yet.
+const frames = [...imageFrameList(), ...IMAGE_FRAMES_SET4.filter((frame) => !getImageFrame(frame.name))];
+for (const frame of frames) {
   if (only && only !== frame.name) continue;
   const row = document.createElement("div");
   row.className = "image-frames-dev__row";
