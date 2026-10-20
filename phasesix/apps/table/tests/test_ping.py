@@ -63,7 +63,7 @@ class PingAndViewPullTests(TransactionTestCase):
             user=self.player, ping_style="lightning"
         )
         await database_sync_to_async(TablePreferences.objects.create)(
-            user=self.gm, ping_style="heart"
+            user=self.gm, ping_style="portal"
         )
         gm = await self.join(self.gm)
         player = await self.join(self.player)
@@ -71,7 +71,7 @@ class PingAndViewPullTests(TransactionTestCase):
         await player.send_json_to({"type": "ping", "x": 1, "y": 2})
         self.assertEqual((await gm.receive_json_from())["style"], "lightning")
         await gm.send_json_to({"type": "ping", "x": 1, "y": 2})
-        self.assertEqual((await player.receive_json_from())["style"], "heart")
+        self.assertEqual((await player.receive_json_from())["style"], "portal")
 
     async def test_an_unknown_stored_style_pings_as_ripple(self):
         await database_sync_to_async(TablePreferences.objects.create)(

@@ -268,6 +268,17 @@ Robustness and language:
   ("mara (Sir Aldric)"), or "<username> (GM)" when the message has `gm: true`. The colour comes from the user id
   (`Ping.pingColor`, golden-angle hues), so it is the same on every screen. While the spot is
   out of view, an arrow at the viewport edge points to it. Both last 2.6 s and follow the camera.
+- **Ping styles** (`preferences.PING_STYLES`, `Ping.js` `PING_STYLES`; the lists must match):
+  each user picks one in Settings → Appearance and everyone sees the pinger's. There are 15:
+  ripple, beacon, starburst, crosshair, heart, rune circle, splash, lightning, arrow drop, flame,
+  compass rose (spins in and settles north), portal (opens, swirls, draws motes in, closes), bell
+  (swings, sound waves to both sides), opening eye (opens, looks left and right, blinks once) and
+  falling feather (drifts down, tips over, raises a puff). They are DOM and inline SVG parts
+  around the spot in the pinger's colour, with a dark drop shadow so they read on light maps;
+  animations use transform and opacity only (the portal's whirl uses the `rotate` property next
+  to the opening's `scale`), nothing flashes more than twice a second, and with reduced motion
+  every style shows the same still ring and dot. The picker shows each one paused at a
+  telling moment and plays it when chosen.
 - **Throttle and validation.** The server accepts 3 pings per 2 s and socket and drops the rest
   silently; the client counts the same way and shows nothing beyond that. `x`/`y` are checked
   like object coordinates (finite numbers, |v| ≤ 1e6). A ping carries only a position and who

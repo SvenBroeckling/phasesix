@@ -65,6 +65,15 @@ class PreferencesTests(TestCase):
         self.assertEqual(result["ping_style"], "beacon")
         self.assertEqual(preferences.ping_style(self.player), "beacon")
 
+    def test_every_ping_style_is_stored(self):
+        for style in preferences.PING_STYLES:
+            with self.subTest(style=style):
+                result = preferences.save_preferences(
+                    self.player, {"ping_style": style}
+                )
+                self.assertEqual(result["ping_style"], style)
+                self.assertEqual(preferences.ping_style(self.player), style)
+
     def test_unknown_values_and_fields_are_rejected(self):
         for data in (
             {"token_frame": "lava"},

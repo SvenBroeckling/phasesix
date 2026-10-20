@@ -60,6 +60,11 @@ PING_STYLES = (
     "lightning",
     "arrow",
     "flame",
+    "compass",
+    "portal",
+    "bell",
+    "eye",
+    "feather",
 )
 # The client's ghost cursor styles (cursorStyles.js CURSOR_STYLES).
 CURSOR_STYLES = (
