@@ -33,6 +33,18 @@ SKINS = (
     "clockwork",
     "ruby",
     "neon",
+    "marble",
+    "amethyst",
+    "sapphire",
+    "gold",
+    "stone",
+    "aurora",
+    "carbon",
+    "toxic",
+    "parchment",
+    "bloodmoon",
+    "sakura",
+    "tigerseye",
 )
 EFFECTS = (
     "none",

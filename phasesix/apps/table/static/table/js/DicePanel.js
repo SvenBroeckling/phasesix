@@ -1,6 +1,6 @@
 // @ts-check
 import { diceEffectNames, effectsReduced, motionReduced, setReduceEffects } from "./DiceEffects.js";
-import { diceSkinNames, faceCanvas } from "./diceSkins.js";
+import { DICE_SKIN_FAMILIES, diceSkinFamily, diceSkinNames, faceCanvas } from "./diceSkins.js";
 import { SessionExpiredError, fetchJson } from "./http.js";
 import { t } from "./i18n.js";
 
@@ -11,8 +11,14 @@ import { t } from "./i18n.js";
 
 /** @type {DiceEvent[]} */
 const EVENTS = ["one", "six", "explode", "crit", "megacrit"];
-/** Size of a skin preview, CSS px. */
-const PREVIEW = { width: 120, height: 72 };
+/** Size of the 3D picture of the shown skin, CSS px. */
+const PREVIEW = { width: 240, height: 144 };
+/** Size of a skin swatch (a flat 6), CSS px. */
+const SWATCH = 44;
+/** How long the pointer rests on a swatch before the big picture shows its skin, ms. */
+const HOVER_DELAY = 150;
+/** How long the preview renderer (one WebGL context) is kept after its last picture, ms. */
+const RENDERER_IDLE = 4000;
 /** Dice of a preview roll that shows the event. */
 const PREVIEW_DICE = {
   one: [{ value: 1, chain: [1] }, { value: 3, chain: [3] }],
@@ -47,12 +53,34 @@ export class DicePanel {
     this._queue = Promise.resolve();
     this._pending = 0;
     this._previewId = 0;
-    /** @type {Map<string, HTMLCanvasElement>} */
+    /** 3D pictures drawn so far, by skin. @type {Map<string, HTMLCanvasElement>} */
     this._previews = new Map();
     /** @type {Map<string, HTMLInputElement>} skin radios */
     this.skinInputs = new Map();
-    /** @type {Map<string, HTMLElement>} */
-    this.skinPictures = new Map();
+    /** @type {Map<string, HTMLLabelElement>} skin tiles */
+    this.skinTiles = new Map();
+    /** @type {Map<string, HTMLButtonElement>} family filter buttons */
+    this.familyButtons = new Map();
+    /** The skin family the swatches are filtered by. */
+    this.family = "all";
+    /** The skin under the pointer or keyboard focus, which the big picture shows for a moment. */
+    /** @type {string | null} */
+    this._peek = null;
+    /** The skin the big picture shows or is being drawn for. */
+    /** @type {string | null} */
+    this._staged = null;
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    this._hoverTimer = undefined;
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    this._idleTimer = undefined;
+    /** Draws a swatch once it scrolls into view. */
+    this._swatches =
+      typeof IntersectionObserver === "function"
+        ? new IntersectionObserver((entries) => this._drawSwatches(entries), { rootMargin: "120px" })
+        : null;
+    this.stagePicture = document.createElement("span");
+    this.stageName = document.createElement("strong");
+    this.stageFamily = document.createElement("span");
     /** @type {Map<DiceEvent, HTMLSelectElement>} */
     this.effectSelects = new Map();
     /** The local "reduce effects" switch. */
@@ -64,45 +92,76 @@ export class DicePanel {
     this._build();
   }
 
-  /** Called when the section is shown: fresh values, the skin pictures, the local switch. */
+  /** Called when the section is shown: fresh values, the skin picture, the local switch. */
   show() {
     this._show(this.saved);
     this.reduce.checked = effectsReduced();
     this.reduce.disabled = motionReduced();
-    this._renderPreviews();
     this._reload();
   }
 
   _build() {
     const hint = element("p", "table-dice-prefs__hint", t("dice.prefsHint"));
 
-    // Skins: radio tiles with a 3D picture of the dice.
+    // Skins: the shown skin large with a 3D picture, a family filter, and a radio group of small
+    // flat swatches (drawn when they scroll into view). Only the big picture uses WebGL.
     const skins = element("fieldset", "table-dice-prefs__group");
     skins.append(element("legend", "", t("dice.skin")));
+    const stage = element("div", "table-dice-prefs__stage");
+    this.stagePicture.className = "table-dice-prefs__stage-picture";
+    const caption = element("div", "table-dice-prefs__stage-caption");
+    this.stageName.className = "table-dice-prefs__stage-name";
+    this.stageFamily.className = "table-dice-prefs__stage-family";
+    caption.append(this.stageName, this.stageFamily);
+    stage.append(this.stagePicture, caption);
+
+    const families = element("div", "table-dice-prefs__families");
+    families.setAttribute("role", "group");
+    families.setAttribute("aria-label", t("dice.skinFamily"));
+    const names = diceSkinNames();
+    for (const family of ["all", ...DICE_SKIN_FAMILIES]) {
+      if (family !== "all" && !names.some((name) => diceSkinFamily(name) === family)) continue;
+      const button = /** @type {HTMLButtonElement} */ (
+        element("button", "table-dice-prefs__family", label(`dice.family.${family}`, family))
+      );
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(family === this.family));
+      button.addEventListener("click", () => this._filter(family));
+      families.append(button);
+      this.familyButtons.set(family, button);
+    }
+
     const tiles = element("div", "table-dice-prefs__skins");
-    for (const name of diceSkinNames()) {
+    for (const name of names) {
       const tile = /** @type {HTMLLabelElement} */ (element("label", "table-dice-prefs__skin"));
+      tile.dataset.skin = name;
+      tile.dataset.family = diceSkinFamily(name);
       const input = /** @type {HTMLInputElement} */ (element("input", ""));
       input.type = "radio";
       input.name = "table-dice-skin";
       input.value = name;
       input.addEventListener("change", () => {
-        if (input.checked) this._save({ skin: name });
+        if (!input.checked) return;
+        this._peek = null;
+        this._stage(name);
+        this._save({ skin: name });
       });
-      const picture = element("span", "table-dice-prefs__picture");
-      // A flat face until the 3D picture is ready (or when WebGL is missing).
-      const face = faceCanvas(name, 6, 64);
-      const flat = document.createElement("canvas");
-      flat.width = flat.height = 64;
-      flat.getContext("2d")?.drawImage(face, 0, 0);
-      flat.className = "table-dice-prefs__flat";
-      picture.append(flat);
-      tile.append(input, picture, element("span", "table-dice-prefs__name", label(`dice.skin.${name}`, name)));
+      input.addEventListener("focus", () => this._preview(name, 0));
+      input.addEventListener("blur", () => this._preview(null, 0));
+      tile.addEventListener("pointerenter", (event) => {
+        if (event.pointerType === "mouse") this._preview(name, HOVER_DELAY);
+      });
+      tile.addEventListener("pointerleave", () => this._preview(null, HOVER_DELAY));
+      const swatch = element("span", "table-dice-prefs__swatch");
+      swatch.setAttribute("aria-hidden", "true");
+      tile.append(input, swatch, element("span", "table-dice-prefs__name", label(`dice.skin.${name}`, name)));
       tiles.append(tile);
       this.skinInputs.set(name, input);
-      this.skinPictures.set(name, picture);
+      this.skinTiles.set(name, tile);
+      if (this._swatches) this._swatches.observe(tile);
+      else drawSwatch(tile);
     }
-    skins.append(tiles);
+    skins.append(stage, families, tiles);
 
     // Effects: one select and a preview button per event.
     const effects = element("fieldset", "table-dice-prefs__group");
@@ -144,6 +203,7 @@ export class DicePanel {
    */
   _show(prefs) {
     for (const [name, input] of this.skinInputs) input.checked = name === prefs.skin;
+    if (!this._peek) this._stage(prefs.skin);
     for (const [event, select] of this.effectSelects) select.value = prefs.effects[event] || "none";
   }
 
@@ -204,22 +264,78 @@ export class DicePanel {
     this.status.dataset.state = state;
   }
 
-  /** Draw the 3D skin pictures once (the first opening loads the dice libraries). */
-  async _renderPreviews() {
-    for (const [name, picture] of this.skinPictures) {
-      let canvas = this._previews.get(name);
-      if (!canvas) {
-        const rendered = await this.tray.preview(name, PREVIEW.width, PREVIEW.height);
-        if (!rendered) return;
-        rendered.className = "table-dice-prefs__render";
-        // The tile sets the size; the picture keeps its aspect (see table.css).
-        rendered.style.width = rendered.style.height = "";
-        this._previews.set(name, rendered);
-        canvas = rendered;
-      }
-      picture.replaceChildren(canvas);
+  /** The checked skin, or the stored one. */
+  _checked() {
+    return [...this.skinInputs].find(([, input]) => input.checked)?.[0] || this.saved.skin;
+  }
+
+  /**
+   * Show the families' swatches only ("all" shows every skin).
+   * @param {string} family
+   */
+  _filter(family) {
+    this.family = family;
+    for (const [name, button] of this.familyButtons) button.setAttribute("aria-pressed", String(name === family));
+    for (const tile of this.skinTiles.values()) tile.hidden = family !== "all" && tile.dataset.family !== family;
+  }
+
+  /**
+   * Let the big picture show a skin under the pointer or focus for a moment (null: back to the
+   * checked skin).
+   * @param {string | null} name
+   * @param {number} delay  ms
+   */
+  _preview(name, delay) {
+    clearTimeout(this._hoverTimer);
+    const go = () => {
+      this._peek = name;
+      this._stage(name || this._checked());
+    };
+    if (delay) this._hoverTimer = setTimeout(go, delay);
+    else go();
+  }
+
+  /**
+   * Show a skin in the big picture: its name and family right away, a flat face until its 3D
+   * picture is drawn (or for good, without WebGL).
+   * @param {string} name
+   */
+  async _stage(name) {
+    if (name === this._staged) return;
+    this._staged = name;
+    this.stageName.textContent = label(`dice.skin.${name}`, name);
+    const family = diceSkinFamily(name);
+    this.stageFamily.textContent = label(`dice.family.${family}`, family);
+    this.stagePicture.dataset.skin = name;
+    let canvas = this._previews.get(name);
+    if (!canvas) {
+      const flat = document.createElement("canvas");
+      flat.width = flat.height = 128;
+      flat.getContext("2d")?.drawImage(faceCanvas(name, 6, 128), 0, 0);
+      flat.className = "table-dice-prefs__flat";
+      this.stagePicture.replaceChildren(flat);
+      const rendered = await this.tray.preview(name, PREVIEW.width, PREVIEW.height);
+      if (!rendered) return;
+      rendered.className = "table-dice-prefs__render";
+      // The stage sets the size; the picture keeps its aspect (see table.css).
+      rendered.style.width = rendered.style.height = "";
+      this._previews.set(name, rendered);
+      canvas = rendered;
+      // One renderer serves every picture; it is freed once the pointer has rested a while.
+      clearTimeout(this._idleTimer);
+      this._idleTimer = setTimeout(() => this.tray.disposePreviews(), RENDERER_IDLE);
     }
-    this.tray.disposePreviews();
+    // A later skin may have taken the stage while this one was drawn.
+    if (this._staged === name) this.stagePicture.replaceChildren(canvas);
+  }
+
+  /** @param {IntersectionObserverEntry[]} entries */
+  _drawSwatches(entries) {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      this._swatches?.unobserve(entry.target);
+      drawSwatch(/** @type {HTMLElement} */ (entry.target));
+    }
   }
 
   /**
@@ -229,7 +345,7 @@ export class DicePanel {
    */
   previewEvent(event) {
     const dice = PREVIEW_DICE[event];
-    const skin = [...this.skinInputs].find(([, input]) => input.checked)?.[0] || this.saved.skin;
+    const skin = this._checked();
     const effect = this.effectSelects.get(event)?.value || "none";
     /** @type {DiceRoll} */
     const roll = {
@@ -264,6 +380,21 @@ function normalise(value) {
     skin: typeof value?.skin === "string" ? value.skin : "light",
     effects: Object.fromEntries(EVENTS.map((event) => [event, typeof effects[event] === "string" ? effects[event] : "none"])),
   };
+}
+
+/**
+ * Draw a tile's swatch: the skin's 6, flat.
+ * @param {HTMLElement} tile
+ */
+function drawSwatch(tile) {
+  const swatch = tile.querySelector(".table-dice-prefs__swatch");
+  const name = tile.dataset.skin;
+  if (!swatch || !name || swatch.firstChild) return;
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = Math.round(SWATCH * ratio);
+  canvas.getContext("2d")?.drawImage(faceCanvas(name, 6, 128), 0, 0, canvas.width, canvas.height);
+  swatch.append(canvas);
 }
 
 /**
