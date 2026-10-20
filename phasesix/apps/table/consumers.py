@@ -48,6 +48,12 @@ PING_LIMIT = 3
 # A ruler in progress is sent at most every RULER_MIN_INTERVAL seconds.
 RULER_MIN_INTERVAL = 0.05
 PING_WINDOW = 2
+# A ghost cursor is relayed at most every CURSOR_MIN_INTERVAL seconds per
+# socket; the client sends about 16/s, faster updates are dropped silently.
+CURSOR_MIN_INTERVAL = 0.05
+# How long a socket reuses the sender's cursor style before reading it again,
+# so a change in the Appearance settings shows without a query per cursor.
+CURSOR_STYLE_SECONDS = 5
 # Minimum time between two "bring players here" of one GM socket.
 VIEW_PULL_MIN_INTERVAL = 0.5
 # What a master plot's table, which has no players, does without.
@@ -124,6 +130,14 @@ class TableConsumer(WebsocketConsumer):
         self.ping_times = deque(maxlen=PING_LIMIT)
         self.ruler_at = None
         self.view_pulled_at = None
+        # Ghost cursors: whether the table shares them (kept current from
+        # ``table.updated``), when this socket's last one was relayed and
+        # whether others may still show it.
+        self.cursors = table_settings.cursors_enabled(table)
+        self.cursor_at = None
+        self.cursor_shown = False
+        # (monotonic time it was read, style) of this user's cursor style
+        self.cursor_style = None
         # Viewers see exactly what players see.
         self.group = table.gm_group if self.is_gm else table.players_group
         async_to_sync(self.channel_layer.group_add)(self.group, self.channel_name)
@@ -131,6 +145,13 @@ class TableConsumer(WebsocketConsumer):
         self.send_state()
 
     def disconnect(self, code):
+        if self.table is not None and self.cursor_shown:
+            self.cursor_shown = False
+            protocol.broadcast_cursor(
+                self.table,
+                {"type": "cursor.leave", "by": self.user.pk},
+                exclude=self.channel_name,
+            )
         if self.table is not None:
             async_to_sync(self.channel_layer.group_discard)(
                 self.group, self.channel_name
@@ -186,6 +207,8 @@ class TableConsumer(WebsocketConsumer):
         "showcase.hide": "hide_showcase",
         "table.update": "update_table",
         "ruler": "ruler",
+        "cursor": "cursor",
+        "cursor.leave": "leave_cursor",
         "combat.add": "add_to_combat",
         "combat.remove": "remove_from_combat",
         "combat.roll": "roll_initiative",
@@ -736,6 +759,54 @@ class TableConsumer(WebsocketConsumer):
             self.ruler_at = now
         protocol.broadcast_ruler(self.table, message, exclude=self.channel_name)
 
+    def cursor(self, content):
+        """Show this user's mouse pointer to everyone else; nothing is stored.
+
+        Dropped silently while the GM has switched ghost cursors off, and
+        when it comes sooner than ``CURSOR_MIN_INTERVAL`` after the last one.
+        """
+        if not self.cursors:
+            return
+        point = protocol.clean_point(content)
+        now = time.monotonic()
+        if self.cursor_at is not None and now - self.cursor_at < CURSOR_MIN_INTERVAL:
+            return
+        self.cursor_at = now
+        self.cursor_shown = True
+        protocol.broadcast_cursor(
+            self.table,
+            {
+                "type": "cursor",
+                **point,
+                "by": self.user.pk,
+                "name": self.user.get_username(),
+                "gm": self.is_gm,
+                "style": self.current_cursor_style(now),
+            },
+            exclude=self.channel_name,
+        )
+
+    def current_cursor_style(self, now):
+        """The user's cursor style, read again every ``CURSOR_STYLE_SECONDS``."""
+        if (
+            self.cursor_style is None
+            or now - self.cursor_style[0] > CURSOR_STYLE_SECONDS
+        ):
+            self.cursor_style = (now, preferences.cursor_style(self.user))
+        return self.cursor_style[1]
+
+    def leave_cursor(self, content):
+        """The pointer left the table (or the tab was hidden): others drop it."""
+        if not self.cursor_shown:
+            return
+        self.cursor_shown = False
+        self.cursor_at = None
+        protocol.broadcast_cursor(
+            self.table,
+            {"type": "cursor.leave", "by": self.user.pk},
+            exclude=self.channel_name,
+        )
+
     def pull_view(self, content):
         """Bring every player's camera to the rectangle the GM sees.
 
@@ -763,6 +834,7 @@ class TableConsumer(WebsocketConsumer):
             cleaned = table_settings.clean_table_patch(table, content.get("patch"))
             table_settings.apply_table_patch(table, cleaned)
         self.table = table
+        self.cursors = table_settings.cursors_enabled(table)
         table_settings.broadcast_table(table)
 
     def add_to_combat(self, content):
@@ -867,6 +939,10 @@ class TableConsumer(WebsocketConsumer):
         if not self.is_still_member():
             return
         message = event["message"]
+        if message["type"] == "table.updated":
+            self.cursors = message["table"].get("cursors", True) is not False
+        elif message["type"] == "cursor" and not self.cursors:
+            return
         changed = None
         if message["type"] == "object.upserted":
             changed = message["object"]["id"]

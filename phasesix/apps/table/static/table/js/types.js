@@ -74,6 +74,8 @@
  * @property {import("./permissions.js").PlayerPermissions} [player_permissions]  what players may
  *   create and change (see permissions.js)
  * @property {boolean} [master]  a master plot's table: staff prepare it, it has no players and no combat
+ * @property {boolean} [cursors]  whether everyone's ghost cursors are shared (on unless the GM
+ *   switched them off)
  */
 
 /**
@@ -93,7 +95,7 @@
  *   pattern: Partial<import("./clothPatterns.js").PatternSettings>,
  *   grid_defaults: Partial<import("./objects/grid.js").GridDefaults>,
  *   start_view: StartView | null, effect: Partial<TableEffectSetting>,
- *   player_permissions: Record<string, Record<string, boolean> | boolean>}>} TablePatch
+ *   player_permissions: Record<string, Record<string, boolean> | boolean>, cursors: boolean}>} TablePatch
  */
 
 /**
@@ -112,6 +114,8 @@
  *   | {type: "ping", x: number, y: number, by: number, name: string, gm: boolean, style?: string}
  *   | {type: "ruler", by: number, name: string, gm: boolean, from?: {x: number, y: number},
  *       to?: {x: number, y: number}, clear?: boolean}
+ *   | {type: "cursor", x: number, y: number, by: number, name: string, gm: boolean, style?: string}
+ *   | {type: "cursor.leave", by: number}
  *   | {type: "view.pull", rect: Rect, by: number}
  *   | {type: "table.updated", table: TableInfo}
  *   | DiceRoll} ServerMessage
@@ -379,6 +383,9 @@
  * @property {(from: {x: number, y: number}, to: {x: number, y: number}) => void} ruler  show a
  *   measurement in progress to everyone else
  * @property {() => void} rulerClear  end it
+ * @property {(x: number, y: number) => void} cursor  show the user's pointer (a world position) to
+ *   everyone else
+ * @property {() => void} cursorLeave  the pointer left the table: others drop it
  * @property {(rect: Rect, center: {x: number, y: number}) => void} pullView  move every
  *   player's camera to this rect, centred on `center` (GM only)
  * @property {() => Promise<PlotListing | null>} fetchPlot  the campaign plot, null without one (GM only)

@@ -1,6 +1,7 @@
 """Settings of a whole table: name, table cloth (colour, image, pattern),
-defaults for new battlemaps, the start view, the animated effect and what
-players may create and change (``permissions``).
+defaults for new battlemaps, the start view, the animated effect, what
+players may create and change (``permissions``) and whether everyone's ghost
+cursors are shared (``cursors``).
 
 The GM changes them with the websocket message ``table.update`` (the cloth
 image through ``table:cloth``); everyone gets ``table.updated`` with the
@@ -41,6 +42,7 @@ TABLE_FIELDS = (
     "start_view",
     "effect",
     "player_permissions",
+    "cursors",
 )
 # The cloth's patterns: the bundled ones (``static/table/patterns/<key>.svg``,
 # the client's ``clothPatterns.js`` lists the same keys) and ``image``, the
@@ -245,6 +247,18 @@ def clean_effect(table, value):
     return effect
 
 
+# ---- Ghost cursors (GC2) ------------------------------------------------------------
+# ``settings["cursors"]``: whether the players' and the GM's mouse pointers are
+# shown to everyone at the table (``consumers.TableConsumer.cursor``).
+CURSORS_DEFAULT = True
+
+
+def cursors_enabled(table):
+    """Whether the table shares ghost cursors (on unless the GM switched them off)."""
+    stored = (table.settings or {}).get("cursors")
+    return stored if isinstance(stored, bool) else CURSORS_DEFAULT
+
+
 # ----------------------------------------------------------------------------------
 
 
@@ -271,6 +285,12 @@ def clean_table_patch(table, patch):
             cleaned["effect"] = clean_effect(table, value)
         elif field == "player_permissions":
             cleaned["player_permissions"] = clean_permissions(table, value)
+        elif field == "cursors":
+            if not isinstance(value, bool):
+                raise ProtocolError(
+                    _("%(field)s must be a boolean") % {"field": "cursors"}
+                )
+            cleaned["cursors"] = value
         else:
             if not isinstance(value, dict):
                 raise ProtocolError(_("grid_defaults must be an object"))
@@ -290,7 +310,13 @@ def apply_table_patch(table, cleaned):
             fields.append(field)
     stored = {
         key: cleaned[key]
-        for key in ("grid_defaults", "pattern", "effect", "player_permissions")
+        for key in (
+            "grid_defaults",
+            "pattern",
+            "effect",
+            "player_permissions",
+            "cursors",
+        )
         if key in cleaned
     }
     if stored:

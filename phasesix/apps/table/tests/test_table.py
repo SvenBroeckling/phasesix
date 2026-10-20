@@ -648,6 +648,7 @@ class TableConsumerTests(TransactionTestCase):
                 "start_view": None,
                 "effect": {"kind": "none", "layer": "below", "intensity": 0.6},
                 "player_permissions": PERMISSION_DEFAULTS,
+                "cursors": True,
                 "master": False,
             },
         )
