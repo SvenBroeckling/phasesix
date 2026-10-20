@@ -397,7 +397,13 @@ function drawPieces(ctx, target, timing) {
     const isStamp = child.tagName === "use" || (child.tagName === "g" && child.children.length === 1 && child.firstElementChild?.tagName === "use");
     (isStamp ? stamps : others).push(child);
   }
-  stamps.forEach((stamp, index) => play(/** @type {SVGElement} */ (stamp), `draw-in-${Math.floor((index / stamps.length) * DRAW_PIECES)}`, timing));
+  // Each stamp shows at its place along the curve, so styles that stamp in several passes
+  // (shadows then stones, dust then stars) still draw from start to end, once.
+  const along = curvePlace(ctx.sampler);
+  stamps.forEach((stamp, index) => {
+    const fraction = along(stamp) ?? index / stamps.length;
+    play(/** @type {SVGElement} */ (stamp), `draw-in-${Math.min(DRAW_PIECES - 1, Math.floor(fraction * DRAW_PIECES))}`, timing);
+  });
   if (!others.length) return;
   // The rest moves into one clipped group where the first of it was.
   const lines = /** @type {SVGGElement} */ (document.createElementNS(SVG_NS, "g"));
@@ -436,6 +442,36 @@ function drawPieces(ctx, target, timing) {
     play(corridor, `draw-in-${piece}`, timing);
   }
   lines.setAttribute("clip-path", `url(#${id})`);
+}
+
+/** Points per path the stamps are matched against (`curvePlace`). */
+const ALONG_SAMPLES = 160;
+
+/**
+ * Where a stamp sits along the curve, 0 at the start to 1 at the end: its placement point (the
+ * `translate` its transform begins with) matched to the nearest of ALONG_SAMPLES points on the
+ * curve. Undefined for an element without one.
+ * @param {PathRenderContext["sampler"]} sampler
+ * @returns {(stamp: Element) => number | undefined}
+ */
+function curvePlace(sampler) {
+  const points = Array.from({ length: ALONG_SAMPLES + 1 }, (_, index) => sampler.pointAt((index / ALONG_SAMPLES) * sampler.length));
+  return (stamp) => {
+    const match = /^\s*translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*\)/.exec(stamp.getAttribute("transform") || "");
+    if (!match) return undefined;
+    const x = Number(match[1]);
+    const y = Number(match[2]);
+    let best = 0;
+    let bestDistance = Infinity;
+    points.forEach((point, index) => {
+      const distance = (point.x - x) ** 2 + (point.y - y) ** 2;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = index;
+      }
+    });
+    return best / ALONG_SAMPLES;
+  };
 }
 
 /**
