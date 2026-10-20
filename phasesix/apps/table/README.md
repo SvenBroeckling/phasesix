@@ -586,8 +586,11 @@ and controllers work as for other objects.
     sets that style's colour, width and spacing. The motion menu offers the motions that fit the
     style; a speed menu (slow, normal, fast) shows while one is chosen.
 - **Path motions** (`objects/pathMotions.js`): gentle animations any path can play.
-  - Whole path, every style: *Draw itself* (a mask grows along the curve, holds, fades,
-    loops), *Glint* (a bead of light runs along it), *Float* (it bobs up and down).
+  - Whole path, every style: *Draw itself* (it appears from start to end in 16 steps, holds,
+    fades, loops: stamps switch on one by one, lines are clipped to 16 corridors along the
+    curve that switch on in turn; the steps sit on one grid of instants for every path, so the
+    frames between them have nothing to repaint), *Glint* (a bead of light runs along it),
+    *Float* (it bobs up and down).
   - Per stamp, styles made of stamps only (`stamped`): *Step by step* (stamps appear one after
     another and fade behind, like someone walking; the cycle is the whole path), *Wave*,
     *Sway*, *Spin*, *Turbulence*.

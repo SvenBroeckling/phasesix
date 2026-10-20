@@ -62,6 +62,15 @@ export const MOTION_GROUPS = ["move", "light", "along"];
 /** Motions a style made of stamps plays per stamp. */
 const PER_STAMP = new Set(["trail", "wave", "sway", "pulse", "flicker", "spin", "turbulence", "march", "heartbeat"]);
 
+/**
+ * "Draw" in DRAW_PIECES steps: a cycle has DRAW_SLOTS slots, pieces switch on in slots 0–15, the
+ * drawing holds, then fades in slots 20–23 (`table-path-draw-in-*`, `table-path-draw-fade` in
+ * table.css). A slot lasts DRAW_SLOT seconds, or a whole multiple of it for longer paths.
+ */
+const DRAW_PIECES = 16;
+const DRAW_SLOTS = 24;
+const DRAW_SLOT = 0.15;
+
 /** At most this many sparkles, rings or motes on one path. */
 const MAX_EXTRAS = { march: 36, sparkle: 36, ripple: 20, rise: 24 };
 
@@ -227,22 +236,17 @@ export function applyPathMotion(ctx) {
       animate(wrapper, "blink", 1.6);
       break;
     case "draw": {
-      // The path draws itself from start to end, holds, fades and starts over: a mask whose
-      // stroke grows along the curve uncovers the drawing.
-      const mask = curveMask(ctx, wrapper, "draw");
-      const reveal = element(mask, "path", {
-        d: ctx.d,
-        fill: "none",
-        stroke: "#fff",
-        "stroke-width": coverWidth(ctx),
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-        pathLength: 1,
-        "stroke-dasharray": "1 1",
-      });
-      const seconds = clamp(sampler.length / 260, 2, 9) + 1.5;
-      animate(reveal, "draw", seconds);
-      animate(wrapper, "draw-fade", seconds);
+      // The path draws itself from start to end in DRAW_PIECES steps, holds, fades and starts
+      // over (`drawPieces`). This used to be a mask whose stroke grew along the curve: every
+      // frame re-rendered the mask and everything under it, by far the most expensive motion.
+      // Now nothing changes between the steps, and a step repaints a stamp or a clipped line.
+      // The cycle is a whole number of DRAW_SLOTS × DRAW_SLOT, locked to the server clock: every
+      // drawing path, whatever its length, changes only on the same grid of instants, so the
+      // frames in between have nothing to repaint.
+      const slots = Math.max(1, Math.round((clamp(sampler.length / 260, 2, 9) + 1.5) / (DRAW_SLOTS * DRAW_SLOT)));
+      const timing = synced(slots * DRAW_SLOTS * DRAW_SLOT, speed);
+      drawPieces(ctx, wrapper, timing);
+      play(wrapper, "draw-fade", timing);
       break;
     }
     case "march":
@@ -373,30 +377,65 @@ function sparklePath(r) {
 }
 
 /**
- * A mask over the curve's surroundings for `target`.
+ * Reveal `target` in DRAW_PIECES steps from the start of the curve to its end. Stamps switch
+ * on one by one by their order along the curve (`table-path-anim--draw-in-<k>` on each), which
+ * repaints only the stamp itself. Everything else (lines, a vine's stem) is clipped to corridors
+ * along the curve, `coverWidth` wide, each switched on at its step; the first and last reach a
+ * little past the ends, so caps there are covered too.
  * @param {PathRenderContext} ctx
  * @param {SVGElement} target
- * @param {string} name
+ * @param {{duration: number, delay: number}} timing
  */
-function curveMask(ctx, target, name) {
-  const pad = coverWidth(ctx);
-  const points = ctx.sampler.points?.length ? ctx.sampler.points : [ctx.sampler.pointAt(0), ctx.sampler.pointAt(ctx.sampler.length)];
-  const xs = points.map((point) => point.x);
-  const ys = points.map((point) => point.y);
-  const x = Math.min(...xs) - pad;
-  const y = Math.min(...ys) - pad;
+function drawPieces(ctx, target, timing) {
+  /** @type {Element[]} */
+  const stamps = [];
+  /** @type {Element[]} */
+  const others = [];
+  for (const child of target.children) {
+    if (child.tagName === "defs") continue;
+    // A stamp is a `use`, or the wrapper of one (stamps with a transform animation).
+    const isStamp = child.tagName === "use" || (child.tagName === "g" && child.children.length === 1 && child.firstElementChild?.tagName === "use");
+    (isStamp ? stamps : others).push(child);
+  }
+  stamps.forEach((stamp, index) => play(/** @type {SVGElement} */ (stamp), `draw-in-${Math.floor((index / stamps.length) * DRAW_PIECES)}`, timing));
+  if (!others.length) return;
+  // The rest moves into one clipped group where the first of it was.
+  const lines = /** @type {SVGGElement} */ (document.createElementNS(SVG_NS, "g"));
+  target.insertBefore(lines, others[0]);
+  lines.append(...others);
+
+  const { sampler } = ctx;
+  const length = sampler.length;
+  const half = coverWidth(ctx) / 2;
+  const start = sampler.pointAt(0);
+  const startTangent = sampler.tangentAt(0);
+  const end = sampler.pointAt(length);
+  const endTangent = sampler.tangentAt(length);
+  /** The point at arc length `s`, continued straight beyond the ends. @param {number} s */
+  const at = (s) => {
+    if (s < 0) return { point: { x: start.x + startTangent.x * s, y: start.y + startTangent.y * s }, tangent: startTangent };
+    if (s > length) return { point: { x: end.x + endTangent.x * (s - length), y: end.y + endTangent.y * (s - length) }, tangent: endTangent };
+    return { point: sampler.pointAt(s), tangent: sampler.tangentAt(s) };
+  };
   const defs = element(ctx.group, "defs");
-  const id = `${ctx.id}-${name}`;
-  const mask = element(defs, "mask", {
-    id,
-    maskUnits: "userSpaceOnUse",
-    x: round(x),
-    y: round(y),
-    width: round(Math.max(...xs) + pad - x),
-    height: round(Math.max(...ys) + pad - y),
-  });
-  target.setAttribute("mask", `url(#${id})`);
-  return mask;
+  const id = `${ctx.id}-draw`;
+  const clip = element(defs, "clipPath", { id, clipPathUnits: "userSpaceOnUse" });
+  for (let piece = 0; piece < DRAW_PIECES; piece++) {
+    // Pieces overlap by a pixel, so no seam shows between them.
+    const from = piece ? (piece * length) / DRAW_PIECES - 1 : -half;
+    const to = piece < DRAW_PIECES - 1 ? ((piece + 1) * length) / DRAW_PIECES + 1 : length + half;
+    const samples = Math.max(2, Math.ceil((to - from) / 6));
+    const left = [];
+    const right = [];
+    for (let index = 0; index <= samples; index++) {
+      const { point, tangent } = at(from + ((to - from) * index) / samples);
+      left.push(`${round(point.x - tangent.y * half)} ${round(point.y + tangent.x * half)}`);
+      right.push(`${round(point.x + tangent.y * half)} ${round(point.y - tangent.x * half)}`);
+    }
+    const corridor = element(clip, "path", { d: `M${left.join("L")}L${right.reverse().join("L")}Z` });
+    play(corridor, `draw-in-${piece}`, timing);
+  }
+  lines.setAttribute("clip-path", `url(#${id})`);
 }
 
 /**

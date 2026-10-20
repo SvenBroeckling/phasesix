@@ -7690,34 +7690,274 @@ button.table-adventure-picker__thumb:focus-visible {
   }
 }
 
-/* "Draw itself": the mask's stroke grows along the curve, holds, and the drawing fades. */
-.table-path-anim--draw {
-  animation-name: table-path-draw;
+/* "Draw itself" in 24 slots of a cycle (pathMotions.js DRAW_SLOTS): step k (stamp k/16 of the
+   way along the path, or corridor k of the clip around a line) shows from slot k on, the drawing
+   holds, then fades in slots 20–23. Stepped and on a shared grid of instants, so nothing repaints
+   between the steps. */
+.table-path-anim[class*="table-path-anim--draw-in-"] {
+  animation-timing-function: steps(1, end);
+  /* A stamp is placed by its transform attribute: keep SVG's own origin for it (these steps
+     only switch visibility, they never transform). */
+  transform-box: view-box;
+  transform-origin: 0 0;
 }
 
-@keyframes table-path-draw {
+.table-path-anim--draw-in-0 {
+  animation-name: table-path-draw-in-0;
+}
+
+@keyframes table-path-draw-in-0 {
+  0%,
+  100% {
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-1 {
+  animation-name: table-path-draw-in-1;
+}
+
+@keyframes table-path-draw-in-1 {
   0% {
-    stroke-dashoffset: 1;
+    visibility: hidden;
   }
 
-  65%,
+  4.167%,
   100% {
-    stroke-dashoffset: 0;
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-2 {
+  animation-name: table-path-draw-in-2;
+}
+
+@keyframes table-path-draw-in-2 {
+  0% {
+    visibility: hidden;
+  }
+
+  8.333%,
+  100% {
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-3 {
+  animation-name: table-path-draw-in-3;
+}
+
+@keyframes table-path-draw-in-3 {
+  0% {
+    visibility: hidden;
+  }
+
+  12.5%,
+  100% {
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-4 {
+  animation-name: table-path-draw-in-4;
+}
+
+@keyframes table-path-draw-in-4 {
+  0% {
+    visibility: hidden;
+  }
+
+  16.667%,
+  100% {
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-5 {
+  animation-name: table-path-draw-in-5;
+}
+
+@keyframes table-path-draw-in-5 {
+  0% {
+    visibility: hidden;
+  }
+
+  20.833%,
+  100% {
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-6 {
+  animation-name: table-path-draw-in-6;
+}
+
+@keyframes table-path-draw-in-6 {
+  0% {
+    visibility: hidden;
+  }
+
+  25%,
+  100% {
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-7 {
+  animation-name: table-path-draw-in-7;
+}
+
+@keyframes table-path-draw-in-7 {
+  0% {
+    visibility: hidden;
+  }
+
+  29.167%,
+  100% {
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-8 {
+  animation-name: table-path-draw-in-8;
+}
+
+@keyframes table-path-draw-in-8 {
+  0% {
+    visibility: hidden;
+  }
+
+  33.333%,
+  100% {
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-9 {
+  animation-name: table-path-draw-in-9;
+}
+
+@keyframes table-path-draw-in-9 {
+  0% {
+    visibility: hidden;
+  }
+
+  37.5%,
+  100% {
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-10 {
+  animation-name: table-path-draw-in-10;
+}
+
+@keyframes table-path-draw-in-10 {
+  0% {
+    visibility: hidden;
+  }
+
+  41.667%,
+  100% {
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-11 {
+  animation-name: table-path-draw-in-11;
+}
+
+@keyframes table-path-draw-in-11 {
+  0% {
+    visibility: hidden;
+  }
+
+  45.833%,
+  100% {
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-12 {
+  animation-name: table-path-draw-in-12;
+}
+
+@keyframes table-path-draw-in-12 {
+  0% {
+    visibility: hidden;
+  }
+
+  50%,
+  100% {
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-13 {
+  animation-name: table-path-draw-in-13;
+}
+
+@keyframes table-path-draw-in-13 {
+  0% {
+    visibility: hidden;
+  }
+
+  54.167%,
+  100% {
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-14 {
+  animation-name: table-path-draw-in-14;
+}
+
+@keyframes table-path-draw-in-14 {
+  0% {
+    visibility: hidden;
+  }
+
+  58.333%,
+  100% {
+    visibility: visible;
+  }
+}
+
+.table-path-anim--draw-in-15 {
+  animation-name: table-path-draw-in-15;
+}
+
+@keyframes table-path-draw-in-15 {
+  0% {
+    visibility: hidden;
+  }
+
+  62.5%,
+  100% {
+    visibility: visible;
   }
 }
 
 .table-path-anim--draw-fade {
   animation-name: table-path-draw-fade;
-  animation-timing-function: linear;
+  animation-timing-function: steps(1, end);
 }
 
 @keyframes table-path-draw-fade {
   0%,
-  85% {
+  83.333% {
     opacity: 1;
   }
 
-  95%,
+  87.5% {
+    opacity: 0.67;
+  }
+
+  91.667% {
+    opacity: 0.33;
+  }
+
+  95.833%,
   100% {
     opacity: 0;
   }
