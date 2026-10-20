@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-20 06:00+0000\n"
+"POT-Creation-Date: 2026-10-20 08:27+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -8340,7 +8340,7 @@ msgstr "Die Spielleitung hat Pings abgeschaltet."
 msgid "from and to must be points"
 msgstr "from und to müssen Punkte sein"
 
-#: apps/table/consumers.py:872 apps/table/labels.py:597
+#: apps/table/consumers.py:872 apps/table/labels.py:669
 msgctxt "table"
 msgid "Roll your dice and enter the result"
 msgstr "Würfle selbst und trage das Ergebnis ein"
@@ -8380,32 +8380,32 @@ msgstr ""
 "NSCs und Gegner warten hier verborgen. Zeig sie über das Rechtsklick-Menü, "
 "sobald sie die Szene betreten."
 
-#: apps/table/dice.py:99 apps/table/preferences.py:125
+#: apps/table/dice.py:119 apps/table/preferences.py:140
 msgid "Expected a JSON object."
 msgstr "Erwartet wurde ein JSON-Objekt."
 
-#: apps/table/dice.py:103 apps/table/preferences.py:129
+#: apps/table/dice.py:123 apps/table/preferences.py:144
 #, python-format
 msgid "Unknown field: %(field)s"
 msgstr "Unbekanntes Feld: %(field)s"
 
-#: apps/table/dice.py:108
+#: apps/table/dice.py:128
 msgid "Unknown dice skin."
 msgstr "Unbekanntes Würfeldesign."
 
-#: apps/table/dice.py:113
+#: apps/table/dice.py:133
 msgid "effects must be a JSON object."
 msgstr "effects muss ein JSON-Objekt sein."
 
-#: apps/table/dice.py:116
+#: apps/table/dice.py:136
 msgid "Unknown dice event."
 msgstr "Unbekanntes Würfelereignis."
 
-#: apps/table/dice.py:118
+#: apps/table/dice.py:138
 msgid "Unknown dice effect."
 msgstr "Unbekannter Würfeleffekt."
 
-#: apps/table/labels.py:15 apps/table/labels.py:390
+#: apps/table/labels.py:15 apps/table/labels.py:444
 #: apps/table/templates/table/table_detail.html:9
 msgctxt "table"
 msgid "Table"
@@ -8469,7 +8469,7 @@ msgctxt "table"
 msgid "Snap to grid"
 msgstr "Am Raster ausrichten"
 
-#: apps/table/labels.py:31 apps/table/labels.py:506
+#: apps/table/labels.py:31 apps/table/labels.py:578
 msgctxt "table"
 msgid "Uploading…"
 msgstr "Wird hochgeladen…"
@@ -8586,7 +8586,7 @@ msgctxt "table"
 msgid "Line colour"
 msgstr "Linienfarbe"
 
-#: apps/table/labels.py:58 apps/table/labels.py:413 apps/table/labels.py:491
+#: apps/table/labels.py:58 apps/table/labels.py:467 apps/table/labels.py:563
 msgctxt "table"
 msgid "Opacity"
 msgstr "Deckkraft"
@@ -8622,17 +8622,17 @@ msgctxt "table"
 msgid "Name"
 msgstr "Name"
 
-#: apps/table/labels.py:67 apps/table/labels.py:266
+#: apps/table/labels.py:67 apps/table/labels.py:310
 msgctxt "table"
 msgid "Hidden from players"
 msgstr "Vor Spielern verborgen"
 
-#: apps/table/labels.py:68 apps/table/labels.py:267
+#: apps/table/labels.py:68 apps/table/labels.py:311
 msgctxt "table"
 msgid "Locked"
 msgstr "Gesperrt"
 
-#: apps/table/labels.py:69 apps/table/labels.py:140
+#: apps/table/labels.py:69 apps/table/labels.py:151
 msgctxt "table"
 msgid "Layer"
 msgstr "Ebene"
@@ -8647,12 +8647,12 @@ msgctxt "table"
 msgid "No players in this campaign"
 msgstr "Keine Spieler in dieser Kampagne"
 
-#: apps/table/labels.py:72 apps/table/labels.py:186
+#: apps/table/labels.py:72 apps/table/labels.py:202
 msgctxt "table"
 msgid "Bring to front"
 msgstr "Nach vorne holen"
 
-#: apps/table/labels.py:73 apps/table/labels.py:187
+#: apps/table/labels.py:73 apps/table/labels.py:203
 msgctxt "table"
 msgid "Send to back"
 msgstr "Nach hinten stellen"
@@ -8718,17 +8718,17 @@ msgctxt "table"
 msgid "Map"
 msgstr "Karte"
 
-#: apps/table/labels.py:94 apps/table/labels.py:515 apps/table/labels.py:516
+#: apps/table/labels.py:94 apps/table/labels.py:587 apps/table/labels.py:588
 msgctxt "table"
 msgid "Objects"
 msgstr "Objekte"
 
-#: apps/table/labels.py:95 apps/table/labels.py:268 apps/table/labels.py:422
+#: apps/table/labels.py:95 apps/table/labels.py:312 apps/table/labels.py:476
 msgctxt "table"
 msgid "Tokens"
 msgstr "Spielfiguren"
 
-#: apps/table/labels.py:96 apps/table/labels.py:194
+#: apps/table/labels.py:96 apps/table/labels.py:210
 msgctxt "table"
 msgid "Note"
 msgstr "Notiz"
@@ -8738,17 +8738,17 @@ msgctxt "table"
 msgid "Paper"
 msgstr "Papier"
 
-#: apps/table/labels.py:98 apps/table/labels.py:408
+#: apps/table/labels.py:98 apps/table/labels.py:462
 msgctxt "table"
 msgid "Font"
 msgstr "Schrift"
 
-#: apps/table/labels.py:99 apps/table/labels.py:409
+#: apps/table/labels.py:99 apps/table/labels.py:463
 msgctxt "table"
 msgid "Text size"
 msgstr "Schriftgröße"
 
-#: apps/table/labels.py:100 apps/table/labels.py:410
+#: apps/table/labels.py:100 apps/table/labels.py:464
 msgctxt "table"
 msgid "Alignment"
 msgstr "Ausrichtung"
@@ -8758,7 +8758,7 @@ msgctxt "table"
 msgid "Sticky note"
 msgstr "Haftnotiz"
 
-#: apps/table/labels.py:102 apps/table/labels.py:228
+#: apps/table/labels.py:102 apps/table/labels.py:244
 msgctxt "table"
 msgid "Parchment"
 msgstr "Pergament"
@@ -8883,7 +8883,7 @@ msgctxt "table"
 msgid "Effect"
 msgstr "Effekt"
 
-#: apps/table/labels.py:127 apps/table/labels.py:246 apps/table/labels.py:553
+#: apps/table/labels.py:127 apps/table/labels.py:280 apps/table/labels.py:625
 msgctxt "table"
 msgid "None"
 msgstr "Keiner"
@@ -8948,27 +8948,82 @@ msgctxt "table"
 msgid "Ocean (stormy)"
 msgstr "Ozean (stürmisch)"
 
+#: apps/table/labels.py:140 apps/table/labels.py:241
+msgctxt "table"
+msgid "Aurora"
+msgstr "Polarlicht"
+
 #: apps/table/labels.py:141
+msgctxt "table"
+msgid "Cherry blossoms"
+msgstr "Kirschblüten"
+
+#: apps/table/labels.py:142
+msgctxt "table"
+msgid "Under water"
+msgstr "Unter Wasser"
+
+#: apps/table/labels.py:143
+msgctxt "table"
+msgid "Arcane vortex"
+msgstr "Arkaner Wirbel"
+
+#: apps/table/labels.py:144
+msgctxt "table"
+msgid "Holographic grid"
+msgstr "Hologrammgitter"
+
+#: apps/table/labels.py:145
+msgctxt "table"
+msgid "Weather"
+msgstr "Wetter"
+
+#: apps/table/labels.py:146 apps/table/labels.py:270 apps/table/labels.py:617
+msgctxt "table"
+msgid "Nature"
+msgstr "Natur"
+
+#: apps/table/labels.py:147
+msgctxt "table"
+msgid "Water"
+msgstr "Wasser"
+
+#: apps/table/labels.py:148
+msgctxt "table"
+msgid "Sky"
+msgstr "Himmel"
+
+#: apps/table/labels.py:149
+msgctxt "table"
+msgid "Magic and fire"
+msgstr "Magie und Feuer"
+
+#: apps/table/labels.py:150
+msgctxt "table"
+msgid "Technology"
+msgstr "Technik"
+
+#: apps/table/labels.py:152
 msgctxt "table"
 msgid "Below the objects"
 msgstr "Unter den Objekten"
 
-#: apps/table/labels.py:142
+#: apps/table/labels.py:153
 msgctxt "table"
 msgid "Above everything"
 msgstr "Über allem"
 
-#: apps/table/labels.py:143
+#: apps/table/labels.py:154
 msgctxt "table"
 msgid "Intensity"
 msgstr "Stärke"
 
-#: apps/table/labels.py:145
+#: apps/table/labels.py:156
 msgctxt "table"
 msgid "Plays over this image only. Everyone sees it."
 msgstr "Läuft nur über diesem Bild. Alle sehen ihn."
 
-#: apps/table/labels.py:149
+#: apps/table/labels.py:160
 msgctxt "table"
 msgid ""
 "Everyone sees it. Devices that reduce motion or effects show it still, "
@@ -8977,17 +9032,17 @@ msgstr ""
 "Alle sehen ihn. Geräte, die Bewegung oder Effekte reduzieren, zeigen ihn "
 "unbewegt und ohne Blitze."
 
-#: apps/table/labels.py:151
+#: apps/table/labels.py:162
 msgctxt "table"
 msgid "Ghost cursors"
 msgstr "Geistercursor"
 
-#: apps/table/labels.py:152
+#: apps/table/labels.py:163
 msgctxt "table"
 msgid "Show everyone's mouse pointer"
 msgstr "Mauszeiger aller anzeigen"
 
-#: apps/table/labels.py:155
+#: apps/table/labels.py:166
 msgctxt "table"
 msgid ""
 "Everyone at the table sees the others' pointers move, each in its owner's "
@@ -8996,764 +9051,915 @@ msgstr ""
 "Alle am Tisch sehen die Mauszeiger der anderen, jeweils in der Farbe und im "
 "Cursorstil ihres Besitzers. Zuschauer teilen ihren nie."
 
-#: apps/table/labels.py:157
+#: apps/table/labels.py:168
 msgctxt "table"
 msgid "Cursor"
 msgstr "Cursor"
 
-#: apps/table/labels.py:159
+#: apps/table/labels.py:170
 msgctxt "table"
 msgid "When the GM shares cursors, everyone sees your pointer move."
 msgstr "Wenn die SL Cursor teilt, sehen alle deinen Mauszeiger."
 
-#: apps/table/labels.py:161
+#: apps/table/labels.py:172
 msgctxt "table"
 msgid "Share my cursor (on this device)"
 msgstr "Meinen Cursor teilen (auf diesem Gerät)"
 
-#: apps/table/labels.py:162
+#: apps/table/labels.py:173
 msgctxt "table"
 msgid "Cursor style"
 msgstr "Cursorstil"
 
-#: apps/table/labels.py:163 apps/table/labels.py:554
+#: apps/table/labels.py:174 apps/table/labels.py:626
 msgctxt "table"
 msgid "Arrow"
 msgstr "Pfeil"
 
-#: apps/table/labels.py:164
+#: apps/table/labels.py:175
 msgctxt "table"
 msgid "Pointing hand"
 msgstr "Zeigende Hand"
 
-#: apps/table/labels.py:165 apps/table/labels.py:361
+#: apps/table/labels.py:176 apps/table/labels.py:405
 msgctxt "table"
 msgid "Crosshair"
 msgstr "Fadenkreuz"
 
-#: apps/table/labels.py:166
+#: apps/table/labels.py:177
 msgctxt "table"
 msgid "Glowing orb"
 msgstr "Leuchtkugel"
 
-#: apps/table/labels.py:167
+#: apps/table/labels.py:178
 msgctxt "table"
 msgid "Quill"
 msgstr "Feder"
 
-#: apps/table/labels.py:168
+#: apps/table/labels.py:179
 msgctxt "table"
 msgid "Magic wand"
 msgstr "Zauberstab"
 
-#: apps/table/labels.py:169
+#: apps/table/labels.py:180
 msgctxt "table"
 msgid "Comet"
 msgstr "Komet"
 
-#: apps/table/labels.py:170
+#: apps/table/labels.py:181
 msgctxt "table"
 msgid "Rune ring"
 msgstr "Runenring"
 
-#: apps/table/labels.py:171
+#: apps/table/labels.py:182
 msgctxt "table"
 msgid "Compass needle"
 msgstr "Kompassnadel"
 
-#: apps/table/labels.py:172
+#: apps/table/labels.py:183
 msgctxt "table"
 msgid "Pixel arrow"
 msgstr "Pixelpfeil"
 
-#: apps/table/labels.py:173
+#: apps/table/labels.py:184
+msgctxt "table"
+msgid "Sword"
+msgstr "Schwert"
+
+#: apps/table/labels.py:185
+msgctxt "table"
+msgid "Magnifier"
+msgstr "Lupe"
+
+#: apps/table/labels.py:186
+msgctxt "table"
+msgid "Lantern"
+msgstr "Laterne"
+
+#: apps/table/labels.py:187
+msgctxt "table"
+msgid "Ghost wisp"
+msgstr "Irrlicht"
+
+#: apps/table/labels.py:188
+msgctxt "table"
+msgid "Watchful eye"
+msgstr "Wachendes Auge"
+
+#: apps/table/labels.py:189
 msgctxt "table"
 msgid "Token look"
 msgstr "Aussehen der Spielfigur"
 
-#: apps/table/labels.py:174 apps/table/labels.py:368 apps/table/labels.py:404
-#: apps/table/labels.py:479 apps/table/labels.py:489 apps/table/labels.py:532
-#: apps/table/labels.py:549
+#: apps/table/labels.py:190 apps/table/labels.py:412 apps/table/labels.py:458
+#: apps/table/labels.py:551 apps/table/labels.py:561 apps/table/labels.py:604
+#: apps/table/labels.py:621
 msgctxt "table"
 msgid "Colour"
 msgstr "Farbe"
 
-#: apps/table/labels.py:175 apps/table/labels.py:411 apps/table/labels.py:550
+#: apps/table/labels.py:191 apps/table/labels.py:465 apps/table/labels.py:622
 msgctxt "table"
 msgid "Width"
 msgstr "Breite"
 
-#: apps/table/labels.py:176 apps/table/labels.py:403 apps/table/labels.py:527
+#: apps/table/labels.py:192 apps/table/labels.py:457 apps/table/labels.py:599
 msgctxt "table"
 msgid "Shape"
 msgstr "Form"
 
-#: apps/table/labels.py:177
+#: apps/table/labels.py:193
 msgctxt "table"
 msgid "Frame"
 msgstr "Rahmen"
 
-#: apps/table/labels.py:178
+#: apps/table/labels.py:194
 msgctxt "table"
 msgid "Default"
 msgstr "Standard"
 
-#: apps/table/labels.py:179
+#: apps/table/labels.py:195
 #, python-brace-format
 msgctxt "table"
 msgid "Default ({frame})"
 msgstr "Standard ({frame})"
 
-#: apps/table/labels.py:180
+#: apps/table/labels.py:196
 msgctxt "table"
 msgid "Round"
 msgstr "Rund"
 
-#: apps/table/labels.py:181
+#: apps/table/labels.py:197
 msgctxt "table"
 msgid "Square"
 msgstr "Eckig"
 
-#: apps/table/labels.py:182
+#: apps/table/labels.py:198
 msgctxt "table"
 msgid "Hide from players"
 msgstr "Vor Spielern verbergen"
 
-#: apps/table/labels.py:183
+#: apps/table/labels.py:199
 msgctxt "table"
 msgid "Show to players"
 msgstr "Spielern zeigen"
 
-#: apps/table/labels.py:184
+#: apps/table/labels.py:200
 msgctxt "table"
 msgid "Lock"
 msgstr "Sperren"
 
-#: apps/table/labels.py:185
+#: apps/table/labels.py:201
 msgctxt "table"
 msgid "Unlock"
 msgstr "Entsperren"
 
-#: apps/table/labels.py:188
+#: apps/table/labels.py:204
 #, python-brace-format
 msgctxt "table"
 msgid "Move to layer: {layer}"
 msgstr "Auf Ebene verschieben: {layer}"
 
-#: apps/table/labels.py:189
+#: apps/table/labels.py:205
 msgctxt "table"
 msgid "Delete"
 msgstr "Löschen"
 
-#: apps/table/labels.py:190
+#: apps/table/labels.py:206
 msgctxt "table"
 msgid "Add a note here"
 msgstr "Notiz hier hinzufügen"
 
-#: apps/table/labels.py:191
+#: apps/table/labels.py:207
 msgctxt "table"
 msgid "Add"
 msgstr "Hinzufügen"
 
-#: apps/table/labels.py:192
+#: apps/table/labels.py:208
 msgctxt "table"
 msgid "Add to the table"
 msgstr "Zum Tisch hinzufügen"
 
-#: apps/table/labels.py:193
+#: apps/table/labels.py:209
 msgctxt "table"
 msgid "Image, audio or video…"
 msgstr "Bild, Audio oder Video…"
 
-#: apps/table/labels.py:195
+#: apps/table/labels.py:211
 #, python-brace-format
 msgctxt "table"
 msgid "Successes: {count} (on {minimum}+)"
 msgstr "Erfolge: {count} (ab {minimum})"
 
-#: apps/table/labels.py:196
+#: apps/table/labels.py:212
 #, python-brace-format
 msgctxt "table"
 msgid "Total: {total}"
 msgstr "Gesamtsumme: {total}"
 
-#: apps/table/labels.py:197
+#: apps/table/labels.py:213
 #, python-brace-format
 msgctxt "table"
 msgid "Total: {total} (incl. {modifier})"
 msgstr "Gesamtsumme: {total} (inkl. {modifier})"
 
-#: apps/table/labels.py:198
+#: apps/table/labels.py:214
 msgctxt "table"
 msgid "Critical success!"
 msgstr "Kritischer Erfolg!"
 
-#: apps/table/labels.py:199
+#: apps/table/labels.py:215
 msgctxt "table"
 msgid "Mega critical success!"
 msgstr "Mega-kritischer Erfolg!"
 
-#: apps/table/labels.py:201
+#: apps/table/labels.py:217
 msgctxt "table"
 msgid "Everyone sees your rolls with these dice and effects."
 msgstr "Alle sehen deine Würfe mit diesen Würfeln und Effekten."
 
-#: apps/table/labels.py:203
+#: apps/table/labels.py:219
 msgctxt "table"
 msgid "Dice skin"
 msgstr "Würfeloptik"
 
-#: apps/table/labels.py:204
+#: apps/table/labels.py:220
 msgctxt "table"
 msgid "Light"
 msgstr "Hell"
 
-#: apps/table/labels.py:205
+#: apps/table/labels.py:221
 msgctxt "table"
 msgid "Dark"
 msgstr "Dunkel"
 
-#: apps/table/labels.py:206 apps/table/labels.py:376
+#: apps/table/labels.py:222 apps/table/labels.py:420
 msgctxt "table"
 msgid "Wood"
 msgstr "Holz"
 
-#: apps/table/labels.py:207
+#: apps/table/labels.py:223
 msgctxt "table"
 msgid "Obsidian"
 msgstr "Obsidian"
 
-#: apps/table/labels.py:208
+#: apps/table/labels.py:224
 msgctxt "table"
 msgid "Bronze"
 msgstr "Bronze"
 
-#: apps/table/labels.py:209
+#: apps/table/labels.py:225
 msgctxt "table"
 msgid "Jade"
 msgstr "Jade"
 
-#: apps/table/labels.py:210
+#: apps/table/labels.py:226
 msgctxt "table"
 msgid "Mother of pearl"
 msgstr "Perlmutt"
 
-#: apps/table/labels.py:211
+#: apps/table/labels.py:227
 msgctxt "table"
 msgid "Red lacquer"
 msgstr "Rotlack"
 
-#: apps/table/labels.py:212
+#: apps/table/labels.py:228
 msgctxt "table"
 msgid "Frost"
 msgstr "Frost"
 
-#: apps/table/labels.py:213
+#: apps/table/labels.py:229
 msgctxt "table"
 msgid "Galaxy"
 msgstr "Galaxie"
 
-#: apps/table/labels.py:214
+#: apps/table/labels.py:230
 msgctxt "table"
 msgid "Lava"
 msgstr "Lava"
 
-#: apps/table/labels.py:215
+#: apps/table/labels.py:231 apps/table/labels.py:434
 msgctxt "table"
 msgid "Stained glass"
 msgstr "Buntglas"
 
-#: apps/table/labels.py:216
+#: apps/table/labels.py:232
 msgctxt "table"
 msgid "Scrimshaw bone"
 msgstr "Beingravur"
 
-#: apps/table/labels.py:217
+#: apps/table/labels.py:233
 msgctxt "table"
 msgid "Clockwork brass"
 msgstr "Uhrwerk-Messing"
 
-#: apps/table/labels.py:218
+#: apps/table/labels.py:234
 msgctxt "table"
 msgid "Ruby"
 msgstr "Rubin"
 
-#: apps/table/labels.py:219
+#: apps/table/labels.py:235
 msgctxt "table"
 msgid "Neon grid"
 msgstr "Neongitter"
 
-#: apps/table/labels.py:220 apps/table/labels.py:495
+#: apps/table/labels.py:236 apps/table/labels.py:567
 msgctxt "table"
 msgid "Marble"
 msgstr "Marmor"
 
-#: apps/table/labels.py:221
+#: apps/table/labels.py:237
 msgctxt "table"
 msgid "Amethyst"
 msgstr "Amethyst"
 
-#: apps/table/labels.py:222
+#: apps/table/labels.py:238
 msgctxt "table"
 msgid "Sapphire"
 msgstr "Saphir"
 
-#: apps/table/labels.py:223
+#: apps/table/labels.py:239
 msgctxt "table"
 msgid "Hammered gold"
 msgstr "Gehämmertes Gold"
 
-#: apps/table/labels.py:224
+#: apps/table/labels.py:240
 msgctxt "table"
 msgid "Granite"
 msgstr "Granit"
 
-#: apps/table/labels.py:225
-msgctxt "table"
-msgid "Aurora"
-msgstr "Polarlicht"
-
-#: apps/table/labels.py:226
+#: apps/table/labels.py:242
 msgctxt "table"
 msgid "Carbon fibre"
 msgstr "Kohlefaser"
 
-#: apps/table/labels.py:227
+#: apps/table/labels.py:243
 msgctxt "table"
 msgid "Acid"
 msgstr "Säure"
 
-#: apps/table/labels.py:229
+#: apps/table/labels.py:245
 msgctxt "table"
 msgid "Blood moon"
 msgstr "Blutmond"
 
-#: apps/table/labels.py:230
+#: apps/table/labels.py:246
 msgctxt "table"
 msgid "Cherry blossom"
 msgstr "Kirschblüte"
 
-#: apps/table/labels.py:231
+#: apps/table/labels.py:247
 msgctxt "table"
 msgid "Tiger's eye"
 msgstr "Tigerauge"
 
-#: apps/table/labels.py:232
+#: apps/table/labels.py:248
+msgctxt "table"
+msgid "Black opal"
+msgstr "Schwarzer Opal"
+
+#: apps/table/labels.py:249
+msgctxt "table"
+msgid "Malachite"
+msgstr "Malachit"
+
+#: apps/table/labels.py:250
+msgctxt "table"
+msgid "Amber"
+msgstr "Bernstein"
+
+#: apps/table/labels.py:251
+msgctxt "table"
+msgid "Meteorite"
+msgstr "Meteorit"
+
+#: apps/table/labels.py:252
+msgctxt "table"
+msgid "Heat-tinted titanium"
+msgstr "Angelaufenes Titan"
+
+#: apps/table/labels.py:253
+msgctxt "table"
+msgid "Rusted iron"
+msgstr "Rostiges Eisen"
+
+#: apps/table/labels.py:254
+msgctxt "table"
+msgid "Ammonite"
+msgstr "Ammonit"
+
+#: apps/table/labels.py:255
+msgctxt "table"
+msgid "Honeycomb"
+msgstr "Honigwabe"
+
+#: apps/table/labels.py:256
+msgctxt "table"
+msgid "Dragon scale"
+msgstr "Drachenschuppe"
+
+#: apps/table/labels.py:257
+msgctxt "table"
+msgid "Arcane sigil"
+msgstr "Arkanes Siegel"
+
+#: apps/table/labels.py:258
+msgctxt "table"
+msgid "Cloisonné"
+msgstr "Cloisonné"
+
+#: apps/table/labels.py:259
+msgctxt "table"
+msgid "Blue porcelain"
+msgstr "Blaues Porzellan"
+
+#: apps/table/labels.py:260
+msgctxt "table"
+msgid "Kintsugi"
+msgstr "Kintsugi"
+
+#: apps/table/labels.py:261 apps/table/labels.py:577
+msgctxt "table"
+msgid "Circuit board"
+msgstr "Platine"
+
+#: apps/table/labels.py:262
+msgctxt "table"
+msgid "Pixel art"
+msgstr "Pixelgrafik"
+
+#: apps/table/labels.py:263
 msgctxt "table"
 msgid "Skin family"
 msgstr "Würfelfamilie"
 
-#: apps/table/labels.py:233
+#: apps/table/labels.py:264
+msgctxt "table"
+msgid "Find a skin"
+msgstr "Würfeloptik suchen"
+
+#: apps/table/labels.py:265
+msgctxt "table"
+msgid "No skin matches."
+msgstr "Keine Würfeloptik passt."
+
+#: apps/table/labels.py:266
 msgctxt "table"
 msgid "All"
 msgstr "Alle"
 
-#: apps/table/labels.py:234 apps/table/labels.py:374
+#: apps/table/labels.py:267 apps/table/labels.py:418
 msgctxt "table"
 msgid "Classic"
 msgstr "Klassisch"
 
-#: apps/table/labels.py:235
+#: apps/table/labels.py:268
 msgctxt "table"
 msgid "Gems"
 msgstr "Edelsteine"
 
-#: apps/table/labels.py:236
+#: apps/table/labels.py:269
 msgctxt "table"
 msgid "Metal"
 msgstr "Metall"
 
-#: apps/table/labels.py:237 apps/table/labels.py:545
-msgctxt "table"
-msgid "Nature"
-msgstr "Natur"
-
-#: apps/table/labels.py:238
+#: apps/table/labels.py:271
 msgctxt "table"
 msgid "Arcane"
 msgstr "Arkan"
 
-#: apps/table/labels.py:239
+#: apps/table/labels.py:272
 msgctxt "table"
 msgid "Crafted"
 msgstr "Handwerk"
 
-#: apps/table/labels.py:240
+#: apps/table/labels.py:273
+msgctxt "table"
+msgid "Tech"
+msgstr "Technik"
+
+#: apps/table/labels.py:274
 msgctxt "table"
 msgid "Effects"
 msgstr "Effekte"
 
-#: apps/table/labels.py:241
+#: apps/table/labels.py:275
 msgctxt "table"
 msgid "A 1"
 msgstr "Eine 1"
 
-#: apps/table/labels.py:242
+#: apps/table/labels.py:276
 msgctxt "table"
 msgid "A 6"
 msgstr "Eine 6"
 
-#: apps/table/labels.py:243
+#: apps/table/labels.py:277
 msgctxt "table"
 msgid "Exploding die"
 msgstr "Explodierender Würfel"
 
-#: apps/table/labels.py:244
+#: apps/table/labels.py:278
 msgctxt "table"
 msgid "Critical (11+)"
 msgstr "Kritisch (11+)"
 
-#: apps/table/labels.py:245
+#: apps/table/labels.py:279
 msgctxt "table"
 msgid "Mega critical (17+)"
 msgstr "Mega-kritisch (17+)"
 
-#: apps/table/labels.py:247
+#: apps/table/labels.py:281
 msgctxt "table"
 msgid "Glow"
 msgstr "Leuchten"
 
-#: apps/table/labels.py:248
+#: apps/table/labels.py:282
 msgctxt "table"
 msgid "Burst"
 msgstr "Funken"
 
-#: apps/table/labels.py:249
+#: apps/table/labels.py:283
 msgctxt "table"
 msgid "Shake"
 msgstr "Beben"
 
-#: apps/table/labels.py:250
+#: apps/table/labels.py:284
 msgctxt "table"
 msgid "Flash"
 msgstr "Blitz"
 
-#: apps/table/labels.py:251 apps/table/labels.py:470
+#: apps/table/labels.py:285 apps/table/labels.py:532
 msgctxt "table"
 msgid "Embers"
 msgstr "Glut"
 
-#: apps/table/labels.py:252 apps/table/labels.py:363
+#: apps/table/labels.py:286 apps/table/labels.py:407
 msgctxt "table"
 msgid "Rune circle"
 msgstr "Runenkreis"
 
-#: apps/table/labels.py:253
+#: apps/table/labels.py:287
 msgctxt "table"
 msgid "Shockwave"
 msgstr "Druckwelle"
 
-#: apps/table/labels.py:254
+#: apps/table/labels.py:288
 msgctxt "table"
 msgid "Crack"
 msgstr "Riss"
 
-#: apps/table/labels.py:255 apps/table/labels.py:365
+#: apps/table/labels.py:289 apps/table/labels.py:409 apps/table/labels.py:441
+#: apps/table/labels.py:545
 msgctxt "table"
 msgid "Lightning"
 msgstr "Blitz"
 
-#: apps/table/labels.py:256
+#: apps/table/labels.py:290
 msgctxt "table"
 msgid "Frost bloom"
 msgstr "Eisblumen"
 
-#: apps/table/labels.py:257
+#: apps/table/labels.py:291
 msgctxt "table"
 msgid "Starfall"
 msgstr "Sternschnuppen"
 
-#: apps/table/labels.py:258
+#: apps/table/labels.py:292
+msgctxt "table"
+msgid "Vortex"
+msgstr "Wirbel"
+
+#: apps/table/labels.py:293
+msgctxt "table"
+msgid "Confetti"
+msgstr "Konfetti"
+
+#: apps/table/labels.py:294
+msgctxt "table"
+msgid "Halo"
+msgstr "Lichtkranz"
+
+#: apps/table/labels.py:295
+msgctxt "table"
+msgid "Shadow tendrils"
+msgstr "Schattenranken"
+
+#: apps/table/labels.py:296 apps/table/labels.py:527
+msgctxt "table"
+msgid "Petals"
+msgstr "Blütenblätter"
+
+#: apps/table/labels.py:298
+msgctxt "table dice effect group"
+msgid "Light"
+msgstr "Licht"
+
+#: apps/table/labels.py:299
+msgctxt "table"
+msgid "Impact"
+msgstr "Wucht"
+
+#: apps/table/labels.py:300
+msgctxt "table"
+msgid "Magic"
+msgstr "Magie"
+
+#: apps/table/labels.py:301
+msgctxt "table"
+msgid "Festive"
+msgstr "Festlich"
+
+#: apps/table/labels.py:302
 #, python-brace-format
 msgctxt "table"
 msgid "Preview: {event}"
 msgstr "Vorschau: {event}"
 
-#: apps/table/labels.py:259
+#: apps/table/labels.py:303
 msgctxt "table"
 msgid "Reduce effects on this device"
 msgstr "Effekte auf diesem Gerät reduzieren"
 
-#: apps/table/labels.py:260 apps/table/labels.py:353
+#: apps/table/labels.py:304 apps/table/labels.py:397
 msgctxt "table"
 msgid "Saving…"
 msgstr "Wird gespeichert…"
 
-#: apps/table/labels.py:261 apps/table/labels.py:354
+#: apps/table/labels.py:305 apps/table/labels.py:398
 msgctxt "table"
 msgid "Saved"
 msgstr "Gespeichert"
 
-#: apps/table/labels.py:262 apps/table/labels.py:355 apps/table/labels.py:424
+#: apps/table/labels.py:306 apps/table/labels.py:399 apps/table/labels.py:478
 #, python-brace-format
 msgctxt "table"
 msgid "Could not save: {message}"
 msgstr "Speichern fehlgeschlagen: {message}"
 
-#: apps/table/labels.py:264
+#: apps/table/labels.py:308
 msgctxt "table"
 msgid "You are no longer logged in. Please log in again."
 msgstr "Du bist nicht mehr angemeldet. Bitte melde dich erneut an."
 
-#: apps/table/labels.py:269
+#: apps/table/labels.py:313
 msgctxt "table"
 msgid "Campaign tokens"
 msgstr "Spielfiguren der Kampagne"
 
-#: apps/table/labels.py:270
+#: apps/table/labels.py:314
 msgctxt "table"
 msgid "Search…"
 msgstr "Suchen…"
 
-#: apps/table/labels.py:271
+#: apps/table/labels.py:315
 msgctxt "table"
 msgid "Reload"
 msgstr "Neu laden"
 
-#: apps/table/labels.py:272
+#: apps/table/labels.py:316
 msgctxt "table"
 msgid "Loading…"
 msgstr "Wird geladen…"
 
-#: apps/table/labels.py:273
+#: apps/table/labels.py:317
 msgctxt "table"
 msgid "No matching characters"
 msgstr "Keine passenden Charaktere"
 
-#: apps/table/labels.py:274
+#: apps/table/labels.py:318
 #, python-brace-format
 msgctxt "table"
 msgid "Could not load the token list: {message}"
 msgstr "Die Liste der Spielfiguren konnte nicht geladen werden: {message}"
 
-#: apps/table/labels.py:276
+#: apps/table/labels.py:320
 msgctxt "table"
 msgid "Drag onto the table, or click to place in the middle"
 msgstr "Auf den Tisch ziehen oder anklicken, um sie in der Mitte abzulegen"
 
-#: apps/table/labels.py:278
+#: apps/table/labels.py:322
 msgctxt "table"
 msgid "Player characters"
 msgstr "Spielercharaktere"
 
-#: apps/table/labels.py:279
+#: apps/table/labels.py:323
 msgctxt "table"
 msgid "NPCs"
 msgstr "NSCs"
 
-#: apps/table/labels.py:280
+#: apps/table/labels.py:324
 msgctxt "table"
 msgid "Companions"
 msgstr "Begleiter"
 
-#: apps/table/labels.py:281
+#: apps/table/labels.py:325
 msgctxt "table"
 msgid "Adventure foes"
 msgstr "Abenteuergegner"
 
-#: apps/table/labels.py:283
+#: apps/table/labels.py:327
 msgctxt "table"
 msgid "Each one placed is a new foe with its own health"
 msgstr "Jeder platzierte ist ein neuer Gegner mit eigener Gesundheit"
 
-#: apps/table/labels.py:285
+#: apps/table/labels.py:329
 #, python-brace-format
 msgctxt "table"
 msgid "Health {value} / {max}"
 msgstr "Lebenspunkte {value} / {max}"
 
-#: apps/table/labels.py:286
+#: apps/table/labels.py:330
 msgctxt "table"
 msgid "Move token"
 msgstr "Spielfigur bewegen"
 
-#: apps/table/labels.py:287
+#: apps/table/labels.py:331
 msgctxt "table"
 msgid "Move up one square"
 msgstr "Ein Feld nach oben"
 
-#: apps/table/labels.py:288
+#: apps/table/labels.py:332
 msgctxt "table"
 msgid "Move down one square"
 msgstr "Ein Feld nach unten"
 
-#: apps/table/labels.py:289
+#: apps/table/labels.py:333
 msgctxt "table"
 msgid "Move left one square"
 msgstr "Ein Feld nach links"
 
-#: apps/table/labels.py:290
+#: apps/table/labels.py:334
 msgctxt "table"
 msgid "Move right one square"
 msgstr "Ein Feld nach rechts"
 
-#: apps/table/labels.py:291 apps/table/labels.py:305 apps/table/labels.py:391
-#: apps/table/labels.py:602
+#: apps/table/labels.py:335 apps/table/labels.py:349 apps/table/labels.py:445
+#: apps/table/labels.py:674
 msgctxt "table"
 msgid "Close"
 msgstr "Schließen"
 
-#: apps/table/labels.py:292
+#: apps/table/labels.py:336
 msgctxt "table"
 msgid "You"
 msgstr "Du"
 
-#: apps/table/labels.py:293
+#: apps/table/labels.py:337
 #, python-brace-format
 msgctxt "table"
 msgid "{name} (GM)"
 msgstr "{name} (SL)"
 
-#: apps/table/labels.py:294
+#: apps/table/labels.py:338
 msgctxt "table"
 msgid "The players now see your view"
 msgstr "Die Spieler sehen jetzt deinen Ausschnitt"
 
-#: apps/table/labels.py:295
+#: apps/table/labels.py:339
 msgctxt "table"
 msgid "Open character sheet"
 msgstr "Charakterbogen öffnen"
 
-#: apps/table/labels.py:296
+#: apps/table/labels.py:340
 msgctxt "table"
 msgid "My character"
 msgstr "Mein Charakter"
 
-#: apps/table/labels.py:297
+#: apps/table/labels.py:341
 msgctxt "table"
 msgid "Open your character sheet"
 msgstr "Deinen Charakterbogen öffnen"
 
-#: apps/table/labels.py:298
+#: apps/table/labels.py:342
 msgctxt "table"
 msgid "Close character sheet"
 msgstr "Charakterbogen schließen"
 
-#: apps/table/labels.py:299
+#: apps/table/labels.py:343
 #, python-brace-format
 msgctxt "table"
 msgid "Character sheet of {name}"
 msgstr "Charakterbogen von {name}"
 
-#: apps/table/labels.py:300
+#: apps/table/labels.py:344
 msgctxt "table"
 msgid "Open foe panel"
 msgstr "Gegnerpanel öffnen"
 
-#: apps/table/labels.py:301
+#: apps/table/labels.py:345
 msgctxt "table"
 msgid "Open companion"
 msgstr "Begleiter öffnen"
 
-#: apps/table/labels.py:302
+#: apps/table/labels.py:346
 #, python-brace-format
 msgctxt "table"
 msgid "Foe panel of {name}"
 msgstr "Gegnerpanel von {name}"
 
-#: apps/table/labels.py:303
+#: apps/table/labels.py:347
 #, python-brace-format
 msgctxt "table"
 msgid "Show the image of {name} to everyone"
 msgstr "Bild von {name} allen zeigen"
 
-#: apps/table/labels.py:304
+#: apps/table/labels.py:348
 msgctxt "table"
 msgid "Show image to everyone"
 msgstr "Bild allen zeigen"
 
-#: apps/table/labels.py:306
+#: apps/table/labels.py:350
 msgctxt "table"
 msgid "Hide for everyone"
 msgstr "Für alle ausblenden"
 
-#: apps/table/labels.py:307
+#: apps/table/labels.py:351
 msgctxt "table"
 msgid "From adventure"
 msgstr "Aus Abenteuer"
 
-#: apps/table/labels.py:308
+#: apps/table/labels.py:352
 msgctxt "table"
 msgid "Add from the adventure"
 msgstr "Aus dem Abenteuer hinzufügen"
 
-#: apps/table/labels.py:309
+#: apps/table/labels.py:353
 msgctxt "table"
 msgid "Locations"
 msgstr "Orte"
 
-#: apps/table/labels.py:310
+#: apps/table/labels.py:354
 msgctxt "table"
 msgid "Handouts"
 msgstr "Handouts"
 
-#: apps/table/labels.py:311
+#: apps/table/labels.py:355
 msgctxt "table"
 msgid "The adventure has nothing to add yet."
 msgstr "Das Abenteuer hat noch nichts zum Hinzufügen."
 
-#: apps/table/labels.py:312
+#: apps/table/labels.py:356
 msgctxt "table"
 msgid "Player summary"
 msgstr "Spielerzusammenfassung"
 
-#: apps/table/labels.py:313
+#: apps/table/labels.py:357
 msgctxt "table"
 msgid "GM notes"
 msgstr "SL-Notizen"
 
-#: apps/table/labels.py:314
+#: apps/table/labels.py:358
 msgctxt "table"
 msgid "Text as note"
 msgstr "Text als Notiz"
 
-#: apps/table/labels.py:315
+#: apps/table/labels.py:359
 msgctxt "table"
 msgid "From world"
 msgstr "Aus der Welt"
 
-#: apps/table/labels.py:316
+#: apps/table/labels.py:360
 msgctxt "table"
 msgid "Add from the world"
 msgstr "Aus der Welt hinzufügen"
 
-#: apps/table/labels.py:317
+#: apps/table/labels.py:361
 msgctxt "table"
 msgid "Wiki"
 msgstr "Wiki"
 
-#: apps/table/labels.py:318
+#: apps/table/labels.py:362
 msgctxt "table"
 msgid "Foes"
 msgstr "Gegner"
 
-#: apps/table/labels.py:319
+#: apps/table/labels.py:363
 msgctxt "table"
 msgid "Search the wiki"
 msgstr "Im Wiki suchen"
 
-#: apps/table/labels.py:320
+#: apps/table/labels.py:364
 msgctxt "table"
 msgid "This campaign's world has no wiki."
 msgstr "Die Welt dieser Kampagne hat kein Wiki."
 
-#: apps/table/labels.py:321
+#: apps/table/labels.py:365
 msgctxt "table"
 msgid "The world's wiki has nothing to add yet."
 msgstr "Das Wiki der Welt hat noch nichts zum Hinzufügen."
 
-#: apps/table/labels.py:322
+#: apps/table/labels.py:366
 msgctxt "table"
 msgid "No wiki page matches."
 msgstr "Keine Wikiseite passt."
 
-#: apps/table/labels.py:323
+#: apps/table/labels.py:367
 #, python-brace-format
 msgctxt "table"
 msgid "Could not load the wiki: {message}"
 msgstr "Das Wiki konnte nicht geladen werden: {message}"
 
-#: apps/table/labels.py:326
+#: apps/table/labels.py:370
 #, python-brace-format
 msgctxt "table"
 msgid "Showing the first {count} pages. Refine the search to find others."
@@ -9761,40 +9967,40 @@ msgstr ""
 "Die ersten {count} Seiten werden angezeigt. Verfeinere die Suche, um weitere "
 "zu finden."
 
-#: apps/table/labels.py:328
+#: apps/table/labels.py:372
 #, python-brace-format
 msgctxt "table"
 msgid "Add the picture of {name}"
 msgstr "Bild von {name} hinzufügen"
 
-#: apps/table/labels.py:329
+#: apps/table/labels.py:373
 #, python-brace-format
 msgctxt "table"
 msgid "Add the text of {name} as a note"
 msgstr "Text von {name} als Notiz hinzufügen"
 
-#: apps/table/labels.py:330
+#: apps/table/labels.py:374
 msgctxt "table"
 msgid "Search foes"
 msgstr "Gegner suchen"
 
-#: apps/table/labels.py:332
+#: apps/table/labels.py:376
 msgctxt "table"
 msgid "The campaign has no foes besides those of the adventure."
 msgstr "Die Kampagne hat außer denen des Abenteuers keine Gegner."
 
-#: apps/table/labels.py:334
+#: apps/table/labels.py:378
 msgctxt "table"
 msgid "No foe matches."
 msgstr "Kein Gegner passt."
 
-#: apps/table/labels.py:335
+#: apps/table/labels.py:379
 #, python-brace-format
 msgctxt "table"
 msgid "Could not load the foes: {message}"
 msgstr "Die Gegner konnten nicht geladen werden: {message}"
 
-#: apps/table/labels.py:337
+#: apps/table/labels.py:381
 #, python-brace-format
 msgctxt "table"
 msgid "Showing the first {count} foes. Refine the search to find others."
@@ -9802,208 +10008,248 @@ msgstr ""
 "Die ersten {count} Gegner werden angezeigt. Verfeinere die Suche, um weitere "
 "zu finden."
 
-#: apps/table/labels.py:339
+#: apps/table/labels.py:383
 #, python-brace-format
 msgctxt "table"
 msgid "{type} · health {health}"
 msgstr "{type} · Lebenspunkte {health}"
 
-#: apps/table/labels.py:340
+#: apps/table/labels.py:384
 msgctxt "table"
 msgid "Place as token"
 msgstr "Als Spielfigur platzieren"
 
-#: apps/table/labels.py:341
+#: apps/table/labels.py:385
 #, python-brace-format
 msgctxt "table"
 msgid "Place {name} as a token"
 msgstr "{name} als Spielfigur platzieren"
 
-#: apps/table/labels.py:342
+#: apps/table/labels.py:386
 msgctxt "table"
 msgid "This campaign has no adventure."
 msgstr "Diese Kampagne hat kein Abenteuer."
 
-#: apps/table/labels.py:343
+#: apps/table/labels.py:387
 #, python-brace-format
 msgctxt "table"
 msgid "Could not load the adventure: {message}"
 msgstr "Das Abenteuer konnte nicht geladen werden: {message}"
 
-#: apps/table/labels.py:344
+#: apps/table/labels.py:388
 msgctxt "table"
 msgid "Bring players here"
 msgstr "Spieler hierher holen"
 
-#: apps/table/labels.py:345 apps/table/labels.py:346
+#: apps/table/labels.py:389 apps/table/labels.py:390
 msgctxt "table"
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: apps/table/labels.py:347
+#: apps/table/labels.py:391
 msgctxt "table"
 msgid "Dice"
 msgstr "Würfel"
 
-#: apps/table/labels.py:348
+#: apps/table/labels.py:392
 msgctxt "table"
 msgid "Appearance"
 msgstr "Aussehen"
 
-#: apps/table/labels.py:349
+#: apps/table/labels.py:393
 msgctxt "table"
 msgid "Token frame"
 msgstr "Rahmen der Spielfigur"
 
-#: apps/table/labels.py:351
+#: apps/table/labels.py:395
 msgctxt "table"
 msgid "Around the tokens you play; the GM's frame is on all others."
 msgstr ""
 "Um die Spielfiguren, die du spielst; alle anderen tragen den Rahmen der SL."
 
-#: apps/table/labels.py:356
+#: apps/table/labels.py:400
 msgctxt "table"
 msgid "Ping"
 msgstr "Ping"
 
-#: apps/table/labels.py:357
+#: apps/table/labels.py:401
 msgctxt "table"
 msgid "How your pings look to everyone."
 msgstr "So sehen alle deine Pings."
 
-#: apps/table/labels.py:358
+#: apps/table/labels.py:402
 msgctxt "table"
 msgid "Ripple"
 msgstr "Welle"
 
-#: apps/table/labels.py:359
+#: apps/table/labels.py:403
 msgctxt "table"
 msgid "Beacon"
 msgstr "Leuchtfeuer"
 
-#: apps/table/labels.py:360
+#: apps/table/labels.py:404
 msgctxt "table"
 msgid "Starburst"
 msgstr "Strahlenkranz"
 
-#: apps/table/labels.py:362
+#: apps/table/labels.py:406
 msgctxt "table"
 msgid "Heart"
 msgstr "Herz"
 
-#: apps/table/labels.py:364
+#: apps/table/labels.py:408
 msgctxt "table"
 msgid "Splash"
 msgstr "Spritzer"
 
-#: apps/table/labels.py:366
+#: apps/table/labels.py:410
 msgctxt "table"
 msgid "Arrow drop"
 msgstr "Pfeilwurf"
 
-#: apps/table/labels.py:367
+#: apps/table/labels.py:411
 msgctxt "table"
 msgid "Flame"
 msgstr "Flamme"
 
-#: apps/table/labels.py:370
+#: apps/table/labels.py:414
 msgctxt "table"
 msgid "Marks your pings, rulers, cursor and dice rolls for everyone."
 msgstr ""
 "Kennzeichnet deine Pings, Lineale, deinen Cursor und deine Würfelwürfe für "
 "alle."
 
-#: apps/table/labels.py:372
+#: apps/table/labels.py:416
 msgctxt "table"
 msgid "Automatic"
 msgstr "Automatisch"
 
-#: apps/table/labels.py:373
+#: apps/table/labels.py:417
 msgctxt "table"
 msgid "Custom colour"
 msgstr "Eigene Farbe"
 
-#: apps/table/labels.py:375
+#: apps/table/labels.py:419
 msgctxt "table"
 msgid "Vine"
 msgstr "Ranke"
 
-#: apps/table/labels.py:377
+#: apps/table/labels.py:421
 msgctxt "table"
 msgid "Circuit"
 msgstr "Schaltkreis"
 
-#: apps/table/labels.py:378
+#: apps/table/labels.py:422
 msgctxt "table"
 msgid "Rune stone"
 msgstr "Runenstein"
 
-#: apps/table/labels.py:379
+#: apps/table/labels.py:423
 msgctxt "table"
 msgid "Gilded filigree"
 msgstr "Goldfiligran"
 
-#: apps/table/labels.py:380
+#: apps/table/labels.py:424
 msgctxt "table"
 msgid "Iron rivets"
 msgstr "Eisennieten"
 
-#: apps/table/labels.py:381
+#: apps/table/labels.py:425
 msgctxt "table"
 msgid "Crystal"
 msgstr "Kristall"
 
-#: apps/table/labels.py:382
+#: apps/table/labels.py:426
 msgctxt "table"
 msgid "Ember"
 msgstr "Glut"
 
-#: apps/table/labels.py:383
+#: apps/table/labels.py:427
 msgctxt "table"
 msgid "Arcane ring"
 msgstr "Arkaner Ring"
 
-#: apps/table/labels.py:384
+#: apps/table/labels.py:428
 msgctxt "table"
 msgid "Bone"
 msgstr "Knochen"
 
-#: apps/table/labels.py:385
+#: apps/table/labels.py:429
 msgctxt "table"
 msgid "Coral"
 msgstr "Koralle"
 
-#: apps/table/labels.py:386
+#: apps/table/labels.py:430
 msgctxt "table"
 msgid "Celestial"
 msgstr "Sternenhimmel"
 
-#: apps/table/labels.py:387
+#: apps/table/labels.py:431
 msgctxt "table"
 msgid "Thorns"
 msgstr "Dornen"
 
-#: apps/table/labels.py:388
+#: apps/table/labels.py:432
 msgctxt "table"
 msgid "Gears"
 msgstr "Zahnräder"
 
-#: apps/table/labels.py:389
+#: apps/table/labels.py:433
 msgctxt "table"
 msgid "Neon"
 msgstr "Neon"
 
-#: apps/table/labels.py:392
+#: apps/table/labels.py:435 apps/table/labels.py:537
+msgctxt "table"
+msgid "Rope"
+msgstr "Seil"
+
+#: apps/table/labels.py:436
+msgctxt "table"
+msgid "Feathers"
+msgstr "Federn"
+
+#: apps/table/labels.py:437
+msgctxt "table"
+msgid "Dragon scales"
+msgstr "Drachenschuppen"
+
+#: apps/table/labels.py:438
+msgctxt "table"
+msgid "Hex shield"
+msgstr "Wabenschild"
+
+#: apps/table/labels.py:439 apps/table/labels.py:547
+msgctxt "table"
+msgid "Tentacles"
+msgstr "Tentakel"
+
+#: apps/table/labels.py:440
+msgctxt "table"
+msgid "Chains"
+msgstr "Ketten"
+
+#: apps/table/labels.py:442
+msgctxt "table"
+msgid "Radiant"
+msgstr "Strahlend"
+
+#: apps/table/labels.py:443
+msgctxt "table"
+msgid "Spider web"
+msgstr "Spinnennetz"
+
+#: apps/table/labels.py:446
 msgctxt "table"
 msgid "Table name"
 msgstr "Name des Tisches"
 
-#: apps/table/labels.py:393
+#: apps/table/labels.py:447
 msgctxt "table"
 msgid "Players"
 msgstr "Spieler"
 
-#: apps/table/labels.py:396
+#: apps/table/labels.py:450
 msgctxt "table"
 msgid ""
 "What players may do on this table. Changing applies to the objects they "
@@ -10014,117 +10260,117 @@ msgstr ""
 "sie steuern: was sie erstellen und was du ihnen gibst. Verschieben, Größe "
 "ändern und Drehen ist dabei immer erlaubt."
 
-#: apps/table/labels.py:398
+#: apps/table/labels.py:452
 msgctxt "table"
 msgid "May create"
 msgstr "Darf erstellen"
 
-#: apps/table/labels.py:399
+#: apps/table/labels.py:453
 msgctxt "table"
 msgid "May change"
 msgstr "Darf ändern"
 
-#: apps/table/labels.py:400
+#: apps/table/labels.py:454
 msgctxt "table"
 msgid "Measures"
 msgstr "Messungen"
 
-#: apps/table/labels.py:401
+#: apps/table/labels.py:455
 msgctxt "table"
 msgid "Notes"
 msgstr "Notizen"
 
-#: apps/table/labels.py:402
+#: apps/table/labels.py:456
 msgctxt "table"
 msgid "Paths"
 msgstr "Pfade"
 
-#: apps/table/labels.py:405 apps/table/labels.py:558
+#: apps/table/labels.py:459 apps/table/labels.py:630
 msgctxt "table"
 msgid "Label"
 msgstr "Beschriftung"
 
-#: apps/table/labels.py:406
+#: apps/table/labels.py:460
 msgctxt "table"
 msgid "Text"
 msgstr "Text"
 
-#: apps/table/labels.py:407 apps/table/labels.py:538
+#: apps/table/labels.py:461 apps/table/labels.py:610
 msgctxt "table"
 msgid "Style"
 msgstr "Stil"
 
-#: apps/table/labels.py:412 apps/table/labels.py:440
+#: apps/table/labels.py:466 apps/table/labels.py:494
 msgctxt "table"
 msgid "Spacing"
 msgstr "Abstand"
 
-#: apps/table/labels.py:414
+#: apps/table/labels.py:468
 msgctxt "table"
 msgid "Start and end markers"
 msgstr "Anfangs- und Endmarkierung"
 
-#: apps/table/labels.py:415 apps/table/labels.py:441
+#: apps/table/labels.py:469 apps/table/labels.py:495
 msgctxt "table"
 msgid "Motion"
 msgstr "Bewegung"
 
-#: apps/table/labels.py:416
+#: apps/table/labels.py:470
 msgctxt "table"
 msgid "Other"
 msgstr "Sonstiges"
 
-#: apps/table/labels.py:417
+#: apps/table/labels.py:471
 msgctxt "table"
 msgid "Pings"
 msgstr "Pings"
 
-#: apps/table/labels.py:418
+#: apps/table/labels.py:472
 msgctxt "table"
 msgid "Game master only"
 msgstr "Nur die Spielleitung"
 
-#: apps/table/labels.py:419
+#: apps/table/labels.py:473
 msgctxt "table"
 msgid "Only you place these on the table."
 msgstr "Nur du legst diese auf den Spieltisch."
 
-#: apps/table/labels.py:420
+#: apps/table/labels.py:474
 msgctxt "table"
 msgid "Images, audio and video"
 msgstr "Bilder, Audio und Video"
 
-#: apps/table/labels.py:421
+#: apps/table/labels.py:475
 msgctxt "table"
 msgid "Battlemaps"
 msgstr "Kampfkarten"
 
-#: apps/table/labels.py:423
+#: apps/table/labels.py:477
 msgctxt "table"
 msgid "3D props"
 msgstr "3D-Requisiten"
 
-#: apps/table/labels.py:425
+#: apps/table/labels.py:479
 msgctxt "table"
 msgid "Save this view as the start view"
 msgstr "Diese Ansicht als Startansicht speichern"
 
-#: apps/table/labels.py:427
+#: apps/table/labels.py:481
 msgctxt "table"
 msgid "Start view saved: players open the table here"
 msgstr "Startansicht gespeichert: Spieler öffnen den Tisch hier"
 
-#: apps/table/labels.py:429
+#: apps/table/labels.py:483
 msgctxt "table"
 msgid "Go to the start view"
 msgstr "Zur Startansicht"
 
-#: apps/table/labels.py:430
+#: apps/table/labels.py:484
 msgctxt "table"
 msgid "Start view"
 msgstr "Startansicht"
 
-#: apps/table/labels.py:433
+#: apps/table/labels.py:487
 msgctxt "table"
 msgid ""
 "None yet: the table opens showing everything. Save one with the camera "
@@ -10133,7 +10379,7 @@ msgstr ""
 "Noch keine: Der Tisch zeigt beim Öffnen alles. Speichere eine mit dem Kamera-"
 "Knopf neben dem Zoom."
 
-#: apps/table/labels.py:437
+#: apps/table/labels.py:491
 msgctxt "table"
 msgid ""
 "The table opens at the saved view. The camera button next to the zoom saves "
@@ -10142,507 +10388,572 @@ msgstr ""
 "Der Tisch öffnet sich in der gespeicherten Ansicht. Der Kamera-Knopf neben "
 "dem Zoom speichert eine neue."
 
-#: apps/table/labels.py:439
+#: apps/table/labels.py:493
 msgctxt "table"
 msgid "Remove start view"
 msgstr "Startansicht entfernen"
 
-#: apps/table/labels.py:442
+#: apps/table/labels.py:496
 msgctxt "table"
 msgid "Motion speed"
 msgstr "Tempo der Bewegung"
 
-#: apps/table/labels.py:443
+#: apps/table/labels.py:497
 msgctxt "table"
 msgid "Slow"
 msgstr "Langsam"
 
-#: apps/table/labels.py:444
+#: apps/table/labels.py:498
 msgctxt "table"
 msgid "Normal speed"
 msgstr "Normales Tempo"
 
-#: apps/table/labels.py:445
+#: apps/table/labels.py:499
 msgctxt "table"
 msgid "Fast"
 msgstr "Schnell"
 
-#: apps/table/labels.py:446
+#: apps/table/labels.py:500
 msgctxt "table"
 msgid "Still"
 msgstr "Ruhig"
 
-#: apps/table/labels.py:447
+#: apps/table/labels.py:501
 msgctxt "table"
 msgid "The style's own"
 msgstr "Wie der Stil"
 
-#: apps/table/labels.py:448
+#: apps/table/labels.py:502
 msgctxt "table"
 msgid "Step by step"
 msgstr "Schritt für Schritt"
 
-#: apps/table/labels.py:449
+#: apps/table/labels.py:503
 msgctxt "table"
 msgid "Draw itself"
 msgstr "Zeichnet sich selbst"
 
-#: apps/table/labels.py:450
+#: apps/table/labels.py:504
 msgctxt "table"
 msgid "Glint"
 msgstr "Aufblitzen"
 
-#: apps/table/labels.py:451
+#: apps/table/labels.py:505
 msgctxt "table"
 msgid "Float"
 msgstr "Schweben"
 
-#: apps/table/labels.py:452
+#: apps/table/labels.py:506
 msgctxt "table"
 msgid "Wave"
 msgstr "Welle"
 
-#: apps/table/labels.py:453
+#: apps/table/labels.py:507
 msgctxt "table"
 msgid "Sway"
 msgstr "Wiegen"
 
-#: apps/table/labels.py:454
+#: apps/table/labels.py:508
 msgctxt "table"
 msgid "Breathe"
 msgstr "Atmen"
 
-#: apps/table/labels.py:455
+#: apps/table/labels.py:509
 msgctxt "table"
 msgid "Flicker"
 msgstr "Flackern"
 
-#: apps/table/labels.py:456
+#: apps/table/labels.py:510
 msgctxt "table"
 msgid "Spin"
 msgstr "Drehen"
 
-#: apps/table/labels.py:457
+#: apps/table/labels.py:511
 msgctxt "table"
 msgid "Turbulence"
 msgstr "Wirbeln"
 
-#: apps/table/labels.py:458
+#: apps/table/labels.py:512
+msgctxt "table"
+msgid "Marching"
+msgstr "Lauflicht"
+
+#: apps/table/labels.py:513
+msgctxt "table"
+msgid "Heartbeat"
+msgstr "Herzschlag"
+
+#: apps/table/labels.py:514
+msgctxt "table"
+msgid "Sparkle"
+msgstr "Glitzern"
+
+#: apps/table/labels.py:515
+msgctxt "table"
+msgid "Ripples"
+msgstr "Wellenringe"
+
+#: apps/table/labels.py:516
+msgctxt "table"
+msgid "Rising motes"
+msgstr "Aufsteigende Funken"
+
+#: apps/table/labels.py:517
+msgctxt "table"
+msgid "Movement"
+msgstr "Bewegung"
+
+#: apps/table/labels.py:518
+msgctxt "table"
+msgid "Light and rhythm"
+msgstr "Licht und Rhythmus"
+
+#: apps/table/labels.py:519
+msgctxt "table"
+msgid "Along the path"
+msgstr "Entlang des Pfads"
+
+#: apps/table/labels.py:520
 msgctxt "table"
 msgid "Footprints"
 msgstr "Fußspuren"
 
-#: apps/table/labels.py:459
+#: apps/table/labels.py:521
 msgctxt "table"
 msgid "Boot prints"
 msgstr "Stiefelabdrücke"
 
-#: apps/table/labels.py:460
+#: apps/table/labels.py:522
 msgctxt "table"
 msgid "Bare feet"
 msgstr "Barfußspuren"
 
-#: apps/table/labels.py:461
+#: apps/table/labels.py:523
 msgctxt "table"
 msgid "Paw prints"
 msgstr "Pfotenabdrücke"
 
-#: apps/table/labels.py:462
+#: apps/table/labels.py:524
 msgctxt "table"
 msgid "Hoof prints"
 msgstr "Hufabdrücke"
 
-#: apps/table/labels.py:463
+#: apps/table/labels.py:525
 msgctxt "table"
 msgid "Claw tracks"
 msgstr "Krallenspuren"
 
-#: apps/table/labels.py:464
+#: apps/table/labels.py:526
 msgctxt "table"
 msgid "Leaves"
 msgstr "Blätter"
 
-#: apps/table/labels.py:465
-msgctxt "table"
-msgid "Petals"
-msgstr "Blütenblätter"
-
-#: apps/table/labels.py:466
+#: apps/table/labels.py:528
 msgctxt "table"
 msgid "Stepping stones"
 msgstr "Trittsteine"
 
-#: apps/table/labels.py:467
+#: apps/table/labels.py:529
 msgctxt "table"
 msgid "River"
 msgstr "Fluss"
 
-#: apps/table/labels.py:468
+#: apps/table/labels.py:530
 msgctxt "table"
 msgid "Thorny vines"
 msgstr "Dornenranken"
 
-#: apps/table/labels.py:469
+#: apps/table/labels.py:531
 msgctxt "table"
 msgid "Blood trail"
 msgstr "Blutspur"
 
-#: apps/table/labels.py:471
+#: apps/table/labels.py:533
 msgctxt "table"
 msgid "Sparkles"
 msgstr "Funkeln"
 
-#: apps/table/labels.py:472
+#: apps/table/labels.py:534
 msgctxt "table"
 msgid "Runes"
 msgstr "Runen"
 
-#: apps/table/labels.py:473
+#: apps/table/labels.py:535
 msgctxt "table"
 msgid "Chevrons"
 msgstr "Richtungspfeile"
 
-#: apps/table/labels.py:474
+#: apps/table/labels.py:536
 msgctxt "table"
 msgid "Red string"
 msgstr "Roter Faden"
 
-#: apps/table/labels.py:475
-msgctxt "table"
-msgid "Rope"
-msgstr "Seil"
-
-#: apps/table/labels.py:476
+#: apps/table/labels.py:538
 msgctxt "table"
 msgid "Chain"
 msgstr "Kette"
 
-#: apps/table/labels.py:477
+#: apps/table/labels.py:539
 msgctxt "table"
 msgid "Old map route"
 msgstr "Route wie auf alten Karten"
 
-#: apps/table/labels.py:478
+#: apps/table/labels.py:540
+msgctxt "table"
+msgid "Stitches"
+msgstr "Naht"
+
+#: apps/table/labels.py:541
+msgctxt "table"
+msgid "Barbed wire"
+msgstr "Stacheldraht"
+
+#: apps/table/labels.py:542
+msgctxt "table"
+msgid "Wagon ruts"
+msgstr "Wagenspuren"
+
+#: apps/table/labels.py:543
+msgctxt "table"
+msgid "Lava flow"
+msgstr "Lavastrom"
+
+#: apps/table/labels.py:544
+msgctxt "table"
+msgid "Frozen crack"
+msgstr "Eisriss"
+
+#: apps/table/labels.py:546
+msgctxt "table"
+msgid "Constellation"
+msgstr "Sternbild"
+
+#: apps/table/labels.py:548
+msgctxt "table"
+msgid "Railway"
+msgstr "Bahngleise"
+
+#: apps/table/labels.py:549
+msgctxt "table"
+msgid "Torchlit way"
+msgstr "Fackelweg"
+
+#: apps/table/labels.py:550
 msgctxt "table"
 msgid "Table cloth"
 msgstr "Tischtuch"
 
-#: apps/table/labels.py:480
+#: apps/table/labels.py:552
 msgctxt "table"
 msgid "Image…"
 msgstr "Bild…"
 
-#: apps/table/labels.py:481
+#: apps/table/labels.py:553
 msgctxt "table"
 msgid "Remove image"
 msgstr "Bild entfernen"
 
-#: apps/table/labels.py:482 apps/table/labels.py:484
+#: apps/table/labels.py:554 apps/table/labels.py:556
 msgctxt "table"
 msgid "Pattern"
 msgstr "Muster"
 
-#: apps/table/labels.py:483
+#: apps/table/labels.py:555
 msgctxt "table"
 msgid "Show a pattern"
 msgstr "Muster anzeigen"
 
-#: apps/table/labels.py:485
+#: apps/table/labels.py:557
 msgctxt "table"
 msgid "Own image"
 msgstr "Eigenes Bild"
 
-#: apps/table/labels.py:487
+#: apps/table/labels.py:559
 msgctxt "table"
 msgid "Upload an image above to repeat it as the pattern."
 msgstr "Lade oben ein Bild hoch, um es als Muster zu wiederholen."
 
-#: apps/table/labels.py:490
+#: apps/table/labels.py:562
 msgctxt "table"
 msgid "Match the cloth"
 msgstr "Passend zum Tischtuch"
 
-#: apps/table/labels.py:492
+#: apps/table/labels.py:564
 msgctxt "table"
 msgid "Scale"
 msgstr "Größe"
 
-#: apps/table/labels.py:493
+#: apps/table/labels.py:565
 msgctxt "table"
 msgid "Paper grain"
 msgstr "Papierstruktur"
 
-#: apps/table/labels.py:494
+#: apps/table/labels.py:566
 msgctxt "table"
 msgid "Linen"
 msgstr "Leinen"
 
-#: apps/table/labels.py:496
+#: apps/table/labels.py:568
 msgctxt "table"
 msgid "Wood planks"
 msgstr "Holzdielen"
 
-#: apps/table/labels.py:497
+#: apps/table/labels.py:569
 msgctxt "table"
 msgid "Flagstones"
 msgstr "Steinplatten"
 
-#: apps/table/labels.py:498
+#: apps/table/labels.py:570
 msgctxt "table"
 msgid "Cobblestones"
 msgstr "Kopfsteinpflaster"
 
-#: apps/table/labels.py:499
+#: apps/table/labels.py:571
 msgctxt "table"
 msgid "Hex grid"
 msgstr "Sechseckraster"
 
-#: apps/table/labels.py:500
+#: apps/table/labels.py:572
 msgctxt "table"
 msgid "Argyle"
 msgstr "Rautenmuster"
 
-#: apps/table/labels.py:501
+#: apps/table/labels.py:573
 msgctxt "table"
 msgid "Scales"
 msgstr "Schuppen"
 
-#: apps/table/labels.py:502
+#: apps/table/labels.py:574
 msgctxt "table"
 msgid "Damask"
 msgstr "Damast"
 
-#: apps/table/labels.py:503
+#: apps/table/labels.py:575
 msgctxt "table"
 msgid "Stars"
 msgstr "Sterne"
 
-#: apps/table/labels.py:504
+#: apps/table/labels.py:576
 msgctxt "table"
 msgid "Contour lines"
 msgstr "Höhenlinien"
 
-#: apps/table/labels.py:505
-msgctxt "table"
-msgid "Circuit board"
-msgstr "Platine"
-
-#: apps/table/labels.py:507
+#: apps/table/labels.py:579
 msgctxt "table"
 msgid "New battlemaps"
 msgstr "Neue Kampfkarten"
 
-#: apps/table/labels.py:509
+#: apps/table/labels.py:581
 msgctxt "table"
 msgid "Used when a grid is switched on for the first time."
 msgstr "Gilt, wenn ein Raster zum ersten Mal eingeschaltet wird."
 
-#: apps/table/labels.py:511
+#: apps/table/labels.py:583
 msgctxt "table"
 msgid "Distance per cell"
 msgstr "Distanz pro Feld"
 
-#: apps/table/labels.py:512
+#: apps/table/labels.py:584
 msgctxt "table"
 msgid "metres"
 msgstr "Meter"
 
-#: apps/table/labels.py:513
+#: apps/table/labels.py:585
 msgctxt "table"
 msgid "feet"
 msgstr "Fuß"
 
-#: apps/table/labels.py:514 apps/table/labels.py:526
+#: apps/table/labels.py:586 apps/table/labels.py:598
 msgctxt "table"
 msgid "Measurement"
 msgstr "Messung"
 
-#: apps/table/labels.py:517
+#: apps/table/labels.py:589
 msgctxt "table"
 msgid "No objects for this world yet"
 msgstr "Für diese Welt gibt es noch keine Objekte"
 
-#: apps/table/labels.py:519
+#: apps/table/labels.py:591
 msgctxt "table prop"
 msgid "Light"
 msgstr "Licht"
 
-#: apps/table/labels.py:520
+#: apps/table/labels.py:592
 msgctxt "table"
 msgid "Turn light on"
 msgstr "Licht an"
 
-#: apps/table/labels.py:521
+#: apps/table/labels.py:593
 msgctxt "table"
 msgid "Turn light off"
 msgstr "Licht aus"
 
-#: apps/table/labels.py:522
+#: apps/table/labels.py:594
 msgctxt "table"
 msgid "Credits"
 msgstr "Quellen & Lizenzen"
 
-#: apps/table/labels.py:523
+#: apps/table/labels.py:595
 msgctxt "table"
 msgid "by"
 msgstr "von"
 
-#: apps/table/labels.py:524
+#: apps/table/labels.py:596
 msgctxt "table"
 msgid "License"
 msgstr "Lizenz"
 
-#: apps/table/labels.py:525
+#: apps/table/labels.py:597
 msgctxt "table"
 msgid "Source"
 msgstr "Quelle"
 
-#: apps/table/labels.py:528
+#: apps/table/labels.py:600
 msgctxt "table"
 msgid "Line"
 msgstr "Linie"
 
-#: apps/table/labels.py:529
+#: apps/table/labels.py:601
 msgctxt "table"
 msgid "Circle"
 msgstr "Kreis"
 
-#: apps/table/labels.py:530
+#: apps/table/labels.py:602
 msgctxt "table"
 msgid "Cone"
 msgstr "Kegel"
 
-#: apps/table/labels.py:531
+#: apps/table/labels.py:603
 msgctxt "table"
 msgid "Rectangle"
 msgstr "Rechteck"
 
-#: apps/table/labels.py:533
+#: apps/table/labels.py:605
 msgctxt "table"
 msgid "Angle"
 msgstr "Winkel"
 
-#: apps/table/labels.py:534
+#: apps/table/labels.py:606
 msgctxt "table"
 msgid "Move"
 msgstr "Verschieben"
 
-#: apps/table/labels.py:535
+#: apps/table/labels.py:607
 msgctxt "table"
 msgid "Drag to change length and direction"
 msgstr "Ziehen ändert Länge und Richtung"
 
-#: apps/table/labels.py:536 apps/table/labels.py:537
+#: apps/table/labels.py:608 apps/table/labels.py:609
 msgctxt "table"
 msgid "Path"
 msgstr "Pfad"
 
-#: apps/table/labels.py:539
+#: apps/table/labels.py:611
 msgctxt "table"
 msgid "Solid line"
 msgstr "Durchgezogene Linie"
 
-#: apps/table/labels.py:540
+#: apps/table/labels.py:612
 msgctxt "table"
 msgid "Dashed line"
 msgstr "Gestrichelte Linie"
 
-#: apps/table/labels.py:541
+#: apps/table/labels.py:613
 msgctxt "table"
 msgid "Dotted line"
 msgstr "Gepunktete Linie"
 
-#: apps/table/labels.py:542
+#: apps/table/labels.py:614
 msgctxt "table"
 msgid "Double line"
 msgstr "Doppellinie"
 
-#: apps/table/labels.py:543
+#: apps/table/labels.py:615
 msgctxt "table"
 msgid "Lines"
 msgstr "Linien"
 
-#: apps/table/labels.py:544
+#: apps/table/labels.py:616
 msgctxt "table"
 msgid "Tracks"
 msgstr "Spuren"
 
-#: apps/table/labels.py:546
+#: apps/table/labels.py:618
 msgctxt "table"
 msgid "Gore and magic"
 msgstr "Blut und Magie"
 
-#: apps/table/labels.py:547
+#: apps/table/labels.py:619
 msgctxt "table"
 msgid "Directions"
 msgstr "Richtungen"
 
-#: apps/table/labels.py:548
+#: apps/table/labels.py:620
 msgctxt "table"
 msgid "Old map"
 msgstr "Alte Karte"
 
-#: apps/table/labels.py:551
+#: apps/table/labels.py:623
 msgctxt "table"
 msgid "Start"
 msgstr "Anfang"
 
-#: apps/table/labels.py:552
+#: apps/table/labels.py:624
 msgctxt "table"
 msgid "End"
 msgstr "Ende"
 
-#: apps/table/labels.py:555
+#: apps/table/labels.py:627
 msgctxt "table"
 msgid "Dot"
 msgstr "Punkt"
 
-#: apps/table/labels.py:556
+#: apps/table/labels.py:628
 msgctxt "table"
 msgid "Cross"
 msgstr "Kreuz"
 
-#: apps/table/labels.py:557
+#: apps/table/labels.py:629
 msgctxt "table"
 msgid "Flag"
 msgstr "Fahne"
 
-#: apps/table/labels.py:559
+#: apps/table/labels.py:631
 msgctxt "table"
 msgid "Label above the path – click for below"
 msgstr "Beschriftung über dem Pfad – klicken für darunter"
 
-#: apps/table/labels.py:560
+#: apps/table/labels.py:632
 msgctxt "table"
 msgid "Label below the path – click for above"
 msgstr "Beschriftung unter dem Pfad – klicken für darüber"
 
-#: apps/table/labels.py:561 apps/table/labels.py:579
+#: apps/table/labels.py:633 apps/table/labels.py:651
 msgctxt "table"
 msgid "Edit nodes"
 msgstr "Punkte bearbeiten"
 
-#: apps/table/labels.py:562
+#: apps/table/labels.py:634
 msgctxt "table"
 msgid "Switch between smooth and corner node"
 msgstr "Zwischen rundem und eckigem Punkt wechseln"
 
-#: apps/table/labels.py:563
+#: apps/table/labels.py:635
 msgctxt "table"
 msgid "Delete node"
 msgstr "Punkt löschen"
 
-#: apps/table/labels.py:565
+#: apps/table/labels.py:637
 msgctxt "table"
 msgid "Node: drag to move, double-click for smooth or corner"
 msgstr "Punkt: Ziehen verschiebt ihn, Doppelklick macht ihn rund oder eckig"
 
-#: apps/table/labels.py:568
+#: apps/table/labels.py:640
 msgctxt "table"
 msgid "Curve handle: drag to bend, Alt breaks the symmetry"
 msgstr "Kurvengriff: Ziehen biegt die Kurve, Alt hebt die Symmetrie auf"
 
-#: apps/table/labels.py:572
+#: apps/table/labels.py:644
 msgctxt "table"
 msgid ""
 "Click to add points, drag to shape a curve, Alt+click for a corner. Enter or "
@@ -10651,122 +10962,122 @@ msgstr ""
 "Klick setzt einen Punkt, Ziehen formt eine Kurve, Alt+Klick setzt eine Ecke. "
 "Enter oder Doppelklick beendet, Esc bricht ab."
 
-#: apps/table/labels.py:574
+#: apps/table/labels.py:646
 msgctxt "table"
 msgid "Smooth curve"
 msgstr "Glatte Kurve"
 
-#: apps/table/labels.py:575
+#: apps/table/labels.py:647
 msgctxt "table"
 msgid "Smooth curve – click for straight corners"
 msgstr "Glatte Kurve – klicken für gerade Ecken"
 
-#: apps/table/labels.py:577
+#: apps/table/labels.py:649
 msgctxt "table"
 msgid "Straight corners – click for a smooth curve"
 msgstr "Gerade Ecken – klicken für eine glatte Kurve"
 
-#: apps/table/labels.py:580
+#: apps/table/labels.py:652
 msgctxt "table"
 msgid "Drag to change the size"
 msgstr "Ziehen ändert die Größe"
 
-#: apps/table/labels.py:581
+#: apps/table/labels.py:653
 msgctxt "table"
 msgid "Ruler"
 msgstr "Lineal"
 
-#: apps/table/labels.py:582
+#: apps/table/labels.py:654
 msgctxt "table"
 msgid "Measure distances (M)"
 msgstr "Entfernungen messen (M)"
 
-#: apps/table/labels.py:583
+#: apps/table/labels.py:655
 msgctxt "table"
 msgid "Keep as measurement"
 msgstr "Als Messung ablegen"
 
-#: apps/table/labels.py:584
+#: apps/table/labels.py:656
 msgctxt "table"
 msgid "Add to combat"
 msgstr "Zum Kampf hinzufügen"
 
-#: apps/table/labels.py:585
+#: apps/table/labels.py:657
 msgctxt "table"
 msgid "Remove from combat"
 msgstr "Aus dem Kampf entfernen"
 
-#: apps/table/labels.py:586
+#: apps/table/labels.py:658
 msgctxt "table"
 msgid "Roll initiative"
 msgstr "Initiative würfeln"
 
-#: apps/table/labels.py:587
+#: apps/table/labels.py:659
 msgctxt "table"
 msgid "Roll for all NPCs"
 msgstr "Alle NSC würfeln"
 
-#: apps/table/labels.py:588
+#: apps/table/labels.py:660
 msgctxt "table"
 msgid "Start round"
 msgstr "Runde beginnen"
 
-#: apps/table/labels.py:589
+#: apps/table/labels.py:661
 msgctxt "table"
 msgid "Next"
 msgstr "Weiter"
 
-#: apps/table/labels.py:590
+#: apps/table/labels.py:662
 msgctxt "table"
 msgid "Back"
 msgstr "Zurück"
 
-#: apps/table/labels.py:591
+#: apps/table/labels.py:663
 msgctxt "table"
 msgid "Done"
 msgstr "Fertig"
 
-#: apps/table/labels.py:592
+#: apps/table/labels.py:664
 msgctxt "table"
 msgid "End combat"
 msgstr "Kampf beenden"
 
-#: apps/table/labels.py:593
+#: apps/table/labels.py:665
 msgctxt "table combat"
 msgid "Round"
 msgstr "Runde"
 
-#: apps/table/labels.py:594
+#: apps/table/labels.py:666
 msgctxt "table"
 msgid "GM's turn"
 msgstr "SL ist am Zug"
 
-#: apps/table/labels.py:595
+#: apps/table/labels.py:667
 msgctxt "table"
 msgid "Initiative"
 msgstr "Initiative"
 
-#: apps/table/labels.py:596
+#: apps/table/labels.py:668
 msgctxt "table"
 msgid "Enter initiative"
 msgstr "Initiative eintragen"
 
-#: apps/table/labels.py:598
+#: apps/table/labels.py:670
 msgctxt "table"
 msgid "Your turn"
 msgstr "Du bist dran"
 
-#: apps/table/labels.py:599
+#: apps/table/labels.py:671
 msgctxt "table"
 msgid "Roll for initiative"
 msgstr "Initiative würfeln"
 
-#: apps/table/labels.py:600
+#: apps/table/labels.py:672
 msgctxt "table"
 msgid "Roll"
 msgstr "Würfeln"
 
-#: apps/table/labels.py:601
+#: apps/table/labels.py:673
 msgctxt "table"
 msgid "Roll all"
 msgstr "Alle würfeln"
@@ -11182,14 +11493,14 @@ msgstr "%(field)s muss ein Objekt sein"
 #: apps/table/permissions.py:145 apps/table/permissions.py:195
 #: apps/table/protocol.py:260 apps/table/protocol.py:562
 #: apps/table/table_settings.py:123 apps/table/table_settings.py:141
-#: apps/table/table_settings.py:224 apps/table/table_settings.py:272
+#: apps/table/table_settings.py:229 apps/table/table_settings.py:277
 #, python-format
 msgid "unknown field %(field)s"
 msgstr "Unbekanntes Feld %(field)s."
 
 #: apps/table/permissions.py:147 apps/table/permissions.py:192
 #: apps/table/protocol.py:522 apps/table/table_settings.py:129
-#: apps/table/table_settings.py:291
+#: apps/table/table_settings.py:296
 #, python-format
 msgid "%(field)s must be a boolean"
 msgstr "%(field)s muss wahr oder falsch sein."
@@ -11203,19 +11514,19 @@ msgstr "player_permissions muss ein Objekt sein"
 msgid "%(name)s (GM)"
 msgstr "%(name)s (SL)"
 
-#: apps/table/preferences.py:132
+#: apps/table/preferences.py:147
 msgid "Unknown token frame."
 msgstr "Unbekannter Spielfigurenrahmen."
 
-#: apps/table/preferences.py:134
+#: apps/table/preferences.py:149
 msgid "Unknown ping style."
 msgstr "Unbekannter Ping-Stil."
 
-#: apps/table/preferences.py:136
+#: apps/table/preferences.py:151
 msgid "Unknown cursor style."
 msgstr "Unbekannter Cursorstil."
 
-#: apps/table/preferences.py:141
+#: apps/table/preferences.py:156
 msgid "A colour is #rrggbb or blank."
 msgstr "Eine Farbe ist #rrggbb oder leer."
 
@@ -11547,11 +11858,11 @@ msgstr "%(field)s muss größer als null sein."
 msgid "unit must be m or ft"
 msgstr "unit muss m oder ft sein"
 
-#: apps/table/protocol.py:256 apps/table/table_settings.py:243
+#: apps/table/protocol.py:256 apps/table/table_settings.py:248
 msgid "effect must be an object"
 msgstr "effect muss ein Objekt sein."
 
-#: apps/table/protocol.py:264 apps/table/table_settings.py:216
+#: apps/table/protocol.py:264 apps/table/table_settings.py:221
 msgid "unknown effect"
 msgstr "Unbekannter Effekt."
 
@@ -11712,19 +12023,19 @@ msgstr "pattern muss ein Objekt sein."
 msgid "start_view must be an object with x, y and scale"
 msgstr "start_view muss ein Objekt mit x, y und scale sein."
 
-#: apps/table/table_settings.py:220
+#: apps/table/table_settings.py:225
 msgid "layer must be below or above"
 msgstr "layer muss below oder above sein."
 
-#: apps/table/table_settings.py:268
+#: apps/table/table_settings.py:273
 msgid "patch must be a non-empty object"
 msgstr "patch muss ein nicht leeres Objekt sein"
 
-#: apps/table/table_settings.py:275
+#: apps/table/table_settings.py:280
 msgid "name must not be empty"
 msgstr "name darf nicht leer sein"
 
-#: apps/table/table_settings.py:296
+#: apps/table/table_settings.py:301
 msgid "grid_defaults must be an object"
 msgstr "grid_defaults muss ein Objekt sein"
 

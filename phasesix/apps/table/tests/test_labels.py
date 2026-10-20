@@ -73,5 +73,7 @@ class TableLabelsTest(SimpleTestCase):
                 "frame.neon",
                 "dice.skin.amethyst",
                 "cursor.title",
+                "dice.skin.cloisonne",
+                "dice.skin.kintsugi",
             },
         )
