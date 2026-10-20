@@ -463,6 +463,11 @@ class DicePreferencesViewTests(TestCase):
             ("clockwork", "frostbloom"),
             ("ruby", "starfall"),
             ("neon", "lightning"),
+            ("opal", "vortex"),
+            ("pixel", "confetti"),
+            ("porcelain", "halo"),
+            ("sigil", "tendrils"),
+            ("amber", "petals"),
         ):
             with self.subTest(skin=skin, effect=effect):
                 response = self.post({"skin": skin, "effects": {"megacrit": effect}})
@@ -650,3 +655,21 @@ class SkinRegistryTest(SimpleTestCase):
         names = re.findall(r"^  (\w+): ", block, re.MULTILINE)
 
         self.assertEqual(tuple(names), dice.EFFECTS)
+
+        groups = re.search(
+            r"DICE_EFFECT_GROUPS = \[(.*?)\n\];", source, re.DOTALL
+        ).group(1)
+        grouped = re.findall(r'\["(\w+)", \[(.*?)\]\]', groups)
+        members = [
+            name for _group, body in grouped for name in re.findall(r'"(\w+)"', body)
+        ]
+        self.assertCountEqual(
+            members, [name for name in dice.EFFECTS if name != "none"]
+        )
+        labels = table_labels()
+        for group, _body in grouped:
+            with self.subTest(group=group):
+                self.assertIn(f"dice.effectGroup.{group}", labels)
+        for name in dice.EFFECTS:
+            with self.subTest(effect=name):
+                self.assertIn(f"dice.effect.{name}", labels)

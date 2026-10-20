@@ -109,7 +109,49 @@ const EFFECTS = {
     context.glowDie(1.2, 900);
     starfall(context);
   },
+  // A whirlpool of light spirals into the die, which swallows it with a soft pop.
+  vortex: (context) => {
+    if (context.reduced) return EFFECTS.glow(context);
+    context.glowDie(1.3, 1400);
+    vortex(context);
+  },
+  // A party popper: paper confetti bursts up and tumbles down around the die.
+  confetti: (context) => {
+    if (context.reduced) return EFFECTS.glow(context);
+    context.glowDie(0.9, 700);
+    confetti(context);
+  },
+  // Rays of light fan out behind the die under a bright halo, with a few twinkles.
+  halo: (context) => {
+    if (context.reduced) return EFFECTS.glow(context);
+    context.glowDie(1.4, 1300);
+    halo(context);
+  },
+  // Shadowy tendrils creep out from under the die, curl and pull back into it.
+  tendrils: (context) => {
+    if (context.reduced) return EFFECTS.glow(context);
+    context.glowDie(0.5, 900);
+    tendrils(context);
+  },
+  // A flower opens around the die, then the wind carries its petals away.
+  petals: (context) => {
+    if (context.reduced) return EFFECTS.glow(context);
+    context.glowDie(0.8, 1000);
+    petals(context);
+  },
 };
+
+/**
+ * The effect pickers' groups, in their order; "none" stands before them and effects registered
+ * later after them.
+ * @type {[string, string[]][]}
+ */
+export const DICE_EFFECT_GROUPS = [
+  ["light", ["glow", "flash", "halo", "starfall"]],
+  ["impact", ["burst", "shake", "shockwave", "crack", "lightning"]],
+  ["magic", ["runes", "vortex", "tendrils", "frostbloom", "embers"]],
+  ["festive", ["confetti", "petals"]],
+];
 
 /** Names of the registered effects. */
 export function diceEffectNames() {
@@ -430,6 +472,15 @@ function crack(context) {
   }
 }
 
+/** Counts SVG gradients, so that dice playing at once never share an id. */
+let gradientCount = 0;
+
+/** @param {string} name  a fresh element id for an effect's SVG gradient */
+function gradientId(name) {
+  gradientCount += 1;
+  return `dice-fx-${name}-${gradientCount}`;
+}
+
 /**
  * An SVG of `size` px centred on the die, its viewBox 100×100; styled inline so the effect
  * needs no stylesheet of its own.
@@ -547,14 +598,15 @@ function frostBloom(context) {
   const size = context.size * 3.2;
   const turn = Math.random() * 60;
   const arm = crystalArm();
+  const frost = gradientId("frost");
   const arms = [0, 60, 120, 180, 240, 300]
     .map((angle) => `<path d="${arm}" transform="translate(50 50) rotate(${angle + turn})" pathLength="1"/>`)
     .join("");
   const element = centredSvg(
     context,
     size,
-    `<circle cx="50" cy="50" r="40" fill="url(#dice-fx-frost)" stroke="none"/>` +
-      `<defs><radialGradient id="dice-fx-frost"><stop offset="0" stop-color="${context.color}" stop-opacity="0.35"/>` +
+    `<circle cx="50" cy="50" r="40" fill="url(#${frost})" stroke="none"/>` +
+      `<defs><radialGradient id="${frost}"><stop offset="0" stop-color="${context.color}" stop-opacity="0.35"/>` +
       `<stop offset="1" stop-color="${context.color}" stop-opacity="0"/></radialGradient></defs>` +
       `<g fill="none" stroke="${context.color}" stroke-width="2.4" stroke-opacity="0.6" stroke-linecap="round">${arms}</g>` +
       `<g fill="none" stroke="#ffffff" stroke-width="0.8" stroke-linecap="round">${arms}</g>`,
@@ -666,4 +718,339 @@ function starfall(context) {
     ],
     { duration: 820, delay: arrive, easing: "ease-out", fill: "backwards" },
   );
+}
+
+/**
+ * A point at `angle` and `radius` from the die's centre.
+ * @param {number} angle  radians
+ * @param {number} radius
+ * @returns {[number, number]}
+ */
+function polar(angle, radius) {
+  return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+}
+
+/** @param {EffectContext} context */
+function vortex(context) {
+  const size = context.size * 3.4;
+  // Spiral arms: r shrinks as the angle grows, drawn in the event colour over a white core.
+  const arms = 4;
+  /** @type {string[]} */
+  const paths = [];
+  for (let arm = 0; arm < arms; arm++) {
+    /** @type {[number, number][]} */
+    const points = [];
+    for (let step = 0; step <= 40; step++) {
+      const t = step / 40;
+      const angle = (arm / arms) * Math.PI * 2 + t * Math.PI * 1.6;
+      const radius = 48 - t * 36;
+      points.push([50 + Math.cos(angle) * radius, 50 + Math.sin(angle) * radius]);
+    }
+    paths.push(polyline(points));
+  }
+  /** @type {(stroke: string, width: number, opacity: number) => string} */
+  const lines = (stroke, width, opacity) =>
+    paths.map((points) => `<polyline points="${points}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-opacity="${opacity}" stroke-linecap="round"/>`).join("");
+  const swirl = centredSvg(context, size, lines(context.color, 3.2, 0.45) + lines("#ffffff", 0.8, 0.85));
+  swirl.style.filter = `drop-shadow(0 0 ${Math.round(context.size * 0.08)}px ${context.color})`;
+  play(
+    swirl,
+    [
+      { opacity: 0, transform: "rotate(0deg) scale(1.25)" },
+      { opacity: 1, transform: "rotate(-160deg) scale(1)", offset: 0.25 },
+      { opacity: 0.9, transform: "rotate(-420deg) scale(0.55)", offset: 0.75 },
+      { opacity: 0, transform: "rotate(-560deg) scale(0.15)" },
+    ],
+    { duration: 1150, easing: "cubic-bezier(0.4, 0, 0.7, 1)" },
+  );
+  // Motes caught in the whirl, drawn in along the spiral.
+  const count = 18;
+  for (let index = 0; index < count; index++) {
+    const mote = fxElement(context, "dice-fx");
+    const dot = Math.max(3, context.size * (0.04 + Math.random() * 0.03));
+    Object.assign(mote.style, {
+      left: `${context.x}px`,
+      top: `${context.y}px`,
+      width: `${dot}px`,
+      height: `${dot}px`,
+      borderRadius: "50%",
+      background: "#ffffff",
+      boxShadow: `0 0 ${dot * 1.5}px ${context.color}`,
+    });
+    const start = Math.random() * Math.PI * 2;
+    const reach = context.size * (1.2 + Math.random() * 0.6);
+    /** @type {Keyframe[]} */
+    const frames = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+      const [x, y] = polar(start + t * Math.PI * 1.8, reach * (1 - t * 0.92));
+      return { transform: `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(1 - t * 0.6).toFixed(2)})`, opacity: t === 0 ? 0 : t === 1 ? 0 : 1 };
+    });
+    play(mote, frames, { duration: 800 + Math.random() * 300, delay: Math.random() * 250, easing: "cubic-bezier(0.5, 0, 0.8, 1)", fill: "backwards" });
+  }
+  // The pop when it has all gone in.
+  const pop = centred(context, "dice-fx", context.size * 2);
+  Object.assign(pop.style, { borderRadius: "50%", background: `radial-gradient(circle, #ffffff 0, ${context.color} 30%, transparent 68%)` });
+  play(pop, [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 0.85, transform: "scale(0.9)", offset: 0.3 }, { opacity: 0, transform: "scale(1.25)" }], {
+    duration: 420,
+    delay: 1000,
+    easing: "ease-out",
+    fill: "backwards",
+  });
+}
+
+/** Paper colours that look festive on dark and light tables alike. */
+const CONFETTI = ["#ffd23f", "#ee4266", "#3bceac", "#4cc9f0", "#a06cd5", "#ffffff"];
+
+/** @param {EffectContext} context */
+function confetti(context) {
+  const count = 24;
+  const colors = [context.color, ...CONFETTI];
+  for (let index = 0; index < count; index++) {
+    const piece = fxElement(context, "dice-fx");
+    const strip = index % 3 === 0;
+    const width = context.size * (strip ? 0.05 : 0.09);
+    const height = context.size * (strip ? 0.2 : 0.13);
+    Object.assign(piece.style, {
+      left: `${context.x}px`,
+      top: `${context.y}px`,
+      width: `${Math.max(3, width)}px`,
+      height: `${Math.max(4, height)}px`,
+      borderRadius: strip ? "2px" : "1px",
+      background: colors[index % colors.length],
+    });
+    // Thrown up and out, slowed by the air, then falling and drifting while it tumbles.
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+    const speed = context.size * (2 + Math.random() * 1.6);
+    const sway = (Math.random() - 0.5) * context.size * 0.8;
+    const spin = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 540);
+    const flips = 2 + Math.floor(Math.random() * 3);
+    /** @type {Keyframe[]} */
+    const frames = [];
+    for (let step = 0; step <= 6; step++) {
+      const t = step / 6;
+      // Drag: the throw covers most of its way early; gravity takes over later.
+      const thrown = 1 - Math.pow(1 - t, 3);
+      const x = Math.cos(angle) * speed * thrown + sway * Math.sin(t * Math.PI * 2);
+      const y = Math.sin(angle) * speed * thrown + context.size * 2.2 * t * t;
+      // A flat flutter: the piece shows its edge now and then.
+      const flip = Math.cos(t * Math.PI * flips).toFixed(2);
+      frames.push({
+        transform: `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${(spin * t).toFixed(0)}deg) scaleY(${flip})`,
+        opacity: t < 0.75 ? 1 : (1 - t) * 4,
+      });
+    }
+    play(piece, frames, { duration: 1300 + Math.random() * 300, delay: Math.random() * 90, easing: "linear", fill: "backwards" });
+  }
+  // The pop of the popper.
+  ring(context, 380);
+}
+
+/** @param {EffectContext} context */
+function halo(context) {
+  // Rays: a conic fan behind the die, fading out with the distance.
+  const raysSize = context.size * 3.4;
+  const rays = centred(context, "dice-fx", raysSize);
+  const fade = "radial-gradient(circle, transparent 18%, #000 30%, transparent 70%)";
+  Object.assign(rays.style, {
+    borderRadius: "50%",
+    background: `repeating-conic-gradient(from ${Math.round(Math.random() * 30)}deg, ${context.color} 0deg 5deg, transparent 5deg 15deg)`,
+    maskImage: fade,
+    webkitMaskImage: fade,
+  });
+  play(
+    rays,
+    [
+      { opacity: 0, transform: "rotate(-12deg) scale(0.5)" },
+      { opacity: 0.75, transform: "rotate(0deg) scale(1)", offset: 0.3 },
+      { opacity: 0.6, transform: "rotate(14deg) scale(1.05)", offset: 0.7 },
+      { opacity: 0, transform: "rotate(22deg) scale(1.1)" },
+    ],
+    { duration: 1450, easing: "ease-out" },
+  );
+  // The halo: a bright double ring that settles round the die.
+  const ringSize = context.size * 1.75;
+  const halo = centredSvg(
+    context,
+    ringSize,
+    `<circle cx="50" cy="50" r="46" fill="none" stroke="${context.color}" stroke-width="5" stroke-opacity="0.55"/>` +
+      `<circle cx="50" cy="50" r="46" fill="none" stroke="#ffffff" stroke-width="1.6"/>` +
+      `<circle cx="50" cy="50" r="40" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-opacity="0.7" stroke-dasharray="2 4"/>`,
+  );
+  halo.style.filter = `drop-shadow(0 0 ${Math.round(context.size * 0.12)}px ${context.color})`;
+  play(
+    halo,
+    [
+      { opacity: 0, transform: "scale(1.5) rotate(0deg)" },
+      { opacity: 1, transform: "scale(1) rotate(20deg)", offset: 0.3 },
+      { opacity: 1, transform: "scale(1.02) rotate(45deg)", offset: 0.75 },
+      { opacity: 0, transform: "scale(1.08) rotate(60deg)" },
+    ],
+    { duration: 1400, easing: "ease-out" },
+  );
+  // Twinkles round the halo.
+  for (let index = 0; index < 5; index++) {
+    const twinkleSize = context.size * (0.3 + Math.random() * 0.25);
+    const [dx, dy] = polar(Math.random() * Math.PI * 2, context.size * (1 + Math.random() * 0.5));
+    const twinkle = fxElement(context, "dice-fx");
+    Object.assign(twinkle.style, {
+      left: `${context.x + dx - twinkleSize / 2}px`,
+      top: `${context.y + dy - twinkleSize / 2}px`,
+      width: `${twinkleSize}px`,
+      height: `${twinkleSize}px`,
+      filter: `drop-shadow(0 0 3px ${context.color})`,
+    });
+    twinkle.innerHTML = `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true"><path d="${STAR_PATH}" fill="#ffffff"/></svg>`;
+    play(
+      twinkle,
+      [
+        { opacity: 0, transform: "scale(0) rotate(0deg)" },
+        { opacity: 1, transform: "scale(1) rotate(45deg)", offset: 0.4 },
+        { opacity: 0, transform: "scale(0.2) rotate(90deg)" },
+      ],
+      { duration: 600, delay: 250 + index * 150 + Math.random() * 100, easing: "ease-out", fill: "backwards" },
+    );
+  }
+}
+
+/**
+ * A curling tendril from the die's edge outwards in a 100×100 box, as an SVG path.
+ * @param {number} angle  radians
+ */
+function tendrilPath(angle) {
+  const curl = (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 0.8);
+  const reach = 30 + Math.random() * 14;
+  /** @param {number} along  0…1 of the reach @param {number} bend */
+  const point = (along, bend) => {
+    const a = angle + bend;
+    const r = 13 + along * reach;
+    return `${(50 + Math.cos(a) * r).toFixed(1)} ${(50 + Math.sin(a) * r).toFixed(1)}`;
+  };
+  // Out along a gentle bend, then a tight curl at the tip.
+  return `M${point(0, 0)} C${point(0.35, curl * 0.15)} ${point(0.6, -curl * 0.1)} ${point(0.8, curl * 0.15)} S${point(0.95, curl * 0.55)} ${point(0.82, curl * 0.6)}`;
+}
+
+/** @param {EffectContext} context */
+function tendrils(context) {
+  const size = context.size * 3.4;
+  const count = 7;
+  /** @type {string[]} */
+  const shapes = [];
+  const pool = gradientId("pool");
+  for (let index = 0; index < count; index++) shapes.push(tendrilPath((index / count) * Math.PI * 2 + Math.random() * 0.6));
+  // Three strokes per tendril, the wider ones shorter: a taper towards the tip.
+  /** @type {(width: number, length: number, color: string, opacity: number) => string} */
+  const layer = (width, length, color, opacity) =>
+    shapes
+      .map(
+        (d) =>
+          `<path d="${d}" pathLength="1" fill="none" stroke="${color}" stroke-opacity="${opacity}" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="${length} 2" stroke-dashoffset="${length}" data-length="${length}"/>`,
+      )
+      .join("");
+  const shadow = centredSvg(
+    context,
+    size,
+    // A pool of shadow round the die, clear in the middle so the die stays readable.
+    `<defs><radialGradient id="${pool}"><stop offset="0.3" stop-color="#0b0610" stop-opacity="0"/><stop offset="0.48" stop-color="#0b0610" stop-opacity="0.7"/><stop offset="1" stop-color="#0b0610" stop-opacity="0"/></radialGradient></defs>` +
+      `<circle cx="50" cy="50" r="30" fill="url(#${pool})"/>` +
+      layer(5.5, 0.45, "#0b0610", 0.85) +
+      layer(3.4, 0.75, "#140a1c", 0.9) +
+      layer(1.4, 1, "#1d1026", 1),
+  );
+  // A faint rim in the event colour, so the shadow reads on a dark table too.
+  shadow.style.filter = `drop-shadow(0 0 ${Math.max(2, Math.round(context.size * 0.05))}px ${context.color})`;
+  const total = 1500;
+  for (const path of shadow.querySelectorAll("path")) {
+    const length = Number(path.getAttribute("data-length"));
+    const delay = Math.random() * 120;
+    // Creep out, hold, then pull back in towards the die.
+    path.animate(
+      [
+        { strokeDashoffset: length },
+        { strokeDashoffset: 0, offset: 0.4 },
+        { strokeDashoffset: 0, offset: 0.62 },
+        { strokeDashoffset: length },
+      ],
+      { duration: total - delay, delay, easing: "cubic-bezier(0.4, 0, 0.3, 1)", fill: "both" },
+    );
+  }
+  // It fades while the tendrils pull back, so no stubs are left at the end.
+  play(shadow, [{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.68 }, { opacity: 0 }], { duration: total, easing: "linear" });
+  // Dark motes drifting up off the shadow.
+  for (let index = 0; index < 8; index++) {
+    const mote = fxElement(context, "dice-fx");
+    const dot = Math.max(3, context.size * 0.06);
+    const [sx, sy] = polar(Math.random() * Math.PI * 2, context.size * (0.4 + Math.random() * 0.6));
+    Object.assign(mote.style, {
+      left: `${context.x + sx}px`,
+      top: `${context.y + sy}px`,
+      width: `${dot}px`,
+      height: `${dot}px`,
+      borderRadius: "50%",
+      background: "#120a18",
+      boxShadow: `0 0 ${dot}px ${context.color}`,
+    });
+    play(
+      mote,
+      [
+        { opacity: 0, transform: "translate(-50%, -50%) scale(0.5)" },
+        { opacity: 0.9, transform: `translate(-50%, calc(-50% - ${context.size * 0.3}px)) scale(1)`, offset: 0.3 },
+        { opacity: 0, transform: `translate(calc(-50% + ${(Math.random() - 0.5) * context.size * 0.6}px), calc(-50% - ${context.size * 1.1}px)) scale(0.4)` },
+      ],
+      { duration: 1000 + Math.random() * 300, delay: 200 + Math.random() * 300, easing: "ease-out", fill: "backwards" },
+    );
+  }
+}
+
+/** @param {EffectContext} context */
+function petals(context) {
+  const count = 10;
+  const turn = Math.random() * Math.PI * 2;
+  // The wind that carries the petals off, the same for all.
+  const wind = Math.random() * Math.PI * 2;
+  for (let index = 0; index < count; index++) {
+    const petal = fxElement(context, "dice-fx");
+    const length = context.size * 0.55;
+    const width = context.size * 0.3;
+    Object.assign(petal.style, {
+      left: `${context.x - width / 2}px`,
+      top: `${context.y - length}px`,
+      width: `${width}px`,
+      height: `${length}px`,
+      // A petal: round at the tip, pointed at its base on the die.
+      borderRadius: "50% 50% 50% 50% / 62% 62% 38% 38%",
+      background: `radial-gradient(ellipse at 50% 22%, #fffafc 0, #ffd9e4 35%, ${context.color} 120%)`,
+      boxShadow: `0 0 ${Math.round(context.size * 0.06)}px ${context.color}`,
+      transformOrigin: "50% 100%",
+    });
+    const angle = turn + (index / count) * Math.PI * 2;
+    const degrees = (angle * 180) / Math.PI + 90;
+    // Opening: the petal unfolds from the die, pointing outwards.
+    const open = `rotate(${degrees.toFixed(0)}deg) translateY(${(-context.size * 0.35).toFixed(1)}px)`;
+    // Carried off: the wind takes it in a swaying arc while it spins.
+    const drift = context.size * (1.6 + Math.random() * 1.2);
+    const [wx, wy] = polar(wind + (Math.random() - 0.5) * 0.8, drift);
+    const sway = (Math.random() - 0.5) * context.size * 0.7;
+    const spin = (Math.random() < 0.5 ? -1 : 1) * (120 + Math.random() * 200);
+    play(
+      petal,
+      [
+        { opacity: 0, transform: `${open} scale(0.1)` },
+        { opacity: 1, transform: `${open} scale(1)`, offset: 0.28 },
+        { opacity: 1, transform: `${open} scale(1)`, offset: 0.4 },
+        {
+          opacity: 0.9,
+          transform: `translate(${(wx * 0.45 + sway).toFixed(1)}px, ${(wy * 0.45).toFixed(1)}px) ${open} rotate(${(spin * 0.4).toFixed(0)}deg) scale(0.8)`,
+          offset: 0.7,
+        },
+        { opacity: 0, transform: `translate(${wx.toFixed(1)}px, ${wy.toFixed(1)}px) ${open} rotate(${spin.toFixed(0)}deg) scale(0.55)` },
+      ],
+      { duration: 1500, delay: index * 25, easing: "cubic-bezier(0.3, 0.5, 0.5, 1)", fill: "backwards" },
+    );
+  }
+  // The flower's heart, glowing in the middle while it is open.
+  const heart = centred(context, "dice-fx", context.size * 1.2);
+  Object.assign(heart.style, { borderRadius: "50%", background: `radial-gradient(circle, #fff7d6 0, ${context.color} 35%, transparent 70%)` });
+  play(heart, [{ opacity: 0, transform: "scale(0.4)" }, { opacity: 0.8, transform: "scale(1)", offset: 0.4 }, { opacity: 0, transform: "scale(1.2)" }], {
+    duration: 900,
+    easing: "ease-out",
+  });
 }

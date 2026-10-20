@@ -2769,7 +2769,8 @@ function paintMeteorite(context, size, random) {
   }
   // A dark troilite nodule near the rim.
   blots(context, size, random, { count: 1, rgb: "35, 30, 28", alpha: [0.55, 0.7], radius: [0.05, 0.08], edgeBias: 1 });
-  numeralPatch(context, size, "160, 164, 170", 0.65);
+  numeralPatch(context, size, "184, 188, 194", 0.92);
+  numeralPatch(context, size, "200, 204, 210", 0.5);
 }
 
 /** Heat tints of titanium, from the cool rim towards the weld. */
@@ -3379,19 +3380,19 @@ function paintKintsugi(context, size, random) {
       x += Math.cos(angle) * size * 0.05;
       y += Math.sin(angle) * size * 0.05;
       points.push([x, y]);
-      if (depth < 2 && random() < 0.16) crack(x, y, angle + (random() < 0.5 ? 0.9 : -0.9), Math.floor(steps / 2), depth + 1);
+      if (depth < 2 && random() < 0.1) crack(x, y, angle + (random() < 0.5 ? 0.9 : -0.9), Math.floor(steps / 2), depth + 1);
     }
     seams.push(points);
   };
   const sides = [[0, 0.3 + random() * 0.4, 0], [1, 0.3 + random() * 0.4, Math.PI], [0.3 + random() * 0.4, 0, Math.PI / 2], [0.3 + random() * 0.4, 1, -Math.PI / 2]];
   const first = Math.floor(random() * 4);
-  for (const side of [first, (first + 1 + Math.floor(random() * 3)) % 4]) {
+  for (const side of [first, (first + 1) % 4, (first + 2 + Math.floor(random() * 2)) % 4]) {
     const [x, y, angle] = sides[side];
     crack(x * size, y * size, angle + (random() - 0.5) * 0.6, 14, 0);
   }
   context.lineCap = "round";
   context.lineJoin = "round";
-  for (const [style, width, dy] of [["rgba(60, 40, 6, 0.45)", 0.02, 0.004], ["#c9962e", 0.013, 0], ["rgba(255, 240, 180, 0.85)", 0.004, -0.003]]) {
+  for (const [style, width, dy] of [["rgba(50, 32, 4, 0.55)", 0.036, 0.005], ["#d4a02c", 0.024, 0], ["rgba(255, 244, 190, 0.9)", 0.007, -0.004]]) {
     context.strokeStyle = /** @type {string} */ (style);
     context.lineWidth = Math.max(1, size * /** @type {number} */ (width));
     for (const points of seams) {
@@ -3400,7 +3401,7 @@ function paintKintsugi(context, size, random) {
       context.stroke();
     }
   }
-  numeralPatch(context, size, "205, 218, 198", 0.72);
+  numeralPatch(context, size, "205, 218, 198", 0.62);
 }
 
 /**
