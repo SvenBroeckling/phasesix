@@ -4469,45 +4469,6 @@ body.is-transforming .table-step-arrows {
   font-size: 12px;
 }
 
-/* The image frame picker: "None" and the frames around a small picture, four to a row. The
-   picture is drawn at its world size (Inspector.js FRAME_PREVIEW_*) and scaled into the tile. */
-.table-inspector__image-frames {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-}
-
-.table-inspector__image-frame {
-  aspect-ratio: 4 / 3;
-}
-
-.table-inspector__image-preview {
-  position: relative;
-  width: 35px;
-  height: 24px;
-}
-
-/* Frames around the picture shrink it to fit the tile; the photo also centres its paper rather
-   than the picture. */
-.table-inspector__image-preview:has([data-placement="outer"]) {
-  transform: scale(0.85);
-}
-
-.table-inspector__image-preview:has(.if-polaroid) {
-  margin-top: -3px;
-  transform: scale(0.72);
-}
-
-.table-inspector__image-picture {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform: scale(0.625);
-  transform-origin: 0 0;
-  /* The picture itself is Inspector.js FRAME_PREVIEW_IMAGE. */
-  background-size: 100% 100%;
-}
-
 /* A player's panel: only the look of the notes they control (Inspector.js, permissions.js). */
 .table-inspector.is-player > :not(.table-inspector__head, .table-inspector__notes) {
   display: none;
