@@ -4513,6 +4513,71 @@ body:has(.table-root) {
   outline-offset: 2px;
 }
 
+/* The family chips and the search field: one row when there is room, the search below otherwise. */
+.table-dice-prefs__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.table-dice-prefs__filters .table-dice-prefs__families {
+  flex: 1 1 260px;
+}
+
+.table-dice-prefs__count {
+  margin-left: 5px;
+  color: var(--table-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-dice-prefs__search {
+  flex: 1 1 140px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 3px 10px;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 12px;
+  background: rgba(var(--table-black-rgb), 0.25);
+  border: 1px solid rgba(var(--table-white-rgb), 0.16);
+  border-radius: 999px;
+}
+
+.table-dice-prefs__search:focus-visible {
+  border-color: var(--table-accent);
+  outline: none;
+}
+
+/* A family's name over its run of swatches ("All" only). */
+.table-dice-prefs__heading {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+  padding-bottom: 2px;
+  color: var(--table-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid rgba(var(--table-accent-rgb), 0.25);
+}
+
+.table-dice-prefs__heading:first-child {
+  margin-top: 0;
+}
+
+.table-dice-prefs__heading[hidden],
+.table-dice-prefs__empty[hidden] {
+  display: none;
+}
+
+.table-dice-prefs__empty {
+  margin: 0;
+  color: var(--table-muted);
+  font-size: 12px;
+}
+
 /* Small swatches, as many to a row as fit. */
 .table-dice-prefs__skins {
   display: grid;

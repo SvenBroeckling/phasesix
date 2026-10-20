@@ -1008,6 +1008,16 @@ the `data` editors, the inspector or the map panel.
     offcanvas or dropdown of the page is open). The panel accepts it only from its own frame
     and same origin, and replays it as a keydown on the iframe element, so the showcase's
     capture listener still closes first and the panel only on the next Escape.
+- **Dice skins** (`diceSkins.js`, `dice.SKINS` on the server; the two lists must match) paint
+  each face on a canvas, seeded per skin and value so every client sees the same die: a `paint`
+  for the material, then a `numeral` (or, for pips skins, an optional `pipShape`). There are 43,
+  each in a `family` (classic, gem, metal, nature, arcane, crafted, tech). Faces are painted on
+  the main thread when a skin is first needed, so keep painters cheap: the per-pixel ones
+  (malachite, titanium) compute their smooth bands at half resolution and scale them up.
+  `DicePanel` (settings → Dice) shows them under a heading
+  per family, with family chips that carry counts and a search over names and families
+  (accents ignored); swatches are drawn when they scroll into view, and only the large
+  picture of the hovered or checked skin uses WebGL.
 - **`GmActions`** holds the GM operations on one or more objects (hide, lock, layer, z, border,
   controlled_by, ...). It applies each change locally and sends it as `object.update`. The
   inspector and the context menu share it.
