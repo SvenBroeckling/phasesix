@@ -10,7 +10,8 @@ import { frameIdPrefix } from "./imageFrames.js";
  * element; table.css animates them, transform and opacity only. Shapes are seeded by the box
  * size, so rendering the same box again draws the same frame. Colours are classes whose custom
  * properties each frame sets on `.if-<name>`; SVG ids carry the layer's prefix. Set 4
- * (imageFramesSet4.js) draws with the helpers exported here.
+ * (imageFramesSet4.js) draws with the helpers exported here: function declarations, so they
+ * can be called whichever of the frame modules loads first.
  */
 
 /** @typedef {import("./imageFrames.js").FrameBox} FrameBox */
@@ -24,7 +25,9 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const SIDES = /** @type {const} */ (["top", "right", "bottom", "left"]);
 
 /** World px with one decimal: plenty, and keeps the markup short. */
-export const f = (/** @type {number} */ n) => String(Math.round(n * 10) / 10);
+export function f(/** @type {number} */ n) {
+  return String(Math.round(n * 10) / 10);
+}
 
 /**
  * A small seeded generator (mulberry32), seeded by the frame and the box size.
@@ -90,14 +93,19 @@ export function div(className) {
 }
 
 /** @param {number} x @param {number} y @param {number} w @param {number} h */
-export const rectPath = (x, y, w, h) => `M${f(x)} ${f(y)}H${f(x + w)}V${f(y + h)}H${f(x)}Z`;
+export function rectPath(x, y, w, h) {
+  return `M${f(x)} ${f(y)}H${f(x + w)}V${f(y + h)}H${f(x)}Z`;
+}
 
 /** @param {Point[]} points @param {boolean} [close] */
-export const polyPath = (points, close = true) =>
-  points.map(([x, y], i) => `${i ? "L" : "M"}${f(x)} ${f(y)}`).join("") + (close ? "Z" : "");
+export function polyPath(points, close = true) {
+  return points.map(([x, y], i) => `${i ? "L" : "M"}${f(x)} ${f(y)}`).join("") + (close ? "Z" : "");
+}
 
 /** A dot for a path with round caps: a zero-length line. @param {number} x @param {number} y */
-export const dot = (x, y) => `M${f(x)} ${f(y)}h0`;
+export function dot(x, y) {
+  return `M${f(x)} ${f(y)}h0`;
+}
 
 /** @param {number} x @param {number} y @param {number} r */
 const circlePath = (x, y, r) => `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
@@ -1158,14 +1166,17 @@ function renderStainedGlass(/** @type {HTMLElement} */ layer, /** @type {FrameBo
 }
 
 /**
- * Wrap a drawing function: every render starts from an empty layer.
+ * Wrap a drawing function: every render starts from an empty layer. Set 4 calls it while it
+ * loads, possibly before this module has run.
  * @param {(layer: HTMLElement, box: FrameBox) => void} draw
  * @returns {(layer: HTMLElement, box: FrameBox) => void}
  */
-export const fresh = (draw) => (layer, box) => {
-  layer.replaceChildren();
-  draw(layer, box);
-};
+export function fresh(draw) {
+  return (layer, box) => {
+    layer.replaceChildren();
+    draw(layer, box);
+  };
+}
 
 /** @type {ImageFrame[]} */
 export const IMAGE_FRAMES_SET2 = [
