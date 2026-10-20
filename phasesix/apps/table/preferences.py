@@ -83,7 +83,8 @@ DEFAULT_TOKEN_FRAME = "classic"
 DEFAULT_PING_STYLE = "ripple"
 DEFAULT_CURSOR_STYLE = "arrow"
 FIELDS = ("token_frame", "ping_style", "color", "cursor_style")
-COLOR_RE = re.compile(r"^#[0-9a-f]{6}$")
+# Always used with fullmatch: "$" in a match would let a trailing newline through.
+COLOR_RE = re.compile(r"#[0-9a-f]{6}")
 
 
 class PreferencesError(ValueError):
@@ -101,7 +102,7 @@ def _values(prefs):
             token_frame = prefs.token_frame
         if prefs.ping_style in PING_STYLES:
             ping_style = prefs.ping_style
-        if COLOR_RE.match(prefs.color or ""):
+        if COLOR_RE.fullmatch(prefs.color or ""):
             color = prefs.color
         if prefs.cursor_style in CURSOR_STYLES:
             cursor_style = prefs.cursor_style
@@ -152,7 +153,7 @@ def clean_preferences(data):
     cleaned = dict(data)
     if "color" in data:
         color = data["color"].lower() if isinstance(data["color"], str) else None
-        if color != "" and (color is None or not COLOR_RE.match(color)):
+        if color != "" and (color is None or not COLOR_RE.fullmatch(color)):
             raise PreferencesError(_("A colour is #rrggbb or blank."))
         cleaned["color"] = color
     return cleaned
