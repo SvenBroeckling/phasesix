@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Image frames dev harness</title>
+    <link rel="icon" href="data:,">
+    <!-- Resolve URLs from the table directory, like dev.html. -->
+    <base href="../../">
+    <link rel="stylesheet" href="css/table.css">
+    <style>
+      body {
+        margin: 0;
+        color: #ddd;
+        font: 13px system-ui, sans-serif;
+        background: #171b22;
+      }
+      body.bg-parchment {
+        background: #e9dcc0;
+        color: #2a2118;
+      }
+      body.bg-grass {
+        background: #4d6b35;
+      }
+      /* The gallery is a table root for the frames' rules, but scrolls like a page. */
+      .image-frames-dev.table-root {
+        position: static;
+        overflow: visible;
+        background: transparent;
+        color: inherit;
+      }
+      .image-frames-dev__controls {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        align-items: center;
+        padding: 8px 12px;
+        background: rgba(20, 22, 28, 0.92);
+        color: #ddd;
+      }
+      .image-frames-dev__row {
+        display: grid;
+        grid-template-columns: 150px 1fr;
+        gap: 12px;
+        align-items: center;
+        padding: 28px 12px;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+      }
+      .image-frames-dev__boxes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 56px;
+        align-items: center;
+      }
+      .image-frames-dev__cell {
+        position: relative;
+      }
+      .image-frames-dev__caption {
+        position: absolute;
+        top: calc(100% + var(--caption-gap, 4px));
+        left: 0;
+        opacity: 0.6;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      /* An image object at its world size, scaled down like the camera would. */
+      .image-frames-dev__world {
+        position: absolute;
+        top: 0;
+        left: 0;
+        transform-origin: 0 0;
+      }
+      /* Harness until the frame registry lands: the layer and the reduced-effects pause. */
+      .table-image-frame {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .table-image-frame[data-placement="outer"] {
+        inset: calc(-1 * var(--if-t));
+      }
+      .table-root.is-effects-reduced .table-image-frame * {
+        animation: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Every image frame on a tiny, a portrait, a landscape image and a big battlemap shown at
+         a tenth of its size, on the table background. Serve the table static directory
+         (python -m http.server) and open js/dev/imageFrames.html. ?bg=parchment|grass changes
+         the background, ?frame=<name> shows one frame, ?scale=2 doubles every box, ?reduce
+         starts with reduced effects. -->
+    <div class="image-frames-dev__controls" id="image-frames-dev-controls"></div>
+    <div class="image-frames-dev table-root" id="image-frames-dev"></div>
+    <script type="module" src="js/dev/imageFramesDev.js"></script>
+  </body>
+</html>
