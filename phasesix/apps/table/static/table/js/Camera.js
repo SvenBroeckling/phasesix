@@ -220,11 +220,16 @@ export class Camera extends Emitter {
     return this._fly !== 0;
   }
 
-  /** Stop a running `flyTo` or zoom easing where it is. */
+  /**
+   * Stop a running `flyTo`, zoom easing or keyboard pan where it is. A keyboard pan does not
+   * resume while its keys stay held, so a fly (Home, a GM's pull) is not fought by it.
+   */
   _stopAnimations() {
     if (this._fly) cancelAnimationFrame(this._fly);
     if (this._frame) cancelAnimationFrame(this._frame);
+    if (this._keyPan) cancelAnimationFrame(this._keyPan.frame);
     this._fly = this._frame = 0;
+    this._keyPan = null;
     this._targetScale = this.scale;
   }
 
@@ -483,8 +488,8 @@ export class Camera extends Emitter {
     // may move a vertical wheel to deltaX with Shift, so both axes are taken as given.
     if (event.shiftKey && !event.ctrlKey) {
       if (this._fly) this._stopAnimations();
-      this.x -= (event.deltaX || 0) * unit;
-      this.y -= (event.deltaY || 0) * unit;
+      this.x -= clamp((event.deltaX || 0) * unit, -200, 200);
+      this.y -= clamp((event.deltaY || 0) * unit, -200, 200);
       this.apply();
       return;
     }
