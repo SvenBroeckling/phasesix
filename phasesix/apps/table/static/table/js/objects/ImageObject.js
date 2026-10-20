@@ -72,6 +72,10 @@ export class ImageObject extends TableObject {
     let layer = this.content.querySelector(":scope > .table-image-frame");
     if (!frame) {
       layer?.remove();
+      /**
+       * The frame name and size the layer was last drawn for ("" when there is none).
+       * @type {string}
+       */
       this._frameKey = "";
       return;
     }
