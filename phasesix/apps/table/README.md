@@ -548,7 +548,18 @@ and controllers work as for other objects.
   path `d`, an arc-length `sampler` (`pointAt`, `tangentAt`, `length`), the complete `data`, a
   `random()` seeded with the object id (the same on every client), the settled camera `scale`
   and a unique `id` prefix for `<defs>`, plus the `motion` the render plays.
-  `pathGeometry.js` has the shared geometry.
+  `pathGeometry.js` has the shared geometry; `pathDecor.js` the drawing helpers: stamps
+  along the curve (`alongCurve`, `placeStamps`, capped at 600 a path), lines beside it
+  (`offsetLine`: rails, ruts, twisted wire) and jagged lines along it (`jaggedLine`: lightning,
+  cracks), both sampled with the same cap.
+- **The 34 styles**, by picker group: lines (solid, dashed, dotted, double, red string, rope,
+  chain, stitches, barbed wire), tracks (footprints, boots, bare feet, paws, hooves, claws,
+  wagon ruts), nature (leaves, petals, stepping stones, river, thorny vines, lava flow, frozen
+  crack), gore and magic (blood, embers, sparkles, runes, lightning, constellation,
+  tentacles), directions (chevrons, railway, torchlit way) and old map (route). A style with
+  its own animation (`animatable`) plays it through the "own" motion: river and lava flow,
+  embers, sparkles, runes, chevrons, ice crystals glint, lightning crackles (two bolts take
+  turns, at most about two changes a second), stars twinkle, tentacles sway, torches flicker.
 - **Who:** only the GM creates paths. A player may change the transform, `name` and `data` of
   paths they control while they are visible and unlocked (`PLAYER_PATH_FIELDS`). Locked means
   nobody edits.
@@ -580,10 +591,14 @@ and controllers work as for other objects.
     `autoHandles`; recomputed while drawing), a drag pulls out the node's handles, which then
     stay as dragged, and Alt+click adds a corner. A click on the first node closes the path,
     Enter or a double click finishes, Backspace takes the last node back, Escape cancels.
+  - **`PathStylePicker`** in the bar: a menu of every style drawn by the table's renderer,
+    a heading per group, a sticky row of group tabs that jump to their group (the tab of the
+    group at the top is marked), and a grid with as many columns as fit (two on phones). It
+    opens above the bar or below, wherever there is more room, and stays on screen.
   - **`PathBar`** below a selected path: style, colour, width, start and end markers, label and
     its side, one toggle that makes the whole path smooth (automatic handles on every node) or
     cornered (no handles), edit mode with the node tools, and delete (GM). A style switch also
-    sets that style's colour, width and spacing. The motion menu offers the motions that fit the
+    sets that style's colour; the path keeps its width and spacing. The motion menu offers the motions that fit the
     style; a speed menu (slow, normal, fast) shows while one is chosen.
 - **Path motions** (`objects/pathMotions.js`): gentle animations any path can play.
   - Whole path, every style: *Draw itself* (it appears from start to end in 16 steps, holds,
@@ -595,8 +610,8 @@ and controllers work as for other objects.
     another and fade behind, like someone walking; the cycle is the whole path), *Wave*,
     *Sway*, *Spin*, *Turbulence*.
   - Both: *Breathe* and *Flicker* (per stamp and out of phase on stamp styles, the whole
-    path on line styles). *The style's own* plays the animation a style was made with (river,
-    embers, sparkles, runes, chevrons).
+    path on line styles). *The style's own* plays the animation a style was made with (see
+    "The 34 styles").
   - Both, too: *Marching* (marching ants: one in three stamps, or short bright dashes along a
     line, lights up and the light jumps forward every step; stepped, so nothing repaints
     between the steps) and *Heartbeat*

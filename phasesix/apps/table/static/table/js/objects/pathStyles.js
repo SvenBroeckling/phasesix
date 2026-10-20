@@ -10,7 +10,7 @@
  * `path.style.<id>` to `labels.py` and `ENGLISH` in `i18n.js`.
  */
 
-import { alongCurve, beside, between, jitterColor, layer, pick, placeStamps, shade, stroke } from "./pathDecor.js";
+import { alongCurve, beside, between, jaggedLine, jitterColor, layer, offsetLine, pick, placeStamps, shade, stroke } from "./pathDecor.js";
 
 import { motionSpeed, ownMotion } from "./pathMotions.js";
 
@@ -548,6 +548,387 @@ export const PATH_STYLES = {
       strokeCurve(ctx, { "stroke-dasharray": `${width * 2.6 * spacing} ${gap} 0 ${gap}`, opacity: 0.9 });
     },
   },
+  // More lines.
+  stitches: {
+    label: "path.style.stitches",
+    group: "lines",
+    defaults: { color: "#d8c9a8", width: 4, spacing: 1 },
+    animatable: false,
+    stamped: true,
+    render(ctx) {
+      // A sewn-up cut: the seam as a dark line, cross stitches of thread over it.
+      const { color, width, spacing } = ctx.data;
+      stroke(ctx, ctx.d, { stroke: shade(color, -0.5), "stroke-width": Math.max(1, width * 0.45), opacity: 0.85 });
+      const size = width * 3;
+      const random = ctx.random;
+      const stitches = alongCurve(ctx, size * 0.85 * spacing, ({ at, angle }) => ({
+        name: "crossStitch",
+        x: at.x,
+        y: at.y,
+        angle: angle + between(random, -6, 6),
+        size: size * between(random, 0.92, 1.05),
+        color: jitterColor(color, random, 0.05),
+      }));
+      const shadow = width * 0.18;
+      placeStamps(
+        ctx,
+        stitches.map((stitch) => ({ ...stitch, x: stitch.x + shadow, y: stitch.y + shadow, color: "#000000", opacity: 0.4 })),
+      );
+      placeStamps(ctx, stitches);
+    },
+  },
+  barbed: {
+    label: "path.style.barbed",
+    group: "lines",
+    defaults: { color: "#8d949b", width: 4, spacing: 1 },
+    animatable: false,
+    render(ctx) {
+      // Two wires twisted round each other (offsets in opposite phase), barbs at intervals.
+      const { color, width, spacing } = ctx.data;
+      const step = Math.max(width * 0.8, ctx.sampler.length / 2000);
+      const twist = step * 3;
+      const amplitude = width * 0.32;
+      for (const [phase, tone] of [[0, -0.2], [Math.PI, 0.05]]) {
+        const d = offsetLine(ctx, step, (distance) => Math.sin((distance / twist) * Math.PI + phase) * amplitude);
+        stroke(ctx, d, { stroke: shade(color, tone), "stroke-width": Math.max(1, width * 0.34) });
+      }
+      const random = ctx.random;
+      const barbs = alongCurve(ctx, width * 7 * spacing, ({ at, angle }) => ({
+        name: "barb",
+        x: at.x,
+        y: at.y,
+        angle: angle + between(random, -25, 25),
+        size: width * 3.8,
+        color: shade(color, 0.08),
+      }));
+      placeStamps(ctx, barbs);
+    },
+  },
+  // More tracks.
+  wagon: {
+    label: "path.style.wagon",
+    group: "tracks",
+    defaults: { color: "#6f5640", width: 6, spacing: 1 },
+    animatable: false,
+    render(ctx) {
+      // Two wheel ruts, each with a ridge of thrown-up earth, and the horse's hooves between.
+      const { color, width, spacing } = ctx.data;
+      const random = ctx.random;
+      const gauge = width * 2.2;
+      const step = Math.max(width, ctx.sampler.length / 1500);
+      for (const side of [-1, 1]) {
+        const wobble = between(random, 0, 100);
+        const rut = (/** @type {number} */ distance) => side * gauge + Math.sin(distance / (width * 9) + wobble) * width * 0.15;
+        const ridge = offsetLine(ctx, step, (distance) => rut(distance) + side * width * 0.5);
+        stroke(ctx, ridge, { stroke: shade(color, 0.2), "stroke-width": Math.max(1, width * 0.3), opacity: 0.55 });
+        stroke(ctx, offsetLine(ctx, step, rut), { "stroke-width": Math.max(1.5, width * 0.62), opacity: 0.9 });
+      }
+      const print = width * 1.6;
+      const prints = alongCurve(ctx, print * 2.2 * spacing, ({ at, tangent, angle, index }) => {
+        const spot = beside(at, tangent, (index % 2 ? 1 : -1) * width * 0.45);
+        return {
+          name: "hoof",
+          x: spot.x,
+          y: spot.y,
+          angle: angle + between(random, -8, 8),
+          size: print * between(random, 0.9, 1.05),
+          color: shade(color, -0.05),
+          opacity: 0.7,
+        };
+      });
+      placeStamps(ctx, prints);
+    },
+  },
+  // More nature.
+  lava: {
+    label: "path.style.lava",
+    group: "nature",
+    defaults: { color: "#ff6a1a", width: 10, spacing: 1 },
+    animatable: true,
+    render(ctx) {
+      // Heat haze, a black crust at the banks, the glowing flow and its white-hot heart, with
+      // bright streaks that flow downstream (own motion) and plates of crust drifting on it.
+      const { color, width, spacing } = ctx.data;
+      const random = ctx.random;
+      stroke(ctx, ctx.d, { stroke: shade(color, 0.1), "stroke-width": width * 3, opacity: 0.22 });
+      stroke(ctx, ctx.d, { stroke: "#1e1410", "stroke-width": width * 1.9 });
+      stroke(ctx, ctx.d, { stroke: shade(color, -0.12), "stroke-width": width * 1.3 });
+      stroke(ctx, ctx.d, { stroke: shade(color, 0.2), "stroke-width": width * 0.6, opacity: 0.9 });
+      const dash = width * 1.8 * spacing;
+      const period = dash * 3.5;
+      stroke(ctx, ctx.d, {
+        stroke: "#fff1b0",
+        "stroke-width": Math.max(1, width * 0.22),
+        opacity: 0.75,
+        "stroke-dasharray": `${dash} ${period - dash}`,
+        ...(ownMotion(ctx)
+          ? { class: "table-path-anim table-path-anim--flow", style: `--dash-period: ${-period}px; animation-duration: ${(period / (width * 1.5) / motionSpeed(ctx)).toFixed(2)}s` }
+          : {}),
+      });
+      // Few enough that the animated flow stays cheap: each frame redraws the whole path.
+      const plates = alongCurve(ctx, width * 2.6 * spacing, ({ at, tangent }) => {
+        if (random() < 0.3) return null;
+        // Most plates have cooled at the banks, a few drift in the middle.
+        const bank = random() < 0.7;
+        const spot = beside(at, tangent, (random() < 0.5 ? -1 : 1) * (bank ? between(random, 0.5, 0.7) : between(random, 0, 0.3)) * width);
+        return {
+          name: pick(random, ["pebbleA", "pebbleB", "pebbleC"]),
+          x: spot.x,
+          y: spot.y,
+          angle: between(random, 0, 360),
+          size: width * (bank ? 2.2 : 1.4) * between(random, 0.6, 1.1),
+          color: "#2a1c15",
+          opacity: between(random, 0.75, 0.95),
+        };
+      });
+      placeStamps(ctx, plates);
+    },
+  },
+  ice: {
+    label: "path.style.ice",
+    group: "nature",
+    defaults: { color: "#9fd8f5", width: 6, spacing: 1 },
+    animatable: true,
+    render(ctx) {
+      // A band of frozen ground, a jagged crack down its middle with short spurs, and rime
+      // crystals beside it that glint (own motion).
+      const { color, width, spacing } = ctx.data;
+      const random = ctx.random;
+      const animate = ownMotion(ctx);
+      stroke(ctx, ctx.d, { "stroke-width": width * 2.2, opacity: 0.22 });
+      stroke(ctx, ctx.d, { stroke: shade(color, 0.15), "stroke-width": width * 1.1, opacity: 0.55 });
+      const crack = shade(color, -0.45);
+      stroke(ctx, jaggedLine(ctx, random, width * 1.1, width * 0.35), {
+        stroke: crack,
+        "stroke-width": Math.max(1, width * 0.22),
+        "stroke-linejoin": "miter",
+      });
+      /** @type {string[]} */
+      const spurs = [];
+      alongCurve(ctx, width * 2.6 * spacing, ({ at, tangent }) => {
+        spurs.push(spur(at, Math.atan2(tangent.y, tangent.x) + (random() < 0.5 ? -1 : 1) * between(random, 0.9, 1.6), width * between(random, 0.7, 1.5), random));
+        return null;
+      });
+      stroke(ctx, spurs.join(""), { stroke: crack, "stroke-width": Math.max(0.8, width * 0.14), "stroke-linejoin": "miter", opacity: 0.85 });
+      const crystals = alongCurve(ctx, width * 3.2 * spacing, ({ at, tangent }) => {
+        const spot = beside(at, tangent, (random() < 0.5 ? -1 : 1) * between(random, 0.7, 1.3) * width);
+        return {
+          name: "iceCrystal",
+          x: spot.x,
+          y: spot.y,
+          angle: between(random, 0, 60),
+          size: width * between(random, 0.9, 1.5),
+          color: shade(color, 0.3),
+          opacity: between(random, 0.7, 0.95),
+          ...(animate ? { animation: "twinkle", delay: between(random, -4, 0), duration: between(random, 2.6, 4.4) / motionSpeed(ctx) } : {}),
+        };
+      });
+      placeStamps(ctx, crystals);
+    },
+  },
+  // More magic.
+  lightning: {
+    label: "path.style.lightning",
+    group: "magic",
+    defaults: { color: "#8fd3ff", width: 4, spacing: 1 },
+    animatable: true,
+    render(ctx) {
+      // A jagged bolt with forks: a wide glow, the bolt and a white-hot core. Its own motion
+      // crackles: a second bolt takes over now and then (never more than about two changes
+      // a second, whatever the speed).
+      const { width, spacing } = ctx.data;
+      const random = ctx.random;
+      const animate = ownMotion(ctx);
+      const duration = Math.max(1.6, 2.4 / motionSpeed(ctx)).toFixed(2);
+      /** @param {Record<string, string | number>} attributes */
+      const bolt = (attributes) => {
+        const group = layer(ctx, attributes);
+        /** @type {string[]} */
+        const forks = [];
+        alongCurve(ctx, width * 8 * spacing, ({ at, tangent }) => {
+          if (random() < 0.4) return null;
+          forks.push(spur(at, Math.atan2(tangent.y, tangent.x) + (random() < 0.5 ? -1 : 1) * between(random, 0.5, 0.9), width * between(random, 1.6, 3), random));
+          return null;
+        });
+        const d = jaggedLine(ctx, random, width * 2.4 * spacing, width * 1.3) + forks.join("");
+        const sharp = { "stroke-linejoin": "miter" };
+        stroke(ctx, d, { "stroke-width": width * 3.6, opacity: 0.08 }, group);
+        stroke(ctx, d, { "stroke-width": width * 2, opacity: 0.16 }, group);
+        // A thin dark edge, lost on the dark table but keeping the bolt clear on light maps.
+        stroke(ctx, d, { ...sharp, stroke: "#000000", "stroke-width": width * 1.3, opacity: 0.3 }, group);
+        stroke(ctx, d, { ...sharp, "stroke-width": width * 0.9 }, group);
+        stroke(ctx, d, { ...sharp, stroke: "#ffffff", "stroke-width": Math.max(1, width * 0.32) }, group);
+      };
+      bolt(animate ? { class: "table-path-anim table-path-anim--crackle", style: `animation-duration: ${duration}s` } : {});
+      if (animate) bolt({ class: "table-path-anim table-path-anim--crackle-alt", style: `animation-duration: ${duration}s` });
+    },
+  },
+  constellation: {
+    label: "path.style.constellation",
+    group: "magic",
+    defaults: { color: "#cfe0ff", width: 4, spacing: 1 },
+    animatable: true,
+    stamped: true,
+    render(ctx) {
+      // Stars either side of the curve, joined in order by fine dashed lines like a star
+      // chart, and a dust of faint ones; the stars twinkle (own motion).
+      const { color, width, spacing } = ctx.data;
+      const random = ctx.random;
+      const animate = ownMotion(ctx);
+      const size = width * 3;
+      const stars = alongCurve(ctx, size * 1.6 * spacing, ({ at, tangent }) => {
+        const spot = beside(at, tangent, between(random, -0.6, 0.6) * size);
+        const bright = random() < 0.4;
+        return {
+          name: "star",
+          x: spot.x,
+          y: spot.y,
+          angle: between(random, -15, 15),
+          size: size * (bright ? between(random, 0.9, 1.25) : between(random, 0.45, 0.7)),
+          color: jitterColor(color, random, 0.06, 12),
+          ...(animate ? { animation: "twinkle", delay: between(random, -4, 0), duration: between(random, 2.4, 4.2) / motionSpeed(ctx) } : {}),
+        };
+      });
+      const chart = stars.map((star, index) => `${index ? "L" : "M"}${star.x.toFixed(1)} ${star.y.toFixed(1)}`).join("");
+      const dashes = { "stroke-dasharray": `${width * 1.2} ${width * 0.8}` };
+      // A thin dark line under the chart's dashes: lost on the dark table, it keeps them on light maps.
+      stroke(ctx, chart, { ...dashes, stroke: "#000000", "stroke-width": Math.max(1.4, width * 0.34), opacity: 0.3 });
+      stroke(ctx, chart, { ...dashes, "stroke-width": Math.max(0.8, width * 0.18), opacity: 0.65 });
+      const dust = alongCurve(ctx, size * 0.5 * spacing, ({ at, tangent }) => {
+        if (random() < 0.5) return null;
+        const spot = beside(at, tangent, between(random, -1.1, 1.1) * size);
+        return { name: "dot", x: spot.x, y: spot.y, angle: 0, size: width * between(random, 0.25, 0.5), opacity: between(random, 0.3, 0.6) };
+      });
+      placeStamps(ctx, dust, ctx.group, { still: true });
+      // Under each star a soft dark disc and a dark star a little larger than it, an outline
+      // that keeps pale stars clear on light maps without showing on the dark table.
+      placeStamps(
+        ctx,
+        stars.flatMap((star) => [
+          { name: "dot", x: star.x, y: star.y, angle: 0, size: star.size * 1.9, color: "#000000", opacity: 0.12 },
+          { name: "star", x: star.x, y: star.y, angle: star.angle, size: star.size * 1.3, color: "#1d2433", opacity: 0.55 },
+        ]),
+        ctx.group,
+        { still: true },
+      );
+      placeStamps(ctx, stars, layer(ctx, { class: "table-path-runes", color }));
+    },
+  },
+  tentacles: {
+    label: "path.style.tentacles",
+    group: "magic",
+    defaults: { color: "#6b3f7a", width: 6, spacing: 1 },
+    animatable: true,
+    stamped: true,
+    render(ctx) {
+      // A dark slick along the path with tentacles reaching out of it to either side; they
+      // sway (own motion).
+      const { color, width, spacing } = ctx.data;
+      const random = ctx.random;
+      const animate = ownMotion(ctx);
+      const size = width * 4.6;
+      stroke(ctx, ctx.d, { stroke: shade(color, -0.32), "stroke-width": width * 1.6, opacity: 0.75 });
+      const stamps = alongCurve(ctx, size * 0.5 * spacing, ({ at, tangent, angle, index }) => {
+        const side = index % 2 ? 1 : -1;
+        const scale = between(random, 0.75, 1.15);
+        // The stamp's base is at the bottom of its box: put the box beside the path, so the
+        // tentacle grows out of it.
+        const spot = beside(at, tangent, side * size * scale * 0.32);
+        return {
+          name: "tentacle",
+          x: spot.x,
+          y: spot.y,
+          angle: angle + side * between(random, 60, 100),
+          size: size * scale,
+          mirror: side < 0,
+          color: jitterColor(color, random, 0.08, 10),
+          ...(animate ? { animation: "sway", delay: between(random, -3, 0), duration: between(random, 2.2, 3.4) / motionSpeed(ctx) } : {}),
+        };
+      });
+      placeStamps(ctx, stamps);
+    },
+  },
+  // More directions.
+  railway: {
+    label: "path.style.railway",
+    group: "directional",
+    defaults: { color: "#9aa3ab", width: 5, spacing: 1 },
+    animatable: false,
+    render(ctx) {
+      // A ballast bed, wooden sleepers, then the two rails with a bright running surface.
+      const { color, width, spacing } = ctx.data;
+      const random = ctx.random;
+      stroke(ctx, ctx.d, { stroke: "#000000", "stroke-width": width * 3.2, opacity: 0.16 });
+      const sleepers = alongCurve(ctx, width * 1.25 * spacing, ({ at, angle }) => ({
+        name: "tie",
+        x: at.x,
+        y: at.y,
+        angle: angle + between(random, -3, 3),
+        size: width * 3,
+        color: jitterColor("#6b4a33", random, 0.06, 6),
+      }));
+      placeStamps(ctx, sleepers);
+      const step = Math.max(width * 0.8, ctx.sampler.length / 2000);
+      for (const side of [-1, 1]) {
+        const rail = offsetLine(ctx, step, () => side * width * 0.85);
+        stroke(ctx, rail, { stroke: shade(color, -0.28), "stroke-width": Math.max(1.2, width * 0.42) });
+        stroke(ctx, rail, { "stroke-width": Math.max(0.8, width * 0.18) });
+      }
+    },
+  },
+  torches: {
+    label: "path.style.torches",
+    group: "directional",
+    defaults: { color: "#ffb347", width: 5, spacing: 1 },
+    animatable: true,
+    render(ctx) {
+      // A dark, worn way with torches on alternate sides, each in a pool of its light; flames
+      // and light flicker (own motion).
+      const { color, width, spacing } = ctx.data;
+      const random = ctx.random;
+      const animate = ownMotion(ctx);
+      const speed = motionSpeed(ctx);
+      stroke(ctx, ctx.d, { stroke: "#000000", "stroke-width": width * 1.6, opacity: 0.25 });
+      stroke(ctx, ctx.d, { stroke: shade(color, -0.3), "stroke-width": width * 0.5, opacity: 0.6, "stroke-dasharray": `${width * 1.4} ${width}` });
+      /** @type {{x: number, y: number}[]} */
+      const spots = [];
+      alongCurve(ctx, width * 11 * spacing, ({ at, tangent, index }) => {
+        spots.push(beside(at, tangent, (index % 2 ? 1 : -1) * width * 1.6));
+        return null;
+      });
+      const glow = `${ctx.id}-torchlight`;
+      const gradient = svg(svg(ctx.group, "defs"), "radialGradient", { id: glow });
+      svg(gradient, "stop", { offset: 0, "stop-color": color, "stop-opacity": 0.55 });
+      svg(gradient, "stop", { offset: 0.45, "stop-color": color, "stop-opacity": 0.18 });
+      svg(gradient, "stop", { offset: 1, "stop-color": color, "stop-opacity": 0 });
+      const light = layer(ctx);
+      spots.forEach((spot, index) =>
+        svg(light, "circle", {
+          cx: spot.x.toFixed(1),
+          cy: spot.y.toFixed(1),
+          r: width * 5,
+          fill: `url(#${glow})`,
+          ...(animate
+            ? { class: "table-path-anim table-path-anim--pulse", style: `animation-delay: ${(-((index * 0.618) % 1) * 2).toFixed(2)}s; animation-duration: ${(2.2 / speed).toFixed(2)}s` }
+            : {}),
+        }),
+      );
+      const size = width * 2.2;
+      placeStamps(ctx, spots.map((spot) => ({ name: "torch", x: spot.x, y: spot.y + size * 0.25, angle: 0, size, color: "#4a3626" })));
+      placeStamps(
+        ctx,
+        spots.map((spot, index) => ({
+          name: "ember",
+          x: spot.x,
+          y: spot.y - size * 0.22,
+          angle: 0,
+          size: size * 0.8,
+          color: shade(color, 0.12),
+          ...(animate ? { animation: "flicker", delay: -((index * 0.618) % 1) * 1.2, duration: between(random, 0.9, 1.4) / speed } : {}),
+        })),
+      );
+    },
+  },
 };
 
 /** The groups in picker order. */
@@ -587,6 +968,26 @@ function track(ctx, name, { size, step, side, wobble = 4, splay = 0, mirror = tr
     };
   });
   placeStamps(ctx, stamps);
+}
+
+/**
+ * Path data for a short jagged spur from `at` in the direction `angle` (radians): a crack's
+ * side branch or a lightning fork.
+ * @param {{x: number, y: number}} at
+ * @param {number} angle
+ * @param {number} reach  px
+ * @param {() => number} random
+ */
+function spur(at, angle, reach, random) {
+  let { x, y } = at;
+  let d = `M${x.toFixed(1)} ${y.toFixed(1)}`;
+  for (let segment = 0; segment < 3; segment++) {
+    const turn = angle + between(random, -0.6, 0.6);
+    x += (Math.cos(turn) * reach) / 3;
+    y += (Math.sin(turn) * reach) / 3;
+    d += `L${x.toFixed(1)} ${y.toFixed(1)}`;
+  }
+  return d;
 }
 
 /**

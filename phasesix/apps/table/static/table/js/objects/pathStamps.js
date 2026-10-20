@@ -20,6 +20,102 @@ function circles(...circles) {
   return circles.map(([cx, cy, r]) => circle(cx, cy, r)).join("");
 }
 
+/**
+ * A closed polygon, turned by `degrees` around the box centre.
+ * @param {[number, number][]} points
+ * @param {number} [degrees]
+ */
+function polygon(points, degrees = 0) {
+  const turn = (degrees * Math.PI) / 180;
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  return (
+    points
+      .map(([x, y], index) => {
+        const dx = x - 12;
+        const dy = y - 12;
+        return `${index ? "L" : "M"}${round(12 + dx * cos - dy * sin)} ${round(12 + dx * sin + dy * cos)}`;
+      })
+      .join("") + "z"
+  );
+}
+
+/**
+ * A star with `points` tips around the box centre, the first one up.
+ * @param {number} outer
+ * @param {number} inner
+ * @param {number} points
+ */
+function star(outer, inner, points) {
+  /** @type {[number, number][]} */
+  const corners = [];
+  for (let index = 0; index < points * 2; index++) {
+    const angle = -Math.PI / 2 + (index * Math.PI) / points;
+    const radius = index % 2 ? inner : outer;
+    corners.push([12 + Math.cos(angle) * radius, 12 + Math.sin(angle) * radius]);
+  }
+  return polygon(corners);
+}
+
+/** A six-armed ice crystal: arms with a pair of side branches each. */
+function iceCrystal() {
+  let d = "";
+  for (let arm = 0; arm < 6; arm++) {
+    d += polygon([[11.35, 12], [12.65, 12], [12.65, 2.6], [11.35, 2.6]], arm * 60);
+    d += polygon([[11.6, 7.2], [12.4, 6.4], [15.2, 3.9], [15.7, 4.6]], arm * 60);
+    d += polygon([[12.4, 7.2], [11.6, 6.4], [8.8, 3.9], [8.3, 4.6]], arm * 60);
+  }
+  return d;
+}
+
+/**
+ * A tentacle rising from the bottom of the box and curling over to the right at its tip,
+ * with suckers cut out along its inner side.
+ */
+function tentacle() {
+  /** @type {[number, number][]} */
+  const spine = [];
+  let x = 10.5;
+  let y = 23;
+  const steps = 14;
+  for (let step = 0; step <= steps; step++) {
+    const t = step / steps;
+    spine.push([x, y]);
+    // Up at first, then curling ever tighter to the right and down.
+    const heading = -Math.PI / 2 + t * t * t * 4.6;
+    const reach = (1 - t * 0.4) * (26 / steps);
+    x += Math.cos(heading) * reach;
+    y += Math.sin(heading) * reach;
+  }
+  const width = (/** @type {number} */ t) => 2.9 * (1 - t) + 0.35;
+  /** @type {[number, number][]} */
+  const left = [];
+  /** @type {[number, number][]} */
+  const right = [];
+  /** @type {[number, number, number][]} */
+  const suckers = [];
+  spine.forEach(([px, py], index) => {
+    const [nx, ny] = spine[Math.min(spine.length - 1, index + 1)];
+    const [ox, oy] = spine[Math.max(0, index - 1)];
+    const length = Math.hypot(nx - ox, ny - oy) || 1;
+    // The normal, to the right of the direction of growth.
+    const rx = -(ny - oy) / length;
+    const ry = (nx - ox) / length;
+    const t = index / steps;
+    const w = width(t);
+    left.push([px - rx * w, py - ry * w]);
+    right.push([px + rx * w, py + ry * w]);
+    if (index % 2 === 1 && t < 0.75) suckers.push([px + rx * w * 0.45, py + ry * w * 0.45, w * 0.32]);
+  });
+  const outline = [...left, ...right.reverse()];
+  return outline.map(([px, py], index) => `${index ? "L" : "M"}${round(px)} ${round(py)}`).join("") + "z" + circles(...suckers.map(([cx, cy, r]) => /** @type {[number, number, number]} */ ([round(cx), round(cy), round(r)])));
+}
+
+/** @param {number} value */
+function round(value) {
+  return Math.round(value * 100) / 100;
+}
+
 /** @type {Record<string, {d: string, evenOdd?: boolean}>} */
 export const STAMPS = {
   // A left shoe print: sole and a separate heel.
@@ -158,6 +254,39 @@ export const STAMPS = {
   pin: {
     d: circle(12, 12, 6) + circle(10, 10, 1.8),
     evenOdd: true,
+  },
+  // A frost crystal (the frozen crack).
+  iceCrystal: {
+    d: iceCrystal(),
+  },
+  // A cross stitch: two thread bars crossing over the seam.
+  crossStitch: {
+    d: polygon([[4.4, 5.8], [5.8, 4.4], [19.6, 18.2], [18.2, 19.6]]) + polygon([[18.2, 4.4], [19.6, 5.8], [5.8, 19.6], [4.4, 18.2]]),
+  },
+  // A barb of barbed wire: two sharp crossing wires round a little coil.
+  barb: {
+    d:
+      polygon([[3.6, 3.6], [12.7, 11.3], [20.4, 20.4], [11.3, 12.7]]) +
+      polygon([[20.4, 3.6], [12.7, 12.7], [3.6, 20.4], [11.3, 11.3]]) +
+      "M9.2 10.4h5.6c.7 0 1.2.6 1.2 1.6s-.5 1.6-1.2 1.6H9.2C8.5 13.6 8 13 8 12s.5-1.6 1.2-1.6z",
+  },
+  // A railway sleeper, across the direction of travel, with a little grain.
+  tie: {
+    d: "M1.6 9.8h20.8v4.4H1.6zM3.6 11.2h7.4v.55H3.6zM12.8 12.4h7.2v.55h-7.2z",
+    evenOdd: true,
+  },
+  // A five-pointed star (the constellation).
+  star: {
+    d: star(10.5, 4.3, 5),
+  },
+  // A tentacle, curling at its tip, its suckers cut out.
+  tentacle: {
+    d: tentacle(),
+    evenOdd: true,
+  },
+  // A torch's shaft and its iron cup; the flame is an ember stamp above it.
+  torch: {
+    d: "M11.1 12.6h1.8l-.35 9.4h-1.1zM8.6 10.4h6.8l-1 2.8H9.6z",
   },
   // Markers. The arrow points along the path; dot, cross and flag stay upright.
   arrow: {
