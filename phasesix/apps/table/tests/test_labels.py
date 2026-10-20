@@ -72,5 +72,6 @@ class TableLabelsTest(SimpleTestCase):
                 "looks.ping",
                 "frame.neon",
                 "dice.skin.amethyst",
+                "cursor.title",
             },
         )
