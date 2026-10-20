@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-20 05:33+0000\n"
+"POT-Creation-Date: 2026-10-20 06:00+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -6575,16 +6575,24 @@ msgid "Modals und Sidebars"
 msgstr "Modals und Sidebars"
 
 #: apps/modals_sidebars/templatetags/modals_sidebars.py:32
+msgid "Unsaved changes…"
+msgstr "Ungespeicherte Änderungen…"
+
+#: apps/modals_sidebars/templatetags/modals_sidebars.py:33
 msgid "Saving…"
 msgstr "Wird gespeichert…"
 
-#: apps/modals_sidebars/templatetags/modals_sidebars.py:33
+#: apps/modals_sidebars/templatetags/modals_sidebars.py:34
 msgid "Saved"
 msgstr "Gespeichert"
 
-#: apps/modals_sidebars/templatetags/modals_sidebars.py:34
+#: apps/modals_sidebars/templatetags/modals_sidebars.py:35
 msgid "Not saved"
 msgstr "Nicht gespeichert"
+
+#: apps/modals_sidebars/templatetags/modals_sidebars.py:36
+msgid "Saves automatically · Esc restores the previous text"
+msgstr "Speichert automatisch · Esc stellt den vorherigen Text wieder her"
 
 #: apps/pantheon/models.py:19
 msgid "entity category"
