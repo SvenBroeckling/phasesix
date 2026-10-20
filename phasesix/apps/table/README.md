@@ -107,6 +107,13 @@ checked by the server:
   gets its own canvas, sized to its size on screen (capped); one animation loop serves all, and an
   image off-screen keeps its last frame, while a hidden image (GM only) and reduced motion show a
   still frame. Copies and cloned tables keep it.
+- `imageFrame` puts a frame over or around one image or battlemap (`objects/imageFrames.js`,
+  frames 6–15 in `imageFramesSet2.js`): a frame name or `null` for none. The server accepts only
+  `protocol.IMAGE_FRAMES` (`clean_image_frame`); the GM sets it in the inspector's "Frame" picker.
+  The frame is a layer above the image, its effect and its grid, never takes pointer input and
+  never changes the object's bounds; its thickness follows the image's shorter side
+  (`frameThickness`). Its CSS animations pause with reduced motion or "reduce effects". Copies and
+  cloned tables keep it.
 
 ## Websocket protocol
 

@@ -17,8 +17,9 @@ import { IMAGE_FRAMES_SET2 } from "./imageFramesSet2.js";
  * - A frame's `render(layer, box)` fills the layer and is called again whenever the box changes,
  *   so it replaces the layer's children. SVG ids take the layer's `frameIdPrefix`, so several
  *   framed images can share a table. Colours are custom properties on `.if-<name>` (table.css).
- * - Motion is CSS on transform and opacity only; table.css pauses it with reduced motion or
- *   the "reduce effects" switch, so a frame must look right at the first frame of its animation.
+ * - Motion is CSS on transform and opacity only; table.css pauses it where it is with reduced
+ *   motion or the "reduce effects" switch (and while the camera moves), so a frame must look
+ *   right at any point of its animation.
  *
  * Set 1 (wood, gilded, iron, neon, polaroid) lives here, set 2 in `imageFramesSet2.js`.
  */
@@ -597,6 +598,69 @@ const IRON = {
   },
 };
 
+/**
+ * Opacity across the neon halo, from the tube's line (0) to its outer reach (1): a soft falloff
+ * in gradient stops instead of stacked strokes (bands) or a blur (costly on big layers).
+ */
+const HALO_FALLOFF = [
+  [0, 0.5],
+  [0.2, 0.36],
+  [0.4, 0.2],
+  [0.6, 0.09],
+  [0.8, 0.025],
+  [1, 0],
+];
+
+/**
+ * The glow along a rounded rectangle (inset `inset`, corner radius `radius`) reaching `reach`
+ * to both sides of it: gradient bands along the four straight sides, radial quarter rings at the
+ * corners, so it fades smoothly all the way round.
+ * @param {string} p  id prefix
+ * @param {number} width  layer size
+ * @param {number} height
+ * @param {number} inset
+ * @param {number} radius
+ * @param {number} reach  at most `radius`
+ */
+function neonHalo(p, width, height, inset, radius, reach) {
+  const [r, h] = [radius, Math.min(reach, radius)];
+  const outer = r + h;
+  /** @param {(d: number) => number} offset  stop offset for a distance from the line (0…1) */
+  const stops = (offset) =>
+    [...HALO_FALLOFF.slice(1).reverse().map(([d, opacity]) => [-d, opacity]), ...HALO_FALLOFF].map(([d, opacity]) =>
+      svgElement("stop", { offset: round(offset(d) * 1000) / 1000, style: `stop-color: var(--if-a); stop-opacity: ${opacity}` }),
+    );
+  // Straight sides: across the band, the line in the middle.
+  const across = (/** @type {string} */ id, /** @type {boolean} */ vertical) =>
+    svgElement("linearGradient", { id, x1: 0, y1: 0, x2: vertical ? 0 : 1, y2: vertical ? 1 : 0 }, stops((d) => (d + 1) / 2));
+  // Corners: around the arc's centre at the top left of the layer, mirrored into the others.
+  const centre = inset + r;
+  const ring = svgElement(
+    "radialGradient",
+    { id: `${p}halo-c`, gradientUnits: "userSpaceOnUse", cx: round(centre), cy: round(centre), r: round(outer) },
+    stops((d) => (r + d * h) / outer),
+  );
+  const n = round;
+  const corner = [
+    `M${n(centre - outer)} ${n(centre)}`,
+    `A${n(outer)} ${n(outer)} 0 0 1 ${n(centre)} ${n(centre - outer)}`,
+    `L${n(centre)} ${n(centre - r + h)}`,
+    `A${n(r - h)} ${n(r - h)} 0 0 0 ${n(centre - r + h)} ${n(centre)}`,
+    "Z",
+  ].join(" ");
+  const [x0, y0, x1, y1] = [inset + r, inset + r, width - inset - r, height - inset - r];
+  const band = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ hh, /** @type {string} */ fill) =>
+    svgElement("rect", { x: n(x), y: n(y), width: n(Math.max(0, w)), height: n(Math.max(0, hh)), fill });
+  return [
+    svgElement("defs", {}, [across(`${p}halo-x`, true), across(`${p}halo-y`, false), ring]),
+    band(x0, inset - h, x1 - x0, 2 * h, `url(#${p}halo-x)`),
+    band(x0, height - inset - h, x1 - x0, 2 * h, `url(#${p}halo-x)`),
+    band(inset - h, y0, 2 * h, y1 - y0, `url(#${p}halo-y)`),
+    band(width - inset - h, y0, 2 * h, y1 - y0, `url(#${p}halo-y)`),
+    ...cornerTransforms(width, height).map((transform) => svgElement("path", { d: corner, transform, fill: `url(#${p}halo-c)` })),
+  ];
+}
+
 /** @type {ImageFrame} */
 const NEON = {
   name: "neon",
@@ -619,7 +683,7 @@ const NEON = {
       ),
       ...sidePolygons(bandSides(lw, lh, 0, t), (side) => `url(#${p}back-${side})`),
     );
-    // The tube with its halo in wide, faint strokes (cheaper than a blur), two electrodes at the gap.
+    // The tube with its halo and two electrodes at the gap.
     const light = frameSvg(lw, lh, "if-neon-tube");
     const stroke = (/** @type {string} */ className, /** @type {number} */ widthFactor) =>
       svgElement("path", { d: tube, class: className, fill: "none", "stroke-width": round(t * widthFactor) });
@@ -633,8 +697,7 @@ const NEON = {
         class: "if-neon-cap",
       });
     light.append(
-      stroke("if-neon-halo", 0.95),
-      stroke("if-neon-halo", 0.5),
+      ...neonHalo(p, lw, lh, t * 0.45, t * 0.6, t * 0.45),
       stroke("if-neon-glass", 0.22),
       stroke("if-neon-core", 0.07),
       cap(-1),

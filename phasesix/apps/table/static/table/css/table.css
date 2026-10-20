@@ -2392,12 +2392,6 @@ body.is-transforming .table-step-arrows {
   --if-cap: #2b2b33;
 }
 
-.if-neon .if-neon-halo {
-  stroke: var(--if-a);
-  stroke-opacity: 0.16;
-  stroke-linecap: round;
-}
-
 .if-neon .if-neon-glass {
   stroke: var(--if-a);
   stroke-linecap: round;
