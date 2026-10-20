@@ -234,8 +234,9 @@ function ocean({ layers, glints, foam, wind, streaks, rain }) {
       patternsFor = ctx;
     }
     const zoom = Math.min(ZOOM_RANGE[1], Math.max(ZOOM_RANGE[0], view.zoom ?? 1));
-    // Under the objects the sea is the table; over them a veil that thickens with the intensity.
-    const strength = view.layer === "above" ? 0.1 + view.intensity * 0.5 : 0.45 + view.intensity * 0.55;
+    // A translucent sea: the cloth shows through it below the objects, the map through the veil
+    // above them; both thicken a little with the intensity.
+    const strength = view.layer === "above" ? 0.08 + view.intensity * 0.3 : 0.25 + view.intensity * 0.35;
     for (let i = 0; i < layers.length; i++) {
       const layer = layers[i];
       const pattern = patterns[i];
@@ -411,7 +412,7 @@ const calmLayers = once(() => {
   return [
     {
       // The long swell, in groups: close directions drift in and out of step.
-      tile: surfaceTexture({ count: 7, reach: [2, 4], spread: 0.5, light: "70, 150, 170", dark: "0, 20, 36", alpha: 0.6, seed: 1 }),
+      tile: surfaceTexture({ count: 7, reach: [2, 4], spread: 0.5, light: "150, 196, 206", dark: "28, 62, 76", alpha: 0.5, seed: 1 }),
       size: 1400,
       angle,
       speed: 18,
@@ -419,14 +420,14 @@ const calmLayers = once(() => {
     },
     {
       // Wind ripples on the swell, in two layers drifting apart so they never settle.
-      tile: surfaceTexture({ count: 22, reach: [6, 14], spread: 1.2, light: "120, 196, 210", dark: "0, 24, 40", alpha: 0.55, seed: 2 }),
+      tile: surfaceTexture({ count: 22, reach: [6, 14], spread: 1.2, light: "178, 214, 220", dark: "34, 68, 80", alpha: 0.45, seed: 2 }),
       size: 520,
       angle: angle + 0.3,
       speed: 14,
       alpha: 0.6,
     },
     {
-      tile: surfaceTexture({ count: 22, reach: [7, 16], spread: 1.4, light: "130, 205, 218", dark: "0, 26, 42", alpha: 0.5, seed: 3 }),
+      tile: surfaceTexture({ count: 22, reach: [7, 16], spread: 1.4, light: "186, 220, 226", dark: "36, 70, 82", alpha: 0.4, seed: 3 }),
       size: 610,
       angle: angle - 0.9,
       speed: 10,
@@ -440,21 +441,21 @@ const stormLayers = once(() => {
   const angle = STORM_WIND;
   return [
     {
-      tile: surfaceTexture({ count: 9, reach: [2, 5], spread: 0.6, light: "120, 146, 156", dark: "0, 6, 12", alpha: 0.8, seed: 4 }),
+      tile: surfaceTexture({ count: 9, reach: [2, 5], spread: 0.6, light: "150, 168, 176", dark: "14, 24, 30", alpha: 0.65, seed: 4 }),
       size: 1000,
       angle,
       speed: 75,
       alpha: 0.9,
     },
     {
-      tile: surfaceTexture({ count: 22, reach: [6, 14], spread: 0.9, light: "150, 172, 180", dark: "0, 8, 14", alpha: 0.65, seed: 5 }),
+      tile: surfaceTexture({ count: 22, reach: [6, 14], spread: 0.9, light: "170, 186, 192", dark: "18, 28, 34", alpha: 0.55, seed: 5 }),
       size: 420,
       angle: angle + 0.2,
       speed: 60,
       alpha: 0.65,
     },
     {
-      tile: surfaceTexture({ count: 22, reach: [8, 18], spread: 1.4, light: "160, 182, 190", dark: "0, 10, 16", alpha: 0.55, seed: 6 }),
+      tile: surfaceTexture({ count: 22, reach: [8, 18], spread: 1.4, light: "180, 194, 200", dark: "20, 30, 36", alpha: 0.45, seed: 6 }),
       size: 360,
       angle: angle - 0.8,
       speed: 40,
@@ -468,8 +469,8 @@ function calm() {
   return ocean({
     wind: CALM_WIND,
     layers: calmLayers(),
-    glints: { base: 140, rgb: "255, 250, 228", life: [0.9, 2.2] },
-    foam: { base: 6, life: [4, 7], speed: 8, alpha: 0.22 },
+    glints: { base: 110, rgb: "255, 250, 228", life: [0.9, 2.2] },
+    foam: { base: 6, life: [4, 7], speed: 8, alpha: 0.16 },
   });
 }
 
@@ -479,7 +480,7 @@ function storm() {
     wind: STORM_WIND,
     layers: stormLayers(),
     glints: { base: 20, rgb: "225, 235, 240", life: [0.3, 0.8] },
-    foam: { base: 45, life: [1.6, 3.4], speed: 60, alpha: 0.9 },
+    foam: { base: 40, life: [1.6, 3.4], speed: 60, alpha: 0.6 },
     streaks: { base: 60, speed: [320, 520] },
     rain: { base: 300, gusts: 0.12 },
   });
@@ -487,17 +488,18 @@ function storm() {
 
 /** @type {Record<string, import("./common.js").EffectDef>} */
 export const WATER = {
-  // The sea itself is the tint: an opaque surface under the objects, a veil above them.
+  // The tint is a thin wash of sea colour: the cloth below the objects and the map under the veil
+  // above them stay clearly visible. The storm is greyer and a little denser, never opaque.
   ocean: {
     label: "effect.ocean",
     resolution: 0.5,
-    tint: (intensity, layer) => `rgba(10, 64, 86, ${(layer === "above" ? 0.08 + intensity * 0.27 : 0.75 + intensity * 0.25).toFixed(3)})`,
+    tint: (intensity, layer) => `rgba(58, 118, 138, ${(layer === "above" ? 0.04 + intensity * 0.12 : 0.1 + intensity * 0.2).toFixed(3)})`,
     create: calm,
   },
   ocean_storm: {
     label: "effect.ocean_storm",
     resolution: 0.5,
-    tint: (intensity, layer) => `rgba(14, 32, 42, ${(layer === "above" ? 0.1 + intensity * 0.3 : 0.8 + intensity * 0.2).toFixed(3)})`,
+    tint: (intensity, layer) => `rgba(36, 54, 64, ${(layer === "above" ? 0.06 + intensity * 0.16 : 0.14 + intensity * 0.24).toFixed(3)})`,
     create: storm,
   },
 };
