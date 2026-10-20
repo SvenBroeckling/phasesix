@@ -1239,7 +1239,8 @@ article.dramaturgy-choice:hover {
     margin-bottom: 0;
   }
 
-  &:not(.is-expanded):not(.is-short) {
+  // No fade over an open inline editor (see "Inline editing in the spine").
+  &:not(.is-expanded):not(.is-short):not(.is-inline-editing) {
     mask-image: linear-gradient(to bottom, #000 60%, transparent);
   }
 
@@ -1331,12 +1332,12 @@ article.dramaturgy-choice:hover {
   max-width: 36rem;
 }
 
-// A clamped text opens fully while it is edited.
+// A clamped text opens fully while it is edited: no max-height, no toggle
+// and, through the clamp rule above, no fade.
 .spine-clamp {
   &.is-inline-editing {
     max-height: none;
     overflow: visible;
-    mask-image: none;
 
     + .spine-clamp-toggle {
       display: none;
