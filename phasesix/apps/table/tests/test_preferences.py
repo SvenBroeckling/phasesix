@@ -65,6 +65,15 @@ class PreferencesTests(TestCase):
         self.assertEqual(result["ping_style"], "beacon")
         self.assertEqual(preferences.ping_style(self.player), "beacon")
 
+    def test_every_ping_style_is_stored(self):
+        for style in preferences.PING_STYLES:
+            with self.subTest(style=style):
+                result = preferences.save_preferences(
+                    self.player, {"ping_style": style}
+                )
+                self.assertEqual(result["ping_style"], style)
+                self.assertEqual(preferences.ping_style(self.player), style)
+
     def test_unknown_values_and_fields_are_rejected(self):
         for data in (
             {"token_frame": "lava"},
@@ -157,6 +166,7 @@ class ColorPreferencesTests(TestCase):
             {"color": None},
             {"color": 123},
             {"color": "#ab12ef "},
+            {"color": "#aabbcc\n"},
             {"cursor_style": "laser"},
         ):
             with (
@@ -257,7 +267,13 @@ class TablePreferencesViewTests(TestCase):
     def test_invalid_input_is_a_bad_request(self):
         self.client.force_login(self.player)
 
-        for body in ('{"token_frame": "lava"}', '{"user": 1}', "{"):
+        for body in (
+            '{"token_frame": "lava"}',
+            '{"user": 1}',
+            "{",
+            # A trailing newline once passed the colour check and broke the save (500).
+            '{"color": "#aabbcc\\n"}',
+        ):
             with self.subTest(body=body):
                 response = self.client.post(
                     self.url, body, content_type="application/json"

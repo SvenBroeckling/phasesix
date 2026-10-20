@@ -236,7 +236,7 @@ def _player_color(user):
         .values_list("color", flat=True)
         .first()
     )
-    return color if COLOR_RE.match(color or "") else None
+    return color if COLOR_RE.fullmatch(color or "") else None
 
 
 def _hidden_anchors(tables, field, target_id):
