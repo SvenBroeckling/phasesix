@@ -190,6 +190,7 @@
 
     const NODE_ITEMS = [
         ".spine-node-title",
+        ".spine-node-body [data-inline-edit]",
         ".spine-part-eye",
         ".spine-node-controls button",
         ".spine-collapse-toggle",
@@ -229,13 +230,6 @@
     function focusItem(main, item) {
         setRovingItem(main, item);
         item.focus();
-    }
-
-    function focusEditButton(elementId) {
-        const edit = document.querySelector('[data-spine-edit="' + elementId + '"]');
-        if (edit) {
-            focusItem(edit.closest(".spine-node-main"), edit);
-        }
     }
 
     function visibleNodeTitles(spine) {
@@ -290,21 +284,6 @@
         if (next) {
             focusItem(main, next);
         }
-    });
-
-    // Escape closes a drawer and hands focus back to its edit button.
-    document.addEventListener("keydown", function (event) {
-        if (event.key !== "Escape" || !event.target.closest) {
-            return;
-        }
-        const drawer = event.target.closest("[data-spine-drawer]");
-        if (!drawer || event.target.closest(".modal")) {
-            return;
-        }
-        event.preventDefault();
-        const elementId = drawer.id.replace("spine-drawer-", "");
-        closeDrawer(elementId);
-        focusEditButton(elementId);
     });
 
     // Long texts and long register groups ------------------------------
@@ -365,63 +344,8 @@
 
     // Game master editing ------------------------------------------------
 
-    // Drawers that should be open after the whole plot was re-rendered.
-    let drawersToOpen = [];
-
     function csrfToken() {
         return document.body.dataset.csrfToken;
-    }
-
-    function drawerFor(elementId) {
-        return document.getElementById("spine-drawer-" + elementId);
-    }
-
-    function syncEditButtons(elementId, open) {
-        document
-            .querySelectorAll('[data-spine-edit="' + elementId + '"]')
-            .forEach(function (button) {
-                button.setAttribute("aria-expanded", open ? "true" : "false");
-            });
-    }
-
-    function openDrawer(elementId, focus) {
-        const drawer = drawerFor(elementId);
-        if (!drawer) {
-            return;
-        }
-        const show = function () {
-            drawer.closest("[data-spine-node]").classList.add("is-editing");
-            bootstrap.Collapse.getOrCreateInstance(drawer, { toggle: false }).show();
-            syncEditButtons(elementId, true);
-            if (focus) {
-                const input = drawer.querySelector('input[name="name"]');
-                if (input) {
-                    input.focus();
-                    input.select();
-                }
-            }
-        };
-        if (drawer.dataset.loaded) {
-            show();
-            return;
-        }
-        htmx.ajax("GET", drawer.dataset.drawerUrl, {
-            target: drawer,
-            swap: "innerHTML",
-        }).then(function () {
-            drawer.dataset.loaded = "1";
-            show();
-        });
-    }
-
-    function closeDrawer(elementId) {
-        const drawer = drawerFor(elementId);
-        if (drawer) {
-            bootstrap.Collapse.getOrCreateInstance(drawer, { toggle: false }).hide();
-            drawer.closest("[data-spine-node]").classList.remove("is-editing");
-        }
-        syncEditButtons(elementId, false);
-        clampAll();
     }
 
     function postReorder(root, list) {
@@ -447,16 +371,7 @@
         });
     }
 
-    function rememberOpenDrawers(root) {
-        drawersToOpen = Array.from(
-            root.querySelectorAll("[data-spine-drawer].show"),
-        ).map(function (drawer) {
-            return drawer.id.replace("spine-drawer-", "");
-        });
-    }
-
-    function refreshPlot(root) {
-        rememberOpenDrawers(root);
+    function refreshPlot() {
         document.dispatchEvent(new CustomEvent("refresh-campaign-plot"));
     }
 
@@ -478,7 +393,7 @@
             node.parentElement.insertBefore(sibling, node);
         }
         postReorder(root, node.parentElement).then(function () {
-            refreshPlot(root);
+            refreshPlot();
         });
     }
 
@@ -488,6 +403,8 @@
     let drag = null;
     // After a reorder re-renders the plot, the moved node gets focus back.
     let focusAfterRefresh = null;
+    // A quick-created part starts with its name in edit mode.
+    let editAfterRefresh = null;
 
     function siblingNodes(list) {
         return Array.from(list.children).filter(function (child) {
@@ -562,7 +479,7 @@
         if (changed) {
             focusAfterRefresh = current.node.dataset.spineNode;
             postReorder(current.root, current.list).then(function () {
-                refreshPlot(current.root);
+                refreshPlot();
             });
         }
         current.node.scrollIntoView({ block: "nearest" });
@@ -612,30 +529,13 @@
         moveNode(root, node.dataset.spineNode, event.key === "ArrowUp" ? "up" : "down");
     });
 
+    // Move up and down in a part's menu.
     document.addEventListener("click", function (event) {
-        const edit = event.target.closest("[data-spine-edit]");
-        if (edit) {
-            const id = edit.dataset.spineEdit;
-            const drawer = drawerFor(id);
-            if (drawer && drawer.classList.contains("show")) {
-                closeDrawer(id);
-            } else {
-                openDrawer(id, true);
-            }
-            return;
-        }
-        const close = event.target.closest("[data-spine-drawer-close]");
-        if (close) {
-            closeDrawer(close.dataset.spineDrawerClose);
-            focusEditButton(close.dataset.spineDrawerClose);
-            return;
-        }
         const move = event.target.closest("[data-spine-move]");
-        if (move) {
-            const root = move.closest("[data-dramaturgy]");
-            if (root) {
-                moveNode(root, move.dataset.spineMoveElement, move.dataset.spineMove);
-            }
+        const root = move && move.closest("[data-dramaturgy]");
+        if (root) {
+            focusAfterRefresh = move.dataset.spineMoveElement;
+            moveNode(root, move.dataset.spineMoveElement, move.dataset.spineMove);
         }
     });
 
@@ -751,15 +651,14 @@
         });
     });
 
-    // A quick-created element: re-render the plot and open its drawer.
+    // A quick-created element: re-render the plot and edit its name.
     document.addEventListener("spine-element-created", function (event) {
         const data = event.detail && event.detail.data;
         const root = document.querySelector("[data-dramaturgy]");
         if (!data || !root) {
             return;
         }
-        rememberOpenDrawers(root);
-        drawersToOpen.push(String(data.element_id));
+        editAfterRefresh = String(data.element_id);
         if (data.parent_id && data.parent_id !== "root") {
             const parent = root.querySelector('[data-spine-node="' + data.parent_id + '"]');
             if (parent) {
@@ -770,13 +669,19 @@
         document.dispatchEvent(new CustomEvent("refresh-campaign-plot"));
     });
 
-    document.addEventListener("htmx:beforeSwap", function (event) {
-        const target = event.detail.target;
-        if (target && target.matches && target.matches("[data-dramaturgy]")) {
-            if (!drawersToOpen.length) {
-                rememberOpenDrawers(target);
-            }
+    // A saved text may now be longer or shorter than its clamp.
+    document.addEventListener("inline-edit:saved", function (event) {
+        const clamp = event.target.closest("[data-spine-clamp]");
+        if (!clamp) {
+            return;
         }
+        delete clamp.dataset.clampReady;
+        clamp.classList.remove("is-short", "is-expanded");
+        const toggle = clamp.nextElementSibling;
+        if (toggle && toggle.matches(".spine-clamp-toggle")) {
+            toggle.remove();
+        }
+        clampAll();
     });
 
     document.addEventListener("htmx:afterSwap", function (event) {
@@ -815,17 +720,18 @@
                 focusItem(title.closest(".spine-node-main"), title);
             }
         }
-        if (drawersToOpen.length) {
-            const ids = drawersToOpen;
-            drawersToOpen = [];
-            ids.forEach(function (id, index) {
-                openDrawer(id, index === ids.length - 1);
-            });
+        if (editAfterRefresh) {
+            const name = root.querySelector(
+                '[data-spine-node="' + editAfterRefresh + '"] > .spine-node-main .spine-node-title[data-inline-edit]',
+            );
+            editAfterRefresh = null;
+            if (name) {
+                setRovingItem(name.closest(".spine-node-main"), name);
+                name.dispatchEvent(
+                    new CustomEvent("inline-edit:open", { bubbles: true, detail: { select: true } }),
+                );
+            }
         }
-        // Edit buttons in re-rendered nodes reflect their open drawer.
-        root.querySelectorAll("[data-spine-drawer].show").forEach(function (drawer) {
-            syncEditButtons(drawer.id.replace("spine-drawer-", ""), true);
-        });
     });
 
     document.addEventListener("DOMContentLoaded", function () {

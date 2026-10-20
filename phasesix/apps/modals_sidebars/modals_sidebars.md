@@ -220,3 +220,66 @@ An example for a post trigger from the cart. The `POST` view deletes a position 
     </a>
 ```
 
+
+## Inline Editing
+
+`modals_sidebars/js/inline_edit.js` edits one field of an object where it is shown, without a form or an edit mode.
+A region marked with `data-inline-edit` holds the raw value in a `<template>` and the rendered value in a display
+element. A click on the region (or Enter/F2 while it has focus) replaces the display with an editor for the raw value:
+an `input` for single-line fields, an auto-growing `textarea` for multiline ones. Blur and Ctrl+Enter (Enter in a
+single-line field) save, Escape restores the shown value without saving. Clicks on links and buttons in the rendered
+text, and selecting text, do not start editing. Regions without a `tabindex` get `tabindex="0"`.
+
+```html
+<div data-inline-edit
+     data-inline-edit-url="{% url 'plots:inline_plot_element_field' pk=element.id %}"
+     data-inline-edit-field="player_summary"
+     data-inline-edit-multiline="true"
+     data-inline-edit-placeholder="{% trans 'Add player summary…' %}"
+     data-inline-edit-event-after="refresh-plot-register"
+     data-inline-edit-label="{% trans 'Player summary' %}">
+  <template data-inline-edit-raw>{{ element.player_summary|default_if_none:"" }}</template>
+  <div data-inline-edit-display>{% if element.player_summary %}{{ element.player_summary|phasesix_markup }}{% endif %}</div>
+</div>
+```
+
+### Data Attributes
+
+* `data-inline-edit`: **Required** Marks the region.
+* `data-inline-edit-url`: **Required** The field endpoint, called with POST.
+* `data-inline-edit-field`: **Required** The name of the field, sent as `field`.
+* `data-inline-edit-multiline="true"`: Edit with a `textarea`; without it, a single-line `input` (its value is trimmed).
+* `data-inline-edit-placeholder`: Shown (through CSS) while the display element is empty, and as the editor's
+  placeholder. Render the display element without any whitespace when the value is empty so `:empty` matches.
+* `data-inline-edit-label`: The `aria-label` of the editor.
+* `data-inline-edit-event-after`: A comma separated list of event names dispatched from `document` after a save.
+* `data-inline-edit-auto`: The region holds its own control (`select`, `select multiple`, `input type="file"`) and saves
+  it on `change`. A `[data-inline-edit-clear]` button inside it saves an empty value (e.g. to remove an image).
+
+### Requests and responses
+
+The request is a POST with `field=<name>&value=<raw value>` and the `X-CSRFToken` header from
+`document.body.dataset.csrfToken`; nothing is sent when the value did not change. A multi-select sends one `value` per
+selected option, a file input sends a multipart request with the file as `value`.
+
+* `200 {"value": "<raw>", "html": "<rendered>"}`: The display element gets `html`, the template gets `value`, a short
+  "Saved" tick is shown and the region dispatches a bubbling `inline-edit:saved` event (`detail: {field, data}`)
+  before the `data-inline-edit-event-after` events.
+* `400 {"error": "<message>"}`: The message is shown in an `invalid-feedback` below the editor, which stays open with
+  the typed text. An auto region reverts its control to the value it had before the change.
+
+While a request runs a spinner is shown. The status texts ("Saving…", "Saved", "Not saved") are translated in the
+`{% modals_sidebars_javascript %}` tag.
+
+### Events
+
+* `inline-edit:open`: Dispatched on (or inside) a region, opens its editor. `detail: {select: true}` selects the text,
+  e.g. to name a part that was just created.
+* `inline-edit:saved`: See above.
+
+### HTMX swaps
+
+When an htmx swap replaces an element that contains an open editor, the editor is opened again in the new region with
+the same url and field, keeping the typed text, the selection, focus and any error. A save that is still running
+applies its result to the new region. Focus on a region and a fresh "Saved" tick survive the swap the same way, so a
+save may re-render the region (e.g. through `data-inline-edit-event-after`) without losing the place.
