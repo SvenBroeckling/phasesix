@@ -306,6 +306,7 @@
  * @typedef {Object} OwnCharacter
  * @property {number} id
  * @property {string} name
+ * @property {string | null} [image_url]  the character's portrait, for the "my character" badge
  */
 
 /**

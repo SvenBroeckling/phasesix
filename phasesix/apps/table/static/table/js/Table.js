@@ -42,6 +42,7 @@ import { Showcase } from "./Showcase.js";
 import { StepArrows } from "./StepArrows.js";
 import { TableEffects } from "./TableEffects.js";
 import { soundGate } from "./SoundGate.js";
+import { readHealth } from "./objects/token.js";
 import { TokenObject } from "./objects/TokenObject.js";
 import { tokenLooks } from "./objects/tokenFrames.js";
 import { sourceLink, TokenPicker } from "./TokenPicker.js";
@@ -396,6 +397,16 @@ export class Table {
         })
       : null;
     this.hud.setCharacter(!!this.characterPanel && myCharacters.length > 0, false);
+    this._syncCharacterLook();
+    // The badge's portrait and health follow the character's token on the table.
+    if (myCharacters.length) {
+      /** @param {TableObject} object */
+      const ownToken = (object) => {
+        if (object.kind === "token" && this.myCharacters.some((own) => own.id === object.data.character_id)) this._syncCharacterLook();
+      };
+      for (const event of /** @type {const} */ (["added", "changed", "removed"])) this.store.on(event, ownToken);
+      this.store.on("state", () => this._syncCharacterLook());
+    }
     this.tokenPicker = new TokenPicker({
       root,
       viewport: this.viewport,
@@ -773,6 +784,18 @@ export class Table {
     }
     panel.open(character.id, character.name);
     this._syncCharacterButton();
+  }
+
+  /** The "my character" badge's name, portrait and health: from the character's token if it is on the table. */
+  _syncCharacterLook() {
+    const [character] = this.myCharacters;
+    if (!character) return;
+    const token = this.store.all().find((object) => object.kind === "token" && object.data.character_id === character.id);
+    this.hud.setCharacterLook({
+      name: character.name,
+      image: token?.data.url || character.image_url || null,
+      health: token ? readHealth(token.data.data) : null,
+    });
   }
 
   _syncCharacterButton() {

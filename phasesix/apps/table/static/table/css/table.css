@@ -3207,6 +3207,29 @@ body.is-transforming .table-step-arrows {
   filter: drop-shadow(0 1px 2px rgba(var(--table-black-rgb), 0.55));
 }
 
+/* On the table the others' cursors stay in the background: the pointer and its trail are
+   translucent, with a thin dark halo so they still read on light maps; the name chip is a
+   little see-through too, its text solid. */
+.table-ghost-cursors .table-cursor__shape {
+  opacity: 0.65;
+  filter:
+    drop-shadow(0 0 1px rgba(var(--table-black-rgb), 0.55))
+    drop-shadow(0 1px 2px rgba(var(--table-black-rgb), 0.35));
+}
+
+.table-ghost-cursors .table-cursor__name {
+  background: color-mix(in srgb, var(--cursor-color) 70%, transparent);
+  box-shadow: 0 1px 3px rgba(var(--table-black-rgb), 0.3);
+}
+
+.table-ghost-cursors .table-cursor-trail {
+  filter: opacity(0.6);
+}
+
+.table-ghost-cursors .table-cursor-trail--sparkle {
+  filter: opacity(0.6) drop-shadow(0 0 3px var(--cursor-color));
+}
+
 /* Shape parts: the user's colour, a pale edge drawn under it, dark ink and pale highlights. */
 .table-cursor .c-fill {
   fill: var(--cursor-color);
@@ -5101,9 +5124,161 @@ body:has(.table-root) {
   background: rgba(var(--table-accent-rgb), 0.2) !important;
 }
 
-.table-hud__character.is-active {
-  color: var(--table-accent) !important;
-  background: rgba(var(--table-accent-rgb), 0.2) !important;
+/* A player's own character: a portrait badge in the top left corner, below the link back to
+   the campaign, like a game's player frame. On phones only the round portrait. */
+.table-character-badge {
+  position: absolute;
+  top: 52px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(260px, calc(50% - 32px));
+  padding: 4px 16px 4px 4px;
+  color: var(--table-text);
+  font: inherit;
+  text-align: left;
+  pointer-events: auto;
+  cursor: pointer;
+  background: rgba(var(--table-panel-rgb), 0.78);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.25);
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(var(--table-black-rgb), 0.4);
+  backdrop-filter: blur(6px);
+}
+
+.table-character-badge[hidden] {
+  display: none;
+}
+
+.table-character-badge:hover {
+  border-color: rgba(var(--table-accent-rgb), 0.55);
+}
+
+.table-character-badge:focus-visible {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 2px;
+}
+
+.table-character-badge.is-active {
+  background: rgba(var(--table-panel-rgb), 0.9);
+  border-color: var(--table-accent);
+  box-shadow:
+    0 6px 20px rgba(var(--table-black-rgb), 0.4),
+    0 0 0 3px rgba(var(--table-accent-rgb), 0.2);
+}
+
+.table-character-badge__portrait {
+  position: relative;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+}
+
+.table-character-badge__portrait img,
+.table-character-badge__sigil {
+  position: absolute;
+  inset: 5px;
+  width: 38px;
+  height: 38px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.table-character-badge__portrait img[hidden],
+.table-character-badge__sigil[hidden] {
+  display: none;
+}
+
+.table-character-badge__sigil {
+  display: grid;
+  place-items: center;
+  color: var(--table-text);
+  font-size: 14px;
+  font-weight: 700;
+  background: rgba(var(--table-accent-rgb), 0.3);
+}
+
+/* Health as a ring round the portrait; without health only a faint track. */
+.table-character-badge__ring {
+  position: absolute;
+  inset: 0;
+  width: 48px;
+  height: 48px;
+  transform: rotate(-90deg);
+}
+
+.table-character-badge__track,
+.table-character-badge__fill {
+  fill: none;
+  stroke-width: 3;
+}
+
+.table-character-badge__track {
+  stroke: rgba(var(--table-white-rgb), 0.14);
+}
+
+.table-character-badge__fill {
+  stroke: var(--bs-success, #198754);
+  stroke-dasharray: var(--health, 0) 100;
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.4s ease;
+}
+
+.table-character-badge[data-level="mid"] .table-character-badge__fill {
+  stroke: var(--bs-warning, #ffc107);
+}
+
+.table-character-badge[data-level="low"] .table-character-badge__fill {
+  stroke: var(--bs-danger, #dc3545);
+}
+
+.table-character-badge__ring.is-empty .table-character-badge__fill {
+  display: none;
+}
+
+.table-character-badge.is-active .table-character-badge__track {
+  stroke: rgba(var(--table-accent-rgb), 0.45);
+}
+
+.table-character-badge__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.table-character-badge__name {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.table-character-badge__health {
+  color: var(--table-muted);
+  font-size: 11px;
+}
+
+.table-character-badge__health[hidden] {
+  display: none;
+}
+
+@media (max-width: 576px) {
+  .table-character-badge {
+    left: 12px;
+    padding: 2px;
+  }
+
+  .table-character-badge__text {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-character-badge__fill {
+    transition: none;
+  }
 }
 
 /* ---- Combat tracker: the turn order at the top centre (CombatTracker.js) ----------------- */
@@ -6200,7 +6375,7 @@ body:has(.table-root) {
 
 /* A viewer keeps the camera controls; every tool that changes something is gone. */
 .table-root.is-viewer .table-hud__add,
-.table-root.is-viewer .table-hud__character,
+.table-root.is-viewer .table-character-badge,
 .table-root.is-viewer .table-hud__ruler,
 .table-root.is-viewer .table-hud__snap,
 .table-root.is-viewer .table-hud__save-view {
