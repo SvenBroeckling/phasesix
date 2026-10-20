@@ -757,13 +757,15 @@ copies `settings`, so the pattern travels with it.
 
 The GM picks an animated effect in the settings dialog ("Animated effect" in the Table tab):
 none, rain, thunderstorm, snowfall, fog, mystic glow, embers and ash, falling leaves, fireflies,
-sandstorm, starfield, calm or stormy ocean, with a layer (below the objects or above everything on the table, below
-the HUD) and an intensity (0.1–1). It is stored as `Table.settings["effect"]`
+sandstorm, starfield, calm or stormy ocean, aurora, cherry blossoms, under water, arcane vortex and
+holographic grid, with a layer (below the objects or above everything on the table, below
+the HUD) and an intensity (0.1–1). Both pickers (settings dialog and inspector) list the effects
+under group headings (`EFFECT_GROUPS`, each `EffectDef.group`; `appendEffectOptions` fills them). It is stored as `Table.settings["effect"]`
 (`table_settings.clean_effect`, `EFFECT_KINDS`), sent in the table dict as `effect` and copied with
 the table.
 
 `static/table/js/TableEffects.js` draws it on one screen-space canvas with `pointer-events: none`;
-the effects live in `tableEffects/` (`weather.js`, `magic.js`, `water.js`). Particle counts scale with the
+the effects live in `tableEffects/` (`weather.js`, `magic.js`, `water.js`, `wonders.js`). Particle counts scale with the
 viewport area and the intensity, particles are pre-rendered sprites, still colour veils are the
 canvas' CSS background, and the canvas renders at most one pixel per CSS px (less for soft effects
 and on high-DPI screens). The animation loop stops for "none" and while the tab is hidden. With
@@ -776,6 +778,15 @@ the objects, a veil above them, see `EffectDef.tint`'s layer argument), and the 
 small tileable textures computed once (swell bands, a caustic web) filled as sliding patterns.
 They follow the camera's offset and zoom (`EffectView.zoom`), so panning moves over the sea;
 glints, foam, wind streaks and the storm's passing showers are sprites on top.
+
+`wonders.js` holds the aurora (curtains of pre-rendered rays whose lower edges sway and whose
+bright patches travel along them, over a night veil), cherry blossoms (notched petals and a few
+whole blossoms tumbling on gusts, far ones smaller and fainter), under water (swaying light shafts,
+streams of rising bubbles and drifting specks in a blue-green veil), the arcane vortex (sparks with
+short trails spiralling into wandering centres above slowly turning rune rings) and the
+holographic grid (a hexagon lattice anchored to the table like the ocean, a scan line sweeping
+down and lighting the cells it passes, rising data motes). The aurora shows more curtains at a
+higher intensity, the vortex more centres on a larger view and at a higher intensity.
 
 `node apps/table/tools/effects_perf.mjs` measures every effect in the dev harness on 1920x1080
 and 390x844, at DPR 1 and 2, with about 100 objects and a panning camera. It reports frame times,

@@ -5,7 +5,7 @@ import { PatternControls } from "./PatternControls.js";
 import { PERMISSION_KINDS, PERMISSION_PROPERTIES, readPermissions } from "./permissions.js";
 import { creditElement } from "./props/credits.js";
 import { propLibrary } from "./props/library.js";
-import { EFFECT_KINDS, readEffect, TABLE_EFFECTS } from "./TableEffects.js";
+import { appendEffectOptions, readEffect } from "./TableEffects.js";
 
 /** @typedef {import("./DicePanel.js").DicePanel} DicePanel */
 /** @typedef {import("./LooksPanel.js").LooksPanel} LooksPanel */
@@ -111,9 +111,8 @@ export class SettingsDialog {
     this.startViewStatus = element("p", "table-panel__muted table-settings__hint");
     this.startViewClear = button(t("startView.clear"), () => this._update({ start_view: null }), "table-panel__button");
     // The animated effect's controls (wired in `_buildEffect`).
-    this.effectSelect = select(
-      EFFECT_KINDS.map((kind) => [kind, t(kind === "none" ? "effect.none" : /** @type {any} */ (TABLE_EFFECTS[kind].label))]),
-    );
+    this.effectSelect = select([]);
+    appendEffectOptions(this.effectSelect, (key) => t(/** @type {any} */ (key)));
     this.effectLayerSelect = select([
       ["below", t("effect.below")],
       ["above", t("effect.above")],
