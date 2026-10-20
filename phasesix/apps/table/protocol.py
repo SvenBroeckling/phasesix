@@ -267,6 +267,36 @@ def clean_object_effect(value):
     return {"kind": kind, "intensity": round(intensity, 2)}
 
 
+# The frames the GM may put around an image or battlemap (``data.imageFrame``), in
+# picker order; the client draws them (``objects/imageFrames.js``).
+IMAGE_FRAMES = (
+    "wood",
+    "gilded",
+    "iron",
+    "neon",
+    "polaroid",
+    "parchment",
+    "stone",
+    "vines",
+    "frost",
+    "hud",
+    "arcane",
+    "flames",
+    "shadow",
+    "lightning",
+    "stainedglass",
+)
+
+
+def clean_image_frame(value):
+    """Validate an image's ``data.imageFrame``: a known frame name; None removes it."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or value not in IMAGE_FRAMES:
+        raise ProtocolError(_("unknown image frame"))
+    return value
+
+
 def measure_data(current, patch):
     """A measure's whole ``data`` after ``patch``, checked and completed.
 
@@ -512,6 +542,8 @@ def _clean_value(table, field, value):
             value = {**value, "grid": clean_grid_measure(value["grid"])}
         if "effect" in value:
             value = {**value, "effect": clean_object_effect(value["effect"])}
+        if "imageFrame" in value:
+            value = {**value, "imageFrame": clean_image_frame(value["imageFrame"])}
         if "frame" in value:
             value = {**value, "frame": clean_token_frame(value["frame"])}
         if isinstance(value.get("border"), dict):

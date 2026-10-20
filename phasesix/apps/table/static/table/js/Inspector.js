@@ -3,6 +3,7 @@ import { IMAGE_KINDS } from "./GmActions.js";
 import { t } from "./i18n.js";
 import { readImageEffect } from "./ImageEffects.js";
 import { icon } from "./objects/icons.js";
+import { createFrameLayer, drawImageFrame, imageFrameList, readImageFrame } from "./objects/imageFrames.js";
 import { NOTE_ALIGNS, NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
 import { MAX_BORDER_WIDTH, readBorder, readShape, SHAPES } from "./objects/token.js";
 import { previewToken, readTokenFrame, setPreview, TOKEN_FRAMES, tokenLooks } from "./objects/tokenFrames.js";
@@ -32,11 +33,14 @@ const SHEET_STORAGE_KEY = "table.inspectorExpanded";
 const REVEAL_MARGIN = 60;
 const REVEAL_BELOW = 92;
 const REVEAL_TOP = 56;
+/** The image frame previews draw the real frame around an image of this size (world px). */
+const FRAME_PREVIEW_WIDTH = 56;
+const FRAME_PREVIEW_HEIGHT = 38;
 
 /**
  * GM panel for the selected object(s): name, visibility, lock, layer, stacking, which players
  * control them, for tokens their frame, colour and shape, for notes their paper, font, size and alignment and for images and battlemaps their
- * animated effect. With several objects selected, every change applies to
+ * animated effect and frame. With several objects selected, every change applies to
  * all of them; mixed values show as indeterminate / empty.
  *
  * On phones it is a bottom sheet that shows only its title until expanded. When a new selection
@@ -212,6 +216,15 @@ export class Inspector {
     this.effectIntensityInput.addEventListener("input", () => this.actions.setImageEffect(this._imageIds(), { intensity: intensity() }, false));
     this.effectIntensityInput.addEventListener("change", () => this.actions.setImageEffect(this._imageIds(), { intensity: intensity() }));
 
+    this.imageFrameGroup = document.createElement("fieldset");
+    this.imageFrameGroup.className = "table-panel__group";
+    const imageFrameLegend = document.createElement("legend");
+    imageFrameLegend.textContent = t("imageFrame.title");
+    const imageFrameHint = document.createElement("p");
+    imageFrameHint.className = "table-panel__muted";
+    imageFrameHint.textContent = t("imageFrame.hint");
+    this.imageFrameGroup.append(imageFrameLegend, this._buildImageFrames(), imageFrameHint);
+
     this.element.append(
       head,
       this.nameField,
@@ -223,6 +236,7 @@ export class Inspector {
       this.borderGroup,
       this.noteGroup,
       this.effectGroup,
+      this.imageFrameGroup,
     );
     root.append(this.element);
 
@@ -275,6 +289,54 @@ export class Inspector {
     this.frameCaption = document.createElement("span");
     this.frameCaption.className = "table-inspector__frame-name";
     group.append(title, tiles, this.frameCaption);
+    return group;
+  }
+
+  /**
+   * The image frame picker: "None", then every frame as a radio tile with a small picture in that
+   * frame; the caption names the choice.
+   */
+  _buildImageFrames() {
+    const group = document.createElement("div");
+    group.className = "table-panel__field is-wide table-inspector__frame-field";
+    const tiles = document.createElement("div");
+    tiles.className = "table-inspector__image-frames";
+    tiles.setAttribute("role", "radiogroup");
+    tiles.setAttribute("aria-label", t("imageFrame.title"));
+    /** @type {Map<string, HTMLInputElement>} "" is no frame */
+    this.imageFrameInputs = new Map();
+    for (const frame of [null, ...imageFrameList()]) {
+      const value = frame ? frame.name : "";
+      const name = t(/** @type {any} */ (`imageFrame.${value || "none"}`));
+      const tile = document.createElement("label");
+      tile.className = "table-inspector__frame table-inspector__image-frame";
+      tile.title = name;
+      const radio = input("radio");
+      radio.name = "table-inspector-image-frame";
+      radio.value = value;
+      radio.setAttribute("aria-label", name);
+      radio.addEventListener("change", () => {
+        if (radio.checked) this.actions.setImageFrame(this._imageIds(), value || null);
+      });
+      const preview = document.createElement("span");
+      preview.className = "table-inspector__image-preview";
+      const picture = document.createElement("span");
+      picture.className = "table-inspector__image-picture";
+      picture.style.width = `${FRAME_PREVIEW_WIDTH}px`;
+      picture.style.height = `${FRAME_PREVIEW_HEIGHT}px`;
+      if (frame) {
+        const layer = createFrameLayer();
+        picture.append(layer);
+        drawImageFrame(layer, frame, FRAME_PREVIEW_WIDTH, FRAME_PREVIEW_HEIGHT);
+      }
+      preview.append(picture);
+      tile.append(radio, preview);
+      tiles.append(tile);
+      this.imageFrameInputs.set(value, radio);
+    }
+    this.imageFrameCaption = document.createElement("span");
+    this.imageFrameCaption.className = "table-inspector__frame-name";
+    group.append(tiles, this.imageFrameCaption);
     return group;
   }
 
@@ -373,6 +435,14 @@ export class Inspector {
       setValue(this.effectSelect, kinds.size === 1 ? effects[0].kind : "");
       setValue(this.effectIntensityInput, String(Math.round(effects[0].intensity * 100)));
       this.effectIntensityField.hidden = kinds.size === 1 && kinds.has("none");
+    }
+    this.imageFrameGroup.hidden = !images.length;
+    if (images.length) {
+      const frames = images.map((image) => readImageFrame(image.data.data) || "");
+      const shared = frames.every((frame) => frame === frames[0]) ? frames[0] : null;
+      for (const [value, radio] of this.imageFrameInputs) radio.checked = value === shared;
+      this.imageFrameCaption.textContent =
+        shared === null ? "–" : t(/** @type {any} */ (`imageFrame.${shared || "none"}`));
     }
 
   }

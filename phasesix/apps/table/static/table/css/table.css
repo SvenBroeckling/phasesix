@@ -2223,6 +2223,243 @@ body.is-transforming .table-step-arrows {
   color: var(--bs-danger, #dc3545);
 }
 
+/* ---- Image frames (objects/imageFrames.js) --------------------------------------------------
+   A frame the GM puts around an image or battlemap: one layer, the last child of the image's
+   content, so it lies above the image, its effect and its grid. "inner" frames cover the image's
+   edge, "outer" ones lie around it; neither takes pointer input or changes the object's bounds.
+   The layer carries --if-w/--if-h (image), --if-t (thickness) and --if-lw/--if-lh (layer) in
+   world px; each frame sets its palette (--if-a…) on .if-<name>. Frames 6–15 have their own block
+   at the end of this file. Motion is transform and opacity only; it pauses while the camera moves
+   and stops with reduced motion or the "reduce effects" switch. */
+
+.table-image-frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.table-image-frame[data-placement="outer"] {
+  inset: calc(-1 * var(--if-t));
+}
+
+.table-image-frame > *,
+.if-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* A strip along one edge (edgeStrips), turned around its top left corner; it clips its content. */
+.table-image-frame > .if-strip {
+  right: auto;
+  bottom: auto;
+  overflow: hidden;
+  transform-origin: 0 0;
+}
+
+.table-world.is-moving .table-image-frame,
+.table-world.is-moving .table-image-frame *,
+.table-world.is-moving .table-image-frame *::before,
+.table-world.is-moving .table-image-frame *::after {
+  animation-play-state: paused !important;
+}
+
+.table-root.is-effects-reduced .table-image-frame,
+.table-root.is-effects-reduced .table-image-frame *,
+.table-root.is-effects-reduced .table-image-frame *::before,
+.table-root.is-effects-reduced .table-image-frame *::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-image-frame,
+  .table-image-frame *,
+  .table-image-frame *::before,
+  .table-image-frame *::after {
+    animation-play-state: paused !important;
+  }
+}
+
+/* Shared shading: the moulding's light from the top left, a dark rim. */
+.table-image-frame .if-light {
+  opacity: 0.1;
+}
+
+.table-image-frame .if-rim {
+  stroke: rgba(0, 0, 0, 0.6);
+}
+
+/* 1 Wood: a carved dark moulding with its grain. */
+.if-wood {
+  --if-a: #5b3a21;
+  --if-b: #7f5332;
+  --if-c: #2a180c;
+  --if-d: #a8774a;
+}
+
+.if-wood .if-grain {
+  stroke: var(--if-c);
+  stroke-opacity: 0.35;
+}
+
+/* 2 Gilded: an ornate gold moulding with corner flourishes; a glint runs around it now and then. */
+.if-gilded {
+  --if-a: #a67a28;
+  --if-b: #d9b45a;
+  --if-c: #4f3409;
+  --if-d: #f6e3a0;
+  --if-glint: rgba(255, 249, 222, 0.75);
+}
+
+.if-gilded .if-beads {
+  stroke: var(--if-d);
+  stroke-linecap: round;
+  stroke-opacity: 0.85;
+}
+
+.if-gilded .if-flourish {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.if-gilded .if-flourish-edge {
+  stroke: var(--if-c);
+}
+
+.if-gilded .if-flourish-rose {
+  fill: var(--if-d);
+  stroke: var(--if-c);
+}
+
+.if-gilded .if-glint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(3 * var(--if-t));
+  height: 100%;
+  background: linear-gradient(105deg, transparent 25%, var(--if-glint) 50%, transparent 75%);
+  transform: translateX(-100%);
+  animation: if-glint 14s ease-in-out infinite both;
+}
+
+.if-gilded .if-strip--right .if-glint {
+  animation-delay: 2.4s;
+}
+
+.if-gilded .if-strip--bottom .if-glint {
+  animation-delay: 4.8s;
+}
+
+.if-gilded .if-strip--left .if-glint {
+  animation-delay: 7.2s;
+}
+
+/* Sweep along the strip (--if-len) in the first 17 % (2.4 s), then rest out of sight. */
+@keyframes if-glint {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  17%,
+  100% {
+    transform: translateX(var(--if-len));
+  }
+}
+
+/* 3 Iron: dark bands with rivets and riveted corner plates. */
+.if-iron {
+  --if-a: #43484e;
+  --if-b: #6c737b;
+  --if-c: #1a1d21;
+  --if-d: #9ca3ab;
+}
+
+.if-iron .if-plate {
+  stroke: var(--if-c);
+}
+
+.if-iron .if-rivet-shadow {
+  fill: rgba(0, 0, 0, 0.5);
+}
+
+/* 4 Neon: a glowing tube around the image with a backlight; it flickers now and then. */
+.if-neon {
+  --if-a: #ff4fd8;
+  --if-b: #fff0fb;
+  --if-cap: #2b2b33;
+}
+
+.if-neon .if-neon-halo {
+  stroke: var(--if-a);
+  stroke-opacity: 0.16;
+  stroke-linecap: round;
+}
+
+.if-neon .if-neon-glass {
+  stroke: var(--if-a);
+  stroke-linecap: round;
+}
+
+.if-neon .if-neon-core {
+  stroke: var(--if-b);
+  stroke-linecap: round;
+  stroke-opacity: 0.9;
+}
+
+.if-neon .if-neon-cap {
+  fill: var(--if-cap);
+}
+
+.if-neon .if-neon-tube,
+.if-neon .if-neon-backlight {
+  animation: if-neon-flicker 9s linear infinite;
+}
+
+@keyframes if-neon-flicker {
+  0%,
+  78%,
+  80.5%,
+  83%,
+  100% {
+    opacity: 1;
+  }
+
+  79% {
+    opacity: 0.45;
+  }
+
+  81.5% {
+    opacity: 0.7;
+  }
+
+  82% {
+    opacity: 0.3;
+  }
+}
+
+/* 5 Instant photo: a paper border, wider at the bottom, and its shadow. Pure CSS. */
+.if-polaroid {
+  --if-a: #f1ede3;
+}
+
+.if-polaroid .if-polaroid__paper {
+  /* The paper reaches two thicknesses below the layer for the wide bottom margin. */
+  height: auto;
+  bottom: calc(-2 * var(--if-t));
+  border: var(--if-t) solid var(--if-a);
+  border-bottom-width: calc(3 * var(--if-t));
+  box-sizing: border-box;
+  box-shadow:
+    0 calc(0.4 * var(--if-t)) calc(1.4 * var(--if-t)) rgba(0, 0, 0, 0.55),
+    inset 0 0 0 max(1px, calc(0.05 * var(--if-t))) rgba(0, 0, 0, 0.2),
+    inset 0 calc(0.08 * var(--if-t)) calc(0.2 * var(--if-t)) rgba(0, 0, 0, 0.3);
+}
+
+/* ---- End of image frames (set 1) ----------------------------------------------------------- */
+
 /* ---- Audio and video -------------------------------------------------------------------- */
 
 .table-icon {
@@ -4134,6 +4371,47 @@ body.is-transforming .table-step-arrows {
 .table-inspector__frame-name {
   color: var(--table-muted);
   font-size: 12px;
+}
+
+/* The image frame picker: "None" and the frames around a small picture, four to a row. The
+   picture is drawn at its world size (Inspector.js FRAME_PREVIEW_*) and scaled into the tile. */
+.table-inspector__image-frames {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.table-inspector__image-frame {
+  aspect-ratio: 4 / 3;
+}
+
+.table-inspector__image-preview {
+  position: relative;
+  width: 35px;
+  height: 24px;
+}
+
+/* Frames around the picture shrink it to fit the tile; the photo also centres its paper rather
+   than the picture. */
+.table-inspector__image-preview:has([data-placement="outer"]) {
+  transform: scale(0.85);
+}
+
+.table-inspector__image-preview:has(.if-polaroid) {
+  margin-top: -3px;
+  transform: scale(0.72);
+}
+
+.table-inspector__image-picture {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: scale(0.625);
+  transform-origin: 0 0;
+  background:
+    radial-gradient(circle at 72% 30%, #f3dc8a 0 7%, transparent 8%),
+    linear-gradient(170deg, transparent 58%, #3f6b3a 59% 75%, #2e4f2c 76%),
+    linear-gradient(#4f7fae, #a9c6de);
 }
 
 /* A player's panel: only the look of the notes they control (Inspector.js, permissions.js). */
