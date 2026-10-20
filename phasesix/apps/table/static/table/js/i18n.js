@@ -226,7 +226,6 @@ const ENGLISH = {
   "dice.skinFamily": "Skin family",
   "dice.skinSearch": "Find a skin",
   "dice.skinNone": "No skin matches.",
-  "dice.family.all": "All",
   "dice.family.classic": "Classic",
   "dice.family.gem": "Gems",
   "dice.family.metal": "Metal",

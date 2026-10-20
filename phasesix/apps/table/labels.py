@@ -263,7 +263,6 @@ def table_labels() -> dict[str, str]:
         "dice.skinFamily": pgettext("table", "Skin family"),
         "dice.skinSearch": pgettext("table", "Find a skin"),
         "dice.skinNone": pgettext("table", "No skin matches."),
-        "dice.family.all": pgettext("table", "All"),
         "dice.family.classic": pgettext("table", "Classic"),
         "dice.family.gem": pgettext("table", "Gems"),
         "dice.family.metal": pgettext("table", "Metal"),
