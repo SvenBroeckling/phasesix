@@ -30,10 +30,6 @@ function roundRectPath(x, y, w, h, r) {
   );
 }
 
-/** An ellipse as path data. @param {number} cx @param {number} cy @param {number} rx @param {number} ry */
-const ellipsePath = (cx, cy, rx, ry) =>
-  `M${f(cx - rx)} ${f(cy)}a${f(rx)} ${f(ry)} 0 1 0 ${f(2 * rx)} 0a${f(rx)} ${f(ry)} 0 1 0 ${f(-2 * rx)} 0`;
-
 // ---- 21 old film --------------------------------------------------------------------------
 
 /** Grain towards the edges, a film gate's round corners, a rare scratch, a gentle flicker. */
@@ -99,46 +95,51 @@ function renderCandlelight(/** @type {HTMLElement} */ layer) {
 
 // ---- 23 mist -------------------------------------------------------------------------------
 
-/** Soft banks of mist along the edges; those along the top and bottom drift sideways, the
- *  others up and down, a third set thickens and thins. */
+/**
+ * Soft banks of mist along the edges, one strip per side: the top and bottom ones drift
+ * sideways, the others up and down, and each thickens and thins. A strip is only as deep as
+ * its mist, and the puffs are radial gradients rather than blurred shapes, so a big battlemap
+ * adds four slim layers and no blur.
+ */
 function renderMist(/** @type {HTMLElement} */ layer, /** @type {FrameBox} */ box) {
   const { w, h, t } = area(box, "inner");
   const rand = seeded("mist", box);
   const p = frameIdPrefix(layer);
-  /**
-   * Puffs along the sides, reaching past the corners so that drifting leaves no gap.
-   * @param {boolean} across  top and bottom (else left and right)
-   * @param {number} spacing
-   */
-  const puffs = (across, spacing) => {
-    let d = "";
-    const length = across ? w : h;
-    for (const far of [false, true]) {
-      for (let u = -t * 1.5; u < length + t * 1.5; u += spacing * (0.7 + rand() * 0.6)) {
-        const v = t * (0.1 + rand() * 0.55);
-        const rx = t * (0.7 + rand() * 0.6);
-        const ry = t * (0.3 + rand() * 0.25);
-        const depth = far ? (across ? h : w) - v : v;
-        d += across ? ellipsePath(u, depth, rx, ry) : ellipsePath(depth, u, ry, rx);
-      }
+  const depth = t * 1.5;
+  // The banks reach this far past each end of their side, so drifting leaves no gap.
+  const reach = t * 1.5;
+  for (const side of /** @type {const} */ (["top", "right", "bottom", "left"])) {
+    const across = side === "top" || side === "bottom";
+    const length = (across ? w : h) + 2 * reach;
+    const id = `${p}puff-${side}`;
+    let puffs = "";
+    for (let u = 0; u < length; u += t * 0.6 * (0.7 + rand() * 0.6)) {
+      const v = t * (0.05 + rand() * 0.6);
+      const rx = t * (0.9 + rand() * 0.6);
+      const ry = t * (0.45 + rand() * 0.3);
+      // u along the side, v in from its edge.
+      const [cx, cy] = { top: [u, v], bottom: [u, depth - v], left: [v, u], right: [depth - v, u] }[side];
+      puffs += `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(across ? rx : ry)}" ry="${f(across ? ry : rx)}" fill="url(#${id})"/>`;
     }
-    return d;
-  };
-  const blur = f(Math.max(1, t * 0.36));
-  const filter =
-    `<defs><filter id="${p}soft" x="-20%" y="-20%" width="140%" height="140%">` + `<feGaussianBlur stdDeviation="${blur}"/></filter></defs>`;
-  const clip = div("if-mi-clip");
-  clip.append(
-    sheet("if-mi-bank if-mi-bank--across", w, h, `${filter}<path class="if-mi-fog" filter="url(#${p}soft)" d="${puffs(true, t * 0.9)}"/>`),
-    sheet("if-mi-bank if-mi-bank--along", w, h, `<path class="if-mi-fog" filter="url(#${p}soft)" d="${puffs(false, t * 0.9)}"/>`),
-    sheet(
-      "if-mi-bank if-mi-bank--breath",
-      w,
-      h,
-      `<path class="if-mi-fog if-mi-fog--thin" filter="url(#${p}soft)" d="${puffs(true, t * 1.6)}${puffs(false, t * 1.6)}"/>`,
-    ),
-  );
-  layer.append(clip);
+    const strip = div(`if-mi-strip if-mi-strip--${side}`);
+    Object.assign(strip.style, {
+      left: `${f(side === "right" ? w - depth : 0)}px`,
+      top: `${f(side === "bottom" ? h - depth : 0)}px`,
+      width: `${f(across ? w : depth)}px`,
+      height: `${f(across ? depth : h)}px`,
+    });
+    strip.append(
+      sheet(
+        "if-mi-bank",
+        across ? length : depth,
+        across ? depth : length,
+        `<defs><radialGradient id="${id}"><stop offset="0" class="if-mi-puff"/><stop offset="0.55" class="if-mi-puff if-mi-puff--half"/>` +
+          `<stop offset="1" class="if-mi-puff if-mi-puff--clear"/></radialGradient></defs>${puffs}`,
+        across ? { left: -reach, top: 0 } : { left: 0, top: -reach },
+      ),
+    );
+    layer.append(strip);
+  }
 }
 
 // ---- 24 crt --------------------------------------------------------------------------------

@@ -10042,41 +10042,49 @@ button.table-adventure-picker__thumb:focus-visible {
   }
 }
 
-/* Mist: banks along the edges drift slowly; a third set thickens and thins. The banks move
-   inside a clipping box that stays on the image. */
+/* Mist: one slim strip per side, clipped to the image; the bank inside drifts slowly along the
+   side and thickens and thins. */
 .table-image-frame.if-mist {
-  --if-mi-fog: rgba(226, 233, 241, 0.36);
+  --if-mi-fog: rgba(226, 233, 241, 0.42);
 
   box-shadow: inset 0 0 calc(var(--if-t) * 1.4) rgba(226, 233, 241, 0.14);
 }
 
-.if-mist .if-mi-clip {
+.if-mist .if-mi-strip {
   overflow: hidden;
 }
 
-.table-image-frame.if-mist .if-mi-clip > .if-sheet {
+.table-image-frame.if-mist .if-mi-strip > .if-sheet {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
   overflow: visible;
 }
 
-.if-mist .if-mi-fog { fill: var(--if-mi-fog); }
-.if-mist .if-mi-fog--thin { opacity: 0.7; }
+.if-mist .if-mi-puff { stop-color: var(--if-mi-fog); }
+.if-mist .if-mi-puff--half { stop-opacity: 0.5; }
+.if-mist .if-mi-puff--clear { stop-opacity: 0; }
 
-.if-mist .if-mi-bank--across {
-  animation: if-mi-drift-x 24s ease-in-out infinite alternate;
+.if-mist .if-mi-strip--top .if-mi-bank {
+  animation:
+    if-mi-drift-x 24s ease-in-out infinite alternate,
+    if-mi-breathe 13s ease-in-out infinite;
 }
 
-.if-mist .if-mi-bank--along {
-  animation: if-mi-drift-y 29s ease-in-out -9s infinite alternate;
+.if-mist .if-mi-strip--bottom .if-mi-bank {
+  animation:
+    if-mi-drift-x 27s ease-in-out -11s infinite alternate-reverse,
+    if-mi-breathe 15s ease-in-out -6s infinite;
 }
 
-.if-mist .if-mi-bank--breath {
-  opacity: 0.5;
-  animation: if-mi-breathe 13s ease-in-out infinite;
+.if-mist .if-mi-strip--left .if-mi-bank {
+  animation:
+    if-mi-drift-y 29s ease-in-out -9s infinite alternate,
+    if-mi-breathe 14s ease-in-out -3s infinite;
+}
+
+.if-mist .if-mi-strip--right .if-mi-bank {
+  animation:
+    if-mi-drift-y 25s ease-in-out -4s infinite alternate-reverse,
+    if-mi-breathe 16s ease-in-out -9s infinite;
 }
 
 @keyframes if-mi-drift-x {
@@ -10102,11 +10110,11 @@ button.table-adventure-picker__thumb:focus-visible {
 @keyframes if-mi-breathe {
   0%,
   100% {
-    opacity: 0.25;
+    opacity: 0.75;
   }
 
   50% {
-    opacity: 0.7;
+    opacity: 1;
   }
 }
 
