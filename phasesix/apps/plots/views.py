@@ -4,15 +4,19 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import F, Q
+from django.forms import modelform_factory
 from django.http import (
     Http404,
     HttpResponse,
     HttpResponseBadRequest,
     HttpResponseRedirect,
     JsonResponse,
+    QueryDict,
 )
 from django.shortcuts import get_object_or_404, render
+from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.html import escape
 from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import CreateView, DetailView, FormView, UpdateView
@@ -25,6 +29,7 @@ from apps.plots.forms import (
     MasterPlotDetailsForm,
     MasterPlotForm,
     PlotElementForm,
+    PlotForm,
     PlotFromDescriptionForm,
     PlotNpcForm,
     QuickNpcForm,
@@ -55,6 +60,7 @@ from apps.plots.visibility import (
 )
 from apps.portal.models import user_may_use_ai
 from apps.rules.models import Extension, Foe
+from apps.rules.templatetags.rules_extras import phasesix_markup
 
 logger = logging.getLogger(__name__)
 
@@ -547,6 +553,135 @@ class XhrInlineUpdatePlotView(PlotEditMixin, View):
         plot.gm_description = request.POST.get("gm_description", "")
         plot.save(update_fields=["name", "player_abstract", "gm_description"])
         return HttpResponseRedirect(plot.get_editor_url())
+
+
+# Fields the inline editor (``inline_edit.js``) saves one at a time. A master
+# also carries what ``for_campaign`` matches it by, its language and its image.
+INLINE_PLOT_FIELDS = ("name", "player_abstract", "gm_description")
+INLINE_MASTER_PLOT_FIELDS = (
+    *INLINE_PLOT_FIELDS,
+    "world_extension",
+    "epoch_extension",
+    "language",
+    "extensions",
+    "image",
+)
+INLINE_PLOT_ELEMENT_FIELDS = ("name", "player_summary", "gm_notes")
+# Markdown texts: they may be emptied and are answered with their rendered HTML.
+INLINE_MARKUP_FIELDS = {
+    "player_abstract",
+    "gm_description",
+    "player_summary",
+    "gm_notes",
+}
+
+
+def inline_field_value(instance, field):
+    """The raw value and its display HTML, as ``inline_edit.js`` swaps them in."""
+    if field in INLINE_MARKUP_FIELDS:
+        value = getattr(instance, field) or ""
+        return value, phasesix_markup(value)
+    if field == "extensions":
+        extensions = list(instance.extensions.all())
+        return (
+            [extension.pk for extension in extensions],
+            escape(", ".join(str(extension) for extension in extensions)),
+        )
+    if field == "language":
+        return instance.language, escape(instance.get_language_display())
+    if field == "image":
+        return (
+            instance.image.url if instance.image else "",
+            render_to_string("plots/includes/_plot_thumbnail.html", {"plot": instance}),
+        )
+    if field in ("world_extension", "epoch_extension"):
+        extension = getattr(instance, field)
+        return extension.pk, escape(str(extension))
+    return getattr(instance, field), escape(getattr(instance, field))
+
+
+class InlineFieldMixin:
+    """Save one allowed field from POST ``field`` and ``value``, answer JSON.
+
+    ``value`` repeats for the extensions; the image comes as an uploaded file
+    in ``value``, and without one it is removed. Validation uses
+    ``get_inline_form()``, so labels, widgets and querysets stay those of the
+    full form. 200 ``{"value", "html"}`` or 400 ``{"error"}``.
+    """
+
+    def post(self, request, *args, **kwargs):
+        instance = self.get_inline_object()
+        field = request.POST.get("field", "")
+        if field not in self.get_inline_fields():
+            return JsonResponse(
+                {"error": _("This field cannot be edited here.")}, status=400
+            )
+        data, files = QueryDict(mutable=True), {}
+        if field == "image":
+            if "value" in request.FILES:
+                files[field] = request.FILES["value"]
+            else:
+                data[f"{field}-clear"] = "on"
+        else:
+            data.setlist(field, request.POST.getlist("value"))
+        form_class = modelform_factory(
+            type(instance), form=self.get_inline_form(), fields=[field]
+        )
+        form = form_class(data, files, instance=instance)
+        if field in INLINE_MARKUP_FIELDS:
+            form.fields[field].required = False
+        if not form.is_valid():
+            errors = form.errors.get(field) or form.non_field_errors()
+            return JsonResponse({"error": " ".join(errors)}, status=400)
+        instance = form.save(commit=False)
+        if field == "extensions":
+            form.save_m2m()
+        else:
+            if field in INLINE_MARKUP_FIELDS:
+                # The model's text columns are not nullable.
+                setattr(instance, field, getattr(instance, field) or "")
+            update_fields = [field]
+            if hasattr(instance, "modified_at"):
+                update_fields.append("modified_at")
+            # Only this field: another one may be saving at the same moment.
+            instance.save(update_fields=update_fields)
+        value, html = inline_field_value(instance, field)
+        return JsonResponse({"value": value, "html": html})
+
+
+class XhrPlotFieldView(InlineFieldMixin, PlotEditMixin, View):
+    """One field of a plot, for its campaign's game master or staff (masters)."""
+
+    def get_plot(self):
+        return get_object_or_404(
+            Plot.objects.select_related("campaign"), id=self.kwargs["pk"]
+        )
+
+    def get_inline_object(self):
+        return self.plot
+
+    def get_inline_fields(self):
+        if self.plot.is_master:
+            return INLINE_MASTER_PLOT_FIELDS
+        return INLINE_PLOT_FIELDS
+
+    def get_inline_form(self):
+        return MasterPlotDetailsForm if self.plot.is_master else PlotForm
+
+
+class XhrPlotElementFieldView(InlineFieldMixin, PlotElementEditMixin, View):
+    """One text field of a plot element, for whoever may edit its plot."""
+
+    plot_element_kwarg = "pk"
+
+    def get_inline_object(self):
+        return self.plot_element
+
+    def get_inline_fields(self):
+        return INLINE_PLOT_ELEMENT_FIELDS
+
+    def get_inline_form(self):
+        return PlotElementForm
 
 
 class XhrCreateOwnPlotView(LoginRequiredMixin, View):

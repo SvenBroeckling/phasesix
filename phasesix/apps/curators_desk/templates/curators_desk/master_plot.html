@@ -2,7 +2,7 @@
 {% load i18n static %}
 
 {% block title %}{{ plot.name }} - {% trans "Master plot" %} - {{ block.super }}{% endblock %}
-{% block in_page_title %}{{ plot.name }}{% endblock %}
+{% block in_page_title %}<span id="master-plot-title">{{ plot.name }}</span>{% endblock %}
 {% block in_page_subtitle %}{% trans "Master plot on the curators desk" %}{% endblock %}
 
 {% block javascript %}
@@ -16,25 +16,66 @@
              class="mb-4"
              hx-get="{% url 'curators_desk:master_plot' pk=plot.id %}"
              hx-select="#master-plot-header"
+             hx-select-oob="#master-plot-title"
              hx-trigger="refresh-curators-desk-master-plot from:document"
              hx-swap="outerHTML">
       <a class="small" href="{% url 'curators_desk:dashboard' %}#master-plots">
         <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>{% trans "All master plots" %}
       </a>
-      <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-        {% if plot.is_homebrew %}
-          {% include 'plots/includes/_private_badge.html' %}
-        {% else %}
-          <span class="badge text-bg-success">{% trans "Published" %}</span>
-        {% endif %}
-        {% if plot.table_url %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
-        <span class="text-body-secondary small">
-          {{ plot.world_extension }} · {{ plot.epoch_extension }}
-          {% if plot.homebrew_campaign %}
-            · {% trans "Source campaign" %}: <a href="{{ plot.homebrew_campaign.get_absolute_url }}">{{ plot.homebrew_campaign }}</a>
+      {% url 'plots:inline_plot_field' pk=plot.id as field_url %}
+      <div class="master-plot-meta mt-2">
+        {# Click the thumbnail to pick a new image; it uploads at once. #}
+        <div class="master-plot-image"
+             data-inline-edit
+             data-inline-edit-auto
+             data-inline-edit-url="{{ field_url }}"
+             data-inline-edit-field="image"
+             data-inline-edit-event-after="refresh-curators-desk-master-plot"
+             data-inline-edit-label="{% trans 'Image' %}">
+          <label class="master-plot-image-pick" title="{% if plot.image %}{% trans 'Change image' %}{% else %}{% trans 'Add image' %}{% endif %}">
+            <span data-inline-edit-display>{% include 'plots/includes/_plot_thumbnail.html' %}</span>
+            <input type="file"
+                   class="visually-hidden"
+                   accept="image/*"
+                   aria-label="{% if plot.image %}{% trans 'Change image' %}{% else %}{% trans 'Add image' %}{% endif %}">
+          </label>
+          {% if plot.image %}
+            <button type="button" class="btn btn-link btn-sm text-danger p-0" data-inline-edit-clear>
+              <i class="fas fa-times me-1" aria-hidden="true"></i>{% trans "Remove image" %}
+            </button>
           {% endif %}
-          · {% blocktrans count counter=plot.adoption_count %}Adopted once{% plural %}Adopted {{ counter }} times{% endblocktrans %}
-        </span>
+        </div>
+
+        <div class="master-plot-meta-body">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            {% if plot.is_homebrew %}
+              {% include 'plots/includes/_private_badge.html' %}
+            {% else %}
+              <span class="badge text-bg-success">{% trans "Published" %}</span>
+            {% endif %}
+            {% if plot.table_url %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
+            <span class="text-body-secondary small">
+              {% if plot.homebrew_campaign %}
+                {% trans "Source campaign" %}: <a href="{{ plot.homebrew_campaign.get_absolute_url }}">{{ plot.homebrew_campaign }}</a> ·
+              {% endif %}
+              {% blocktrans count counter=plot.adoption_count %}Adopted once{% plural %}Adopted {{ counter }} times{% endblocktrans %}
+            </span>
+          </div>
+          {# Each control saves itself on change. #}
+          <div class="master-plot-fields">
+            {% for field in header_form %}
+              <div class="master-plot-field{% if field.name == 'extensions' %} master-plot-field-wide{% endif %}"
+                   data-inline-edit
+                   data-inline-edit-auto
+                   data-inline-edit-url="{{ field_url }}"
+                   data-inline-edit-field="{{ field.name }}"
+                   data-inline-edit-label="{{ field.label }}">
+                <label class="form-label small text-body-secondary mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
       </div>
       <p class="text-body-secondary small mt-2 mb-0">
         {% trans "Visibility marks set here become what players see at first in campaigns that adopt this master." %}

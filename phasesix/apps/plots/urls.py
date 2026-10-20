@@ -26,7 +26,9 @@ from .views import (
     XhrMasterPlotSidebarView,
     XhrMasterPlotView,
     XhrMasterPlotViewFragment,
+    XhrPlotElementFieldView,
     XhrPlotElementVisibilityView,
+    XhrPlotFieldView,
     XhrPlotKickoffView,
     XhrPlotMastersView,
     XhrQuickCreatePlotElementView,
@@ -157,6 +159,16 @@ urlpatterns = [
         "<int:pk>/inline-update",
         XhrInlineUpdatePlotView.as_view(),
         name="inline_update_plot",
+    ),
+    path(
+        "<int:pk>/field",
+        XhrPlotFieldView.as_view(),
+        name="inline_plot_field",
+    ),
+    path(
+        "plot_element/<int:pk>/field",
+        XhrPlotElementFieldView.as_view(),
+        name="inline_plot_element_field",
     ),
     path(
         "xhr_reorder_plot_element",

@@ -35,6 +35,35 @@ class MasterPlotDetailsForm(PlotForm):
         }
 
 
+class MasterPlotHeaderForm(MasterPlotDetailsForm):
+    """A master's metadata as compact controls in the curators desk header.
+
+    Only renders the controls: each one saves itself through
+    ``plots:inline_plot_field``, which validates with ``MasterPlotDetailsForm``.
+    """
+
+    class Meta(MasterPlotDetailsForm.Meta):
+        fields = ("world_extension", "epoch_extension", "language", "extensions")
+        widgets = {
+            "world_extension": forms.Select(
+                attrs={"class": "form-select form-select-sm"}
+            ),
+            "epoch_extension": forms.Select(
+                attrs={"class": "form-select form-select-sm"}
+            ),
+            "language": forms.Select(attrs={"class": "form-select form-select-sm"}),
+            "extensions": forms.SelectMultiple(
+                attrs={"class": "form-select form-select-sm", "size": 3}
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # A master always has a world and an epoch: no empty choice to pick.
+        self.fields["world_extension"].empty_label = None
+        self.fields["epoch_extension"].empty_label = None
+
+
 class PlotElementForm(forms.ModelForm):
     class Meta:
         model = PlotElement

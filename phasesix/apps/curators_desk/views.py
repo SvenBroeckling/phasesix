@@ -25,6 +25,7 @@ from apps.curators_desk.utils import (
     get_models_with_translations,
 )
 from apps.magic.models import BaseSpell
+from apps.plots.forms import MasterPlotHeaderForm
 from apps.plots.models import Plot
 from apps.plots.views import master_plot_context
 from apps.portal.models import user_may_use_ai
@@ -761,6 +762,9 @@ class MasterPlotView(TemplateView):
         plot.table_url, plot.create_table_url = master_table_urls(plot)
         plot.adoption_count = Plot.objects.filter(cloned_from=plot).count()
         context.update(master_plot_context(plot, self.request.user))
+        context["header_form"] = MasterPlotHeaderForm(
+            instance=plot, auto_id="master-plot-%s"
+        )
         return context
 
 
