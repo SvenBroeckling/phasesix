@@ -49,10 +49,13 @@ const GLOW_FALLOFF = [
 /** Recently used image samples by URL (a sample is 12 × 12 px). */
 const samples = new Map();
 const MAX_SAMPLES = 48;
+/** A sample that failed is forgotten after this long, so a later render tries again. */
+const SAMPLE_RETRY_MS = 30000;
 let lastGlow = 0;
 
 /**
- * A 12 × 12 sample of the image at `url`, or null if it does not load.
+ * A 12 × 12 sample of the image at `url`, or null if it does not load (asked again after
+ * SAMPLE_RETRY_MS, the next render loads it anew).
  * @param {string} url
  * @returns {Promise<HTMLCanvasElement | null>}
  */
@@ -75,7 +78,13 @@ function sampleImage(url) {
         ctx.drawImage(image, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
         return canvas;
       })
-      .catch(() => null);
+      .catch(() => {
+        window.setTimeout(() => {
+          if (samples.get(url) === failed) samples.delete(url);
+        }, SAMPLE_RETRY_MS);
+        return null;
+      });
+    const failed = sample;
     if (samples.size >= MAX_SAMPLES) samples.delete(samples.keys().next().value);
   }
   samples.set(url, sample);
@@ -227,15 +236,36 @@ function random(seed) {
 }
 
 /**
- * Cracks from an impact near the top left corner: rays with small kinks and branches, rings
- * between neighbouring rays close to the impact, in a box of width × height world px.
+ * A seed from a text (FNV-1a), the same in every browser.
+ * @param {string} text
+ */
+function hash(text) {
+  let value = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) value = Math.imul(value ^ text.charCodeAt(i), 0x01000193);
+  return value >>> 0;
+}
+
+/** Where the cracks start, by corner (clockwise from the top left) as a fraction of the box. */
+const IMPACTS = [
+  [0.1, 0.12],
+  [0.9, 0.12],
+  [0.9, 0.88],
+  [0.1, 0.88],
+];
+
+/**
+ * Cracks from an impact near one corner: rays with small kinks and branches, rings between
+ * neighbouring rays close to the impact, in a box of width × height world px. The seed picks
+ * the corner and the shapes.
  * @param {number} width
  * @param {number} height
+ * @param {number} seed
  */
-function cracks(width, height) {
-  const rand = random(1717);
+function cracks(width, height, seed) {
+  const rand = random(seed);
   const side = Math.min(width, height);
-  const [ox, oy] = [width * 0.1, height * 0.12];
+  const corner = Math.floor(rand() * 4);
+  const [ox, oy] = [width * IMPACTS[corner][0], height * IMPACTS[corner][1]];
   /** @type {string[]} */
   const main = [];
   /** @type {string[]} */
@@ -244,7 +274,7 @@ function cracks(width, height) {
   const rays = [];
   const count = 9;
   for (let i = 0; i < count; i++) {
-    let angle = (-12 + (i * 114) / (count - 1) + (rand() - 0.5) * 8) * (Math.PI / 180);
+    let angle = (corner * 90 - 12 + (i * 114) / (count - 1) + (rand() - 0.5) * 8) * (Math.PI / 180);
     const length = side * (0.3 + rand() * 0.55) * (i % 3 === 1 ? 1.35 : 1);
     /** @type {[number, number][]} */
     const points = [[ox, oy]];
@@ -284,9 +314,10 @@ const CRACKED_GLASS = {
   name: "crackedglass",
   placement: "inner",
   animated: false,
-  render(layer, { width, height, thickness: t }) {
+  render(layer, { width, height, thickness: t }, source = { url: null }) {
     const p = frameIdPrefix(layer);
-    const { main, fine, impact } = cracks(width, height);
+    // Every image breaks its own way, the same on every client and render: seeded by its file.
+    const { main, fine, impact } = cracks(width, height, hash(source.url || `${width}x${height}`));
     const line = Math.max(0.6, t * 0.05);
     const shade = r2(line * 0.6);
     const svg = frameSvg(width, height, "if-crackedglass__pane");
