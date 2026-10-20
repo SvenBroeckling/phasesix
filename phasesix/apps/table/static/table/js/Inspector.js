@@ -3,7 +3,7 @@ import { IMAGE_KINDS } from "./GmActions.js";
 import { t } from "./i18n.js";
 import { readImageEffect } from "./ImageEffects.js";
 import { icon } from "./objects/icons.js";
-import { createFrameLayer, drawImageFrame, imageFrameList, readImageFrame } from "./objects/imageFrames.js";
+import { IMAGE_FRAME_NAMES, readImageFrame } from "./objects/imageFrames.js";
 import { NOTE_ALIGNS, NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
 import { MAX_BORDER_WIDTH, readBorder, readShape, SHAPES } from "./objects/token.js";
 import { previewToken, readTokenFrame, setPreview, TOKEN_FRAMES, tokenLooks } from "./objects/tokenFrames.js";
@@ -33,17 +33,6 @@ const SHEET_STORAGE_KEY = "table.inspectorExpanded";
 const REVEAL_MARGIN = 60;
 const REVEAL_BELOW = 92;
 const REVEAL_TOP = 56;
-/** The image frame previews draw the real frame around an image of this size (world px). */
-const FRAME_PREVIEW_WIDTH = 56;
-const FRAME_PREVIEW_HEIGHT = 38;
-/** The previews' picture, a small landscape; frames that read the image (the backlight) use it too. */
-const FRAME_PREVIEW_IMAGE = `data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 38" preserveAspectRatio="none">' +
-    '<defs><linearGradient id="s" x2="0" y2="1"><stop offset="0" stop-color="#4f7fae"/><stop offset="1" stop-color="#a9c6de"/></linearGradient></defs>' +
-    '<rect width="56" height="38" fill="url(#s)"/><circle cx="40" cy="11" r="3.5" fill="#f3dc8a"/>' +
-    '<path d="M0 25L56 15V38H0Z" fill="#3f6b3a"/><path d="M0 31L56 22V38H0Z" fill="#2e4f2c"/></svg>',
-)}`;
-
 /**
  * GM panel for the selected object(s): name, visibility, lock, layer, stacking, which players
  * control them, for tokens their frame, colour and shape, for notes their paper, font, size and alignment and for images and battlemaps their
@@ -230,7 +219,18 @@ export class Inspector {
     const imageFrameHint = document.createElement("p");
     imageFrameHint.className = "table-panel__muted";
     imageFrameHint.textContent = t("imageFrame.hint");
-    this.imageFrameGroup.append(imageFrameLegend, this._buildImageFrames(), imageFrameHint);
+    // "none" stands for no frame: "" is the select's blank for differing frames.
+    this.imageFrameSelect = select([
+      ["none", t("imageFrame.none")],
+      ...IMAGE_FRAME_NAMES.map((name) => /** @type {[string, string]} */ ([name, t(/** @type {any} */ (`imageFrame.${name}`))])),
+    ]);
+    this.imageFrameSelect.addEventListener("change", () => {
+      const value = this.imageFrameSelect.value;
+      if (value === "none" || IMAGE_FRAME_NAMES.includes(/** @type {any} */ (value))) {
+        this.actions.setImageFrame(this._imageIds(), value === "none" ? null : value);
+      }
+    });
+    this.imageFrameGroup.append(imageFrameLegend, field(t("imageFrame.title"), this.imageFrameSelect), imageFrameHint);
 
     this.element.append(
       head,
@@ -296,55 +296,6 @@ export class Inspector {
     this.frameCaption = document.createElement("span");
     this.frameCaption.className = "table-inspector__frame-name";
     group.append(title, tiles, this.frameCaption);
-    return group;
-  }
-
-  /**
-   * The image frame picker: "None", then every frame as a radio tile with a small picture in that
-   * frame; the caption names the choice.
-   */
-  _buildImageFrames() {
-    const group = document.createElement("div");
-    group.className = "table-panel__field is-wide table-inspector__frame-field";
-    const tiles = document.createElement("div");
-    tiles.className = "table-inspector__image-frames";
-    tiles.setAttribute("role", "radiogroup");
-    tiles.setAttribute("aria-label", t("imageFrame.title"));
-    /** @type {Map<string, HTMLInputElement>} "" is no frame */
-    this.imageFrameInputs = new Map();
-    for (const frame of [null, ...imageFrameList()]) {
-      const value = frame ? frame.name : "";
-      const name = t(/** @type {any} */ (`imageFrame.${value || "none"}`));
-      const tile = document.createElement("label");
-      tile.className = "table-inspector__frame table-inspector__image-frame";
-      tile.title = name;
-      const radio = input("radio");
-      radio.name = "table-inspector-image-frame";
-      radio.value = value;
-      radio.setAttribute("aria-label", name);
-      radio.addEventListener("change", () => {
-        if (radio.checked) this.actions.setImageFrame(this._imageIds(), value || null);
-      });
-      const preview = document.createElement("span");
-      preview.className = "table-inspector__image-preview";
-      const picture = document.createElement("span");
-      picture.className = "table-inspector__image-picture";
-      picture.style.width = `${FRAME_PREVIEW_WIDTH}px`;
-      picture.style.height = `${FRAME_PREVIEW_HEIGHT}px`;
-      picture.style.backgroundImage = `url("${FRAME_PREVIEW_IMAGE}")`;
-      if (frame) {
-        const layer = createFrameLayer();
-        picture.append(layer);
-        drawImageFrame(layer, frame, FRAME_PREVIEW_WIDTH, FRAME_PREVIEW_HEIGHT, { url: FRAME_PREVIEW_IMAGE });
-      }
-      preview.append(picture);
-      tile.append(radio, preview);
-      tiles.append(tile);
-      this.imageFrameInputs.set(value, radio);
-    }
-    this.imageFrameCaption = document.createElement("span");
-    this.imageFrameCaption.className = "table-inspector__frame-name";
-    group.append(tiles, this.imageFrameCaption);
     return group;
   }
 
@@ -446,11 +397,8 @@ export class Inspector {
     }
     this.imageFrameGroup.hidden = !images.length;
     if (images.length) {
-      const frames = images.map((image) => readImageFrame(image.data.data) || "");
-      const shared = frames.every((frame) => frame === frames[0]) ? frames[0] : null;
-      for (const [value, radio] of this.imageFrameInputs) radio.checked = value === shared;
-      this.imageFrameCaption.textContent =
-        shared === null ? "–" : t(/** @type {any} */ (`imageFrame.${shared || "none"}`));
+      const frames = new Set(images.map((image) => readImageFrame(image.data.data) || "none"));
+      setValue(this.imageFrameSelect, frames.size === 1 ? [...frames][0] : "");
     }
 
   }
