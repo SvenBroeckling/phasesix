@@ -6,6 +6,7 @@ from django.test import TestCase, TransactionTestCase, override_settings
 
 from apps.table import table_settings
 from apps.table.cloning import clone_table
+from apps.table.labels import table_labels
 from apps.table.protocol import ProtocolError
 from apps.table.routing import websocket_urlpatterns
 from apps.table.table_settings import (
@@ -25,6 +26,7 @@ from apps.table.tests.utils import (
 TABLE_EFFECTS_JS = (
     Path(__file__).resolve().parents[1] / "static/table/js/TableEffects.js"
 )
+EFFECT_MODULES = Path(__file__).resolve().parents[1] / "static/table/js/tableEffects"
 
 
 class TableEffectSettingTests(TestCase):
@@ -59,8 +61,8 @@ class TableEffectSettingTests(TestCase):
         self.assertEqual(self.table.settings["effect"]["kind"], "rain")
         self.assertEqual(self.table.settings["grid_defaults"]["size"], 70)
 
-    def test_ocean_effects_are_accepted_on_both_layers(self):
-        for kind in ("ocean", "ocean_storm"):
+    def test_every_effect_is_accepted_on_both_layers(self):
+        for kind in EFFECT_KINDS:
             for layer in ("below", "above"):
                 with self.subTest(kind=kind, layer=layer):
                     cleaned = clean_table_patch(
@@ -108,10 +110,35 @@ class TableEffectSettingTests(TestCase):
 
     def test_server_kinds_match_the_client(self):
         source = TABLE_EFFECTS_JS.read_text()
-        kinds = re.search(r"export const EFFECT_KINDS = \[(.*?)\];", source).group(1)
+        kinds = re.search(
+            r"export const EFFECT_KINDS = \[(.*?)\];", source, re.S
+        ).group(1)
 
         self.assertEqual(tuple(re.findall(r'"(\w+)"', kinds)), EFFECT_KINDS)
         self.assertEqual(table_settings.EFFECT_LAYERS, ("below", "above"))
+
+    def test_every_client_effect_has_a_known_group_and_labels(self):
+        source = TABLE_EFFECTS_JS.read_text()
+        groups = re.search(
+            r"export const EFFECT_GROUPS = \[(.*?)\];", source, re.S
+        ).group(1)
+        groups = set(re.findall(r'"(\w+)"', groups))
+        defs = dict(
+            re.findall(
+                r'label: "effect\.(\w+)",\s*group: "(\w+)"',
+                "".join(path.read_text() for path in EFFECT_MODULES.glob("*.js")),
+            )
+        )
+        keys = table_labels()
+
+        self.assertEqual(set(defs), set(EFFECT_KINDS) - {"none"})
+        for kind, group in defs.items():
+            with self.subTest(kind=kind):
+                self.assertIn(group, groups)
+                self.assertIn(f"effect.{kind}", keys)
+        for group in groups:
+            with self.subTest(group=group):
+                self.assertIn(f"effect.group.{group}", keys)
 
 
 @disconnect_sockets

@@ -491,13 +491,13 @@ export const WATER = {
   // The tint is a thin wash of sea colour: the cloth below the objects and the map under the veil
   // above them stay clearly visible. The storm is greyer and a little denser, never opaque.
   ocean: {
-    label: "effect.ocean",
+    label: "effect.ocean", group: "water",
     resolution: 0.5,
     tint: (intensity, layer) => `rgba(58, 118, 138, ${(layer === "above" ? 0.04 + intensity * 0.12 : 0.1 + intensity * 0.2).toFixed(3)})`,
     create: calm,
   },
   ocean_storm: {
-    label: "effect.ocean_storm",
+    label: "effect.ocean_storm", group: "water",
     resolution: 0.5,
     tint: (intensity, layer) => `rgba(36, 54, 64, ${(layer === "above" ? 0.06 + intensity * 0.16 : 0.14 + intensity * 0.24).toFixed(3)})`,
     create: storm,

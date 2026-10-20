@@ -6,7 +6,7 @@ import { icon } from "./objects/icons.js";
 import { NOTE_ALIGNS, NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
 import { MAX_BORDER_WIDTH, readBorder, readShape, SHAPES } from "./objects/token.js";
 import { previewToken, readTokenFrame, setPreview, TOKEN_FRAMES, tokenLooks } from "./objects/tokenFrames.js";
-import { EFFECT_KINDS, TABLE_EFFECTS } from "./TableEffects.js";
+import { appendEffectOptions, EFFECT_KINDS } from "./TableEffects.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./GmActions.js").GmActions} GmActions */
@@ -196,12 +196,8 @@ export class Inspector {
     this.effectGroup.className = "table-panel__group";
     const effectLegend = document.createElement("legend");
     effectLegend.textContent = t("effect.title");
-    this.effectSelect = select(
-      EFFECT_KINDS.filter((kind) => kind === "none" || TABLE_EFFECTS[kind]).map((kind) => [
-        kind,
-        t(kind === "none" ? "effect.none" : /** @type {any} */ (TABLE_EFFECTS[kind].label)),
-      ]),
-    );
+    this.effectSelect = select([]);
+    appendEffectOptions(this.effectSelect, (key) => t(/** @type {any} */ (key)));
     this.effectIntensityInput = input("range", { min: "10", max: "100", step: "5" });
     this.effectIntensityField = field(t("effect.intensity"), this.effectIntensityInput);
     const effectHint = document.createElement("p");
