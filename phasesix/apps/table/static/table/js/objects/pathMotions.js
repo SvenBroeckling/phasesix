@@ -389,13 +389,20 @@ function sparklePath(r) {
 function drawPieces(ctx, target, timing) {
   /** @type {Element[]} */
   const stamps = [];
-  /** @type {Element[]} */
-  const others = [];
+  /** @type {Element[][]} runs of neighbouring non-stamp children (lines, a stem, runes), in order */
+  const runs = [];
+  let run = null;
   for (const child of target.children) {
     if (child.tagName === "defs") continue;
     // A stamp is a `use`, or the wrapper of one (stamps with a transform animation).
     const isStamp = child.tagName === "use" || (child.tagName === "g" && child.children.length === 1 && child.firstElementChild?.tagName === "use");
-    (isStamp ? stamps : others).push(child);
+    if (isStamp) {
+      stamps.push(child);
+      run = null;
+    } else {
+      if (!run) runs.push((run = []));
+      run.push(child);
+    }
   }
   // Each stamp shows at its place along the curve, so styles that stamp in several passes
   // (shadows then stones, dust then stars) still draw from start to end, once.
@@ -404,11 +411,7 @@ function drawPieces(ctx, target, timing) {
     const fraction = along(stamp) ?? index / stamps.length;
     play(/** @type {SVGElement} */ (stamp), `draw-in-${Math.min(DRAW_PIECES - 1, Math.floor(fraction * DRAW_PIECES))}`, timing);
   });
-  if (!others.length) return;
-  // The rest moves into one clipped group where the first of it was.
-  const lines = /** @type {SVGGElement} */ (document.createElementNS(SVG_NS, "g"));
-  target.insertBefore(lines, others[0]);
-  lines.append(...others);
+  if (!runs.length) return;
 
   const { sampler } = ctx;
   const length = sampler.length;
@@ -441,36 +444,57 @@ function drawPieces(ctx, target, timing) {
     const corridor = element(clip, "path", { d: `M${left.join("L")}L${right.reverse().join("L")}Z` });
     play(corridor, `draw-in-${piece}`, timing);
   }
-  lines.setAttribute("clip-path", `url(#${id})`);
+  // Each run gets its own clipped group where it was, so the stacking order stays as drawn.
+  for (const members of runs) {
+    const group = /** @type {SVGGElement} */ (document.createElementNS(SVG_NS, "g"));
+    target.insertBefore(group, members[0]);
+    group.append(...members);
+    group.setAttribute("clip-path", `url(#${id})`);
+  }
 }
 
-/** Points per path the stamps are matched against (`curvePlace`). */
+/** Points per path the stamps are matched against (`curvePlace`), and how far behind and
+ * ahead of the previous match a stamp is looked for first. */
 const ALONG_SAMPLES = 160;
+const ALONG_BACK = 4;
+const ALONG_AHEAD = 32;
 
 /**
  * Where a stamp sits along the curve, 0 at the start to 1 at the end: its placement point (the
- * `translate` its transform begins with) matched to the nearest of ALONG_SAMPLES points on the
- * curve. Undefined for an element without one.
+ * `translate` its transform begins with) matched to one of ALONG_SAMPLES points on the curve.
+ * Undefined for an element without one. Stamps come in curve order within a pass, so each one is
+ * first matched just ahead of the previous match; the nearest point overall wins only when it is
+ * clearly closer (a new pass starting over). That keeps closed ends, crossings and tight bends
+ * in order.
  * @param {PathRenderContext["sampler"]} sampler
  * @returns {(stamp: Element) => number | undefined}
  */
 function curvePlace(sampler) {
   const points = Array.from({ length: ALONG_SAMPLES + 1 }, (_, index) => sampler.pointAt((index / ALONG_SAMPLES) * sampler.length));
+  let previous = 0;
   return (stamp) => {
     const match = /^\s*translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*\)/.exec(stamp.getAttribute("transform") || "");
     if (!match) return undefined;
     const x = Number(match[1]);
     const y = Number(match[2]);
-    let best = 0;
-    let bestDistance = Infinity;
-    points.forEach((point, index) => {
-      const distance = (point.x - x) ** 2 + (point.y - y) ** 2;
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        best = index;
+    /** The nearest sample in `from`..`to`. @param {number} from @param {number} to */
+    const nearest = (from, to) => {
+      let best = from;
+      let bestDistance = Infinity;
+      for (let index = from; index <= to; index++) {
+        const distance = (points[index].x - x) ** 2 + (points[index].y - y) ** 2;
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = index;
+        }
       }
-    });
-    return best / ALONG_SAMPLES;
+      return { index: best, distance: bestDistance };
+    };
+    const ahead = nearest(Math.max(0, previous - ALONG_BACK), Math.min(ALONG_SAMPLES, previous + ALONG_AHEAD));
+    const anywhere = nearest(0, ALONG_SAMPLES);
+    // Squared distances: "clearly closer" is less than half the distance.
+    previous = anywhere.distance * 4 < ahead.distance ? anywhere.index : ahead.index;
+    return previous / ALONG_SAMPLES;
   };
 }
 
