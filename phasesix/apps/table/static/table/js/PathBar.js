@@ -4,7 +4,7 @@ import { icon } from "./objects/icons.js";
 import { PATH_MARKERS } from "./objects/pathExtras.js";
 import { PATH_LIMITS } from "./objects/pathData.js";
 import { PATH_KIND } from "./objects/PathObject.js";
-import { MOTION_SPEEDS, motionFits, PATH_MOTIONS } from "./objects/pathMotions.js";
+import { MOTION_GROUPS, MOTION_SPEEDS, motionFits, PATH_MOTIONS } from "./objects/pathMotions.js";
 import { PATH_STYLES, pathStyle } from "./objects/pathStyles.js";
 import { PathStylePicker } from "./PathStylePicker.js";
 
@@ -261,10 +261,19 @@ export class PathBar {
     const style = pathStyle(styleId);
     if (this._motionStyle !== styleId) {
       this._motionStyle = styleId;
+      // "None" and the style's own first, then the motions that fit under their group's heading.
+      const fitting = Object.entries(PATH_MOTIONS).filter(([id]) => motionFits(style, id));
+      const option = (/** @type {[string, {label: string}]} */ [id, motion]) => new Option(`${t("path.motion")}: ${labelText(motion.label)}`, id);
       this.motion.replaceChildren(
-        ...Object.entries(PATH_MOTIONS)
-          .filter(([id]) => motionFits(style, id))
-          .map(([id, motion]) => new Option(`${t("path.motion")}: ${labelText(motion.label)}`, id)),
+        ...fitting.filter(([, motion]) => !motion.group).map(option),
+        ...MOTION_GROUPS.map((group) => {
+          const members = fitting.filter(([, motion]) => motion.group === group);
+          if (!members.length) return null;
+          const optgroup = document.createElement("optgroup");
+          optgroup.label = labelText(`path.motionGroup.${group}`);
+          optgroup.append(...members.map(option));
+          return optgroup;
+        }).filter((node) => node !== null),
       );
     }
     const playing = data.motion !== "none" && motionFits(style, data.motion);

@@ -1,5 +1,6 @@
 // @ts-check
 import { effectsReduced } from "../DiceEffects.js";
+import { serverClock } from "../ServerClock.js";
 
 /**
  * Motions: gentle animations a path can play whatever its style (`data.motion`, sped up or
@@ -10,12 +11,17 @@ import { effectsReduced } from "../DiceEffects.js";
  * - **Stamp motions** move each footprint, leaf or rune on its own: they appear step by step,
  *   wave, sway, spin or tremble. They need a style made of stamps (`stamped`).
  * - **Breathe** and **flicker** work on both; stamp styles get them per stamp, out of phase.
+ * - **March** and **heartbeat** work on both too: a line marches or beats as a whole, stamps
+ *   step forward or thump together. **Sparkle**, **ripple** and **rise** add small sparkles,
+ *   rings or motes along any path.
  * - **The style's own** is the animation a style was made with (a river's flow, embers).
  *
  * Everything is CSS: opacity, transforms of a stamp's own wrapper, `stroke-dashoffset` of a
  * mask. No script runs per frame. Motions are off under `prefers-reduced-motion` (table.css)
  * and the table's "reduce effects" setting (not rendered), and paused while the page is hidden.
- * Phases come from the stamp's index, so every client shows the same picture.
+ * Phases come from the stamp's index, so every client shows the same picture; the newer
+ * motions also lock their cycle to the server clock (`synced`), so a re-render or another
+ * client picks up the same beat.
  */
 
 /** @typedef {import("./pathStyles.js").PathRenderContext} PathRenderContext */
@@ -26,26 +32,38 @@ import { effectsReduced } from "../DiceEffects.js";
  * @typedef {Object} PathMotion
  * @property {string} label  i18n key
  * @property {"any" | "stamps" | "own"} scope  which styles can play it
+ * @property {string} [group]  the motion menu's group (`MOTION_GROUPS`); none and own have none
  */
 
 /** @type {Record<string, PathMotion>} */
 export const PATH_MOTIONS = {
   none: { label: "path.motion.none", scope: "any" },
   own: { label: "path.motion.own", scope: "own" },
-  trail: { label: "path.motion.trail", scope: "stamps" },
-  draw: { label: "path.motion.draw", scope: "any" },
-  glint: { label: "path.motion.glint", scope: "any" },
-  float: { label: "path.motion.float", scope: "any" },
-  wave: { label: "path.motion.wave", scope: "stamps" },
-  sway: { label: "path.motion.sway", scope: "stamps" },
-  pulse: { label: "path.motion.pulse", scope: "any" },
-  flicker: { label: "path.motion.flicker", scope: "any" },
-  spin: { label: "path.motion.spin", scope: "stamps" },
-  turbulence: { label: "path.motion.turbulence", scope: "stamps" },
+  trail: { label: "path.motion.trail", scope: "stamps", group: "move" },
+  draw: { label: "path.motion.draw", scope: "any", group: "move" },
+  glint: { label: "path.motion.glint", scope: "any", group: "light" },
+  float: { label: "path.motion.float", scope: "any", group: "move" },
+  wave: { label: "path.motion.wave", scope: "stamps", group: "move" },
+  sway: { label: "path.motion.sway", scope: "stamps", group: "move" },
+  pulse: { label: "path.motion.pulse", scope: "any", group: "light" },
+  flicker: { label: "path.motion.flicker", scope: "any", group: "light" },
+  spin: { label: "path.motion.spin", scope: "stamps", group: "move" },
+  turbulence: { label: "path.motion.turbulence", scope: "stamps", group: "move" },
+  march: { label: "path.motion.march", scope: "any", group: "move" },
+  heartbeat: { label: "path.motion.heartbeat", scope: "any", group: "light" },
+  sparkle: { label: "path.motion.sparkle", scope: "any", group: "along" },
+  ripple: { label: "path.motion.ripple", scope: "any", group: "along" },
+  rise: { label: "path.motion.rise", scope: "any", group: "along" },
 };
 
+/** The motion menu's groups, in order (i18n `path.motionGroup.<id>`). */
+export const MOTION_GROUPS = ["move", "light", "along"];
+
 /** Motions a style made of stamps plays per stamp. */
-const PER_STAMP = new Set(["trail", "wave", "sway", "pulse", "flicker", "spin", "turbulence"]);
+const PER_STAMP = new Set(["trail", "wave", "sway", "pulse", "flicker", "spin", "turbulence", "march", "heartbeat"]);
+
+/** At most this many sparkles, rings or motes on one path. */
+const MAX_EXTRAS = { march: 44, sparkle: 36, ripple: 20, rise: 24 };
 
 /** The speeds offered in the path bar. */
 export const MOTION_SPEEDS = [0.5, 1, 2];
@@ -95,6 +113,19 @@ export function motionSpeed(ctx) {
 }
 
 /**
+ * Duration and delay of a cycle locked to the server clock: every client (and every re-render)
+ * is at the same point of it. `offset` shifts this element's phase by a fraction of the cycle.
+ * @param {number} seconds  cycle length at normal speed
+ * @param {number} speed
+ * @param {number} [offset]
+ */
+export function synced(seconds, speed, offset = 0) {
+  const duration = seconds / speed;
+  const phase = (serverClock.now() / 1000 / duration + offset) % 1;
+  return { duration, delay: -phase * duration };
+}
+
+/**
  * The animation of stamp `index` of `count` for a per-stamp motion, or null.
  * @param {PathRenderContext} ctx
  * @param {number} index
@@ -138,6 +169,11 @@ export function stampMotion(ctx, index, count) {
       return { animation: index % 2 ? "spin-back" : "spin", ...cycle(5 + phase * 3) };
     case "turbulence":
       return { animation: "turbulence", ...cycle(1.4 + phase * 0.9) };
+    case "march":
+      // Every stamp steps forward along the path and hands over to the next, in unison.
+      return { animation: "march", ...synced(1.3, speed) };
+    case "heartbeat":
+      return { animation: "heartbeat", ...synced(1.5, speed) };
     default:
       return null;
   }
@@ -208,6 +244,32 @@ export function applyPathMotion(ctx) {
       animate(wrapper, "draw-fade", seconds);
       break;
     }
+    case "march":
+      extras(ctx, "march", speed);
+      break;
+    case "heartbeat": {
+      // A glow behind the line swells with each beat, the line brightens: lub-dub, rest.
+      const aura = /** @type {SVGElement} */ (document.createElementNS(SVG_NS, "path"));
+      for (const [name, value] of Object.entries({
+        d: ctx.d,
+        fill: "none",
+        stroke: data.color,
+        "stroke-width": Math.max(6, data.width * 3.2),
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        class: "table-path-aura",
+      })) aura.setAttribute(name, String(value));
+      ctx.group.insertBefore(aura, wrapper);
+      const beat = synced(1.5, speed);
+      play(aura, "heartbeat-aura", beat);
+      play(wrapper, "heartbeat-line", beat);
+      break;
+    }
+    case "sparkle":
+    case "ripple":
+    case "rise":
+      extras(ctx, motion.id, speed);
+      break;
     case "glint": {
       // A bead of light runs along the path now and then.
       const bead = clamp((data.width * 4) / Math.max(1, sampler.length), 0.01, 0.3);
@@ -229,6 +291,84 @@ export function applyPathMotion(ctx) {
     default:
       break;
   }
+}
+
+/**
+ * Give `target` a motion's animation with a server-clock-locked timing.
+ * @param {SVGElement} target
+ * @param {string} name
+ * @param {{duration: number, delay: number}} timing
+ */
+function play(target, name, timing) {
+  target.classList.add("table-path-anim", `table-path-anim--${name}`);
+  target.style.animationDuration = `${round(timing.duration, 3)}s`;
+  target.style.animationDelay = `${round(timing.delay, 3)}s`;
+}
+
+/**
+ * Marching dashes, sparkles, ripple rings or rising motes along the curve, on top of the drawing.
+ * Each sits in a placed wrapper so its animation can transform it about its own centre: small
+ * moving elements cost far less than an animated dash offset along a long stroke.
+ * @param {PathRenderContext} ctx
+ * @param {"march" | "sparkle" | "ripple" | "rise"} id
+ * @param {number} speed
+ */
+function extras(ctx, id, speed) {
+  const { data, sampler } = ctx;
+  const width = data.width;
+  const step = { march: Math.max(26, width * 6), sparkle: Math.max(34, width * 6), ripple: Math.max(70, width * 12), rise: Math.max(40, width * 7) }[id];
+  const count = Math.min(MAX_EXTRAS[id], Math.max(1, Math.floor(sampler.length / step)));
+  const gap = sampler.length / count;
+  const color = glintColor(data.color);
+  const layer = element(ctx.group, "g", { class: `table-path-extras table-path-extras--${id}` });
+  for (let index = 0; index < count; index++) {
+    const distance = gap * (index + 0.5);
+    const at = sampler.pointAt(distance);
+    const tangent = sampler.tangentAt(distance);
+    // A spread that looks random but is the same on every client.
+    const scatter = (index * 0.618034) % 1;
+    const side = (index % 2 ? 1 : -1) * (width * 0.7 + 3 + scatter * (width * 0.8 + 4));
+    const onCurve = id === "ripple" || id === "march";
+    const x = onCurve ? at.x : at.x - tangent.y * side;
+    const y = onCurve ? at.y : at.y + tangent.x * side;
+    const place = element(layer, "g", { transform: `translate(${round(x)} ${round(y)})` });
+    if (id === "march") {
+      // A dash glides one step forward along the tangent and fades as the next one arrives.
+      const angle = round((Math.atan2(tangent.y, tangent.x) * 180) / Math.PI);
+      const turn = element(place, "g", { transform: `rotate(${angle})` });
+      const length = round(Math.min(gap * 0.5, Math.max(6, width * 2.2)));
+      const dash = element(turn, "path", {
+        d: `M${-length / 2} 0H${length / 2}`,
+        stroke: color,
+        "stroke-width": round(Math.max(1.5, width * 0.55)),
+        "stroke-linecap": "round",
+      });
+      dash.style.setProperty("--path-march", `${round(gap)}px`);
+      play(dash, "march-step", synced(gap / 45, speed));
+    } else if (id === "sparkle") {
+      const r = Math.max(3, width * 0.9) * (0.7 + scatter * 0.6);
+      // Pale with a thin rim in the path's colour, so it shows on parchment and the dark table.
+      const star = element(place, "path", { d: sparklePath(r), fill: color, stroke: data.color, "stroke-width": round(Math.max(0.6, r * 0.12)), "stroke-linejoin": "round" });
+      play(star, "sparkle", synced(2.6, speed, scatter));
+    } else if (id === "ripple") {
+      // The rings run from the start of the path to its end, a wave of drops.
+      const ring = element(place, "circle", { r: round(width * 1.6 + 8), fill: "none", stroke: color, "stroke-width": round(Math.max(1.2, width * 0.3)) });
+      play(ring, "ripple", synced(2.8, speed, -index * 0.11));
+    } else {
+      const mote = element(place, "circle", { r: round(Math.max(1.4, width * 0.35) * (0.7 + scatter * 0.6)), fill: color });
+      mote.style.setProperty("--path-rise", `${-round(width * 3 + 18 + scatter * 14)}px`);
+      play(mote, "rise", synced(3.4, speed, scatter));
+    }
+  }
+}
+
+/**
+ * A four-pointed sparkle of radius `r` around 0 0.
+ * @param {number} r
+ */
+function sparklePath(r) {
+  const n = round(r * 0.22);
+  return `M0 ${-round(r)}L${n} ${-n}L${round(r)} 0L${n} ${n}L0 ${round(r)}L${-n} ${n}L${-round(r)} 0L${-n} ${-n}Z`;
 }
 
 /**

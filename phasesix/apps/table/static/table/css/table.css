@@ -7752,6 +7752,202 @@ button.table-adventure-picker__thumb:focus-visible {
   }
 }
 
+/* "March": stamps step forward in unison; on lines short bright dashes glide along the curve,
+   each one step, so together they flow. */
+.table-path-anim--march {
+  animation-name: table-path-march;
+  animation-timing-function: linear;
+}
+
+@keyframes table-path-march {
+  0% {
+    opacity: 0;
+    transform: translateY(35%);
+  }
+
+  25%,
+  75% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-35%);
+  }
+}
+
+.table-path-anim--march-step {
+  animation-name: table-path-march-step;
+  animation-timing-function: linear;
+}
+
+@keyframes table-path-march-step {
+  0% {
+    opacity: 0;
+    transform: translateX(calc(var(--path-march, 20px) * -0.5));
+  }
+
+  20%,
+  80% {
+    opacity: 0.9;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(calc(var(--path-march, 20px) * 0.5));
+  }
+}
+
+/* "Heartbeat": lub-dub, then rest. Stamps thump; a line brightens over a swelling glow. */
+.table-path-anim--heartbeat {
+  animation-name: table-path-heartbeat;
+}
+
+@keyframes table-path-heartbeat {
+  0%,
+  42%,
+  100% {
+    transform: scale(1);
+  }
+
+  8% {
+    transform: scale(1.28);
+  }
+
+  16% {
+    transform: scale(1.04);
+  }
+
+  25% {
+    transform: scale(1.2);
+  }
+}
+
+.table-path-aura {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.table-path-anim--heartbeat-aura {
+  animation-name: table-path-heartbeat-aura;
+}
+
+@keyframes table-path-heartbeat-aura {
+  0%,
+  45%,
+  100% {
+    opacity: 0;
+  }
+
+  8% {
+    opacity: 0.35;
+  }
+
+  16% {
+    opacity: 0.1;
+  }
+
+  25% {
+    opacity: 0.28;
+  }
+}
+
+.table-path-anim--heartbeat-line {
+  animation-name: table-path-heartbeat-line;
+}
+
+@keyframes table-path-heartbeat-line {
+  0%,
+  45%,
+  100% {
+    opacity: 0.72;
+  }
+
+  8%,
+  25% {
+    opacity: 1;
+  }
+
+  16% {
+    opacity: 0.85;
+  }
+}
+
+/* "Sparkle", "Ripple", "Rise": small extras along the path, hidden between their moments. */
+.table-path-extras {
+  pointer-events: none;
+}
+
+.table-path-extras .table-path-anim {
+  opacity: 0;
+}
+
+.table-path-anim--sparkle {
+  animation-name: table-path-sparkle;
+}
+
+@keyframes table-path-sparkle {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(0deg);
+  }
+
+  10% {
+    opacity: 1;
+    transform: scale(1) rotate(30deg);
+  }
+
+  30% {
+    opacity: 0.8;
+    transform: scale(0.8) rotate(60deg);
+  }
+
+  42%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3) rotate(90deg);
+  }
+}
+
+.table-path-anim--ripple {
+  animation-name: table-path-ripple;
+  animation-timing-function: ease-out;
+}
+
+@keyframes table-path-ripple {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.2);
+  }
+
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+.table-path-anim--rise {
+  animation-name: table-path-rise;
+  animation-timing-function: linear;
+}
+
+@keyframes table-path-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+
+  20% {
+    opacity: 0.85;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(var(--path-rise, -24px));
+  }
+}
+
 /* Runes glow softly in their own colour. */
 .table-path-runes {
   filter: drop-shadow(0 0 2px currentColor);
