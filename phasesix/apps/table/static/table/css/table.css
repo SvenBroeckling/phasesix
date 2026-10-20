@@ -1505,6 +1505,466 @@ body.is-transforming .table-step-arrows {
   }
 }
 
+/* ---- Token frames (objects/tokenFrames.js) --------------------------------------------------
+   A user's frame around their tokens: two inline SVG layers next to the frame, reaching 14 % past
+   the token. Each frame sets its colours (--tf-a…d, mixed with the token's --token-color) and the
+   animated layer's motion. Only transform and opacity animate, on the whole layer; the motion
+   pauses while the camera moves and stops with reduced motion or the "reduce effects" switch. */
+
+.table-token[data-frame]:not([data-frame="classic"]) .table-token__frame {
+  border: 0;
+  box-shadow:
+    0 4px 14px rgba(var(--table-black-rgb), 0.55),
+    inset 0 0 0 1px rgba(var(--table-black-rgb), 0.45);
+}
+
+.tf-layer {
+  position: absolute;
+  top: -14%;
+  left: -14%;
+  width: 128%;
+  height: 128%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tf-base {
+  filter: drop-shadow(0 1px 1.5px rgba(var(--table-black-rgb), 0.6));
+}
+
+.tf-anim {
+  opacity: var(--tf-rest, 0.7);
+  transform-origin: 50% 50%;
+  animation: var(--tf-motion, none) var(--tf-duration, 8s) ease-in-out infinite;
+}
+
+.tf-fa { fill: var(--tf-a); }
+.tf-fb { fill: var(--tf-b); }
+.tf-fc { fill: var(--tf-c); }
+.tf-fd { fill: var(--tf-d); }
+.tf-sa { stroke: var(--tf-a); }
+.tf-sb { stroke: var(--tf-b); }
+.tf-sc { stroke: var(--tf-c); }
+.tf-sd { stroke: var(--tf-d); }
+.tf-faint { opacity: 0.55; }
+.tf-dim { opacity: 0.4; }
+
+.tf-anim--spin { --tf-motion: tf-pulse; }
+.table-token[data-shape="round"] .tf-anim--spin {
+  --tf-motion: tf-spin;
+  opacity: var(--tf-spin-opacity, 0.8);
+  animation-timing-function: linear;
+}
+.tf-anim--pulse { --tf-motion: tf-pulse; }
+.tf-anim--sway { --tf-motion: tf-sway; --tf-rest: 1; }
+.tf-anim--twinkle { --tf-motion: tf-twinkle; }
+.tf-anim--flicker { --tf-motion: tf-flicker; --tf-rest: 0.9; }
+.tf-anim--rise { --tf-motion: tf-rise; --tf-rest: 0.5; animation-timing-function: linear; }
+.tf-anim--breathe { --tf-motion: tf-breathe; --tf-rest: 0.3; }
+
+.table-token[data-frame="vine"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 22%, #4f8a3c);
+  --tf-b: color-mix(in srgb, var(--token-color) 15%, #2f4a22);
+  --tf-c: var(--token-color);
+  --tf-duration: 7s;
+}
+
+.table-token[data-shape="square"][data-frame="vine"],
+.table-token[data-shape="square"][data-frame="thorns"] {
+  --tf-sway: 0.8deg;
+}
+
+.table-token[data-frame="wood"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 14%, #6b4424);
+  --tf-b: color-mix(in srgb, var(--token-color) 10%, #b88a55);
+  --tf-c: #24160b;
+  --tf-d: var(--token-color);
+  --tf-low: 0.05;
+  --tf-high: 0.3;
+  --tf-rest: 0.12;
+  --tf-duration: 9s;
+}
+
+.table-token[data-frame="circuit"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 40%, #35d0c0);
+  --tf-b: #0e1d22;
+  --tf-c: color-mix(in srgb, var(--token-color) 25%, #c4fff7);
+  --tf-duration: 26s;
+}
+
+.table-token[data-frame="circuit"] .tf-anim,
+.table-token[data-frame="neon"] .tf-layer {
+  filter: drop-shadow(0 0 1.5px var(--tf-a));
+}
+
+.table-token[data-frame="runestone"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 8%, #6f6b64);
+  --tf-b: #2b2926;
+  --tf-c: color-mix(in srgb, var(--token-color) 70%, #e9f7ff);
+  --tf-low: 0.1;
+  --tf-high: 0.95;
+  --tf-rest: 0.5;
+  --tf-duration: 6s;
+}
+
+.table-token[data-frame="runestone"] .tf-anim {
+  filter: drop-shadow(0 0 1.2px var(--tf-c));
+}
+
+.table-token[data-frame="filigree"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 35%, #d8ae3c);
+  --tf-b: #6f5212;
+  --tf-c: #fff4cc;
+  --tf-low: 0.1;
+  --tf-high: 0.6;
+  --tf-spin-opacity: 0.45;
+  --tf-duration: 16s;
+}
+
+.table-token[data-frame="rivets"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 12%, #3d4248);
+  --tf-b: #1a1d20;
+  --tf-c: #8f98a1;
+  --tf-d: #edf3f7;
+  --tf-low: 0.05;
+  --tf-high: 0.35;
+  --tf-spin-opacity: 0.3;
+  --tf-duration: 18s;
+}
+
+.table-token[data-frame="crystal"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 20%, rgb(190 235 255 / 0.6));
+  --tf-b: color-mix(in srgb, var(--token-color) 25%, #bfe9ff);
+  --tf-c: #f5fdff;
+  --tf-duration: 4.5s;
+}
+
+.table-token[data-frame="crystal"] .tf-base {
+  filter: drop-shadow(0 0 1.5px rgb(190 235 255 / 0.7));
+}
+
+.table-token[data-frame="ember"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 15%, #3a1408);
+  --tf-b: color-mix(in srgb, var(--token-color) 35%, #ff7a1a);
+  --tf-c: #ffd36b;
+  --tf-duration: 2.6s;
+}
+
+.table-token[data-frame="ember"] .tf-layer {
+  filter: drop-shadow(0 0 1.5px rgb(255 140 40 / 0.6));
+}
+
+.table-token[data-frame="arcane"] {
+  --tf-a: var(--token-color);
+  --tf-b: color-mix(in srgb, var(--token-color) 50%, #ffffff);
+  --tf-c: color-mix(in srgb, var(--token-color) 70%, #ffffff);
+  --tf-duration: 40s;
+}
+
+.table-token[data-frame="arcane"] .tf-layer {
+  filter: drop-shadow(0 0 1.2px var(--token-color));
+}
+
+.table-token[data-frame="bone"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 8%, #e6dcc3);
+  --tf-b: #4a4136;
+  --tf-c: var(--token-color);
+  --tf-duration: 6s;
+}
+
+.table-token[data-frame="coral"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 20%, #2f8f9d);
+  --tf-b: color-mix(in srgb, var(--token-color) 25%, #ff7f6b);
+  --tf-c: color-mix(in srgb, var(--token-color) 20%, #f2a65a);
+  --tf-d: #dcf7ff;
+  --tf-duration: 5s;
+}
+
+.table-token[data-frame="celestial"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 14%, #1b2a5c);
+  --tf-b: color-mix(in srgb, var(--token-color) 40%, #ffe9a8);
+  --tf-c: #ffffff;
+  --tf-duration: 5.5s;
+}
+
+.table-token[data-frame="thorns"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 12%, #6a5638);
+  --tf-b: color-mix(in srgb, var(--token-color) 25%, #a3192e);
+  --tf-c: color-mix(in srgb, var(--token-color) 20%, #e8506a);
+  --tf-d: color-mix(in srgb, var(--token-color) 10%, #3c3122);
+  --tf-duration: 8s;
+}
+
+.table-token[data-frame="gears"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 30%, #b5893b);
+  --tf-b: #4a3412;
+  --tf-c: color-mix(in srgb, var(--token-color) 25%, #8c6a2e);
+  --tf-low: 0.5;
+  --tf-high: 1;
+  --tf-spin-opacity: 1;
+  --tf-duration: 30s;
+}
+
+.table-token[data-frame="neon"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 85%, #ffffff);
+  --tf-b: color-mix(in srgb, var(--token-color) 30%, #c04dff);
+  --tf-c: #ffffff;
+  --tf-d: rgb(0 0 0 / 0.55);
+  --tf-duration: 6s;
+}
+
+@keyframes tf-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes tf-pulse {
+  0%,
+  100% {
+    opacity: var(--tf-low, 0.25);
+  }
+
+  50% {
+    opacity: var(--tf-high, 0.9);
+  }
+}
+
+@keyframes tf-sway {
+  0%,
+  100% {
+    transform: rotate(calc(var(--tf-sway, 1.6deg) * -1));
+  }
+
+  50% {
+    transform: rotate(var(--tf-sway, 1.6deg));
+  }
+}
+
+@keyframes tf-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.995);
+  }
+
+  45% {
+    opacity: 1;
+    transform: scale(1.005);
+  }
+
+  65% {
+    opacity: 0.7;
+  }
+}
+
+@keyframes tf-flicker {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+
+  9% {
+    opacity: 0.55;
+  }
+
+  11% {
+    opacity: 1;
+    transform: scale(1.01);
+  }
+
+  45% {
+    opacity: 0.7;
+    transform: scale(0.995);
+  }
+
+  48% {
+    opacity: 1;
+  }
+
+  72% {
+    opacity: 0.8;
+    transform: scale(1.008);
+  }
+}
+
+@keyframes tf-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(3%);
+  }
+
+  30% {
+    opacity: 0.9;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-5%);
+  }
+}
+
+@keyframes tf-breathe {
+  0%,
+  100% {
+    opacity: 0.08;
+    transform: scale(0.99);
+  }
+
+  50% {
+    opacity: 0.45;
+    transform: scale(1.01);
+  }
+}
+
+.table-world.is-moving .tf-anim {
+  animation-play-state: paused;
+}
+
+.table-root.is-effects-reduced .tf-anim {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-anim {
+    animation: none;
+  }
+}
+
+/* The "Appearance" section of the settings (LooksPanel): a tile per token frame, each with a
+   small live token, four to a row (three on phones). */
+.table-looks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.table-looks__hint {
+  margin: 0;
+  color: var(--table-muted);
+  font-size: 12px;
+}
+
+.table-looks__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.table-looks__group legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--table-muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.table-looks__shapes {
+  display: flex;
+  gap: 4px;
+}
+
+.table-looks__shape {
+  padding: 2px 10px;
+  color: var(--table-muted);
+  font-size: 12px;
+  background: transparent;
+  border: 1px solid rgba(var(--table-white-rgb), 0.18);
+  border-radius: 999px;
+}
+
+.table-looks__shape[aria-pressed="true"] {
+  color: var(--table-text);
+  background: rgba(var(--table-accent-rgb), 0.18);
+  border-color: var(--table-accent);
+}
+
+.table-looks__shape:focus-visible {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 2px;
+}
+
+.table-looks__frames {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 576px) {
+  .table-looks__frames {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.table-looks__frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 2px 6px;
+  background: rgba(var(--table-white-rgb), 0.04);
+  border: 1px solid rgba(var(--table-white-rgb), 0.12);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* The radio stays focusable for the keyboard but the tile shows the state. */
+.table-looks__frame input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.table-looks__frame:has(input:checked) {
+  background: rgba(var(--table-accent-rgb), 0.16);
+  border-color: var(--table-accent);
+}
+
+.table-looks__frame:has(input:focus-visible) {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 2px;
+}
+
+.table-looks__preview {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+}
+
+.table-looks__token {
+  position: relative;
+  width: 46px;
+  height: 46px;
+}
+
+.table-looks__name {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.table-looks__status {
+  min-height: 1.2em;
+  margin: 0;
+  color: var(--table-muted);
+  font-size: 12px;
+}
+
+.table-looks__status[data-state="error"] {
+  color: var(--bs-danger, #dc3545);
+}
+
 /* ---- Audio and video -------------------------------------------------------------------- */
 
 .table-icon {

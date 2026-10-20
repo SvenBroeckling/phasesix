@@ -365,6 +365,29 @@ class DicePreferences(PhaseSixModel):
         return str(self.user)
 
 
+class TablePreferences(PhaseSixModel):
+    """How a user's own things look on the table, for everyone: the frame of
+    the tokens they play (the GM's: of the tokens the GM controls) and their
+    ping style. ``apps.table.preferences`` holds the registries and defaults.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="table_preferences",
+        verbose_name=_("user"),
+    )
+    token_frame = models.CharField(_("token frame"), max_length=20, default="classic")
+    ping_style = models.CharField(_("ping style"), max_length=20, default="ripple")
+
+    class Meta:
+        verbose_name = _("table preferences")
+        verbose_name_plural = _("table preferences")
+
+    def __str__(self):
+        return str(self.user)
+
+
 class Combat(PhaseSixModel):
     """The running combat of a table: initiative order, round and active turn.
 

@@ -8,6 +8,7 @@ import { Cloth } from "./Cloth.js";
 import { ClothPattern } from "./ClothPattern.js";
 import { CombatTracker, mayControl } from "./CombatTracker.js";
 import { ContextMenu } from "./ContextMenu.js";
+import { effectsReduced, REDUCE_EFFECTS_EVENT } from "./DiceEffects.js";
 import { DicePanel } from "./DicePanel.js";
 import { DiceTray } from "./DiceTray.js";
 import { GmActions } from "./GmActions.js";
@@ -16,6 +17,7 @@ import { t } from "./i18n.js";
 import { ImageEffects } from "./ImageEffects.js";
 import { InitiativePrompt } from "./InitiativePrompt.js";
 import { Inspector } from "./Inspector.js";
+import { LooksPanel } from "./LooksPanel.js";
 import { MapPanel } from "./MapPanel.js";
 import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
@@ -39,6 +41,7 @@ import { StepArrows } from "./StepArrows.js";
 import { TableEffects } from "./TableEffects.js";
 import { soundGate } from "./SoundGate.js";
 import { TokenObject } from "./objects/TokenObject.js";
+import { tokenLooks } from "./objects/tokenFrames.js";
 import { sourceLink, TokenPicker } from "./TokenPicker.js";
 import { isTouch, TOUCH_SLOP, TouchGestures, touchTarget } from "./TouchGestures.js";
 import { Transformer } from "./Transformer.js";
@@ -128,6 +131,7 @@ export class Table {
    * @param {HTMLElement} root
    * @param {{sync: Sync, players?: Player[], maxUploadMb?: number, characterPanelUrl?: string, foePanelUrl?: string,
    *   myCharacters?: OwnCharacter[], dicePrefs?: DicePrefsConfig | null,
+   *   tablePrefs?: import("./types.js").TablePrefsConfig | null,
    *   role?: import("./types.js").ConfigMe["role"], loginUrl?: string | null, backUrl?: string | null}} options
    */
   constructor(root, {
@@ -138,6 +142,7 @@ export class Table {
     foePanelUrl,
     myCharacters = [],
     dicePrefs = null,
+    tablePrefs = null,
     role,
     loginUrl = null,
     backUrl = null,
@@ -154,6 +159,7 @@ export class Table {
       characterPanelUrl = foePanelUrl = undefined;
       myCharacters = [];
       dicePrefs = null;
+      tablePrefs = null;
     }
     /** Display names of the campaign's players ("mara (Sir Aldric)") for ping labels. */
     this.playerNames = new Map(players.map((player) => [player.user_id, player.name]));
@@ -448,11 +454,23 @@ export class Table {
           notify: (message) => this.hud.notify(message, "error"),
         })
       : null;
+    /** The user's token frame (settings dialog), when the page has the endpoint. */
+    this.looksPanel = tablePrefs
+      ? new LooksPanel({
+          url: tablePrefs.url,
+          csrfToken: tablePrefs.csrfToken,
+          initial: tablePrefs.initial,
+          previewName: myCharacters[0]?.name || "",
+          onFrame: (frame) => this._showOwnFrame(frame),
+          notify: (message) => this.hud.notify(message, "error"),
+        })
+      : null;
     this.settings = new SettingsDialog({
       root,
       button: this.hud.settings,
       sync,
       dicePanel: this.dicePanel,
+      looksPanel: this.looksPanel,
       maxUploadMb,
       notify: (message) => this.hud.notify(message, "error"),
     });
@@ -535,13 +553,20 @@ export class Table {
         this.combat.set(message.combat);
         return;
       }
+      if (message.type === "looks") {
+        tokenLooks.set(message.looks);
+        return;
+      }
       // The server rolls no dice for this campaign: the tracker asks for the result instead.
       if (message.type === "error" && message.code === "combat.manual") {
         this.combat.manualNeeded();
         return;
       }
       // Prop definitions first, so the prop objects of the state find theirs.
-      if (message.type === "state") propLibrary.set(message.props);
+      if (message.type === "state") {
+        propLibrary.set(message.props);
+        tokenLooks.set(message.looks);
+      }
       this.store.apply(message);
       if (message.type === "state") {
         this.showcase.set(message.showcase || null);
@@ -555,6 +580,12 @@ export class Table {
       this._queuedNotice = true;
       this.hud.notify(t("status.queued"));
     });
+    // Token frames follow the users' choices; their motion stops with "reduce effects".
+    tokenLooks.on("change", () => this._refreshFrames());
+    const reduceEffects = () => root.classList.toggle("is-effects-reduced", effectsReduced());
+    reduceEffects();
+    window.addEventListener(REDUCE_EFFECTS_EVENT, reduceEffects);
+    window.addEventListener("storage", reduceEffects);
     soundGate.install();
     soundGate.on("change", (blocked) => this.hud.setSoundHint(blocked));
   }
@@ -1979,6 +2010,25 @@ export class Table {
     const length = Math.hypot(dx, dy);
     const speed = (this._keyPanFast ? KEY_PAN_FAST : KEY_PAN_SPEED) / (length || 1);
     this.camera.setKeyPan(-dx * speed, -dy * speed);
+  }
+
+  /** Draw every token's frame again (`tokenLooks` changed). */
+  _refreshFrames() {
+    for (const object of this.store.all()) {
+      if (object instanceof TokenObject) object.renderContent();
+    }
+  }
+
+  /**
+   * Show the user's new frame on their tokens before the server's `looks` confirms it: the GM's
+   * goes on the GM's tokens, a player's on their characters'.
+   * @param {import("./objects/tokenFrames.js").TokenFrame} frame
+   */
+  _showOwnFrame(frame) {
+    const looks = { gm: tokenLooks.gm, characters: Object.fromEntries(tokenLooks.characters) };
+    if (this.store.me.is_gm) looks.gm = frame;
+    else for (const character of this.myCharacters) looks.characters[character.id] = frame;
+    tokenLooks.set(looks);
   }
 
   /** @param {number} factor */

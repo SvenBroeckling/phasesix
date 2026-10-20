@@ -1,0 +1,540 @@
+// @ts-check
+import { Emitter } from "../Emitter.js";
+
+/**
+ * Token frames: the decoration around a token, chosen per user in the settings
+ * (`apps.table.preferences`). A player's frame shows on the tokens of their characters and pets,
+ * the GM's on every other token. `tokenLooks` holds who chose which (the state's and the `looks`
+ * message's `looks`) and resolves a token's frame.
+ *
+ * A frame is inline SVG in two layers next to `.table-token__frame`: `.tf-base` stands still,
+ * `.tf-anim` carries the frame's slow animation (CSS on the whole layer, transform and opacity
+ * only, so the compositor runs it). The markup is drawn along the token's outline, a circle or the
+ * rounded square of `data-shape="square"`, in a 0…100 box around the token. Colours come from
+ * classes (`tf-f*` fill, `tf-s*` stroke) whose custom properties each frame sets in table.css,
+ * mixed with the token's `--token-color`.
+ */
+
+/** @typedef {"round" | "square"} TokenShape */
+/** @typedef {{x: number, y: number, a: number}} Spot  a point on an outline, `a` turns local up outward */
+
+export const TOKEN_FRAMES = /** @type {const} */ ([
+  "classic",
+  "vine",
+  "wood",
+  "circuit",
+  "runestone",
+  "filigree",
+  "rivets",
+  "crystal",
+  "ember",
+  "arcane",
+  "bone",
+  "coral",
+  "celestial",
+  "thorns",
+  "gears",
+  "neon",
+]);
+/** @typedef {typeof TOKEN_FRAMES[number]} TokenFrame */
+export const DEFAULT_FRAME = "classic";
+
+/** The square token's corner radius in % of its size (`border-radius: 12%` in table.css). */
+const SQUARE_RADIUS = 12;
+/** How far the decoration may reach beyond the token, in % of its size. */
+export const FRAME_OVERHANG = 14;
+
+/**
+ * @param {unknown} name
+ * @returns {TokenFrame}
+ */
+export function readFrame(name) {
+  return TOKEN_FRAMES.includes(/** @type {any} */ (name)) ? /** @type {TokenFrame} */ (name) : DEFAULT_FRAME;
+}
+
+/**
+ * Who chose which frame, from the server's `looks` {gm, characters: {id: frame}}.
+ * @extends {Emitter<{change: void}>}
+ */
+class TokenLooks extends Emitter {
+  constructor() {
+    super();
+    /** @type {TokenFrame} */
+    this.gm = DEFAULT_FRAME;
+    /** @type {Map<number, TokenFrame>} character id -> its player's frame */
+    this.characters = new Map();
+  }
+
+  /** @param {any} looks */
+  set(looks) {
+    this.gm = readFrame(looks?.gm);
+    this.characters = new Map(
+      Object.entries(looks && typeof looks.characters === "object" && looks.characters ? looks.characters : {}).map(
+        ([id, frame]) => [Number(id), readFrame(frame)],
+      ),
+    );
+    this.emit("change", undefined);
+  }
+
+  /**
+   * The frame of a token: its character's (or a pet's owner's) player's, else the GM's.
+   * @param {{character_id?: number | null, owner_character_id?: number | null}} object
+   * @returns {TokenFrame}
+   */
+  frameFor(object) {
+    const character = object.character_id ?? object.owner_character_id;
+    return (character != null && this.characters.get(character)) || this.gm;
+  }
+}
+
+export const tokenLooks = new TokenLooks();
+
+/**
+ * Put the frame's layers next to a token's `.table-token__frame` (and drop them for "classic").
+ * The token element carries `data-frame` and `data-shape` for the CSS.
+ * @param {HTMLElement} token  the `.table-token` element
+ * @param {HTMLElement} frameElement  its `.table-token__frame`
+ * @param {TokenFrame} frame
+ * @param {TokenShape} shape
+ */
+export function applyFrame(token, frameElement, frame, shape) {
+  const key = `${frame}/${shape}`;
+  token.dataset.frame = frame;
+  if (token.dataset.frameBuilt === key) return;
+  token.dataset.frameBuilt = key;
+  token.querySelectorAll(":scope > .tf-layer").forEach((layer) => layer.remove());
+  const markup = frameMarkup(frame, shape);
+  if (!markup) return;
+  const base = layer("tf-base", markup.base);
+  const anim = layer(`tf-anim tf-anim--${markup.motion}`, markup.anim);
+  frameElement.after(base, anim);
+}
+
+/**
+ * @param {string} className
+ * @param {string} inner
+ */
+function layer(className, inner) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", `tf-layer ${className}`);
+  svg.setAttribute("viewBox", `${-FRAME_OVERHANG} ${-FRAME_OVERHANG} ${100 + 2 * FRAME_OVERHANG} ${100 + 2 * FRAME_OVERHANG}`);
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = inner;
+  return svg;
+}
+
+/** @type {Map<string, {base: string, anim: string, motion: string} | null>} */
+const cache = new Map();
+
+/**
+ * The SVG of a frame for a shape, built once.
+ * @param {TokenFrame} frame
+ * @param {TokenShape} shape
+ */
+export function frameMarkup(frame, shape) {
+  const key = `${frame}/${shape}`;
+  if (!cache.has(key)) {
+    const build = BUILDERS[frame];
+    cache.set(key, build ? build(new Outline(shape)) : null);
+  }
+  return cache.get(key) || null;
+}
+
+// ---- Geometry -------------------------------------------------------------------------------
+
+/** The token's outline, offset outward by `d` (inward when negative). */
+class Outline {
+  /** @param {TokenShape} shape */
+  constructor(shape) {
+    this.shape = shape;
+  }
+
+  /** @param {number} d */
+  radius(d) {
+    return this.shape === "round" ? 50 + d : Math.max(0.5, SQUARE_RADIUS + d);
+  }
+
+  /** @param {number} d */
+  length(d) {
+    if (this.shape === "round") return 2 * Math.PI * (50 + d);
+    const r = this.radius(d);
+    return 4 * (100 + 2 * d - 2 * r) + 2 * Math.PI * r;
+  }
+
+  /**
+   * SVG path data of the outline, clockwise from the top middle.
+   * @param {number} d
+   */
+  path(d) {
+    const r = this.radius(d);
+    if (this.shape === "round") return `M50 ${f(-d)}A${f(r)} ${f(r)} 0 1 1 50 ${f(100 + d)}A${f(r)} ${f(r)} 0 1 1 50 ${f(-d)}Z`;
+    const lo = -d;
+    const hi = 100 + d;
+    return (
+      `M50 ${f(lo)}H${f(hi - r)}A${f(r)} ${f(r)} 0 0 1 ${f(hi)} ${f(lo + r)}V${f(hi - r)}` +
+      `A${f(r)} ${f(r)} 0 0 1 ${f(hi - r)} ${f(hi)}H${f(lo + r)}A${f(r)} ${f(r)} 0 0 1 ${f(lo)} ${f(hi - r)}` +
+      `V${f(lo + r)}A${f(r)} ${f(r)} 0 0 1 ${f(lo + r)} ${f(lo)}Z`
+    );
+  }
+
+  /**
+   * The point at `t` (0…1, clockwise from the top middle) of the outline at `d`.
+   * @param {number} t
+   * @param {number} d
+   * @returns {Spot}
+   */
+  at(t, d) {
+    t = ((t % 1) + 1) % 1;
+    if (this.shape === "round") {
+      const angle = -90 + 360 * t;
+      const rad = (angle * Math.PI) / 180;
+      return { x: 50 + (50 + d) * Math.cos(rad), y: 50 + (50 + d) * Math.sin(rad), a: angle + 90 };
+    }
+    const r = this.radius(d);
+    const lo = -d;
+    const hi = 100 + d;
+    const side = hi - lo - 2 * r;
+    const arc = (Math.PI * r) / 2;
+    let s = t * this.length(d);
+    // Half of the top edge first, then corner, edge, corner, … and the other half of the top.
+    /** @type {[number, (s: number) => Spot][]} */
+    const pieces = [
+      [side / 2, (s) => ({ x: 50 + s, y: lo, a: 0 })],
+      [arc, (s) => corner(hi - r, lo + r, r, -90 + (s / arc) * 90)],
+      [side, (s) => ({ x: hi, y: lo + r + s, a: 90 })],
+      [arc, (s) => corner(hi - r, hi - r, r, (s / arc) * 90)],
+      [side, (s) => ({ x: hi - r - s, y: hi, a: 180 })],
+      [arc, (s) => corner(lo + r, hi - r, r, 90 + (s / arc) * 90)],
+      [side, (s) => ({ x: lo, y: hi - r - s, a: 270 })],
+      [arc, (s) => corner(lo + r, lo + r, r, 180 + (s / arc) * 90)],
+      [side / 2, (s) => ({ x: lo + r + s, y: lo, a: 360 })],
+    ];
+    for (const [length, point] of pieces) {
+      if (s <= length) return point(s);
+      s -= length;
+    }
+    return { x: 50, y: lo, a: 0 };
+  }
+
+  /**
+   * `count` evenly spaced points on the outline at `d`.
+   * @param {number} count
+   * @param {number} d
+   * @param {number} [phase]  shift by this fraction of a step
+   * @returns {Spot[]}
+   */
+  spots(count, d, phase = 0) {
+    return Array.from({ length: count }, (_, index) => this.at((index + phase) / count, d));
+  }
+
+  /**
+   * A count that spaces items about `gap` apart on the outline at `d`, at least `min`.
+   * @param {number} gap
+   * @param {number} d
+   * @param {number} [min]
+   */
+  count(gap, d, min = 4) {
+    return Math.max(min, Math.round(this.length(d) / gap));
+  }
+}
+
+/**
+ * @param {number} cx
+ * @param {number} cy
+ * @param {number} r
+ * @param {number} angle  degrees, 0 = right, clockwise
+ * @returns {Spot}
+ */
+function corner(cx, cy, r, angle) {
+  const rad = (angle * Math.PI) / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad), a: angle + 90 };
+}
+
+/** @param {number} value */
+function f(value) {
+  return String(Math.round(value * 100) / 100);
+}
+
+// ---- Markup helpers -------------------------------------------------------------------------
+
+/**
+ * A stroked outline.
+ * @param {Outline} o
+ * @param {number} d
+ * @param {string} cls  colour classes
+ * @param {number} width
+ * @param {string} [extra]  more attributes
+ */
+function ring(o, d, cls, width, extra = "") {
+  return `<path class="${cls}" fill="none" stroke-width="${f(width)}" d="${o.path(d)}" ${extra}/>`;
+}
+
+/**
+ * Copies of `markup` at the spots, turned outward (local up points away from the token).
+ * @param {Spot[]} spots
+ * @param {string | ((index: number) => string)} markup
+ * @param {(index: number) => number} [turn]  extra rotation per item
+ */
+function place(spots, markup, turn) {
+  return spots
+    .map((spot, index) => {
+      const inner = typeof markup === "function" ? markup(index) : markup;
+      const angle = spot.a + (turn ? turn(index) : 0);
+      return `<g transform="translate(${f(spot.x)} ${f(spot.y)}) rotate(${f(angle)})">${inner}</g>`;
+    })
+    .join("");
+}
+
+/**
+ * A star with `points` tips.
+ * @param {number} points
+ * @param {number} outer
+ * @param {number} inner
+ */
+function star(points, outer, inner) {
+  const corners = [];
+  for (let index = 0; index < points * 2; index += 1) {
+    const r = index % 2 ? inner : outer;
+    const angle = (Math.PI * index) / points - Math.PI / 2;
+    corners.push(`${f(r * Math.cos(angle))} ${f(r * Math.sin(angle))}`);
+  }
+  return `M${corners.join("L")}Z`;
+}
+
+/**
+ * A gear with `teeth` teeth.
+ * @param {number} teeth
+ * @param {number} outer
+ * @param {number} inner
+ */
+function gear(teeth, outer, inner) {
+  const corners = [];
+  for (let index = 0; index < teeth; index += 1) {
+    const step = (2 * Math.PI) / teeth;
+    const base = index * step;
+    for (const [offset, r] of /** @type {const} */ ([
+      [0, inner],
+      [0.18, outer],
+      [0.5, outer],
+      [0.68, inner],
+    ])) {
+      const angle = base + offset * step;
+      corners.push(`${f(r * Math.cos(angle))} ${f(r * Math.sin(angle))}`);
+    }
+  }
+  return `M${corners.join("L")}Z`;
+}
+
+/** Rune-like glyphs, local coordinates about ±2.5, stroked. */
+const RUNES = [
+  "M0 -2.6V2.6M0 -2.6L2 -1M0 -0.4L2 1.2",
+  "M-1.6 2.6V-2.6L1.6 0L-1.6 2.6",
+  "M-1.8 -2.6L1.8 2.6M1.8 -2.6L-1.8 2.6",
+  "M0 -2.6V2.6M-1.8 -1.2L0 0.4L1.8 -1.2",
+  "M-1.4 -2.6V2.6M-1.4 -0.6L1.6 -2.2M-1.4 0.6L1.6 2.4",
+  "M-1.8 2.6L0 -2.6L1.8 2.6M-1 0.4H1",
+];
+
+// ---- The frames -----------------------------------------------------------------------------
+
+/**
+ * Each builder returns the static layer, the animated layer and its motion (a `tf-anim--*`
+ * class in table.css: spin turns round tokens and pulses square ones, sway rocks a little,
+ * pulse/twinkle/flicker change the opacity, rise lifts and fades, breathe scales a little).
+ * @type {Partial<Record<TokenFrame, (o: Outline) => {base: string, anim: string, motion: string}>>}
+ */
+const BUILDERS = {
+  vine(o) {
+    const stem = ring(o, 1.6, "tf-sb", 1.5) + ring(o, 3.2, "tf-sb tf-faint", 0.6, 'stroke-dasharray="9 5"');
+    const leaf = '<path class="tf-fa tf-sb" stroke-width="0.35" d="M0 0C-2.8-2.4-2.6-6.4 0-9.4C2.6-6.4 2.8-2.4 0 0Z"/><path class="tf-sb" stroke-width="0.35" fill="none" d="M0-0.5V-8.2"/>';
+    const leaves = place(o.spots(o.count(17, 1.6, 12), 1.6), leaf, (index) => (index % 2 ? 48 : -48));
+    const berries = place(o.spots(o.count(60, 2, 4), 2.4, 0.5), '<circle class="tf-fc" r="1.5"/><circle class="tf-fc" cx="2" cy="-1" r="1.1"/>');
+    return { base: stem, anim: leaves + berries, motion: "sway" };
+  },
+
+  wood(o) {
+    const base =
+      ring(o, 3, "tf-sa", 7.4) +
+      ring(o, 1.4, "tf-sb", 0.7, 'stroke-dasharray="11 3 17 2 6 4"') +
+      ring(o, 3.4, "tf-sb", 0.5, 'stroke-dasharray="6 2 13 5 21 3"') +
+      ring(o, 5, "tf-sb", 0.6, 'stroke-dasharray="15 4 8 2"') +
+      ring(o, -0.6, "tf-sc", 1) +
+      ring(o, 6.8, "tf-sc", 0.9) +
+      place(o.spots(5, 3.1, 0.3), '<ellipse class="tf-fb" rx="2" ry="1.2"/><ellipse class="tf-fc" rx="0.8" ry="0.45"/>');
+    return { base, anim: ring(o, 3, "tf-sd", 5.4), motion: "pulse" };
+  },
+
+  circuit(o) {
+    const count = o.count(19, 1, 12);
+    const traces = place(o.spots(count, 0.6), (index) =>
+      index % 3 === 0
+        ? '<path class="tf-sa" fill="none" stroke-width="0.7" d="M0 0V-4L2.4-6.4V-9"/><circle class="tf-fa" cx="2.4" cy="-9.6" r="1.1"/>'
+        : index % 3 === 1
+          ? '<path class="tf-sa" fill="none" stroke-width="0.7" d="M0 0V-6.5"/><circle class="tf-fb tf-sa" stroke-width="0.5" cy="-7.4" r="1"/>'
+          : '<path class="tf-sa" fill="none" stroke-width="0.7" d="M0 0V-3.2L-2-5.2"/><rect class="tf-fa" x="-3" y="-6.2" width="1.8" height="1.8"/>',
+    );
+    const base = ring(o, 0.6, "tf-sa", 1.3) + ring(o, -1.2, "tf-sb", 0.5) + traces;
+    const anim = ring(o, 3.2, "tf-sc", 1.1, 'stroke-dasharray="3 9 1 6" stroke-linecap="round"') + ring(o, 0.6, "tf-sc", 0.5);
+    return { base, anim, motion: "spin" };
+  },
+
+  runestone(o) {
+    const blocks = o.count(22, 3.6, 8);
+    const block = o.length(3.6) / blocks;
+    const base =
+      ring(o, 3.6, "tf-sa", 8.4) +
+      ring(o, 3.6, "tf-sb", 8.4, `stroke-dasharray="0.9 ${f(block - 0.9)}"`) +
+      ring(o, -0.4, "tf-sb", 0.9) +
+      ring(o, 7.6, "tf-sb", 0.9) +
+      place(o.spots(blocks, 3.6, 0.5), (index) => `<path class="tf-sc tf-dim" fill="none" stroke-width="0.85" stroke-linecap="round" d="${RUNES[index % RUNES.length]}"/>`);
+    const anim = place(o.spots(blocks, 3.6, 0.5), (index) => `<path class="tf-sc" fill="none" stroke-width="0.85" stroke-linecap="round" d="${RUNES[index % RUNES.length]}"/>`);
+    return { base, anim, motion: "pulse" };
+  },
+
+  filigree(o) {
+    const curl = '<path class="tf-sa" fill="none" stroke-width="0.6" stroke-linecap="round" d="M-4.6 0C-4.6-2.6-1.2-2.8-1.1-0.4C-1-1.4-2.8-1.6-2.9-0.2M4.6 0C4.6-2.6 1.2-2.8 1.1-0.4C1-1.4 2.8-1.6 2.9-0.2M0-0.8V-3.2"/>';
+    const base =
+      ring(o, 0.4, "tf-sa", 1.2) +
+      ring(o, 5.6, "tf-sa", 0.7) +
+      ring(o, 3, "tf-sb", 3.4, 'stroke-opacity="0.35"') +
+      place(o.spots(o.count(13, 3, 12), 4.4), curl) +
+      place(o.spots(4, 7.6), '<path class="tf-fa" d="M0-3.6L1.6 0L0 1.4L-1.6 0Z"/>');
+    const anim = ring(o, 3, "tf-sc", 3.4, 'pathLength="100" stroke-dasharray="2 23" stroke-linecap="round"');
+    return { base, anim, motion: "spin" };
+  },
+
+  rivets(o) {
+    const count = o.count(11, 3, 12);
+    const step = o.length(3) / count;
+    const base =
+      ring(o, 3, "tf-sa", 7.6) +
+      ring(o, -0.6, "tf-sb", 0.9) +
+      ring(o, 6.6, "tf-sb", 0.9) +
+      ring(o, 3, "tf-sc", 2.8, `stroke-dasharray="0 ${f(step)}" stroke-linecap="round"`) +
+      ring(o, 2.6, "tf-sd", 0.9, `stroke-dasharray="0 ${f(step)}" stroke-linecap="round"`);
+    const anim = ring(o, 3, "tf-sd", 5, 'pathLength="100" stroke-dasharray="1.5 48.5" stroke-linecap="round"');
+    return { base, anim, motion: "spin" };
+  },
+
+  crystal(o) {
+    const count = o.count(12, 0.5, 10);
+    const shard = (/** @type {number} */ index) => {
+      const height = index % 2 ? 6.5 : 10;
+      const half = index % 2 ? 1.9 : 2.6;
+      return `<path class="tf-fa tf-sc" stroke-width="0.4" d="M${-half} 0.5L0 ${-height}L${half} 0.5Z"/><path class="tf-sc" stroke-width="0.3" fill="none" d="M0 ${-height}L${f(half * 0.3)} 0.5"/>`;
+    };
+    const base = ring(o, 0.4, "tf-sb", 1.4) + place(o.spots(count, 0.4), shard, (index) => (index % 3 === 1 ? 14 : index % 3 === 2 ? -10 : 0));
+    const sparkle = `<path class="tf-fc" d="${star(4, 2.4, 0.5)}"/>`;
+    const anim = place(o.spots(count, 0.4), (index) => (index % 2 ? "" : `<g transform="translate(0 -10)">${sparkle}</g>`));
+    return { base, anim, motion: "twinkle" };
+  },
+
+  ember(o) {
+    const flame = (/** @type {number} */ scale) =>
+      `<path class="tf-fb" d="M0 0C${f(-2.7 * scale)} ${f(-2 * scale)} ${f(-2 * scale)} ${f(-5.6 * scale)} 0 ${f(-9 * scale)}C${f(2 * scale)} ${f(-5.6 * scale)} ${f(2.7 * scale)} ${f(-2 * scale)} 0 0Z"/>` +
+      `<path class="tf-fc" d="M0 0C${f(-1.3 * scale)} ${f(-1.2 * scale)} ${f(-1 * scale)} ${f(-3.2 * scale)} 0 ${f(-5 * scale)}C${f(1 * scale)} ${f(-3.2 * scale)} ${f(1.3 * scale)} ${f(-1.2 * scale)} 0 0Z"/>`;
+    const count = o.count(12, 1.4, 12);
+    const base = ring(o, 1.4, "tf-sa", 2.8) + place(o.spots(count, 1.4), (index) => flame(index % 2 ? 0.75 : 1));
+    const anim = place(o.spots(count, 1.4, 0.5), (index) => flame(index % 2 ? 0.6 : 0.85)) + ring(o, 1.4, "tf-sc", 0.8);
+    return { base, anim, motion: "flicker" };
+  },
+
+  arcane(o) {
+    const base =
+      ring(o, 0.5, "tf-sa", 1) +
+      ring(o, 8.2, "tf-sa", 0.6) +
+      ring(o, 1.6, "tf-sb", 0.5, 'pathLength="360" stroke-dasharray="0.6 2.4"');
+    const glyphs = place(o.spots(8, 4.6, 0.5), (index) =>
+      index % 2
+        ? '<circle class="tf-sa" fill="none" stroke-width="0.6" r="1.6"/><circle class="tf-fa" r="0.6"/>'
+        : '<path class="tf-sa" fill="none" stroke-width="0.6" stroke-linejoin="round" d="M0-2.2L1.9 1.1H-1.9Z"/>',
+    );
+    const anim =
+      ring(o, 4.6, "tf-sc", 0.8, 'pathLength="96" stroke-dasharray="1 2 7 2" stroke-linecap="round"') + glyphs;
+    return { base, anim, motion: "spin" };
+  },
+
+  bone(o) {
+    const count = o.count(19, 2.6, 10);
+    const length = o.length(2.6) / count;
+    const half = length * 0.38;
+    const bone =
+      `<rect class="tf-fa tf-sb" stroke-width="0.4" x="${f(-half)}" y="-1.1" width="${f(half * 2)}" height="2.2" rx="0.6"/>` +
+      [-1, 1]
+        .map((side) => `<circle class="tf-fa tf-sb" stroke-width="0.4" cx="${f(side * (half + 0.4))}" cy="-1.1" r="1.4"/><circle class="tf-fa tf-sb" stroke-width="0.4" cx="${f(side * (half + 0.4))}" cy="1.1" r="1.4"/>`)
+        .join("") +
+      `<rect class="tf-fa" x="${f(-half)}" y="-1.05" width="${f(half * 2)}" height="2.1"/>`;
+    const base = ring(o, 2.6, "tf-sb", 5.6, 'stroke-opacity="0.55"') + place(o.spots(count, 2.6), bone);
+    const anim = ring(o, 2.6, "tf-sc", 7.2);
+    return { base, anim, motion: "breathe" };
+  },
+
+  coral(o) {
+    const branch = (/** @type {number} */ index) =>
+      index % 2
+        ? '<path class="tf-sb" fill="none" stroke-width="1.3" stroke-linecap="round" d="M0 0V-8M0-4L-3-7M0-5.6L2.6-8.6M-3-7L-3.6-9.4"/>'
+        : '<path class="tf-sc" fill="none" stroke-width="1.1" stroke-linecap="round" d="M0 0C-1-3-3-4-3.4-7M0 0C1-3 3-3.6 3.2-6.4M-1.8-4.2L-0.6-6.2"/>';
+    const base =
+      ring(o, 0.8, "tf-sa", 1.6) +
+      ring(o, 2.6, "tf-sa", 0.5, 'stroke-dasharray="1 3"') +
+      place(o.spots(o.count(18, 0.8, 8), 0.8), branch, (index) => (index % 3) * 9 - 9);
+    const anim = place(o.spots(o.count(24, 6, 6), 6, 0.3), (index) =>
+      `<circle class="tf-sd" fill="none" stroke-width="0.4" cx="${index % 2 ? 1.2 : -1}" r="${index % 3 ? 0.9 : 1.4}"/>` +
+      `<circle class="tf-sd" fill="none" stroke-width="0.35" cx="${index % 2 ? -0.8 : 1.4}" cy="-3" r="0.6"/>`,
+    );
+    return { base, anim, motion: "rise" };
+  },
+
+  celestial(o) {
+    const base =
+      ring(o, 3.2, "tf-sa", 6.8) +
+      ring(o, -0.2, "tf-sb", 0.6) +
+      ring(o, 6.6, "tf-sb", 0.6) +
+      place(o.spots(o.count(20, 3.2, 8), 3.2, 0.5), (index) =>
+        index === 0
+          ? '<path class="tf-fb" d="M-1.4-3.4A3.6 3.6 0 1 0 2.4 2.6A2.8 2.8 0 1 1-1.4-3.4Z"/>'
+          : `<path class="tf-fb" d="${star(5, index % 2 ? 2.6 : 1.7, index % 2 ? 1.05 : 0.7)}"/>`,
+      );
+    const anim = place(o.spots(o.count(16, 3.2, 10), 3.2, 0.1), (index) =>
+      `<path class="tf-fc" transform="translate(${index % 2 ? 2 : -1.8} ${index % 3 ? -1.8 : 1.6})" d="${star(4, index % 2 ? 1.3 : 0.9, 0.25)}"/>`,
+    );
+    return { base, anim, motion: "twinkle" };
+  },
+
+  thorns(o) {
+    const count = o.count(7, 1.6, 16);
+    const base =
+      ring(o, 1.6, "tf-sa", 2.2) +
+      ring(o, 1.2, "tf-sd", 0.9, 'stroke-dasharray="6 4"') +
+      ring(o, 2.4, "tf-sd", 0.9, 'stroke-dasharray="6 4" stroke-dashoffset="5"') +
+      place(o.spots(count, 2.2), (index) => `<path class="tf-fa" d="M-1.3 0.5L${index % 2 ? 1.6 : -1.6}-6.2L1.3 0.5Z"/>`, (index) => (index % 2 ? 24 : -24));
+    const bud =
+      '<path class="tf-fd" d="M0 1.5C-2.5 0.5-3.2-1-3.6-2.6C-1.6-2.2-0.6-1 0 1.5Z"/>' +
+      '<path class="tf-fb" d="M0 0C-3.4-1.4-3.6-5.6 0-7.2C3.6-5.6 3.4-1.4 0 0Z"/><path class="tf-fc" d="M0-0.6C-1.5-1.6-1.7-4.4 0-5.2C1.7-4.4 1.5-1.6 0-0.6Z"/>';
+    const anim = place(o.spots(4, 3, 0.12), bud);
+    return { base, anim, motion: "sway" };
+  },
+
+  gears(o) {
+    const base =
+      ring(o, 2.4, "tf-sa", 4.6) +
+      ring(o, -0.4, "tf-sb", 0.8) +
+      ring(o, 4.8, "tf-sb", 0.8) +
+      ring(o, 2.4, "tf-sb", 1.2, 'pathLength="100" stroke-dasharray="0 12.5" stroke-linecap="round"') +
+      place([o.at(0.875, 4), o.at(0.375, 5)], (index) =>
+        `<path class="tf-fa tf-sb" stroke-width="0.5" d="${gear(index ? 8 : 10, index ? 5.4 : 6.4, index ? 4.2 : 5.1)}"/><circle class="tf-fb" r="${index ? 1.4 : 1.8}"/>`,
+      );
+    const anim = ring(o, 6.4, "tf-sc", 2.6, 'pathLength="200" stroke-dasharray="1.6 1.6"');
+    return { base, anim, motion: "spin" };
+  },
+
+  neon(o) {
+    const base =
+      ring(o, 1.4, "tf-sd", 3) +
+      ring(o, 1.4, "tf-sa", 1.4) +
+      ring(o, 5.4, "tf-sd", 1.8) +
+      ring(o, 5.4, "tf-sb", 0.8, 'stroke-dasharray="14 2 3 2"');
+    const anim = ring(o, 1.4, "tf-sc", 0.6) + ring(o, 5.4, "tf-sc", 0.4, 'stroke-dasharray="14 2 3 2"');
+    return { base, anim, motion: "flicker" };
+  },
+};

@@ -42,6 +42,8 @@ const sync = new OfflineSync({
   // `?noworld`: a campaign whose world has no wiki.
   wiki: params.has("noworld") ? null : demoWiki(),
   worldFoes: demoWorldFoes(),
+  // `?frame=vine`: the GM's and Sir Aldric's player's token frame.
+  looks: { gm: params.get("frame") || "classic", characters: { 11: params.get("frame") || "classic" } },
 });
 const root = /** @type {HTMLElement} */ (document.getElementById("table-root"));
 const players = [
@@ -50,10 +52,12 @@ const players = [
 ];
 // Dice preferences from a static file: they show, but saving fails (no server).
 const dicePrefs = { url: "dev-media/dice-prefs.json", csrfToken: "", initial: null };
+const tablePrefs = { url: "dev-media/table-prefs.json", csrfToken: "", initial: null };
 const table = new Table(root, {
   sync,
   players,
   dicePrefs,
+  tablePrefs,
   role: denied ? "denied" : viewer ? "viewer" : undefined,
   loginUrl: params.has("anon") ? "#login" : null,
   backUrl: "#campaign",

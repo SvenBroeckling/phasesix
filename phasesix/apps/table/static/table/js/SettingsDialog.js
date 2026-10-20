@@ -8,16 +8,18 @@ import { propLibrary } from "./props/library.js";
 import { EFFECT_KINDS, readEffect, TABLE_EFFECTS } from "./TableEffects.js";
 
 /** @typedef {import("./DicePanel.js").DicePanel} DicePanel */
+/** @typedef {import("./LooksPanel.js").LooksPanel} LooksPanel */
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").TableInfo} TableInfo */
 /** @typedef {import("./types.js").TablePatch} TablePatch */
-/** @typedef {"dice" | "table" | "players" | "credits"} Section */
+/** @typedef {"dice" | "looks" | "table" | "players" | "credits"} Section */
 /** Kinds only the GM places, listed in the players section so the GM sees they exist. */
 const GM_ONLY_KINDS = /** @type {const} */ (["perm.uploads", "perm.maps", "perm.tokens", "perm.props"]);
 
 /**
  * The settings dialog behind the HUD's gear button. Sections as tabs: "Dice" for everyone (the
- * user's dice preferences, when the page has them), "Table" for the GM (the table's name, start
+ * user's dice preferences, when the page has them), "Appearance" for everyone with preferences
+ * (the user's token frame, see LooksPanel), "Table" for the GM (the table's name, start
  * view, cloth, animated effect and the defaults for new battlemaps), "Players" for the GM (what
  * players may create and change, see permissions.js), and "Credits" for everyone while a 3D prop of
  * the table has one (who made which model, under which licence). The table section can also
@@ -27,12 +29,13 @@ const GM_ONLY_KINDS = /** @type {const} */ (["perm.uploads", "perm.maps", "perm.
 export class SettingsDialog {
   /**
    * @param {{root: HTMLElement, button: HTMLButtonElement, sync: Sync, dicePanel: DicePanel | null,
-   *   maxUploadMb?: number, notify: (message: string) => void}} options
+   *   looksPanel?: LooksPanel | null, maxUploadMb?: number, notify: (message: string) => void}} options
    */
-  constructor({ root, button: opener, sync, dicePanel, maxUploadMb, notify }) {
+  constructor({ root, button: opener, sync, dicePanel, looksPanel = null, maxUploadMb, notify }) {
     this.button = opener;
     this.sync = sync;
     this.dicePanel = dicePanel;
+    this.looksPanel = looksPanel;
     this.notify = notify;
     this.maxUploadMb = typeof maxUploadMb === "number" && maxUploadMb > 0 ? maxUploadMb : 50;
     this.isGm = false;
@@ -71,10 +74,11 @@ export class SettingsDialog {
     this.tabs = element("div", "table-settings__tabs");
     this.tabs.setAttribute("role", "tablist");
     this.diceTab = this._tab("dice", t("settings.dice"));
+    this.looksTab = this._tab("looks", t("settings.looks"));
     this.tableTab = this._tab("table", t("settings.table"));
     this.playersTab = this._tab("players", t("settings.players"));
     this.creditsTab = this._tab("credits", t("props.credits"));
-    this.tabs.append(this.diceTab, this.tableTab, this.playersTab, this.creditsTab);
+    this.tabs.append(this.diceTab, this.looksTab, this.tableTab, this.playersTab, this.creditsTab);
     this.tabs.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       const tabs = this._visibleTabs();
@@ -88,6 +92,8 @@ export class SettingsDialog {
 
     this.dicePane = this._pane("dice");
     if (dicePanel) this.dicePane.append(dicePanel.element);
+    this.looksPane = this._pane("looks");
+    if (looksPanel) this.looksPane.append(looksPanel.element);
     // The table section's controls (wired in `_buildTable`).
     this.nameInput = input("text", { maxlength: "80" });
     this.colorInput = input("color");
@@ -124,7 +130,7 @@ export class SettingsDialog {
     this._buildPermissions();
 
     this.creditsPane = this._pane("credits");
-    this.element.append(head, this.tabs, this.dicePane, this.tablePane, this.playersPane, this.creditsPane);
+    this.element.append(head, this.tabs, this.dicePane, this.looksPane, this.tablePane, this.playersPane, this.creditsPane);
     propLibrary.on("change", () => this._applyRole());
     this.backdrop.append(this.element);
     root.append(this.backdrop);
@@ -142,7 +148,7 @@ export class SettingsDialog {
 
   /** Whether the dialog has anything to show for this user. */
   get available() {
-    return !!this.dicePanel || this.isGm || propLibrary.credited().length > 0;
+    return !!this.dicePanel || !!this.looksPanel || this.isGm || propLibrary.credited().length > 0;
   }
 
   open() {
@@ -172,6 +178,7 @@ export class SettingsDialog {
     this.section = section;
     for (const [tab, pane, name] of /** @type {const} */ ([
       [this.diceTab, this.dicePane, "dice"],
+      [this.looksTab, this.looksPane, "looks"],
       [this.tableTab, this.tablePane, "table"],
       [this.playersTab, this.playersPane, "players"],
       [this.creditsTab, this.creditsPane, "credits"],
@@ -181,6 +188,7 @@ export class SettingsDialog {
       pane.hidden = name !== section;
     }
     if (section === "dice") this.dicePanel?.show();
+    else if (section === "looks") this.looksPanel?.show();
     else if (section === "credits") this._showCredits();
     else if (section === "players" && this.table) this._showPermissions(this.table);
     else if (this.table) this._showTable(this.table);
@@ -209,6 +217,7 @@ export class SettingsDialog {
 
   _applyRole() {
     this.diceTab.hidden = !this.dicePanel;
+    this.looksTab.hidden = !this.looksPanel;
     this.tableTab.hidden = !this.isGm;
     this.playersTab.hidden = this._playersHidden();
     this.creditsTab.hidden = !propLibrary.credited().length;
@@ -223,7 +232,7 @@ export class SettingsDialog {
   }
 
   _visibleTabs() {
-    return [this.diceTab, this.tableTab, this.playersTab, this.creditsTab].filter((tab) => !tab.hidden);
+    return [this.diceTab, this.looksTab, this.tableTab, this.playersTab, this.creditsTab].filter((tab) => !tab.hidden);
   }
 
   /** Every credited prop the table knows, by name. */
