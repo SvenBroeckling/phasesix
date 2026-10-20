@@ -76,5 +76,7 @@ class TableLabelsTest(SimpleTestCase):
                 "dice.skin.cloisonne",
                 "dice.skin.kintsugi",
                 "ping.style.portal",
+                "imageFrame.neon",
+                "imageFrame.frost",
             },
         )
