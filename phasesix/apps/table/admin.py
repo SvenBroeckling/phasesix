@@ -14,6 +14,7 @@ from apps.table.models import (
     DicePreferences,
     Table,
     TableObject,
+    TablePreferences,
     TableProp,
 )
 from apps.table.prop_import import views as prop_import_views
@@ -53,6 +54,14 @@ class TableObjectAdmin(ModelAdmin):
 class DicePreferencesAdmin(ModelAdmin):
     search_fields = ("user__username",)
     list_display = ("user", "skin", "modified_at")
+    list_select_related = ("user",)
+    raw_id_fields = ("user",)
+
+
+@admin.register(TablePreferences)
+class TablePreferencesAdmin(ModelAdmin):
+    search_fields = ("user__username",)
+    list_display = ("user", "token_frame", "ping_style", "modified_at")
     list_select_related = ("user",)
     raw_id_fields = ("user",)
 

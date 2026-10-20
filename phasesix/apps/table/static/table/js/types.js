@@ -99,8 +99,10 @@
 /**
  * Messages the server sends to the client.
  * @typedef {{type: "state", me: Me, table: TableInfo, objects: ObjectData[], server_time?: number,
- *     showcase?: ShowcaseData | null, combat?: Combat | null, props?: Record<string, PropDef>}
+ *     showcase?: ShowcaseData | null, combat?: Combat | null, props?: Record<string, PropDef>,
+ *     looks?: TableLooks}
  *   | {type: "showcase", showcase: ShowcaseData | null}
+ *   | {type: "looks", looks: TableLooks}
  *   | {type: "combat", combat: Combat | null}
  *   | {type: "object.upserted", object: ObjectData}
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
@@ -255,7 +257,29 @@
  * @property {OwnCharacter[]} [my_characters]  the user's own player characters in the campaign
  * @property {string} [dice_prefs_url]  the user's dice preferences (GET, POST a partial update)
  * @property {DicePreferences} [dice_prefs]  their current value
+ * @property {string} [prefs_url]  the user's table preferences (GET, POST a partial update)
+ * @property {TablePreferences} [prefs]  their current value
  * @property {ConfigMe} [me]  the user's role on this table
+ */
+
+/**
+ * A user's table preferences (`apps.table.preferences`).
+ * @typedef {Object} TablePreferences
+ * @property {string} token_frame
+ * @property {string} ping_style
+ */
+
+/**
+ * @typedef {Object} TablePrefsConfig
+ * @property {string} url
+ * @property {string} csrfToken
+ * @property {TablePreferences | null} initial
+ */
+
+/**
+ * Who chose which token frame (`preferences.table_looks`): the GM's and, by character id, each
+ * player character's player's.
+ * @typedef {{gm: string, characters: Record<string, string>}} TableLooks
  */
 
 /**

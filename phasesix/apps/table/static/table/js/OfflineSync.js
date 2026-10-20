@@ -43,9 +43,9 @@ export class OfflineSync extends Emitter {
    *   plot?: PlotListing | null, plotTexts?: Record<string, string>,
    *   combat?: import("./OfflineCombat.js").CombatSeed | null, rollOnSite?: boolean,
    *   props?: import("./types.js").PropDef[], wiki?: DemoWiki | null,
-   *   worldFoes?: import("./types.js").WorldFoeInfo[]}} options  `props`: the
+   *   worldFoes?: import("./types.js").WorldFoeInfo[], looks?: import("./types.js").TableLooks}} options  `props`: the
    *   campaign's 3D props; `wiki`: the campaign world's wiki pages with their texts;
-   *   `worldFoes`: the campaign's foes that are no plot foes
+   *   `worldFoes`: the campaign's foes that are no plot foes; `looks`: the members' token frames;
    *   `plotTexts`: the plot's texts by `plotTextKey`; `combat`: a running combat; `rollOnSite`
    *   false: initiative is entered by hand, as with `campaign.roll_on_site` off
    */
@@ -61,6 +61,7 @@ export class OfflineSync extends Emitter {
     props = [],
     wiki = null,
     worldFoes = [],
+    looks = { gm: "classic", characters: {} },
   }) {
     super();
     // The server's table dict always has the cloth and the battlemap defaults.
@@ -77,6 +78,7 @@ export class OfflineSync extends Emitter {
     this.plotTexts = plotTexts;
     this.wiki = wiki;
     this.worldFoes = worldFoes;
+    this.looks = looks;
     this.table = table;
     this.me = me;
     /** @type {Map<string, ObjectData>} */
@@ -104,6 +106,7 @@ export class OfflineSync extends Emitter {
       showcase: this.currentShowcase,
       combat: this.combatRules.snapshot(),
       props: Object.fromEntries(this.props.map((def) => [def.identifier, structuredClone(def)])),
+      looks: structuredClone(this.looks),
     });
   }
 

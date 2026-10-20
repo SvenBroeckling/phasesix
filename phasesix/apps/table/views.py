@@ -24,7 +24,15 @@ from apps.campaigns.ws_rooms import room_url
 from apps.characters.models import Character
 from apps.characters.views import CharacterDetailView
 from apps.plots.models import Plot
-from apps.table import dice, plot_items, props, protocol, table_settings, world_items
+from apps.table import (
+    dice,
+    plot_items,
+    preferences,
+    props,
+    protocol,
+    table_settings,
+    world_items,
+)
 from apps.table.defaults import seed_default_table
 from apps.table.forms import TableForm
 from apps.table.labels import table_labels
@@ -213,6 +221,8 @@ class TableDetailView(TemplateView):
             "my_characters": self.my_characters() if participant else [],
             "dice_prefs_url": reverse("table:dice_prefs"),
             "dice_prefs": dice.dice_preferences(self.request.user),
+            "prefs_url": reverse("table:prefs"),
+            "prefs": preferences.preferences(self.request.user),
             "csrf_token": get_token(self.request),
             "max_upload_mb": settings.TABLE_MAX_UPLOAD_MB,
             "labels": table_labels(),
@@ -460,6 +470,33 @@ class DicePreferencesView(LoginRequiredMixin, View):
         try:
             prefs = dice.save_preferences(request.user, data)
         except dice.PreferencesError as error:
+            return JsonResponse({"error": str(error)}, status=400)
+        return JsonResponse(prefs)
+
+
+class TablePreferencesView(LoginRequiredMixin, View):
+    """The current user's table preferences (token frame, ping style) as JSON.
+
+    GET returns them (defaults when nothing is stored). POST takes a JSON
+    object with the fields to change and returns the result; a new token
+    frame reaches the open tables of the user's campaigns.
+    """
+
+    http_method_names = ["get", "post"]
+    raise_exception = True
+
+    def get(self, request):
+        return JsonResponse(preferences.preferences(request.user))
+
+    def post(self, request):
+        try:
+            data = json.loads(request.body)
+        except (ValueError, RecursionError):
+            # RecursionError: deeply nested JSON.
+            return JsonResponse({"error": _("Invalid JSON.")}, status=400)
+        try:
+            prefs = preferences.save_preferences(request.user, data)
+        except preferences.PreferencesError as error:
             return JsonResponse({"error": str(error)}, status=400)
         return JsonResponse(prefs)
 

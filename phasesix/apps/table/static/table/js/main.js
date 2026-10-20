@@ -24,6 +24,7 @@ const table = new Table(root, {
   dicePrefs: config.dice_prefs_url
     ? { url: config.dice_prefs_url, csrfToken: config.csrf_token, initial: config.dice_prefs || null }
     : null,
+  tablePrefs: config.prefs_url ? { url: config.prefs_url, csrfToken: config.csrf_token, initial: config.prefs || null } : null,
   role,
   loginUrl: config.me?.login_url || null,
   backUrl: document.querySelector(".table-back-link")?.getAttribute("href") || null,

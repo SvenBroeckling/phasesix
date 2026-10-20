@@ -1,11 +1,13 @@
 // @ts-check
 import { t } from "../i18n.js";
 import { readBorder, readHealth, readShape } from "./token.js";
+import { applyFrame, tokenLooks } from "./tokenFrames.js";
 import { TableObject } from "./TableObject.js";
 
 /**
  * A campaign character, NPC or foe: round or square image (cropped to fill), a border in one of
- * four styles, the name below and an optional health bar.
+ * four styles or the frame its player (or the GM) chose (see tokenFrames.js), the name below and
+ * an optional health bar.
  */
 export class TokenObject extends TableObject {
   renderContent() {
@@ -50,8 +52,10 @@ export class TokenObject extends TableObject {
     }
 
     const border = readBorder(data);
-    content.dataset.shape = readShape(data);
+    const shape = readShape(data);
+    content.dataset.shape = shape;
     content.dataset.border = border.style;
+    applyFrame(content, frame, tokenLooks.frameFor(this.data), shape);
     const style = content.style;
     style.setProperty("--token-color", border.color);
     style.setProperty("--token-width", `${border.width}px`);

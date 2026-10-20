@@ -19,6 +19,7 @@ from django.utils.translation import pgettext
 from apps.table import (
     combat,
     permissions,
+    preferences,
     props,
     protocol,
     sources,
@@ -161,6 +162,7 @@ class TableConsumer(WebsocketConsumer):
                 "showcase": protocol.get_showcase(self.table),
                 "combat": combat.snapshot(combat.get_combat(self.table), self.is_gm),
                 "props": props.state_props(self.table),
+                "looks": preferences.table_looks(self.table),
             }
         )
 
