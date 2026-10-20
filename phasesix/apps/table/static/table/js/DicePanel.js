@@ -3,6 +3,7 @@ import { DICE_EFFECT_GROUPS, diceEffectNames, effectsReduced, motionReduced, set
 import { DICE_SKIN_FAMILIES, diceSkinFamily, diceSkinNames, faceCanvas } from "./diceSkins.js";
 import { SessionExpiredError, fetchJson } from "./http.js";
 import { t } from "./i18n.js";
+import { userColor } from "./userColors.js";
 
 /** @typedef {import("./DiceTray.js").DiceTray} DiceTray */
 /** @typedef {import("./types.js").DicePreferences} DicePreferences */
@@ -61,8 +62,11 @@ export class DicePanel {
     this.skinTiles = new Map();
     /** @type {Map<string, HTMLButtonElement>} family filter buttons */
     this.familyButtons = new Map();
-    /** The skin family the swatches are filtered by. */
-    this.family = "all";
+    /** The skin family the swatches show; a search looks through all of them. */
+    /** @type {string} */
+    this.family = diceSkinFamily(this.saved.skin);
+    /** The user picked a family or searched since the section was shown. */
+    this._browsed = false;
     /** @type {Map<string, HTMLElement>} family headings of the swatch grid */
     this.familyHeadings = new Map();
     /** Finds skins by name. */
@@ -91,6 +95,10 @@ export class DicePanel {
     this.effectSelects = new Map();
     /** The local "reduce effects" switch. */
     this.reduce = document.createElement("input");
+    /** Effects in the user's player colour instead of the events' colours. */
+    this.tint = document.createElement("input");
+    /** The user's colour, next to that switch. */
+    this.tintDot = document.createElement("span");
     this.status = document.createElement("p");
 
     this.element = document.createElement("div");
@@ -101,6 +109,10 @@ export class DicePanel {
   /** Called when the section is shown: fresh values, the skin picture, the local switch. */
   show() {
     this._show(this.saved);
+    // It opens on the family of the current skin, without a search.
+    this.search.value = "";
+    this._browsed = false;
+    this._filter(diceSkinFamily(this.saved.skin));
     this.reduce.checked = effectsReduced();
     this.reduce.disabled = motionReduced();
     this._reload();
@@ -110,8 +122,8 @@ export class DicePanel {
     const hint = element("p", "table-dice-prefs__hint", t("dice.prefsHint"));
 
     // Skins: the shown skin large with a 3D picture, a family filter with a search field, and a
-    // radio group of small flat swatches under a heading per family (drawn when they scroll into
-    // view). Only the big picture uses WebGL.
+    // radio group of small flat swatches (drawn when they scroll into view) of one family, or of
+    // every family under its heading while searching. Only the big picture uses WebGL.
     const skins = element("fieldset", "table-dice-prefs__group");
     skins.append(element("legend", "", t("dice.skin")));
     const stage = element("div", "table-dice-prefs__stage");
@@ -130,8 +142,8 @@ export class DicePanel {
       .map((name, index) => ({ name, index, family: DICE_SKIN_FAMILIES.indexOf(diceSkinFamily(name)) }))
       .sort((a, b) => a.family - b.family || a.index - b.index)
       .map(({ name }) => name);
-    for (const family of ["all", ...DICE_SKIN_FAMILIES]) {
-      const count = family === "all" ? names.length : names.filter((name) => diceSkinFamily(name) === family).length;
+    for (const family of DICE_SKIN_FAMILIES) {
+      const count = names.filter((name) => diceSkinFamily(name) === family).length;
       if (!count) continue;
       const button = /** @type {HTMLButtonElement} */ (
         element("button", "table-dice-prefs__family", label(`dice.family.${family}`, family))
@@ -139,7 +151,11 @@ export class DicePanel {
       button.append(element("span", "table-dice-prefs__count", String(count)));
       button.type = "button";
       button.setAttribute("aria-pressed", String(family === this.family));
-      button.addEventListener("click", () => this._filter(family));
+      button.addEventListener("click", () => {
+        this.search.value = "";
+        this._browsed = true;
+        this._filter(family);
+      });
       families.append(button);
       this.familyButtons.set(family, button);
     }
@@ -148,7 +164,10 @@ export class DicePanel {
     this.search.className = "table-dice-prefs__search";
     this.search.placeholder = t("dice.skinSearch");
     this.search.setAttribute("aria-label", t("dice.skinSearch"));
-    this.search.addEventListener("input", () => this._filter(this.family));
+    this.search.addEventListener("input", () => {
+      this._browsed = true;
+      this._filter(this.family);
+    });
     const filters = element("div", "table-dice-prefs__filters");
     filters.append(families, this.search);
 
@@ -193,6 +212,7 @@ export class DicePanel {
     this.noMatch.textContent = t("dice.skinNone");
     this.noMatch.hidden = true;
     skins.append(stage, filters, tiles, this.noMatch);
+    this._filter(this.family);
 
     // Effects: one select and a preview button per event.
     const effects = element("fieldset", "table-dice-prefs__group");
@@ -216,6 +236,16 @@ export class DicePanel {
       effects.append(row);
       this.effectSelects.set(event, select);
     }
+    // Their colour: the events' own, or the user's player colour (it travels with the roll).
+    const tint = element("label", "table-dice-prefs__tint");
+    this.tint.type = "checkbox";
+    this.tint.addEventListener("change", () => this._save({ effect_tint: this.tint.checked ? "player" : "event" }));
+    this.tintDot.className = "table-dice-prefs__tint-dot";
+    this.tintDot.setAttribute("aria-hidden", "true");
+    const tintText = element("span", "table-dice-prefs__tint-text", t("dice.effectTint"));
+    tintText.append(element("small", "", t("dice.effectTintHint")));
+    tint.append(this.tint, this.tintDot, tintText);
+    effects.append(tint);
 
     // Local: reduce effects on this device.
     const local = element("label", "table-dice-prefs__reduce");
@@ -236,11 +266,14 @@ export class DicePanel {
     for (const [name, input] of this.skinInputs) input.checked = name === prefs.skin;
     if (!this._peek) this._stage(prefs.skin);
     for (const [event, select] of this.effectSelects) select.value = prefs.effects[event] || "none";
+    this.tint.checked = prefs.effect_tint === "player";
+    // The colour may have changed in the Appearance settings since.
+    this.tintDot.style.background = userColor(this.userId());
   }
 
   /**
    * Save a partial change; on failure, show the error and put the controls back.
-   * @param {{skin?: string, effects?: Record<string, string>}} patch
+   * @param {{skin?: string, effects?: Record<string, string>, effect_tint?: string}} patch
    */
   _save(patch) {
     this._pending += 1;
@@ -281,6 +314,9 @@ export class DicePanel {
       if (this._pending) return;
       this.saved = normalise(body);
       this._show(this.saved);
+      // The stored skin may be another one (changed elsewhere): open on its family, unless the
+      // user has started looking around already.
+      if (!this._browsed) this._filter(diceSkinFamily(this.saved.skin));
     } catch {
       // Offline or logged out: keep what we have (a save will say so).
     }
@@ -301,23 +337,24 @@ export class DicePanel {
   }
 
   /**
-   * Show the family's swatches only ("all" shows every skin) that match the search, with the
-   * headings of the families that have any.
+   * Show the family's swatches; while there is a search, the matches of every family instead,
+   * each under its family's heading.
    * @param {string} family
    */
   _filter(family) {
     this.family = family;
-    for (const [name, button] of this.familyButtons) button.setAttribute("aria-pressed", String(name === family));
     const query = searchable(this.search.value.trim());
+    // While searching, no family is picked: the matches come from all of them.
+    for (const [name, button] of this.familyButtons) button.setAttribute("aria-pressed", String(!query && name === family));
     /** @type {Set<string>} */
     const shown = new Set();
     for (const tile of this.skinTiles.values()) {
-      const hidden = (family !== "all" && tile.dataset.family !== family) || !(tile.dataset.search || "").includes(query);
+      const hidden = query ? !(tile.dataset.search || "").includes(query) : tile.dataset.family !== family;
       tile.hidden = hidden;
       if (!hidden) shown.add(tile.dataset.family || "");
     }
     // One family needs no heading.
-    for (const [name, heading] of this.familyHeadings) heading.hidden = family !== "all" || !shown.has(name);
+    for (const [name, heading] of this.familyHeadings) heading.hidden = !query || !shown.has(name);
     this.noMatch.hidden = shown.size > 0;
   }
 
@@ -406,6 +443,9 @@ export class DicePanel {
       dice,
       skin,
       effects: { [event]: effect },
+      // The roller's colour here is the user's own (their automatic one when none is chosen).
+      effect_tint: this.tint.checked ? "player" : "event",
+      player_color: null,
     };
     return this.tray.roll(roll);
   }
@@ -420,6 +460,7 @@ function normalise(value) {
   const effects = value && typeof value.effects === "object" && value.effects ? value.effects : {};
   return {
     skin: typeof value?.skin === "string" ? value.skin : "light",
+    effect_tint: value?.effect_tint === "player" ? "player" : "event",
     effects: Object.fromEntries(EVENTS.map((event) => [event, typeof effects[event] === "string" ? effects[event] : "none"])),
   };
 }

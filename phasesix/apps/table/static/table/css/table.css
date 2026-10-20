@@ -4942,6 +4942,40 @@ body:has(.table-root) {
   cursor: pointer;
 }
 
+/* The effects' colour: a switch with the user's colour as a dot and a short explanation. */
+.table-dice-prefs__tint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 4px;
+  cursor: pointer;
+}
+
+.table-dice-prefs__tint input {
+  margin-top: 3px;
+}
+
+.table-dice-prefs__tint-dot {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border: 1px solid rgba(var(--table-white-rgb), 0.5);
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(var(--table-black-rgb), 0.5);
+}
+
+.table-dice-prefs__tint-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.table-dice-prefs__tint-text small {
+  color: var(--table-muted);
+  font-size: 11px;
+}
+
 .table-dice-prefs__status {
   min-height: 1.2em;
   margin: 0;

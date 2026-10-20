@@ -1087,10 +1087,12 @@ the `data` editors, the inspector or the map panel.
   each in a `family` (classic, gem, metal, nature, arcane, crafted, tech). Faces are painted on
   the main thread when a skin is first needed, so keep painters cheap: the per-pixel ones
   (malachite, titanium) compute their smooth bands at half resolution and scale them up.
-  `DicePanel` (settings → Dice) shows them under a heading
-  per family, with family chips that carry counts and a search over names and families
-  (accents ignored); swatches are drawn when they scroll into view, and only the large
-  picture of the hovered or checked skin uses WebGL.
+  `DicePanel` (settings → Dice) shows one family at a time,
+  chosen with chips that carry counts, and opens on the family of the current skin. Its
+  search looks through every family (names and family names, accents ignored) and shows the
+  matches under their family's heading; an empty search goes back to the chosen family.
+  Swatches are drawn when they scroll into view, and only the large picture of the hovered
+  or checked skin uses WebGL.
 - **Dice effects** (`DiceEffects.js`, `dice.EFFECTS`; the lists must match) play on the dice
   layer for an event (a 1, a 6, an exploding die, a critical, a mega critical): 16 of them, any
   of which can go with any event. Each one is short (about 1.5 s), uses a few dozen elements
@@ -1099,6 +1101,15 @@ the `data` editors, the inspector or the map panel.
   becomes a still glow. The selectors in `DicePanel` group the effects
   (`DICE_EFFECT_GROUPS`: light, impact, magic, festive), and the ▶ next to each one rolls a
   local preview with that effect.
+- **Effect colour** (`DicePreferences.effect_tint`, `dice.EFFECT_TINTS`): `event` (default)
+  plays each event in its own colour (`--dice-<event>`), `player` in the roller's player
+  colour. `dice.rolled` carries `effect_tint` and, for `player`, `player_color`: the colour the
+  roller chose in the Appearance settings, or null for their automatic one, which every client
+  derives from `by_user_id` (`userColors.js`). `DiceTray.effectTint` resolves it, and rolls
+  without the field play in the event colours. `tintColor` shades the base per event (a 1
+  darker, criticals brighter), for the DOM effects and the die's 3D glow alike; confetti and
+  petals take its shades instead of their own palette. The switch sits under the effect
+  selectors, and the ▶ previews use it.
 - **`GmActions`** holds the GM operations on one or more objects (hide, lock, layer, z, border,
   controlled_by, ...). It applies each change locally and sends it as `object.update`. The
   inspector and the context menu share it.
