@@ -239,7 +239,7 @@ export function demoObjects() {
       z: 5,
       character_id: 11,
       controlled_by: [2],
-      data: { border: { color: "#c9a227", width: 4, style: "glow", glow: 14 }, shape: "round", health: { value: 9, max: 12 } },
+      data: { border: { color: "#c9a227", width: 4 }, shape: "round", health: { value: 9, max: 12 } },
     },
     // The rest of the party and their foes, for the combat tracker (`?combat=` in dev.js).
     demoToken("token-wren", "Wren Holloway", portrait("#2b6b4f", "R"), 192, 128, { character_id: 12, controlled_by: [3] }, "#3fa36b", { value: 4, max: 10 }),
@@ -297,7 +297,7 @@ function demoToken(id, name, url, x, y, props, color, health) {
     height: 64,
     z: 5,
     ...props,
-    data: { border: { color, width: 4, style: "solid", glow: 0 }, shape: "round", ...(health ? { health } : {}) },
+    data: { border: { color, width: 4 }, shape: "round", ...(health ? { health } : {}) },
   };
 }
 

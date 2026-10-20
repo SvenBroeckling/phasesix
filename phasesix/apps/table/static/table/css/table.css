@@ -1347,7 +1347,6 @@ body.is-transforming .table-step-arrows {
 .table-token {
   --token-color: #c9a227;
   --token-width: 4px;
-  --token-glow: 0px;
 
   overflow: visible;
   background: none;
@@ -1363,9 +1362,7 @@ body.is-transforming .table-step-arrows {
   overflow: hidden;
   background: rgba(var(--table-panel-rgb), 0.95);
   border: var(--token-width) solid var(--token-color);
-  box-shadow:
-    0 4px 14px rgba(var(--table-black-rgb), 0.55),
-    0 0 var(--token-glow) var(--token-color);
+  box-shadow: 0 4px 14px rgba(var(--table-black-rgb), 0.55);
   box-sizing: border-box;
   container-type: size;
 }
@@ -1376,22 +1373,6 @@ body.is-transforming .table-step-arrows {
 
 .table-token[data-shape="square"] .table-token__frame {
   border-radius: 12%;
-}
-
-.table-token[data-border="double"] .table-token__frame {
-  border-style: double;
-  border-width: max(var(--token-width), 3px);
-}
-
-.table-token[data-border="dashed"] .table-token__frame {
-  border-style: dashed;
-}
-
-.table-token[data-border="glow"] .table-token__frame {
-  box-shadow:
-    0 4px 14px rgba(var(--table-black-rgb), 0.55),
-    0 0 var(--token-glow) var(--token-color),
-    0 0 calc(var(--token-glow) / 2) var(--token-color) inset;
 }
 
 .table-token__frame img {
@@ -3203,6 +3184,66 @@ body.is-transforming .table-step-arrows {
   right: 16px;
   left: auto;
   width: 240px;
+}
+
+/* The token frame picker: "Default" and the 16 frames as small tokens, five to a row; the
+   caption below names the choice. */
+.table-inspector__frame-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.table-inspector__frames {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.table-inspector__frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: rgba(var(--table-white-rgb), 0.04);
+  border: 1px solid rgba(var(--table-white-rgb), 0.12);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* The radio stays focusable for the keyboard but the tile shows the state. */
+.table-inspector__frame input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.table-inspector__frame:has(input:checked) {
+  background: rgba(var(--table-accent-rgb), 0.16);
+  border-color: var(--table-accent);
+}
+
+.table-inspector__frame:has(input:focus-visible) {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 1px;
+}
+
+/* "Default" follows a user's choice: a dashed tile tells it apart from the frames. */
+.table-inspector__frame.is-default {
+  border-style: dashed;
+}
+
+.table-inspector__frame .table-token {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  --token-width: 2px;
+}
+
+.table-inspector__frame-name {
+  color: var(--table-muted);
+  font-size: 12px;
 }
 
 /* A player's panel: only the look of the notes they control (Inspector.js, permissions.js). */

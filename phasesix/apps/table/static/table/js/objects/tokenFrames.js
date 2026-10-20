@@ -4,7 +4,8 @@ import { Emitter } from "../Emitter.js";
 /**
  * Token frames: the decoration around a token, chosen per user in the settings
  * (`apps.table.preferences`). A player's frame shows on the tokens of their characters and pets,
- * the GM's on every other token. `tokenLooks` holds who chose which (the state's and the `looks`
+ * the GM's on every other token, unless the GM gave the token a frame of its own (`data.frame`,
+ * set in the inspector). `tokenLooks` holds who chose which (the state's and the `looks`
  * message's `looks`) and resolves a token's frame.
  *
  * A frame is inline SVG in two layers next to `.table-token__frame`: `.tf-base` stands still,
@@ -53,6 +54,16 @@ export function readFrame(name) {
 }
 
 /**
+ * The frame the GM chose for this token, or null when it follows its player's (or the GM's).
+ * @param {Record<string, any> | null | undefined} data  the token's `data`
+ * @returns {TokenFrame | null}
+ */
+export function readTokenFrame(data) {
+  const frame = data && data.frame;
+  return TOKEN_FRAMES.includes(frame) ? frame : null;
+}
+
+/**
  * Who chose which frame, from the server's `looks` {gm, characters: {id: frame}}.
  * @extends {Emitter<{change: void}>}
  */
@@ -77,11 +88,21 @@ class TokenLooks extends Emitter {
   }
 
   /**
-   * The frame of a token: its character's (or a pet's owner's) player's, else the GM's.
-   * @param {{character_id?: number | null, owner_character_id?: number | null}} object
+   * The frame of a token: its own (`data.frame`), else its default (`defaultFor`).
+   * @param {{character_id?: number | null, owner_character_id?: number | null, data?: Record<string, any>}} object
    * @returns {TokenFrame}
    */
   frameFor(object) {
+    return readTokenFrame(object.data) || this.defaultFor(object);
+  }
+
+  /**
+   * The frame a token has without one of its own: its character's (or a pet's owner's) player's,
+   * else the GM's.
+   * @param {{character_id?: number | null, owner_character_id?: number | null}} object
+   * @returns {TokenFrame}
+   */
+  defaultFor(object) {
     const character = object.character_id ?? object.owner_character_id;
     return (character != null && this.characters.get(character)) || this.gm;
   }
@@ -108,6 +129,37 @@ export function applyFrame(token, frameElement, frame, shape) {
   const base = layer("tf-base", markup.base);
   const anim = layer(`tf-anim tf-anim--${markup.motion}`, markup.anim);
   frameElement.after(base, anim);
+}
+
+/**
+ * A small token with a frame, for pickers (the same classes and layers as on the table).
+ * `setPreview` changes it later.
+ * @param {TokenFrame} frame
+ * @param {TokenShape} shape
+ * @param {string} text  the sigil's letters
+ */
+export function previewToken(frame, shape, text) {
+  const token = document.createElement("div");
+  token.className = "table-token table-token-preview";
+  const frameElement = document.createElement("div");
+  frameElement.className = "table-token__frame";
+  const sigil = document.createElement("span");
+  sigil.className = "table-token__sigil";
+  sigil.textContent = text;
+  frameElement.append(sigil);
+  token.append(frameElement);
+  setPreview(token, frame, shape);
+  return token;
+}
+
+/**
+ * @param {HTMLElement} token  from `previewToken`
+ * @param {TokenFrame} frame
+ * @param {TokenShape} shape
+ */
+export function setPreview(token, frame, shape) {
+  token.dataset.shape = shape;
+  applyFrame(token, /** @type {HTMLElement} */ (token.querySelector(".table-token__frame")), frame, shape);
 }
 
 /**

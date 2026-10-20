@@ -117,6 +117,16 @@ export class GmActions {
   }
 
   /**
+   * Give every token among the objects its own frame, or with null let it follow its player's
+   * (or the GM's) again.
+   * @param {Iterable<string>} ids
+   * @param {import("./objects/tokenFrames.js").TokenFrame | null} frame
+   */
+  setFrame(ids, frame) {
+    this.apply(ids, (object) => (object.kind === "token" ? { data: { frame } } : null));
+  }
+
+  /**
    * @param {Iterable<string>} ids
    * @param {TokenShape} shape
    */

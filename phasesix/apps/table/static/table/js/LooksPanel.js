@@ -1,7 +1,7 @@
 // @ts-check
 import { fetchJson, SessionExpiredError } from "./http.js";
 import { t } from "./i18n.js";
-import { applyFrame, readFrame, TOKEN_FRAMES } from "./objects/tokenFrames.js";
+import { previewToken, readFrame, setPreview, TOKEN_FRAMES } from "./objects/tokenFrames.js";
 import { PING_MS, PING_STYLES, pingColor, pingElement, readPingStyle } from "./Ping.js";
 
 /** @typedef {import("./objects/tokenFrames.js").TokenFrame} TokenFrame */
@@ -117,23 +117,15 @@ export class LooksPanel {
    * @param {TokenFrame} name
    */
   _previewToken(name) {
-    const token = element("div", "table-token table-looks__token");
-    const frame = element("div", "table-token__frame");
-    frame.append(element("span", "table-token__sigil", initials(this.previewName)));
-    token.append(frame);
-    token.dataset.shape = this._shape;
+    const token = previewToken(name, this._shape, initials(this.previewName));
+    token.classList.add("table-looks__token");
     token.dataset.previewFrame = name;
-    applyFrame(token, frame, name, this._shape);
     this._previews.push(token);
     return token;
   }
 
   _renderPreviews() {
-    for (const token of this._previews) {
-      const frame = /** @type {HTMLElement} */ (token.querySelector(".table-token__frame"));
-      token.dataset.shape = this._shape;
-      applyFrame(token, frame, readFrame(token.dataset.previewFrame), this._shape);
-    }
+    for (const token of this._previews) setPreview(token, readFrame(token.dataset.previewFrame), this._shape);
   }
 
   /** The ping styles: a tile each, with a stage where ▶ (or choosing it) plays the ping. */

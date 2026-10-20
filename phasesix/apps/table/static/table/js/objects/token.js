@@ -1,26 +1,23 @@
 // @ts-check
 /**
- * Token appearance in `data`: `border {color, width, style, glow}`, `shape` and `health`. Values
- * come from other users, so they are validated before they reach CSS.
+ * Token appearance in `data`: `border {color, width}`, `shape`, `frame` (see tokenFrames.js) and
+ * `health`. Values come from other users, so they are validated before they reach CSS. The colour
+ * tints every frame; the width is the classic frame's. Older tokens may still carry a border
+ * `style` and `glow`: they are ignored.
  */
 
 /**
- * @typedef {"solid" | "double" | "dashed" | "glow"} BorderStyle
  * @typedef {"round" | "square"} TokenShape
  * @typedef {Object} Border
  * @property {string} color  #rrggbb
  * @property {number} width  world px
- * @property {BorderStyle} style
- * @property {number} glow  glow radius in world px
  */
 
-export const BORDER_STYLES = /** @type {const} */ (["solid", "double", "dashed", "glow"]);
 export const SHAPES = /** @type {const} */ (["round", "square"]);
 export const MAX_BORDER_WIDTH = 24;
-export const MAX_GLOW = 48;
 
 /** @type {Border} */
-export const DEFAULT_BORDER = Object.freeze({ color: "#c9a227", width: 4, style: "solid", glow: 0 });
+export const DEFAULT_BORDER = Object.freeze({ color: "#c9a227", width: 4 });
 
 /**
  * @param {Record<string, any>} data
@@ -31,8 +28,6 @@ export function readBorder(data) {
   return {
     color: /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : DEFAULT_BORDER.color,
     width: clamp(raw.width, 0, MAX_BORDER_WIDTH, DEFAULT_BORDER.width),
-    style: BORDER_STYLES.includes(raw.style) ? raw.style : DEFAULT_BORDER.style,
-    glow: clamp(raw.glow, 0, MAX_GLOW, DEFAULT_BORDER.glow),
   };
 }
 
