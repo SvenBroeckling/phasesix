@@ -1,16 +1,25 @@
 // @ts-check
 import { readGrid } from "./grid.js";
+import { createFrameLayer, drawImageFrame, getImageFrame, readImageFrame } from "./imageFrames.js";
 import { TableObject } from "./TableObject.js";
 
 /**
  * An uploaded image. With `data.grid` it is a battlemap and draws its grid on top; the grid
  * line width follows the settled camera scale (`--cam-scale`), so lines are 1 screen px at every
- * zoom once the camera stops (during a zoom gesture they scale with the world).
+ * zoom once the camera stops (during a zoom gesture they scale with the world). With
+ * `data.imageFrame` a frame lies over or around it (imageFrames.js), above the grid.
  */
 export class ImageObject extends TableObject {
   renderContent() {
     this.renderImage();
     this.renderGrid();
+    this.renderFrame();
+  }
+
+  applyTransform() {
+    super.applyTransform();
+    // A resize draws the frame for the new size; moves and turns leave it alone.
+    if (this._frameKey) this.renderFrame();
   }
 
   renderImage() {
@@ -46,7 +55,7 @@ export class ImageObject extends TableObject {
     if (!overlay) {
       overlay = document.createElement("div");
       overlay.className = "table-grid";
-      this.content.append(overlay);
+      this.content.insertBefore(overlay, this.content.querySelector(":scope > .table-image-frame"));
     }
     const style = overlay.style;
     style.setProperty("--grid-size", `${grid.size}px`);
@@ -54,5 +63,27 @@ export class ImageObject extends TableObject {
     style.setProperty("--grid-y", `${grid.offsetY}px`);
     style.setProperty("--grid-color", grid.color);
     style.setProperty("--grid-opacity", String(grid.opacity));
+  }
+
+  /** The frame layer, drawn again only when the frame or the image's size changed. */
+  renderFrame() {
+    const frame = getImageFrame(readImageFrame(this.data.data));
+    /** @type {HTMLElement | null} */
+    let layer = this.content.querySelector(":scope > .table-image-frame");
+    if (!frame) {
+      layer?.remove();
+      this._frameKey = "";
+      return;
+    }
+    if (!layer) {
+      layer = createFrameLayer();
+      this.content.append(layer);
+      this._frameKey = "";
+    }
+    const { width, height } = this.data;
+    const key = `${frame.name} ${width} ${height}`;
+    if (key === this._frameKey) return;
+    this._frameKey = key;
+    drawImageFrame(layer, frame, width, height);
   }
 }
