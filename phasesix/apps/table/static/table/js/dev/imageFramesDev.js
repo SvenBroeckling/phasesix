@@ -1,8 +1,10 @@
 // @ts-check
-import { IMAGE_FRAMES_SET2 } from "../objects/imageFramesSet2.js";
-import { frameThickness, mountFrame } from "./imageFramesHarness.js";
+import { createFrameLayer, drawImageFrame, frameThickness, imageFrameList } from "../objects/imageFrames.js";
 
-/** Every image frame on boxes from a 64 px image to a big battlemap, on the table background. */
+/**
+ * Every image frame on boxes from a 64 px image to a big battlemap, on the table background,
+ * drawn like ImageObject draws them: the frame layer is the last child of the image's content.
+ */
 
 const params = new URLSearchParams(location.search);
 const zoom = Number(params.get("scale")) || 1;
@@ -69,7 +71,7 @@ for (const [label, key, value] of /** @type {const} */ ([
 }
 
 const only = params.get("frame");
-for (const frame of IMAGE_FRAMES_SET2) {
+for (const frame of imageFrameList()) {
   if (only && only !== frame.name) continue;
   const row = document.createElement("div");
   row.className = "image-frames-dev__row";
@@ -111,8 +113,10 @@ for (const frame of IMAGE_FRAMES_SET2) {
       grid.style.setProperty("--grid-opacity", "0.35");
       content.append(grid);
     }
+    const layer = createFrameLayer();
+    content.append(layer);
+    drawImageFrame(layer, frame, box.width, box.height);
     object.append(content);
-    mountFrame(object, frame, box.width, box.height);
     world.append(object);
     const caption = document.createElement("div");
     caption.className = "image-frames-dev__caption";

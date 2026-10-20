@@ -1,38 +1,25 @@
 // @ts-check
+import { frameIdPrefix } from "./imageFrames.js";
 
 /**
  * Image frames 6–15; the registry, the frame layer and the rendering contract are in
  * imageFrames.js. A frame draws in world px: an inner frame over the image (0…width ×
  * 0…height), an outer one around it, on a layer reaching `thickness` past every edge with the
  * image at (t, t). Static parts are `.if-sheet` SVGs over the layer. What moves is a whole sheet,
- * an edge strip (`.if-strip`, one side of an outer frame, scaled from the image's edge) or a plain
+ * an edge strip (`.if-edge`, one side of an outer frame, scaled from the image's edge) or a plain
  * element; table.css animates them, transform and opacity only. Shapes are seeded by the box
  * size, so rendering the same box again draws the same frame. Colours are classes whose custom
  * properties each frame sets on `.if-<name>`; SVG ids carry the layer's prefix.
  */
 
-/** @typedef {{width: number, height: number, thickness: number}} FrameBox */
-/**
- * @typedef {object} FrameDefinition
- * @property {string} name
- * @property {"inner" | "outer"} placement
- * @property {boolean} animated
- * @property {(layer: HTMLElement, box: FrameBox) => void} render
- */
+/** @typedef {import("./imageFrames.js").FrameBox} FrameBox */
+/** @typedef {import("./imageFrames.js").ImageFrame} ImageFrame */
 /** @typedef {[number, number]} Point */
 /** @typedef {"top" | "right" | "bottom" | "left"} Side */
 /** @typedef {{w: number, h: number, t: number, x: number, y: number, width: number, height: number}} Area
  *  the image (x, y, w, h) on the layer's sheet (width × height), frame thickness t */
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-
-// Until the registry (imageFrames.js) lands: its per-layer SVG id prefix, stored on the layer.
-let frameInstances = 0;
-/** @param {HTMLElement} layer */
-function frameIdPrefix(layer) {
-  if (!layer.dataset.ifPrefix) layer.dataset.ifPrefix = `if${++frameInstances}-`;
-  return layer.dataset.ifPrefix;
-}
 const SIDES = /** @type {const} */ (["top", "right", "bottom", "left"]);
 
 /** World px with one decimal: plenty, and keeps the markup short. */
@@ -268,8 +255,8 @@ function edgeStrips(a, reach, inside, className, draw) {
     }[side];
     const markup = `<g transform="matrix(${matrix.join(" ")})">${draw(side, length)}</g>`;
     const svg = across
-      ? sheet(`if-strip if-strip--y ${className}`, length, depth, markup, at)
-      : sheet(`if-strip if-strip--x ${className}`, depth, length, markup, at);
+      ? sheet(`if-edge if-edge--y ${className}`, length, depth, markup, at)
+      : sheet(`if-edge if-edge--x ${className}`, depth, length, markup, at);
     const edge = side === "top" || side === "left" ? reach : inside;
     svg.style.transformOrigin = across ? `50% ${f(edge)}px` : `${f(edge)}px 50%`;
     svg.dataset.side = side;
@@ -1179,16 +1166,66 @@ const fresh = (draw) => (layer, box) => {
   draw(layer, box);
 };
 
-/** @type {FrameDefinition[]} */
+/** @type {ImageFrame[]} */
 export const IMAGE_FRAMES_SET2 = [
-  { name: "parchment", placement: "inner", animated: false, render: fresh(renderParchment) },
-  { name: "stone", placement: "inner", animated: true, render: fresh(renderStone) },
-  { name: "vines", placement: "inner", animated: true, render: fresh(renderVines) },
-  { name: "frost", placement: "inner", animated: true, render: fresh(renderFrost) },
-  { name: "hud", placement: "inner", animated: true, render: fresh(renderHud) },
-  { name: "arcane", placement: "outer", animated: true, render: fresh(renderArcane) },
-  { name: "flames", placement: "outer", animated: true, render: fresh(renderFlames) },
-  { name: "shadow", placement: "outer", animated: true, render: fresh(renderShadow) },
-  { name: "lightning", placement: "outer", animated: true, render: fresh(renderLightning) },
-  { name: "stainedglass", placement: "inner", animated: false, render: fresh(renderStainedGlass) },
+  {
+    name: "parchment",
+    placement: "inner",
+    animated: false,
+    render: fresh(renderParchment),
+  },
+  {
+    name: "stone",
+    placement: "inner",
+    animated: true,
+    render: fresh(renderStone),
+  },
+  {
+    name: "vines",
+    placement: "inner",
+    animated: true,
+    render: fresh(renderVines),
+  },
+  {
+    name: "frost",
+    placement: "inner",
+    animated: true,
+    render: fresh(renderFrost),
+  },
+  {
+    name: "hud",
+    placement: "inner",
+    animated: true,
+    render: fresh(renderHud),
+  },
+  {
+    name: "arcane",
+    placement: "outer",
+    animated: true,
+    render: fresh(renderArcane),
+  },
+  {
+    name: "flames",
+    placement: "outer",
+    animated: true,
+    render: fresh(renderFlames),
+  },
+  {
+    name: "shadow",
+    placement: "outer",
+    animated: true,
+    render: fresh(renderShadow),
+  },
+  {
+    name: "lightning",
+    placement: "outer",
+    animated: true,
+    render: fresh(renderLightning),
+  },
+  {
+    name: "stainedglass",
+    placement: "inner",
+    animated: false,
+    render: fresh(renderStainedGlass),
+  },
 ];

@@ -10,7 +10,7 @@ import { readBorder } from "./objects/token.js";
 /** @typedef {import("./objects/token.js").Border} Border */
 /** @typedef {import("./objects/token.js").TokenShape} TokenShape */
 
-/** Kinds that can carry an animated effect (`data.effect`, ImageEffects.js). */
+/** Kinds that can carry an animated effect (`data.effect`, ImageEffects.js) and a frame (`data.imageFrame`). */
 export const IMAGE_KINDS = new Set(["image", "map"]);
 
 /**
@@ -160,6 +160,15 @@ export class GmActions {
         IMAGE_KINDS.has(object.kind) ? { data: { effect: { ...readImageEffect(object.data.data), ...change } } } : null,
       final,
     );
+  }
+
+  /**
+   * Put a frame (imageFrames.js) around the images and battlemaps among the objects.
+   * @param {Iterable<string>} ids
+   * @param {string | null} frame  null: no frame
+   */
+  setImageFrame(ids, frame) {
+    this.apply(ids, (object) => (IMAGE_KINDS.has(object.kind) ? { data: { imageFrame: frame } } : null));
   }
 
   /**

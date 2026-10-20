@@ -73,18 +73,6 @@
         left: 0;
         transform-origin: 0 0;
       }
-      /* Harness until the frame registry lands: the layer and the reduced-effects pause. */
-      .table-image-frame {
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-      }
-      .table-image-frame[data-placement="outer"] {
-        inset: calc(-1 * var(--if-t));
-      }
-      .table-root.is-effects-reduced .table-image-frame * {
-        animation: none !important;
-      }
     </style>
   </head>
   <body>
