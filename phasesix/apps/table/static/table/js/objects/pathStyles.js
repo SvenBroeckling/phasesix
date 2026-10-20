@@ -790,17 +790,24 @@ export const PATH_STYLES = {
         };
       });
       const chart = stars.map((star, index) => `${index ? "L" : "M"}${star.x.toFixed(1)} ${star.y.toFixed(1)}`).join("");
-      stroke(ctx, chart, { "stroke-width": Math.max(0.8, width * 0.18), opacity: 0.5, "stroke-dasharray": `${width * 1.2} ${width * 0.8}` });
+      const dashes = { "stroke-dasharray": `${width * 1.2} ${width * 0.8}` };
+      // A thin dark line under the chart's dashes: lost on the dark table, it keeps them on light maps.
+      stroke(ctx, chart, { ...dashes, stroke: "#000000", "stroke-width": Math.max(1.4, width * 0.34), opacity: 0.3 });
+      stroke(ctx, chart, { ...dashes, "stroke-width": Math.max(0.8, width * 0.18), opacity: 0.65 });
       const dust = alongCurve(ctx, size * 0.5 * spacing, ({ at, tangent }) => {
         if (random() < 0.5) return null;
         const spot = beside(at, tangent, between(random, -1.1, 1.1) * size);
         return { name: "dot", x: spot.x, y: spot.y, angle: 0, size: width * between(random, 0.25, 0.5), opacity: between(random, 0.3, 0.6) };
       });
       placeStamps(ctx, dust, ctx.group, { still: true });
-      // A faint dark halo under each star, so pale stars still show on light maps.
+      // Under each star a soft dark disc and a dark star a little larger than it, an outline
+      // that keeps pale stars clear on light maps without showing on the dark table.
       placeStamps(
         ctx,
-        stars.map((star) => ({ name: "dot", x: star.x, y: star.y, angle: 0, size: star.size * 1.9, color: "#000000", opacity: 0.3 })),
+        stars.flatMap((star) => [
+          { name: "dot", x: star.x, y: star.y, angle: 0, size: star.size * 1.9, color: "#000000", opacity: 0.12 },
+          { name: "star", x: star.x, y: star.y, angle: star.angle, size: star.size * 1.3, color: "#1d2433", opacity: 0.55 },
+        ]),
         ctx.group,
         { still: true },
       );

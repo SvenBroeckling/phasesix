@@ -294,7 +294,8 @@ def table_labels() -> dict[str, str]:
         "dice.effect.halo": pgettext("table", "Halo"),
         "dice.effect.tendrils": pgettext("table", "Shadow tendrils"),
         "dice.effect.petals": pgettext("table", "Petals"),
-        "dice.effectGroup.light": pgettext("table", "Light"),
+        # Its own context: "Light" of the dice skins is the colour (Hell), here it is light.
+        "dice.effectGroup.light": pgettext("table dice effect group", "Light"),
         "dice.effectGroup.impact": pgettext("table", "Impact"),
         "dice.effectGroup.magic": pgettext("table", "Magic"),
         "dice.effectGroup.festive": pgettext("table", "Festive"),
