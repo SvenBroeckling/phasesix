@@ -27,7 +27,7 @@ import { ObjectStore } from "./ObjectStore.js";
 import { PATH_KIND, setPathCameraScale } from "./objects/PathObject.js";
 import { PathBar } from "./PathBar.js";
 import { PathTool } from "./PathTool.js";
-import { pingColor, Pings, readPingStyle } from "./Ping.js";
+import { Pings, readPingStyle } from "./Ping.js";
 import { PropLayer } from "./PropLayer.js";
 import { PropPicker } from "./PropPicker.js";
 import { RememberedLooks } from "./rememberedLooks.js";
@@ -46,6 +46,7 @@ import { sourceLink, TokenPicker } from "./TokenPicker.js";
 import { isTouch, TOUCH_SLOP, TouchGestures, touchTarget } from "./TouchGestures.js";
 import { Transformer } from "./Transformer.js";
 import { Uploader } from "./Uploader.js";
+import { setUserColor, setUserColors, userColor } from "./userColors.js";
 import { WorldPicker } from "./WorldPicker.js";
 import { allowedLook, playerMay, readPermissions } from "./permissions.js";
 
@@ -465,6 +466,7 @@ export class Table {
           previewName: myCharacters[0]?.name || "",
           onFrame: (frame) => this._showOwnFrame(frame),
           onPingStyle: (style) => (this.pingStyle = style),
+          onColor: (color) => setUserColor(this.store.me.user_id, color),
           userId: () => this.store.me.user_id,
           notify: (message) => this.hud.notify(message, "error"),
         })
@@ -558,6 +560,7 @@ export class Table {
         return;
       }
       if (message.type === "looks") {
+        setUserColors(message.looks?.colors);
         tokenLooks.set(message.looks);
         return;
       }
@@ -569,6 +572,7 @@ export class Table {
       // Prop definitions first, so the prop objects of the state find theirs.
       if (message.type === "state") {
         propLibrary.set(message.props);
+        setUserColors(message.looks?.colors);
         tokenLooks.set(message.looks);
       }
       this.store.apply(message);
@@ -837,7 +841,7 @@ export class Table {
         return true;
       }
       const name = message.gm ? t("ping.gm", { name: message.name }) : this.playerNames.get(message.by) || message.name;
-      this.rulers.show(key, { from: message.from, to: message.to, color: pingColor(message.by), name });
+      this.rulers.show(key, { from: message.from, to: message.to, color: userColor(message.by), name });
       return true;
     }
     if (message.type === "view.pull") {
@@ -1229,7 +1233,7 @@ export class Table {
     const rect = this.camera.rect;
     const ring = this.pressRing;
     ring.style.transform = `translate(${press.x - rect.left}px, ${press.y - rect.top}px)`;
-    ring.style.setProperty("--ping-color", pingColor(this.store.me.user_id));
+    ring.style.setProperty("--ping-color", userColor(this.store.me.user_id));
     // Restart the fill animation for this press.
     ring.hidden = true;
     void ring.offsetWidth;

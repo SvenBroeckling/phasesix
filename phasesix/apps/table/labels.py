@@ -349,6 +349,13 @@ def table_labels() -> dict[str, str]:
         "ping.style.lightning": pgettext("table", "Lightning"),
         "ping.style.arrow": pgettext("table", "Arrow drop"),
         "ping.style.flame": pgettext("table", "Flame"),
+        "looks.color": pgettext("table", "Colour"),
+        "looks.colorHint": pgettext(
+            "table",
+            "Everyone at the table sees your pings, rulers and dice rolls in this colour. Tokens, paths and notes keep their own colours.",
+        ),
+        "looks.colorAuto": pgettext("table", "Automatic"),
+        "looks.colorCustom": pgettext("table", "Custom colour"),
         "frame.classic": pgettext("table", "Classic"),
         "frame.vine": pgettext("table", "Vine"),
         "frame.wood": pgettext("table", "Wood"),
