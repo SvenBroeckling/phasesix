@@ -14,21 +14,58 @@
     {% endif %}
 
     <header class="dramaturgy-header">
-      <h2 class="dramaturgy-title">{{ plot.name }}</h2>
-      {% if plot.player_abstract %}
-        <div class="dramaturgy-abstract">{{ plot.player_abstract|phasesix_markup }}</div>
-      {% endif %}
-      {% if may_edit and plot.gm_description %}
-        <details class="spine-node-notes dramaturgy-gm-description">
+      {% if can_edit %}
+        {% url 'plots:inline_plot_field' pk=plot.id as plot_field_url %}
+        {# Each text is edited where it is shown (modals_sidebars/js/inline_edit.js). #}
+        <h2 class="dramaturgy-title"
+            data-inline-edit
+            data-inline-edit-url="{{ plot_field_url }}"
+            data-inline-edit-field="name"
+            data-inline-edit-label="{% trans 'Plot name' %}"
+            {% if not campaign %}data-inline-edit-event-after="refresh-curators-desk-master-plot"{% endif %}>
+          <template data-inline-edit-raw>{{ plot.name }}</template>
+          <span data-inline-edit-display>{{ plot.name }}</span>
+        </h2>
+        <div class="dramaturgy-abstract"
+             data-inline-edit
+             data-inline-edit-url="{{ plot_field_url }}"
+             data-inline-edit-field="player_abstract"
+             data-inline-edit-multiline="true"
+             data-inline-edit-placeholder="{% trans 'Add a summary for the players…' %}"
+             data-inline-edit-label="{% trans 'Player abstract' %}">
+          <template data-inline-edit-raw>{{ plot.player_abstract|default_if_none:"" }}</template>
+          <div data-inline-edit-display>{% if plot.player_abstract %}{{ plot.player_abstract|phasesix_markup }}{% endif %}</div>
+        </div>
+        {# With content the description stays collapsible and is edited inside the opened body; empty, it starts open. #}
+        <details class="spine-node-notes dramaturgy-gm-description"{% if not plot.gm_description %} open{% endif %}>
           <summary class="spine-node-notes-label">
             {% trans "GM description" %}
             {% include 'campaigns/plot/_visibility_mark.html' with visible=False %}
           </summary>
-          {{ plot.gm_description|phasesix_markup }}
+          <div data-inline-edit
+               data-inline-edit-url="{{ plot_field_url }}"
+               data-inline-edit-field="gm_description"
+               data-inline-edit-multiline="true"
+               data-inline-edit-placeholder="{% trans 'Add a GM description…' %}"
+               data-inline-edit-label="{% trans 'GM description' %}">
+            <template data-inline-edit-raw>{{ plot.gm_description|default_if_none:"" }}</template>
+            <div data-inline-edit-display>{% if plot.gm_description %}{{ plot.gm_description|phasesix_markup }}{% endif %}</div>
+          </div>
         </details>
-      {% endif %}
-      {% if can_edit %}
-        {% include 'campaigns/plot/_plot_details_form.html' %}
+      {% else %}
+        <h2 class="dramaturgy-title">{{ plot.name }}</h2>
+        {% if plot.player_abstract %}
+          <div class="dramaturgy-abstract">{{ plot.player_abstract|phasesix_markup }}</div>
+        {% endif %}
+        {% if may_edit and plot.gm_description %}
+          <details class="spine-node-notes dramaturgy-gm-description">
+            <summary class="spine-node-notes-label">
+              {% trans "GM description" %}
+              {% include 'campaigns/plot/_visibility_mark.html' with visible=False %}
+            </summary>
+            {{ plot.gm_description|phasesix_markup }}
+          </details>
+        {% endif %}
       {% endif %}
     </header>
 

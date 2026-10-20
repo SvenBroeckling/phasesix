@@ -8,13 +8,45 @@
   <span class="spine-node-marker" aria-hidden="true">{{ element.chapter_numeral }}</span>
   <div class="spine-node-body">
     <div class="spine-node-head">
+      {% if can_edit %}
+        {% url 'plots:inline_plot_element_field' pk=element.id as element_field_url %}
+      {% endif %}
+      {# The title is the node's tab stop; editors press Enter or F2 on it to rename the part. #}
       {% if element.chapter_numeral %}
-        <h3 class="spine-node-title" tabindex="0">
+        <h3 class="spine-node-title"
+            tabindex="0"
+            {% if can_edit %}
+              data-inline-edit
+              data-inline-edit-url="{{ element_field_url }}"
+              data-inline-edit-field="name"
+              data-inline-edit-label="{% trans 'Chapter name' %}"
+              data-inline-edit-event-after="refresh-campaign-plot-element-{{ element.id }}"
+            {% endif %}>
           <span class="visually-hidden">{% blocktrans with numeral=element.chapter_numeral %}Chapter {{ numeral }}:{% endblocktrans %}</span>
-          {{ element.name }}
+          {% if can_edit %}
+            <template data-inline-edit-raw>{{ element.name }}</template>
+            <span data-inline-edit-display>{{ element.name }}</span>
+          {% else %}
+            {{ element.name }}
+          {% endif %}
         </h3>
       {% else %}
-        <h4 class="spine-node-title" tabindex="0">{{ element.name }}</h4>
+        <h4 class="spine-node-title"
+            tabindex="0"
+            {% if can_edit %}
+              data-inline-edit
+              data-inline-edit-url="{{ element_field_url }}"
+              data-inline-edit-field="name"
+              data-inline-edit-label="{% trans 'Part name' %}"
+              data-inline-edit-event-after="refresh-campaign-plot-element-{{ element.id }}"
+            {% endif %}>
+          {% if can_edit %}
+            <template data-inline-edit-raw>{{ element.name }}</template>
+            <span data-inline-edit-display>{{ element.name }}</span>
+          {% else %}
+            {{ element.name }}
+          {% endif %}
+        </h4>
       {% endif %}
       {% if can_edit %}
         <button type="button"
@@ -38,15 +70,6 @@
       {% endif %}
       {% if can_edit %}
         <div class="spine-node-controls">
-          <button type="button"
-                  class="spine-control"
-                  data-spine-edit="{{ element.id }}"
-                  aria-expanded="false"
-                  aria-controls="spine-drawer-{{ element.id }}"
-                  title="{% trans 'Edit' %}">
-            <i class="fas fa-pen" aria-hidden="true"></i>
-            <span class="visually-hidden">{% blocktrans with name=element.name %}Edit {{ name }}{% endblocktrans %}</span>
-          </button>
           <button type="button"
                   class="spine-control"
                   data-action-trigger-url="{% url 'plots:quick_create_plot_child' plot_pk=plot.id parent_pk=element.id %}"
@@ -73,6 +96,38 @@
               </ul>
             </div>
           {% endif %}
+          <div class="spine-more-menu dropdown">
+            <button type="button"
+                    class="spine-control"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false"
+                    title="{% trans 'More actions' %}">
+              <i class="fas fa-ellipsis-h" aria-hidden="true"></i>
+              <span class="visually-hidden">{% blocktrans with name=element.name %}More actions for {{ name }}{% endblocktrans %}</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li>
+                <button type="button" class="dropdown-item" data-spine-move="up" data-spine-move-element="{{ element.id }}">
+                  <i class="fas fa-arrow-up fa-fw me-2" aria-hidden="true"></i>{% trans "Move up" %}
+                </button>
+              </li>
+              <li>
+                <button type="button" class="dropdown-item" data-spine-move="down" data-spine-move-element="{{ element.id }}">
+                  <i class="fas fa-arrow-down fa-fw me-2" aria-hidden="true"></i>{% trans "Move down" %}
+                </button>
+              </li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <button type="button"
+                        class="dropdown-item text-danger"
+                        data-action-trigger-url="{% url 'plots:delete_plot_element' pk=element.id %}"
+                        data-action-trigger-confirm="{% blocktrans with name=element.name %}Delete “{{ name }}”? Its parts move up one level.{% endblocktrans %}"
+                        data-action-trigger-event-after="refresh-campaign-plot">
+                  <i class="fas fa-trash fa-fw me-2" aria-hidden="true"></i>{% trans "Delete" %}
+                </button>
+              </li>
+            </ul>
+          </div>
           <span class="spine-control spine-drag-handle" title="{% trans 'Drag to move, or press Alt and an arrow key' %}" aria-hidden="true">
             <i class="fas fa-grip-vertical"></i>
           </span>
@@ -112,24 +167,64 @@
       {% endif %}
     </div>
 
-    {% if element.player_summary and element.may_view_player_summary %}
-      <div class="spine-node-summary{% if may_edit and not element.is_visible %} is-veiled{% endif %}">
-        <div class="spine-clamp spine-clamp-summary" data-spine-clamp data-more-label="{% trans 'Read more' %}" data-less-label="{% trans 'Show less' %}">
-          {{ element.player_summary|phasesix_markup }}
+    {% if can_edit %}
+      {# Empty texts show a placeholder to editors only (see _campaign_dramaturgy.scss). #}
+      <div class="spine-node-summary{% if not element.is_visible %} is-veiled{% endif %}">
+        <div class="spine-clamp spine-clamp-summary"
+             tabindex="-1"
+             data-spine-clamp
+             data-more-label="{% trans 'Read more' %}"
+             data-less-label="{% trans 'Show less' %}"
+             data-inline-edit
+             data-inline-edit-url="{{ element_field_url }}"
+             data-inline-edit-field="player_summary"
+             data-inline-edit-multiline="true"
+             data-inline-edit-placeholder="{% trans 'Add player summary…' %}"
+             data-inline-edit-label="{% trans 'Player summary' %}">
+          <template data-inline-edit-raw>{{ element.player_summary|default_if_none:"" }}</template>
+          <div data-inline-edit-display>{% if element.player_summary %}{{ element.player_summary|phasesix_markup }}{% endif %}</div>
         </div>
       </div>
-    {% endif %}
-
-    {% if element.gm_notes and element.may_view_gm_notes %}
       <div class="spine-node-notes">
         <div class="spine-node-notes-label">
           {% trans "GM notes" %}
           {% include 'campaigns/plot/_visibility_mark.html' with visible=False %}
         </div>
-        <div class="spine-clamp spine-clamp-notes" data-spine-clamp data-more-label="{% trans 'Read more' %}" data-less-label="{% trans 'Show less' %}">
-          {{ element.gm_notes|phasesix_markup }}
+        <div class="spine-clamp spine-clamp-notes"
+             tabindex="-1"
+             data-spine-clamp
+             data-more-label="{% trans 'Read more' %}"
+             data-less-label="{% trans 'Show less' %}"
+             data-inline-edit
+             data-inline-edit-url="{{ element_field_url }}"
+             data-inline-edit-field="gm_notes"
+             data-inline-edit-multiline="true"
+             data-inline-edit-placeholder="{% trans 'Add GM notes…' %}"
+             data-inline-edit-label="{% trans 'GM notes' %}">
+          <template data-inline-edit-raw>{{ element.gm_notes|default_if_none:"" }}</template>
+          <div data-inline-edit-display>{% if element.gm_notes %}{{ element.gm_notes|phasesix_markup }}{% endif %}</div>
         </div>
       </div>
+    {% else %}
+      {% if element.player_summary and element.may_view_player_summary %}
+        <div class="spine-node-summary{% if may_edit and not element.is_visible %} is-veiled{% endif %}">
+          <div class="spine-clamp spine-clamp-summary" data-spine-clamp data-more-label="{% trans 'Read more' %}" data-less-label="{% trans 'Show less' %}">
+            {{ element.player_summary|phasesix_markup }}
+          </div>
+        </div>
+      {% endif %}
+
+      {% if element.gm_notes and element.may_view_gm_notes %}
+        <div class="spine-node-notes">
+          <div class="spine-node-notes-label">
+            {% trans "GM notes" %}
+            {% include 'campaigns/plot/_visibility_mark.html' with visible=False %}
+          </div>
+          <div class="spine-clamp spine-clamp-notes" data-spine-clamp data-more-label="{% trans 'Read more' %}" data-less-label="{% trans 'Show less' %}">
+            {{ element.gm_notes|phasesix_markup }}
+          </div>
+        </div>
+      {% endif %}
     {% endif %}
 
     {% if element.npc_links or element.foe_links or element.location_links or element.handout_links %}

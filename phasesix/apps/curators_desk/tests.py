@@ -294,9 +294,14 @@ class MasterPlotCuratorsDeskTests(TestCase):
 
         self.assertContains(response, "Arrival")
         self.assertContains(response, "Butler")
-        self.assertContains(
+        # Details are edited in place, not in a details form.
+        self.assertNotContains(
             response,
             reverse("plots:update_master_plot", kwargs={"plot_pk": self.master.pk}),
+        )
+        self.assertContains(
+            response,
+            reverse("plots:inline_plot_field", kwargs={"pk": self.master.pk}),
         )
         self.assertContains(
             response,
@@ -522,7 +527,12 @@ class MasterPlotHeaderTests(TestCase):
         response = self.get_page()
 
         field_url = reverse("plots:inline_plot_field", kwargs={"pk": self.master.pk})
-        self.assertContains(response, f'data-inline-edit-url="{field_url}"', count=5)
+        # Five header controls and the plot's name, abstract and GM description.
+        self.assertContains(response, f'data-inline-edit-url="{field_url}"', count=8)
+        self.assertContains(
+            response,
+            'data-inline-edit-event-after="refresh-curators-desk-master-plot">',
+        )
         for field in ("world_extension", "epoch_extension", "language", "extensions"):
             with self.subTest(field=field):
                 self.assertContains(response, f'data-inline-edit-field="{field}"')

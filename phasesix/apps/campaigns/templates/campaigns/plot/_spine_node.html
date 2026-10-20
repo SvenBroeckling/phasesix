@@ -2,12 +2,6 @@
 <li class="spine-node{% if element.chapter_numeral %} spine-chapter{% endif %}{% if element.has_body and not read_only %} is-collapsed{% endif %}"
     data-spine-node="{{ element.id }}">
   {% include 'campaigns/plot/_spine_node_main.html' %}
-  {% if can_edit %}
-    <div class="spine-drawer collapse"
-         id="spine-drawer-{{ element.id }}"
-         data-spine-drawer
-         data-drawer-url="{% url 'plots:xhr_campaign_plot_element_drawer' pk=element.id %}"></div>
-  {% endif %}
   {% if element.display_children %}
     <ol class="spine-branch" data-parent-id="{{ element.id }}">
       {% for child in element.display_children %}

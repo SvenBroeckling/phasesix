@@ -16,18 +16,8 @@
   </div>
   {% endif %}
   {% if not as_player %}
-    {# The frequent action stays a direct button; everything else sits in one menu. #}
+    {# Texts are edited in place; the rare plot actions sit in one menu. #}
     <div class="dramaturgy-gm-actions">
-      <button type="button"
-              class="dramaturgy-gm-action"
-              data-bs-toggle="collapse"
-              data-bs-target="#dramaturgy-plot-details-{{ plot.id }}"
-              aria-expanded="false"
-              aria-controls="dramaturgy-plot-details-{{ plot.id }}"
-              title="{% trans 'Edit plot details' %}">
-        <i class="fas fa-pen" aria-hidden="true"></i>
-        <span class="dramaturgy-gm-action-label">{% trans "Edit plot details" %}</span>
-      </button>
       {% if campaign or request.user.profile.may_use_ai %}
       <div class="dropdown">
         <button type="button"
