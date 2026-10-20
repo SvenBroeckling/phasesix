@@ -69,5 +69,8 @@ class TableLabelsTest(SimpleTestCase):
                 "world.wiki",
                 "perm.prop.text",
                 "perm.ping",
+                "looks.ping",
+                "frame.neon",
+                "dice.skin.amethyst",
             },
         )
