@@ -292,12 +292,31 @@ function sandstorm() {
 
 /** @type {Record<string, import("./common.js").EffectDef>} */
 export const WEATHER = {
-  rain: { label: "effect.rain", group: "weather", create: rain },
-  thunderstorm: { label: "effect.thunderstorm", group: "weather", tint: (intensity) => `rgba(8, 12, 28, ${(0.12 + intensity * 0.12).toFixed(3)})`, create: thunderstorm },
-  snow: { label: "effect.snow", group: "weather", create: snow },
-  fog: { label: "effect.fog", group: "weather", resolution: 0.5, create: fog },
+  rain: {
+    label: "effect.rain",
+    group: "weather",
+    create: rain,
+  },
+  thunderstorm: {
+    label: "effect.thunderstorm",
+    group: "weather",
+    tint: (intensity) => `rgba(8, 12, 28, ${(0.12 + intensity * 0.12).toFixed(3)})`,
+    create: thunderstorm,
+  },
+  snow: {
+    label: "effect.snow",
+    group: "weather",
+    create: snow,
+  },
+  fog: {
+    label: "effect.fog",
+    group: "weather",
+    resolution: 0.5,
+    create: fog,
+  },
   sandstorm: {
-    label: "effect.sandstorm", group: "weather",
+    label: "effect.sandstorm",
+    group: "weather",
     resolution: 0.75,
     tint: (intensity) => `rgba(150, 110, 60, ${(0.08 + intensity * 0.1).toFixed(3)})`,
     create: sandstorm,

@@ -123,12 +123,14 @@ class TableEffectSettingTests(TestCase):
             r"export const EFFECT_GROUPS = \[(.*?)\];", source, re.S
         ).group(1)
         groups = set(re.findall(r'"(\w+)"', groups))
-        defs = dict(
-            re.findall(
-                r'label: "effect\.(\w+)",\s*group: "(\w+)"',
-                "".join(path.read_text() for path in EFFECT_MODULES.glob("*.js")),
-            )
-        )
+        defs = {}
+        for path in EFFECT_MODULES.glob("*.js"):
+            # A registry entry starts with `  kind: {` and runs until the next one.
+            for body in re.split(r"^  \w+: \{", path.read_text(), flags=re.M)[1:]:
+                label = re.search(r'label: "effect\.(\w+)"', body)
+                group = re.search(r'group: "(\w+)"', body)
+                if label:
+                    defs[label.group(1)] = group.group(1) if group else None
         keys = table_labels()
 
         self.assertEqual(set(defs), set(EFFECT_KINDS) - {"none"})
