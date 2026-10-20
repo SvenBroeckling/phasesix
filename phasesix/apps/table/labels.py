@@ -156,8 +156,7 @@ def table_labels() -> dict[str, str]:
         ),
         "cursor.title": pgettext("table", "Cursor"),
         "cursor.hint": pgettext(
-            "table",
-            "When the game master shares cursors, everyone at the table sees your mouse pointer move.",
+            "table", "When the GM shares cursors, everyone sees your pointer move."
         ),
         "cursor.share": pgettext("table", "Share my cursor (on this device)"),
         "cursor.style": pgettext("table", "Cursor style"),
@@ -347,21 +346,15 @@ def table_labels() -> dict[str, str]:
         "settings.title": pgettext("table", "Settings"),
         "settings.dice": pgettext("table", "Dice"),
         "settings.looks": pgettext("table", "Appearance"),
-        "looks.hint": pgettext(
-            "table",
-            "Everyone at the table sees your frame around the tokens you play. The GM's frame goes around foes, NPCs and other tokens.",
-        ),
         "looks.frame": pgettext("table", "Token frame"),
-        "looks.previewShape": pgettext("table", "Preview shape"),
+        "looks.frameHint": pgettext(
+            "table", "Around the tokens you play; the GM's frame is on all others."
+        ),
         "looks.saving": pgettext("table", "Saving…"),
         "looks.saved": pgettext("table", "Saved"),
         "looks.saveError": pgettext("table", "Could not save: {message}"),
         "looks.ping": pgettext("table", "Ping"),
-        "looks.pingHint": pgettext(
-            "table",
-            "Everyone at the table sees your pings in this style, in your colour.",
-        ),
-        "looks.previewPing": pgettext("table", "Preview {style}"),
+        "looks.pingHint": pgettext("table", "How your pings look to everyone."),
         "ping.style.ripple": pgettext("table", "Ripple"),
         "ping.style.beacon": pgettext("table", "Beacon"),
         "ping.style.starburst": pgettext("table", "Starburst"),
@@ -374,8 +367,7 @@ def table_labels() -> dict[str, str]:
         "ping.style.flame": pgettext("table", "Flame"),
         "looks.color": pgettext("table", "Colour"),
         "looks.colorHint": pgettext(
-            "table",
-            "Everyone at the table sees your pings, rulers and dice rolls in this colour. Tokens, paths and notes keep their own colours.",
+            "table", "Marks your pings, rulers, cursor and dice rolls for everyone."
         ),
         "looks.colorAuto": pgettext("table", "Automatic"),
         "looks.colorCustom": pgettext("table", "Custom colour"),

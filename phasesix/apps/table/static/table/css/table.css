@@ -1813,12 +1813,89 @@ body.is-transforming .table-step-arrows {
   }
 }
 
-/* The "Appearance" section of the settings (LooksPanel): a tile per token frame, each with a
-   small live token, four to a row (three on phones). */
+/* The "Appearance" tab of the settings (LooksPanel): collapsible sections, each with its title
+   and the current choice in the summary, a one-line hint and a grid of uniform radio tiles (a
+   small picture over the name). Frames, cursors and pings share the tile. */
 .table-looks {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+}
+
+.table-looks__section + .table-looks__section {
+  border-top: 1px solid rgba(var(--table-white-rgb), 0.08);
+}
+
+.table-looks__summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 2px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.table-looks__summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A chevron that turns when the section opens. */
+.table-looks__summary::after {
+  width: 7px;
+  height: 7px;
+  margin: 0 3px 3px 0;
+  border-right: 1.5px solid var(--table-muted);
+  border-bottom: 1.5px solid var(--table-muted);
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+  content: "";
+}
+
+.table-looks__section[open] > .table-looks__summary::after {
+  margin-bottom: -2px;
+  transform: rotate(225deg);
+}
+
+.table-looks__summary:focus-visible {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.table-looks__title {
+  color: var(--table-muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.table-looks__current {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--table-text);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.table-looks__dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--swatch);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgba(var(--table-black-rgb), 0.5);
+}
+
+.table-looks__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 12px;
 }
 
 .table-looks__hint {
@@ -1827,210 +1904,96 @@ body.is-transforming .table-step-arrows {
   font-size: 12px;
 }
 
-.table-looks__group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.table-looks__group legend {
-  margin-bottom: 4px;
-  padding: 0;
-  color: var(--table-muted);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.table-looks__shapes {
-  display: flex;
-  gap: 4px;
-}
-
-.table-looks__shape {
-  padding: 2px 10px;
-  color: var(--table-muted);
-  font-size: 12px;
-  background: transparent;
-  border: 1px solid rgba(var(--table-white-rgb), 0.18);
-  border-radius: 999px;
-}
-
-.table-looks__shape[aria-pressed="true"] {
-  color: var(--table-text);
-  background: rgba(var(--table-accent-rgb), 0.18);
-  border-color: var(--table-accent);
-}
-
-.table-looks__shape:focus-visible {
-  outline: 2px solid var(--table-accent);
-  outline-offset: 2px;
-}
-
-.table-looks__frames {
+.table-looks__tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 5px;
 }
 
-@media (max-width: 576px) {
-  .table-looks__frames {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.table-looks__frame {
+.table-looks__tile {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
-  padding: 10px 2px 6px;
+  padding: 4px 2px 5px;
   background: rgba(var(--table-white-rgb), 0.04);
-  border: 1px solid rgba(var(--table-white-rgb), 0.12);
+  border: 1px solid rgba(var(--table-white-rgb), 0.1);
   border-radius: 8px;
   cursor: pointer;
 }
 
 /* The radio stays focusable for the keyboard but the tile shows the state. */
-.table-looks__frame input {
+.table-looks__tile input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
-.table-looks__frame:has(input:checked) {
+.table-looks__tile:has(input:checked) {
   background: rgba(var(--table-accent-rgb), 0.16);
   border-color: var(--table-accent);
 }
 
-.table-looks__frame:has(input:focus-visible) {
+.table-looks__tile:has(input:focus-visible) {
   outline: 2px solid var(--table-accent);
   outline-offset: 2px;
 }
 
-.table-looks__preview {
+.table-looks__pic {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
-}
-
-.table-looks__token {
-  position: relative;
-  width: 46px;
-  height: 46px;
-}
-
-.table-looks__name {
-  max-width: 100%;
-  font-size: 12px;
-  line-height: 1.2;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-/* Ping styles: a tile per style with a stage that plays the ping (spot low in the stage, so a
-   beacon or an arrow drop has room above it) and a ▶ button. */
-.table-looks__pings {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-}
-
-@media (max-width: 576px) {
-  .table-looks__pings {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.table-looks__ping {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  background: rgba(var(--table-white-rgb), 0.04);
-  border: 1px solid rgba(var(--table-white-rgb), 0.12);
-  border-radius: 8px;
-}
-
-.table-looks__ping:has(input:checked) {
-  background: rgba(var(--table-accent-rgb), 0.16);
-  border-color: var(--table-accent);
-}
-
-.table-looks__ping:has(input:focus-visible) {
-  outline: 2px solid var(--table-accent);
-  outline-offset: 2px;
-}
-
-.table-looks__ping-choice {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 2px 6px;
-  cursor: pointer;
-}
-
-.table-looks__ping-choice input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.table-looks__stage {
-  position: relative;
-  display: block;
   width: 100%;
-  height: 76px;
+  height: 40px;
   overflow: hidden;
 }
 
-.table-looks__stage .table-ping {
+.table-looks__pic .table-token {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  --token-width: 2.5px;
+}
+
+/* A ping, low in the picture so beacons and arrow drops have room; still unless just chosen. */
+.table-looks__pic .table-ping {
   top: 72%;
   left: 50%;
-  transform: scale(0.62);
+  transform: scale(0.42);
 }
 
-.table-looks__play {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 22px;
-  height: 20px;
-  padding: 0;
-  color: var(--table-accent);
-  font-size: 9px;
-  background: rgba(var(--table-panel-rgb), 0.7);
-  border: 1px solid rgba(var(--table-accent-rgb), 0.35);
-  border-radius: 5px;
+.table-looks__pic:not(.is-playing) .table-ping,
+.table-looks__pic:not(.is-playing) .table-ping * {
+  animation-delay: -0.6s;
+  animation-play-state: paused;
 }
 
-.table-looks__play:hover,
-.table-looks__play:focus-visible {
-  color: var(--table-text);
-  background: rgba(var(--table-accent-rgb), 0.2);
-  outline: none;
+.table-looks__pic .table-cursor {
+  top: 50%;
+  left: 50%;
 }
 
-/* The user's colour: "Automatic", the palette and a custom colour as round swatches, and a
-   preview of a ping dot and a name chip in the chosen colour. */
+/* Up to two lines, so longer names ("Gilded filigree") stay whole. */
+.table-looks__name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* The user's colour: "Automatic", the palette and a custom colour as round swatches. */
 .table-looks__colors {
   display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
   gap: 6px;
-}
-
-@media (max-width: 576px) {
-  .table-looks__colors {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
 }
 
 .table-looks__swatch {
@@ -2102,32 +2065,6 @@ body.is-transforming .table-step-arrows {
 
 .table-looks__swatch.is-custom:not(:has(input:checked)) .table-looks__custom-color::-moz-color-swatch {
   opacity: 0;
-}
-
-.table-looks__color-preview {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 2px 0;
-}
-
-.table-looks__color-dot {
-  width: 12px;
-  height: 12px;
-  background: var(--user-color);
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 2px rgba(var(--table-black-rgb), 0.5),
-    0 0 10px var(--user-color);
-}
-
-.table-looks__color-chip {
-  padding: 1px 7px;
-  color: var(--table-text);
-  font-size: 12px;
-  background: rgba(var(--table-panel-rgb), 0.85);
-  border-left: 3px solid var(--user-color);
-  border-radius: 4px;
 }
 
 .table-looks__status {
@@ -3418,63 +3355,6 @@ body.is-transforming .table-step-arrows {
   .table-cursor {
     transition: none;
   }
-}
-
-/* The Appearance tab's cursor styles: five to a row, a preview cursor in the user's colour each. */
-.table-looks__cursors {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-}
-
-@media (max-width: 400px) {
-  .table-looks__cursors {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.table-looks__cursor {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  padding: 4px 2px 6px;
-  background: rgba(var(--table-white-rgb), 0.04);
-  border: 1px solid rgba(var(--table-white-rgb), 0.12);
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.table-looks__cursor input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.table-looks__cursor:has(input:checked) {
-  background: rgba(var(--table-accent-rgb), 0.16);
-  border-color: var(--table-accent);
-}
-
-.table-looks__cursor:has(input:focus-visible) {
-  outline: 2px solid var(--table-accent);
-  outline-offset: 2px;
-}
-
-/* The preview's cursor sits in the middle of a small patch of table. */
-.table-looks__cursor-stage {
-  position: relative;
-  width: 100%;
-  height: 44px;
-  background: rgba(var(--table-black-rgb), 0.25);
-  border-radius: 6px;
-}
-
-.table-looks__cursor-stage .table-cursor {
-  top: 50%;
-  left: 50%;
 }
 
 /* The Appearance tab's cursor switch. */
