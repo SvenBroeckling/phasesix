@@ -2475,7 +2475,7 @@ body.is-transforming .table-step-arrows {
   }
 }
 
-/* 17 Cracked glass: fine light cracks with a dark edge from the top left corner, a faint glare. */
+/* 17 Cracked glass: fine light cracks with a dark edge from one corner (chosen per image), a faint glare. */
 .if-crackedglass {
   --if-crack: rgba(255, 255, 255, 0.55);
   --if-crack-shade: rgba(0, 0, 0, 0.3);
