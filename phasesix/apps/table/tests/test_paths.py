@@ -10,6 +10,7 @@ from django.test import SimpleTestCase, TransactionTestCase, override_settings
 from django.utils import translation
 
 from apps.table import consumers, path_styles, protocol
+from apps.table.labels import table_labels
 from apps.table.models import TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
@@ -75,10 +76,21 @@ class PathDataTests(SimpleTestCase):
         )
 
     def test_motions_are_checked(self):
-        data = protocol.path_data(
-            {}, {"nodes": NODES, "motion": "trail", "motion_speed": 2}
-        )
-        self.assertEqual((data["motion"], data["motion_speed"]), ("trail", 2))
+        labels = table_labels()
+        for motion in path_styles.PATH_MOTIONS:
+            with self.subTest(motion=motion):
+                data = protocol.path_data(
+                    {}, {"nodes": NODES, "motion": motion, "motion_speed": 2}
+                )
+                self.assertEqual((data["motion"], data["motion_speed"]), (motion, 2))
+                self.assertIn(f"path.motion.{motion}", labels)
+        source = (OBJECTS_JS / "pathMotions.js").read_text()
+        groups = re.search(
+            r"export const MOTION_GROUPS = \[(.*?)\];", source, re.S
+        ).group(1)
+        for group in re.findall(r'"(\w+)"', groups):
+            with self.subTest(group=group):
+                self.assertIn(f"path.motionGroup.{group}", labels)
 
     def test_the_old_animate_flag_becomes_the_styles_own_motion(self):
         data = protocol.path_data({}, {"nodes": NODES, "animate": True})

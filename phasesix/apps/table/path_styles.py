@@ -56,4 +56,9 @@ PATH_MOTIONS = (
     "flicker",
     "spin",
     "turbulence",
+    "march",
+    "heartbeat",
+    "sparkle",
+    "ripple",
+    "rise",
 )
