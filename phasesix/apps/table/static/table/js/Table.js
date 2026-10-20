@@ -70,15 +70,27 @@ const PING_VIBRATE_MS = 15;
  */
 const LONG_PRESS_TOLERANCE = CLICK_TOLERANCE;
 const ZOOM_STEP = 1.25;
-/** Arrow keys pan this fast (screen px/s), with Shift `KEY_PAN_FAST`. */
+/** Arrow keys, WASD and hjkl pan this fast (screen px/s), with Shift `KEY_PAN_FAST`. */
 const KEY_PAN_SPEED = 600;
 const KEY_PAN_FAST = 1800;
-/** Direction the view moves for each arrow key (the camera moves the other way). */
+/**
+ * Direction the view moves for each pan key (the camera moves the other way), by `event.code`:
+ * the key's position, so AZERTY gets ZQSD and Shift does not change the key on keyup. Bare
+ * letters are reserved for panning; other table shortcuts take a modifier (M is older).
+ */
 const KEY_PAN_DIRECTIONS = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
+  KeyA: [-1, 0],
+  KeyD: [1, 0],
+  KeyW: [0, -1],
+  KeyS: [0, 1],
+  KeyH: [-1, 0],
+  KeyL: [1, 0],
+  KeyK: [0, -1],
+  KeyJ: [0, 1],
 };
 const SNAP_STORAGE_KEY = "table.snap";
 /** Offset in world px between copies pasted again at the same spot. */
@@ -454,8 +466,8 @@ export class Table {
     /** @type {Marquee | null} */
     this._marquee = null;
     this._spaceHeld = false;
-    /** Arrow keys held for a keyboard pan (`_setArrow`). @type {Set<string>} */
-    this._arrowsHeld = new Set();
+    /** Codes of the keys held for a keyboard pan (`_setPanKey`). @type {Set<string>} */
+    this._panKeysHeld = new Set();
     this._keyPanFast = false;
     /** A press that pings its spot when held, or opens the context menu by touch (see `_startLongPress`). */
     /** @type {{pointerId: number, x: number, y: number, tolerance: number, touch: boolean, timer: number,
@@ -1062,7 +1074,7 @@ export class Table {
     window.addEventListener("copy", (event) => this._onCopy(event));
     window.addEventListener("keyup", (event) => {
       if (event.code === "Space") this._setSpace(false);
-      if (event.key in KEY_PAN_DIRECTIONS) this._setArrow(event.key, false);
+      if (event.code in KEY_PAN_DIRECTIONS) this._setPanKey(event.code, false);
       else if (event.key === "Shift") this._setKeyPanFast(false);
     });
     window.addEventListener("blur", () => {
@@ -1827,6 +1839,15 @@ export class Table {
     if (event.key === "Shift") this._setKeyPanFast(true);
     if (isEditable(event.target)) return;
     if (this._onPathKey(event)) return;
+    if (event.code in KEY_PAN_DIRECTIONS) {
+      // Menus, pickers and tabs move their focus with the arrows themselves; panels scroll.
+      if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || event.isComposing) return;
+      if (usesArrowKeys(event.target) || insideScrollable(event.target, this.viewport)) return;
+      event.preventDefault();
+      this._setKeyPanFast(event.shiftKey);
+      this._setPanKey(event.code, true);
+      return;
+    }
     switch (event.key) {
       case "Delete":
       case "Backspace":
@@ -1857,17 +1878,6 @@ export class Table {
         break;
       case "-":
         this._zoomStep(1 / ZOOM_STEP);
-        break;
-      case "ArrowLeft":
-      case "ArrowRight":
-      case "ArrowUp":
-      case "ArrowDown":
-        // Menus, pickers and tabs move their focus with the arrows themselves; panels scroll.
-        if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) break;
-        if (usesArrowKeys(event.target) || insideScrollable(event.target, this.viewport)) break;
-        event.preventDefault();
-        this._setKeyPanFast(event.shiftKey);
-        this._setArrow(event.key, true);
         break;
       default:
         // Space activates a focused button (HUD, menus); elsewhere it pans while held.
@@ -1934,14 +1944,14 @@ export class Table {
   }
 
   /**
-   * An arrow key is pressed or released: the camera pans while any is held, diagonally for two.
-   * @param {string} key
+   * A pan key is pressed or released: the camera pans while any is held, diagonally for two.
+   * @param {string} code  `event.code`, a key of `KEY_PAN_DIRECTIONS`
    * @param {boolean} held
    */
-  _setArrow(key, held) {
-    if (held === this._arrowsHeld.has(key)) return;
-    if (held) this._arrowsHeld.add(key);
-    else this._arrowsHeld.delete(key);
+  _setPanKey(code, held) {
+    if (held === this._panKeysHeld.has(code)) return;
+    if (held) this._panKeysHeld.add(code);
+    else this._panKeysHeld.delete(code);
     this._updateKeyPan();
   }
 
@@ -1949,20 +1959,20 @@ export class Table {
   _setKeyPanFast(fast) {
     if (fast === this._keyPanFast) return;
     this._keyPanFast = fast;
-    if (this._arrowsHeld.size) this._updateKeyPan();
+    if (this._panKeysHeld.size) this._updateKeyPan();
   }
 
-  /** Release all arrow keys, e.g. when the window loses focus and misses their keyup. */
+  /** Release all pan keys, e.g. when the window loses focus and misses their keyup. */
   _stopKeyPan() {
-    this._arrowsHeld.clear();
+    this._panKeysHeld.clear();
     this._updateKeyPan();
   }
 
   _updateKeyPan() {
     let dx = 0;
     let dy = 0;
-    for (const key of this._arrowsHeld) {
-      const [x, y] = KEY_PAN_DIRECTIONS[/** @type {keyof typeof KEY_PAN_DIRECTIONS} */ (key)];
+    for (const code of this._panKeysHeld) {
+      const [x, y] = KEY_PAN_DIRECTIONS[/** @type {keyof typeof KEY_PAN_DIRECTIONS} */ (code)];
       dx += x;
       dy += y;
     }
