@@ -54,11 +54,13 @@ export class PathBar {
     // Part of the table's overlay: keep presses (and keys typed into the fields) from the table.
     this.element.addEventListener("pointerdown", (event) => event.stopPropagation());
 
-    // A new style starts with its own colour, width and spacing.
+    // A new style starts with its own colour; the path keeps its width and spacing.
     this.style = new PathStylePicker({
       onPick: (id) => {
         const style = PATH_STYLES[id];
-        if (style) this._patchData({ style: id, ...style.defaults });
+        if (!style || !this.target) return;
+        const { width, spacing } = this.target.pathData;
+        this._patchData({ style: id, ...style.defaults, width, spacing });
       },
     });
 

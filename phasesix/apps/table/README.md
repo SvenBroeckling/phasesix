@@ -583,7 +583,7 @@ and controllers work as for other objects.
   - **`PathBar`** below a selected path: style, colour, width, start and end markers, label and
     its side, one toggle that makes the whole path smooth (automatic handles on every node) or
     cornered (no handles), edit mode with the node tools, and delete (GM). A style switch also
-    sets that style's colour, width and spacing. The motion menu offers the motions that fit the
+    sets that style's colour; the path keeps its width and spacing. The motion menu offers the motions that fit the
     style; a speed menu (slow, normal, fast) shows while one is chosen.
 - **Path motions** (`objects/pathMotions.js`): gentle animations any path can play.
   - Whole path, every style: *Draw itself* (a mask grows along the curve, holds, fades,
