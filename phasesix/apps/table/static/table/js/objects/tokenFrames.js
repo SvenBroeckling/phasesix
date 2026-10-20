@@ -786,7 +786,8 @@ const BUILDERS = {
       const line = [];
       for (let step = 0; step <= steps; step++) {
         const u = step / steps;
-        line.push([start + span * u, 3.8 + 2.6 * Math.sin(u * Math.PI * 1.6 + arm * 1.3), 7 * (1 - u) ** 0.8 + 0.6]);
+        // The middle of an arm swells out from the rim, its tip comes back to lie on it.
+        line.push([start + span * u, 1.4 + (2.4 + 2.6 * Math.sin(u * Math.PI * 1.6 + arm * 1.3)) * (1 - 0.7 * u), 7 * (1 - u) ** 0.8 + 0.6]);
       }
       bodies += trace(o, [...line.map(([t, d, w]) => /** @type {[number, number]} */ ([t, d + w / 2])), ...line.reverse().map(([t, d, w]) => /** @type {[number, number]} */ ([t, d - w / 2]))]) + "Z";
       line.reverse();
@@ -799,7 +800,8 @@ const BUILDERS = {
       }
       const [t, d] = line[steps];
       const end = o.at(t, d);
-      curls += moved("M0 0C2.6 0 4.2-2.2 3-4C2.1-5.2 0.3-4.3 1.2-3", end, end.a);
+      // The tip curls in towards the token.
+      curls += moved("M0 0C2.4 0 3.6 1.8 2.6 3.4C1.8 4.4 0.3 3.7 1 2.7", end, end.a);
     }
     const anim =
       `<path class="tf-fa tf-sb" stroke-width="0.5" stroke-linejoin="round" d="${bodies}"/>` +

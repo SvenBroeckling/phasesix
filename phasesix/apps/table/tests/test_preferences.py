@@ -169,12 +169,14 @@ class ColorPreferencesTests(TestCase):
     def test_cursor_style_defaults_to_the_arrow(self):
         prefs = TablePreferences.objects.create(user=self.player)
         self.assertEqual(prefs.cursor_style, "arrow")
-        self.assertEqual(
-            preferences.save_preferences(self.player, {"cursor_style": "arrow"})[
-                "cursor_style"
-            ],
-            "arrow",
-        )
+        for style in preferences.CURSOR_STYLES:
+            with self.subTest(style=style):
+                self.assertEqual(
+                    preferences.save_preferences(self.player, {"cursor_style": style})[
+                        "cursor_style"
+                    ],
+                    style,
+                )
 
     def test_a_broken_stored_colour_reads_as_automatic(self):
         TablePreferences.objects.create(user=self.player, color="blue")
