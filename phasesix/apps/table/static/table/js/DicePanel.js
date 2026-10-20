@@ -63,6 +63,12 @@ export class DicePanel {
     this.familyButtons = new Map();
     /** The skin family the swatches are filtered by. */
     this.family = "all";
+    /** @type {Map<string, HTMLElement>} family headings of the swatch grid */
+    this.familyHeadings = new Map();
+    /** Finds skins by name. */
+    this.search = document.createElement("input");
+    /** Shown when no skin matches the search. */
+    this.noMatch = document.createElement("p");
     /** The skin under the pointer or keyboard focus, which the big picture shows for a moment. */
     /** @type {string | null} */
     this._peek = null;
@@ -103,8 +109,9 @@ export class DicePanel {
   _build() {
     const hint = element("p", "table-dice-prefs__hint", t("dice.prefsHint"));
 
-    // Skins: the shown skin large with a 3D picture, a family filter, and a radio group of small
-    // flat swatches (drawn when they scroll into view). Only the big picture uses WebGL.
+    // Skins: the shown skin large with a 3D picture, a family filter with a search field, and a
+    // radio group of small flat swatches under a heading per family (drawn when they scroll into
+    // view). Only the big picture uses WebGL.
     const skins = element("fieldset", "table-dice-prefs__group");
     skins.append(element("legend", "", t("dice.skin")));
     const stage = element("div", "table-dice-prefs__stage");
@@ -118,12 +125,18 @@ export class DicePanel {
     const families = element("div", "table-dice-prefs__families");
     families.setAttribute("role", "group");
     families.setAttribute("aria-label", t("dice.skinFamily"));
-    const names = diceSkinNames();
+    // Skins in the order of their families, so each family is one run under its heading.
+    const names = diceSkinNames()
+      .map((name, index) => ({ name, index, family: DICE_SKIN_FAMILIES.indexOf(diceSkinFamily(name)) }))
+      .sort((a, b) => a.family - b.family || a.index - b.index)
+      .map(({ name }) => name);
     for (const family of ["all", ...DICE_SKIN_FAMILIES]) {
-      if (family !== "all" && !names.some((name) => diceSkinFamily(name) === family)) continue;
+      const count = family === "all" ? names.length : names.filter((name) => diceSkinFamily(name) === family).length;
+      if (!count) continue;
       const button = /** @type {HTMLButtonElement} */ (
         element("button", "table-dice-prefs__family", label(`dice.family.${family}`, family))
       );
+      button.append(element("span", "table-dice-prefs__count", String(count)));
       button.type = "button";
       button.setAttribute("aria-pressed", String(family === this.family));
       button.addEventListener("click", () => this._filter(family));
@@ -131,11 +144,26 @@ export class DicePanel {
       this.familyButtons.set(family, button);
     }
 
+    this.search.type = "search";
+    this.search.className = "table-dice-prefs__search";
+    this.search.placeholder = t("dice.skinSearch");
+    this.search.setAttribute("aria-label", t("dice.skinSearch"));
+    this.search.addEventListener("input", () => this._filter(this.family));
+    const filters = element("div", "table-dice-prefs__filters");
+    filters.append(families, this.search);
+
     const tiles = element("div", "table-dice-prefs__skins");
     for (const name of names) {
+      const family = diceSkinFamily(name);
+      if (!this.familyHeadings.has(family)) {
+        const heading = element("h4", "table-dice-prefs__heading", label(`dice.family.${family}`, family));
+        tiles.append(heading);
+        this.familyHeadings.set(family, heading);
+      }
       const tile = /** @type {HTMLLabelElement} */ (element("label", "table-dice-prefs__skin"));
       tile.dataset.skin = name;
-      tile.dataset.family = diceSkinFamily(name);
+      tile.dataset.family = family;
+      tile.dataset.search = searchable(`${label(`dice.skin.${name}`, name)} ${name} ${label(`dice.family.${family}`, family)}`);
       const input = /** @type {HTMLInputElement} */ (element("input", ""));
       input.type = "radio";
       input.name = "table-dice-skin";
@@ -161,7 +189,10 @@ export class DicePanel {
       if (this._swatches) this._swatches.observe(tile);
       else drawSwatch(tile);
     }
-    skins.append(stage, families, tiles);
+    this.noMatch.className = "table-dice-prefs__empty";
+    this.noMatch.textContent = t("dice.skinNone");
+    this.noMatch.hidden = true;
+    skins.append(stage, filters, tiles, this.noMatch);
 
     // Effects: one select and a preview button per event.
     const effects = element("fieldset", "table-dice-prefs__group");
@@ -270,13 +301,24 @@ export class DicePanel {
   }
 
   /**
-   * Show the families' swatches only ("all" shows every skin).
+   * Show the family's swatches only ("all" shows every skin) that match the search, with the
+   * headings of the families that have any.
    * @param {string} family
    */
   _filter(family) {
     this.family = family;
     for (const [name, button] of this.familyButtons) button.setAttribute("aria-pressed", String(name === family));
-    for (const tile of this.skinTiles.values()) tile.hidden = family !== "all" && tile.dataset.family !== family;
+    const query = searchable(this.search.value.trim());
+    /** @type {Set<string>} */
+    const shown = new Set();
+    for (const tile of this.skinTiles.values()) {
+      const hidden = (family !== "all" && tile.dataset.family !== family) || !(tile.dataset.search || "").includes(query);
+      tile.hidden = hidden;
+      if (!hidden) shown.add(tile.dataset.family || "");
+    }
+    // One family needs no heading.
+    for (const [name, heading] of this.familyHeadings) heading.hidden = family !== "all" || !shown.has(name);
+    this.noMatch.hidden = shown.size > 0;
   }
 
   /**
@@ -395,6 +437,14 @@ function drawSwatch(tile) {
   canvas.width = canvas.height = Math.round(SWATCH * ratio);
   canvas.getContext("2d")?.drawImage(faceCanvas(name, 6, 128), 0, 0, canvas.width, canvas.height);
   swatch.append(canvas);
+}
+
+/**
+ * Text for a search: lower case, without accents (so "cloisonne" finds "Cloisonné").
+ * @param {string} text
+ */
+function searchable(text) {
+  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }
 
 /**

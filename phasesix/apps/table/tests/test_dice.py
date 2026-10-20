@@ -471,7 +471,7 @@ class DicePreferencesViewTests(TestCase):
                 self.assertEqual(prefs.skin, skin)
                 self.assertEqual(prefs.effects["megacrit"], effect)
 
-    def test_the_twelve_looks_skins_are_accepted_and_stored(self):
+    def test_the_looks_and_table_content_skins_are_accepted_and_stored(self):
         self.client.force_login(self.user)
         for skin in (
             "marble",
@@ -486,6 +486,21 @@ class DicePreferencesViewTests(TestCase):
             "bloodmoon",
             "sakura",
             "tigerseye",
+            "opal",
+            "malachite",
+            "amber",
+            "meteorite",
+            "titanium",
+            "rust",
+            "ammonite",
+            "honeycomb",
+            "dragonscale",
+            "sigil",
+            "cloisonne",
+            "porcelain",
+            "kintsugi",
+            "circuit",
+            "pixel",
         ):
             with self.subTest(skin=skin):
                 response = self.post({"skin": skin})
