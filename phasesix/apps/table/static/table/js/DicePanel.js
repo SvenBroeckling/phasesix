@@ -1,5 +1,5 @@
 // @ts-check
-import { diceEffectNames, effectsReduced, motionReduced, setReduceEffects } from "./DiceEffects.js";
+import { DICE_EFFECT_GROUPS, diceEffectNames, effectsReduced, motionReduced, setReduceEffects } from "./DiceEffects.js";
 import { DICE_SKIN_FAMILIES, diceSkinFamily, diceSkinNames, faceCanvas } from "./diceSkins.js";
 import { SessionExpiredError, fetchJson } from "./http.js";
 import { t } from "./i18n.js";
@@ -204,7 +204,7 @@ export class DicePanel {
       name.setAttribute("for", id);
       const select = /** @type {HTMLSelectElement} */ (element("select", ""));
       select.id = id;
-      for (const effect of diceEffectNames()) select.append(new Option(label(`dice.effect.${effect}`, effect), effect));
+      effectOptions(select);
       select.addEventListener("change", () => this._save({ effects: { [event]: select.value } }));
       const preview = element("button", "table-dice-prefs__preview", "▶");
       preview.setAttribute("type", "button");
@@ -437,6 +437,31 @@ function drawSwatch(tile) {
   canvas.width = canvas.height = Math.round(SWATCH * ratio);
   canvas.getContext("2d")?.drawImage(faceCanvas(name, 6, 128), 0, 0, canvas.width, canvas.height);
   swatch.append(canvas);
+}
+
+/**
+ * Fill an effect select: "none", then the effects by group, then any registered later.
+ * @param {HTMLSelectElement} select
+ */
+function effectOptions(select) {
+  const names = diceEffectNames();
+  /** @param {string} effect */
+  const option = (effect) => new Option(label(`dice.effect.${effect}`, effect), effect);
+  /** @type {Set<string>} */
+  const placed = new Set(["none"]);
+  select.append(option("none"));
+  for (const [group, effects] of DICE_EFFECT_GROUPS) {
+    const known = effects.filter((effect) => names.includes(effect));
+    if (!known.length) continue;
+    const optgroup = document.createElement("optgroup");
+    optgroup.label = label(`dice.effectGroup.${group}`, group);
+    for (const effect of known) {
+      optgroup.append(option(effect));
+      placed.add(effect);
+    }
+    select.append(optgroup);
+  }
+  for (const effect of names) if (!placed.has(effect)) select.append(option(effect));
 }
 
 /**

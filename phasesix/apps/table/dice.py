@@ -74,6 +74,11 @@ EFFECTS = (
     "lightning",
     "frostbloom",
     "starfall",
+    "vortex",
+    "confetti",
+    "halo",
+    "tendrils",
+    "petals",
 )
 EVENTS = ("one", "six", "explode", "crit", "megacrit")
 DEFAULT_SKIN = "light"

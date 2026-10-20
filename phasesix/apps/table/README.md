@@ -1018,6 +1018,14 @@ the `data` editors, the inspector or the map panel.
   per family, with family chips that carry counts and a search over names and families
   (accents ignored); swatches are drawn when they scroll into view, and only the large
   picture of the hovered or checked skin uses WebGL.
+- **Dice effects** (`DiceEffects.js`, `dice.EFFECTS`; the lists must match) play on the dice
+  layer for an event (a 1, a 6, an exploding die, a critical, a mega critical): 16 of them, any
+  of which can go with any event. Each one is short (about 1.5 s), uses a few dozen elements
+  or one SVG, and animates transform, opacity and stroke offsets only. With
+  `prefers-reduced-motion` or the device's "reduce effects" setting every effect but "none"
+  becomes a still glow. The selectors in `DicePanel` group the effects
+  (`DICE_EFFECT_GROUPS`: light, impact, magic, festive), and the ▶ next to each one rolls a
+  local preview with that effect.
 - **`GmActions`** holds the GM operations on one or more objects (hide, lock, layer, z, border,
   controlled_by, ...). It applies each change locally and sends it as `object.update`. The
   inspector and the context menu share it.
