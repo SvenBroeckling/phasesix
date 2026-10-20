@@ -2,7 +2,7 @@
 import { AccessDialog } from "./AccessDialog.js";
 import { AdventurePicker } from "./AdventurePicker.js";
 import { AddMenu } from "./AddMenu.js";
-import { Camera } from "./Camera.js";
+import { Camera, insideScrollable } from "./Camera.js";
 import { CharacterPanel } from "./CharacterPanel.js";
 import { Cloth } from "./Cloth.js";
 import { ClothPattern } from "./ClothPattern.js";
@@ -1862,8 +1862,9 @@ export class Table {
       case "ArrowRight":
       case "ArrowUp":
       case "ArrowDown":
-        // Menus, pickers and tabs move their focus with the arrows themselves.
-        if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || usesArrowKeys(event.target)) break;
+        // Menus, pickers and tabs move their focus with the arrows themselves; panels scroll.
+        if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) break;
+        if (usesArrowKeys(event.target) || insideScrollable(event.target, this.viewport)) break;
         event.preventDefault();
         this._setKeyPanFast(event.shiftKey);
         this._setArrow(event.key, true);
