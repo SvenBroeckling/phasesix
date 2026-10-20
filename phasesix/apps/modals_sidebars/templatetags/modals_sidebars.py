@@ -29,9 +29,11 @@ def modals_sidebars_javascript():
     # inline_edit.js reads its status texts from here.
     inline_edit_labels = json_script(
         {
+            "dirty": gettext("Unsaved changes…"),
             "saving": gettext("Saving…"),
             "saved": gettext("Saved"),
             "failed": gettext("Not saved"),
+            "hint": gettext("Saves automatically · Esc restores the previous text"),
         },
         "inline-edit-labels",
     )
