@@ -8,10 +8,10 @@ import { userColor } from "./userColors.js";
 /** @typedef {import("./cursorStyles.js").CursorStyle} CursorStyle */
 
 /**
- * The cursor section of the "Appearance" settings: the style of the user's ghost cursor, as radio
- * tiles with a preview of each in the user's colour (saved on the server with the other looks,
- * so everyone sees it), and whether this device shares the pointer at all (a local switch, like
- * "reduce effects").
+ * The cursor section of the "Appearance" settings: whether this device shares the pointer at all
+ * (a local switch, like "reduce effects"), right above the style of the user's ghost cursor, as
+ * radio tiles with a preview of each in the user's colour (saved on the server with the other
+ * looks, so everyone sees it). Built with the looks panel's section and tiles.
  */
 export class CursorSection {
   /**
@@ -26,11 +26,9 @@ export class CursorSection {
     /** @type {HTMLElement[]} the preview cursors, recoloured with the user's colour */
     this.previews = [];
 
-    this.element = document.createElement("fieldset");
-    this.element.className = "table-looks__group";
-    const legend = document.createElement("legend");
-    legend.textContent = t("cursor.title");
-    const hint = element("p", "table-looks__hint", t("cursor.hint"));
+    const section = looks.section("cursor", t("cursor.title"), t("cursor.hint"));
+    this.element = section.element;
+    this.current = section.current;
 
     this.share = document.createElement("input");
     this.share.type = "checkbox";
@@ -44,31 +42,21 @@ export class CursorSection {
     // Another tab of the table may switch it.
     window.addEventListener("storage", () => (this.share.checked = shareCursor()));
 
-    const tiles = element("div", "table-looks__cursors");
-    tiles.setAttribute("role", "radiogroup");
-    tiles.setAttribute("aria-label", t("cursor.style"));
+    const tiles = looks.tiles(t("cursor.style"));
     const color = userColor(userId());
     for (const style of CURSOR_STYLES) {
-      const tile = /** @type {HTMLLabelElement} */ (element("label", "table-looks__cursor"));
-      const input = /** @type {HTMLInputElement} */ (element("input", ""));
-      input.type = "radio";
-      input.name = "table-cursor-style";
-      input.value = style;
-      input.addEventListener("change", () => {
-        if (input.checked) this.looks.save({ cursor_style: style });
-      });
-      const stage = element("span", "table-looks__cursor-stage");
       const preview = cursorElement(style, color);
-      // Centred in the stage, whatever the style's hotspot.
+      // Centred in the tile, whatever the style's hotspot.
       const shape = /** @type {SVGElement | null} */ (preview.querySelector(".table-cursor__shape"));
       if (shape) shape.style.left = shape.style.top = `${-CURSOR_SIZE / 2}px`;
-      stage.append(preview);
       this.previews.push(preview);
-      tile.append(input, stage, element("span", "table-looks__name", label(`cursor.style.${style}`, style)));
+      const { tile, input } = looks.tile("table-cursor-style", style, label(`cursor.style.${style}`, style), preview, () =>
+        this.looks.save({ cursor_style: style }),
+      );
       tiles.append(tile);
       this.inputs.set(style, input);
     }
-    this.element.append(legend, hint, shareField, tiles);
+    section.body.append(shareField, tiles);
   }
 
   /**
@@ -78,6 +66,7 @@ export class CursorSection {
   show(prefs) {
     const style = readCursorStyle(prefs.cursor_style);
     for (const [name, input] of this.inputs) input.checked = name === style;
+    this.current.textContent = label(`cursor.style.${style}`, style);
     this.share.checked = shareCursor();
     this.recolor();
   }

@@ -1,21 +1,28 @@
 // @ts-check
 import { fetchJson, SessionExpiredError } from "./http.js";
 import { t } from "./i18n.js";
-import { previewToken, readFrame, setPreview, TOKEN_FRAMES } from "./objects/tokenFrames.js";
+import { previewToken, readFrame, TOKEN_FRAMES } from "./objects/tokenFrames.js";
 import { PING_MS, PING_STYLES, pingElement, readPingStyle } from "./Ping.js";
 import { automaticColor, isUserColor, PALETTE, userColor } from "./userColors.js";
 
 /** @typedef {import("./objects/tokenFrames.js").TokenFrame} TokenFrame */
-/** @typedef {import("./objects/tokenFrames.js").TokenShape} TokenShape */
 /** @typedef {import("./Ping.js").PingStyle} PingStyle */
 /** @typedef {import("./types.js").TablePreferences} TablePreferences */
 
 /**
- * The "Appearance" section of the settings dialog: how the user's things look for everyone at
- * the table, saved on the server (`table:prefs`): the token frame, as radio tiles with a live
- * preview token each (round or square, switchable), and the ping style, as radio tiles that play
- * the ping in a small stage (▶, or when chosen). More sections go in with `addSection`. Each
- * change is saved right away; a failed save shows its error and puts the choice back.
+ * @typedef {Object} LooksSection
+ * @property {HTMLDetailsElement} element  the collapsible section
+ * @property {HTMLElement} body  its content, below the hint
+ * @property {HTMLElement} current  the summary's note of the current choice
+ */
+
+/**
+ * The "Appearance" tab of the settings dialog: how the user's things look for everyone at the
+ * table, saved on the server (`table:prefs`). Collapsible sections by importance: the colour
+ * (open), the token frame, the cursor (added by CursorSection with `addSection`) and the ping
+ * style. Each has a one-line hint and a grid of uniform radio tiles; its summary names the
+ * current choice. Each change is saved right away; a failed save shows its error and puts the
+ * choice back.
  */
 export class LooksPanel {
   /**
@@ -40,12 +47,8 @@ export class LooksPanel {
     /** @type {Promise<void>} */
     this._queue = Promise.resolve();
     this._pending = 0;
-    /** @type {TokenShape} */
-    this._shape = "round";
     /** @type {Map<TokenFrame, HTMLInputElement>} */
     this.frameInputs = new Map();
-    /** @type {HTMLElement[]} the preview tokens, re-shaped by the shape switch */
-    this._previews = [];
     /** @type {Map<PingStyle, HTMLInputElement>} */
     this.pingInputs = new Map();
     /** What the added sections show of the preferences (see `addSection`). */
@@ -55,9 +58,10 @@ export class LooksPanel {
     this.status.setAttribute("role", "status");
 
     this.element = element("div", "table-looks");
-    this._build();
-    this.addSection(this._buildPings());
-    this.addSection(this._buildColors());
+    this.colorSection = this._buildColors();
+    this.frameSection = this._buildFrames();
+    this.pingSection = this._buildPings();
+    this.element.append(this.colorSection.element, this.frameSection.element, this.pingSection.element, this.status);
   }
 
   /** Called when the section is shown: fresh values. */
@@ -67,13 +71,13 @@ export class LooksPanel {
   }
 
   /**
-   * Add a section (a fieldset) below the token frames, before the status line. `show` puts the
+   * Add a section (see `section`) after the token frames, before the ping style. `show` puts the
    * stored preferences into its controls, whenever the panel's own controls get them.
    * @param {HTMLElement} section
    * @param {(prefs: TablePreferences) => void} [show]
    */
   addSection(section, show) {
-    this.element.insertBefore(section, this.status);
+    this.element.insertBefore(section, this.pingSection.element);
     if (show) this._sectionShows.push(show);
   }
 
@@ -85,118 +89,123 @@ export class LooksPanel {
     return this._save(patch);
   }
 
-  _build() {
-    const hint = element("p", "table-looks__hint", t("looks.hint"));
-
-    const frames = element("fieldset", "table-looks__group");
-    frames.append(element("legend", "", t("looks.frame")));
-
-    // Round or square previews, like the token's own shape setting.
-    const shapes = element("div", "table-looks__shapes");
-    shapes.setAttribute("role", "group");
-    shapes.setAttribute("aria-label", t("looks.previewShape"));
-    /** @type {HTMLButtonElement[]} */
-    const shapeButtons = [];
-    for (const shape of /** @type {const} */ (["round", "square"])) {
-      const shapeButton = /** @type {HTMLButtonElement} */ (element("button", "table-looks__shape", t(`shape.${shape}`)));
-      shapeButton.type = "button";
-      shapeButton.setAttribute("aria-pressed", String(shape === this._shape));
-      shapeButton.addEventListener("click", () => {
-        this._shape = shape;
-        for (const other of shapeButtons) other.setAttribute("aria-pressed", String(other === shapeButton));
-        this._renderPreviews();
-      });
-      shapeButtons.push(shapeButton);
-      shapes.append(shapeButton);
-    }
-
-    const tiles = element("div", "table-looks__frames");
-    for (const name of TOKEN_FRAMES) {
-      const tile = element("label", "table-looks__frame");
-      const input = /** @type {HTMLInputElement} */ (element("input", ""));
-      input.type = "radio";
-      input.name = "table-token-frame";
-      input.value = name;
-      input.addEventListener("change", () => {
-        if (input.checked) this._save({ token_frame: name });
-      });
-      const preview = element("span", "table-looks__preview");
-      preview.append(this._previewToken(name));
-      tile.append(input, preview, element("span", "table-looks__name", label(`frame.${name}`, name)));
-      tiles.append(tile);
-      this.frameInputs.set(name, input);
-    }
-    frames.append(shapes, tiles);
-    this.element.append(hint, frames, this.status);
+  /**
+   * A collapsible section: its title and the current choice in the summary, then a one-line hint.
+   * @param {string} key  `data-section`, for the CSS and checks
+   * @param {string} title
+   * @param {string} hint
+   * @param {boolean} [open]
+   * @returns {LooksSection}
+   */
+  section(key, title, hint, open = false) {
+    const details = /** @type {HTMLDetailsElement} */ (element("details", "table-looks__section"));
+    details.dataset.section = key;
+    details.open = open;
+    const summary = element("summary", "table-looks__summary");
+    const current = element("span", "table-looks__current");
+    summary.append(element("span", "table-looks__title", title), current);
+    const body = element("div", "table-looks__body");
+    body.append(element("p", "table-looks__hint", hint));
+    details.append(summary, body);
+    return { element: details, body, current };
   }
 
   /**
-   * A small token with the frame, as on the table (same classes and layers).
-   * @param {TokenFrame} name
+   * A radio tile of a section's grid: a small picture over its name.
+   * @param {string} group  the radios' name
+   * @param {string} value
+   * @param {string} name
+   * @param {Node} picture
+   * @param {() => void} onChoose
    */
-  _previewToken(name) {
-    const token = previewToken(name, this._shape, initials(this.previewName));
-    token.classList.add("table-looks__token");
-    token.dataset.previewFrame = name;
-    this._previews.push(token);
-    return token;
+  tile(group, value, name, picture, onChoose) {
+    const tile = element("label", "table-looks__tile");
+    const input = /** @type {HTMLInputElement} */ (element("input", ""));
+    input.type = "radio";
+    input.name = group;
+    input.value = value;
+    input.addEventListener("change", () => input.checked && onChoose());
+    const pic = element("span", "table-looks__pic");
+    pic.append(picture);
+    tile.append(input, pic, element("span", "table-looks__name", name));
+    return { tile, input, pic };
   }
 
-  _renderPreviews() {
-    for (const token of this._previews) setPreview(token, readFrame(token.dataset.previewFrame), this._shape);
+  /** @param {string} label */
+  tiles(label) {
+    const grid = element("div", "table-looks__tiles");
+    grid.setAttribute("role", "radiogroup");
+    grid.setAttribute("aria-label", label);
+    return grid;
   }
 
-  /** The ping styles: a tile each, with a stage where ▶ (or choosing it) plays the ping. */
+  /** The token frames, a small round token each. */
+  _buildFrames() {
+    const section = this.section("frame", t("looks.frame"), t("looks.frameHint"));
+    const grid = this.tiles(t("looks.frame"));
+    for (const frame of TOKEN_FRAMES) {
+      const token = previewToken(frame, "round", initials(this.previewName));
+      const { tile, input } = this.tile("table-token-frame", frame, label(`frame.${frame}`, frame), token, () =>
+        this._save({ token_frame: frame }),
+      );
+      grid.append(tile);
+      this.frameInputs.set(frame, input);
+    }
+    section.body.append(grid);
+    return section;
+  }
+
+  /** The ping styles: a still picture each; choosing one plays it in its tile. */
   _buildPings() {
-    const group = element("fieldset", "table-looks__group");
-    group.append(element("legend", "", t("looks.ping")), element("p", "table-looks__hint", t("looks.pingHint")));
-    const tiles = element("div", "table-looks__pings");
+    const section = this.section("ping", t("looks.ping"), t("looks.pingHint"));
+    const grid = this.tiles(t("looks.ping"));
     for (const style of PING_STYLES) {
-      const name = label(`ping.style.${style}`, style);
-      const tile = element("div", "table-looks__ping");
-      const choice = element("label", "table-looks__ping-choice");
-      const input = /** @type {HTMLInputElement} */ (element("input", ""));
-      input.type = "radio";
-      input.name = "table-ping-style";
-      input.value = style;
-      const stage = element("span", "table-looks__stage");
-      input.addEventListener("change", () => {
-        if (!input.checked) return;
-        this._save({ ping_style: style });
-        this.preview(style, stage);
-      });
-      choice.append(input, stage, element("span", "table-looks__name", name));
-      const play = /** @type {HTMLButtonElement} */ (element("button", "table-looks__play", "▶"));
-      play.type = "button";
-      play.title = t("looks.previewPing", { style: name });
-      play.setAttribute("aria-label", play.title);
-      play.addEventListener("click", () => this.preview(style, stage));
-      tile.append(choice, play);
-      tiles.append(tile);
+      const { tile, input, pic } = this.tile(
+        "table-ping-style",
+        style,
+        label(`ping.style.${style}`, style),
+        pingElement(style, userColor(this.userId()), false),
+        () => {
+          this._save({ ping_style: style });
+          this.preview(style, pic);
+        },
+      );
+      grid.append(tile);
       this.pingInputs.set(style, input);
     }
-    group.append(tiles);
-    return group;
+    section.body.append(grid);
+    return section;
   }
 
   /**
-   * Play a ping in the user's colour on a tile's stage; nothing is sent.
+   * Play a ping in the user's colour in its tile, then show the still picture again; nothing is sent.
    * @param {PingStyle} style
-   * @param {HTMLElement} stage
+   * @param {HTMLElement} pic
    */
-  preview(style, stage) {
-    const ping = pingElement(style, userColor(this.userId()));
-    stage.replaceChildren(ping);
-    window.setTimeout(() => ping.remove(), PING_MS);
+  preview(style, pic) {
+    pic.classList.add("is-playing");
+    pic.replaceChildren(pingElement(style, userColor(this.userId())));
+    window.clearTimeout(Number(pic.dataset.timer));
+    pic.dataset.timer = String(
+      window.setTimeout(() => {
+        pic.classList.remove("is-playing");
+        pic.replaceChildren(pingElement(style, userColor(this.userId()), false));
+      }, PING_MS),
+    );
   }
 
-  /**
-   * The user's colour: "Automatic" (from the user id, as before anyone chose), a palette of
-   * swatches and a custom colour, with a preview of a ping dot and a name chip.
-   */
+  /** Repaint the still ping pictures in the user's current colour. */
+  _recolorPings() {
+    const color = userColor(this.userId());
+    for (const input of this.pingInputs.values()) {
+      const ping = /** @type {HTMLElement | null} */ (input.parentElement?.querySelector(".table-ping") || null);
+      ping?.style.setProperty("--ping-color", color);
+    }
+  }
+
+  /** The user's colour: "Automatic" (from the user id), a palette of swatches and a custom colour. */
   _buildColors() {
-    const group = element("fieldset", "table-looks__group");
-    group.append(element("legend", "", t("looks.color")), element("p", "table-looks__hint", t("looks.colorHint")));
+    const section = this.section("color", t("looks.color"), t("looks.colorHint"), true);
     const swatches = element("div", "table-looks__colors");
     swatches.setAttribute("role", "radiogroup");
     swatches.setAttribute("aria-label", t("looks.color"));
@@ -241,14 +250,8 @@ export class LooksPanel {
     });
     custom.radio.addEventListener("change", () => custom.radio.checked && this._save({ color: this.customColor.value.toLowerCase() }));
     custom.tile.append(this.customColor);
-    this.colorPreview = element("div", "table-looks__color-preview");
-    this.colorPreview.setAttribute("aria-hidden", "true");
-    this.colorPreview.append(
-      element("span", "table-looks__color-dot"),
-      element("span", "table-looks__color-chip", this.previewName || t("ping.you")),
-    );
-    group.append(swatches, this.colorPreview);
-    return group;
+    section.body.append(swatches);
+    return section;
   }
 
   /** @param {string} color  blank: automatic */
@@ -257,15 +260,25 @@ export class LooksPanel {
     for (const [key, radio] of this.colorInputs) radio.checked = key === value;
     if (value === "custom") this.customColor.value = color;
     // The user id is known once the table's state arrived, so the automatic colour shows here.
-    this.colorInputs.get("")?.parentElement?.style.setProperty("--swatch", automaticColor(this.userId()));
-    this.colorPreview.style.setProperty("--user-color", color || automaticColor(this.userId()));
+    const automatic = automaticColor(this.userId());
+    this.colorInputs.get("")?.parentElement?.style.setProperty("--swatch", automatic);
+    // The summary: a dot in the colour, named unless it is one of the palette.
+    const current = this.colorSection.current;
+    const dot = element("span", "table-looks__dot");
+    dot.style.setProperty("--swatch", color || automatic);
+    current.replaceChildren(dot);
+    if (value !== "" && value !== "custom") return;
+    current.append(value ? t("looks.colorCustom") : t("looks.colorAuto"));
   }
 
   /** @param {TablePreferences} prefs */
   _show(prefs) {
     for (const [name, input] of this.frameInputs) input.checked = name === prefs.token_frame;
     for (const [name, input] of this.pingInputs) input.checked = name === prefs.ping_style;
+    this.frameSection.current.textContent = label(`frame.${prefs.token_frame}`, prefs.token_frame);
+    this.pingSection.current.textContent = label(`ping.style.${prefs.ping_style}`, prefs.ping_style);
     this._showColor(prefs.color);
+    this._recolorPings();
     for (const show of this._sectionShows) show(prefs);
   }
 
