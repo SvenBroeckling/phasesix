@@ -22,6 +22,7 @@ function rollSingle() {
 
 /**
  * @param {{count?: number, values?: number[], skin?: string, effects?: Record<string, string>,
+ *   effect_tint?: "event" | "player", player_color?: string | null,
  *   character_id?: number | null, foe_token_id?: string | null, header?: string,
  *   minimum_roll?: number, modifier?: number, dice?: {value: number, chain: number[]}[]}} [options]
  * @returns {DiceRoll}
@@ -46,6 +47,8 @@ function fakeRoll(options = {}) {
     dice: options.dice || values.map((value) => ({ value, chain: chainOf(value) })),
     skin: options.skin || skinSelect.value,
     effects: options.effects || effectsFromPanel(),
+    effect_tint: options.effect_tint || /** @type {"event" | "player"} */ (tintSelect.value),
+    player_color: options.player_color !== undefined ? options.player_color : colorSelect.value === "auto" ? null : colorSelect.value,
   };
   sync.emit("message", roll);
   return roll;
@@ -61,6 +64,9 @@ const effectSelects = Object.fromEntries(
   ["one", "six", "explode", "crit", "megacrit"].map((event) => [event, select(diceEffectNames(), { one: "shake", six: "glow", explode: "burst", crit: "glow", megacrit: "flash" }[event])]),
 );
 const anchorSelect = select(["Sir Aldric (token)", "no token"]);
+// The roller's effect colour: the events' own or theirs (chosen, or automatic from the user id).
+const tintSelect = select(["event", "player"]);
+const colorSelect = select(["auto", "#4fb3ff", "#ff6fcf", "#4cd964", "#feca57"]);
 
 function effectsFromPanel() {
   return Object.fromEntries(Object.entries(effectSelects).map(([event, element]) => [event, element.value]));
@@ -72,6 +78,8 @@ panel.append(
   label("Skin", skinSelect),
   ...Object.entries(effectSelects).map(([event, element]) => label(`Effect: ${event}`, element)),
   label("Anchor", anchorSelect),
+  label("Effect colour", tintSelect),
+  label("Player colour", colorSelect),
   button("6 dice", () => fakeRoll({ count: 6, ...anchor() })),
   button("36 dice", () => fakeRoll({ count: 36, ...anchor() })),
   button("Chain 6 + 5", () => fakeRoll({ values: [11, 4, 2], ...anchor() })),

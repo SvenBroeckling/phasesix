@@ -16,7 +16,7 @@ from apps.characters.models import Character, CharacterFoe, Pronoun
 from apps.rules.models import Extension, Foe, FoeType, Lineage
 from apps.table import dice
 from apps.table.labels import table_labels
-from apps.table.models import DicePreferences, Table, TableObject
+from apps.table.models import DicePreferences, Table, TableObject, TablePreferences
 
 
 def fixed_roll(*values, modifier=0):
@@ -150,6 +150,8 @@ class RollBridgeTests(TestCase):
                 ],
                 "skin": dice.DEFAULT_SKIN,
                 "effects": dice.DEFAULT_EFFECTS,
+                "effect_tint": "event",
+                "player_color": None,
             },
         )
         self.assertEqual(sent[self.ruins.players_group], sent[self.ruins.gm_group])
@@ -169,6 +171,47 @@ class RollBridgeTests(TestCase):
         self.assertEqual(message["skin"], "dark")
         self.assertEqual(message["effects"]["megacrit"], "shake")
         self.assertEqual(message["effects"]["six"], dice.DEFAULT_EFFECTS["six"])
+        self.assertEqual(message["effect_tint"], "event")
+        self.assertIsNone(message["player_color"])
+
+    def test_the_player_colour_travels_with_the_roll(
+        self, group_send, _send_to_channel
+    ):
+        DicePreferences.objects.create(user=self.player, effect_tint="player")
+        TablePreferences.objects.create(user=self.player, color="#4fb3ff")
+
+        self.roll(4, character_id=self.character.id, user=self.player)
+
+        for group in (self.ruins.gm_group, self.ruins.players_group):
+            with self.subTest(group=group):
+                message = self.sent(group_send)[group]
+                self.assertEqual(message["effect_tint"], "player")
+                self.assertEqual(message["player_color"], "#4fb3ff")
+
+    def test_the_automatic_player_colour_is_left_to_the_clients(
+        self, group_send, _send_to_channel
+    ):
+        # No colour chosen (or an invalid one): clients derive it from by_user_id.
+        DicePreferences.objects.create(user=self.player, effect_tint="player")
+        TablePreferences.objects.create(user=self.player, color="red")
+
+        self.roll(4, character_id=self.character.id, user=self.player)
+
+        message = self.sent(group_send)[self.ruins.players_group]
+        self.assertEqual(message["effect_tint"], "player")
+        self.assertIsNone(message["player_color"])
+        self.assertEqual(message["by_user_id"], self.player.pk)
+
+    def test_a_chosen_colour_stays_home_with_event_colours(
+        self, group_send, _send_to_channel
+    ):
+        TablePreferences.objects.create(user=self.player, color="#4fb3ff")
+
+        self.roll(4, character_id=self.character.id, user=self.player)
+
+        message = self.sent(group_send)[self.ruins.players_group]
+        self.assertEqual(message["effect_tint"], "event")
+        self.assertIsNone(message["player_color"])
 
     def test_anonymous_or_unknown_roller_gets_the_defaults(
         self, group_send, _send_to_channel
@@ -416,7 +459,11 @@ class DicePreferencesViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.json(),
-            {"skin": dice.DEFAULT_SKIN, "effects": dice.DEFAULT_EFFECTS},
+            {
+                "skin": dice.DEFAULT_SKIN,
+                "effects": dice.DEFAULT_EFFECTS,
+                "effect_tint": dice.DEFAULT_EFFECT_TINT,
+            },
         )
         self.assertFalse(DicePreferences.objects.exists())
 
@@ -432,12 +479,31 @@ class DicePreferencesViewTests(TestCase):
             {
                 "skin": "dark",
                 "effects": {**dice.DEFAULT_EFFECTS, "one": "shake", "crit": "burst"},
+                "effect_tint": "event",
             },
         )
         prefs = DicePreferences.objects.get(user=self.user)
         self.assertEqual(prefs.skin, "dark")
         self.assertEqual(prefs.effects, {"one": "shake", "crit": "burst"})
         self.assertEqual(self.client.get(self.url).json(), response.json())
+
+    def test_the_effect_colour_is_stored_and_switched_back(self):
+        self.client.force_login(self.user)
+        self.assertEqual(dice.DEFAULT_EFFECT_TINT, "event")
+
+        response = self.post({"effect_tint": "player"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["effect_tint"], "player")
+        self.assertEqual(
+            DicePreferences.objects.get(user=self.user).effect_tint, "player"
+        )
+        # Other preferences are untouched by it, and it by them.
+        response = self.post({"skin": "dark"})
+        self.assertEqual(response.json()["effect_tint"], "player")
+        response = self.post({"effect_tint": "event"})
+        self.assertEqual(
+            response.json(), {**response.json(), "skin": "dark", "effect_tint": "event"}
+        )
 
     def test_every_effect_is_accepted_for_every_event(self):
         self.client.force_login(self.user)
@@ -526,6 +592,9 @@ class DicePreferencesViewTests(TestCase):
             {"effects": ["glow"]},
             {"effects": {"one": ["glow"]}},
             {"colour": "red"},
+            {"effect_tint": "rainbow"},
+            {"effect_tint": None},
+            {"effect_tint": "#ff0000"},
             ["dark"],
             "dark",
         ):
@@ -554,12 +623,19 @@ class DicePreferencesViewTests(TestCase):
 
     def test_invalid_stored_values_fall_back_to_defaults(self):
         DicePreferences.objects.create(
-            user=self.user, skin="plutonium", effects={"one": "boom", "x": "glow"}
+            user=self.user,
+            skin="plutonium",
+            effects={"one": "boom", "x": "glow"},
+            effect_tint="rainbow",
         )
 
         self.assertEqual(
             dice.dice_preferences(self.user),
-            {"skin": dice.DEFAULT_SKIN, "effects": dice.DEFAULT_EFFECTS},
+            {
+                "skin": dice.DEFAULT_SKIN,
+                "effects": dice.DEFAULT_EFFECTS,
+                "effect_tint": dice.DEFAULT_EFFECT_TINT,
+            },
         )
 
     def test_table_config_carries_the_users_preferences(self):

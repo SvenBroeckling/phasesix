@@ -1,5 +1,5 @@
 """Dice rolls on the virtual table: the ``dice.rolled`` broadcast and the
-rolling user's dice preferences (skin and effects).
+rolling user's dice preferences (skin, effects and their colour).
 
 Every roll goes through ``apps.campaigns.consumers.roll_and_send``, which calls
 ``broadcast_roll`` once the ``Roll`` is saved, so rolls made on the sheet or
@@ -12,7 +12,8 @@ from django.db import transaction
 from django.utils.translation import gettext as _
 
 from apps.table import protocol
-from apps.table.models import DicePreferences, Table, TableObject
+from apps.table.models import DicePreferences, Table, TableObject, TablePreferences
+from apps.table.preferences import COLOR_RE
 
 # The client keeps the matching registries (skins and effects); a name that
 # is not listed here is never stored or sent.
@@ -81,7 +82,11 @@ EFFECTS = (
     "petals",
 )
 EVENTS = ("one", "six", "explode", "crit", "megacrit")
+# The colour of the effects: each event's own, or the roller's player colour
+# as the base, shaded per event on the client.
+EFFECT_TINTS = ("event", "player")
 DEFAULT_SKIN = "light"
+DEFAULT_EFFECT_TINT = "event"
 DEFAULT_EFFECTS = {
     "one": "none",
     "six": "glow",
@@ -96,28 +101,33 @@ class PreferencesError(ValueError):
 
 
 def dice_preferences(user):
-    """The user's skin and effects, defaults filling whatever is not stored."""
+    """The user's skin, effects and effect colour, defaults filling whatever
+    is not stored."""
     prefs = None
     if user is not None and user.is_authenticated:
         prefs = DicePreferences.objects.filter(user=user).first()
     effects = dict(DEFAULT_EFFECTS)
     skin = DEFAULT_SKIN
+    effect_tint = DEFAULT_EFFECT_TINT
     if prefs is not None:
         if prefs.skin in SKINS:
             skin = prefs.skin
+        if prefs.effect_tint in EFFECT_TINTS:
+            effect_tint = prefs.effect_tint
         effects.update(
             (event, name)
             for event, name in (prefs.effects or {}).items()
             if event in EVENTS and name in EFFECTS
         )
-    return {"skin": skin, "effects": effects}
+    return {"skin": skin, "effects": effects, "effect_tint": effect_tint}
 
 
 def clean_preferences(data):
-    """Validate a (partial) update ``{skin?, effects?: {event: effect}}``."""
+    """Validate a (partial) update ``{skin?, effects?: {event: effect},
+    effect_tint?}``."""
     if not isinstance(data, dict):
         raise PreferencesError(_("Expected a JSON object."))
-    unknown = set(data) - {"skin", "effects"}
+    unknown = set(data) - {"skin", "effects", "effect_tint"}
     if unknown:
         raise PreferencesError(
             _("Unknown field: %(field)s") % {"field": sorted(unknown)[0]}
@@ -127,6 +137,10 @@ def clean_preferences(data):
         if data["skin"] not in SKINS:
             raise PreferencesError(_("Unknown dice skin."))
         cleaned["skin"] = data["skin"]
+    if "effect_tint" in data:
+        if data["effect_tint"] not in EFFECT_TINTS:
+            raise PreferencesError(_("Unknown effect colour."))
+        cleaned["effect_tint"] = data["effect_tint"]
     if "effects" in data:
         effects = data["effects"]
         if not isinstance(effects, dict):
@@ -149,6 +163,8 @@ def save_preferences(user, data):
         )
         if "skin" in cleaned:
             prefs.skin = cleaned["skin"]
+        if "effect_tint" in cleaned:
+            prefs.effect_tint = cleaned["effect_tint"]
         if "effects" in cleaned:
             prefs.effects = {**(prefs.effects or {}), **cleaned["effects"]}
         prefs.save()
@@ -203,7 +219,24 @@ def roll_message(roll_obj, user=None, foe_token_id=None, character_foe_id=None):
         ],
         "skin": prefs["skin"],
         "effects": prefs["effects"],
+        "effect_tint": prefs["effect_tint"],
+        "player_color": _player_color(user)
+        if prefs["effect_tint"] == "player"
+        else None,
     }
+
+
+def _player_color(user):
+    """The colour the user chose for the table (``#rrggbb``), or None for the
+    automatic one, which every client derives from the user id."""
+    if user is None or not user.is_authenticated:
+        return None
+    color = (
+        TablePreferences.objects.filter(user=user)
+        .values_list("color", flat=True)
+        .first()
+    )
+    return color if COLOR_RE.match(color or "") else None
 
 
 def _hidden_anchors(tables, field, target_id):

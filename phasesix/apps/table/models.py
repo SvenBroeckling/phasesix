@@ -348,6 +348,7 @@ class DicePreferences(PhaseSixModel):
 
     ``effects`` maps a dice event to an effect name; ``apps.table.dice``
     holds the registries and fills in defaults for missing events.
+    ``effect_tint`` colours the effects by event or in the user's colour.
     """
 
     user = models.OneToOneField(
@@ -358,6 +359,8 @@ class DicePreferences(PhaseSixModel):
     )
     skin = models.CharField(_("dice skin"), max_length=20, default="light")
     effects = models.JSONField(_("dice effects"), default=dict, blank=True)
+    # "event": every dice event in its own colour; "player": the user's colour.
+    effect_tint = models.CharField(_("effect colour"), max_length=10, default="event")
 
     class Meta:
         verbose_name = _("dice preferences")

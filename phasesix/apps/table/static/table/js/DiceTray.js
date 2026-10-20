@@ -1,9 +1,9 @@
 // @ts-check
 import { chainText, dieClass, rolledDice, successCount } from "./diceResult.js";
-import { motionReduced, playDiceEffect } from "./DiceEffects.js";
+import { motionReduced, playDiceEffect, tintColor } from "./DiceEffects.js";
 import { diceSkin, faceCanvas } from "./diceSkins.js";
 import { t } from "./i18n.js";
-import { userColor } from "./userColors.js";
+import { isUserColor, userColor } from "./userColors.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -716,7 +716,7 @@ export class DiceTray {
       // The die exploded (a 6 for a d6): it keeps a soft glow so the follow-up's origin stays visible.
       const mesh = die.meshes[stage];
       mesh.userData.baseGlow = 0.35;
-      this._glow(mesh, 0.9, 500);
+      this._glow(mesh, 0.9, 500, "six", effectTint(roll.payload));
       this._effect(roll, die, stage, "six");
     }
     // Faces above 6 (other dice than d6) show blank on the d6 mesh, so the badge names them.
@@ -743,7 +743,8 @@ export class DiceTray {
       x: point.x,
       y: point.y,
       size: roll.size,
-      glowDie: (intensity, ms) => this._glow(mesh, intensity, ms, event),
+      tint: effectTint(roll.payload),
+      glowDie: (intensity, ms) => this._glow(mesh, intensity, ms, event, effectTint(roll.payload)),
     });
   }
 
@@ -992,13 +993,14 @@ export class DiceTray {
    * @param {number} intensity
    * @param {number} ms
    * @param {DiceEvent} [event]  its colour
+   * @param {string | null} [tint]  the roller's colour, shaded for the event instead
    */
-  _glow(mesh, intensity, ms, event = "six") {
+  _glow(mesh, intensity, ms, event = "six", tint = null) {
     if (!mesh.userData.ownMaterials) {
       mesh.material = mesh.material.map((/** @type {any} */ material) => this._material(material.userData.pool.skin, material.userData.pool.value));
       mesh.userData.ownMaterials = true;
     }
-    const color = getComputedStyle(this.layer).getPropertyValue(`--dice-${event}`).trim() || "#f2c14e";
+    const color = tint ? tintColor(tint, event) : getComputedStyle(this.layer).getPropertyValue(`--dice-${event}`).trim() || "#f2c14e";
     for (const material of mesh.material) material.emissive.set(color);
     this._glows = this._glows.filter((glow) => glow.mesh !== mesh);
     this._glows.push({ mesh, from: intensity, start: performance.now(), ms });
@@ -1439,4 +1441,15 @@ function element(tag, className, text) {
 /** @param {number} ms */
 function sleep(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+/**
+ * The colour a roll's effects take: the roller's (the colour sent with the roll, else their
+ * colour here), or null for the events' own colours, also for rolls without the field.
+ * @param {DiceRoll} payload
+ */
+export function effectTint(payload) {
+  if (payload.effect_tint !== "player") return null;
+  if (isUserColor(payload.player_color)) return payload.player_color;
+  return payload.by_user_id == null ? null : userColor(payload.by_user_id);
 }

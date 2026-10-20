@@ -261,6 +261,8 @@ const ENGLISH = {
   "dice.effectGroup.magic": "Magic",
   "dice.effectGroup.festive": "Festive",
   "dice.previewEvent": "Preview: {event}",
+  "dice.effectTint": "Effects in my player colour",
+  "dice.effectTintHint": "Everyone sees them in your colour: darker for a 1, brighter for criticals.",
   "dice.reduce": "Reduce effects on this device",
   "dice.saving": "Saving…",
   "dice.saved": "Saved",

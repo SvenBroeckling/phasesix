@@ -299,6 +299,11 @@ def table_labels() -> dict[str, str]:
         "dice.effectGroup.magic": pgettext("table", "Magic"),
         "dice.effectGroup.festive": pgettext("table", "Festive"),
         "dice.previewEvent": pgettext("table", "Preview: {event}"),
+        "dice.effectTint": pgettext("table", "Effects in my player colour"),
+        "dice.effectTintHint": pgettext(
+            "table",
+            "Everyone sees them in your colour: darker for a 1, brighter for criticals.",
+        ),
         "dice.reduce": pgettext("table", "Reduce effects on this device"),
         "dice.saving": pgettext("table", "Saving…"),
         "dice.saved": pgettext("table", "Saved"),

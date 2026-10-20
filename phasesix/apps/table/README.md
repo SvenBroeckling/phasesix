@@ -1101,6 +1101,15 @@ the `data` editors, the inspector or the map panel.
   becomes a still glow. The selectors in `DicePanel` group the effects
   (`DICE_EFFECT_GROUPS`: light, impact, magic, festive), and the ▶ next to each one rolls a
   local preview with that effect.
+- **Effect colour** (`DicePreferences.effect_tint`, `dice.EFFECT_TINTS`): `event` (default)
+  plays each event in its own colour (`--dice-<event>`), `player` in the roller's player
+  colour. `dice.rolled` carries `effect_tint` and, for `player`, `player_color`: the colour the
+  roller chose in the Appearance settings, or null for their automatic one, which every client
+  derives from `by_user_id` (`userColors.js`). `DiceTray.effectTint` resolves it, and rolls
+  without the field play in the event colours. `tintColor` shades the base per event (a 1
+  darker, criticals brighter), for the DOM effects and the die's 3D glow alike; confetti and
+  petals take its shades instead of their own palette. The switch sits under the effect
+  selectors, and the ▶ previews use it.
 - **`GmActions`** holds the GM operations on one or more objects (hide, lock, layer, z, border,
   controlled_by, ...). It applies each change locally and sends it as `object.update`. The
   inspector and the context menu share it.

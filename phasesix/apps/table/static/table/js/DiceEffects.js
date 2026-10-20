@@ -19,7 +19,8 @@
  * @property {number} x  die centre in layer coordinates
  * @property {number} y
  * @property {number} size  die size in px
- * @property {string} color  colour of the event
+ * @property {string} color  colour of the event: its own, or the roller's colour shaded for it
+ * @property {boolean} tinted  the colour is the roller's (effects with colours of their own follow it)
  * @property {boolean} reduced  effects are reduced
  * @property {(intensity: number, ms: number) => void} glowDie  light up the 3D die
  *
@@ -209,15 +210,63 @@ export function eventColor(layer, event) {
   return getComputedStyle(layer).getPropertyValue(`--dice-${event}`).trim() || EVENT_COLORS[event];
 }
 
+/** How each event shades the roller's colour: towards black (negative) or white. */
+const EVENT_SHADES = { one: -0.35, six: 0, explode: 0.12, crit: 0.28, megacrit: 0.42 };
+
+/** @type {CanvasRenderingContext2D | null | undefined} */
+let colorParser;
+
 /**
- * Play an effect; unknown names do nothing.
- * @param {string | undefined} name
- * @param {Omit<EffectContext, "color" | "reduced">} context
+ * A CSS colour (hex, `hsl()`, …) as `[r, g, b]`, or null when it is no colour.
+ * @param {string} color
+ * @returns {[number, number, number] | null}
  */
-export function playDiceEffect(name, context) {
+function rgb(color) {
+  if (colorParser === undefined) colorParser = document.createElement("canvas").getContext("2d");
+  if (!colorParser) return null;
+  // The canvas reads any CSS colour and gives an opaque one back as #rrggbb.
+  colorParser.fillStyle = "#010203";
+  colorParser.fillStyle = color;
+  const value = String(colorParser.fillStyle);
+  if (!/^#[0-9a-f]{6}$/i.test(value) || (value === "#010203" && color.toLowerCase() !== "#010203")) return null;
+  const number = parseInt(value.slice(1), 16);
+  return [(number >> 16) & 255, (number >> 8) & 255, number & 255];
+}
+
+/**
+ * `base` mixed towards white (`amount` > 0) or black (< 0), as #rrggbb.
+ * @param {string} base
+ * @param {number} amount  -1…1
+ */
+export function mixColor(base, amount) {
+  const channels = rgb(base);
+  if (!channels) return base;
+  const target = amount > 0 ? 255 : 0;
+  const share = Math.abs(amount);
+  return `#${channels.map((channel) => Math.round(channel + (target - channel) * share).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * The colour of an event in the roller's colour: darker for a 1, brighter for criticals, so
+ * the events stay apart.
+ * @param {string} base
+ * @param {DiceEvent} event
+ */
+export function tintColor(base, event) {
+  return mixColor(base, EVENT_SHADES[event] ?? 0);
+}
+
+/**
+ * Play an effect; unknown names do nothing. `tint`: the roller's colour, which the effect uses
+ * (shaded for the event) instead of the event's own colour.
+ * @param {string | undefined} name
+ * @param {Omit<EffectContext, "color" | "reduced" | "tinted"> & {tint?: string | null}} context
+ */
+export function playDiceEffect(name, { tint, ...context }) {
   const effect = name && Object.hasOwn(EFFECTS, name) ? EFFECTS[name] : null;
   if (!effect) return;
-  effect({ ...context, color: eventColor(context.layer, context.event), reduced: effectsReduced() });
+  const color = tint ? tintColor(tint, context.event) : eventColor(context.layer, context.event);
+  effect({ ...context, color, tinted: !!tint, reduced: effectsReduced() });
 }
 
 /**
@@ -803,7 +852,9 @@ const CONFETTI = ["#ffd23f", "#ee4266", "#3bceac", "#4cc9f0", "#a06cd5", "#fffff
 /** @param {EffectContext} context */
 function confetti(context) {
   const count = 24;
-  const colors = [context.color, ...CONFETTI];
+  const colors = context.tinted
+    ? [context.color, mixColor(context.color, 0.45), mixColor(context.color, -0.3), "#ffffff", "#ffd23f"]
+    : [context.color, ...CONFETTI];
   for (let index = 0; index < count; index++) {
     const piece = fxElement(context, "dice-fx");
     const strip = index % 3 === 0;
@@ -1017,7 +1068,7 @@ function petals(context) {
       height: `${length}px`,
       // A petal: round at the tip, pointed at its base on the die.
       borderRadius: "50% 50% 50% 50% / 62% 62% 38% 38%",
-      background: `radial-gradient(ellipse at 50% 22%, #fffafc 0, #ffd9e4 35%, ${context.color} 120%)`,
+      background: `radial-gradient(ellipse at 50% 22%, #fffafc 0, ${context.tinted ? mixColor(context.color, 0.7) : "#ffd9e4"} 35%, ${context.color} 120%)`,
       boxShadow: `0 0 ${Math.round(context.size * 0.06)}px ${context.color}`,
       transformOrigin: "50% 100%",
     });

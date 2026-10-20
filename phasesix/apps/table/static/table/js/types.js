@@ -148,6 +148,10 @@
  * @property {RolledDie[]} dice
  * @property {string} skin
  * @property {Partial<Record<"one" | "six" | "explode" | "crit" | "megacrit", string>>} effects
+ * @property {"event" | "player"} [effect_tint]  the effects in the events' colours (also when
+ *   missing) or in the roller's colour
+ * @property {string | null} [player_color]  the roller's chosen colour (#rrggbb) for a "player"
+ *   tint; null: their automatic colour, from `by_user_id`
  * @property {string} [token_id]  the token an initiative roll belongs to (never a hidden one for players)
  * @property {boolean} [initiative]  an initiative roll of the combat tracker
  * @property {string} [batch]  shared by the rolls of one request; the tray sums them up in one card
@@ -293,6 +297,7 @@
  * @typedef {Object} DicePreferences
  * @property {string} skin
  * @property {Record<string, string>} effects
+ * @property {"event" | "player"} [effect_tint]  missing: the events' colours
  */
 
 /**
