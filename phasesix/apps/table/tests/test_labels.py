@@ -78,5 +78,6 @@ class TableLabelsTest(SimpleTestCase):
                 "ping.style.portal",
                 "imageFrame.neon",
                 "imageFrame.frost",
+                "imageFrame.vignette",
             },
         )
