@@ -25,6 +25,10 @@ const DOT_MAX_FACTOR = 2;
 const FLY_MS = 700;
 /** Duration of `panBy`. */
 const PAN_MS = 250;
+/** Shortest distance in screen px of a keyboard pan, so a tap on an arrow key moves visibly. */
+const KEY_PAN_MIN = 60;
+/** Longest frame step of a keyboard pan, so a stalled frame does not jump. */
+const KEY_PAN_MAX_DT = 100;
 
 /**
  * Pan and zoom of the table. The camera owns the world element's CSS transform: a world point
@@ -68,6 +72,12 @@ export class Camera extends Emitter {
     this._pan = null;
     /** A touch pinch (TouchGestures) moves the camera meanwhile. */
     this._gesture = false;
+    /**
+     * Keyboard pan (`setKeyPan`): velocity in screen px/s, the distance covered so far and the
+     * animation frame, 0 when none runs.
+     * @type {{vx: number, vy: number, moved: number, frame: number, last: number} | null}
+     */
+    this._keyPan = null;
 
     this._onWheel = this._onWheel.bind(this);
     this._onPanMove = this._onPanMove.bind(this);
@@ -288,7 +298,48 @@ export class Camera extends Emitter {
   }
 
   get isPanning() {
-    return this._pan !== null || this._gesture;
+    return this._pan !== null || this._gesture || this._keyPan !== null;
+  }
+
+  /**
+   * Pan continuously at the given velocity in screen px/s (arrow keys); (0, 0) stops. A pan
+   * that stopped before `KEY_PAN_MIN` px glides on to that distance, so a tap moves visibly.
+   * @param {number} vx
+   * @param {number} vy
+   */
+  setKeyPan(vx, vy) {
+    const pan = this._keyPan;
+    if (vx || vy) {
+      if (pan) {
+        pan.vx = vx;
+        pan.vy = vy;
+        return;
+      }
+      this._stopAnimations();
+      this._keyPan = { vx, vy, moved: 0, frame: 0, last: 0 };
+      this._keyPan.frame = requestAnimationFrame((now) => this._keyPanStep(now));
+      return;
+    }
+    if (!pan) return;
+    cancelAnimationFrame(pan.frame);
+    this._keyPan = null;
+    const speed = Math.hypot(pan.vx, pan.vy);
+    const rest = KEY_PAN_MIN - pan.moved;
+    if (rest > 0 && speed) this.panBy((pan.vx / speed) * rest, (pan.vy / speed) * rest, PAN_MS / 2);
+    else this._markMoving();
+  }
+
+  /** @param {number} now */
+  _keyPanStep(now) {
+    const pan = this._keyPan;
+    if (!pan) return;
+    const dt = pan.last ? Math.min(now - pan.last, KEY_PAN_MAX_DT) / 1000 : 1 / 60;
+    pan.last = now;
+    this.x += pan.vx * dt;
+    this.y += pan.vy * dt;
+    pan.moved += Math.hypot(pan.vx, pan.vy) * dt;
+    this.apply();
+    pan.frame = requestAnimationFrame((time) => this._keyPanStep(time));
   }
 
   /** Stop a pan started with `startPan`, wherever its pointer is. */
@@ -428,6 +479,15 @@ export class Camera extends Emitter {
     const rect = this.rect;
     // Normalize line/page scrolling to pixels; pinch gestures arrive as ctrl+wheel with small deltas.
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
+    // Shift+wheel pans (a TrackPoint's middle button scrolling arrives as wheel events). Browsers
+    // may move a vertical wheel to deltaX with Shift, so both axes are taken as given.
+    if (event.shiftKey && !event.ctrlKey) {
+      if (this._fly) this._stopAnimations();
+      this.x -= (event.deltaX || 0) * unit;
+      this.y -= (event.deltaY || 0) * unit;
+      this.apply();
+      return;
+    }
     const delta = clamp(event.deltaY * unit, -200, 200);
     const speed = event.ctrlKey ? 0.01 : 0.0018;
     this.zoomAt(Math.exp(-delta * speed), event.clientX - rect.left, event.clientY - rect.top);

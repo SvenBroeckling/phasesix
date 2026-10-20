@@ -24,6 +24,7 @@ def table_labels() -> dict[str, str]:
         "zoom.in": pgettext("table", "Zoom in"),
         "zoom.out": pgettext("table", "Zoom out"),
         "zoom.fit": pgettext("table", "Show everything (Home)"),
+        "pan.hint": pgettext("table", "Pan: Space+drag, arrow keys, Shift+scroll"),
         "snap.toggle": pgettext("table", "Snap to grid"),
         "upload.busy": pgettext("table", "Uploading…"),
         "upload.unsupported": pgettext("table", "Unsupported file type: {type}"),

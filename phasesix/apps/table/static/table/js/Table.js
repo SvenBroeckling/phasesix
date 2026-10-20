@@ -70,6 +70,16 @@ const PING_VIBRATE_MS = 15;
  */
 const LONG_PRESS_TOLERANCE = CLICK_TOLERANCE;
 const ZOOM_STEP = 1.25;
+/** Arrow keys pan this fast (screen px/s), with Shift `KEY_PAN_FAST`. */
+const KEY_PAN_SPEED = 600;
+const KEY_PAN_FAST = 1800;
+/** Direction the view moves for each arrow key (the camera moves the other way). */
+const KEY_PAN_DIRECTIONS = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
 const SNAP_STORAGE_KEY = "table.snap";
 /** Offset in world px between copies pasted again at the same spot. */
 const PASTE_CASCADE = 32;
@@ -444,6 +454,9 @@ export class Table {
     /** @type {Marquee | null} */
     this._marquee = null;
     this._spaceHeld = false;
+    /** Arrow keys held for a keyboard pan (`_setArrow`). @type {Set<string>} */
+    this._arrowsHeld = new Set();
+    this._keyPanFast = false;
     /** A press that pings its spot when held, or opens the context menu by touch (see `_startLongPress`). */
     /** @type {{pointerId: number, x: number, y: number, tolerance: number, touch: boolean, timer: number,
      *   selection: string[], object: TableObject | null} | null} */
@@ -1049,8 +1062,13 @@ export class Table {
     window.addEventListener("copy", (event) => this._onCopy(event));
     window.addEventListener("keyup", (event) => {
       if (event.code === "Space") this._setSpace(false);
+      if (event.key in KEY_PAN_DIRECTIONS) this._setArrow(event.key, false);
+      else if (event.key === "Shift") this._setKeyPanFast(false);
     });
-    window.addEventListener("blur", () => this._setSpace(false));
+    window.addEventListener("blur", () => {
+      this._setSpace(false);
+      this._stopKeyPan();
+    });
   }
 
   /** @param {PointerEvent} event */
@@ -1806,6 +1824,7 @@ export class Table {
 
   /** @param {KeyboardEvent} event */
   _onKeyDown(event) {
+    if (event.key === "Shift") this._setKeyPanFast(true);
     if (isEditable(event.target)) return;
     if (this._onPathKey(event)) return;
     switch (event.key) {
@@ -1838,6 +1857,16 @@ export class Table {
         break;
       case "-":
         this._zoomStep(1 / ZOOM_STEP);
+        break;
+      case "ArrowLeft":
+      case "ArrowRight":
+      case "ArrowUp":
+      case "ArrowDown":
+        // Menus, pickers and tabs move their focus with the arrows themselves.
+        if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || usesArrowKeys(event.target)) break;
+        event.preventDefault();
+        this._setKeyPanFast(event.shiftKey);
+        this._setArrow(event.key, true);
         break;
       default:
         // Space activates a focused button (HUD, menus); elsewhere it pans while held.
@@ -1901,6 +1930,44 @@ export class Table {
   _setSpace(held) {
     this._spaceHeld = held;
     this.viewport.classList.toggle("is-space-held", held);
+  }
+
+  /**
+   * An arrow key is pressed or released: the camera pans while any is held, diagonally for two.
+   * @param {string} key
+   * @param {boolean} held
+   */
+  _setArrow(key, held) {
+    if (held === this._arrowsHeld.has(key)) return;
+    if (held) this._arrowsHeld.add(key);
+    else this._arrowsHeld.delete(key);
+    this._updateKeyPan();
+  }
+
+  /** @param {boolean} fast */
+  _setKeyPanFast(fast) {
+    if (fast === this._keyPanFast) return;
+    this._keyPanFast = fast;
+    if (this._arrowsHeld.size) this._updateKeyPan();
+  }
+
+  /** Release all arrow keys, e.g. when the window loses focus and misses their keyup. */
+  _stopKeyPan() {
+    this._arrowsHeld.clear();
+    this._updateKeyPan();
+  }
+
+  _updateKeyPan() {
+    let dx = 0;
+    let dy = 0;
+    for (const key of this._arrowsHeld) {
+      const [x, y] = KEY_PAN_DIRECTIONS[/** @type {keyof typeof KEY_PAN_DIRECTIONS} */ (key)];
+      dx += x;
+      dy += y;
+    }
+    const length = Math.hypot(dx, dy);
+    const speed = (this._keyPanFast ? KEY_PAN_FAST : KEY_PAN_SPEED) / (length || 1);
+    this.camera.setKeyPan(-dx * speed, -dy * speed);
   }
 
   /** @param {number} factor */
@@ -1982,6 +2049,20 @@ function showcaseSourceOf(object) {
 function isActivatable(target) {
   return target instanceof Element && !!target.closest("button, a[href], [role='menuitem']");
 }
+
+/**
+ * Whether the target is in a widget that moves its focus with the arrow keys.
+ * @param {EventTarget | null} target
+ */
+function usesArrowKeys(target) {
+  return (
+    target instanceof Element &&
+    !!target.closest(ARROW_KEY_ROLES.map((role) => `[role='${role}']`).join(", "))
+  );
+}
+
+/** Roles of widgets that move their focus with the arrow keys, so these keys don't pan there. */
+const ARROW_KEY_ROLES = ["menu", "menubar", "tablist", "radiogroup", "listbox", "grid", "tree", "slider", "dialog", "alertdialog"];
 
 /** Whether the user selected text on the page (a copy then copies that text). */
 function hasTextSelection() {
