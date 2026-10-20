@@ -690,8 +690,8 @@
         clampAll();
     });
 
-    // A saved text may now be longer or shorter than its clamp.
-    document.addEventListener("inline-edit:saved", function (event) {
+    // A saved or closed text may now be longer or shorter than its clamp.
+    function reclamp(event) {
         const clamp = event.target.closest("[data-spine-clamp]");
         if (!clamp) {
             return;
@@ -703,7 +703,10 @@
             toggle.remove();
         }
         clampAll();
-    });
+    }
+
+    document.addEventListener("inline-edit:saved", reclamp);
+    document.addEventListener("inline-edit:closed", reclamp);
 
     document.addEventListener("htmx:afterSwap", function (event) {
         const target = event.detail.target;

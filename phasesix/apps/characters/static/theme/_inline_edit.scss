@@ -109,3 +109,54 @@ textarea.inline-edit-editor {
     animation: none;
   }
 }
+
+// The line below an open editor: unsaved, saving, saved, an error or the hint.
+.inline-edit-line {
+  min-height: 1.5em;
+  margin-top: 0.35rem;
+  color: var(--bs-secondary-color);
+  font-family: var(--bs-body-font-family);
+  font-size: 0.8rem;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.5;
+  text-transform: none;
+
+  &.is-saving::before {
+    content: "";
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    margin-right: 0.35rem;
+    border: 0.12em solid currentcolor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    vertical-align: -0.1em;
+    animation: inline-edit-spin 0.75s linear infinite;
+  }
+
+  &.is-dirty {
+    color: var(--bs-warning-text-emphasis);
+  }
+
+  &.is-saved {
+    color: var(--bs-success-text-emphasis);
+  }
+
+  &.is-error {
+    color: var(--bs-form-invalid-color);
+  }
+}
+
+@keyframes inline-edit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inline-edit-line.is-saving::before {
+    animation: none;
+  }
+}

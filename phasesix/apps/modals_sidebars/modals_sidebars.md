@@ -226,9 +226,24 @@ An example for a post trigger from the cart. The `POST` view deletes a position 
 `modals_sidebars/js/inline_edit.js` edits one field of an object where it is shown, without a form or an edit mode.
 A region marked with `data-inline-edit` holds the raw value in a `<template>` and the rendered value in a display
 element. A click on the region (or Enter/F2 while it has focus) replaces the display with an editor for the raw value:
-an `input` for single-line fields, an auto-growing `textarea` for multiline ones. Blur and Ctrl+Enter (Enter in a
-single-line field) save, Escape restores the shown value without saving. Clicks on links and buttons in the rendered
-text, and selecting text, do not start editing. Regions without a `tabindex` get `tabindex="0"`.
+an `input` for single-line fields, an auto-growing `textarea` for multiline ones. Clicks on links and buttons in the
+rendered text, and selecting text, do not start editing. Regions without a `tabindex` get `tabindex="0"`.
+
+While the editor is open:
+
+* The text saves itself about a second after the last keystroke. The editor stays open, keeps focus, caret and
+  selection; the hidden display and raw template are updated in the background.
+* Blur and Ctrl+Enter (Enter in a single-line field) save at once, cancel the waiting autosave and close the editor.
+  A blurred editor that got focus back while its save ran stays open.
+* Escape restores the text the editor was opened with. If an autosave changed the field meanwhile, that text is
+  saved back first; then the editor closes.
+* Saves of one field never run in parallel. Typing during a save queues one follow-up save with the latest text, and
+  nothing is sent when the server already has the text.
+* Hiding or leaving the page (`visibilitychange`, `pagehide`) sends waiting saves at once with `keepalive`, so closing
+  the tab right after typing keeps the text.
+* A status line (`.inline-edit-line`, `aria-live="polite"`, the editor's `aria-describedby`) below the editor shows
+  "Unsaved changes…", "Saving…", "Saved" or, when idle, the hint "Saves automatically · Esc restores the previous
+  text". An error replaces it and stays until the next successful save.
 
 ```html
 <div data-inline-edit
@@ -262,14 +277,15 @@ The request is a POST with `field=<name>&value=<raw value>` and the `X-CSRFToken
 `document.body.dataset.csrfToken`; nothing is sent when the value did not change. A multi-select sends one `value` per
 selected option, a file input sends a multipart request with the file as `value`.
 
-* `200 {"value": "<raw>", "html": "<rendered>"}`: The display element gets `html`, the template gets `value`, a short
-  "Saved" tick is shown and the region dispatches a bubbling `inline-edit:saved` event (`detail: {field, data}`)
-  before the `data-inline-edit-event-after` events.
-* `400 {"error": "<message>"}`: The message is shown in an `invalid-feedback` below the editor, which stays open with
-  the typed text. An auto region reverts its control to the value it had before the change.
+* `200 {"value": "<raw>", "html": "<rendered>"}`: The display element gets `html`, the template gets `value`, and the
+  region dispatches a bubbling `inline-edit:saved` event (`detail: {field, data}`) before the
+  `data-inline-edit-event-after` events, once per save (autosaves included).
+* `400 {"error": "<message>"}`: A text region shows the message in its status line and keeps the editor open with the
+  typed text. An auto region shows it in an `invalid-feedback` and reverts its control to the value it had before the
+  change.
 
-While a request runs a spinner is shown. The status texts ("Saving…", "Saved", "Not saved") are translated in the
-`{% modals_sidebars_javascript %}` tag.
+A closed region (and an auto region) shows a spinner in its corner while a request runs, then a short "Saved" tick.
+The status texts are translated in the `{% modals_sidebars_javascript %}` tag.
 
 ### Events
 
@@ -277,11 +293,14 @@ While a request runs a spinner is shown. The status texts ("Saving…", "Saved",
   e.g. to name a part that was just created.
 * `inline-edit:opened`: Dispatched (bubbling) on a region right after its editor was inserted and before it gets
   focus, so a page can unfold a collapsed container around it.
+* `inline-edit:closed`: Dispatched (bubbling) on a region after its editor closed and the display is shown again.
 * `inline-edit:saved`: See above.
 
 ### HTMX swaps
 
-When an htmx swap replaces an element that contains an open editor, the editor is opened again in the new region with
-the same url and field, keeping the typed text, the selection, focus and any error. A save that is still running
-applies its result to the new region. Focus on a region and a fresh "Saved" tick survive the swap the same way, so a
-save may re-render the region (e.g. through `data-inline-edit-event-after`) without losing the place.
+When an htmx swap replaces an element that contains an open editor, the editor element itself moves into the new
+region with the same url and field right after the swap (`htmx:afterSwap`, in the same task, so no keystroke is lost),
+keeping its text, selection, focus, error and its waiting or running saves. Focus on a region and a fresh "Saved" tick
+survive the swap the same way, so an autosave may re-render the region (e.g. through `data-inline-edit-event-after`)
+while the user keeps typing. When the new content has no such region, the typed text is saved and the editor is
+dropped.

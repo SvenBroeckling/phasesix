@@ -1,20 +1,30 @@
 import { dispatch } from "./common.js";
 
 // Inline editing: a [data-inline-edit] region shows a rendered value and turns
-// into an editor for its raw value on click (or Enter/F2). Blur and Ctrl+Enter
-// save one field via POST, Escape restores. Regions with data-inline-edit-auto
-// hold their own control and save on change. See modals_sidebars.md.
+// into an editor for its raw value on click (or Enter/F2). The text saves
+// itself a moment after typing stops; blur and Ctrl+Enter save at once and
+// close the editor, Escape restores the text it was opened with. Regions with
+// data-inline-edit-auto hold their own control and save on change. See
+// modals_sidebars.md.
 
 const SAVED_MS = 1600;
+const AUTOSAVE_MS = 1000;
 const TEXT_REGIONS = "[data-inline-edit]:not([data-inline-edit-auto])";
 
-// Open editors are tracked per region; a region replaced by an htmx swap is
-// found again by its url and field.
+// Open editors are tracked per region. An htmx swap that replaces a region
+// moves its editor (and session) into the new region with the same url and
+// field.
 const sessions = new Map();
 let carried = [];
 
 const labels = (() => {
-    const fallback = { saving: "Saving…", saved: "Saved", failed: "Not saved" };
+    const fallback = {
+        dirty: "Unsaved changes…",
+        saving: "Saving…",
+        saved: "Saved",
+        failed: "Not saved",
+        hint: "Saves automatically · Esc restores the previous text",
+    };
     const element = document.getElementById("inline-edit-labels");
     if (!element) {
         return fallback;
@@ -33,10 +43,6 @@ const findRegion = (key) =>
     Array.from(document.querySelectorAll("[data-inline-edit]")).find(
         (region) => keyOf(region) === key,
     ) || null;
-
-// The region for a key as it is on the page now, after any swap.
-const liveRegion = (region, key) =>
-    region.isConnected ? region : findRegion(key);
 
 const rawTemplate = (region) =>
     region.querySelector("template[data-inline-edit-raw]");
@@ -70,7 +76,7 @@ function prepare(scope) {
     });
 }
 
-// Status: a spinner while saving, then a short tick ---------------------
+// Corner status of a closed region: a spinner while saving, then a short tick
 
 function status(region) {
     let element = region.querySelector(":scope > .inline-edit-status");
@@ -105,7 +111,7 @@ function setStatus(region, state) {
     }
 }
 
-// Errors ------------------------------------------------------------------
+// Errors of auto regions ----------------------------------------------------
 
 // Bootstrap shows .invalid-feedback after an .is-invalid sibling.
 function feedback(region, control) {
@@ -131,11 +137,13 @@ function clearError(region, control) {
     }
 }
 
-async function post(url, body) {
+async function post(url, body, keepalive = false) {
     const response = await fetch(url, {
         method: "POST",
         body: body,
         headers: { "X-CSRFToken": csrfToken() },
+        // A save started while the page is closing still reaches the server.
+        keepalive: keepalive,
     });
     let data = null;
     try {
@@ -149,14 +157,17 @@ async function post(url, body) {
     return data;
 }
 
-function saved(region, data) {
+// The display is hidden while its editor is open, so a save may update it.
+function applyData(region, data) {
     if (data.html !== undefined && display(region)) {
         display(region).innerHTML = data.html;
     }
     if (typeof data.value === "string") {
         writeRaw(region, data.value);
     }
-    setStatus(region, "saved");
+}
+
+function announceSaved(region, data) {
     region.dispatchEvent(
         new CustomEvent("inline-edit:saved", {
             bubbles: true,
@@ -167,6 +178,11 @@ function saved(region, data) {
 }
 
 // Text regions --------------------------------------------------------------
+//
+// A session belongs to one open editor: ``original`` is the text it was
+// opened with (Escape returns to it), ``saved`` what the server holds now.
+// Saves of one field never overlap: typing during a save queues exactly one
+// follow-up save with the latest text.
 
 function grow(editor) {
     if (editor.tagName !== "TEXTAREA") {
@@ -177,11 +193,31 @@ function grow(editor) {
         editor.scrollHeight + editor.offsetHeight - editor.clientHeight + "px";
 }
 
+const valueOf = (session) =>
+    session.editor.tagName === "INPUT"
+        ? session.editor.value.trim()
+        : session.editor.value;
+
+// The line below the editor: unsaved, saving, saved, the hint, or an error,
+// which stays until the next successful save.
+function setLine(session, state) {
+    clearTimeout(session.lineTimer);
+    if (session.error && state !== "error") {
+        return;
+    }
+    const line = session.line;
+    line.className = "inline-edit-line is-" + state;
+    session.editor.classList.toggle("is-invalid", state === "error");
+    line.textContent = state === "error" ? session.error : labels[state];
+    if (state === "saved") {
+        session.lineTimer = setTimeout(() => setLine(session, "hint"), SAVED_MS);
+    }
+}
+
 function open(region, options = {}) {
     if (sessions.has(region)) {
         return sessions.get(region);
     }
-    const shown = display(region);
     const multiline = region.dataset.inlineEditMultiline === "true";
     const editor = document.createElement(multiline ? "textarea" : "input");
     if (multiline) {
@@ -197,40 +233,50 @@ function open(region, options = {}) {
     if (region.dataset.inlineEditPlaceholder) {
         editor.placeholder = region.dataset.inlineEditPlaceholder;
     }
-    editor.value = options.value ?? readRaw(region);
+    const original = readRaw(region);
+    editor.value = original;
 
-    const session = { region: region, key: keyOf(region), editor: editor };
+    const line = document.createElement("div");
+    line.setAttribute("aria-live", "polite");
+    line.id = "inline-edit-line-" + Math.random().toString(36).slice(2);
+    editor.setAttribute("aria-describedby", line.id);
+
+    const session = {
+        region: region,
+        key: keyOf(region),
+        editor: editor,
+        line: line,
+        original: original,
+        saved: original,
+        data: null,
+        error: null,
+        timer: null,
+        inflight: null,
+        queued: false,
+    };
     sessions.set(region, session);
-    region.classList.add("is-inline-editing");
-    if (shown) {
-        shown.hidden = true;
-        shown.after(editor);
-    } else {
-        region.append(editor);
-    }
+    setStatus(region, null);
+    attach(session, region);
 
-    editor.addEventListener("input", () => grow(editor));
+    editor.addEventListener("input", () => {
+        grow(editor);
+        schedule(session);
+    });
     editor.addEventListener("keydown", (event) => onEditorKey(event, session));
     editor.addEventListener("blur", () => {
         // Switching windows keeps the editor; it gets focus back on return.
-        if (session.detached || !document.hasFocus()) {
+        if (session.moving || session.closed || !document.hasFocus()) {
             return;
         }
-        commit(session, false);
+        finish(session, false);
     });
 
-    // Lets the page reveal a region it has folded away before it gets focus.
-    region.dispatchEvent(new CustomEvent("inline-edit:opened", { bubbles: true }));
+    setLine(session, "hint");
     grow(editor);
-    if (options.error) {
-        showError(region, editor, options.error);
-    }
     if (options.focus !== false) {
         editor.focus();
         if (options.select) {
             editor.select();
-        } else if (options.selection) {
-            editor.setSelectionRange(options.selection[0], options.selection[1]);
         } else {
             editor.setSelectionRange(editor.value.length, editor.value.length);
         }
@@ -240,20 +286,129 @@ function open(region, options = {}) {
     return session;
 }
 
+// Puts the session's editor into a region: when it opens, and after a swap.
+function attach(session, region) {
+    const shown = display(region);
+    region.classList.add("is-inline-editing");
+    if (shown) {
+        shown.hidden = true;
+        shown.after(session.editor, session.line);
+    } else {
+        region.append(session.editor, session.line);
+    }
+    // Lets the page reveal a region it has folded away before it gets focus.
+    region.dispatchEvent(new CustomEvent("inline-edit:opened", { bubbles: true }));
+}
+
 function close(session, refocus) {
     const region = session.region;
+    clearTimeout(session.timer);
+    clearTimeout(session.lineTimer);
+    session.closed = true;
     sessions.delete(region);
-    session.detached = true;
-    clearError(region, session.editor);
     session.editor.remove();
+    session.line.remove();
     region.classList.remove("is-inline-editing");
     const shown = display(region);
     if (shown) {
         shown.hidden = false;
     }
+    if (session.data) {
+        applyData(region, session.data);
+    }
+    region.dispatchEvent(new CustomEvent("inline-edit:closed", { bubbles: true }));
     if (refocus) {
         region.focus();
     }
+}
+
+function schedule(session) {
+    clearTimeout(session.timer);
+    session.timer = null;
+    if (valueOf(session) === session.saved && !session.inflight) {
+        setLine(session, session.error ? "error" : "hint");
+        return;
+    }
+    setLine(session, "dirty");
+    session.timer = setTimeout(() => save(session), AUTOSAVE_MS);
+}
+
+// Saves the editor's text unless the server already has it. Resolves to
+// true once the latest text is saved, false after an error.
+function save(session, keepalive = false) {
+    clearTimeout(session.timer);
+    session.timer = null;
+    if (session.inflight) {
+        session.queued = true;
+        return session.inflight;
+    }
+    const value = valueOf(session);
+    if (value === session.saved) {
+        return Promise.resolve(!session.error);
+    }
+    const region = session.region;
+    setLine(session, "saving");
+    const body = new FormData();
+    body.append("field", region.dataset.inlineEditField);
+    body.append("value", value);
+    session.inflight = post(region.dataset.inlineEditUrl, body, keepalive)
+        .then((data) => {
+            session.saved = value;
+            session.data = data;
+            session.error = null;
+            // The region may have been replaced by a swap meanwhile.
+            applyData(session.region, data);
+            announceSaved(session.region, data);
+            return true;
+        })
+        .catch((error) => {
+            session.error = error.message;
+            setLine(session, "error");
+            return false;
+        })
+        .then((ok) => {
+            session.inflight = null;
+            if (session.queued) {
+                session.queued = false;
+                return save(session, keepalive);
+            }
+            if (ok && !session.closed) {
+                setLine(session, valueOf(session) === session.saved ? "saved" : "dirty");
+            }
+            return ok;
+        });
+    return session.inflight;
+}
+
+// Blur and Ctrl+Enter: save now, then close unless typing went on meanwhile.
+function finish(session, refocus) {
+    const hadChanges = valueOf(session) !== session.saved || Boolean(session.inflight);
+    save(session).then((ok) => {
+        if (!ok || session.closed || valueOf(session) !== session.saved) {
+            return;
+        }
+        // A blurred editor that got focus back stays open.
+        if (!refocus && document.activeElement === session.editor) {
+            return;
+        }
+        close(session, refocus);
+        if (hadChanges) {
+            setStatus(session.region, "saved");
+        }
+    });
+}
+
+// Escape: back to the text the editor was opened with, saved again if an
+// autosave changed it meanwhile.
+function restore(session) {
+    session.editor.value = session.original;
+    grow(session.editor);
+    session.error = null;
+    save(session).then((ok) => {
+        if (ok && !session.closed) {
+            close(session, true);
+        }
+    });
 }
 
 function onEditorKey(event, session) {
@@ -261,68 +416,14 @@ function onEditorKey(event, session) {
     event.stopPropagation();
     if (event.key === "Escape") {
         event.preventDefault();
-        if (!session.saving) {
-            close(session, true);
-        }
+        restore(session);
     } else if (
         event.key === "Enter" &&
         (event.ctrlKey || event.metaKey || session.editor.tagName === "INPUT")
     ) {
         event.preventDefault();
-        commit(session, true);
+        finish(session, true);
     }
-}
-
-function commit(session, refocus) {
-    if (session.saving) {
-        return;
-    }
-    const region = session.region;
-    const editor = session.editor;
-    const value = editor.tagName === "INPUT" ? editor.value.trim() : editor.value;
-    if (value === readRaw(region)) {
-        close(session, refocus);
-        return;
-    }
-    session.saving = true;
-    editor.readOnly = true;
-    setStatus(region, "saving");
-
-    const body = new FormData();
-    body.append("field", region.dataset.inlineEditField);
-    body.append("value", value);
-    post(region.dataset.inlineEditUrl, body)
-        .then((data) => {
-            const live = liveRegion(region, session.key);
-            if (!live) {
-                return;
-            }
-            // A swap may have reopened the field in its new region.
-            const current = sessions.get(live);
-            if (current && current !== session) {
-                if (current.editor.value === value) {
-                    close(current, false);
-                }
-            } else if (current === session) {
-                close(session, refocus && document.activeElement === editor);
-            }
-            saved(live, data);
-        })
-        .catch((error) => {
-            const live = liveRegion(region, session.key);
-            session.saving = false;
-            editor.readOnly = false;
-            if (!live) {
-                return;
-            }
-            setStatus(live, null);
-            const current =
-                sessions.get(live) || open(live, { value: value, focus: refocus });
-            showError(live, current.editor, error.message);
-            if (refocus) {
-                current.editor.focus();
-            }
-        });
 }
 
 // Auto regions: a select, multi-select or file input saved on change --------
@@ -386,7 +487,9 @@ function saveAuto(region, control, clear) {
                 }
                 rememberControl(control);
             }
-            saved(region, data);
+            applyData(region, data);
+            setStatus(region, "saved");
+            announceSaved(region, data);
         })
         .catch((error) => {
             setStatus(region, null);
@@ -465,9 +568,26 @@ document.addEventListener("change", (event) => {
     }
 });
 
-// An htmx swap that replaces an open editor would drop what was typed: keep
-// each open editor (and a focused or just-saved region) and restore it in
-// the new content once it has settled.
+// Hiding or leaving the page saves what is still waiting for its autosave.
+function flushAll() {
+    sessions.forEach((session) => {
+        if (session.timer || valueOf(session) !== session.saved) {
+            save(session, true);
+        }
+    });
+}
+
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+        flushAll();
+    }
+});
+window.addEventListener("pagehide", flushAll);
+
+// An htmx swap that replaces an open editor would drop what is typed. The
+// editor element itself, with its text, caret and pending saves, moves into
+// the new region right after the swap (in the same task, so no keystroke is
+// lost). A focused region and a fresh tick are restored the same way.
 document.addEventListener("htmx:beforeSwap", (event) => {
     const target = event.detail.target;
     if (!target || event.detail.shouldSwap === false) {
@@ -477,17 +597,14 @@ document.addEventListener("htmx:beforeSwap", (event) => {
         if (!target.contains(session.region)) {
             return;
         }
-        const feedbackElement = session.region.querySelector(".inline-edit-feedback");
         carried.push({
             key: session.key,
             old: session.region,
-            value: session.editor.value,
+            session: session,
             selection: [session.editor.selectionStart, session.editor.selectionEnd],
             focus: document.activeElement === session.editor,
-            error: feedbackElement ? feedbackElement.textContent : "",
-            session: session,
         });
-        session.detached = true;
+        session.moving = true;
     });
     target.querySelectorAll("[data-inline-edit]").forEach((region) => {
         if (sessions.has(region)) {
@@ -501,32 +618,43 @@ document.addEventListener("htmx:beforeSwap", (event) => {
     });
 });
 
-document.addEventListener("htmx:afterSettle", (event) => {
-    prepare(event.detail.elt);
+function restoreCarried() {
     const pending = carried;
     carried = [];
     pending.forEach((state) => {
+        const session = state.session;
         if (state.old.isConnected) {
             // The swap did not happen; the old region is still in place.
-            if (state.session) {
-                state.session.detached = false;
+            if (session) {
+                session.moving = false;
             }
             return;
         }
-        if (state.session) {
-            sessions.delete(state.old);
-        }
         const region = findRegion(state.key);
-        if (!region) {
+        if (session) {
+            sessions.delete(state.old);
+            if (!region || sessions.has(region)) {
+                // The field is gone from the page: save what was typed.
+                session.closed = true;
+                save(session);
+                return;
+            }
+            session.region = region;
+            sessions.set(region, session);
+            if (session.data) {
+                // The new region may have been rendered before the last save.
+                applyData(region, session.data);
+            }
+            attach(session, region);
+            session.moving = false;
+            grow(session.editor);
+            if (state.focus) {
+                session.editor.focus();
+                session.editor.setSelectionRange(state.selection[0], state.selection[1]);
+            }
             return;
         }
-        if (state.session) {
-            open(region, {
-                value: state.value,
-                selection: state.selection,
-                focus: state.focus,
-                error: state.error,
-            });
+        if (!region) {
             return;
         }
         if (state.saved) {
@@ -536,6 +664,12 @@ document.addEventListener("htmx:afterSettle", (event) => {
             region.focus();
         }
     });
+}
+
+document.addEventListener("htmx:afterSwap", restoreCarried);
+document.addEventListener("htmx:afterSettle", (event) => {
+    prepare(event.detail.elt);
+    restoreCarried();
 });
 
 document.addEventListener("htmx:load", (event) => prepare(event.detail.elt));

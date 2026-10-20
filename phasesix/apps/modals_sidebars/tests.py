@@ -22,7 +22,13 @@ class ModalsSidebarsJavascriptTests(SimpleTestCase):
         self.assertIsNotNone(labels)
         self.assertEqual(
             json.loads(labels.group(1)),
-            {"saving": "Saving…", "saved": "Saved", "failed": "Not saved"},
+            {
+                "dirty": "Unsaved changes…",
+                "saving": "Saving…",
+                "saved": "Saved",
+                "failed": "Not saved",
+                "hint": "Saves automatically · Esc restores the previous text",
+            },
         )
         # The texts are in place before the module that reads them.
         self.assertLess(html.index("inline-edit-labels"), html.index("inline_edit.js"))
