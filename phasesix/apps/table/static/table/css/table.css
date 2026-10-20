@@ -3595,7 +3595,8 @@ body.is-transforming .table-step-arrows {
   border-radius: 5px;
 }
 
-.table-panel__field select option {
+.table-panel__field select option,
+.table-panel__field select optgroup {
   color: #111;
 }
 

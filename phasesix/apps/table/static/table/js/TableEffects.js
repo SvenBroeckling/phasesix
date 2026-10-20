@@ -3,6 +3,7 @@ import { effectsReduced, REDUCE_EFFECTS_EVENT } from "./DiceEffects.js";
 import { MAGIC } from "./tableEffects/magic.js";
 import { WATER } from "./tableEffects/water.js";
 import { WEATHER } from "./tableEffects/weather.js";
+import { WONDERS } from "./tableEffects/wonders.js";
 
 /** @typedef {import("./tableEffects/common.js").EffectDef} EffectDef */
 /** @typedef {import("./tableEffects/common.js").EffectView} EffectView */
@@ -14,8 +15,29 @@ import { WEATHER } from "./tableEffects/weather.js";
  * (`EFFECT_KINDS` in `apps/table/table_settings.py`).
  * @type {Record<string, EffectDef>}
  */
-export const TABLE_EFFECTS = { ...WEATHER, ...MAGIC, ...WATER };
-export const EFFECT_KINDS = ["none", "rain", "thunderstorm", "snow", "fog", "glow", "embers", "leaves", "fireflies", "sandstorm", "starfield", "ocean", "ocean_storm"];
+export const TABLE_EFFECTS = { ...WEATHER, ...MAGIC, ...WATER, ...WONDERS };
+export const EFFECT_KINDS = [
+  "none",
+  "rain",
+  "thunderstorm",
+  "snow",
+  "fog",
+  "glow",
+  "embers",
+  "leaves",
+  "fireflies",
+  "sandstorm",
+  "starfield",
+  "ocean",
+  "ocean_storm",
+  "aurora",
+  "blossoms",
+  "underwater",
+  "arcane",
+  "hologram",
+];
+/** The effect pickers group the effects by their `group`, in this order (i18n `effect.group.*`). */
+export const EFFECT_GROUPS = ["weather", "nature", "water", "sky", "magic", "tech"];
 export const EFFECT_LAYERS = /** @type {const} */ (["below", "above"]);
 export const DEFAULT_EFFECT = /** @type {TableEffectSetting} */ ({ kind: "none", layer: "below", intensity: 0.6 });
 /**
@@ -184,6 +206,24 @@ export class TableEffects {
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
     paint(ctx, this._view());
+  }
+}
+
+/**
+ * Fill an effect picker: "none" first, then every effect under its group's heading.
+ * @param {HTMLSelectElement} select
+ * @param {(key: string) => string} translate
+ */
+export function appendEffectOptions(select, translate) {
+  select.append(new Option(translate("effect.none"), "none"));
+  for (const group of EFFECT_GROUPS) {
+    const optgroup = document.createElement("optgroup");
+    optgroup.label = translate(`effect.group.${group}`);
+    for (const kind of EFFECT_KINDS) {
+      const def = TABLE_EFFECTS[kind];
+      if (def?.group === group) optgroup.append(new Option(translate(def.label), kind));
+    }
+    select.append(optgroup);
   }
 }
 

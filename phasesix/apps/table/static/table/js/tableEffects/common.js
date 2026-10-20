@@ -23,6 +23,7 @@
  *
  * @typedef {Object} EffectDef
  * @property {string} label  i18n key
+ * @property {string} group  the picker's group (`EFFECT_GROUPS` in TableEffects.js)
  * @property {number} [resolution]  canvas resolution factor (soft effects render smaller)
  * @property {(intensity: number, layer: "below" | "above") => string} [tint]  a still colour veil
  *   behind the particles, painted as the canvas' CSS background so it costs nothing per frame

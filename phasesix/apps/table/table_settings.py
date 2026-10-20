@@ -204,6 +204,11 @@ EFFECT_KINDS = (
     "starfield",
     "ocean",
     "ocean_storm",
+    "aurora",
+    "blossoms",
+    "underwater",
+    "arcane",
+    "hologram",
 )
 EFFECT_LAYERS = ("below", "above")
 EFFECT_DEFAULTS = {"kind": "none", "layer": "below", "intensity": 0.6}

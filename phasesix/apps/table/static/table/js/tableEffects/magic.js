@@ -343,9 +343,9 @@ function starfield() {
 
 /** @type {Record<string, import("./common.js").EffectDef>} */
 export const MAGIC = {
-  glow: { label: "effect.glow", resolution: 0.75, create: glow },
-  embers: { label: "effect.embers", create: embers },
-  leaves: { label: "effect.leaves", create: leaves },
-  fireflies: { label: "effect.fireflies", create: fireflies },
-  starfield: { label: "effect.starfield", tint: (intensity) => `rgba(4, 6, 20, ${(0.12 + intensity * 0.14).toFixed(3)})`, create: starfield },
+  glow: { label: "effect.glow", group: "magic", resolution: 0.75, create: glow },
+  embers: { label: "effect.embers", group: "magic", create: embers },
+  leaves: { label: "effect.leaves", group: "nature", create: leaves },
+  fireflies: { label: "effect.fireflies", group: "nature", create: fireflies },
+  starfield: { label: "effect.starfield", group: "sky", tint: (intensity) => `rgba(4, 6, 20, ${(0.12 + intensity * 0.14).toFixed(3)})`, create: starfield },
 };
