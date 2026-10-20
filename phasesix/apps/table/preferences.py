@@ -38,6 +38,16 @@ TOKEN_FRAMES = (
     "thorns",
     "gears",
     "neon",
+    "stainedglass",
+    "rope",
+    "feathers",
+    "scales",
+    "hexshield",
+    "tentacles",
+    "chains",
+    "lightning",
+    "radiant",
+    "web",
 )
 PING_STYLES = (
     "ripple",

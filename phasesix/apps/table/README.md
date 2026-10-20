@@ -396,6 +396,26 @@ date:
   both lock the token row before their read-modify-write of `data`, so neither loses the
   other's write.
 
+## Token frames
+
+Each user picks a frame for the tokens they play in the settings' "Appearance" tab
+(`TablePreferences.token_frame`, `preferences.TOKEN_FRAMES`); the GM's frame goes on every other
+token, and the GM can give a single token its own (`data.frame`, inspector). There are 26: classic,
+vine, wood, circuit, rune stone, gilded filigree, iron rivets, crystal, ember, arcane ring, bone,
+coral, celestial, thorns, gears, neon, stained glass, rope, feathers, dragon scales, hex shield,
+tentacles, chains, lightning, radiant and spider web. The server and `objects/tokenFrames.js` keep
+the same list (`test_preferences`).
+
+`tokenFrames.js` builds each frame once per shape (round or the rounded square) as inline SVG in two
+layers next to the token's frame: a still base and an animated layer. The markup follows the token's
+outline (`Outline.at`/`path`, offset outward by up to 14 % of the token) and many small shapes
+(scales, hexagons, chain links, rays) are merged into one path (`stamps`), so a frame costs a
+handful of SVG elements per token. Colours are `--tf-a`…`--tf-e` in table.css, mixed with the
+token's `--token-color`. The animated layer moves only by transform and opacity (`tf-anim--*`:
+spin, pulse, sway, twinkle, flicker, rise, breathe, and strike for lightning: two quick strikes,
+then three dark seconds). It pauses while the camera moves and stops with reduced motion or
+"reduce effects".
+
 ## From adventure
 
 "From adventure" in the GM's Add menu opens a picker of the campaign plot (`table:plot`):
