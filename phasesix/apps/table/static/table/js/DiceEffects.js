@@ -472,6 +472,15 @@ function crack(context) {
   }
 }
 
+/** Counts SVG gradients, so that dice playing at once never share an id. */
+let gradientCount = 0;
+
+/** @param {string} name  a fresh element id for an effect's SVG gradient */
+function gradientId(name) {
+  gradientCount += 1;
+  return `dice-fx-${name}-${gradientCount}`;
+}
+
 /**
  * An SVG of `size` px centred on the die, its viewBox 100×100; styled inline so the effect
  * needs no stylesheet of its own.
@@ -589,14 +598,15 @@ function frostBloom(context) {
   const size = context.size * 3.2;
   const turn = Math.random() * 60;
   const arm = crystalArm();
+  const frost = gradientId("frost");
   const arms = [0, 60, 120, 180, 240, 300]
     .map((angle) => `<path d="${arm}" transform="translate(50 50) rotate(${angle + turn})" pathLength="1"/>`)
     .join("");
   const element = centredSvg(
     context,
     size,
-    `<circle cx="50" cy="50" r="40" fill="url(#dice-fx-frost)" stroke="none"/>` +
-      `<defs><radialGradient id="dice-fx-frost"><stop offset="0" stop-color="${context.color}" stop-opacity="0.35"/>` +
+    `<circle cx="50" cy="50" r="40" fill="url(#${frost})" stroke="none"/>` +
+      `<defs><radialGradient id="${frost}"><stop offset="0" stop-color="${context.color}" stop-opacity="0.35"/>` +
       `<stop offset="1" stop-color="${context.color}" stop-opacity="0"/></radialGradient></defs>` +
       `<g fill="none" stroke="${context.color}" stroke-width="2.4" stroke-opacity="0.6" stroke-linecap="round">${arms}</g>` +
       `<g fill="none" stroke="#ffffff" stroke-width="0.8" stroke-linecap="round">${arms}</g>`,
@@ -924,6 +934,7 @@ function tendrils(context) {
   const count = 7;
   /** @type {string[]} */
   const shapes = [];
+  const pool = gradientId("pool");
   for (let index = 0; index < count; index++) shapes.push(tendrilPath((index / count) * Math.PI * 2 + Math.random() * 0.6));
   // Three strokes per tendril, the wider ones shorter: a taper towards the tip.
   /** @type {(width: number, length: number, color: string, opacity: number) => string} */
@@ -938,8 +949,8 @@ function tendrils(context) {
     context,
     size,
     // A pool of shadow round the die, clear in the middle so the die stays readable.
-    `<defs><radialGradient id="dice-fx-pool"><stop offset="0.3" stop-color="#0b0610" stop-opacity="0"/><stop offset="0.48" stop-color="#0b0610" stop-opacity="0.7"/><stop offset="1" stop-color="#0b0610" stop-opacity="0"/></radialGradient></defs>` +
-      `<circle cx="50" cy="50" r="30" fill="url(#dice-fx-pool)"/>` +
+    `<defs><radialGradient id="${pool}"><stop offset="0.3" stop-color="#0b0610" stop-opacity="0"/><stop offset="0.48" stop-color="#0b0610" stop-opacity="0.7"/><stop offset="1" stop-color="#0b0610" stop-opacity="0"/></radialGradient></defs>` +
+      `<circle cx="50" cy="50" r="30" fill="url(#${pool})"/>` +
       layer(5.5, 0.45, "#0b0610", 0.85) +
       layer(3.4, 0.75, "#140a1c", 0.9) +
       layer(1.4, 1, "#1d1026", 1),

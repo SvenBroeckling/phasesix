@@ -4680,7 +4680,9 @@ body:has(.table-root) {
   border-radius: 6px;
 }
 
-.table-dice-prefs__effect select option {
+/* The native dropdown is light: dark text for the options and their group labels. */
+.table-dice-prefs__effect select option,
+.table-dice-prefs__effect select optgroup {
   color: #000;
 }
 
