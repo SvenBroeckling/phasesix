@@ -471,6 +471,23 @@ def clean_playback(value):
     return {**value, "updated_at": server_time()}
 
 
+# What a token's border held before the frames replaced its line style.
+LEGACY_BORDER_KEYS = ("style", "glow")
+
+
+def clean_token_frame(value):
+    """A token's own frame (``data.frame``): a known frame name, else None
+    (the token follows its player's or the GM's frame)."""
+    from apps.table.preferences import TOKEN_FRAMES
+
+    return value if isinstance(value, str) and value in TOKEN_FRAMES else None
+
+
+def clean_border(border):
+    """A token's border without the retired line style and glow."""
+    return {key: item for key, item in border.items() if key not in LEGACY_BORDER_KEYS}
+
+
 def _clean_value(table, field, value):
     if field in TRANSFORM_FIELDS:
         return _number(field, value)
@@ -495,6 +512,10 @@ def _clean_value(table, field, value):
             value = {**value, "grid": clean_grid_measure(value["grid"])}
         if "effect" in value:
             value = {**value, "effect": clean_object_effect(value["effect"])}
+        if "frame" in value:
+            value = {**value, "frame": clean_token_frame(value["frame"])}
+        if isinstance(value.get("border"), dict):
+            value = {**value, "border": clean_border(value["border"])}
         return value
     if field in ("hidden", "locked"):
         if not isinstance(value, bool):

@@ -5,9 +5,9 @@ import { applyFrame, tokenLooks } from "./tokenFrames.js";
 import { TableObject } from "./TableObject.js";
 
 /**
- * A campaign character, NPC or foe: round or square image (cropped to fill), a border in one of
- * four styles or the frame its player (or the GM) chose (see tokenFrames.js), the name below and
- * an optional health bar.
+ * A campaign character, NPC or foe: round or square image (cropped to fill) in its frame (its
+ * own, or the one its player or the GM chose, see tokenFrames.js), the name below and an
+ * optional health bar.
  */
 export class TokenObject extends TableObject {
   renderContent() {
@@ -54,12 +54,10 @@ export class TokenObject extends TableObject {
     const border = readBorder(data);
     const shape = readShape(data);
     content.dataset.shape = shape;
-    content.dataset.border = border.style;
     applyFrame(content, frame, tokenLooks.frameFor(this.data), shape);
     const style = content.style;
     style.setProperty("--token-color", border.color);
     style.setProperty("--token-width", `${border.width}px`);
-    style.setProperty("--token-glow", `${border.style === "glow" ? Math.max(border.glow, 8) : border.glow}px`);
 
     /** @type {HTMLElement} */ (this.label).textContent = name || "";
     /** @type {HTMLElement} */ (this.label).hidden = !name;

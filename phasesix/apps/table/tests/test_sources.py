@@ -283,11 +283,9 @@ class TokenSourceTests(TestCase):
         self.assertIsNone(defaults["foe_id"])
         self.assertEqual(defaults["data"]["shape"], "round")
         self.assertEqual(defaults["data"]["health"], {"value": 5, "max": 8})
-        self.assertEqual(
-            set(defaults["data"]["border"]), {"color", "width", "style", "glow"}
-        )
-        self.assertEqual(defaults["data"]["border"]["style"], "solid")
-        self.assertEqual(defaults["data"]["border"]["glow"], 0)
+        # The frame comes from the player's preferences: no line style, no glow.
+        self.assertEqual(set(defaults["data"]["border"]), {"color", "width"})
+        self.assertNotIn("frame", defaults["data"])
 
     def test_token_defaults_for_npc_is_not_controlled_by_its_creator(self):
         defaults = token_defaults("npc", self.innkeeper)

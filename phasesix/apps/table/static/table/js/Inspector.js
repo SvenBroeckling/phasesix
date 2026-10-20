@@ -4,7 +4,8 @@ import { t } from "./i18n.js";
 import { readImageEffect } from "./ImageEffects.js";
 import { icon } from "./objects/icons.js";
 import { NOTE_ALIGNS, NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
-import { BORDER_STYLES, MAX_BORDER_WIDTH, MAX_GLOW, readBorder, readShape, SHAPES } from "./objects/token.js";
+import { MAX_BORDER_WIDTH, readBorder, readShape, SHAPES } from "./objects/token.js";
+import { previewToken, readTokenFrame, setPreview, TOKEN_FRAMES, tokenLooks } from "./objects/tokenFrames.js";
 import { EFFECT_KINDS, TABLE_EFFECTS } from "./TableEffects.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
@@ -31,16 +32,10 @@ const SHEET_STORAGE_KEY = "table.inspectorExpanded";
 const REVEAL_MARGIN = 60;
 const REVEAL_BELOW = 92;
 const REVEAL_TOP = 56;
-const BORDER_STYLE_LABELS = /** @type {const} */ ({
-  solid: "border.solid",
-  double: "border.double",
-  dashed: "border.dashed",
-  glow: "border.glowStyle",
-});
 
 /**
  * GM panel for the selected object(s): name, visibility, lock, layer, stacking, which players
- * control them, for tokens the border, for notes their paper, font, size and alignment and for images and battlemaps their
+ * control them, for tokens their frame, colour and shape, for notes their paper, font, size and alignment and for images and battlemaps their
  * animated effect. With several objects selected, every change applies to
  * all of them; mixed values show as indeterminate / empty.
  *
@@ -142,15 +137,14 @@ export class Inspector {
     borderLegend.textContent = t("border.title");
     this.colorInput = input("color");
     this.widthInput = input("range", { min: "0", max: String(MAX_BORDER_WIDTH), step: "1" });
-    this.styleSelect = select(BORDER_STYLES.map((style) => [style, t(BORDER_STYLE_LABELS[style])]));
-    this.glowInput = input("range", { min: "0", max: String(MAX_GLOW), step: "1" });
+    // The width is the classic frame's line; other frames draw their own.
+    this.widthField = field(t("border.width"), this.widthInput);
     this.shapeSelect = select(SHAPES.map((shape) => [shape, t(`shape.${shape}`)]));
     this.borderGroup.append(
       borderLegend,
+      this._buildFrames(),
       field(t("border.color"), this.colorInput),
-      field(t("border.width"), this.widthInput),
-      field(t("border.style"), this.styleSelect),
-      field(t("border.glow"), this.glowInput),
+      this.widthField,
       field(t("border.shape"), this.shapeSelect),
     );
     // Live preview while dragging / picking, sent on change.
@@ -158,12 +152,6 @@ export class Inspector {
     this.colorInput.addEventListener("change", () => this._border({ color: this.colorInput.value }, true));
     this.widthInput.addEventListener("input", () => this._border({ width: Number(this.widthInput.value) }, false));
     this.widthInput.addEventListener("change", () => this._border({ width: Number(this.widthInput.value) }, true));
-    this.glowInput.addEventListener("input", () => this._border({ glow: Number(this.glowInput.value) }, false));
-    this.glowInput.addEventListener("change", () => this._border({ glow: Number(this.glowInput.value) }, true));
-    this.styleSelect.addEventListener("change", () => {
-      const style = /** @type {import("./objects/token.js").BorderStyle} */ (this.styleSelect.value);
-      if (BORDER_STYLES.includes(style)) this._border({ style }, true);
-    });
     this.shapeSelect.addEventListener("change", () => {
       const shape = /** @type {import("./objects/token.js").TokenShape} */ (this.shapeSelect.value);
       if (SHAPES.includes(shape)) this.actions.setShape(this._tokenIds(), shape);
@@ -249,6 +237,71 @@ export class Inspector {
     });
     store.on("removed", refresh);
     store.on("state", refresh);
+    // The "Default" tile shows the player's (or the GM's) current choice.
+    tokenLooks.on("change", () => {
+      if (!this.element.hidden) this.update();
+    });
+  }
+
+  /**
+   * The frame picker: "Default" (the token follows its player's or the GM's frame), then every
+   * frame, as radio tiles with a small token each; the caption names the choice.
+   */
+  _buildFrames() {
+    const group = document.createElement("div");
+    group.className = "table-panel__field is-wide table-inspector__frame-field";
+    const title = document.createElement("span");
+    title.textContent = t("frame.title");
+    const tiles = document.createElement("div");
+    tiles.className = "table-inspector__frames";
+    tiles.setAttribute("role", "radiogroup");
+    tiles.setAttribute("aria-label", t("frame.title"));
+    /** @type {Map<string, {input: HTMLInputElement, token: HTMLElement}>} "" is the default */
+    this.frameTiles = new Map();
+    for (const value of ["", ...TOKEN_FRAMES]) {
+      const name = value ? t(/** @type {any} */ (`frame.${value}`)) : t("frame.default");
+      const tile = document.createElement("label");
+      tile.className = "table-inspector__frame";
+      tile.title = name;
+      const radio = input("radio");
+      radio.name = "table-inspector-frame";
+      radio.value = value;
+      radio.setAttribute("aria-label", name);
+      radio.addEventListener("change", () => {
+        if (radio.checked) this.actions.setFrame(this._tokenIds(), value ? /** @type {any} */ (value) : null);
+      });
+      const token = previewToken(/** @type {any} */ (value || "classic"), "round", "");
+      tile.append(radio, token);
+      if (!value) tile.classList.add("is-default");
+      tiles.append(tile);
+      this.frameTiles.set(value, { input: radio, token });
+    }
+    this.frameCaption = document.createElement("span");
+    this.frameCaption.className = "table-inspector__frame-name";
+    group.append(title, tiles, this.frameCaption);
+    return group;
+  }
+
+  /**
+   * Show the tokens' frames: the shared choice checked (none when they differ), the previews in
+   * the first token's shape, the "Default" tile with the first token's default frame.
+   * @param {TableObject[]} tokens
+   */
+  _showFrames(tokens) {
+    const shape = readShape(tokens[0].data.data);
+    const own = tokens.map((token) => readTokenFrame(token.data.data) || "");
+    const shared = own.every((frame) => frame === own[0]) ? own[0] : null;
+    const fallback = tokenLooks.defaultFor(tokens[0].data);
+    for (const [value, tile] of this.frameTiles) {
+      tile.input.checked = value === shared;
+      setPreview(tile.token, /** @type {any} */ (value || fallback), shape);
+    }
+    const fallbackName = t(/** @type {any} */ (`frame.${fallback}`));
+    this.frameCaption.textContent =
+      shared === null ? "–" : shared ? t(/** @type {any} */ (`frame.${shared}`)) : t("frame.defaultIs", { frame: fallbackName });
+    /** @type {HTMLElement} */ (this.frameTiles.get("")?.input.parentElement).title = t("frame.defaultIs", { frame: fallbackName });
+    // The width only draws the classic frame.
+    this.widthField.hidden = !tokens.every((token) => tokenLooks.frameFor(token.data) === "classic");
   }
 
   /** Show the panel for the current selection when the user is the GM. */
@@ -300,9 +353,8 @@ export class Inspector {
       const border = readBorder(tokens[0].data.data);
       setValue(this.colorInput, border.color);
       setValue(this.widthInput, String(border.width));
-      setValue(this.styleSelect, border.style);
-      setValue(this.glowInput, String(border.glow));
       setValue(this.shapeSelect, readShape(tokens[0].data.data));
+      this._showFrames(tokens);
     }
 
     const notes = objects.filter((object) => object.kind === "note");
