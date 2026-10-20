@@ -30,9 +30,9 @@ export const DICE_SKIN_FAMILIES = ["classic", "gem", "metal", "nature", "arcane"
 /** @type {Record<string, DiceSkin>} */
 const SKINS = {
   // Ivory with dark pips.
-  light: { face: "#f3ecdc", edge: "#d2c6aa", pip: "#262019", oneColor: "#8c1d18", roughness: 0.5, metalness: 0 },
+  light: { face: "#f3ecdc", edge: "#d2c6aa", pip: "#262019", oneColor: "#8c1d18", roughness: 0.5, metalness: 0, family: "classic" },
   // Black with light pips.
-  dark: { face: "#1f1f25", edge: "#0d0d10", pip: "#efe8d6", roughness: 0.35, metalness: 0.1 },
+  dark: { face: "#1f1f25", edge: "#0d0d10", pip: "#efe8d6", roughness: 0.35, metalness: 0.1, family: "classic" },
   // Honey-coloured hardwood with its grain, the numbers burnt in.
   wood: {
     face: "#c99862",

@@ -609,15 +609,20 @@ class SkinRegistryTest(SimpleTestCase):
         ).group(1)
         families = set(re.findall(r'"(\w+)"', families))
         block = re.search(r"const SKINS = \{(.*?)\n\};", source, re.DOTALL).group(1)
-        skin_families = dict(
-            re.findall(r'^  (\w+): \{(?:\n    .*)*?\n    family: "(\w+)"', block, re.M)
-        )
+        # Each entry runs from its name to the next one, on one line or several.
+        entries = re.split(r"^  (\w+): \{", block, flags=re.M)[1:]
+        skin_families = {
+            name: found.group(1)
+            for name, body in zip(entries[::2], entries[1::2], strict=True)
+            if (found := re.search(r'\bfamily: "(\w+)"', body))
+        }
         labels = table_labels()
 
         for skin in dice.SKINS:
             with self.subTest(skin=skin):
                 self.assertIn(f"dice.skin.{skin}", labels)
-                self.assertIn(skin_families.get(skin, "classic"), families)
+                self.assertIn(skin, skin_families, "the skin has no family entry")
+                self.assertIn(skin_families[skin], families)
         for family in families:
             with self.subTest(family=family):
                 self.assertIn(f"dice.family.{family}", labels)
