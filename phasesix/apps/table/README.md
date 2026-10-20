@@ -416,6 +416,20 @@ spin, pulse, sway, twinkle, flicker, rise, breathe, and strike for lightning: tw
 then three dark seconds). It pauses while the camera moves and stops with reduced motion or
 "reduce effects".
 
+## Ghost cursors
+
+While the GM shares them (`table.cursors`, settings "Table" tab), everyone sees the others' mouse
+pointers (`cursor` messages, relayed at most every 50 ms per socket; `cursor.leave` hides one); a
+user can stop sharing their own in the "Appearance" tab. Each pointer is drawn in its user's colour
+in the style they chose (`TablePreferences.cursor_style`, `preferences.CURSOR_STYLES`, re-read every
+five seconds): arrow, pointing hand, crosshair, glowing orb, quill, magic wand, comet, rune ring,
+compass needle, pixel arrow, sword, magnifier, lantern, ghost wisp and watchful eye.
+`cursorStyles.js` holds each style as inline SVG on a 32-unit grid with its hotspot; GhostCursors.js
+draws them in screen space (the same size at every zoom), translucent with a name chip, and lays
+the wand's sparkles and the comet's tail. Small motions (the orb's and lantern's glow, the
+lantern's flame, the rune ring, the wisp's bob, the eye's blink) and the trails stop with reduced
+motion or "reduce effects". The server and the client keep the same list (`test_cursors`).
+
 ## From adventure
 
 "From adventure" in the GM's Add menu opens a picker of the campaign plot (`table:plot`):

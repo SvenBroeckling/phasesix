@@ -228,6 +228,7 @@ class CursorStyleRegistryTest(SimpleTestCase):
             tuple(re.findall(r'"(\w+)"', block)), preferences.CURSOR_STYLES
         )
         self.assertEqual(preferences.DEFAULT_CURSOR_STYLE, "arrow")
+        self.assertEqual(len(set(preferences.CURSOR_STYLES)), 15)
 
 
 class CursorSettingTests(TestCase):

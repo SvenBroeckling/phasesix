@@ -3371,8 +3371,56 @@ body.is-transforming .table-step-arrows {
   fill: var(--cursor-color);
   opacity: 0.4;
   filter: blur(2.5px);
-  transform-origin: 16px 16px;
+  transform-box: fill-box;
+  transform-origin: center;
   animation: table-cursor-pulse 1.8s ease-in-out infinite;
+}
+
+/* A dark edge under pale parts (a blade, the white of an eye). */
+.table-cursor .c-dark-edge {
+  stroke: rgba(var(--table-black-rgb), 0.7);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+/* Glass: a pale wash of the user's colour (a lens, a lantern's panes). */
+.table-cursor .c-glass {
+  fill: color-mix(in srgb, var(--cursor-color) 30%, rgba(var(--table-white-rgb), 0.35));
+}
+
+.table-cursor .c-glass-dark {
+  fill: color-mix(in srgb, var(--cursor-color) 35%, rgba(var(--table-black-rgb), 0.55));
+}
+
+.table-cursor .c-flame {
+  fill: color-mix(in srgb, var(--cursor-color) 25%, #fff1b8);
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+}
+
+.table-cursor .c-light-line {
+  fill: none;
+  stroke: rgba(var(--table-white-rgb), 0.9);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.table-cursor .c-soft {
+  fill-opacity: 0.85;
+}
+
+.table-cursor__flicker {
+  animation: table-cursor-flicker 1.6s ease-in-out infinite;
+}
+
+.table-cursor__bob {
+  animation: table-cursor-bob 2.6s ease-in-out infinite alternate;
+}
+
+.table-cursor__blink {
+  transform-origin: 16px 16px;
+  animation: table-cursor-blink 6s ease-in-out infinite;
 }
 
 .table-cursor__spin {
@@ -3401,7 +3449,11 @@ body.is-transforming .table-step-arrows {
 .table-cursor--crosshair .table-cursor__name,
 .table-cursor--orb .table-cursor__name,
 .table-cursor--comet .table-cursor__name,
-.table-cursor--rune .table-cursor__name {
+.table-cursor--rune .table-cursor__name,
+.table-cursor--magnifier .table-cursor__name,
+.table-cursor--lantern .table-cursor__name,
+.table-cursor--wisp .table-cursor__name,
+.table-cursor--eye .table-cursor__name {
   top: 12px;
   left: 16px;
 }
@@ -3459,6 +3511,46 @@ body.is-transforming .table-step-arrows {
   }
 }
 
+@keyframes table-cursor-flicker {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  30% {
+    opacity: 0.8;
+    transform: scale(0.92, 1.06);
+  }
+
+  60% {
+    opacity: 0.95;
+    transform: scale(1.04, 0.95);
+  }
+}
+
+@keyframes table-cursor-bob {
+  from {
+    transform: translateY(1px);
+  }
+
+  to {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes table-cursor-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
 @keyframes table-cursor-twinkle {
   from {
     transform: scale(0.6) rotate(0deg);
@@ -3472,6 +3564,9 @@ body.is-transforming .table-step-arrows {
 /* Still cursors without trails (GhostCursors.js also stops laying them). */
 .table-root.is-effects-reduced .table-cursor .c-glow,
 .table-root.is-effects-reduced .table-cursor__spin,
+.table-root.is-effects-reduced .table-cursor__flicker,
+.table-root.is-effects-reduced .table-cursor__bob,
+.table-root.is-effects-reduced .table-cursor__blink,
 .table-root.is-effects-reduced .table-cursor-trail--sparkle::before {
   animation: none;
 }
@@ -3483,6 +3578,9 @@ body.is-transforming .table-step-arrows {
 @media (prefers-reduced-motion: reduce) {
   .table-cursor .c-glow,
   .table-cursor__spin,
+  .table-cursor__flicker,
+  .table-cursor__bob,
+  .table-cursor__blink,
   .table-cursor-trail--sparkle::before {
     animation: none;
   }

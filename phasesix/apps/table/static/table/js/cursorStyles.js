@@ -22,6 +22,11 @@ export const CURSOR_STYLES = /** @type {const} */ ([
   "rune",
   "compass",
   "pixel",
+  "sword",
+  "magnifier",
+  "lantern",
+  "wisp",
+  "eye",
 ]);
 /** @typedef {typeof CURSOR_STYLES[number]} CursorStyle */
 
@@ -137,6 +142,57 @@ const SHAPES = {
   pixel: {
     hotspot: [1, 1],
     svg: `<g shape-rendering="crispEdges"><path class="c-ink" d="${pixels("o")}"/><path class="c-fill" d="${pixels("#")}"/></g>`,
+  },
+  sword: {
+    hotspot: [3, 3],
+    svg:
+      '<path class="c-light c-dark-edge" d="M3 3L8.6 4.6L21.4 17.4L17.4 21.4L4.6 8.6Z"/>' +
+      '<path class="c-ink-line" d="M6 6L18.6 18.6"/>' +
+      '<path class="c-outline-wide" d="M15.2 24.8L24.8 15.2M21.4 21.4L25.6 25.6"/>' +
+      '<path class="c-ink-line-wide" d="M21.4 21.4L25.6 25.6"/>' +
+      '<path class="c-stroke-wide" d="M15.2 24.8L24.8 15.2"/>' +
+      '<circle class="c-fill c-edge" cx="27.2" cy="27.2" r="2.4"/>',
+  },
+  magnifier: {
+    hotspot: [13, 13],
+    svg:
+      '<path class="c-outline-wide" d="M19.6 19.6L28 28"/><path class="c-ink-line-wide" d="M19.6 19.6L28 28"/>' +
+      '<path class="c-stroke-wide" d="M19.6 19.6L22.2 22.2"/>' +
+      '<circle class="c-glass" cx="13" cy="13" r="8.4"/>' +
+      '<g class="c-outline"><circle cx="13" cy="13" r="8.4"/></g><g class="c-stroke"><circle cx="13" cy="13" r="8.4"/></g>' +
+      '<path class="c-light-line" d="M8.4 11.2A5 5 0 0 1 11.2 8.4"/>',
+  },
+  lantern: {
+    hotspot: [16, 17],
+    svg:
+      '<circle class="c-glow" cx="16" cy="17" r="9.5"/>' +
+      '<g class="c-outline"><circle cx="16" cy="4.6" r="2.2"/></g><g class="c-stroke"><circle cx="16" cy="4.6" r="2.2"/></g>' +
+      '<path class="c-glass-dark" d="M12 10.5H20V23H12Z"/>' +
+      '<path class="c-flame table-cursor__flicker" d="M16 12.6C17.9 15 18.3 17 16 20.6C13.7 17 14.1 15 16 12.6Z"/>' +
+      '<path class="c-ink-line" d="M12 10.5V23M20 10.5V23M14.6 10.5V23M17.4 10.5V23"/>' +
+      '<path class="c-fill c-edge" d="M10.6 7.6H21.4L19.8 10.6H12.2Z"/>' +
+      '<path class="c-fill c-edge" d="M11 23H21L19.8 26.4H12.2Z"/>',
+  },
+  wisp: {
+    hotspot: [16, 12],
+    svg:
+      '<g class="table-cursor__bob">' +
+      '<circle class="c-glow" cx="16" cy="12" r="8"/>' +
+      '<path class="c-fill c-edge c-soft" d="M16 5C20.2 5 22.5 8.4 22 12.2C21.5 16.4 18.6 18.6 20.4 22.6C21.3 24.6 23.5 25.6 25.5 25.2C22.8 27.8 17.6 27.4 15 24C12.6 20.9 9.6 18.8 9.8 13C10 8.4 12.4 5 16 5Z"/>' +
+      '<ellipse class="c-ink" cx="13.9" cy="11.6" rx="1.1" ry="1.6"/><ellipse class="c-ink" cx="18.1" cy="11.6" rx="1.1" ry="1.6"/>' +
+      '<circle class="c-light" cx="13.2" cy="8.2" r="1.1"/>' +
+      "</g>",
+  },
+  eye: {
+    hotspot: [16, 16],
+    // The lids close for a moment now and then: the whole eye squeezes about its middle.
+    svg:
+      '<g class="table-cursor__blink">' +
+      '<path class="c-light c-dark-edge" d="M3 16C7 9.6 11.4 7.2 16 7.2C20.6 7.2 25 9.6 29 16C25 22.4 20.6 24.8 16 24.8C11.4 24.8 7 22.4 3 16Z"/>' +
+      '<circle class="c-fill" cx="16" cy="16" r="5.6"/>' +
+      '<circle class="c-ink" cx="16" cy="16" r="2.4"/>' +
+      '<circle class="c-light" cx="14.4" cy="14.2" r="1.1"/>' +
+      "</g>",
   },
 };
 

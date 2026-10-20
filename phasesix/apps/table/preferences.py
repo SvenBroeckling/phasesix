@@ -73,6 +73,11 @@ CURSOR_STYLES = (
     "rune",
     "compass",
     "pixel",
+    "sword",
+    "magnifier",
+    "lantern",
+    "wisp",
+    "eye",
 )
 DEFAULT_TOKEN_FRAME = "classic"
 DEFAULT_PING_STYLE = "ripple"
