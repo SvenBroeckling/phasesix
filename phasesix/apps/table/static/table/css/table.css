@@ -1114,9 +1114,10 @@
   max-width: 150px;
 }
 
+/* The native dropdown is light whatever the bar's colours: dark text in it. */
 .table-path-bar__select option,
 .table-path-bar__select optgroup {
-  color: initial;
+  color: #111;
 }
 
 .table-path-bar__label {
@@ -7161,6 +7162,52 @@ button.table-adventure-picker__thumb:focus-visible {
   }
 }
 
+/* Lightning crackles: two bolts take turns, snapping rather than fading. */
+.table-path-anim--crackle,
+.table-path-anim--crackle-alt {
+  animation-timing-function: steps(1, end);
+}
+
+.table-path-anim--crackle {
+  animation-name: table-path-crackle;
+}
+
+.table-path-anim--crackle-alt {
+  animation-name: table-path-crackle-alt;
+}
+
+@keyframes table-path-crackle {
+  0%,
+  55%,
+  100% {
+    opacity: 1;
+  }
+
+  42% {
+    opacity: 0.15;
+  }
+
+  78% {
+    opacity: 0.6;
+  }
+}
+
+@keyframes table-path-crackle-alt {
+  0%,
+  55%,
+  100% {
+    opacity: 0;
+  }
+
+  42% {
+    opacity: 1;
+  }
+
+  78% {
+    opacity: 0.45;
+  }
+}
+
 /* Motions any path can play (objects/pathMotions.js). "Step by step" reveals stamps in turn:
    each stamp's delay is its place on the path and the cycle is the whole path; the variant sets
    how much of the cycle a stamp stays visible (about six stamps at once). */
@@ -7590,9 +7637,10 @@ button.table-adventure-picker__thumb:focus-visible {
   bottom: calc(100% + 10px);
   left: 0;
   z-index: 1;
-  width: 330px;
-  max-height: min(420px, 60vh);
-  padding: 8px;
+  box-sizing: border-box;
+  width: min(450px, calc(100vw - 24px));
+  max-height: min(480px, 62vh);
+  padding: 0 8px 8px;
   overflow: auto;
   background: rgba(var(--table-panel-rgb), 0.97);
   border: 1px solid rgba(var(--table-white-rgb), 0.12);
@@ -7609,6 +7657,43 @@ button.table-adventure-picker__thumb:focus-visible {
   display: none;
 }
 
+/* A tab per group, sticking to the top of the menu while the previews scroll under it. */
+.table-path-picker__tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 -8px 2px;
+  padding: 8px 8px 6px;
+  background: rgb(var(--table-panel-rgb));
+  border-bottom: 1px solid rgba(var(--table-white-rgb), 0.08);
+}
+
+.table-path-picker__tab {
+  min-height: 24px;
+  padding: 1px 9px;
+  color: var(--table-muted);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid rgba(var(--table-white-rgb), 0.16);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.table-path-picker__tab:hover {
+  color: var(--table-text);
+}
+
+.table-path-picker__tab[aria-current="true"] {
+  color: var(--table-text);
+  background: rgba(var(--table-accent-rgb), 0.2);
+  border-color: var(--table-accent);
+}
+
 .table-path-picker__group {
   margin: 6px 4px 4px;
   color: var(--table-muted);
@@ -7617,13 +7702,9 @@ button.table-adventure-picker__thumb:focus-visible {
   text-transform: uppercase;
 }
 
-.table-path-picker__group:first-child {
-  margin-top: 0;
-}
-
 .table-path-picker__grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
   gap: 4px;
 }
 
@@ -7678,12 +7759,8 @@ button.table-adventure-picker__thumb:focus-visible {
   display: none;
 }
 
-/* Narrow screens: the menu spans the bar and shows two columns. */
+/* Narrow screens: two columns. */
 @media (max-width: 576px) {
-  .table-path-picker__menu {
-    width: min(330px, calc(100vw - 24px));
-  }
-
   .table-path-picker__grid {
     grid-template-columns: repeat(2, 1fr);
   }

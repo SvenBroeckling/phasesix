@@ -33,6 +33,16 @@ PATH_STYLES = (
     "rope",
     "chain",
     "route",
+    "stitches",
+    "barbed",
+    "wagon",
+    "lava",
+    "ice",
+    "lightning",
+    "constellation",
+    "tentacles",
+    "railway",
+    "torches",
 )
 
 PATH_MARKERS = (

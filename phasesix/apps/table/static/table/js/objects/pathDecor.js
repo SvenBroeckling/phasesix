@@ -125,6 +125,44 @@ export function beside(at, tangent, offset) {
 }
 
 /**
+ * Path data for a line beside the curve, `offset(distance, index)` px to the right of it
+ * (negative: left), sampled every `step` px (at most 600 points, like the stamps).
+ * @param {PathRenderContext} ctx
+ * @param {number} step
+ * @param {(distance: number, index: number) => number} offset
+ */
+export function offsetLine(ctx, step, offset) {
+  const length = ctx.sampler.length;
+  const distances = stampOffsets(length, step, { start: 0 });
+  if (!distances.length) return "";
+  if (length - distances[distances.length - 1] > 0.5) distances.push(length);
+  return distances
+    .map((distance, index) => {
+      const point = beside(ctx.sampler.pointAt(distance), ctx.sampler.tangentAt(distance), offset(distance, index));
+      return `${index ? "L" : "M"}${round(point.x, 1)} ${round(point.y, 1)}`;
+    })
+    .join("");
+}
+
+/**
+ * Path data for a jagged line along the curve: every `step` px a kink up to `reach` px to
+ * one side, mostly alternating, with the ends on the curve.
+ * @param {PathRenderContext} ctx
+ * @param {() => number} random
+ * @param {number} step
+ * @param {number} reach
+ */
+export function jaggedLine(ctx, random, step, reach) {
+  const length = ctx.sampler.length;
+  let side = 1;
+  return offsetLine(ctx, step, (distance) => {
+    if (distance <= 0 || distance >= length - 0.5) return 0;
+    if (random() < 0.8) side = -side;
+    return side * reach * between(random, 0.25, 1);
+  });
+}
+
+/**
  * A stroke along a path d string.
  * @param {PathRenderContext} ctx
  * @param {string} d
