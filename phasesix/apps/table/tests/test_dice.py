@@ -15,6 +15,7 @@ from apps.campaigns.models import Campaign, Roll
 from apps.characters.models import Character, CharacterFoe, Pronoun
 from apps.rules.models import Extension, Foe, FoeType, Lineage
 from apps.table import dice
+from apps.table.labels import table_labels
 from apps.table.models import DicePreferences, Table, TableObject
 
 
@@ -470,11 +471,35 @@ class DicePreferencesViewTests(TestCase):
                 self.assertEqual(prefs.skin, skin)
                 self.assertEqual(prefs.effects["megacrit"], effect)
 
+    def test_the_twelve_looks_skins_are_accepted_and_stored(self):
+        self.client.force_login(self.user)
+        for skin in (
+            "marble",
+            "amethyst",
+            "sapphire",
+            "gold",
+            "stone",
+            "aurora",
+            "carbon",
+            "toxic",
+            "parchment",
+            "bloodmoon",
+            "sakura",
+            "tigerseye",
+        ):
+            with self.subTest(skin=skin):
+                response = self.post({"skin": skin})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["skin"], skin)
+                prefs = DicePreferences.objects.get(user=self.user)
+                self.assertEqual(prefs.skin, skin)
+                self.assertEqual(dice.dice_preferences(self.user)["skin"], skin)
+
     def test_invalid_values_are_refused(self):
         self.client.force_login(self.user)
 
         for data in (
-            {"skin": "gold"},
+            {"skin": "plutonium"},
             {"skin": None},
             {"effects": {"one": "explode"}},
             {"effects": {"twelve": "glow"}},
@@ -509,7 +534,7 @@ class DicePreferencesViewTests(TestCase):
 
     def test_invalid_stored_values_fall_back_to_defaults(self):
         DicePreferences.objects.create(
-            user=self.user, skin="gold", effects={"one": "boom", "x": "glow"}
+            user=self.user, skin="plutonium", effects={"one": "boom", "x": "glow"}
         )
 
         self.assertEqual(
@@ -547,7 +572,7 @@ class DicePreferencesViewTests(TestCase):
         with translation.override("de"):
             response = self.client.post(
                 self.url,
-                json.dumps({"skin": "gold"}),
+                json.dumps({"skin": "plutonium"}),
                 content_type="application/json",
                 headers={"accept-language": "de"},
             )
@@ -568,6 +593,34 @@ class SkinRegistryTest(SimpleTestCase):
         names = re.findall(r"^  (\w+): \{", block, re.MULTILINE)
 
         self.assertEqual(tuple(names), dice.SKINS)
+
+    def test_every_skin_fits_the_model_field(self):
+        max_length = DicePreferences._meta.get_field("skin").max_length
+        for skin in dice.SKINS:
+            with self.subTest(skin=skin):
+                self.assertLessEqual(len(skin), max_length)
+
+    def test_every_skin_has_a_label_and_a_known_family(self):
+        source = (
+            Path(dice.__file__).parent / "static" / "table" / "js" / "diceSkins.js"
+        ).read_text(encoding="utf-8")
+        families = re.search(
+            r"DICE_SKIN_FAMILIES = \[(.*?)\];", source, re.DOTALL
+        ).group(1)
+        families = set(re.findall(r'"(\w+)"', families))
+        block = re.search(r"const SKINS = \{(.*?)\n\};", source, re.DOTALL).group(1)
+        skin_families = dict(
+            re.findall(r'^  (\w+): \{(?:\n    .*)*?\n    family: "(\w+)"', block, re.M)
+        )
+        labels = table_labels()
+
+        for skin in dice.SKINS:
+            with self.subTest(skin=skin):
+                self.assertIn(f"dice.skin.{skin}", labels)
+                self.assertIn(skin_families.get(skin, "classic"), families)
+        for family in families:
+            with self.subTest(family=family):
+                self.assertIn(f"dice.family.{family}", labels)
 
     def test_server_and_client_know_the_same_effects(self):
         source = (
