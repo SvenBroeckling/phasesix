@@ -56,6 +56,42 @@ class PathStyleSyncTests(SimpleTestCase):
         for style in ("solid", "dashed", "dotted", "double"):
             self.assertIn(style, path_styles.PATH_STYLES)
 
+    def test_every_style_has_a_label_and_a_picker_group(self):
+        source = (OBJECTS_JS / "pathStyles.js").read_text()
+        groups = re.search(r"PATH_STYLE_GROUPS = .*?\(\[(.*?)\]\)", source).group(1)
+        groups = set(re.findall(r'"(\w+)"', groups))
+        block = re.search(
+            r"export const PATH_STYLES = \{\n(.*?)\n\};", source, flags=re.DOTALL
+        ).group(1)
+        # Each entry runs from its id to the next one.
+        entries = re.split(r"^  (\w+): \{", block, flags=re.MULTILINE)[1:]
+        labels = table_labels()
+        for style, body in zip(entries[::2], entries[1::2], strict=True):
+            with self.subTest(style=style):
+                self.assertIn(f'label: "path.style.{style}"', body)
+                self.assertIn(f"path.style.{style}", labels)
+                self.assertIn(re.search(r'group: "(\w+)"', body).group(1), groups)
+        for group in groups:
+            with self.subTest(group=group):
+                self.assertIn(f"path.group.{group}", labels)
+
+    def test_the_table_content_styles_are_stored(self):
+        for style in (
+            "stitches",
+            "barbed",
+            "wagon",
+            "lava",
+            "ice",
+            "lightning",
+            "constellation",
+            "tentacles",
+            "railway",
+            "torches",
+        ):
+            with self.subTest(style=style):
+                data = protocol.path_data({}, {"nodes": NODES, "style": style})
+                self.assertEqual(data["style"], style)
+
 
 class PathDataTests(SimpleTestCase):
     def test_defaults_fill_a_new_path(self):
