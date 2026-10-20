@@ -1,9 +1,11 @@
 from unittest import mock
 
+from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from django.test import TransactionTestCase, override_settings
 
 from apps.table import consumers
+from apps.table.models import TablePreferences
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
@@ -49,11 +51,37 @@ class PingAndViewPullTests(TransactionTestCase):
             "by": self.player.pk,
             "name": "table-player",
             "gm": False,
+            "style": "ripple",
         }
         self.assertEqual(await gm.receive_json_from(), expected)
         self.assertEqual(await other.receive_json_from(), expected)
         # The pinger shows its own ping locally and gets no echo.
         self.assertTrue(await player.receive_nothing())
+
+    async def test_a_ping_carries_the_senders_style(self):
+        await database_sync_to_async(TablePreferences.objects.create)(
+            user=self.player, ping_style="lightning"
+        )
+        await database_sync_to_async(TablePreferences.objects.create)(
+            user=self.gm, ping_style="heart"
+        )
+        gm = await self.join(self.gm)
+        player = await self.join(self.player)
+
+        await player.send_json_to({"type": "ping", "x": 1, "y": 2})
+        self.assertEqual((await gm.receive_json_from())["style"], "lightning")
+        await gm.send_json_to({"type": "ping", "x": 1, "y": 2})
+        self.assertEqual((await player.receive_json_from())["style"], "heart")
+
+    async def test_an_unknown_stored_style_pings_as_ripple(self):
+        await database_sync_to_async(TablePreferences.objects.create)(
+            user=self.player, ping_style="retired"
+        )
+        gm = await self.join(self.gm)
+        player = await self.join(self.player)
+
+        await player.send_json_to({"type": "ping", "x": 1, "y": 2})
+        self.assertEqual((await gm.receive_json_from())["style"], "ripple")
 
     async def test_the_gms_ping_reaches_the_players(self):
         gm = await self.join(self.gm)

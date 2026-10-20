@@ -27,7 +27,7 @@ import { ObjectStore } from "./ObjectStore.js";
 import { PATH_KIND, setPathCameraScale } from "./objects/PathObject.js";
 import { PathBar } from "./PathBar.js";
 import { PathTool } from "./PathTool.js";
-import { pingColor, Pings } from "./Ping.js";
+import { pingColor, Pings, readPingStyle } from "./Ping.js";
 import { PropLayer } from "./PropLayer.js";
 import { PropPicker } from "./PropPicker.js";
 import { RememberedLooks } from "./rememberedLooks.js";
@@ -454,6 +454,8 @@ export class Table {
           notify: (message) => this.hud.notify(message, "error"),
         })
       : null;
+    /** How the user's own pings look here (the server sends it with them to everyone else). */
+    this.pingStyle = readPingStyle(tablePrefs?.initial?.ping_style);
     /** The user's token frame (settings dialog), when the page has the endpoint. */
     this.looksPanel = tablePrefs
       ? new LooksPanel({
@@ -462,6 +464,8 @@ export class Table {
           initial: tablePrefs.initial,
           previewName: myCharacters[0]?.name || "",
           onFrame: (frame) => this._showOwnFrame(frame),
+          onPingStyle: (style) => (this.pingStyle = style),
+          userId: () => this.store.me.user_id,
           notify: (message) => this.hud.notify(message, "error"),
         })
       : null;
@@ -789,7 +793,7 @@ export class Table {
    */
   ping(at) {
     if (this.isViewer || !(this.store.me.is_gm || this.permissions.ping) || !this.pings?.take()) return;
-    this.pings.show({ ...at, name: t("ping.you"), userId: this.store.me.user_id });
+    this.pings.show({ ...at, name: t("ping.you"), userId: this.store.me.user_id, style: this.pingStyle });
     this.sync.ping(Math.round(at.x), Math.round(at.y));
   }
 
@@ -823,7 +827,7 @@ export class Table {
       const name = message.gm
         ? t("ping.gm", { name: message.name })
         : this.playerNames.get(message.by) || message.name;
-      this.pings?.show({ x: message.x, y: message.y, name, userId: message.by });
+      this.pings?.show({ x: message.x, y: message.y, name, userId: message.by, style: message.style });
       return true;
     }
     if (message.type === "ruler") {

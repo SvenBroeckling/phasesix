@@ -11,6 +11,10 @@ The rule for edits on the table: the GM may set a token's health by hand, and
 that value stays until the source's health changes again. Saves that leave the
 source's health alone (a new description, boost, ...) never touch the tokens.
 
+A character that joins or leaves a campaign, or turns from a player character
+into an NPC or back, changes whose token frame its tokens show: the tables of
+the campaigns involved get fresh ``looks`` (``preferences.table_looks``).
+
 Deleted tables and objects also delete their stored files, whichever way they
 are deleted (with their campaign or master plot, in the admin, ...).
 """
@@ -21,6 +25,7 @@ from django.dispatch import receiver
 
 from apps.characters.models import Character, CharacterFoe
 from apps.table.models import Table, TableObject
+from apps.table.preferences import broadcast_campaign_looks
 from apps.table.protocol import broadcast_upserted
 from apps.table.sources import character_health, pet_health
 
@@ -130,6 +135,47 @@ def sync_token_health(instance):
         # Hidden tokens reach the GM only, and players get no object.deleted:
         # the token was hidden before and still is.
         broadcast_upserted(token, was_hidden=token.hidden)
+
+
+# What decides whether a character is a campaign's player character, and whose.
+PLAYER_FIELDS = ("campaign_id", "plot_id", "created_by_id")
+PLAYER_SNAPSHOT = "_table_player_snapshot"
+
+
+def _player_snapshot(instance):
+    return tuple(instance.__dict__.get(field) for field in PLAYER_FIELDS)
+
+
+@receiver(post_init, sender=Character)
+def remember_player(sender, instance, **kwargs):
+    setattr(instance, PLAYER_SNAPSHOT, _player_snapshot(instance))
+
+
+@receiver(post_save, sender=Character)
+def player_saved(sender, instance, created, **kwargs):
+    before = getattr(instance, PLAYER_SNAPSHOT, None)
+    after = _player_snapshot(instance)
+    setattr(instance, PLAYER_SNAPSHOT, after)
+    if kwargs.get("raw") or (not created and before == after):
+        return
+    campaign_ids = {after[0]} | ({before[0]} if before and not created else set())
+    campaign_ids.discard(None)
+    if campaign_ids:
+        transaction.on_commit(
+            lambda: broadcast_campaign_looks(campaign_ids),
+            using=kwargs["using"],
+            robust=True,
+        )
+
+
+@receiver(post_delete, sender=Character)
+def player_deleted(sender, instance, using, **kwargs):
+    if instance.campaign_id is None:
+        return
+    campaign_ids = {instance.campaign_id}
+    transaction.on_commit(
+        lambda: broadcast_campaign_looks(campaign_ids), using=using, robust=True
+    )
 
 
 @receiver(post_delete, sender=Table)

@@ -49,11 +49,18 @@ class PreferencesTests(TestCase):
             TablePreferences.objects.get(user=self.player).token_frame, "vine"
         )
 
+    def test_save_stores_a_known_ping_style(self):
+        result = preferences.save_preferences(self.player, {"ping_style": "beacon"})
+
+        self.assertEqual(result, {"token_frame": "classic", "ping_style": "beacon"})
+        self.assertEqual(preferences.ping_style(self.player), "beacon")
+
     def test_unknown_values_and_fields_are_rejected(self):
         for data in (
             {"token_frame": "lava"},
             {"token_frame": None},
             {"ping_style": "fireworks"},
+            {"ping_style": None},
             {"skin": "dark"},
             ["vine"],
         ):
@@ -76,6 +83,7 @@ class PreferencesTests(TestCase):
             name="Innkeeper",
             created_by=self.gm,
             campaign=self.campaign,
+            plot=self.campaign.get_or_create_plot(),
             lineage=self.character.lineage,
             pronoun=self.character.pronoun,
             currency_map=self.character.currency_map,
@@ -89,7 +97,7 @@ class PreferencesTests(TestCase):
             looks["characters"],
             {str(self.character.pk): "vine", str(other.pk): "classic"},
         )
-        # The GM's own characters (NPCs) are no player's: they take the GM's frame.
+        # The plot's NPCs are no player's: they take the GM's frame.
         self.assertNotIn(str(npc.pk), looks["characters"])
 
     @patch("apps.table.protocol.group_send")
@@ -216,6 +224,65 @@ class LooksBroadcastTests(TransactionTestCase):
             self.assertEqual(message["looks"]["gm"], "runestone")
 
 
+@patch("apps.table.protocol.group_send")
+class PlayerChangeLooksTests(TestCase):
+    """New looks reach a campaign's tables when its player characters change."""
+
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+
+    def sent_tables(self, group_send):
+        return {call.args[0] for call in group_send.call_args_list}
+
+    def test_a_joining_or_leaving_character_resends_the_looks(self, group_send):
+        groups = {self.table.gm_group, self.table.players_group}
+        with self.captureOnCommitCallbacks(execute=True):
+            Character.objects.create(
+                name="Newcomer",
+                created_by=self.stranger,
+                campaign=self.campaign,
+                lineage=self.character.lineage,
+                pronoun=self.character.pronoun,
+                currency_map=self.character.currency_map,
+            )
+        self.assertEqual(self.sent_tables(group_send), groups)
+
+        group_send.reset_mock()
+        character = Character.objects.get(pk=self.character.pk)
+        with self.captureOnCommitCallbacks(execute=True):
+            character.campaign = None
+            character.save()
+        self.assertEqual(self.sent_tables(group_send), groups)
+        message = group_send.call_args.args[1]
+        self.assertNotIn(str(self.character.pk), message["looks"]["characters"])
+
+        group_send.reset_mock()
+        with self.captureOnCommitCallbacks(execute=True):
+            Character.objects.get(created_by=self.other_player).delete()
+        self.assertEqual(self.sent_tables(group_send), groups)
+
+    def test_other_character_saves_send_nothing(self, group_send):
+        character = Character.objects.get(pk=self.character.pk)
+        with self.captureOnCommitCallbacks(execute=True):
+            character.name = "Renamed"
+            character.save()
+
+        group_send.assert_not_called()
+
+    def test_a_character_without_campaign_sends_nothing(self, group_send):
+        with self.captureOnCommitCallbacks(execute=True):
+            Character.objects.create(
+                name="Loner",
+                created_by=self.stranger,
+                lineage=self.character.lineage,
+                pronoun=self.character.pronoun,
+                currency_map=self.character.currency_map,
+            )
+
+        group_send.assert_not_called()
+
+
 class FrameRegistryTest(SimpleTestCase):
     def test_server_and_client_know_the_same_frames(self):
         source = (
@@ -234,6 +301,18 @@ class FrameRegistryTest(SimpleTestCase):
 
         self.assertEqual(tuple(re.findall(r'"(\w+)"', block)), preferences.TOKEN_FRAMES)
         self.assertEqual(len(set(preferences.TOKEN_FRAMES)), 16)
+
+    def test_server_and_client_know_the_same_ping_styles(self):
+        source = (
+            Path(preferences.__file__).parent / "static" / "table" / "js" / "Ping.js"
+        ).read_text(encoding="utf-8")
+        block = re.search(
+            r"export const PING_STYLES = /\*\* @type \{const\} \*/ \(\[(.*?)\]\);",
+            source,
+            re.DOTALL,
+        ).group(1)
+
+        self.assertEqual(tuple(re.findall(r'"(\w+)"', block)), preferences.PING_STYLES)
 
     def test_every_frame_but_classic_has_a_builder_and_colours(self):
         root = Path(preferences.__file__).parent / "static" / "table"

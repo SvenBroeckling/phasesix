@@ -704,6 +704,7 @@ class TableConsumer(WebsocketConsumer):
                 "by": self.user.pk,
                 "name": self.user.get_username(),
                 "gm": self.is_gm,
+                "style": preferences.ping_style(self.user),
             },
             exclude=self.channel_name,
         )
