@@ -2,7 +2,6 @@
 
 import math
 import random
-import time
 from importlib import import_module
 from unittest import mock
 
@@ -166,16 +165,24 @@ class FreePositionTests(SimpleTestCase):
             for row in range(45)
             for col in range(45)
         ]
-        # CPU time of this thread: a parallel test run makes it wait for a
-        # core, which wall-clock time would count, and the process's other
-        # threads (consumers of earlier socket tests) may be busy meanwhile.
-        start = time.thread_time()
-        x, y = placement.free_position(boxes, 3000, 3000, 1600, 1000)
-        elapsed = time.thread_time() - start
+        # The work is counted, not timed: under a loaded parallel run even
+        # this thread's CPU time grows. The grid index needs about 115,000
+        # overlap tests here; checking every candidate against every box
+        # would need about 40 million.
+        overlaps = placement._overlaps
+        tests = 0
+
+        def counting(a, b):
+            nonlocal tests
+            tests += 1
+            return overlaps(a, b)
+
+        with mock.patch.object(placement, "_overlaps", counting):
+            x, y = placement.free_position(boxes, 3000, 3000, 1600, 1000)
         rect = (x, y, x + 1600, y + 1000)
         grown = [(a - 80, b - 80, c + 80, d + 80) for a, b, c, d in boxes]
-        self.assertFalse(any(placement._overlaps(rect, b) for b in grown))
-        self.assertLess(elapsed, 0.2)
+        self.assertFalse(any(overlaps(rect, b) for b in grown))
+        self.assertLess(tests, 250_000)
 
     def test_result_stays_inside_the_coordinate_range(self):
         edge = placement.MAX_COORDINATE

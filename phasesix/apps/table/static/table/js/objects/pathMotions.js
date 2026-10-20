@@ -11,9 +11,9 @@ import { serverClock } from "../ServerClock.js";
  * - **Stamp motions** move each footprint, leaf or rune on its own: they appear step by step,
  *   wave, sway, spin or tremble. They need a style made of stamps (`stamped`).
  * - **Breathe** and **flicker** work on both; stamp styles get them per stamp, out of phase.
- * - **March** and **heartbeat** work on both too: a line marches or beats as a whole, stamps
- *   step forward or thump together. **Sparkle**, **ripple** and **rise** add small sparkles,
- *   rings or motes along any path.
+ * - **March** and **heartbeat** work on both too: stamps, or dashes along a line, chase like
+ *   marquee lights; stamps thump together, a line beats as a whole. **Sparkle**, **ripple** and
+ *   **rise** add small sparkles, rings or motes along any path.
  * - **The style's own** is the animation a style was made with (a river's flow, embers).
  *
  * Everything is CSS: opacity, transforms of a stamp's own wrapper, `stroke-dashoffset` of a
@@ -63,7 +63,7 @@ export const MOTION_GROUPS = ["move", "light", "along"];
 const PER_STAMP = new Set(["trail", "wave", "sway", "pulse", "flicker", "spin", "turbulence", "march", "heartbeat"]);
 
 /** At most this many sparkles, rings or motes on one path. */
-const MAX_EXTRAS = { march: 44, sparkle: 36, ripple: 20, rise: 24 };
+const MAX_EXTRAS = { march: 36, sparkle: 36, ripple: 20, rise: 24 };
 
 /** The speeds offered in the path bar. */
 export const MOTION_SPEEDS = [0.5, 1, 2];
@@ -170,8 +170,9 @@ export function stampMotion(ctx, index, count) {
     case "turbulence":
       return { animation: "turbulence", ...cycle(1.4 + phase * 0.9) };
     case "march":
-      // Every stamp steps forward along the path and hands over to the next, in unison.
-      return { animation: "march", ...synced(1.3, speed) };
+      // Marching ants: in each run of three stamps one is bright, and the bright one jumps a
+      // stamp forward every step. Stepped opacity changes nothing between the steps.
+      return { animation: "march", ...synced(0.9, speed, -(index % 3) / 3) };
     case "heartbeat":
       return { animation: "heartbeat", ...synced(1.5, speed) };
     default:
@@ -316,7 +317,7 @@ function play(target, name, timing) {
 function extras(ctx, id, speed) {
   const { data, sampler } = ctx;
   const width = data.width;
-  const step = { march: Math.max(26, width * 6), sparkle: Math.max(34, width * 6), ripple: Math.max(70, width * 12), rise: Math.max(40, width * 7) }[id];
+  const step = { march: Math.max(30, width * 6), sparkle: Math.max(34, width * 6), ripple: Math.max(70, width * 12), rise: Math.max(40, width * 7) }[id];
   const count = Math.min(MAX_EXTRAS[id], Math.max(1, Math.floor(sampler.length / step)));
   const gap = sampler.length / count;
   const color = glintColor(data.color);
@@ -333,18 +334,18 @@ function extras(ctx, id, speed) {
     const y = onCurve ? at.y : at.y + tangent.x * side;
     const place = element(layer, "g", { transform: `translate(${round(x)} ${round(y)})` });
     if (id === "march") {
-      // A dash glides one step forward along the tangent and fades as the next one arrives.
+      // A dash along the tangent; like the stamps, one in three is bright, and the bright one
+      // jumps forward every step.
       const angle = round((Math.atan2(tangent.y, tangent.x) * 180) / Math.PI);
-      const turn = element(place, "g", { transform: `rotate(${angle})` });
-      const length = round(Math.min(gap * 0.5, Math.max(6, width * 2.2)));
-      const dash = element(turn, "path", {
+      const length = round(Math.min(gap * 0.6, Math.max(8, width * 2.6)));
+      const dash = element(place, "path", {
         d: `M${-length / 2} 0H${length / 2}`,
+        transform: `rotate(${angle})`,
         stroke: color,
         "stroke-width": round(Math.max(1.5, width * 0.55)),
         "stroke-linecap": "round",
       });
-      dash.style.setProperty("--path-march", `${round(gap)}px`);
-      play(dash, "march-step", synced(gap / 45, speed));
+      play(dash, "march", synced(0.9, speed, -(index % 3) / 3));
     } else if (id === "sparkle") {
       const r = Math.max(3, width * 0.9) * (0.7 + scatter * 0.6);
       // Pale with a thin rim in the path's colour, so it shows on parchment and the dark table.
