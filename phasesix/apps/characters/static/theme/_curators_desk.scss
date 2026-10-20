@@ -1,0 +1,73 @@
+// The master plot header on the curators desk: image thumbnail and inline metadata controls.
+.master-plot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.master-plot-meta-body {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.master-plot-image {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.25rem;
+  align-items: flex-start;
+}
+
+.master-plot-image-pick {
+  display: block;
+  cursor: pointer;
+  border-radius: var(--bs-border-radius);
+
+  &:hover .plot-thumbnail,
+  &:focus-within .plot-thumbnail {
+    border-color: var(--bs-primary);
+    box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.25);
+  }
+}
+
+.plot-thumbnail {
+  display: block;
+  width: 10rem;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--bs-tertiary-bg);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.3);
+  border-radius: var(--bs-border-radius);
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.plot-thumbnail-sigil {
+  display: grid;
+  color: var(--bs-primary);
+  font-size: 2.2rem;
+  background: rgba(var(--bs-primary-rgb), 0.08);
+  place-items: center;
+}
+
+.master-plot-fields {
+  display: grid;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+}
+
+.master-plot-field-wide {
+  grid-column: span 2;
+}
+
+@include media-breakpoint-down(sm) {
+  .master-plot-image,
+  .master-plot-meta-body {
+    flex-basis: 100%;
+  }
+
+  .master-plot-field-wide {
+    grid-column: auto;
+  }
+}

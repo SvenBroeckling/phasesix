@@ -3504,3 +3504,359 @@ class PlotPickerTabTests(OwnPlotTestCase):
             response,
             reverse("characters:xhr_character_objects", kwargs={"object_type": "foe"}),
         )
+
+
+class PlotInlineFieldTests(TestCase):
+    """One field at a time, saved by ``inline_edit.js`` from the plot editors."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign
+        from apps.characters.models import Character, Pronoun
+        from apps.rules.models import Extension, Lineage
+
+        cls.game_master = User.objects.create_user("field-gm")
+        cls.player = User.objects.create_user("field-player")
+        cls.staff = User.objects.create_user("field-staff", is_staff=True)
+        cls.epoch = Extension.objects.create(
+            name_de="Epoch", identifier="field-epoch", type="e"
+        )
+        cls.other_epoch = Extension.objects.create(
+            name_de="Other epoch", identifier="field-other-epoch", type="e"
+        )
+        cls.world = Extension.objects.create(
+            name_de="World", identifier="field-world", type="w"
+        )
+        cls.other_world = Extension.objects.create(
+            name_de="Other world", identifier="field-other-world", type="w"
+        )
+        cls.extension = Extension.objects.create(
+            name_de="Magic", identifier="field-magic", type="x"
+        )
+        cls.other_extension = Extension.objects.create(
+            name_de="Machines", identifier="field-machines", type="x"
+        )
+        cls.mandatory = Extension.objects.create(
+            name_de="Core", identifier="field-core", type="x", is_mandatory=True
+        )
+        currency = CurrencyMap.objects.create(name="Coins")
+
+        def campaign(name, owner):
+            return Campaign.objects.create(
+                name=name,
+                created_by=owner,
+                world_extension=cls.world,
+                epoch_extension=cls.epoch,
+                currency_map=currency,
+            )
+
+        cls.plot_fields = {
+            "player_abstract": "Old abstract",
+            "gm_description": "Old description",
+            "epoch_extension": cls.epoch,
+            "world_extension": cls.world,
+        }
+        cls.campaign = campaign("Field campaign", cls.game_master)
+        cls.plot = Plot.objects.create(
+            name="Field plot",
+            created_by=cls.game_master,
+            campaign=cls.campaign,
+            **cls.plot_fields,
+        )
+        cls.element = PlotElement.objects.create(
+            plot=cls.plot, name="Start", player_summary="Old summary"
+        )
+        Character.objects.create(
+            name="Hero",
+            created_by=cls.player,
+            campaign=cls.campaign,
+            pronoun=Pronoun.objects.create(nominative_de="they", dative_de="them"),
+            lineage=Lineage.objects.create(name_de="Human"),
+            currency_map=currency,
+        )
+        other_plot = Plot.objects.create(
+            name="Other plot",
+            created_by=cls.player,
+            campaign=campaign("Other campaign", cls.player),
+            **cls.plot_fields,
+        )
+        cls.other_element = PlotElement.objects.create(plot=other_plot, name="Other")
+        cls.master = Plot.objects.create(
+            name="Master", created_by=cls.staff, **cls.plot_fields
+        )
+        cls.master_element = PlotElement.objects.create(plot=cls.master, name="Hall")
+
+    def setUp(self):
+        self.client.force_login(self.game_master)
+
+    def save_plot_field(self, plot, field, *values, **extra):
+        data = {"field": field, **extra}
+        if values:
+            data["value"] = list(values) if len(values) > 1 else values[0]
+        return self.client.post(
+            reverse("plots:inline_plot_field", kwargs={"pk": plot.pk}), data
+        )
+
+    def save_element_field(self, element, field, value):
+        return self.client.post(
+            reverse("plots:inline_plot_element_field", kwargs={"pk": element.pk}),
+            {"field": field, "value": value},
+        )
+
+    def test_game_master_saves_a_plot_text_field_and_gets_its_markup(self):
+        response = self.save_plot_field(self.plot, "player_abstract", "A **dark** inn")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["value"], "A **dark** inn")
+        self.assertIn("<strong>dark</strong>", response.json()["html"])
+        self.plot.refresh_from_db()
+        self.assertEqual(self.plot.player_abstract, "A **dark** inn")
+        self.assertEqual(self.plot.gm_description, "Old description")
+
+    def test_saving_one_field_leaves_the_others_alone(self):
+        stale = Plot.objects.get(pk=self.plot.pk)
+        Plot.objects.filter(pk=self.plot.pk).update(gm_description="Changed meanwhile")
+
+        self.save_plot_field(stale, "player_abstract", "New abstract")
+
+        self.plot.refresh_from_db()
+        self.assertEqual(self.plot.gm_description, "Changed meanwhile")
+
+    def test_plot_text_fields_may_be_emptied(self):
+        response = self.save_plot_field(self.plot, "gm_description", "")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"value": "", "html": ""})
+        self.plot.refresh_from_db()
+        self.assertEqual(self.plot.gm_description, "")
+
+    def test_plot_name_is_answered_escaped(self):
+        response = self.save_plot_field(self.plot, "name", "Fire & <b>ice</b>")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "value": "Fire & <b>ice</b>",
+                "html": "Fire &amp; &lt;b&gt;ice&lt;/b&gt;",
+            },
+        )
+
+    def test_empty_name_is_rejected(self):
+        for value in ("", "   "):
+            with self.subTest(value=value):
+                response = self.save_plot_field(self.plot, "name", value)
+
+                self.assertEqual(response.status_code, 400)
+                self.assertTrue(response.json()["error"])
+        response = self.save_element_field(self.element, "name", "")
+        self.assertEqual(response.status_code, 400)
+        self.plot.refresh_from_db()
+        self.element.refresh_from_db()
+        self.assertEqual(self.plot.name, "Field plot")
+        self.assertEqual(self.element.name, "Start")
+
+    def test_missing_or_unknown_field_is_rejected(self):
+        for field in ("", "campaign", "created_by", "is_homebrew", "world_extension"):
+            with self.subTest(field=field):
+                response = self.save_plot_field(
+                    self.plot, field, str(self.other_world.pk)
+                )
+
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("error", response.json())
+        response = self.save_element_field(self.element, "plot", str(self.master.pk))
+        self.assertEqual(response.status_code, 400)
+        self.plot.refresh_from_db()
+        self.element.refresh_from_db()
+        self.assertEqual(self.plot.world_extension, self.world)
+        self.assertEqual(self.element.plot, self.plot)
+
+    def test_game_master_saves_element_fields(self):
+        cases = [
+            ("name", "Arrival", "Arrival"),
+            ("player_summary", "_Rain_", "<em>Rain</em>"),
+            ("gm_notes", "Secret", "<p>Secret</p>"),
+        ]
+        for field, value, html in cases:
+            with self.subTest(field=field):
+                response = self.save_element_field(self.element, field, value)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["value"], value)
+                self.assertIn(html, response.json()["html"])
+        self.element.refresh_from_db()
+        self.assertEqual(
+            (self.element.name, self.element.player_summary, self.element.gm_notes),
+            ("Arrival", "_Rain_", "Secret"),
+        )
+
+    def test_element_texts_may_be_emptied(self):
+        response = self.save_element_field(self.element, "player_summary", "")
+
+        self.assertEqual(response.status_code, 200)
+        self.element.refresh_from_db()
+        self.assertEqual(self.element.player_summary, "")
+
+    def test_players_and_other_game_masters_may_not_save(self):
+        self.client.force_login(self.player)
+
+        self.assertEqual(
+            self.save_plot_field(self.plot, "name", "Taken").status_code, 403
+        )
+        self.assertEqual(
+            self.save_element_field(self.element, "name", "Taken").status_code, 403
+        )
+        self.plot.refresh_from_db()
+        self.element.refresh_from_db()
+        self.assertEqual(self.plot.name, "Field plot")
+        self.assertEqual(self.element.name, "Start")
+
+    def test_game_master_may_not_save_another_campaigns_element_or_a_master(self):
+        responses = [
+            self.save_element_field(self.other_element, "name", "Taken"),
+            self.save_element_field(self.master_element, "name", "Taken"),
+            self.save_plot_field(self.master, "name", "Taken"),
+        ]
+
+        self.assertEqual([response.status_code for response in responses], [403] * 3)
+        self.other_element.refresh_from_db()
+        self.assertEqual(self.other_element.name, "Other")
+
+    def test_visitors_are_sent_to_the_login(self):
+        self.client.logout()
+
+        response = self.save_plot_field(self.plot, "name", "Taken")
+
+        self.assertEqual(response.status_code, 302)
+        self.plot.refresh_from_db()
+        self.assertEqual(self.plot.name, "Field plot")
+
+    def test_unknown_ids_are_not_found(self):
+        response = self.client.post(
+            reverse("plots:inline_plot_field", kwargs={"pk": 0}),
+            {"field": "name", "value": "x"},
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_campaign_plot_has_no_master_fields(self):
+        for field, value in [
+            ("epoch_extension", self.other_epoch.pk),
+            ("language", "de"),
+            ("extensions", self.extension.pk),
+            ("image", ""),
+        ]:
+            with self.subTest(field=field):
+                self.assertEqual(
+                    self.save_plot_field(self.plot, field, str(value)).status_code,
+                    400,
+                )
+
+    def test_staff_save_master_metadata(self):
+        self.client.force_login(self.staff)
+
+        world = self.save_plot_field(
+            self.master, "world_extension", str(self.other_world.pk)
+        )
+        epoch = self.save_plot_field(
+            self.master, "epoch_extension", str(self.other_epoch.pk)
+        )
+        language = self.save_plot_field(self.master, "language", "de")
+
+        self.assertEqual(
+            world.json(), {"value": self.other_world.pk, "html": "Other world"}
+        )
+        self.assertEqual(
+            epoch.json(), {"value": self.other_epoch.pk, "html": "Other epoch"}
+        )
+        self.assertEqual(language.json()["value"], "de")
+        self.master.refresh_from_db()
+        self.assertEqual(
+            (
+                self.master.world_extension,
+                self.master.epoch_extension,
+                self.master.language,
+            ),
+            (self.other_world, self.other_epoch, "de"),
+        )
+
+    def test_master_metadata_must_be_a_valid_choice(self):
+        self.client.force_login(self.staff)
+        cases = [
+            ("world_extension", str(self.other_epoch.pk)),
+            ("world_extension", ""),
+            ("epoch_extension", str(self.world.pk)),
+            ("language", "xx"),
+            ("extensions", str(self.mandatory.pk)),
+        ]
+        for field, value in cases:
+            with self.subTest(field=field, value=value):
+                response = self.save_plot_field(self.master, field, value)
+
+                self.assertEqual(response.status_code, 400)
+                self.assertTrue(response.json()["error"])
+        self.master.refresh_from_db()
+        self.assertEqual(self.master.world_extension, self.world)
+        self.assertFalse(self.master.extensions.exists())
+
+    def test_staff_set_and_clear_master_extensions(self):
+        self.client.force_login(self.staff)
+
+        response = self.save_plot_field(
+            self.master,
+            "extensions",
+            str(self.extension.pk),
+            str(self.other_extension.pk),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertCountEqual(
+            response.json()["value"], [self.extension.pk, self.other_extension.pk]
+        )
+        self.assertCountEqual(
+            self.master.extensions.all(), [self.extension, self.other_extension]
+        )
+
+        response = self.save_plot_field(self.master, "extensions")
+
+        self.assertEqual(response.json(), {"value": [], "html": ""})
+        self.assertFalse(self.master.extensions.exists())
+
+    def test_staff_upload_and_remove_master_image(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from apps.table.tests.utils import image_bytes
+
+        self.client.force_login(self.staff)
+        image = SimpleUploadedFile("cover.png", image_bytes((64, 36)), "image/png")
+
+        response = self.save_plot_field(self.master, "image", image)
+
+        self.assertEqual(response.status_code, 200)
+        self.master.refresh_from_db()
+        self.assertTrue(self.master.image)
+        self.assertEqual(response.json()["value"], self.master.image.url)
+        self.assertIn("<img", response.json()["html"])
+
+        response = self.save_plot_field(self.master, "image", "")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["value"], "")
+        self.assertIn("plot-thumbnail-sigil", response.json()["html"])
+        self.master.refresh_from_db()
+        self.assertFalse(self.master.image)
+
+    def test_a_broken_image_is_rejected(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self.client.force_login(self.staff)
+        broken = SimpleUploadedFile("cover.png", b"not an image", "image/png")
+
+        response = self.save_plot_field(self.master, "image", broken)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(response.json()["error"])
