@@ -1,5 +1,7 @@
 // @ts-check
 import { IMAGE_FRAMES_SET2 } from "./imageFramesSet2.js";
+import { IMAGE_FRAMES_SET3 } from "./imageFramesSet3.js";
+import { IMAGE_FRAMES_SET4 } from "./imageFramesSet4.js";
 
 /**
  * Image frames: a decoration the GM puts around an image or battlemap (`data.imageFrame`, set in
@@ -14,24 +16,28 @@ import { IMAGE_FRAMES_SET2 } from "./imageFramesSet2.js";
  *   between the layer's edge and `thickness` inside it (`frameBand`).
  * - The layer carries `--if-w` / `--if-h` (image size), `--if-t` (thickness) and `--if-lw` /
  *   `--if-lh` (layer size), all in world px.
- * - A frame's `render(layer, box)` fills the layer and is called again whenever the box changes,
- *   so it replaces the layer's children. SVG ids take the layer's `frameIdPrefix`, so several
+ * - A frame's `render(layer, box, source)` fills the layer and is called again whenever the box
+ *   or the image's URL (`source.url`, null without one) changes, so it replaces the layer's
+ *   children. A frame that loads the image does so asynchronously and ignores loads that a later
+ *   render overtook. SVG ids take the layer's `frameIdPrefix`, so several
  *   framed images can share a table. Colours are custom properties on `.if-<name>` (table.css).
  * - Motion is CSS on transform and opacity only; table.css pauses it where it is with reduced
  *   motion or the "reduce effects" switch (and while the camera moves), so a frame must look
  *   right at any point of its animation.
  *
- * Set 1 (wood, gilded, iron, neon, polaroid) lives here, set 2 in `imageFramesSet2.js`.
+ * Set 1 (wood, gilded, iron, neon, polaroid) lives here, set 2 (6–15) in `imageFramesSet2.js`,
+ * set 3 (16–20) in `imageFramesSet3.js` and set 4 (21–25) in `imageFramesSet4.js`.
  */
 
 /** @typedef {"inner" | "outer"} FramePlacement */
 /** @typedef {{width: number, height: number, thickness: number}} FrameBox  world px */
+/** @typedef {{url: string | null}} FrameSource  the framed image */
 /**
  * @typedef {Object} ImageFrame
  * @property {string} name  one of IMAGE_FRAME_NAMES
  * @property {FramePlacement} placement
  * @property {boolean} animated
- * @property {(layer: HTMLElement, box: FrameBox) => void} render
+ * @property {(layer: HTMLElement, box: FrameBox, source: FrameSource) => void} render
  */
 
 /** The frames the server accepts (`protocol.IMAGE_FRAMES`), in picker order. */
@@ -51,6 +57,16 @@ export const IMAGE_FRAME_NAMES = /** @type {const} */ ([
   "shadow",
   "lightning",
   "stainedglass",
+  "ambilight",
+  "crackedglass",
+  "vignette",
+  "passepartout",
+  "floating",
+  "oldfilm",
+  "candlelight",
+  "mist",
+  "crt",
+  "tape",
 ]);
 
 /**
@@ -104,7 +120,7 @@ let registry = null;
  */
 function frames() {
   if (!registry) {
-    const defined = new Map([...SET1, ...IMAGE_FRAMES_SET2].map((frame) => [frame.name, frame]));
+    const defined = new Map([...SET1, ...IMAGE_FRAMES_SET2, ...IMAGE_FRAMES_SET3, ...IMAGE_FRAMES_SET4].map((frame) => [frame.name, frame]));
     registry = new Map();
     for (const name of IMAGE_FRAME_NAMES) {
       const frame = defined.get(name);
@@ -141,8 +157,9 @@ export function createFrameLayer() {
  * @param {ImageFrame} frame
  * @param {number} width
  * @param {number} height
+ * @param {FrameSource} [source]
  */
-export function drawImageFrame(layer, frame, width, height) {
+export function drawImageFrame(layer, frame, width, height, source = { url: null }) {
   const box = { width, height, thickness: frameThickness(width, height) };
   const { width: layerWidth, height: layerHeight } = layerSize(frame, box);
   layer.className = `table-image-frame if-${frame.name}`;
@@ -153,7 +170,7 @@ export function drawImageFrame(layer, frame, width, height) {
   style.setProperty("--if-t", `${box.thickness}px`);
   style.setProperty("--if-lw", `${layerWidth}px`);
   style.setProperty("--if-lh", `${layerHeight}px`);
-  frame.render(layer, box);
+  frame.render(layer, box, source);
 }
 
 /**

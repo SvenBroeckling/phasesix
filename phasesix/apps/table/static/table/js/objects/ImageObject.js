@@ -73,7 +73,7 @@ export class ImageObject extends TableObject {
     if (!frame) {
       layer?.remove();
       /**
-       * The frame name and size the layer was last drawn for ("" when there is none).
+       * The frame name, size and URL the layer was last drawn for ("" when there is none).
        * @type {string}
        */
       this._frameKey = "";
@@ -85,9 +85,10 @@ export class ImageObject extends TableObject {
       this._frameKey = "";
     }
     const { width, height } = this.data;
-    const key = `${frame.name} ${width} ${height}`;
+    const url = this.data.url || null;
+    const key = `${frame.name} ${width} ${height} ${url}`;
     if (key === this._frameKey) return;
     this._frameKey = key;
-    drawImageFrame(layer, frame, width, height);
+    drawImageFrame(layer, frame, width, height, { url });
   }
 }

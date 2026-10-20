@@ -2454,6 +2454,108 @@ body.is-transforming .table-step-arrows {
 
 /* ---- End of image frames (set 1) ----------------------------------------------------------- */
 
+/* ---- Image frames, set 3 (objects/imageFramesSet3.js): the quiet ones -------------------------
+   TV backlight, cracked glass, vignette, mat board and floating. Low contrast and thin; only the
+   backlight moves (a slow breath, opacity only) and the shared rule above pauses it. */
+
+/* 16 TV backlight: a small canvas of the image's edge colours, stretched around it. */
+.if-ambilight .if-ambilight__glow {
+  opacity: 0.9;
+  animation: if-ambilight-breathe 11s ease-in-out infinite;
+}
+
+@keyframes if-ambilight-breathe {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+
+  50% {
+    opacity: 0.62;
+  }
+}
+
+/* 17 Cracked glass: fine light cracks with a dark edge from the top left corner, a faint glare. */
+.if-crackedglass {
+  --if-crack: rgba(255, 255, 255, 0.55);
+  --if-crack-shade: rgba(0, 0, 0, 0.3);
+  --if-glare: rgba(255, 255, 255, 0.09);
+}
+
+.if-crackedglass .if-crackedglass__pane {
+  overflow: hidden;
+}
+
+.if-crackedglass .if-crack,
+.if-crackedglass .if-crack-shade {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.if-crackedglass .if-crack {
+  stroke: var(--if-crack);
+}
+
+.if-crackedglass .if-crack-shade {
+  stroke: var(--if-crack-shade);
+}
+
+.if-crackedglass .if-crack-impact {
+  fill: var(--if-crack);
+  opacity: 0.5;
+}
+
+/* 18 Vignette: a soft dark falloff towards the corners, like an old lens. */
+.if-vignette {
+  --if-a: rgba(0, 0, 0, 0.5);
+}
+
+.if-vignette .if-vignette__shade {
+  background: radial-gradient(ellipse farthest-corner at 50% 50%, transparent 48%, rgba(0, 0, 0, 0.12) 68%, var(--if-a) 100%);
+}
+
+/* 19 Mat board: a pale board reaching 1.8 thicknesses past the image, a bevelled cut at the
+   opening and a soft shadow under the board. */
+.if-passepartout {
+  --if-a: #ddd6c6;
+  --if-b: #ece6da;
+  --if-bevel-lit: #faf7f0;
+  --if-bevel-shade: #cfc6b3;
+}
+
+.if-passepartout .if-passepartout__shadow {
+  box-shadow: 0 calc(0.25 * var(--if-t)) calc(min(1.2 * var(--if-t), 120px)) rgba(0, 0, 0, 0.45);
+}
+
+.if-passepartout .if-bevel-lit {
+  fill: var(--if-bevel-lit);
+}
+
+.if-passepartout .if-bevel-shade {
+  fill: var(--if-bevel-shade);
+}
+
+.if-passepartout .if-mat-edge {
+  stroke: rgba(0, 0, 0, 0.25);
+}
+
+/* 20 Floating: the image lifts off the table, layered shadows under it and a faint light rim. */
+.if-floating .if-floating__lift {
+  top: var(--if-t);
+  left: var(--if-t);
+  width: var(--if-w);
+  height: var(--if-h);
+  box-shadow:
+    0 calc(0.12 * var(--if-t)) calc(0.25 * var(--if-t)) rgba(0, 0, 0, 0.3),
+    0 calc(0.5 * var(--if-t)) calc(min(1.2 * var(--if-t), 100px)) rgba(0, 0, 0, 0.3),
+    0 calc(1.2 * var(--if-t)) calc(min(2.6 * var(--if-t), 180px)) rgba(0, 0, 0, 0.25),
+    inset 0 0 0 max(1px, calc(0.025 * var(--if-t))) rgba(255, 255, 255, 0.16),
+    inset 0 max(1px, calc(0.04 * var(--if-t))) 0 rgba(255, 255, 255, 0.2);
+}
+
+/* ---- End of image frames (set 3) ----------------------------------------------------------- */
+
 /* ---- Audio and video -------------------------------------------------------------------- */
 
 .table-icon {
@@ -4402,10 +4504,8 @@ body.is-transforming .table-step-arrows {
   left: 0;
   transform: scale(0.625);
   transform-origin: 0 0;
-  background:
-    radial-gradient(circle at 72% 30%, #f3dc8a 0 7%, transparent 8%),
-    linear-gradient(170deg, transparent 58%, #3f6b3a 59% 75%, #2e4f2c 76%),
-    linear-gradient(#4f7fae, #a9c6de);
+  /* The picture itself is Inspector.js FRAME_PREVIEW_IMAGE. */
+  background-size: 100% 100%;
 }
 
 /* A player's panel: only the look of the notes they control (Inspector.js, permissions.js). */
