@@ -118,7 +118,7 @@ for (const frame of frames) {
     }
     const layer = createFrameLayer();
     content.append(layer);
-    drawImageFrame(layer, frame, box.width, box.height);
+    drawImageFrame(layer, frame, box.width, box.height, { url: IMAGES[box.image] });
     object.append(content);
     world.append(object);
     const caption = document.createElement("div");

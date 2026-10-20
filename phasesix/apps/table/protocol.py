@@ -285,6 +285,16 @@ IMAGE_FRAMES = (
     "shadow",
     "lightning",
     "stainedglass",
+    "ambilight",
+    "crackedglass",
+    "vignette",
+    "passepartout",
+    "floating",
+    "oldfilm",
+    "candlelight",
+    "mist",
+    "crt",
+    "tape",
 )
 
 
