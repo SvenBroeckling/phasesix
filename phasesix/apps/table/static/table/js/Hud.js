@@ -29,7 +29,7 @@ export class Hud {
     this.zoom = document.createElement("button");
     this.zoom.type = "button";
     this.zoom.className = "table-hud__zoom";
-    this.zoom.title = t("zoom.fit");
+    this.zoom.title = `${t("zoom.fit")}\n${t("pan.hint")}`;
     this.zoom.addEventListener("click", actions.onFit);
     /** The ruler tool (key M): an icon only, like the snap toggle next to it. */
     this.ruler = document.createElement("button");
