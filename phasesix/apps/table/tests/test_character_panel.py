@@ -186,13 +186,13 @@ class CharacterPanelConfigTest(CharacterPanelFixtures):
         self.assertEqual(
             self.config_for(self.anna)["my_characters"],
             [
-                {"id": self.abel.pk, "name": "Abel"},
-                {"id": self.zed.pk, "name": "Zed"},
+                {"id": self.abel.pk, "name": "Abel", "image_url": None},
+                {"id": self.zed.pk, "name": "Zed", "image_url": None},
             ],
         )
         # Only player characters: an NPC the player created gets no "my character" button.
         self.assertEqual(
             self.config_for(self.bert)["my_characters"],
-            [{"id": self.wren.pk, "name": "Wren"}],
+            [{"id": self.wren.pk, "name": "Wren", "image_url": None}],
         )
         self.assertEqual(self.config_for(self.gm)["my_characters"], [])

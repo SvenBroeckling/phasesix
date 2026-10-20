@@ -5,10 +5,19 @@ import { icon } from "./objects/icons.js";
 /** @typedef {import("./types.js").SyncStatus} SyncStatus */
 
 const TOAST_MS = 4000;
+/** Radius of the health ring round the "my character" portrait (SVG units, 48 × 48 box). */
+const RING_RADIUS = 22;
+
+/**
+ * What the "my character" badge shows: the character's name, portrait (its token's image, else
+ * its own) and health (from its token on the table, when there is one).
+ * @typedef {{name: string, image: string | null, health: {value: number, max: number} | null}} CharacterLook
+ */
 
 /**
  * The minimal chrome on top of the table: connection status, zoom controls and short
- * notifications. The top centre belongs to the combat tracker.
+ * notifications. The top centre belongs to the combat tracker; a player's own character sits
+ * in the top left corner as a portrait badge, below the link back to the campaign.
  */
 export class Hud {
   /**
@@ -51,11 +60,43 @@ export class Hud {
     this.startView = iconButton("viewfinder", t("startView.go"), actions.onStartView);
     this.startView.classList.add("table-hud__start-view");
     this.startView.hidden = true;
-    /** A player's "my character" button, opening their sheet in the character panel. */
-    this.character = button(t("character.mine"), t("character.mineTitle"), actions.onToggleCharacter);
-    this.character.classList.add("table-hud__character");
+    /**
+     * A player's "my character" badge, like a game's player frame: portrait with a health ring,
+     * name and health; it opens their sheet in the character panel.
+     */
+    this.character = document.createElement("button");
+    this.character.type = "button";
+    this.character.className = "table-character-badge";
+    this.character.title = t("character.mineTitle");
     this.character.setAttribute("aria-pressed", "false");
     this.character.hidden = true;
+    this.character.addEventListener("click", actions.onToggleCharacter);
+    const portrait = document.createElement("span");
+    portrait.className = "table-character-badge__portrait";
+    this.characterImage = document.createElement("img");
+    this.characterImage.alt = "";
+    this.characterImage.decoding = "async";
+    this.characterImage.draggable = false;
+    this.characterSigil = document.createElement("span");
+    this.characterSigil.className = "table-character-badge__sigil";
+    const ring = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    ring.setAttribute("class", "table-character-badge__ring");
+    ring.setAttribute("viewBox", "0 0 48 48");
+    ring.setAttribute("aria-hidden", "true");
+    ring.innerHTML =
+      `<circle class="table-character-badge__track" cx="24" cy="24" r="${RING_RADIUS}"/>` +
+      `<circle class="table-character-badge__fill" cx="24" cy="24" r="${RING_RADIUS}" pathLength="100"/>`;
+    this.characterRing = ring;
+    portrait.append(this.characterImage, this.characterSigil, ring);
+    const text = document.createElement("span");
+    text.className = "table-character-badge__text";
+    this.characterName = document.createElement("span");
+    this.characterName.className = "table-character-badge__name";
+    this.characterHealth = document.createElement("span");
+    this.characterHealth.className = "table-character-badge__health";
+    text.append(this.characterName, this.characterHealth);
+    this.character.append(portrait, text);
+    this.setCharacterLook({ name: t("character.mine"), image: null, health: null });
     /** Opens the settings dialog (wired by SettingsDialog): dice for everyone, the table for the GM. */
     this.settings = document.createElement("button");
     this.settings.type = "button";
@@ -82,7 +123,6 @@ export class Hud {
       this.viewOnly,
       this.status,
       this.add,
-      this.character,
       this.settings,
       this.ruler,
       this.snap,
@@ -104,7 +144,7 @@ export class Hud {
     this.toasts.className = "table-hud__toasts";
     this.toasts.setAttribute("aria-live", "polite");
 
-    this.element.append(this.soundHint, bar, this.toasts);
+    this.element.append(this.character, this.soundHint, bar, this.toasts);
     root.append(this.element);
   }
 
@@ -139,6 +179,30 @@ export class Hud {
     this.character.hidden = !visible;
     this.character.classList.toggle("is-active", active);
     this.character.setAttribute("aria-pressed", String(active));
+  }
+
+  /** @param {CharacterLook} look */
+  setCharacterLook({ name, image, health }) {
+    this.character.setAttribute("aria-label", `${t("character.mine")}: ${name}`);
+    this.characterName.textContent = name;
+    if (image) {
+      if (this.characterImage.getAttribute("src") !== image) this.characterImage.src = image;
+    } else {
+      this.characterImage.removeAttribute("src");
+    }
+    this.characterImage.hidden = !image;
+    this.characterSigil.hidden = !!image;
+    this.characterSigil.textContent = initials(name);
+    this.characterRing.classList.toggle("is-empty", !health);
+    this.characterHealth.hidden = !health;
+    if (health) {
+      const ratio = health.value / health.max;
+      this.characterHealth.textContent = t("tokens.health", { value: health.value, max: health.max });
+      this.character.dataset.level = ratio > 0.5 ? "high" : ratio > 0.25 ? "mid" : "low";
+      this.character.style.setProperty("--health", String(Math.round(ratio * 100)));
+    } else {
+      delete this.character.dataset.level;
+    }
   }
 
   /** @param {boolean} visible  only those who may upload add objects */
@@ -222,4 +286,13 @@ function iconButton(name, title, onClick) {
   element.append(icon(name));
   element.addEventListener("click", onClick);
   return element;
+}
+
+/**
+ * The portrait's stand-in without an image: up to two initials.
+ * @param {string} name
+ */
+function initials(name) {
+  const parts = (name || "?").trim().split(/\s+/).filter(Boolean);
+  return parts.slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "?";
 }

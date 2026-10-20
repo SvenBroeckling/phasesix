@@ -37,7 +37,7 @@ from apps.table.defaults import seed_default_table
 from apps.table.forms import TableForm
 from apps.table.labels import table_labels
 from apps.table.models import Table, TableObject
-from apps.table.sources import token_sources, world_foe_listing
+from apps.table.sources import token_image_url, token_sources, world_foe_listing
 from apps.table.uploads import (
     MEDIA_EXTENSIONS,
     UploadError,
@@ -261,13 +261,18 @@ class TableDetailView(TemplateView):
         }
 
     def my_characters(self):
-        """The user's own player characters here, for the "my character" button."""
+        """The user's own player characters here, for the "my character" badge
+        (its portrait is the character's token image, or this one off the table)."""
         if not self.table.campaign_id:
             return []
         user = self.request.user
         characters = self.table.campaign.character_set.filter(created_by=user)
         return [
-            {"id": character.id, "name": character.name}
+            {
+                "id": character.id,
+                "name": character.name,
+                "image_url": token_image_url(character),
+            }
             for character in characters.order_by("name")
         ]
 
