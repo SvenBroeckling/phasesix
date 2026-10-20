@@ -7,6 +7,7 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_
 
 from apps.table import protocol
 from apps.table.models import TableObject
+from apps.table.preferences import TOKEN_FRAMES
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
@@ -20,7 +21,9 @@ strip_migration = import_module("apps.table.migrations.0021_strip_token_border_s
 
 class CleanTokenLookTests(SimpleTestCase):
     def test_a_known_frame_is_kept_and_anything_else_means_default(self):
-        self.assertEqual(protocol.clean_token_frame("vine"), "vine")
+        for frame in TOKEN_FRAMES:
+            with self.subTest(frame=frame):
+                self.assertEqual(protocol.clean_token_frame(frame), frame)
         for value in (None, "lava", "", 3, ["vine"], {"frame": "vine"}):
             with self.subTest(value=value):
                 self.assertIsNone(protocol.clean_token_frame(value))

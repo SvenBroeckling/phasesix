@@ -47,13 +47,17 @@ class PreferencesTests(TestCase):
         self.assertEqual(prefs.ping_style, preferences.DEFAULT_PING_STYLE)
 
     def test_save_stores_a_known_frame(self):
-        result = preferences.save_preferences(self.player, {"token_frame": "vine"})
+        for frame in preferences.TOKEN_FRAMES:
+            with self.subTest(frame=frame):
+                result = preferences.save_preferences(
+                    self.player, {"token_frame": frame}
+                )
 
-        self.assertEqual(result["token_frame"], "vine")
-        self.assertEqual(result["ping_style"], "ripple")
-        self.assertEqual(
-            TablePreferences.objects.get(user=self.player).token_frame, "vine"
-        )
+                self.assertEqual(result["token_frame"], frame)
+                self.assertEqual(result["ping_style"], "ripple")
+                self.assertEqual(
+                    TablePreferences.objects.get(user=self.player).token_frame, frame
+                )
 
     def test_save_stores_a_known_ping_style(self):
         result = preferences.save_preferences(self.player, {"ping_style": "beacon"})
@@ -390,7 +394,7 @@ class FrameRegistryTest(SimpleTestCase):
         ).group(1)
 
         self.assertEqual(tuple(re.findall(r'"(\w+)"', block)), preferences.TOKEN_FRAMES)
-        self.assertEqual(len(set(preferences.TOKEN_FRAMES)), 16)
+        self.assertEqual(len(set(preferences.TOKEN_FRAMES)), 26)
 
     def test_server_and_client_know_the_same_ping_styles(self):
         source = (

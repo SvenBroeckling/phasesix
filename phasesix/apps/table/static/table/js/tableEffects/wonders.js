@@ -833,7 +833,11 @@ export const WONDERS = {
     tint: (intensity, layer) => `rgba(6, 14, 32, ${(layer === "above" ? 0.04 + intensity * 0.08 : 0.1 + intensity * 0.14).toFixed(3)})`,
     create: aurora,
   },
-  blossoms: { label: "effect.blossoms", group: "nature", create: blossoms },
+  blossoms: {
+    label: "effect.blossoms",
+    group: "nature",
+    create: blossoms,
+  },
   underwater: {
     label: "effect.underwater",
     group: "water",
@@ -841,7 +845,11 @@ export const WONDERS = {
     tint: (intensity, layer) => `rgba(8, 70, 96, ${(layer === "above" ? 0.06 + intensity * 0.12 : 0.14 + intensity * 0.18).toFixed(3)})`,
     create: underwater,
   },
-  arcane: { label: "effect.arcane", group: "magic", create: arcane },
+  arcane: {
+    label: "effect.arcane",
+    group: "magic",
+    create: arcane,
+  },
   hologram: {
     label: "effect.hologram",
     group: "tech",

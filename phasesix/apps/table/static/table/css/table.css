@@ -1527,6 +1527,8 @@ body.is-transforming .table-step-arrows {
 .tf-sb { stroke: var(--tf-b); }
 .tf-sc { stroke: var(--tf-c); }
 .tf-sd { stroke: var(--tf-d); }
+.tf-fe { fill: var(--tf-e); }
+.tf-se { stroke: var(--tf-e); }
 .tf-faint { opacity: 0.55; }
 .tf-dim { opacity: 0.4; }
 
@@ -1542,6 +1544,7 @@ body.is-transforming .table-step-arrows {
 .tf-anim--flicker { --tf-motion: tf-flicker; --tf-rest: 0.9; }
 .tf-anim--rise { --tf-motion: tf-rise; --tf-rest: 0.5; animation-timing-function: linear; }
 .tf-anim--breathe { --tf-motion: tf-breathe; --tf-rest: 0.3; }
+.tf-anim--strike { --tf-motion: tf-strike; --tf-rest: 0.15; animation-timing-function: linear; }
 
 .table-token[data-frame="vine"] {
   --tf-a: color-mix(in srgb, var(--token-color) 22%, #4f8a3c);
@@ -1694,6 +1697,121 @@ body.is-transforming .table-step-arrows {
   --tf-duration: 6s;
 }
 
+.table-token[data-frame="stainedglass"] {
+  --tf-a: var(--token-color);
+  --tf-b: color-mix(in srgb, var(--token-color) 25%, #e3a93a);
+  --tf-c: color-mix(in srgb, var(--token-color) 25%, #2f4fb8);
+  --tf-d: #16120e;
+  --tf-e: #fff6dc;
+  --tf-low: 0.05;
+  --tf-high: 0.3;
+  --tf-spin-opacity: 0.28;
+  --tf-duration: 24s;
+}
+
+.table-token[data-frame="stainedglass"] .tf-glass {
+  stroke-opacity: 0.85;
+}
+
+.table-token[data-frame="rope"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 15%, #b8975e);
+  --tf-b: #5b4325;
+  --tf-c: #efdcae;
+  --tf-d: var(--token-color);
+  --tf-sway: 4deg;
+  --tf-duration: 6s;
+}
+
+.table-token[data-frame="feathers"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 30%, #eee4d2);
+  --tf-b: color-mix(in srgb, var(--token-color) 20%, #4a2f1e);
+  --tf-c: #fffaf0;
+  --tf-d: #2a1d14;
+  --tf-e: var(--token-color);
+  --tf-sway: 1.2deg;
+  --tf-duration: 7s;
+}
+
+.table-token[data-frame="scales"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 45%, #2e6a4c);
+  --tf-b: #0d1a14;
+  --tf-c: color-mix(in srgb, var(--token-color) 30%, #dfffe9);
+  --tf-low: 0.1;
+  --tf-high: 0.8;
+  --tf-rest: 0.4;
+  --tf-duration: 5s;
+}
+
+.table-token[data-frame="hexshield"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 30%, rgb(70 210 255 / 0.2));
+  --tf-b: color-mix(in srgb, var(--token-color) 35%, #62e4ff);
+  --tf-c: color-mix(in srgb, var(--token-color) 20%, rgb(220 252 255 / 0.55));
+  --tf-duration: 4s;
+}
+
+.table-token[data-frame="hexshield"] .tf-layer {
+  filter: drop-shadow(0 0 1.2px var(--tf-b));
+}
+
+.table-token[data-frame="tentacles"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 30%, #6a3d7a);
+  --tf-b: #241327;
+  --tf-c: color-mix(in srgb, var(--token-color) 20%, #e8bfe6);
+  --tf-d: rgb(12 0 18 / 0.6);
+  --tf-sway: 3deg;
+  --tf-duration: 9s;
+}
+
+.table-token[data-shape="square"][data-frame="tentacles"],
+.table-token[data-shape="square"][data-frame="rope"],
+.table-token[data-shape="square"][data-frame="web"] {
+  --tf-sway: 0.8deg;
+}
+
+.table-token[data-frame="chains"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 12%, #8a9096);
+  --tf-b: #1b1e21;
+  --tf-c: #f3f7fa;
+  --tf-low: 0.1;
+  --tf-high: 0.85;
+  --tf-rest: 0.4;
+  --tf-duration: 7s;
+}
+
+.table-token[data-frame="lightning"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 15%, rgb(24 30 56 / 0.6));
+  --tf-b: color-mix(in srgb, var(--token-color) 45%, #8fc8ff);
+  --tf-c: #ffffff;
+  --tf-duration: 3.4s;
+}
+
+.table-token[data-frame="lightning"] .tf-anim {
+  filter: drop-shadow(0 0 1.5px var(--tf-b));
+}
+
+.table-token[data-frame="radiant"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 25%, #f0c24a);
+  --tf-b: color-mix(in srgb, var(--token-color) 15%, #9a6a14);
+  --tf-c: #fff6d0;
+  --tf-low: 0.2;
+  --tf-high: 0.8;
+  --tf-spin-opacity: 0.75;
+  --tf-duration: 50s;
+}
+
+.table-token[data-frame="radiant"] .tf-base {
+  filter: drop-shadow(0 0 1.5px color-mix(in srgb, var(--tf-a) 70%, transparent));
+}
+
+.table-token[data-frame="web"] {
+  --tf-a: color-mix(in srgb, var(--token-color) 12%, rgb(236 240 245 / 0.8));
+  --tf-b: color-mix(in srgb, var(--token-color) 25%, #2a2622);
+  --tf-c: var(--token-color);
+  --tf-d: #ffffff;
+  --tf-sway: 5deg;
+  --tf-duration: 8s;
+}
+
 @keyframes tf-spin {
   to {
     transform: rotate(1turn);
@@ -1783,6 +1901,27 @@ body.is-transforming .table-step-arrows {
   100% {
     opacity: 0;
     transform: translateY(-5%);
+  }
+}
+
+/* Lightning: two quick strikes, then about three dark seconds (never three flashes a second). */
+@keyframes tf-strike {
+  0%,
+  16%,
+  100% {
+    opacity: 0.15;
+  }
+
+  3% {
+    opacity: 1;
+  }
+
+  6% {
+    opacity: 0.35;
+  }
+
+  9% {
+    opacity: 0.95;
   }
 }
 
