@@ -219,6 +219,8 @@ function open(region, options = {}) {
         commit(session, false);
     });
 
+    // Lets the page reveal a region it has folded away before it gets focus.
+    region.dispatchEvent(new CustomEvent("inline-edit:opened", { bubbles: true }));
     grow(editor);
     if (options.error) {
         showError(region, editor, options.error);

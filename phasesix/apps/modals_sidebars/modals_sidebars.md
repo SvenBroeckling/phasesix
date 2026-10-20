@@ -275,6 +275,8 @@ While a request runs a spinner is shown. The status texts ("Saving…", "Saved",
 
 * `inline-edit:open`: Dispatched on (or inside) a region, opens its editor. `detail: {select: true}` selects the text,
   e.g. to name a part that was just created.
+* `inline-edit:opened`: Dispatched (bubbling) on a region right after its editor was inserted and before it gets
+  focus, so a page can unfold a collapsed container around it.
 * `inline-edit:saved`: See above.
 
 ### HTMX swaps

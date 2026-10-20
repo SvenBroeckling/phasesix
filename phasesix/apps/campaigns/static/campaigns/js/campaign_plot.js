@@ -290,7 +290,12 @@
 
     function clampAll() {
         document.querySelectorAll("[data-spine-clamp]").forEach(function (clamp) {
-            if (clamp.dataset.clampReady || !clamp.offsetParent) {
+            // A clamp being edited is measured once its editor closes.
+            if (
+                clamp.dataset.clampReady ||
+                !clamp.offsetParent ||
+                clamp.classList.contains("is-inline-editing")
+            ) {
                 return;
             }
             clamp.dataset.clampReady = "1";
@@ -667,6 +672,22 @@
             }
         }
         document.dispatchEvent(new CustomEvent("refresh-campaign-plot"));
+    });
+
+    // An editor reopened after a refresh may sit in a part that was rendered
+    // collapsed; open it so the editor is visible and can take focus.
+    document.addEventListener("inline-edit:opened", function (event) {
+        const node = event.target.closest(".spine-node");
+        const root = event.target.closest("[data-dramaturgy]");
+        if (!node || !root) {
+            return;
+        }
+        if (node.classList.contains("is-collapsed")) {
+            setNodeOpen(node, true);
+        }
+        openAncestors(node);
+        saveState(root);
+        clampAll();
     });
 
     // A saved text may now be longer or shorter than its clamp.

@@ -1373,6 +1373,12 @@ article.dramaturgy-choice:hover {
   line-height: inherit;
 }
 
+// A title being renamed takes the free width of its row.
+.spine-node-title.is-inline-editing {
+  flex: 1 1 auto;
+  max-width: 36rem;
+}
+
 textarea.inline-edit-editor {
   min-height: 4.5rem;
   overflow: hidden;
@@ -1386,17 +1392,21 @@ textarea.inline-edit-editor {
   font-weight: 400;
 }
 
-// A spinner while saving, then a short tick, just outside the region.
+// A spinner while saving, then a short tick, in the region's top right
+// corner: outside it, it could widen the page on small screens.
 .inline-edit-status {
   position: absolute;
+  z-index: 1;
   top: 0;
   right: 0;
   display: inline-flex;
   align-items: center;
+  padding: 0.1rem 0.3rem;
+  border-radius: var(--bs-border-radius-sm);
+  background: var(--bs-body-bg);
   font-size: 0.85rem;
   line-height: 1.5;
   pointer-events: none;
-  transform: translateX(calc(100% + 0.35rem));
 
   &:empty {
     display: none;
@@ -1434,14 +1444,6 @@ textarea.inline-edit-editor {
 
 // A clamped text opens fully while it is edited.
 .spine-clamp {
-  > .inline-edit-status {
-    // The clamp hides overflow, so its status sits inside the corner.
-    padding: 0 0.2rem;
-    border-radius: var(--bs-border-radius-sm);
-    background: var(--bs-body-bg);
-    transform: none;
-  }
-
   &.is-inline-editing {
     max-height: none;
     overflow: visible;

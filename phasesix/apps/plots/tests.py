@@ -2373,9 +2373,8 @@ class CampaignPlotInlineEditingTests(TestCase):
     def test_gm_toolbar_keeps_rare_actions_in_one_menu(self):
         response = self.plot_view(self.game_master)
 
-        self.assertContains(
-            response, f'data-bs-target="#dramaturgy-plot-details-{self.plot.pk}"'
-        )
+        self.assertNotContains(response, "dramaturgy-plot-details")
+        self.assertNotContains(response, gettext("Edit plot details"))
         self.assertContains(response, "dramaturgy-gm-menu", count=1)
         self.assertContains(
             response,
@@ -2384,6 +2383,84 @@ class CampaignPlotInlineEditingTests(TestCase):
         preview = self.plot_view(self.game_master, as_player=True)
         self.assertContains(preview, gettext("Player preview"))
         self.assertNotContains(preview, "dramaturgy-gm-menu")
+
+    def test_game_master_edits_every_text_in_place(self):
+        response = self.plot_view(self.game_master)
+
+        plot_url = reverse("plots:inline_plot_field", kwargs={"pk": self.plot.pk})
+        self.assertContains(response, f'data-inline-edit-url="{plot_url}"', count=3)
+        for element in (self.chapter, self.secret):
+            with self.subTest(element=element.name):
+                element_url = reverse(
+                    "plots:inline_plot_element_field", kwargs={"pk": element.pk}
+                )
+                self.assertContains(
+                    response, f'data-inline-edit-url="{element_url}"', count=3
+                )
+        for field in (
+            "name",
+            "player_abstract",
+            "gm_description",
+            "player_summary",
+            "gm_notes",
+        ):
+            with self.subTest(field=field):
+                self.assertContains(response, f'data-inline-edit-field="{field}"')
+        self.assertContains(
+            response,
+            f'data-inline-edit-event-after="refresh-campaign-plot-element-{self.chapter.pk}"',
+        )
+        self.assertContains(
+            response, "<template data-inline-edit-raw>Everyone reads this.</template>"
+        )
+
+    def test_empty_texts_show_placeholders_to_the_game_master(self):
+        response = self.plot_view(self.game_master)
+
+        # The secret part has no summary, the chapter no GM notes.
+        self.assertContains(
+            response,
+            f'data-inline-edit-placeholder="{gettext("Add player summary…")}"',
+            count=2,
+        )
+        self.assertContains(
+            response, "<template data-inline-edit-raw></template>", count=4
+        )
+        self.assertContains(response, "<div data-inline-edit-display></div>", count=4)
+
+    def test_parts_have_a_menu_instead_of_an_edit_drawer(self):
+        response = self.plot_view(self.game_master)
+
+        self.assertNotContains(response, "data-spine-edit")
+        self.assertNotContains(response, "data-spine-drawer")
+        self.assertNotContains(
+            response,
+            reverse(
+                "plots:xhr_campaign_plot_element_drawer", kwargs={"pk": self.chapter.pk}
+            ),
+        )
+        self.assertContains(response, "spine-more-menu", count=2)
+        self.assertContains(
+            response, f'data-spine-move="up" data-spine-move-element="{self.secret.pk}"'
+        )
+        self.assertContains(
+            response,
+            f'data-spine-move="down" data-spine-move-element="{self.secret.pk}"',
+        )
+        self.assertContains(
+            response,
+            reverse("plots:delete_plot_element", kwargs={"pk": self.secret.pk}),
+        )
+
+    def test_player_preview_and_players_get_no_inline_editors(self):
+        for user, as_player in ((self.game_master, True), (self.player, False)):
+            with self.subTest(user=user.username, as_player=as_player):
+                response = self.plot_view(user, as_player=as_player)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "Open chapter")
+                self.assertNotContains(response, "data-inline-edit")
+                self.assertNotContains(response, "spine-more-menu")
 
     def test_players_cannot_use_the_player_preview_to_see_controls(self):
         response = self.plot_view(self.player, as_player=True)
@@ -2562,8 +2639,9 @@ class CampaignPlotInlineEditingTests(TestCase):
             count=5,
         )
         self.assertNotContains(response, "data-spine-refocus")
-        self.assertNotContains(
-            response, 'data-action-trigger-event-after="refresh-campaign-plot"'
+        # Only the Delete entries of the two parts' menus re-render the plot.
+        self.assertContains(
+            response, 'data-action-trigger-event-after="refresh-campaign-plot"', count=2
         )
         self.assertContains(response, f'data-part-eye="{self.secret.pk}"')
         self.assertContains(
