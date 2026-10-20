@@ -267,6 +267,8 @@
  * @typedef {Object} TablePreferences
  * @property {string} token_frame
  * @property {string} ping_style
+ * @property {string} color  #rrggbb, blank: automatic (userColors.js)
+ * @property {string} cursor_style
  */
 
 /**
@@ -278,8 +280,8 @@
 
 /**
  * Who chose which token frame (`preferences.table_looks`): the GM's and, by character id, each
- * player character's player's.
- * @typedef {{gm: string, characters: Record<string, string>}} TableLooks
+ * player character's player's; and the colours the members chose, by user id.
+ * @typedef {{gm: string, characters: Record<string, string>, colors?: Record<string, string>}} TableLooks
  */
 
 /**

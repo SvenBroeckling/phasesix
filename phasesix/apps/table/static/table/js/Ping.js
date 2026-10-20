@@ -1,5 +1,6 @@
 // @ts-check
 import { effectsReduced } from "./DiceEffects.js";
+import { userColor } from "./userColors.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 
@@ -112,12 +113,12 @@ function pingParts(style) {
 }
 
 /**
- * The colour of a user's pings: hues spread by the golden angle, so neighbouring ids differ.
+ * The colour of a user's pings: their colour (userColors.js), kept under this name for older
+ * callers.
  * @param {number | null} userId
  */
 export function pingColor(userId) {
-  const hue = Math.round(((userId || 0) * 137.508) % 360);
-  return `hsl(${hue} 85% 62%)`;
+  return userColor(userId);
 }
 
 /**
@@ -160,7 +161,7 @@ export class Pings {
    * @param {{x: number, y: number, name: string, userId: number | null, style?: unknown}} ping
    */
   show({ x, y, name, userId, style }) {
-    const color = pingColor(userId);
+    const color = userColor(userId);
     const ripple = pingElement(readPingStyle(style), color);
     const arrow = document.createElement("div");
     arrow.className = "table-ping-arrow";

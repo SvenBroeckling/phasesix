@@ -1,7 +1,7 @@
 // @ts-check
 import { t } from "./i18n.js";
 import { battlemapAt, formatDistance, measureDistance, toLocal, toWorld } from "./objects/grid.js";
-import { pingColor } from "./Ping.js";
+import { userColor } from "./userColors.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./types.js").ObjectData} ObjectData */
@@ -286,7 +286,7 @@ export class RulerTool {
     let to = this.camera.screenToWorld(event.clientX, event.clientY);
     if (event.shiftKey) to = this._snapToCell(gesture.from, to);
     gesture.to = to;
-    this.rulers.show("local", { from: gesture.from, to, color: pingColor(this.userId()) });
+    this.rulers.show("local", { from: gesture.from, to, color: userColor(this.userId()) });
     this._sendSoon();
   }
 

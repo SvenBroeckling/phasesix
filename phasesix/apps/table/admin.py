@@ -61,7 +61,7 @@ class DicePreferencesAdmin(ModelAdmin):
 @admin.register(TablePreferences)
 class TablePreferencesAdmin(ModelAdmin):
     search_fields = ("user__username",)
-    list_display = ("user", "token_frame", "ping_style", "modified_at")
+    list_display = ("user", "token_frame", "ping_style", "color", "modified_at")
     list_select_related = ("user",)
     raw_id_fields = ("user",)
 

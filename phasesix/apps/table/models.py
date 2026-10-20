@@ -367,8 +367,9 @@ class DicePreferences(PhaseSixModel):
 
 class TablePreferences(PhaseSixModel):
     """How a user's own things look on the table, for everyone: the frame of
-    the tokens they play (the GM's: of the tokens the GM controls) and their
-    ping style. ``apps.table.preferences`` holds the registries and defaults.
+    the tokens they play (the GM's: of the tokens the GM controls), their
+    ping style, their colour and their cursor style. ``apps.table.preferences``
+    holds the registries and defaults.
     """
 
     user = models.OneToOneField(
@@ -379,6 +380,9 @@ class TablePreferences(PhaseSixModel):
     )
     token_frame = models.CharField(_("token frame"), max_length=20, default="classic")
     ping_style = models.CharField(_("ping style"), max_length=20, default="ripple")
+    # Blank: the automatic colour, derived from the user id on the client.
+    color = models.CharField(_("colour"), max_length=7, blank=True, default="")
+    cursor_style = models.CharField(_("cursor style"), max_length=20, default="arrow")
 
     class Meta:
         verbose_name = _("table preferences")

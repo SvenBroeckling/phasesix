@@ -2,7 +2,8 @@
 import { fetchJson, SessionExpiredError } from "./http.js";
 import { t } from "./i18n.js";
 import { previewToken, readFrame, setPreview, TOKEN_FRAMES } from "./objects/tokenFrames.js";
-import { PING_MS, PING_STYLES, pingColor, pingElement, readPingStyle } from "./Ping.js";
+import { PING_MS, PING_STYLES, pingElement, readPingStyle } from "./Ping.js";
+import { automaticColor, isUserColor, PALETTE, userColor } from "./userColors.js";
 
 /** @typedef {import("./objects/tokenFrames.js").TokenFrame} TokenFrame */
 /** @typedef {import("./objects/tokenFrames.js").TokenShape} TokenShape */
@@ -20,13 +21,15 @@ export class LooksPanel {
   /**
    * @param {{url: string, csrfToken: string, initial?: TablePreferences | null, previewName?: string,
    *   onFrame: (frame: TokenFrame) => void, onPingStyle?: (style: PingStyle) => void,
+   *   onColor?: (color: string) => void,
    *   userId?: () => number | null, notify: (message: string) => void}} options
    */
-  constructor({ url, csrfToken, initial, previewName = "", onFrame, onPingStyle = () => {}, userId = () => null, notify }) {
+  constructor({ url, csrfToken, initial, previewName = "", onFrame, onPingStyle = () => {}, onColor = () => {}, userId = () => null, notify }) {
     this.url = url;
     this.csrfToken = csrfToken;
     this.onFrame = onFrame;
     this.onPingStyle = onPingStyle;
+    this.onColor = onColor;
     this.userId = userId;
     this.notify = notify;
     this.previewName = previewName;
@@ -51,6 +54,7 @@ export class LooksPanel {
     this.element = element("div", "table-looks");
     this._build();
     this.addSection(this._buildPings());
+    this.addSection(this._buildColors());
   }
 
   /** Called when the section is shown: fresh values. */
@@ -167,15 +171,87 @@ export class LooksPanel {
    * @param {HTMLElement} stage
    */
   preview(style, stage) {
-    const ping = pingElement(style, pingColor(this.userId()));
+    const ping = pingElement(style, userColor(this.userId()));
     stage.replaceChildren(ping);
     window.setTimeout(() => ping.remove(), PING_MS);
+  }
+
+  /**
+   * The user's colour: "Automatic" (from the user id, as before anyone chose), a palette of
+   * swatches and a custom colour, with a preview of a ping dot and a name chip.
+   */
+  _buildColors() {
+    const group = element("fieldset", "table-looks__group");
+    group.append(element("legend", "", t("looks.color")), element("p", "table-looks__hint", t("looks.colorHint")));
+    const swatches = element("div", "table-looks__colors");
+    swatches.setAttribute("role", "radiogroup");
+    swatches.setAttribute("aria-label", t("looks.color"));
+    /** @type {Map<string, HTMLInputElement>} "" automatic, a palette colour, or "custom" */
+    this.colorInputs = new Map();
+    /**
+     * @param {string} value
+     * @param {string} name
+     * @param {string} className
+     */
+    const swatch = (value, name, className) => {
+      const tile = element("label", `table-looks__swatch ${className}`.trim());
+      tile.title = name;
+      const radio = /** @type {HTMLInputElement} */ (element("input", ""));
+      radio.type = "radio";
+      radio.name = "table-user-color";
+      radio.value = value;
+      radio.setAttribute("aria-label", name);
+      tile.append(radio);
+      swatches.append(tile);
+      this.colorInputs.set(value, radio);
+      return { tile, radio };
+    };
+    const automatic = swatch("", t("looks.colorAuto"), "is-auto");
+    automatic.tile.append(element("span", "table-looks__swatch-text", "A"));
+    automatic.radio.addEventListener("change", () => automatic.radio.checked && this._save({ color: "" }));
+    for (const color of PALETTE) {
+      const { tile, radio } = swatch(color, color, "");
+      tile.style.setProperty("--swatch", color);
+      radio.addEventListener("change", () => radio.checked && this._save({ color }));
+    }
+    // A colour of one's own: the tile is the colour picker; choosing the tile by keyboard takes
+    // the colour it shows.
+    const custom = swatch("custom", t("looks.colorCustom"), "is-custom");
+    this.customColor = /** @type {HTMLInputElement} */ (element("input", "table-looks__custom-color"));
+    this.customColor.type = "color";
+    this.customColor.value = "#ffffff";
+    this.customColor.setAttribute("aria-label", t("looks.colorCustom"));
+    this.customColor.addEventListener("change", () => {
+      custom.radio.checked = true;
+      this._save({ color: this.customColor.value.toLowerCase() });
+    });
+    custom.radio.addEventListener("change", () => custom.radio.checked && this._save({ color: this.customColor.value.toLowerCase() }));
+    custom.tile.append(this.customColor);
+    this.colorPreview = element("div", "table-looks__color-preview");
+    this.colorPreview.setAttribute("aria-hidden", "true");
+    this.colorPreview.append(
+      element("span", "table-looks__color-dot"),
+      element("span", "table-looks__color-chip", this.previewName || t("ping.you")),
+    );
+    group.append(swatches, this.colorPreview);
+    return group;
+  }
+
+  /** @param {string} color  blank: automatic */
+  _showColor(color) {
+    const value = !color ? "" : PALETTE.includes(/** @type {any} */ (color)) ? color : "custom";
+    for (const [key, radio] of this.colorInputs) radio.checked = key === value;
+    if (value === "custom") this.customColor.value = color;
+    // The user id is known once the table's state arrived, so the automatic colour shows here.
+    this.colorInputs.get("")?.parentElement?.style.setProperty("--swatch", automaticColor(this.userId()));
+    this.colorPreview.style.setProperty("--user-color", color || automaticColor(this.userId()));
   }
 
   /** @param {TablePreferences} prefs */
   _show(prefs) {
     for (const [name, input] of this.frameInputs) input.checked = name === prefs.token_frame;
     for (const [name, input] of this.pingInputs) input.checked = name === prefs.ping_style;
+    this._showColor(prefs.color);
   }
 
   /**
@@ -187,6 +263,7 @@ export class LooksPanel {
     this._setStatus(t("looks.saving"), "busy");
     if (patch.token_frame) this.onFrame(readFrame(patch.token_frame));
     if (patch.ping_style) this.onPingStyle(readPingStyle(patch.ping_style));
+    if (patch.color !== undefined) this.onColor(patch.color);
     this._queue = this._queue.then(async () => {
       try {
         const body = await fetchJson(this.url, {
@@ -209,6 +286,7 @@ export class LooksPanel {
         this._show(this.saved);
         this.onFrame(this.saved.token_frame);
         this.onPingStyle(readPingStyle(this.saved.ping_style));
+        this.onColor(this.saved.color);
         this._setStatus(message, "error");
         this.notify(message);
       }
@@ -246,6 +324,8 @@ function normalise(value) {
   return {
     token_frame: readFrame(value?.token_frame),
     ping_style: readPingStyle(value?.ping_style),
+    color: isUserColor(value?.color) ? value.color.toLowerCase() : "",
+    cursor_style: typeof value?.cursor_style === "string" ? value.cursor_style : "arrow",
   };
 }
 

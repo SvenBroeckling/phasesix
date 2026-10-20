@@ -1,11 +1,16 @@
-"""The user's table preferences: the frame of their tokens and their ping style.
+"""The user's table preferences: the frame of their tokens, their ping style,
+their colour and their cursor style.
 
 Unlike the dice preferences, which travel in every roll, other members see
 these on tokens: a player's frame shows on the tokens of their characters and
-pets, the GM's on every other token (foes, NPCs, unowned tokens). The state of
+pets, the GM's on every other token (foes, NPCs, unowned tokens). A user's
+colour marks their pings, rulers and the like for everyone; blank means the
+automatic colour the client derives from the user id. The state of
 a table carries them as ``looks`` (see ``table_looks``), and saving sends a
 ``looks`` message to the open tables of the user's campaigns.
 """
+
+import re
 
 from django.db import transaction
 from django.db.models import Q
@@ -46,9 +51,13 @@ PING_STYLES = (
     "arrow",
     "flame",
 )
+# The client's ghost cursor styles (GhostCursors.js).
+CURSOR_STYLES = ("arrow",)
 DEFAULT_TOKEN_FRAME = "classic"
 DEFAULT_PING_STYLE = "ripple"
-FIELDS = {"token_frame": TOKEN_FRAMES, "ping_style": PING_STYLES}
+DEFAULT_CURSOR_STYLE = "arrow"
+FIELDS = ("token_frame", "ping_style", "color", "cursor_style")
+COLOR_RE = re.compile(r"^#[0-9a-f]{6}$")
 
 
 class PreferencesError(ValueError):
@@ -59,12 +68,23 @@ def _values(prefs):
     """Stored values, with defaults for missing or retired names."""
     token_frame = DEFAULT_TOKEN_FRAME
     ping_style = DEFAULT_PING_STYLE
+    color = ""
+    cursor_style = DEFAULT_CURSOR_STYLE
     if prefs is not None:
         if prefs.token_frame in TOKEN_FRAMES:
             token_frame = prefs.token_frame
         if prefs.ping_style in PING_STYLES:
             ping_style = prefs.ping_style
-    return {"token_frame": token_frame, "ping_style": ping_style}
+        if COLOR_RE.match(prefs.color or ""):
+            color = prefs.color
+        if prefs.cursor_style in CURSOR_STYLES:
+            cursor_style = prefs.cursor_style
+    return {
+        "token_frame": token_frame,
+        "ping_style": ping_style,
+        "color": color,
+        "cursor_style": cursor_style,
+    }
 
 
 def ping_style(user):
@@ -81,7 +101,10 @@ def preferences(user):
 
 
 def clean_preferences(data):
-    """Validate a (partial) update ``{token_frame?, ping_style?}``."""
+    """Validate a (partial) update ``{token_frame?, ping_style?, color?, cursor_style?}``.
+
+    ``color`` is ``#rrggbb`` (stored in lower case) or blank for the automatic one.
+    """
     if not isinstance(data, dict):
         raise PreferencesError(_("Expected a JSON object."))
     unknown = set(data) - set(FIELDS)
@@ -93,7 +116,15 @@ def clean_preferences(data):
         raise PreferencesError(_("Unknown token frame."))
     if "ping_style" in data and data["ping_style"] not in PING_STYLES:
         raise PreferencesError(_("Unknown ping style."))
-    return dict(data)
+    if "cursor_style" in data and data["cursor_style"] not in CURSOR_STYLES:
+        raise PreferencesError(_("Unknown cursor style."))
+    cleaned = dict(data)
+    if "color" in data:
+        color = data["color"].lower() if isinstance(data["color"], str) else None
+        if color != "" and (color is None or not COLOR_RE.match(color)):
+            raise PreferencesError(_("A colour is #rrggbb or blank."))
+        cleaned["color"] = color
+    return cleaned
 
 
 def save_preferences(user, data):
@@ -110,7 +141,7 @@ def save_preferences(user, data):
             setattr(prefs, field, cleaned[field])
         if changed:
             prefs.save()
-        if "token_frame" in changed:
+        if {"token_frame", "color"} & set(changed):
             transaction.on_commit(lambda: broadcast_looks(user))
     return _values(prefs)
 
@@ -122,11 +153,13 @@ def _gm_id(table):
 
 
 def table_looks(table):
-    """The token frames of a table's members, as its clients resolve them.
+    """The token frames and colours of a table's members, as its clients resolve them.
 
     ``gm`` is the GM's frame; ``characters`` maps the id of every player
     character of the campaign to its player's frame (a pet uses its owner's).
     Tokens of other characters (the plot's NPCs) and of foes use ``gm``.
+    ``colors`` maps the id of every member who chose a colour to it; the
+    others keep their automatic colour.
     """
     gm_id = _gm_id(table)
     owners = {}
@@ -137,11 +170,17 @@ def table_looks(table):
             .values_list("pk", "created_by_id")
         )
     user_ids = {*owners.values(), *([gm_id] if gm_id else [])}
-    frames = {
-        prefs.user_id: _values(prefs)["token_frame"]
+    values = {
+        prefs.user_id: _values(prefs)
         for prefs in TablePreferences.objects.filter(user_id__in=user_ids)
     }
+    frames = {user_id: value["token_frame"] for user_id, value in values.items()}
     return {
+        "colors": {
+            str(user_id): value["color"]
+            for user_id, value in values.items()
+            if value["color"]
+        },
         "gm": frames.get(gm_id, DEFAULT_TOKEN_FRAME),
         "characters": {
             str(pk): frames.get(user_id, DEFAULT_TOKEN_FRAME)

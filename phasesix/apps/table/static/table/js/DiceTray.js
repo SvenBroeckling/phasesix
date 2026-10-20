@@ -3,6 +3,7 @@ import { chainText, dieClass, rolledDice, successCount } from "./diceResult.js";
 import { motionReduced, playDiceEffect } from "./DiceEffects.js";
 import { diceSkin, faceCanvas } from "./diceSkins.js";
 import { t } from "./i18n.js";
+import { userColor } from "./userColors.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -1054,7 +1055,15 @@ export class DiceTray {
     const head = element("div", "dice-card__head");
     head.append(element("span", "dice-card__header", payload.header || payload.roll_string || ""));
     const name = this._rollerName(payload);
-    if (name) head.append(element("span", "dice-card__who", name));
+    if (name) {
+      const who = element("span", "dice-card__who", name);
+      // The roller's colour, as on their pings.
+      if (payload.by_user_id != null) {
+        who.classList.add("has-color");
+        who.style.setProperty("--user-color", userColor(payload.by_user_id));
+      }
+      head.append(who);
+    }
     const row = element("div", "dice-card__dice");
     dice.forEach((die, index) => {
       const chip = element("span", `dice-chip is-${classes[index]}`, String(die.value));
