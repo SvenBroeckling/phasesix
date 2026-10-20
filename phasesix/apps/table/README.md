@@ -594,8 +594,9 @@ and controllers work as for other objects.
   - Both: *Breathe* and *Flicker* (per stamp and out of phase on stamp styles, the whole
     path on line styles). *The style's own* plays the animation a style was made with (river,
     embers, sparkles, runes, chevrons).
-  - Both, too: *Marching* (stamps step forward in unison; on lines short bright dashes each
-    glide one step along the curve, so together they flow from start to end) and *Heartbeat*
+  - Both, too: *Marching* (marching ants: one in three stamps, or short bright dashes along a
+    line, lights up and the light jumps forward every step; stepped, so nothing repaints
+    between the steps) and *Heartbeat*
     (lub-dub, then rest: stamps thump; a line brightens over a glow that swells behind it).
   - Along any path: *Sparkle* (small four-pointed stars twinkle beside it), *Ripples* (rings
     spread from points along it, a wave running from start to end) and *Rising motes* (soft
@@ -603,9 +604,9 @@ and controllers work as for other objects.
     (`MAX_EXTRAS`), each moved by transform and opacity only.
   - The motion menu groups them (`MOTION_GROUPS`: movement, light and rhythm, along the path)
     after "none" and the style's own. These newer motions lock their cycle to the server clock
-    (`synced`), so every client and every re-render shows the same beat. Moving many small
-    elements is much cheaper than animating a dash offset along a long stroke, which is why
-    *Marching* on lines does not use one.
+    (`synced`), so every client and every re-render shows the same beat. Small elements with
+    stepped opacity are much cheaper than animating a dash offset along a long stroke, which is
+    why *Marching* on lines does not use one.
   - CSS only: opacity, the transform of a stamp's wrapper, `stroke-dashoffset`. No script per
     frame. Phases come from the stamp's index, so everyone sees the same. Off under
     `prefers-reduced-motion` and "reduce effects" (not rendered), paused while the page is

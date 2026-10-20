@@ -7752,50 +7752,27 @@ button.table-adventure-picker__thumb:focus-visible {
   }
 }
 
-/* "March": stamps step forward in unison; on lines short bright dashes glide along the curve,
-   each one step, so together they flow. */
+/* "March": marching ants. One in three stamps (or dashes along a line) is bright, the bright
+   one jumps forward every third of the cycle. Stepped, so nothing repaints between the steps. */
 .table-path-anim--march {
   animation-name: table-path-march;
-  animation-timing-function: linear;
+  animation-timing-function: steps(1, end);
 }
 
 @keyframes table-path-march {
   0% {
-    opacity: 0;
-    transform: translateY(35%);
-  }
-
-  25%,
-  75% {
     opacity: 1;
   }
 
+  33.3%,
   100% {
-    opacity: 0;
-    transform: translateY(-35%);
+    opacity: var(--path-march-dim, 0.3);
   }
 }
 
-.table-path-anim--march-step {
-  animation-name: table-path-march-step;
-  animation-timing-function: linear;
-}
-
-@keyframes table-path-march-step {
-  0% {
-    opacity: 0;
-    transform: translateX(calc(var(--path-march, 20px) * -0.5));
-  }
-
-  20%,
-  80% {
-    opacity: 0.9;
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateX(calc(var(--path-march, 20px) * 0.5));
-  }
+/* Dashes along a line only show while bright: dimmed they would smudge the line's gaps. */
+.table-path-extras--march {
+  --path-march-dim: 0;
 }
 
 /* "Heartbeat": lub-dub, then rest. Stamps thump; a line brightens over a swelling glow. */
