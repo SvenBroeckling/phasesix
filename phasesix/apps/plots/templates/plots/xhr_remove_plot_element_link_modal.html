@@ -5,24 +5,28 @@
     {% blocktrans with name=item part=element.name %}How should “{{ name }}” be removed from “{{ part }}”?{% endblocktrans %}
   </p>
   <div class="plot-link-remove-options">
-    <button type="button"
-            class="plot-link-remove-option{% if here_deletes %} is-destructive{% endif %}"
-            data-action-trigger-url="{{ remove_url }}?scope=here"
-            data-action-trigger-event-after="modal-hide,refresh-campaign-plot">
-      <span class="plot-link-remove-option-title">
-        <i class="fas {% if here_deletes %}fa-trash{% else %}fa-unlink{% endif %} fa-fw" aria-hidden="true"></i>
-        {% if here_deletes %}{% trans "Remove and delete" %}{% else %}{% trans "Unlink from this part" %}{% endif %}
-      </span>
-      <span class="plot-link-remove-option-text">
-        {% if here_deletes %}
-          {% trans "It is used nowhere else, so it is deleted." %}
-        {% elif other_parts %}
-          {% blocktrans count counter=other_parts %}It stays linked to {{ counter }} other part.{% plural %}It stays linked to {{ counter }} other parts.{% endblocktrans %}
-        {% else %}
-          {% trans "It is not deleted." %}
-        {% endif %}
-      </span>
-    </button>
+    {% if offer_here %}
+      <button type="button"
+              class="plot-link-remove-option"
+              data-action-trigger-url="{{ remove_url }}?scope=here"
+              data-action-trigger-event-after="modal-hide,refresh-campaign-plot">
+        <span class="plot-link-remove-option-title">
+          <i class="fas fa-unlink fa-fw" aria-hidden="true"></i>
+          {% trans "Unlink from this part" %}
+        </span>
+        <span class="plot-link-remove-option-text">
+          {% if other_parts %}
+            {% blocktrans count counter=other_parts %}It stays linked to {{ counter }} other part.{% plural %}It stays linked to {{ counter }} other parts.{% endblocktrans %}
+          {% elif fate == "holding" %}
+            {% blocktrans with holding=holding_element_name %}It is kept in “{{ holding }}”, hidden from players.{% endblocktrans %}
+          {% elif fate == "unassigned" %}
+            {% trans "It stays in the plot and is listed under “Unassigned” in the register." %}
+          {% else %}
+            {% trans "It is not deleted." %}
+          {% endif %}
+        </span>
+      </button>
+    {% endif %}
     {% if offer_plot %}
       <button type="button"
               class="plot-link-remove-option"
@@ -33,7 +37,13 @@
           {% trans "Remove from all parts of this plot" %}
         </span>
         <span class="plot-link-remove-option-text">
-          {% blocktrans count counter=other_parts|add:1 %}Unlinks it from {{ counter }} part. It is not deleted.{% plural %}Unlinks it from {{ counter }} parts. It is not deleted.{% endblocktrans %}
+          {% if fate == "holding" %}
+            {% blocktrans count counter=other_parts|add:1 with holding=holding_element_name %}Unlinks it from {{ counter }} part. It is kept in “{{ holding }}”, hidden from players.{% plural %}Unlinks it from {{ counter }} parts. It is kept in “{{ holding }}”, hidden from players.{% endblocktrans %}
+          {% elif fate == "unassigned" %}
+            {% blocktrans count counter=other_parts|add:1 %}Unlinks it from {{ counter }} part. It stays in the plot under “Unassigned”.{% plural %}Unlinks it from {{ counter }} parts. It stays in the plot under “Unassigned”.{% endblocktrans %}
+          {% else %}
+            {% blocktrans count counter=other_parts|add:1 %}Unlinks it from {{ counter }} part. It is not deleted.{% plural %}Unlinks it from {{ counter }} parts. It is not deleted.{% endblocktrans %}
+          {% endif %}
         </span>
       </button>
     {% endif %}

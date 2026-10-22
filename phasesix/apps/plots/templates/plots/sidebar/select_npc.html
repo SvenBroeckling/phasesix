@@ -1,7 +1,7 @@
 {% load i18n portal_extras django_bootstrap5 %}
 {% comment %}
-  NPCs: "Choose" one of the plot's other NPCs or copy in one of your characters,
-  or "Create new" a quick NPC. Context: see apps.plots.views.npc_picker_context.
+  NPCs: "Choose" one of the plot's other NPCs, link an unassigned one again or
+  copy in one of your characters, or "Create new" a quick NPC. Context: see apps.plots.views.npc_picker_context.
 {% endcomment %}
 <div class="plot-picker"
      x-data="{ q: '', matches(name) { const query = this.q.toLowerCase().trim(); return !query || (name || '').toLowerCase().includes(query); } }">
@@ -23,6 +23,33 @@
             </h3>
             <ul class="plot-picker-list">
               {% for character in assigned_characters %}
+                <li class="plot-picker-row" data-picker-name="{{ character.name }}" x-show="matches($el.dataset.pickerName)">
+                  {% include "plots/sidebar/_picker_avatar.html" with item=character kind="npc" %}
+                  <span class="plot-picker-text">
+                    <span class="plot-picker-name">{{ character.name }}</span>
+                  </span>
+                  <button type="button"
+                          class="btn btn-sm btn-outline-primary plot-picker-action"
+                          data-action-trigger-url="{% url 'plots:assign_plot_npc' pk=object.id character_pk=character.id %}"
+                          data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
+                          aria-label="{% blocktrans with name=character.name %}Add {{ name }}{% endblocktrans %}">
+                    <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
+                  </button>
+                </li>
+              {% endfor %}
+            </ul>
+          </section>
+        {% endif %}
+
+        {% if unassigned_characters %}
+          <section class="plot-picker-group" aria-labelledby="{{ picker_id }}-unassigned-npcs">
+            <h3 class="plot-picker-title" id="{{ picker_id }}-unassigned-npcs">
+              {% trans "Unassigned" %}
+              <span class="plot-picker-count">{{ unassigned_characters|length }}</span>
+            </h3>
+            <p class="plot-picker-hint">{% trans "NPCs of this plot that no part links any more." %}</p>
+            <ul class="plot-picker-list">
+              {% for character in unassigned_characters %}
                 <li class="plot-picker-row" data-picker-name="{{ character.name }}" x-show="matches($el.dataset.pickerName)">
                   {% include "plots/sidebar/_picker_avatar.html" with item=character kind="npc" %}
                   <span class="plot-picker-text">

@@ -1,12 +1,17 @@
 {% load i18n campaign_extras %}
+{% comment %}
+  One register group. Context: kind, items, title, empty_text; optional
+  group_id (when two groups share a kind) and hint (a line below the title).
+{% endcomment %}
 {% if items %}
-  {% with count=items|length %}
+  {% with count=items|length group_id=group_id|default:kind %}
     <section class="dramaturgy-register-group"
-             aria-labelledby="register-{{ kind }}"
+             aria-labelledby="register-{{ group_id }}"
              data-register-group>
-      <h3 class="dramaturgy-register-title" id="register-{{ kind }}">
+      <h3 class="dramaturgy-register-title" id="register-{{ group_id }}">
         {{ title }} <span class="dramaturgy-register-count">{{ count }}</span>
       </h3>
+      {% if hint %}<p class="dramaturgy-register-hint">{{ hint }}</p>{% endif %}
       {% if count > 12 %}
         <input type="search"
                class="form-control form-control-sm dramaturgy-register-filter"

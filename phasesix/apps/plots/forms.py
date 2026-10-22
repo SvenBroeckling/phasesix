@@ -1,4 +1,5 @@
 from django import forms
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from apps.characters.models import Character
@@ -102,7 +103,11 @@ class PlotNpcForm(forms.ModelForm):
 
 
 class QuickNpcForm(forms.Form):
-    """Name, role and a note: enough for an NPC to link to a plot element."""
+    """Name, role and a note: enough for an NPC to link to a plot element.
+
+    With a ``plot``, a name one of its characters already has is refused
+    until "Create anyway" is ticked, so imports do not double NPCs.
+    """
 
     name = forms.CharField(label=_("Name"), max_length=80)
     role = forms.CharField(
@@ -117,6 +122,48 @@ class QuickNpcForm(forms.Form):
         required=False,
         widget=BootstrapTextarea({"rows": 3}),
     )
+    # Shown as a checkbox once the name clashes, see clean().
+    create_anyway = forms.BooleanField(
+        label=_("Create anyway"), required=False, widget=forms.HiddenInput
+    )
+
+    def __init__(self, *args, plot=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.plot = plot
+
+    def existing_npc(self, name):
+        """A character of the plot (its own or linked) with this name, or None."""
+        if self.plot is None:
+            return None
+        return (
+            Character.objects.filter(
+                Q(plot=self.plot) | Q(plotelement__plot=self.plot),
+                name__iexact=name.strip(),
+            )
+            .distinct()
+            .first()
+        )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        name = cleaned_data.get("name")
+        if not name or cleaned_data.get("create_anyway"):
+            return cleaned_data
+        existing = self.existing_npc(name)
+        if existing is not None:
+            self.fields["create_anyway"].widget = forms.CheckboxInput()
+            if self.plot.unassigned_npcs().filter(id=existing.id).exists():
+                message = _(
+                    "“%(name)s” is already in this plot, under “Unassigned”. "
+                    "Pick it under “Choose”, or tick “Create anyway”."
+                )
+            else:
+                message = _(
+                    "“%(name)s” is already in this plot. "
+                    "Pick it under “Choose”, or tick “Create anyway”."
+                )
+            self.add_error("name", message % {"name": existing.name})
+        return cleaned_data
 
 
 class PlotFromDescriptionForm(forms.Form):

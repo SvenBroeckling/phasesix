@@ -170,6 +170,16 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             )
         return element
 
+    def unassigned_npcs(self):
+        """The plot's own NPCs that no element of it links (any more).
+
+        Unlinking keeps them; the game master finds them in the register and
+        can link them again from the NPC picker.
+        """
+        return self.plot_npc_set.filter(campaign__isnull=True).exclude(
+            plotelement__plot=self
+        )
+
     @property
     def root_elements(self):
         return (
@@ -298,6 +308,10 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                         )
             for through, new_links in links.items():
                 through.objects.bulk_create(new_links)
+            # NPCs no element links come along, unassigned in the copy too.
+            for npc in self.unassigned_npcs():
+                if npc.id not in npc_map:
+                    npc_map[npc.id] = copy_npc(npc)
 
             if master:
                 clone.plot_npc_set.update(may_appear_on_start_page=False)
