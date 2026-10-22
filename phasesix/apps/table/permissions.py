@@ -11,6 +11,13 @@ A property switch applies to objects the player controls; moving, resizing
 and rotating them is always allowed. On create, a guarded value must be the
 kind's default (the shape is free: drawing it is creating it); on update it
 must stay as it is. See ``check_create`` and ``check_update``.
+
+``edit_all`` (off by default) lets players move, change, copy and delete every
+object they see and create every kind, past the switches above. Hidden,
+locked, layer and controllers stay the GM's, locked objects stay locked,
+uploads and adding plot or world material too. Like every switch it is read
+afresh for each message, except that a drag preview may still be refused (or
+allowed) for up to ``consumers.PREVIEW_CACHE_SECONDS`` after the GM changed it.
 """
 
 from django.utils.translation import gettext as _
@@ -57,7 +64,10 @@ DEFAULTS = {
     NOTE: {"create": False, **dict.fromkeys(PROPERTIES[NOTE], False)},
     PATH: {"create": False, **dict.fromkeys(PROPERTIES[PATH], True)},
     "ping": True,
+    "edit_all": False,
 }
+# Table-wide switches beside the kinds.
+SWITCHES = ("ping", "edit_all")
 # What a new object of the kind has without the player choosing anything.
 CREATE_DEFAULTS = {MEASURE: MEASURE_DEFAULTS, NOTE: {"text": ""}, PATH: PATH_DEFAULTS}
 # Drawing a measure or path is choosing its shape.
@@ -166,7 +176,7 @@ def current_permissions(table):
 def permissions_from_settings(settings):
     stored = (settings or {}).get("player_permissions")
     result = {kind: dict(DEFAULTS[kind]) for kind in KINDS}
-    result["ping"] = DEFAULTS["ping"]
+    result.update({key: DEFAULTS[key] for key in SWITCHES})
     if not isinstance(stored, dict):
         return result
     for kind in KINDS:
@@ -174,8 +184,9 @@ def permissions_from_settings(settings):
             for key, switch in stored[kind].items():
                 if key in DEFAULTS[kind] and isinstance(switch, bool):
                     result[kind][key] = switch
-    if isinstance(stored.get("ping"), bool):
-        result["ping"] = stored["ping"]
+    for key in SWITCHES:
+        if isinstance(stored.get(key), bool):
+            result[key] = stored[key]
     return result
 
 
@@ -187,10 +198,10 @@ def clean_permissions(table, value):
     for key, part in value.items():
         if key in KINDS:
             result[key] = _clean_switches(key, part, result[key])
-        elif key == "ping":
+        elif key in SWITCHES:
             if not isinstance(part, bool):
                 raise ProtocolError(_("%(field)s must be a boolean") % {"field": key})
-            result["ping"] = part
+            result[key] = part
         else:
             raise ProtocolError(_("unknown field %(field)s") % {"field": key})
     return result
@@ -222,6 +233,11 @@ def _check(permissions, kind, before, after, free=()):
             continue
         if prop is None or not permissions[kind][prop]:
             raise ProtocolError(str(REFUSALS[kind, prop]))
+
+
+def edits_all(permissions):
+    """Whether players may change everything but the GM's fields (``edit_all``)."""
+    return permissions["edit_all"]
 
 
 def may_create(permissions, kind):

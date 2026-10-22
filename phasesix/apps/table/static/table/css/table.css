@@ -4474,6 +4474,11 @@ body.is-transforming .table-step-arrows {
   display: none;
 }
 
+/* A player who edits everything: all but visibility, lock, layer and controllers. */
+.table-inspector.is-editor .table-inspector__gm {
+  display: none;
+}
+
 .table-inspector__head {
   display: flex;
   align-items: center;

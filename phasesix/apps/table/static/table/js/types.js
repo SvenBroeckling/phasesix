@@ -110,6 +110,7 @@
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
  *   | {type: "object.deleted", id: string}
  *   | {type: "object.duplicated", request: string, ids: string[]}
+ *   | {type: "object.created", request: string, id: string}
  *   | {type: "error", message: string, id?: string, code?: string}
  *   | {type: "ping", x: number, y: number, by: number, name: string, gm: boolean, style?: string}
  *   | {type: "ruler", by: number, name: string, gm: boolean, from?: {x: number, y: number},
@@ -377,7 +378,8 @@
  * @property {() => void} connect
  * @property {(id: string, patch: ObjectPatch) => void} update  persisted change; cancels a pending preview
  * @property {(id: string, patch: ObjectPatch) => void} preview  live drag feedback, throttled
- * @property {(kind: ObjectKind, props: Record<string, any>) => void} create
+ * @property {(kind: ObjectKind, props: Record<string, any>) => Promise<string | null>} create  the new
+ *   object's id once it is broadcast; null if refused, queued offline or unanswered
  * @property {(id: string) => void} delete
  * @property {(ids: string[], x: number, y: number) => Promise<string[]>} duplicate  copy objects
  *   of this table centred on x/y; resolves with the copies' ids after they arrived (none when

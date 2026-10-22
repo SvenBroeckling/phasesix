@@ -20,6 +20,8 @@ from apps.table.tests.utils import (
     WebsocketCommunicator,
     create_table_world,
     disconnect_sockets,
+    has_message,
+    receive_until,
 )
 
 PATH_NODES = [{"x": 0, "y": 0}, {"x": 100, "y": 0}]
@@ -68,6 +70,7 @@ class PlayerPermissionSettingTests(TestCase):
         self.assertFalse(permissions["path"]["create"])
         self.assertTrue(all(permissions["path"][key] for key in PROPERTIES["path"]))
         self.assertTrue(permissions["ping"])
+        self.assertFalse(permissions["edit_all"])
 
     def test_partial_patches_merge(self):
         allow(self.table, {"note": {"create": True, "text": True}})
@@ -82,6 +85,10 @@ class PlayerPermissionSettingTests(TestCase):
         self.assertFalse(permissions["ping"])
         self.assertEqual(permissions["measure"], DEFAULTS["measure"])
 
+        allow(self.table, {"edit_all": True})
+        allow(self.table, {"ping": True})
+        self.assertTrue(player_permissions(self.table)["edit_all"])
+
     def test_invalid_permissions_are_refused(self):
         for value in (
             True,
@@ -90,6 +97,7 @@ class PlayerPermissionSettingTests(TestCase):
             {"note": {"fly": True}},
             {"note": {"create": "yes"}},
             {"ping": 1},
+            {"edit_all": "yes"},
         ):
             with self.subTest(value=value), self.assertRaises(ProtocolError):
                 clean_table_patch(self.table, {"player_permissions": value})
@@ -119,9 +127,7 @@ class PlayerPermissionSettingTests(TestCase):
         self.assertTrue(player_permissions(copy)["note"]["create"])
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class PlayerPermissionTests(TransactionTestCase):
+class SocketTestMixin:
     def setUp(self):
         create_table_world(self)
         self.sockets = []
@@ -172,6 +178,10 @@ class PlayerPermissionTests(TransactionTestCase):
             )
         )
 
+
+@disconnect_sockets
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
+class PlayerPermissionTests(SocketTestMixin, TransactionTestCase):
     async def test_players_create_no_notes_or_paths_by_default(self):
         player = await self.join(self.player)
 
@@ -376,3 +386,207 @@ class PlayerPermissionTests(TransactionTestCase):
         )
 
         self.assertEqual(message["type"], "error")
+
+
+@disconnect_sockets
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
+class EditAllTests(SocketTestMixin, TransactionTestCase):
+    """``edit_all``: players change every object they see but the GM's fields."""
+
+    @database_sync_to_async
+    def gm_object(self, kind="token", **fields):
+        return str(
+            TableObject.objects.create(
+                table=self.table,
+                kind=kind,
+                name="GM's",
+                width=100,
+                height=100,
+                created_by=self.gm,
+                **fields,
+            ).pk
+        )
+
+    @database_sync_to_async
+    def exists(self, object_id):
+        return TableObject.objects.filter(pk=object_id).exists()
+
+    async def delete(self, socket, object_id):
+        return await self.send(socket, {"type": "object.delete", "id": object_id})
+
+    async def duplicate(self, socket, object_id):
+        await socket.send_json_to(
+            {
+                "type": "object.duplicate",
+                "ids": [object_id],
+                "x": 500,
+                "y": 500,
+                "request": "r1",
+            }
+        )
+        messages = await receive_until(
+            socket,
+            lambda messages: any(
+                m["type"] in ("object.duplicated", "error") for m in messages
+            ),
+        )
+        return messages[-1] if messages[-1]["type"] == "error" else messages
+
+    async def test_players_change_no_gm_object_while_off(self):
+        token = await self.gm_object()
+        note = await self.gm_object("note", data={"text": "GM"})
+        player = await self.join(self.player)
+
+        moved = await self.update(player, token, {"x": 300})
+        renamed = await self.update(player, note, {"data": {"text": "mine"}})
+        deleted = await self.delete(player, token)
+        copied = await self.duplicate(player, token)
+        created = await self.create(player, "token", x=0, y=0)
+
+        for message in (moved, renamed, deleted, copied, created):
+            self.assertEqual(message["type"], "error")
+        self.assertTrue(await self.exists(token))
+        self.assertEqual(await self.object_count(), 2)
+
+    async def test_players_move_change_delete_and_copy_every_visible_object(self):
+        await self.allow({"edit_all": True})
+        token = await self.gm_object()
+        note = await self.gm_object("note", data={"text": "GM"})
+        player = await self.join(self.player)
+
+        moved = await self.update(player, token, {"x": 300, "y": 40, "z": 7})
+        changed = await self.update(
+            player,
+            note,
+            {"name": "Bell", "data": {"text": "mine", "style": "parchment"}},
+        )
+        copied = await self.duplicate(player, token)
+        deleted = await self.delete(player, note)
+
+        self.assertEqual(
+            (moved["object"]["x"], moved["object"]["y"], moved["object"]["z"]),
+            (300, 40, 7),
+        )
+        self.assertEqual(changed["object"]["name"], "Bell")
+        self.assertEqual(
+            changed["object"]["data"], {"text": "mine", "style": "parchment"}
+        )
+        copy_id = next(m for m in copied if m["type"] == "object.duplicated")["ids"][0]
+        self.assertEqual(await self.controllers(copy_id), [self.player.pk])
+        self.assertEqual(deleted["type"], "object.deleted")
+        self.assertFalse(await self.exists(note))
+
+    async def test_players_create_every_kind_past_the_property_switches(self):
+        await self.allow({"edit_all": True, "note": {"create": False}})
+        player = await self.join(self.player)
+
+        note = await self.create(
+            player, "note", data={"text": "a", "style": "parchment"}
+        )
+        token = await self.create(player, "token", x=50, y=50, name="Scout")
+
+        self.assertEqual(note["object"]["data"]["style"], "parchment")
+        self.assertEqual(token["object"]["name"], "Scout")
+        self.assertEqual(
+            await self.controllers(token["object"]["id"]), [self.player.pk]
+        )
+
+    async def test_the_gm_fields_and_token_sources_stay_the_gms(self):
+        await self.allow({"edit_all": True})
+        token = await self.gm_object()
+        player = await self.join(self.player)
+
+        for patch in (
+            {"hidden": True},
+            {"locked": True},
+            {"layer": "map"},
+            {"controlled_by": [self.player.pk]},
+        ):
+            with self.subTest(patch=patch):
+                message = await self.update(player, token, patch)
+                self.assertEqual(message["type"], "error")
+        for fields in (
+            {"hidden": True},
+            {"layer": "map"},
+            {"character_id": self.character.pk},
+        ):
+            with self.subTest(fields=fields):
+                message = await self.create(player, "token", **fields)
+                self.assertEqual(message["type"], "error")
+        self.assertEqual(await self.object_count(), 1)
+
+    async def test_locked_and_hidden_objects_stay_out_of_reach(self):
+        await self.allow({"edit_all": True})
+        locked = await self.gm_object(locked=True)
+        hidden = await self.gm_object(hidden=True)
+        player = await self.join(self.player)
+
+        for object_id in (locked, hidden):
+            with self.subTest(object_id=object_id):
+                moved = await self.update(player, object_id, {"x": 300})
+                deleted = await self.delete(player, object_id)
+                copied = await self.duplicate(player, object_id)
+                self.assertEqual(moved["type"], "error")
+                self.assertEqual(deleted["type"], "error")
+                self.assertEqual(copied["type"], "error")
+        self.assertEqual(await self.object_count(), 2)
+
+    async def test_switching_it_off_takes_effect_at_once(self):
+        await self.allow({"edit_all": True})
+        token = await self.gm_object()
+        player = await self.join(self.player)
+        moved = await self.update(player, token, {"x": 300})
+
+        await self.allow({"edit_all": False})
+        refused = await self.update(player, token, {"x": 400})
+
+        self.assertEqual(moved["type"], "object.upserted")
+        self.assertEqual(refused["type"], "error")
+
+
+@disconnect_sockets
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
+class CreateRequestTests(SocketTestMixin, TransactionTestCase):
+    async def test_the_sender_hears_the_new_id_after_the_upsert(self):
+        gm = await self.join(self.gm)
+        player = await self.join(self.player)
+
+        await gm.send_json_to(
+            {"type": "object.create", "kind": "note", "request": "n-1", "data": {}}
+        )
+        messages = await receive_until(gm, has_message("object.created"))
+        heard = await receive_until(player, has_message("object.upserted"))
+
+        self.assertEqual(
+            [m["type"] for m in messages], ["object.upserted", "object.created"]
+        )
+        self.assertEqual(messages[1]["request"], "n-1")
+        self.assertEqual(messages[1]["id"], messages[0]["object"]["id"])
+        self.assertEqual([m["type"] for m in heard], ["object.upserted"])
+
+    async def test_a_player_hears_their_new_id_too(self):
+        player = await self.join(self.player)
+
+        await player.send_json_to(
+            {"type": "object.create", "kind": "measure", "request": "m", "data": {}}
+        )
+        messages = await receive_until(player, has_message("object.created"))
+
+        self.assertEqual(messages[-1]["id"], messages[0]["object"]["id"])
+
+    async def test_without_a_request_there_is_no_reply(self):
+        gm = await self.join(self.gm)
+
+        await gm.send_json_to({"type": "object.create", "kind": "note", "data": {}})
+        messages = await receive_until(gm, has_message("object.upserted"))
+
+        self.assertEqual([m["type"] for m in messages], ["object.upserted"])
+
+    async def test_a_broken_request_is_refused_before_anything_is_created(self):
+        gm = await self.join(self.gm)
+
+        for request in (7, "x" * 65):
+            with self.subTest(request=request):
+                message = await self.create(gm, "note", request=request, data={})
+                self.assertEqual(message["type"], "error")
+        self.assertEqual(await self.object_count(), 0)

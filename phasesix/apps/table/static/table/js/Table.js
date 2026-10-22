@@ -301,6 +301,7 @@ export class Table {
       camera: this.camera,
       store: this.store,
       selection: this.selection,
+      canEditContent: (object) => this.canEditContent(object),
       onPatch: (id, patch, final) => {
         this.store.patchLocal(id, patch);
         if (final) this.sync.update(id, patch);
@@ -365,7 +366,7 @@ export class Table {
     });
     this.camera.on("change", (camera) => setPathCameraScale(camera.scale));
     this.actions = new GmActions(this.store, sync, (object, change) => this.looks.remember(object.kind, change.data), {
-      noteLook: (change) => (this.store.me.is_gm ? change : allowedLook(this.permissions, "note", change)),
+      noteLook: (change) => this._allowedLook("note", change),
     });
     this.inspector = new Inspector({
       root,
@@ -375,7 +376,8 @@ export class Table {
       players,
       camera: this.camera,
       canEdit: (object) => this.canEdit(object),
-      playerMay: (what) => playerMay(this.permissions, "note", what),
+      playerMay: (what) => this.may("note", what),
+      editsAll: () => this.permissions.edit_all,
     });
     this.menu = new ContextMenu(root);
     /** The turn order at the top centre while a combat runs. */
@@ -592,8 +594,8 @@ export class Table {
     });
     sync.on("message", (message) => {
       if (this._onLiveMessage(message)) return;
-      // The sync answers its own paste requests.
-      if (message.type === "object.duplicated") return;
+      // The sync answers its own paste and create requests.
+      if (message.type === "object.duplicated" || message.type === "object.created") return;
       // The showcase and dice rolls are no table objects: they bypass the store.
       if (message.type === "showcase") {
         this.showcase.set(message.showcase);
@@ -694,7 +696,9 @@ export class Table {
   }
 
   /**
-   * Whether the local user may move / resize / rotate the object. The server checks again.
+   * Whether the local user may move / resize / rotate the object: the GM any unlocked one, a
+   * player the unlocked ones they control, or every unlocked one they see while the GM lets
+   * players edit everything. The server checks again.
    * @param {TableObject} object
    */
   canEdit(object) {
@@ -702,18 +706,30 @@ export class Table {
     const { locked, hidden, controlled_by: controlledBy } = object.data;
     if (locked || this.isViewer) return false;
     if (me.is_gm) return true;
-    return !hidden && me.user_id !== null && controlledBy.includes(me.user_id);
+    return !hidden && me.user_id !== null && (this.permissions.edit_all || controlledBy.includes(me.user_id));
   }
 
   /**
    * Whether the local user may change the object's `data` in place (note text, grid, playback,
    * border, ...): the GM any, a player the text of the notes they may move while the GM allows
-   * it. The server agrees.
+   * it, or the data of everything they may move while they edit everything. The server agrees.
    * @param {TableObject} [object]
    */
   canEditContent(object) {
     if (this.store.me.is_gm) return true;
-    return !!object && object.kind === "note" && this.canEdit(object) && this.may("note", "text");
+    if (!object || !this.canEdit(object)) return false;
+    return this.permissions.edit_all || (object.kind === "note" && this.may("note", "text"));
+  }
+
+  /**
+   * Whether the local user may copy or delete the object: the GM any, a player the objects they
+   * may move that are measures or of a kind they may create (every kind while they edit
+   * everything). The server agrees.
+   * @param {TableObject} object
+   */
+  canCopyOrDelete(object) {
+    if (this.store.me.is_gm) return true;
+    return this.canEdit(object) && (object.kind === MEASURE_KIND || this.may(object.kind, "create"));
   }
 
   /**
@@ -724,17 +740,18 @@ export class Table {
    * @returns {Partial<T>}
    */
   _allowedLook(kind, look) {
-    return this.store.me.is_gm ? look : allowedLook(this.permissions, kind, look);
+    return this.store.me.is_gm || this.permissions.edit_all ? look : allowedLook(this.permissions, kind, look);
   }
 
   /**
    * Whether the local user may create a kind (`create`) or set one of its properties; the GM
-   * always, a player as the table's permissions say (see permissions.js).
+   * always, a player as the table's permissions say (see permissions.js): all while they edit
+   * everything.
    * @param {string} kind
    * @param {string} what
    */
   may(kind, what) {
-    return this.store.me.is_gm || playerMay(this.permissions, kind, what);
+    return this.store.me.is_gm || this.permissions.edit_all || playerMay(this.permissions, kind, what);
   }
 
   /**
@@ -931,12 +948,11 @@ export class Table {
     this.sync.showcase(sourceLink(source.kind, source.id));
   }
 
-  /** Delete the selected objects (GM only). */
-  /** Delete the selected objects: the GM any, a player the measures they control. */
+  /** Delete the selected objects the local user may delete (`canCopyOrDelete`). */
   deleteSelection() {
     for (const id of [...this.selection.ids]) {
       const object = this.store.get(id);
-      if (!object || !(this.store.me.is_gm || (object.kind === MEASURE_KIND && this.canEdit(object)))) continue;
+      if (!object || !this.canCopyOrDelete(object)) continue;
       this.sync.delete(id);
       this.selection.remove(id);
     }
@@ -1714,9 +1730,22 @@ export class Table {
         ? { label: t("menu.editPath"), action: () => this.pathTool.edit(path.id) }
         : null;
     if (!this.store.me.is_gm) {
-      // Players get a menu only on the tokens they control: their character, the combat.
+      // Players get a menu only on the tokens they control: their character, the combat. While
+      // they edit everything, also the light switch and delete.
       const own = object && this.selection.has(object.id) ? this._selectedObjects() : object ? [object] : [];
-      const items = [...(openCharacter ? [openCharacter] : []), ...this._combatItems(own), ...this._creditItems(object, at)];
+      const items = [...(openCharacter ? [openCharacter] : []), ...this._combatItems(own)];
+      if (this.permissions.edit_all && own.length && own.every((o) => this.canCopyOrDelete(o))) {
+        items.push(...this._lightItems(own), {
+          label: t("menu.delete"),
+          danger: true,
+          separator: true,
+          action: () => {
+            this.actions.delete(own.map((o) => o.id));
+            this.selection.clear();
+          },
+        });
+      }
+      items.push(...this._creditItems(object, at));
       if (!items.length) return null;
       items[0].separator = false;
       return { items, select: null };
@@ -1910,15 +1939,15 @@ export class Table {
   }
 
   /**
-   * The ids the local user may copy, in order: any object for the GM, the measures they may
-   * move for a player. Objects that are gone are skipped.
+   * The ids the local user may copy (`canCopyOrDelete`), in order. Objects that are gone are
+   * skipped.
    * @param {string[]} ids
    */
   _copyableIds(ids) {
     return ids
       .filter((id) => {
         const object = this.store.get(id);
-        return !!object && (this.store.me.is_gm || (object.kind === MEASURE_KIND && this.canEdit(object)));
+        return !!object && this.canCopyOrDelete(object);
       })
       .slice(0, MAX_COPY);
   }

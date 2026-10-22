@@ -49,6 +49,10 @@ MEASURE_CONE_ANGLE = 60
 # they control, as far as the table's ``permissions`` allow.
 PLAYER_PATH_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 PLAYER_NOTE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
+# While the GM lets players edit everything (``permissions.edits_all``) they
+# change and create any object like the GM, but for the GM's fields and the
+# campaign sources a new token links (which would reveal hidden NPCs and foes).
+PLAYER_EDIT_FIELDS = UPDATE_FIELDS
 PATH_DATA_KEYS = (
     "nodes",
     "closed",

@@ -47,13 +47,27 @@ export class Inspector {
   /**
    * @param {{root: HTMLElement, store: ObjectStore, selection: Selection, actions: GmActions,
    *   players: Player[], camera?: Camera, onError?: (message: string) => void,
-   *   canEdit?: (object: TableObject) => boolean, playerMay?: (what: string) => boolean}} options
+   *   canEdit?: (object: TableObject) => boolean, playerMay?: (what: string) => boolean,
+   *   editsAll?: () => boolean}} options
    *   `canEdit` and `playerMay` (a note property, see permissions.js): a player sees the panel
-   *   with the look controls the GM allows for the notes they control
+   *   with the look controls the GM allows for the notes they control; while `editsAll` (players
+   *   edit everything) the whole panel for objects they may move, but for the GM's fields
    */
-  constructor({ root, store, selection, actions, players, camera, onError = () => {}, canEdit = () => false, playerMay = () => false }) {
+  constructor({
+    root,
+    store,
+    selection,
+    actions,
+    players,
+    camera,
+    onError = () => {},
+    canEdit = () => false,
+    playerMay = () => false,
+    editsAll = () => false,
+  }) {
     this.canEdit = canEdit;
     this.playerMay = playerMay;
+    this.editsAll = editsAll;
     this.onError = onError;
     this.camera = camera || null;
     this.store = store;
@@ -112,7 +126,7 @@ export class Inspector {
     );
 
     this.controllers = document.createElement("fieldset");
-    this.controllers.className = "table-panel__group";
+    this.controllers.className = "table-panel__group table-inspector__gm";
     const legend = document.createElement("legend");
     legend.textContent = t("inspector.controlledBy");
     this.controllers.append(legend);
@@ -232,11 +246,15 @@ export class Inspector {
     });
     this.imageFrameGroup.append(imageFrameLegend, field(t("imageFrame.title"), this.imageFrameSelect), imageFrameHint);
 
+    // Visibility, lock, layer and controllers stay the GM's (`is-editor` hides them).
+    const hiddenField = field(t("inspector.hidden"), this.hiddenInput, "is-check");
+    const lockedField = field(t("inspector.locked"), this.lockedInput, "is-check");
+    for (const gmOnly of [hiddenField, lockedField, this.layerField]) gmOnly.classList.add("table-inspector__gm");
     this.element.append(
       head,
       this.nameField,
-      field(t("inspector.hidden"), this.hiddenInput, "is-check"),
-      field(t("inspector.locked"), this.lockedInput, "is-check"),
+      hiddenField,
+      lockedField,
       this.layerField,
       stack,
       this.controllers,
@@ -321,25 +339,32 @@ export class Inspector {
     this.widthField.hidden = !tokens.every((token) => tokenLooks.frameFor(token.data) === "classic");
   }
 
-  /** Show the panel for the current selection when the user is the GM. */
+  /**
+   * Show the panel for the current selection when the user is the GM, or a player who edits
+   * everything (without the GM's fields) or may restyle the selected notes.
+   */
   update() {
     this.objects = [...this.selection.ids]
       .map((id) => this.store.get(id))
       .filter(/** @returns {o is TableObject} */ (o) => !!o);
     const objects = this.objects;
     const gm = this.store.me.is_gm;
+    const movable = objects.length > 0 && objects.every((object) => this.canEdit(object));
+    const editor = !gm && this.editsAll() && movable;
     // A player gets the note look controls of the notes they control, as far as the GM allows.
     const playerNotes =
       !gm &&
-      objects.length > 0 &&
-      objects.every((object) => object.kind === "note" && this.canEdit(object)) &&
+      !editor &&
+      movable &&
+      objects.every((object) => object.kind === "note") &&
       Object.keys(this.noteControls).some((what) => this.playerMay(what));
     this.element.classList.toggle("is-player", playerNotes);
+    this.element.classList.toggle("is-editor", editor);
     for (const [what, control] of Object.entries(this.noteControls)) {
       const row = control.closest("label");
-      if (row) row.hidden = !gm && !this.playerMay(what);
+      if (row) row.hidden = !gm && !editor && !this.playerMay(what);
     }
-    this.element.hidden = !(gm || playerNotes) || !objects.length;
+    this.element.hidden = !(gm || editor || playerNotes) || !objects.length;
     if (this.element.hidden) {
       this._revealed = "";
       return;

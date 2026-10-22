@@ -18,6 +18,8 @@ const RECONNECT_MIN_MS = 500;
 const RECONNECT_MAX_MS = 15000;
 /** How long a paste waits for `object.duplicated`; a refused one only gets an `error`. */
 const DUPLICATE_TIMEOUT_MS = 15000;
+/** How long a new object waits for its `object.created`; a refused one only gets an `error`. */
+const CREATE_TIMEOUT_MS = 15000;
 /** The server's close code for a user who may not see the table (any more). */
 const CLOSE_DENIED = 4403;
 
@@ -58,6 +60,9 @@ export class SyncClient extends Emitter {
     /** Pastes waiting for their `object.duplicated`, by request. */
     /** @type {Map<string, (ids: string[]) => void>} */
     this._duplicates = new Map();
+    /** New objects waiting for their `object.created`, by request. */
+    /** @type {Map<string, (id: string | null) => void>} */
+    this._creates = new Map();
     this._requestCounter = 0;
     /** View only: every outgoing message is dropped, nothing is queued. */
     this.readOnly = config.me?.role === "viewer";
@@ -90,6 +95,7 @@ export class SyncClient extends Emitter {
         if (message.me?.role === "viewer") this.readOnly = true;
       }
       if (message && message.type === "object.duplicated") this._duplicates.get(message.request)?.(message.ids);
+      if (message && message.type === "object.created") this._creates.get(message.request)?.(message.id);
       this.emit("message", message);
       if (message && message.type === "state") this._flushQueue();
     });
@@ -98,6 +104,7 @@ export class SyncClient extends Emitter {
       this.socket = null;
       // The answers of pending pastes are lost with the connection.
       for (const resolve of [...this._duplicates.values()]) resolve([]);
+      for (const resolve of [...this._creates.values()]) resolve(null);
       if (event.code === CLOSE_DENIED) {
         this.denied = true;
         this.emit("status", "denied");
@@ -131,14 +138,32 @@ export class SyncClient extends Emitter {
   }
 
   /**
+   * Create an object. Live, the server answers the sender with the new id after broadcasting
+   * the object; a refused request (the `error` carries no request), a lost connection or a
+   * create queued while offline resolves with null.
    * @param {ObjectKind} kind
    * @param {Record<string, any>} props
+   * @returns {Promise<string | null>}
    */
   create(kind, props) {
     const message = { ...props, type: "object.create", kind };
-    if (this._send(message)) return;
-    this._queuedCreates.push(message);
-    this._emitQueued();
+    this._requestCounter += 1;
+    const request = `c${this._requestCounter}`;
+    if (!this._send({ ...message, request })) {
+      this._queuedCreates.push(message);
+      this._emitQueued();
+      return Promise.resolve(null);
+    }
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => done(null), CREATE_TIMEOUT_MS);
+      /** @param {string | null} id */
+      const done = (id) => {
+        window.clearTimeout(timer);
+        this._creates.delete(request);
+        resolve(id === null || id === undefined ? null : String(id));
+      };
+      this._creates.set(request, done);
+    });
   }
 
   /**

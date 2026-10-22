@@ -3,11 +3,13 @@
  * What players may create and change on this table (`table.player_permissions`, set by the GM in
  * the settings dialog). It mirrors `apps/table/permissions.py`, which enforces it: per kind a
  * `create` switch and one switch per property, each guarding some data keys (`name`: the
- * object's name) of the objects a player controls. The GM may always do everything.
+ * object's name) of the objects a player controls. `edit_all` lets players move, change, copy and
+ * delete every object they see (but its visibility, lock, layer and controllers, and nothing
+ * locked) and create every kind, past those switches. The GM may always do everything.
  */
 
 /** @typedef {"measure" | "note" | "path"} PermissionKind */
-/** @typedef {Record<PermissionKind, Record<string, boolean>> & {ping: boolean}} PlayerPermissions */
+/** @typedef {Record<PermissionKind, Record<string, boolean>> & {ping: boolean, edit_all: boolean}} PlayerPermissions */
 
 /** @type {PermissionKind[]} */
 export const PERMISSION_KINDS = ["measure", "note", "path"];
@@ -41,6 +43,7 @@ export function defaultPermissions() {
     note: { create: false, ...all(PERMISSION_PROPERTIES.note, false) },
     path: { create: false, ...all(PERMISSION_PROPERTIES.path, true) },
     ping: true,
+    edit_all: false,
   };
 }
 
@@ -60,6 +63,7 @@ export function readPermissions(raw) {
     }
   }
   if (typeof value.ping === "boolean") result.ping = value.ping;
+  if (typeof value.edit_all === "boolean") result.edit_all = value.edit_all;
   return result;
 }
 
