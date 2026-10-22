@@ -79,5 +79,6 @@ class TableLabelsTest(SimpleTestCase):
                 "imageFrame.neon",
                 "imageFrame.frost",
                 "imageFrame.vignette",
+                "presence.ms",
             },
         )
