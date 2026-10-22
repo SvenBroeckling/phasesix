@@ -1288,7 +1288,12 @@ class PlotEditPermissionTests(TestCase):
         self.assertTrue(self.plot.plotelement_set.filter(name="Renamed").exists())
         self.assertTrue(self.element.handouts.filter(name="Map").exists())
         self.assertFalse(PlotElement.objects.filter(pk=self.spare_element.pk).exists())
-        self.assertFalse(Handout.objects.filter(pk=self.handout.pk).exists())
+        # Unlinked from its last part, the handout is kept in the holding element.
+        self.assertTrue(
+            self.plot.get_or_create_holding_element()
+            .handouts.filter(pk=self.handout.pk)
+            .exists()
+        )
 
     def test_other_users_are_forbidden(self):
         for user in (self.other_user, self.staff):
@@ -2005,10 +2010,14 @@ class CampaignPlotInlineEditingTests(TestCase):
         self.assertFalse(self.chapter.locations.exists())
         self.assertEqual(self.secret.locations.get(), self.location)
 
-    def test_removing_the_last_link_deletes_orphaned_material(self):
+    def test_removing_the_last_link_keeps_material_in_the_holding_element(self):
         self.remove_link("location", self.location.pk, "here")
 
-        self.assertFalse(Location.objects.filter(pk=self.location.pk).exists())
+        self.assertFalse(self.chapter.locations.exists())
+        holding = self.plot.get_or_create_holding_element()
+        link = holding.plotelementlocation_set.get()
+        self.assertEqual(link.location, self.location)
+        self.assertFalse(link.is_visible)
 
     def test_removing_a_link_from_the_plot_unlinks_every_part(self):
         from apps.characters.models import Character
@@ -2027,8 +2036,9 @@ class CampaignPlotInlineEditingTests(TestCase):
 
         self.assertFalse(self.chapter.npc.exists())
         self.assertFalse(self.secret.npc.exists())
-        # An orphaned plot NPC goes, as when it is removed from its last part.
-        self.assertFalse(Character.objects.filter(pk=self.npc.pk).exists())
+        # An unlinked plot NPC stays in the plot, unassigned.
+        self.assertEqual(Character.objects.get(pk=self.npc.pk).plot, self.plot)
+        self.assertEqual(list(self.plot.unassigned_npcs()), [self.npc])
 
     def test_removing_from_the_plot_keeps_links_of_other_plots(self):
         other = PlotElement.objects.create(
@@ -2435,25 +2445,52 @@ class CampaignPlotInlineEditingTests(TestCase):
     def remove_options(self, response):
         return {
             key: response.context[key]
-            for key in ("here_deletes", "offer_plot", "offer_delete", "other_parts")
+            for key in (
+                "fate",
+                "offer_here",
+                "offer_plot",
+                "offer_delete",
+                "other_parts",
+            )
         }
 
-    def test_remove_modal_warns_when_unlinking_deletes(self):
+    def test_remove_modal_says_unlinked_material_is_kept(self):
         response = self.remove_modal("location", self.location.pk)
 
         self.assertEqual(
             self.remove_options(response),
             {
-                "here_deletes": True,
+                "fate": "holding",
+                "offer_here": True,
                 "offer_plot": False,
-                "offer_delete": False,
+                "offer_delete": True,
                 "other_parts": 0,
             },
         )
-        self.assertContains(response, gettext("Remove and delete"))
+        self.assertContains(response, gettext("Unlink from this part"))
+        self.assertNotContains(response, gettext("Remove and delete"))
         self.assertContains(response, "?scope=here")
         self.assertNotContains(response, "?scope=plot")
-        self.assertNotContains(response, "?scope=delete")
+        self.assertContains(response, "?scope=delete")
+
+    def test_remove_modal_says_an_unlinked_npc_stays_unassigned(self):
+        response = self.remove_modal("npc", self.npc.pk, element=self.secret)
+
+        self.assertEqual(response.context["fate"], "unassigned")
+        self.assertTrue(response.context["offer_delete"])
+        self.assertContains(response, "?scope=here")
+
+    def test_remove_modal_offers_only_deleting_in_the_holding_element(self):
+        holding = self.plot.get_or_create_holding_element()
+        handout = Handout.objects.create(name="Waiting note", description="-")
+        holding.handouts.add(handout)
+
+        response = self.remove_modal("handout", handout.pk, element=holding)
+
+        # Unlinked from the holding element, it would only come back there.
+        self.assertFalse(response.context["offer_here"])
+        self.assertNotContains(response, "?scope=here")
+        self.assertContains(response, "?scope=delete")
 
     def test_remove_modal_offers_the_whole_plot_for_shared_foes(self):
         self.chapter.foes.add(self.foe)
@@ -2464,7 +2501,8 @@ class CampaignPlotInlineEditingTests(TestCase):
         self.assertEqual(
             self.remove_options(response),
             {
-                "here_deletes": False,
+                "fate": None,
+                "offer_here": True,
                 "offer_plot": True,
                 "offer_delete": False,
                 "other_parts": 1,
@@ -2478,16 +2516,17 @@ class CampaignPlotInlineEditingTests(TestCase):
 
         response = self.remove_modal("location", self.location.pk)
 
-        # Unlinking from every part would delete it, so that is "Delete completely".
         self.assertEqual(
             self.remove_options(response),
             {
-                "here_deletes": False,
-                "offer_plot": False,
+                "fate": "holding",
+                "offer_here": True,
+                "offer_plot": True,
                 "offer_delete": True,
                 "other_parts": 1,
             },
         )
+        self.assertContains(response, "?scope=plot")
         self.assertContains(response, "?scope=delete")
 
     def test_remove_modal_is_for_the_game_master_and_linked_items_only(self):
@@ -3893,3 +3932,288 @@ class PlotInlineFieldTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertTrue(response.json()["error"])
+
+
+class KeepUnlinkedMaterialTests(OwnPlotTestCase):
+    """Unlinking never deletes: NPCs stay unassigned, material moves to the
+    holding element. Only removing with ``scope=delete`` deletes."""
+
+    def setUp(self):
+        super().setUp()
+        self.element = PlotElement.objects.create(plot=self.plot, name="Arrival")
+        self.npc = self.make_npc("Ferryman")
+        self.element.npc.add(self.npc)
+        self.hero = self.Character.objects.get(name="Hero")
+
+    def make_npc(self, name, plot=None):
+        return self.Character.objects.create(
+            name=name,
+            created_by=self.game_master,
+            plot=plot or self.plot,
+            pronoun=self.pronoun,
+            lineage=self.lineage,
+            currency_map=self.currency,
+        )
+
+    def remove_link(self, kind, object_pk, scope, element=None):
+        return self.client.post(
+            reverse(
+                "plots:remove_plot_element_link",
+                kwargs={
+                    "pk": (element or self.element).pk,
+                    "kind": kind,
+                    "object_pk": object_pk,
+                },
+            ),
+            {"scope": scope},
+        )
+
+    def register(self, as_player=False):
+        url = reverse(
+            "plots:xhr_campaign_plot_register",
+            kwargs={"campaign_pk": self.campaign.pk, "plot_pk": self.plot.pk},
+        )
+        return self.client.get(
+            f"{url}?as_player=1" if as_player else url, HTTP_ACCEPT_LANGUAGE="en"
+        )
+
+    def holding_link(self, kind, item):
+        holding = self.plot.get_or_create_holding_element()
+        return getattr(holding, f"plotelement{kind}_set").get(**{kind: item})
+
+    def test_unlinking_the_last_link_keeps_everything(self):
+        handout = Handout.objects.create(name="Letter", description="-")
+        location = Location.objects.create(name="Mill", description="-")
+        self.element.handouts.add(handout)
+        self.element.locations.add(location)
+
+        for kind, item, scope in (
+            ("npc", self.npc, "here"),
+            ("handout", handout, "plot"),
+            ("location", location, "here"),
+        ):
+            with self.subTest(kind=kind, scope=scope):
+                self.assertEqual(
+                    self.remove_link(kind, item.pk, scope).status_code, 200
+                )
+                self.assertTrue(type(item).objects.filter(pk=item.pk).exists())
+
+        self.assertFalse(self.element.npc.exists())
+        self.assertEqual(list(self.plot.unassigned_npcs()), [self.npc])
+        self.assertFalse(self.holding_link("handout", handout).is_visible)
+        self.assertFalse(self.holding_link("location", location).is_visible)
+
+    def test_material_another_plot_links_is_not_moved(self):
+        _campaign, other_plot = self.make_campaign("Fen")
+        other = PlotElement.objects.create(plot=other_plot, name="Elsewhere")
+        location = Location.objects.create(name="Mill", description="-")
+        self.element.locations.add(location)
+        other.locations.add(location)
+
+        self.remove_link("location", location.pk, "here")
+
+        self.assertEqual(list(location.plotelement_set.all()), [other])
+
+    def test_deleting_a_part_keeps_its_material(self):
+        handout = Handout.objects.create(name="Letter", description="-")
+        location = Location.objects.create(name="Mill", description="-")
+        self.element.handouts.add(handout)
+        self.element.locations.add(location)
+
+        response = self.client.post(
+            reverse("plots:delete_plot_element", kwargs={"pk": self.element.pk})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(PlotElement.objects.filter(pk=self.element.pk).exists())
+        self.assertEqual(list(self.plot.unassigned_npcs()), [self.npc])
+        self.holding_link("handout", handout)
+        self.holding_link("location", location)
+
+    def test_the_old_delete_views_only_unlink(self):
+        handout = Handout.objects.create(name="Letter", description="-")
+        location = Location.objects.create(name="Mill", description="-")
+        self.element.handouts.add(handout)
+        self.element.locations.add(location)
+        element = {"plot_element_pk": self.element.pk}
+
+        for url_name, item in (
+            ("plots:delete_handout", handout),
+            ("plots:delete_location", location),
+            ("plots:delete_plot_npc", self.npc),
+        ):
+            with self.subTest(url_name):
+                response = self.client.post(
+                    reverse(url_name, kwargs={**element, "pk": item.pk})
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(type(item).objects.filter(pk=item.pk).exists())
+
+        self.assertFalse(self.element.npc.exists())
+        self.assertEqual(list(self.plot.unassigned_npcs()), [self.npc])
+        self.holding_link("handout", handout)
+        self.holding_link("location", location)
+
+    def test_a_player_character_is_never_deleted(self):
+        # A player character that the plot also lists, with the plot set.
+        self.Character.objects.filter(pk=self.hero.pk).update(plot=self.plot)
+        self.element.npc.add(self.hero)
+
+        self.assertEqual(
+            self.remove_link("npc", self.hero.pk, "delete").status_code, 403
+        )
+        self.remove_link("npc", self.hero.pk, "here")
+        self.element.npc.add(self.hero)
+        self.client.post(
+            reverse(
+                "plots:delete_plot_npc",
+                kwargs={"plot_element_pk": self.element.pk, "pk": self.hero.pk},
+            )
+        )
+
+        self.hero.refresh_from_db()
+        self.assertEqual(self.hero.campaign, self.campaign)
+        self.assertFalse(self.element.npc.filter(pk=self.hero.pk).exists())
+        # Not an NPC of the plot, so not unassigned either.
+        self.assertNotIn(self.hero, self.plot.unassigned_npcs())
+
+    def test_scope_delete_still_deletes(self):
+        self.assertEqual(
+            self.remove_link("npc", self.npc.pk, "delete").status_code, 200
+        )
+
+        self.assertFalse(self.Character.objects.filter(pk=self.npc.pk).exists())
+
+    def test_unassigned_npcs_are_listed_for_the_game_master_only(self):
+        self.element.is_visible = True
+        self.element.save()
+        self.element.plotelementnpc_set.update(is_visible=True)
+        ghost = self.make_npc("Ghost of the moor")
+
+        response = self.register()
+
+        self.assertContains(response, 'id="register-npc-unassigned"')
+        self.assertContains(response, "Ghost of the moor")
+        self.assertContains(response, 'id="register-npc"')
+        preview = self.register(as_player=True)
+        self.client.force_login(self.player)
+        for response in (preview, self.register()):
+            with self.subTest(response=response):
+                self.assertContains(response, "Ferryman")
+                self.assertNotContains(response, "register-npc-unassigned")
+                self.assertNotContains(response, "Ghost of the moor")
+
+        sidebar = reverse(
+            "campaigns:xhr_character_sidebar",
+            kwargs={"pk": ghost.pk, "sidebar_template": "character"},
+        )
+        self.assertIn(self.client.get(sidebar).status_code, (403, 404))
+        self.client.force_login(self.game_master)
+        self.assertEqual(self.client.get(sidebar).status_code, 200)
+
+    def test_the_npc_picker_links_unassigned_npcs_again(self):
+        ghost = self.make_npc("Ghost of the moor")
+        assign_url = reverse(
+            "plots:assign_plot_npc",
+            kwargs={"pk": self.element.pk, "character_pk": ghost.pk},
+        )
+
+        response = self.client.get(
+            reverse("plots:select_plot_npc", kwargs={"pk": self.element.pk}),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertEqual(response.context["unassigned_characters"], [ghost])
+        self.assertNotIn(ghost, response.context["characters"])
+        self.assertContains(response, assign_url)
+        self.assertNotContains(
+            response,
+            reverse(
+                "plots:add_plot_npc",
+                kwargs={"pk": self.element.pk, "character_pk": ghost.pk},
+            ),
+        )
+        count = self.Character.objects.count()
+
+        self.assertEqual(self.client.post(assign_url).status_code, 200)
+
+        self.assertEqual(self.Character.objects.count(), count)
+        self.assertTrue(self.element.npc.filter(pk=ghost.pk).exists())
+        self.assertFalse(self.plot.unassigned_npcs().exists())
+
+    def create_npc(self, data):
+        return self.client.post(
+            reverse("plots:create_plot_npc", kwargs={"pk": self.element.pk}),
+            data,
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+    def test_a_taken_npc_name_needs_create_anyway(self):
+        ghost = self.make_npc("Ghost of the moor")
+        count = self.Character.objects.count()
+
+        for name, existing in (("ferryman", self.npc), (" GHOST of the moor", ghost)):
+            with self.subTest(name=name):
+                response = self.create_npc({"name": name})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(self.Character.objects.count(), count)
+                self.assertIn(existing.name, response.context["form"].errors["name"][0])
+                self.assertContains(response, 'type="checkbox" name="create_anyway"')
+                self.assertEqual(active_picker_tab(response), "create")
+        self.assertIn("Unassigned", response.context["form"].errors["name"][0])
+
+        response = self.create_npc({"name": "Ferryman", "create_anyway": "on"})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.element.npc.filter(name="Ferryman").count(), 2)
+
+    def test_a_new_npc_name_needs_no_confirmation(self):
+        response = self.create_npc({"name": "Lighthouse keeper"})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertNotContains(
+            self.client.get(
+                reverse("plots:select_plot_npc", kwargs={"pk": self.element.pk})
+            ),
+            'type="checkbox" name="create_anyway"',
+        )
+
+    def test_create_views_send_the_new_object_id(self):
+        element = {"plot_element_pk": self.element.pk}
+        cases = (
+            (
+                reverse("plots:create_handout", kwargs=element),
+                {"name": "Letter", "description": "-"},
+                Handout,
+            ),
+            (
+                reverse("plots:create_location", kwargs=element),
+                {"name": "Mill", "description": "-"},
+                Location,
+            ),
+            (
+                reverse("plots:create_plot_npc", kwargs={"pk": self.element.pk}),
+                {"name": "Lighthouse keeper"},
+                self.Character,
+            ),
+        )
+        for url, data, model in cases:
+            with self.subTest(model=model.__name__):
+                response = self.client.post(url, data)
+                self.assertEqual(response.status_code, 302)
+                created = model.objects.get(name=data["name"])
+                self.assertEqual(response["X-Object-Id"], str(created.pk))
+
+    def test_a_copy_of_the_plot_keeps_unassigned_npcs(self):
+        self.make_npc("Ghost of the moor")
+
+        copy = self.plot.clone(campaign=None, owner=self.game_master)
+
+        self.assertEqual(
+            sorted(copy.plot_npc_set.values_list("name", flat=True)),
+            ["Ferryman", "Ghost of the moor"],
+        )
+        self.assertEqual(
+            [npc.name for npc in copy.unassigned_npcs()], ["Ghost of the moor"]
+        )
+        self.assertEqual(self.plot.plot_npc_set.count(), 2)

@@ -42,6 +42,7 @@ from apps.plots.kickoff import (
     needs_kickoff,
 )
 from apps.plots.models import (
+    HOLDING_ELEMENT_NAME,
     PLOT_ELEMENT_LINKS,
     Handout,
     Location,
@@ -77,17 +78,34 @@ def may_manage_plot_npc(user, plot, character):
     return character.created_by_id == user.id
 
 
-def delete_if_orphaned(kind, item, plot):
-    """Delete a handout, location or plot NPC that no element links any more.
+def unlinked_fate(kind, item, plot):
+    """What becomes of ``item`` once no element links it any more.
 
-    Foes are rules content and stay; an NPC is deleted only if it is this
-    plot's own copy.
+    ``"holding"``: a handout or location moves to the plot's GM-only holding
+    element (see ``keep_if_unlinked``); ``"unassigned"``: the plot's own NPC
+    keeps its plot and waits under "Unassigned" in the register; ``None``:
+    foes, player characters and other plots' NPCs just lose the link.
     """
-    if kind == "foe" or item.plotelement_set.exists():
+    if kind in ("handout", "location"):
+        return "holding"
+    if kind == "npc" and item.plot_id == plot.id and item.campaign_id is None:
+        return "unassigned"
+    return None
+
+
+def keep_if_unlinked(kind, item, plot):
+    """Keep a handout or location that no element links any more.
+
+    It is linked, hidden from players, to the plot's holding element. NPCs
+    need nothing: they keep their ``plot`` and show up as unassigned. Nothing
+    is deleted here; only removing with ``scope=delete`` deletes.
+    """
+    if unlinked_fate(kind, item, plot) != "holding":
         return
-    if kind == "npc" and item.plot_id != plot.id:
+    if item.plotelement_set.exists():
         return
-    item.delete()
+    relation = PLOT_ELEMENT_LINKS[kind][0]
+    getattr(plot.get_or_create_holding_element(), relation).add(item)
 
 
 def may_delete_linked(kind, item, plot):
@@ -411,8 +429,8 @@ class XhrRemovePlotElementLinkView(PlotElementLinkMixin, View):
     """Remove a link from this part (``scope=here``), from every part of the
     plot (``plot``), or delete the linked object completely (``delete``).
 
-    Unlinking deletes what no element links any more, see
-    ``delete_if_orphaned``.
+    Unlinking never deletes: what no element links any more is kept, see
+    ``keep_if_unlinked``.
     """
 
     scopes = ("here", "plot", "delete")
@@ -439,12 +457,12 @@ class XhrRemovePlotElementLinkView(PlotElementLinkMixin, View):
                 else:
                     links = links.filter(plotelement__plot=plot)
                 links.delete()
-                delete_if_orphaned(self.kind, item, plot)
+                keep_if_unlinked(self.kind, item, plot)
         return JsonResponse({"status": "ok", "scope": scope})
 
 
 class XhrRemovePlotElementLinkModalView(PlotElementLinkMixin, View):
-    """The ways to remove a link, worded by what each one deletes."""
+    """The ways to remove a link, worded by what becomes of the object."""
 
     def get(self, request, *args, **kwargs):
         item = self.link.item
@@ -457,25 +475,31 @@ class XhrRemovePlotElementLinkModalView(PlotElementLinkMixin, View):
             .distinct()
             .count()
         )
-        # Mirrors delete_if_orphaned: what unlinking leaves unused is deleted.
-        deleted_when_unused = (
-            self.kind != "foe"
-            and (self.kind != "npc" or item.plot_id == plot.id)
-            and not links.exclude(plotelement__plot=plot).exists()
+        # Mirrors keep_if_unlinked: what another plot still links is no orphan.
+        fate = (
+            None
+            if links.exclude(plotelement__plot=plot).exists()
+            else unlinked_fate(self.kind, item, plot)
         )
-        here_deletes = deleted_when_unused and not other_parts
+        element = self.plot_element
+        in_holding_element = (
+            element.parent_id is None and element.name == HOLDING_ELEMENT_NAME
+        )
         return render(
             request,
             "plots/xhr_remove_plot_element_link_modal.html",
             {
-                "element": self.plot_element,
+                "element": element,
                 "kind": self.kind,
                 "item": item,
                 "other_parts": other_parts,
-                "here_deletes": here_deletes,
-                "offer_plot": bool(other_parts) and not deleted_when_unused,
-                "offer_delete": not here_deletes
-                and may_delete_linked(self.kind, item, plot),
+                "fate": fate,
+                "holding_element_name": HOLDING_ELEMENT_NAME,
+                # Unlinked from the holding element alone, it would come back.
+                "offer_here": bool(other_parts)
+                or not (fate == "holding" and in_holding_element),
+                "offer_plot": bool(other_parts),
+                "offer_delete": may_delete_linked(self.kind, item, plot),
             },
         )
 
@@ -775,11 +799,22 @@ class XhrToggleMasterPublishedView(LoginRequiredMixin, View):
 
 
 class DeletePlotElementView(PlotElementEditMixin, View):
+    """Delete a part; its children move up, its material is kept.
+
+    Handouts and locations only it linked move to the holding element (see
+    ``keep_if_unlinked``), the plot's NPCs only it linked become unassigned.
+    """
+
     plot_element_kwarg = "pk"
 
     def post(self, request, *args, **kwargs):
         plot_element = self.plot_element
         new_parent = plot_element.parent
+        material = [
+            (kind, item)
+            for kind in ("handout", "location")
+            for item in getattr(plot_element, PLOT_ELEMENT_LINKS[kind][0]).all()
+        ]
 
         if new_parent is None:
             sibling_qs = PlotElement.objects.filter(
@@ -807,6 +842,8 @@ class DeletePlotElementView(PlotElementEditMixin, View):
                 child.save(update_fields=["parent", "ordering"])
 
             plot_element.delete()
+            for kind, item in material:
+                keep_if_unlinked(kind, item, self.plot)
 
         return JsonResponse({"status": "ok"})
 
@@ -840,7 +877,9 @@ class XhrCreateHandoutView(PlotElementEditMixin, CreateView):
     def form_valid(self, form):
         plot_element = self.plot_element
         plot_element.handouts.add(form.save())
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        response["X-Object-Id"] = str(self.object.id)
+        return response
 
     def get_success_url(self):
         plot_element = self.plot_element
@@ -882,7 +921,7 @@ class DeleteHandoutView(PlotElementEditMixin, View):
         plot_element = self.plot_element
         handout = get_object_or_404(plot_element.handouts, id=self.kwargs["pk"])
         plot_element.handouts.remove(handout)
-        delete_if_orphaned("handout", handout, plot_element.plot)
+        keep_if_unlinked("handout", handout, plot_element.plot)
         return JsonResponse({"status": "ok"})
 
 
@@ -927,7 +966,9 @@ class XhrCreateLocationView(PlotElementEditMixin, CreateView):
     def form_valid(self, form):
         plot_element = self.plot_element
         plot_element.locations.add(form.save())
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        response["X-Object-Id"] = str(self.object.id)
+        return response
 
     def get_success_url(self):
         plot_element = self.plot_element
@@ -969,7 +1010,7 @@ class DeleteLocationView(PlotElementEditMixin, View):
         plot_element = self.plot_element
         location = get_object_or_404(plot_element.locations, id=self.kwargs["pk"])
         plot_element.locations.remove(location)
-        delete_if_orphaned("location", location, plot_element.plot)
+        keep_if_unlinked("location", location, plot_element.plot)
         return JsonResponse({"status": "ok"})
 
 
@@ -992,7 +1033,8 @@ def picker_starts_on_create(choices, form):
 
 
 def npc_picker_context(element, user, form=None):
-    """The NPC sidebar: the plot's other NPCs, the user's characters, a new NPC."""
+    """The NPC sidebar: the plot's other NPCs, its unassigned ones (linked
+    again, not copied), the user's characters, a new NPC."""
     plot = element.plot
     current = element.npc
     assigned_characters = (
@@ -1000,21 +1042,28 @@ def npc_picker_context(element, user, form=None):
         .distinct()
         .exclude(id__in=current.all())
     )
+    unassigned_characters = plot.unassigned_npcs()
     characters = (
         Character.objects.filter(created_by=user)
         .exclude(id__in=current.all())
         .exclude(id__in=assigned_characters.values_list("id", flat=True))
+        .exclude(id__in=unassigned_characters.values_list("id", flat=True))
         .select_related("campaign", "plot__campaign")
         .order_by("name")
     )
     context = {
         "object": element,
         "assigned_characters": list(assigned_characters.order_by("name")),
+        "unassigned_characters": list(unassigned_characters.order_by("name")),
         "characters": list(characters),
-        "form": form or QuickNpcForm(),
+        "form": form or QuickNpcForm(plot=plot),
         "role_suggestions": NPC_ROLE_SUGGESTIONS,
     }
-    context["total"] = len(context["assigned_characters"]) + len(context["characters"])
+    context["total"] = (
+        len(context["assigned_characters"])
+        + len(context["unassigned_characters"])
+        + len(context["characters"])
+    )
     context["create_first"] = picker_starts_on_create(context["total"], context["form"])
     return context
 
@@ -1036,14 +1085,14 @@ class XhrCreatePlotNpcView(PlotElementEditMixin, View):
     plot_element_kwarg = "pk"
 
     def post(self, request, *args, **kwargs):
-        form = QuickNpcForm(request.POST)
+        form = QuickNpcForm(request.POST, plot=self.plot)
         if not form.is_valid():
             return render(
                 request,
                 "plots/sidebar/select_npc.html",
                 npc_picker_context(self.plot_element, request.user, form),
             )
-        create_quick_npc(
+        npc = create_quick_npc(
             self.plot,
             request.user,
             form.cleaned_data["name"],
@@ -1051,7 +1100,9 @@ class XhrCreatePlotNpcView(PlotElementEditMixin, View):
             note=form.cleaned_data["note"],
             element=self.plot_element,
         )
-        return HttpResponseRedirect(self.plot.get_editor_url())
+        response = HttpResponseRedirect(self.plot.get_editor_url())
+        response["X-Object-Id"] = str(npc.id)
+        return response
 
 
 class XhrSelectPlotFoeView(PlotElementEditMixin, DetailView):
@@ -1132,8 +1183,8 @@ class DeletePlotNpcView(PlotElementEditMixin, View):
         if not may_manage_plot_npc(request.user, plot_element.plot, character):
             raise PermissionDenied()
 
+        # The plot's own NPC stays in the plot, unassigned.
         plot_element.npc.remove(character)
-        delete_if_orphaned("npc", character, plot_element.plot)
         return JsonResponse({"status": "ok"})
 
 

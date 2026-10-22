@@ -136,12 +136,20 @@ class PlotContent:
         return links, through
 
     def queryset(self, kind):
-        """The visible objects of ``kind`` as a queryset, for detail lookups."""
+        """The visible objects of ``kind`` as a queryset, for detail lookups.
+
+        The game master's NPCs include the unassigned ones.
+        """
         links, through = self._links(kind)
         model = through._meta.get_field(through.item_field).related_model
         if self.plot is None:
             return model.objects.none()
-        return model.objects.filter(id__in=links.values(f"{through.item_field}_id"))
+        objects = model.objects.filter(id__in=links.values(f"{through.item_field}_id"))
+        if kind == "npcs" and self.may_edit:
+            objects = objects | model.objects.filter(
+                id__in=self.plot.unassigned_npcs().values("id")
+            )
+        return objects
 
     def _items(self, kind):
         if self.plot is None:
@@ -179,6 +187,17 @@ class PlotContent:
     @cached_property
     def npcs(self):
         return self._items("npcs")
+
+    @cached_property
+    def unassigned_npcs(self):
+        """The plot's own NPCs that no element links, for the game master alone."""
+        if self.plot is None or not self.may_edit:
+            return []
+        npcs = list(self.plot.unassigned_npcs().order_by("name"))
+        for npc in npcs:
+            npc.element_ids = []
+            npc.is_visible = False
+        return npcs
 
     @cached_property
     def foes(self):
