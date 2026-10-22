@@ -327,6 +327,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         staff see it. ``homebrew_campaign`` records the source.
         ``with_table`` also copies the campaign's newest table onto the master,
         with the master's NPCs on its tokens (see ``apps.table.cloning``).
+        A plot without an image passes the campaign's image on to the master.
         """
         from apps.table.cloning import clone_table
         from apps.table.uploads import remove_files_on_error
@@ -340,6 +341,11 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 master=True,
                 name=name,
             )
+            if not self.image and self.campaign and self.campaign.image:
+                master.image = _copy_field_file(self.campaign.image)
+                master.image_focal_x = self.campaign.image_focal_x
+                master.image_focal_y = self.campaign.image_focal_y
+                master.save(update_fields=["image", "image_focal_x", "image_focal_y"])
             table = self.campaign.table_set.newest() if self.campaign else None
             if with_table and table is not None:
                 clone_table(table, plot=master, npc_map=npc_map, created_by=user)

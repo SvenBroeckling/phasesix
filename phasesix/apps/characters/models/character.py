@@ -110,6 +110,10 @@ class CharacterQuerySet(models.QuerySet):
         """Player characters: no NPCs of a plot."""
         return self.filter(plot__isnull=True)
 
+    def without_plot_npcs(self):
+        """Every character but the NPCs of a plot (see ``Character.is_plot_npc``)."""
+        return self.exclude(campaign__isnull=True, plot__isnull=False)
+
 
 class HealthTrackMixin:
     """Health and boost clicks shared by characters and their foes."""
@@ -280,9 +284,21 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
         if self.campaign_id is None and self.plot_id and self.plot.is_master:
             if self.plot.may_edit(user):
                 return True
-        if not self.created_by:
+        if not self.created_by and not self.is_plot_npc:
             return True
         return False
+
+    @property
+    def is_plot_npc(self):
+        """An NPC of a plot: it has a plot but no campaign of its own."""
+        return self.campaign_id is None and self.plot_id is not None
+
+    def may_view_sheet(self, user):
+        """Everyone may open a PC's sheet. A plot NPC's sheet is only for its
+        creator, the GM of the plot's campaign and the plot's editors."""
+        if not self.is_plot_npc:
+            return True
+        return self.may_edit(user) or self.plot.may_edit(user)
 
     def get_absolute_url(self):
         return reverse("characters:detail", kwargs={"slug": self.slug})

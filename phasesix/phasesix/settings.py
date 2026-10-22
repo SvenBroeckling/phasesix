@@ -206,6 +206,25 @@ CACHES = {
     }
 }
 
+# Django's defaults print request warnings and errors (4xx/5xx, e.g. a
+# malformed multipart POST) only with DEBUG; send them to the container log too.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "require_debug_false": {"()": "django.utils.log.RequireDebugFalse"},
+    },
+    "handlers": {
+        "request_console": {
+            "class": "logging.StreamHandler",
+            "filters": ["require_debug_false"],
+        },
+    },
+    "loggers": {
+        "django.request": {"handlers": ["request_console"], "level": "WARNING"},
+    },
+}
+
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",

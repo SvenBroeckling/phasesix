@@ -265,7 +265,11 @@ class IndexView(TemplateView):
                 .order_by("-is_favorite", "modified_at")
             )
         else:
-            characters = characters.filter(may_appear_on_start_page=True).order_by("?")
+            characters = (
+                characters.without_plot_npcs()
+                .filter(may_appear_on_start_page=True)
+                .order_by("?")
+            )
 
         context["characters"] = characters[:3]
         try:
@@ -356,6 +360,8 @@ class XhrSearchResultsView(TemplateView):
                     Q(name_de__icontains=query) | Q(name_en__icontains=query)
                 )
 
+            # Plot NPCs belong to the game master; their sheets are not public.
+            characters = characters.without_plot_npcs()
             if self.request.world:
                 wiki_pages = wiki_pages.filter(Q(world=self.request.world))
                 characters = characters.filter(extensions=self.request.world.extension)

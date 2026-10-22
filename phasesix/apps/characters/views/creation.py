@@ -342,7 +342,17 @@ class CreateCharacterInfoView(TemplateView):
         }
 
 
-class XhrCreateCharacterPreviewView(DetailView):
+class CharacterCreationAccessMixin:
+    """The creation steps of a character are only for those who may edit it."""
+
+    def get_object(self, queryset=None):
+        character = super().get_object(queryset)
+        if not character.may_edit(self.request.user):
+            raise PermissionDenied()
+        return character
+
+
+class XhrCreateCharacterPreviewView(CharacterCreationAccessMixin, DetailView):
     model = Character
     template_name = "characters/fragments/character.html"
 
@@ -352,7 +362,7 @@ class XhrCreateCharacterPreviewView(DetailView):
         return context
 
 
-class CreateCharacterConstructedView(DetailView):
+class CreateCharacterConstructedView(CharacterCreationAccessMixin, DetailView):
     template_name = "characters/create_character_constructed.html"
     model = Character
 
@@ -368,7 +378,7 @@ class CreateCharacterConstructedView(DetailView):
         return context
 
     def post(self, request, *args, **kwargs):
-        obj = Character.objects.get(id=kwargs["pk"])
+        obj = self.get_object()
         obj.set_initial_reputation(obj.reputation_spent + obj.remaining_template_points)
         obj.health = obj.max_health
         obj.arcana = obj.max_arcana

@@ -42,12 +42,29 @@ from apps.rules.models import Knowledge, StatusEffect, Template
 from apps.worlds.models import WorldLeadImage
 
 
-class CharacterDetailView(DetailView):
+class CharacterSheetAccessMixin:
+    """Refuses the sheet of a plot NPC to everyone but its editors.
+
+    The object is a character or one of its children (``.character``).
+    """
+
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        character = (
+            obj if isinstance(obj, Character) else getattr(obj, "character", None)
+        )
+        if character is not None and not character.may_view_sheet(self.request.user):
+            raise PermissionDenied()
+        return obj
+
+
+class CharacterDetailView(CharacterSheetAccessMixin, DetailView):
     model = Character
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["may_edit"] = self.object.may_edit(self.request.user)
+        context["may_view_sheet"] = self.object.may_view_sheet(self.request.user)
         enabled = self.object.extension_enabled
         context["show_magic"] = bool(enabled.get("magic") and self.object.is_magical)
         context["show_pantheon"] = bool(enabled.get("pantheon"))
@@ -174,7 +191,9 @@ class XhrDiceLogView(ListView):
     paginate_by = 8
 
     def get_queryset(self):
-        character = Character.objects.get(id=self.kwargs["pk"])
+        character = get_object_or_404(Character, id=self.kwargs["pk"])
+        if not character.may_view_sheet(self.request.user):
+            raise PermissionDenied()
         if character.campaign:
             return Roll.objects.filter(campaign=character.campaign)
         return Roll.objects.filter(character=character)
@@ -193,7 +212,7 @@ class XhrDeleteCharacterView(View):
         return HttpResponseRedirect(reverse("index"))
 
 
-class XhrSidebarView(DetailView):
+class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
     # Mapping from sidebar_template to model
     template_model_map = {
         "attribute": CharacterAttribute,
@@ -268,7 +287,7 @@ class XhrSidebarView(DetailView):
         return [f"characters/sidebar/{sidebar_template}.html"]
 
 
-class XhrDetailFragmentView(DetailView):
+class XhrDetailFragmentView(CharacterSheetAccessMixin, DetailView):
     model = Character
 
     def get_context_data(self, **kwargs):
@@ -330,7 +349,7 @@ class XhrDeleteNoteView(View):
         return HttpResponseRedirect(character.get_absolute_url())
 
 
-class CharacterPDFView(DetailView):
+class CharacterPDFView(CharacterSheetAccessMixin, DetailView):
     """The character sheet PDF of the rulebook project, filled with the character."""
 
     model = Character
@@ -374,7 +393,7 @@ class XhrToggleFavoriteView(View):
         return HttpResponse(f'<i class="{icon_class} fa-star fa-2x text-warning"></i>')
 
 
-class XhrContactView(DetailView):
+class XhrContactView(CharacterSheetAccessMixin, DetailView):
     model = Character
     template_name = "characters/modals/contacts.html"
 

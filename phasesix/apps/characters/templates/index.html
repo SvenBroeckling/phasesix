@@ -53,7 +53,7 @@
         </div>
         {% if lead_image %}
           <div class="col-12 col-lg-6 mt-4 mt-lg-0 d-flex align-items-center align-self-lg-end justify-content-center">
-            {% if lead_image.character %}
+            {% if lead_image.character and not lead_image.character.is_plot_npc %}
               <a href="{{ lead_image.character.get_absolute_url }}" class="d-inline-block">
             {% endif %}
             <img class="img-fluid atmospheric-index-lead-image"
@@ -66,7 +66,7 @@
                  loading="eager"
                  decoding="async"
                  fetchpriority="high">
-            {% if lead_image.character %}
+            {% if lead_image.character and not lead_image.character.is_plot_npc %}
               </a>
             {% endif %}
           </div>
