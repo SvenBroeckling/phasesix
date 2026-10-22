@@ -129,6 +129,7 @@ users, strangers and foreign origins are closed without being accepted.
 | `object.create` | GM, player (measures only) | `kind` (`note`, `token`, `map`, `measure`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: `kind` `measure` with transform fields, `name`, `data` (see "Player permissions"); optional `request` (≤ 64 chars): the sender alone also gets `object.created` `{request, id}` after the upsert |
 | `object.delete` | GM, player (measures they control) | `id` |
 | `ping` | GM, player | `x`, `y` (world); see "Pings and bringing players here" |
+| `presence.ping` | everyone, viewers too | `t` (number, echoed in `presence.pong`), `rtt` (ms or null); see "Presence" |
 | `ruler` | GM, player | `from`, `to` (world points) or `clear: true`; see "Measuring" |
 | `view.pull` | GM | `rect` `{x, y, width, height}` (world, width/height > 0), optional `x`, `y`: centre the rect there |
 | `showcase.show` | GM | `character_id`, `character_foe_id` or `foe_id` of this campaign (see "Image showcase") |
@@ -920,6 +921,27 @@ On the client, `permissions.js` mirrors the server.
   battlemap grid panel, and delete in the context menu.
 - `GmActions.setNoteLook` and `allowedLook()` drop look keys the player may not set.
 - Everything follows `table.updated` live.
+
+## Presence
+
+The dots next to the connection status in the HUD bar show who is at the table right now: the
+GM, players and viewers in their user colour, visitors without an account in grey. Hovering,
+focusing or tapping them opens a list with name, role, latency and "(you)" (`PresenceDots.js`).
+- **Server** (`presence.py`): one entry per socket in the cache (`table-presence-<id>`, changed
+  under a short `cache.add` lock), so it would hold with several websocket processes. Sockets join
+  in `connect` and leave in `disconnect`. An entry without a heartbeat for `STALE_SECONDS` (a
+  process died without a disconnect) is dropped by the next change.
+- **Messages:** `state.presence` and `presence` `{people}` (to the GM and players groups, viewers
+  included) carry the list grouped by person: `key` (`u<id>`, a random `a…` per visitor socket),
+  `user_id`, `name`, `role`, `color` (chosen, else null), `rtt` (best of their sockets) and
+  `count` (open tabs). `state.me.presence_key` names the own entry.
+- **Latency:** `SyncClient` sends `presence.ping` every 15 s while the tab is visible (a minute
+  while hidden, the second one after 6 s) and gets `presence.pong` at once; it smooths the round
+  trip and reports it with the next ping. The server drops pings closer than 5 s and broadcasts
+  only when the latency changes noticeably (another band, or more than 20 % and 10 ms). Bands:
+  good below 150 ms, fair below 400 ms, poor above.
+- Offline (`OfflineSync`) and while the connection is lost the dots are hidden. Test sockets skip
+  `presence` messages unless `keep_presence` is set (`tests/utils.py`).
 
 ## Start view
 

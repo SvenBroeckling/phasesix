@@ -20,6 +20,7 @@ from apps.table import (
     combat,
     permissions,
     preferences,
+    presence,
     props,
     protocol,
     sources,
@@ -58,6 +59,8 @@ CURSOR_STYLE_SECONDS = 5
 VIEW_PULL_MIN_INTERVAL = 0.5
 # What a master plot's table, which has no players, does without.
 PLAYER_ONLY_MESSAGES = ("view.pull",)
+# What viewers, who change nothing, may still send.
+VIEWER_MESSAGES = ("presence.ping",)
 
 
 class TableConsumer(WebsocketConsumer):
@@ -141,10 +144,19 @@ class TableConsumer(WebsocketConsumer):
         # Viewers see exactly what players see.
         self.group = table.gm_group if self.is_gm else table.players_group
         async_to_sync(self.channel_layer.group_add)(self.group, self.channel_name)
+        # Who is at the table: this socket joins the list everyone else hears.
+        self.presence = presence.entry_for(user, role)
+        self.presence_at = None
+        people = presence.join(table, self.channel_name, self.presence)
         self.accept()
-        self.send_state()
+        self.send_state(people)
+        presence.broadcast(table, people, exclude=self.channel_name)
 
     def disconnect(self, code):
+        if self.table is not None:
+            presence.broadcast(
+                self.table, presence.leave(self.table, self.channel_name)
+            )
         if self.table is not None and self.cursor_shown:
             self.cursor_shown = False
             protocol.broadcast_cursor(
@@ -160,7 +172,7 @@ class TableConsumer(WebsocketConsumer):
     def send_json(self, content):
         self.send(text_data=json.dumps(content))
 
-    def send_state(self):
+    def send_state(self, people):
         objects = self.table.tableobject_set.select_related(
             "character",
             "foe",
@@ -177,6 +189,7 @@ class TableConsumer(WebsocketConsumer):
                     "user_id": self.user.pk if self.user else None,
                     "is_gm": self.is_gm,
                     "role": self.role,
+                    "presence_key": self.presence["key"],
                 },
                 "table": self.table.as_dict(),
                 "objects": [obj.as_dict() for obj in objects],
@@ -184,6 +197,7 @@ class TableConsumer(WebsocketConsumer):
                 "combat": combat.snapshot(combat.get_combat(self.table), self.is_gm),
                 "props": props.state_props(self.table),
                 "looks": preferences.table_looks(self.table),
+                "presence": people,
             }
         )
 
@@ -202,6 +216,7 @@ class TableConsumer(WebsocketConsumer):
         "object.delete": "delete_object",
         "object.duplicate": "duplicate_objects",
         "ping": "ping",
+        "presence.ping": "presence_ping",
         "view.pull": "pull_view",
         "showcase.show": "show_showcase",
         "showcase.hide": "hide_showcase",
@@ -272,7 +287,7 @@ class TableConsumer(WebsocketConsumer):
         object_id = content.get("id")
         if not isinstance(object_id, str) or len(object_id) > 64:
             object_id = None
-        if self.is_viewer:
+        if self.is_viewer and message_type not in VIEWER_MESSAGES:
             self.send_error(_("viewers cannot change the table"), object_id)
             return
         if self.is_master and (
@@ -775,6 +790,32 @@ class TableConsumer(WebsocketConsumer):
             },
             exclude=self.channel_name,
         )
+
+    def presence_ping(self, content):
+        """A heartbeat: answer ``presence.pong`` with the client's ``t`` at once,
+        keep this socket at the table and store the round trip time the client
+        measured last (``rtt``, ms). Pings closer than
+        ``presence.PING_MIN_INTERVAL`` are dropped without an answer.
+        """
+        stamp = content.get("t")
+        if (
+            isinstance(stamp, bool)
+            or not isinstance(stamp, int | float)
+            or not abs(stamp) < 1e15
+        ):
+            raise ProtocolError(_("t must be a number"))
+        rtt = presence.clean_rtt(content.get("rtt"))
+        now = time.monotonic()
+        if (
+            self.presence_at is not None
+            and now - self.presence_at < presence.PING_MIN_INTERVAL
+        ):
+            return
+        self.presence_at = now
+        self.send_json({"type": "presence.pong", "t": stamp})
+        people = presence.heartbeat(self.table, self.channel_name, self.presence, rtt)
+        if people is not None:
+            presence.broadcast(self.table, people)
 
     def ruler(self, content):
         """Show a measurement in progress to everyone else; nothing is stored.

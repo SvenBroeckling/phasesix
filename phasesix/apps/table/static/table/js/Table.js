@@ -498,6 +498,7 @@ export class Table {
           onColor: (color) => {
             setUserColor(this.store.me.user_id, color);
             this.cursorSection?.recolor();
+            this.hud.presence.refresh();
           },
           userId: () => this.store.me.user_id,
           notify: (message) => this.hud.notify(message, "error"),
@@ -584,18 +585,23 @@ export class Table {
     sync.on("status", (status) => {
       this.hud.setStatus(status);
       this._online = status === "open";
-      // Who is still there comes back with their next move.
+      // Who is still there comes back with their next move, and with the next state.
       if (!this._online) {
         this.ghostCursors.clear();
         this.cursorShare.shown = false;
+        this.hud.presence.set(null);
       }
       if (status === "open") this._queuedNotice = false;
       if (status === "denied") this.denyAccess();
     });
     sync.on("message", (message) => {
       if (this._onLiveMessage(message)) return;
-      // The sync answers its own paste and create requests.
-      if (message.type === "object.duplicated" || message.type === "object.created") return;
+      // The sync answers its own paste and create requests, and its heartbeats.
+      if (message.type === "object.duplicated" || message.type === "object.created" || message.type === "presence.pong") return;
+      if (message.type === "presence") {
+        this.hud.presence.set(message.people);
+        return;
+      }
       // The showcase and dice rolls are no table objects: they bypass the store.
       if (message.type === "showcase") {
         this.showcase.set(message.showcase);
@@ -612,6 +618,7 @@ export class Table {
       if (message.type === "looks") {
         setUserColors(message.looks?.colors);
         tokenLooks.set(message.looks);
+        this.hud.presence.refresh();
         return;
       }
       // The server rolls no dice for this campaign: the tracker asks for the result instead.
@@ -629,6 +636,7 @@ export class Table {
       if (message.type === "state") {
         this.showcase.set(message.showcase || null);
         this.combat.set(message.combat || null);
+        this.hud.presence.set(message.presence, message.me.presence_key);
       }
     });
     /** Whether the user was told that changes wait for the connection (once per outage). */

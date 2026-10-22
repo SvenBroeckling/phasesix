@@ -1,6 +1,7 @@
 // @ts-check
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
+import { PresenceDots } from "./PresenceDots.js";
 
 /** @typedef {import("./types.js").SyncStatus} SyncStatus */
 
@@ -15,8 +16,8 @@ const RING_RADIUS = 22;
  */
 
 /**
- * The minimal chrome on top of the table: connection status, zoom controls and short
- * notifications. The top centre belongs to the combat tracker; a player's own character sits
+ * The minimal chrome on top of the table: connection status, who else is at the table, zoom
+ * controls and short notifications. The top centre belongs to the combat tracker; a player's own character sits
  * in the top left corner as a portrait badge, below the link back to the campaign.
  */
 export class Hud {
@@ -35,6 +36,8 @@ export class Hud {
     this.status = document.createElement("span");
     this.status.className = "table-hud__status";
     this.status.setAttribute("role", "status");
+    /** Who is at the table, as coloured dots next to the status (PresenceDots). */
+    this.presence = new PresenceDots(root);
     this.zoom = document.createElement("button");
     this.zoom.type = "button";
     this.zoom.className = "table-hud__zoom";
@@ -122,6 +125,7 @@ export class Hud {
     bar.append(
       this.viewOnly,
       this.status,
+      this.presence.button,
       this.add,
       this.settings,
       this.ruler,
