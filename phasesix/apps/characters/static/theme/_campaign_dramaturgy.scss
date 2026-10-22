@@ -463,6 +463,21 @@
   list-style: none;
 }
 
+// An entry with a tool after it (the delete button of unassigned NPCs).
+.dramaturgy-register-row {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+
+  &[hidden] {
+    display: none;
+  }
+
+  > .dramaturgy-entry {
+    flex: 1 1 auto;
+  }
+}
+
 .dramaturgy-entry {
   width: 100%;
   padding: 0.25rem 0.4rem;

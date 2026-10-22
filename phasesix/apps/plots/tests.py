@@ -3989,9 +3989,8 @@ class PlotInlineFieldTests(TestCase):
         self.assertTrue(response.json()["error"])
 
 
-class KeepUnlinkedMaterialTests(OwnPlotTestCase):
-    """Unlinking never deletes: NPCs stay unassigned, material moves to the
-    holding element. Only removing with ``scope=delete`` deletes."""
+class PlotNpcTestCase(OwnPlotTestCase):
+    """A part "Arrival" linking the plot NPC "Ferryman"; "Hero" is the PC."""
 
     def setUp(self):
         super().setUp()
@@ -4035,6 +4034,11 @@ class KeepUnlinkedMaterialTests(OwnPlotTestCase):
     def holding_link(self, kind, item):
         holding = self.plot.get_or_create_holding_element()
         return getattr(holding, f"plotelement{kind}_set").get(**{kind: item})
+
+
+class KeepUnlinkedMaterialTests(PlotNpcTestCase):
+    """Unlinking never deletes: NPCs stay unassigned, material moves to the
+    holding element. Only removing with ``scope=delete`` deletes."""
 
     def test_unlinking_the_last_link_keeps_everything(self):
         handout = Handout.objects.create(name="Letter", description="-")
@@ -4272,3 +4276,76 @@ class KeepUnlinkedMaterialTests(OwnPlotTestCase):
             [npc.name for npc in copy.unassigned_npcs()], ["Ghost of the moor"]
         )
         self.assertEqual(self.plot.plot_npc_set.count(), 2)
+
+
+class DeleteUnassignedNpcTests(PlotNpcTestCase):
+    """The game master deletes unassigned NPCs from the register, after a
+    confirmation, under the rules of ``scope=delete``."""
+
+    def setUp(self):
+        super().setUp()
+        self.ghost = self.make_npc("Ghost of the moor")
+
+    def urls(self, npc=None):
+        kwargs = {"plot_pk": self.plot.pk, "pk": (npc or self.ghost).pk}
+        return (
+            reverse("plots:delete_unassigned_npc_modal", kwargs=kwargs),
+            reverse("plots:delete_unassigned_npc", kwargs=kwargs),
+        )
+
+    def test_the_register_offers_deleting_unassigned_npcs_only(self):
+        modal_url, _delete_url = self.urls()
+
+        response = self.register()
+
+        self.assertContains(response, f'data-modal-url="{modal_url}"', count=1)
+        self.assertContains(response, "/unassigned_npc/", count=1)
+        self.client.force_login(self.player)
+        self.assertNotContains(self.register(), "unassigned_npc")
+
+    def test_game_master_deletes_after_confirming(self):
+        modal_url, delete_url = self.urls()
+
+        response = self.client.get(modal_url, HTTP_ACCEPT_LANGUAGE="en")
+
+        self.assertContains(response, "Ghost of the moor")
+        self.assertContains(response, f'data-action-trigger-url="{delete_url}"')
+        self.assertContains(response, "refresh-plot-register")
+        self.assertTrue(self.Character.objects.filter(pk=self.ghost.pk).exists())
+
+        response = self.client.post(delete_url)
+
+        self.assertEqual(response.json(), {"status": "ok"})
+        self.assertFalse(self.Character.objects.filter(pk=self.ghost.pk).exists())
+        self.assertTrue(self.Character.objects.filter(pk=self.npc.pk).exists())
+
+    def test_others_may_not_delete(self):
+        modal_url, delete_url = self.urls()
+        for user in (self.player, self.stranger, self.staff):
+            self.client.force_login(user)
+            with self.subTest(user=user.username):
+                self.assertEqual(self.client.get(modal_url).status_code, 403)
+                self.assertEqual(self.client.post(delete_url).status_code, 403)
+        self.client.logout()
+        for response in (self.client.get(modal_url), self.client.post(delete_url)):
+            with self.subTest(user="anonymous"):
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(
+                    response["Location"].startswith(str(settings.LOGIN_URL))
+                )
+        self.assertTrue(self.Character.objects.filter(pk=self.ghost.pk).exists())
+
+    def test_only_unassigned_npcs_of_the_plot_can_be_deleted(self):
+        # A player character with the plot set, linked nowhere.
+        self.Character.objects.filter(pk=self.hero.pk).update(plot=self.plot)
+        _campaign, other_plot = self.make_campaign("Fen")
+        stranger_npc = self.make_npc("Fen witch", plot=other_plot)
+
+        for npc in (self.hero, self.npc, stranger_npc):
+            modal_url, delete_url = self.urls(npc)
+            with self.subTest(npc=npc.name):
+                self.assertEqual(self.client.get(modal_url).status_code, 404)
+                self.assertEqual(self.client.post(delete_url).status_code, 404)
+                self.assertTrue(self.Character.objects.filter(pk=npc.pk).exists())
+        self.hero.refresh_from_db()
+        self.assertEqual(self.hero.campaign, self.campaign)
