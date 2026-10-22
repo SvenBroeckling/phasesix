@@ -393,7 +393,7 @@ class XhrToggleFavoriteView(View):
         return HttpResponse(f'<i class="{icon_class} fa-star fa-2x text-warning"></i>')
 
 
-class XhrContactView(DetailView):
+class XhrContactView(CharacterSheetAccessMixin, DetailView):
     model = Character
     template_name = "characters/modals/contacts.html"
 

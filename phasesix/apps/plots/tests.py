@@ -1414,9 +1414,10 @@ class PlotEditPermissionTests(TestCase):
             self.client.post(
                 url, {"parent_id": self.element.pk, "element_ids[]": ["1.5"]}
             ),
+            self.client.post(url, {"parent_id": "root", "element_ids[]": ["9" * 20]}),
         ]
 
-        self.assertEqual([r.status_code for r in responses], [400] * 4)
+        self.assertEqual([r.status_code for r in responses], [400] * 5)
 
     def test_template_plots_stay_staff_only(self):
         url = reverse(

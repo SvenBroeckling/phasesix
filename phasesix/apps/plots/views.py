@@ -140,7 +140,7 @@ class XhrReorderPlotElementView(LoginRequiredMixin, View):
         parent_id = request.POST.get("parent_id")
         element_ids = request.POST.getlist("element_ids[]")
         ids = element_ids if parent_id == "root" else [parent_id or "", *element_ids]
-        if not all(value.isdecimal() for value in ids):
+        if not all(value.isdecimal() and int(value) < 2**31 for value in ids):
             return HttpResponseBadRequest()
 
         if parent_id == "root":

@@ -8,6 +8,7 @@ from decimal import Decimal
 from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import Mock, PropertyMock, patch
+from urllib.parse import urlencode
 from uuid import uuid4
 
 from django.contrib.auth.models import User
@@ -2159,3 +2160,59 @@ class PlotNpcSheetAccessTests(TestCase):
 
         self.assertEqual(list(response.context["characters"]), [self.pc])
         self.assertNotContains(response, self.npc.get_absolute_url())
+
+    def test_creation_steps_and_contacts_of_an_npc_are_refused(self):
+        urls = {
+            "constructed": reverse(
+                "characters:create_character_constructed", kwargs={"pk": self.npc.pk}
+            ),
+            "preview": reverse(
+                "characters:xhr_create_character_preview", kwargs={"pk": self.npc.pk}
+            ),
+            "contacts": reverse("characters:xhr_contact", kwargs={"pk": self.npc.pk}),
+        }
+        for user in (self.player, self.stranger, None):
+            for name, url in urls.items():
+                with self.subTest(user=user, view=name):
+                    self.assertEqual(self.get_as(user, url).status_code, 403)
+        self.assertEqual(self.get_as(self.creator, urls["contacts"]).status_code, 200)
+
+    def test_only_editors_may_finish_the_creation_of_a_character(self):
+        self.pc.reputation, self.pc.health = 7, 1
+        self.pc.save()
+        url = reverse(
+            "characters:create_character_constructed", kwargs={"pk": self.pc.pk}
+        )
+
+        for user in (self.stranger, None):
+            with self.subTest(user=user):
+                self.client.logout()
+                if user is not None:
+                    self.client.force_login(user)
+                self.assertEqual(self.client.post(url).status_code, 403)
+                self.pc.refresh_from_db()
+                self.assertEqual((self.pc.reputation, self.pc.health), (7, 1))
+
+        self.client.force_login(self.player)
+        self.assertRedirects(
+            self.client.post(url),
+            self.pc.get_absolute_url(),
+            fetch_redirect_response=False,
+        )
+        self.pc.refresh_from_db()
+        self.assertEqual(self.pc.health, self.pc.max_health)
+
+    def test_search_does_not_list_plot_npcs(self):
+        self.npc.description = "Knows the hidden pass"
+        self.npc.save()
+        url = reverse("portal:xhr_search_results")
+
+        for query in (
+            {"q": "Guide"},
+            {"q": "hidden pass", "search_descriptions": "on"},
+        ):
+            with self.subTest(query=query):
+                response = self.get_as(None, f"{url}?{urlencode(query)}")
+                self.assertEqual(list(response.context["characters"]), [])
+        response = self.get_as(None, f"{url}?q=Hero")
+        self.assertEqual(list(response.context["characters"]), [self.pc])
