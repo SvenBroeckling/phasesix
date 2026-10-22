@@ -822,6 +822,43 @@ class PlotMasterTests(TestCase):
         self.assertFalse(Handout.objects.filter(pk__in=handout_ids).exists())
         self.assertEqual(self.plot.plot_npc_set.count(), 2)
 
+    def set_image(self, obj, name, focal=(50, 50)):
+        from django.core.files.base import ContentFile
+
+        from apps.table.tests.utils import image_bytes
+
+        obj.image.save(name, ContentFile(image_bytes((16, 9))), save=False)
+        obj.image_focal_x, obj.image_focal_y = focal
+        obj.save()
+
+    def test_master_of_a_plot_without_image_copies_the_campaign_image(self):
+        self.set_image(self.campaign, "campaign.png", focal=(20, 80))
+
+        master = self.plot.make_master(self.game_master)
+
+        master.refresh_from_db()
+        self.assertTrue(master.image)
+        self.assertNotEqual(master.image.name, self.campaign.image.name)
+        with master.image.open("rb") as copy, self.campaign.image.open("rb") as source:
+            self.assertEqual(copy.read(), source.read())
+        self.assertEqual((master.image_focal_x, master.image_focal_y), (20, 80))
+
+    def test_master_keeps_the_plot_image_over_the_campaign_image(self):
+        self.set_image(self.campaign, "campaign.png", focal=(20, 80))
+        self.set_image(self.plot, "plot.png", focal=(70, 30))
+
+        master = self.plot.make_master(self.game_master)
+
+        master.refresh_from_db()
+        self.assertIn("plot", master.image.name)
+        self.assertEqual((master.image_focal_x, master.image_focal_y), (70, 30))
+
+    def test_master_without_any_image_stays_without(self):
+        master = self.plot.make_master(self.game_master)
+
+        master.refresh_from_db()
+        self.assertFalse(master.image)
+
     def test_plot_npcs_are_no_player_characters(self):
         from apps.characters.models import Character
 
@@ -1363,6 +1400,23 @@ class PlotEditPermissionTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.other_element.refresh_from_db()
         self.assertIsNone(self.other_element.parent)
+
+    def test_reordering_with_non_numeric_ids_is_a_bad_request(self):
+        self.client.force_login(self.game_master)
+        url = reverse("plots:xhr_reorder_plot_element")
+
+        responses = [
+            self.client.post(url, {"parent_id": "abc", "element_ids[]": []}),
+            self.client.post(url, {"element_ids[]": [self.element.pk]}),
+            self.client.post(
+                url, {"parent_id": "root", "element_ids[]": [self.element.pk, "x"]}
+            ),
+            self.client.post(
+                url, {"parent_id": self.element.pk, "element_ids[]": ["1.5"]}
+            ),
+        ]
+
+        self.assertEqual([r.status_code for r in responses], [400] * 4)
 
     def test_template_plots_stay_staff_only(self):
         url = reverse(

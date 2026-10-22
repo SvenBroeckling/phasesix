@@ -1,10 +1,21 @@
+import copy
 import shutil
 import tempfile
 
 import django
 from cachalot.settings import cachalot_settings
+from django.conf import settings
 from django.test import override_settings
 from django.test.runner import DiscoverRunner, ParallelTestSuite
+from django.utils.log import configure_logging
+
+
+def quiet_logging():
+    """``LOGGING`` without the 4xx warnings the tests provoke; server errors
+    still show."""
+    config = copy.deepcopy(settings.LOGGING)
+    config["loggers"]["django.request"]["level"] = "ERROR"
+    return config
 
 
 def isolation_settings(media_root):
@@ -16,6 +27,7 @@ def isolation_settings(media_root):
         CACHALOT_ENABLED=False,
         # Hashing passwords with the default PBKDF2 slows every create_user().
         PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
+        LOGGING=quiet_logging(),
     )
 
 
@@ -41,7 +53,8 @@ class PhaseSixTestRunner(DiscoverRunner):
     """Isolate test runs from the developer's uploads and Redis cache.
 
     Uploads go to a throwaway MEDIA_ROOT, the cache is in-memory,
-    django-cachalot is off and passwords use the fast MD5 hasher. Cachalot reads its settings only once, so
+    django-cachalot is off, passwords use the fast MD5 hasher and expected
+    4xx responses are not logged. Cachalot reads its settings only once, so
     ``override_settings(CACHALOT_ENABLED=...)`` in a test has no effect;
     it has to be reloaded here.
     """
@@ -54,6 +67,8 @@ class PhaseSixTestRunner(DiscoverRunner):
         self._override = isolation_settings(self._media_root)
         self._override.enable()
         cachalot_settings.reload()
+        # django.setup() configured logging before the override.
+        configure_logging(settings.LOGGING_CONFIG, settings.LOGGING)
 
     def build_suite(self, *args, **kwargs):
         suite = super().build_suite(*args, **kwargs)

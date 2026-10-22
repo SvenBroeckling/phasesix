@@ -1987,3 +1987,175 @@ class CharacterPDFViewTests(TestCase):
         values.assert_called_once_with(self.character, "en")
         fields = PdfReader(BytesIO(response.content)).get_fields()
         self.assertEqual(fields["name"]["/V"], "Grimm")
+
+
+class PlotNpcSheetAccessTests(TestCase):
+    """A plot NPC's sheet is only for its creator, the GM and the plot's editors."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.campaigns.models import Campaign
+        from apps.plots.models import Plot, PlotElement
+
+        cls.game_master = User.objects.create_user("npc-sheet-gm")
+        cls.creator = User.objects.create_user("npc-sheet-creator")
+        cls.player = User.objects.create_user("npc-sheet-player")
+        cls.stranger = User.objects.create_user("npc-sheet-stranger")
+        cls.staff = User.objects.create_user("npc-sheet-staff", is_staff=True)
+        epoch = Extension.objects.create(
+            name_de="Epoch", identifier="npc-sheet-epoch", type="e"
+        )
+        world = Extension.objects.create(
+            name_de="World", identifier="npc-sheet-world", type="w"
+        )
+        cls.campaign = Campaign.objects.create(
+            name="NPC sheet campaign",
+            created_by=cls.game_master,
+            world_extension=world,
+            epoch_extension=epoch,
+            currency_map=CurrencyMap.objects.create(name="Coins"),
+        )
+        plot_fields = {
+            "player_abstract": "",
+            "gm_description": "",
+            "epoch_extension": epoch,
+            "world_extension": world,
+        }
+        cls.plot = Plot.objects.create(
+            name="NPC sheet plot",
+            created_by=cls.game_master,
+            campaign=cls.campaign,
+            **plot_fields,
+        )
+        cls.master = Plot.objects.create(
+            name="NPC sheet master", created_by=cls.staff, **plot_fields
+        )
+        cls.pc = make_character(cls.player, name="Hero", campaign=cls.campaign)
+        cls.npc = make_character(cls.creator, name="Guide", plot=cls.plot)
+        cls.master_npc = make_character(cls.creator, name="Sage", plot=cls.master)
+        for character in (cls.pc, cls.npc, cls.master_npc):
+            character.extensions.add(epoch)
+        # Published to the players, so they see the NPC's campaign sidebar.
+        element = PlotElement.objects.create(
+            plot=cls.plot, name="Act one", is_visible=True
+        )
+        element.npc.add(cls.npc, through_defaults={"is_visible": True})
+        cls.note = cls.npc.characternote_set.create(subject="Secret", text="Plan")
+
+    def sheet_urls(self, character):
+        return {
+            "detail": reverse("characters:detail", kwargs={"slug": character.slug}),
+            "fragment": reverse(
+                "characters:xhr_detail_fragment",
+                kwargs={"pk": character.pk, "fragment_template": "status"},
+            ),
+            "sidebar": reverse(
+                "characters:xhr_sidebar",
+                kwargs={"pk": character.pk, "sidebar_template": "character"},
+            ),
+            "dice_log": reverse("characters:xhr_dice_log", kwargs={"pk": character.pk}),
+            "pdf": reverse("characters:pdf", kwargs={"slug": character.slug}),
+        }
+
+    def get_as(self, user, url):
+        self.client.logout()
+        if user is not None:
+            self.client.force_login(user)
+        return self.client.get(url)
+
+    def test_players_strangers_and_anonymous_users_are_refused(self):
+        urls = self.sheet_urls(self.npc)
+        urls["note_sidebar"] = reverse(
+            "characters:xhr_sidebar",
+            kwargs={"pk": self.note.pk, "sidebar_template": "note"},
+        )
+        for user in (self.player, self.stranger, self.staff, None):
+            for name, url in urls.items():
+                with self.subTest(user=user, view=name):
+                    self.assertEqual(self.get_as(user, url).status_code, 403)
+
+    def test_game_master_and_creator_may_open_the_sheet(self):
+        for user in (self.game_master, self.creator):
+            for name, url in self.sheet_urls(self.npc).items():
+                with self.subTest(user=user, view=name):
+                    response = self.get_as(user, url)
+                    # Without an uploaded sheet PDF the PDF view answers 404.
+                    expected = 404 if name == "pdf" else 200
+                    self.assertEqual(response.status_code, expected)
+
+    def test_master_npc_sheet_is_for_staff_and_its_creator(self):
+        url = reverse("characters:detail", kwargs={"slug": self.master_npc.slug})
+        for user, status in (
+            (self.staff, 200),
+            (self.creator, 200),
+            (self.game_master, 403),
+            (self.stranger, 403),
+            (None, 403),
+        ):
+            with self.subTest(user=user):
+                self.assertEqual(self.get_as(user, url).status_code, status)
+
+    def test_npc_without_creator_is_not_open_to_everyone(self):
+        self.npc.created_by = None
+        self.npc.save()
+
+        self.assertFalse(self.npc.may_edit(self.stranger))
+        url = reverse("characters:detail", kwargs={"slug": self.npc.slug})
+        self.assertEqual(self.get_as(self.stranger, url).status_code, 403)
+        self.assertEqual(self.get_as(self.game_master, url).status_code, 200)
+
+    def test_player_character_sheets_stay_open(self):
+        for user in (self.stranger, None):
+            for name, url in self.sheet_urls(self.pc).items():
+                with self.subTest(user=user, view=name):
+                    self.assertNotEqual(self.get_as(user, url).status_code, 403)
+
+    def test_campaign_sidebar_links_the_npc_sheet_only_for_the_game_master(self):
+        url = reverse(
+            "campaigns:xhr_character_sidebar",
+            kwargs={"pk": self.npc.pk, "sidebar_template": "character"},
+        )
+        sheet_url = self.npc.get_absolute_url()
+
+        response = self.get_as(self.game_master, url)
+        self.assertTrue(response.context["may_open_sheet"])
+        self.assertContains(response, f'href="{sheet_url}"')
+
+        for response in (
+            self.get_as(self.player, url),
+            self.get_as(self.game_master, f"{url}?as_player=1"),
+        ):
+            self.assertEqual(response.status_code, 200)
+            self.assertFalse(response.context["may_open_sheet"])
+            self.assertNotContains(response, f'href="{sheet_url}"')
+
+    def test_campaign_sidebar_still_links_player_characters(self):
+        url = reverse(
+            "campaigns:xhr_character_sidebar",
+            kwargs={"pk": self.pc.pk, "sidebar_template": "character"},
+        )
+
+        response = self.get_as(self.stranger, url)
+
+        self.assertTrue(response.context["may_open_sheet"])
+        self.assertContains(response, f'href="{self.pc.get_absolute_url()}"')
+
+    def test_start_page_does_not_link_plot_npc_sheets(self):
+        gif = (
+            b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!"
+            b"\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00"
+            b"\x00\x02\x02D\x01\x00;"
+        )
+        for character in (self.pc, self.npc):
+            character.may_appear_on_start_page = True
+            character.image.save("face.gif", ContentFile(gif))
+        WorldLeadImage.objects.create(
+            world=World.objects.create(name_de="Tirakan"),
+            character=self.npc,
+            image=SimpleUploadedFile("lead.gif", gif, content_type="image/gif"),
+        )
+
+        response = self.get_as(None, reverse("index"))
+
+        self.assertEqual(list(response.context["characters"]), [self.pc])
+        self.assertNotContains(response, self.npc.get_absolute_url())

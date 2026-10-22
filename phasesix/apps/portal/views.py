@@ -265,7 +265,11 @@ class IndexView(TemplateView):
                 .order_by("-is_favorite", "modified_at")
             )
         else:
-            characters = characters.filter(may_appear_on_start_page=True).order_by("?")
+            characters = (
+                characters.without_plot_npcs()
+                .filter(may_appear_on_start_page=True)
+                .order_by("?")
+            )
 
         context["characters"] = characters[:3]
         try:

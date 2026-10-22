@@ -647,6 +647,11 @@ class XhrCharacterSidebarView(BaseSidebarView):
                 raise PermissionDenied()
         else:
             context["may_view"] = False
+        # A plot NPC's sheet is only for its editors, not in the player preview.
+        context["may_open_sheet"] = context["may_view"] and (
+            not self.object.is_plot_npc
+            or (not as_player and self.object.may_view_sheet(self.request.user))
+        )
         return context
 
 
