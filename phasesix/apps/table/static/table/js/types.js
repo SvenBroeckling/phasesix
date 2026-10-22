@@ -52,6 +52,20 @@
  * @property {number | null} user_id
  * @property {boolean} is_gm
  * @property {"gm" | "player" | "viewer"} [role]  "viewer": sees what players see, changes nothing
+ * @property {string} [presence_key]  this socket's `Person.key` in the presence list
+ */
+
+/**
+ * Someone at the table right now (`presence.py`): a user with all their sockets, or one
+ * visitor without an account (`user_id` and `name` null).
+ * @typedef {Object} Person
+ * @property {string} key  stable per user ("u12"), random per visitor
+ * @property {number | null} user_id
+ * @property {string | null} name
+ * @property {"gm" | "player" | "viewer"} role
+ * @property {string | null} color  the colour they chose, if any
+ * @property {number | null} rtt  best round trip time in ms, null until measured
+ * @property {number} count  their open sockets (tabs)
  */
 
 /**
@@ -103,7 +117,9 @@
  * Messages the server sends to the client.
  * @typedef {{type: "state", me: Me, table: TableInfo, objects: ObjectData[], server_time?: number,
  *     showcase?: ShowcaseData | null, combat?: Combat | null, props?: Record<string, PropDef>,
- *     looks?: TableLooks}
+ *     looks?: TableLooks, presence?: Person[]}
+ *   | {type: "presence", people: Person[]}
+ *   | {type: "presence.pong", t: number}
  *   | {type: "showcase", showcase: ShowcaseData | null}
  *   | {type: "looks", looks: TableLooks}
  *   | {type: "combat", combat: Combat | null}

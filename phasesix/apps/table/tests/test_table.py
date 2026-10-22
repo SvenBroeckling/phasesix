@@ -622,7 +622,13 @@ class TableConsumerTests(TransactionTestCase):
     async def test_state_on_connect_hides_hidden_objects_from_players(self):
         _gm, gm_state = await self.join(self.gm)
         self.assertEqual(
-            gm_state["me"], {"user_id": self.gm.pk, "is_gm": True, "role": "gm"}
+            gm_state["me"],
+            {
+                "user_id": self.gm.pk,
+                "is_gm": True,
+                "role": "gm",
+                "presence_key": f"u{self.gm.pk}",
+            },
         )
         self.assertEqual(
             gm_state["table"],
@@ -659,7 +665,12 @@ class TableConsumerTests(TransactionTestCase):
         _player, player_state = await self.join(self.player)
         self.assertEqual(
             player_state["me"],
-            {"user_id": self.player.pk, "is_gm": False, "role": "player"},
+            {
+                "user_id": self.player.pk,
+                "is_gm": False,
+                "role": "player",
+                "presence_key": f"u{self.player.pk}",
+            },
         )
         self.assertEqual(
             [obj["name"] for obj in player_state["objects"]], ["Visible", "Hero"]
@@ -680,8 +691,10 @@ class TableConsumerTests(TransactionTestCase):
         for user in (AnonymousUser(), self.stranger):
             with self.subTest(user=user):
                 _viewer, state = await self.join(user)
+                me = dict(state["me"])
+                self.assertTrue(me.pop("presence_key"))
                 self.assertEqual(
-                    state["me"], {"user_id": user.pk, "is_gm": False, "role": "viewer"}
+                    me, {"user_id": user.pk, "is_gm": False, "role": "viewer"}
                 )
                 self.assertEqual(
                     [obj["name"] for obj in state["objects"]], ["Visible", "Hero"]
@@ -703,7 +716,8 @@ class TableConsumerTests(TransactionTestCase):
     async def test_viewers_cannot_send_anything(self):
         gm, _ = await self.join(self.gm)
         viewer, _ = await self.join(self.stranger)
-        for message_type in TableConsumer.handlers:
+        # A heartbeat is no change (see test_presence).
+        for message_type in set(TableConsumer.handlers) - {"presence.ping"}:
             with self.subTest(message_type=message_type):
                 await viewer.send_json_to(
                     {

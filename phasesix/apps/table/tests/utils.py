@@ -21,7 +21,13 @@ RECEIVE_TIMEOUT = 10
 
 
 class WebsocketCommunicator(BaseCommunicator):
-    """Channels' test communicator with timeouts that hold under load."""
+    """Channels' test communicator with timeouts that hold under load.
+
+    It skips ``presence`` messages (someone joined or left), which arrive
+    whenever another test socket connects, unless ``keep_presence`` is set.
+    """
+
+    keep_presence = False
 
     async def connect(self, timeout=RECEIVE_TIMEOUT):
         return await super().connect(timeout)
@@ -29,8 +35,24 @@ class WebsocketCommunicator(BaseCommunicator):
     async def receive_output(self, timeout=RECEIVE_TIMEOUT):
         return await super().receive_output(timeout)
 
+    def _skipped(self, output):
+        if self.keep_presence or output.get("type") != "websocket.send":
+            return False
+        return output.get("text", "").startswith('{"type": "presence"')
+
     async def receive_from(self, timeout=RECEIVE_TIMEOUT):
-        return await super().receive_from(timeout)
+        while True:
+            text = await super().receive_from(timeout)
+            if not self._skipped({"type": "websocket.send", "text": text}):
+                return text
+
+    async def receive_nothing(self, timeout=0.1, interval=0.01):
+        while not await super().receive_nothing(timeout, interval):
+            # Drop what arrived when it is a skipped presence message.
+            if not self._skipped(self.output_queue._queue[0]):
+                return False
+            await super().receive_output(timeout)
+        return True
 
     async def receive_json_from(self, timeout=RECEIVE_TIMEOUT):
         return await super().receive_json_from(timeout)

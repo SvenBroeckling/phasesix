@@ -22,6 +22,16 @@ const DUPLICATE_TIMEOUT_MS = 15000;
 const CREATE_TIMEOUT_MS = 15000;
 /** The server's close code for a user who may not see the table (any more). */
 const CLOSE_DENIED = 4403;
+/**
+ * Heartbeats (`presence.ping`): every 15 s while the tab is visible, every minute while it is
+ * hidden (browsers throttle hidden timers anyway); the second one soon after the first, so the
+ * latency shows quickly. The server drops pings closer than 5 s.
+ */
+const HEARTBEAT_MS = 15000;
+const HEARTBEAT_HIDDEN_MS = 60000;
+const HEARTBEAT_FIRST_MS = 6000;
+/** Weight of a new round trip sample in the smoothed latency. */
+const RTT_SMOOTHING = 0.3;
 
 /**
  * Websocket connection to the table consumer. Reconnects with exponential backoff; the server
@@ -64,6 +74,15 @@ export class SyncClient extends Emitter {
     /** @type {Map<string, (id: string | null) => void>} */
     this._creates = new Map();
     this._requestCounter = 0;
+    /** Smoothed round trip time of the heartbeats in ms (null until measured), and their timer. */
+    /** @type {number | null} */
+    this.rtt = null;
+    this._heartbeatTimer = 0;
+    this._heartbeatAt = 0;
+    document.addEventListener("visibilitychange", () => {
+      // Back in view after a long pause: measure again now instead of up to a minute later.
+      if (document.visibilityState === "visible" && performance.now() - this._heartbeatAt > HEARTBEAT_MS) this._heartbeat();
+    });
     /** View only: every outgoing message is dropped, nothing is queued. */
     this.readOnly = config.me?.role === "viewer";
     /** The server refused the user (close code 4403): the connection stays closed. */
@@ -93,7 +112,10 @@ export class SyncClient extends Emitter {
       if (message && message.type === "state") {
         serverClock.update(message.server_time, receivedAt);
         if (message.me?.role === "viewer") this.readOnly = true;
+        this.rtt = null;
+        this._heartbeat();
       }
+      if (message && message.type === "presence.pong") this._pong(message.t);
       if (message && message.type === "object.duplicated") this._duplicates.get(message.request)?.(message.ids);
       if (message && message.type === "object.created") this._creates.get(message.request)?.(message.id);
       this.emit("message", message);
@@ -102,6 +124,7 @@ export class SyncClient extends Emitter {
     socket.addEventListener("close", (event) => {
       if (this.socket !== socket) return;
       this.socket = null;
+      window.clearTimeout(this._heartbeatTimer);
       // The answers of pending pastes are lost with the connection.
       for (const resolve of [...this._duplicates.values()]) resolve([]);
       for (const resolve of [...this._creates.values()]) resolve(null);
@@ -404,6 +427,32 @@ export class SyncClient extends Emitter {
     if (/^wss?:\/\//.test(url)) return url;
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     return `${protocol}//${window.location.host}${url}`;
+  }
+
+  /**
+   * Send a heartbeat with the latency measured so far, and schedule the next one. Viewers send
+   * it too: it is the only thing they send.
+   */
+  _heartbeat() {
+    window.clearTimeout(this._heartbeatTimer);
+    const socket = this.socket;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    const first = this._heartbeatAt === 0 || this.rtt === null;
+    this._heartbeatAt = performance.now();
+    socket.send(JSON.stringify({ type: "presence.ping", t: this._heartbeatAt, rtt: this.rtt }));
+    const delay = document.visibilityState === "hidden" ? HEARTBEAT_HIDDEN_MS : first ? HEARTBEAT_FIRST_MS : HEARTBEAT_MS;
+    this._heartbeatTimer = window.setTimeout(() => this._heartbeat(), delay);
+  }
+
+  /**
+   * The answer to a heartbeat: one more round trip sample for the smoothed latency.
+   * @param {unknown} sent  the heartbeat's `t`
+   */
+  _pong(sent) {
+    if (typeof sent !== "number") return;
+    const sample = performance.now() - sent;
+    if (!(sample >= 0 && sample < 60000)) return;
+    this.rtt = Math.round(this.rtt === null ? sample : this.rtt + (sample - this.rtt) * RTT_SMOOTHING);
   }
 
   /** @param {Record<string, any>} message */

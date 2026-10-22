@@ -71,6 +71,15 @@ export function userColor(userId) {
 }
 
 /**
+ * The colour a member chose (the table's `looks`), if any.
+ * @param {number | null} userId
+ * @returns {string | null}
+ */
+export function chosenUserColor(userId) {
+  return (userId != null && chosen.get(userId)) || null;
+}
+
+/**
  * The colour of a user who chose none: hues spread by the golden angle, so neighbouring ids differ.
  * @param {number | null} userId
  */

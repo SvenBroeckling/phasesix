@@ -7351,6 +7351,123 @@ body:has(.table-root) {
   background: var(--table-danger);
 }
 
+/* ---- Who is at the table (PresenceDots.js) ----------------------------------------------- */
+
+/* Small dots in the members' colours, close together. */
+.table-hud__bar .table-hud__presence {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  min-width: 0;
+  padding: 0 8px 0 6px;
+}
+
+.table-hud__presence[hidden] {
+  display: none;
+}
+
+.table-presence__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--presence-color);
+  border-radius: 50%;
+}
+
+.table-presence__dot.is-new {
+  animation: table-presence-in 0.3s ease-out;
+}
+
+@keyframes table-presence-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+.table-presence__more {
+  margin-left: 2px;
+  color: var(--table-muted);
+  font-size: 11px;
+}
+
+.table-presence {
+  min-width: 240px;
+  max-width: min(340px, calc(100% - 16px));
+  padding: 8px 10px;
+  user-select: text;
+}
+
+.table-presence__title {
+  margin-bottom: 6px;
+  color: var(--table-muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.table-presence__list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 6px 10px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.table-presence__row {
+  display: contents;
+}
+
+.table-presence__name {
+  overflow: hidden;
+  color: var(--table-text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.table-presence__you,
+.table-presence__tabs,
+.table-presence__role {
+  color: var(--table-muted);
+}
+
+.table-presence__role {
+  font-size: 12px;
+}
+
+.table-presence__latency {
+  color: var(--table-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.table-presence__latency[data-quality="good"] {
+  color: var(--bs-success, #198754);
+}
+
+.table-presence__latency[data-quality="fair"] {
+  color: var(--bs-warning, #ffc107);
+}
+
+.table-presence__latency[data-quality="poor"] {
+  color: var(--table-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-presence__dot.is-new {
+    animation: none;
+  }
+}
+
+@media (max-width: 576px) {
+  .table-hud__bar .table-hud__presence {
+    padding: 0 6px 0 4px;
+  }
+}
+
 /* ---- View only and no access ------------------------------------------------------------- */
 
 /* A viewer keeps the camera controls; every tool that changes something is gone. */
