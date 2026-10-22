@@ -126,7 +126,7 @@ users, strangers and foreign origins are closed without being accepted.
 |---|---|---|
 | `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace) |
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
-| `object.create` | GM, player (measures only) | `kind` (`note`, `token`, `map`, `measure`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: `kind` `measure` with transform fields, `name`, `data` |
+| `object.create` | GM, player (measures only) | `kind` (`note`, `token`, `map`, `measure`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: `kind` `measure` with transform fields, `name`, `data` (see "Player permissions"); optional `request` (≤ 64 chars): the sender alone also gets `object.created` `{request, id}` after the upsert |
 | `object.delete` | GM, player (measures they control) | `id` |
 | `ping` | GM, player | `x`, `y` (world); see "Pings and bringing players here" |
 | `ruler` | GM, player | `from`, `to` (world points) or `clear: true`; see "Measuring" |
@@ -888,6 +888,12 @@ The settings dialog's "Players" tab (GM only) says what players may do. It is st
 - **Properties:** each switch guards data keys, and for text and labels the name, of the objects
   a player controls: what they create and what the GM gives them.
 - **Pings** can be switched off.
+- **Everyone may edit** (`edit_all`, default off): players move, change (`name`, `data`, `z`),
+  copy and delete every object they see, and create every kind, past the switches above (which
+  the dialog greys out). `hidden`, `locked`, `layer` and `controlled_by` stay the GM's, locked
+  objects stay locked, a player's new token links no campaign source (that would reveal hidden
+  NPCs and foes), and uploads, adding plot or world material and turning an image into a
+  battlemap stay with the GM. What a player creates or copies is theirs.
 - **Defaults** are what players could always do: measures, restyling the paths they control,
   pings; nothing on notes.
 
@@ -899,6 +905,9 @@ it connected.
   send partial or whole data.
 - Players may delete their notes and paths while they may create them, as they always could
   their measures.
+- A drag preview's permission check is cached per socket for `PREVIEW_CACHE_SECONDS`, so after
+  the GM switches `edit_all` a player's previews may follow up to that late; the final
+  `object.update` reads it afresh.
 
 Moving, resizing and rotating controlled objects is always allowed. Uploads, battlemaps, tokens and
 props stay GM only and are listed as such.
@@ -906,7 +915,9 @@ props stay GM only and are listed as such.
 On the client, `permissions.js` mirrors the server.
 - `Table.may(kind, what)` gates the add menu, the measure and path bars, pings and note text
   editing.
-- For notes they control, players get the Inspector with only the allowed look controls.
+- For notes they control, players get the Inspector with only the allowed look controls; while
+  they edit everything, the whole Inspector without visibility, lock, layer and controllers, the
+  battlemap grid panel, and delete in the context menu.
 - `GmActions.setNoteLook` and `allowedLook()` drop look keys the player may not set.
 - Everything follows `table.updated` live.
 

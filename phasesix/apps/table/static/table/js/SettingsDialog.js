@@ -370,7 +370,7 @@ export class SettingsDialog {
 
   _buildPermissions() {
     /**
-     * @param {string} key  `kind.what` or `ping`
+     * @param {string} key  `kind.what`, `ping` or `edit_all`
      * @param {string} label
      * @param {(checked: boolean) => TablePatch} patch
      */
@@ -382,6 +382,10 @@ export class SettingsDialog {
     };
     const intro = element("p", "table-panel__muted table-settings__hint", t("perm.hint"));
     this.playersPane.append(intro);
+    // Past every switch below: they are greyed out while it is on.
+    const editAll = check("edit_all", t("perm.editAll"), (on) => ({ player_permissions: { edit_all: on } }));
+    const editAllHint = element("p", "table-panel__muted table-settings__hint", t("perm.editAllHint"));
+    this.playersPane.append(group(t("perm.editAllTitle"), editAll, editAllHint));
     for (const kind of PERMISSION_KINDS) {
       const properties = element("div", "table-settings__checks");
       properties.setAttribute("role", "group");
@@ -408,8 +412,11 @@ export class SettingsDialog {
     const permissions = readPermissions(table.player_permissions);
     for (const [key, box] of this.permissionInputs) {
       const [kind, what] = key.split(".");
-      const value = what ? /** @type {Record<string, any>} */ (permissions)[kind][what] : permissions.ping;
+      /** @type {Record<string, any>} */
+      const switches = permissions;
+      const value = what ? switches[kind][what] : switches[kind];
       if (document.activeElement !== box) box.checked = value === true;
+      if (what) box.disabled = permissions.edit_all;
     }
   }
 

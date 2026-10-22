@@ -512,6 +512,14 @@ def table_labels() -> dict[str, str]:
         "perm.prop.motion": pgettext("table", "Motion"),
         "perm.other": pgettext("table", "Other"),
         "perm.ping": pgettext("table", "Pings"),
+        "perm.editAllTitle": pgettext("table", "Shared editing"),
+        "perm.editAll": pgettext("table", "Everyone may edit"),
+        "perm.editAllHint": pgettext(
+            "table",
+            "Players move, change, copy and delete everything they can see and add "
+            "notes, measures and paths freely. Hiding, locking, layers and who "
+            "controls what stay with you; locked objects stay locked.",
+        ),
         "perm.gmOnly": pgettext("table", "Game master only"),
         "perm.gmOnlyHint": pgettext("table", "Only you place these on the table."),
         "perm.uploads": pgettext("table", "Images, audio and video"),

@@ -219,34 +219,44 @@ export class OfflineSync extends Emitter {
   pullView(_rect, _center) {}
 
   /**
+   * Like the consumer's `object.create`; resolves with the new id after its upsert (null when
+   * refused).
    * @param {ObjectKind} kind
    * @param {Record<string, any>} props
+   * @returns {Promise<string | null>}
    */
-  create(kind, props) {
-    if (kind === "token") {
-      this._createToken(props);
-      return;
-    }
-    if (kind === "prop") {
-      this._createProp(props);
-      return;
-    }
+  async create(kind, props) {
+    const id = this._create(kind, props);
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+    return id;
+  }
+
+  /**
+   * @param {ObjectKind} kind
+   * @param {Record<string, any>} props
+   * @returns {string | null} the new object's id
+   */
+  _create(kind, props) {
+    if (kind === "token") return this._createToken(props);
+    if (kind === "prop") return this._createProp(props);
     /** @type {Record<string, any>} */
     let extra = {};
-    if (!this.me.is_gm && !playerMay(readPermissions(this.table.player_permissions), kind, "create")) {
+    const permissions = readPermissions(this.table.player_permissions);
+    if (!this.me.is_gm && !permissions.edit_all && !playerMay(permissions, kind, "create")) {
       this._reply({ type: "error", message: "only the game master may do this" });
-      return;
+      return null;
     }
     if (kind === "measure") extra = { layer: "objects" };
     if (!this.me.is_gm) {
-      // Like the server: what a player creates (measures; notes and paths if the GM allows) is
-      // visible and theirs.
+      // Like the server: what a player creates (measures; notes and paths if the GM allows, or
+      // any kind while players edit everything) is visible and theirs.
       const z = Math.max(0, ...[...this.objects.values()].map((other) => other.z)) + 1;
       extra = { ...extra, hidden: false, locked: false, controlled_by: [this.me.user_id], z };
     }
     const object = this._complete({ ...props, ...extra, kind });
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
+    return object.id;
   }
 
   /**
@@ -295,8 +305,9 @@ export class OfflineSync extends Emitter {
   /**
    * Like the consumer's `object.duplicate`: the copies keep their offsets around the sources'
    * bounding box centre, which moves to x/y, and go on top in the sources' order. File objects
-   * share the object URL (there is no storage to copy). A player copies only the measures they
-   * may move, and controls the copies.
+   * share the object URL (there is no storage to copy). A player copies the visible, unlocked
+   * measures they control (any visible, unlocked object while players edit everything), and
+   * controls the copies.
    * @param {string[]} ids
    * @param {number} x
    * @param {number} y
@@ -304,14 +315,14 @@ export class OfflineSync extends Emitter {
    */
   async duplicate(ids, x, y) {
     const sources = ids.map((id) => this.objects.get(id));
+    const editsAll = readPermissions(this.table.player_permissions).edit_all;
     const allowed = (/** @type {ObjectData | undefined} */ object) =>
       !!object &&
       (this.me.is_gm ||
-        (object.kind === "measure" &&
-          !object.hidden &&
+        (!object.hidden &&
           !object.locked &&
-          this.me.user_id !== null &&
-          object.controlled_by.includes(this.me.user_id)));
+          (editsAll ||
+            (object.kind === "measure" && this.me.user_id !== null && object.controlled_by.includes(this.me.user_id)))));
     if (!ids.length || ids.length > 50 || !sources.every(allowed)) {
       this._reply({ type: "error", message: "not allowed to copy these objects" });
       return [];
@@ -506,12 +517,13 @@ export class OfflineSync extends Emitter {
    * Like the server: an available prop, square, `size` metres on the grid under the drop point
    * (feet converted, at least 24 px; 64 px off the maps), centred on it.
    * @param {Record<string, any>} props
+   * @returns {string | null}
    */
   _createProp(props) {
     const def = this.props.find((candidate) => candidate.identifier === props.data?.prop);
-    if (!def || !this.me.is_gm) {
+    if (!def || !(this.me.is_gm || readPermissions(this.table.player_permissions).edit_all)) {
       this._reply({ type: "error", message: def ? "only the game master may do this" : "unknown prop" });
-      return;
+      return null;
     }
     const x = Number(props.x) || 0;
     const y = Number(props.y) || 0;
@@ -530,6 +542,7 @@ export class OfflineSync extends Emitter {
     });
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
+    return object.id;
   }
 
   /** @returns {Promise<TokenSource[]>} */
@@ -542,12 +555,13 @@ export class OfflineSync extends Emitter {
    * Like the server: name, image and health from the source, one grid cell of the map under the
    * drop point (else 100), centred on it; PCs and their pets are controlled by their owner.
    * @param {Record<string, any>} props
+   * @returns {string | null}
    */
   _createToken(props) {
     const source = this.sources.find((candidate) => sourceMatches(candidate, props)) || this._worldFoeSource(props.foe_id);
     if (!source) {
       this._reply({ type: "error", message: "Unknown token source" });
-      return;
+      return null;
     }
     const x = Number(props.x) || 0;
     const y = Number(props.y) || 0;
@@ -571,6 +585,7 @@ export class OfflineSync extends Emitter {
     });
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
+    return object.id;
   }
 
   /**

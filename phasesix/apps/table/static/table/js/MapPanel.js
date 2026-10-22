@@ -14,15 +14,20 @@ const MAP_KINDS = new Set(["image", "map"]);
 
 /**
  * GM panel for the selected image: turn it into a battlemap and adjust its grid, including
- * "fit grid", where the GM drags a rectangle over one cell of the map.
+ * "fit grid", where the GM drags a rectangle over one cell of the map. While the GM lets players
+ * edit everything, they adjust the grid of a battlemap too; making one changes its layer, which
+ * stays the GM's.
  */
 export class MapPanel {
   /**
    * @param {{root: HTMLElement, viewport: HTMLElement, overlay: HTMLElement, camera: Camera,
    *   store: ObjectStore, selection: Selection,
-   *   onPatch: (id: string, patch: ObjectPatch, final: boolean) => void}} options
+   *   onPatch: (id: string, patch: ObjectPatch, final: boolean) => void,
+   *   canEditContent?: (object: TableObject) => boolean}} options  `canEditContent`: whether the
+   *   user may change the object's data (default: the GM only)
    */
-  constructor({ root, viewport, overlay, camera, store, selection, onPatch }) {
+  constructor({ root, viewport, overlay, camera, store, selection, onPatch, canEditContent = () => store.me.is_gm }) {
+    this.canEditContent = canEditContent;
     this.viewport = viewport;
     this.camera = camera;
     this.store = store;
@@ -79,11 +84,13 @@ export class MapPanel {
     this._onFitEnd = this._onFitEnd.bind(this);
   }
 
-  /** Show the panel for a single selected image when the user is the GM. */
+  /** Show the panel for a single selected image the user may change: the GM any, a player a battlemap. */
   update() {
     const ids = [...this.selection.ids];
     const object = ids.length === 1 ? this.store.get(ids[0]) : undefined;
-    const target = object && this.store.me.is_gm && MAP_KINDS.has(object.kind) ? object : null;
+    const gm = this.store.me.is_gm;
+    const editable = !!object && MAP_KINDS.has(object.kind) && this.canEditContent(object);
+    const target = object && editable && (gm || readGrid(object.data.data)) ? object : null;
     if (target !== this.target && this.fitting) this.cancelFit();
     this.target = target;
     this.element.hidden = !target;

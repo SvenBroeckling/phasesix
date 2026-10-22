@@ -316,10 +316,18 @@ class TableConsumer(WebsocketConsumer):
         if not self.is_gm:
             raise ProtocolError(_("only the game master may do this"))
 
-    def check_player_may_move(self, obj):
+    def check_player_may_move(self, obj, allowed=None):
+        """Refuse unless this user may move ``obj``: the GM any, a player the
+        unlocked objects they control, or every unlocked one while the GM lets
+        players edit everything (``allowed``: their permissions, read if None).
+        """
         if self.is_gm:
             return
-        if obj.locked or not obj.is_controlled_by(self.user):
+        if not obj.locked and obj.is_controlled_by(self.user):
+            return
+        if obj.locked or not permissions.edits_all(
+            allowed or permissions.current_permissions(self.table)
+        ):
             raise ProtocolError(_("not allowed to move this object"))
 
     def update_object(self, content):
@@ -328,11 +336,17 @@ class TableConsumer(WebsocketConsumer):
             # nullable side of the outer joins select_related adds.
             locked = TableObject.objects.select_for_update(of=("self",))
             obj = self.get_object(content, locked)
-            self.check_player_may_move(obj)
+            allowed = (
+                None if self.is_gm else permissions.current_permissions(self.table)
+            )
+            self.check_player_may_move(obj, allowed)
+            edits_all = allowed is not None and permissions.edits_all(allowed)
             is_measure = obj.kind == TableObject.KIND_MEASURE
             is_path = obj.kind == TableObject.KIND_PATH
             if self.is_gm:
                 fields = protocol.GM_FIELDS
+            elif edits_all:
+                fields = protocol.PLAYER_EDIT_FIELDS
             elif is_measure:
                 fields = protocol.PLAYER_MEASURE_FIELDS
             elif is_path:
@@ -353,9 +367,9 @@ class TableConsumer(WebsocketConsumer):
                 patch["data"] = props.prop_data(self.table, obj.data, patch["data"])
             if obj.kind == TableObject.KIND_NOTE and "data" in patch:
                 patch["data"] = protocol.note_data(patch["data"])
-            if not self.is_gm:
+            if not self.is_gm and not edits_all:
                 permissions.check_update(
-                    permissions.current_permissions(self.table),
+                    allowed,
                     obj,
                     patch.get("name", obj.name),
                     # apply_patch merges data into the stored data.
@@ -385,7 +399,9 @@ class TableConsumer(WebsocketConsumer):
         """Forward a drag preview, throttled and without a query per message.
 
         The permission check is cached for ``PREVIEW_CACHE_SECONDS`` and
-        dropped whenever this socket hears that the object changed.
+        dropped whenever this socket hears that the object changed, so a
+        player's previews may follow a switched ``edit_all`` that much late;
+        the final ``object.update`` reads it afresh.
         """
         try:
             object_id = uuid.UUID(str(content.get("id")))
@@ -440,19 +456,34 @@ class TableConsumer(WebsocketConsumer):
         return hidden, kind
 
     def create_object(self, content):
+        """Create an object; with a ``request`` tag the sender alone also hears
+        ``object.created`` with the new id, after the upsert."""
         kind = content.get("kind")
-        # Players may create measures (and, if the GM allows, notes and paths),
-        # which they then control; ``permissions.check_create`` checks below.
-        if not self.is_gm and not permissions.may_create(
-            permissions.current_permissions(self.table), kind
+        # Players may create measures (and, if the GM allows, notes and paths,
+        # or every kind), which they then control; ``permissions.check_create``
+        # checks below.
+        allowed = None if self.is_gm else permissions.current_permissions(self.table)
+        edits_all = allowed is not None and permissions.edits_all(allowed)
+        if allowed is not None and not (
+            edits_all or permissions.may_create(allowed, kind)
         ):
             self.require_gm()
         if kind not in protocol.CREATE_KINDS:
             raise ProtocolError(_("unknown kind"))
+        request = None
+        if "request" in content:
+            request = protocol.clean_request_id(content["request"])
         values = {
-            key: value for key, value in content.items() if key not in ("type", "kind")
+            key: value
+            for key, value in content.items()
+            if key not in ("type", "kind", "request")
         }
-        fields = protocol.CREATE_FIELDS if self.is_gm else protocol.PLAYER_CREATE_FIELDS
+        if self.is_gm:
+            fields = protocol.CREATE_FIELDS
+        elif edits_all:
+            fields = protocol.PLAYER_EDIT_FIELDS
+        else:
+            fields = protocol.PLAYER_CREATE_FIELDS
         patch = protocol.clean_patch(self.table, values, fields)
         if patch.get("foe_id") is not None and kind != TableObject.KIND_TOKEN:
             raise ProtocolError(_("only tokens are made from plot foes"))
@@ -468,12 +499,13 @@ class TableConsumer(WebsocketConsumer):
             if kind == TableObject.KIND_NOTE and "data" in patch:
                 patch["data"] = protocol.note_data(patch["data"])
             if not self.is_gm:
-                permissions.check_create(
-                    permissions.current_permissions(self.table),
-                    kind,
-                    patch.get("name", ""),
-                    patch.get("data", {}),
-                )
+                if not edits_all:
+                    permissions.check_create(
+                        allowed,
+                        kind,
+                        patch.get("name", ""),
+                        patch.get("data", {}),
+                    )
                 patch["controlled_by"] = [self.user]
             # Saved through apply_patch, which also bounds the size of data.
             related = {"data": patch.pop("data", {})}
@@ -490,14 +522,25 @@ class TableConsumer(WebsocketConsumer):
             )
             protocol.apply_patch(obj, related)
         protocol.broadcast_upserted(obj, was_hidden=True)
+        if request is not None:
+            self.reply_after_broadcasts(
+                {"type": "object.created", "request": request, "id": str(obj.pk)}
+            )
+
+    def reply_after_broadcasts(self, message):
+        """Send ``message`` to this socket through the channel layer, so it
+        arrives after the broadcasts just sent."""
+        async_to_sync(self.channel_layer.send)(
+            self.channel_name, {"type": "table.message", "message": message}
+        )
 
     def duplicate_objects(self, content):
         """Copy objects of this table, centred on x/y, on top of everything.
 
         The copies keep their offsets to each other, their look, links and
         controllers, and get their own copy of any uploaded file (deleting an
-        object deletes its file). Players copy only measures they may move;
-        their copies are theirs. Combat state is not copied. The sender alone
+        object deletes its file). Players copy what they may move and delete
+        (``player_may_copy_or_delete``); their copies are theirs. Combat state is not copied. The sender alone
         hears the new ids, in the order of ``ids``, after the upserts.
         """
         ids = protocol.clean_object_ids(content.get("ids"), protocol.MAX_DUPLICATE)
@@ -517,11 +560,9 @@ class TableConsumer(WebsocketConsumer):
         if not self.is_gm:
             allowed = permissions.current_permissions(self.table)
             for obj in originals.values():
-                if obj.kind != TableObject.KIND_MEASURE and not permissions.may_create(
-                    allowed, obj.kind
-                ):
+                if not self.player_may_copy_or_delete(allowed, obj):
                     self.require_gm()
-                self.check_player_may_move(obj)
+                self.check_player_may_move(obj, allowed)
         dx = (
             point["x"]
             - (
@@ -581,17 +622,23 @@ class TableConsumer(WebsocketConsumer):
                 copies.append(obj)
         for obj in copies:
             protocol.broadcast_upserted(obj, was_hidden=True)
-        # Through the channel layer, so the reply arrives after the upserts.
-        async_to_sync(self.channel_layer.send)(
-            self.channel_name,
+        self.reply_after_broadcasts(
             {
-                "type": "table.message",
-                "message": {
-                    "type": "object.duplicated",
-                    "request": request,
-                    "ids": [str(obj.pk) for obj in copies],
-                },
-            },
+                "type": "object.duplicated",
+                "request": request,
+                "ids": [str(obj.pk) for obj in copies],
+            }
+        )
+
+    @staticmethod
+    def player_may_copy_or_delete(allowed, obj):
+        """Whether a player may copy or delete ``obj`` (if they may move it):
+        measures always, the kinds they may create, everything while they edit
+        everything."""
+        return (
+            obj.kind == TableObject.KIND_MEASURE
+            or permissions.edits_all(allowed)
+            or permissions.may_create(allowed, obj.kind)
         )
 
     def measure_patch(self, patch):
@@ -685,16 +732,13 @@ class TableConsumer(WebsocketConsumer):
     def delete_object(self, content):
         obj = self.get_object(content)
         # Players may delete the measures they control, like they move them,
-        # and the notes and paths they control while they may create those.
-        if (
-            not self.is_gm
-            and obj.kind != TableObject.KIND_MEASURE
-            and not permissions.may_create(
-                permissions.current_permissions(self.table), obj.kind
-            )
-        ):
-            self.require_gm()
-        self.check_player_may_move(obj)
+        # the notes and paths they control while they may create those, and
+        # every object they may move while they edit everything.
+        if not self.is_gm:
+            allowed = permissions.current_permissions(self.table)
+            if not self.player_may_copy_or_delete(allowed, obj):
+                self.require_gm()
+            self.check_player_may_move(obj, allowed)
         object_id, was_hidden = obj.pk, obj.hidden
         in_combat = combat.forget_token(self.table, obj)
         obj.delete()
