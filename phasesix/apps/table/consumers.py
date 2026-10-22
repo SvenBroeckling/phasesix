@@ -540,8 +540,10 @@ class TableConsumer(WebsocketConsumer):
         The copies keep their offsets to each other, their look, links and
         controllers, and get their own copy of any uploaded file (deleting an
         object deletes its file). Players copy what they may move and delete
-        (``player_may_copy_or_delete``); their copies are theirs. Combat state is not copied. The sender alone
-        hears the new ids, in the order of ``ids``, after the upserts.
+        (``player_may_copy_or_delete``) but no object with an uploaded file, so
+        they can't multiply what the table stores; their copies are theirs.
+        Combat state is not copied. The sender alone hears the new ids, in the
+        order of ``ids``, after the upserts.
         """
         ids = protocol.clean_object_ids(content.get("ids"), protocol.MAX_DUPLICATE)
         point = protocol.clean_point(content)
@@ -563,6 +565,10 @@ class TableConsumer(WebsocketConsumer):
                 if not self.player_may_copy_or_delete(allowed, obj):
                     self.require_gm()
                 self.check_player_may_move(obj, allowed)
+                if obj.file:
+                    raise ProtocolError(
+                        _("only the game master may copy uploaded files")
+                    )
         dx = (
             point["x"]
             - (

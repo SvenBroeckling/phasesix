@@ -10,7 +10,7 @@ from django.test import (
     override_settings,
 )
 
-from apps.table import protocol
+from apps.table import note_markup, protocol
 from apps.table.models import TableObject
 from apps.table.note_markup import note_html
 from apps.table.protocol import ProtocolError
@@ -110,6 +110,16 @@ class NoteHtmlTests(SimpleTestCase):
             html,
         )
         self.assertNotIn("javascript", html.lower())
+
+    def test_only_short_texts_are_cached(self):
+        note_markup._cached_render.cache_clear()
+        note_html("*short*")
+        note_html("*long*" + " word" * note_markup.CACHED_CHARACTERS)
+        self.assertEqual(note_markup._cached_render.cache_info().currsize, 1)
+        self.assertEqual(
+            note_html("*long*" + " word" * note_markup.CACHED_CHARACTERS)[:22],
+            "<p><em>long</em> word ",
+        )
 
     def test_empty_or_odd_text_renders_nothing(self):
         for text in (None, "", "  \n ", 42, ["**x**"], {"a": 1}):

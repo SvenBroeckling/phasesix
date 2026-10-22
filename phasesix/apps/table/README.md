@@ -70,6 +70,12 @@ adventure and world pickers draw from it.
  "foe_id": null, "character_foe_id": null, "owner_character_id": null, "data": {}}
 ```
 
+A note also carries `html`: its `data.text` as Markdown rendered by the server
+(`note_markup.note_html`, built on `phasesix.utils.markup_html` like the site's
+`phasesix_markup`). It has no images, links open in a new tab, everything else is stripped, and
+typed line breaks stay. It lives outside `data` and in no patch field list, so no client can write
+it; every upsert renders it afresh (short texts come from a small per-process cache).
+
 `url` comes from `TableObject.get_url()`: the uploaded file, or for tokens the image of the
 linked character or foe (`sources.token_image_url`). `state` and the consumer's object lookup
 select those relations along with the objects.
@@ -89,7 +95,7 @@ checked by the server:
   Uploaded media start with a stopped default playback.
 - `border` `{color, width, style: solid|double|dashed|glow, glow}`, `shape` `round|square` and
   `health` `{value, max}` describe tokens.
-- `text` and an optional `color` belong to notes, with their look: `style` (paper), `font`,
+- `text` (Markdown, shown as the `html` above) and an optional `color` belong to notes, with their look: `style` (paper), `font`,
   `size` and `align` (`left`, `center`, `right`, `justify`), all optional ids that the server
   checks (`protocol.note_data`, lists in `noteStyles.js`). Notes too small for a line of their
   text shrink their padding and frame in CSS (container query units on the note's element);
@@ -126,8 +132,9 @@ users, strangers and foreign origins are closed without being accepted.
 |---|---|---|
 | `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace) |
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
-| `object.create` | GM, player (measures only) | `kind` (`note`, `token`, `map`, `measure`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: `kind` `measure` with transform fields, `name`, `data` (see "Player permissions"); optional `request` (≤ 64 chars): the sender alone also gets `object.created` `{request, id}` after the upsert |
-| `object.delete` | GM, player (measures they control) | `id` |
+| `object.create` | GM, player (the kinds they may create; every kind with `edit_all`) | `kind` (`note`, `token`, `map`, `measure`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: transform fields, `name`, `data`, no sources (see "Player permissions"); optional `request` (≤ 64 chars): the sender alone also gets `object.created` `{request, id}` after the upsert |
+| `object.delete` | GM, player (measures they control, notes and paths they control while they may create them; every unlocked visible object with `edit_all`) | `id` |
+| `object.duplicate` | GM, player (what they may delete, but nothing with an uploaded file) | `ids` (≤ 50), `x`, `y` (centre of the copies), optional `request`; copies get their own file, the sender alone gets `object.duplicated` `{request, ids}` after the upserts |
 | `ping` | GM, player | `x`, `y` (world); see "Pings and bringing players here" |
 | `ruler` | GM, player | `from`, `to` (world points) or `clear: true`; see "Measuring" |
 | `view.pull` | GM | `rect` `{x, y, width, height}` (world, width/height > 0), optional `x`, `y`: centre the rect there |
@@ -462,8 +469,13 @@ to it. `what` is:
   when the stored file can't be read or fails the upload checks.
 - `location_text` / `handout_text` with `id`: a note named after the item with its
   description (404 when it is empty).
-- `gm_notes`: a **hidden** note "<element> (GM)" (translated) with the element's GM notes.
-- `player_summary`: a visible note named after the element with its player summary.
+- `gm_notes`: a note "<element> (GM)" (translated) with the element's GM notes, always hidden.
+- `player_summary`: a note named after the element with its player summary.
+
+`hidden=1` adds the image or note hidden from the players (GM notes are hidden either way), so
+nothing reaches them before the GM reveals it. The picker's "Add hidden" switch sends it; it is
+on by default and remembered per browser (`addHidden.js`, localStorage `table:add-hidden`, shared
+with the world picker). Note texts are Markdown and show rendered.
 
 Notes are 360 px wide and 200 to 600 px high depending on the text length; texts are cut to
 fit the data limit. Elements and items must belong to the table's campaign plot (else 404),
@@ -488,10 +500,12 @@ the wiki pages of the campaign's world, the active `World` whose `extension` is 
 `world_extension` (`world_items.py`). Only active pages that have an image or a text are listed,
 by name, matched case-insensitively in every language with `?q=`, at most 30 (`more` says there
 are others). A page's own image (not the parent's or the world's fallback) becomes an image
-object and its text a visible note, both created and placed like the plot additions above. The
+object and its text a note, both created, placed and (with "Add hidden", in the Wiki tab) hidden
+like the plot additions above. The
 note text keeps the Markdown, turns wiki links (`[[slug]]`, `[[slug|text]]`) into their link text
 and drops gallery images (`{{...}}`). Pages that are inactive or belong to another world are 404,
-and without a world the listing has `world: null`. **Foes** is a placeholder for the world's foes.
+and without a world the listing has `world: null`. **Foes** searches the campaign's foes that are
+not plot foes and places one as a token through `object.create` with `foe_id`.
 
 ## Measuring
 
@@ -893,7 +907,8 @@ The settings dialog's "Players" tab (GM only) says what players may do. It is st
   the dialog greys out). `hidden`, `locked`, `layer` and `controlled_by` stay the GM's, locked
   objects stay locked, a player's new token links no campaign source (that would reveal hidden
   NPCs and foes), and uploads, adding plot or world material and turning an image into a
-  battlemap stay with the GM. What a player creates or copies is theirs.
+  battlemap stay with the GM. What a player creates or copies is theirs; objects with an uploaded
+  file are copied by the GM only, so players can't multiply what the table stores.
 - **Defaults** are what players could always do: measures, restyling the paths they control,
   pings; nothing on notes.
 
@@ -1188,8 +1203,9 @@ Objects (`js/objects/`):
   kind and the name.
 - **`ImageObject`** is used for `image` and `map`. If `data.grid` is set, it draws the grid
   (helpers in `grid.js`: validation, scaling, local/world conversion, snapping).
-- **`NoteObject`** is a sticky note. Double click edits the text, and the change is reported as
-  a bubbling `table-object-edit` event.
+- **`NoteObject`** is a sticky note. It shows the server's `html` (the plain text offline or
+  while a changed text is on its way). Double click edits the raw Markdown, and the change is
+  reported as a bubbling `table-object-edit` event.
 - **`TokenObject`** is a round or square image cropped with `object-fit: cover`, with a border
   style, the name below and an optional health bar. `token.js` validates the border, shape and
   health values before they reach CSS.

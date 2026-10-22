@@ -1,5 +1,6 @@
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
+from django.core.files.base import ContentFile
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.utils import translation
 
@@ -21,7 +22,9 @@ from apps.table.tests.utils import (
     create_table_world,
     disconnect_sockets,
     has_message,
+    image_bytes,
     receive_until,
+    stored_table_files,
 )
 
 PATH_NODES = [{"x": 0, "y": 0}, {"x": 100, "y": 0}]
@@ -475,6 +478,32 @@ class EditAllTests(SocketTestMixin, TransactionTestCase):
         self.assertEqual(await self.controllers(copy_id), [self.player.pk])
         self.assertEqual(deleted["type"], "object.deleted")
         self.assertFalse(await self.exists(note))
+
+    async def test_players_may_not_copy_uploaded_files(self):
+        await self.allow({"edit_all": True})
+
+        @database_sync_to_async
+        def make_image():
+            obj = TableObject(table=self.table, kind="image", created_by=self.gm)
+            obj.file.save("picture.png", ContentFile(image_bytes()), save=False)
+            obj.save()
+            return str(obj.pk)
+
+        image = await make_image()
+        player = await self.join(self.player)
+        files = stored_table_files()
+
+        copied = await self.duplicate(player, image)
+
+        self.assertEqual(
+            copied,
+            {
+                "type": "error",
+                "message": "only the game master may copy uploaded files",
+            },
+        )
+        self.assertEqual(await self.object_count(), 1)
+        self.assertEqual(stored_table_files(), files)
 
     async def test_players_create_every_kind_past_the_property_switches(self):
         await self.allow({"edit_all": True, "note": {"create": False}})

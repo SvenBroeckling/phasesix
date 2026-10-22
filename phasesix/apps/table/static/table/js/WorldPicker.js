@@ -20,9 +20,9 @@ const TABS = ["wiki", "foes"];
 /**
  * The GM's "From world" dialog, in tabs. "Wiki" searches the wiki pages of the campaign's world:
  * a page's picture becomes an image object, its text a note, hidden from the players while "Add
- * hidden" is on; the server puts it where it covers nothing and answers with it. "Foes" searches the campaign's foes that are no plot foes; one
- * becomes a token at the view centre through `object.create` with `foe_id`, like a plot foe from
- * the token picker, with its own health.
+ * hidden" is on; the server puts it where it covers nothing and answers with it. "Foes" searches
+ * the campaign's foes that are no plot foes; one becomes a token at the view centre through
+ * `object.create` with `foe_id`, like a plot foe from the token picker, with its own health.
  *
  * It shares the look of the adventure picker (`table-adventure-picker` classes) and the tabs of
  * the settings dialog.

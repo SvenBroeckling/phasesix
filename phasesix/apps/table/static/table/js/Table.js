@@ -733,6 +733,15 @@ export class Table {
   }
 
   /**
+   * Whether the local user may copy the object: as `canCopyOrDelete`, but players copy nothing
+   * with an uploaded file (the server refuses it, so the table's storage can't be multiplied).
+   * @param {TableObject} object
+   */
+  canCopy(object) {
+    return this.canCopyOrDelete(object) && (this.store.me.is_gm || !hasUploadedFile(object.data));
+  }
+
+  /**
    * The part of a remembered look the local user may set on a new object: all for the GM.
    * @template {Record<string, any>} T
    * @param {"note" | "path"} kind
@@ -1939,7 +1948,7 @@ export class Table {
   }
 
   /**
-   * The ids the local user may copy (`canCopyOrDelete`), in order. Objects that are gone are
+   * The ids the local user may copy (`canCopy`), in order. Objects that are gone are
    * skipped.
    * @param {string[]} ids
    */
@@ -1947,7 +1956,7 @@ export class Table {
     return ids
       .filter((id) => {
         const object = this.store.get(id);
-        return !!object && this.canCopyOrDelete(object);
+        return !!object && this.canCopy(object);
       })
       .slice(0, MAX_COPY);
   }
@@ -2274,4 +2283,14 @@ function readSnapPreference() {
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether the object has its own uploaded file: a url that is no linked token's source image.
+ * @param {import("./types.js").ObjectData} data
+ */
+function hasUploadedFile(data) {
+  if (!data.url) return false;
+  if (data.kind !== "token") return true;
+  return data.character_id == null && data.foe_id == null && data.character_foe_id == null;
 }
