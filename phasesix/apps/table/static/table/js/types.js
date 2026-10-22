@@ -30,6 +30,7 @@
  * @property {number | null} [character_foe_id]  a pet (CharacterFoe) of a player character
  * @property {number | null} [owner_character_id]  the pet's owner, whose sheet the pet opens
  * @property {Record<string, any>} data
+ * @property {string} [html]  notes: `data.text` as the server renders it (Markdown, cleaned); clients never send it
  */
 
 /**
@@ -209,8 +210,9 @@
 /**
  * What to add from the plot: a location's or handout's image (`location`, `handout`) or text
  * (`location_text`, `handout_text`, with `id`), or the element's player summary or GM notes.
+ * `hidden` adds it hidden from the players; GM notes are always hidden.
  * @typedef {"location" | "handout" | "location_text" | "handout_text" | "player_summary" | "gm_notes"} PlotAddWhat
- * @typedef {{x: number, y: number, element: number, what: PlotAddWhat, id?: number}} PlotAddRequest
+ * @typedef {{x: number, y: number, element: number, what: PlotAddWhat, id?: number, hidden?: boolean}} PlotAddRequest
  */
 
 /**
@@ -219,8 +221,8 @@
  * (`more`: the search found more).
  * @typedef {{world: {name: string} | null, pages: WikiPageInfo[], more: boolean}} WorldListing
  * @typedef {{id: number, name: string, parent: string | null, image_url: string | null, has_text: boolean}} WikiPageInfo
- * A wiki page's image (`image`) or text (`text`, a note) to add.
- * @typedef {{x: number, y: number, page: number, what: "image" | "text"}} WorldAddRequest
+ * A wiki page's image (`image`) or text (`text`, a note) to add, `hidden` from the players or not.
+ * @typedef {{x: number, y: number, page: number, what: "image" | "text", hidden?: boolean}} WorldAddRequest
  * A foe in the campaign's scope that is no plot foe, for the world picker's foes tab; it is
  * placed with `object.create` and `foe_id`.
  * @typedef {{id: number, name: string, image_url: string | null, health: number, type: string}} WorldFoeInfo

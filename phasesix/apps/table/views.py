@@ -668,10 +668,11 @@ class TablePlotAddView(TableUploadView):
     POST ``element`` of the campaign plot, ``what`` (``location`` or
     ``handout`` with ``id`` for its image, ``location_text`` or
     ``handout_text`` with ``id`` for its description as a note,
-    ``gm_notes`` for a hidden note, ``player_summary`` for a visible one)
-    and ``x``/``y``, the table point to centre on; the nearest spot where it
-    covers nothing is taken. Images go through the upload checks. Answers
-    201 with the object, which is broadcast like any new object.
+    ``gm_notes`` for a note, ``player_summary`` for the element's summary),
+    ``x``/``y``, the table point to centre on, and ``hidden=1`` to add it
+    hidden from the players; GM notes are always hidden. The nearest spot
+    where it covers nothing is taken. Images go through the upload checks.
+    Answers 201 with the object, which is broadcast like any new object.
     """
 
     def upload(self, request, table):
@@ -681,6 +682,7 @@ class TablePlotAddView(TableUploadView):
             protocol.clean_patch(table, {"x": x, "y": y}, protocol.TRANSFORM_FIELDS)
         except (ValueError, protocol.ProtocolError):
             return self.error(_("Invalid position."))
+        hidden = request.POST.get("hidden") == "1"
         what = request.POST.get("what")
         if what not in plot_items.WHATS:
             return self.error(_("Unknown kind of addition."))
@@ -704,13 +706,19 @@ class TablePlotAddView(TableUploadView):
                 return self.error(_("The image can't be used on the table."))
             with remove_files_on_error(), transaction.atomic():
                 obj = plot_items.create_image(
-                    table, request.user, item.name, x, y, image
+                    table, request.user, item.name, x, y, image, hidden=hidden
                 )
         else:
-            _kind, name, text, hidden = addition
+            _kind, name, text, always_hidden = addition
             with transaction.atomic():
                 obj = plot_items.create_note(
-                    table, request.user, name, text, x, y, hidden=hidden
+                    table,
+                    request.user,
+                    name,
+                    text,
+                    x,
+                    y,
+                    hidden=hidden or always_hidden,
                 )
         protocol.broadcast_upserted(obj, was_hidden=True)
         return JsonResponse(obj.as_dict(), status=201)
@@ -736,8 +744,8 @@ class TableWorldAddView(TableUploadView):
     """GM: add a wiki page of the campaign world to the table.
 
     POST ``page`` (a wiki page of the world), ``what`` (``image`` for its
-    image, ``text`` for its text as a note) and ``x``/``y``, placed like
-    ``TablePlotAddView``. Answers 201 with the object.
+    image, ``text`` for its text as a note), ``x``/``y`` and ``hidden``, placed
+    and hidden like ``TablePlotAddView``. Answers 201 with the object.
     """
 
     def upload(self, request, table):
@@ -747,6 +755,7 @@ class TableWorldAddView(TableUploadView):
             protocol.clean_patch(table, {"x": x, "y": y}, protocol.TRANSFORM_FIELDS)
         except (ValueError, protocol.ProtocolError):
             return self.error(_("Invalid position."))
+        hidden = request.POST.get("hidden") == "1"
         what = request.POST.get("what")
         if what not in world_items.WIKI_WHATS:
             return self.error(_("Unknown kind of addition."))
@@ -767,12 +776,14 @@ class TableWorldAddView(TableUploadView):
                 return self.error(_("The image can't be used on the table."))
             with remove_files_on_error(), transaction.atomic():
                 obj = plot_items.create_image(
-                    table, request.user, page.name, x, y, image
+                    table, request.user, page.name, x, y, image, hidden=hidden
                 )
         else:
             _kind, name, text = addition
             with transaction.atomic():
-                obj = plot_items.create_note(table, request.user, name, text, x, y)
+                obj = plot_items.create_note(
+                    table, request.user, name, text, x, y, hidden=hidden
+                )
         protocol.broadcast_upserted(obj, was_hidden=True)
         return JsonResponse(obj.as_dict(), status=201)
 

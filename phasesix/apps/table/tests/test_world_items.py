@@ -147,6 +147,12 @@ class WorldPickerTests(TestCase):
         self.assertEqual((note.kind, note.name, note.hidden), ("note", "Market", False))
         self.assertEqual(note.data, {"text": "Next to the harbour and the gate."})
 
+    def test_hidden_adds_images_and_texts_hidden(self):
+        for what in ("image", "text"):
+            with self.subTest(what=what):
+                self.assertTrue(self.added(self.city, what, hidden="1").hidden)
+                self.assertFalse(self.added(self.city, what, hidden="0").hidden)
+
     def test_missing_or_foreign_pages_are_not_found(self):
         hidden = WikiPage.objects.get(name_en="Hidden market")
         for page, what in (

@@ -3,6 +3,8 @@
 import os
 import re
 
+import bleach
+import markdown
 from django.conf import settings
 from django.contrib.staticfiles import finders
 from PIL import Image
@@ -22,6 +24,62 @@ def strip_newlines(value):
     if value is not None:
         return value.replace("\n", "").replace("\r", "")
     return value
+
+
+MARKUP_TAGS = frozenset(
+    {
+        "a",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "abbr",
+        "acronym",
+        "b",
+        "br",
+        "blockquote",
+        "code",
+        "em",
+        "i",
+        "img",
+        "li",
+        "ol",
+        "strong",
+        "ul",
+        "p",
+        "pre",
+        "table",
+        "thead",
+        "tbody",
+        "th",
+        "td",
+        "tr",
+    }
+)
+MARKUP_ATTRIBUTES = {"a": ["href", "title"], "img": ["src", "alt"]}
+
+
+def markup_html(
+    value,
+    sanitize=True,
+    tags=MARKUP_TAGS,
+    attributes=MARKUP_ATTRIBUTES,
+    strip=False,
+    extensions=("tables",),
+):
+    """Markdown ``value`` as HTML, reduced to ``tags`` and ``attributes`` when sanitized.
+
+    Without ``strip``, other tags stay visible as escaped text; with it, they go.
+    """
+    # Insert two line breaks after a line that starts with a > and is followed by a line that doesn't start with a >
+    # Markdown doesn't handle this case well, so we need to add the line breaks manually
+    value = re.sub(r"(^>.*)(\n)([^>\n])", r"\1\n\n\3", value, flags=re.MULTILINE)
+
+    html = markdown.markdown(value, extensions=list(extensions))
+    if sanitize:
+        html = bleach.clean(html, tags=tags, attributes=attributes, strip=strip)
+    return html
 
 
 WIKI_LINK_RE = re.compile(r"\[\[([^\[\]|]+)(?:\|([^\[\]]*))?\]\]")

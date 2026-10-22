@@ -484,6 +484,75 @@
   outline: none;
 }
 
+/* Markdown the server rendered: its own line breaks, compact blocks in the note's font. */
+.table-note__text.is-markup {
+  white-space: normal;
+}
+
+.table-note__text.is-markup > :first-child {
+  margin-top: 0;
+}
+
+.table-note__text.is-markup > :last-child {
+  margin-bottom: 0;
+}
+
+.table-note__text.is-markup :is(p, ul, ol, blockquote, pre, table) {
+  margin: 0 0 0.5em;
+}
+
+.table-note__text.is-markup :is(h1, h2, h3, h4, h5) {
+  margin: 0.4em 0 0.3em;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.table-note__text.is-markup h1 {
+  font-size: 1.45em;
+}
+
+.table-note__text.is-markup h2 {
+  font-size: 1.25em;
+}
+
+.table-note__text.is-markup :is(h3, h4, h5) {
+  font-size: 1.1em;
+}
+
+.table-note__text.is-markup :is(ul, ol) {
+  padding-left: 1.3em;
+}
+
+.table-note__text.is-markup blockquote {
+  padding-left: 0.6em;
+  border-left: 3px solid color-mix(in srgb, currentColor 35%, transparent);
+  font-style: italic;
+}
+
+.table-note__text.is-markup :is(code, pre) {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+}
+
+.table-note__text.is-markup pre {
+  white-space: pre-wrap;
+}
+
+.table-note__text.is-markup table {
+  border-collapse: collapse;
+}
+
+.table-note__text.is-markup :is(th, td) {
+  padding: 0.1em 0.4em;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.table-note__text.is-markup a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .table-object.is-editing {
   cursor: text;
 }
@@ -7765,6 +7834,20 @@ body:has(.table-root.is-denied) .table-back-link {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* "Add hidden": next to the title in the adventure picker, under the search in the world picker. */
+.table-adventure-picker__hidden {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--table-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.table-adventure-picker__header .table-adventure-picker__hidden {
+  margin-left: auto;
 }
 
 .table-adventure-picker__close {

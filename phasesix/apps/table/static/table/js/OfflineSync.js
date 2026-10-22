@@ -398,7 +398,7 @@ export class OfflineSync extends Emitter {
    * @param {import("./types.js").PlotAddRequest} request
    * @returns {Promise<ObjectData>}
    */
-  async addFromPlot({ x, y, element, what, id }) {
+  async addFromPlot({ x, y, element, what, id, hidden }) {
     const entry = this.plot?.elements.find((candidate) => candidate.id === element);
     if (!entry) throw new Error("Not found");
     /** @type {Partial<ObjectData>} */
@@ -427,7 +427,12 @@ export class OfflineSync extends Emitter {
     }
     const width = /** @type {number} */ (props.width);
     const height = /** @type {number} */ (props.height);
-    const object = this._complete({ ...props, x: Math.round(x - width / 2), y: Math.round(y - height / 2) });
+    const object = this._complete({
+      ...props,
+      hidden: !!(hidden || props.hidden),
+      x: Math.round(x - width / 2),
+      y: Math.round(y - height / 2),
+    });
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
     return structuredClone(object);
@@ -453,7 +458,7 @@ export class OfflineSync extends Emitter {
    * @param {import("./types.js").WorldAddRequest} request
    * @returns {Promise<ObjectData>}
    */
-  async addFromWorld({ x, y, page, what }) {
+  async addFromWorld({ x, y, page, what, hidden }) {
     const entry = this.wiki?.pages.find((candidate) => candidate.id === page);
     /** @type {Partial<ObjectData>} */
     let props;
@@ -468,7 +473,12 @@ export class OfflineSync extends Emitter {
     }
     const width = /** @type {number} */ (props.width);
     const height = /** @type {number} */ (props.height);
-    const object = this._complete({ ...props, x: Math.round(x - width / 2), y: Math.round(y - height / 2) });
+    const object = this._complete({
+      ...props,
+      hidden: !!(hidden || props.hidden),
+      x: Math.round(x - width / 2),
+      y: Math.round(y - height / 2),
+    });
     this.objects.set(object.id, object);
     this._reply({ type: "object.upserted", object: structuredClone(object) });
     return structuredClone(object);
