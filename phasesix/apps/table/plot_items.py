@@ -189,7 +189,7 @@ def _placed(table, user, kind, name, x, y, width, height, **fields):
     )
 
 
-def create_image(table, user, name, x, y, image):
+def create_image(table, user, name, x, y, image, hidden=False):
     """Create an image object from ``prepare_image``'s result.
 
     Call inside ``remove_files_on_error()`` and ``transaction.atomic()``.
@@ -205,6 +205,7 @@ def create_image(table, user, name, x, y, image):
         y,
         image_width * scale,
         image_height * scale,
+        hidden=hidden,
     )
     save_file(obj.file, f"{uuid.uuid4().hex}.{extension}", content)
     return obj

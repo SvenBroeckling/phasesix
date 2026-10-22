@@ -16,6 +16,7 @@ from django.utils.translation import gettext_lazy as _
 from transmeta import TransMeta
 
 from apps.rules.models import Extension, ExtensionSelectQuerySet, extension_q
+from apps.table.note_markup import note_html
 from phasesix.models import PhaseSixModel
 
 
@@ -316,8 +317,12 @@ class TableObject(PhaseSixModel):
         return None
 
     def as_dict(self):
-        """The only shape of a table object the client ever sees."""
-        return {
+        """The only shape of a table object the client ever sees.
+
+        A note also carries ``html``, its text rendered by the server: it is
+        outside ``data``, so no client can write it.
+        """
+        shape = {
             "id": str(self.pk),
             "kind": self.kind,
             "name": self.name,
@@ -341,6 +346,10 @@ class TableObject(PhaseSixModel):
             ),
             "data": self.data,
         }
+        if self.kind == self.KIND_NOTE:
+            text = self.data.get("text") if isinstance(self.data, dict) else None
+            shape["html"] = note_html(text)
+        return shape
 
 
 class DicePreferences(PhaseSixModel):

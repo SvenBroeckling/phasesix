@@ -308,11 +308,12 @@ export class SyncClient extends Emitter {
    * @param {import("./types.js").PlotAddRequest} request
    * @returns {Promise<ObjectData>}
    */
-  async addFromPlot({ x, y, element, what, id }) {
+  async addFromPlot({ x, y, element, what, id, hidden }) {
     const body = new FormData();
     body.append("element", String(element));
     body.append("what", what);
     if (id != null) body.append("id", String(id));
+    body.append("hidden", hidden ? "1" : "0");
     body.append("x", String(Math.round(x)));
     body.append("y", String(Math.round(y)));
     return this._post(this.config.plot_add_url || "", body);
@@ -333,10 +334,11 @@ export class SyncClient extends Emitter {
    * @param {import("./types.js").WorldAddRequest} request
    * @returns {Promise<ObjectData>}
    */
-  async addFromWorld({ x, y, page, what }) {
+  async addFromWorld({ x, y, page, what, hidden }) {
     const body = new FormData();
     body.append("page", String(page));
     body.append("what", what);
+    body.append("hidden", hidden ? "1" : "0");
     body.append("x", String(Math.round(x)));
     body.append("y", String(Math.round(y)));
     return this._post(this.config.world_add_url || "", body);

@@ -1,4 +1,5 @@
 // @ts-check
+import { addHiddenSwitch } from "./addHidden.js";
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
 
@@ -18,8 +19,8 @@ const TABS = ["wiki", "foes"];
 
 /**
  * The GM's "From world" dialog, in tabs. "Wiki" searches the wiki pages of the campaign's world:
- * a page's picture becomes an image object, its text a note; the server puts it where it covers
- * nothing and answers with it. "Foes" searches the campaign's foes that are no plot foes; one
+ * a page's picture becomes an image object, its text a note, hidden from the players while "Add
+ * hidden" is on; the server puts it where it covers nothing and answers with it. "Foes" searches the campaign's foes that are no plot foes; one
  * becomes a token at the view centre through `object.create` with `foe_id`, like a plot foe from
  * the token picker, with its own health.
  *
@@ -107,7 +108,9 @@ export class WorldPicker {
     this.list.setAttribute("aria-live", "polite");
     /** @type {Record<WorldTab, HTMLElement>} */
     this.panes = { wiki: this._pane("wiki"), foes: this._pane("foes") };
-    this.panes.wiki.append(this.searchInput, this.list);
+    // Pictures and notes from the wiki may stay hidden; foes are placed like plot foes.
+    this.hiddenSwitch = addHiddenSwitch();
+    this.panes.wiki.append(this.searchInput, this.hiddenSwitch.element, this.list);
     // Foes: the same, with foe cards.
     this.foeSearch = document.createElement("input");
     this.foeSearch.type = "search";
@@ -147,6 +150,7 @@ export class WorldPicker {
     this.at = { x: at.x, y: at.y };
     this._returnFocus = /** @type {HTMLElement | null} */ (document.activeElement);
     this.backdrop.hidden = false;
+    this.hiddenSwitch.sync();
     this._setBusy(false);
     this.select(this.tab);
     // Searched again every time: the wiki and the foes may have changed meanwhile.
@@ -305,7 +309,7 @@ export class WorldPicker {
     if (this._busy) return;
     this._setBusy(true);
     try {
-      const object = await this.sync.addFromWorld({ ...this.at, ...what });
+      const object = await this.sync.addFromWorld({ ...this.at, ...what, hidden: this.hiddenSwitch.input.checked });
       this.close();
       this.onCreated(object);
     } catch (error) {

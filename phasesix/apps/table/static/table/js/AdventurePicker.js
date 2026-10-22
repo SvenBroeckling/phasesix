@@ -1,4 +1,5 @@
 // @ts-check
+import { addHiddenSwitch } from "./addHidden.js";
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
 
@@ -12,8 +13,8 @@ import { icon } from "./objects/icons.js";
 /**
  * The GM's "From adventure" dialog: the campaign plot's elements as a tree, each with its texts
  * (player summary, GM notes) and its locations and handouts. A picture becomes an image object,
- * a text a note (GM notes hidden from players); the server puts it where it covers nothing and
- * answers with it.
+ * a text a note; the server puts it where it covers nothing and answers with it. "Add hidden"
+ * (on unless switched off) adds it hidden from the players; GM notes are always hidden.
  */
 export class AdventurePicker {
   /**
@@ -66,7 +67,8 @@ export class AdventurePicker {
     this.closeButton = button("×", () => this.close(), "table-adventure-picker__close");
     this.closeButton.title = t("tokens.close");
     this.closeButton.setAttribute("aria-label", t("tokens.close"));
-    header.append(title, this.closeButton);
+    this.hiddenSwitch = addHiddenSwitch();
+    header.append(title, this.hiddenSwitch.element, this.closeButton);
 
     this.list = document.createElement("div");
     this.list.className = "table-adventure-picker__list";
@@ -88,6 +90,7 @@ export class AdventurePicker {
     this.at = { x: at.x, y: at.y };
     this._returnFocus = /** @type {HTMLElement | null} */ (document.activeElement);
     this.backdrop.hidden = false;
+    this.hiddenSwitch.sync();
     this._setBusy(false);
     this.closeButton.focus({ preventScroll: true });
     // Reloaded every time: the plot may have changed in another tab.
@@ -260,7 +263,7 @@ export class AdventurePicker {
     if (this._busy) return;
     this._setBusy(true);
     try {
-      const object = await this.sync.addFromPlot({ ...this.at, ...what });
+      const object = await this.sync.addFromPlot({ ...this.at, ...what, hidden: this.hiddenSwitch.input.checked });
       this.close();
       this.onCreated(object);
     } catch (error) {

@@ -321,6 +321,31 @@ class PlotAddViewTests(TestCase):
                 self.assertEqual(obj.height, plot_items.NOTE_HEIGHTS[0])
                 self.assertFalse(obj.file)
 
+    def test_hidden_adds_images_and_texts_hidden(self):
+        for what, item in (
+            ("location", self.tavern),
+            ("handout_text", self.letter),
+            ("player_summary", None),
+        ):
+            with self.subTest(what=what):
+                self.assertTrue(self.added(what, item, hidden="1").hidden)
+                self.assertFalse(self.added(what, item, hidden="0").hidden)
+
+    def test_gm_notes_stay_hidden_when_asked_for_visible(self):
+        self.assertTrue(self.added("gm_notes", hidden="0").hidden)
+
+    def test_markdown_of_plot_texts_is_rendered(self):
+        self.tavern_element.player_summary = "# Arrival\n\nA **smoky** tavern."
+        self.tavern_element.save()
+
+        response = self.add("player_summary")
+
+        self.assertEqual(
+            response.json()["html"],
+            "<h1>Arrival</h1>\n<p>A <strong>smoky</strong> tavern.</p>",
+        )
+        self.assertNotIn("**", response.json()["html"])
+
     def test_gm_notes_name_is_translated(self):
         response = self.client.post(
             self.add_url,
@@ -468,9 +493,9 @@ class PlotAddBroadcastTests(TransactionTestCase):
         await socket.receive_json_from()
         return socket
 
-    def post(self, what, item=None):
+    def post(self, what, item=None, **data):
         self.client.force_login(self.gm)
-        data = {"element": self.tavern_element.pk, "what": what}
+        data = {"element": self.tavern_element.pk, "what": what, **data}
         if item is not None:
             data["id"] = item.pk
         return self.client.post(
@@ -495,6 +520,25 @@ class PlotAddBroadcastTests(TransactionTestCase):
         self.assertTrue(response.json()["hidden"])
         message = await gm.receive_json_from()
         self.assertEqual(message["object"], response.json())
+        self.assertTrue(await player.receive_nothing())
+
+    async def test_only_the_gm_gets_what_is_added_hidden(self):
+        gm = await self.join(self.gm)
+        player = await self.join(self.player)
+        response = await sync_to_async(self.post)("handout", self.letter, hidden="1")
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.json()["hidden"])
+        message = await gm.receive_json_from()
+        self.assertEqual(message["object"], response.json())
+        self.assertTrue(await player.receive_nothing())
+
+    async def test_gm_notes_never_reach_the_players(self):
+        gm = await self.join(self.gm)
+        player = await self.join(self.player)
+        response = await sync_to_async(self.post)("gm_notes", hidden="0")
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.json()["hidden"])
+        self.assertEqual((await gm.receive_json_from())["object"], response.json())
         self.assertTrue(await player.receive_nothing())
 
     async def test_scenes_can_no_longer_be_created(self):

@@ -1,7 +1,5 @@
 import re
 
-import bleach
-import markdown
 from django.template import Library
 from django.utils.html import conditional_escape
 from django.utils.safestring import mark_safe
@@ -11,6 +9,7 @@ from apps.characters.models import Character
 from apps.rulebook.models import Chapter
 from apps.rules.models import modifiers_for_qs
 from apps.worlds.models import WikiPage, WikiPageImage
+from phasesix.utils import markup_html
 
 register = Library()
 
@@ -69,50 +68,7 @@ def to_first_linebreak(value):
 def phasesix_markup(value, safe_mode=True):
     if value is None:
         return ""
-
-    # Insert two line breaks after a line that starts with a > and is followed by a line that doesn't start with a >
-    # Markdown doesn't handle this case well, so we need to add the line breaks manually
-    value = re.sub(r"(^>.*)(\n)([^>\n])", r"\1\n\n\3", value, flags=re.MULTILINE)
-
-    html = markdown.markdown(value, extensions=["tables"])
-    if safe_mode:
-        html = bleach.clean(
-            html,
-            tags={
-                "a",
-                "h1",
-                "h2",
-                "h3",
-                "h4",
-                "h5",
-                "abbr",
-                "acronym",
-                "b",
-                "br",
-                "blockquote",
-                "code",
-                "em",
-                "i",
-                "img",
-                "li",
-                "ol",
-                "strong",
-                "ul",
-                "p",
-                "pre",
-                "table",
-                "thead",
-                "tbody",
-                "th",
-                "td",
-                "tr",
-            },
-            attributes={
-                "a": ["href", "title"],
-                "img": ["src", "alt"],
-            },
-        )
-    return mark_safe(html)
+    return mark_safe(markup_html(value, sanitize=safe_mode))
 
 
 @register.filter

@@ -3,10 +3,16 @@ from pathlib import Path
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from django.test import SimpleTestCase, TransactionTestCase, override_settings
+from django.test import (
+    SimpleTestCase,
+    TestCase,
+    TransactionTestCase,
+    override_settings,
+)
 
 from apps.table import protocol
 from apps.table.models import TableObject
+from apps.table.note_markup import note_html
 from apps.table.protocol import ProtocolError
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
@@ -70,6 +76,59 @@ class NoteDataTests(SimpleTestCase):
         self.assertEqual(js_keys(source, "NOTE_ALIGNS"), protocol.NOTE_ALIGNS)
 
 
+class NoteHtmlTests(SimpleTestCase):
+    def test_markdown_is_rendered(self):
+        self.assertEqual(
+            note_html("## Clue\n**bold** and *slanted*\nnext line\n\n- one\n- two"),
+            "<h2>Clue</h2>\n<p><strong>bold</strong> and <em>slanted</em><br>\n"
+            "next line</p>\n<ul>\n<li>one</li>\n<li>two</li>\n</ul>",
+        )
+
+    def test_scripts_and_markup_attributes_are_stripped(self):
+        html = note_html(
+            "<script>alert(1)</script><b onclick='x()' style='color: red'>Hi</b>"
+            "<iframe src='https://example.com'></iframe>"
+        )
+        self.assertNotIn("<script", html)
+        self.assertNotIn("<iframe", html)
+        self.assertNotIn("onclick", html)
+        self.assertNotIn("style", html)
+        self.assertIn("<b>Hi</b>", html)
+
+    def test_images_are_left_out(self):
+        html = note_html('![map](https://example.com/map.png) <img src="x.png">')
+        self.assertNotIn("<img", html)
+        self.assertNotIn("example.com", html)
+
+    def test_links_open_in_a_new_tab_and_never_run_script(self):
+        html = note_html(
+            "[map](https://example.com/map) [evil](javascript:alert(1)) "
+            '<a href="JaVaScRiPt:alert(1)">evil</a>'
+        )
+        self.assertIn(
+            '<a target="_blank" rel="noopener" href="https://example.com/map">map</a>',
+            html,
+        )
+        self.assertNotIn("javascript", html.lower())
+
+    def test_empty_or_odd_text_renders_nothing(self):
+        for text in (None, "", "  \n ", 42, ["**x**"], {"a": 1}):
+            with self.subTest(text=text):
+                self.assertEqual(note_html(text), "")
+
+
+class NoteShapeTests(TestCase):
+    def test_only_notes_carry_html_outside_their_data(self):
+        create_table_world(self)
+        note = TableObject.objects.create(
+            table=self.table, kind="note", data={"text": "*hi*"}
+        )
+        image = TableObject.objects.create(table=self.table, kind="image")
+        self.assertEqual(note.as_dict()["html"], "<p><em>hi</em></p>")
+        self.assertEqual(note.as_dict()["data"], {"text": "*hi*"})
+        self.assertNotIn("html", image.as_dict())
+
+
 @disconnect_sockets
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
 class NoteLookConsumerTests(TransactionTestCase):
@@ -126,6 +185,34 @@ class NoteLookConsumerTests(TransactionTestCase):
         }
         self.assertEqual(message["object"]["data"], expected)
         self.assertEqual(await self.note_data(), expected)
+
+    async def test_changed_text_comes_back_rendered(self):
+        socket = await self.join()
+
+        await socket.send_json_to(
+            {
+                "type": "object.update",
+                "id": str(self.note.pk),
+                "patch": {"data": {"text": "**Found** it"}},
+            }
+        )
+
+        message = await socket.receive_json_from()
+        self.assertEqual(message["type"], "object.upserted")
+        self.assertEqual(message["object"]["html"], "<p><strong>Found</strong> it</p>")
+
+    async def test_html_cannot_be_written(self):
+        socket = await self.join()
+
+        await socket.send_json_to(
+            {
+                "type": "object.update",
+                "id": str(self.note.pk),
+                "patch": {"html": "<script>alert(1)</script>"},
+            }
+        )
+
+        self.assertEqual((await socket.receive_json_from())["type"], "error")
 
     async def test_unknown_look_is_refused(self):
         socket = await self.join()

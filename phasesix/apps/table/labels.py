@@ -390,6 +390,10 @@ def table_labels() -> dict[str, str]:
         "adventure.playerSummary": pgettext("table", "Player summary"),
         "adventure.gmNotes": pgettext("table", "GM notes"),
         "adventure.textAsNote": pgettext("table", "Text as note"),
+        "adventure.addHidden": pgettext("table", "Add hidden"),
+        "adventure.addHiddenHint": pgettext(
+            "table", "Players see what you add only once you reveal it"
+        ),
         "add.fromWorld": pgettext("table", "From world"),
         "world.title": pgettext("table", "Add from the world"),
         "world.wiki": pgettext("table", "Wiki"),

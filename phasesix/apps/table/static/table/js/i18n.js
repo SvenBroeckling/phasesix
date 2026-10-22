@@ -343,6 +343,8 @@ const ENGLISH = {
   "adventure.playerSummary": "Player summary",
   "adventure.gmNotes": "GM notes",
   "adventure.textAsNote": "Text as note",
+  "adventure.addHidden": "Add hidden",
+  "adventure.addHiddenHint": "Players see what you add only once you reveal it",
   "world.title": "Add from the world",
   "world.wiki": "Wiki",
   "world.foes": "Foes",
