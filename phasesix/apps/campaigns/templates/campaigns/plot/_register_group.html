@@ -1,7 +1,8 @@
 {% load i18n campaign_extras %}
 {% comment %}
   One register group. Context: kind, items, title, empty_text; optional
-  group_id (when two groups share a kind) and hint (a line below the title).
+  group_id (when two groups share a kind), hint (a line below the title) and
+  delete_unassigned (a delete button per entry, for unassigned NPCs).
 {% endcomment %}
 {% if items %}
   {% with count=items|length group_id=group_id|default:kind %}
@@ -21,8 +22,22 @@
       {% endif %}
       <ul class="dramaturgy-register-list">
         {% for item in items %}
-          <li{% if forloop.counter > 8 %} class="is-overflow"{% endif %} data-register-name="{{ item|lower }}">
+          {% if delete_unassigned %}
+            <li class="dramaturgy-register-row{% if forloop.counter > 8 %} is-overflow{% endif %}" data-register-name="{{ item|lower }}">
+          {% else %}
+            <li{% if forloop.counter > 8 %} class="is-overflow"{% endif %} data-register-name="{{ item|lower }}">
+          {% endif %}
             {% include 'campaigns/plot/_content_link.html' with variant="entry" visible=item.is_visible %}
+            {% if delete_unassigned %}
+              <button type="button"
+                      class="dramaturgy-chip-tool is-remove"
+                      data-modal-url="{% url 'plots:delete_unassigned_npc_modal' plot_pk=plot.id pk=item.id %}"
+                      data-modal-title="{% blocktrans with name=item %}Delete {{ name }}{% endblocktrans %}"
+                      title="{% trans 'Delete' %}">
+                <i class="fas fa-trash" aria-hidden="true"></i>
+                <span class="visually-hidden">{% blocktrans with name=item %}Delete {{ name }}{% endblocktrans %}</span>
+              </button>
+            {% endif %}
           </li>
         {% endfor %}
       </ul>

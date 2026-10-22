@@ -19,7 +19,7 @@
     {# The game master's NPCs that no part links any more; the NPC picker links them again. #}
     {% trans "Unassigned" as title %}
     {% trans "No part links these NPCs. Add them to a part from its NPC picker." as unassigned_hint %}
-    {% include 'campaigns/plot/_register_group.html' with kind="npc" group_id="npc-unassigned" items=content.unassigned_npcs title=title hint=unassigned_hint empty_text="" %}
+    {% include 'campaigns/plot/_register_group.html' with kind="npc" group_id="npc-unassigned" items=content.unassigned_npcs title=title hint=unassigned_hint empty_text="" delete_unassigned=True %}
     {% trans "Foes" as title %}
     {% include 'campaigns/plot/_register_group.html' with kind="foe" items=content.foes title=title empty_text="" %}
     {% trans "Locations" as title %}

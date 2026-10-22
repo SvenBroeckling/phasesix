@@ -504,6 +504,40 @@ class XhrRemovePlotElementLinkModalView(PlotElementLinkMixin, View):
         )
 
 
+class UnassignedPlotNpcMixin(PlotEditMixin):
+    """Deleting one of the plot's unassigned NPCs from the register.
+
+    It follows the rules of ``scope=delete`` (``may_delete_linked``): only
+    the plot's own NPCs without a campaign, never player characters.
+    """
+
+    def get_npc(self):
+        npc = get_object_or_404(self.plot.unassigned_npcs(), id=self.kwargs["pk"])
+        if not (
+            may_manage_plot_npc(self.request.user, self.plot, npc)
+            and may_delete_linked("npc", npc, self.plot)
+        ):
+            raise PermissionDenied()
+        return npc
+
+
+class XhrDeleteUnassignedPlotNpcModalView(UnassignedPlotNpcMixin, View):
+    """Asks before an unassigned NPC is deleted."""
+
+    def get(self, request, *args, **kwargs):
+        return render(
+            request,
+            "plots/xhr_delete_unassigned_npc_modal.html",
+            {"plot": self.plot, "npc": self.get_npc()},
+        )
+
+
+class DeleteUnassignedPlotNpcView(UnassignedPlotNpcMixin, View):
+    def post(self, request, *args, **kwargs):
+        self.get_npc().delete()
+        return JsonResponse({"status": "ok"})
+
+
 class XhrQuickCreatePlotElementView(PlotEditMixin, View):
     def post(self, request, *args, **kwargs):
         plot = self.plot

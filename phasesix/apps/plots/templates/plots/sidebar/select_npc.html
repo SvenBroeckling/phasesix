@@ -1,7 +1,8 @@
 {% load i18n portal_extras django_bootstrap5 %}
 {% comment %}
   NPCs: "Choose" one of the plot's other NPCs, link an unassigned one again or
-  copy in one of your characters, or "Create new" a quick NPC. Context: see apps.plots.views.npc_picker_context.
+  copy in one of your characters, or "Create new" a quick NPC.
+  Context: see apps.plots.views.npc_picker_context.
 {% endcomment %}
 <div class="plot-picker"
      x-data="{ q: '', matches(name) { const query = this.q.toLowerCase().trim(); return !query || (name || '').toLowerCase().includes(query); } }">

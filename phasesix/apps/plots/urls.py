@@ -11,6 +11,7 @@ from .views import (
     DeletePlotElementView,
     DeletePlotFoeView,
     DeletePlotNpcView,
+    DeleteUnassignedPlotNpcView,
     XhrCampaignPlotElementView,
     XhrCampaignPlotRegisterView,
     XhrCampaignPlotViewFragment,
@@ -19,6 +20,7 @@ from .views import (
     XhrCreateOwnPlotView,
     XhrCreatePlotFromDescriptionView,
     XhrCreatePlotNpcView,
+    XhrDeleteUnassignedPlotNpcModalView,
     XhrMasterPlotElementView,
     XhrMasterPlotRegisterView,
     XhrMasterPlotSidebarView,
@@ -125,6 +127,16 @@ urlpatterns = [
         "plot_element/<int:pk>/link/<str:kind>/<int:object_pk>/remove-options",
         XhrRemovePlotElementLinkModalView.as_view(),
         name="remove_plot_element_link_modal",
+    ),
+    path(
+        "<int:plot_pk>/unassigned_npc/<int:pk>/delete-confirm",
+        XhrDeleteUnassignedPlotNpcModalView.as_view(),
+        name="delete_unassigned_npc_modal",
+    ),
+    path(
+        "<int:plot_pk>/unassigned_npc/<int:pk>/delete",
+        DeleteUnassignedPlotNpcView.as_view(),
+        name="delete_unassigned_npc",
     ),
     path(
         "<int:plot_pk>/plot_element/quick-create",
