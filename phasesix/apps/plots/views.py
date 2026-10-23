@@ -23,7 +23,6 @@ from django.views.generic import CreateView, DetailView, FormView, UpdateView
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
-from apps.characters.views import sheet_section_context
 from apps.plots.forms import (
     HandoutForm,
     LocationForm,
@@ -351,9 +350,12 @@ class XhrMasterPlotSidebarView(MasterPlotMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context.update({"campaign": None, "may_view": True, "may_edit": False})
         if self.kwargs["kind"] == "npc":
-            # The master's editors may open the NPC's sheet, so they get its game values.
+            # The master's editors may open the NPC's sheet, so they get its game
+            # values. The curators desk has no campaign socket: the panel shows
+            # its own rolls.
             context["show_game_values"] = True
-            context.update(sheet_section_context(self.object))
+            panel_url = reverse("table:character_panel", kwargs={"pk": self.object.pk})
+            context["character_panel_url"] = f"{panel_url}?toasts=1"
         return context
 
 

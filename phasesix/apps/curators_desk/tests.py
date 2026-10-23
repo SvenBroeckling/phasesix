@@ -234,7 +234,7 @@ class MasterPlotCuratorsDeskTests(TestCase):
 
                 self.assertEqual(response.status_code, 200)
 
-    def test_master_npc_sidebar_shows_curators_the_panel_sections(self):
+    def test_master_npc_sidebar_embeds_the_panel_for_curators(self):
         npc = self.master_element.npc.get()
         response = self.client.get(
             reverse(
@@ -242,16 +242,21 @@ class MasterPlotCuratorsDeskTests(TestCase):
                 kwargs={"plot_pk": self.master.pk, "kind": "npc", "pk": npc.pk},
             )
         )
+        panel_url = reverse("table:character_panel", kwargs={"pk": npc.pk})
 
         self.assertTrue(response.context["show_game_values"])
-        self.assertContains(response, "character-panel-section")
+        # No campaign socket on the curators desk: the panel shows its own rolls.
+        self.assertContains(response, f'src="{panel_url}?toasts=1"')
+        panel = self.client.get(f"{panel_url}?toasts=1")
+        self.assertEqual(panel.status_code, 200)
+        self.assertNotContains(panel, "data-embedded")
         for fragment in ("status", "character", "combat", "gear", "notes"):
             with self.subTest(fragment=fragment):
                 url = reverse(
                     "characters:xhr_detail_fragment",
                     kwargs={"pk": npc.pk, "fragment_template": fragment},
                 )
-                self.assertContains(response, f'hx-get="{url}"')
+                self.assertContains(panel, f'hx-get="{url}"')
                 self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_non_staff_are_turned_away_from_every_master_url(self):

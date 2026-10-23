@@ -34,7 +34,6 @@ from apps.campaigns.statistics import campaign_statistics
 from apps.characters.forms import CreateCharacterExtensionsForm
 from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
-from apps.characters.views import sheet_section_context
 from apps.plots.kickoff import create_own_plot
 from apps.plots.models import Handout, Location, Plot, _copy_field_file
 from apps.plots.visibility import (
@@ -653,10 +652,11 @@ class XhrCharacterSidebarView(BaseSidebarView):
             not self.object.is_plot_npc
             or (not as_player and self.object.may_view_sheet(self.request.user))
         )
-        # Game values (the table panel's sections) are for the GM only.
+        # Game values (the table's character panel) are for the GM only.
         context["show_game_values"] = context["may_edit"]
-        if context["show_game_values"]:
-            context.update(sheet_section_context(self.object))
+        context["character_panel_url"] = reverse(
+            "table:character_panel", kwargs={"pk": self.object.pk}
+        )
         return context
 
 
@@ -679,7 +679,7 @@ class XhrAddNpcToPlayerContactsView(View):
             )
 
         return HttpResponse(
-            '<button class="btn btn-outline-primary w-100 btn-sm mb-2" disabled>'
+            '<button class="btn btn-outline-primary btn-sm" disabled>'
             '<i class="fas fa-user-check fa-fw"></i> '
             + str(_("Added to player contacts"))
             + "</button>"

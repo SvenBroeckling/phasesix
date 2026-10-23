@@ -56,6 +56,17 @@ class SidebarRight {
             this.offcanvas.show();
         });
 
+        // A page embedded in the sidebar (the table's character panel, panel_embed.js) forwards
+        // Escape, which never reaches this window from inside the iframe.
+        window.addEventListener("message", (event) => {
+            if (event.origin !== window.location.origin) return;
+            const frames = [...this.sidebarElement.querySelectorAll("iframe")];
+            if (!frames.some((frame) => frame.contentWindow === event.source)) return;
+            if (event.data?.type === "table-panel-key" && event.data.key === "Escape") {
+                this.offcanvas.hide();
+            }
+        });
+
         document.addEventListener("sidebar-right-hide", (event) => {
             this.offcanvas.hide();
             if (this.refreshAfter) {

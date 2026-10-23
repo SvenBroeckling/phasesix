@@ -339,6 +339,9 @@ class CharacterPanelView(CharacterDetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["room_url"] = room_url(self.request, self.object.ws_room_name)
+        # The table and the campaign page show the rolls themselves; a host
+        # without a campaign socket (the curators desk) asks the panel to.
+        context["show_roll_toasts"] = self.request.GET.get("toasts") == "1"
         return context
 
 

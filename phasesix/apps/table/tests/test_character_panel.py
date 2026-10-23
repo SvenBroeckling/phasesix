@@ -149,6 +149,17 @@ class CharacterPanelTest(CharacterPanelFixtures):
                     html,
                 )
 
+    def test_panel_shows_its_own_roll_toasts_only_on_request(self):
+        # The table and the campaign page show the rolls; the curators desk can't.
+        self.assertContains(
+            self.get_panel(self.zed, self.anna), 'data-embedded="table"'
+        )
+        response = self.client.get(
+            reverse("table:character_panel", kwargs={"pk": self.zed.pk}) + "?toasts=1"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "data-embedded")
+
     def test_sections_start_collapsed_and_load_when_first_opened(self):
         html = self.get_panel(self.zed, self.anna).content.decode()
 
