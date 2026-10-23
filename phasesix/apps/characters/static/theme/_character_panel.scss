@@ -1,4 +1,5 @@
-// The compact character sheet embedded in the table's fly-in (table:character_panel).
+// The compact character sheet embedded in the table's fly-in (table:character_panel)
+// and shown to the GM in the campaign's character sidebar.
 .character-panel-page {
   main {
     padding-top: .75rem !important;
@@ -39,9 +40,13 @@
 }
 
 // Collapsible sections (<details>): compact header rows, all closed when the panel opens.
-.character-panel-page {
+// Shared with the campaign's character sidebar, which renders the same sections.
+.character-panel {
   // Lets the open section's height animate to `auto` (where the browser supports it).
   interpolate-size: allow-keywords;
+
+  // The campaign sidebar is narrow on a wide page, so the viewport breakpoint never applies.
+  @include character-vitals-narrow;
 }
 
 .character-panel-section {

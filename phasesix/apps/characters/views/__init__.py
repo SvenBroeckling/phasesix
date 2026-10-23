@@ -68,4 +68,5 @@ from apps.characters.views.sheet import (  # noqa: F401
     XhrSidebarView,
     XhrToggleFavoriteView,
     XhrUpdateNoteView,
+    sheet_section_context,
 )

@@ -234,6 +234,26 @@ class MasterPlotCuratorsDeskTests(TestCase):
 
                 self.assertEqual(response.status_code, 200)
 
+    def test_master_npc_sidebar_shows_curators_the_panel_sections(self):
+        npc = self.master_element.npc.get()
+        response = self.client.get(
+            reverse(
+                "plots:xhr_master_plot_sidebar",
+                kwargs={"plot_pk": self.master.pk, "kind": "npc", "pk": npc.pk},
+            )
+        )
+
+        self.assertTrue(response.context["show_game_values"])
+        self.assertContains(response, "character-panel-section")
+        for fragment in ("status", "character", "combat", "gear", "notes"):
+            with self.subTest(fragment=fragment):
+                url = reverse(
+                    "characters:xhr_detail_fragment",
+                    kwargs={"pk": npc.pk, "fragment_template": fragment},
+                )
+                self.assertContains(response, f'hx-get="{url}"')
+                self.assertEqual(self.client.get(url).status_code, 200)
+
     def test_non_staff_are_turned_away_from_every_master_url(self):
         self.client.force_login(self.player)
 
