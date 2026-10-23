@@ -1,71 +1,64 @@
 {% load i18n portal_extras rules_extras %}
 
-<div class="row">
-  <div class="col-12 mb-3 mt-2">
-    <img src="{% image_url object geometry="600x600" crop="center" %}" alt="{{ object.name }}"
-         class="rounded img-fluid object-fit-cover">
-  </div>
-</div>
-
-{# The GM's compact sheet, as in the table's character panel; players see no game values. #}
 {% if show_game_values %}
-  <div data-app="characters" class="character-sheet character-sheet-content character-panel mb-3">
-    {% include 'characters/includes/character_panel_sections.html' %}
+  {# The GM gets the table's character panel itself, so it looks and behaves as in the table. #}
+  <div class="character-panel-embed">
+    <iframe class="character-panel-embed-frame" src="{{ character_panel_url }}" title="{{ object.name }}"></iframe>
+
+    {% if may_edit %}
+      <div class="character-panel-embed-actions">
+        {% if may_open_sheet %}
+          <a class="btn btn-primary btn-sm" href="{{ object.get_absolute_url }}"><i
+            class="fas fa-link fa-fw"></i> {% trans 'Go to character' %}</a>
+        {% endif %}
+        {% if object.image %}
+          <button class="btn btn-primary btn-sm show-to-players"
+                  data-show-command="show_npc"
+                  data-show-campaign="{{ campaign.id }}"
+                  data-show-item="{{ object.id }}">
+            <i class="fas fa-eye fa-fw" aria-hidden="true"></i> {% trans 'Show to players' %}
+          </button>
+        {% endif %}
+        {% if object.plot_id %}
+          <button class="btn btn-outline-primary btn-sm"
+                  hx-post="{% url 'campaigns:xhr_add_npc_to_player_contacts' campaign_pk=campaign.id character_pk=object.id %}"
+                  hx-swap="outerHTML">
+            <i class="fas fa-user-plus fa-fw" aria-hidden="true"></i> {% trans 'Add to player contacts' %}
+          </button>
+        {% endif %}
+        {% if object.pc_or_npc_campaign %}
+          <button class="btn btn-warning btn-sm"
+                  data-message="{% trans 'Switch character NPC status?' %}"
+                  data-action-trigger-event-after="sidebar-right-refresh"
+                  data-action-trigger-url="{% url 'campaigns:xhr_switch_npc' pk=object.pc_or_npc_campaign.id character_pk=object.id %}">
+            <i class="fas fa-times fa-fw"></i> {% trans 'Switch NPC status' %}
+          </button>
+          <a class="btn btn-danger btn-sm remove-character-from-campaign"
+             data-message="{% trans 'Remove character from campaign?' %}"
+             href="{% url 'campaigns:xhr_remove_character' pk=object.pc_or_npc_campaign.id character_pk=object.id %}"><i
+            class="fas fa-times fa-fw"></i> {% trans 'Remove from campaign' %}</a>
+        {% endif %}
+      </div>
+    {% endif %}
   </div>
-{% endif %}
+{% else %}
+  {# Players and the GM's player preview: no game values. #}
+  <div class="row">
+    <div class="col-12 mb-3 mt-2">
+      <img src="{% image_url object geometry="600x600" crop="center" %}" alt="{{ object.name }}"
+           class="rounded img-fluid object-fit-cover">
+    </div>
+  </div>
 
-<div class="row">
   {% if may_open_sheet %}
-    <div class="col-12">
-      <a class="btn btn-primary w-100 btn-sm mb-2"
-         href="{{ object.get_absolute_url }}"><i
-        class="fas fa-link fa-fw"></i> {% trans 'Go to character' %}</a>
-    </div>
+    <a class="btn btn-primary w-100 btn-sm mb-2"
+       href="{{ object.get_absolute_url }}"><i
+      class="fas fa-link fa-fw"></i> {% trans 'Go to character' %}</a>
   {% endif %}
 
-  {% if may_edit %}
-    {% if object.image %}
-      <div class="col-12">
-        <button class="btn btn-primary w-100 btn-sm mb-2 show-to-players"
-                data-show-command="show_npc"
-                data-show-campaign="{{ campaign.id }}"
-                data-show-item="{{ object.id }}">
-          <i class="fas fa-eye fa-fw" aria-hidden="true"></i> {% trans 'Show to players' %}
-        </button>
-      </div>
-    {% endif %}
-    {% if object.plot_id %}
-      <div class="col-12">
-        <button class="btn btn-outline-primary w-100 btn-sm mb-2"
-                hx-post="{% url 'campaigns:xhr_add_npc_to_player_contacts' campaign_pk=campaign.id character_pk=object.id %}"
-                hx-swap="outerHTML">
-          <i class="fas fa-user-plus fa-fw" aria-hidden="true"></i> {% trans 'Add to player contacts' %}
-        </button>
-      </div>
-    {% endif %}
+  {% if object.description %}
+    <p>
+      {{ object.description|phasesix_markup }}
+    </p>
   {% endif %}
-
-  {% if may_edit and object.pc_or_npc_campaign %}
-    <div class="col-12">
-      <button class="btn btn-warning w-100 btn-sm mb-2"
-              data-message="{% trans 'Switch character NPC status?' %}"
-              data-action-trigger-event-after="sidebar-right-refresh"
-              data-action-trigger-url="{% url 'campaigns:xhr_switch_npc' pk=object.pc_or_npc_campaign.id character_pk=object.id %}">
-        <i class="fas fa-times fa-fw"></i> {% trans 'Switch NPC status' %}
-      </button>
-    </div>
-
-    <div class="col-12">
-      <a class="btn btn-danger w-100 btn-sm mb-2 remove-character-from-campaign"
-         data-message="{% trans 'Remove character from campaign?' %}"
-         href="{% url 'campaigns:xhr_remove_character' pk=object.pc_or_npc_campaign.id character_pk=object.id %}"><i
-        class="fas fa-times fa-fw"></i> {% trans 'Remove from campaign' %}</a>
-    </div>
-  {% endif %}
-</div>
-
-{% if object.description %}
-  <p>
-    {{ object.description|phasesix_markup }}
-  </p>
 {% endif %}

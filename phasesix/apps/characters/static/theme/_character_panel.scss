@@ -1,5 +1,5 @@
 // The compact character sheet embedded in the table's fly-in (table:character_panel)
-// and shown to the GM in the campaign's character sidebar.
+// and in the GM's campaign and master plot character sidebars.
 .character-panel-page {
   main {
     padding-top: .75rem !important;
@@ -40,13 +40,9 @@
 }
 
 // Collapsible sections (<details>): compact header rows, all closed when the panel opens.
-// Shared with the campaign's character sidebar, which renders the same sections.
 .character-panel {
   // Lets the open section's height animate to `auto` (where the browser supports it).
   interpolate-size: allow-keywords;
-
-  // The campaign sidebar is narrow on a wide page, so the viewport breakpoint never applies.
-  @include character-vitals-narrow;
 }
 
 .character-panel-section {
@@ -142,4 +138,40 @@
 .character-panel-label {
   flex: 1;
   min-width: 0;
+}
+
+// The character sidebar embeds the panel page in an iframe, as the table's fly-in does: the
+// page's viewport is the panel's width, so the sheet fragments get their narrow layout. The
+// sidebar takes the fly-in's width and the frame fills it; the GM's actions sit below.
+.offcanvas:has(.character-panel-embed) {
+  --bs-offcanvas-width: 420px;
+
+  .offcanvas-body {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+  }
+}
+
+.character-panel-embed {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.character-panel-embed-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+}
+
+.character-panel-embed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .75rem;
+  border-top: 1px solid rgba(var(--bs-primary-rgb), .35);
 }

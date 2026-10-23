@@ -2,7 +2,7 @@
 {% load i18n static thumbnail table_assets compress %}
 
 {% block title %}{{ object }} - {{ block.super }}{% endblock %}
-{% block body_attributes %} class="character-panel-page" data-embedded="table"{% endblock %}
+{% block body_attributes %} class="character-panel-page"{% if not show_roll_toasts %} data-embedded="table"{% endif %}{% endblock %}
 {% block opengraph %}{% endblock %}
 {% block main_nav %}{% endblock %}
 {% block header %}{% endblock %}

@@ -281,13 +281,12 @@
   border-top: 1px solid var(--character-sheet-border);
 }
 
-// Narrow vitals: wounds take the full first row, the other four vitals form a 2x2 grid.
-// Also used by the compact sheet (_character_panel.scss), which can sit in a narrow sidebar of a wide page.
-@mixin character-vitals-narrow {
+@media (max-width: 991.98px) {
   .character-vitals {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  // Wounds take the full first row, the other four vitals form a 2x2 grid
   .character-vital {
     &:first-child {
       grid-column: 1 / -1;
@@ -301,10 +300,6 @@
       border-top: 1px solid rgba(var(--bs-primary-rgb), 0.16);
     }
   }
-}
-
-@media (max-width: 991.98px) {
-  @include character-vitals-narrow;
 }
 
 @media (max-width: 575.98px) {

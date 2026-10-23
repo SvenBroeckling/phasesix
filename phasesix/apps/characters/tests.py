@@ -2155,20 +2155,31 @@ class PlotNpcSheetAccessTests(TestCase):
             kwargs={"pk": character.pk, "sidebar_template": "character"},
         )
 
-    def test_campaign_sidebar_shows_the_game_master_the_panel_sections(self):
+    def panel_url(self, character):
+        return reverse("table:character_panel", kwargs={"pk": character.pk})
+
+    def test_campaign_sidebar_embeds_the_table_panel_for_the_game_master(self):
         response = self.get_as(self.game_master, self.campaign_sidebar_url(self.npc))
 
         self.assertTrue(response.context["show_game_values"])
-        self.assertContains(response, 'data-app="characters"')
+        self.assertContains(
+            response,
+            f'<iframe class="character-panel-embed-frame" src="{self.panel_url(self.npc)}"',
+        )
+        # The campaign page shows the rolls itself, so the panel stays embedded-quiet.
+        panel = self.get_as(self.game_master, self.panel_url(self.npc))
+        self.assertEqual(panel.status_code, 200)
+        self.assertContains(panel, 'data-embedded="table"')
         for fragment in self.PANEL_FRAGMENTS:
             with self.subTest(fragment=fragment):
                 url = self.fragment_url(self.npc, fragment)
-                self.assertContains(response, f'hx-get="{url}"')
+                self.assertContains(panel, f'hx-get="{url}"')
                 self.assertEqual(self.get_as(self.game_master, url).status_code, 200)
 
     def test_campaign_sidebar_shows_players_no_game_values(self):
         # Every character's fragments: ".../xhr_detail_fragment/<pk>/<fragment>".
         fragment_prefix = self.fragment_url(self.npc, "status").rsplit("/", 2)[0]
+        panel_prefix = self.panel_url(self.npc).rsplit("/", 2)[0]
         for name, user, character, query in (
             ("player", self.player, self.npc, ""),
             ("preview", self.game_master, self.npc, "?as_player=1"),
@@ -2180,31 +2191,22 @@ class PlotNpcSheetAccessTests(TestCase):
                 )
                 self.assertEqual(response.status_code, 200)
                 self.assertFalse(response.context["show_game_values"])
-                self.assertNotContains(response, "character-panel-section")
+                self.assertNotContains(response, "<iframe")
+                self.assertNotContains(response, panel_prefix)
                 self.assertNotContains(response, fragment_prefix)
                 self.assertNotContains(response, "fa-heart")
                 self.assertContains(response, character.name)
 
-    def test_players_may_not_load_the_npc_panel_fragments(self):
+    def test_players_may_not_load_the_npc_panel_or_its_fragments(self):
+        self.assertEqual(
+            self.get_as(self.player, self.panel_url(self.npc)).status_code, 403
+        )
         for fragment in self.PANEL_FRAGMENTS:
             with self.subTest(fragment=fragment):
                 response = self.get_as(
                     self.player, self.fragment_url(self.npc, fragment)
                 )
                 self.assertEqual(response.status_code, 403)
-
-    def test_campaign_sidebar_and_table_panel_share_their_sections(self):
-        summaries = re.compile(r'<summary class="character-panel-title" id="([^"]+)"')
-        sidebar = self.get_as(self.game_master, self.campaign_sidebar_url(self.npc))
-        panel = self.get_as(
-            self.game_master,
-            reverse("table:character_panel", kwargs={"pk": self.npc.pk}),
-        )
-
-        self.assertEqual(panel.status_code, 200)
-        sections = summaries.findall(panel.content.decode())
-        self.assertIn("panel-sheet", sections)
-        self.assertEqual(summaries.findall(sidebar.content.decode()), sections)
 
     def test_start_page_does_not_link_plot_npc_sheets(self):
         gif = (
