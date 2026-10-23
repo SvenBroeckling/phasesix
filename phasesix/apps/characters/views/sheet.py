@@ -58,6 +58,18 @@ class CharacterSheetAccessMixin:
         return obj
 
 
+def sheet_section_context(character):
+    """The ``show_*`` flags of the sheet sections the character's extensions enable."""
+    enabled = character.extension_enabled
+    return {
+        "show_magic": bool(enabled.get("magic") and character.is_magical),
+        "show_pantheon": bool(enabled.get("pantheon")),
+        "show_body_modifications": bool(enabled.get("bodymod")),
+        "show_horror": bool(enabled.get("horror")),
+        "show_recipes": bool(enabled.get("potions")),
+    }
+
+
 class CharacterDetailView(CharacterSheetAccessMixin, DetailView):
     model = Character
 
@@ -65,12 +77,7 @@ class CharacterDetailView(CharacterSheetAccessMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context["may_edit"] = self.object.may_edit(self.request.user)
         context["may_view_sheet"] = self.object.may_view_sheet(self.request.user)
-        enabled = self.object.extension_enabled
-        context["show_magic"] = bool(enabled.get("magic") and self.object.is_magical)
-        context["show_pantheon"] = bool(enabled.get("pantheon"))
-        context["show_body_modifications"] = bool(enabled.get("bodymod"))
-        context["show_horror"] = bool(enabled.get("horror"))
-        context["show_recipes"] = bool(enabled.get("potions"))
+        context.update(sheet_section_context(self.object))
         if self.request.user.is_superuser:
             context["start_page_lead_images"] = list(
                 WorldLeadImage.objects.filter(character=self.object).select_related(
