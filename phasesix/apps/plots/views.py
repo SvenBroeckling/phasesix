@@ -23,6 +23,7 @@ from django.views.generic import CreateView, DetailView, FormView, UpdateView
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
+from apps.characters.views import sheet_section_context
 from apps.plots.forms import (
     HandoutForm,
     LocationForm,
@@ -349,6 +350,10 @@ class XhrMasterPlotSidebarView(MasterPlotMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context.update({"campaign": None, "may_view": True, "may_edit": False})
+        if self.kwargs["kind"] == "npc":
+            # The master's editors may open the NPC's sheet, so they get its game values.
+            context["show_game_values"] = True
+            context.update(sheet_section_context(self.object))
         return context
 
 
