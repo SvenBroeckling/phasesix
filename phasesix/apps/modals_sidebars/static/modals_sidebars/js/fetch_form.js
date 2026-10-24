@@ -38,6 +38,15 @@ document.addEventListener("submit", (event) => {
         }
     }
 
+    // A followed redirect is a success only on this site and not to the login page.
+    function isFollowedSuccess(response) {
+        if (!followRedirect || !response.redirected || !response.ok) {
+            return false;
+        }
+        const url = new URL(response.url);
+        return url.origin === window.location.origin && url.pathname !== document.body.dataset.loginUrl;
+    }
+
     function setButtonState(state = "enabled") {
         if (state === "enabled") {
             add_class(".form-submit-spinner", "d-none");
@@ -64,14 +73,14 @@ document.addEventListener("submit", (event) => {
         fetch(form.getAttribute("action"), {
             method: "POST",
             body: formData,
+            mode: "same-origin",
             redirect: followRedirect ? "follow" : "manual",
             headers: {
-                mode: "same-origin",
                 "X-CSRFToken": document.querySelector("body").dataset.csrfToken,
             },
         })
             .then((response) => {
-                if (followRedirect && response.redirected && response.ok) {
+                if (isFollowedSuccess(response)) {
                     form.dispatchEvent(new CustomEvent("fetch-form:success", { bubbles: true }));
                     return response.text().then((text) => {
                         setButtonState("enabled");
@@ -109,6 +118,12 @@ document.addEventListener("submit", (event) => {
                     container.innerHTML = text;
                     dispatch(eventOnRender);
                 }
+            })
+            .catch(() => {
+                // A network error, or a redirect off this site.
+                setButtonState("enabled");
+                flashMessageOnButton("danger");
+                form.dispatchEvent(new CustomEvent("fetch-form:error", { bubbles: true }));
             });
         event.preventDefault();
     }

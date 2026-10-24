@@ -31,7 +31,12 @@ followed: nothing is rendered, and `data-fetch-form-close` and `data-fetch-form-
 With `data-fetch-form-follow-redirect="true"` the form follows the redirect instead and loads the page it leads to into
 the container (processed by HTMX), then dispatches `data-fetch-form-event-after`. Use it when the success page itself is
 the confirmation, such as a modal that replaces its form with a success message. `data-fetch-form-close` does not apply
-then.
+then. A followed redirect counts as success only when it ends on this site with a 2xx response and not on the login page
+(`data-login-url` on `<body>`, so an expired session is not shown as a success). Anything else takes the error path: the
+response is rendered and `fetch-form:error` dispatched.
+
+Every fetch form is sent with `mode: "same-origin"`. When the request fails (network error, or a redirect off the site),
+the submit button is enabled again and `fetch-form:error` is dispatched.
 
 After the response arrives, the `form` itself dispatches a bubbling `fetch-form:success` (redirect) or
 `fetch-form:error` (any other response) event, so components can react to the result of one specific form.

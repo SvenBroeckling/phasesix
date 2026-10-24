@@ -61,6 +61,7 @@
 
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
       data-csrf-token="{{ csrf_token }}"
+      data-login-url="{% url 'login' %}"
       data-focal-update-url="{% url 'portal:update_image_focal_point' %}"
       data-auth="true"{% block body_attributes %}{% endblock %}>
 
