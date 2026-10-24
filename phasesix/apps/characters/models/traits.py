@@ -1,5 +1,7 @@
 """Attributes, skills, languages, quirks, status effects and templates of a character."""
 
+from collections import Counter
+
 from django.db import models
 from django.db.models import Sum
 from django.utils.translation import get_language
@@ -145,6 +147,15 @@ class CharacterAttribute(models.Model):
         return self.base_value + self.modifier
 
 
+# What modifies a skill's base value: templates, riot gear, quirks and body mods.
+SKILL_MODIFIER_MODELS = (
+    TemplateModifier,
+    RiotGearModifier,
+    QuirkModifier,
+    BodyModificationModifier,
+)
+
+
 class CharacterSkill(models.Model):
     objects = CharacterSkillQuerySet.as_manager()
 
@@ -162,19 +173,27 @@ class CharacterSkill(models.Model):
 
     @property
     def base_value(self):
-        s = TemplateModifier.objects.for_character(self.character).skill_modifier_sum(
-            self.skill
+        return sum(
+            model.objects.for_character(self.character).skill_modifier_sum(self.skill)
+            for model in SKILL_MODIFIER_MODELS
         )
-        r = RiotGearModifier.objects.for_character(self.character).skill_modifier_sum(
-            self.skill
-        )
-        q = QuirkModifier.objects.for_character(self.character).skill_modifier_sum(
-            self.skill
-        )
-        b = BodyModificationModifier.objects.for_character(
-            self.character
-        ).skill_modifier_sum(self.skill)
-        return s + r + q + b
+
+    @staticmethod
+    def base_values(character):
+        """``base_value`` of every skill of ``character`` by skill id, with one
+        query per modifier model instead of one per skill and model."""
+        totals = Counter()
+        for model in SKILL_MODIFIER_MODELS:
+            rows = (
+                model.objects.for_character(character)
+                .filter(skill__isnull=False)
+                .values("skill")
+                .annotate(total=Sum("skill_modifier"))
+                .order_by()
+            )
+            for row in rows:
+                totals[row["skill"]] += row["total"] or 0
+        return totals
 
     @property
     def modifier(self):

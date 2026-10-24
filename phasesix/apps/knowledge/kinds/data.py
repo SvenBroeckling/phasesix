@@ -4,19 +4,18 @@ Game values are shown as read-only lists; ``write`` only ever takes the text
 fields named in ``fields``.
 """
 
-from collections import Counter
+from functools import reduce
+from operator import or_
 
 from django.core.exceptions import PermissionDenied
-from django.db.models import Case, Q, Sum, When
+from django.db.models import Case, Q, When
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import path
 from django.utils.text import Truncator
 
-from apps.armory.models import RiotGearModifier
-from apps.body_modifications.models import BodyModificationModifier
 from apps.campaigns.models import Campaign
-from apps.characters.models import Character, CharacterNote
-from apps.horror.models import QuirkModifier
+from apps.characters.models import Character, CharacterNote, CharacterSkill
 from apps.knowledge.docs import (
     Doc,
     Entry,
@@ -30,7 +29,7 @@ from apps.knowledge.docs import (
 from apps.knowledge.kinds.plots import PlotView
 from apps.knowledge.kinds.world import readable_worlds
 from apps.plots.models import Plot
-from apps.rules.models import Foe, TemplateModifier
+from apps.rules.models import Foe
 
 PROMPT_NOTES = """\
 Game values (attributes, skills, health, gear, foe stats) are read-only; \
@@ -58,13 +57,13 @@ def _world_ref(extensions, user):
 
 
 def _plot_ref(plot, user):
-    """The plot's path if ``user`` may read it, otherwise its name."""
+    """The plot's path if ``user`` may read it; its title stays hidden otherwise."""
     if plot is None:
         return None
     try:
         PlotView(plot, user)
     except PermissionDenied:
-        return plot.name
+        return None
     return link("plot", plot=plot.pk)
 
 
@@ -144,35 +143,11 @@ class CharactersIndex(Doc):
         return index("Characters", sections)
 
 
-SKILL_MODIFIERS = (
-    TemplateModifier,
-    RiotGearModifier,
-    QuirkModifier,
-    BodyModificationModifier,
-)
-
-
-def _skill_modifiers(character):
-    """``CharacterSkill.base_value`` of every skill, one query per modifier model."""
-    totals = Counter()
-    for model in SKILL_MODIFIERS:
-        rows = (
-            model.objects.for_character(character)
-            .filter(skill__isnull=False)
-            .values("skill")
-            .annotate(total=Sum("skill_modifier"))
-            .order_by()
-        )
-        for row in rows:
-            totals[row["skill"]] += row["total"] or 0
-    return totals
-
-
 def _values(character):
     """Compact read-only game values of ``character`` as Markdown bullets."""
     attributes = list(character.characterattribute_set.select_related("attribute"))
     by_attribute = {a.attribute_id: a.value for a in attributes}
-    base_values = _skill_modifiers(character)
+    base_values = CharacterSkill.base_values(character)
     skills = character.skills.select_related("skill").distinct()
     protection = [
         f"{p['riot_gear_protection'].protection_type.name} "
@@ -349,9 +324,36 @@ def visible_foes(user):
     ).distinct()
 
 
+def shown_in_plot(user, foe):
+    """Whether a plot of ``user``'s campaigns shows ``foe`` to them.
+
+    This reaches homebrew foes of other campaigns that a plot links, e.g.
+    through a master plot copy; players only see the foes revealed to them.
+    """
+    plots = (
+        Plot.objects.filter(
+            campaign__in=participated_campaigns(user), plotelement__foes=foe
+        )
+        .select_related("campaign")
+        .distinct()
+    )
+    for plot in plots:
+        view = PlotView(plot, user)
+        if view.is_gm or foe.pk in {shown.pk for shown in view.content.foes}:
+            return True
+    return False
+
+
+def readable_foe(user, slug):
+    foe = get_object_or_404(Foe, slug=slug)
+    if visible_foes(user).filter(pk=foe.pk).exists() or shown_in_plot(user, foe):
+        return foe
+    raise Http404("No such foe.")
+
+
 class FoeDoc(Doc):
     def read(self):
-        foe = get_object_or_404(visible_foes(self.user), slug=self.slug)
+        foe = readable_foe(self.user, self.slug)
         values = foe.as_dict()
         actions = values.pop("actions")
         for key in ("name", "short_description", "type", "extensions"):
@@ -477,7 +479,7 @@ class CampaignDoc(Doc):
 
 def _any(fields, lookup, query):
     """``field__lookup=query`` for any of ``fields``."""
-    return Q(*[(f"{field}__{lookup}", query) for field in fields], _connector=Q.OR)
+    return reduce(or_, (Q(**{f"{field}__{lookup}": query}) for field in fields))
 
 
 @searcher

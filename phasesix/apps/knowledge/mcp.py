@@ -432,13 +432,14 @@ class MirrorView(TokenAuthMixin, View):
 def mirror_paths(text, prefix):
     """Root-absolute document paths, rewritten to resolve below the mirror.
 
-    Rewrites Markdown links and ``.md`` paths in the frontmatter, so a fetch
-    tool following ``/plots/index.md`` from ``/llm/index.md`` stays in the
-    mirror instead of landing on the website.
+    Rewrites Markdown links to ``.md`` documents and ``.md`` paths in the
+    frontmatter, so a fetch tool following ``/plots/index.md`` from
+    ``/llm/index.md`` stays in the mirror instead of landing on the website.
+    Other site links, such as ``[rules](/rules/weapons/)``, stay as written.
     """
     head, body = "", text
     if text.startswith("---\n"):
         end = text.find("\n---\n", 3) + len("\n---\n")
         head, body = text[:end], text[end:]
     head = re.sub(r'"/(?=[^"\s]*\.md")', f'"{prefix}', head)
-    return head + body.replace("](/", f"]({prefix}")
+    return head + re.sub(r"\]\(/(?=[^)\s]*\.md\))", f"]({prefix}", body)
