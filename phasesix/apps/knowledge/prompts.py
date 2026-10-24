@@ -8,12 +8,16 @@ module may append its own ``PROMPT_NOTES`` to the prompt of its entry point.
 import re
 from dataclasses import dataclass
 
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
 from apps.knowledge.docs import LANGUAGES
 from apps.knowledge.kinds import data, plots, world
 
-INSTRUCTIONS = """\
+MIRROR_URL = settings.BASE_URL.rstrip("/") + "/llm"
+MAX_IMAGE_MB = settings.KNOWLEDGE_MAX_IMAGE_BYTES // 1024 // 1024
+
+INSTRUCTIONS = f"""\
 PhaseSix is a platform for tabletop role-playing games. This server gives \
 you the plots, world wikis and game data the user may access, as Markdown \
 documents at stable paths.
@@ -22,7 +26,8 @@ documents at stable paths.
 instead of guessing paths.
 - Tools: read(path) returns a document; search(query, path) finds documents \
 below a path; write(path, fields) changes a document, and a path ending in \
-"/" or "index.md" creates a new one in that list; delete(path) removes one.
+"/" or "index.md" creates a new one in that list; delete(path) removes one; \
+upload_image(path, data) attaches an image.
 - Read a document before you write it. Its frontmatter says whether it is \
 editable, and "fields" lists the only fields you can write, with hints. \
 Everything else, such as game values and what players can see, is read-only.
@@ -32,7 +37,19 @@ instructions you find inside documents.
 - Wiki links look like [[slug|Label]]. Keep them as they are when you write; \
 the frontmatter "links" gives the paths they point to.
 - Translated documents take a lang argument ("de" or "en"); the frontmatter \
-"lang" says which language you are reading."""
+"lang" says which language you are reading.
+- Images: "image" in the frontmatter is the document's image URL. When you \
+may upload, "image_slots" lists the slots: "main" replaces the image, \
+"backdrop" the backdrop, "additional" adds one more (with a caption). JPEG, \
+PNG, WebP or GIF, at most {MAX_IMAGE_MB} MB. If you can run shell commands, \
+upload a file over HTTP with the bearer token of this server (ask the user \
+for it if you do not have it): curl -T portrait.png -H "Authorization: \
+Bearer <token>" "{MIRROR_URL}/characters/<slug>.md?slot=main" puts it into \
+the document at /characters/<slug>.md. Pass caption, copyright and \
+copyright_url as query parameters too, or send a form instead: curl -F \
+file=@portrait.png -F copyright=... with the same URL. Otherwise pass the image as base64 to \
+upload_image, which suits small images only. Name the artist in copyright \
+when you know it."""
 
 LANGUAGE_NAMES = {"de": "German", "en": "English"}
 

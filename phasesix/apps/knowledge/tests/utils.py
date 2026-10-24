@@ -1,8 +1,11 @@
+import io
 import json
 
 from django.contrib.auth.models import User
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from PIL import Image
 
 from apps.knowledge.models import AccessToken
 
@@ -70,10 +73,18 @@ def create_plot(name, created_by, campaign=None, extensions_from=None):
     )
 
 
+def image_bytes(format="PNG", size=(2, 2)):
+    """A tiny image in ``format`` (PNG, JPEG, WEBP or GIF)."""
+    buffer = io.BytesIO()
+    Image.new("RGB", size, (200, 40, 40)).save(buffer, format=format)
+    return buffer.getvalue()
+
+
 class KnowledgeTestCase(TestCase):
     """A user with ``may_use_ai`` and a token, and helpers to call the endpoint.
 
-    ``rpc``, ``call`` and ``mirror`` send ``self.token`` unless given another.
+    ``rpc``, ``call``, ``mirror`` and ``upload`` send ``self.token`` unless
+    given another.
     """
 
     @classmethod
@@ -116,4 +127,26 @@ class KnowledgeTestCase(TestCase):
         """The response of ``GET /llm/<path>``."""
         return self.client.get(
             f"/llm/{path.lstrip('/')}", headers={**self.auth(token), **(headers or {})}
+        )
+
+    def upload(self, path, data=None, token=None, multipart=False, **options):
+        """The response of ``PUT /llm/<path>`` with ``data`` as the raw body.
+
+        ``options`` (slot, caption, ...) go into the query string; with
+        ``multipart`` it is a ``POST`` of the form field ``file`` instead.
+        ``data`` defaults to a tiny PNG.
+        """
+        data = image_bytes() if data is None else data
+        url = f"/llm/{path.lstrip('/')}"
+        if multipart:
+            file = SimpleUploadedFile(options.pop("filename", "image.png"), data)
+            return self.client.post(
+                url, {"file": file, **options}, headers=self.auth(token)
+            )
+        return self.client.put(
+            url,
+            data,
+            content_type="image/png",
+            query_params=options,
+            headers=self.auth(token),
         )
