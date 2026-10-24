@@ -1,6 +1,13 @@
 from django.urls import path
 
-from apps.knowledge.docs import Doc, Entry, frontmatter, index, participated_campaigns
+from apps.knowledge.docs import (
+    Doc,
+    Entry,
+    frontmatter,
+    index,
+    link,
+    participated_campaigns,
+)
 from apps.plots.models import Plot
 
 OKF_VERSION = "0.2"
@@ -13,7 +20,7 @@ class RootIndex(Doc):
         sections = {
             "Plots": [
                 Entry(
-                    "/plots/index.md",
+                    link("plots"),
                     "Plots",
                     "Plots you run or play in, with their scenes, handouts, "
                     "locations and NPCs.",
@@ -21,20 +28,20 @@ class RootIndex(Doc):
             ],
             "Worlds": [
                 Entry(
-                    "/worlds/index.md",
+                    link("worlds"),
                     "Worlds",
                     "The game worlds with their wiki and foes.",
                 ),
             ],
             "Game data": [
                 Entry(
-                    "/characters/index.md",
+                    link("characters"),
                     "Characters",
                     "Your characters, the characters of your campaigns and "
                     "the NPCs of your plots.",
                 ),
                 Entry(
-                    "/campaigns/index.md",
+                    link("campaigns"),
                     "Campaigns",
                     "The campaigns you run or play in.",
                 ),
@@ -60,7 +67,7 @@ class PlotsIndex(Doc):
         )
         game_master, player = [], []
         for plot in plots:
-            entry = Entry(f"/plots/{plot.pk}.md", plot.name, plot.campaign.name)
+            entry = Entry(link("plot", plot=plot.pk), plot.name, plot.campaign.name)
             if plot.campaign.created_by_id == self.user.pk:
                 game_master.append(entry)
             else:
@@ -68,7 +75,7 @@ class PlotsIndex(Doc):
         sections = {"Game master": game_master, "Player": player}
         if self.user.is_staff:
             sections["Master plots"] = [
-                Entry(f"/plots/{plot.pk}.md", plot.name, "Master plot")
+                Entry(link("plot", plot=plot.pk), plot.name, "Master plot")
                 for plot in Plot.objects.templates().order_by("name")
             ]
         return index("Plots", sections)

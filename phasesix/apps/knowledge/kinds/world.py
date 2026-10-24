@@ -14,6 +14,7 @@ from django.http import Http404
 from django.urls import path
 from django.utils.text import Truncator
 from django.utils.translation import get_language
+from transmeta import fallback_language
 
 from apps.knowledge.docs import (
     Doc,
@@ -36,7 +37,10 @@ pass "parent" (the parent page's path) to nest it. The result is the new page's 
 path; its last part is the slug.
 - Link pages with [[slug|Label]] in the text, using the slug from the page path.
 - A page created in English gets the English name as its German name too.
-- Pages cannot be deleted. Every change is kept in the page history."""
+- Pages cannot be deleted. Every change is kept in the page history.
+- Fields listed in "untranslated" have no text in the requested language and \
+show the fallback language instead. Write a translation, never that text \
+unchanged."""
 
 WIKI_FIELDS = {
     "name": "The page title.",
@@ -45,6 +49,7 @@ WIKI_FIELDS = {
     "parent": "Path of the parent page in this world, or null for a top-level page.",
 }
 TRANSLATED = ("name", "short_name", "text")
+WORLD_TRANSLATED = ("name", "brand_claim", *(f"description_{n}" for n in (1, 2, 3)))
 REVISION_COMMENT = "Edited via LLM access"
 
 
@@ -74,6 +79,19 @@ def page_path(page):
 
 def page_entry(page):
     return Entry(page_path(page), page.name, summary(page))
+
+
+def untranslated(obj, fields):
+    """The ``fields`` of ``obj`` that show the fallback language's text."""
+    lang, fallback = get_language(), fallback_language()
+    if lang == fallback:
+        return None
+    missing = [
+        field
+        for field in fields
+        if not getattr(obj, f"{field}_{lang}") and getattr(obj, f"{field}_{fallback}")
+    ]
+    return missing or None
 
 
 def save_revision(obj, user):
@@ -149,6 +167,7 @@ class WorldConcept(WorldDoc):
             editable=False,
             fields={},
             lang=get_language(),
+            untranslated=untranslated(world, WORLD_TRANSLATED),
             slug=world.slug,
         )
 
@@ -214,6 +233,7 @@ class WikiConcept(WorldDoc):
             editable=editable,
             fields=WIKI_FIELDS if editable else {},
             lang=get_language(),
+            untranslated=untranslated(page, TRANSLATED),
             slug=page.slug,
             world=link("world", world=page.world.slug),
             parent=page_path(parent) if parent else None,
@@ -236,10 +256,9 @@ class WorldFoes(WorldDoc):
         foes = Foe.objects.none()
         if world.extension:
             foes = Foe.objects.for_world(world).without_homebrew().distinct()
-        # The foe route belongs to the data kind, so the path is written out.
         entries = sorted(
             (
-                Entry(f"/foes/{foe.slug}.md", foe.name, foe.short_description)
+                Entry(link("foe", slug=foe.slug), foe.name, foe.short_description)
                 for foe in foes
             ),
             key=lambda e: e.title.lower(),

@@ -46,7 +46,9 @@ def snippets(token):
             "title": "Codex",
             "hint": _(
                 "Add this to ~/.codex/config.toml and set the environment "
-                "variable PHASESIX_TOKEN to your token."
+                "variable PHASESIX_TOKEN to your token. Older Codex versions "
+                "also need experimental_use_rmcp_client = true at the top of "
+                "the file."
             ),
             "text": f'[mcp_servers.phasesix]\nurl = "{mcp_url}"\n'
             'bearer_token_env_var = "PHASESIX_TOKEN"',

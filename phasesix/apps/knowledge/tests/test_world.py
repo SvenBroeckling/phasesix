@@ -89,6 +89,16 @@ class WorldReadTest(WorldTestCase):
         self.assertIn("fields: {}", english)
         self.assertIn("# Hauptstadt\n\nDie Stadt am [[river|Fluss]].", german)
 
+    def test_fallback_texts_are_marked_untranslated(self):
+        river = self.call("read", path="/worlds/welt/wiki/river.md", lang="en")
+        city = self.call("read", path="/worlds/welt/wiki/city.md", lang="en")
+        german = self.call("read", path="/worlds/welt/wiki/river.md", lang="de")
+
+        self.assertIn('untranslated: ["name"]', river)
+        self.assertIn("# Fluss", river)
+        self.assertNotIn("untranslated", city)
+        self.assertNotIn("untranslated", german)
+
     def test_wiki_page_lists_world_parent_children_and_links(self):
         city = self.call("read", path="/worlds/welt/wiki/city.md", lang="en")
         river = self.call("read", path="/worlds/welt/wiki/river.md", lang="en")
