@@ -45,10 +45,7 @@ unchanged."""
 WIKI_FIELDS = {
     "name": "The page title.",
     "short_name": "Optional short default link text.",
-    "text": (
-        "Markdown. Keep [[slug|Label]] wiki links and {{image|class}} tags. "
-        "The Subpages list is generated; leave it out."
-    ),
+    "text": "Markdown. Keep [[slug|Label]] wiki links and {{image|class}} tags.",
     "parent": "Path of the parent page in this world, or null for a top-level page.",
 }
 TRANSLATED = ("name", "short_name", "text")
@@ -244,15 +241,11 @@ class WikiConcept(WorldDoc):
         page = self.page
         editable = page.may_edit(self.user)
         parent = page.parent and self.pages().filter(pk=page.parent_id).first()
-        children = list(self.pages().filter(parent=page))
-        body = page.text or ""
-        if children:
-            subpages = "\n".join(bullet(page_entry(child)) for child in children)
-            body += f"\n\n## Subpages\n\n{subpages}"
+        children = [page_entry(child) for child in self.pages().filter(parent=page)]
         return document(
             "wiki-page",
             page.name,
-            body,
+            page.text or "",
             description=summary(page) or None,
             resource=page.get_absolute_url(),
             editable=editable,
@@ -262,7 +255,12 @@ class WikiConcept(WorldDoc):
             slug=page.slug,
             world=link("world", world=page.world.slug),
             parent=page_path(parent) if parent else None,
-            children=[page_path(child) for child in children],
+            # Titles in the frontmatter, so the body stays exactly the text.
+            children=[
+                {"path": child.path, "title": child.title}
+                | ({"description": child.description} if child.description else {})
+                for child in children
+            ],
             links=linked_pages(self.pages(), page.text),
         )
 

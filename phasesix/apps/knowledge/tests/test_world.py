@@ -112,28 +112,39 @@ class WorldReadTest(WorldTestCase):
         river = self.call("read", path="/worlds/welt/wiki/river.md", lang="en")
 
         self.assertIn('world: "/worlds/welt.md"', city)
-        self.assertIn('children: ["/worlds/welt/wiki/river.md"]', city)
+        self.assertIn(
+            'children: [{"path": "/worlds/welt/wiki/river.md", "title": "Fluss"}]', city
+        )
         # Links to pages that do not exist are left out.
         self.assertIn('links: ["/worlds/welt/wiki/river.md"]', city)
         self.assertNotIn("parent:", city)
         self.assertIn('parent: "/worlds/welt/wiki/city.md"', river)
 
-    def test_wiki_page_lists_readable_subpages_with_titles(self):
-        city = self.call("read", path="/worlds/welt/wiki/city.md", lang="en")
+    def test_wiki_page_children_have_titles_and_summaries(self):
         river = self.call("read", path="/worlds/welt/wiki/river.md", lang="en")
         owner = self.call(
             "read", token=self.owner_token, path="/worlds/welt/wiki/city.md"
         )
 
-        self.assertTrue(
-            city.endswith(
-                "[[nowhere|nothing]].\n\n## Subpages\n\n"
-                "* [Fluss](/worlds/welt/wiki/river.md)\n"
-            ),
-            city,
+        self.assertIn("children: []", river)
+        self.assertIn(
+            '{"path": "/worlds/welt/wiki/hidden.md", "title": "Geheim", '
+            '"description": "Stadt"}',
+            owner,
         )
-        self.assertNotIn("Subpages", river)
-        self.assertIn("* [Geheim](/worlds/welt/wiki/hidden.md) - Stadt", owner)
+
+    def test_written_back_body_keeps_the_text(self):
+        """Writing back exactly what was read changes nothing."""
+        path = "/worlds/welt/wiki/city.md"
+        read = self.call("read", token=self.owner_token, path=path, lang="de")
+        body = read.split("# Hauptstadt\n\n", 1)[1].removesuffix("\n")
+
+        self.call("write", token=self.owner_token, path=path, fields={"text": body})
+
+        self.city.refresh_from_db()
+        self.assertEqual(self.city.text_de, "Die Stadt am [[river|Fluss]].")
+        again = self.call("read", token=self.owner_token, path=path, lang="de")
+        self.assertEqual(again, read)
 
     def test_inactive_page_is_hidden_from_readers_only(self):
         self.call("read", path="/worlds/welt/wiki/hidden.md", expect_error=True)
