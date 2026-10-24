@@ -7,7 +7,7 @@ fields named in ``fields``.
 from functools import reduce
 from operator import or_
 
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Case, Q, When
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -21,9 +21,11 @@ from apps.knowledge.docs import (
     Entry,
     assign,
     document,
+    image_url,
     index,
     link,
     participated_campaigns,
+    save_image,
     searcher,
 )
 from apps.knowledge.kinds.plots import PlotView
@@ -35,7 +37,14 @@ PROMPT_NOTES = """\
 Game values (attributes, skills, health, gear, foe stats) are read-only; \
 players change them on the character sheet. You can write a character's name \
 and description, its notes, and, as game master, a campaign's name and \
-abstract. Private notes are visible only to those who may edit the character."""
+abstract. Private notes are visible only to those who may edit the character.
+
+Characters (including plot NPCs) and campaigns have two image slots: `main` \
+(the portrait or cover, frontmatter `image`) and `backdrop` (a wide banner \
+behind the page header, frontmatter `backdrop`). Upload to a character you \
+may edit or, as game master, to a campaign. Foe images are read-only."""
+
+IMAGE_SLOTS = {"main": "image", "backdrop": "backdrop_image"}
 
 SEARCH_LIMIT = 30
 
@@ -65,6 +74,28 @@ def _plot_ref(plot, user):
     except PermissionDenied:
         return None
     return link("plot", plot=plot.pk)
+
+
+def _images(obj, editable):
+    """The ``image``, ``backdrop`` and (for editors) ``image_slots`` frontmatter."""
+    return {
+        "image": image_url(obj.image),
+        "backdrop": image_url(obj.backdrop_image),
+        "image_slots": list(IMAGE_SLOTS) if editable else None,
+    }
+
+
+def _upload(obj, image, slot, copyright, copyright_url):
+    """Store ``image`` in ``obj``'s field for ``slot``; returns its URL."""
+    field = IMAGE_SLOTS.get(slot)
+    if field is None:
+        raise ValidationError(
+            f"Unknown image slot '{slot}'; image_slots: {', '.join(IMAGE_SLOTS)}."
+        )
+    save_image(
+        obj, image, field=field, copyright=copyright, copyright_url=copyright_url
+    )
+    return image_url(getattr(obj, field))
 
 
 def _campaign_ref(campaign, user):
@@ -220,6 +251,7 @@ class CharacterDoc(Doc):
             resource=character.get_absolute_url(),
             editable=editable,
             fields=self.fields if editable else {},
+            **_images(character, editable),
             lang=self.ctx.lang,
             campaign=_campaign_ref(campaign, self.user),
             plot=_plot_ref(character.plot, self.user),
@@ -235,6 +267,14 @@ class CharacterDoc(Doc):
         assign(character, fields, tuple(self.fields))
         character.save()
         return link("character", slug=character.slug)
+
+    def upload_image(
+        self, image, *, slot="main", caption="", copyright="", copyright_url=""
+    ):
+        character = readable_character(self.user, self.slug)
+        if not character.may_edit(self.user):
+            raise PermissionDenied("You may not edit this character.")
+        return _upload(character, image, slot, copyright, copyright_url)
 
 
 # Notes
@@ -387,6 +427,7 @@ class FoeDoc(Doc):
             resource=foe.get_absolute_url(),
             editable=False,
             fields={},
+            image=image_url(foe.image),
             lang=self.ctx.lang,
             foe_type=foe.type.name,
             world=_world_ref(foe.extensions.all(), self.user),
@@ -462,6 +503,7 @@ class CampaignDoc(Doc):
             resource=campaign.get_absolute_url(),
             editable=editable,
             fields=self.fields if editable else {},
+            **_images(campaign, editable),
             role=role,
             plot=_plot_ref(plot.first(), self.user),
             world=_world_ref([campaign.world_extension_id], self.user),
@@ -475,6 +517,14 @@ class CampaignDoc(Doc):
         assign(campaign, fields, tuple(self.fields))
         campaign.save()
         return link("campaign", slug=campaign.slug)
+
+    def upload_image(
+        self, image, *, slot="main", caption="", copyright="", copyright_url=""
+    ):
+        campaign = self.get_campaign()
+        if not campaign.may_edit(self.user):
+            raise PermissionDenied("Only the game master may edit this campaign.")
+        return _upload(campaign, image, slot, copyright, copyright_url)
 
 
 def _any(fields, lookup, query):
