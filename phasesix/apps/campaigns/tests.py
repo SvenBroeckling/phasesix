@@ -262,7 +262,7 @@ class CampaignDramaturgyFragmentTests(TestCase):
         from apps.armory.models import CurrencyMap
         from apps.characters.models import Pronoun
         from apps.plots.models import Handout, Location, Plot, PlotElement
-        from apps.rules.models import Extension, Foe, FoeType, Lineage
+        from apps.rules.models import Extension, Foe, FoeAction, FoeType, Lineage
 
         cls.game_master = User.objects.create_user("dramaturgy-gm")
         cls.player = User.objects.create_user("dramaturgy-player")
@@ -301,6 +301,18 @@ class CampaignDramaturgyFragmentTests(TestCase):
             name_de="Lake wraith",
             type=FoeType.objects.create(name_en="Undead"),
         )
+        for name, skill, effect in (
+            ("Drown", 7, 'Pulls <b onclick="steal()">under</b>.'),
+            ("Wail", 5, "Frightens everyone."),
+        ):
+            FoeAction.objects.create(
+                foe=cls.foe,
+                name_de=name,
+                name_en=name,
+                skill=skill,
+                effect_de=effect,
+                effect_en=effect,
+            )
         cls.location = Location.objects.create(name="Sunken abbey", description="-")
         cls.secret_location = Location.objects.create(
             name="Abbot's crypt", description="-"
@@ -398,6 +410,44 @@ class CampaignDramaturgyFragmentTests(TestCase):
             response,
             f'data-plot-register-elements="{self.secret_location.plotelement_set.get().pk}"',
         )
+
+    def foe_sidebar(self, user, **params):
+        self.client.force_login(user)
+        url = reverse(
+            "campaigns:xhr_plot_foe_sidebar",
+            kwargs={"campaign_pk": self.campaign.pk, "pk": self.foe.pk},
+        )
+        return self.client.get(url, params)
+
+    def test_game_master_rolls_foe_actions_as_campaign_rolls(self):
+        response = self.foe_sidebar(self.game_master)
+
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        campaign = f'data-dice-campaign="{self.campaign.pk}"'
+        # Initiative and one button per action.
+        self.assertEqual(content.count(campaign), 3)
+        self.assertContains(response, 'data-dice-roll="7d6"')
+        self.assertContains(response, 'data-dice-header="Lake wraith: Drown"')
+        self.assertContains(
+            response,
+            'data-dice-description="Pulls &lt;b onclick=&quot;steal()&quot;&gt;'
+            'under&lt;/b&gt;."',
+        )
+        self.assertContains(response, 'data-dice-roll="5d6"')
+        self.assertContains(response, 'data-dice-header="Lake wraith: Wail"')
+
+    def test_players_and_the_player_preview_get_no_roll_buttons(self):
+        for user, params in (
+            (self.player, {}),
+            (self.game_master, {"as_player": "1"}),
+        ):
+            with self.subTest(user=user.username, params=params):
+                response = self.foe_sidebar(user, **params)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "Drown")
+                self.assertNotContains(response, "dice-roll")
+                self.assertNotContains(response, "data-dice-campaign")
 
     def test_campaign_without_plot_offers_plots_to_the_game_master(self):
         response = self.fragment(self.game_master, self.empty_campaign)

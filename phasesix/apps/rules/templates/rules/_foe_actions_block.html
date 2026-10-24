@@ -1,6 +1,10 @@
 {% load rules_extras %}
 {% load characters_extras %}
 {% load i18n %}
+{% comment %}
+  roll_campaign: a campaign to roll the actions for (only for its game master);
+  without it the block shows no roll buttons.
+{% endcomment %}
 {% if foe.foeaction_set.exists %}
   <a class="text-muted text-decoration-none small mb-2 d-block" data-bs-toggle="collapse"
      href="#foeActions-{{ foe.id }}"
@@ -12,6 +16,17 @@
       <hr>
       <div class="mb-2">
         <h5>{{ action.name }} ({% color_value_span action.skill 10 %})</h5>
+        {% if roll_campaign %}
+          <button class="btn btn-primary btn-sm mb-2 dice-roll"
+                  data-dice-roll="{{ action.skill }}d6"
+                  data-dice-header="{{ foe.name }}: {{ action.name }}"
+                  data-dice-description="{{ action.effect }}"
+                  data-dice-campaign="{{ roll_campaign.id }}">
+            <i class="fas fa-dice-d6" aria-hidden="true"></i>
+            {% trans "Roll" %} <span class="visually-hidden">{{ action.name }}</span>
+            ({{ action.skill }}{% trans "d6" %})
+          </button>
+        {% endif %}
         {{ action.effect|phasesix_markup }}
       </div>
     {% endfor %}
