@@ -1,3 +1,4 @@
+import base64
 import json
 from unittest import mock
 
@@ -5,14 +6,16 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from apps.characters.models import Character
+from apps.knowledge import docs
 from apps.knowledge.models import AccessToken
 from apps.knowledge.tests.utils import (
     KnowledgeTestCase,
     create_campaign,
     create_plot,
     create_user,
+    image_bytes,
 )
-from apps.plots.models import Handout, PlotElement, PlotElementHandout
+from apps.plots.models import Handout, Location, PlotElement, PlotElementHandout
 from apps.plots.npcs import create_quick_npc
 from apps.plots.visibility import campaign_plot_context
 from apps.worlds.models import World
@@ -402,3 +405,120 @@ class PlotDocsTest(KnowledgeTestCase):
         master = f"/plots/{self.master.pk}.md"
         self.assertNotIn(master, self.as_user(self.gm, "search", query="Master"))
         self.assertIn(master, self.as_user(self.staff, "search", query="Master"))
+
+    # Images.
+
+    def upload_tool(self, user, path, expect_error=False, **arguments):
+        data = base64.b64encode(image_bytes()).decode()
+        return self.as_user(
+            user, "upload_image", expect_error, path=path, data=data, **arguments
+        )
+
+    def test_the_game_master_uploads_images(self):
+        self.plot.image_focal_x = 10
+        self.plot.save()
+        text = self.upload_tool(
+            self.gm,
+            self.path(".md"),
+            filename="Heist.png",
+            copyright="Artist",
+            copyright_url="https://example.com/artist",
+        )
+        self.plot.refresh_from_db()
+        self.assertTrue(self.plot.image.name.startswith("plot_images/heist"))
+        self.assertEqual(self.plot.image_focal_x, 50)
+        self.assertEqual(self.plot.image_copyright, "Artist")
+        self.assertEqual(self.plot.image_copyright_url, "https://example.com/artist")
+        url = docs.image_url(self.plot.image)
+        self.assertEqual(text, f"Saved image: {url} (document {self.path('.md')})")
+        plot = self.as_user(self.gm, "read", path=self.path(".md"))
+        self.assertIn(f'image: "{url}"', plot)
+        self.assertIn('image_slots: ["main"]', plot)
+
+        self.letter.image_focal_y = 10
+        self.letter.save()
+        response = self.upload(
+            self.handout_path(self.letter),
+            token=self.tokens[self.gm],
+            filename="letter.png",
+            copyright="Ignored",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.letter.refresh_from_db()
+        self.assertTrue(self.letter.image.name.startswith("plot_handout_images/"))
+        self.assertEqual(self.letter.image_focal_y, 50)
+        self.assertEqual(
+            response.json(),
+            {
+                "path": f"/llm{self.handout_path(self.letter)}",
+                "image": docs.image_url(self.letter.image),
+            },
+        )
+
+        location = Location.objects.create(name="Vault", description="Cold.")
+        self.chapter.locations.add(location)
+        path = self.path(f"/locations/{location.pk}.md")
+        response = self.upload(
+            path, token=self.tokens[self.gm], multipart=True, filename="vault.png"
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        location.refresh_from_db()
+        self.assertTrue(location.image.name.startswith("plot_location_images/vault"))
+        text = self.as_user(self.gm, "read", path=path)
+        self.assertIn(f'image: "{docs.image_url(location.image)}"', text)
+        self.assertIn('image_slots: ["main"]', text)
+
+    def test_players_see_images_but_never_upload(self):
+        for item in (self.plot, self.map, self.letter):
+            item.image = "plot_images/old.png"
+            item.save()
+        for path in (self.path(".md"), self.handout_path(self.map)):
+            with self.subTest(path=path):
+                text = self.as_user(self.player, "read", path=path)
+                self.assertIn('image: "http', text)
+                self.assertNotIn("image_slots", text)
+                text = self.upload_tool(self.player, path, expect_error=True)
+                self.assertEqual(text, "Only the game master may change this plot.")
+                response = self.upload(path, token=self.tokens[self.player])
+                self.assertEqual(response.status_code, 403)
+        hidden = self.handout_path(self.letter)
+        self.upload_tool(self.player, hidden, expect_error=True)
+        self.assertEqual(
+            self.upload(hidden, token=self.tokens[self.player]).status_code, 404
+        )
+        response = self.upload(self.path(".md"), token=self.tokens[self.outsider])
+        self.assertEqual(response.status_code, 403)
+        self.plot.refresh_from_db()
+        self.map.refresh_from_db()
+        self.letter.refresh_from_db()
+        for item in (self.plot, self.map, self.letter):
+            self.assertEqual(item.image.name, "plot_images/old.png")
+
+    def test_material_of_other_plots_and_master_plots_cannot_be_uploaded_to(self):
+        foreign = self.handout_path(self.foreign_handout)
+        self.assertEqual(
+            self.upload(foreign, token=self.tokens[self.gm]).status_code, 404
+        )
+        master = f"/plots/{self.master.pk}.md"
+        self.assertEqual(
+            self.upload(master, token=self.tokens[self.gm]).status_code, 403
+        )
+        response = self.upload(master, token=self.tokens[self.staff])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertNotIn(
+            "image_slots", self.as_user(self.player, "read", path=self.path(".md"))
+        )
+
+    def test_an_unknown_slot_names_the_valid_ones(self):
+        for path in (self.path(".md"), self.handout_path(self.letter)):
+            with self.subTest(path=path):
+                text = self.upload_tool(self.gm, path, True, slot="backdrop")
+                self.assertEqual(
+                    text, "Unknown image slot 'backdrop'; image_slots: main."
+                )
+                response = self.upload(
+                    path, token=self.tokens[self.gm], slot="additional"
+                )
+                self.assertEqual(response.status_code, 400)
+        self.plot.refresh_from_db()
+        self.assertFalse(self.plot.image)
