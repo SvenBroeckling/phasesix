@@ -10,6 +10,7 @@ from apps.knowledge.tests.utils import (
 )
 from apps.plots.models import Handout, PlotElement, PlotElementHandout
 from apps.plots.npcs import create_quick_npc
+from apps.worlds.models import World
 
 
 class PlotDocsTest(KnowledgeTestCase):
@@ -96,6 +97,31 @@ class PlotDocsTest(KnowledgeTestCase):
             self.assertNotIn(name, register)
         self.as_user(self.player, "read", True, path=self.element_path(self.scene))
         self.as_user(self.player, "read", True, path=self.handout_path(self.letter))
+
+    def test_the_player_register_has_no_create_hints(self):
+        register = self.as_user(self.player, "read", path=self.path("/index.md"))
+        self.assertNotIn("create", register.casefold())
+        register = self.as_user(self.gm, "read", path=self.path("/index.md"))
+        self.assertIn("create new", register.casefold())
+
+    def test_the_world_is_linked_only_when_the_reader_may_read_it(self):
+        world = World.objects.create(
+            name_de="Sagawelt",
+            brand_name_de="Sagawelt",
+            slug="sagawelt",
+            created_by=self.staff,
+            is_active=False,
+            extension=self.plot.world_extension,
+        )
+        self.assertIn(
+            'world: "Sagawelt"', self.as_user(self.gm, "read", path=self.path(".md"))
+        )
+        world.is_active = True
+        world.save()
+        self.assertIn(
+            'world: "/worlds/sagawelt.md"',
+            self.as_user(self.gm, "read", path=self.path(".md")),
+        )
 
     def test_outsiders_cannot_read_the_plot(self):
         self.as_user(self.outsider, "read", True, path=self.path(".md"))
@@ -223,6 +249,9 @@ class PlotDocsTest(KnowledgeTestCase):
         )
         self.assertIn("npcs: []", chapter)
         self.assertIn("* Mira", chapter)
+        npcs = self.as_user(self.player, "read", path=self.path("/npcs/index.md"))
+        self.assertIn("* Mira", npcs)
+        self.assertNotIn("/characters/", npcs)
         self.assertIn(
             f"/characters/{self.npc.slug}.md",
             self.as_user(self.gm, "read", path=self.path("/index.md")),
@@ -293,6 +322,17 @@ class PlotDocsTest(KnowledgeTestCase):
         self.as_user(self.player, "delete", True, path=self.handout_path(self.letter))
         self.as_user(self.gm, "delete", path=self.handout_path(self.letter))
         self.assertFalse(Handout.objects.filter(pk=self.letter.pk).exists())
+
+    def test_search_returns_name_matches_before_text_matches(self):
+        hall = PlotElement.objects.create(
+            plot=self.plot, name="Hall", gm_notes="A zebra hide hangs here."
+        )
+        hide = Handout.objects.create(name="Zebra hide", description="")
+        self.chapter.handouts.add(hide)
+        text = self.as_user(self.gm, "search", query="zebra")
+        self.assertLess(
+            text.index(self.handout_path(hide)), text.index(self.element_path(hall))
+        )
 
     def test_search_respects_permissions(self):
         for query, path in (

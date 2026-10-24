@@ -28,6 +28,7 @@ from apps.knowledge.docs import (
     participated_campaigns,
     searcher,
 )
+from apps.knowledge.kinds.world import readable_worlds
 from apps.plots.forms import QuickNpcForm
 from apps.plots.models import (
     PLOT_ELEMENT_LINKS,
@@ -210,27 +211,36 @@ class PlotView:
         return entries
 
     def search(self, query):
+        """``(name matches, text matches)`` among what the viewer sees."""
         needle = query.casefold()
+        names, texts = [], []
 
-        def hit(*texts):
-            return any(needle in (text or "").casefold() for text in texts)
+        def add(entry, *text):
+            if needle in entry.title.casefold():
+                names.append(entry)
+            elif any(needle in (part or "").casefold() for part in text):
+                texts.append(entry)
 
         plot = self.plot
-        if hit(plot.name, plot.player_abstract, self.is_gm and plot.gm_description):
-            yield Entry(self.plot_path(), plot.name, "Plot")
+        add(
+            Entry(self.plot_path(), plot.name, "Plot"),
+            plot.player_abstract,
+            self.is_gm and plot.gm_description,
+        )
         for element, _depth in self.outline:
-            if hit(
-                element.name,
+            add(
+                Entry(self.element_path(element.pk), element.name, plot.name),
                 element.may_view_player_summary and element.player_summary,
                 element.may_view_gm_notes and element.gm_notes,
-            ):
-                yield Entry(self.element_path(element.pk), element.name, plot.name)
+            )
         for kind in ("handout", "location"):
             items = self.content.queryset(f"{kind}s").filter(
                 Q(name__icontains=query) | Q(description__icontains=query)
             )
             for item in items.order_by("name"):
-                yield Entry(self.material_path(kind, item), item.name, plot.name)
+                entry = Entry(self.material_path(kind, item), item.name, plot.name)
+                add(entry, item.description)
+        return names, texts
 
     # Writing elements.
 
@@ -350,6 +360,14 @@ class PlotConcept(PlotDoc):
         body.append("## Outline\n\n" + ("\n".join(outline) or "No elements yet."))
         body.append(f"Everything in this plot: {link('plot-index', plot=plot.pk)}")
         world = World.objects.filter(extension_id=plot.world_extension_id).first()
+        if (
+            world
+            and world.slug
+            and readable_worlds(self.user).filter(pk=world.pk).exists()
+        ):
+            world = link("world", world=world.slug)
+        elif world:
+            world = world.name
         return document(
             "plot",
             plot.name,
@@ -360,7 +378,7 @@ class PlotConcept(PlotDoc):
             fields=view.fields(PLOT_FIELDS),
             language=plot.language,
             campaign=plot.campaign and link("campaign", slug=plot.campaign.slug),
-            world=world and world.slug and link("world", world=world.slug),
+            world=world,
             is_master=plot.is_master,
         )
 
@@ -643,12 +661,17 @@ class NpcList(PlotDoc):
 
 @searcher
 def search_plots(ctx, query):
-    """Names and texts of the plots, elements, handouts and locations ``ctx.user`` sees."""
+    """Names, then texts, of the plots, elements, handouts and locations
+    ``ctx.user`` sees."""
     plots = Plot.objects.filter(campaign__in=participated_campaigns(ctx.user))
     if ctx.user.is_staff:
         plots = plots | Plot.objects.templates()
-    for plot in plots.select_related("campaign").distinct().order_by("name"):
-        yield from PlotView(plot, ctx.user).search(query)
+    plots = plots.select_related("campaign").distinct().order_by("name")
+    results = [PlotView(plot, ctx.user).search(query) for plot in plots]
+    for names, _texts in results:
+        yield from names
+    for _names, texts in results:
+        yield from texts
 
 
 patterns = [
