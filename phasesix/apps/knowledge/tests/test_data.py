@@ -1,9 +1,11 @@
+import base64
+
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, CharacterNote
-from apps.knowledge.docs import Context
+from apps.knowledge.docs import Context, image_url
 from apps.knowledge.kinds.data import CharacterDoc
 from apps.knowledge.models import AccessToken
 from apps.knowledge.tests.utils import (
@@ -11,6 +13,7 @@ from apps.knowledge.tests.utils import (
     create_campaign,
     create_plot,
     create_user,
+    image_bytes,
 )
 from apps.plots.models import PlotElement
 from apps.rules.models import Attribute, Extension, Foe, FoeType, Skill
@@ -393,6 +396,119 @@ class CampaignTest(DataTestCase):
             path=path,
             fields={"seed_money": 0},
         )
+
+
+class ImageUploadTest(DataTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.foe = Foe.objects.create(
+            name_de="Wolf", slug="wolf", type=FoeType.objects.create(name_de="Tier")
+        )
+
+    def upload_tool(self, path, token=None, expect_error=False, **arguments):
+        data = base64.b64encode(image_bytes()).decode()
+        return self.call(
+            "upload_image",
+            token=token,
+            expect_error=expect_error,
+            path=path,
+            data=data,
+            **arguments,
+        )
+
+    def assert_uploads(self, obj, path, token):
+        """Both slots of ``obj`` take an image through the tool and the mirror."""
+        text = self.upload_tool(
+            path, token=token, filename="Portrait.png", copyright="Artist"
+        )
+        obj.refresh_from_db()
+        self.assertTrue(obj.image.name.endswith(".png"))
+        self.assertEqual(text, f"Saved image: {image_url(obj.image)} (document {path})")
+        self.assertEqual(obj.image_copyright, "Artist")
+        self.assertFalse(obj.backdrop_image)
+
+        response = self.upload(path, token=token, slot="backdrop", copyright="Me")
+        self.assertEqual(response.status_code, 200, response.content)
+        obj.refresh_from_db()
+        self.assertEqual(response.json()["image"], image_url(obj.backdrop_image))
+        self.assertEqual(obj.backdrop_copyright, "Me")
+        self.assertEqual(obj.image_copyright, "Artist")
+
+        response = self.upload(path, token=token, multipart=True, filename="b.png")
+        self.assertEqual(response.status_code, 200, response.content)
+        obj.refresh_from_db()
+        self.assertEqual(response.json()["image"], image_url(obj.image))
+        self.assertEqual(obj.image_copyright, "")
+
+        text = self.call("read", token=token, path=path)
+        self.assertIn(f'image: "{image_url(obj.image)}"', text)
+        self.assertIn(f'backdrop: "{image_url(obj.backdrop_image)}"', text)
+        self.assertIn('image_slots: ["main", "backdrop"]', text)
+
+    def test_owner_uploads_to_a_character(self):
+        path = f"/characters/{self.pc.slug}.md"
+        self.assert_uploads(self.pc, path, self.token)
+        outsider = self.call("read", token=self.outsider_token, path=path)
+        self.assertIn('image: "', outsider)
+        self.assertNotIn("image_slots", outsider)
+
+    def test_game_master_uploads_to_a_plot_npc(self):
+        self.assert_uploads(self.npc, f"/characters/{self.npc.slug}.md", self.gm_token)
+
+    def test_game_master_uploads_to_a_campaign(self):
+        path = f"/campaigns/{self.campaign.slug}.md"
+        self.assert_uploads(self.campaign, path, self.gm_token)
+        self.assertNotIn("image_slots", self.call("read", path=path))
+
+    def test_others_may_not_upload(self):
+        cases = [
+            (f"/characters/{self.pc.slug}.md", self.outsider_token, 403),
+            (f"/characters/{self.npc.slug}.md", self.token, 403),
+            (f"/campaigns/{self.campaign.slug}.md", self.token, 403),
+            (f"/campaigns/{self.other_campaign.slug}.md", self.token, 403),
+            ("/characters/nobody.md", self.token, 404),
+            ("/campaigns/nowhere.md", self.gm_token, 404),
+        ]
+        for path, token, status in cases:
+            with self.subTest(path=path):
+                self.upload_tool(path, token=token, expect_error=True)
+                self.assertEqual(self.upload(path, token=token).status_code, status)
+        for obj in (self.pc, self.npc, self.campaign, self.other_campaign):
+            obj.refresh_from_db()
+            self.assertFalse(obj.image)
+            self.assertFalse(obj.backdrop_image)
+
+    def test_unknown_slot_names_the_valid_ones(self):
+        path = f"/characters/{self.pc.slug}.md"
+        text = self.upload_tool(path, expect_error=True, slot="additional")
+        self.assertEqual(
+            text, "Unknown image slot 'additional'; image_slots: main, backdrop."
+        )
+        response = self.upload(
+            f"/campaigns/{self.campaign.slug}.md", token=self.gm_token, slot="x"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b"image_slots: main, backdrop", response.content)
+        self.pc.refresh_from_db()
+        self.assertFalse(self.pc.image)
+
+    def test_foes_and_notes_take_no_upload(self):
+        note = self.pc.characternote_set.create(text="Hello.")
+        for path in ("/foes/wolf.md", f"/characters/{self.pc.slug}/notes/{note.pk}.md"):
+            with self.subTest(path=path):
+                text = self.upload_tool(path, expect_error=True)
+                self.assertEqual(text, "This document has no image to upload.")
+                self.assertEqual(self.upload(path).status_code, 403)
+
+    def test_foe_frontmatter_shows_its_image(self):
+        self.assertNotIn("image", self.call("read", path="/foes/wolf.md"))
+        self.foe.image = "foe_images/wolf.png"
+        self.foe.save()
+        text = self.call("read", path="/foes/wolf.md")
+        self.assertIn('image: "http', text)
+        self.assertIn('/media/foe_images/wolf.png"', text)
+        self.assertNotIn("image_slots", text)
 
 
 class SearchTest(DataTestCase):
