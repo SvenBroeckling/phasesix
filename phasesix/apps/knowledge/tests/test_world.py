@@ -20,7 +20,7 @@ class WorldTestCase(KnowledgeTestCase):
             brand_name_de="Welt",
             slug="welt",
             created_by=cls.owner,
-            description_1_de="Eine Welt.",
+            description_1_de="Eine Welt mit [[city|Hauptstadt]] und [[nowhere|nichts]].",
             description_1_en="A world.",
             extension=Extension.objects.create(
                 name_de="Welt", identifier="welt", type="w"
@@ -35,8 +35,14 @@ class WorldTestCase(KnowledgeTestCase):
         )
         cls.river = cls.page("river", name_de="Fluss", parent=cls.city)
         cls.hidden = cls.page(
-            "hidden", name_de="Geheim", text_de="Stadt", is_active=False
+            "hidden",
+            name_de="Geheim",
+            text_de="Stadt",
+            is_active=False,
+            parent=cls.city,
         )
+        # Sorted before the city, but only its text matches "Stadt".
+        cls.page("market", name_de="Markt", text_de="Der Markt der Stadt.", ordering=1)
         secret = World.objects.create(
             name_de="Geheimwelt",
             brand_name_de="Geheimwelt",
@@ -71,7 +77,9 @@ class WorldReadTest(WorldTestCase):
         self.assertIn('lang: "en"', english)
         self.assertIn("# World\n\nA world.", english)
         self.assertIn("(/worlds/welt/wiki/index.md)", english)
-        self.assertIn("# Welt\n\nEine Welt.", german)
+        self.assertIn("# Welt\n\nEine Welt mit [[city|Hauptstadt]]", german)
+        # Links to pages that do not exist are left out.
+        self.assertIn('links: ["/worlds/welt/wiki/city.md"]', german)
 
     def test_inactive_world_is_hidden_from_readers(self):
         self.call("read", path="/worlds/geheimwelt.md", expect_error=True)
@@ -110,10 +118,29 @@ class WorldReadTest(WorldTestCase):
         self.assertNotIn("parent:", city)
         self.assertIn('parent: "/worlds/welt/wiki/city.md"', river)
 
+    def test_wiki_page_lists_readable_subpages_with_titles(self):
+        city = self.call("read", path="/worlds/welt/wiki/city.md", lang="en")
+        river = self.call("read", path="/worlds/welt/wiki/river.md", lang="en")
+        owner = self.call(
+            "read", token=self.owner_token, path="/worlds/welt/wiki/city.md"
+        )
+
+        self.assertTrue(
+            city.endswith(
+                "[[nowhere|nothing]].\n\n## Subpages\n\n"
+                "* [Fluss](/worlds/welt/wiki/river.md)\n"
+            ),
+            city,
+        )
+        self.assertNotIn("Subpages", river)
+        self.assertIn("* [Geheim](/worlds/welt/wiki/hidden.md) - Stadt", owner)
+
     def test_inactive_page_is_hidden_from_readers_only(self):
         self.call("read", path="/worlds/welt/wiki/hidden.md", expect_error=True)
-        listing = self.call("read", path="/worlds/welt/wiki/index.md")
-        self.assertIn("/worlds/welt/wiki/city.md", listing)
+        listing = self.call("read", path="/worlds/welt/wiki/index.md", lang="en")
+        # Titles only, to keep big wikis small.
+        self.assertIn("* [Capital](/worlds/welt/wiki/city.md)\n", listing)
+        self.assertNotIn(" - ", listing)
         self.assertNotIn("hidden", listing)
 
         text = self.call(
@@ -130,7 +157,12 @@ class WorldReadTest(WorldTestCase):
 
     def test_foes_lists_the_worlds_non_homebrew_foes(self):
         foe_type = FoeType.objects.create(name_de="Bestie")
-        wolf = Foe.objects.create(name_de="Wolf", slug="wolf", type=foe_type)
+        wolf = Foe.objects.create(
+            name_de="Wolf",
+            slug="wolf",
+            type=foe_type,
+            short_description_de="Heult. " * 50,
+        )
         wolf.extensions.add(self.world.extension)
         own = Foe.objects.create(
             name_de="Eigen", slug="eigen", type=foe_type, is_homebrew=True
@@ -140,7 +172,10 @@ class WorldReadTest(WorldTestCase):
 
         text = self.call("read", path="/worlds/welt/foes/index.md")
 
-        self.assertIn("* [Wolf](/foes/wolf.md)", text)
+        self.assertIn("* [Wolf](/foes/wolf.md) - Heult. Heult.", text)
+        wolf_line = next(line for line in text.splitlines() if "wolf.md" in line)
+        self.assertLessEqual(len(wolf_line), len("* [Wolf](/foes/wolf.md) - ") + 120)
+        self.assertTrue(wolf_line.endswith("…"))
         self.assertNotIn("eigen", text)
         self.assertNotIn("fremd", text)
 
@@ -256,14 +291,25 @@ class WikiWriteTest(WorldTestCase):
 
 
 class WikiSearchTest(WorldTestCase):
-    def test_search_finds_readable_pages_in_the_language(self):
-        german = self.call("search", query="stadt", lang="de")
-        english = self.call("search", query="stadt", lang="en")
+    def test_search_finds_readable_pages(self):
+        text = self.call("search", query="stadt", lang="de")
 
-        self.assertIn("/worlds/welt/wiki/city.md", german)
-        self.assertNotIn("hidden", german)
-        self.assertNotIn("secret-city", german)
-        self.assertNotIn("/worlds/welt/wiki/city.md", english)
+        self.assertIn("/worlds/welt/wiki/city.md", text)
+        self.assertNotIn("hidden", text)
+        self.assertNotIn("secret-city", text)
+
+    def test_search_lists_name_matches_before_text_matches(self):
+        text = self.call("search", query="stadt", lang="de")
+
+        self.assertLess(
+            text.index("/worlds/welt/wiki/city.md"),
+            text.index("/worlds/welt/wiki/market.md"),
+        )
+
+    def test_search_matches_the_fallback_language(self):
+        text = self.call("search", query="fluss", lang="en")
+
+        self.assertIn("* [Fluss](/worlds/welt/wiki/river.md)", text)
 
     def test_search_includes_what_the_owner_may_read(self):
         text = self.call("search", token=self.owner_token, query="stadt", lang="de")
