@@ -339,6 +339,16 @@ class PlotDocsTest(KnowledgeTestCase):
             text.index(self.handout_path(hide)), text.index(self.element_path(hall))
         )
 
+    def test_search_matches_like_the_database(self):
+        street = PlotElement.objects.create(plot=self.plot, name="Hauptstraße")
+        spelled = PlotElement.objects.create(plot=self.plot, name="Nebenstrasse")
+        text = self.as_user(self.gm, "search", query="STRASSE")
+        self.assertIn(self.element_path(spelled), text)
+        self.assertNotIn(self.element_path(street), text)
+        text = self.as_user(self.gm, "search", query="straße")
+        self.assertIn(self.element_path(street), text)
+        self.assertNotIn(self.element_path(spelled), text)
+
     def test_a_gm_notes_match_finds_nothing_for_players(self):
         # The plot passes the database prefilter through the GM notes alone.
         text = self.as_user(self.player, "search", query="traitor")

@@ -44,7 +44,8 @@ class FailingDoc(Doc):
             return docs.document(
                 "test",
                 "Linked",
-                "[One](/plots/1.md), not ](https://example.com/x.md)",
+                "[One](/plots/1.md), not ](https://example.com/x.md) "
+                "or [rules](/rules/weapons/)",
                 resource="/plots/1/",
                 parent="/plots/1.md",
                 children=["/plots/1/elements/2.md"],
@@ -397,6 +398,7 @@ class MirrorTest(KnowledgeTestCase):
         self.assertIn(f'resource: "{settings.BASE_URL}/plots/1/"', text)
         self.assertIn("[One](/llm/plots/1.md)", text)
         self.assertIn("](https://example.com/x.md)", text)
+        self.assertIn("[rules](/rules/weapons/)", text)
         self.assertIn(
             "](/llm/plots/index.md)", self.mirror("index.md").content.decode()
         )

@@ -12,6 +12,7 @@ from apps.knowledge.tests.utils import (
     create_plot,
     create_user,
 )
+from apps.plots.models import PlotElement
 from apps.rules.models import Attribute, Extension, Foe, FoeType, Skill
 from apps.worlds.models import World
 
@@ -306,6 +307,18 @@ class FoeTest(DataTestCase):
         self.call("read", expect_error=True, path="/foes/shadow-hound.md")
         self.call("read", token=self.outsider_token, path="/foes/shadow-hound.md")
 
+    def test_homebrew_foe_shown_in_a_campaign_plot(self):
+        path = "/foes/shadow-hound.md"
+        kennel = PlotElement.objects.create(
+            plot=self.plot, name="Kennel", is_visible=True
+        )
+        kennel.foes.add(self.secret_brew)
+        self.call("read", token=self.gm_token, path=path)
+        self.call("read", expect_error=True, path=path)
+        kennel.plotelementfoe_set.update(is_visible=True)
+        self.call("read", path=path)
+        self.call("read", token=self.admin_token, expect_error=True, path=path)
+
     def test_foes_are_read_only(self):
         self.call(
             "write", expect_error=True, path="/foes/wolf.md", fields={"health": 1}
@@ -333,10 +346,11 @@ class CampaignTest(DataTestCase):
 
     def test_plot_is_linked_only_for_its_readers(self):
         path = f"/campaigns/{self.campaign.slug}.md"
-        # A superuser may view the public campaign but takes no part in its plot.
-        self.assertIn(
-            'plot: "Ashes plot"', self.call("read", token=self.admin_token, path=path)
-        )
+        # A superuser may view the public campaign but takes no part in its plot,
+        # so they get neither a link nor the plot's title.
+        admin = self.call("read", token=self.admin_token, path=path)
+        self.assertNotIn("plot:", admin)
+        self.assertNotIn("Ashes plot", admin)
         self.assertIn(f'plot: "/plots/{self.plot.pk}.md"', self.call("read", path=path))
 
     def test_world_is_linked_only_when_readable(self):

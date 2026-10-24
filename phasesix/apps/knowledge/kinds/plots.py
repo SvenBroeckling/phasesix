@@ -211,14 +211,19 @@ class PlotView:
         return entries
 
     def search(self, query):
-        """``(name matches, text matches)`` among what the viewer sees."""
-        needle = query.casefold()
+        """``(name matches, text matches)`` among what the viewer sees.
+
+        Matching uses ``lower()`` like the database's ``icontains`` prefilter;
+        ``casefold()`` would turn "ß" into "ss" and match what the prefilter
+        does not.
+        """
+        needle = query.lower()
         names, texts = [], []
 
         def add(entry, *text):
-            if needle in entry.title.casefold():
+            if needle in entry.title.lower():
                 names.append(entry)
-            elif any(needle in (part or "").casefold() for part in text):
+            elif any(needle in (part or "").lower() for part in text):
                 texts.append(entry)
 
         plot = self.plot
