@@ -65,7 +65,11 @@ class AdminSmokeTests(TestCase):
                         self.assertEqual(response.status_code, 200)
 
     def test_every_add_view_loads(self):
-        for model in admin.site._registry:
+        request = RequestFactory().get("/")
+        request.user = self.superuser
+        for model, model_admin in admin.site._registry.items():
+            if not model_admin.has_add_permission(request):
+                continue
             with self.subTest(model=model._meta.label):
                 response = self.client.get(self.admin_url(model, "add"))
 

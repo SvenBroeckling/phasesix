@@ -1,0 +1,80 @@
+from django.urls import path
+
+from apps.knowledge.docs import Doc, Entry, frontmatter, index, participated_campaigns
+from apps.plots.models import Plot
+
+OKF_VERSION = "0.2"
+
+
+class RootIndex(Doc):
+    """``/index.md``: the three entry points, matching the three prompts."""
+
+    def read(self):
+        sections = {
+            "Plots": [
+                Entry(
+                    "/plots/index.md",
+                    "Plots",
+                    "Plots you run or play in, with their scenes, handouts, "
+                    "locations and NPCs.",
+                ),
+            ],
+            "Worlds": [
+                Entry(
+                    "/worlds/index.md",
+                    "Worlds",
+                    "The game worlds with their wiki and foes.",
+                ),
+            ],
+            "Game data": [
+                Entry(
+                    "/characters/index.md",
+                    "Characters",
+                    "Your characters, the characters of your campaigns and "
+                    "the NPCs of your plots.",
+                ),
+                Entry(
+                    "/campaigns/index.md",
+                    "Campaigns",
+                    "The campaigns you run or play in.",
+                ),
+            ],
+        }
+        intro = (
+            f"PhaseSix content {self.user.username} may access. Every link is "
+            "a path for the read tool."
+        )
+        body = index("PhaseSix", sections, intro=intro)
+        return frontmatter(okf_version=OKF_VERSION) + "\n" + body
+
+
+class PlotsIndex(Doc):
+    """``/plots/index.md``: campaign plots by role, master plots for staff."""
+
+    def read(self):
+        campaigns = participated_campaigns(self.user)
+        plots = (
+            Plot.objects.filter(campaign__in=campaigns)
+            .select_related("campaign")
+            .order_by("name")
+        )
+        game_master, player = [], []
+        for plot in plots:
+            entry = Entry(f"/plots/{plot.pk}.md", plot.name, plot.campaign.name)
+            if plot.campaign.created_by_id == self.user.pk:
+                game_master.append(entry)
+            else:
+                player.append(entry)
+        sections = {"Game master": game_master, "Player": player}
+        if self.user.is_staff:
+            sections["Master plots"] = [
+                Entry(f"/plots/{plot.pk}.md", plot.name, "Master plot")
+                for plot in Plot.objects.templates().order_by("name")
+            ]
+        return index("Plots", sections)
+
+
+patterns = [
+    path("index.md", RootIndex, name="root"),
+    path("plots/index.md", PlotsIndex, name="plots"),
+]

@@ -1,0 +1,208 @@
+"""The contract between the LLM access core and the kind modules.
+
+Every object an LLM can reach is a Markdown document at a stable path, in the
+style of the Open Knowledge Format (OKF): a *concept* (``/plots/12.md``) has
+JSON-valued YAML frontmatter and a body, an *index* (``.../index.md``) is a
+plain list of links without frontmatter. Only the root ``/index.md`` carries
+``okf_version``.
+
+A kind module (``kinds/<kind>.py``) exports ``patterns``, a list of
+``path(route, DocClass, name=...)`` that ``paths.py`` collects into a urlconf
+used only for ``resolve()`` and :func:`link`, and optionally ``PROMPT_NOTES``,
+text ``prompts.py`` appends to the matching prompt (plots: ``plot``, world:
+``world``, data: ``data``). Kinds register search with :func:`searcher`.
+
+A ``Doc`` signals failure only with Django's ``Http404``, ``PermissionDenied``
+or ``ValidationError``. The core turns these into MCP ``isError`` tool results
+and into HTTP 404/403/400 on the Markdown mirror. ``write`` and ``delete`` run
+inside a transaction and ``translation.override(ctx.lang)``.
+
+Every concept's frontmatter has ``type, title, description, resource``
+(absolute site URL), ``editable`` and ``fields`` (``{name: hint}`` of what
+``write`` accepts), plus ``lang`` on translated kinds.
+
+Shared route names and kwargs (``link(name, **kwargs)``)::
+
+    root         /index.md                                        root
+    plots        /plots/index.md                                  root
+    worlds       /worlds/index.md                                 world
+    world        /worlds/<slug:world>.md                          world
+    world-index  /worlds/<slug:world>/index.md                    world
+    wiki-index   /worlds/<slug:world>/wiki/index.md               world
+    wiki         /worlds/<slug:world>/wiki/<slug:slug>.md         world
+    world-foes   /worlds/<slug:world>/foes/index.md               world
+    plot         /plots/<int:plot>.md                             plots
+    plot-index   /plots/<int:plot>/index.md                       plots
+    elements     /plots/<int:plot>/elements/index.md              plots
+    element      /plots/<int:plot>/elements/<int:id>.md           plots
+    handouts     /plots/<int:plot>/handouts/index.md              plots
+    handout      /plots/<int:plot>/handouts/<int:id>.md           plots
+    locations    /plots/<int:plot>/locations/index.md             plots
+    location     /plots/<int:plot>/locations/<int:id>.md          plots
+    npcs         /plots/<int:plot>/npcs/index.md                  plots
+    characters   /characters/index.md                             data
+    character    /characters/<slug:slug>.md                       data
+    notes        /characters/<slug:character>/notes/index.md      data
+    note         /characters/<slug:character>/notes/<int:id>.md   data
+    foe          /foes/<slug:slug>.md                             data
+    campaigns    /campaigns/index.md                              data
+    campaign     /campaigns/<slug:slug>.md                        data
+
+Paths the core links to before the owning kind exists (the root index, the
+plots list) are written out literally, so keep these routes as listed.
+"""
+
+import json
+from collections import namedtuple
+from dataclasses import dataclass
+
+from django.conf import settings
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
+from django.urls import reverse
+from django.utils import translation
+
+PATHS_URLCONF = "apps.knowledge.paths"
+
+Entry = namedtuple("Entry", "path title description")
+
+SEARCHERS = []
+
+
+@dataclass
+class Context:
+    """Who reads or writes, and in which language ("de" or "en")."""
+
+    user: object
+    lang: str
+
+
+class Doc:
+    """A document at a path; ``kwargs`` are the route's path converters.
+
+    They are available as ``self.kwargs`` and as attributes, and the core
+    sets ``self.path`` to the normalised path before calling a method.
+    """
+
+    path = None
+
+    def __init__(self, ctx, **kwargs):
+        self.ctx = ctx
+        self.kwargs = kwargs
+        for name, value in kwargs.items():
+            setattr(self, name, value)
+
+    @property
+    def user(self):
+        return self.ctx.user
+
+    def read(self):
+        """The concept or index Markdown."""
+        raise NotImplementedError
+
+    def write(self, fields):
+        """Change the document (create inside it, for an index); returns the path."""
+        raise PermissionDenied("This document is read-only.")
+
+    def delete(self):
+        raise PermissionDenied("This document cannot be deleted.")
+
+
+def frontmatter(**values):
+    """``key: <json>`` lines between ``---`` fences; ``None`` values are left out."""
+    lines = [
+        f"{key}: {json.dumps(value, ensure_ascii=False)}"
+        for key, value in values.items()
+        if value is not None
+    ]
+    return "---\n" + "".join(f"{line}\n" for line in lines) + "---\n"
+
+
+def absolute_url(url):
+    """``url`` on the site; relative URLs get ``BASE_URL`` in front."""
+    if url and url.startswith("/"):
+        return settings.BASE_URL.rstrip("/") + url
+    return url
+
+
+def document(type, title, body="", *, description=None, resource=None, **extra):
+    """A concept: frontmatter, a ``# title`` heading and the body."""
+    head = frontmatter(
+        type=type,
+        title=title,
+        description=description,
+        resource=absolute_url(resource),
+        **extra,
+    )
+    body = body.strip()
+    return f"{head}\n# {title}\n" + (f"\n{body}\n" if body else "")
+
+
+def _label(text):
+    return str(text).replace("[", "\\[").replace("]", "\\]")
+
+
+def bullet(entry):
+    """``* [title](/path) - description``."""
+    line = f"* [{_label(entry.title)}]({entry.path})"
+    if entry.description:
+        line += f" - {' '.join(str(entry.description).split())}"
+    return line
+
+
+def index(title, sections, intro=""):
+    """An index: a heading, an optional intro and one bullet list per section."""
+    parts = [f"# {title}"]
+    if intro:
+        parts.append(intro.strip())
+    for heading, entries in sections.items():
+        lines = [bullet(entry) for entry in entries] or ["Nothing here yet."]
+        parts.append(f"## {heading}\n\n" + "\n".join(lines))
+    return "\n\n".join(parts) + "\n"
+
+
+def assign(obj, fields, allowed, translated=()):
+    """Set the whitelisted ``fields`` on ``obj`` and validate just those.
+
+    ``allowed`` names the writable fields; a field in ``translated`` is written
+    to ``<field>_<lang>`` in the active language. Unknown fields raise a
+    ``ValidationError`` that lists the writable ones. The caller saves.
+    """
+    unknown = sorted(set(fields) - set(allowed))
+    if unknown:
+        raise ValidationError(
+            f"unknown field '{unknown[0]}'; writable: {', '.join(allowed)}"
+        )
+    lang = translation.get_language()
+    assigned = []
+    for name, value in fields.items():
+        if name in translated:
+            name = f"{name}_{lang}"
+        setattr(obj, name, value)
+        assigned.append(name)
+    others = [f.name for f in obj._meta.fields if f.name not in assigned]
+    obj.clean_fields(exclude=others)
+
+
+def link(name, **kwargs):
+    """The bundle path of route ``name``."""
+    return reverse(name, kwargs=kwargs, urlconf=PATHS_URLCONF)
+
+
+def searcher(fn):
+    """Register ``fn(ctx, query) -> Iterable[Entry]`` for the ``search`` tool.
+
+    The core merges all results, keeps those inside the requested path and
+    caps them at 30.
+    """
+    SEARCHERS.append(fn)
+    return fn
+
+
+def participated_campaigns(user):
+    """Campaigns ``user`` runs or plays a character in."""
+    from apps.campaigns.models import Campaign
+
+    return Campaign.objects.filter(
+        Q(created_by=user) | Q(character__created_by=user)
+    ).distinct()

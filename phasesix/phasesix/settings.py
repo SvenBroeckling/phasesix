@@ -98,6 +98,7 @@ INSTALLED_APPS = [
     "apps.potions",
     "apps.api",
     "apps.table",
+    "apps.knowledge",
 ]
 
 MIDDLEWARE = [
