@@ -1,1 +1,670 @@
-patterns = []
+"""Plots as documents: the plot, its register, its elements, handouts,
+locations and NPCs.
+
+What a reader sees comes from ``campaign_plot_context`` and ``PlotContent``:
+the game master (``Plot.may_edit``, staff for a master plot) everything,
+a player of the campaign the revealed part without GM notes. Writes need
+``Plot.may_edit``; new elements and links start hidden from players, and
+revealing stays a game master action in the web UI.
+"""
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Max, Q
+from django.http import Http404
+from django.shortcuts import get_object_or_404
+from django.urls import path
+from django.utils.functional import cached_property
+from django.utils.text import Truncator
+
+from apps.characters.models import Character
+from apps.knowledge.docs import (
+    Doc,
+    Entry,
+    assign,
+    bullet,
+    document,
+    index,
+    link,
+    participated_campaigns,
+    searcher,
+)
+from apps.plots.forms import QuickNpcForm
+from apps.plots.models import PLOT_ELEMENT_LINKS, Handout, Location, Plot, PlotElement
+from apps.plots.npcs import create_quick_npc
+from apps.plots.views import keep_if_unlinked, may_delete_linked
+from apps.plots.visibility import campaign_plot_context, register_add_target
+from apps.table.sources import campaign_foes
+from apps.worlds.models import World
+
+PROMPT_NOTES = """\
+A plot is a tree of elements (chapters at the top, scenes and parts below \
+them). Elements link NPCs, foes, handouts and locations. Write an element's \
+link lists as complete lists of paths: what you leave out is unlinked. \
+Anything you create or link is hidden from players until the game master \
+reveals it in PhaseSix. Create NPCs through /plots/<id>/npcs/index.md, then \
+link them to elements."""
+
+PLOT_FIELDS = {
+    "name": "The plot's title.",
+    "player_abstract": "Markdown: what players know about the plot.",
+    "gm_description": "Markdown for the game master only.",
+}
+ELEMENT_FIELDS = {
+    "name": "Title of the chapter or scene.",
+    "player_summary": "Markdown players read once the game master reveals it.",
+    "gm_notes": "Markdown for the game master only.",
+    "parent": "Path of the parent element, or null for a chapter.",
+    "ordering": "Position among its siblings (integer).",
+    "npcs": "All linked NPCs: paths from /plots/<id>/npcs/index.md.",
+    "foes": "All linked foes: paths (/foes/<slug>.md) of the campaign's foes.",
+    "handouts": "All linked handouts: paths of this plot's handouts.",
+    "locations": "All linked locations: paths of this plot's locations.",
+}
+# Element field -> link kind of PLOT_ELEMENT_LINKS.
+LINK_FIELDS = {
+    "npcs": "npc",
+    "foes": "foe",
+    "handouts": "handout",
+    "locations": "location",
+}
+MATERIAL_FIELDS = {
+    "name": "The title.",
+    "description": "Markdown players read once a link to it is revealed.",
+}
+HIDDEN = "hidden from players"
+
+
+# The character, foe and campaign kinds live in kinds/data.py; their paths
+# are written out (see docs.py) so plots read without that module's routes.
+def character_path(character):
+    return f"/characters/{character.slug}.md"
+
+
+def foe_path(foe):
+    return f"/foes/{foe.slug}.md"
+
+
+def snippet(text):
+    return Truncator(" ".join((text or "").split())).chars(120)
+
+
+def describe(text, is_visible, view):
+    """``text``, marked for the game master when players do not see it."""
+    if view.is_gm and not is_visible:
+        return f"{text} ({HIDDEN})" if text else HIDDEN
+    return text
+
+
+def ref(value, field):
+    """The id or slug at the end of a path such as ``/plots/1/handouts/2.md``."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
+    if isinstance(value, str) and value.strip():
+        return value.strip().rstrip("/").rsplit("/", 1)[-1].removesuffix(".md")
+    raise ValidationError(f"{field}: expected a path, got {value!r}.")
+
+
+class PlotView:
+    """What ``user`` sees of ``plot``; raises ``PermissionDenied`` for others."""
+
+    def __init__(self, plot, user):
+        self.plot = plot
+        self.user = user
+        self.is_gm = plot.may_edit(user)
+        if not self.is_gm and not (plot.campaign_id and plot.campaign.is_player(user)):
+            raise PermissionDenied("You do not take part in this plot's campaign.")
+
+    def require_edit(self):
+        if not self.is_gm:
+            raise PermissionDenied("Only the game master may change this plot.")
+
+    @cached_property
+    def context(self):
+        return campaign_plot_context(self.plot, self.plot.campaign, self.user)
+
+    @property
+    def content(self):
+        return self.context["content"]
+
+    @cached_property
+    def outline(self):
+        """``(element, depth)`` of every element the viewer sees, in order."""
+
+        def walk(elements, depth):
+            for element in elements:
+                yield element, depth
+                yield from walk(element.display_children, depth + 1)
+
+        return list(walk(self.context["chapters"], 0))
+
+    def element(self, pk):
+        """The prepared element ``pk`` as the viewer sees it."""
+        for element, _depth in self.outline:
+            if element.pk == pk:
+                return element
+        raise Http404("No such element in this plot.")
+
+    def plot_path(self):
+        return link("plot", plot=self.plot.pk)
+
+    def element_path(self, pk):
+        return link("element", plot=self.plot.pk, id=pk)
+
+    def material_path(self, kind, item):
+        return link(kind, plot=self.plot.pk, id=item.pk)
+
+    def item_path(self, kind, item):
+        """The path of what an element links."""
+        if kind == "npc":
+            return character_path(item)
+        if kind == "foe":
+            return foe_path(item)
+        return self.material_path(kind, item)
+
+    def resource(self):
+        if self.is_gm:
+            return self.plot.get_editor_url()
+        return self.plot.campaign.get_absolute_url()
+
+    def fields(self, hints):
+        return hints if self.is_gm else {}
+
+    def element_entries(self):
+        entries = []
+        for element, depth in self.outline:
+            parts = ["chapter" if depth == 0 else f"part, level {depth + 1}"]
+            if element.may_view_player_summary and element.player_summary:
+                parts.append(snippet(element.player_summary))
+            text = describe(" - ".join(parts), element.is_visible, self)
+            entries.append(Entry(self.element_path(element.pk), element.name, text))
+        return entries
+
+    def material_entries(self, kind):
+        return [
+            Entry(
+                self.material_path(kind, item),
+                item.name,
+                describe(snippet(item.description), item.is_visible, self),
+            )
+            for item in getattr(self.content, f"{kind}s")
+        ]
+
+    def npc_entries(self):
+        entries = [
+            Entry(character_path(npc), npc.name, describe("", npc.is_visible, self))
+            for npc in self.content.npcs
+        ]
+        entries += [
+            Entry(character_path(npc), npc.name, "unassigned, " + HIDDEN)
+            for npc in self.content.unassigned_npcs
+        ]
+        return entries
+
+    def search(self, query):
+        needle = query.casefold()
+
+        def hit(*texts):
+            return any(needle in (text or "").casefold() for text in texts)
+
+        plot = self.plot
+        if hit(plot.name, plot.player_abstract, self.is_gm and plot.gm_description):
+            yield Entry(self.plot_path(), plot.name, "Plot")
+        for element, _depth in self.outline:
+            if hit(
+                element.name,
+                element.may_view_player_summary and element.player_summary,
+                element.may_view_gm_notes and element.gm_notes,
+            ):
+                yield Entry(self.element_path(element.pk), element.name, plot.name)
+        for kind in ("handout", "location"):
+            items = self.content.queryset(f"{kind}s").filter(
+                Q(name__icontains=query) | Q(description__icontains=query)
+            )
+            for item in items.order_by("name"):
+                yield Entry(self.material_path(kind, item), item.name, plot.name)
+
+    # Writing elements.
+
+    def resolve_element(self, value, field):
+        """The element of this plot a path or id names."""
+        pk = ref(value, field)
+        element = pk.isdigit() and self.plot.plotelement_set.filter(pk=pk).first()
+        if not element:
+            raise ValidationError(f"{field}: {value} is no element of this plot.")
+        return element
+
+    def scope(self, kind):
+        """What an element of this plot may link, and the field naming it."""
+        plot = self.plot
+        if kind == "npc":
+            scope = Q(plot=plot)
+            if plot.campaign_id:
+                scope |= Q(campaign_id=plot.campaign_id)
+            return Character.objects.filter(scope), "slug"
+        if kind == "foe":
+            return campaign_foes(plot.campaign or plot), "slug"
+        model = Handout if kind == "handout" else Location
+        return model.objects.filter(plotelement__plot=plot).distinct(), "pk"
+
+    def resolve_items(self, field, values):
+        if not isinstance(values, list):
+            raise ValidationError(f"{field}: expected a list of paths.")
+        queryset, key = self.scope(LINK_FIELDS[field])
+        refs = [ref(value, field) for value in values]
+        if key == "pk":
+            refs = [value if value.isdigit() else "0" for value in refs]
+        items = list(queryset.filter(**{f"{key}__in": refs}))
+        found = {str(getattr(item, key)) for item in items}
+        for value, item_ref in zip(values, refs, strict=True):
+            if item_ref not in found:
+                raise ValidationError(
+                    f"{field}: {value} is not in this plot's or campaign's scope."
+                )
+        return items
+
+    def set_links(self, element, kind, items):
+        """Link exactly ``items``; kept links keep their visibility, new ones are hidden."""
+        relation, through = PLOT_ELEMENT_LINKS[kind]
+        stale = through.objects.filter(plotelement=element).exclude(
+            **{f"{through.item_field}__in": items}
+        )
+        removed = [link.item for link in stale.select_related(through.item_field)]
+        stale.delete()
+        getattr(element, relation).add(*items, through_defaults={"is_visible": False})
+        for item in removed:
+            keep_if_unlinked(kind, item, self.plot)
+
+    def save_element(self, element, fields):
+        fields = dict(fields)
+        links = {
+            field: self.resolve_items(field, fields.pop(field))
+            for field in LINK_FIELDS
+            if field in fields
+        }
+        if "parent" in fields:
+            parent = fields.pop("parent")
+            element.parent = parent and self.resolve_element(parent, "parent") or None
+            ancestor = element.parent
+            while ancestor is not None:
+                if element.pk and ancestor.pk == element.pk:
+                    raise ValidationError("parent: an element cannot be its own part.")
+                ancestor = ancestor.parent
+        assign(element, fields, list(ELEMENT_FIELDS))
+        if element.pk is None and "ordering" not in fields:
+            last = self.plot.plotelement_set.filter(parent=element.parent).aggregate(
+                Max("ordering")
+            )["ordering__max"]
+            element.ordering = 0 if last is None else last + 1
+        element.save()
+        for field, items in links.items():
+            self.set_links(element, LINK_FIELDS[field], items)
+        return self.element_path(element.pk)
+
+    def target_element(self, fields):
+        """The element new material is linked to: ``element`` or the register's."""
+        value = fields.pop("element", None)
+        if value is not None:
+            return self.resolve_element(value, "element")
+        element = register_add_target(self.plot)
+        if element is None:
+            raise ValidationError("This plot has no element yet; create one first.")
+        return element
+
+
+class PlotDoc(Doc):
+    @cached_property
+    def view(self):
+        plot = get_object_or_404(
+            Plot.objects.select_related("campaign"), pk=self.kwargs["plot"]
+        )
+        return PlotView(plot, self.user)
+
+
+class PlotConcept(PlotDoc):
+    """``/plots/<id>.md``: abstract, GM description and the outline."""
+
+    def read(self):
+        view, plot = self.view, self.view.plot
+        outline = [
+            "  " * depth
+            + bullet(Entry(view.element_path(element.pk), element.name, ""))
+            for element, depth in view.outline
+        ]
+        body = [f"## Abstract\n\n{plot.player_abstract}"]
+        if view.is_gm:
+            body.append(f"## GM description\n\n{plot.gm_description}")
+        body.append("## Outline\n\n" + ("\n".join(outline) or "No elements yet."))
+        body.append(f"Everything in this plot: {link('plot-index', plot=plot.pk)}")
+        world = World.objects.filter(extension_id=plot.world_extension_id).first()
+        return document(
+            "plot",
+            plot.name,
+            "\n\n".join(body),
+            description=snippet(plot.player_abstract) or None,
+            resource=view.resource(),
+            editable=view.is_gm,
+            fields=view.fields(PLOT_FIELDS),
+            language=plot.language,
+            campaign=plot.campaign and f"/campaigns/{plot.campaign.slug}.md",
+            world=world and world.slug and f"/worlds/{world.slug}.md",
+            is_master=plot.is_master,
+        )
+
+    def write(self, fields):
+        self.view.require_edit()
+        assign(self.view.plot, fields, list(PLOT_FIELDS))
+        self.view.plot.save()
+        return self.path
+
+
+class PlotIndex(PlotDoc):
+    """``/plots/<id>/index.md``: everything inside the plot."""
+
+    def read(self):
+        view, plot = self.view, self.view.plot
+        lists = [
+            Entry(link(name, plot=plot.pk), title, text)
+            for name, title, text in (
+                ("elements", "Elements", "Chapters and scenes; create new ones."),
+                ("handouts", "Handouts", "Create new handouts."),
+                ("locations", "Locations", "Create new locations."),
+                ("npcs", "NPCs", "Create new NPCs."),
+            )
+        ]
+        content = view.content
+        sections = {
+            "Plot": [Entry(view.plot_path(), plot.name, "The plot itself.")],
+            "Lists": lists,
+            "Elements": view.element_entries(),
+            "Handouts": view.material_entries("handout"),
+            "Locations": view.material_entries("location"),
+            "NPCs": view.npc_entries(),
+            "Foes": [
+                Entry(foe_path(foe), foe.name, describe("", foe.is_visible, view))
+                for foe in content.foes
+            ],
+            "Player characters": [
+                Entry(character_path(pc), pc.name, "") for pc in content.pcs
+            ],
+        }
+        return index(plot.name, sections)
+
+
+class ElementList(PlotDoc):
+    """``/plots/<id>/elements/index.md``; writing creates an element."""
+
+    def read(self):
+        intro = ""
+        if self.view.is_gm:
+            intro = (
+                "Write to this list to create an element; fields: "
+                + ", ".join(ELEMENT_FIELDS)
+                + ". It starts hidden from players."
+            )
+        entries = self.view.element_entries()
+        return index(f"{self.view.plot.name}: elements", {"Elements": entries}, intro)
+
+    def write(self, fields):
+        self.view.require_edit()
+        element = PlotElement(plot=self.view.plot, is_visible=False)
+        return self.view.save_element(element, {"name": "", **fields})
+
+
+class ElementConcept(PlotDoc):
+    """``/plots/<id>/elements/<eid>.md``: a chapter or scene."""
+
+    def read(self):
+        view = self.view
+        element = view.element(self.id)
+        frontmatter = {
+            "plot": view.plot_path(),
+            "parent": element.parent_id and view.element_path(element.parent_id),
+            "ordering": element.ordering,
+            "is_visible": element.is_visible,
+        }
+        body = []
+        if element.may_view_player_summary:
+            body.append(f"## Player summary\n\n{element.player_summary or ''}")
+        if element.may_view_gm_notes:
+            body.append(f"## GM notes\n\n{element.gm_notes or ''}")
+        parts = [
+            bullet(Entry(view.element_path(child.pk), child.name, ""))
+            for child in element.display_children
+        ]
+        body.append("## Parts\n\n" + ("\n".join(parts) or "None."))
+        for field, kind in LINK_FIELDS.items():
+            entries = []
+            for element_link in getattr(element, f"{kind}_links"):
+                item = element_link.item
+                text = describe("", element_link.is_visible, view)
+                entries.append(Entry(view.item_path(kind, item), item.name, text))
+            frontmatter[field] = [entry.path for entry in entries]
+            if entries:
+                heading = "NPCs" if kind == "npc" else field.capitalize()
+                body.append(
+                    f"## {heading}\n\n" + "\n".join(bullet(entry) for entry in entries)
+                )
+        if not element.is_visible and view.is_gm:
+            body.insert(0, f"This element is {HIDDEN}.")
+        return document(
+            "plot-element",
+            element.name,
+            "\n\n".join(body),
+            description=element.may_view_player_summary
+            and snippet(element.player_summary)
+            or None,
+            resource=view.resource(),
+            editable=view.is_gm,
+            fields=view.fields(ELEMENT_FIELDS),
+            **frontmatter,
+        )
+
+    def write(self, fields):
+        self.view.require_edit()
+        element = get_object_or_404(self.view.plot.plotelement_set, pk=self.id)
+        return self.view.save_element(element, fields)
+
+    def delete(self):
+        self.view.require_edit()
+        element = get_object_or_404(self.view.plot.plotelement_set, pk=self.id)
+        if element.children.exists():
+            raise ValidationError(
+                "Only an element without parts can be deleted; move or delete "
+                "its parts first."
+            )
+        material = [
+            (kind, item)
+            for kind in ("handout", "location")
+            for item in getattr(element, PLOT_ELEMENT_LINKS[kind][0]).all()
+        ]
+        element.delete()
+        for kind, item in material:
+            keep_if_unlinked(kind, item, self.view.plot)
+
+
+class MaterialDoc(PlotDoc):
+    """Shared by handouts and locations; ``kind`` is the link kind."""
+
+    kind = None
+
+    @property
+    def model(self):
+        return Handout if self.kind == "handout" else Location
+
+    def items(self):
+        return self.view.content.queryset(f"{self.kind}s")
+
+
+class MaterialList(MaterialDoc):
+    """``/plots/<id>/{handouts,locations}/index.md``; writing creates one."""
+
+    def read(self):
+        view = self.view
+        intro = ""
+        if view.is_gm:
+            intro = (
+                f"Write to this list to create a {self.kind}; fields: name, "
+                "description, element (the path of the element to link it to; "
+                "default: the plot's register element). It starts hidden "
+                "from players."
+            )
+        title = f"{self.kind.capitalize()}s"
+        sections = {title: view.material_entries(self.kind)}
+        return index(f"{view.plot.name}: {title.lower()}", sections, intro)
+
+    def write(self, fields):
+        self.view.require_edit()
+        fields = dict(fields)
+        element = self.view.target_element(fields)
+        item = self.model()
+        assign(item, {"name": "", "description": "", **fields}, list(MATERIAL_FIELDS))
+        item.save()
+        relation = PLOT_ELEMENT_LINKS[self.kind][0]
+        getattr(element, relation).add(item, through_defaults={"is_visible": False})
+        return self.view.material_path(self.kind, item)
+
+
+class MaterialConcept(MaterialDoc):
+    """``/plots/<id>/{handouts,locations}/<id>.md``."""
+
+    def item(self):
+        item = self.items().filter(pk=self.id).first()
+        if item is None:
+            raise Http404(f"No such {self.kind} in this plot.")
+        return item
+
+    def read(self):
+        view = self.view
+        item = self.item()
+        through = PLOT_ELEMENT_LINKS[self.kind][1]
+        links = through.objects.filter(
+            plotelement__plot=view.plot, **{through.item_field: item}
+        )
+        if not view.is_gm:
+            links = links.filter(is_visible=True)
+        elements = sorted(
+            {view.element_path(element_link.plotelement_id) for element_link in links}
+        )
+        is_visible = any(element_link.is_visible for element_link in links)
+        body = item.description
+        if view.is_gm and not is_visible:
+            body = f"This {self.kind} is {HIDDEN}.\n\n{body}"
+        return document(
+            self.kind,
+            item.name,
+            body,
+            description=snippet(item.description) or None,
+            resource=view.resource(),
+            editable=view.is_gm,
+            fields=view.fields(MATERIAL_FIELDS),
+            plot=view.plot_path(),
+            elements=elements,
+        )
+
+    def write(self, fields):
+        self.view.require_edit()
+        item = self.item()
+        assign(item, fields, list(MATERIAL_FIELDS))
+        item.save()
+        return self.path
+
+    def delete(self):
+        """Delete it, or only unlink it here while another plot still uses it."""
+        self.view.require_edit()
+        item = self.item()
+        if may_delete_linked(self.kind, item, self.view.plot):
+            item.delete()
+            return
+        through = PLOT_ELEMENT_LINKS[self.kind][1]
+        through.objects.filter(
+            plotelement__plot=self.view.plot, **{through.item_field: item}
+        ).delete()
+
+
+class NpcList(PlotDoc):
+    """``/plots/<id>/npcs/index.md``; writing creates a quick NPC."""
+
+    def read(self):
+        intro = ""
+        if self.view.is_gm:
+            intro = (
+                "Write to this list to create an NPC; fields: name, role, note "
+                "(Markdown), element (the path of the element to link it to; "
+                "default: the plot's register element), create_anyway (true to "
+                "create one although an NPC of that name exists). Its link "
+                "starts hidden from players."
+            )
+        sections = {"NPCs": self.view.npc_entries()}
+        return index(f"{self.view.plot.name}: NPCs", sections, intro)
+
+    def write(self, fields):
+        view = self.view
+        view.require_edit()
+        fields = dict(fields)
+        value = fields.pop("element", None)
+        element = (
+            register_add_target(view.plot)
+            if value is None
+            else view.resolve_element(value, "element")
+        )
+        allowed = ("name", "role", "note", "create_anyway")
+        unknown = sorted(set(fields) - set(allowed))
+        if unknown:
+            raise ValidationError(
+                f"unknown field '{unknown[0]}'; writable: {', '.join(allowed)}, element"
+            )
+        form = QuickNpcForm(fields, plot=view.plot)
+        if not form.is_valid():
+            raise ValidationError(form.errors.as_data())
+        npc = create_quick_npc(
+            view.plot,
+            self.user,
+            form.cleaned_data["name"],
+            role=form.cleaned_data["role"],
+            note=form.cleaned_data["note"],
+            element=element,
+        )
+        return character_path(npc)
+
+
+@searcher
+def search_plots(ctx, query):
+    """Names and texts of the plots, elements, handouts and locations ``ctx.user`` sees."""
+    plots = Plot.objects.filter(campaign__in=participated_campaigns(ctx.user))
+    if ctx.user.is_staff:
+        plots = plots | Plot.objects.templates()
+    for plot in plots.select_related("campaign").distinct().order_by("name"):
+        yield from PlotView(plot, ctx.user).search(query)
+
+
+patterns = [
+    path("plots/<int:plot>.md", PlotConcept, name="plot"),
+    path("plots/<int:plot>/index.md", PlotIndex, name="plot-index"),
+    path("plots/<int:plot>/elements/index.md", ElementList, name="elements"),
+    path("plots/<int:plot>/elements/<int:id>.md", ElementConcept, name="element"),
+    path(
+        "plots/<int:plot>/handouts/index.md",
+        MaterialList,
+        {"kind": "handout"},
+        name="handouts",
+    ),
+    path(
+        "plots/<int:plot>/handouts/<int:id>.md",
+        MaterialConcept,
+        {"kind": "handout"},
+        name="handout",
+    ),
+    path(
+        "plots/<int:plot>/locations/index.md",
+        MaterialList,
+        {"kind": "location"},
+        name="locations",
+    ),
+    path(
+        "plots/<int:plot>/locations/<int:id>.md",
+        MaterialConcept,
+        {"kind": "location"},
+        name="location",
+    ),
+    path("plots/<int:plot>/npcs/index.md", NpcList, name="npcs"),
+]
