@@ -1,10 +1,13 @@
 """What the LLM is told: the server instructions and the three entry prompts.
 
-The text is for the LLM, so it stays English. Each kind module may append its
-own ``PROMPT_NOTES`` to the prompt of its entry point.
+The text is for the LLM, so it stays English; only the titles and
+descriptions clients and the profile card show are translated. Each kind
+module may append its own ``PROMPT_NOTES`` to the prompt of its entry point.
 """
 
 from dataclasses import dataclass
+
+from django.utils.translation import gettext_lazy as _
 
 from apps.knowledge.kinds import data, plots, world
 
@@ -104,8 +107,8 @@ PROMPTS = {
     for prompt in (
         Prompt(
             name="plot",
-            title="Work on a plot",
-            description="Read and extend one of your plots.",
+            title=_("Work on a plot"),
+            description=_("Read and extend one of your plots."),
             arguments=(
                 Argument("plot", "The plot's id, as in /plots/<id>.md.", True),
                 Argument("goal", "What you want to achieve."),
@@ -115,8 +118,8 @@ PROMPTS = {
         ),
         Prompt(
             name="world",
-            title="Work on a world wiki",
-            description="Read and write the wiki of a world.",
+            title=_("Work on a world wiki"),
+            description=_("Read and write the wiki of a world."),
             arguments=(
                 Argument("world", "The world's slug, as in /worlds/<slug>.md.", True),
                 Argument("lang", 'The language to write in, "de" or "en".', True),
@@ -126,8 +129,8 @@ PROMPTS = {
         ),
         Prompt(
             name="data",
-            title="Work with game data",
-            description="Characters, their notes, campaigns and foes.",
+            title=_("Work with game data"),
+            description=_("Characters, their notes, campaigns and foes."),
             arguments=(
                 Argument("scope", "A path to start at, such as /characters/index.md."),
             ),

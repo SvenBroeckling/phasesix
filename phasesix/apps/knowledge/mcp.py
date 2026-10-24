@@ -6,6 +6,7 @@ answer; notifications get 202 and GET on the MCP endpoint 405.
 """
 
 import json
+import logging
 
 from django.core.exceptions import (
     NON_FIELD_ERRORS,
@@ -29,7 +30,10 @@ from apps.knowledge.models import AccessToken
 from apps.knowledge.prompts import INSTRUCTIONS, PROMPTS
 from apps.portal.models import user_may_use_ai
 
-PROTOCOL_VERSIONS = ("2025-03-26", "2025-06-18", "2025-11-25")
+logger = logging.getLogger(__name__)
+
+# 2025-03-26 is left out: it still had batches, which this server rejects.
+PROTOCOL_VERSIONS = ("2025-06-18", "2025-11-25")
 LANGUAGES = ("de", "en")
 RATE = "120/m"
 SEARCH_LIMIT = 30
@@ -38,6 +42,7 @@ PARSE_ERROR = -32700
 INVALID_REQUEST = -32600
 METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
+INTERNAL_ERROR = -32603
 
 LANG_PROPERTY = {
     "type": "string",
@@ -282,7 +287,7 @@ class McpView(TokenAuthMixin, View):
             return rpc_error(None, PARSE_ERROR, "Parse error")
         if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
             return rpc_error(None, INVALID_REQUEST, "Invalid request")
-        if "id" not in message:
+        if "id" not in message or "method" not in message:
             # A notification, or the client's response to a server request.
             return HttpResponse(status=202)
         request_id = message["id"]
@@ -297,6 +302,9 @@ class McpView(TokenAuthMixin, View):
             result = handler(self, params)
         except RpcError as error:
             return rpc_error(request_id, error.code, str(error))
+        except Exception:
+            logger.exception("MCP %s failed", method)
+            return rpc_error(request_id, INTERNAL_ERROR, "Internal error")
         return JsonResponse({"jsonrpc": "2.0", "id": request_id, "result": result})
 
     def initialize(self, params):

@@ -10,7 +10,8 @@ A kind module (``kinds/<kind>.py``) exports ``patterns``, a list of
 ``path(route, DocClass, name=...)`` that ``paths.py`` collects into a urlconf
 used only for ``resolve()`` and :func:`link`, and optionally ``PROMPT_NOTES``,
 text ``prompts.py`` appends to the matching prompt (plots: ``plot``, world:
-``world``, data: ``data``). Kinds register search with :func:`searcher`.
+``world``, data: ``data``). Kinds register search with :func:`searcher`;
+a searcher filters by permission itself, the core does not.
 
 A ``Doc`` signals failure only with Django's ``Http404``, ``PermissionDenied``
 or ``ValidationError``. The core turns these into MCP ``isError`` tool results
@@ -109,9 +110,12 @@ class Doc:
 
 
 def frontmatter(**values):
-    """``key: <json>`` lines between ``---`` fences; ``None`` values are left out."""
+    """``key: <json>`` lines between ``---`` fences; ``None`` values are left out.
+
+    Values JSON cannot encode (lazy strings, dates, decimals) are written as ``str``.
+    """
     lines = [
-        f"{key}: {json.dumps(value, ensure_ascii=False)}"
+        f"{key}: {json.dumps(value, ensure_ascii=False, default=str)}"
         for key, value in values.items()
         if value is not None
     ]
@@ -193,7 +197,8 @@ def searcher(fn):
     """Register ``fn(ctx, query) -> Iterable[Entry]`` for the ``search`` tool.
 
     The core merges all results, keeps those inside the requested path and
-    caps them at 30.
+    caps them at 30. It does not check permissions: a searcher may only return
+    documents ``ctx.user`` may read.
     """
     SEARCHERS.append(fn)
     return fn
