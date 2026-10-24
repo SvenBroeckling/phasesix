@@ -24,9 +24,14 @@ To implement a fetch form, the following steps are required:
 When these prerequisites are met, the top-level *Submit* handler automatically intercepts the submit and sends the data
 via `fetch()`.
 
-The response of the `POST` call is loaded into the `.fetch-form-container` element closest to the `form`, following
-Django's redirect. This applies both to the error case, where Django renders the form with error messages, and to the
-success case, where the call specified by `success_url` is inserted.
+A response that is no redirect, typically the form rendered again with error messages, is loaded into the
+`.fetch-form-container` element closest to the `form`. A redirect (Django's `success_url`) counts as success and is not
+followed: nothing is rendered, and `data-fetch-form-close` and `data-fetch-form-event-after` apply.
+
+With `data-fetch-form-follow-redirect="true"` the form follows the redirect instead and loads the page it leads to into
+the container (processed by HTMX), then dispatches `data-fetch-form-event-after`. Use it when the success page itself is
+the confirmation, such as a modal that replaces its form with a success message. `data-fetch-form-close` does not apply
+then.
 
 After the response arrives, the `form` itself dispatches a bubbling `fetch-form:success` (redirect) or
 `fetch-form:error` (any other response) event, so components can react to the result of one specific form.

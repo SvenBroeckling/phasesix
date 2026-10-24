@@ -6,6 +6,8 @@ document.addEventListener("submit", (event) => {
     const close = form.dataset.fetchFormClose;
     const eventAfter = form.dataset.fetchFormEventAfter;
     const eventOnRender = form.dataset.fetchFormEventOnRender;
+    // Render the page the success redirect leads to instead of nothing.
+    const followRedirect = form.dataset.fetchFormFollowRedirect === "true";
 
     function add_class(selector, className) {
         let elem = form.querySelector(selector);
@@ -62,13 +64,23 @@ document.addEventListener("submit", (event) => {
         fetch(form.getAttribute("action"), {
             method: "POST",
             body: formData,
-            redirect: "manual",
+            redirect: followRedirect ? "follow" : "manual",
             headers: {
                 mode: "same-origin",
                 "X-CSRFToken": document.querySelector("body").dataset.csrfToken,
             },
         })
             .then((response) => {
+                if (followRedirect && response.redirected && response.ok) {
+                    form.dispatchEvent(new CustomEvent("fetch-form:success", { bubbles: true }));
+                    return response.text().then((text) => {
+                        setButtonState("enabled");
+                        container.innerHTML = text;
+                        htmx.process(container);
+                        dispatch(eventAfter);
+                        return undefined;
+                    });
+                }
                 if (response.status === 302 || response.status === 0) {
                     flashMessageOnButton("success");
                     form.dispatchEvent(new CustomEvent("fetch-form:success", { bubbles: true }));
@@ -79,6 +91,9 @@ document.addEventListener("submit", (event) => {
                 return response.text();
             })
             .then((text) => {
+                if (text === undefined) {
+                    return; // followed redirect, already rendered
+                }
                 setButtonState("enabled");
                 if (text === null || text === "") {
                     if (close === "all") {

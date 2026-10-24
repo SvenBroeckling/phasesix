@@ -11,9 +11,13 @@
   <div class="text-uppercase text-muted small mb-2">{% trans "Masters of this campaign" %}</div>
   <div class="list-group atmospheric-navigation">
     {% for master in masters %}
-      <div class="list-group-item d-flex flex-wrap align-items-center gap-2">
+      <div class="list-group-item d-flex flex-wrap align-items-center gap-2{% if master.pk == created %} list-group-item-success border border-success{% endif %}"
+           {% if master.pk == created %}data-created-master{% endif %}>
         <div class="flex-grow-1">
-          <div class="fw-semibold">{{ master.name }}</div>
+          <div class="fw-semibold">
+            {{ master.name }}
+            {% if master.pk == created %}<span class="badge text-bg-success ms-1">{% trans "New" %}</span>{% endif %}
+          </div>
           <div class="text-muted small">{{ master.created_at|date:"SHORT_DATETIME_FORMAT" }}</div>
         </div>
         {% if master.has_table %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
@@ -49,4 +53,9 @@
       <div class="list-group-item text-muted">{% trans "No masters yet." %}</div>
     {% endfor %}
   </div>
+  {% if created %}
+    <div class="d-flex justify-content-end mt-3">
+      <button type="button" class="btn btn-primary" data-bs-dismiss="modal">{% trans "Close" %}</button>
+    </div>
+  {% endif %}
 </div>

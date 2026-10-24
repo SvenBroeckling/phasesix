@@ -2,6 +2,7 @@
 
 <form action="{% url 'plots:master_plot' pk=plot.id %}"
       data-fetch-form="true"
+      data-fetch-form-follow-redirect="true"
       method="post">
   {% csrf_token %}
   <p class="text-muted small">

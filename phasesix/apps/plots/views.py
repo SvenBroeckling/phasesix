@@ -787,7 +787,7 @@ class XhrPlotMastersView(CampaignPlotMasterMixin, View):
             {
                 "plot": plot,
                 "masters": campaign_masters(plot),
-                "created": created if created.isdigit() else "",
+                "created": int(created) if created.isdigit() else None,
             },
         )
 
