@@ -659,6 +659,32 @@ class NpcList(PlotDoc):
         return character_path(npc)
 
 
+def may_match(query):
+    """Plots with ``query`` in any text of their own, of their elements or of
+    their material. It only narrows the search; ``PlotView`` decides what a
+    reader sees."""
+
+    def contains(*fields):
+        match = Q()
+        for field in fields:
+            match |= Q(**{f"{field}__icontains": query})
+        return match
+
+    elements = PlotElement.objects.filter(
+        contains("name", "player_summary", "gm_notes")
+    )
+    match = contains("name", "player_abstract", "gm_description")
+    match |= Q(pk__in=elements.values("plot"))
+    for kind in ("handout", "location"):
+        through = PLOT_ELEMENT_LINKS[kind][1]
+        field = through.item_field
+        links = through.objects.filter(
+            contains(f"{field}__name", f"{field}__description")
+        )
+        match |= Q(pk__in=links.values("plotelement__plot"))
+    return match
+
+
 @searcher
 def search_plots(ctx, query):
     """Names, then texts, of the plots, elements, handouts and locations
@@ -666,7 +692,8 @@ def search_plots(ctx, query):
     plots = Plot.objects.filter(campaign__in=participated_campaigns(ctx.user))
     if ctx.user.is_staff:
         plots = plots | Plot.objects.templates()
-    plots = plots.select_related("campaign").distinct().order_by("name")
+    plots = plots.filter(may_match(query)).select_related("campaign")
+    plots = plots.distinct().order_by("name")
     results = [PlotView(plot, ctx.user).search(query) for plot in plots]
     for names, _texts in results:
         yield from names
