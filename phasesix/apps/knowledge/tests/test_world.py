@@ -506,7 +506,9 @@ class ImageUploadTest(WorldTestCase):
         ):
             with self.subTest(path=path):
                 text = self.upload_tool(f"/{path}", slot="backdrop", expect_error=True)
-                self.assertEqual(text, f"unknown slot 'backdrop'; image_slots: {slots}")
+                self.assertEqual(
+                    text, f"Unknown image slot 'backdrop'; image_slots: {slots}."
+                )
                 response = self.upload(path, token=self.owner_token, slot="backdrop")
                 self.assertEqual(response.status_code, 400)
         self.assertFalse(WikiPageImage.objects.exists())
