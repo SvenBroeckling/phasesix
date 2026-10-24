@@ -5,7 +5,9 @@ What a reader sees comes from ``campaign_plot_context`` and ``PlotContent``:
 the game master (``Plot.may_edit``, staff for a master plot) everything,
 a player of the campaign the revealed part without GM notes. Writes need
 ``Plot.may_edit``; new elements and links start hidden from players, and
-revealing stays a game master action in the web UI.
+revealing stays a game master action in the web UI. The plot, its
+handouts and its locations take an image upload (slot ``main``) from the
+game master as well.
 """
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -23,9 +25,11 @@ from apps.knowledge.docs import (
     assign,
     bullet,
     document,
+    image_url,
     index,
     link,
     participated_campaigns,
+    save_image,
     searcher,
 )
 from apps.knowledge.kinds.world import readable_worlds
@@ -80,6 +84,7 @@ MATERIAL_FIELDS = {
     "description": "Markdown players read once a link to it is revealed.",
 }
 HIDDEN = "hidden from players"
+IMAGE_SLOTS = ["main"]
 
 
 def character_path(character):
@@ -174,6 +179,22 @@ class PlotView:
 
     def fields(self, hints):
         return hints if self.is_gm else {}
+
+    def image(self, item):
+        """The frontmatter ``image`` of ``item`` and, for the GM, ``image_slots``."""
+        if self.is_gm:
+            return {"image": image_url(item.image), "image_slots": IMAGE_SLOTS}
+        return {"image": image_url(item.image)}
+
+    def upload_image(self, item, image, slot, **copyright):
+        """Store ``image`` as ``item``'s image; returns its URL."""
+        self.require_edit()
+        if slot not in IMAGE_SLOTS:
+            raise ValidationError(
+                f"Unknown image slot {slot!r}; image_slots: {', '.join(IMAGE_SLOTS)}."
+            )
+        save_image(item, image, **copyright)
+        return image_url(item.image)
 
     def element_entries(self):
         entries = []
@@ -385,6 +406,7 @@ class PlotConcept(PlotDoc):
             campaign=plot.campaign and link("campaign", slug=plot.campaign.slug),
             world=world,
             is_master=plot.is_master,
+            **view.image(plot),
         )
 
     def write(self, fields):
@@ -392,6 +414,9 @@ class PlotConcept(PlotDoc):
         assign(self.view.plot, fields, list(PLOT_FIELDS))
         self.view.plot.save()
         return self.path
+
+    def upload_image(self, image, *, slot="main", caption="", **copyright):
+        return self.view.upload_image(self.view.plot, image, slot, **copyright)
 
 
 class PlotIndex(PlotDoc):
@@ -596,6 +621,7 @@ class MaterialConcept(MaterialDoc):
             fields=view.fields(MATERIAL_FIELDS),
             plot=view.plot_path(),
             elements=elements,
+            **view.image(item),
         )
 
     def write(self, fields):
@@ -604,6 +630,10 @@ class MaterialConcept(MaterialDoc):
         assign(item, fields, list(MATERIAL_FIELDS))
         item.save()
         return self.path
+
+    def upload_image(self, image, *, slot="main", caption="", **copyright):
+        """Only an item the reader sees: a hidden one is a 404 for players."""
+        return self.view.upload_image(self.item(), image, slot, **copyright)
 
     def delete(self):
         """Delete it, or only unlink it here while another plot still uses it."""
