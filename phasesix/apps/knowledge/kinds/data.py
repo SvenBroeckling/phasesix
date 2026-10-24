@@ -47,12 +47,11 @@ def _world_path(extensions):
         .order_by("pk")
         .first()
     )
-    # Written out: the world routes live in another kind module.
-    return f"/worlds/{world.slug}.md" if world else None
+    return link("world", world=world.slug) if world else None
 
 
 def _plot_path(plot_id):
-    return f"/plots/{plot_id}.md" if plot_id else None
+    return link("plot", plot=plot_id) if plot_id else None
 
 
 # Characters

@@ -49,8 +49,7 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
     campaigns    /campaigns/index.md                              data
     campaign     /campaigns/<slug:slug>.md                        data
 
-Paths the core links to before the owning kind exists (the root index, the
-plots list) are written out literally, so keep these routes as listed.
+Link to documents only through :func:`link`, and keep these routes as listed.
 """
 
 import json
@@ -147,8 +146,10 @@ def _label(text):
 
 
 def bullet(entry):
-    """``* [title](/path) - description``."""
-    line = f"* [{_label(entry.title)}]({entry.path})"
+    """``* [title](/path) - description``; just the title without a path."""
+    line = (
+        f"* [{_label(entry.title)}]({entry.path})" if entry.path else f"* {entry.title}"
+    )
     if entry.description:
         line += f" - {' '.join(str(entry.description).split())}"
     return line

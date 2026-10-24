@@ -1,3 +1,5 @@
+import json
+
 from apps.characters.models import Character
 from apps.knowledge.models import AccessToken
 from apps.knowledge.tests.utils import (
@@ -190,6 +192,41 @@ class PlotDocsTest(KnowledgeTestCase):
         self.assertTrue(kept.is_visible)
         # The unlinked letter is kept in the plot's holding element.
         self.assertTrue(self.letter.plotelement_set.filter(plot=self.plot).exists())
+
+    def test_npcs_linked_through_the_web_ui_can_be_written_back(self):
+        own = Character.objects.create(
+            name="GM's own",
+            created_by=self.gm,
+            lineage=self.npc.lineage,
+            pronoun=self.npc.pronoun,
+            currency_map=self.npc.currency_map,
+        )
+        self.scene.npc.add(own)
+        element = self.as_user(self.gm, "read", path=self.element_path(self.scene))
+        npcs = element.split("npcs: ", 1)[1].split("\n", 1)[0]
+        self.assertIn(f"/characters/{own.slug}.md", npcs)
+        self.as_user(
+            self.gm,
+            "write",
+            path=self.element_path(self.scene),
+            fields={"npcs": json.loads(npcs)},
+        )
+        self.assertEqual(list(self.scene.npc.all()), [own])
+
+    def test_players_get_no_paths_to_npc_sheets_they_cannot_open(self):
+        self.chapter.plotelementnpc_set.update(is_visible=True)
+        register = self.as_user(self.player, "read", path=self.path("/index.md"))
+        self.assertIn("* Mira", register)
+        self.assertNotIn(f"/characters/{self.npc.slug}.md", register)
+        chapter = self.as_user(
+            self.player, "read", path=self.element_path(self.chapter)
+        )
+        self.assertIn("npcs: []", chapter)
+        self.assertIn("* Mira", chapter)
+        self.assertIn(
+            f"/characters/{self.npc.slug}.md",
+            self.as_user(self.gm, "read", path=self.path("/index.md")),
+        )
 
     def test_foreign_handouts_and_npcs_are_rejected(self):
         for field, value in (

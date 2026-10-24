@@ -86,6 +86,15 @@ class ProfileCardTest(KnowledgeTestCase):
         self.client.logout()
         self.assertEqual(self.mirror("index.md").status_code, 401)
 
+    def test_the_token_forms_swap_the_card_and_codex_has_a_hint(self):
+        self.client.force_login(self.user)
+        html = self.client.get(CARD_URL).content.decode()
+        self.assertIn(f'hx-post="{CREATE_URL}"', html)
+        self.assertIn(f'hx-post="{REVOKE_URL}"', html)
+        self.assertIn('hx-target="#llm-access-body"', html)
+        self.assertNotIn("data-fetch-form", html)
+        self.assertIn("experimental_use_rmcp_client", html)
+
     def test_the_token_views_only_accept_post(self):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(CREATE_URL).status_code, 405)

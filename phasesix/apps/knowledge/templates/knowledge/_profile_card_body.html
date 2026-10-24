@@ -49,19 +49,27 @@
 {% endif %}
 
 <div class="d-flex flex-wrap gap-2 mb-4">
-  <form data-fetch-form="true" action="{% url 'knowledge:token_create' %}" method="post">
+  <form method="post"
+          hx-post="{% url 'knowledge:token_create' %}"
+          hx-target="#llm-access-body"
+          hx-swap="innerHTML"
+          hx-disabled-elt="find button">
     {% csrf_token %}
     <button type="submit" class="btn btn-primary">
-      <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+      <span class="htmx-indicator spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
       <i class="fas fa-plug" aria-hidden="true"></i>
       {% if access_token %}{% trans "Generate new token" %}{% else %}{% trans "Generate token" %}{% endif %}
     </button>
   </form>
   {% if access_token %}
-    <form data-fetch-form="true" action="{% url 'knowledge:token_revoke' %}" method="post">
+    <form method="post"
+          hx-post="{% url 'knowledge:token_revoke' %}"
+          hx-target="#llm-access-body"
+          hx-swap="innerHTML"
+          hx-disabled-elt="find button">
       {% csrf_token %}
       <button type="submit" class="btn btn-outline-danger">
-        <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+        <span class="htmx-indicator spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
         <i class="fas fa-trash-alt" aria-hidden="true"></i>
         {% trans "Revoke token" %}
       </button>

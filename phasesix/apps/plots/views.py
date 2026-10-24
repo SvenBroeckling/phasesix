@@ -48,6 +48,9 @@ from apps.plots.models import (
     Location,
     Plot,
     PlotElement,
+    keep_if_unlinked,
+    may_delete_linked,
+    unlinked_fate,
 )
 from apps.plots.npcs import NPC_ROLE_SUGGESTIONS, create_quick_npc
 from apps.plots.openai import PlotOpenAIService
@@ -76,49 +79,6 @@ def may_manage_plot_npc(user, plot, character):
     if plot.is_master and character.plot_id == plot.id and plot.may_edit(user):
         return True
     return character.created_by_id == user.id
-
-
-def unlinked_fate(kind, item, plot):
-    """What becomes of ``item`` once no element links it any more.
-
-    ``"holding"``: a handout or location moves to the plot's GM-only holding
-    element (see ``keep_if_unlinked``); ``"unassigned"``: the plot's own NPC
-    keeps its plot and waits under "Unassigned" in the register; ``None``:
-    foes, player characters and other plots' NPCs just lose the link.
-    """
-    if kind in ("handout", "location"):
-        return "holding"
-    if kind == "npc" and item.plot_id == plot.id and item.campaign_id is None:
-        return "unassigned"
-    return None
-
-
-def keep_if_unlinked(kind, item, plot):
-    """Keep a handout or location that no element links any more.
-
-    It is linked, hidden from players, to the plot's holding element. NPCs
-    need nothing: they keep their ``plot`` and show up as unassigned. Nothing
-    is deleted here; only removing with ``scope=delete`` deletes.
-    """
-    if unlinked_fate(kind, item, plot) != "holding":
-        return
-    if item.plotelement_set.exists():
-        return
-    relation = PLOT_ELEMENT_LINKS[kind][0]
-    getattr(plot.get_or_create_holding_element(), relation).add(item)
-
-
-def may_delete_linked(kind, item, plot):
-    """Whether removing a link may delete the linked object completely.
-
-    Foes are rules content; of NPCs only the plot's own copies may go, and
-    handouts and locations only if no other plot links them.
-    """
-    if kind == "foe":
-        return False
-    if kind == "npc":
-        return item.plot_id == plot.id and item.campaign_id is None
-    return not item.plotelement_set.exclude(plot=plot).exists()
 
 
 class PlotEditMixin(LoginRequiredMixin):

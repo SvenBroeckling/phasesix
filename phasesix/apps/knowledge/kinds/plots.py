@@ -29,9 +29,16 @@ from apps.knowledge.docs import (
     searcher,
 )
 from apps.plots.forms import QuickNpcForm
-from apps.plots.models import PLOT_ELEMENT_LINKS, Handout, Location, Plot, PlotElement
+from apps.plots.models import (
+    PLOT_ELEMENT_LINKS,
+    Handout,
+    Location,
+    Plot,
+    PlotElement,
+    keep_if_unlinked,
+    may_delete_linked,
+)
 from apps.plots.npcs import create_quick_npc
-from apps.plots.views import keep_if_unlinked, may_delete_linked
 from apps.plots.visibility import campaign_plot_context, register_add_target
 from apps.table.sources import campaign_foes
 from apps.worlds.models import World
@@ -74,14 +81,12 @@ MATERIAL_FIELDS = {
 HIDDEN = "hidden from players"
 
 
-# The character, foe and campaign kinds live in kinds/data.py; their paths
-# are written out (see docs.py) so plots read without that module's routes.
 def character_path(character):
-    return f"/characters/{character.slug}.md"
+    return link("character", slug=character.slug)
 
 
 def foe_path(foe):
-    return f"/foes/{foe.slug}.md"
+    return link("foe", slug=foe.slug)
 
 
 def snippet(text):
@@ -154,9 +159,9 @@ class PlotView:
         return link(kind, plot=self.plot.pk, id=item.pk)
 
     def item_path(self, kind, item):
-        """The path of what an element links."""
+        """The path of what an element links; ``None`` for a hidden NPC sheet."""
         if kind == "npc":
-            return character_path(item)
+            return character_path(item) if item.may_view_sheet(self.user) else None
         if kind == "foe":
             return foe_path(item)
         return self.material_path(kind, item)
@@ -191,7 +196,11 @@ class PlotView:
 
     def npc_entries(self):
         entries = [
-            Entry(character_path(npc), npc.name, describe("", npc.is_visible, self))
+            Entry(
+                self.item_path("npc", npc),
+                npc.name,
+                describe("", npc.is_visible, self),
+            )
             for npc in self.content.npcs
         ]
         entries += [
@@ -240,7 +249,9 @@ class PlotView:
             scope = Q(plot=plot)
             if plot.campaign_id:
                 scope |= Q(campaign_id=plot.campaign_id)
-            return Character.objects.filter(scope), "slug"
+            # Whatever the web picker linked (e.g. the GM's own characters).
+            scope |= Q(plotelement__plot=plot)
+            return Character.objects.filter(scope).distinct(), "slug"
         if kind == "foe":
             return campaign_foes(plot.campaign or plot), "slug"
         model = Handout if kind == "handout" else Location
@@ -268,7 +279,10 @@ class PlotView:
         stale = through.objects.filter(plotelement=element).exclude(
             **{f"{through.item_field}__in": items}
         )
-        removed = [link.item for link in stale.select_related(through.item_field)]
+        removed = [
+            element_link.item
+            for element_link in stale.select_related(through.item_field)
+        ]
         stale.delete()
         getattr(element, relation).add(*items, through_defaults={"is_visible": False})
         for item in removed:
@@ -345,8 +359,8 @@ class PlotConcept(PlotDoc):
             editable=view.is_gm,
             fields=view.fields(PLOT_FIELDS),
             language=plot.language,
-            campaign=plot.campaign and f"/campaigns/{plot.campaign.slug}.md",
-            world=world and world.slug and f"/worlds/{world.slug}.md",
+            campaign=plot.campaign and link("campaign", slug=plot.campaign.slug),
+            world=world and world.slug and link("world", world=world.slug),
             is_master=plot.is_master,
         )
 
@@ -363,7 +377,7 @@ class PlotIndex(PlotDoc):
     def read(self):
         view, plot = self.view, self.view.plot
         lists = [
-            Entry(link(name, plot=plot.pk), title, text)
+            Entry(link(name, plot=plot.pk), title, text if view.is_gm else None)
             for name, title, text in (
                 ("elements", "Elements", "Chapters and scenes; create new ones."),
                 ("handouts", "Handouts", "Create new handouts."),
@@ -438,7 +452,7 @@ class ElementConcept(PlotDoc):
                 item = element_link.item
                 text = describe("", element_link.is_visible, view)
                 entries.append(Entry(view.item_path(kind, item), item.name, text))
-            frontmatter[field] = [entry.path for entry in entries]
+            frontmatter[field] = [entry.path for entry in entries if entry.path]
             if entries:
                 heading = "NPCs" if kind == "npc" else field.capitalize()
                 body.append(
