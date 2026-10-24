@@ -1,0 +1,15 @@
+{% load i18n %}
+{% if profile.user == request.user and profile.may_use_ai %}
+  <div class="col-12 col-lg-8">
+    <div class="card mb-4 profile-settings-card" id="llm-access">
+      <div class="card-body py-4 fetch-form-container"
+           hx-get="{% url 'knowledge:access_card' %}"
+           hx-trigger="load">
+        <h3 class="mb-2">{% trans "LLM access" %}</h3>
+        <div class="spinner-border spinner-border-sm" role="status">
+          <span class="visually-hidden">{% trans "Loading…" %}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endif %}

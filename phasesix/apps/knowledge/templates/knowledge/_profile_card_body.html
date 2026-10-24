@@ -1,0 +1,92 @@
+{% load i18n humanize %}
+<h3 class="mb-2">{% trans "LLM access" %}</h3>
+<p>
+  {% blocktrans trimmed %}
+    Connect your own LLM to PhaseSix over MCP: Claude Code, Codex, Cursor, LM Studio, Jan or Open WebUI.
+    It can read and edit your plots, world wiki pages and game data.
+  {% endblocktrans %}
+</p>
+
+<div class="alert alert-warning d-flex gap-2" role="note">
+  <i class="fas fa-exclamation-triangle mt-1" aria-hidden="true"></i>
+  <div>
+    <strong>{% trans "Your LLM acts as you." %}</strong>
+    {% trans "Everything it changes is saved under your name. Only give the token to software you trust." %}
+  </div>
+</div>
+
+{% if token %}
+  <div class="alert alert-success" role="status">
+    <p class="mb-2">
+      <strong>{% trans "Your new token" %}</strong>
+      {% trans "It is shown only now. Copy it into your client; the snippets below already contain it." %}
+    </p>
+    <div class="d-flex gap-2 align-items-center">
+      <code class="text-break user-select-all">{{ token }}</code>
+      <button type="button" class="btn btn-sm btn-outline-success flex-shrink-0"
+              data-clipboard-value="{{ token }}"
+              data-clipboard-title="{% trans 'Token copied' %}"
+              data-clipboard-message="{% trans 'Paste it into your LLM client.' %}">
+        <i class="fas fa-copy" aria-hidden="true"></i>
+        {% trans "Copy" %}
+      </button>
+    </div>
+  </div>
+{% elif access_token %}
+  <p class="text-body-secondary">
+    <i class="fas fa-key" aria-hidden="true"></i>
+    {% blocktrans trimmed with prefix=access_token.prefix created=access_token.created_at|date:"SHORT_DATE_FORMAT" %}
+      Token {{ prefix }}… created on {{ created }}.
+    {% endblocktrans %}
+    {% if access_token.last_used_at %}
+      {% blocktrans trimmed with used=access_token.last_used_at|naturaltime %}Last used {{ used }}.{% endblocktrans %}
+    {% else %}
+      {% trans "Not used yet." %}
+    {% endif %}
+  </p>
+{% else %}
+  <p class="text-body-secondary">{% trans "You have no token yet." %}</p>
+{% endif %}
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <form data-fetch-form="true" action="{% url 'knowledge:token_create' %}" method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary">
+      <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+      <i class="fas fa-plug" aria-hidden="true"></i>
+      {% if access_token %}{% trans "Generate new token" %}{% else %}{% trans "Generate token" %}{% endif %}
+    </button>
+  </form>
+  {% if access_token %}
+    <form data-fetch-form="true" action="{% url 'knowledge:token_revoke' %}" method="post">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-danger">
+        <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+        <i class="fas fa-trash-alt" aria-hidden="true"></i>
+        {% trans "Revoke token" %}
+      </button>
+    </form>
+  {% endif %}
+</div>
+
+{% if snippets %}
+  {% if access_token and not token %}
+    <p class="small text-body-secondary">
+      {% blocktrans trimmed %}
+        Replace {{ placeholder }} with your token. Generate a new one if you no longer have it.
+      {% endblocktrans %}
+    </p>
+  {% endif %}
+  <h4 class="h5">{% trans "Connect a client" %}</h4>
+  {% for snippet in snippets %}
+    {% include "knowledge/_copy_snippet.html" %}
+  {% endfor %}
+
+  <h4 class="h5 mt-4">{% trans "Prompts" %}</h4>
+  <p class="small text-body-secondary">
+    {% trans "Clients with MCP prompt support offer these directly; otherwise paste one into the chat and fill in the placeholders." %}
+  </p>
+  {% for snippet in prompts %}
+    {% include "knowledge/_copy_snippet.html" with collapsed=True %}
+  {% endfor %}
+{% endif %}

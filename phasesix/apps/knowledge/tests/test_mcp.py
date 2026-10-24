@@ -1,4 +1,6 @@
 import hashlib
+from datetime import date
+from decimal import Decimal
 from unittest import mock
 
 from django.conf import settings
@@ -7,6 +9,7 @@ from django.http import Http404
 from django.test import SimpleTestCase
 from django.urls import path as route
 from django.utils import translation
+from django.utils.translation import gettext_lazy
 
 from apps.knowledge import docs
 from apps.knowledge.docs import Doc, Entry
@@ -30,6 +33,7 @@ class FailingDoc(Doc):
         "missing": Http404("No such thing."),
         "denied": PermissionDenied("Not yours."),
         "invalid": ValidationError({"name": ["This field cannot be blank."]}),
+        "crash": RuntimeError("boom"),
     }
 
     def read(self):
@@ -63,8 +67,14 @@ class ProtocolTest(KnowledgeTestCase):
         self.assertEqual(set(result["capabilities"]), {"tools", "prompts"})
 
     def test_initialize_answers_an_unknown_version_with_the_newest(self):
-        result = self.rpc("initialize", protocolVersion="2024-11-05")["result"]
-        self.assertEqual(result["protocolVersion"], "2025-11-25")
+        for version in ("2024-11-05", "2025-03-26"):
+            with self.subTest(version=version):
+                result = self.rpc("initialize", protocolVersion=version)["result"]
+                self.assertEqual(result["protocolVersion"], "2025-11-25")
+
+    def test_client_responses_are_accepted_without_a_body(self):
+        response = self.post_rpc({"jsonrpc": "2.0", "id": 5, "result": {}})
+        self.assertEqual(response.status_code, 202)
 
     def test_ping_returns_an_empty_result(self):
         self.assertEqual(self.rpc("ping"), {"jsonrpc": "2.0", "id": 1, "result": {}})
@@ -235,6 +245,14 @@ class ToolTest(KnowledgeTestCase):
         self.user.profile.save()
         self.assertEqual(self.call("read", path="/fail/x.md"), "lang=de")
 
+    def test_unexpected_errors_are_logged_internal_errors(self):
+        with self.assertLogs("apps.knowledge.mcp", "ERROR") as logs:
+            body = self.rpc(
+                "tools/call", name="read", arguments={"path": "/fail/crash"}
+            )
+        self.assertEqual(body["error"], {"code": -32603, "message": "Internal error"})
+        self.assertIn("boom", logs.output[0])
+
     def test_unknown_languages_are_tool_errors(self):
         self.call("read", path="/index.md", lang="fr", expect_error=True)
 
@@ -369,6 +387,17 @@ class DocsTest(SimpleTestCase):
             "---\n\n"
             '# The "Heist"\n\n'
             "Body\n",
+        )
+
+    def test_frontmatter_writes_other_values_as_strings(self):
+        with translation.override("en"):
+            text = docs.frontmatter(
+                title=gettext_lazy("Plots"),
+                day=date(2026, 10, 24),
+                price=Decimal("1.5"),
+            )
+        self.assertEqual(
+            text, '---\ntitle: "Plots"\nday: "2026-10-24"\nprice: "1.5"\n---\n'
         )
 
     def test_index_lists_entries_per_section(self):
