@@ -1,4 +1,8 @@
 import json
+from unittest import mock
+
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.characters.models import Character
 from apps.knowledge.models import AccessToken
@@ -10,6 +14,7 @@ from apps.knowledge.tests.utils import (
 )
 from apps.plots.models import Handout, PlotElement, PlotElementHandout
 from apps.plots.npcs import create_quick_npc
+from apps.plots.visibility import campaign_plot_context
 from apps.worlds.models import World
 
 
@@ -333,6 +338,39 @@ class PlotDocsTest(KnowledgeTestCase):
         self.assertLess(
             text.index(self.handout_path(hide)), text.index(self.element_path(hall))
         )
+
+    def test_a_gm_notes_match_finds_nothing_for_players(self):
+        # The plot passes the database prefilter through the GM notes alone.
+        text = self.as_user(self.player, "search", query="traitor")
+        self.assertNotIn("/plots/", text)
+        self.assertIn(
+            self.element_path(self.chapter),
+            self.as_user(self.gm, "search", query="traitor"),
+        )
+
+    def test_search_builds_no_context_for_plots_without_a_match(self):
+        def search():
+            with (
+                mock.patch(
+                    "apps.knowledge.kinds.plots.campaign_plot_context",
+                    wraps=campaign_plot_context,
+                ) as built,
+                CaptureQueriesContext(connection) as queries,
+            ):
+                text = self.as_user(self.gm, "search", query="traitor")
+            self.assertIn(self.element_path(self.chapter), text)
+            self.assertEqual(
+                [call.args[0] for call in built.call_args_list], [self.plot]
+            )
+            return len(queries)
+
+        search()  # The first request also notes the token's use.
+        before = search()
+        for name in ("Third", "Fourth"):
+            plot = create_plot(name, self.gm, create_campaign(name, self.gm))
+            element = PlotElement.objects.create(plot=plot, name="Scene")
+            element.handouts.add(Handout.objects.create(name="Map", description=""))
+        self.assertEqual(search(), before)
 
     def test_search_respects_permissions(self):
         for query, path in (
