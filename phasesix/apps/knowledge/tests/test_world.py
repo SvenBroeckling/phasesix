@@ -1,9 +1,12 @@
+import base64
+
 from reversion.models import Version
 
+from apps.knowledge.docs import image_url
 from apps.knowledge.models import AccessToken
-from apps.knowledge.tests.utils import KnowledgeTestCase, create_user
+from apps.knowledge.tests.utils import KnowledgeTestCase, create_user, image_bytes
 from apps.rules.models import Extension, Foe, FoeType
-from apps.worlds.models import WikiPage, World
+from apps.worlds.models import WikiPage, WikiPageImage, World
 
 
 class WorldTestCase(KnowledgeTestCase):
@@ -339,3 +342,197 @@ class WikiSearchTest(WorldTestCase):
 
         self.assertIn("secret-city", text)
         self.assertNotIn("/worlds/welt/", text)
+
+
+class ImageUploadTest(WorldTestCase):
+    def upload_tool(self, path, token=None, expect_error=False, **arguments):
+        data = base64.b64encode(image_bytes()).decode()
+        return self.call(
+            "upload_image",
+            token=token or self.owner_token,
+            expect_error=expect_error,
+            path=path,
+            data=data,
+            **arguments,
+        )
+
+    def test_owner_uploads_the_page_image_with_a_revision(self):
+        text = self.upload_tool(
+            "/worlds/welt/wiki/river.md",
+            filename="River Map.png",
+            copyright="Ada",
+            copyright_url="https://example.com/ada",
+        )
+
+        self.river.refresh_from_db()
+        self.assertRegex(self.river.image.name, r"^wiki_page_images/river-map.*\.png$")
+        self.assertEqual(
+            text,
+            f"Saved image: {image_url(self.river.image)} "
+            "(document /worlds/welt/wiki/river.md)",
+        )
+        self.assertTrue(text.startswith("Saved image: http"))
+        self.assertEqual(self.river.image_copyright, "Ada")
+        self.assertEqual(self.river.image_copyright_url, "https://example.com/ada")
+        version = Version.objects.get_for_object(self.river).get()
+        self.assertEqual(version.revision.user, self.owner)
+        self.assertEqual(version.revision.comment, "Image uploaded via LLM access")
+
+    def test_the_mirror_replaces_the_page_image(self):
+        for options in ({}, {"multipart": True, "slot": "main"}):
+            with self.subTest(**options):
+                response = self.upload(
+                    "worlds/welt/wiki/river.md", token=self.owner_token, **options
+                )
+                self.assertEqual(response.status_code, 200, response.content)
+                self.river.refresh_from_db()
+                self.assertEqual(
+                    response.json(),
+                    {
+                        "path": "/llm/worlds/welt/wiki/river.md",
+                        "image": image_url(self.river.image),
+                    },
+                )
+        self.assertEqual(Version.objects.get_for_object(self.river).count(), 2)
+
+    def test_additional_images_are_added_with_a_page_revision(self):
+        response = self.upload(
+            "worlds/welt/wiki/river.md",
+            token=self.owner_token,
+            slot="additional",
+            caption="Harbour at dusk",
+            copyright="Ada",
+        )
+        self.upload_tool(
+            "/worlds/welt/wiki/river.md", slot="additional", caption="Harbour at dusk"
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        first, second = WikiPageImage.objects.filter(wiki_page=self.river).order_by(
+            "pk"
+        )
+        self.assertEqual(response.json()["image"], image_url(first.image))
+        self.assertEqual(
+            (first.caption, first.slug, first.image_copyright, first.created_by),
+            ("Harbour at dusk", "harbour-at-dusk", "Ada", self.owner),
+        )
+        self.assertEqual(second.slug, "harbour-at-dusk-2")
+        self.river.refresh_from_db()
+        self.assertFalse(self.river.image)
+        versions = Version.objects.get_for_object(self.river)
+        self.assertEqual(versions.count(), 2)
+        self.assertEqual(
+            {v.revision.comment for v in versions}, {"Image uploaded via LLM access"}
+        )
+
+    def test_an_empty_caption_falls_back_to_the_page(self):
+        self.upload_tool("/worlds/welt/wiki/river.md", slot="additional")
+        self.upload_tool(
+            "/worlds/welt/wiki/river.md", slot="additional", caption=" !!! "
+        )
+
+        untitled, symbols = WikiPageImage.objects.order_by("pk")
+        self.assertEqual((untitled.caption, untitled.slug), ("Fluss", "fluss"))
+        self.assertEqual((symbols.caption, symbols.slug), ("!!!", "river"))
+
+    def test_too_long_captions_store_nothing(self):
+        text = self.upload_tool(
+            "/worlds/welt/wiki/river.md",
+            slot="additional",
+            caption="x" * 121,
+            expect_error=True,
+        )
+
+        self.assertIn("caption", text)
+        self.assertFalse(WikiPageImage.objects.exists())
+        self.assertFalse(Version.objects.get_for_object(self.river).exists())
+
+    def test_page_frontmatter_lists_images_and_slots_for_editors(self):
+        self.upload_tool("/worlds/welt/wiki/river.md")
+        self.upload_tool(
+            "/worlds/welt/wiki/river.md", slot="additional", caption="Harbour"
+        )
+        self.river.refresh_from_db()
+        extra = WikiPageImage.objects.get()
+
+        owner = self.call(
+            "read", token=self.owner_token, path="/worlds/welt/wiki/river.md"
+        )
+        reader = self.call("read", path="/worlds/welt/wiki/river.md")
+
+        images = (
+            f'images: [{{"url": "{image_url(extra.image)}", "caption": "Harbour", '
+            '"tag": "{{harbour|image-end}}"}]'
+        )
+        for text in (owner, reader):
+            self.assertIn(f'image: "{image_url(self.river.image)}"', text)
+            self.assertIn(images, text)
+        self.assertIn('image_slots: ["main", "additional"]', owner)
+        self.assertNotIn("image_slots", reader)
+        city = self.call("read", path="/worlds/welt/wiki/city.md")
+        self.assertIn("images: []", city)
+        self.assertNotIn("image:", city)
+
+    def test_readers_cannot_upload_page_images(self):
+        for slot in ("main", "additional"):
+            with self.subTest(slot=slot):
+                text = self.upload_tool(
+                    "/worlds/welt/wiki/river.md",
+                    token=self.token,
+                    slot=slot,
+                    expect_error=True,
+                )
+                self.assertIn("may not edit", text)
+                response = self.upload("worlds/welt/wiki/river.md", slot=slot)
+                self.assertEqual(response.status_code, 403)
+        self.river.refresh_from_db()
+        self.assertFalse(self.river.image)
+        self.assertFalse(WikiPageImage.objects.exists())
+
+    def test_unreadable_pages_and_worlds_are_not_found(self):
+        for path in (
+            "worlds/welt/wiki/hidden.md",
+            "worlds/geheimwelt/wiki/secret-city.md",
+            "worlds/geheimwelt.md",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.upload(path).status_code, 404)
+                self.upload_tool(f"/{path}", token=self.token, expect_error=True)
+
+    def test_unknown_slots_name_the_valid_ones(self):
+        for path, slots in (
+            ("worlds/welt/wiki/river.md", "main, additional"),
+            ("worlds/welt.md", "main"),
+        ):
+            with self.subTest(path=path):
+                text = self.upload_tool(f"/{path}", slot="backdrop", expect_error=True)
+                self.assertEqual(text, f"unknown slot 'backdrop'; image_slots: {slots}")
+                response = self.upload(path, token=self.owner_token, slot="backdrop")
+                self.assertEqual(response.status_code, 400)
+        self.assertFalse(WikiPageImage.objects.exists())
+
+    def test_owner_uploads_the_world_image(self):
+        text = self.upload_tool("/worlds/welt.md", copyright="Ada")
+        response = self.upload(
+            "worlds/welt.md", token=self.owner_token, multipart=True, filename="w.png"
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.world.refresh_from_db()
+        self.assertIn("(document /worlds/welt.md)", text)
+        self.assertEqual(response.json()["image"], image_url(self.world.image))
+        self.assertEqual(self.world.image_copyright, "")
+        owner = self.call("read", token=self.owner_token, path="/worlds/welt.md")
+        reader = self.call("read", path="/worlds/welt.md")
+        for read in (owner, reader):
+            self.assertIn(f'image: "{image_url(self.world.image)}"', read)
+        self.assertIn('image_slots: ["main"]', owner)
+        self.assertNotIn("image_slots", reader)
+
+    def test_readers_cannot_upload_the_world_image(self):
+        text = self.upload_tool("/worlds/welt.md", token=self.token, expect_error=True)
+
+        self.assertEqual(text, "You may not edit this world.")
+        self.assertEqual(self.upload("worlds/welt.md").status_code, 403)
+        self.world.refresh_from_db()
+        self.assertFalse(self.world.image)
