@@ -2,7 +2,8 @@
 
 A world is readable when it is active or the user may edit it, a wiki page
 when it is active or the user may edit it. Only wiki pages are writable; every
-write is recorded as a reversion revision of the user.
+write is recorded as a reversion revision of the user. Editors upload the
+world's image, a page's image and additional page images.
 """
 
 from functools import cached_property
@@ -12,7 +13,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.http import Http404
 from django.urls import path
-from django.utils.text import Truncator
+from django.utils.text import Truncator, slugify
 from django.utils.translation import get_language
 from transmeta import fallback_language, get_real_fieldname_in_each_language
 
@@ -22,12 +23,15 @@ from apps.knowledge.docs import (
     assign,
     bullet,
     document,
+    image_url,
     index,
     link,
+    save_image,
     searcher,
 )
 from apps.rules.models import Foe
-from apps.worlds.models import WikiPage, World
+from apps.worlds.models import WikiPage, WikiPageImage, World
+from apps.worlds.unique_slugify import unique_slugify
 from phasesix.utils import WIKI_LINK_RE, strip_wiki_tags
 
 PROMPT_NOTES = """\
@@ -38,6 +42,11 @@ path; its last part is the slug.
 - Link pages with [[slug|Label]] in the text, using the slug from the page path.
 - A page created in English gets the English name as its German name too.
 - Pages cannot be deleted. Every change is kept in the page history.
+- Image slot "main" sets the image at the top of a page (or the world's \
+image). Slot "additional" adds an image that shows only where its tag is in \
+the text: read the page again after the upload, "images" lists each image's \
+url, caption and tag. Put a tag like {{harbour-at-dusk|image-end}} on a line \
+of its own; image-end floats the image right, image-start left.
 - Fields listed in "untranslated" have no text in the requested language and \
 show the fallback language instead. Write a translation, never that text \
 unchanged."""
@@ -45,12 +54,15 @@ unchanged."""
 WIKI_FIELDS = {
     "name": "The page title.",
     "short_name": "Optional short default link text.",
-    "text": "Markdown. Keep [[slug|Label]] wiki links and {{image|class}} tags.",
+    "text": "Markdown. Keep [[slug|Label]] wiki links and {{tag|class}} image tags.",
     "parent": "Path of the parent page in this world, or null for a top-level page.",
 }
 TRANSLATED = ("name", "short_name", "text")
+WORLD_SLOTS = ["main"]
+WIKI_SLOTS = ["main", "additional"]
 WORLD_TRANSLATED = ("name", "brand_claim", *(f"description_{n}" for n in (1, 2, 3)))
 REVISION_COMMENT = "Edited via LLM access"
+IMAGE_COMMENT = "Image uploaded via LLM access"
 
 
 def readable_worlds(user):
@@ -116,6 +128,32 @@ def save_revision(obj, user):
         obj.save()
         reversion.set_user(user)
         reversion.set_comment(REVISION_COMMENT)
+
+
+def check_slot(slot, slots):
+    if slot not in slots:
+        raise ValidationError(f"unknown slot '{slot}'; image_slots: {', '.join(slots)}")
+
+
+def add_page_image(page, image, user, caption, copyright, copyright_url):
+    """A new ``WikiPageImage`` of ``page``; an empty caption becomes the page name."""
+    caption = " ".join(caption.split()) or page.name
+    obj = WikiPageImage(
+        wiki_page=page,
+        created_by=user,
+        caption=caption,
+        image_copyright=copyright,
+        image_copyright_url=copyright_url,
+    )
+    checked = ("caption", "image_copyright", "image_copyright_url")
+    obj.clean_fields(
+        exclude=[f.name for f in obj._meta.concrete_fields if f.name not in checked]
+    )
+    if not slugify(caption):
+        unique_slugify(obj, page.slug)
+    obj.image.save(image.name, image, save=False)
+    obj.save()
+    return obj
 
 
 class WorldDoc(Doc):
@@ -186,8 +224,20 @@ class WorldConcept(WorldDoc):
             lang=get_language(),
             untranslated=untranslated(world, WORLD_TRANSLATED),
             slug=world.slug,
+            image=image_url(world.image),
+            image_slots=WORLD_SLOTS if world.may_edit(self.user) else None,
             links=linked_pages(self.pages(), *descriptions),
         )
+
+    def upload_image(
+        self, image, *, slot="main", caption="", copyright="", copyright_url=""
+    ):
+        world = self.world_object
+        if not world.may_edit(self.user):
+            raise PermissionDenied("You may not edit this world.")
+        check_slot(slot, WORLD_SLOTS)
+        save_image(world, image, copyright=copyright, copyright_url=copyright_url)
+        return image_url(world.image)
 
 
 class WorldIndex(WorldDoc):
@@ -261,6 +311,16 @@ class WikiConcept(WorldDoc):
                 | ({"description": child.description} if child.description else {})
                 for child in children
             ],
+            image=image_url(page.image),
+            image_slots=WIKI_SLOTS if editable else None,
+            images=[
+                {
+                    "url": image_url(i.image),
+                    "caption": i.caption,
+                    "tag": i.get_wiki_tag(),
+                }
+                for i in page.wikipageimage_set.order_by("pk")
+            ],
             links=linked_pages(self.pages(), page.text),
         )
 
@@ -271,6 +331,29 @@ class WikiConcept(WorldDoc):
         self.assign_fields(page, fields)
         save_revision(page, self.user)
         return page_path(page)
+
+    def upload_image(
+        self, image, *, slot="main", caption="", copyright="", copyright_url=""
+    ):
+        page = self.page
+        if not page.may_edit(self.user):
+            raise PermissionDenied("You may not edit this wiki page.")
+        check_slot(slot, WIKI_SLOTS)
+        with reversion.create_revision():
+            if slot == "main":
+                save_image(
+                    page, image, copyright=copyright, copyright_url=copyright_url
+                )
+                file = page.image
+            else:
+                file = add_page_image(
+                    page, image, self.user, caption, copyright, copyright_url
+                ).image
+                # WikiPageImage has no history of its own; record the page.
+                reversion.add_to_revision(page)
+            reversion.set_user(self.user)
+            reversion.set_comment(IMAGE_COMMENT)
+        return image_url(file)
 
 
 class WorldFoes(WorldDoc):
