@@ -1,5 +1,6 @@
 import hashlib
 
+from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.urls import reverse
 
@@ -17,6 +18,11 @@ class ProfileCardTest(KnowledgeTestCase):
         super().setUpTestData()
         cls.other = create_user("other")
         cls.no_ai = create_user("no-ai", may_use_ai=False)
+
+    def setUp(self):
+        super().setUp()
+        # The assertions read the English texts; German is the default.
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"
 
     def profile_html(self, viewer, owner):
         self.client.force_login(viewer)
@@ -112,3 +118,10 @@ class ProfileCardTest(KnowledgeTestCase):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(CREATE_URL).status_code, 405)
         self.assertEqual(self.client.get(REVOKE_URL).status_code, 405)
+
+    def test_the_card_is_translated(self):
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "de"
+        self.client.force_login(self.user)
+        html = self.client.get(CARD_URL).content.decode()
+        self.assertIn("Dein LLM handelt in deinem Namen.", html)
+        self.assertIn("Kopieren", html)
