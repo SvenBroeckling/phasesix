@@ -11,7 +11,8 @@ A kind module (``kinds/<kind>.py``) exports ``patterns``, a list of
 used only for ``resolve()`` and :func:`link`, and optionally ``PROMPT_NOTES``,
 text ``prompts.py`` appends to the matching prompt (plots: ``plot``, world:
 ``world``, data: ``data``). Kinds register search with :func:`searcher`;
-a searcher filters by permission itself, the core does not.
+a searcher filters by permission itself, the core does not, and returns name
+matches first.
 
 A ``Doc`` signals failure only with Django's ``Http404``, ``PermissionDenied``
 or ``ValidationError``. The core turns these into MCP ``isError`` tool results
@@ -58,11 +59,13 @@ from dataclasses import dataclass
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import models
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import translation
 
 PATHS_URLCONF = "apps.knowledge.paths"
+LANGUAGES = ("de", "en")
 
 Entry = namedtuple("Entry", "path title description")
 
@@ -171,7 +174,8 @@ def assign(obj, fields, allowed, translated=()):
 
     ``allowed`` names the writable fields; a field in ``translated`` is written
     to ``<field>_<lang>`` in the active language. Unknown fields raise a
-    ``ValidationError`` that lists the writable ones. The caller saves.
+    ``ValidationError`` that lists the writable ones, values of the wrong JSON
+    type one that names the expected type. The caller saves.
     """
     unknown = sorted(set(fields) - set(allowed))
     if unknown:
@@ -181,12 +185,35 @@ def assign(obj, fields, allowed, translated=()):
     lang = translation.get_language()
     assigned = []
     for name, value in fields.items():
-        if name in translated:
-            name = f"{name}_{lang}"
-        setattr(obj, name, value)
-        assigned.append(name)
+        attname = f"{name}_{lang}" if name in translated else name
+        check_type(name, obj._meta.get_field(attname), value)
+        setattr(obj, attname, value)
+        assigned.append(attname)
     others = [f.name for f in obj._meta.fields if f.name not in assigned]
     obj.clean_fields(exclude=others)
+
+
+# Django's clean_fields() would store ["a"] in a CharField as "['a']".
+EXPECTED_TYPES = (
+    (models.BooleanField, (bool,), "true or false"),
+    (models.IntegerField, (int,), "an integer"),
+    (models.CharField, (str,), "a string"),
+    (models.TextField, (str,), "a string"),
+)
+
+
+def check_type(name, field, value):
+    """Raise a ``ValidationError`` unless ``value`` has the JSON type ``field`` takes."""
+    for field_class, types, expected in EXPECTED_TYPES:
+        if not isinstance(field, field_class):
+            continue
+        if value is None and field.null:
+            return
+        if isinstance(value, bool) and bool not in types:
+            raise ValidationError(f"{name}: expected {expected}")
+        if not isinstance(value, types):
+            raise ValidationError(f"{name}: expected {expected}")
+        return
 
 
 def link(name, **kwargs):
@@ -197,9 +224,11 @@ def link(name, **kwargs):
 def searcher(fn):
     """Register ``fn(ctx, query) -> Iterable[Entry]`` for the ``search`` tool.
 
-    The core merges all results, keeps those inside the requested path and
-    caps them at 30. It does not check permissions: a searcher may only return
-    documents ``ctx.user`` may read.
+    A searcher yields its results in relevance order, name or title matches
+    before text matches. The core takes the searchers in turn, one result
+    each, keeps those inside the requested path and stops at 30, so no kind
+    crowds out the others. It does not check permissions: a searcher may only
+    return documents ``ctx.user`` may read.
     """
     SEARCHERS.append(fn)
     return fn

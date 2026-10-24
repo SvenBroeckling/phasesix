@@ -67,7 +67,12 @@ class PlotsIndex(Doc):
         )
         game_master, player = [], []
         for plot in plots:
-            entry = Entry(link("plot", plot=plot.pk), plot.name, plot.campaign.name)
+            campaign_name = plot.campaign.name
+            entry = Entry(
+                link("plot", plot=plot.pk),
+                plot.name,
+                campaign_name if campaign_name != plot.name else None,
+            )
             if plot.campaign.created_by_id == self.user.pk:
                 game_master.append(entry)
             else:

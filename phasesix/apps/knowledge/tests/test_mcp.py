@@ -24,6 +24,7 @@ from apps.knowledge.tests.utils import (
     create_plot,
     create_user,
 )
+from apps.rules.models import Extension
 
 
 class FailingDoc(Doc):
@@ -39,11 +40,23 @@ class FailingDoc(Doc):
     def read(self):
         if self.kind in self.errors:
             raise self.errors[self.kind]
+        if self.kind == "linked":
+            return docs.document(
+                "test",
+                "Linked",
+                "[One](/plots/1.md), not ](https://example.com/x.md)",
+                resource="/plots/1/",
+                parent="/plots/1.md",
+                children=["/plots/1/elements/2.md"],
+                note="/not-a-document",
+            )
         return f"lang={translation.get_language()}"
 
     def write(self, fields):
         if not fields:
             raise ValidationError("fields must not be empty")
+        if self.kind == "extension":
+            docs.assign(Extension(type="x"), fields, ["identifier"])
         return f"/fail/{self.kind}-{translation.get_language()}.md"
 
     def delete(self):
@@ -141,6 +154,33 @@ class ProtocolTest(KnowledgeTestCase):
         self.assertTrue(text.startswith(INSTRUCTIONS))
         self.assertIn("/plots/12.md", text)
         self.assertIn("Goal: A heist", text)
+
+    def test_prompts_get_accepts_plot_ids_and_paths(self):
+        for plot in (12, "12", "/plots/12.md", "plots/12"):
+            with self.subTest(plot=plot):
+                result = self.rpc("prompts/get", name="plot", arguments={"plot": plot})
+                text = result["result"]["messages"][0]["content"]["text"]
+                self.assertIn("Work on the plot at /plots/12.md.", text)
+
+    def test_prompts_get_validates_arguments(self):
+        for name, arguments in (
+            ("plot", {"plot": "abc"}),
+            ("plot", {"plot": True}),
+            ("plot", {"plot": "12", "goal": ["x"]}),
+            ("world", {"world": "tirakan", "lang": "fr"}),
+        ):
+            with self.subTest(arguments=arguments):
+                body = self.rpc("prompts/get", name=name, arguments=arguments)
+                self.assertEqual(body["error"]["code"], -32602)
+
+    def test_the_world_prompt_starts_at_the_world_index(self):
+        result = self.rpc(
+            "prompts/get", name="world", arguments={"world": "tirakan", "lang": "de"}
+        )
+        text = result["result"]["messages"][0]["content"]["text"]
+        self.assertIn("/worlds/tirakan/index.md", text)
+        self.assertIn('search(query, path="/worlds/tirakan")', text)
+        self.assertNotIn("/wiki/index.md", text)
 
     def test_prompts_get_needs_required_arguments(self):
         body = self.rpc("prompts/get", name="world", arguments={"world": "tirakan"})
@@ -296,6 +336,50 @@ class ToolTest(KnowledgeTestCase):
         self.assertNotIn("One again", scoped)
         self.assertEqual(everything.count("\n* "), 30)
 
+    def test_search_takes_the_searchers_in_turn(self):
+        def wiki(ctx, query):
+            return [Entry(f"/worlds/w/wiki/{n}.md", f"Page {n}", "") for n in range(50)]
+
+        def characters(ctx, query):
+            return [
+                Entry("/characters/a.md", "A", ""),
+                Entry("/characters/b.md", "B", ""),
+            ]
+
+        with mock.patch.object(docs, "SEARCHERS", [wiki, characters]):
+            text = self.call("search", query="a")
+        lines = [line for line in text.splitlines() if line.startswith("* ")]
+        self.assertEqual(len(lines), 30)
+        self.assertEqual(
+            lines[:4],
+            [
+                "* [Page 0](/worlds/w/wiki/0.md)",
+                "* [A](/characters/a.md)",
+                "* [Page 1](/worlds/w/wiki/1.md)",
+                "* [B](/characters/b.md)",
+            ],
+        )
+
+    def test_an_empty_search_says_so(self):
+        with mock.patch.object(docs, "SEARCHERS", [lambda ctx, query: []]):
+            text = self.call("search", query="nothing")
+        self.assertEqual(text, "# Search: nothing\n\nNo matches.\n")
+
+    def test_validation_errors_use_the_requested_language(self):
+        for lang, message in (
+            ("en", "identifier: This field cannot be blank."),
+            ("de", "identifier: Dieses Feld darf nicht leer sein."),
+        ):
+            with self.subTest(lang=lang):
+                text = self.call(
+                    "write",
+                    path="/fail/extension.md",
+                    fields={"identifier": ""},
+                    lang=lang,
+                    expect_error=True,
+                )
+                self.assertEqual(text, message)
+
 
 @TEST_PATHS
 class MirrorTest(KnowledgeTestCase):
@@ -304,6 +388,23 @@ class MirrorTest(KnowledgeTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "text/markdown; charset=utf-8")
         self.assertEqual(self.mirror("").content, response.content)
+
+    def test_mirror_paths_stay_below_the_mirror(self):
+        text = self.mirror("fail/linked.md").content.decode()
+        self.assertIn('parent: "/llm/plots/1.md"', text)
+        self.assertIn('children: ["/llm/plots/1/elements/2.md"]', text)
+        self.assertIn('note: "/not-a-document"', text)
+        self.assertIn(f'resource: "{settings.BASE_URL}/plots/1/"', text)
+        self.assertIn("[One](/llm/plots/1.md)", text)
+        self.assertIn("](https://example.com/x.md)", text)
+        self.assertIn(
+            "](/llm/plots/index.md)", self.mirror("index.md").content.decode()
+        )
+
+    def test_tools_keep_root_absolute_paths(self):
+        text = self.call("read", path="/fail/linked.md")
+        self.assertIn('parent: "/plots/1.md"', text)
+        self.assertIn("[One](/plots/1.md)", text)
 
     def test_errors_map_to_http_statuses(self):
         for path, status in (
@@ -361,6 +462,11 @@ class RootTest(KnowledgeTestCase):
         self.user.is_staff = True
         self.user.save()
         self.assertIn("## Master plots", self.call("read", path="/plots/index.md"))
+
+    def test_plots_index_leaves_out_a_campaign_name_equal_to_the_title(self):
+        plot = create_plot("Same", self.user, create_campaign("Same", self.user))
+        text = self.call("read", path="/plots/index.md")
+        self.assertIn(f"* [Same](/plots/{plot.pk}.md)\n", text)
 
 
 class DocsTest(SimpleTestCase):
@@ -433,8 +539,6 @@ class DocsTest(SimpleTestCase):
 
 class AssignTest(KnowledgeTestCase):
     def test_assign_whitelists_and_translates(self):
-        from apps.rules.models import Extension
-
         extension = Extension(identifier="x", type="x")
         with self.assertRaisesMessage(
             ValidationError, "unknown field 'type'; writable: name"
@@ -445,3 +549,39 @@ class AssignTest(KnowledgeTestCase):
         self.assertEqual(extension.name_en, "Lore")
         with self.assertRaises(ValidationError):
             docs.assign(extension, {"name": "x" * 500}, ["name"], translated=["name"])
+
+    def test_assign_checks_json_types(self):
+        allowed = ["identifier", "ordering", "is_active", "year_range"]
+        for fields, message in (
+            ({"identifier": ["a"]}, "identifier: expected a string"),
+            ({"identifier": 5}, "identifier: expected a string"),
+            ({"identifier": None}, "identifier: expected a string"),
+            ({"ordering": "3"}, "ordering: expected an integer"),
+            ({"ordering": True}, "ordering: expected an integer"),
+            ({"is_active": 1}, "is_active: expected true or false"),
+            ({"year_range": {}}, "year_range: expected a string"),
+        ):
+            with self.subTest(fields=fields):
+                with self.assertRaisesMessage(ValidationError, message):
+                    docs.assign(
+                        Extension(type="x"), fields, allowed, translated=["year_range"]
+                    )
+
+        extension = Extension(type="x")
+        with translation.override("en"):
+            docs.assign(
+                extension,
+                {
+                    "identifier": "x",
+                    "ordering": 2,
+                    "is_active": False,
+                    "year_range": None,
+                },
+                allowed,
+                translated=["year_range"],
+            )
+        self.assertEqual(
+            (extension.identifier, extension.ordering, extension.is_active),
+            ("x", 2, False),
+        )
+        self.assertIsNone(extension.year_range_en)

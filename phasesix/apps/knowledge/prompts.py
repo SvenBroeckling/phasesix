@@ -5,10 +5,12 @@ descriptions clients and the profile card show are translated. Each kind
 module may append its own ``PROMPT_NOTES`` to the prompt of its entry point.
 """
 
+import re
 from dataclasses import dataclass
 
 from django.utils.translation import gettext_lazy as _
 
+from apps.knowledge.docs import LANGUAGES
 from apps.knowledge.kinds import data, plots, world
 
 INSTRUCTIONS = """\
@@ -35,11 +37,32 @@ the frontmatter "links" gives the paths they point to.
 LANGUAGE_NAMES = {"de": "German", "en": "English"}
 
 
+def text_argument(value):
+    if not isinstance(value, str):
+        raise ValueError("expected a string")
+    return value
+
+
+def plot_argument(value):
+    """A plot id from ``12``, ``"12"``, ``"/plots/12.md"`` or ``"/plots/12"``."""
+    match = re.fullmatch(r"(?:/?plots/)?(\d+)(?:\.md)?", str(value).strip())
+    if isinstance(value, bool) or not isinstance(value, (int, str)) or not match:
+        raise ValueError("expected a plot id or a path like /plots/12.md")
+    return match.group(1)
+
+
+def lang_argument(value):
+    if value not in LANGUAGES:
+        raise ValueError(f"expected one of {', '.join(LANGUAGES)}")
+    return value
+
+
 @dataclass(frozen=True)
 class Argument:
     name: str
     description: str
     required: bool = False
+    clean: object = text_argument  # clean(value) -> str; raises ValueError
 
 
 @dataclass(frozen=True)
@@ -88,7 +111,9 @@ def _world_task(world, lang="en"):
     language = LANGUAGE_NAMES.get(lang, lang)
     return (
         f"Work on the wiki of the world at /worlds/{world}.md. Read it and "
-        f"/worlds/{world}/wiki/index.md first. Read and write in {language}: "
+        f"/worlds/{world}/index.md, which lists the top-level pages, first. "
+        f'Find other pages with search(query, path="/worlds/{world}") instead '
+        f"of reading the full wiki list. Read and write in {language}: "
         f'pass lang="{lang}" to every tool call.'
     )
 
@@ -110,7 +135,9 @@ PROMPTS = {
             title=_("Work on a plot"),
             description=_("Read and extend one of your plots."),
             arguments=(
-                Argument("plot", "The plot's id, as in /plots/<id>.md.", True),
+                Argument(
+                    "plot", "The plot's id, as in /plots/<id>.md.", True, plot_argument
+                ),
                 Argument("goal", "What you want to achieve."),
             ),
             task=_plot_task,
@@ -122,7 +149,12 @@ PROMPTS = {
             description=_("Read and write the wiki of a world."),
             arguments=(
                 Argument("world", "The world's slug, as in /worlds/<slug>.md.", True),
-                Argument("lang", 'The language to write in, "de" or "en".', True),
+                Argument(
+                    "lang",
+                    'The language to write in, "de" or "en".',
+                    True,
+                    lang_argument,
+                ),
             ),
             task=_world_task,
             notes=getattr(world, "PROMPT_NOTES", ""),
