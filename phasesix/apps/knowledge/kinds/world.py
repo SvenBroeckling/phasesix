@@ -1,1 +1,266 @@
-patterns = []
+"""Worlds, their wiki and their foes.
+
+A world is readable when it is active or the user may edit it, a wiki page
+when it is active or the user may edit it. Only wiki pages are writable; every
+write is recorded as a reversion revision of the user.
+"""
+
+from functools import cached_property
+
+import reversion
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
+from django.http import Http404
+from django.urls import path
+from django.utils.text import Truncator
+from django.utils.translation import get_language
+
+from apps.knowledge.docs import (
+    Doc,
+    Entry,
+    assign,
+    bullet,
+    document,
+    index,
+    link,
+    searcher,
+)
+from apps.rules.models import Foe
+from apps.worlds.models import WikiPage, World
+from phasesix.utils import WIKI_LINK_RE, strip_wiki_tags
+
+PROMPT_NOTES = """\
+Wiki pages:
+- Create a page with write("/worlds/<world>/wiki/", {"name": ..., "text": ...}); \
+pass "parent" (the parent page's path) to nest it. The result is the new page's \
+path; its last part is the slug.
+- Link pages with [[slug|Label]] in the text, using the slug from the page path.
+- A page created in English gets the English name as its German name too.
+- Pages cannot be deleted. Every change is kept in the page history."""
+
+WIKI_FIELDS = {
+    "name": "The page title.",
+    "short_name": "Optional short default link text.",
+    "text": "Markdown. Keep [[slug|Label]] wiki links and {{image|class}} tags.",
+    "parent": "Path of the parent page in this world, or null for a top-level page.",
+}
+TRANSLATED = ("name", "short_name", "text")
+REVISION_COMMENT = "Edited via LLM access"
+
+
+def readable_worlds(user):
+    if user.is_superuser:
+        return World.objects.all()
+    return World.objects.filter(Q(is_active=True) | Q(created_by=user))
+
+
+def readable_pages(user):
+    pages = WikiPage.objects.with_world().exclude(world__slug=None)
+    if user.is_superuser:
+        return pages
+    return pages.filter(
+        Q(is_active=True) | Q(created_by=user),
+        Q(world__is_active=True) | Q(world__created_by=user),
+    )
+
+
+def summary(page):
+    return Truncator(" ".join(strip_wiki_tags(page.text or "").split())).chars(120)
+
+
+def page_path(page):
+    return link("wiki", world=page.world.slug, slug=page.slug)
+
+
+def page_entry(page):
+    return Entry(page_path(page), page.name, summary(page))
+
+
+def save_revision(obj, user):
+    with reversion.create_revision():
+        obj.save()
+        reversion.set_user(user)
+        reversion.set_comment(REVISION_COMMENT)
+
+
+class WorldDoc(Doc):
+    """A document inside ``/worlds/<world>``; ``self.world`` is the slug."""
+
+    @cached_property
+    def world_object(self):
+        try:
+            return readable_worlds(self.user).get(slug=self.world)
+        except World.DoesNotExist:
+            raise Http404(f"No world '{self.world}'.") from None
+
+    def pages(self):
+        return readable_pages(self.user).filter(world=self.world_object)
+
+    def resolve_parent(self, value, page=None):
+        """The page at path or slug ``value`` in this world; never ``page`` or below."""
+        if not value:
+            return None
+        slug = str(value).rstrip("/").rsplit("/", 1)[-1].removesuffix(".md")
+        parent = self.pages().filter(slug=slug).first()
+        if parent is None:
+            raise ValidationError({"parent": f"No wiki page '{value}' in this world."})
+        ancestor = parent
+        while page is not None and ancestor is not None:
+            if ancestor.pk == page.pk:
+                raise ValidationError({"parent": "A page cannot be its own parent."})
+            ancestor = ancestor.parent
+        return parent
+
+    def assign_fields(self, page, fields):
+        fields = dict(fields)
+        has_parent = "parent" in fields
+        parent = self.resolve_parent(fields.pop("parent", None), page)
+        assign(page, fields, WIKI_FIELDS, TRANSLATED)
+        if has_parent:
+            page.parent = parent
+
+
+class WorldsIndex(Doc):
+    def read(self):
+        worlds = [
+            Entry(link("world", world=world.slug), world.name, world.brand_claim)
+            for world in readable_worlds(self.user).exclude(slug=None)
+        ]
+        return index("Worlds", {"Worlds": worlds})
+
+
+class WorldConcept(WorldDoc):
+    def read(self):
+        world = self.world_object
+        descriptions = (world.description_1, world.description_2, world.description_3)
+        contents = [
+            Entry(link("world-index", world=world.slug), "Wiki", "Top-level pages."),
+            Entry(link("wiki-index", world=world.slug), "All wiki pages", None),
+            Entry(link("world-foes", world=world.slug), "Foes", None),
+        ]
+        body = "\n\n".join(text.strip() for text in descriptions if text)
+        body += "\n\n## Contents\n\n" + "\n".join(map(bullet, contents))
+        return document(
+            "world",
+            world.name,
+            body,
+            description=world.brand_claim,
+            resource=world.get_absolute_url(),
+            editable=False,
+            fields={},
+            lang=get_language(),
+            slug=world.slug,
+        )
+
+
+class WorldIndex(WorldDoc):
+    """The top-level wiki pages."""
+
+    def read(self):
+        world = self.world_object
+        pages = [page_entry(page) for page in self.pages().get_top_level()]
+        intro = (
+            f"The wiki of {world.name}. All pages: "
+            f"{link('wiki-index', world=world.slug)}, foes: "
+            f"{link('world-foes', world=world.slug)}."
+        )
+        return index(world.name, {"Wiki": pages}, intro=intro)
+
+
+class WikiIndex(WorldDoc):
+    """Every wiki page of the world; writing here creates a page."""
+
+    def read(self):
+        world = self.world_object
+        pages = sorted(map(page_entry, self.pages()), key=lambda e: e.title.lower())
+        return index(f"{world.name}: wiki pages", {"Pages": pages})
+
+    def write(self, fields):
+        world = self.world_object
+        if not world.may_edit(self.user):
+            raise PermissionDenied("You may not add pages to this world.")
+        page = WikiPage(world=world, created_by=self.user)
+        self.assign_fields(page, fields)
+        if not page.name_de:
+            page.name_de = getattr(page, f"name_{get_language()}")
+        if not page.name_de:
+            raise ValidationError({"name": "A new page needs a name."})
+        save_revision(page, self.user)
+        return page_path(page)
+
+
+class WikiConcept(WorldDoc):
+    @cached_property
+    def page(self):
+        try:
+            return self.pages().get(slug=self.slug)
+        except WikiPage.DoesNotExist:
+            raise Http404(f"No wiki page '{self.slug}'.") from None
+
+    def read(self):
+        page = self.page
+        editable = page.may_edit(self.user)
+        slugs = list(
+            dict.fromkeys(m.group(1) for m in WIKI_LINK_RE.finditer(page.text or ""))
+        )
+        linked = {p.slug: p for p in self.pages().filter(slug__in=slugs)}
+        parent = page.parent and self.pages().filter(pk=page.parent_id).first()
+        return document(
+            "wiki-page",
+            page.name,
+            page.text or "",
+            description=summary(page) or None,
+            resource=page.get_absolute_url(),
+            editable=editable,
+            fields=WIKI_FIELDS if editable else {},
+            lang=get_language(),
+            slug=page.slug,
+            world=link("world", world=page.world.slug),
+            parent=page_path(parent) if parent else None,
+            children=[page_path(child) for child in self.pages().filter(parent=page)],
+            links=[page_path(linked[slug]) for slug in slugs if slug in linked],
+        )
+
+    def write(self, fields):
+        page = self.page
+        if not page.may_edit(self.user):
+            raise PermissionDenied("You may not edit this wiki page.")
+        self.assign_fields(page, fields)
+        save_revision(page, self.user)
+        return page_path(page)
+
+
+class WorldFoes(WorldDoc):
+    def read(self):
+        world = self.world_object
+        foes = Foe.objects.none()
+        if world.extension:
+            foes = Foe.objects.for_world(world).without_homebrew().distinct()
+        # The foe route belongs to the data kind, so the path is written out.
+        entries = sorted(
+            (
+                Entry(f"/foes/{foe.slug}.md", foe.name, foe.short_description)
+                for foe in foes
+            ),
+            key=lambda e: e.title.lower(),
+        )
+        return index(f"{world.name}: foes", {"Foes": entries})
+
+
+@searcher
+def search_wiki(ctx, query):
+    pages = readable_pages(ctx.user).filter(
+        Q(**{f"name_{ctx.lang}__icontains": query})
+        | Q(**{f"text_{ctx.lang}__icontains": query})
+    )
+    return map(page_entry, pages[:30])
+
+
+patterns = [
+    path("worlds/index.md", WorldsIndex, name="worlds"),
+    path("worlds/<slug:world>.md", WorldConcept, name="world"),
+    path("worlds/<slug:world>/index.md", WorldIndex, name="world-index"),
+    path("worlds/<slug:world>/wiki/index.md", WikiIndex, name="wiki-index"),
+    path("worlds/<slug:world>/wiki/<slug:slug>.md", WikiConcept, name="wiki"),
+    path("worlds/<slug:world>/foes/index.md", WorldFoes, name="world-foes"),
+]
