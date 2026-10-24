@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import io
 import os
 from datetime import date
 from decimal import Decimal
@@ -14,6 +15,7 @@ from django.test.client import BOUNDARY, MULTIPART_CONTENT, encode_multipart
 from django.urls import path as route
 from django.utils import translation
 from django.utils.translation import gettext_lazy
+from PIL import Image
 
 from apps.knowledge import docs
 from apps.knowledge.docs import Doc, Entry
@@ -680,6 +682,12 @@ class LoadImageTest(SimpleTestCase):
         ):
             with self.subTest(filename=filename):
                 self.assertEqual(load_image(data, filename).name, expected)
+
+    def test_multi_picture_camera_jpegs_are_accepted(self):
+        frame = Image.new("RGB", (2, 2))
+        buffer = io.BytesIO()
+        frame.save(buffer, "MPO", save_all=True, append_images=[frame.copy()])
+        self.assertEqual(load_image(buffer.getvalue(), "photo").name, "photo.jpg")
 
 
 class RootTest(KnowledgeTestCase):
