@@ -1057,6 +1057,57 @@ class PlotMasterViewTests(TestCase):
             response, reverse("plots:toggle_master_published", kwargs={"pk": master.pk})
         )
 
+    def test_master_form_renders_its_success_page(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(self.master_url())
+
+        self.assertContains(response, 'data-fetch-form-follow-redirect="true"')
+
+    def test_success_page_highlights_the_new_master(self):
+        older = self.plot.make_master(self.game_master, name="Older master")
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(
+            self.master_url(),
+            {"name": "New master", "reset_visibility": "on"},
+            follow=True,
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        master = Plot.objects.templates().exclude(pk=older.pk).get()
+        self.assertEqual(response.context["created"], master.pk)
+        highlighted = response.content.decode().split("data-created-master")
+        self.assertEqual(len(highlighted), 2)
+        self.assertIn("New master", highlighted[1].split("list-group-item")[0])
+        self.assertContains(response, 'data-bs-dismiss="modal"')
+        self.assertNotContains(response, "<form")
+
+    def test_invalid_master_form_shows_the_errors(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(
+            self.master_url(), {"name": ""}, HTTP_ACCEPT_LANGUAGE="en"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors["name"])
+        self.assertContains(response, "is-invalid")
+        self.assertContains(response, 'data-fetch-form="true"')
+        self.assertNotContains(response, "Master created")
+        self.assertFalse(Plot.objects.templates().exists())
+
+    def test_masters_list_highlights_nothing_without_a_created_master(self):
+        self.plot.make_master(self.game_master)
+        self.client.force_login(self.game_master)
+        url = reverse("plots:plot_masters", kwargs={"pk": self.plot.pk})
+
+        for query in ("", "?created=abc"):
+            with self.subTest(query=query):
+                response = self.client.get(url + query)
+                self.assertNotContains(response, "data-created-master")
+                self.assertNotContains(response, "alert-success")
+
     def test_unchecked_reset_keeps_the_visibility(self):
         self.client.force_login(self.game_master)
 

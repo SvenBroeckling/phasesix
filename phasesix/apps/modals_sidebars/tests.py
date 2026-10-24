@@ -1,7 +1,8 @@
 import json
 import re
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
 from django.utils import translation
 
 from apps.modals_sidebars.templatetags.modals_sidebars import (
@@ -32,3 +33,11 @@ class ModalsSidebarsJavascriptTests(SimpleTestCase):
         )
         # The texts are in place before the module that reads them.
         self.assertLess(html.index("inline-edit-labels"), html.index("inline_edit.js"))
+
+
+class BaseTemplateTests(TestCase):
+    def test_body_names_the_login_url_for_fetch_forms(self):
+        # fetch_form.js does not count a redirect to the login page as success.
+        response = self.client.get(reverse("login"))
+
+        self.assertContains(response, f'data-login-url="{reverse("login")}"')
