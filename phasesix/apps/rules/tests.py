@@ -324,6 +324,13 @@ class RulesDetailViewTests(TestCase):
         self.assertContains(response, "Weltbeschreibung")
         self.assertContains(response, self.other_foe.get_absolute_url())
 
+    def test_foe_detail_offers_no_rolls(self):
+        response = self.get(self.foe)
+
+        self.assertContains(response, "Treten")
+        self.assertNotContains(response, "dice-roll")
+        self.assertNotContains(response, "data-dice-campaign")
+
     def test_foe_detail_has_open_graph_tags(self):
         response = self.get(self.foe)
 
