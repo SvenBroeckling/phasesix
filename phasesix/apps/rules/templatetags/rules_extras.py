@@ -1,7 +1,7 @@
 import re
 
 from django.template import Library
-from django.utils.html import conditional_escape
+from django.utils.html import conditional_escape, format_html
 from django.utils.safestring import mark_safe
 from sorl.thumbnail import get_thumbnail
 
@@ -9,9 +9,11 @@ from apps.characters.models import Character
 from apps.rulebook.models import Chapter
 from apps.rules.models import modifiers_for_qs
 from apps.worlds.models import WikiPage, WikiPageImage
-from phasesix.utils import markup_html
+from phasesix.utils import WIKI_IMAGE_RE, markup_html
 
 register = Library()
+
+CSS_CLASS_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 @register.inclusion_tag("rules/_modifier_widget.html")
@@ -100,6 +102,11 @@ def resolve_rulebook_chapter_links(value, mode="web"):
 
 @register.filter
 def replace_wiki_tags(value, world):
+    """Resolve ``[[slug|Label]]`` links and ``{{image-slug|classes}}`` images.
+
+    ``value`` must already be safe HTML (``phasesix_markup`` or escaped
+    text); link labels are kept as they are, everything else is escaped.
+    """
     if value is None or value == "":
         return ""
 
@@ -120,14 +127,18 @@ def replace_wiki_tags(value, world):
         except WikiPage.DoesNotExist:
             return text
 
-        return f'<a href="{obj.get_absolute_url()}">{text}</a>'
+        # The label is part of the already safe ``value``.
+        return format_html(
+            '<a href="{}">{}</a>', obj.get_absolute_url(), mark_safe(text)
+        )
 
     def _repl_image_tags(match_object):
-        formatters = ""
-        tag = match_object.group(0).strip("{}")
-        if "|" in tag:
-            tag, formatters = tag.split("|")
-        css = " ".join(formatters.split(","))
+        tag, _, formatters = match_object.group(0).strip("{}").partition("|")
+        css = " ".join(
+            name
+            for name in formatters.replace(",", " ").split()
+            if CSS_CLASS_RE.match(name)
+        )
 
         try:
             obj = WikiPageImage.objects.get(wiki_page__world=world, slug=tag)
@@ -136,20 +147,26 @@ def replace_wiki_tags(value, world):
 
         image = get_thumbnail(obj.image, "800", crop="center", quality=99, format="PNG")
 
-        return f"""
+        return format_html(
+            """
         <a
-            data-gallery={obj.wiki_page.slug}
+            data-gallery="{}"
             class="invisible-link toggle-lightbox"
-            href="{obj.image.url}">
-            <img class="img-fluid {css}" src="{image.url}" alt="{obj.caption}" />
+            href="{}">
+            <img class="img-fluid {}" src="{}" alt="{}" />
         </a>
-        """
+        """,
+            obj.wiki_page.slug,
+            obj.image.url,
+            css,
+            image.url,
+            obj.caption,
+        )
 
     tags_re = re.compile(r"\[\[([^\[])+\]\]", flags=re.UNICODE)
-    image_tags_re = re.compile(r"\{\{.*\}\}", flags=re.UNICODE)
 
     value = re.sub(tags_re, _repl_tags, value)
-    value = re.sub(image_tags_re, _repl_image_tags, value)
+    value = re.sub(WIKI_IMAGE_RE, _repl_image_tags, value)
 
     return mark_safe(value)
 

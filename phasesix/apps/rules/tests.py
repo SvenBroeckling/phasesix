@@ -1,7 +1,12 @@
+from io import BytesIO
+
 from django.contrib.auth.models import AnonymousUser
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template import Context, Engine
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils.safestring import mark_safe
+from PIL import Image
 
 from apps.rules.models import (
     Attribute,
@@ -16,7 +21,7 @@ from apps.rules.models import (
     TemplateRequirement,
 )
 from apps.rules.templatetags.rules_extras import replace_wiki_tags, to_first_linebreak
-from apps.worlds.models import WikiPage, World
+from apps.worlds.models import WikiPage, WikiPageImage, World
 
 
 class ExtensionScopingTests(TestCase):
@@ -130,6 +135,77 @@ class ReplaceWikiTagsTests(SimpleTestCase):
         self.assertEqual(
             replace_wiki_tags("Tiere der [[die-stamme-der-barbaren|Barbaren]]", None),
             "Tiere der Barbaren",
+        )
+
+
+def png_file(name):
+    buffer = BytesIO()
+    Image.new("RGB", (4, 3), "red").save(buffer, format="PNG")
+    return SimpleUploadedFile(name, buffer.getvalue())
+
+
+class ReplaceWikiImageTagsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.world = World.objects.create(
+            name_de="Bilder", brand_name_de="Bilder", slug="bilder"
+        )
+        cls.page = WikiPage.objects.create(
+            name_de="Hafen", slug="hafen", world=cls.world
+        )
+        cls.harbour = WikiPageImage.objects.create(
+            wiki_page=cls.page, caption="Harbour", image=png_file("harbour.png")
+        )
+        cls.evil = WikiPageImage.objects.create(
+            wiki_page=cls.page,
+            caption='x" onerror="alert(1)',
+            slug="evil",
+            image=png_file("evil.png"),
+        )
+
+    def render(self, text):
+        return replace_wiki_tags(mark_safe(text), self.world)
+
+    def test_image_tags_render_with_their_classes(self):
+        html = self.render("<p>{{harbour|image-end}}</p>")
+
+        self.assertIn('data-gallery="hafen"', html)
+        self.assertIn(f'href="{self.harbour.image.url}"', html)
+        self.assertIn('class="img-fluid image-end"', html)
+        self.assertIn('alt="Harbour"', html)
+
+    def test_classes_may_be_separated_by_commas(self):
+        html = self.render("{{harbour|image-start,w-50}}")
+
+        self.assertIn('class="img-fluid image-start w-50"', html)
+
+    def test_two_image_tags_on_one_line_both_render(self):
+        html = self.render("{{harbour|image-start}} and {{evil|image-end}}")
+
+        self.assertIn('alt="Harbour"', html)
+        self.assertIn("image-end", html)
+        self.assertIn(" and ", html)
+
+    def test_unknown_image_tags_are_removed(self):
+        self.assertEqual(self.render("a {{nothing|image-end}} b"), "a  b")
+
+    def test_captions_are_escaped(self):
+        html = self.render("{{evil|image-end}}")
+
+        self.assertIn('alt="x&quot; onerror=&quot;alert(1)"', html)
+        self.assertNotIn('onerror="', html)
+
+    def test_unsafe_classes_are_dropped(self):
+        html = self.render('{{harbour|image-start,x" onload="alert(1)}}')
+
+        self.assertIn('class="img-fluid image-start"', html)
+        self.assertNotIn("onload", html)
+
+    def test_wiki_links_keep_their_label(self):
+        html = self.render("Im [[hafen|<em>Hafen</em>]].")
+
+        self.assertEqual(
+            html, f'Im <a href="{self.page.get_absolute_url()}"><em>Hafen</em></a>.'
         )
 
 

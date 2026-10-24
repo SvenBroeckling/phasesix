@@ -132,7 +132,9 @@ def save_revision(obj, user):
 
 def check_slot(slot, slots):
     if slot not in slots:
-        raise ValidationError(f"unknown slot '{slot}'; image_slots: {', '.join(slots)}")
+        raise ValidationError(
+            f"Unknown image slot '{slot}'; image_slots: {', '.join(slots)}."
+        )
 
 
 def add_page_image(page, image, user, caption, copyright, copyright_url):
@@ -349,7 +351,8 @@ class WikiConcept(WorldDoc):
                 file = add_page_image(
                     page, image, self.user, caption, copyright, copyright_url
                 ).image
-                # WikiPageImage has no history of its own; record the page.
+                # The new image is recorded anyway; the page too, so the
+                # upload shows in the page history.
                 reversion.add_to_revision(page)
             reversion.set_user(self.user)
             reversion.set_comment(IMAGE_COMMENT)

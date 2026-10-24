@@ -4,7 +4,7 @@
 
 {% block title %}{{ object }} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{{ object }}{% endblock %}
-{% block in_page_subtitle %}{{ object.text|to_first_linebreak|replace_wiki_tags:object.world }}{% endblock %}
+{% block in_page_subtitle %}{{ object.text|to_first_linebreak|force_escape|replace_wiki_tags:object.world }}{% endblock %}
 
 {% block page_actions %}
   {% trans "World sections" as toolbar_label %}
