@@ -14,7 +14,7 @@ from django.http import Http404
 from django.urls import path
 from django.utils.text import Truncator
 from django.utils.translation import get_language
-from transmeta import fallback_language
+from transmeta import fallback_language, get_real_fieldname_in_each_language
 
 from apps.knowledge.docs import (
     Doc,
@@ -69,8 +69,12 @@ def readable_pages(user):
     )
 
 
+def shorten(text, length=120):
+    return Truncator(" ".join(strip_wiki_tags(text or "").split())).chars(length)
+
+
 def summary(page):
-    return Truncator(" ".join(strip_wiki_tags(page.text or "").split())).chars(120)
+    return shorten(page.text)
 
 
 def page_path(page):
@@ -79,6 +83,19 @@ def page_path(page):
 
 def page_entry(page):
     return Entry(page_path(page), page.name, summary(page))
+
+
+def linked_pages(pages, *texts):
+    """Paths of the ``pages`` that ``[[slug|Label]]`` links in ``texts`` name."""
+    slugs = list(
+        dict.fromkeys(
+            match.group(1)
+            for text in texts
+            for match in WIKI_LINK_RE.finditer(text or "")
+        )
+    )
+    linked = {page.slug: page for page in pages.filter(slug__in=slugs)}
+    return [page_path(linked[slug]) for slug in slugs if slug in linked]
 
 
 def untranslated(obj, fields):
@@ -169,6 +186,7 @@ class WorldConcept(WorldDoc):
             lang=get_language(),
             untranslated=untranslated(world, WORLD_TRANSLATED),
             slug=world.slug,
+            links=linked_pages(self.pages(), *descriptions),
         )
 
 
@@ -187,11 +205,14 @@ class WorldIndex(WorldDoc):
 
 
 class WikiIndex(WorldDoc):
-    """Every wiki page of the world; writing here creates a page."""
+    """Every wiki page of the world, titles only; writing here creates a page."""
 
     def read(self):
         world = self.world_object
-        pages = sorted(map(page_entry, self.pages()), key=lambda e: e.title.lower())
+        pages = sorted(
+            (Entry(page_path(page), page.name, None) for page in self.pages()),
+            key=lambda e: e.title.lower(),
+        )
         return index(f"{world.name}: wiki pages", {"Pages": pages})
 
     def write(self, fields):
@@ -219,11 +240,8 @@ class WikiConcept(WorldDoc):
     def read(self):
         page = self.page
         editable = page.may_edit(self.user)
-        slugs = list(
-            dict.fromkeys(m.group(1) for m in WIKI_LINK_RE.finditer(page.text or ""))
-        )
-        linked = {p.slug: p for p in self.pages().filter(slug__in=slugs)}
         parent = page.parent and self.pages().filter(pk=page.parent_id).first()
+        children = [page_entry(child) for child in self.pages().filter(parent=page)]
         return document(
             "wiki-page",
             page.name,
@@ -237,8 +255,13 @@ class WikiConcept(WorldDoc):
             slug=page.slug,
             world=link("world", world=page.world.slug),
             parent=page_path(parent) if parent else None,
-            children=[page_path(child) for child in self.pages().filter(parent=page)],
-            links=[page_path(linked[slug]) for slug in slugs if slug in linked],
+            # Titles in the frontmatter, so the body stays exactly the text.
+            children=[
+                {"path": child.path, "title": child.title}
+                | ({"description": child.description} if child.description else {})
+                for child in children
+            ],
+            links=linked_pages(self.pages(), page.text),
         )
 
     def write(self, fields):
@@ -258,7 +281,9 @@ class WorldFoes(WorldDoc):
             foes = Foe.objects.for_world(world).without_homebrew().distinct()
         entries = sorted(
             (
-                Entry(link("foe", slug=foe.slug), foe.name, foe.short_description)
+                Entry(
+                    link("foe", slug=foe.slug), foe.name, shorten(foe.short_description)
+                )
                 for foe in foes
             ),
             key=lambda e: e.title.lower(),
@@ -266,13 +291,23 @@ class WorldFoes(WorldDoc):
         return index(f"{world.name}: foes", {"Foes": entries})
 
 
+def matching(field, query):
+    """``field`` contains ``query`` in any language, so fallback text is found too."""
+    q = Q()
+    for name in get_real_fieldname_in_each_language(field):
+        q |= Q(**{f"{name}__icontains": query})
+    return q
+
+
 @searcher
 def search_wiki(ctx, query):
-    pages = readable_pages(ctx.user).filter(
-        Q(**{f"name_{ctx.lang}__icontains": query})
-        | Q(**{f"text_{ctx.lang}__icontains": query})
+    """Readable pages whose name matches, then those whose text matches."""
+    pages = readable_pages(ctx.user)
+    by_name = list(pages.filter(matching("name", query))[:30])
+    by_text = pages.filter(matching("text", query)).exclude(
+        pk__in=[page.pk for page in by_name]
     )
-    return map(page_entry, pages[:30])
+    return map(page_entry, [*by_name, *by_text[: 30 - len(by_name)]])
 
 
 patterns = [
