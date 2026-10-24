@@ -2,6 +2,7 @@ import json
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import User
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import render
@@ -10,6 +11,7 @@ from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views import View
 from django.views.decorators.cache import never_cache
+from django_htmx.http import HttpResponseClientRedirect
 
 from apps.knowledge.docs import absolute_url
 from apps.knowledge.mcp import preferred_language
@@ -97,6 +99,14 @@ class AccessCardView(LoginRequiredMixin, View):
         if request.user.is_authenticated and not user_may_use_ai(request.user):
             raise PermissionDenied
         return super().dispatch(request, *args, **kwargs)
+
+    def handle_no_permission(self):
+        if self.request.htmx and not self.request.user.is_authenticated:
+            # A redirect would swap the login page into the card.
+            next_url = self.request.htmx.current_url or self.request.get_full_path()
+            login = redirect_to_login(next_url)
+            return HttpResponseClientRedirect(login.url)
+        return super().handle_no_permission()
 
     def get(self, request):
         return self.render_card()

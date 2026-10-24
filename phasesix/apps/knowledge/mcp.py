@@ -7,6 +7,7 @@ answer; notifications get 202 and GET on the MCP endpoint 405.
 
 import json
 import logging
+import re
 
 from django.core.exceptions import (
     NON_FIELD_ERRORS,
@@ -16,7 +17,7 @@ from django.core.exceptions import (
 )
 from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse
-from django.urls import Resolver404, resolve
+from django.urls import Resolver404, resolve, reverse
 from django.utils import translation
 from django.utils.decorators import method_decorator
 from django.utils.translation.trans_real import parse_accept_lang_header
@@ -25,7 +26,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django_ratelimit.core import is_ratelimited
 
 from apps.knowledge import docs
-from apps.knowledge.docs import PATHS_URLCONF, Context, index
+from apps.knowledge.docs import LANGUAGES, PATHS_URLCONF, Context, index
 from apps.knowledge.models import AccessToken
 from apps.knowledge.prompts import INSTRUCTIONS, PROMPTS
 from apps.portal.models import user_may_use_ai
@@ -34,7 +35,6 @@ logger = logging.getLogger(__name__)
 
 # 2025-03-26 is left out: it still had batches, which this server rejects.
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-11-25")
-LANGUAGES = ("de", "en")
 RATE = "120/m"
 SEARCH_LIMIT = 30
 
@@ -180,17 +180,27 @@ def tool_search(ctx, args):
     query = _string(args, "query").strip()
     scope = normalize(args.get("path") or "/").removesuffix(".md")
     scope = scope.removesuffix("/index")
+    results = [
+        (
+            entry
+            for entry in search(ctx, query)
+            if entry.path == scope + ".md" or entry.path.startswith(scope + "/")
+        )
+        for search in docs.SEARCHERS
+    ]
+    # One result per searcher in turn, so a kind with many hits leaves room
+    # for the best hits of the others.
     entries, seen = [], set()
-    for search in docs.SEARCHERS:
-        for entry in search(ctx, query):
-            inside = entry.path == scope + ".md" or entry.path.startswith(scope + "/")
-            if inside and entry.path not in seen:
+    while results and len(entries) < SEARCH_LIMIT:
+        for found in list(results):
+            entry = next(found, None)
+            if entry is None:
+                results.remove(found)
+            elif entry.path not in seen and len(entries) < SEARCH_LIMIT:
                 seen.add(entry.path)
                 entries.append(entry)
-            if len(entries) >= SEARCH_LIMIT:
-                break
-        if len(entries) >= SEARCH_LIMIT:
-            break
+    if not entries:
+        return f"# Search: {query}\n\nNo matches.\n"
     return index(f"Search: {query}", {"Results": entries})
 
 
@@ -220,16 +230,21 @@ TOOL_FUNCTIONS = {
 
 
 def run_tool(ctx, name, args):
-    """The tool's text; raises ``ToolError`` with the HTTP status to map to."""
-    try:
-        with translation.override(ctx.lang):
+    """The tool's text; raises ``ToolError`` with the HTTP status to map to.
+
+    Errors are formatted inside the override too, so Django's lazy validation
+    messages come out in the requested language.
+    """
+    with translation.override(ctx.lang):
+        try:
             return TOOL_FUNCTIONS[name](ctx, args)
-    except (Http404, ObjectDoesNotExist) as error:
-        raise ToolError(error_message(error) or "Not found.", 404) from error
-    except PermissionDenied as error:
-        raise ToolError(error_message(error) or "Permission denied.", 403) from error
-    except ValidationError as error:
-        raise ToolError(error_message(error), 400) from error
+        except (Http404, ObjectDoesNotExist) as error:
+            raise ToolError(error_message(error) or "Not found.", 404) from error
+        except PermissionDenied as error:
+            message = error_message(error) or "Permission denied."
+            raise ToolError(message, 403) from error
+        except ValidationError as error:
+            raise ToolError(error_message(error), 400) from error
 
 
 def preferred_language(user, *requested):
@@ -354,11 +369,17 @@ class McpView(TokenAuthMixin, View):
         arguments = params.get("arguments") or {}
         if not isinstance(arguments, dict):
             raise RpcError(INVALID_PARAMS, "arguments must be an object")
-        names = {argument.name for argument in prompt.arguments}
+        values = {}
         for argument in prompt.arguments:
-            if argument.required and not arguments.get(argument.name):
-                raise RpcError(INVALID_PARAMS, f"Missing argument {argument.name}")
-        values = {key: str(value) for key, value in arguments.items() if key in names}
+            value = arguments.get(argument.name)
+            if value in (None, ""):
+                if argument.required:
+                    raise RpcError(INVALID_PARAMS, f"Missing argument {argument.name}")
+                continue
+            try:
+                values[argument.name] = argument.clean(value)
+            except ValueError as error:
+                raise RpcError(INVALID_PARAMS, f"{argument.name}: {error}") from error
         return {
             "description": prompt.description,
             "messages": [
@@ -404,4 +425,20 @@ class MirrorView(TokenAuthMixin, View):
             return HttpResponse(
                 str(error), status=error.status, content_type="text/plain"
             )
+        text = mirror_paths(text, reverse("knowledge:mirror-root"))
         return HttpResponse(text, content_type="text/markdown; charset=utf-8")
+
+
+def mirror_paths(text, prefix):
+    """Root-absolute document paths, rewritten to resolve below the mirror.
+
+    Rewrites Markdown links and ``.md`` paths in the frontmatter, so a fetch
+    tool following ``/plots/index.md`` from ``/llm/index.md`` stays in the
+    mirror instead of landing on the website.
+    """
+    head, body = "", text
+    if text.startswith("---\n"):
+        end = text.find("\n---\n", 3) + len("\n---\n")
+        head, body = text[:end], text[end:]
+    head = re.sub(r'"/(?=[^"\s]*\.md")', f'"{prefix}', head)
+    return head + body.replace("](/", f"]({prefix}")

@@ -1,5 +1,6 @@
 import hashlib
 
+from django.contrib.auth.views import redirect_to_login
 from django.urls import reverse
 
 from apps.knowledge.models import AccessToken
@@ -39,6 +40,18 @@ class ProfileCardTest(KnowledgeTestCase):
     def test_the_card_endpoints_need_a_login(self):
         self.assertEqual(self.client.get(CARD_URL).status_code, 302)
         self.assertEqual(self.client.post(CREATE_URL).status_code, 302)
+
+    def test_an_expired_session_sends_htmx_to_the_login_page(self):
+        profile_url = "http://testserver/portal/profile/reader#settings"
+        response = self.client.post(
+            CREATE_URL, headers={"HX-Request": "true", "HX-Current-URL": profile_url}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response["HX-Redirect"],
+            redirect_to_login(profile_url).url,
+        )
+        self.assertFalse(AccessToken.objects.filter(user=self.other).exists())
 
     def test_the_card_shows_the_token_state_but_never_the_token(self):
         self.client.force_login(self.user)
