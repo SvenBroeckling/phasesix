@@ -1,5 +1,10 @@
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, CharacterNote
+from apps.knowledge.docs import Context
+from apps.knowledge.kinds.data import CharacterDoc
 from apps.knowledge.models import AccessToken
 from apps.knowledge.tests.utils import (
     KnowledgeTestCase,
@@ -8,6 +13,7 @@ from apps.knowledge.tests.utils import (
     create_user,
 )
 from apps.rules.models import Attribute, Extension, Foe, FoeType, Skill
+from apps.worlds.models import World
 
 
 class DataTestCase(KnowledgeTestCase):
@@ -37,6 +43,20 @@ class DataTestCase(KnowledgeTestCase):
         cls.other_campaign.visibility = Campaign.Visibility.PARTICIPANTS
         cls.other_campaign.save()
         cls.other_pc = cls.other_campaign.character_set.get()
+        cls.admin = create_user("admin", is_superuser=True, is_staff=True)
+        cls.admin_token = AccessToken.issue(cls.admin)
+
+    @classmethod
+    def character(cls, name, **kwargs):
+        """A character of ``self.user`` without a campaign."""
+        return Character.objects.create(
+            name=name,
+            created_by=cls.user,
+            lineage=cls.pc.lineage,
+            pronoun=cls.pc.pronoun,
+            currency_map=cls.pc.currency_map,
+            **kwargs,
+        )
 
 
 class CharacterTest(DataTestCase):
@@ -59,6 +79,51 @@ class CharacterTest(DataTestCase):
         self.assertIn('"name": ', text)
         self.assertIn("* Health: ", text)
         self.assertIn("Owes the guild.", text)
+
+    def test_read_has_lang_and_describes_the_character(self):
+        loner = self.character("Loner")
+        text = self.call("read", path=f"/characters/{loner.slug}.md", lang="en")
+        self.assertIn('lang: "en"', text)
+        self.assertIn('description: "Human player character"', text)
+        text = self.call("read", path=f"/characters/{self.pc.slug}.md", lang="en")
+        self.assertIn('description: "Human player character in Ashes"', text)
+
+    def test_campaign_is_linked_only_when_readable(self):
+        text = self.call("read", path=f"/characters/{self.other_pc.slug}.md")
+        self.assertIn('campaign: "Secret"', text)
+        self.assertNotIn("/campaigns/", text)
+
+    def test_query_count_does_not_grow_with_skills(self):
+        strength = Attribute.objects.create(
+            name_de="Stärke", identifier="strength", kind="p"
+        )
+        core = Extension.objects.create(
+            name_de="Core", identifier="core", type="x", is_mandatory=True
+        )
+        self.pc.characterattribute_set.create(attribute=strength)
+
+        def add_skill(name):
+            skill = Skill.objects.create(
+                name_de=name,
+                kind="p",
+                reference_attribute_1=strength,
+                reference_attribute_2=strength,
+            )
+            skill.extensions.add(core)
+            self.pc.characterskill_set.create(skill=skill)
+
+        def queries():
+            doc = CharacterDoc(Context(self.user, "en"), slug=self.pc.slug)
+            with CaptureQueriesContext(connection) as captured:
+                doc.read()
+            return len(captured)
+
+        add_skill("Klettern")
+        one_skill = queries()
+        for name in ("Schwimmen", "Reiten", "Schleichen", "Feilschen"):
+            add_skill(name)
+        self.assertEqual(queries(), one_skill)
+        self.assertLess(one_skill, 30)
 
     def test_read_lists_attributes_and_skills(self):
         strength = Attribute.objects.create(
@@ -266,6 +331,30 @@ class CampaignTest(DataTestCase):
         self.assertIn("fields: {}", player)
         self.assertIn('role: "gm"', self.call("read", token=self.gm_token, path=path))
 
+    def test_plot_is_linked_only_for_its_readers(self):
+        path = f"/campaigns/{self.campaign.slug}.md"
+        # A superuser may view the public campaign but takes no part in its plot.
+        self.assertIn(
+            'plot: "Ashes plot"', self.call("read", token=self.admin_token, path=path)
+        )
+        self.assertIn(f'plot: "/plots/{self.plot.pk}.md"', self.call("read", path=path))
+
+    def test_world_is_linked_only_when_readable(self):
+        world = World.objects.create(
+            name_de="Aschewelt",
+            brand_name_de="Aschewelt",
+            slug="ash-world",
+            extension=self.campaign.world_extension,
+            is_active=False,
+        )
+        path = f"/campaigns/{self.campaign.slug}.md"
+        self.assertNotIn("world:", self.call("read", path=path))
+        admin = self.call("read", token=self.admin_token, path=path)
+        self.assertIn('world: "/worlds/ash-world.md"', admin)
+        world.is_active = True
+        world.save()
+        self.assertIn('world: "/worlds/ash-world.md"', self.call("read", path=path))
+
     def test_participants_only_campaign_is_hidden_from_others(self):
         path = f"/campaigns/{self.other_campaign.slug}.md"
         self.call("read", expect_error=True, path=path)
@@ -320,6 +409,17 @@ class SearchTest(DataTestCase):
             "/foes/secret-beast.md",
             self.call("search", token=self.outsider_token, query="geheim"),
         )
+
+    def test_name_matches_come_before_text_matches(self):
+        self.character("Fears nothing", description="Afraid of a dragon.")
+        self.character("Old Dragon")
+        self.character("Dragonslayer")
+        text = self.call("search", query="dragon")
+        positions = [
+            text.index(f"/characters/{slug}.md")
+            for slug in ("dragonslayer", "old-dragon", "fears-nothing")
+        ]
+        self.assertEqual(positions, sorted(positions))
 
     def test_search_is_limited_to_the_path(self):
         text = self.call("search", query="ashes", path="/campaigns/")
