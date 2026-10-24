@@ -2,13 +2,17 @@
 
 Both authenticate with an ``Authorization: Bearer`` header only, never the
 session, so CSRF does not apply. Every POST gets one ``application/json``
-answer; notifications get 202 and GET on the MCP endpoint 405.
+answer; notifications get 202 and GET on the MCP endpoint 405. The mirror
+answers GET with Markdown and takes image uploads with PUT or POST.
 """
 
+import base64
+import binascii
 import json
 import logging
 import re
 
+from django.conf import settings
 from django.core.exceptions import (
     NON_FIELD_ERRORS,
     ObjectDoesNotExist,
@@ -17,6 +21,7 @@ from django.core.exceptions import (
 )
 from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse
+from django.http.multipartparser import MultiPartParserError
 from django.urls import Resolver404, resolve, reverse
 from django.utils import translation
 from django.utils.decorators import method_decorator
@@ -27,6 +32,7 @@ from django_ratelimit.core import is_ratelimited
 
 from apps.knowledge import docs
 from apps.knowledge.docs import LANGUAGES, PATHS_URLCONF, Context, index
+from apps.knowledge.images import TOO_LARGE, load_image, too_large
 from apps.knowledge.models import AccessToken
 from apps.knowledge.prompts import INSTRUCTIONS, PROMPTS
 from apps.portal.models import user_may_use_ai
@@ -50,6 +56,7 @@ LANG_PROPERTY = {
     "description": "Language of translated documents; defaults to the user's.",
 }
 PATH_PROPERTY = {"type": "string", "description": "A document path, e.g. /index.md."}
+IMAGE_OPTIONS = ("slot", "caption", "copyright", "copyright_url")
 
 TOOLS = [
     {
@@ -107,6 +114,52 @@ TOOLS = [
             "required": ["path"],
         },
         "annotations": {"destructiveHint": True},
+    },
+    {
+        "name": "upload_image",
+        "description": (
+            "Upload a JPEG, PNG, WebP or GIF image to a document whose "
+            "frontmatter lists image_slots; it replaces the image in that slot. "
+            "Meant for small images: if you can run shell commands, upload "
+            "files over HTTP instead (see the server instructions). Returns "
+            "the image URL."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": PATH_PROPERTY,
+                "data": {
+                    "type": "string",
+                    "description": (
+                        "The image as base64, or as a data URL "
+                        "(data:image/png;base64,...)."
+                    ),
+                },
+                "filename": {
+                    "type": "string",
+                    "description": "A file name for the image, e.g. portrait.png.",
+                },
+                "slot": {
+                    "type": "string",
+                    "description": "One of the document's image_slots.",
+                    "default": "main",
+                },
+                "caption": {
+                    "type": "string",
+                    "description": "Caption of an additional image.",
+                },
+                "copyright": {
+                    "type": "string",
+                    "description": "Artist or copyright holder, at most 40 characters.",
+                },
+                "copyright_url": {
+                    "type": "string",
+                    "description": "Where the image comes from.",
+                },
+            },
+            "required": ["path", "data"],
+        },
+        "annotations": {"destructiveHint": False},
     },
 ]
 
@@ -221,30 +274,76 @@ def tool_delete(ctx, args):
     return f"Deleted {doc.path}"
 
 
+def decode_image(data):
+    """The bytes of base64 ``data`` or of a ``data:...;base64,`` URL."""
+    if data.startswith("data:"):
+        header, comma, data = data.partition(",")
+        if not comma or not header.lower().endswith(";base64"):
+            raise ToolError(
+                "A data URL must be base64-encoded, like data:image/png;base64,..."
+            )
+    data = "".join(data.split())
+    if len(data) // 4 * 3 > settings.KNOWLEDGE_MAX_IMAGE_BYTES + 2:
+        raise too_large()
+    try:
+        return base64.b64decode(data, validate=True)
+    except (binascii.Error, ValueError) as error:
+        raise ToolError("'data' is not valid base64.") from error
+
+
+def upload(ctx, path, data, filename="", **options):
+    """``(document path, image URL)`` of ``data`` uploaded to the doc at ``path``."""
+    doc = open_doc(ctx, path)
+    image = load_image(data, filename)
+    with transaction.atomic():
+        url = doc.upload_image(image, **options)
+    return doc.path, url
+
+
+def tool_upload_image(ctx, args):
+    options = {}
+    for name in ("filename", *IMAGE_OPTIONS):
+        value = args.get(name)
+        if value is not None and not isinstance(value, str):
+            raise ToolError(f"'{name}' must be a string.")
+        options[name] = value or ""
+    options["slot"] = options["slot"] or "main"
+    data = decode_image(_string(args, "data"))
+    path, url = upload(ctx, _string(args, "path"), data, **options)
+    return f"Saved image: {url} (document {path})"
+
+
 TOOL_FUNCTIONS = {
     "read": tool_read,
     "search": tool_search,
     "write": tool_write,
     "delete": tool_delete,
+    "upload_image": tool_upload_image,
 }
 
 
 def run_tool(ctx, name, args):
-    """The tool's text; raises ``ToolError`` with the HTTP status to map to.
+    """The tool's text; raises ``ToolError`` with the HTTP status to map to."""
+    return run(ctx, TOOL_FUNCTIONS[name], args)
+
+
+def run(ctx, function, *args):
+    """``function(ctx, *args)``, with a kind's errors turned into ``ToolError``.
 
     Errors are formatted inside the override too, so Django's lazy validation
     messages come out in the requested language.
     """
     with translation.override(ctx.lang):
         try:
-            return TOOL_FUNCTIONS[name](ctx, args)
+            return function(ctx, *args)
         except (Http404, ObjectDoesNotExist) as error:
             raise ToolError(error_message(error) or "Not found.", 404) from error
         except PermissionDenied as error:
             message = error_message(error) or "Permission denied."
             raise ToolError(message, 403) from error
         except ValidationError as error:
-            raise ToolError(error_message(error), 400) from error
+            status = 413 if getattr(error, "code", None) == TOO_LARGE else 400
+            raise ToolError(error_message(error), status) from error
 
 
 def preferred_language(user, *requested):
@@ -296,8 +395,15 @@ class McpView(TokenAuthMixin, View):
     http_method_names = ["post"]
 
     def post(self, request):
+        # Room for an upload_image call with the largest image as base64.
+        limit = settings.KNOWLEDGE_MAX_IMAGE_BYTES * 4 // 3 + 1024 * 1024
+        body = read_body(request, limit)
+        if body is None:
+            return HttpResponse(
+                f"The request is larger than {limit // 1024 // 1024} MB.", status=413
+            )
         try:
-            message = json.loads(request.body)
+            message = json.loads(body)
         except ValueError:
             return rpc_error(None, PARSE_ERROR, "Parse error")
         if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
@@ -410,23 +516,91 @@ def rpc_error(request_id, code, message):
     )
 
 
+def read_body(request, limit):
+    """The raw request body, or ``None`` when it is longer than ``limit`` bytes.
+
+    Reads the stream itself, so Django's smaller ``DATA_UPLOAD_MAX_MEMORY_SIZE``
+    for ``request.body`` does not apply.
+    """
+    try:
+        if int(request.headers.get("Content-Length") or 0) > limit:
+            return None
+    except ValueError:
+        pass
+    body = request.read(limit + 1)
+    return None if len(body) > limit else body
+
+
+@method_decorator(csrf_exempt, name="dispatch")
 class MirrorView(TokenAuthMixin, View):
-    """``GET /llm/<path>``: the ``read`` tool as plain HTTP, for fetch tools."""
+    """``GET /llm/<path>``: the ``read`` tool as plain HTTP, for fetch tools.
 
-    http_method_names = ["get"]
+    ``PUT`` and ``POST`` upload an image to the document, as the raw body
+    (``curl -T image.png``) with the options as query parameters, or as the
+    multipart field ``file`` with the options as form fields.
+    """
 
-    def get(self, request, path=""):
+    http_method_names = ["get", "put", "post"]
+
+    def context(self, request):
         lang = preferred_language(
             self.user, request.GET.get("lang"), *accepted_languages(request)
         )
+        return Context(self.user, lang)
+
+    def get(self, request, path=""):
         try:
-            text = run_tool(Context(self.user, lang), "read", {"path": path or "/"})
+            text = run_tool(self.context(request), "read", {"path": path or "/"})
         except ToolError as error:
-            return HttpResponse(
-                str(error), status=error.status, content_type="text/plain"
-            )
+            return plain_text(error)
         text = mirror_paths(text, reverse("knowledge:mirror-root"))
         return HttpResponse(text, content_type="text/markdown; charset=utf-8")
+
+    def put(self, request, path=""):
+        try:
+            path, url = run(self.context(request), mirror_upload, request, path)
+        except ToolError as error:
+            return plain_text(error)
+        mirror_path = reverse("knowledge:mirror-root") + path.lstrip("/")
+        return JsonResponse({"path": mirror_path, "image": url})
+
+    post = put
+
+
+def plain_text(error):
+    return HttpResponse(str(error), status=error.status, content_type="text/plain")
+
+
+def mirror_upload(ctx, request, path):
+    """``upload`` of the image in a mirror PUT or POST request."""
+    limit = settings.KNOWLEDGE_MAX_IMAGE_BYTES
+    if request.content_type == "multipart/form-data":
+        try:
+            if request.method == "POST":
+                form, files = request.POST, request.FILES
+            else:
+                form, files = request.parse_file_upload(request.META, request)
+        except MultiPartParserError as error:
+            raise ToolError("The multipart body could not be read.") from error
+        file = files.get("file")
+        if file is None:
+            raise ToolError("Send the image in the multipart field 'file'.")
+        if file.size > limit:
+            raise too_large(file.size)
+        data, filename = file.read(), file.name
+    else:
+        form = request.GET
+        data, filename = read_body(request, limit), form.get("filename", "")
+        if data is None:
+            raise too_large()
+        if not data:
+            raise ToolError(
+                "Send the image as the request body (curl -T image.png ...) "
+                "or in the multipart field 'file' (curl -F file=@image.png ...)."
+            )
+    options = {name: form.get(name) or "" for name in IMAGE_OPTIONS}
+    options["slot"] = options["slot"] or "main"
+    return upload(ctx, path or "/", data, filename, **options)
 
 
 def mirror_paths(text, prefix):

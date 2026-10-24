@@ -1,18 +1,23 @@
+import base64
 import hashlib
+import os
 from datetime import date
 from decimal import Decimal
 from unittest import mock
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import Http404
-from django.test import SimpleTestCase
+from django.test import Client, SimpleTestCase, override_settings
+from django.test.client import BOUNDARY, MULTIPART_CONTENT, encode_multipart
 from django.urls import path as route
 from django.utils import translation
 from django.utils.translation import gettext_lazy
 
 from apps.knowledge import docs
 from apps.knowledge.docs import Doc, Entry
+from apps.knowledge.images import load_image
 from apps.knowledge.kinds import root
 from apps.knowledge.mcp import normalize, preferred_language
 from apps.knowledge.models import AccessToken
@@ -23,6 +28,7 @@ from apps.knowledge.tests.utils import (
     create_campaign,
     create_plot,
     create_user,
+    image_bytes,
 )
 from apps.rules.models import Extension
 
@@ -64,10 +70,26 @@ class FailingDoc(Doc):
         pass
 
 
+class ImageDoc(Doc):
+    """Records its uploads in ``uploads``; only the ``main`` slot exists."""
+
+    uploads = []
+
+    def read(self):
+        return "image doc"
+
+    def upload_image(self, image, **options):
+        if options["slot"] != "main":
+            raise ValidationError("unknown slot; image_slots: main")
+        self.uploads.append((image.name, image.read(), options))
+        return "https://example.com/media/image.png"
+
+
 urlpatterns = [
     *root.patterns,
     route("fail/index.md", FailingDoc, {"kind": "list"}, name="fail-index"),
     route("fail/<slug:kind>.md", FailingDoc, name="fail"),
+    route("img/<slug:kind>.md", ImageDoc, name="img"),
 ]
 
 TEST_PATHS = mock.patch("apps.knowledge.mcp.PATHS_URLCONF", __name__)
@@ -125,10 +147,11 @@ class ProtocolTest(KnowledgeTestCase):
         self.assertEqual(response.json()["id"], 7)
         self.assertEqual(response.json()["error"]["code"], -32602)
 
-    def test_tools_list_offers_the_four_tools(self):
+    def test_tools_list_offers_the_five_tools(self):
         tools = self.rpc("tools/list")["result"]["tools"]
         self.assertEqual(
-            [tool["name"] for tool in tools], ["read", "search", "write", "delete"]
+            [tool["name"] for tool in tools],
+            ["read", "search", "write", "delete", "upload_image"],
         )
         for tool in tools:
             self.assertEqual(tool["inputSchema"]["type"], "object")
@@ -199,6 +222,9 @@ class AuthTest(KnowledgeTestCase):
     def test_a_request_without_token_is_unauthorized(self):
         self.assertUnauthorized(self.client.post(MCP_URL, "{}", "application/json"))
         self.assertUnauthorized(self.client.get("/llm/index.md"))
+        self.assertUnauthorized(
+            self.client.put("/llm/index.md", image_bytes(), "image/png")
+        )
 
     def test_a_session_alone_is_not_enough(self):
         self.client.force_login(self.user)
@@ -221,8 +247,9 @@ class AuthTest(KnowledgeTestCase):
 
     def test_a_user_without_ai_access_is_forbidden(self):
         user = create_user("no-ai", may_use_ai=False)
-        response = self.mirror("index.md", token=AccessToken.issue(user))
-        self.assertEqual(response.status_code, 403)
+        token = AccessToken.issue(user)
+        self.assertEqual(self.mirror("index.md", token=token).status_code, 403)
+        self.assertEqual(self.upload("index.md", token=token).status_code, 403)
 
     def test_only_the_digest_is_stored(self):
         access_token = AccessToken.objects.get(user=self.user)
@@ -424,9 +451,235 @@ class MirrorTest(KnowledgeTestCase):
         self.assertEqual(response.content, b"lang=de")
         self.assertEqual(self.mirror("fail/x.md").content, b"lang=en")
 
-    def test_the_mirror_is_read_only(self):
-        response = self.client.post("/llm/index.md", headers=self.auth())
+    def test_the_mirror_only_takes_images(self):
+        response = self.client.delete("/llm/index.md", headers=self.auth())
         self.assertEqual(response.status_code, 405)
+        response = self.client.post(
+            "/llm/index.md", b"", "image/png", headers=self.auth()
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b"curl -T image.png", response.content)
+
+
+@TEST_PATHS
+class UploadTest(KnowledgeTestCase):
+    OPTIONS = {
+        "slot": "main",
+        "caption": "At the gate",
+        "copyright": "Artist",
+        "copyright_url": "https://example.com/artist",
+    }
+
+    def setUp(self):
+        super().setUp()
+        ImageDoc.uploads.clear()
+
+    def upload_tool(self, data, expect_error=False, **arguments):
+        if isinstance(data, bytes):
+            data = base64.b64encode(data).decode()
+        arguments.setdefault("path", "/img/x.md")
+        return self.call(
+            "upload_image", expect_error=expect_error, data=data, **arguments
+        )
+
+    def test_base64_reaches_the_document(self):
+        text = self.upload_tool(
+            image_bytes(), filename="My Portrait!.png", **self.OPTIONS
+        )
+        self.assertEqual(
+            text,
+            "Saved image: https://example.com/media/image.png (document /img/x.md)",
+        )
+        self.assertEqual(
+            ImageDoc.uploads, [("my-portrait.png", image_bytes(), self.OPTIONS)]
+        )
+
+    def test_data_urls_are_accepted_and_the_format_is_detected(self):
+        encoded = base64.b64encode(image_bytes("JPEG")).decode()
+        data = "data:image/png;base64," + "\n".join(
+            encoded[i : i + 40] for i in range(0, len(encoded), 40)
+        )
+        self.upload_tool(data, filename="scene.png")
+        name, content, options = ImageDoc.uploads[0]
+        self.assertEqual((name, content), ("scene.jpg", image_bytes("JPEG")))
+        self.assertEqual(
+            options,
+            {"slot": "main", "caption": "", "copyright": "", "copyright_url": ""},
+        )
+
+    def test_the_raw_mirror_body_reaches_the_document(self):
+        response = self.upload("img/x.md", filename="npc.webp", **self.OPTIONS)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            response.json(),
+            {"path": "/llm/img/x.md", "image": "https://example.com/media/image.png"},
+        )
+        self.assertEqual(ImageDoc.uploads, [("npc.png", image_bytes(), self.OPTIONS)])
+
+    def test_a_multipart_mirror_upload_reaches_the_document(self):
+        response = self.upload(
+            "img/x",
+            image_bytes("GIF"),
+            multipart=True,
+            filename="Map.gif",
+            **self.OPTIONS,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["path"], "/llm/img/x.md")
+        self.assertEqual(
+            ImageDoc.uploads, [("map.gif", image_bytes("GIF"), self.OPTIONS)]
+        )
+
+    def test_multipart_also_works_with_put(self):
+        body = encode_multipart(
+            BOUNDARY,
+            {"file": SimpleUploadedFile("a.png", image_bytes()), "caption": "c"},
+        )
+        response = self.client.put(
+            "/llm/img/x.md", body, MULTIPART_CONTENT, headers=self.auth()
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(ImageDoc.uploads[0][0], "a.png")
+        self.assertEqual(ImageDoc.uploads[0][2]["caption"], "c")
+
+    def test_the_mirror_needs_no_csrf_token(self):
+        client = Client(enforce_csrf_checks=True)
+        response = client.put(
+            "/llm/img/x.md", image_bytes(), "image/png", headers=self.auth()
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_files_that_are_no_supported_images_are_refused(self):
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'
+        for data in (b"hello", svg, image_bytes("BMP"), image_bytes()[:30]):
+            with self.subTest(data=data[:10]):
+                text = self.upload_tool(data, expect_error=True)
+                self.assertEqual(
+                    text, "The file is not a JPEG, PNG, WebP or GIF image."
+                )
+                self.assertEqual(self.upload("img/x.md", data).status_code, 400)
+        self.assertEqual(ImageDoc.uploads, [])
+
+    def test_bad_base64_and_arguments_are_refused(self):
+        for data, message in (
+            ("not base64!", "'data' is not valid base64."),
+            ("data:image/png,abc", "A data URL must be base64-encoded"),
+            ("", "'data' must be a non-empty string."),
+        ):
+            with self.subTest(data=data):
+                self.assertIn(message, self.upload_tool(data, expect_error=True))
+        text = self.upload_tool(image_bytes(), caption=1, expect_error=True)
+        self.assertEqual(text, "'caption' must be a string.")
+        self.assertEqual(ImageDoc.uploads, [])
+
+    @override_settings(KNOWLEDGE_MAX_IMAGE_BYTES=50)
+    def test_oversize_images_are_refused_with_the_limit(self):
+        data = image_bytes(size=(64, 64)) + b"\0" * 100
+        text = self.upload_tool(data, expect_error=True)
+        self.assertIn("limit is", text)
+        self.assertEqual(self.upload("img/x.md", data).status_code, 413)
+        response = self.upload("img/x.md", data, multipart=True)
+        self.assertEqual(response.status_code, 413)
+        self.assertIn(b"limit is", response.content)
+        self.assertEqual(ImageDoc.uploads, [])
+
+    @override_settings(KNOWLEDGE_MAX_IMAGE_BYTES=0)
+    def test_oversize_mcp_requests_are_refused(self):
+        response = self.post_rpc({"data": "A" * (1024 * 1024 + 1)})
+        self.assertEqual(response.status_code, 413)
+
+    @override_settings(TABLE_MAX_IMAGE_PIXELS=3)
+    def test_images_with_too_many_pixels_are_refused(self):
+        text = self.upload_tool(image_bytes(size=(2, 2)), expect_error=True)
+        self.assertEqual(text, "The image has more than 0 megapixels.")
+        self.assertEqual(self.upload("img/x.md").status_code, 400)
+
+    def test_documents_without_images_say_so(self):
+        for path in ("/index.md", "/fail/x.md"):
+            with self.subTest(path=path):
+                text = self.upload_tool(image_bytes(), path=path, expect_error=True)
+                self.assertEqual(text, "This document has no image to upload.")
+                response = self.upload(path)
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(
+                    response.content, b"This document has no image to upload."
+                )
+
+    def test_kind_errors_map_to_http_statuses(self):
+        response = self.upload("img/x.md", slot="backdrop")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.content, b"unknown slot; image_slots: main")
+        self.assertEqual(self.upload("nowhere.md").status_code, 404)
+        response = self.upload("img/x.md", multipart=True, filename="a.png", caption="")
+        self.assertEqual(response.status_code, 200)
+        response = self.client.post(
+            "/llm/img/x.md", {"caption": "no file"}, headers=self.auth()
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b"'file'", response.content)
+
+
+class SaveImageTest(KnowledgeTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.campaign = create_campaign("Saga", cls.user)
+
+    def test_save_image_stores_the_file_and_copyright(self):
+        self.campaign.image_focal_x = 10
+        self.campaign.save()
+        image = load_image(image_bytes(), "gate.png")
+        docs.save_image(
+            self.campaign, image, copyright="Artist", copyright_url="https://a.example"
+        )
+        self.campaign.refresh_from_db()
+        self.assertRegex(self.campaign.image.name, r"^campaign_images/gate.*\.png$")
+        self.assertTrue(self.campaign.image.path.startswith(settings.MEDIA_ROOT))
+        self.assertTrue(os.path.exists(self.campaign.image.path))
+        self.assertEqual(self.campaign.image_focal_x, 50)
+        self.assertEqual(self.campaign.image_copyright, "Artist")
+        self.assertEqual(self.campaign.image_copyright_url, "https://a.example")
+        self.assertEqual(
+            docs.image_url(self.campaign.image),
+            docs.absolute_url(self.campaign.image.url),
+        )
+        self.assertTrue(docs.image_url(self.campaign.image).startswith("http"))
+
+    def test_save_image_sets_the_backdrop_copyright(self):
+        self.campaign.backdrop_image_focal_y = 10
+        self.campaign.save()
+        image = load_image(image_bytes(), "sky.png")
+        docs.save_image(self.campaign, image, field="backdrop_image", copyright="Me")
+        self.campaign.refresh_from_db()
+        self.assertTrue(
+            self.campaign.backdrop_image.name.startswith("campaign_backdrop")
+        )
+        self.assertEqual(self.campaign.backdrop_image_focal_y, 50)
+        self.assertEqual(self.campaign.backdrop_copyright, "Me")
+        self.assertFalse(self.campaign.image)
+
+    def test_save_image_validates_the_copyright(self):
+        image = load_image(image_bytes(), "gate.png")
+        with self.assertRaises(ValidationError):
+            docs.save_image(self.campaign, image, copyright="x" * 41)
+        self.campaign.refresh_from_db()
+        self.assertFalse(self.campaign.image)
+
+    def test_image_url_is_none_without_a_file(self):
+        self.assertIsNone(docs.image_url(self.campaign.image))
+        self.assertIsNone(docs.image_url(None))
+
+
+class LoadImageTest(SimpleTestCase):
+    def test_file_names_are_slugified_with_the_detected_suffix(self):
+        for filename, data, expected in (
+            ("../../etc/Évil Name.PNG", image_bytes("JPEG"), "evil-name.jpg"),
+            ("C:\\Users\\me\\pic.webp", image_bytes("WEBP"), "pic.webp"),
+            ("", image_bytes(), "image.png"),
+            ("...", image_bytes("GIF"), "image.gif"),
+        ):
+            with self.subTest(filename=filename):
+                self.assertEqual(load_image(data, filename).name, expected)
 
 
 class RootTest(KnowledgeTestCase):

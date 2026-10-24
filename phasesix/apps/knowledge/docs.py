@@ -23,6 +23,12 @@ Every concept's frontmatter has ``type, title, description, resource``
 (absolute site URL), ``editable`` and ``fields`` (``{name: hint}`` of what
 ``write`` accepts), plus ``lang`` on translated kinds.
 
+Concepts with artwork add ``image`` (:func:`image_url`, or null) and, when the
+reader may upload, ``image_slots``: the slot names ``Doc.upload_image``
+accepts, ``main`` (the ``image`` field) first, then ``backdrop``
+(``backdrop_image``) or ``additional`` (one more image, such as a wiki
+gallery image). Kinds store uploads with :func:`save_image`.
+
 Shared route names and kwargs (``link(name, **kwargs)``)::
 
     root         /index.md                                        root
@@ -110,6 +116,17 @@ class Doc:
     def delete(self):
         raise PermissionDenied("This document cannot be deleted.")
 
+    def upload_image(
+        self, image, *, slot="main", caption="", copyright="", copyright_url=""
+    ):
+        """Store ``image`` (from ``images.load_image``) in ``slot``; returns its URL.
+
+        A document with images lists its slots in the frontmatter
+        ``image_slots`` and raises a ``ValidationError`` naming them for any
+        other slot. Runs inside a transaction like ``write``.
+        """
+        raise PermissionDenied("This document has no image to upload.")
+
 
 def frontmatter(**values):
     """``key: <json>`` lines between ``---`` fences; ``None`` values are left out.
@@ -142,6 +159,36 @@ def document(type, title, body="", *, description=None, resource=None, **extra):
     )
     body = body.strip()
     return f"{head}\n# {title}\n" + (f"\n{body}\n" if body else "")
+
+
+def image_url(file):
+    """The absolute URL of an image field's file, ``None`` without one."""
+    return absolute_url(file.url) if file else None
+
+
+def save_image(obj, image, *, field="image", copyright="", copyright_url=""):
+    """Store ``image`` in ``obj.<field>`` and save only what changed.
+
+    Resets the field's focal point to the centre and sets the matching
+    copyright fields (``image_copyright`` for ``image``, ``backdrop_copyright``
+    for ``backdrop_image``) where the model has them; elsewhere the copyright
+    is ignored. The replaced file is left to ``clear_unused_images``.
+    """
+    names = {f.name for f in obj._meta.concrete_fields}
+    prefix = field.removesuffix("_image")
+    values = {f"{field}_focal_x": 50, f"{field}_focal_y": 50}
+    values[f"{prefix}_copyright"] = copyright
+    values[f"{prefix}_copyright_url"] = copyright_url
+    values = {name: value for name, value in values.items() if name in names}
+    for name, value in values.items():
+        setattr(obj, name, value)
+    checked = [name for name in values if "copyright" in name]
+    obj.clean_fields(exclude=[name for name in names if name not in checked])
+    getattr(obj, field).save(image.name, image, save=False)
+    timestamps = [
+        f.name for f in obj._meta.concrete_fields if getattr(f, "auto_now", False)
+    ]
+    obj.save(update_fields=[field, *values, *timestamps])
 
 
 def _label(text):

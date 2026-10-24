@@ -297,6 +297,8 @@ POLY_PIZZA_API_KEY = os.environ.get("POLY_PIZZA_API_KEY", "")
 SKETCHFAB_API_TOKEN = os.environ.get("SKETCHFAB_API_TOKEN", "")
 # Largest .glb (or packed glTF) an import may fetch, in MB.
 TABLE_PROP_MAX_MB = 30
+# Largest image an LLM may upload through the LLM access (apps.knowledge).
+KNOWLEDGE_MAX_IMAGE_BYTES = 10 * 1024 * 1024
 
 RULEBOOK_ROOT = os.path.join(BASE_DIR, "apps", "rulebook", "static", "rulebook")
 

@@ -23,7 +23,8 @@ from apps.portal.models import user_may_use_ai
 def snippets(token):
     """Client configurations for the MCP endpoint and the mirror, as copy texts."""
     mcp_url = absolute_url(reverse("knowledge:mcp"))
-    index_url = absolute_url(reverse("knowledge:mirror", kwargs={"path": "index.md"}))
+    mirror_url = absolute_url(reverse("knowledge:mirror-root"))
+    index_url = mirror_url + "index.md"
     mcp_json = {
         "mcpServers": {
             "phasesix": {
@@ -67,6 +68,15 @@ def snippets(token):
             "title": _("Markdown mirror"),
             "hint": _("Read the same documents without MCP, e.g. with curl."),
             "text": f'curl -H "Authorization: Bearer {token}" {index_url}',
+        },
+        {
+            "title": _("Image upload"),
+            "hint": _(
+                "Upload an image to a document you may edit, here a character "
+                "portrait. Use slot=backdrop for the backdrop image."
+            ),
+            "text": f'curl -T portrait.png -H "Authorization: Bearer {token}" '
+            f'"{mirror_url}characters/<slug>.md?slot=main"',
         },
     ]
 
