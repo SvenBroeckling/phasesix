@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-24 11:26+0000\n"
+"POT-Creation-Date: 2026-10-24 17:02+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -698,7 +698,7 @@ msgstr "Material"
 #: apps/rules/templates/rules/foetype_list.html:7
 #: apps/rules/templates/rules/foetype_list.html:8
 #: apps/rules/templates/rules/foetype_list.html:12 apps/rules/views.py:39
-#: phasesix/admin_dashboard.py:26 phasesix/settings.py:371
+#: phasesix/admin_dashboard.py:26 phasesix/settings.py:373
 msgid "Foes"
 msgstr "Gegner"
 
@@ -715,7 +715,7 @@ msgstr "Schablonen"
 #: apps/characters/templates/base.html:166
 #: apps/characters/templates/characters/fragments/gear.html:36
 #: apps/rulebook/appendixes.py:80 phasesix/admin_dashboard.py:21
-#: phasesix/settings.py:379
+#: phasesix/settings.py:381
 msgid "Items"
 msgstr "Gegenstände"
 
@@ -725,7 +725,7 @@ msgstr "Gegenstände"
 #: apps/campaigns/homebrew.py:11 apps/characters/templates/base.html:165
 #: apps/characters/templates/characters/fragments/gear.html:20
 #: apps/curators_desk/views.py:86 apps/rulebook/appendixes.py:51
-#: phasesix/admin_dashboard.py:22 phasesix/settings.py:380
+#: phasesix/admin_dashboard.py:22 phasesix/settings.py:382
 msgid "Weapons"
 msgstr "Waffen"
 
@@ -784,7 +784,7 @@ msgstr "Fertigkeit"
 #: apps/characters/templates/characters/includes/knowledge_table.html:7
 #: apps/characters/templates/characters/pdf/cards/background/background.html:36
 #: apps/characters/templates/characters/sidebar/template.html:53
-#: apps/rules/templates/rules/_modifier_widget.html:27 phasesix/settings.py:369
+#: apps/rules/templates/rules/_modifier_widget.html:27 phasesix/settings.py:371
 msgid "Knowledge"
 msgstr "Wissen"
 
@@ -1090,7 +1090,7 @@ msgstr "Energieverbrauch"
 #: apps/body_modifications/templates/body_modifications/bodymodification_detail.html:38
 #: apps/characters/templates/_main_nav.html:43
 #: apps/characters/templates/base.html:157 apps/magic/admin.py:77
-#: apps/magic/admin.py:105 apps/rules/admin.py:153 phasesix/settings.py:359
+#: apps/magic/admin.py:105 apps/rules/admin.py:153 phasesix/settings.py:361
 msgid "Rules"
 msgstr "Regeln"
 
@@ -1158,7 +1158,7 @@ msgstr "Nur die Spielleitung darf das den Spielern zeigen."
 #: apps/campaigns/templates/campaigns/fragments/settings.html:45
 #: apps/characters/forms.py:67 apps/characters/forms.py:102
 #: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:43
-#: phasesix/admin_dashboard.py:27 phasesix/settings.py:363
+#: phasesix/admin_dashboard.py:27 phasesix/settings.py:365
 #: templates/shared/creation_summary.html:14
 msgid "Extensions"
 msgstr "Erweiterungen"
@@ -1215,7 +1215,7 @@ msgid "Template"
 msgstr "Schablone"
 
 #: apps/campaigns/homebrew.py:36 apps/rulebook/appendixes.py:107
-#: phasesix/settings.py:407
+#: phasesix/settings.py:409
 msgid "Quirks"
 msgstr "Eigenarten"
 
@@ -1227,7 +1227,7 @@ msgstr "Eigenart"
 #: apps/campaigns/homebrew.py:40
 #: apps/characters/templates/characters/fragments/description.html:64
 #: apps/characters/templates/characters/pdf/cards/story/story.html:25
-#: phasesix/settings.py:355
+#: phasesix/settings.py:357
 msgid "Languages"
 msgstr "Sprachen"
 
@@ -1298,8 +1298,8 @@ msgstr "Zusammenfassung"
 
 #: apps/campaigns/models.py:118 apps/campaigns/models.py:497
 #: apps/characters/models/gear.py:45 apps/characters/models/notes.py:14
-#: apps/characters/models/reputation.py:22 apps/characters/models/traits.py:50
-#: apps/characters/models/traits.py:209 apps/forum/models.py:21
+#: apps/characters/models/reputation.py:22 apps/characters/models/traits.py:52
+#: apps/characters/models/traits.py:228 apps/forum/models.py:21
 #: apps/forum/models.py:27 apps/forum/models.py:31 apps/forum/models.py:37
 #: apps/forum/models.py:55 apps/forum/models.py:119 apps/knowledge/models.py:31
 #: apps/portal/models.py:23 phasesix/models.py:32
@@ -1414,7 +1414,7 @@ msgstr "Kampagne"
 
 #: apps/campaigns/models.py:202 apps/characters/templates/_main_nav.html:172
 #: apps/portal/templates/portal/_tabs.html:25 phasesix/admin_dashboard.py:95
-#: phasesix/settings.py:344
+#: phasesix/settings.py:346
 msgid "Campaigns"
 msgstr "Kampagnen"
 
@@ -2065,7 +2065,7 @@ msgstr "Tag"
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:82
 #: apps/characters/templates/_main_nav.html:148
 #: apps/portal/templates/portal/_tabs.html:7 phasesix/admin_dashboard.py:84
-#: phasesix/settings.py:343
+#: phasesix/settings.py:345
 msgid "Characters"
 msgstr "Charaktere"
 
@@ -3260,7 +3260,7 @@ msgstr "Rezept"
 #: apps/characters/templates/characters/fragments/recipes.html:12
 #: apps/characters/templates/characters/includes/character_panel_sections.html:93
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:61
-#: phasesix/settings.py:391
+#: phasesix/settings.py:393
 msgid "Recipes"
 msgstr "Rezepte"
 
@@ -3284,11 +3284,11 @@ msgstr "Reputationsvergabe"
 msgid "Reputation awards"
 msgstr "Reputationsvergaben"
 
-#: apps/characters/models/traits.py:44 apps/characters/models/traits.py:83
+#: apps/characters/models/traits.py:46 apps/characters/models/traits.py:85
 msgid "Modifier"
 msgstr "Modifikator"
 
-#: apps/characters/models/traits.py:193
+#: apps/characters/models/traits.py:212
 msgid "base value"
 msgstr "Basiswert"
 
@@ -3300,7 +3300,7 @@ msgstr "Home"
 #: apps/worlds/templates/worlds/world_list.html:4
 #: apps/worlds/templates/worlds/world_list.html:5
 #: apps/worlds/templates/worlds/world_list.html:9
-#: phasesix/admin_dashboard.py:106 phasesix/settings.py:353
+#: phasesix/admin_dashboard.py:106 phasesix/settings.py:355
 msgid "Worlds"
 msgstr "Welten"
 
@@ -3679,7 +3679,7 @@ msgid "Preview character"
 msgstr "Charaktervorschau"
 
 #: apps/characters/templates/characters/create_character_constructed.html:46
-#: phasesix/admin_dashboard.py:25 phasesix/settings.py:366
+#: phasesix/admin_dashboard.py:25 phasesix/settings.py:368
 msgid "Character templates"
 msgstr "Charakterschablonen"
 
@@ -4525,7 +4525,7 @@ msgstr "Klicke, um eine Waffe hinzuzufügen"
 #: apps/characters/templates/characters/includes/practical_skill_table.html:6
 #: apps/characters/templates/characters/pdf/cards/overview/mind_skills.html:5
 #: apps/characters/templates/characters/pdf/cards/overview/practical_skills.html:5
-#: apps/curators_desk/views.py:85 phasesix/settings.py:368
+#: apps/curators_desk/views.py:85 phasesix/settings.py:370
 msgid "Skills"
 msgstr "Fertigkeiten"
 
@@ -4736,7 +4736,7 @@ msgstr ""
 "                                "
 
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:5
-#: apps/rules/admin.py:296 phasesix/settings.py:386
+#: apps/rules/admin.py:296 phasesix/settings.py:388
 msgid "Body modifications"
 msgstr "Körpermodifikationen"
 
@@ -4804,7 +4804,7 @@ msgstr "Keine Kontakte."
 
 #: apps/characters/templates/characters/pdf/cards/story/supplement.html:14
 #: apps/characters/templates/characters/sidebar/wounds.html:47
-#: phasesix/settings.py:370
+#: phasesix/settings.py:372
 msgid "Status effects"
 msgstr "Statuseffekte"
 
@@ -6402,27 +6402,27 @@ msgstr "Zugangstoken"
 msgid "access tokens"
 msgstr "Zugangstokens"
 
-#: apps/knowledge/prompts.py:135
+#: apps/knowledge/prompts.py:152
 msgid "Work on a plot"
 msgstr "An einem Abenteuer arbeiten"
 
-#: apps/knowledge/prompts.py:136
+#: apps/knowledge/prompts.py:153
 msgid "Read and extend one of your plots."
 msgstr "Eines deiner Abenteuer lesen und erweitern."
 
-#: apps/knowledge/prompts.py:148
+#: apps/knowledge/prompts.py:165
 msgid "Work on a world wiki"
 msgstr "Am Wiki einer Welt arbeiten"
 
-#: apps/knowledge/prompts.py:149
+#: apps/knowledge/prompts.py:166
 msgid "Read and write the wiki of a world."
 msgstr "Das Wiki einer Welt lesen und schreiben."
 
-#: apps/knowledge/prompts.py:164
+#: apps/knowledge/prompts.py:181
 msgid "Work with game data"
 msgstr "Mit Spieldaten arbeiten"
 
-#: apps/knowledge/prompts.py:165
+#: apps/knowledge/prompts.py:182
 msgid "Characters, their notes, campaigns and foes."
 msgstr "Charaktere, ihre Notizen, Kampagnen und Gegner."
 
@@ -6548,19 +6548,19 @@ msgstr ""
 "Clients mit Unterstützung für MCP-Prompts bieten sie direkt an; sonst füge "
 "einen in den Chat ein und fülle die Platzhalter aus."
 
-#: apps/knowledge/tests/test_mcp.py:501 phasesix/settings.py:345
+#: apps/knowledge/tests/test_mcp.py:756 phasesix/settings.py:347
 msgid "Plots"
 msgstr "Abenteuer"
 
-#: apps/knowledge/views.py:38
+#: apps/knowledge/views.py:39
 msgid "Run this in a terminal."
 msgstr "Im Terminal ausführen."
 
-#: apps/knowledge/views.py:44
+#: apps/knowledge/views.py:45
 msgid "Add this to the client's mcp.json."
 msgstr "In die mcp.json des Clients eintragen."
 
-#: apps/knowledge/views.py:50
+#: apps/knowledge/views.py:51
 msgid ""
 "Add this to ~/.codex/config.toml and set the environment variable "
 "PHASESIX_TOKEN to your token. Older Codex versions also need "
@@ -6570,7 +6570,7 @@ msgstr ""
 "auf deinen Token setzen. Ältere Codex-Versionen brauchen außerdem "
 "experimental_use_rmcp_client = true am Anfang der Datei."
 
-#: apps/knowledge/views.py:61
+#: apps/knowledge/views.py:62
 msgid ""
 "Add an MCP server (Streamable HTTP) with bearer authentication under "
 "external tools."
@@ -6578,15 +6578,27 @@ msgstr ""
 "Unter den externen Werkzeugen einen MCP-Server (Streamable HTTP) mit Bearer-"
 "Authentifizierung hinzufügen."
 
-#: apps/knowledge/views.py:67
+#: apps/knowledge/views.py:68
 msgid "Markdown mirror"
 msgstr "Markdown-Spiegel"
 
-#: apps/knowledge/views.py:68
+#: apps/knowledge/views.py:69
 msgid "Read the same documents without MCP, e.g. with curl."
 msgstr "Dieselben Dokumente ohne MCP lesen, z. B. mit curl."
 
-#: apps/knowledge/views.py:117
+#: apps/knowledge/views.py:73
+msgid "Image upload"
+msgstr "Bild hochladen"
+
+#: apps/knowledge/views.py:75
+msgid ""
+"Upload an image to a document you may edit, here a character portrait. Use "
+"slot=backdrop for the backdrop image."
+msgstr ""
+"Ein Bild in ein Dokument hochladen, das du bearbeiten darfst, hier ein "
+"Charakterporträt. Mit slot=backdrop wird das Hintergrundbild ersetzt."
+
+#: apps/knowledge/views.py:127
 msgid "<your token>"
 msgstr "<dein Token>"
 
@@ -7724,7 +7736,7 @@ msgstr "Spracheinstellung"
 msgid "may use AI"
 msgstr "Darf KI verwenden"
 
-#: apps/portal/models.py:109 phasesix/settings.py:342
+#: apps/portal/models.py:109 phasesix/settings.py:344
 msgid "Profiles"
 msgstr "Profile"
 
@@ -7972,13 +7984,13 @@ msgid "Spell Templates"
 msgstr "Zauberschablonen"
 
 #: apps/rulebook/templates/rulebook/chapter_detail.html:5
-#: phasesix/settings.py:411
+#: phasesix/settings.py:413
 msgid "Rulebook"
 msgstr "Regelbuch"
 
 #: apps/rulebook/templates/rulebook/chapter_detail.html:15
 #: apps/rulebook/templates/rulebook/chapter_detail.html:22
-#: phasesix/admin_dashboard.py:28 phasesix/settings.py:416
+#: phasesix/admin_dashboard.py:28 phasesix/settings.py:418
 msgid "Chapters"
 msgstr "Kapitel"
 
@@ -12707,7 +12719,7 @@ msgid "Editing master table of plot %(plot)s"
 msgstr "Spieltisch der Abenteuervorlage %(plot)s bearbeiten"
 
 #: apps/table/templates/table/table_list.html:4
-#: apps/table/templates/table/table_list.html:5 phasesix/settings.py:425
+#: apps/table/templates/table/table_list.html:5 phasesix/settings.py:427
 msgid "Tables"
 msgstr "Spieltische"
 
@@ -13564,19 +13576,19 @@ msgstr "Keine Welten verfügbar."
 msgid "You do not have permission to edit this world."
 msgstr "Du hast nicht die Berechtigung, diese Welt zu editieren."
 
-#: phasesix/admin_dashboard.py:23 phasesix/settings.py:399
+#: phasesix/admin_dashboard.py:23 phasesix/settings.py:401
 msgid "Base spells"
 msgstr "Basiszauber"
 
-#: phasesix/admin_dashboard.py:24 phasesix/settings.py:364
+#: phasesix/admin_dashboard.py:24 phasesix/settings.py:366
 msgid "Lineages"
 msgstr "Abstammungen"
 
-#: phasesix/admin_dashboard.py:29 phasesix/settings.py:354
+#: phasesix/admin_dashboard.py:29 phasesix/settings.py:356
 msgid "Wiki pages"
 msgstr "Wikiseiten"
 
-#: phasesix/admin_dashboard.py:70 phasesix/settings.py:341
+#: phasesix/admin_dashboard.py:70 phasesix/settings.py:343
 msgid "Users"
 msgstr "Benutzer"
 
@@ -13617,75 +13629,75 @@ msgstr "Bildfokus Punkt y"
 msgid "modified at"
 msgstr "Modifiziert am"
 
-#: phasesix/settings.py:337
+#: phasesix/settings.py:339
 msgid "Players and campaigns"
 msgstr "Spieler und Kampagnen"
 
-#: phasesix/settings.py:349
+#: phasesix/settings.py:351
 msgid "Worlds and wiki"
 msgstr "Welten und Wiki"
 
-#: phasesix/settings.py:375
+#: phasesix/settings.py:377
 msgid "Armory and gear"
 msgstr "Arsenal und Ausrüstung"
 
-#: phasesix/settings.py:382
+#: phasesix/settings.py:384
 msgid "Weapon modifications"
 msgstr "Waffenmodifikationen"
 
-#: phasesix/settings.py:384
+#: phasesix/settings.py:386
 msgid "Riot gear"
 msgstr "Rüstung"
 
-#: phasesix/settings.py:390
+#: phasesix/settings.py:392
 msgid "Vehicles"
 msgstr "Fahrzeuge"
 
-#: phasesix/settings.py:395
+#: phasesix/settings.py:397
 msgid "Magic and powers"
 msgstr "Magie und Kräfte"
 
-#: phasesix/settings.py:401
+#: phasesix/settings.py:403
 msgid "Spell templates"
 msgstr "Zauberschablonen"
 
-#: phasesix/settings.py:403
+#: phasesix/settings.py:405
 msgid "Entities"
 msgstr "Gottheiten"
 
-#: phasesix/settings.py:405
+#: phasesix/settings.py:407
 msgid "Priest actions"
 msgstr "Priesteraktionen"
 
-#: phasesix/settings.py:415
+#: phasesix/settings.py:417
 msgid "Books"
 msgstr "Bücher"
 
-#: phasesix/settings.py:417
+#: phasesix/settings.py:419
 msgid "World books"
 msgstr "Weltbücher"
 
-#: phasesix/settings.py:421
+#: phasesix/settings.py:423
 msgid "Virtual table"
 msgstr "Virtueller Spieltisch"
 
-#: phasesix/settings.py:426
+#: phasesix/settings.py:428
 msgid "Table props"
 msgstr "3D-Objekte"
 
-#: phasesix/settings.py:430
+#: phasesix/settings.py:432
 msgid "Community and access"
 msgstr "Community und Zugang"
 
-#: phasesix/settings.py:434
+#: phasesix/settings.py:436
 msgid "Boards"
 msgstr "Foren"
 
-#: phasesix/settings.py:435
+#: phasesix/settings.py:437
 msgid "Threads"
 msgstr "Themen"
 
-#: phasesix/settings.py:436
+#: phasesix/settings.py:438
 msgid "Groups"
 msgstr "Gruppen"
 

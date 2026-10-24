@@ -23,8 +23,9 @@ Every concept's frontmatter has ``type, title, description, resource``
 (absolute site URL), ``editable`` and ``fields`` (``{name: hint}`` of what
 ``write`` accepts), plus ``lang`` on translated kinds.
 
-Concepts with artwork add ``image`` (:func:`image_url`, or null) and, when the
-reader may upload, ``image_slots``: the slot names ``Doc.upload_image``
+Concepts with artwork add ``image`` (:func:`image_url`; left out like every
+``None`` value while there is no image) and, when the reader may upload,
+``image_slots``: the slot names ``Doc.upload_image``
 accepts, ``main`` (the ``image`` field) first, then ``backdrop``
 (``backdrop_image``) or ``additional`` (one more image, such as a wiki
 gallery image). Kinds store uploads with :func:`save_image`.

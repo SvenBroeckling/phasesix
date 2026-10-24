@@ -11,7 +11,14 @@ from django.utils.text import slugify
 from PIL import Image
 
 # Pillow format -> file extension; SVG and everything else are refused.
-IMAGE_FORMATS = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp", "GIF": "gif"}
+# MPO is the multi-picture JPEG some cameras and phones write.
+IMAGE_FORMATS = {
+    "JPEG": "jpg",
+    "MPO": "jpg",
+    "PNG": "png",
+    "WEBP": "webp",
+    "GIF": "gif",
+}
 NOT_AN_IMAGE = "The file is not a JPEG, PNG, WebP or GIF image."
 TOO_LARGE = "too_large"
 
