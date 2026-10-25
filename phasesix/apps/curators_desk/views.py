@@ -2,6 +2,7 @@ import logging
 from functools import reduce
 from operator import or_
 
+from django import forms
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
@@ -128,8 +129,21 @@ def current_homebrew_queue_summary():
     )
 
 
+# Widgets that need the full width of the edit panel; other fields share a row.
+WIDE_REVIEW_WIDGETS = (
+    forms.Textarea,
+    forms.SelectMultiple,
+    forms.CheckboxSelectMultiple,
+    forms.FileInput,
+)
+
+
 def review_field_rows(form):
-    """The visible fields, each German field paired with its English twin."""
+    """The visible fields as ``(field, english_twin, wide)``.
+
+    Each German field is paired with its English twin; pairs and wide widgets
+    span the whole panel, short fields flow side by side.
+    """
     rows = []
     paired = set()
     for field in form.visible_fields():
@@ -137,10 +151,11 @@ def review_field_rows(form):
             continue
         twin = f"{field.name[:-3]}_en" if field.name.endswith("_de") else None
         if twin in form.fields and not form[twin].is_hidden:
-            rows.append((field, form[twin]))
+            rows.append((field, form[twin], True))
             paired.add(twin)
         else:
-            rows.append((field, None))
+            wide = isinstance(field.field.widget, WIDE_REVIEW_WIDGETS)
+            rows.append((field, None, wide))
     return rows
 
 

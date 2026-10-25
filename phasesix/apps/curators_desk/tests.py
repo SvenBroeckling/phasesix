@@ -367,11 +367,18 @@ class HomebrewReviewQueueTests(TestCase):
         self.assertContains(response, f'id="homebrew-form-body-Item-{item.pk}"')
         pairs = [
             (german.name, english.name)
-            for german, english in response.context["object"].review_field_rows
+            for german, english, _wide in response.context["object"].review_field_rows
             if english
         ]
         self.assertIn(("name_de", "name_en"), pairs)
         self.assertIn(("description_de", "description_en"), pairs)
+        # Short fields share a row, long ones span the panel.
+        wide = {
+            field.name: is_wide
+            for field, _english, is_wide in response.context["object"].review_field_rows
+        }
+        self.assertFalse(wide["weight"])
+        self.assertTrue(wide["extensions"])
         # The entry summary is refreshed out of band.
         self.assertContains(
             response,
@@ -1032,10 +1039,13 @@ class ExtensionGridTests(TestCase):
 
         self.assertEqual(len(response.context["grid_types"]), 8)
         self.assertContains(response, 'aria-current="true"', count=1)
+        label = dict(response.context["grid_types"])["lineage"]
         self.assertContains(
             response,
-            'class="nav-link active"\n                    aria-current="true"\n'
-            f'                    hx-get="{self.url}"',
+            f'<button type="button" class="nav-link active" aria-current="true"'
+            f' hx-get="{self.url}" hx-target="closest [data-pane-loader]">'
+            f"{label}</button>",
+            html=True,
         )
 
     def test_staff_open_every_grid_type(self):

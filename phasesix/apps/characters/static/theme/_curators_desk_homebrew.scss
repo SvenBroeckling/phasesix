@@ -233,6 +233,17 @@
   min-width: 0;
 }
 
+// Short fields (numbers, selects, checkboxes) flow side by side; DE/EN pairs and long widgets span the row.
+.homebrew-review-grid {
+  display: grid;
+  column-gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+}
+
+.homebrew-review-wide {
+  grid-column: 1 / -1;
+}
+
 .homebrew-review-aside {
   position: sticky;
   top: calc(var(--page-toolbar-height, 0px) + 1rem);
@@ -274,6 +285,8 @@
 
 .homebrew-review-actions-title {
   margin-bottom: 0.15rem;
+  // Small caps labels: brand display fonts (Tirakan's blackletter) are unreadable this small.
+  font-family: var(--bs-body-font-family);
   color: var(--bs-secondary-color);
   font-size: 0.75rem;
   letter-spacing: 0.06em;
