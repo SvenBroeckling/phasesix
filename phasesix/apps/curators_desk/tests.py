@@ -632,3 +632,144 @@ class MasterPlotHeaderTests(TestCase):
         self.assertContains(
             response, 'hx-trigger="refresh-curators-desk-master-plot from:document"'
         )
+
+
+class ExtensionGridTests(TestCase):
+    """The extension grid: grouped extension columns, toggle buttons and the toggle POST."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.rules.models import Extension, Lineage
+
+        cls.curator = User.objects.create_user("grid-curator", is_staff=True)
+        cls.extension = Extension.objects.create(
+            name_de="Magie", name_en="Magic", identifier="magic", ordering=1
+        )
+        cls.world = Extension.objects.create(
+            name_de="Welt", name_en="World", identifier="world", type="w", ordering=2
+        )
+        cls.epoch = Extension.objects.create(
+            name_de="Antike", name_en="Antiquity", identifier="antique", type="e"
+        )
+        cls.core = Extension.objects.create(
+            name_de="Kern",
+            name_en="Core",
+            identifier="core",
+            is_mandatory=True,
+            ordering=3,
+        )
+        cls.lineage = Lineage.objects.create(name_de="Elf", name_en="Elf")
+        cls.lineage.extensions.add(cls.world)
+
+    def setUp(self):
+        self.client.force_login(self.curator)
+        self.url = reverse("curators_desk:extension_grid", kwargs={"type": "lineage"})
+
+    def toggle(self, extension, obj=None):
+        return self.client.post(
+            self.url,
+            {"object": (obj or self.lineage).id, "extension": extension.id},
+            HTTP_HX_REQUEST="true",
+        )
+
+    def test_columns_are_grouped_core_epoch_world_extension(self):
+        response = self.client.get(self.url)
+
+        groups = response.context["extension_groups"]
+        self.assertEqual([g["key"] for g in groups], ["core", "e", "w", "x"])
+        self.assertEqual(
+            response.context["extensions"],
+            [self.core, self.epoch, self.world, self.extension],
+        )
+        self.assertContains(response, 'scope="colgroup"', count=4)
+        # Each group starts once in the group row, the column row and the one data row.
+        self.assertContains(response, "extension-grid-group-start", count=12)
+
+    def test_cells_are_toggle_buttons_with_their_state(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'class="extension-grid-toggle"', count=4)
+        self.assertContains(
+            response, f'id="eg-{self.lineage.id}-{self.world.id}" aria-pressed="true"'
+        )
+        self.assertContains(
+            response,
+            f'id="eg-{self.lineage.id}-{self.epoch.id}" aria-pressed="false"',
+        )
+        self.assertContains(response, f'hx-vals=\'{{"object": "{self.lineage.id}"}}\'')
+        self.assertNotContains(response, "text-danger")
+        self.assertNotContains(response, "style=")
+
+    def test_type_switcher_marks_the_active_type(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(len(response.context["grid_types"]), 8)
+        self.assertContains(response, 'aria-current="true"', count=1)
+        self.assertContains(
+            response,
+            'class="nav-link active"\n                    aria-current="true"\n'
+            f'                    hx-get="{self.url}"',
+        )
+
+    def test_staff_open_every_grid_type(self):
+        from apps.curators_desk.views import ExtensionGrid
+
+        for grid_type in ExtensionGrid.MODEL_MAP:
+            with self.subTest(grid_type=grid_type):
+                response = self.client.get(
+                    reverse("curators_desk:extension_grid", kwargs={"type": grid_type})
+                )
+
+                self.assertEqual(response.status_code, 200)
+
+    def test_query_count_does_not_grow_with_the_rows(self):
+        from apps.rules.models import Lineage
+
+        with self.assertNumQueries(5) as one_row:
+            self.client.get(self.url)
+        for name in ("Dwarf", "Orc", "Gnome"):
+            Lineage.objects.create(name_de=name, name_en=name).extensions.add(self.core)
+
+        with self.assertNumQueries(len(one_row.captured_queries)):
+            self.client.get(self.url)
+
+    def test_toggle_adds_and_removes_the_extension(self):
+        response = self.toggle(self.epoch)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(self.epoch, self.lineage.extensions.all())
+        self.assertContains(response, 'aria-pressed="true"')
+
+        response = self.toggle(self.epoch)
+
+        self.assertNotIn(self.epoch, self.lineage.extensions.all())
+        self.assertContains(response, 'aria-pressed="false"')
+
+    def test_toggle_response_matches_the_grid_cell(self):
+        self.toggle(self.epoch)
+        toggle_response = self.toggle(self.epoch).content.decode().strip()
+
+        self.assertTrue(toggle_response.startswith("<button"))
+        self.assertIn(toggle_response, self.client.get(self.url).content.decode())
+
+    def test_toggle_rejects_unknown_types_and_objects(self):
+        bad_type_url = reverse("curators_desk:extension_grid", kwargs={"type": "nope"})
+        cases = (
+            (bad_type_url, {"object": self.lineage.id, "extension": self.epoch.id}),
+            (self.url, {"object": 0, "extension": self.epoch.id}),
+            (self.url, {"object": self.lineage.id, "extension": 0}),
+            (self.url, {"object": "x", "extension": self.epoch.id}),
+        )
+        for url, data in cases:
+            with self.subTest(url=url, data=data):
+                response = self.client.post(url, data)
+
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(list(self.lineage.extensions.all()), [self.world])
+
+    def test_non_staff_can_neither_open_nor_toggle(self):
+        self.client.force_login(User.objects.create_user("grid-player"))
+
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+        self.assertEqual(self.toggle(self.epoch).status_code, 302)
+        self.assertEqual(list(self.lineage.extensions.all()), [self.world])

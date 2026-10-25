@@ -1,0 +1,273 @@
+// The curators desk extension grid: content objects (rows) x extensions (columns), one toggle per cell.
+// The matrix scrolls inside its own bounded container with a sticky header and a sticky name column.
+$extension-grid-cell: 2.25rem;
+
+.extension-grid-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+
+  > nav {
+    flex: 1 1 30rem;
+    min-width: 0;
+  }
+}
+
+.extension-grid-types {
+  flex-wrap: wrap;
+
+  .nav-link {
+    padding: 0.35rem 0.7rem;
+    font-size: 0.875rem;
+  }
+}
+
+.extension-grid-search {
+  position: relative;
+  flex: 0 1 16rem;
+  min-width: 12rem;
+
+  .fa-search {
+    position: absolute;
+    top: 50%;
+    left: 0.65rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.8rem;
+    pointer-events: none;
+    transform: translateY(-50%);
+  }
+
+  .form-control {
+    padding-left: 1.9rem;
+  }
+}
+
+.extension-grid-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: center;
+
+  > span {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
+}
+
+.extension-grid-scroll {
+  width: fit-content;
+  max-width: 100%;
+  max-height: unquote("max(20rem, calc(100dvh - 17rem))");
+  overflow: auto;
+  background: var(--bs-body-bg);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.24);
+  border-radius: var(--bs-border-radius);
+
+  &:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 2px;
+  }
+}
+
+.extension-grid-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+
+  th,
+  td {
+    background-color: var(--bs-body-bg);
+    border-right: 1px solid rgba(var(--bs-primary-rgb), 0.1);
+    border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.1);
+  }
+
+  td {
+    width: $extension-grid-cell;
+    min-width: $extension-grid-cell;
+    padding: 0.2rem;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  thead {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+
+    th {
+      color: var(--bs-body-color);
+      background-color: var(--bs-tertiary-bg);
+      border-bottom-color: rgba(var(--bs-primary-rgb), 0.3);
+    }
+  }
+
+  // The name column: sticky on the left, in the header (corner) and in every row.
+  tbody th,
+  .extension-grid-corner {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 9rem;
+    max-width: 18rem;
+    padding: 0.3rem 0.6rem;
+    text-align: left;
+    box-shadow: 0.4rem 0 0.6rem -0.4rem rgba(var(--bs-black-rgb), 0.55);
+    border-right-color: rgba(var(--bs-primary-rgb), 0.35);
+  }
+
+  tbody th {
+    font-weight: 400;
+    overflow-wrap: anywhere;
+
+    a {
+      color: var(--bs-body-color);
+      text-decoration: none;
+
+      &:hover,
+      &:focus-visible {
+        color: var(--bs-primary);
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .extension-grid-corner {
+    vertical-align: bottom;
+  }
+
+  // Row highlight on top of the opaque cell backgrounds, so the sticky column stays opaque.
+  tbody tr:hover > *,
+  tbody tr:focus-within > * {
+    background-image: linear-gradient(rgba(var(--bs-primary-rgb), 0.09), rgba(var(--bs-primary-rgb), 0.09));
+  }
+
+  tbody td.extension-grid-kind-e,
+  tbody td.extension-grid-kind-w {
+    background-color: rgba(var(--bs-primary-rgb), 0.045);
+  }
+
+  .extension-grid-group-start {
+    border-left: 2px solid rgba(var(--bs-primary-rgb), 0.45);
+  }
+}
+
+.extension-grid-group {
+  max-width: 0;
+  padding: 0.3rem 0.45rem;
+  overflow: hidden;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  .svg-inline--fa,
+  i {
+    margin-right: 0.3rem;
+    color: var(--bs-primary);
+  }
+}
+
+.extension-grid-columns th {
+  padding: 0.5rem 0.2rem;
+  font-weight: 400;
+  text-align: center;
+  vertical-align: bottom;
+}
+
+.extension-grid-column-label {
+  display: inline-block;
+  max-height: 9rem;
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: rotate(180deg);
+  writing-mode: vertical-rl;
+}
+
+.extension-grid-inactive .extension-grid-column-label {
+  color: var(--bs-secondary-color);
+  font-style: italic;
+}
+
+// A toggle is a checkbox-like square: filled with a check mark when the object is in the extension.
+.extension-grid-toggle,
+.extension-grid-swatch {
+  display: inline-grid;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  vertical-align: middle;
+  background: transparent;
+  border: 1px solid rgba(var(--bs-body-color-rgb), 0.3);
+  border-radius: calc(var(--bs-border-radius) * 0.6);
+  place-items: center;
+
+  &::after {
+    width: 0.38rem;
+    height: 0.72rem;
+    content: "";
+    border: solid transparent;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+
+  &[aria-pressed="true"],
+  &.extension-grid-swatch-on {
+    background: rgba(var(--bs-primary-rgb), 0.28);
+    border-color: var(--bs-primary);
+
+    &::after {
+      border-color: var(--bs-primary-text-emphasis);
+    }
+  }
+}
+
+.extension-grid-toggle {
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+
+  &:hover {
+    border-color: var(--bs-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 1px;
+  }
+
+  &.htmx-request {
+    cursor: progress;
+    opacity: 0.5;
+  }
+}
+
+@include media-breakpoint-up(xl) {
+  .extension-grid-column-label {
+    max-height: 12rem;
+  }
+}
+
+@include media-breakpoint-down(sm) {
+  .extension-grid-search {
+    flex-basis: 100%;
+  }
+
+  .extension-grid-table {
+    tbody th,
+    .extension-grid-corner {
+      min-width: 7rem;
+      max-width: 42vw;
+    }
+  }
+
+  .extension-grid-column-label {
+    max-height: 6.5rem;
+  }
+}
