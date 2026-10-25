@@ -1,0 +1,10 @@
+{% load i18n %}
+{% if value is None %}
+  <span class="text-body-secondary" aria-hidden="true">–</span><span class="visually-hidden">{% trans "none" %}</span>
+{% elif ids %}
+  <button type="button" class="template-stats-link"
+          data-modal-url="{% url 'curators_desk:templates_by_id' %}?ids={{ ids|join:',' }}"
+          data-modal-title="{{ name }} · {{ label }} {% if value > 0 %}+{% endif %}{{ value }}">{% if value > 0 %}+{% endif %}{{ value }}</button>
+{% else %}
+  {% if value > 0 %}+{% endif %}{{ value }}
+{% endif %}

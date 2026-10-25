@@ -111,6 +111,239 @@ class HomebrewAIViewTests(TestCase):
             self.assertEqual(image.read(), png)
 
 
+class TemplateStatisticsViewTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from apps.rules.models import (
+            Attribute,
+            Extension,
+            Template,
+            TemplateCategory,
+            TemplateModifier,
+        )
+
+        cls.curator = User.objects.create_user("curator", is_staff=True)
+        cls.extension = Extension.objects.create(
+            name_de="Gaslicht", name_en="Gaslight", identifier="gaslight", type="e"
+        )
+        category = TemplateCategory.objects.create(name_de="Kampf", name_en="Combat")
+        cls.strength = Attribute.objects.create(
+            name_de="Stärke", name_en="Strength", identifier="strength", kind="phy"
+        )
+        cls.wits = Attribute.objects.create(
+            name_de="Witz", name_en="Wits", identifier="wits", kind="per"
+        )
+        cls.unused = Attribute.objects.create(
+            name_de="Ungenutzt", name_en="Unused", identifier="unused", kind="phy"
+        )
+        cls.brawler = Template.objects.create(
+            name_de="Raufbold", name_en="Brawler", category=category, cost=3
+        )
+        cls.brawler.extensions.add(cls.extension)
+        cls.scholar = Template.objects.create(
+            name_de="Gelehrter", name_en="Scholar", category=category, cost=2
+        )
+        cls.hermit = Template.objects.create(
+            name_de="Einsiedler", name_en="Hermit", category=category, cost=1
+        )
+        cls.homebrew = Template.objects.create(
+            name_de="Hausregel",
+            name_en="House rule",
+            category=category,
+            is_homebrew=True,
+        )
+        for template, attribute, value in (
+            (cls.brawler, cls.strength, 2),
+            (cls.scholar, cls.strength, 2),
+            (cls.hermit, cls.strength, -1),
+            (cls.scholar, cls.wits, 1),
+        ):
+            TemplateModifier.objects.create(
+                template=template, attribute=attribute, attribute_modifier=value
+            )
+        TemplateModifier.objects.create(
+            template=cls.brawler, aspect="base_max_health", aspect_modifier=3
+        )
+
+    def setUp(self):
+        from django.conf import settings
+
+        self.client.force_login(self.curator)
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"
+
+    def get(self, **params):
+        with translation.override("en"):
+            return self.client.get(reverse("curators_desk:template_statistics"), params)
+
+    def rows(self, response):
+        return {
+            name: row
+            for name, row in zip(
+                self.names(response), response.context["rows"], strict=True
+            )
+        }
+
+    def names(self, response):
+        with translation.override("en"):
+            return [str(row["name"]) for row in response.context["rows"]]
+
+    def test_attribute_rows_aggregate_modifiers_and_templates(self):
+        response = self.get(section="attributes")
+
+        strength = self.rows(response)["Strength"]
+        self.assertEqual(strength["count"], 3)
+        self.assertEqual(strength["sum"], 3)
+        self.assertEqual(strength["positive_sum"], 4)
+        self.assertEqual((strength["min"], strength["max"]), (-1, 2))
+        self.assertCountEqual(
+            strength["template_ids"],
+            [self.brawler.id, self.scholar.id, self.hermit.id],
+        )
+        self.assertCountEqual(
+            strength["positive_template_ids"], [self.brawler.id, self.scholar.id]
+        )
+        self.assertEqual(strength["min_template_ids"], [self.hermit.id])
+        self.assertCountEqual(
+            strength["max_template_ids"], [self.brawler.id, self.scholar.id]
+        )
+
+    def test_entries_without_modifiers_are_listed_as_unserved(self):
+        response = self.get(section="attributes")
+
+        unused = self.rows(response)["Unused"]
+        self.assertEqual((unused["count"], unused["sum"]), (0, 0))
+        self.assertIsNone(unused["min"])
+        self.assertIsNone(unused["max"])
+        self.assertEqual(response.context["unserved_count"], 1)
+        self.assertContains(response, '<tr class="template-stats-unserved">')
+
+    def test_aspects_section_is_the_default_and_shows_aspect_labels(self):
+        from apps.rules.models import CHARACTER_ASPECT_CHOICES
+
+        response = self.get()
+
+        self.assertEqual(response.context["section"], "aspects")
+        rows = self.rows(response)
+        self.assertEqual(len(rows), len(CHARACTER_ASPECT_CHOICES))
+        self.assertEqual(rows["max health"]["sum"], 3)
+
+    def test_extension_filter_limits_the_templates(self):
+        response = self.get(section="attributes", e=self.extension.id)
+
+        self.assertEqual(response.context["active_extension"], self.extension)
+        strength = self.rows(response)["Strength"]
+        self.assertEqual(strength["count"], 1)
+        self.assertEqual(strength["template_ids"], [self.brawler.id])
+        self.assertEqual(self.rows(response)["Wits"]["count"], 0)
+
+    def test_invalid_parameters_fall_back_to_defaults(self):
+        response = self.get(section="bogus", sort="bogus", dir="up", e="abc")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["section"], "aspects")
+        self.assertEqual(response.context["sort"], "sum")
+        self.assertEqual(response.context["direction"], "desc")
+        self.assertIsNone(response.context["active_extension"])
+
+    def test_default_sort_is_sum_descending(self):
+        response = self.get(section="attributes")
+
+        self.assertEqual(self.names(response), ["Strength", "Wits", "Unused"])
+
+    def test_sort_ascending_puts_missing_values_last(self):
+        response = self.get(section="attributes", sort="max", dir="asc")
+
+        self.assertEqual(self.names(response), ["Wits", "Strength", "Unused"])
+        self.assertContains(response, 'aria-sort="ascending"')
+
+    def test_sort_by_name(self):
+        response = self.get(section="attributes", sort="name")
+
+        self.assertEqual(self.names(response), ["Strength", "Unused", "Wits"])
+        self.assertEqual(response.context["direction"], "asc")
+
+    def test_active_sort_header_toggles_its_direction(self):
+        response = self.get(section="attributes", sort="max", dir="desc")
+
+        columns = {column["key"]: column for column in response.context["columns"]}
+        self.assertEqual(columns["max"]["aria_sort"], "descending")
+        self.assertEqual(columns["max"]["next_dir"], "asc")
+        self.assertEqual(columns["min"]["aria_sort"], "none")
+        self.assertEqual(columns["min"]["next_dir"], "desc")
+        self.assertEqual(columns["name"]["next_dir"], "asc")
+
+    def test_markup_uses_the_site_modal_and_keeps_the_query(self):
+        response = self.get(section="attributes", e=self.extension.id)
+
+        content = response.content.decode()
+        self.assertNotIn("<style", content)
+        self.assertNotIn("info-modal", content)
+        self.assertNotIn('style="', content)
+        self.assertContains(
+            response,
+            f'data-modal-url="{reverse("curators_desk:templates_by_id")}'
+            f'?ids={self.brawler.id}"',
+        )
+        self.assertContains(
+            response, f"?section=skills&amp;e={self.extension.id}", html=False
+        )
+        self.assertContains(response, 'name="section" value="attributes"')
+        self.assertContains(response, f'<option value="{self.extension.id}" selected>')
+
+    def test_query_count_does_not_grow_with_templates(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.rules.models import Template, TemplateModifier
+
+        self.get(section="attributes")
+        with CaptureQueriesContext(connection) as before:
+            self.get(section="attributes")
+
+        category = self.brawler.category
+        for index in range(5):
+            template = Template.objects.create(name_de=f"T{index}", category=category)
+            TemplateModifier.objects.create(
+                template=template, attribute=self.wits, attribute_modifier=index
+            )
+        with CaptureQueriesContext(connection) as after:
+            self.get(section="attributes")
+
+        self.assertEqual(len(after), len(before))
+
+    def test_template_list_links_published_templates(self):
+        with translation.override("en"):
+            response = self.client.get(
+                reverse("curators_desk:templates_by_id"),
+                {"ids": f"{self.scholar.id},{self.homebrew.id},x,"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        with translation.override("en"):
+            names = [str(template) for template in response.context["templates"]]
+        self.assertEqual(names, ["House rule", "Scholar"])
+        self.assertContains(response, f'href="{self.scholar.get_absolute_url()}"')
+        self.assertNotContains(response, self.homebrew.get_absolute_url())
+        self.assertContains(response, "Homebrew")
+
+    def test_template_list_is_empty_without_ids(self):
+        response = self.client.get(reverse("curators_desk:templates_by_id"))
+
+        self.assertEqual(list(response.context["templates"]), [])
+        self.assertContains(response, "No templates.")
+
+    def test_non_staff_users_are_redirected(self):
+        self.client.force_login(User.objects.create_user("player"))
+
+        for name in ("template_statistics", "templates_by_id"):
+            with self.subTest(name=name):
+                response = self.client.get(
+                    reverse(f"curators_desk:{name}"), {"section": "skills", "ids": "1"}
+                )
+
+                self.assertEqual(response.status_code, 302)
+
+
 class ParseJsonObjectTests(SimpleTestCase):
     def test_extracts_object_from_surrounding_text(self):
         self.assertEqual(parse_json_object('Sure! {"a": 1} Done.'), {"a": 1})

@@ -1,0 +1,184 @@
+// Template statistics on the curators desk: section switcher, extension filter and the sortable table.
+.template-stats-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+
+  .atmospheric-tabs {
+    flex-wrap: wrap;
+  }
+}
+
+.template-stats-filter {
+  display: flex;
+  flex: 0 1 20rem;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+
+  .form-select {
+    min-width: 0;
+  }
+}
+
+@include media-breakpoint-down(sm) {
+  .template-stats-filter {
+    flex-basis: 100%;
+  }
+}
+
+// Positioned, so visually hidden cell labels stay inside the scroll container.
+.template-stats-table-wrapper {
+  position: relative;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.24);
+  background:
+    linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.05), transparent 45%),
+    var(--bs-tertiary-bg);
+}
+
+.template-stats-table {
+  --bs-table-bg: transparent;
+
+  font-variant-numeric: tabular-nums;
+
+  > :not(caption) > * > * {
+    padding-right: 0.75rem;
+    padding-left: 0.75rem;
+  }
+
+  thead th {
+    border-bottom-color: rgba(var(--bs-primary-rgb), 0.35);
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
+
+  tbody th {
+    font-weight: normal;
+  }
+
+  .template-stats-unserved {
+    --bs-table-color: var(--bs-secondary-color);
+  }
+}
+
+.template-stats-sort,
+.template-stats-link {
+  padding: 0;
+  border: 0;
+  font: inherit;
+  background: none;
+  border-radius: var(--bs-border-radius-sm);
+
+  &:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 2px;
+  }
+}
+
+.template-stats-sort {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  color: var(--bs-secondary-color);
+  font-weight: 600;
+  white-space: nowrap;
+
+  svg,
+  i {
+    opacity: 0.45;
+  }
+
+  &:hover {
+    color: var(--bs-body-color);
+  }
+
+  &.active {
+    color: var(--bs-primary);
+
+    svg,
+    i {
+      opacity: 1;
+    }
+  }
+}
+
+.template-stats-link {
+  color: var(--bs-link-color);
+  text-align: start;
+  text-decoration: underline dotted rgba(var(--bs-link-color-rgb), 0.5);
+  text-underline-offset: 0.2em;
+
+  &:hover {
+    color: var(--bs-link-hover-color);
+    text-decoration-style: solid;
+  }
+}
+
+.template-stats-count {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+// A slim bar: the share of the row in the most modified entry of the section.
+.template-stats-meter {
+  width: 4rem;
+  height: 0.35rem;
+  border: 0;
+  background: rgba(var(--bs-primary-rgb), 0.12);
+  border-radius: 1rem;
+
+  &::-webkit-meter-bar {
+    height: 0.35rem;
+    border: 0;
+    background: rgba(var(--bs-primary-rgb), 0.12);
+    border-radius: 1rem;
+  }
+
+  &::-webkit-meter-optimum-value,
+  &::-webkit-meter-suboptimum-value,
+  &::-webkit-meter-even-less-good-value {
+    background: var(--bs-primary);
+    border-radius: 1rem;
+  }
+
+  &::-moz-meter-bar {
+    background: var(--bs-primary);
+    border-radius: 1rem;
+  }
+}
+
+.template-stats-short-label {
+  display: none;
+}
+
+// Phones show short column labels; the full label stays for screen readers.
+@include media-breakpoint-down(sm) {
+  .template-stats-label {
+    @include visually-hidden;
+  }
+
+  .template-stats-short-label {
+    display: inline;
+  }
+
+  .template-stats-sort {
+    gap: 0.2rem;
+  }
+
+  .template-stats-sort-idle {
+    display: none;
+  }
+
+  .template-stats-meter {
+    display: none;
+  }
+
+  .template-stats-table > :not(caption) > * > * {
+    padding-right: 0.4rem;
+    padding-left: 0.4rem;
+  }
+}

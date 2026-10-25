@@ -1,4 +1,29 @@
-{% load rules_extras %}
-{% for t in templates %}
-    {% template_widget t %}
-{% endfor %}
+{% load i18n %}
+{% if templates %}
+  <p class="small text-body-secondary">
+    {% blocktrans count counter=templates|length %}One template{% plural %}{{ counter }} templates{% endblocktrans %}
+  </p>
+  <div class="list-group atmospheric-navigation">
+    {% for template in templates %}
+      {% if template.is_homebrew %}
+        <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+      {% else %}
+        <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2"
+           href="{{ template.get_absolute_url }}">
+      {% endif %}
+          <span class="text-break">
+            <span class="d-block">{{ template }}</span>
+            <small class="text-body-secondary">
+              {{ template.category }}{% if template.is_homebrew %} · {% trans "Homebrew" %}{% endif %}
+            </small>
+          </span>
+          <span class="small text-body-secondary text-nowrap" title="{% trans 'cost' %}">
+            <i class="fas fa-star" aria-hidden="true"></i>
+            <span class="visually-hidden">{% trans "cost" %}:</span> {{ template.cost }}
+          </span>
+      {% if template.is_homebrew %}</div>{% else %}</a>{% endif %}
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="text-body-secondary mb-0">{% trans "No templates." %}</p>
+{% endif %}
