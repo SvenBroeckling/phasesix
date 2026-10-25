@@ -1515,3 +1515,74 @@ class ExtensionGridTests(TestCase):
         self.assertEqual(self.client.get(self.url).status_code, 302)
         self.assertEqual(self.toggle(self.epoch).status_code, 302)
         self.assertEqual(list(self.lineage.extensions.all()), [self.world])
+
+
+@override_settings(OPENAI_API_KEY="test-key")
+class HomebrewBadObjectIdTests(TestCase):
+    """Malformed object ids are "not found", not a server error."""
+
+    POST_URLS = (
+        "update_homebrew",
+        "translate_homebrew",
+        "generate_homebrew_image",
+        "keep_homebrew",
+        "accept_homebrew",
+    )
+
+    def setUp(self):
+        from apps.armory.models import Item, ItemType
+
+        curator = User.objects.create_user("curator", is_staff=True)
+        curator.profile.may_use_ai = True
+        curator.profile.save()
+        self.client.force_login(curator)
+        self.item = Item.objects.create(
+            name_de="Seil",
+            type=ItemType.objects.create(name_de="Gear"),
+            weight=1,
+            price=1,
+            is_homebrew=True,
+        )
+
+    def test_edit_form_with_malformed_object_id_is_not_found(self):
+        url = reverse("curators_desk:update_homebrew")
+        for data in (
+            {"object_id": "abc"},
+            {"object_id": "1.5"},
+            {"object_id": ""},
+            {},
+        ):
+            with self.subTest(data=data):
+                response = self.client.get(url, {"model_name": "Item", **data})
+
+                self.assertEqual(response.status_code, 404)
+
+    def test_actions_with_malformed_object_id_are_not_found(self):
+        for name in self.POST_URLS:
+            for data in ({"object_id": "abc"}, {"object_id": ""}, {}):
+                with self.subTest(name=name, data=data):
+                    response = self.client.post(
+                        reverse(f"curators_desk:{name}"), {"model_name": "Item", **data}
+                    )
+
+                    self.assertEqual(response.status_code, 404)
+        self.item.refresh_from_db()
+        self.assertTrue(self.item.is_homebrew)
+        self.assertFalse(self.item.keep_as_homebrew)
+
+    def test_numeric_object_id_still_works(self):
+        url = reverse("curators_desk:update_homebrew")
+
+        response = self.client.get(
+            url, {"model_name": "Item", "object_id": self.item.pk}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["object"], self.item)
+
+        response = self.client.post(
+            reverse("curators_desk:keep_homebrew"),
+            {"model_name": "Item", "object_id": self.item.pk},
+        )
+        self.assertEqual(response.status_code, 204)
+        self.item.refresh_from_db()
+        self.assertTrue(self.item.keep_as_homebrew)

@@ -167,6 +167,13 @@ def render_review_form(request, obj, form):
     )
 
 
+def get_homebrew_object(model, object_id):
+    """The object with this id, or None for a missing, unknown or non-numeric id."""
+    if not object_id or not object_id.isdigit():
+        return None
+    return model.objects.filter(id=object_id).first()
+
+
 class DashboardView(TemplateView):
     template_name = "curators_desk/dashboard.html"
 
@@ -632,16 +639,15 @@ class KeepHomebrewView(View):
                 break
 
         if model:
-            try:
-                obj = model.objects.get(id=object_id)
-                obj.keep_as_homebrew = True
-                obj.save()
-
-                response = HttpResponse(status=204)
-                response["HX-Trigger"] = "refresh-curators-desk-review-homebrew"
-                return response
-            except model.DoesNotExist:
+            obj = get_homebrew_object(model, object_id)
+            if obj is None:
                 return HttpResponse("Object not found", status=404)
+            obj.keep_as_homebrew = True
+            obj.save()
+
+            response = HttpResponse(status=204)
+            response["HX-Trigger"] = "refresh-curators-desk-review-homebrew"
+            return response
 
         return HttpResponse("Model not found", status=400)
 
@@ -660,16 +666,15 @@ class AcceptHomebrewView(View):
                 break
 
         if model:
-            try:
-                obj = model.objects.get(id=object_id)
-                obj.is_homebrew = False
-                obj.save()
-
-                response = HttpResponse(status=204)
-                response["HX-Trigger"] = "refresh-curators-desk-review-homebrew"
-                return response
-            except model.DoesNotExist:
+            obj = get_homebrew_object(model, object_id)
+            if obj is None:
                 return HttpResponse("Object not found", status=404)
+            obj.is_homebrew = False
+            obj.save()
+
+            response = HttpResponse(status=204)
+            response["HX-Trigger"] = "refresh-curators-desk-review-homebrew"
+            return response
 
         return HttpResponse("Model not found", status=400)
 
@@ -682,7 +687,7 @@ class UpdateHomebrewView(View):
         if not form_class:
             return HttpResponse("Model not found", status=400)
         object_id = request.GET.get("object_id")
-        obj = model.objects.filter(id=object_id).first() if object_id else None
+        obj = get_homebrew_object(model, object_id)
         if obj is None:
             return HttpResponse("Object not found", status=404)
         return render_review_form(
@@ -697,9 +702,8 @@ class UpdateHomebrewView(View):
         if not model:
             return HttpResponse("Model not found", status=400)
 
-        try:
-            obj = model.objects.get(id=object_id)
-        except model.DoesNotExist:
+        obj = get_homebrew_object(model, object_id)
+        if obj is None:
             return HttpResponse("Object not found", status=404)
 
         form_class = get_homebrew_review_form_class(model)
@@ -768,9 +772,8 @@ class TranslateHomebrewView(View):
         if not model:
             return HttpResponse("Model not found", status=400)
 
-        try:
-            obj = model.objects.get(id=object_id)
-        except model.DoesNotExist:
+        obj = get_homebrew_object(model, object_id)
+        if obj is None:
             return HttpResponse("Object not found", status=404)
 
         form_class = get_homebrew_review_form_class(model)
@@ -850,9 +853,8 @@ class GenerateHomebrewImageView(View):
         if not model:
             return HttpResponse("Model not found", status=400)
 
-        try:
-            obj = model.objects.get(id=object_id)
-        except model.DoesNotExist:
+        obj = get_homebrew_object(model, object_id)
+        if obj is None:
             return HttpResponse("Object not found", status=404)
 
         form_class = get_homebrew_review_form_class(model)
