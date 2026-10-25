@@ -61,30 +61,66 @@ class DashboardView(TemplateView):
 class RollStatisticsView(TemplateView):
     template_name = "curators_desk/fragments/roll_statistics.html"
 
+    # Ranked entries shown per category before the "show more" toggle.
+    top_count = 10
+
+    categories = (
+        (Attribute, _("Attributes"), "gi gi-lorc-muscle-up"),
+        (Skill, _("Skills"), "gi gi-delapouite-skills"),
+        (Weapon, _("Weapons"), "gi gi-lorc-crossed-swords"),
+        (BaseSpell, _("Spells"), "gi gi-lorc-magic-swirl"),
+    )
+
     @staticmethod
-    def _get_roll_statistics(model):
-        d = []
-        for a in model.objects.all():
-            d.append(
-                {
-                    "object": a,
-                    "roll_count": Roll.objects.filter(
-                        header__in=[a.name_de, a.name_en]
-                    ).count(),
-                }
+    def _roll_names(obj):
+        """A roll counts for an object when its header is the German or English name."""
+        return {name for name in (obj.name_de, obj.name_en) if name}
+
+    def _get_category(self, title, icon, objects, rolls_by_header):
+        rolled, unrolled = [], []
+        for obj in objects:
+            roll_count = sum(
+                rolls_by_header.get(name, 0) for name in self._roll_names(obj)
             )
-        return d
+            if roll_count:
+                rolled.append({"object": obj, "roll_count": roll_count})
+            else:
+                unrolled.append(obj)
+        rolled.sort(key=lambda e: (-e["roll_count"], str(e["object"]).casefold()))
+        for rank, element in enumerate(rolled, start=1):
+            element["rank"] = rank
+        unrolled.sort(key=lambda o: str(o).casefold())
+        return {
+            "title": title,
+            "icon": icon,
+            "top": rolled[: self.top_count],
+            "more": rolled[self.top_count :],
+            "unrolled": unrolled,
+            "max_count": rolled[0]["roll_count"] if rolled else 0,
+            "roll_total": sum(e["roll_count"] for e in rolled),
+            "rolled_count": len(rolled),
+            "object_count": len(rolled) + len(unrolled),
+        }
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        objects = [list(model.objects.all()) for model, _t, _i in self.categories]
+        names = {
+            name for group in objects for obj in group for name in self._roll_names(obj)
+        }
+        # One grouped query for every category instead of a COUNT per object.
+        rolls_by_header = dict(
+            Roll.objects.filter(header__in=names)
+            .order_by()
+            .values("header")
+            .annotate(count=Count("id"))
+            .values_list("header", "count")
+        )
         context["object_list"] = [
-            {
-                "title": _("Attributes"),
-                "elements": self._get_roll_statistics(Attribute),
-            },
-            {"title": _("Skills"), "elements": self._get_roll_statistics(Skill)},
-            {"title": _("Weapons"), "elements": self._get_roll_statistics(Weapon)},
-            {"title": _("Spells"), "elements": self._get_roll_statistics(BaseSpell)},
+            self._get_category(title, icon, group, rolls_by_header)
+            for (_model, title, icon), group in zip(
+                self.categories, objects, strict=True
+            )
         ]
         return context
 

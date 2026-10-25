@@ -5,7 +5,6 @@ from django.db.models import (
     DecimalField,
     ExpressionWrapper,
     F,
-    Q,
     QuerySet,
     Value,
     When,
@@ -15,8 +14,6 @@ from django.template import Library
 from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils.safestring import mark_safe
-
-from apps.campaigns.models import Roll
 
 register = Library()
 
@@ -89,19 +86,3 @@ def admin_url_for_qs_model(value: QuerySet, pk: int):
         f"admin:{value.model._meta.app_label}_{value.model.__name__.lower()}_change"
     )
     return reverse(pattern, args=[pk])
-
-
-@register.simple_tag
-def roll_amount_for_object(obj):
-    return Roll.objects.filter(Q(header=obj.name_de) | Q(header=obj.name_en)).count()
-
-
-@register.simple_tag
-def roll_amount_color_class(roll_amount):
-    if roll_amount < 1:
-        return "text-muted"
-    if roll_amount < 30:
-        return "text-danger"
-    if roll_amount < 100:
-        return "text-warning"
-    return "text-success"

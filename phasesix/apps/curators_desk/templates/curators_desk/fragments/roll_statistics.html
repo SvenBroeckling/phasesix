@@ -1,14 +1,57 @@
-{% load curators_desk_extras %}
 {% load i18n %}
-<div class="row">
-  {% for object in object_list %}
+<div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
+  <h2 class="h4 mb-0">{% trans "Roll statistics" %}</h2>
+  <p class="text-body-secondary small mb-0">
+    {% trans "How often each attribute, skill, weapon and spell has been rolled across all campaigns. Rarely rolled content may need attention." %}
+  </p>
+</div>
+
+<div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3">
+  {% for category in object_list %}
     <div class="col">
-      <h3>{{ object.title }}</h3>
-      {% for element in object.elements|dictsortreversed:"roll_count" %}
-        <div class="{% roll_amount_color_class element.roll_count %}">
-          {{ element.object }} {{ element.roll_count }}
-        </div>
-      {% endfor %}
+      <section class="roll-stats-panel h-100" aria-labelledby="roll-stats-{{ forloop.counter }}">
+        <header class="roll-stats-head">
+          <span class="roll-stats-sigil" aria-hidden="true"><i class="{{ category.icon }}"></i></span>
+          <div class="roll-stats-heading">
+            <h3 class="roll-stats-title" id="roll-stats-{{ forloop.counter }}">{{ category.title }}</h3>
+            <p class="roll-stats-summary">
+              {% blocktrans count counter=category.roll_total %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktrans %}
+              · {% blocktrans with rolled=category.rolled_count total=category.object_count %}{{ rolled }} of {{ total }} rolled{% endblocktrans %}
+            </p>
+          </div>
+        </header>
+
+        {% if category.top %}
+          <ol class="roll-stats-list">
+            {% for element in category.top %}
+              {% include "curators_desk/fragments/_roll_statistics_row.html" with max_count=category.max_count %}
+            {% endfor %}
+          </ol>
+          {% if category.more %}
+            <details class="roll-stats-toggle">
+              <summary>{% blocktrans count counter=category.more|length %}Show {{ counter }} more rolled entry{% plural %}Show {{ counter }} more rolled entries{% endblocktrans %}</summary>
+              <ol class="roll-stats-list">
+                {% for element in category.more %}
+                  {% include "curators_desk/fragments/_roll_statistics_row.html" with max_count=category.max_count %}
+                {% endfor %}
+              </ol>
+            </details>
+          {% endif %}
+        {% else %}
+          <p class="roll-stats-empty">{% trans "Nothing rolled yet." %}</p>
+        {% endif %}
+
+        {% if category.unrolled %}
+          <details class="roll-stats-toggle roll-stats-unrolled">
+            <summary>{% blocktrans count counter=category.unrolled|length %}{{ counter }} entry never rolled{% plural %}{{ counter }} entries never rolled{% endblocktrans %}</summary>
+            <ul class="roll-stats-unrolled-list">
+              {% for object in category.unrolled %}
+                <li>{{ object }}</li>
+              {% endfor %}
+            </ul>
+          </details>
+        {% endif %}
+      </section>
     </div>
   {% endfor %}
 </div>
