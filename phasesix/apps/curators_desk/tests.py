@@ -1,11 +1,15 @@
 import base64
+import io
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
+from django.db import connection
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
+from PIL import Image
 
 from phasesix.ai import parse_json_object
 
@@ -99,7 +103,10 @@ class HomebrewAIViewTests(TestCase):
         self.assertIn("OpenAI translate failed", logs.output[0])
 
     def test_generated_image_is_saved_on_the_object(self):
-        png = b"\x89PNG\r\n\x1a\ngenerated"
+        # A real PNG: the refreshed edit panel shows a thumbnail of the image.
+        buffer = io.BytesIO()
+        Image.new("RGB", (4, 4), "#3b5a7a").save(buffer, "PNG")
+        png = buffer.getvalue()
         with patch("phasesix.ai.OpenAI") as openai:
             openai.return_value.images.generate.return_value = SimpleNamespace(
                 data=[SimpleNamespace(b64_json=base64.b64encode(png).decode())]
@@ -127,6 +134,198 @@ class ParseJsonObjectTests(SimpleTestCase):
     def test_text_without_object_is_invalid(self):
         with self.assertRaises(ValueError):
             parse_json_object("nothing here", tolerant=True)
+
+
+class HomebrewReviewQueueTests(TestCase):
+    """The review homebrew pane is a queue: sections per model, compact entries, lazy edit panels."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import ItemType
+        from apps.rules.models import Extension
+
+        cls.curator = User.objects.create_user("curator", is_staff=True)
+        cls.creator = User.objects.create_user("brewer")
+        cls.extension = Extension.objects.create(
+            name_de="Kern", name_en="Core", identifier="core", type="x"
+        )
+        cls.item_type = ItemType.objects.create(name_de="Ausrüstung", name_en="Gear")
+
+    def setUp(self):
+        self.client.force_login(self.curator)
+
+    def create_item(self, name, **kwargs):
+        from apps.armory.models import Item
+
+        fields = {"is_homebrew": True, "created_by": self.creator, **kwargs}
+        item = Item.objects.create(
+            name_de=name, type=self.item_type, weight=1, price=1, **fields
+        )
+        item.extensions.set([self.extension])
+        return item
+
+    @staticmethod
+    def form_data(obj, **changes):
+        from apps.curators_desk.forms import get_homebrew_review_form_class
+
+        model_name = type(obj).__name__
+        form = get_homebrew_review_form_class(type(obj))(
+            instance=obj, prefix=f"{model_name}-{obj.pk}"
+        )
+        data = {"model_name": model_name, "object_id": obj.pk}
+        for name in form.fields:
+            value = form[name].value()
+            if name != "image" and value is not None and value is not False:
+                data[form.add_prefix(name)] = value
+        data.update({form.add_prefix(name): value for name, value in changes.items()})
+        return data
+
+    def pane(self):
+        return self.client.get(reverse("curators_desk:review_homebrew"))
+
+    def test_pane_lists_waiting_homebrew_per_model_with_counts(self):
+        self.create_item("Seil")
+        self.create_item("Fackel")
+        self.create_item("Kiste", keep_as_homebrew=True)
+        self.create_item("Laterne", is_homebrew=False)
+
+        response = self.pane()
+
+        tables = response.context["homebrew_tables"]
+        self.assertEqual([table["model_name"] for table in tables], ["Item"])
+        self.assertEqual(
+            [str(item) for item in tables[0]["objects"]], ["Seil", "Fackel"]
+        )
+        summary = response.context["summary"]
+        self.assertEqual(summary["total"], 2)
+        self.assertEqual([m["model_name"] for m in summary["waiting"]], ["Item"])
+        self.assertIn("Weapon", [m["model_name"] for m in summary["clear"]])
+        self.assertContains(response, 'id="homebrew-table-Item"')
+        self.assertNotContains(response, 'id="homebrew-table-Weapon"')
+        self.assertContains(response, "Ausrüstung")
+        self.assertContains(response, "brewer")
+        self.assertContains(response, "No English name")
+        self.assertNotContains(response, "Kiste")
+        self.assertNotContains(response, "Laterne")
+
+    def test_empty_queue_shows_all_clear(self):
+        response = self.pane()
+
+        self.assertEqual(response.context["homebrew_tables"], [])
+        self.assertContains(response, "All clear")
+        self.assertNotContains(response, "<section")
+
+    def test_edit_forms_load_lazily_and_queries_do_not_grow_with_entries(self):
+        self.create_item("Seil")
+        with CaptureQueriesContext(connection) as one:
+            self.pane()
+        self.create_item("Fackel")
+        self.create_item("Kiste")
+        with CaptureQueriesContext(connection) as three:
+            response = self.pane()
+
+        self.assertEqual(len(three), len(one))
+        self.assertNotContains(response, "<form")
+        self.assertContains(response, 'hx-trigger="show.bs.collapse once', count=3)
+
+    def test_edit_form_pairs_german_and_english_fields(self):
+        item = self.create_item("Seil")
+
+        response = self.client.get(
+            reverse("curators_desk:update_homebrew"),
+            {"model_name": "Item", "object_id": item.pk},
+        )
+
+        self.assertContains(response, f'id="homebrew-form-body-Item-{item.pk}"')
+        pairs = [
+            (german.name, english.name)
+            for german, english in response.context["object"].review_field_rows
+            if english
+        ]
+        self.assertIn(("name_de", "name_en"), pairs)
+        self.assertIn(("description_de", "description_en"), pairs)
+        # The entry summary is refreshed out of band.
+        self.assertContains(
+            response,
+            f'id="homebrew-entry-summary-Item-{item.pk}" class="homebrew-entry-summary" hx-swap-oob="true"',
+        )
+        # Accept and keep post on their own and swap the whole section.
+        self.assertContains(response, 'value="accept"')
+        self.assertContains(response, 'hx-target="#homebrew-table-Item"', count=2)
+
+    def test_edit_form_rejects_unknown_objects(self):
+        url = reverse("curators_desk:update_homebrew")
+
+        self.assertEqual(
+            self.client.get(url, {"model_name": "Item", "object_id": 0}).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.get(url, {"model_name": "User", "object_id": 1}).status_code,
+            400,
+        )
+
+    def test_edit_form_requires_staff(self):
+        item = self.create_item("Seil")
+        self.client.force_login(self.creator)
+
+        response = self.client.get(
+            reverse("curators_desk:update_homebrew"),
+            {"model_name": "Item", "object_id": item.pk},
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_accepting_the_last_entry_clears_the_section_and_the_summary(self):
+        item = self.create_item("Seil")
+
+        response = self.client.post(
+            reverse("curators_desk:update_homebrew"),
+            {**self.form_data(item, name_en="Rope"), "post_save_action": "accept"},
+        )
+
+        item.refresh_from_db()
+        self.assertFalse(item.is_homebrew)
+        self.assertEqual(item.name_en, "Rope")
+        self.assertContains(response, 'id="homebrew-table-Item"')
+        self.assertContains(response, "reviewed.")
+        self.assertContains(
+            response,
+            'id="homebrew-queue-summary" class="homebrew-queue-summary" hx-swap-oob="true"',
+        )
+        self.assertContains(response, "All clear")
+
+    def test_keeping_an_entry_leaves_the_others_in_the_section(self):
+        item = self.create_item("Seil")
+        self.create_item("Fackel")
+
+        response = self.client.post(
+            reverse("curators_desk:update_homebrew"),
+            {**self.form_data(item), "post_save_action": "keep"},
+        )
+
+        item.refresh_from_db()
+        self.assertTrue(item.keep_as_homebrew)
+        self.assertEqual(
+            [str(obj) for obj in response.context["table"]["objects"]], ["Fackel"]
+        )
+        self.assertEqual(response.context["oob_summary"]["total"], 1)
+
+    def test_invalid_accept_reopens_the_entry_with_its_errors(self):
+        item = self.create_item("Seil")
+
+        response = self.client.post(
+            reverse("curators_desk:update_homebrew"),
+            {**self.form_data(item, name_de=""), "post_save_action": "accept"},
+        )
+
+        item.refresh_from_db()
+        self.assertTrue(item.is_homebrew)
+        self.assertContains(
+            response,
+            f'id="homebrew-form-Item-{item.pk}"\n           class="collapse show"',
+        )
+        self.assertContains(response, "is-invalid")
 
 
 class MasterPlotCuratorsDeskTests(TestCase):

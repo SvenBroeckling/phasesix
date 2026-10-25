@@ -1,0 +1,52 @@
+{% load i18n thumbnail portal_extras %}
+{# What a curator sees of a homebrew before opening it. Form responses refresh it out of band. #}
+<div id="homebrew-entry-summary-{{ model_name }}-{{ object.id }}" class="homebrew-entry-summary"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <span class="homebrew-entry-visual">
+    {% if object.has_image_field and object.image %}
+      {% focal_crop object as image_crop %}
+      {% thumbnail object.image "96x96" crop=image_crop as thumb %}
+        <img src="{{ thumb.url }}" alt="" loading="lazy">
+      {% endthumbnail %}
+    {% else %}
+      <i class="gi {{ object.sigil }}" aria-hidden="true"></i>
+    {% endif %}
+  </span>
+  <div class="homebrew-entry-main">
+    <h4 class="homebrew-entry-title" id="homebrew-entry-title-{{ model_name }}-{{ object.id }}">
+      <a href="{{ object.admin_url }}" title="{% trans 'Open in the admin' %}">{{ object }}</a>
+      {% if object.review_type %}<span class="homebrew-entry-type">{{ object.review_type }}</span>{% endif %}
+    </h4>
+    <ul class="homebrew-entry-meta list-unstyled">
+      {% if object.homebrew_character %}
+        <li title="{% trans 'Character' %}">
+          <i class="fas fa-user" aria-hidden="true"></i><span class="visually-hidden">{% trans "Character" %}:</span>
+          <a href="{{ object.homebrew_character.get_absolute_url }}">{{ object.homebrew_character }}</a>
+        </li>
+      {% endif %}
+      {% if object.homebrew_campaign %}
+        <li title="{% trans 'Campaign' %}">
+          <i class="fas fa-users" aria-hidden="true"></i><span class="visually-hidden">{% trans "Campaign" %}:</span>
+          <a href="{{ object.homebrew_campaign.get_absolute_url }}">{{ object.homebrew_campaign }}</a>
+        </li>
+      {% endif %}
+      {% if object.created_by %}
+        <li title="{% trans 'Created by' %}">
+          <i class="fas fa-feather-alt" aria-hidden="true"></i><span class="visually-hidden">{% trans "Created by" %}:</span>
+          <a href="{{ object.created_by.profile.get_absolute_url }}">{{ object.created_by }}</a>
+        </li>
+      {% endif %}
+      {% if object.created_at %}
+        <li title="{% trans 'Created at' %}">
+          <i class="far fa-clock" aria-hidden="true"></i><span class="visually-hidden">{% trans "Created at" %}:</span>
+          <time datetime="{{ object.created_at|date:'c' }}">{{ object.created_at|date:"SHORT_DATE_FORMAT" }}</time>
+        </li>
+      {% endif %}
+    </ul>
+    {% if object.misses_english_name or object.misses_image %}
+      <div class="homebrew-entry-todo">
+        {% if object.misses_english_name %}<span class="badge homebrew-entry-todo-badge"><i class="fas fa-language" aria-hidden="true"></i> {% trans "No English name" %}</span>{% endif %}
+        {% if object.misses_image %}<span class="badge homebrew-entry-todo-badge"><i class="far fa-image" aria-hidden="true"></i> {% trans "No image" %}</span>{% endif %}
+      </div>
+    {% endif %}
+  </div>
+</div>

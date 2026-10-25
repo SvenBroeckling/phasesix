@@ -43,14 +43,125 @@ from apps.rules.models import (
 logger = logging.getLogger(__name__)
 
 
-def render_review_form(request, obj, form):
-    """Render the review form fragment for one homebrew object."""
+# Sigils for the review queue: a homebrew without an image shows its kind instead.
+HOMEBREW_SIGILS = {
+    "Item": "gi-lorc-knapsack",
+    "Weapon": "gi-lorc-crossed-swords",
+    "RiotGear": "gi-lorc-breastplate",
+    "Language": "gi-lorc-conversation",
+    "Template": "gi-delapouite-person",
+    "Foe": "gi-lorc-wolf-head",
+    "BaseSpell": "gi-lorc-fairy-wand",
+    "Quirk": "gi-delapouite-carnival-mask",
+    "BodyModification": "gi-lorc-mechanical-arm",
+    "Recipe": "gi-lorc-cauldron",
+}
+DEFAULT_HOMEBREW_SIGIL = "gi-delapouite-scroll-quill"
+
+
+def get_homebrew_review_models():
+    """Homebrew models a curator can review, i.e. the ones with a review form."""
+    return [m for m in get_homebrew_models() if get_homebrew_review_form_class(m)]
+
+
+def homebrew_review_queue(model):
+    """The homebrew of one model that waits for review, oldest first."""
+    field_names = {field.name for field in model._meta.get_fields()}
+    related = ["homebrew_character", "homebrew_campaign"]
+    if "created_by" in field_names:
+        related.append("created_by__profile")
+    if "type" in field_names and model._meta.get_field("type").is_relation:
+        related.append("type")
+    order = ["created_at", "pk"] if "created_at" in field_names else ["pk"]
+    return (
+        model.objects.filter(is_homebrew=True, keep_as_homebrew=False)
+        .select_related(*related)
+        .order_by(*order)
+    )
+
+
+def describe_homebrew_model(model):
+    """What the queue shows about a homebrew model."""
+    return {
+        "model_name": model.__name__,
+        "verbose_name_plural": model._meta.verbose_name_plural,
+        "sigil": HOMEBREW_SIGILS.get(model.__name__, DEFAULT_HOMEBREW_SIGIL),
+    }
+
+
+def describe_homebrew_entry(obj):
+    """Attach what an entry of the review queue shows to ``obj``."""
+    model = type(obj)
+    form_class = get_homebrew_review_form_class(model)
+    obj.has_image_field = "image" in form_class.base_fields
+    obj.sigil = HOMEBREW_SIGILS.get(model.__name__, DEFAULT_HOMEBREW_SIGIL)
+    type_field = getattr(obj, "type", None)
+    if type_field is not None and hasattr(obj, "get_type_display"):
+        obj.review_type = obj.get_type_display()
+    else:
+        obj.review_type = type_field
+    obj.misses_english_name = hasattr(obj, "name_en") and not obj.name_en
+    obj.misses_image = obj.has_image_field and not obj.image
+    obj.admin_url = reverse(
+        f"admin:{model._meta.app_label}_{model._meta.model_name}_change",
+        args=[obj.pk],
+    )
+    return obj
+
+
+def homebrew_queue_summary(counts):
+    """The queue summary from ``(model description, count)`` pairs."""
+    waiting = [dict(model, count=count) for model, count in counts if count]
+    clear = [model for model, count in counts if not count]
+    return {
+        "total": sum(model["count"] for model in waiting),
+        "waiting": waiting,
+        "clear": clear,
+    }
+
+
+def current_homebrew_queue_summary():
+    return homebrew_queue_summary(
+        [
+            (describe_homebrew_model(model), homebrew_review_queue(model).count())
+            for model in get_homebrew_review_models()
+        ]
+    )
+
+
+def review_field_rows(form):
+    """The visible fields, each German field paired with its English twin."""
+    rows = []
+    paired = set()
+    for field in form.visible_fields():
+        if field.name in paired:
+            continue
+        twin = f"{field.name[:-3]}_en" if field.name.endswith("_de") else None
+        if twin in form.fields and not form[twin].is_hidden:
+            rows.append((field, form[twin]))
+            paired.add(twin)
+        else:
+            rows.append((field, None))
+    return rows
+
+
+def attach_review_form(obj, form):
     obj.review_form = form
-    obj.has_image_field = "image" in form.base_fields
+    obj.review_field_rows = review_field_rows(form)
+
+
+def render_review_form(request, obj, form):
+    """Render the review form fragment for one homebrew object.
+
+    The response also refreshes the entry's summary line out of band, so a saved
+    name or a generated image shows up there as well.
+    """
+    describe_homebrew_entry(obj)
+    attach_review_form(obj, form)
     return render(
         request,
         "curators_desk/fragments/review_homebrew_form.html",
-        {"object": obj, "model_name": type(obj).__name__},
+        {"object": obj, "model_name": type(obj).__name__, "refresh_summary": True},
     )
 
 
@@ -425,34 +536,31 @@ class ReviewHomebrewView(TemplateView):
 
     @staticmethod
     def _build_homebrew_table(model, bound_form=None, bound_object_id=None):
-        qs = model.objects.filter(is_homebrew=True, keep_as_homebrew=False)
-        objects = list(qs)
-        if not objects:
+        """One model's section of the queue.
+
+        The edit forms load when an entry is opened, except a bound form with
+        errors, which is rendered open.
+        """
+        if not get_homebrew_review_form_class(model):
             return None
-        form_class = get_homebrew_review_form_class(model)
-        if not form_class:
-            return None
+        objects = list(homebrew_review_queue(model))
         for obj in objects:
+            describe_homebrew_entry(obj)
             if bound_form and bound_object_id == obj.id:
-                obj.review_form = bound_form
-            else:
-                obj.review_form = form_class(
-                    instance=obj, prefix=f"{model.__name__}-{obj.id}"
-                )
-            obj.has_image_field = "image" in form_class.base_fields
-        return {
-            "qs": qs,
-            "objects": objects,
-            "model_name": model.__name__,
-        }
+                attach_review_form(obj, bound_form)
+        return dict(describe_homebrew_model(model), objects=objects)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["homebrew_tables"] = [
+        tables = [
             table
-            for model in get_homebrew_models()
+            for model in get_homebrew_review_models()
             if (table := self._build_homebrew_table(model))
         ]
+        context["homebrew_tables"] = [table for table in tables if table["objects"]]
+        context["summary"] = homebrew_queue_summary(
+            [(table, len(table["objects"])) for table in tables]
+        )
         return context
 
 
@@ -513,6 +621,20 @@ class AcceptHomebrewView(View):
 
 
 class UpdateHomebrewView(View):
+    def get(self, request, *args, **kwargs):
+        """The edit form of one entry, loaded when the curator opens it."""
+        model = get_homebrew_model(request.GET.get("model_name"))
+        form_class = model and get_homebrew_review_form_class(model)
+        if not form_class:
+            return HttpResponse("Model not found", status=400)
+        object_id = request.GET.get("object_id")
+        obj = model.objects.filter(id=object_id).first() if object_id else None
+        if obj is None:
+            return HttpResponse("Object not found", status=404)
+        return render_review_form(
+            request, obj, form_class(instance=obj, prefix=f"{model.__name__}-{obj.id}")
+        )
+
     def post(self, request, *args, **kwargs):
         model_name = request.POST.get("model_name")
         object_id = request.POST.get("object_id")
@@ -562,12 +684,10 @@ class UpdateHomebrewView(View):
         table = ReviewHomebrewView._build_homebrew_table(
             model, bound_form=bound_form, bound_object_id=bound_object_id
         )
-        if not table:
-            return HttpResponse(status=204)
         return render(
             request,
             "curators_desk/fragments/review_homebrew_table.html",
-            {"table": table},
+            {"table": table, "oob_summary": current_homebrew_queue_summary()},
         )
 
 
