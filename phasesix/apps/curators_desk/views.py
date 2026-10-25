@@ -11,6 +11,7 @@ from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.safestring import mark_safe
+from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import TemplateView
@@ -20,9 +21,14 @@ from apps.campaigns.models import Roll
 from apps.curators_desk.ai import generate_square_image, translate_to_english
 from apps.curators_desk.forms import get_homebrew_review_form_class
 from apps.curators_desk.utils import (
+    SHORT_EN_PERCENT,
     get_homebrew_model,
     get_homebrew_models,
     get_models_with_translations,
+    open_translations_q,
+    translation_counts,
+    translation_issues,
+    with_translation_status,
 )
 from apps.magic.models import BaseSpell
 from apps.plots.forms import MasterPlotHeaderForm
@@ -436,23 +442,61 @@ class ExtensionGrid(TemplateView):
 
 
 class TranslationStatusView(TemplateView):
-    template_name = "curators_desk//fragments/translation_status.html"
+    """A work list of objects whose German or English texts are missing or look incomplete."""
+
+    template_name = "curators_desk/fragments/translation_status.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["translation_models"] = [
-            {
-                "name": model._meta.verbose_name,
-                "id": model.__name__,
-                "admin_url_name": f"admin:{model._meta.app_label}_{model.__name__.lower()}_change",
-                "qs": model.objects.all(),
-                "translatable_fields": [
-                    field for field in model._meta.translatable_fields
-                ],
-            }
-            for model in get_models_with_translations()
-        ]
+        translation_models = []
+        for model in get_models_with_translations():
+            counts = translation_counts(model)
+            translation_models.append(
+                {
+                    "model": model,
+                    "label": model._meta.label_lower,
+                    "name": capfirst(model._meta.verbose_name_plural),
+                    "total": counts["total"],
+                    "open": counts["open"],
+                }
+            )
+        translation_models.sort(key=lambda m: str(m["name"]).casefold())
+        open_models = [m for m in translation_models if m["open"]]
+        done_models = [m for m in translation_models if not m["open"]]
 
+        requested = self.request.GET.get("model")
+        selected = next(
+            (m for m in translation_models if m["label"] == requested),
+            (open_models or translation_models or [None])[0],
+        )
+        if selected:
+            model = selected["model"]
+            objects = list(
+                with_translation_status(model.objects.all()).filter(
+                    open_translations_q(model)
+                )
+            )
+            for obj in objects:
+                obj.translation_issues = translation_issues(obj)
+            selected["objects"] = objects
+            selected["admin_url_name"] = (
+                f"admin:{model._meta.app_label}_{model._meta.model_name}_change"
+            )
+
+        object_total = sum(m["total"] for m in translation_models)
+        open_total = sum(m["open"] for m in translation_models)
+        context.update(
+            {
+                "open_models": open_models,
+                "done_models": done_models,
+                "selected": selected,
+                "object_total": object_total,
+                "open_total": open_total,
+                "translated_total": object_total - open_total,
+                "model_total": len(translation_models),
+                "short_en_percent": SHORT_EN_PERCENT,
+            }
+        )
         return context
 
 

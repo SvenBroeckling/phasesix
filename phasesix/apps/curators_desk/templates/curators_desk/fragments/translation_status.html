@@ -1,61 +1,128 @@
-{% load curators_desk_extras %}
-{% load i18n rules_extras %}
-
-<div class="modal" tabindex="-1" id="info-modal">
-  <div class="modal-dialog modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title">Templates</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <p>Loading.</p>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Close</button>
-      </div>
-    </div>
+{% load i18n %}
+{% url "curators_desk:translation_status" as status_url %}
+<div class="translation-status" id="translation-status">
+  <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
+    <h2 class="h4 mb-0">{% trans "Translation status" %}</h2>
+    <p class="text-body-secondary small mb-0">
+      {% trans "Entries whose German or English texts are missing or look incomplete. Edit them in the admin, then refresh this list." %}
+    </p>
   </div>
-</div>
 
-<div class="row">
-  <div class="col-md-3">
-    <div class="list-group" id="model-list-tab" role="tablist">
-      {% for model in translation_models %}
-        <a class="list-group-item list-group-item-action {% if forloop.first %}active{% endif %}"
-           id="{{ model.id }}-list-tab"
-           data-bs-toggle="list"
-           href="#{{ model.id }}-tab-pane"
-           role="tab"
-           aria-controls="{{ model.id }}-tab-pane">{{ model.name|capfirst }}</a>
-      {% endfor %}
-    </div>
-  </div>
-  <div class="col-md-9">
-    <div class="tab-content">
-      {% for model in translation_models %}
-        <div class="tab-pane fade {% if forloop.first %} show active{% endif %}"
-             id="{{ model.id }}-tab-pane"
-             role="tabpanel"
-             aria-labelledby="{{ model.id }}-list-tab"
-             tabindex="0">
-          <div class="row">
-            {% for object in model.qs|objects_with_missing_translations:model.translatable_fields %}
-              <div class="col-12 small">
-                {% url model.admin_url_name object_id=object.id as admin_url %}
-                {% if admin_url %}
-                  <a href="{{ admin_url }}">{{ object }}</a>
-                {% else %}
-                  {{ object }}
-                {% endif %}
-                {% for field in model.translatable_fields %}
-                  {% translation_field_badge object field %}
+  <section class="translation-status-summary mb-3" aria-label="{% trans "Overall progress" %}">
+    <dl class="translation-status-figures">
+      <div>
+        <dt>{% trans "Fully translated" %}</dt>
+        <dd>{% blocktrans with done=translated_total total=object_total %}{{ done }} of {{ total }} entries{% endblocktrans %}</dd>
+      </div>
+      <div>
+        <dt>{% trans "Open entries" %}</dt>
+        <dd>{{ open_total }}</dd>
+      </div>
+      <div>
+        <dt>{% trans "Models with open entries" %}</dt>
+        <dd>{% blocktrans with open=open_models|length total=model_total %}{{ open }} of {{ total }}{% endblocktrans %}</dd>
+      </div>
+    </dl>
+    <meter class="translation-status-meter" min="0" max="{{ object_total }}" value="{{ translated_total }}"
+           aria-label="{% trans "Fully translated entries" %}">{{ translated_total }} / {{ object_total }}</meter>
+    <ul class="translation-status-legend" aria-label="{% trans "Legend" %}">
+      <li><span class="badge text-bg-warning">{% trans "EN missing" %}</span> / <span class="badge text-bg-warning">{% trans "DE missing" %}</span> {% trans "the text exists in one language only" %}</li>
+      <li><span class="badge translation-issue-short">{% trans "EN short" %}</span> {% blocktrans with percent=short_en_percent %}the English text is less than {{ percent }}% as long as the German one{% endblocktrans %}</li>
+    </ul>
+  </section>
+
+  {% if selected %}
+    <div class="translation-status-layout">
+      <nav class="translation-status-nav" aria-label="{% trans "Translated models" %}">
+        <div class="d-lg-none">
+          <label class="form-label small text-body-secondary" for="translation-model-select">{% trans "Model" %}</label>
+          <select class="form-select" id="translation-model-select" name="model"
+                  hx-get="{{ status_url }}" hx-target="#translation-status" hx-swap="outerHTML">
+            {% if open_models %}
+              <optgroup label="{% trans "Open" %}">
+                {% for model in open_models %}
+                  <option value="{{ model.label }}"{% if model.label == selected.label %} selected{% endif %}>{{ model.name }} ({{ model.open }})</option>
+                {% endfor %}
+              </optgroup>
+            {% endif %}
+            {% if done_models %}
+              <optgroup label="{% trans "Complete" %}">
+                {% for model in done_models %}
+                  <option value="{{ model.label }}"{% if model.label == selected.label %} selected{% endif %}>{{ model.name }} ✓</option>
+                {% endfor %}
+              </optgroup>
+            {% endif %}
+          </select>
+        </div>
+
+        <div class="d-none d-lg-block">
+          {% if open_models %}
+            <div class="list-group atmospheric-navigation">
+              {% for model in open_models %}
+                {% include "curators_desk/fragments/_translation_model_button.html" %}
+              {% endfor %}
+            </div>
+          {% endif %}
+          {% if done_models %}
+            <details class="translation-status-done"{% if not selected.open %} open{% endif %}>
+              <summary>{% blocktrans count counter=done_models|length %}{{ counter }} complete model{% plural %}{{ counter }} complete models{% endblocktrans %}</summary>
+              <div class="list-group atmospheric-navigation">
+                {% for model in done_models %}
+                  {% include "curators_desk/fragments/_translation_model_button.html" %}
                 {% endfor %}
               </div>
-            {% endfor %}
-          </div>
+            </details>
+          {% endif %}
         </div>
-      {% endfor %}
+      </nav>
+
+      <section class="translation-status-work" aria-labelledby="translation-status-model">
+        <header class="translation-status-work-head">
+          <h3 class="h5 mb-0" id="translation-status-model">{{ selected.name }}</h3>
+          <span class="text-body-secondary small">
+            {% blocktrans with open=selected.open total=selected.total %}{{ open }} open of {{ total }}{% endblocktrans %}
+          </span>
+          <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" id="translation-status-refresh"
+                  hx-get="{{ status_url }}?model={{ selected.label|urlencode }}" hx-target="#translation-status" hx-swap="outerHTML">
+            <i class="fas fa-sync-alt" aria-hidden="true"></i> {% trans "Refresh" %}
+          </button>
+        </header>
+
+        {% if selected.objects %}
+          <ul class="translation-status-list">
+            {% for object in selected.objects %}
+              <li class="translation-status-row">
+                {% url selected.admin_url_name object_id=object.pk as admin_url %}
+                <span class="translation-status-object">
+                  {% if admin_url %}
+                    <a href="{{ admin_url }}" target="_blank" rel="noopener">{{ object }}</a>
+                  {% else %}
+                    {{ object }}
+                  {% endif %}
+                </span>
+                <ul class="translation-status-issues">
+                  {% for issue in object.translation_issues %}
+                    <li>
+                      {% if issue.status == "missing_en" %}
+                        <span class="badge text-bg-warning text-wrap">{{ issue.field|capfirst }}: {% trans "EN missing" %}</span>
+                      {% elif issue.status == "missing_de" %}
+                        <span class="badge text-bg-warning text-wrap">{{ issue.field|capfirst }}: {% trans "DE missing" %}</span>
+                      {% else %}
+                        <span class="badge translation-issue-short text-wrap">{{ issue.field|capfirst }}: {% blocktrans with percent=issue.percent %}EN short ({{ percent }}% of DE){% endblocktrans %}</span>
+                      {% endif %}
+                    </li>
+                  {% endfor %}
+                </ul>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="translation-status-clear">
+            <i class="fas fa-check-circle text-success" aria-hidden="true"></i>
+            {% blocktrans with name=selected.name %}Everything in {{ name }} is translated.{% endblocktrans %}
+          </p>
+        {% endif %}
+      </section>
     </div>
-  </div>
+  {% endif %}
 </div>

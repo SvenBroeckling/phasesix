@@ -1,0 +1,12 @@
+{% load i18n %}
+<button type="button" id="translation-model-{{ model.label|slugify }}"
+        class="list-group-item list-group-item-action translation-status-model{% if model.label == selected.label %} active{% endif %}"
+        hx-get="{{ status_url }}?model={{ model.label|urlencode }}" hx-target="#translation-status" hx-swap="outerHTML"
+        {% if model.label == selected.label %}aria-current="true"{% endif %}>
+  <span class="translation-status-model-name">{{ model.name }}</span>
+  {% if model.open %}
+    <span class="badge text-bg-warning">{{ model.open }}<span class="visually-hidden"> {% trans "open" %}</span></span>
+  {% else %}
+    <i class="fas fa-check text-success" aria-hidden="true"></i><span class="visually-hidden">{% trans "complete" %}</span>
+  {% endif %}
+</button>
