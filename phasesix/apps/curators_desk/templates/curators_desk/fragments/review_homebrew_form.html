@@ -18,16 +18,18 @@
     <div class="homebrew-review-layout">
       <div class="homebrew-review-fields">
         {% bootstrap_form_errors object.review_form type="non_fields" %}
-        {% for german, english in object.review_field_rows %}
-          {% if english %}
-            <div class="row g-md-3">
-              <div class="col-md-6">{% bootstrap_field german %}</div>
-              <div class="col-md-6">{% bootstrap_field english %}</div>
-            </div>
-          {% else %}
-            {% bootstrap_field german %}
-          {% endif %}
-        {% endfor %}
+        <div class="homebrew-review-grid">
+          {% for german, english, wide in object.review_field_rows %}
+            {% if english %}
+              <div class="homebrew-review-wide row g-md-3">
+                <div class="col-md-6">{% bootstrap_field german %}</div>
+                <div class="col-md-6">{% bootstrap_field english %}</div>
+              </div>
+            {% else %}
+              <div{% if wide %} class="homebrew-review-wide"{% endif %}>{% bootstrap_field german %}</div>
+            {% endif %}
+          {% endfor %}
+        </div>
       </div>
 
       <aside class="homebrew-review-aside">
