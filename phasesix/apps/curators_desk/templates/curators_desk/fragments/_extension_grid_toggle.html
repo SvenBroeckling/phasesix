@@ -1,0 +1,2 @@
+{% comment %}One cell of the extension grid; also the response of toggling it. The row carries the object id (hx-vals) and the table the swap.{% endcomment %}
+<button type="button" class="extension-grid-toggle" id="eg-{{ object_id }}-{{ extension.id }}" aria-pressed="{{ included|yesno:'true,false' }}" aria-labelledby="eg-row-{{ object_id }} eg-col-{{ extension.id }}" name="extension" value="{{ extension.id }}" hx-post="{% url 'curators_desk:extension_grid' type=type %}"></button>

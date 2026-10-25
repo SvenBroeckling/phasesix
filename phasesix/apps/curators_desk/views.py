@@ -7,10 +7,9 @@ from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.db import models
 from django.db.models import Count, Max, Min, Q, Sum
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
-from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import TemplateView
@@ -374,7 +373,14 @@ class TemplatesByIdView(TemplateView):
 
 
 class ExtensionGrid(TemplateView):
+    """A matrix of game content objects (rows) and extensions (columns).
+
+    Curators toggle one object's membership in one extension per cell; the POST answers with the
+    re-rendered toggle button.
+    """
+
     template_name = "curators_desk/fragments/extension_grid.html"
+    toggle_template_name = "curators_desk/fragments/_extension_grid_toggle.html"
 
     MODEL_MAP = {
         "template": (Template, "admin:rules_template_change"),
@@ -390,49 +396,99 @@ class ExtensionGrid(TemplateView):
         "foe": (Foe, "admin:rules_foe_change"),
     }
 
+    GRID_TYPES = (
+        ("template", _("Templates")),
+        ("lineage", _("Lineages")),
+        ("skill", _("Skills")),
+        ("item", _("Items")),
+        ("weapon", _("Weapons")),
+        ("weaponmodification", _("Weapon mods")),
+        ("riotgear", _("Riot gear")),
+        ("foe", _("Foes")),
+    )
+
+    # Column groups in display order: (key, label, icon).
+    EXTENSION_GROUPS = (
+        ("core", _("Core"), "fas fa-lock"),
+        (Extension.TYPE_EPOCH, _("Epochs"), "fas fa-hourglass-half"),
+        (Extension.TYPE_WORLD, _("Worlds"), "fas fa-globe-europe"),
+        (Extension.TYPE_EXTENSION, _("Extensions"), "fas fa-puzzle-piece"),
+    )
+
+    @classmethod
+    def extension_groups(cls):
+        """Every extension, grouped into mandatory core, epochs, worlds and optional extensions."""
+        extensions = {key: [] for key, _label, _icon in cls.EXTENSION_GROUPS}
+        for extension in Extension.objects.all():
+            extensions["core" if extension.is_mandatory else extension.type].append(
+                extension
+            )
+        groups = []
+        for key, label, icon in cls.EXTENSION_GROUPS:
+            for index, extension in enumerate(extensions[key]):
+                extension.cell_class = f"extension-grid-kind-{key}"
+                if not index:
+                    extension.cell_class += " extension-grid-group-start"
+            if extensions[key]:
+                groups.append(
+                    {
+                        "key": key,
+                        "label": label,
+                        "icon": icon,
+                        "extensions": extensions[key],
+                    }
+                )
+        return groups
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         grid_type = kwargs.get("type")
         model, admin_url = self.MODEL_MAP.get(grid_type, (None, None))
 
-        context["extensions"] = Extension.objects.all()
+        groups = self.extension_groups()
+        extensions = [e for group in groups for e in group["extensions"]]
+        context["extension_groups"] = groups
+        context["extensions"] = extensions
         context["type"] = grid_type
+        context["grid_types"] = self.GRID_TYPES
         context["admin_url"] = admin_url
 
+        object_list = []
         if model:
-            object_list = model.objects.prefetch_related("extensions")
-            object_list = list(object_list)
+            object_list = list(model.objects.prefetch_related("extensions"))
             for obj in object_list:
-                obj.extension_ids = {ext.id for ext in obj.extensions.all()}
-            context["object_list"] = object_list
-        else:
-            context["object_list"] = []
-
+                extension_ids = {ext.id for ext in obj.extensions.all()}
+                obj.extension_cells = [(e, e.id in extension_ids) for e in extensions]
+        context["object_list"] = object_list
         return context
 
     def post(self, request, *args, **kwargs):
-        grid_type = kwargs.get("type")
-        model, _ = self.MODEL_MAP.get(grid_type, (None, None))
-
+        model, _admin_url = self.MODEL_MAP.get(kwargs.get("type"), (None, None))
         if not model:
-            return HttpResponse(
-                mark_safe('<i class="fas fa-question text-warning"></i>')
-            )
+            return HttpResponseBadRequest()
 
         try:
             obj = model.objects.get(id=request.POST.get("object"))
             extension = Extension.objects.get(id=request.POST.get("extension"))
-        except (model.DoesNotExist, Extension.DoesNotExist):
-            return HttpResponse(
-                mark_safe('<i class="fas fa-question text-warning"></i>')
-            )
+        except (ValueError, model.DoesNotExist, Extension.DoesNotExist):
+            return HttpResponseBadRequest()
 
-        if obj.extensions.filter(pk=extension.pk).exists():
+        included = obj.extensions.filter(pk=extension.pk).exists()
+        if included:
             obj.extensions.remove(extension)
-            return HttpResponse(mark_safe('<i class="fas fa-times text-danger"></i>'))
         else:
             obj.extensions.add(extension)
-            return HttpResponse(mark_safe('<i class="fas fa-check text-success"></i>'))
+
+        return render(
+            request,
+            self.toggle_template_name,
+            {
+                "type": kwargs.get("type"),
+                "object_id": obj.id,
+                "extension": extension,
+                "included": not included,
+            },
+        )
 
 
 class TranslationStatusView(TemplateView):

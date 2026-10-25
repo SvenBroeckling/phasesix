@@ -1,68 +1,89 @@
-{% load i18n characters_extras %}
+{% load i18n %}
+<div class="extension-grid" x-data="{ q: '' }">
+  <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
+    <h2 class="h4 mb-0">{% trans "Extension grid" %}</h2>
+    <p class="text-body-secondary small mb-0">
+      {% trans "Decide which extensions contain each piece of game content. Every row is an object, every column an extension; click a cell to include or exclude it." %}
+    </p>
+  </div>
 
-<div class="btn-group mb-3" role="group" aria-label="{% trans "Grid type selection" %}">
-  <button class="btn btn-primary"
-          hx-get="{% url 'curators_desk:extension_grid' type='template' %}"
-          hx-target="#v-extension-grid > div">{% trans 'Template Grid' %}</button>
-  <button class="btn btn-primary"
-          hx-get="{% url 'curators_desk:extension_grid' type='lineage' %}"
-          hx-target="#v-extension-grid > div">{% trans 'Lineage Grid' %}</button>
-  <button class="btn btn-primary"
-          hx-get="{% url 'curators_desk:extension_grid' type='skill' %}"
-          hx-target="#v-extension-grid > div">{% trans 'Skill Grid' %}</button>
-  <button class="btn btn-primary"
-          hx-get="{% url 'curators_desk:extension_grid' type='item' %}"
-          hx-target="#v-extension-grid > div">{% trans 'Item Grid' %}</button>
-  <button class="btn btn-primary"
-          hx-get="{% url 'curators_desk:extension_grid' type='weapon' %}"
-          hx-target="#v-extension-grid > div">{% trans 'Weapon Grid' %}</button>
-  <button class="btn btn-primary"
-          hx-get="{% url 'curators_desk:extension_grid' type='weaponmodification' %}"
-          hx-target="#v-extension-grid > div">{% trans 'Weapon Mod Grid' %}</button>
-  <button class="btn btn-primary"
-          hx-get="{% url 'curators_desk:extension_grid' type='riotgear' %}"
-          hx-target="#v-extension-grid > div">{% trans 'Riot Gear Grid' %}</button>
-  <button class="btn btn-primary"
-          hx-get="{% url 'curators_desk:extension_grid' type='foe' %}"
-          hx-target="#v-extension-grid > div">{% trans 'Foe Grid' %}</button>
-</div>
-
-<div class="table-responsive tableFixHead" style="height: 75vh; max-height: 75vh;">
-  <table class="table table-bordered table-hover-tr">
-    <thead>
-    <tr>
-      <th class="bg-dark text-white"
-          style="position: sticky; left: 0; z-index: 3;">{% trans 'Template' %}</th>
-      {% for e in extensions %}
-        <th class="bg-dark">{{ e.name }}</th>
-      {% endfor %}
-    </tr>
-    </thead>
-    <tbody>
-    {% for t in object_list %}
-      <tr>
-        <td class="text-white"
-            style="position: sticky; left: 0; z-index: 2; background-color: var(--bs-dark);">
-          <a href="{% url admin_url object_id=t.id %}">
-            {{ t }}
-          </a>
-        </td>
-        {% for e in extensions %}
-          <td class="{{ e.is_epoch|yesno:",bg-dark" }}">
-            <a class="pointer"
-               hx-post="{% url 'curators_desk:extension_grid' type=type %}"
-               hx-vals='{"object": "{{ t.id }}", "extension": "{{ e.id }}"}'
-               hx-swap="innerHTML">
-              {% if e.id in t.extension_ids %}
-                <i class="fas fa-check text-success"></i>
-              {% else %}
-                <i class="fas fa-times text-danger"></i>
-              {% endif %}
-            </a>
-          </td>
+  <div class="extension-grid-toolbar mb-3">
+    <nav aria-label="{% trans 'Content type' %}">
+      <ul class="nav nav-pills atmospheric-tabs extension-grid-types">
+        {% for key, label in grid_types %}
+          <li class="nav-item">
+            <button type="button"
+                    class="nav-link{% if key == type %} active{% endif %}"
+                    {% if key == type %}aria-current="true"{% endif %}
+                    hx-get="{% url 'curators_desk:extension_grid' type=key %}"
+                    hx-target="closest [data-pane-loader]">{{ label }}</button>
+          </li>
         {% endfor %}
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
+      </ul>
+    </nav>
+    <div class="extension-grid-search">
+      <i class="fas fa-search" aria-hidden="true"></i>
+      <label class="visually-hidden" for="extension-grid-filter">{% trans "Filter rows by name" %}</label>
+      <input type="search"
+             class="form-control form-control-sm"
+             id="extension-grid-filter"
+             placeholder="{% trans 'Filter rows by name' %}"
+             autocomplete="off"
+             x-model="q">
+    </div>
+  </div>
+
+  <p class="extension-grid-legend small text-body-secondary mb-2">
+    <span><span class="extension-grid-swatch extension-grid-swatch-on" aria-hidden="true"></span>{% trans "included" %}</span>
+    <span><span class="extension-grid-swatch" aria-hidden="true"></span>{% trans "not included" %}</span>
+    {% blocktrans count counter=object_list|length asvar row_count %}{{ counter }} row{% plural %}{{ counter }} rows{% endblocktrans %}
+    {% blocktrans count counter=extensions|length asvar column_count %}{{ counter }} extension{% plural %}{{ counter }} extensions{% endblocktrans %}
+    <span>{{ row_count }} × {{ column_count }}</span>
+  </p>
+
+  <div class="extension-grid-scroll" tabindex="0" role="region" aria-labelledby="extension-grid-caption">
+    <table class="extension-grid-table" hx-swap="outerHTML">
+      <caption id="extension-grid-caption" class="visually-hidden">{% trans "Extension grid" %}</caption>
+      <thead>
+        <tr class="extension-grid-groups">
+          <th scope="col" rowspan="2" class="extension-grid-corner">{% trans "Name" %}</th>
+          {% for group in extension_groups %}
+            <th scope="colgroup" colspan="{{ group.extensions|length }}"
+                class="extension-grid-group extension-grid-kind-{{ group.key }} extension-grid-group-start"
+                title="{{ group.label }}">
+              <i class="{{ group.icon }}" aria-hidden="true"></i>
+              <span{% if group.extensions|length < 3 %} class="visually-hidden"{% endif %}>{{ group.label }}</span>
+            </th>
+          {% endfor %}
+        </tr>
+        <tr class="extension-grid-columns">
+          {% for e in extensions %}
+            <th scope="col" id="eg-col-{{ e.id }}" title="{{ e.name }}"
+                class="{{ e.cell_class }}{% if not e.is_active %} extension-grid-inactive{% endif %}">
+              <span class="extension-grid-column-label">{{ e.name }}{% if not e.is_active %}<span class="visually-hidden"> ({% trans "inactive" %})</span>{% endif %}</span>
+            </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in object_list %}
+          <tr hx-vals='{"object": "{{ t.id }}"}' data-name="{{ t|lower }}"
+              x-show="!q || $el.dataset.name.includes(q.toLowerCase())">
+            <th scope="row" id="eg-row-{{ t.id }}">
+              <a href="{% url admin_url object_id=t.id %}">{{ t }}</a>
+            </th>
+            {% for e, included in t.extension_cells %}
+              <td class="{{ e.cell_class }}">
+                {% include "curators_desk/fragments/_extension_grid_toggle.html" with object_id=t.id extension=e %}
+              </td>
+            {% endfor %}
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="{{ extensions|length|add:1 }}" class="text-body-secondary">{% trans "Nothing to show for this type." %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
