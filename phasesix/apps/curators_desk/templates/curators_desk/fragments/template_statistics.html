@@ -1,121 +1,103 @@
-{% load i18n rules_extras %}
-
-<style>
-  .horizontal-scroll {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-  .horizontal-scroll .row {
-    padding-bottom: 1rem;
-  }
-</style>
-
-<div class="modal" tabindex="-1" id="info-modal">
-  <div class="modal-dialog modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title">Templates</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <p>Loading.</p>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Close</button>
-      </div>
-    </div>
-  </div>
+{% load i18n %}
+{% url 'curators_desk:template_statistics' as statistics_url %}
+<div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
+  <h2 class="h4 mb-0">{% trans "Template statistics" %}</h2>
+  <p class="text-body-secondary small mb-0">
+    {% trans "How strongly character templates modify each aspect, attribute and skill. Sort a column to find over- and under-served entries." %}
+  </p>
 </div>
 
-<div class="row mb-4">
-  <div class="col-12">
-    <label for="extension-select" class="form-label">{% trans 'Filter by Extension' %}</label>
-    <select id="extension-select" name="e" class="form-select"
-            hx-get="{% url 'curators_desk:template_statistics' %}"
-            hx-trigger="change"
-            hx-target="#v-template-statistics > div"
-            hx-swap="innerHTML">
-      <option value="" {% if active_extension is None %}selected{% endif %}>{% trans 'All Extensions' %}</option>
-      {% for e in all_extensions %}
-        <option value="{{ e.id }}" {% if active_extension and active_extension.id == e.id %}selected{% endif %}>{{ e }}</option>
+<div class="template-stats-toolbar mb-3">
+  <nav aria-label="{% trans 'Statistics section' %}">
+    <ul class="nav nav-pills atmospheric-tabs">
+      {% for entry in sections %}
+        <li class="nav-item">
+          <button type="button" id="template-stats-section-{{ entry.key }}"
+                  class="nav-link{% if entry.active %} active{% endif %}"
+                  {% if entry.active %}aria-current="true"{% endif %}
+                  hx-get="{{ statistics_url }}{% querystring section=entry.key %}"
+                  hx-target="closest [data-pane-loader]">{{ entry.title }}</button>
+        </li>
+      {% endfor %}
+    </ul>
+  </nav>
+
+  <form class="template-stats-filter" hx-get="{{ statistics_url }}" hx-trigger="change"
+        hx-target="closest [data-pane-loader]">
+    <input type="hidden" name="section" value="{{ section }}">
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <input type="hidden" name="dir" value="{{ direction }}">
+    <label for="template-stats-extension" class="text-body-secondary small text-nowrap">{% trans "Extension" %}</label>
+    <select id="template-stats-extension" name="e" class="form-select form-select-sm">
+      <option value="" {% if not active_extension %}selected{% endif %}>{% trans "All extensions" %}</option>
+      {% for extension in all_extensions %}
+        <option value="{{ extension.id }}" {% if active_extension.id == extension.id %}selected{% endif %}>{{ extension }}</option>
       {% endfor %}
     </select>
-  </div>
+  </form>
 </div>
 
-<div class="row mb-1">
-  <div class="col-12 text-center">
-    <h1>{% trans 'Template Aspects' %}</h1>
-  </div>
-</div>
-<div class="horizontal-scroll mb-4">
-  <div class="row flex-nowrap">
-    <div class="col-10 col-sm-6 col-md-3">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=aspects_min header="Aspects Min" %}
-    </div>
-    <div class="col-10 col-sm-6 col-md-3">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=aspects_max header="Aspects Max" %}
-    </div>
-    <div class="col-10 col-sm-6 col-md-2">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=aspects_count header="Aspects Count" %}
-    </div>
-    <div class="col-10 col-sm-6 col-md-2">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=aspects_sum header="Aspects Sum" %}
-    </div>
-    <div class="col-10 col-sm-6 col-md-2">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=aspects_positive_sum header="Aspects Positive Sum" %}
-    </div>
-  </div>
-</div>
+<p class="small text-body-secondary mb-2">
+  {% blocktrans with unserved=unserved_count total=rows|length %}Not modified by any template: {{ unserved }} of {{ total }}{% endblocktrans %}
+  {% if active_extension %}· {% blocktrans with extension=active_extension %}Templates of {{ extension }} only{% endblocktrans %}{% endif %}
+</p>
 
-
-<div class="row mb-1">
-  <div class="col-12 text-center">
-    <h1>{% trans 'Template Attributes' %}</h1>
-  </div>
+<div class="table-responsive template-stats-table-wrapper">
+  {% blocktrans with section=section_title asvar table_label %}Template modifiers: {{ section }}{% endblocktrans %}
+  <table class="table table-sm table-hover align-middle mb-0 template-stats-table" aria-label="{{ table_label }}">
+    <thead>
+      <tr>
+        {% for column in columns %}
+          <th scope="col" aria-sort="{{ column.aria_sort }}"{% if not forloop.first %} class="text-end"{% endif %}>
+            <button type="button" id="template-stats-sort-{{ column.key }}"
+                    class="template-stats-sort{% if column.active %} active{% endif %}"
+                    hx-get="{{ statistics_url }}{% querystring sort=column.key dir=column.next_dir %}"
+                    hx-target="closest [data-pane-loader]">
+              <span class="template-stats-label">{{ column.label }}</span>
+              <span class="template-stats-short-label" aria-hidden="true">{{ column.short_label }}</span>
+              {% if column.active %}
+                <i class="fas {% if direction == 'asc' %}fa-sort-up{% else %}fa-sort-down{% endif %}" aria-hidden="true"></i>
+              {% else %}
+                <span class="template-stats-sort-idle"><i class="fas fa-sort" aria-hidden="true"></i></span>
+              {% endif %}
+            </button>
+          </th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr{% if not row.count %} class="template-stats-unserved"{% endif %}>
+          <th scope="row">
+            {% if row.count %}
+              <button type="button" class="template-stats-link"
+                      data-modal-url="{% url 'curators_desk:templates_by_id' %}?ids={{ row.template_ids|join:',' }}"
+                      data-modal-title="{{ row.name }}">{{ row.name }}</button>
+            {% else %}
+              {{ row.name }}
+            {% endif %}
+          </th>
+          <td class="text-end">
+            <span class="template-stats-count">
+              <meter class="template-stats-meter" min="0" max="{{ max_count|default:1 }}" value="{{ row.count }}" aria-hidden="true"></meter>
+              <span>{{ row.count }}</span>
+            </span>
+          </td>
+          <td class="text-end">{% if row.sum > 0 %}+{% endif %}{{ row.sum }}</td>
+          <td class="text-end">
+            {% trans "Positive sum" as label %}
+            {% include 'curators_desk/fragments/_template_statistics_value.html' with value=row.positive_sum ids=row.positive_template_ids name=row.name label=label %}
+          </td>
+          <td class="text-end">
+            {% trans "Min" as label %}
+            {% include 'curators_desk/fragments/_template_statistics_value.html' with value=row.min ids=row.min_template_ids name=row.name label=label %}
+          </td>
+          <td class="text-end">
+            {% trans "Max" as label %}
+            {% include 'curators_desk/fragments/_template_statistics_value.html' with value=row.max ids=row.max_template_ids name=row.name label=label %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
 </div>
-<div class="horizontal-scroll mb-4">
-  <div class="row flex-nowrap">
-    <div class="col-10 col-sm-6 col-md-3">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=attributes_min header="Attributes Min" %}
-    </div>
-    <div class="col-10 col-sm-6 col-md-3">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=attributes_max header="Attributes Max" %}
-    </div>
-    <div class="col-10 col-sm-6 col-md-2">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=attributes_count header="Attributes Count" %}
-    </div>
-    <div class="col-10 col-sm-6 col-md-2">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=attributes_sum header="Attributes Sum" %}
-    </div>
-    <div class="col-10 col-sm-6 col-md-2">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=attributes_positive_sum header="Attributes Positive Sum" %}
-    </div>
-  </div>
-</div>
-
-<div class="row mb-1">
-  <div class="col-12 text-center">
-    <h1>{% trans 'Template Skills' %}</h1>
-  </div>
-</div>
-<div class="horizontal-scroll mb-4">
-  <div class="row flex-nowrap">
-    <div class="col-10 col-sm-6 col-md-3">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=skills_min header="Skills Min" %}
-    </div>
-    <div class="col-10 col-sm-6 col-md-3">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=skills_max header="Skills Max" %}
-    </div>
-    <div class="col-10 col-sm-6 col-md-2">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=skills_count header="Skills Count" %}
-    </div>
-    <div class="col-10 col-sm-6 col-md-2">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=skills_sum header="Skills Sum" %}
-    </div>
-    <div class="col-10 col-sm-6 col-md-2">
-      {% include 'curators_desk/fragments/_template_statistics_column.html' with objects=skills_positive_sum header="Skills Positive Sum" %}
-    </div>
-  </div>
-</div>
-

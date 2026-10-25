@@ -1,12 +1,9 @@
 import logging
-from functools import reduce
-from operator import or_
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
-from django.db import models
-from django.db.models import Count, Max, Min, Q, Sum
+from django.db.models import Count
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -236,232 +233,154 @@ class RollStatisticsView(TemplateView):
 
 
 class TemplateStatisticsView(TemplateView):
+    """How templates modify the aspects, attributes or skills, one section at a time.
+
+    Every aspect, attribute and skill of the section is a row, including the ones no
+    template touches, so over- and under-served entries stand out when sorted.
+    """
+
     template_name = "curators_desk/fragments/template_statistics.html"
+    sections = {
+        "aspects": (_("Aspects"), "aspect", "aspect_modifier"),
+        "attributes": (_("Attributes"), "attribute", "attribute_modifier"),
+        "skills": (_("Skills"), "skill", "skill_modifier"),
+    }
+    # Column key: (label, short label for phones).
+    columns = {
+        "name": (_("Name"), _("Name")),
+        "count": (_("Modifiers"), "#"),
+        "sum": (_("Sum"), "Σ"),
+        "positive_sum": (_("Positive sum"), "Σ+"),
+        "min": (_("Min"), _("Min")),
+        "max": (_("Max"), _("Max")),
+    }
+    default_sort = "sum"
+
+    @staticmethod
+    def get_items(section):
+        if section == "aspects":
+            return list(CHARACTER_ASPECT_CHOICES)
+        model = Attribute if section == "attributes" else Skill
+        return [(obj.pk, str(obj)) for obj in model.objects.all()]
+
+    @staticmethod
+    def get_rows(items, modifiers):
+        """Aggregate (item, value, template id) triples into one row per item."""
+        entries = {key: [] for key, _name in items}
+        for key, value, template_id in modifiers:
+            if key in entries:
+                entries[key].append((value, template_id))
+
+        def template_ids(selected):
+            return list(dict.fromkeys(template_id for _value, template_id in selected))
+
+        rows = []
+        for key, name in items:
+            item_entries = entries[key]
+            values = [value for value, _id in item_entries if value is not None]
+            minimum = min(values, default=None)
+            maximum = max(values, default=None)
+            rows.append(
+                {
+                    "key": key,
+                    "name": name,
+                    "count": len(item_entries),
+                    "sum": sum(values),
+                    "positive_sum": sum(value for value in values if value > 0),
+                    "min": minimum,
+                    "max": maximum,
+                    "template_ids": template_ids(item_entries),
+                    "positive_template_ids": template_ids(
+                        e for e in item_entries if e[0] is not None and e[0] > 0
+                    ),
+                    "min_template_ids": template_ids(
+                        e for e in item_entries if values and e[0] == minimum
+                    ),
+                    "max_template_ids": template_ids(
+                        e for e in item_entries if values and e[0] == maximum
+                    ),
+                }
+            )
+        return rows
+
+    @staticmethod
+    def sort_rows(rows, sort, descending):
+        """Sort by one column; ties keep name order, missing min/max values go last."""
+        rows = sorted(rows, key=lambda row: str(row["name"]).lower())
+        if sort == "name":
+            return rows[::-1] if descending else rows
+        present = [row for row in rows if row[sort] is not None]
+        missing = [row for row in rows if row[sort] is None]
+        return sorted(present, key=lambda row: row[sort], reverse=descending) + missing
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
-        extension_id = self.request.GET.get("e")
-        templates_qs = Template.objects.all()
-        if extension_id:
-            try:
-                active_extension = Extension.objects.get(id=extension_id)
-                templates_qs = templates_qs.filter(extensions=active_extension)
-            except Extension.DoesNotExist:
-                active_extension = None
-        else:
-            active_extension = None
+        section = self.request.GET.get("section")
+        if section not in self.sections:
+            section = "aspects"
+        sort = self.request.GET.get("sort")
+        if sort not in self.columns:
+            sort = self.default_sort
+        direction = self.request.GET.get("dir")
+        if direction not in ("asc", "desc"):
+            direction = "asc" if sort == "name" else "desc"
 
-        modifiers_qs = TemplateModifier.objects.filter(template__in=templates_qs)
+        active_extension = None
+        extension_id = self.request.GET.get("e", "")
+        if extension_id.isdigit():
+            active_extension = Extension.objects.filter(pk=extension_id).first()
+        templates = Template.objects.all()
+        if active_extension:
+            templates = templates.filter(extensions=active_extension)
 
-        def get_stats_for_field(field_name, modifier_field, all_items_map):
-            item_to_templates = {}
-            item_to_pos_templates = {}
-            all_modifiers_for_field = modifiers_qs.filter(
-                **{f"{field_name}__isnull": False}
-            ).select_related("template")
-            for mod in all_modifiers_for_field:
-                item_id = getattr(mod, field_name)
-                if isinstance(item_id, models.Model):
-                    item_id = item_id.pk
+        title, field, value_field = self.sections[section]
+        modifiers = TemplateModifier.objects.filter(
+            template__in=templates, **{f"{field}__isnull": False}
+        ).values_list(field, value_field, "template_id")
+        rows = self.sort_rows(
+            self.get_rows(self.get_items(section), modifiers),
+            sort,
+            direction == "desc",
+        )
 
-                if item_id not in item_to_templates:
-                    item_to_templates[item_id] = []
-                if mod.template not in item_to_templates[item_id]:
-                    item_to_templates[item_id].append(mod.template)
-
-                if getattr(mod, modifier_field) > 0:
-                    if item_id not in item_to_pos_templates:
-                        item_to_pos_templates[item_id] = []
-                    if mod.template not in item_to_pos_templates[item_id]:
-                        item_to_pos_templates[item_id].append(mod.template)
-
-            agg_stats = (
-                modifiers_qs.filter(**{f"{field_name}__isnull": False})
-                .values(field_name)
-                .annotate(
-                    sum_val=Sum(modifier_field),
-                    count_val=Count("id"),
-                    max_val=Max(modifier_field),
-                    min_val=Min(modifier_field),
-                )
+        columns = []
+        for key, (label, short_label) in self.columns.items():
+            default_direction = "asc" if key == "name" else "desc"
+            active = key == sort
+            columns.append(
+                {
+                    "key": key,
+                    "label": label,
+                    "short_label": short_label,
+                    "active": active,
+                    "aria_sort": (
+                        ("ascending" if direction == "asc" else "descending")
+                        if active
+                        else "none"
+                    ),
+                    "next_dir": (
+                        ("desc" if direction == "asc" else "asc")
+                        if active
+                        else default_direction
+                    ),
+                }
             )
-
-            pos_agg_stats = (
-                modifiers_qs.filter(
-                    **{f"{field_name}__isnull": False, f"{modifier_field}__gt": 0}
-                )
-                .values(field_name)
-                .annotate(pos_sum_val=Sum(modifier_field))
-            )
-            pos_sums = {item[field_name]: item["pos_sum_val"] for item in pos_agg_stats}
-
-            stats_sum = {}
-            stats_pos_sum = {}
-            stats_count = {}
-            stats_max = {}
-            stats_min = {}
-
-            max_min_queries = []
-            for stat in agg_stats:
-                item_id = stat[field_name]
-                item_obj = all_items_map.get(item_id)
-                if not item_obj:
-                    continue
-
-                stats_sum[item_obj] = [
-                    stat["sum_val"],
-                    item_to_templates.get(item_id, []),
-                ]
-                stats_count[item_obj] = [
-                    stat["count_val"],
-                    item_to_templates.get(item_id, []),
-                ]
-                stats_pos_sum[item_obj] = [
-                    pos_sums.get(item_id, 0),
-                    item_to_pos_templates.get(item_id, []),
-                ]
-
-                max_val = stat["max_val"]
-                min_val = stat["min_val"]
-
-                stats_max[item_obj] = [max_val, []]
-                stats_min[item_obj] = [min_val, []]
-
-                max_min_queries.append(
-                    Q(**{field_name: item_id, modifier_field: max_val})
-                )
-                max_min_queries.append(
-                    Q(**{field_name: item_id, modifier_field: min_val})
-                )
-
-            if not max_min_queries:
-                for item_obj in all_items_map.values():
-                    if item_obj not in stats_sum:
-                        stats_sum[item_obj] = [0, []]
-                        stats_pos_sum[item_obj] = [0, []]
-                        stats_count[item_obj] = [0, []]
-                        stats_max[item_obj] = [-999, []]
-                        stats_min[item_obj] = [999, []]
-                return (
-                    stats_sum,
-                    stats_pos_sum,
-                    stats_count,
-                    stats_max,
-                    stats_min,
-                )
-
-            relevant_modifiers = modifiers_qs.filter(
-                reduce(or_, max_min_queries)
-            ).select_related("template")
-
-            for mod in relevant_modifiers:
-                item_id = getattr(mod, field_name)
-                if isinstance(item_id, models.Model):
-                    item_id = item_id.pk
-                item_obj = all_items_map.get(item_id)
-                mod_val = getattr(mod, modifier_field)
-
-                if item_obj in stats_max and stats_max[item_obj][0] == mod_val:
-                    if mod.template not in stats_max[item_obj][1]:
-                        stats_max[item_obj][1].append(mod.template)
-
-                if item_obj in stats_min and stats_min[item_obj][0] == mod_val:
-                    if mod.template not in stats_min[item_obj][1]:
-                        stats_min[item_obj][1].append(mod.template)
-
-            return stats_sum, stats_pos_sum, stats_count, stats_max, stats_min
-
-        aspect_map = {a[0]: a[0] for a in CHARACTER_ASPECT_CHOICES}
-        (
-            aspects_sum,
-            aspects_positive_sum,
-            aspects_count,
-            aspects_max,
-            aspects_min,
-        ) = get_stats_for_field("aspect", "aspect_modifier", aspect_map)
-
-        attribute_map = {obj.pk: obj for obj in Attribute.objects.all()}
-        (
-            attributes_sum,
-            attributes_positive_sum,
-            attributes_count,
-            attributes_max,
-            attributes_min,
-        ) = get_stats_for_field("attribute", "attribute_modifier", attribute_map)
-
-        skill_map = {obj.pk: obj for obj in Skill.objects.all()}
-        (
-            skills_sum,
-            skills_positive_sum,
-            skills_count,
-            skills_max,
-            skills_min,
-        ) = get_stats_for_field("skill", "skill_modifier", skill_map)
 
         context.update(
             {
-                "aspects_max": dict(
-                    reversed(sorted(aspects_max.items(), key=lambda item: item[1][0]))
-                ),
-                "aspects_min": dict(
-                    sorted(aspects_min.items(), key=lambda item: item[1][0])
-                ),
-                "aspects_count": dict(
-                    reversed(sorted(aspects_count.items(), key=lambda item: item[1][0]))
-                ),
-                "aspects_sum": dict(
-                    reversed(sorted(aspects_sum.items(), key=lambda item: item[1][0]))
-                ),
-                "aspects_positive_sum": dict(
-                    reversed(
-                        sorted(
-                            aspects_positive_sum.items(), key=lambda item: item[1][0]
-                        )
-                    )
-                ),
-                "attributes_max": dict(
-                    reversed(
-                        sorted(attributes_max.items(), key=lambda item: item[1][0])
-                    )
-                ),
-                "attributes_min": dict(
-                    sorted(attributes_min.items(), key=lambda item: item[1][0])
-                ),
-                "attributes_count": dict(
-                    reversed(
-                        sorted(attributes_count.items(), key=lambda item: item[1][0])
-                    )
-                ),
-                "attributes_sum": dict(
-                    reversed(
-                        sorted(attributes_sum.items(), key=lambda item: item[1][0])
-                    )
-                ),
-                "attributes_positive_sum": dict(
-                    reversed(
-                        sorted(
-                            attributes_positive_sum.items(), key=lambda item: item[1][0]
-                        )
-                    )
-                ),
-                "skills_max": dict(
-                    reversed(sorted(skills_max.items(), key=lambda item: item[1][0]))
-                ),
-                "skills_min": dict(
-                    sorted(skills_min.items(), key=lambda item: item[1][0])
-                ),
-                "skills_count": dict(
-                    reversed(sorted(skills_count.items(), key=lambda item: item[1][0]))
-                ),
-                "skills_sum": dict(
-                    reversed(sorted(skills_sum.items(), key=lambda item: item[1][0]))
-                ),
-                "skills_positive_sum": dict(
-                    reversed(
-                        sorted(skills_positive_sum.items(), key=lambda item: item[1][0])
-                    )
-                ),
+                "sections": [
+                    {"key": key, "title": section_title, "active": key == section}
+                    for key, (section_title, _field, _value) in self.sections.items()
+                ],
+                "section": section,
+                "section_title": title,
+                "sort": sort,
+                "direction": direction,
+                "columns": columns,
+                "rows": rows,
+                "max_count": max((row["count"] for row in rows), default=0),
+                "unserved_count": sum(1 for row in rows if not row["count"]),
                 "all_extensions": Extension.objects.filter(is_active=True),
                 "active_extension": active_extension,
             }
@@ -474,12 +393,11 @@ class TemplatesByIdView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        ids = self.request.GET.get("ids")
-        if ids:
-            ids = [int(i) for i in ids.split(",") if i]
-            context["templates"] = Template.objects.filter(id__in=ids)
-        else:
-            context["templates"] = Template.objects.none()
+        ids = [i for i in self.request.GET.get("ids", "").split(",") if i.isdigit()]
+        context["templates"] = sorted(
+            Template.objects.filter(id__in=ids).select_related("category"),
+            key=lambda template: (template.category.sort_order, str(template)),
+        )
         return context
 
 
