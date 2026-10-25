@@ -1,8 +1,10 @@
-{% load i18n %}
+{% load i18n thumbnail portal_extras %}
 {% load django_bootstrap5 %}
 
+{# The edit panel of one homebrew: fields on the left, image and decision on the right. #}
 <div id="homebrew-form-body-{{ model_name }}-{{ object.id }}">
   <form method="post"
+        class="homebrew-review-form"
         enctype="multipart/form-data"
         hx-post="{% url 'curators_desk:update_homebrew' %}"
         hx-target="#homebrew-form-wrapper-{{ model_name }}-{{ object.id }}"
@@ -11,61 +13,110 @@
     {% csrf_token %}
     <input type="hidden" name="model_name" value="{{ model_name }}">
     <input type="hidden" name="object_id" value="{{ object.id }}">
-    {% bootstrap_form object.review_form %}
-    <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
-      {% if request.user.is_authenticated and request.user.profile.may_use_ai %}
-        <button type="button"
-                class="btn btn-outline-secondary btn-sm"
-                hx-post="{% url 'curators_desk:translate_homebrew' %}"
-                hx-include="closest form"
-                hx-target="#homebrew-form-body-{{ model_name }}-{{ object.id }}"
-                hx-swap="outerHTML"
-                hx-indicator="#translate-indicator-{{ model_name }}-{{ object.id }}"
-                hx-disabled-elt="this">
-          {% trans 'Translate' %}
-          <span id="translate-indicator-{{ model_name }}-{{ object.id }}"
-                class="htmx-indicator spinner-border spinner-border-sm ms-2"
-                role="status"
-                aria-hidden="true"></span>
-        </button>
+    {% for field in object.review_form.hidden_fields %}{{ field }}{% endfor %}
+
+    <div class="homebrew-review-layout">
+      <div class="homebrew-review-fields">
+        {% bootstrap_form_errors object.review_form type="non_fields" %}
+        {% for german, english in object.review_field_rows %}
+          {% if english %}
+            <div class="row g-md-3">
+              <div class="col-md-6">{% bootstrap_field german %}</div>
+              <div class="col-md-6">{% bootstrap_field english %}</div>
+            </div>
+          {% else %}
+            {% bootstrap_field german %}
+          {% endif %}
+        {% endfor %}
+      </div>
+
+      <aside class="homebrew-review-aside">
         {% if object.has_image_field %}
-          <button type="button"
-                  class="btn btn-outline-secondary btn-sm"
-                  hx-post="{% url 'curators_desk:generate_homebrew_image' %}"
-                  hx-include="closest form"
-                  hx-target="#homebrew-form-body-{{ model_name }}-{{ object.id }}"
-                  hx-swap="outerHTML"
-                  hx-indicator="#image-indicator-{{ model_name }}-{{ object.id }}"
-                  hx-disabled-elt="this">
-            {% trans 'Create image' %}
-            <span id="image-indicator-{{ model_name }}-{{ object.id }}"
-                  class="htmx-indicator spinner-border spinner-border-sm ms-2"
-                  role="status"
-                  aria-hidden="true"></span>
-          </button>
+          <figure class="homebrew-review-image mb-0">
+            {% if object.image %}
+              {% focal_crop object as image_crop %}
+              {% thumbnail object.image "480x480" crop=image_crop as thumb %}
+                <img src="{{ thumb.url }}" alt="{% blocktrans with name=object %}Image of {{ name }}{% endblocktrans %}">
+              {% endthumbnail %}
+            {% else %}
+              <span class="homebrew-review-image-sigil" aria-hidden="true"><i class="gi {{ object.sigil }}"></i></span>
+              <figcaption class="small text-body-secondary">{% trans "No image yet" %}</figcaption>
+            {% endif %}
+          </figure>
         {% endif %}
-      {% endif %}
-      <button type="submit"
-              class="btn btn-outline-secondary btn-sm"
-              >
-        {% trans 'Save' %}
-      </button>
-      <button type="submit"
-              class="btn btn-primary btn-sm"
-              name="post_save_action"
-              value="accept"
-              hx-target="#homebrew-table-{{ model_name }}"
-              hx-swap="outerHTML">
-        {% trans 'Save and accept' %}
-      </button>
-      <button type="submit"
-              class="btn btn-outline-primary btn-sm"
-              name="post_save_action"
-              value="keep"
-              hx-target="#homebrew-table-{{ model_name }}"
-              hx-swap="outerHTML">
-        {% trans 'Save and keep as Homebrew' %}
-      </button>
+
+        {% if request.user.is_authenticated and request.user.profile.may_use_ai %}
+          <div class="homebrew-review-actions" role="group" aria-labelledby="homebrew-assist-{{ model_name }}-{{ object.id }}">
+            <h5 class="homebrew-review-actions-title" id="homebrew-assist-{{ model_name }}-{{ object.id }}">{% trans "Assist" %}</h5>
+            <button type="button"
+                    class="btn btn-outline-secondary btn-sm"
+                    hx-post="{% url 'curators_desk:translate_homebrew' %}"
+                    hx-include="closest form"
+                    hx-target="#homebrew-form-body-{{ model_name }}-{{ object.id }}"
+                    hx-swap="outerHTML"
+                    hx-indicator="#translate-indicator-{{ model_name }}-{{ object.id }}"
+                    hx-disabled-elt="this">
+              <i class="fas fa-language" aria-hidden="true"></i> {% trans 'Translate' %}
+              <span id="translate-indicator-{{ model_name }}-{{ object.id }}"
+                    class="htmx-indicator spinner-border spinner-border-sm ms-1"
+                    role="status"
+                    aria-hidden="true"></span>
+            </button>
+            {% if object.has_image_field %}
+              <button type="button"
+                      class="btn btn-outline-secondary btn-sm"
+                      hx-post="{% url 'curators_desk:generate_homebrew_image' %}"
+                      hx-include="closest form"
+                      hx-target="#homebrew-form-body-{{ model_name }}-{{ object.id }}"
+                      hx-swap="outerHTML"
+                      hx-indicator="#image-indicator-{{ model_name }}-{{ object.id }}"
+                      hx-disabled-elt="this">
+                <i class="far fa-image" aria-hidden="true"></i> {% trans 'Create image' %}
+                <span id="image-indicator-{{ model_name }}-{{ object.id }}"
+                      class="htmx-indicator spinner-border spinner-border-sm ms-1"
+                      role="status"
+                      aria-hidden="true"></span>
+              </button>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <div class="homebrew-review-actions" role="group" aria-labelledby="homebrew-decide-{{ model_name }}-{{ object.id }}">
+          <h5 class="homebrew-review-actions-title" id="homebrew-decide-{{ model_name }}-{{ object.id }}">{% trans "Decide" %}</h5>
+          {# Accept and keep take the entry out of the queue, so they swap the whole section. #}
+          <button type="button"
+                  class="btn btn-primary btn-sm"
+                  name="post_save_action"
+                  value="accept"
+                  hx-post="{% url 'curators_desk:update_homebrew' %}"
+                  hx-include="closest form"
+                  hx-target="#homebrew-table-{{ model_name }}"
+                  hx-swap="outerHTML"
+                  hx-disabled-elt="this">
+            <i class="fas fa-check" aria-hidden="true"></i> {% trans 'Save and accept' %}
+          </button>
+          <button type="button"
+                  class="btn btn-secondary btn-sm"
+                  name="post_save_action"
+                  value="keep"
+                  hx-post="{% url 'curators_desk:update_homebrew' %}"
+                  hx-include="closest form"
+                  hx-target="#homebrew-table-{{ model_name }}"
+                  hx-swap="outerHTML"
+                  hx-disabled-elt="this">
+            <i class="fas fa-home" aria-hidden="true"></i> {% trans 'Save and keep as Homebrew' %}
+          </button>
+          <button type="submit" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-save" aria-hidden="true"></i> {% trans 'Save' %}
+          </button>
+          <p class="small text-body-secondary mb-0">
+            {% trans "Accepting makes it shared content for everyone. Keeping leaves it with its owner and takes it out of this queue." %}
+          </p>
+        </div>
+      </aside>
     </div>
   </form>
+  {% if refresh_summary %}
+    {% include "curators_desk/fragments/_homebrew_entry_summary.html" with oob=True %}
+  {% endif %}
 </div>

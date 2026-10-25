@@ -1,0 +1,40 @@
+{% load i18n %}
+{# The head of the queue: what waits per model, or the all clear. Table responses refresh it out of band. #}
+<div id="homebrew-queue-summary" class="homebrew-queue-summary"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if summary.total %}
+    <p class="homebrew-queue-total mb-2">
+      {% blocktrans count counter=summary.total trimmed %}
+        <strong>{{ counter }}</strong> entry waits for review.
+      {% plural %}
+        <strong>{{ counter }}</strong> entries wait for review.
+      {% endblocktrans %}
+      <span class="text-body-secondary small">{% trans "Oldest entries come first." %}</span>
+    </p>
+    <ul class="homebrew-queue-chips list-unstyled mb-0" aria-label="{% trans 'Homebrew per kind' %}">
+      {% for model in summary.waiting %}
+        <li class="homebrew-queue-chip">
+          <i class="gi {{ model.sigil }}" aria-hidden="true"></i>
+          {{ model.verbose_name_plural|capfirst }}
+          <span class="badge rounded-pill">{{ model.count }}</span>
+        </li>
+      {% endfor %}
+      {% for model in summary.clear %}
+        <li class="homebrew-queue-chip homebrew-queue-chip-clear">
+          <i class="fas fa-check" aria-hidden="true"></i>
+          {{ model.verbose_name_plural|capfirst }}
+          <span class="visually-hidden">{% trans "all clear" %}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="homebrew-queue-empty">
+      <span class="homebrew-queue-empty-sigil" aria-hidden="true"><i class="gi gi-lorc-laurels"></i></span>
+      <div>
+        <h3 class="h5 mb-1">{% trans "All clear" %}</h3>
+        <p class="text-body-secondary mb-0">
+          {% trans "No homebrew waits for review. New entries show up here as soon as players or game masters create them." %}
+        </p>
+      </div>
+    </div>
+  {% endif %}
+</div>

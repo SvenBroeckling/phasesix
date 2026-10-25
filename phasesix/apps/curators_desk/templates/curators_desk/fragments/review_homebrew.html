@@ -1,3 +1,13 @@
+{% load i18n %}
+<div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
+  <h2 class="h4 mb-0">{% trans "Review homebrew" %}</h2>
+  <p class="text-body-secondary small mb-0">
+    {% trans "Homebrew made by players and game masters waits here until a curator accepts it as shared content or keeps it with its owner." %}
+  </p>
+</div>
+
+{% include "curators_desk/fragments/_homebrew_queue_summary.html" %}
+
 {% for table in homebrew_tables %}
   {% include "curators_desk/fragments/review_homebrew_table.html" with table=table %}
 {% endfor %}

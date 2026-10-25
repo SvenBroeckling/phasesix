@@ -1,45 +1,52 @@
 {% load i18n %}
-{% load curators_desk_extras %}
+{# One model's part of the review queue. Save and accept/keep swap this section (#homebrew-table-<model>). #}
+<section id="homebrew-table-{{ table.model_name }}" class="homebrew-queue-section"
+         aria-labelledby="homebrew-heading-{{ table.model_name }}">
+  <header class="homebrew-queue-section-header">
+    <span class="homebrew-queue-section-sigil" aria-hidden="true"><i class="gi {{ table.sigil }}"></i></span>
+    <h3 class="h5 mb-0" id="homebrew-heading-{{ table.model_name }}">{{ table.verbose_name_plural|capfirst }}</h3>
+    <span class="badge rounded-pill homebrew-queue-count"
+          title="{% trans 'Waiting for review' %}">{{ table.objects|length }}<span class="visually-hidden"> {% trans "waiting for review" %}</span></span>
+  </header>
 
-<div id="homebrew-table-{{ table.model_name }}" class="mb-4">
-  <table class="table mb-0">
-    <thead>
-    <tr>
-      <th>{{ table.qs|model_name }}</th>
-      <th>{% trans 'Character' %}</th>
-      <th>{% trans 'Campaign' %}</th>
-      <th>{% trans 'Created by' %}</th>
-      <th>{% trans 'Actions' %}</th>
-    </tr>
-    </thead>
-    <tbody>
-    {% for object in table.objects %}
-      <tr>
-        <td><a href="{% admin_url_for_qs_model table.qs object.id %}">{{ object }}</a></td>
-        <td><a href="{{ object.homebrew_character.get_absolute_url }}">{{ object.homebrew_character }}</a></td>
-        <td><a href="{{ object.homebrew_campaign.get_absolute_url }}">{{ object.homebrew_campaign }}</a></td>
-        <td><a href="{{ object.created_by.profile.get_absolute_url }}">{{ object.created_by }}</a></td>
-        <td>
-            <button class="btn btn-outline-secondary btn-sm"
-                    title="{% trans 'Edit Homebrew' %}"
-                    data-bs-toggle="collapse"
-                    data-bs-target="#homebrew-form-{{ table.model_name }}-{{ object.id }}"
-                    aria-expanded="false"
-                    aria-controls="homebrew-form-{{ table.model_name }}-{{ object.id }}">
-              <i class="fas fa-pen"></i> {% trans "Edit" %}
-            </button>
-        </td>
-      </tr>
-      <tr id="homebrew-form-{{ table.model_name }}-{{ object.id }}" class="collapse">
-        <td colspan="5">
-          <div class="card card-body">
+  {% for object in table.objects %}
+    <article class="homebrew-entry" aria-labelledby="homebrew-entry-title-{{ table.model_name }}-{{ object.id }}">
+      <div class="homebrew-entry-head">
+        {% include "curators_desk/fragments/_homebrew_entry_summary.html" with model_name=table.model_name %}
+        <button type="button"
+                class="btn btn-outline-primary btn-sm homebrew-entry-toggle"
+                data-bs-toggle="collapse"
+                data-bs-target="#homebrew-form-{{ table.model_name }}-{{ object.id }}"
+                aria-expanded="{% if object.review_form %}true{% else %}false{% endif %}"
+                aria-controls="homebrew-form-{{ table.model_name }}-{{ object.id }}">
+          <i class="fas fa-pen" aria-hidden="true"></i> {% trans "Review" %}
+        </button>
+      </div>
+      <div id="homebrew-form-{{ table.model_name }}-{{ object.id }}"
+           class="collapse{% if object.review_form %} show{% endif %}">
+        <div class="homebrew-review-panel">
+          {% if object.review_form %}
             <div id="homebrew-form-wrapper-{{ table.model_name }}-{{ object.id }}">
               {% include "curators_desk/fragments/review_homebrew_form.html" with object=object model_name=table.model_name %}
             </div>
-          </div>
-        </td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</div>
+          {% else %}
+            <div id="homebrew-form-wrapper-{{ table.model_name }}-{{ object.id }}"
+                 hx-get="{% url 'curators_desk:update_homebrew' %}?model_name={{ table.model_name|urlencode }}&amp;object_id={{ object.id }}"
+                 hx-trigger="show.bs.collapse once from:closest .collapse">
+              <div class="d-flex align-items-center gap-2 text-body-secondary" role="status">
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                {% trans "Loading the form…" %}
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+  {% empty %}
+    <p class="homebrew-queue-section-clear mb-0">
+      <i class="fas fa-check text-success" aria-hidden="true"></i>
+      {% blocktrans with kind=table.verbose_name_plural %}All {{ kind }} reviewed.{% endblocktrans %}
+    </p>
+  {% endfor %}
+</section>
+{% if oob_summary %}{% include "curators_desk/fragments/_homebrew_queue_summary.html" with summary=oob_summary oob=True %}{% endif %}
