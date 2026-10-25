@@ -44,6 +44,134 @@ class CuratorsDeskAccessTests(TestCase):
                 self.assertEqual(response.status_code, 200)
 
 
+class RollStatisticsViewTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import WeaponType
+        from apps.campaigns.models import Roll
+        from apps.rules.models import Attribute, Skill
+
+        cls.curator = User.objects.create_user("curator", is_staff=True)
+        cls.strength = Attribute.objects.create(
+            name_de="Stärke", name_en="Strength", identifier="str", kind="phy"
+        )
+        cls.mind = Attribute.objects.create(
+            name_de="Geist", name_en="Mind", identifier="mind", kind="per"
+        )
+        cls.charm = Attribute.objects.create(
+            name_de="Charme", name_en="Charm", identifier="cha", kind="per"
+        )
+        Skill.objects.create(
+            name_de="Klettern",
+            name_en="Climbing",
+            kind="p",
+            reference_attribute_1=cls.strength,
+            reference_attribute_2=cls.mind,
+        )
+        cls.weapon_type = WeaponType.objects.create(name_de="Klingen")
+        # Same name in both languages: its rolls count once.
+        cls.create_weapon("Dolch", "Dolch")
+        cls.create_weapon("Kurzschwert", "Short Sword")
+        cls.create_weapon("Keule", None)
+
+        headers = (
+            ["Stärke"] * 2
+            + ["Strength"]
+            + ["Mind"]
+            + ["Klettern"] * 4
+            + ["Dolch"] * 2
+            + ["Short Sword"] * 3
+            + ["Keule"]
+            + ["Unbekannt", "", None]
+        )
+        for header in headers:
+            Roll.objects.create(header=header, results_csv="5,3")
+
+    @classmethod
+    def create_weapon(cls, name_de, name_en):
+        from apps.armory.models import Weapon
+
+        return Weapon.objects.create(
+            name_de=name_de, name_en=name_en, type=cls.weapon_type, weight=1, price=1
+        )
+
+    def setUp(self):
+        self.client.force_login(self.curator)
+
+    def get_categories(self):
+        response = self.client.get(reverse("curators_desk:roll_statistics"))
+        self.assertEqual(response.status_code, 200)
+        # Attributes, skills, weapons, spells
+        return response, response.context["object_list"]
+
+    def test_counts_rolls_under_the_german_and_english_name(self):
+        _response, (attributes, skills, weapons, _spells) = self.get_categories()
+
+        self.assertEqual(
+            [(e["rank"], e["object"], e["roll_count"]) for e in attributes["top"]],
+            [(1, self.strength, 3), (2, self.mind, 1)],
+        )
+        self.assertEqual(attributes["unrolled"], [self.charm])
+        self.assertEqual(attributes["roll_total"], 4)
+        self.assertEqual(attributes["rolled_count"], 2)
+        self.assertEqual(attributes["object_count"], 3)
+        self.assertEqual(attributes["max_count"], 3)
+        self.assertEqual(skills["roll_total"], 4)
+        self.assertEqual(
+            [(str(e["object"]), e["roll_count"]) for e in weapons["top"]],
+            [("Kurzschwert", 3), ("Dolch", 2), ("Keule", 1)],
+        )
+
+    def test_folds_entries_beyond_the_top_ranks(self):
+        from apps.curators_desk.views import RollStatisticsView
+
+        with patch.object(RollStatisticsView, "top_count", 2):
+            response, (_attributes, _skills, weapons, _spells) = self.get_categories()
+
+        self.assertEqual(
+            [str(e["object"]) for e in weapons["top"]], ["Kurzschwert", "Dolch"]
+        )
+        self.assertEqual(
+            [(e["rank"], str(e["object"])) for e in weapons["more"]], [(3, "Keule")]
+        )
+        self.assertContains(response, "Show 1 more rolled entry")
+
+    def test_renders_ranked_panels_with_relative_bars(self):
+        response, _categories = self.get_categories()
+
+        self.assertContains(response, 'class="roll-stats-panel', count=4)
+        self.assertContains(
+            response,
+            '<meter class="roll-stats-meter" min="0" max="4" value="4" aria-hidden="true">',
+            count=1,
+        )
+        self.assertContains(response, "1 entry never rolled")
+        self.assertContains(response, "<li>Charme</li>", html=True)
+        # No spells exist, so that panel says so instead of listing anything.
+        self.assertContains(response, "Nothing rolled yet.", count=1)
+        self.assertNotContains(response, "style=")
+
+    def test_query_count_does_not_grow_with_the_number_of_entries(self):
+        url = reverse("curators_desk:roll_statistics")
+        # Session, user, four categories and one grouped roll count.
+        with self.assertNumQueries(7):
+            self.client.get(url)
+
+        for index in range(10):
+            self.create_weapon(f"Speer {index}", f"Spear {index}")
+
+        with self.assertNumQueries(7):
+            response = self.client.get(url)
+        self.assertEqual(response.context["object_list"][2]["object_count"], 13)
+
+    def test_requires_staff(self):
+        self.client.force_login(User.objects.create_user("player"))
+
+        response = self.client.get(reverse("curators_desk:roll_statistics"))
+
+        self.assertEqual(response.status_code, 302)
+
+
 @override_settings(OPENAI_API_KEY="test-key")
 class HomebrewAIViewTests(TestCase):
     def setUp(self):

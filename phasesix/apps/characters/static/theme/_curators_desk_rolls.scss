@@ -1,0 +1,171 @@
+// Curators desk roll statistics (curators_desk/fragments/roll_statistics.html): one panel per
+// category with ranked rows, a slim bar relative to the most rolled entry and the never rolled
+// entries folded away.
+
+.roll-stats-panel {
+  --roll-stats-rule: rgba(var(--bs-primary-rgb), 0.18);
+
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.28);
+  border-radius: var(--bs-border-radius-lg);
+  background:
+    linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.06), transparent 45%),
+    var(--bs-tertiary-bg);
+  box-shadow: inset 0 0 0 1px rgba(var(--bs-white-rgb), 0.025), 0 0.75rem 2rem rgba(var(--bs-black-rgb), 0.18);
+}
+
+.roll-stats-head {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--roll-stats-rule);
+}
+
+.roll-stats-sigil {
+  display: grid;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--bs-primary);
+  font-size: 1.5rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.3);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--bs-primary-rgb), 0.16), transparent 70%);
+  place-items: center;
+}
+
+.roll-stats-heading {
+  min-width: 0;
+}
+
+.roll-stats-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.roll-stats-summary {
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.roll-stats-list {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Rank, name and count on one line, the bar below the name and count.
+.roll-stats-row {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  column-gap: 0.4rem;
+  row-gap: 0.2rem;
+  align-items: baseline;
+  font-size: 0.9rem;
+}
+
+.roll-stats-rank {
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.roll-stats-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roll-stats-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.roll-stats-meter {
+  display: block;
+  grid-column: 2 / -1;
+  width: 100%;
+  height: 0.3rem;
+  border: 0;
+  border-radius: var(--bs-border-radius-pill);
+  background: rgba(var(--bs-primary-rgb), 0.12);
+  -webkit-appearance: none;
+  appearance: none;
+
+  &::-webkit-meter-bar {
+    height: 0.3rem;
+    border: 0;
+    border-radius: var(--bs-border-radius-pill);
+    background: rgba(var(--bs-primary-rgb), 0.12);
+  }
+
+  &::-webkit-meter-optimum-value,
+  &::-webkit-meter-suboptimum-value,
+  &::-webkit-meter-even-less-good-value {
+    border-radius: var(--bs-border-radius-pill);
+    background: rgba(var(--bs-primary-rgb), 0.75);
+  }
+
+  &::-moz-meter-bar {
+    border-radius: var(--bs-border-radius-pill);
+    background: rgba(var(--bs-primary-rgb), 0.75);
+  }
+}
+
+.roll-stats-empty {
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+}
+
+.roll-stats-toggle {
+  font-size: 0.875rem;
+
+  summary {
+    color: var(--bs-secondary-color);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--bs-body-color);
+    }
+
+    &:focus-visible {
+      border-radius: var(--bs-border-radius-sm);
+      outline: 2px solid var(--bs-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  &[open] > summary {
+    margin-bottom: 0.5rem;
+  }
+}
+
+// Never rolled entries: a quiet, wrapping list below a rule.
+.roll-stats-unrolled {
+  margin-top: auto;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--roll-stats-rule);
+}
+
+.roll-stats-unrolled-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  list-style: none;
+}

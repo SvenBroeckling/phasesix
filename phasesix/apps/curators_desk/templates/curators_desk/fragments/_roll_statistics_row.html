@@ -1,0 +1,6 @@
+<li class="roll-stats-row">
+  <span class="roll-stats-rank">{{ element.rank }}</span>
+  <span class="roll-stats-name" title="{{ element.object }}">{{ element.object }}</span>
+  <span class="roll-stats-count">{{ element.roll_count }}</span>
+  <meter class="roll-stats-meter" min="0" max="{{ max_count }}" value="{{ element.roll_count }}" aria-hidden="true"></meter>
+</li>
