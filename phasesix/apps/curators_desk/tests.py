@@ -1085,6 +1085,188 @@ class MasterPlotCuratorsDeskTests(TestCase):
         self.assertNotContains(response, "xhr_master_plot")
 
 
+class TranslationStatusViewTests(TestCase):
+    URL = "curators_desk:translation_status"
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.rules.models import Attribute
+
+        cls.curator = User.objects.create_user("curator", is_staff=True)
+
+        def attribute(identifier, name_de, name_en, **descriptions):
+            return Attribute.objects.create(
+                identifier=identifier,
+                kind="per",
+                name_de=name_de,
+                name_en=name_en,
+                **descriptions,
+            )
+
+        cls.translated = attribute("str", "Stärke", "Strength")
+        cls.missing_en = attribute("mind", "Geist", "")
+        cls.missing_de = attribute("cha", "", "Charm")
+        cls.short_en = attribute(
+            "dex",
+            "Geschick",
+            "Dexterity",
+            description_de="Wie flink und genau die Hände arbeiten.",
+            description_en="Hands.",
+        )
+        # Exactly half as long is not suspicious yet.
+        cls.half_en = attribute(
+            "per",
+            "Wahrnehmung",
+            "Perception",
+            description_de="abcdefghij",
+            description_en="abcde",
+        )
+
+    def setUp(self):
+        self.client.force_login(self.curator)
+        # English requests leave English active in this thread; restore the default.
+        self.addCleanup(translation.deactivate)
+
+    def get(self, **params):
+        response = self.client.get(reverse(self.URL), params, HTTP_ACCEPT_LANGUAGE="en")
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def test_detects_missing_and_short_translations(self):
+        from apps.curators_desk.utils import translation_issues, with_translation_status
+        from apps.rules.models import Attribute
+
+        with translation.override("en"):
+            issues = {
+                obj.identifier: [
+                    (str(i["field"]), i["status"], i.get("percent"))
+                    for i in translation_issues(obj)
+                ]
+                for obj in with_translation_status(Attribute.objects.all())
+            }
+
+        self.assertEqual(
+            issues,
+            {
+                "str": [],
+                "mind": [("name", "missing_en", None)],
+                "cha": [("name", "missing_de", None)],
+                "dex": [("description", "short_en", 15)],
+                "per": [],
+            },
+        )
+
+    def test_files_are_only_checked_for_presence(self):
+        from apps.curators_desk.utils import translation_issues, with_translation_status
+        from apps.rulebook.models import Book, Chapter
+
+        book = Book.objects.create(name_de="Regeln", name_en="Rules")
+        Chapter.objects.create(
+            book=book,
+            identifier="combat",
+            fa_icon_class="fas fa-book",
+            name_de="Kampf",
+            name_en="Combat",
+            rules_file_de="rulebook/a_very_long_german_file_name.md",
+            rules_file_en="rulebook/en.md",
+        )
+        Chapter.objects.create(
+            book=book,
+            identifier="magic",
+            fa_icon_class="fas fa-book",
+            name_de="Magie",
+            name_en="Magic",
+            rules_file_de="rulebook/magie.md",
+        )
+
+        statuses = {
+            chapter.identifier: [i["status"] for i in translation_issues(chapter)]
+            for chapter in with_translation_status(Chapter.objects.all())
+        }
+
+        self.assertEqual(statuses, {"combat": [], "magic": ["missing_en"]})
+
+    def test_lists_only_open_entries_of_the_selected_model(self):
+        response = self.get(model="rules.attribute")
+
+        selected = response.context["selected"]
+        self.assertEqual(selected["label"], "rules.attribute")
+        self.assertEqual((selected["open"], selected["total"]), (3, 5))
+        self.assertEqual(
+            [obj.identifier for obj in selected["objects"]], ["mind", "cha", "dex"]
+        )
+        self.assertIn(
+            "rules.attribute", [m["label"] for m in response.context["open_models"]]
+        )
+        self.assertContains(response, "Name: EN missing")
+        self.assertContains(response, "Name: DE missing")
+        self.assertContains(response, "Description: EN short (15% of DE)")
+        self.assertContains(
+            response,
+            reverse("admin:rules_attribute_change", args=[self.missing_en.pk]),
+        )
+        self.assertNotContains(
+            response, reverse("admin:rules_attribute_change", args=[self.translated.pk])
+        )
+
+    def test_defaults_to_the_first_model_with_open_entries(self):
+        response = self.get(model="unknown.model")
+
+        context = response.context
+        self.assertEqual(context["selected"], context["open_models"][0])
+        self.assertTrue(all(m["open"] == 0 for m in context["done_models"]))
+        self.assertEqual(
+            context["open_total"], sum(m["open"] for m in context["open_models"])
+        )
+
+    def test_complete_model_shows_an_all_clear_state(self):
+        from apps.rules.models import Attribute
+
+        Attribute.objects.exclude(pk=self.translated.pk).delete()
+
+        response = self.get(model="rules.attribute")
+
+        self.assertEqual(response.context["selected"]["objects"], [])
+        self.assertIn(
+            "rules.attribute", [m["label"] for m in response.context["done_models"]]
+        )
+        self.assertContains(response, "is translated.")
+
+    def test_renders_navigation_without_hand_built_modal_or_inline_style(self):
+        response = self.get(model="rules.attribute")
+
+        self.assertNotContains(response, "info-modal")
+        self.assertNotContains(response, "style=")
+        self.assertContains(response, 'class="list-group atmospheric-navigation"')
+        self.assertContains(response, 'id="translation-model-select"')
+        self.assertContains(response, 'aria-current="true"', count=1)
+
+    def test_query_count_is_one_per_translated_model(self):
+        from apps.curators_desk.utils import get_models_with_translations
+        from apps.rules.models import Attribute
+
+        # Session, user, one count per translated model and the selected model's list.
+        expected = len(get_models_with_translations()) + 3
+        with self.assertNumQueries(expected):
+            self.get(model="rules.attribute")
+
+        for index in range(10):
+            Attribute.objects.create(
+                identifier=f"x{index}", kind="per", name_de=f"X{index}", name_en=""
+            )
+
+        with self.assertNumQueries(expected):
+            response = self.get(model="rules.attribute")
+        self.assertEqual(response.context["selected"]["open"], 13)
+
+    def test_requires_staff(self):
+        self.client.force_login(User.objects.create_user("player"))
+
+        response = self.client.get(reverse(self.URL))
+
+        self.assertEqual(response.status_code, 302)
+
+
 class MasterPlotHeaderTests(TestCase):
     """The master's metadata are inline controls in the curators desk header."""
 

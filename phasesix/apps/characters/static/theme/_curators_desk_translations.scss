@@ -1,0 +1,200 @@
+// Curators desk translation status (curators_desk/fragments/translation_status.html): overall
+// progress, model navigation with open counts and a work list of entries with their field issues.
+
+.translation-status {
+  --translation-status-rule: rgba(var(--bs-primary-rgb), 0.18);
+}
+
+.translation-status-summary,
+.translation-status-work {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.28);
+  border-radius: var(--bs-border-radius-lg);
+  background:
+    linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.06), transparent 45%),
+    var(--bs-tertiary-bg);
+  box-shadow: inset 0 0 0 1px rgba(var(--bs-white-rgb), 0.025), 0 0.75rem 2rem rgba(var(--bs-black-rgb), 0.18);
+}
+
+.translation-status-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem 2rem;
+  margin: 0 0 0.75rem;
+
+  dt {
+    color: var(--bs-secondary-color);
+    font-size: 0.8rem;
+    font-weight: 400;
+  }
+
+  dd {
+    margin: 0.1rem 0 0;
+    font-family: $headings-font-family;
+    font-size: 1.2rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.translation-status-meter {
+  display: block;
+  width: 100%;
+  height: 0.4rem;
+  border: 0;
+  border-radius: var(--bs-border-radius-pill);
+  background: rgba(var(--bs-primary-rgb), 0.12);
+  -webkit-appearance: none;
+  appearance: none;
+
+  &::-webkit-meter-bar {
+    height: 0.4rem;
+    border: 0;
+    border-radius: var(--bs-border-radius-pill);
+    background: rgba(var(--bs-primary-rgb), 0.12);
+  }
+
+  &::-webkit-meter-optimum-value,
+  &::-webkit-meter-suboptimum-value,
+  &::-webkit-meter-even-less-good-value {
+    border-radius: var(--bs-border-radius-pill);
+    background: rgba(var(--bs-primary-rgb), 0.75);
+  }
+
+  &::-moz-meter-bar {
+    border-radius: var(--bs-border-radius-pill);
+    background: rgba(var(--bs-primary-rgb), 0.75);
+  }
+}
+
+.translation-status-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  list-style: none;
+}
+
+// A suspicious length is a softer caution than a missing text.
+.translation-issue-short {
+  color: var(--bs-warning-text-emphasis);
+  border: 1px solid var(--bs-warning-border-subtle);
+  background: var(--bs-warning-bg-subtle);
+}
+
+// Navigation beside the work list from lg on, a select above it on smaller screens.
+.translation-status-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+
+  @include media-breakpoint-up(lg) {
+    grid-template-columns: 17rem minmax(0, 1fr);
+  }
+}
+
+.translation-status-nav {
+  min-width: 0;
+
+  @include media-breakpoint-up(lg) {
+    position: sticky;
+    top: calc(var(--page-toolbar-height, 0px) + 1rem);
+    overflow-y: auto;
+    max-height: calc(100vh - var(--page-toolbar-height, 0px) - 2rem);
+  }
+}
+
+.translation-status-model {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+}
+
+.translation-status-model-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.translation-status-done {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+
+  summary {
+    margin-bottom: 0.5rem;
+    color: var(--bs-secondary-color);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--bs-body-color);
+    }
+
+    &:focus-visible {
+      border-radius: var(--bs-border-radius-sm);
+      outline: 2px solid var(--bs-primary);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.translation-status-work-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--translation-status-rule);
+}
+
+.translation-status-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Entry and its issues side by side on wide screens, stacked on narrow ones.
+.translation-status-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--translation-status-rule);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  @include media-breakpoint-up(md) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: baseline;
+  }
+}
+
+.translation-status-object {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.translation-status-issues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  .badge {
+    font-weight: 500;
+    text-align: start;
+  }
+}
+
+.translation-status-clear {
+  margin: 1rem 0 0;
+  color: var(--bs-secondary-color);
+}
