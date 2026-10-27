@@ -1,10 +1,12 @@
 import copy
+import re
 import shutil
 import tempfile
 
 import django
 from cachalot.settings import cachalot_settings
 from django.conf import settings
+from django.db import connections
 from django.test import override_settings
 from django.test.runner import DiscoverRunner, ParallelTestSuite
 from django.utils.log import configure_logging
@@ -27,8 +29,31 @@ def isolation_settings(media_root):
         CACHALOT_ENABLED=False,
         # Hashing passwords with the default PBKDF2 slows every create_user().
         PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
+        # Compiling the SCSS themes takes seconds in every test process, and
+        # no test looks at the CSS: render the plain <link> tags instead.
+        COMPRESS_PRECOMPILERS=(),
         LOGGING=quiet_logging(),
     )
+
+
+def drop_parallel_clones():
+    """Drop the parallel test databases ``test_<name>_<n>``.
+
+    With ``--keepdb`` Django reuses existing clones as they are, so they lack
+    the migrations added since they were cloned. Cloning takes a fraction of
+    a second; every run clones the migrated test database afresh instead.
+    """
+    for connection in connections.all():
+        if connection.vendor != "postgresql":
+            continue
+        name = connection.creation._get_test_db_name()
+        with connection.creation._nodb_cursor() as cursor:
+            cursor.execute(
+                "SELECT datname FROM pg_database WHERE datname ~ %s",
+                [f"^{re.escape(name)}_[0-9]+$"],
+            )
+            for (clone,) in cursor.fetchall():
+                cursor.execute(f"DROP DATABASE {connection.ops.quote_name(clone)}")
 
 
 class PhaseSixParallelTestSuite(ParallelTestSuite):
@@ -53,8 +78,9 @@ class PhaseSixTestRunner(DiscoverRunner):
     """Isolate test runs from the developer's uploads and Redis cache.
 
     Uploads go to a throwaway MEDIA_ROOT, the cache is in-memory,
-    django-cachalot is off, passwords use the fast MD5 hasher and expected
-    4xx responses are not logged. Cachalot reads its settings only once, so
+    django-cachalot is off, passwords use the fast MD5 hasher, the SCSS themes
+    are not compiled and expected 4xx responses are not logged. With
+    ``--keepdb --parallel`` the clones are made afresh on every run. Cachalot reads its settings only once, so
     ``override_settings(CACHALOT_ENABLED=...)`` in a test has no effect;
     it has to be reloaded here.
     """
@@ -75,6 +101,11 @@ class PhaseSixTestRunner(DiscoverRunner):
         if isinstance(suite, ParallelTestSuite):
             suite.process_setup_args = (self._media_root,)
         return suite
+
+    def setup_databases(self, **kwargs):
+        if self.keepdb and self.parallel > 1:
+            drop_parallel_clones()
+        return super().setup_databases(**kwargs)
 
     def teardown_test_environment(self, **kwargs):
         self._override.disable()
