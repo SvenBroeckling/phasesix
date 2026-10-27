@@ -9,9 +9,10 @@ import re
 from dataclasses import dataclass
 
 from django.conf import settings
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-from apps.knowledge.docs import LANGUAGES
+from apps.knowledge.docs import LANGUAGES, absolute_url, link
 from apps.knowledge.kinds import data, plots, world
 
 MIRROR_URL = settings.BASE_URL.rstrip("/") + "/llm"
@@ -188,3 +189,27 @@ PROMPTS = {
         ),
     )
 }
+
+
+def plot_prompt(plot, user):
+    """The ``plot`` prompt for ``plot``, ready to paste into a client chat.
+
+    For clients without MCP prompts: it says which server to connect and
+    where ``user`` sets up the token, and points a campaign plot at its
+    campaign. It never contains the token.
+    """
+    mcp_url = absolute_url(reverse("knowledge:mcp"))
+    settings_url = absolute_url(user.profile.get_absolute_url()) + "#settings"
+    parts = [
+        f"This needs the PhaseSix MCP server at {mcp_url}. If it is not "
+        "connected, ask the user to connect it with a token from their LLM "
+        f"access settings at {settings_url}.",
+        PROMPTS["plot"].render(plot=plot.pk),
+    ]
+    if plot.campaign_id:
+        campaign = link("campaign", slug=plot.campaign.slug)
+        parts.append(
+            f"The plot belongs to the campaign at {campaign}. Read it to learn "
+            "the players and their characters."
+        )
+    return "\n\n".join(parts)

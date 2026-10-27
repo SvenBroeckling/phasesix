@@ -1,11 +1,19 @@
 import hashlib
+import html
+import re
 
 from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.urls import reverse
 
 from apps.knowledge.models import AccessToken
-from apps.knowledge.tests.utils import KnowledgeTestCase, create_user
+from apps.knowledge.prompts import PROMPTS, plot_prompt
+from apps.knowledge.tests.utils import (
+    KnowledgeTestCase,
+    create_campaign,
+    create_plot,
+    create_user,
+)
 
 CARD_URL = reverse("knowledge:access_card")
 CREATE_URL = reverse("knowledge:token_create")
@@ -125,3 +133,100 @@ class ProfileCardTest(KnowledgeTestCase):
         html = self.client.get(CARD_URL).content.decode()
         self.assertIn("Dein LLM handelt in deinem Namen.", html)
         self.assertIn("Kopieren", html)
+
+
+class PlotPromptTest(KnowledgeTestCase):
+    """The game master copies a filled-in plot prompt from the plot menu."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.player = create_user("player")
+        cls.no_ai = create_user("no-ai-gm", may_use_ai=False)
+        cls.campaign = create_campaign("Bernstedt", cls.user, players=[cls.player])
+        cls.plot = create_plot("Amber road", cls.user, campaign=cls.campaign)
+        cls.plain_campaign = create_campaign("Plain", cls.no_ai)
+        cls.plain_plot = create_plot(
+            "Plain road", cls.no_ai, campaign=cls.plain_campaign
+        )
+        cls.staff = create_user("curator", is_staff=True)
+        cls.master = create_plot("Master road", cls.staff, extensions_from=cls.campaign)
+
+    def setUp(self):
+        super().setUp()
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"
+
+    def plot_html(self, user, plot=None, campaign=None, as_player=False):
+        plot = plot or self.plot
+        url = reverse(
+            "plots:xhr_campaign_plot_view",
+            kwargs={"campaign_pk": (campaign or self.campaign).pk, "plot_pk": plot.pk},
+        )
+        if user:
+            self.client.force_login(user)
+        response = self.client.get(f"{url}?as_player=1" if as_player else url)
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def copied_prompt(self, page):
+        """The text the "Copy LLM prompt" item puts on the clipboard."""
+        match = re.search(
+            r'data-clipboard-value="([^"]*)"\s*data-clipboard-title="LLM prompt copied"',
+            page,
+        )
+        self.assertIsNotNone(match, "no LLM prompt item")
+        return html.unescape(match.group(1))
+
+    def test_the_prompt_is_the_mcp_plot_prompt_with_connection_and_campaign(self):
+        text = plot_prompt(self.plot, self.user)
+
+        self.assertIn(PROMPTS["plot"].render(plot=self.plot.pk), text)
+        self.assertIn(f"/plots/{self.plot.pk}.md", text)
+        self.assertIn(f"/campaigns/{self.campaign.slug}.md", text)
+        self.assertIn(f"{settings.BASE_URL.rstrip('/')}/llm/mcp", text)
+        self.assertIn(
+            f"{self.user.profile.get_absolute_url()}#settings",
+            text,
+        )
+        self.assertNotIn(self.token, text)
+
+    def test_the_prompt_of_a_master_plot_names_no_campaign(self):
+        text = plot_prompt(self.master, self.staff)
+
+        self.assertIn(f"/plots/{self.master.pk}.md", text)
+        self.assertNotIn("/campaigns/", text)
+
+    def test_the_game_master_copies_the_prompt_from_the_plot_menu(self):
+        page = self.plot_html(self.user)
+
+        self.assertIn("Copy LLM prompt", page)
+        self.assertEqual(self.copied_prompt(page), plot_prompt(self.plot, self.user))
+        self.assertNotIn(self.token, page)
+        self.assertNotIn(AccessToken.objects.get(user=self.user).digest, page)
+
+    def test_the_item_needs_ai_access(self):
+        page = self.plot_html(self.no_ai, self.plain_plot, self.plain_campaign)
+
+        self.assertIn("dramaturgy-gm-menu", page)
+        self.assertNotIn("Copy LLM prompt", page)
+        self.assertNotIn("/llm/mcp", page)
+
+    def test_players_and_the_player_preview_get_no_prompt(self):
+        self.assertNotIn("Copy LLM prompt", self.plot_html(self.player))
+        self.assertNotIn("Copy LLM prompt", self.plot_html(self.user, as_player=True))
+
+    def test_anonymous_users_get_no_prompt(self):
+        url = reverse(
+            "plots:xhr_campaign_plot_view",
+            kwargs={"campaign_pk": self.campaign.pk, "plot_pk": self.plot.pk},
+        )
+        self.assertNotIn("Copy LLM prompt", self.client.get(url).content.decode())
+
+    def test_a_master_plot_menu_offers_the_prompt_to_staff_with_ai_access(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(
+            reverse("plots:xhr_master_plot_view", kwargs={"plot_pk": self.master.pk})
+        )
+        self.assertEqual(response.status_code, 200)
+        page = response.content.decode()
+        self.assertEqual(self.copied_prompt(page), plot_prompt(self.master, self.staff))
