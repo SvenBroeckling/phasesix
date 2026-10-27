@@ -138,7 +138,7 @@ class RollStatisticsViewTests(TestCase):
         self.assertEqual(
             [(e["rank"], str(e["object"])) for e in weapons["more"]], [(3, "Keule")]
         )
-        self.assertContains(response, "Show 1 more rolled entry")
+        self.assertContains(response, "1 weiteren gewürfelten Eintrag zeigen")
 
     def test_renders_ranked_panels_with_relative_bars(self):
         response, _categories = self.get_categories()
@@ -149,10 +149,10 @@ class RollStatisticsViewTests(TestCase):
             '<meter class="roll-stats-meter" min="0" max="4" value="4" aria-hidden="true">',
             count=1,
         )
-        self.assertContains(response, "1 entry never rolled")
+        self.assertContains(response, "1 Eintrag nie gewürfelt")
         self.assertContains(response, "<li>Charme</li>", html=True)
         # No spells exist, so that panel says so instead of listing anything.
-        self.assertContains(response, "Nothing rolled yet.", count=1)
+        self.assertContains(response, "Noch nichts gewürfelt.", count=1)
         self.assertNotContains(response, "style=")
 
     def test_query_count_does_not_grow_with_the_number_of_entries(self):
@@ -565,7 +565,7 @@ class HomebrewReviewQueueTests(TestCase):
         self.assertNotContains(response, 'id="homebrew-table-Weapon"')
         self.assertContains(response, "Ausrüstung")
         self.assertContains(response, "brewer")
-        self.assertContains(response, "No English name")
+        self.assertContains(response, "Kein englischer Name")
         self.assertNotContains(response, "Kiste")
         self.assertNotContains(response, "Laterne")
 
@@ -573,7 +573,7 @@ class HomebrewReviewQueueTests(TestCase):
         response = self.pane()
 
         self.assertEqual(response.context["homebrew_tables"], [])
-        self.assertContains(response, "All clear")
+        self.assertContains(response, "Alles erledigt")
         self.assertNotContains(response, "<section")
 
     def test_edit_forms_load_lazily_and_queries_do_not_grow_with_entries(self):
@@ -656,12 +656,12 @@ class HomebrewReviewQueueTests(TestCase):
         self.assertFalse(item.is_homebrew)
         self.assertEqual(item.name_en, "Rope")
         self.assertContains(response, 'id="homebrew-table-Item"')
-        self.assertContains(response, "reviewed.")
+        self.assertContains(response, "geprüft.")
         self.assertContains(
             response,
             'id="homebrew-queue-summary" class="homebrew-queue-summary" hx-swap-oob="true"',
         )
-        self.assertContains(response, "All clear")
+        self.assertContains(response, "Alles erledigt")
 
     def test_keeping_an_entry_leaves_the_others_in_the_section(self):
         item = self.create_item("Seil")
