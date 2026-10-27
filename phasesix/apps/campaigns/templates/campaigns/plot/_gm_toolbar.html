@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n knowledge_prompts %}
 <div class="dramaturgy-gm-bar">
   {# A master plot has no players to preview and is managed on the curators desk. #}
   {% if campaign %}
@@ -38,6 +38,18 @@
                       data-modal-size-class="modal-xl"
                       data-modal-title="{% trans 'Create from description' %}">
                 <i class="fas fa-magic fa-fw" aria-hidden="true"></i>{% trans "Create from description" %}
+              </button>
+            </li>
+            {# For a local LLM client with the PhaseSix MCP server; the prompt holds no token. #}
+            {% plot_llm_prompt plot as llm_prompt %}
+            <li>
+              <button type="button"
+                      class="dropdown-item"
+                      title="{% trans 'Copy a prompt for this plot into an LLM client connected to PhaseSix over MCP' %}"
+                      data-clipboard-value="{{ llm_prompt }}"
+                      data-clipboard-title="{% trans 'LLM prompt copied' %}"
+                      data-clipboard-message="{% trans 'Paste it into your LLM client. It needs the PhaseSix MCP server from your profile settings.' %}">
+                <i class="fas fa-robot fa-fw" aria-hidden="true"></i>{% trans "Copy LLM prompt" %}
               </button>
             </li>
           {% endif %}
