@@ -157,7 +157,9 @@ class WrapUpChapterTemplateTests(TestCase):
             ),
             records=SimpleNamespace(records=[record], worst=worst),
             tables=SimpleNamespace(
-                played=[SimpleNamespace(campaign=self.campaign, rolls=40)],
+                played=[SimpleNamespace(campaign=self.campaign, rolls=40)]
+                if has_rolls
+                else [],
                 gm=SimpleNamespace(
                     campaigns=1,
                     sessions=5,
@@ -280,7 +282,16 @@ class WrapUpChapterTemplateTests(TestCase):
         self.assertIn("1 more campaign is private.", html)
 
     def test_empty_year_shows_hero_empty_line_and_community(self, thumbnail):
-        html = self.render(self.owner, has_rolls=False)
+        wrapup = self.wrapup_data(has_rolls=False)
+        wrapup.tables.gm = None
+
+        html = self.render(
+            self.owner,
+            wrapup=wrapup,
+            titles_display=[],
+            visible_played=[],
+            hidden_played_count=0,
+        )
 
         self.assertIn("2025 in Review", html)
         self.assertIn("No dice were rolled this year", html)
@@ -295,6 +306,27 @@ class WrapUpChapterTemplateTests(TestCase):
             with self.subTest(chapter=chapter):
                 self.assertNotIn(f'id="{chapter}"', html)
         self.assertNotIn("wrapup-headline", html)
+
+    def test_pure_game_master_gets_gm_tables_and_titles_without_rolls(self, thumbnail):
+        html = self.render(
+            self.owner,
+            has_rolls=False,
+            visible_played=[],
+            hidden_played_count=0,
+        )
+
+        self.assertIn("your tables were busy", html)
+        self.assertIn("You ran the table.", html)
+        self.assertIn("Behind the screen: you ran 1 campaign.", html)
+        self.assertIn('id="wrapup-titles"', html)
+        self.assertIn('id="wrapup-community"', html)
+        for chapter in ("wrapup-cast", "wrapup-records", "wrapup-dice"):
+            with self.subTest(chapter=chapter):
+                self.assertNotIn(f'id="{chapter}"', html)
+
+        visitor_html = self.render(self.visitor, has_rolls=False, visible_played=[])
+        self.assertIn("Sven did not roll for a character of their own", visitor_html)
+        self.assertIn("Sven ran the table.", visitor_html)
 
     def test_chapters_without_data_are_skipped(self, thumbnail):
         wrapup = self.wrapup_data()

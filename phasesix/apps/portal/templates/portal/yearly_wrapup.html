@@ -29,20 +29,27 @@
           {% include "portal/wrapup/_cast.html" %}
           {% if wrapup.dice %}{% include "portal/wrapup/_dice.html" %}{% endif %}
           {% include "portal/wrapup/_records.html" %}
-          {% include "portal/wrapup/_tables.html" %}
         {% else %}
           <section class="wrapup-chapter wrapup-empty" data-wrapup-chapter>
             <div class="container">
               <p class="wrapup-empty-line">
                 <i class="gi gi-lorc-scroll-unfurled" aria-hidden="true"></i>
-                {% translate "No dice were rolled this year, yet the year was still full of stories." %}
+                {% if wrapup.tables.gm and is_own %}
+                  {% translate "You did not roll for a character of your own this year, but your tables were busy." %}
+                {% elif wrapup.tables.gm %}
+                  {% blocktranslate with name=wrapup_name %}{{ name }} did not roll for a character of their own this year, but ran busy tables.{% endblocktranslate %}
+                {% else %}
+                  {% translate "No dice were rolled this year, yet the year was still full of stories." %}
+                {% endif %}
               </p>
             </div>
           </section>
         {% endif %}
 
+        {# Shown in the empty state too: a pure game master has no rolls of their own but runs tables. #}
+        {% include "portal/wrapup/_tables.html" %}
         {% if wrapup.creator %}{% include "portal/wrapup/_creator.html" %}{% endif %}
-        {% if wrapup.has_rolls and titles_display %}{% include "portal/wrapup/_titles.html" %}{% endif %}
+        {% if titles_display %}{% include "portal/wrapup/_titles.html" %}{% endif %}
         {% include "portal/wrapup/_community.html" %}
         {% include "portal/wrapup/_outro.html" %}
       </div>
