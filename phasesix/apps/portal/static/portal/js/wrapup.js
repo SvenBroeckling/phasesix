@@ -12,12 +12,18 @@ const countUp = (element) => {
         return;
     }
 
+    // Intermediate values follow the server's formatting: grouped digits only when the final text has them.
+    const grouped = /\D/.test(finalText.trim());
+    const format = grouped
+        ? new Intl.NumberFormat(document.documentElement.lang || undefined).format
+        : String;
+
     const start = performance.now();
     const step = (now) => {
         const progress = Math.min(1, (now - start) / COUNT_DURATION);
         const eased = 1 - Math.pow(1 - progress, 3);
         if (progress < 1) {
-            element.textContent = Math.round(target * eased).toString();
+            element.textContent = format(Math.round(target * eased));
             window.requestAnimationFrame(step);
         } else {
             element.textContent = finalText;
