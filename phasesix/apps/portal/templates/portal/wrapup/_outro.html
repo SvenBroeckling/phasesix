@@ -1,0 +1,40 @@
+{% load i18n %}
+<section class="wrapup-chapter wrapup-outro" aria-labelledby="wrapup-outro-title" data-wrapup-chapter>
+  <div class="container">
+    <i class="wrapup-outro-sigil gi gi-delapouite-dice-twenty-faces-twenty" aria-hidden="true"></i>
+    <h2 class="wrapup-chapter-title" id="wrapup-outro-title">
+      {% blocktranslate with next_year=year|add:1 %}See you at the table in {{ next_year }}.{% endblocktranslate %}
+    </h2>
+
+    {# Revealed by wrapup.js when the browser can share or copy the link. #}
+    <div class="wrapup-share">
+      <button type="button" class="btn btn-primary" hidden
+              data-wrapup-share
+              data-share-url="https://{{ brand_domain_name }}{{ request.path }}"
+              data-share-title="{% blocktrans with t_year=year %}{{ t_year }} in Review{% endblocktrans %} – {{ wrapup_name }}"
+              data-copied-message="{% translate "Link copied." %}"
+              data-failed-message="{% translate "The link could not be copied." %}">
+        <i class="fas fa-share-alt" aria-hidden="true"></i>
+        {% if is_own %}{% translate "Share your year" %}{% else %}{% translate "Share this year" %}{% endif %}
+      </button>
+      <p class="wrapup-share-status" role="status" data-wrapup-share-status></p>
+    </div>
+
+    {% if other_years %}
+      <nav class="wrapup-years" aria-label="{% translate "Other years" %}">
+        <p class="wrapup-years-title">
+          {% if is_own %}
+            {% translate "Your other years" %}
+          {% else %}
+            {% blocktranslate with name=wrapup_name %}More years of {{ name }}{% endblocktranslate %}
+          {% endif %}
+        </p>
+        <ul>
+          {% for other_year in other_years %}
+            <li><a class="btn btn-outline-primary" href="{% url "portal:wrapup" pk=wrapup_user.pk year=other_year %}">{{ other_year }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+    {% endif %}
+  </div>
+</section>

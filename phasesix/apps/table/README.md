@@ -1342,7 +1342,7 @@ project test runner keeps them off Redis and the real `MEDIA_ROOT`.
 
 ```sh
 uv run manage.py test apps.table
-uv run manage.py test --keepdb --parallel auto --exclude-tag slow   # fast suite
+uv run manage.py test --keepdb --parallel 12 --exclude-tag slow   # fast suite
 ```
 
 Tests always run against the configured PostgreSQL database, with migrations; CI doesn't run

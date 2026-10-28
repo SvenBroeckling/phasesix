@@ -1,0 +1,38 @@
+{% load i18n %}
+{% with records=wrapup.records %}
+  {% if records.records or records.worst %}
+    <section class="wrapup-chapter" id="wrapup-records" aria-labelledby="wrapup-records-title" data-wrapup-chapter>
+      <div class="container">
+        <p class="wrapup-eyebrow"><i class="gi gi-lorc-trophy" aria-hidden="true"></i>{% translate "Hall of rolls" %}</p>
+        <h2 class="wrapup-chapter-title" id="wrapup-records-title">
+          {% if is_own %}
+            {% translate "Your best rolls" %}
+          {% else %}
+            {% blocktranslate with name=wrapup_name %}The best rolls of {{ name }}{% endblocktranslate %}
+          {% endif %}
+        </h2>
+
+        {% if records.records %}
+          <div class="wrapup-records">
+            {% for record in records.records %}
+              {% include "portal/wrapup/_record_card.html" with roll=record.roll label=record.label value=record.value worst=False %}
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if records.worst %}
+          <h3 class="wrapup-subtitle">
+            {% if is_own %}
+              {% translate "And your worst one" %}
+            {% else %}
+              {% translate "And the worst one" %}
+            {% endif %}
+          </h3>
+          <div class="wrapup-records wrapup-records-single">
+            {% include "portal/wrapup/_record_card.html" with roll=records.worst.roll label=records.worst.label value=records.worst.value worst=True %}
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+{% endwith %}

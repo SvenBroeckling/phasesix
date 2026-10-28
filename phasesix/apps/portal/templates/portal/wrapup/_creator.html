@@ -1,0 +1,22 @@
+{% load i18n %}
+{% with creator=wrapup.creator %}
+  {% if creator.lines %}
+    <section class="wrapup-chapter" id="wrapup-creator" aria-labelledby="wrapup-creator-title" data-wrapup-chapter>
+      <div class="container">
+        <p class="wrapup-eyebrow"><i class="gi gi-lorc-quill-ink" aria-hidden="true"></i>{% translate "Creator" %}</p>
+        <h2 class="wrapup-chapter-title" id="wrapup-creator-title">
+          {% if is_own %}
+            {% translate "You built worlds, too." %}
+          {% else %}
+            {% blocktranslate with name=wrapup_name %}{{ name }} built worlds, too.{% endblocktranslate %}
+          {% endif %}
+        </h2>
+        <ul class="wrapup-creator">
+          {% for line in creator.lines %}
+            <li>{{ line.text }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+  {% endif %}
+{% endwith %}

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-27 16:51+0000\n"
+"POT-Creation-Date: 2026-10-28 18:40+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -1490,12 +1490,10 @@ msgid "total sum"
 msgstr "Gesamtsumme"
 
 #: apps/campaigns/statistics.py:13
-#: apps/portal/templates/portal/yearly_wrapup.html:94
-#: apps/portal/templates/portal/yearly_wrapup.html:167
 msgid "Total sum"
 msgstr "Gesamtsumme"
 
-#: apps/campaigns/statistics.py:14
+#: apps/campaigns/statistics.py:14 apps/portal/wrapup/user.py:50
 msgid "Highest single die"
 msgstr "Höchster einzelner Würfel"
 
@@ -1518,6 +1516,7 @@ msgstr "Summe der Misserfolge"
 #: apps/campaigns/statistics.py:19
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:90
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:103
+#: apps/portal/templates/portal/wrapup/_dice.html:34
 msgid "Crits"
 msgstr "Kritische Erfolge"
 
@@ -1618,7 +1617,7 @@ msgstr "Kampagnenbereiche"
 #: apps/campaigns/templates/campaigns/create_campaign_epoch.html:4
 #: apps/campaigns/templates/campaigns/create_campaign_extensions.html:4
 #: apps/campaigns/templates/campaigns/create_campaign_start.html:4
-#: apps/characters/templates/index.html:158
+#: apps/characters/templates/index.html:181
 #: apps/portal/templates/portal/profile.html:83
 msgid "Create Campaign"
 msgstr "Kampagne erstellen"
@@ -2019,6 +2018,8 @@ msgstr "Glück"
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:66
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:88
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:101
+#: apps/portal/templates/portal/wrapup/_community.html:11
+#: apps/portal/templates/portal/wrapup/_hero.html:21
 msgid "Rolls"
 msgstr "Würfe"
 
@@ -2056,6 +2057,11 @@ msgstr ""
 
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:55
 #: apps/curators_desk/templates/curators_desk/fragments/roll_statistics.html:18
+#: apps/portal/templates/portal/wrapup/_cast.html:39
+#: apps/portal/templates/portal/wrapup/_community.html:48
+#: apps/portal/templates/portal/wrapup/_dice.html:51
+#: apps/portal/templates/portal/wrapup/_table_year.html:31
+#: apps/portal/templates/portal/wrapup/_tables.html:28
 #, python-format
 msgid "%(counter)s roll"
 msgid_plural "%(counter)s rolls"
@@ -3635,8 +3641,8 @@ msgstr ""
 #: apps/characters/templates/characters/create_character_constructed.html:4
 #: apps/characters/templates/characters/create_character_epoch.html:4
 #: apps/characters/templates/characters/create_character_extensions.html:4
-#: apps/characters/templates/index.html:47
-#: apps/characters/templates/index.html:114
+#: apps/characters/templates/index.html:70
+#: apps/characters/templates/index.html:137
 #: apps/portal/templates/portal/profile.html:50
 msgid "Create Character"
 msgstr "Charakter erstellen"
@@ -5706,25 +5712,50 @@ msgstr ""
 "          "
 
 #: apps/characters/templates/index.html:41
+msgid "Your year in review"
+msgstr "Dein Jahresrückblick"
+
+#: apps/characters/templates/index.html:44
+#: apps/portal/templates/portal/wrapup/_hero.html:7
+#: apps/portal/templates/portal/wrapup/_outro.html:14
+#: apps/portal/templates/portal/yearly_wrapup.html:6
+#: apps/portal/templates/portal/yearly_wrapup.html:10
+#, python-format
+msgid "%(t_year)s in Review"
+msgstr "Jahresrückblick %(t_year)s"
+
+#: apps/characters/templates/index.html:47
+msgid ""
+"Your characters, your best and worst rolls, your tables and the titles you "
+"earned."
+msgstr ""
+"Deine Charaktere, deine besten und schlechtesten Würfe, deine Spieltische "
+"und die Titel, die du dir verdient hast."
+
+#: apps/characters/templates/index.html:50
+msgid "Open your WrapUp"
+msgstr "Zu deinem Jahresrückblick"
+
+#: apps/characters/templates/index.html:64
 msgid "Logo"
 msgstr "Logo"
 
-#: apps/characters/templates/index.html:50
+#: apps/characters/templates/index.html:73
 #: apps/rulebook/templates/rulebook/download.html:5
 #: apps/rulebook/templates/rulebook/download.html:6
 #: apps/rulebook/templates/rulebook/download.html:9
 msgid "Download rulebook"
 msgstr "Regelbuch herunterladen"
 
-#: apps/characters/templates/index.html:61
+#: apps/characters/templates/index.html:84
 msgid "Lead Image"
 msgstr "Seitenbild"
 
-#: apps/characters/templates/index.html:81
+#: apps/characters/templates/index.html:104
 msgid "Create Characters"
 msgstr "Charaktere erstellen"
 
-#: apps/characters/templates/index.html:83
+#: apps/characters/templates/index.html:106
 msgid ""
 "\n"
 "            This website lets you create and manage your characters as well "
@@ -5741,11 +5772,11 @@ msgstr ""
 "<a href=\"https://roll20.net\">Roll20</a> für deine Sitzungen zu benutzen.\n"
 " "
 
-#: apps/characters/templates/index.html:124
+#: apps/characters/templates/index.html:147
 msgid "Manage Campaigns"
 msgstr "Kampagnen verwalten"
 
-#: apps/characters/templates/index.html:126
+#: apps/characters/templates/index.html:149
 msgid ""
 "\n"
 "            Create and manage your campaigns. Invite your friends to join "
@@ -5763,32 +5794,32 @@ msgstr ""
 "     können an Discord gesendet werden.\n"
 "   "
 
-#: apps/characters/templates/index.html:173
+#: apps/characters/templates/index.html:196
 msgid "Discover the world"
 msgstr "Entdecke die Welt"
 
-#: apps/characters/templates/index.html:199
-#: apps/characters/templates/index.html:241
+#: apps/characters/templates/index.html:222
+#: apps/characters/templates/index.html:264
 #: apps/worlds/templates/worlds/_wiki_page_index.html:7
 #: apps/worlds/templates/worlds/_wiki_page_index.html:37
 #: apps/worlds/templates/worlds/world_list.html:41
 msgid "Discover"
 msgstr "Entdecken"
 
-#: apps/characters/templates/index.html:212
+#: apps/characters/templates/index.html:235
 msgid "Discover worlds"
 msgstr "Entdecke Welten"
 
-#: apps/characters/templates/index.html:213
+#: apps/characters/templates/index.html:236
 msgid "Play in one of these worlds, or use Terra to play on earth."
 msgstr ""
 "Spiele in einer dieser Welten, oder wähle Terra, um auf der Erde zu spielen."
 
-#: apps/characters/templates/index.html:256
+#: apps/characters/templates/index.html:279
 msgid "Open Source Role Playing Game"
 msgstr "OpenSource Rollenspiel"
 
-#: apps/characters/templates/index.html:259
+#: apps/characters/templates/index.html:282
 #, python-format
 msgid ""
 "\n"
@@ -8162,30 +8193,430 @@ msgstr "Profileinstellungen"
 msgid "Save Settings"
 msgstr "Einstellungen speichern"
 
-#: apps/portal/templates/portal/profile.html:129
-msgid "2025 WrapUp"
-msgstr "2025 WrapUp"
-
-#: apps/portal/templates/portal/profile.html:141
-msgid "2024 WrapUp"
-msgstr "2024 WrapUp"
-
-#: apps/portal/templates/portal/profile.html:153
-msgid "2023 WrapUp"
-msgstr "2023 WrapUp"
+#: apps/portal/templates/portal/profile.html:130
+#, python-format
+msgid "%(t_year)s WrapUp"
+msgstr "Jahresrückblick %(t_year)s"
 
 #: apps/portal/templates/portal/sidebar/search.html:11
 msgid "Characters, Worlds etc.."
 msgstr "Charaktere, Welten etc.."
 
-#: apps/portal/templates/portal/yearly_wrapup.html:7
-#: apps/portal/templates/portal/yearly_wrapup.html:11
-#: apps/portal/templates/portal/yearly_wrapup.html:25
-#, python-format
-msgid "%(t_year)s in Review"
-msgstr "Jahresrückblick %(t_year)s"
+#: apps/portal/templates/portal/wrapup/_cast.html:5
+msgid "The cast"
+msgstr "Die Besetzung"
 
-#: apps/portal/templates/portal/yearly_wrapup.html:17
+#: apps/portal/templates/portal/wrapup/_cast.html:8
+#, python-format
+msgid "You played %(counter)s character."
+msgid_plural "You played %(counter)s characters."
+msgstr[0] "Du hast %(counter)s Charakter gespielt."
+msgstr[1] "Du hast %(counter)s Charaktere gespielt."
+
+#: apps/portal/templates/portal/wrapup/_cast.html:10
+#, python-format
+msgid "%(name)s played %(counter)s character."
+msgid_plural "%(name)s played %(counter)s characters."
+msgstr[0] "%(name)s hat %(counter)s Charakter gespielt."
+msgstr[1] "%(name)s hat %(counter)s Charaktere gespielt."
+
+#: apps/portal/templates/portal/wrapup/_cast.html:40
+#, python-format
+msgid "%(counter)s play day"
+msgid_plural "%(counter)s play days"
+msgstr[0] "%(counter)s Spieltag"
+msgstr[1] "%(counter)s Spieltage"
+
+#: apps/portal/templates/portal/wrapup/_cast.html:43
+#, python-format
+msgid "%(percent)s %% successes"
+msgstr "%(percent)s %% Erfolge"
+
+#: apps/portal/templates/portal/wrapup/_cast.html:56
+msgid "New characters"
+msgstr "Neue Charaktere"
+
+#: apps/portal/templates/portal/wrapup/_cast.html:70
+msgid "Reputation earned"
+msgstr "Erworbene Reputation"
+
+#: apps/portal/templates/portal/wrapup/_cast.html:77
+#, python-format
+msgid "Biggest award: %(amount)s for “%(reason)s”"
+msgstr "Größte Auszeichnung: %(amount)s für „%(reason)s“"
+
+#: apps/portal/templates/portal/wrapup/_cast.html:79
+#, python-format
+msgid "Biggest award: %(amount)s"
+msgstr "Größte Auszeichnung: %(amount)s"
+
+#: apps/portal/templates/portal/wrapup/_cast.html:88
+msgid "Templates learned"
+msgstr "Erlernte Schablonen"
+
+#: apps/portal/templates/portal/wrapup/_cast.html:94
+msgid "Quirks gained"
+msgstr "Erhaltene Eigenarten"
+
+#: apps/portal/templates/portal/wrapup/_cast.html:97
+#, python-format
+msgid "Something whispered, and a mind gave way."
+msgid_plural "Something whispered, and minds gave way, %(counter)s times."
+msgstr[0] "Etwas flüsterte, und ein Verstand gab nach."
+msgstr[1] "Etwas flüsterte, und der Verstand gab nach, %(counter)s Mal."
+
+#: apps/portal/templates/portal/wrapup/_cast.html:103
+msgid "Body modifications installed"
+msgstr "Eingebaute Körpermodifikationen"
+
+#: apps/portal/templates/portal/wrapup/_community.html:4
+msgid "The community's year"
+msgstr "Das Jahr der Community"
+
+#: apps/portal/templates/portal/wrapup/_community.html:5
+msgid "What else was happening?"
+msgstr "Was ist noch passiert?"
+
+#: apps/portal/templates/portal/wrapup/_community.html:17
+#: apps/portal/templates/portal/wrapup/_dice.html:16
+#: apps/portal/templates/portal/wrapup/_hero.html:27
+msgid "Dice thrown"
+msgstr "Geworfene Würfel"
+
+#: apps/portal/templates/portal/wrapup/_community.html:23
+msgid "Characters created"
+msgstr "Erstellte Charaktere"
+
+#: apps/portal/templates/portal/wrapup/_community.html:29
+msgid "Campaigns started"
+msgstr "Gestartete Kampagnen"
+
+#: apps/portal/templates/portal/wrapup/_community.html:39
+#: apps/portal/templates/portal/wrapup/_hero.html:33
+msgid "Play days"
+msgstr "Spieltage"
+
+#: apps/portal/templates/portal/wrapup/_community.html:45
+msgid "Busiest day"
+msgstr "Aktivster Tag"
+
+#: apps/portal/templates/portal/wrapup/_community.html:54
+msgid "Most popular lineage"
+msgstr "Beliebteste Abstammung"
+
+#: apps/portal/templates/portal/wrapup/_community.html:60
+msgid "Most popular world"
+msgstr "Beliebteste Welt"
+
+#: apps/portal/templates/portal/wrapup/_community.html:66
+msgid "Your share"
+msgstr "Dein Anteil"
+
+#: apps/portal/templates/portal/wrapup/_community.html:69
+#, python-format
+msgid "You threw %(share)s %% of all dice this year."
+msgstr "Du hast in diesem Jahr %(share)s %% aller Würfel geworfen."
+
+#: apps/portal/templates/portal/wrapup/_community.html:76
+msgid "Top rolls"
+msgstr "Toppwürfe"
+
+#: apps/portal/templates/portal/wrapup/_creator.html:6
+msgid "Creator"
+msgstr "Erschaffenes"
+
+#: apps/portal/templates/portal/wrapup/_creator.html:9
+msgid "You built worlds, too."
+msgstr "Du hast auch Welten gebaut."
+
+#: apps/portal/templates/portal/wrapup/_creator.html:11
+#, python-format
+msgid "%(name)s built worlds, too."
+msgstr "%(name)s hat auch Welten gebaut."
+
+#: apps/portal/templates/portal/wrapup/_dice.html:5
+msgid "The dice"
+msgstr "Die Würfel"
+
+#: apps/portal/templates/portal/wrapup/_dice.html:8
+msgid "How your dice fell"
+msgstr "Wie deine Würfel fielen"
+
+#: apps/portal/templates/portal/wrapup/_dice.html:10
+#, python-format
+msgid "How the dice of %(name)s fell"
+msgstr "Wie die Würfel von %(name)s fielen"
+
+#: apps/portal/templates/portal/wrapup/_dice.html:23
+msgid "Success rate"
+msgstr "Erfolgsquote"
+
+#: apps/portal/templates/portal/wrapup/_dice.html:27
+#, python-format
+msgid "Luckier than %(percent)s %% of players"
+msgstr "Mehr Glück als %(percent)s %% der Spieler"
+
+#: apps/portal/templates/portal/wrapup/_dice.html:40
+msgid "Exploded dice"
+msgstr "Explodierte Würfel"
+
+#: apps/portal/templates/portal/wrapup/_dice.html:47
+msgid "Most rolled"
+msgstr "Am häufigsten gewürfelt"
+
+#: apps/portal/templates/portal/wrapup/_dice.html:62
+msgid "The cursed roll"
+msgstr "Der verfluchte Wurf"
+
+#: apps/portal/templates/portal/wrapup/_dice.html:63
+msgid "dice, not a single success"
+msgstr "Würfel, kein einziger Erfolg"
+
+#: apps/portal/templates/portal/wrapup/_hero.html:10
+#, python-format
+msgid "Member since %(since)s"
+msgstr "Mitglied seit %(since)s"
+
+#: apps/portal/templates/portal/wrapup/_hero.html:16
+msgid "The year in numbers"
+msgstr "Das Jahr in Zahlen"
+
+#: apps/portal/templates/portal/wrapup/_hero.html:39
+msgid "Characters played"
+msgstr "Gespielte Charaktere"
+
+#: apps/portal/templates/portal/wrapup/_outro.html:6
+#, python-format
+msgid "See you at the table in %(next_year)s."
+msgstr "Wir sehen uns %(next_year)s am Spieltisch."
+
+#: apps/portal/templates/portal/wrapup/_outro.html:15
+msgid "Link copied."
+msgstr "Link kopiert."
+
+#: apps/portal/templates/portal/wrapup/_outro.html:16
+msgid "The link could not be copied."
+msgstr "Der Link konnte nicht kopiert werden."
+
+#: apps/portal/templates/portal/wrapup/_outro.html:18
+msgid "Share your year"
+msgstr "Teile dein Jahr"
+
+#: apps/portal/templates/portal/wrapup/_outro.html:18
+msgid "Share this year"
+msgstr "Dieses Jahr teilen"
+
+#: apps/portal/templates/portal/wrapup/_outro.html:24
+msgid "Other years"
+msgstr "Weitere Jahre"
+
+#: apps/portal/templates/portal/wrapup/_outro.html:27
+msgid "Your other years"
+msgstr "Deine anderen Jahre"
+
+#: apps/portal/templates/portal/wrapup/_outro.html:29
+#, python-format
+msgid "More years of %(name)s"
+msgstr "Weitere Jahre von %(name)s"
+
+#: apps/portal/templates/portal/wrapup/_record_card.html:23
+#: apps/table/defaults.py:170
+#: apps/table/templates/table/_table_create_card.html:9
+msgid "Game master"
+msgstr "Spielleitung"
+
+#: apps/portal/templates/portal/wrapup/_record_card.html:25
+msgid "A non-player character"
+msgstr "Ein Nichtspielercharakter"
+
+#: apps/portal/templates/portal/wrapup/_records.html:6
+msgid "Hall of rolls"
+msgstr "Ruhmeshalle der Würfe"
+
+#: apps/portal/templates/portal/wrapup/_records.html:9
+msgid "Your best rolls"
+msgstr "Deine besten Würfe"
+
+#: apps/portal/templates/portal/wrapup/_records.html:11
+#, python-format
+msgid "The best rolls of %(name)s"
+msgstr "Die besten Würfe von %(name)s"
+
+#: apps/portal/templates/portal/wrapup/_records.html:26
+msgid "And your worst one"
+msgstr "Und dein schlechtester"
+
+#: apps/portal/templates/portal/wrapup/_records.html:28
+msgid "And the worst one"
+msgstr "Und der schlechteste"
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:5
+msgid "The year at the table"
+msgstr "Das Jahr am Spieltisch"
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:8
+#, python-format
+msgid "You sat at the table on %(counter)s day."
+msgid_plural "You sat at the table on %(counter)s days."
+msgstr[0] "Du hast an %(counter)s Tag am Spieltisch gesessen."
+msgstr[1] "Du hast an %(counter)s Tagen am Spieltisch gesessen."
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:10
+#, python-format
+msgid "%(name)s sat at the table on %(counter)s day."
+msgid_plural "%(name)s sat at the table on %(counter)s days."
+msgstr[0] "%(name)s hat an %(counter)s Tag am Spieltisch gesessen."
+msgstr[1] "%(name)s hat an %(counter)s Tagen am Spieltisch gesessen."
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:14
+msgid "Rolls per month"
+msgstr "Würfe pro Monat"
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:20
+#, python-format
+msgid "%(month)s: %(counter)s roll"
+msgid_plural "%(month)s: %(counter)s rolls"
+msgstr[0] "%(month)s: %(counter)s Wurf"
+msgstr[1] "%(month)s: %(counter)s Würfe"
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:28
+msgid "Busiest month"
+msgstr "Aktivster Monat"
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:37
+msgid "Favourite weekday"
+msgstr "Lieblingswochentag"
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:40
+msgid "Rolls per weekday"
+msgstr "Würfe pro Wochentag"
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:44
+#, python-format
+msgid "%(weekday)s: %(counter)s roll"
+msgid_plural "%(weekday)s: %(counter)s rolls"
+msgstr[0] "%(weekday)s: %(counter)s Wurf"
+msgstr[1] "%(weekday)s: %(counter)s Würfe"
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:53
+msgid "Longest streak"
+msgstr "Längste Serie"
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:54
+#, python-format
+msgid "%(counter)s week in a row"
+msgid_plural "%(counter)s weeks in a row"
+msgstr[0] "%(counter)s Woche am Stück"
+msgstr[1] "%(counter)s Wochen am Stück"
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:60
+msgid "First roll"
+msgstr "Erster Wurf"
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:71
+msgid "Last roll"
+msgstr "Letzter Wurf"
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:82
+msgid "Latest roll of the day"
+msgstr "Spätester Wurf"
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:87
+#, python-format
+msgid "Your latest roll happened on a %(weekday)s."
+msgstr "Dein spätester Wurf fiel auf einen %(weekday)s."
+
+#: apps/portal/templates/portal/wrapup/_table_year.html:89
+#, python-format
+msgid "The latest roll of %(name)s happened on a %(weekday)s."
+msgstr "Der späteste Wurf von %(name)s fiel auf einen %(weekday)s."
+
+#: apps/portal/templates/portal/wrapup/_tables.html:6
+msgid "The tables"
+msgstr "Die Spieltische"
+
+#: apps/portal/templates/portal/wrapup/_tables.html:11
+#, python-format
+msgid "You rolled in %(counter)s campaign."
+msgid_plural "You rolled in %(counter)s campaigns."
+msgstr[0] "Du hast in %(counter)s Kampagne gewürfelt."
+msgstr[1] "Du hast in %(counter)s Kampagnen gewürfelt."
+
+#: apps/portal/templates/portal/wrapup/_tables.html:13
+#, python-format
+msgid "%(name)s rolled in %(counter)s campaign."
+msgid_plural "%(name)s rolled in %(counter)s campaigns."
+msgstr[0] "%(name)s hat in %(counter)s Kampagne gewürfelt."
+msgstr[1] "%(name)s hat in %(counter)s Kampagnen gewürfelt."
+
+#: apps/portal/templates/portal/wrapup/_tables.html:17
+msgid "You ran the table."
+msgstr "Du hast die Spielleitung übernommen."
+
+#: apps/portal/templates/portal/wrapup/_tables.html:19
+#, python-format
+msgid "%(name)s ran the table."
+msgstr "%(name)s hat die Spielleitung übernommen."
+
+#: apps/portal/templates/portal/wrapup/_tables.html:34
+#, python-format
+msgid "%(counter)s more campaign is private."
+msgid_plural "%(counter)s more campaigns are private."
+msgstr[0] "%(counter)s weitere Kampagne ist privat."
+msgstr[1] "%(counter)s weitere Kampagnen sind privat."
+
+#: apps/portal/templates/portal/wrapup/_tables.html:41
+#, python-format
+msgid "Behind the screen: you ran %(counter)s campaign."
+msgid_plural "Behind the screen: you ran %(counter)s campaigns."
+msgstr[0] ""
+"Hinter dem Spielleiterschirm: Du hast %(counter)s Kampagne geleitet."
+msgstr[1] ""
+"Hinter dem Spielleiterschirm: Du hast %(counter)s Kampagnen geleitet."
+
+#: apps/portal/templates/portal/wrapup/_tables.html:43
+#, python-format
+msgid "Behind the screen: %(name)s ran %(counter)s campaign."
+msgid_plural "Behind the screen: %(name)s ran %(counter)s campaigns."
+msgstr[0] ""
+"Hinter dem Spielleiterschirm: %(name)s hat %(counter)s Kampagne geleitet."
+msgstr[1] ""
+"Hinter dem Spielleiterschirm: %(name)s hat %(counter)s Kampagnen geleitet."
+
+#: apps/portal/templates/portal/wrapup/_tables.html:49
+msgid "Sessions run"
+msgstr "Geleitete Sitzungen"
+
+#: apps/portal/templates/portal/wrapup/_tables.html:55
+msgid "Players hosted"
+msgstr "Mitspielende"
+
+#: apps/portal/templates/portal/wrapup/_tables.html:61
+msgid "Rolls by the players"
+msgstr "Würfe der Spieler"
+
+#: apps/portal/templates/portal/wrapup/_tables.html:67
+msgid "Foe rolls"
+msgstr "Gegnerwürfe"
+
+#: apps/portal/templates/portal/wrapup/_tables.html:73
+msgid "Reputation handed out"
+msgstr "Vergebene Reputation"
+
+#: apps/portal/templates/portal/wrapup/_titles.html:4
+msgid "Titles"
+msgstr "Titel"
+
+#: apps/portal/templates/portal/wrapup/_titles.html:7
+msgid "Your titles of the year"
+msgstr "Deine Titel des Jahres"
+
+#: apps/portal/templates/portal/wrapup/_titles.html:9
+#, python-format
+msgid "The titles of %(name)s"
+msgstr "Die Titel von %(name)s"
+
+#: apps/portal/templates/portal/yearly_wrapup.html:15
 #, python-format
 msgid ""
 "%(t_user)s year %(t_year)s with %(t_brand_name)s in review. Most played "
@@ -8194,124 +8625,391 @@ msgstr ""
 "%(t_user)s Jahr %(t_year)s mit %(t_brand_name)s im Rückblick. Die meist "
 "gespielten Charaktere, die besten und schlechtesten Würfe, und alles andere!"
 
-#: apps/portal/templates/portal/yearly_wrapup.html:32
-msgid "Your most played characters"
-msgstr "Deine meistgespielten Charaktere"
+#: apps/portal/templates/portal/yearly_wrapup.html:38
+msgid ""
+"You did not roll for a character of your own this year, but your tables were "
+"busy."
+msgstr ""
+"Du hast in diesem Jahr für keinen eigenen Charakter gewürfelt, aber an "
+"deinen Spieltischen war viel los."
 
-#: apps/portal/templates/portal/yearly_wrapup.html:54
+#: apps/portal/templates/portal/yearly_wrapup.html:40
 #, python-format
 msgid ""
-"\n"
-"                  You have made %(t_rolls)s rolls on %(t_days)s days.\n"
-"                "
+"%(name)s did not roll for a character of their own this year, but ran busy "
+"tables."
 msgstr ""
-"\n"
-"                            Du hast %(t_rolls)s Würfe an %(t_days)s Tagen "
-"gemacht.\n"
-"                        "
+"%(name)s hat in diesem Jahr für keinen eigenen Charakter gewürfelt, aber an "
+"den Spieltischen war viel los."
 
-#: apps/portal/templates/portal/yearly_wrapup.html:68
-msgid "You played in the following campaigns"
-msgstr "Du hast in den folgenden Kampagnen gespielt"
-
-#: apps/portal/templates/portal/yearly_wrapup.html:83
-msgid "Your best rolls"
-msgstr "Deine besten Würfe"
-
-#: apps/portal/templates/portal/yearly_wrapup.html:86
-#: apps/portal/templates/portal/yearly_wrapup.html:159
-msgid "Most Crits"
-msgstr "Meiste Crits"
-
-#: apps/portal/templates/portal/yearly_wrapup.html:88
-#: apps/portal/templates/portal/yearly_wrapup.html:161
-msgid "Most exploded dice"
-msgstr "Die meisten Exploding Dice"
-
-#: apps/portal/templates/portal/yearly_wrapup.html:90
-#: apps/portal/templates/portal/yearly_wrapup.html:163
-msgid "Most successes"
-msgstr "Die meisten Erfolge"
-
-#: apps/portal/templates/portal/yearly_wrapup.html:92
-#: apps/portal/templates/portal/yearly_wrapup.html:165
-msgid "Highest single roll"
-msgstr "Höchster einzelner Wurf"
-
-#: apps/portal/templates/portal/yearly_wrapup.html:104
-msgid "Your worst roll"
-msgstr "Dein schlechtester Wurf"
-
-#: apps/portal/templates/portal/yearly_wrapup.html:107
-msgid "Most fails"
-msgstr "Meiste Fehlschläge"
-
-#: apps/portal/templates/portal/yearly_wrapup.html:117
-msgid "What else was happening?"
-msgstr "Was ist noch passiert?"
-
-#: apps/portal/templates/portal/yearly_wrapup.html:123
-#, python-format
-msgid ""
-"\n"
-"            <span class=\"fs-1\">%(t_roll_count)s</span><span "
-"class=\"fs-2\"> rolls were made on </span>\n"
-"            <span class=\"fs-1\">%(t_days)s</span><span class=\"fs-2\"> days."
-"</span>\n"
-"          "
+#: apps/portal/templates/portal/yearly_wrapup.html:42
+msgid "No dice were rolled this year, yet the year was still full of stories."
 msgstr ""
-"\n"
-"            <span class=\"fs-1\">%(t_roll_count)s</span><span "
-"class=\"fs-2\"> Würfe wurden an </span>\n"
-"            <span class=\"fs-1\">%(t_days)s</span><span class=\"fs-2\"> "
-"Tagen gemacht.</span>\n"
-"          "
+"In diesem Jahr wurde nicht gewürfelt, und doch war das Jahr voller "
+"Geschichten."
 
-#: apps/portal/templates/portal/yearly_wrapup.html:133
-#, python-format
-msgid ""
-"\n"
-"            <span class=\"fs-1\">%(t_characters_created)s</span><span "
-"class=\"fs-2\"> characters have been created.</span>\n"
-"          "
-msgstr ""
-"\n"
-"            <span class=\"fs-1\">%(t_characters_created)s</span><span "
-"class=\"fs-2\"> Charaktere wurden erstellt.</span>\n"
-"          "
-
-#: apps/portal/templates/portal/yearly_wrapup.html:142
-#, python-format
-msgid ""
-"\n"
-"            <span class=\"fs-2\">GMs have started</span>\n"
-"            <span class=\"fs-1\">%(t_campaigns_created)s</span>\n"
-"            <span class=\"fs-2\">new campaigns.</span>\n"
-"          "
-msgstr ""
-"\n"
-"            <span class=\"fs-2\">Spielleiter haben</span>\n"
-"            <span class=\"fs-1\">%(t_campaigns_created)s</span>\n"
-"            <span class=\"fs-2\">neue Kampagnen gestartet.</span>\n"
-"          "
-
-#: apps/portal/templates/portal/yearly_wrapup.html:156
-msgid "Top rolls"
-msgstr "Toppwürfe"
-
-#: apps/portal/views.py:179
+#: apps/portal/views.py:190
 #, python-format
 msgid "You can request another email in %(seconds)s seconds."
 msgstr "Du kannst in %(seconds)s Sekunden eine weitere E-Mail anfordern."
 
-#: apps/portal/views.py:202
+#: apps/portal/views.py:213
 #: templates/django_registration/registration_complete.html:47
 msgid "A new activation email has been sent."
 msgstr "Eine neue Aktivierungs-E-Mail wurde versendet."
 
-#: apps/portal/views.py:206
+#: apps/portal/views.py:217
 msgid "Please wait before requesting another activation email."
 msgstr "Bitte warte, bevor du eine weitere Aktivierungs-E-Mail anforderst."
+
+#: apps/portal/wrapup/creator.py:78
+#, python-format
+msgid "%(count)s homebrew lineage"
+msgid_plural "%(count)s homebrew lineages"
+msgstr[0] "%(count)s Homebrew-Abstammung"
+msgstr[1] "%(count)s Homebrew-Abstammungen"
+
+#: apps/portal/wrapup/creator.py:81
+#, python-format
+msgid "%(count)s homebrew template"
+msgid_plural "%(count)s homebrew templates"
+msgstr[0] "%(count)s Homebrew-Schablone"
+msgstr[1] "%(count)s Homebrew-Schablonen"
+
+#: apps/portal/wrapup/creator.py:84
+#, python-format
+msgid "%(count)s homebrew foe"
+msgid_plural "%(count)s homebrew foes"
+msgstr[0] "%(count)s Homebrew-Gegner"
+msgstr[1] "%(count)s Homebrew-Gegner"
+
+#: apps/portal/wrapup/creator.py:87
+#, python-format
+msgid "%(count)s homebrew spell"
+msgid_plural "%(count)s homebrew spells"
+msgstr[0] "%(count)s Homebrew-Zauber"
+msgstr[1] "%(count)s Homebrew-Zauber"
+
+#: apps/portal/wrapup/creator.py:90
+#, python-format
+msgid "%(count)s homebrew item"
+msgid_plural "%(count)s homebrew items"
+msgstr[0] "%(count)s Homebrew-Gegenstand"
+msgstr[1] "%(count)s Homebrew-Gegenstände"
+
+#: apps/portal/wrapup/creator.py:93
+#, python-format
+msgid "%(count)s homebrew weapon"
+msgid_plural "%(count)s homebrew weapons"
+msgstr[0] "%(count)s Homebrew-Waffe"
+msgstr[1] "%(count)s Homebrew-Waffen"
+
+#: apps/portal/wrapup/creator.py:96
+#, python-format
+msgid "%(count)s piece of homebrew riot gear"
+msgid_plural "%(count)s pieces of homebrew riot gear"
+msgstr[0] "%(count)s Homebrew-Rüstung"
+msgstr[1] "%(count)s Homebrew-Rüstungen"
+
+#: apps/portal/wrapup/creator.py:101
+#, python-format
+msgid "%(count)s homebrew entity"
+msgid_plural "%(count)s homebrew entities"
+msgstr[0] "%(count)s Homebrew-Gottheit"
+msgstr[1] "%(count)s Homebrew-Gottheiten"
+
+#: apps/portal/wrapup/creator.py:104
+#, python-format
+msgid "%(count)s homebrew recipe"
+msgid_plural "%(count)s homebrew recipes"
+msgstr[0] "%(count)s Homebrew-Rezept"
+msgstr[1] "%(count)s Homebrew-Rezepte"
+
+#: apps/portal/wrapup/creator.py:107
+#, python-format
+msgid "%(count)s homebrew body modification"
+msgid_plural "%(count)s homebrew body modifications"
+msgstr[0] "%(count)s Homebrew-Körpermodifikation"
+msgstr[1] "%(count)s Homebrew-Körpermodifikationen"
+
+#: apps/portal/wrapup/creator.py:112
+#, python-format
+msgid "%(count)s wiki page written"
+msgid_plural "%(count)s wiki pages written"
+msgstr[0] "%(count)s Wikiseite geschrieben"
+msgstr[1] "%(count)s Wikiseiten geschrieben"
+
+#: apps/portal/wrapup/creator.py:115
+#, python-format
+msgid "%(count)s wiki image uploaded"
+msgid_plural "%(count)s wiki images uploaded"
+msgstr[0] "%(count)s Wikibild hochgeladen"
+msgstr[1] "%(count)s Wikibilder hochgeladen"
+
+#: apps/portal/wrapup/creator.py:117
+#, python-format
+msgid "%(count)s plot written"
+msgid_plural "%(count)s plots written"
+msgstr[0] "%(count)s Abenteuer geschrieben"
+msgstr[1] "%(count)s Abenteuer geschrieben"
+
+#: apps/portal/wrapup/creator.py:119
+#, python-format
+msgid "%(count)s forum thread started"
+msgid_plural "%(count)s forum threads started"
+msgstr[0] "%(count)s Forenthema eröffnet"
+msgstr[1] "%(count)s Forenthemen eröffnet"
+
+#: apps/portal/wrapup/creator.py:122
+#, python-format
+msgid "%(count)s forum post"
+msgid_plural "%(count)s forum posts"
+msgstr[0] "%(count)s Forenbeitrag"
+msgstr[1] "%(count)s Forenbeiträge"
+
+#: apps/portal/wrapup/creator.py:125
+#, python-format
+msgid "%(count)s map laid out on the table"
+msgid_plural "%(count)s maps laid out on the table"
+msgstr[0] "%(count)s Karte auf dem Spieltisch ausgelegt"
+msgstr[1] "%(count)s Karten auf dem Spieltisch ausgelegt"
+
+#: apps/portal/wrapup/creator.py:130
+#, python-format
+msgid "%(count)s token placed on the table"
+msgid_plural "%(count)s tokens placed on the table"
+msgstr[0] "%(count)s Spielfigur auf den Spieltisch gestellt"
+msgstr[1] "%(count)s Spielfiguren auf den Spieltisch gestellt"
+
+#: apps/portal/wrapup/creator.py:135
+#, python-format
+msgid "%(count)s image shown on the table"
+msgid_plural "%(count)s images shown on the table"
+msgstr[0] "%(count)s Bild auf dem Spieltisch gezeigt"
+msgstr[1] "%(count)s Bilder auf dem Spieltisch gezeigt"
+
+#: apps/portal/wrapup/creator.py:140
+#, python-format
+msgid "%(count)s prop placed on the table"
+msgid_plural "%(count)s props placed on the table"
+msgstr[0] "%(count)s 3D-Objekt auf den Spieltisch gestellt"
+msgstr[1] "%(count)s 3D-Objekte auf den Spieltisch gestellt"
+
+#: apps/portal/wrapup/creator.py:145
+#, python-format
+msgid "%(count)s path drawn on the table"
+msgid_plural "%(count)s paths drawn on the table"
+msgstr[0] "%(count)s Pfad auf den Spieltisch gezeichnet"
+msgstr[1] "%(count)s Pfade auf den Spieltisch gezeichnet"
+
+#: apps/portal/wrapup/creator.py:150
+#, python-format
+msgid "%(count)s note pinned to the table"
+msgid_plural "%(count)s notes pinned to the table"
+msgstr[0] "%(count)s Notiz an den Spieltisch geheftet"
+msgstr[1] "%(count)s Notizen an den Spieltisch geheftet"
+
+#: apps/portal/wrapup/creator.py:155
+#, python-format
+msgid "%(count)s sound played at the table"
+msgid_plural "%(count)s sounds played at the table"
+msgstr[0] "%(count)s Klang am Spieltisch abgespielt"
+msgstr[1] "%(count)s Klänge am Spieltisch abgespielt"
+
+#: apps/portal/wrapup/creator.py:160
+#, python-format
+msgid "%(count)s video shown on the table"
+msgid_plural "%(count)s videos shown on the table"
+msgstr[0] "%(count)s Video auf dem Spieltisch gezeigt"
+msgstr[1] "%(count)s Videos auf dem Spieltisch gezeigt"
+
+#: apps/portal/wrapup/titles.py:155
+msgid "Storyteller"
+msgstr "Geschichtenerzähler"
+
+#: apps/portal/wrapup/titles.py:156
+#, python-format
+msgid "%(gm_rolls)s rolls at your own tables, %(player_rolls)s as a player."
+msgstr ""
+"%(gm_rolls)s Würfe an deinen eigenen Spieltischen, %(player_rolls)s als "
+"Spieler."
+
+#: apps/portal/wrapup/titles.py:157
+#, python-format
+msgid "%(gm_rolls)s rolls at %(name)s's tables, %(player_rolls)s as a player."
+msgstr ""
+"%(gm_rolls)s Würfe an den Spieltischen von %(name)s, %(player_rolls)s als "
+"Spieler."
+
+#: apps/portal/wrapup/titles.py:163
+msgid "Worldbuilder"
+msgstr "Weltenbauer"
+
+#: apps/portal/wrapup/titles.py:164
+#, python-format
+msgid "You wrote %(count)s wiki pages and homebrew entries."
+msgstr "Du hast %(count)s Wikiseiten und Homebrew-Einträge geschrieben."
+
+#: apps/portal/wrapup/titles.py:165
+#, python-format
+msgid "%(name)s wrote %(count)s wiki pages and homebrew entries."
+msgstr "%(name)s hat %(count)s Wikiseiten und Homebrew-Einträge geschrieben."
+
+#: apps/portal/wrapup/titles.py:171
+msgid "Crit Magnet"
+msgstr "Kritmagnet"
+
+#: apps/portal/wrapup/titles.py:172
+#, python-format
+msgid "You rolled crits more often than %(percentile)s %% of players."
+msgstr ""
+"Du hast öfter kritische Erfolge gewürfelt als %(percentile)s %% der Spieler."
+
+#: apps/portal/wrapup/titles.py:173
+#, python-format
+msgid "%(name)s rolled crits more often than %(percentile)s %% of players."
+msgstr ""
+"%(name)s hat öfter kritische Erfolge gewürfelt als %(percentile)s %% der "
+"Spieler."
+
+#: apps/portal/wrapup/titles.py:179
+msgid "Exploder"
+msgstr "Sprengmeister"
+
+#: apps/portal/wrapup/titles.py:180
+#, python-format
+msgid ""
+"Your dice exploded more often than those of %(percentile)s %% of players."
+msgstr ""
+"Deine Würfel sind öfter explodiert als die von %(percentile)s %% der Spieler."
+
+#: apps/portal/wrapup/titles.py:182
+#, python-format
+msgid ""
+"%(name)s's dice exploded more often than those of %(percentile)s %% of "
+"players."
+msgstr ""
+"Die Würfel von %(name)s sind öfter explodiert als die von %(percentile)s %% "
+"der Spieler."
+
+#: apps/portal/wrapup/titles.py:190
+msgid "Cursed Soul"
+msgstr "Verfluchte Seele"
+
+#: apps/portal/wrapup/titles.py:191
+#, python-format
+msgid "%(percentile)s %% of players had more luck with their dice than you."
+msgstr "%(percentile)s %% der Spieler hatten mehr Würfelglück als du."
+
+#: apps/portal/wrapup/titles.py:192
+#, python-format
+msgid ""
+"%(percentile)s %% of players had more luck with their dice than %(name)s."
+msgstr "%(percentile)s %% der Spieler hatten mehr Würfelglück als %(name)s."
+
+#: apps/portal/wrapup/titles.py:198
+msgid "Night Owl"
+msgstr "Nachteule"
+
+#: apps/portal/wrapup/titles.py:199
+#, python-format
+msgid "%(share)s %% of your rolls happened between 22:00 and 04:00."
+msgstr "%(share)s %% deiner Würfe fielen zwischen 22 und 4 Uhr."
+
+#: apps/portal/wrapup/titles.py:200
+#, python-format
+msgid "%(share)s %% of %(name)s's rolls happened between 22:00 and 04:00."
+msgstr "%(share)s %% der Würfe von %(name)s fielen zwischen 22 und 4 Uhr."
+
+#: apps/portal/wrapup/titles.py:206
+msgid "Weekend Warrior"
+msgstr "Wochenendkrieger"
+
+#: apps/portal/wrapup/titles.py:207
+#, python-format
+msgid "%(share)s %% of your rolls happened on a weekend."
+msgstr "%(share)s %% deiner Würfe fielen auf ein Wochenende."
+
+#: apps/portal/wrapup/titles.py:208
+#, python-format
+msgid "%(share)s %% of %(name)s's rolls happened on a weekend."
+msgstr "%(share)s %% der Würfe von %(name)s fielen auf ein Wochenende."
+
+#: apps/portal/wrapup/titles.py:214
+msgid "Ensemble Cast"
+msgstr "Ensemble"
+
+#: apps/portal/wrapup/titles.py:215
+#, python-format
+msgid "You rolled with %(characters)s different characters."
+msgstr "Du hast mit %(characters)s verschiedenen Charakteren gewürfelt."
+
+#: apps/portal/wrapup/titles.py:216
+#, python-format
+msgid "%(name)s rolled with %(characters)s different characters."
+msgstr "%(name)s hat mit %(characters)s verschiedenen Charakteren gewürfelt."
+
+#: apps/portal/wrapup/titles.py:222
+msgid "Loyal Companion"
+msgstr "Treue Seele"
+
+#: apps/portal/wrapup/titles.py:223
+#, python-format
+msgid "%(share)s %% of your rolls were made with %(character)s."
+msgstr "%(share)s %% deiner Würfe gingen auf %(character)s."
+
+#: apps/portal/wrapup/titles.py:224
+#, python-format
+msgid "%(share)s %% of %(name)s's rolls were made with %(character)s."
+msgstr "%(share)s %% der Würfe von %(name)s gingen auf %(character)s."
+
+#: apps/portal/wrapup/titles.py:233
+msgid "Adventurer"
+msgstr "Abenteurer"
+
+#: apps/portal/wrapup/titles.py:234
+msgid "You picked up the dice and set out on the road."
+msgstr "Du hast die Würfel in die Hand genommen und dich auf den Weg gemacht."
+
+#: apps/portal/wrapup/titles.py:235
+#, python-format
+msgid "%(name)s picked up the dice and set out on the road."
+msgstr ""
+"%(name)s hat die Würfel in die Hand genommen und sich auf den Weg gemacht."
+
+#: apps/portal/wrapup/titles.py:243
+msgid "Game Master"
+msgstr "Spielleitung"
+
+#: apps/portal/wrapup/titles.py:244
+#, python-format
+msgid "Sessions run at your tables: %(sessions)s."
+msgstr "Geleitete Sitzungen an deinen Spieltischen: %(sessions)s."
+
+#: apps/portal/wrapup/titles.py:245
+#, python-format
+msgid "Sessions run at %(name)s's tables: %(sessions)s."
+msgstr "Geleitete Sitzungen an den Spieltischen von %(name)s: %(sessions)s."
+
+#: apps/portal/wrapup/user.py:46
+msgid "Highest total"
+msgstr "Höchste Summe"
+
+#: apps/portal/wrapup/user.py:47
+msgid "Most successes"
+msgstr "Die meisten Erfolge"
+
+#: apps/portal/wrapup/user.py:48
+msgid "Most crits"
+msgstr "Die meisten kritischen Erfolge"
+
+#: apps/portal/wrapup/user.py:49
+msgid "Most exploded dice"
+msgstr "Die meisten explodierten Würfel"
+
+#: apps/portal/wrapup/user.py:51
+msgid "Most fails"
+msgstr "Die meisten Misserfolge"
 
 #: apps/potions/models.py:21
 msgid "recipe difficulty"
@@ -9052,11 +9750,6 @@ msgstr ""
 "Füge Bilder, Karten, Musik und Videos ein oder zieh sie auf den Spieltisch. "
 "Mit einem Rechtsklick auf ein Objekt findest du weitere Optionen. Über den "
 "Knopf „Spielfiguren“ setzt du Charaktere und Gegner auf den Tisch."
-
-#: apps/table/defaults.py:170
-#: apps/table/templates/table/_table_create_card.html:9
-msgid "Game master"
-msgstr "Spielleitung"
 
 #: apps/table/defaults.py:178
 msgid ""
@@ -14451,11 +15144,73 @@ msgstr "Bereiche"
 msgid "Page actions"
 msgstr "Seitenaktionen"
 
+#~ msgid "2025 WrapUp"
+#~ msgstr "2025 WrapUp"
+
+#~ msgid "2024 WrapUp"
+#~ msgstr "2024 WrapUp"
+
+#~ msgid "2023 WrapUp"
+#~ msgstr "2023 WrapUp"
+
+#, python-format
+#~ msgid ""
+#~ "\n"
+#~ "                  You have made %(t_rolls)s rolls on %(t_days)s days.\n"
+#~ "                "
+#~ msgstr ""
+#~ "\n"
+#~ "                            Du hast %(t_rolls)s Würfe an %(t_days)s Tagen "
+#~ "gemacht.\n"
+#~ "                        "
+
+#~ msgid "You played in the following campaigns"
+#~ msgstr "Du hast in den folgenden Kampagnen gespielt"
+
+#, python-format
+#~ msgid ""
+#~ "\n"
+#~ "            <span class=\"fs-1\">%(t_roll_count)s</span><span "
+#~ "class=\"fs-2\"> rolls were made on </span>\n"
+#~ "            <span class=\"fs-1\">%(t_days)s</span><span class=\"fs-2\"> "
+#~ "days.</span>\n"
+#~ "          "
+#~ msgstr ""
+#~ "\n"
+#~ "            <span class=\"fs-1\">%(t_roll_count)s</span><span "
+#~ "class=\"fs-2\"> Würfe wurden an </span>\n"
+#~ "            <span class=\"fs-1\">%(t_days)s</span><span class=\"fs-2\"> "
+#~ "Tagen gemacht.</span>\n"
+#~ "          "
+
+#, python-format
+#~ msgid ""
+#~ "\n"
+#~ "            <span class=\"fs-1\">%(t_characters_created)s</span><span "
+#~ "class=\"fs-2\"> characters have been created.</span>\n"
+#~ "          "
+#~ msgstr ""
+#~ "\n"
+#~ "            <span class=\"fs-1\">%(t_characters_created)s</span><span "
+#~ "class=\"fs-2\"> Charaktere wurden erstellt.</span>\n"
+#~ "          "
+
+#, python-format
+#~ msgid ""
+#~ "\n"
+#~ "            <span class=\"fs-2\">GMs have started</span>\n"
+#~ "            <span class=\"fs-1\">%(t_campaigns_created)s</span>\n"
+#~ "            <span class=\"fs-2\">new campaigns.</span>\n"
+#~ "          "
+#~ msgstr ""
+#~ "\n"
+#~ "            <span class=\"fs-2\">Spielleiter haben</span>\n"
+#~ "            <span class=\"fs-1\">%(t_campaigns_created)s</span>\n"
+#~ "            <span class=\"fs-2\">neue Kampagnen gestartet.</span>\n"
+#~ "          "
+
 #~ msgid "Grid type selection"
 #~ msgstr "Rastertyp auswählen"
-
-#~ msgid "Template Grid"
-#~ msgstr "Schablonengrid"
 
 #~ msgid "Lineage Grid"
 #~ msgstr "Abstammungsgrid"
@@ -14679,9 +15434,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Back to the material page"
 #~ msgstr "Zurück zur Materialseite"
-
-#~ msgid "Reputation gained"
-#~ msgstr "Reputation erhalten"
 
 #~ msgid ""
 #~ "\n"
@@ -15426,9 +16178,6 @@ msgstr "Seitenaktionen"
 #~ msgid "Recoil Compensation"
 #~ msgstr "Rückstoßkompensation"
 
-#~ msgid "Crit MR"
-#~ msgstr "Krit MW"
-
 #~ msgid "Reload Actions"
 #~ msgstr "Nachladeaktionen"
 
@@ -15490,9 +16239,6 @@ msgstr "Seitenaktionen"
 #~ "Button mit\n"
 #~ "der passenden Anzahl.\n"
 #~ "\t"
-
-#~ msgid "Your review of the last year is here"
-#~ msgstr "Dein Jahresrückblick ist da!"
 
 #~ msgid "Open review"
 #~ msgstr "Rückblick öffnen"
@@ -15655,9 +16401,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Dice server connected"
 #~ msgstr "Würfelserver verbunden"
-
-#~ msgid "New Character"
-#~ msgstr "Neuer Charakter"
 
 #~ msgid "A free, flexible role playing game."
 #~ msgstr "Ein freies, flexibles Rollenspiel."

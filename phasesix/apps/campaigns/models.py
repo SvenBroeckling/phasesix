@@ -519,6 +519,7 @@ class Roll(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+        indexes = [models.Index(fields=["created_at"])]
 
     def save(self, *args, **kwargs):
         dice_list = [int(v) for v in self.results_csv.strip().split(",") if v]
