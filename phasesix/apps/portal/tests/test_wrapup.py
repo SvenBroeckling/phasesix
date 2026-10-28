@@ -28,6 +28,7 @@ from apps.portal.wrapup import (
     banner_wrapup_year,
     cache_key,
     latest_wrapup_year,
+    local_today,
     percentile,
     platform_wrapup,
     user_wrapup,
@@ -444,7 +445,7 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_years_without_a_wrapup_are_not_found(self):
-        for year in (2022, latest_wrapup_year() + 1):
+        for year in (2022, local_today().year + 1):
             with self.subTest(year=year):
                 self.assertEqual(self.client.get(self.url(year=year)).status_code, 404)
 
@@ -708,6 +709,18 @@ class ReleaseGatingTests(WrapUpFixtureMixin, TestCase):
                         kwargs={"pk": self.player.pk, "year": years[0] + 1},
                     ),
                 )
+
+    def test_current_year_opens_by_link_before_its_release(self):
+        with self.at(2026, 10, 28, 12):
+            current = self.client.get(self.url(year=2026))
+            future = self.client.get(self.url(year=2027))
+            profile = self.client.get(self.player.profile.get_absolute_url())
+
+        self.assertEqual(current.status_code, 200)
+        self.assertEqual(future.status_code, 404)
+        self.assertEqual(
+            [year for year, _ in profile.context["wrapups"]], [2025, 2024, 2023]
+        )
 
     def test_profile_uses_the_call_to_action_art(self):
         with self.at(2026, 12, 1, 12):

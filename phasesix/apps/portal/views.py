@@ -36,7 +36,7 @@ from apps.portal.models import Profile
 from apps.portal.wrapup import (
     WRAPUP_FIRST_YEAR,
     banner_wrapup_year,
-    latest_wrapup_year,
+    local_today,
     platform_wrapup,
     user_wrapup,
     wrapup_art,
@@ -515,7 +515,10 @@ class YearlyWrapUpView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         year = self.kwargs["year"]
-        if not WRAPUP_FIRST_YEAR <= year <= latest_wrapup_year():
+        # The current year opens by direct link before its release on
+        # 1 December, so it can be previewed while the start page and the
+        # profile still leave it out.
+        if not WRAPUP_FIRST_YEAR <= year <= local_today().year:
             raise Http404("No WrapUp for this year.")
         wrapup_user = get_object_or_404(
             User.objects.select_related("profile"), pk=self.kwargs["pk"]
