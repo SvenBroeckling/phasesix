@@ -47,7 +47,8 @@ in ``catalog()``:
     add(character, obj, fields)    create the row with the sheet's model
                                    logic; returns the row
     create(character, fields)      the same without a catalog; default:
-                                   ``assign``, ``full_clean``, save
+                                   ``assign``, ``full_clean``, save;
+                                   override it for FK fields (ids)
     update(character, row, fields) default: ``assign`` the row fields, save;
                                    override it for FK/M2M fields (ids)
     remove(character, row)         default: ``row.delete()``
@@ -432,11 +433,13 @@ class RelationRow(Doc):
         relation = self.relation
         character = editable_character(self.user, self.character, "change")
         row = self.get_row(character)
-        if not relation.field_hints(row):
+        hints = relation.field_hints(row)
+        if not hints:
             raise ValidationError(
                 f"A {relation.singular} has no writable fields; delete this "
                 f"document to remove it."
             )
+        _check_fields(fields, tuple(hints))
         relation.update(character, row, fields)
         return relation.row_link(row)
 
