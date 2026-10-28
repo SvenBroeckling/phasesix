@@ -28,6 +28,7 @@ from apps.portal.wrapup.creator import (
 )
 from apps.portal.wrapup.titles import (
     ADVENTURER,
+    GAME_MASTER,
     RATE_TITLE_MIN_ROLLS,
     TITLE_RULES,
     Title,
@@ -421,7 +422,7 @@ def neutral_wrapup(**changes):
     """A WrapUp that earns no title; ``changes`` replace whole chapters."""
     wrapup = {
         "hero": SimpleNamespace(rolls=100, characters_played=2),
-        "table_year": SimpleNamespace(night_share=0.1, weekend_share=0.4),
+        "table_year": SimpleNamespace(night_share=0.01, weekend_share=0.3),
         "dice": SimpleNamespace(success_rate=0.5, crit_rate=0.05, explode_rate=0.2),
         "cast": SimpleNamespace(
             top=[
@@ -451,14 +452,40 @@ class TitleRuleTests(SimpleTestCase):
     def test_neutral_wrapup_is_an_adventurer(self):
         self.assertEqual(title_keys(neutral_wrapup()), ["adventurer"])
 
+    def test_game_master_without_own_rolls_falls_back_to_game_master(self):
+        wrapup = neutral_wrapup(
+            hero=SimpleNamespace(rolls=0, characters_played=0),
+            table_year=None,
+            dice=None,
+            cast=SimpleNamespace(top=[]),
+            tables=SimpleNamespace(
+                gm=SimpleNamespace(sessions=2, rolls=5, own_rolls=0)
+            ),
+        )
+
+        result = titles(wrapup, COMMUNITY).titles
+
+        self.assertEqual([title.key for title in result], ["game_master"])
+        with translation.override("en"):
+            self.assertEqual(
+                result[0].reason(True, "Sven"), "Sessions run at your tables: 2."
+            )
+
+    def test_player_who_also_runs_tables_falls_back_to_adventurer(self):
+        wrapup = neutral_wrapup(
+            tables=SimpleNamespace(gm=SimpleNamespace(sessions=2, rolls=5, own_rolls=0))
+        )
+
+        self.assertEqual(title_keys(wrapup), ["adventurer"])
+
     def test_each_rule_matches_its_fixture(self):
         dice = {"success_rate": 0.5, "crit_rate": 0.05, "explode_rate": 0.2}
         fixtures = {
             "night_owl": {
-                "table_year": SimpleNamespace(night_share=0.41, weekend_share=0.4)
+                "table_year": SimpleNamespace(night_share=0.04, weekend_share=0.3)
             },
             "weekend_warrior": {
-                "table_year": SimpleNamespace(night_share=0.1, weekend_share=0.7)
+                "table_year": SimpleNamespace(night_share=0.01, weekend_share=0.5)
             },
             "exploder": {"dice": SimpleNamespace(**{**dice, "explode_rate": 0.5})},
             "crit_magnet": {"dice": SimpleNamespace(**{**dice, "crit_rate": 0.2})},
@@ -470,7 +497,7 @@ class TitleRuleTests(SimpleTestCase):
                     ]
                 )
             },
-            "ensemble_cast": {"hero": SimpleNamespace(rolls=100, characters_played=5)},
+            "ensemble_cast": {"hero": SimpleNamespace(rolls=100, characters_played=4)},
             "storyteller": {
                 "tables": SimpleNamespace(
                     gm=SimpleNamespace(sessions=3, rolls=150, own_rolls=10)
@@ -574,8 +601,9 @@ class TitleRuleTests(SimpleTestCase):
             if (params := rule.match(wrapup, COMMUNITY)) is not None
         ]
         matched.append(Title(ADVENTURER.key, ADVENTURER.icon, {}))
+        matched.append(Title(GAME_MASTER.key, GAME_MASTER.icon, {"sessions": 2}))
 
-        self.assertEqual(len(matched), len(TITLE_RULES) + 1)
+        self.assertEqual(len(matched), len(TITLE_RULES) + 2)
         with translation.override("en"):
             for title in matched:
                 with self.subTest(title.key):
@@ -588,6 +616,6 @@ class TitleRuleTests(SimpleTestCase):
             / "apps/characters/static/vendor/game-icons/gameicons.css"
         ).read_text()
 
-        for rule in (*TITLE_RULES, ADVENTURER):
+        for rule in (*TITLE_RULES, ADVENTURER, GAME_MASTER):
             with self.subTest(rule.key):
                 self.assertIn(f".{rule.icon}:", css)
