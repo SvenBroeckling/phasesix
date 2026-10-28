@@ -10,7 +10,13 @@ from apps.campaigns.models import Campaign, Roll
 from apps.campaigns.statistics import LUCK_MIN_ROLLS
 from apps.characters.models import Character
 from apps.portal.wrapup.base import cache_key, cached
-from apps.portal.wrapup.user import Record, find_records, in_year, play_day
+from apps.portal.wrapup.user import (
+    Record,
+    find_records,
+    in_year,
+    new_character_filter,
+    play_day,
+)
 from apps.rules.models import Extension, Lineage
 
 
@@ -83,7 +89,7 @@ def compute_platform_wrapup(year):
         .first()
     )
     top_lineage = (
-        Lineage.objects.filter(**in_year(year, "character__created_at"))
+        Lineage.objects.filter(**new_character_filter(year, "character__"))
         .annotate(count=Count("character"))
         .order_by("-count", "id")
         .first()
@@ -92,7 +98,7 @@ def compute_platform_wrapup(year):
         Extension.objects.filter(
             is_mandatory=False,
             type=Extension.TYPE_WORLD,
-            **in_year(year, "character__created_at"),
+            **new_character_filter(year, "character__"),
         )
         .annotate(count=Count("character"))
         .order_by("-count", "id")
@@ -106,7 +112,9 @@ def compute_platform_wrapup(year):
         rolls=totals["rolls"],
         play_days=totals["play_days"],
         dice=(totals["successes"] or 0) + (totals["fails"] or 0),
-        characters_created=Character.objects.filter(**in_year(year)).count(),
+        characters_created=Character.objects.filter(
+            **new_character_filter(year)
+        ).count(),
         campaigns_created=Campaign.objects.filter(**in_year(year)).count(),
         busiest_day=busiest["day"] if busiest else None,
         busiest_day_rolls=busiest["count"] if busiest else 0,

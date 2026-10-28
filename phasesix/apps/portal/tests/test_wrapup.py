@@ -79,6 +79,9 @@ class WrapUpFixtureMixin:
     - E "1,1,1,1,1" Beta, public campaign, 1 Jun 20:00
     - outside the year: 31 Dec 2024 23:59 and 1 Jan 2026 00:00 local
     - a rival's roll in the private campaign, a plot NPC's roll in the public one
+
+    The player also owns a copied plot NPC and a copy of Delta from 2025,
+    which are no new characters.
     """
 
     @classmethod
@@ -147,6 +150,20 @@ class WrapUpFixtureMixin:
             user=cls.game_master,
             plot=cls.public.get_or_create_plot(),
         )
+        copies = [
+            character(
+                "Adopted Innkeeper",
+                local(2025, 9, 1),
+                lineage=cls.elf,
+                plot=cls.public.get_or_create_plot(),
+                cloned_from=cls.npc,
+            ),
+            character(
+                "Delta Copy", local(2025, 9, 2), lineage=cls.elf, cloned_from=cls.delta
+            ),
+        ]
+        for copy in copies:
+            copy.extensions.add(cls.world)
 
         def roll(who, dice, when, campaign=None):
             obj = Roll.objects.create(
@@ -232,6 +249,23 @@ class UserWrapUpTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(cast.templates_learned, 1)
         self.assertEqual(cast.quirks_gained, 0)
         self.assertEqual(cast.body_modifications, 0)
+
+    def test_new_characters_leave_out_plot_npcs_and_copies(self):
+        cast = user_wrapup(self.player, YEAR).cast
+        community = platform_wrapup(YEAR)
+
+        self.assertEqual(cast.new_characters, 3)
+        self.assertEqual(cast.lineage_mix, [(self.human, 2), (self.elf, 1)])
+        self.assertEqual(cast.world_mix, [(self.world, 2)])
+        self.assertEqual(community.characters_created, 3)
+        self.assertEqual(community.top_lineage, self.human)
+
+    def test_cast_leaves_out_plot_npcs(self):
+        wrapup = user_wrapup(self.game_master, YEAR)
+
+        self.assertEqual(wrapup.hero.rolls, 1)
+        self.assertEqual(wrapup.cast.top, [])
+        self.assertEqual(wrapup.records.records[0].roll, self.npc_roll)
 
     def test_records_use_every_roll_once_and_fall_back_to_the_next_best(self):
         records = user_wrapup(self.player, YEAR).records
@@ -399,6 +433,56 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
         self.assertIn(self.roll_a.pk, context["roll_detail_ids"])
         self.assertIn(self.npc.pk, context["sheet_character_ids"])
         self.assertEqual(context["hidden_played_count"], 0)
+
+    def test_plot_npcs_are_hidden_from_viewers_without_their_sheet(self):
+        for viewer, owner, hidden in (
+            (self.visitor, self.game_master, {self.npc.pk}),
+            (None, self.game_master, {self.npc.pk}),
+            (self.game_master, self.game_master, set()),
+            # The NPC holds a community record on the player's page.
+            (self.visitor, self.player, {self.npc.pk}),
+            (self.player, self.player, {self.npc.pk}),
+        ):
+            with self.subTest(viewer=viewer, owner=owner):
+                self.client.logout()
+                if viewer:
+                    self.client.force_login(viewer)
+
+                context = self.client.get(self.url(owner)).context
+
+                self.assertEqual(context["hidden_character_ids"], hidden)
+
+    def test_privacy_follows_campaign_changes_after_caching(self):
+        self.client.force_login(self.player)
+        self.client.get(self.url())
+        Campaign.objects.filter(pk=self.public.pk).update(
+            visibility=Campaign.Visibility.PARTICIPANTS,
+            may_appear_on_start_page=False,
+        )
+        self.client.force_login(self.visitor)
+
+        with patch("apps.portal.wrapup.user.compute_user_wrapup") as compute:
+            context = self.client.get(self.url()).context
+
+        compute.assert_not_called()
+        self.assertEqual(context["visible_played"], [])
+        self.assertEqual(context["hidden_played_count"], 2)
+        ids = context["roll_detail_ids"]
+        for roll in (self.roll_b, self.roll_e, self.npc_roll):
+            self.assertNotIn(roll.pk, ids)
+        self.assertIn(self.roll_c.pk, ids)
+
+    def test_deleted_campaigns_are_not_viewable(self):
+        self.client.force_login(self.visitor)
+        self.client.get(self.url())
+        played = user_wrapup(self.player, YEAR).tables.played
+        Campaign.objects.filter(pk=self.public.pk).delete()
+
+        context = self.client.get(self.url()).context
+
+        self.assertEqual(len(context["wrapup"].tables.played), len(played))
+        self.assertEqual(context["visible_played"], [])
+        self.assertNotIn(self.roll_b.pk, context["roll_detail_ids"])
 
     def test_statistics_queries_are_bounded_on_a_cold_cache(self):
         with CaptureQueriesContext(connection) as queries:

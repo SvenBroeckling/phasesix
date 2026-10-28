@@ -412,13 +412,17 @@ class ProfileView(DetailView):
 class YearlyWrapUpView(TemplateView):
     """A user's year in review. Public; visitors see only the details they
     could see elsewhere (``roll_detail_ids``, ``sheet_character_ids``,
-    ``visible_played``)."""
+    ``hidden_character_ids``, ``visible_played``).
+
+    The statistics are cached, so every privacy decision runs on campaigns
+    and characters loaded fresh for the request.
+    """
 
     template_name = "portal/yearly_wrapup.html"
 
     @staticmethod
-    def shown_rolls(wrapup, community):
-        """Every roll a chapter may show with its details."""
+    def user_rolls(wrapup):
+        """Rolls of the user's year a chapter may show with their details."""
         rolls = [record.roll for record in wrapup.records.records]
         if wrapup.records.worst is not None:
             rolls.append(wrapup.records.worst.roll)
@@ -430,33 +434,61 @@ class YearlyWrapUpView(TemplateView):
             ]
         if wrapup.dice is not None:
             rolls.append(wrapup.dice.cursed_roll)
-        rolls += [record.roll for record in community.records]
         return [roll for roll in rolls if roll is not None]
 
-    def roll_detail_ids(self, rolls, is_own):
-        """Rolls whose header and dice the viewer may see."""
-        if is_own:
-            return {roll.pk for roll in rolls}
+    @staticmethod
+    def fresh_campaigns(campaign_ids):
+        """Campaigns by id with their current visibility and game master."""
+        return (
+            Campaign.objects.select_related("created_by")
+            .only("visibility", "may_appear_on_start_page", "created_by__id")
+            .in_bulk(campaign_ids)
+        )
+
+    @staticmethod
+    def fresh_characters(character_ids):
+        """Characters by id with what ``may_view_sheet`` looks at."""
+        return Character.objects.select_related(
+            "created_by", "campaign__created_by", "plot__campaign__created_by"
+        ).in_bulk(character_ids)
+
+    def roll_detail_ids(self, own_rolls, community_rolls, campaigns, is_own):
+        """Rolls whose header and dice the viewer may see; the owner sees
+        every roll of their own year."""
         viewer = self.request.user
-        may_view_rolls = {}
-        ids = set()
-        for roll in rolls:
-            if roll.campaign_id is not None:
-                if roll.campaign_id not in may_view_rolls:
-                    may_view_rolls[roll.campaign_id] = roll.campaign.may_view_rolls(
-                        viewer
-                    )
-                if not may_view_rolls[roll.campaign_id]:
-                    continue
-            ids.add(roll.pk)
+        decisions = {}
+
+        def may_view_rolls(roll):
+            if roll.campaign_id is None:
+                return True
+            if roll.campaign_id not in decisions:
+                campaign = campaigns.get(roll.campaign_id)
+                decisions[roll.campaign_id] = (
+                    campaign is not None and campaign.may_view_rolls(viewer)
+                )
+            return decisions[roll.campaign_id]
+
+        ids = {roll.pk for roll in own_rolls if is_own or may_view_rolls(roll)}
+        ids |= {roll.pk for roll in community_rolls if may_view_rolls(roll)}
         return ids
+
+    def visible_played(self, played, campaigns, is_own):
+        if is_own:
+            return played
+        viewer = self.request.user
+        return [
+            entry
+            for entry in played
+            if entry.campaign.pk in campaigns
+            and campaigns[entry.campaign.pk].may_view(viewer)
+        ]
 
     def sheet_character_ids(self, characters):
         """Characters whose sheet the viewer may open; always their own."""
         viewer = self.request.user
         return {
             character.pk
-            for character in characters
+            for character in characters.values()
             if (viewer.is_authenticated and character.created_by_id == viewer.pk)
             or character.may_view_sheet(viewer)
         }
@@ -469,20 +501,24 @@ class YearlyWrapUpView(TemplateView):
         wrapup_user = get_object_or_404(
             User.objects.select_related("profile"), pk=self.kwargs["pk"]
         )
-        viewer = self.request.user
-        is_own = viewer == wrapup_user
+        is_own = self.request.user == wrapup_user
         wrapup = user_wrapup(wrapup_user, year)
         community = platform_wrapup(year)
 
-        rolls = self.shown_rolls(wrapup, community)
-        characters = [member.character for member in wrapup.cast.top]
-        characters += [roll.character for roll in rolls if roll.character_id]
+        own_rolls = self.user_rolls(wrapup)
+        community_rolls = [record.roll for record in community.records]
+        rolls = own_rolls + community_rolls
         played = wrapup.tables.played
-        visible_played = (
-            played
-            if is_own
-            else [entry for entry in played if entry.campaign.may_view(viewer)]
+        campaigns = self.fresh_campaigns(
+            {entry.campaign.pk for entry in played}
+            | {roll.campaign_id for roll in rolls if roll.campaign_id}
         )
+        roll_character_ids = {roll.character_id for roll in rolls if roll.character_id}
+        characters = self.fresh_characters(
+            roll_character_ids | {member.character.pk for member in wrapup.cast.top}
+        )
+        sheet_character_ids = self.sheet_character_ids(characters)
+        visible_played = self.visible_played(played, campaigns, is_own)
         dice_share = None
         if is_own and wrapup.hero.dice and community.dice:
             dice_share = wrapup.hero.dice / community.dice * 100
@@ -496,8 +532,13 @@ class YearlyWrapUpView(TemplateView):
                 "community": community,
                 "art_url": static(wrapup_art(year)),
                 "other_years": [y for y in wrapup_years() if y != year],
-                "roll_detail_ids": self.roll_detail_ids(rolls, is_own),
-                "sheet_character_ids": self.sheet_character_ids(characters),
+                "roll_detail_ids": self.roll_detail_ids(
+                    own_rolls, community_rolls, campaigns, is_own
+                ),
+                "sheet_character_ids": sheet_character_ids,
+                # Rolling characters shown as "a non-player character": plot
+                # NPCs whose sheet the viewer may not open (and deleted ones).
+                "hidden_character_ids": roll_character_ids - sheet_character_ids,
                 "visible_played": visible_played,
                 "hidden_played_count": len(played) - len(visible_played),
                 "dice_share": dice_share,

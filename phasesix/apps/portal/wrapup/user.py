@@ -135,6 +135,19 @@ def in_year(year, field="created_at"):
     return {f"{field}__gte": start, f"{field}__lt": end}
 
 
+def new_character_filter(year, prefix=""):
+    """Characters created in ``year``, without plot NPCs and copies.
+
+    Adopting a plot copies its NPCs for the new game master, and a copy is
+    not a new character either.
+    """
+    return {
+        **in_year(year, f"{prefix}created_at"),
+        f"{prefix}plot__isnull": True,
+        f"{prefix}cloned_from__isnull": True,
+    }
+
+
 def user_rolls(user, year):
     """Rolls of the user's characters, whoever made them (Roll has no creator)."""
     return Roll.objects.filter(character__created_by=user, **in_year(year))
@@ -186,8 +199,10 @@ def world_prefetch():
 
 
 def top_cast(rolls):
+    """The user's most played characters; plot NPCs belong to the GM's story."""
     rows = list(
-        rolls.values("character")
+        rolls.filter(character__plot__isnull=True)
+        .values("character")
         .annotate(
             rolls=Count("id"),
             successes=Sum("successes_count"),
@@ -217,7 +232,9 @@ def top_cast(rolls):
 
 
 def cast(user, year, rolls):
-    new_characters = Character.objects.filter(created_by=user, **in_year(year))
+    new_characters = Character.objects.filter(
+        created_by=user, **new_character_filter(year)
+    )
     lineage_rows = list(
         new_characters.values("lineage")
         .annotate(count=Count("id"))
@@ -229,7 +246,7 @@ def cast(user, year, rolls):
             is_mandatory=False,
             type=Extension.TYPE_WORLD,
             character__created_by=user,
-            **in_year(year, "character__created_at"),
+            **new_character_filter(year, "character__"),
         )
         .annotate(count=Count("character"))
         .order_by("-count", "id")
