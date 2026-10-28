@@ -4,15 +4,21 @@ Both authenticate with an ``Authorization: Bearer`` header only, never the
 session, so CSRF does not apply. Every POST gets one ``application/json``
 answer; notifications get 202 and GET on the MCP endpoint 405. The mirror
 answers GET with Markdown and takes image uploads with PUT or POST.
+
+The upload URLs of the ``image_upload_url`` tool stand in for the bearer
+token: their signature names the user and token, and they work only once.
 """
 
 import base64
 import binascii
+import hashlib
 import json
 import logging
 import re
 
 from django.conf import settings
+from django.core import signing
+from django.core.cache import cache
 from django.core.exceptions import (
     NON_FIELD_ERRORS,
     ObjectDoesNotExist,
@@ -31,8 +37,15 @@ from django.views.decorators.csrf import csrf_exempt
 from django_ratelimit.core import is_ratelimited
 
 from apps.knowledge import docs
-from apps.knowledge.docs import LANGUAGES, PATHS_URLCONF, Context, index
-from apps.knowledge.images import TOO_LARGE, load_image, too_large
+from apps.knowledge.docs import LANGUAGES, PATHS_URLCONF, Context, absolute_url, index
+from apps.knowledge.images import (
+    TOO_LARGE,
+    UPLOAD_URL_MAX_AGE,
+    load_image,
+    sign_upload,
+    too_large,
+    unsign_upload,
+)
 from apps.knowledge.models import AccessToken
 from apps.knowledge.prompts import INSTRUCTIONS, PROMPTS
 from apps.portal.models import user_may_use_ai
@@ -57,6 +70,29 @@ LANG_PROPERTY = {
 }
 PATH_PROPERTY = {"type": "string", "description": "A document path, e.g. /index.md."}
 IMAGE_OPTIONS = ("slot", "caption", "copyright", "copyright_url")
+IMAGE_PROPERTIES = {
+    "filename": {
+        "type": "string",
+        "description": "A file name for the image, e.g. portrait.png.",
+    },
+    "slot": {
+        "type": "string",
+        "description": "One of the document's image_slots.",
+        "default": "main",
+    },
+    "caption": {
+        "type": "string",
+        "description": "Caption of an additional image.",
+    },
+    "copyright": {
+        "type": "string",
+        "description": "Artist or copyright holder, at most 40 characters.",
+    },
+    "copyright_url": {
+        "type": "string",
+        "description": "Where the image comes from.",
+    },
+}
 
 TOOLS = [
     {
@@ -120,9 +156,9 @@ TOOLS = [
         "description": (
             "Upload a JPEG, PNG, WebP or GIF image to a document whose "
             "frontmatter lists image_slots; it replaces the image in that slot. "
-            "Meant for small images: if you can run shell commands, upload "
-            "files over HTTP instead (see the server instructions). Returns "
-            "the image URL."
+            "Meant for small images: if you can run shell commands, get an "
+            "upload URL with image_upload_url and upload the file with curl "
+            "instead. Returns the image URL."
         ),
         "inputSchema": {
             "type": "object",
@@ -135,29 +171,27 @@ TOOLS = [
                         "(data:image/png;base64,...)."
                     ),
                 },
-                "filename": {
-                    "type": "string",
-                    "description": "A file name for the image, e.g. portrait.png.",
-                },
-                "slot": {
-                    "type": "string",
-                    "description": "One of the document's image_slots.",
-                    "default": "main",
-                },
-                "caption": {
-                    "type": "string",
-                    "description": "Caption of an additional image.",
-                },
-                "copyright": {
-                    "type": "string",
-                    "description": "Artist or copyright holder, at most 40 characters.",
-                },
-                "copyright_url": {
-                    "type": "string",
-                    "description": "Where the image comes from.",
-                },
+                **IMAGE_PROPERTIES,
             },
             "required": ["path", "data"],
+        },
+        "annotations": {"destructiveHint": False},
+    },
+    {
+        "name": "image_upload_url",
+        "description": (
+            "Get a URL to upload a JPEG, PNG, WebP or GIF image file, also a "
+            "large one, to a document whose frontmatter lists image_slots, if "
+            "you can run shell commands: "
+            'curl -T portrait.png "<url>" or curl -F file=@portrait.png '
+            '"<url>" uploads it without an Authorization header and replaces '
+            "the image in that slot. The URL works for one upload and expires "
+            f"after {UPLOAD_URL_MAX_AGE // 60} minutes."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"path": PATH_PROPERTY, **IMAGE_PROPERTIES},
+            "required": ["path"],
         },
         "annotations": {"destructiveHint": False},
     },
@@ -300,7 +334,8 @@ def upload(ctx, path, data, filename="", **options):
     return doc.path, url
 
 
-def tool_upload_image(ctx, args):
+def image_options(args):
+    """``filename`` and ``IMAGE_OPTIONS`` from tool arguments; ``slot`` defaults to main."""
     options = {}
     for name in ("filename", *IMAGE_OPTIONS):
         value = args.get(name)
@@ -308,9 +343,48 @@ def tool_upload_image(ctx, args):
             raise ToolError(f"'{name}' must be a string.")
         options[name] = value or ""
     options["slot"] = options["slot"] or "main"
+    return options
+
+
+def tool_upload_image(ctx, args):
+    options = image_options(args)
     data = decode_image(_string(args, "data"))
     path, url = upload(ctx, _string(args, "path"), data, **options)
     return f"Saved image: {url} (document {path})"
+
+
+def image_slots(doc):
+    """The frontmatter ``image_slots`` of ``doc``: empty unless the reader may upload."""
+    text = doc.read()
+    if text.startswith("---\n"):
+        head = text[4 : text.find("\n---\n", 3)]
+        for line in head.splitlines():
+            key, _, value = line.partition(": ")
+            if key == "image_slots":
+                return json.loads(value)
+    return []
+
+
+def tool_image_upload_url(ctx, args):
+    options = image_options(args)
+    doc = open_doc(ctx, _string(args, "path"))
+    slots = image_slots(doc)
+    if not slots:
+        raise PermissionDenied("This document has no image you may upload.")
+    if options["slot"] not in slots:
+        raise ValidationError(
+            f"Unknown image slot '{options['slot']}'; image_slots: {', '.join(slots)}."
+        )
+    signed = sign_upload(ctx.user.accesstoken, doc.path, options)
+    url = absolute_url(reverse("knowledge:upload", args=[signed]))
+    return (
+        f"Upload URL for slot {options['slot']} of {doc.path}, for one upload "
+        f"within {UPLOAD_URL_MAX_AGE // 60} minutes:\n\n{url}\n\n"
+        f'Upload the file with curl -T portrait.png "{url}" or curl -F '
+        f'file=@portrait.png "{url}", without an Authorization header. The '
+        "answer is JSON with the image URL. A failed upload leaves the URL "
+        "usable; after a successful one, get a new URL."
+    )
 
 
 TOOL_FUNCTIONS = {
@@ -319,6 +393,7 @@ TOOL_FUNCTIONS = {
     "write": tool_write,
     "delete": tool_delete,
     "upload_image": tool_upload_image,
+    "image_upload_url": tool_image_upload_url,
 }
 
 
@@ -571,8 +646,88 @@ def plain_text(error):
     return HttpResponse(str(error), status=error.status, content_type="text/plain")
 
 
-def mirror_upload(ctx, request, path):
-    """``upload`` of the image in a mirror PUT or POST request."""
+@method_decorator(csrf_exempt, name="dispatch")
+class UploadUrlView(View):
+    """``PUT`` or ``POST /llm/upload/<signed>``: an ``image_upload_url`` upload.
+
+    Takes the image like the mirror, with the document and options from the
+    signed URL instead of the path and query. Needs no bearer token, but the
+    token the URL was made with must still be the user's.
+    """
+
+    http_method_names = ["put", "post"]
+
+    def put(self, request, signed):
+        try:
+            payload = unsign_upload(signed)
+        except signing.SignatureExpired:
+            return upload_url_error(
+                "This upload URL has expired; get a new one with image_upload_url.",
+                410,
+            )
+        except signing.BadSignature:
+            return upload_url_error(
+                "This is not a valid upload URL; get one with image_upload_url.",
+                400,
+            )
+        access_token = (
+            AccessToken.objects.select_related("user", "user__profile")
+            .filter(pk=payload["token"], user=payload["user"], user__is_active=True)
+            .first()
+        )
+        if access_token is None:
+            return upload_url_error(
+                "The access token this upload URL was made with has been revoked.",
+                403,
+            )
+        user = access_token.user
+        if not user_may_use_ai(user):
+            return upload_url_error("LLM access is not enabled for you.", 403)
+        if is_ratelimited(
+            request,
+            group="knowledge",
+            key=lambda group, request: f"user:{user.pk}",
+            rate=RATE,
+            increment=True,
+        ):
+            return upload_url_error("Too many requests.", 429)
+        used = "knowledge:upload-url:" + hashlib.sha256(signed.encode()).hexdigest()
+        if not cache.add(used, True, UPLOAD_URL_MAX_AGE + 60):
+            return upload_url_error(
+                "This upload URL has already been used; get a new one with "
+                "image_upload_url.",
+                410,
+            )
+        lang = preferred_language(
+            user, request.GET.get("lang"), *accepted_languages(request)
+        )
+        try:
+            path, url = run(
+                Context(user, lang),
+                signed_upload,
+                request,
+                payload["path"],
+                payload["options"],
+            )
+        except ToolError as error:
+            # Only a successful upload uses the URL up.
+            cache.delete(used)
+            return plain_text(error)
+        mirror_path = reverse("knowledge:mirror-root") + path.lstrip("/")
+        return JsonResponse({"path": mirror_path, "image": url})
+
+    post = put
+
+
+def upload_url_error(message, status):
+    return HttpResponse(message, status=status, content_type="text/plain")
+
+
+def read_upload(request):
+    """``(data, filename, form)`` of the image in a PUT or POST request.
+
+    ``form`` holds the other fields of a multipart body, else the query.
+    """
     limit = settings.KNOWLEDGE_MAX_IMAGE_BYTES
     if request.content_type == "multipart/form-data":
         try:
@@ -598,9 +753,23 @@ def mirror_upload(ctx, request, path):
                 "Send the image as the request body (curl -T image.png ...) "
                 "or in the multipart field 'file' (curl -F file=@image.png ...)."
             )
+    return data, filename, form
+
+
+def mirror_upload(ctx, request, path):
+    """``upload`` of the image in a mirror PUT or POST request."""
+    data, filename, form = read_upload(request)
     options = {name: form.get(name) or "" for name in IMAGE_OPTIONS}
     options["slot"] = options["slot"] or "main"
     return upload(ctx, path or "/", data, filename, **options)
+
+
+def signed_upload(ctx, request, path, options):
+    """``upload`` of the image in an upload URL request with signed ``options``."""
+    data, filename, _ = read_upload(request)
+    options = dict(options)
+    filename = options.pop("filename") or filename
+    return upload(ctx, path, data, filename, **options)
 
 
 def mirror_paths(text, prefix):

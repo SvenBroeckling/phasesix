@@ -13,9 +13,9 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from apps.knowledge.docs import LANGUAGES, absolute_url, link
+from apps.knowledge.images import UPLOAD_URL_MAX_AGE
 from apps.knowledge.kinds import data, plots, world
 
-MIRROR_URL = settings.BASE_URL.rstrip("/") + "/llm"
 MAX_IMAGE_MB = settings.KNOWLEDGE_MAX_IMAGE_BYTES // 1024 // 1024
 
 INSTRUCTIONS = f"""\
@@ -43,14 +43,12 @@ the frontmatter "links" gives the paths they point to.
 may upload, "image_slots" lists the slots: "main" replaces the image, \
 "backdrop" the backdrop, "additional" adds one more (with a caption). JPEG, \
 PNG, WebP or GIF, at most {MAX_IMAGE_MB} MB. If you can run shell commands, \
-upload a file over HTTP with the bearer token of this server (ask the user \
-for it if you do not have it): curl -T portrait.png -H "Authorization: \
-Bearer <token>" "{MIRROR_URL}/characters/<slug>.md?slot=main" puts it into \
-the document at /characters/<slug>.md. Pass caption, copyright and \
-copyright_url as query parameters too, or send a form instead: curl -F \
-file=@portrait.png -F copyright=... with the same URL. Otherwise pass the image as base64 to \
-upload_image, which suits small images only. Name the artist in copyright \
-when you know it."""
+call image_upload_url(path, slot) and upload the file to the URL it returns: \
+curl -T portrait.png "<url>", or curl -F file=@portrait.png "<url>". It needs \
+no token, works for one upload and expires after {UPLOAD_URL_MAX_AGE // 60} \
+minutes; pass caption, copyright and copyright_url to image_upload_url. \
+Otherwise pass the image as base64 to upload_image, which suits small images \
+only. Name the artist in copyright when you know it."""
 
 LANGUAGE_NAMES = {"de": "German", "en": "English"}
 
