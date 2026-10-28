@@ -18,8 +18,9 @@ from apps.campaigns.statistics import LUCK_MIN_ROLLS
 from apps.characters.models import CharacterReputationAward
 from apps.portal.wrapup.base import percentile
 
-#: Local hours that count as night for the Night Owl title (23:00 to 04:00).
-NIGHT_HOURS = frozenset({23, 0, 1, 2, 3})
+#: Local hours that count as night for the Night Owl title (22:00 to 04:00).
+#: Sessions run from about 20:00 to 23:00, so few rolls happen after 23:00.
+NIGHT_HOURS = frozenset({22, 23, 0, 1, 2, 3})
 
 #: A roll before this local hour still belongs to the previous evening.
 DAY_STARTS_AT = 5

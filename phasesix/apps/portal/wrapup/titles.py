@@ -20,15 +20,22 @@ RATE_TITLE_MIN_ROLLS = 50
 #: Sessions (days with rolls at the user's own tables) a Storyteller needs.
 STORYTELLER_MIN_SESSIONS = 3
 
+# Thresholds tuned against the 2024 and 2025 production data (WU6): most
+# active players get two or three titles, none goes to nearly everyone.
+
 #: Share of rolls (0..1) for Night Owl, Weekend Warrior and Loyal Companion.
-NIGHT_OWL_SHARE = 0.3
-WEEKEND_WARRIOR_SHARE = 0.7
+#: Groups play from about 20:00 to 23:00: active players roll 6-59 % of their
+#: dice after 22:00, so 45 % marks the late tables. 50 % on weekends is twice
+#: an even spread.
+NIGHT_OWL_SHARE = 0.45
+WEEKEND_WARRIOR_SHARE = 0.5
 LOYAL_COMPANION_SHARE = 0.9
 
-#: Share of players (percent) a user must beat for the rate-based titles.
-TOP_PERCENTILE = 90
+#: Share of players (percent) a user must beat for the rate-based titles. Only
+#: about ten players a year are ranked, so the top 10 % would be one or none.
+TOP_PERCENTILE = 75
 
-ENSEMBLE_CAST_CHARACTERS = 5
+ENSEMBLE_CAST_CHARACTERS = 4
 WORLDBUILDER_CREATIONS = 5
 
 #: Number of titles shown at most.
@@ -189,8 +196,8 @@ TITLE_RULES = (
         "night_owl",
         "gi-lorc-owl",
         _("Night Owl"),
-        _("%(share)s %% of your rolls happened between 23:00 and 04:00."),
-        _("%(share)s %% of %(name)s's rolls happened between 23:00 and 04:00."),
+        _("%(share)s %% of your rolls happened between 22:00 and 04:00."),
+        _("%(share)s %% of %(name)s's rolls happened between 22:00 and 04:00."),
         night_owl,
     ),
     TitleRule(
@@ -229,7 +236,17 @@ ADVENTURER = TitleRule(
     None,
 )
 
-RULES_BY_KEY = {rule.key: rule for rule in (*TITLE_RULES, ADVENTURER)}
+#: The title of a game master without own rolls when no rule matches.
+GAME_MASTER = TitleRule(
+    "game_master",
+    "gi-lorc-crystal-ball",
+    _("Game Master"),
+    _("Sessions run at your tables: %(sessions)s."),
+    _("Sessions run at %(name)s's tables: %(sessions)s."),
+    None,
+)
+
+RULES_BY_KEY = {rule.key: rule for rule in (*TITLE_RULES, ADVENTURER, GAME_MASTER)}
 
 
 @dataclass
@@ -257,8 +274,16 @@ class Titles:
     titles: list[Title]
 
 
+def fallback_title(wrapup):
+    """The Game Master for a user who only ran tables, else the Adventurer."""
+    gm = wrapup.tables.gm
+    if not wrapup.hero.rolls and gm is not None:
+        return Title(GAME_MASTER.key, GAME_MASTER.icon, {"sessions": gm.sessions})
+    return Title(ADVENTURER.key, ADVENTURER.icon, {})
+
+
 def titles(wrapup, community):
-    """Up to ``MAX_TITLES`` matching titles by priority, or the Adventurer."""
+    """Up to ``MAX_TITLES`` matching titles by priority, or a fallback title."""
     picked = []
     for rule in TITLE_RULES:
         params = rule.match(wrapup, community)
@@ -267,5 +292,5 @@ def titles(wrapup, community):
         if len(picked) == MAX_TITLES:
             break
     if not picked:
-        picked = [Title(ADVENTURER.key, ADVENTURER.icon, {})]
+        picked = [fallback_title(wrapup)]
     return Titles(titles=picked)

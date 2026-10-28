@@ -13,7 +13,7 @@ from apps.campaigns.models import Roll
 WRAPUP_FIRST_YEAR = 2023
 
 #: Part of every cache key; bump it after a change to the statistics.
-WRAPUP_VERSION = 2
+WRAPUP_VERSION = 3
 
 #: Years, days, weekdays and hours are counted in the players' local time.
 WRAPUP_TIME_ZONE = ZoneInfo("Europe/Berlin")
