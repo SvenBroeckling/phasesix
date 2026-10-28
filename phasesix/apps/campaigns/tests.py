@@ -2893,8 +2893,10 @@ class CampaignStatisticsTests(TestCase):
     def test_records_list_best_and_worst(self):
         from apps.campaigns.statistics import roll_records
 
-        sums = roll_records(self.campaign, "total_sum")
-        fails = roll_records(self.campaign, "fails_count", lower_is_better=True)
+        sums = roll_records(self.campaign.roll_set.all(), "total_sum")
+        fails = roll_records(
+            self.campaign.roll_set.all(), "fails_count", lower_is_better=True
+        )
 
         self.assertEqual(sums["best"][0].total_sum, 24)
         self.assertEqual(sums["worst"][0].header, "Fumble")
@@ -2913,7 +2915,7 @@ class CampaignStatisticsTests(TestCase):
                 results_csv="",
             )
 
-        sums = roll_records(self.campaign, "total_sum", count=6)
+        sums = roll_records(self.campaign.roll_set.all(), "total_sum", count=6)
         records = sums["best"] + sums["worst"]
 
         self.assertNotIn("Empty", [roll.header for roll in records])
