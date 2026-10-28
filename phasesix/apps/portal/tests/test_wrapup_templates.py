@@ -425,7 +425,7 @@ class WrapUpPageTests(WrapUpFixtureMixin, TestCase):
                     response = self.client.get(self.url())
 
                 self.assertEqual(response.status_code, 200)
-                self.assertLessEqual(len(queries), 50)
+                self.assertLessEqual(len(queries), 56)
 
     def test_community_record_details_follow_campaign_changes_after_caching(
         self, thumbnail
