@@ -6,6 +6,8 @@ from zoneinfo import ZoneInfo
 from django.core.cache import cache
 from django.utils import timezone
 
+from apps.campaigns.models import Roll
+
 #: The first year with a WrapUp.
 WRAPUP_FIRST_YEAR = 2023
 
@@ -20,6 +22,7 @@ WRAPUP_ART = {
     2023: "img/wrapup_2023.png",
     2024: "img/wrapup_2024.png",
     2025: "img/wrapup_2025.png",
+    2026: "img/wrapup_2026.png",
 }
 
 #: Profile call-to-action image per year, as static paths.
@@ -27,6 +30,7 @@ WRAPUP_CTA_ART = {
     2023: "img/profile_cta_images/profile_wrapup_2023.png",
     2024: "img/profile_cta_images/profile_wrapup_2024.png",
     2025: "img/wrapup_2025.png",
+    2026: "img/profile_cta_images/profile_wrapup_2026.png",
 }
 
 #: Neutral picture for years without artwork of their own.
@@ -57,6 +61,23 @@ def latest_wrapup_year(today=None):
 def wrapup_years(today=None):
     """Every year with a WrapUp, newest first."""
     return list(range(latest_wrapup_year(today), WRAPUP_FIRST_YEAR - 1, -1))
+
+
+def banner_wrapup_year(user, today=None):
+    """The WrapUp year the start page advertises to ``user``, or None.
+
+    The banner runs from 1 December to 31 January, for the latest year, and
+    only for users with a roll in that year.
+    """
+    today = today or local_today()
+    if today.month not in (12, 1) or not user.is_authenticated:
+        return None
+    year = latest_wrapup_year(today)
+    start, end = year_bounds(year)
+    has_rolls = Roll.objects.filter(
+        character__created_by=user, created_at__gte=start, created_at__lt=end
+    ).exists()
+    return year if has_rolls else None
 
 
 def wrapup_art(year):

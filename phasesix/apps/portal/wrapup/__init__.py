@@ -7,6 +7,7 @@ from apps.portal.wrapup.base import (  # noqa: F401
     WRAPUP_FIRST_YEAR,
     WRAPUP_TIME_ZONE,
     WRAPUP_VERSION,
+    banner_wrapup_year,
     cache_key,
     cached,
     latest_wrapup_year,

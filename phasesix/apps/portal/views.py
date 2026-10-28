@@ -34,10 +34,12 @@ from apps.portal.forms import ProfileSettingsForm
 from apps.portal.models import Profile
 from apps.portal.wrapup import (
     WRAPUP_FIRST_YEAR,
+    banner_wrapup_year,
     latest_wrapup_year,
     platform_wrapup,
     user_wrapup,
     wrapup_art,
+    wrapup_cta_art,
     wrapup_years,
 )
 from apps.worlds.models import WikiPage, World, WorldLeadImage
@@ -324,6 +326,11 @@ class IndexView(TemplateView):
         context.update(self.get_context_campaigns())
         context.update(self.get_context_wiki_pages())
 
+        wrapup_year = banner_wrapup_year(self.request.user)
+        context["wrapup_year"] = wrapup_year
+        if wrapup_year is not None:
+            context["wrapup_art_url"] = static(wrapup_art(wrapup_year))
+
         if self.request.world:
             world = self.request.world
             context["world"] = world
@@ -392,6 +399,9 @@ class ProfileView(DetailView):
         context = super().get_context_data(**kwargs)
         context["may_edit"] = self.request.user == self.object.user
         context["form"] = ProfileSettingsForm(instance=self.object)
+        context["wrapups"] = [
+            (year, static(wrapup_cta_art(year))) for year in wrapup_years()
+        ]
         return context
 
     def post(self, request, *args, **kwargs):

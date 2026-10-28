@@ -2,8 +2,10 @@ from datetime import date, datetime
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
+from django.contrib.staticfiles import finders
 from django.core.cache import cache
 from django.db import connection
+from django.templatetags.static import static
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -17,8 +19,11 @@ from apps.characters.models import (
     Pronoun,
 )
 from apps.portal.wrapup import (
+    WRAPUP_ART,
+    WRAPUP_CTA_ART,
     WRAPUP_DEFAULT_ART,
     WRAPUP_TIME_ZONE,
+    banner_wrapup_year,
     cache_key,
     latest_wrapup_year,
     percentile,
@@ -59,6 +64,13 @@ class WrapUpBaseTests(TestCase):
         self.assertEqual(wrapup_art(2024), "img/wrapup_2024.png")
         self.assertEqual(wrapup_art(2031), WRAPUP_DEFAULT_ART)
         self.assertEqual(wrapup_cta_art(2031), WRAPUP_DEFAULT_ART)
+
+    def test_every_mapped_artwork_exists(self):
+        paths = {*WRAPUP_ART.values(), *WRAPUP_CTA_ART.values(), WRAPUP_DEFAULT_ART}
+
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertIsNotNone(finders.find(path))
 
     def test_percentile_counts_values_strictly_below(self):
         self.assertEqual(percentile([0.1, 0.2, 0.3, 0.4], 0.3), 50)
@@ -133,6 +145,8 @@ class WrapUpFixtureMixin:
                 **kw,
             )
             Character.objects.filter(pk=obj.pk).update(created_at=created_at)
+            # Character pages and cards look up the epoch.
+            obj.extensions.add(epoch)
             return obj
 
         cls.alpha = character("Alpha", local(2025, 1, 1), campaign=cls.private)
@@ -514,3 +528,107 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         compute_user.assert_not_called()
         compute_platform.assert_not_called()
+
+
+class ReleaseGatingTests(WrapUpFixtureMixin, TestCase):
+    """The start-page banner and the profile links follow the calendar.
+
+    The player has a roll on 1 Jan 2026 (local time); the visitor has none.
+    """
+
+    def at(self, *args):
+        return patch("django.utils.timezone.now", return_value=local(*args))
+
+    def test_banner_runs_from_december_to_january(self):
+        for moment, year in (
+            ((2026, 11, 30, 23, 59), None),
+            ((2026, 12, 1, 0, 0), 2026),
+            ((2027, 1, 31, 23, 59), 2026),
+            ((2027, 2, 1, 0, 0), None),
+        ):
+            with self.subTest(moment=moment), self.at(*moment):
+                self.assertEqual(banner_wrapup_year(self.player), year)
+
+    def test_banner_needs_a_roll_in_the_year(self):
+        with self.at(2026, 12, 1, 12):
+            self.assertIsNone(banner_wrapup_year(self.visitor))
+        with self.at(2025, 12, 1, 12):
+            # A single roll in the year is enough.
+            self.assertEqual(banner_wrapup_year(self.rival), 2025)
+        with self.at(2024, 12, 1, 12):
+            self.assertIsNone(banner_wrapup_year(self.rival))
+
+    def test_index_shows_the_banner_only_in_season(self):
+        url = reverse("portal:wrapup", kwargs={"pk": self.player.pk, "year": 2026})
+        for moment, shown in (
+            ((2026, 12, 1, 12), True),
+            ((2027, 1, 31, 12), True),
+            ((2026, 11, 30, 12), False),
+            ((2027, 2, 1, 12), False),
+        ):
+            with self.subTest(moment=moment), self.at(*moment):
+                self.client.force_login(self.player)
+
+                response = self.client.get(reverse("index"))
+
+                self.assertEqual(
+                    response.context["wrapup_year"], 2026 if shown else None
+                )
+                if shown:
+                    self.assertContains(response, url)
+                    self.assertContains(response, static("img/wrapup_2026.png"))
+                else:
+                    self.assertNotContains(response, url)
+
+    def test_index_hides_the_banner_without_rolls_and_for_anonymous_visitors(self):
+        with self.at(2026, 12, 1, 12):
+            anonymous = self.client.get(reverse("index"))
+            self.client.force_login(self.visitor)
+            visitor = self.client.get(reverse("index"))
+
+        self.assertIsNone(anonymous.context["wrapup_year"])
+        self.assertIsNone(visitor.context["wrapup_year"])
+        self.assertNotContains(visitor, "wrapup-banner")
+
+    def test_profile_lists_every_released_year(self):
+        profile_url = self.player.profile.get_absolute_url()
+        for moment, years in (
+            ((2026, 11, 30, 12), [2025, 2024, 2023]),
+            ((2026, 12, 1, 12), [2026, 2025, 2024, 2023]),
+        ):
+            with self.subTest(moment=moment), self.at(*moment):
+                response = self.client.get(profile_url)
+
+                self.assertEqual(
+                    [year for year, _ in response.context["wrapups"]], years
+                )
+                for year in years:
+                    self.assertContains(
+                        response,
+                        reverse(
+                            "portal:wrapup",
+                            kwargs={"pk": self.player.pk, "year": year},
+                        ),
+                    )
+                self.assertNotContains(
+                    response,
+                    reverse(
+                        "portal:wrapup",
+                        kwargs={"pk": self.player.pk, "year": years[0] + 1},
+                    ),
+                )
+
+    def test_profile_uses_the_call_to_action_art(self):
+        with self.at(2026, 12, 1, 12):
+            wrapups = dict(
+                self.client.get(self.player.profile.get_absolute_url()).context[
+                    "wrapups"
+                ]
+            )
+
+        self.assertEqual(
+            wrapups[2024], static("img/profile_cta_images/profile_wrapup_2024.png")
+        )
+        self.assertEqual(
+            wrapups[2026], static("img/profile_cta_images/profile_wrapup_2026.png")
+        )

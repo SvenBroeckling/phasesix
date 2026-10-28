@@ -119,41 +119,20 @@
         <div class="tab-pane fade" id="more-tab-pane" role="tabpanel" aria-labelledby="tab-more" tabindex="0">
           <div class="row profile-more">
 
-            <div class="col-12 col-md-6 col-xl-4 mb-3">
-              <a href="{% url "portal:wrapup" pk=object.user.id year=2025 %}" class="no-decoration">
-                <div class="position-relative profile-cta atmospheric-profile-cta">
-                  <div class="ratio ratio-16x9">
-                    <img src="{% static "img/wrapup_2025.png" %}" alt="wrapup"
-                         class="rounded object-fit-cover">
+            {% for wrapup_year, wrapup_cta_url in wrapups %}
+              <div class="col-12 col-md-6 col-xl-4 mb-3">
+                <a href="{% url "portal:wrapup" pk=object.user.id year=wrapup_year %}" class="no-decoration">
+                  <div class="position-relative profile-cta atmospheric-profile-cta">
+                    <div class="ratio ratio-16x9">
+                      <img src="{{ wrapup_cta_url }}" alt="" class="rounded object-fit-cover">
+                    </div>
+                    <div class="profile-cta-text w-100 p-2">
+                      {% blocktranslate with t_year=wrapup_year %}{{ t_year }} WrapUp{% endblocktranslate %}
+                    </div>
                   </div>
-                  <div class="profile-cta-text w-100 p-2">{% trans "2025 WrapUp" %}</div>
-                </div>
-              </a>
-            </div>
-
-            <div class="col-12 col-md-6 col-xl-4 mb-3">
-              <a href="{% url "portal:wrapup" pk=object.user.id year=2024 %}" class="no-decoration">
-                <div class="position-relative profile-cta atmospheric-profile-cta">
-                  <div class="ratio ratio-16x9">
-                    <img src="{% static "img/profile_cta_images/profile_wrapup_2024.png" %}" alt="wrapup"
-                         class="rounded object-fit-cover">
-                  </div>
-                  <div class="profile-cta-text w-100 p-2">{% trans "2024 WrapUp" %}</div>
-                </div>
-              </a>
-            </div>
-
-            <div class="col-12 col-md-6 col-xl-4 mb-3">
-              <a href="{% url "portal:wrapup" pk=object.user.id year=2023 %}" class="no-decoration">
-                <div class="position-relative profile-cta atmospheric-profile-cta">
-                  <div class="ratio ratio-16x9">
-                    <img src="{% static "img/profile_cta_images/profile_wrapup_2023.png" %}" alt="wrapup"
-                         class="rounded object-fit-cover">
-                  </div>
-                  <div class="profile-cta-text w-100 p-2">{% trans "2023 WrapUp" %}</div>
-                </div>
-              </a>
-            </div>
+                </a>
+              </div>
+            {% endfor %}
           </div>
         </div>
       </div>
