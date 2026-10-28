@@ -1,0 +1,83 @@
+{% load i18n %}
+{% with tables=wrapup.tables %}
+  {% if tables.played or tables.gm %}
+    <section class="wrapup-chapter" id="wrapup-tables" aria-labelledby="wrapup-tables-title" data-wrapup-chapter>
+      <div class="container">
+        <p class="wrapup-eyebrow"><i class="gi gi-lorc-castle" aria-hidden="true"></i>{% translate "The tables" %}</p>
+        <h2 class="wrapup-chapter-title" id="wrapup-tables-title">
+          {% if tables.played %}
+            {% with played_count=tables.played|length %}
+              {% if is_own %}
+                {% blocktranslate count counter=played_count %}You rolled in {{ counter }} campaign.{% plural %}You rolled in {{ counter }} campaigns.{% endblocktranslate %}
+              {% else %}
+                {% blocktranslate with name=wrapup_name count counter=played_count %}{{ name }} rolled in {{ counter }} campaign.{% plural %}{{ name }} rolled in {{ counter }} campaigns.{% endblocktranslate %}
+              {% endif %}
+            {% endwith %}
+          {% elif is_own %}
+            {% translate "You ran the table." %}
+          {% else %}
+            {% blocktranslate with name=wrapup_name %}{{ name }} ran the table.{% endblocktranslate %}
+          {% endif %}
+        </h2>
+
+        {% if visible_played %}
+          <div class="wrapup-campaigns">
+            {% for entry in visible_played %}
+              <div class="wrapup-campaign">
+                {% include "campaigns/_campaign_list_widget.html" with campaign=entry.campaign may_edit=False %}
+                <p class="wrapup-campaign-rolls">{% blocktranslate count counter=entry.rolls %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktranslate %}</p>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+        {% if hidden_played_count %}
+          <p class="wrapup-note">{% blocktranslate count counter=hidden_played_count %}{{ counter }} more campaign is private.{% plural %}{{ counter }} more campaigns are private.{% endblocktranslate %}</p>
+        {% endif %}
+
+        {% if tables.gm %}
+          {% with gm=tables.gm %}
+            <h3 class="wrapup-subtitle">
+              {% if is_own %}
+                {% blocktranslate count counter=gm.campaigns %}Behind the screen: you ran {{ counter }} campaign.{% plural %}Behind the screen: you ran {{ counter }} campaigns.{% endblocktranslate %}
+              {% else %}
+                {% blocktranslate with name=wrapup_name count counter=gm.campaigns %}Behind the screen: {{ name }} ran {{ counter }} campaign.{% plural %}Behind the screen: {{ name }} ran {{ counter }} campaigns.{% endblocktranslate %}
+              {% endif %}
+            </h3>
+            <dl class="wrapup-facts">
+              {% if gm.sessions %}
+                <div class="wrapup-fact">
+                  <dt>{% translate "Sessions run" %}</dt>
+                  <dd>{{ gm.sessions }}</dd>
+                </div>
+              {% endif %}
+              {% if gm.players_hosted %}
+                <div class="wrapup-fact">
+                  <dt>{% translate "Players hosted" %}</dt>
+                  <dd>{{ gm.players_hosted }}</dd>
+                </div>
+              {% endif %}
+              {% if gm.rolls_by_others %}
+                <div class="wrapup-fact">
+                  <dt>{% translate "Rolls by the players" %}</dt>
+                  <dd>{{ gm.rolls_by_others }}</dd>
+                </div>
+              {% endif %}
+              {% if gm.foe_rolls %}
+                <div class="wrapup-fact">
+                  <dt>{% translate "Foe rolls" %}</dt>
+                  <dd>{{ gm.foe_rolls }}</dd>
+                </div>
+              {% endif %}
+              {% if gm.reputation_awarded %}
+                <div class="wrapup-fact">
+                  <dt>{% translate "Reputation handed out" %}</dt>
+                  <dd>{{ gm.reputation_awarded }}</dd>
+                </div>
+              {% endif %}
+            </dl>
+          {% endwith %}
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+{% endwith %}

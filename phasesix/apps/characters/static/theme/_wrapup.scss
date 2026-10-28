@@ -1,0 +1,681 @@
+// Yearly WrapUp (portal/yearly_wrapup.html and portal/wrapup/*): a stack of full-width chapters,
+// each with an eyebrow, a hero element (number, chart or cards) and a grid of supporting facts.
+// wrapup.js adds .is-enhanced to .wrapup for the reveal; without it every chapter is visible.
+
+.wrapup {
+  --wrapup-rule: rgba(var(--bs-primary-rgb), 0.2);
+  --wrapup-chapter-padding: clamp(3rem, 7vw, 5.5rem);
+}
+
+// Hero: the year artwork with the title on a dark overlay
+
+.wrapup-hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(20rem, 58vh, 36rem);
+  overflow: hidden;
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.34);
+  background: var(--wrapup-art) center bottom / cover no-repeat, var(--bs-tertiary-bg);
+}
+
+.wrapup-hero-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(var(--bs-black-rgb), 0.1) 0%, rgba(var(--bs-black-rgb), 0.35) 45%, rgba(var(--bs-black-rgb), 0.88) 100%),
+    linear-gradient(90deg, rgba(var(--bs-primary-rgb), 0.12), transparent 60%);
+}
+
+.wrapup-hero-content {
+  position: relative;
+  z-index: 1;
+  padding-top: 4rem;
+  padding-bottom: clamp(2rem, 5vw, 3.5rem);
+
+  .wrapup-eyebrow {
+    color: rgba(var(--bs-white-rgb), 0.75);
+  }
+}
+
+.wrapup-hero-title {
+  margin: 0;
+  color: var(--bs-white);
+  font-family: $headings-font-family;
+  font-size: clamp(2.4rem, 7vw, 4.75rem);
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 2px 12px rgba(var(--bs-black-rgb), 0.9);
+  text-wrap: balance;
+}
+
+.wrapup-hero-name {
+  margin: 0.6rem 0 0;
+  color: var(--bs-white);
+  font-family: $headings-font-family;
+  font-size: clamp(1.3rem, 3vw, 2rem);
+  text-shadow: 0 2px 8px rgba(var(--bs-black-rgb), 0.9);
+}
+
+.wrapup-hero-since {
+  margin: 0.35rem 0 0;
+  color: rgba(var(--bs-white-rgb), 0.75);
+  text-shadow: 0 1px 6px rgba(var(--bs-black-rgb), 0.9);
+}
+
+// Chapters alternate between the body and the tertiary background
+
+.wrapup-headline,
+.wrapup-chapter {
+  padding: var(--wrapup-chapter-padding) 0;
+  border-bottom: 1px solid var(--wrapup-rule);
+  background: var(--bs-body-bg);
+}
+
+.wrapup-headline {
+  padding: 2rem 0;
+  background:
+    linear-gradient(180deg, rgba(var(--bs-primary-rgb), 0.08), transparent 70%),
+    var(--bs-tertiary-bg);
+}
+
+// The headline strip is the first section (tertiary), so the chapter right after it (even) stays on the body.
+.wrapup-chapter:nth-of-type(odd) {
+  background:
+    linear-gradient(160deg, rgba(var(--bs-primary-rgb), 0.05), transparent 50%),
+    var(--bs-tertiary-bg);
+}
+
+.wrapup-eyebrow {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+
+  i {
+    color: var(--bs-primary);
+    font-size: 1.15rem;
+  }
+}
+
+.wrapup-chapter-title {
+  max-width: 48rem;
+  margin-bottom: 2rem;
+  color: var(--bs-emphasis-color);
+  font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.wrapup-subtitle {
+  margin: 2.5rem 0 1.25rem;
+  color: var(--bs-secondary-color);
+  font-family: var(--bs-body-font-family);
+  font-size: 0.8rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.wrapup-note {
+  margin: 1rem 0 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.9rem;
+}
+
+.wrapup-number {
+  font-family: $headings-font-family;
+  font-variant-numeric: tabular-nums;
+}
+
+// Headline strip and community numbers: big values above their labels
+
+.wrapup-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1.25rem 2rem;
+  margin: 0 0 2rem;
+
+  .wrapup-headline & {
+    margin: 0;
+  }
+}
+
+.wrapup-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  padding-left: 1rem;
+  border-left: 2px solid rgba(var(--bs-primary-rgb), 0.6);
+
+  dt {
+    color: var(--bs-secondary-color);
+    font-size: 0.8rem;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--bs-emphasis-color);
+    font-size: clamp(2rem, 4.5vw, 3rem);
+    font-weight: 700;
+    line-height: 1.1;
+  }
+}
+
+.wrapup-big-number {
+  display: flex;
+  flex-direction: column;
+  margin: -0.5rem 0 2rem;
+
+  .wrapup-number {
+    color: var(--bs-primary);
+    font-size: clamp(3.5rem, 11vw, 6.5rem);
+    font-weight: 700;
+    line-height: 1;
+    text-shadow: 0 0 2rem rgba(var(--bs-primary-rgb), 0.3);
+  }
+}
+
+.wrapup-big-number-label {
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+// Supporting facts: label, value and an optional explanation line
+
+.wrapup-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  margin: 2rem 0 0;
+
+  &:not(:has(*)) {
+    display: none;
+  }
+}
+
+.wrapup-fact {
+  position: relative;
+  padding: 1rem 1.15rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.2);
+  background:
+    linear-gradient(160deg, rgba(var(--bs-primary-rgb), 0.08), transparent 60%),
+    rgba(var(--bs-body-bg-rgb), 0.5);
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0.3rem;
+    left: 0.3rem;
+    width: 0.9rem;
+    height: 0.9rem;
+    border-top: 1px solid rgba(var(--bs-primary-rgb), 0.55);
+    border-left: 1px solid rgba(var(--bs-primary-rgb), 0.55);
+    pointer-events: none;
+  }
+
+  dt {
+    margin-bottom: 0.3rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.72rem;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  // Body font: dates and sentences stay readable with Tirakan's decorative headings.
+  dd {
+    margin: 0;
+    color: var(--bs-emphasis-color);
+    font-size: 1.3rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+
+    > span {
+      display: block;
+      margin-top: 0.2rem;
+      color: var(--bs-secondary-color);
+      font-size: 0.875rem;
+      font-weight: 400;
+    }
+  }
+}
+
+.wrapup-ranking {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 1.05rem;
+
+  span {
+    color: var(--bs-secondary-color);
+    font-size: 0.8rem;
+    font-weight: 400;
+  }
+}
+
+// CSS-only bar charts (pattern of .campaign-stats-bars); bars get their height from --bar-height
+
+.wrapup-bars {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(2px, 1vw, 0.6rem);
+  height: 14rem;
+  margin: 0 0 2.5rem;
+  padding: 1.75rem 0 0;
+  list-style: none;
+  border-bottom: 1px solid var(--wrapup-rule);
+
+  li {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+}
+
+.wrapup-bar {
+  display: block;
+  height: var(--bar-height);
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, rgba(var(--bs-primary-rgb), 0.85), rgba(var(--bs-primary-rgb), 0.45));
+  transform-origin: bottom;
+
+  .is-peak > & {
+    background: var(--bs-primary);
+    box-shadow: 0 0 1rem rgba(var(--bs-primary-rgb), 0.45);
+  }
+}
+
+.wrapup-bar-value {
+  position: absolute;
+  bottom: calc(var(--bar-height) + 0.25rem);
+  left: 50%;
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+
+  .is-peak > & {
+    color: var(--bs-emphasis-color);
+    font-weight: 600;
+  }
+}
+
+.wrapup-bar-label {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 50%;
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+// The weekday strip inside a fact: seven small bars, no labels
+.wrapup-bars-small {
+  gap: 3px;
+  height: 2.5rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  border-bottom: 0;
+}
+
+// On phones only the peak month keeps its value, and every second month its label
+@media (max-width: 575.98px) {
+  .wrapup-bars li:not(.is-peak) .wrapup-bar-value {
+    display: none;
+  }
+
+  .wrapup-bars li:nth-child(even) .wrapup-bar-label {
+    visibility: hidden;
+  }
+}
+
+// Cast: the top three characters as catalog cards
+
+.wrapup-cast {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .catalog-card-visual {
+    min-height: 14rem;
+  }
+
+  .catalog-card-meta {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
+// Record cards: small portrait, category, value, character, date, then header and dice
+
+.wrapup-records {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (min-width: 1200px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.wrapup-records-single {
+  margin-top: 2rem;
+
+  @media (min-width: 768px) {
+    grid-template-columns: minmax(0, 32rem);
+  }
+}
+
+.wrapup-record {
+  --wrapup-record-accent-rgb: var(--bs-primary-rgb);
+
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  padding: 1rem;
+  border: 1px solid rgba(var(--wrapup-record-accent-rgb), 0.28);
+  background:
+    linear-gradient(145deg, rgba(var(--wrapup-record-accent-rgb), 0.08), transparent 50%),
+    var(--bs-tertiary-bg);
+  box-shadow: 0 0.5rem 1.5rem rgba(var(--bs-black-rgb), 0.18);
+
+  &.is-worst {
+    --wrapup-record-accent-rgb: var(--bs-danger-rgb);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .ws-dice-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 0.5rem;
+  }
+}
+
+.wrapup-record-portrait {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid rgba(var(--wrapup-record-accent-rgb), 0.35);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.wrapup-record-sigil {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: rgba(var(--wrapup-record-accent-rgb), 0.6);
+  font-size: 2.5rem;
+  background:
+    radial-gradient(circle, rgba(var(--wrapup-record-accent-rgb), 0.15), transparent 65%),
+    linear-gradient(135deg, var(--bs-tertiary-bg), var(--bs-body-bg));
+}
+
+.wrapup-record-label {
+  color: rgba(var(--wrapup-record-accent-rgb), 1);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.wrapup-record-value {
+  color: var(--bs-emphasis-color);
+  font-family: $headings-font-family;
+  font-size: 1.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+
+  span {
+    color: var(--bs-secondary-color);
+    font-family: var(--bs-body-font-family);
+    font-size: 0.85rem;
+    font-weight: 400;
+  }
+}
+
+.wrapup-record-character {
+  margin-top: 0.15rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+
+  a {
+    color: var(--bs-body-color);
+    font-weight: 600;
+  }
+}
+
+.wrapup-record-header {
+  margin-top: 0.4rem;
+  font-weight: 600;
+}
+
+// Tables: campaign widgets with the roll count below
+
+.wrapup-campaigns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (min-width: 1200px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.wrapup-campaign {
+  display: flex;
+  flex-direction: column;
+
+  .campaign-list-widget-container {
+    flex: 1 1 auto;
+  }
+}
+
+.wrapup-campaign-rolls {
+  margin: 0.5rem 0 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+}
+
+// Creator: one line per type
+
+.wrapup-creator {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 0.6rem 0 0.6rem 1rem;
+    font-size: 1.1rem;
+    border-left: 2px solid rgba(var(--bs-primary-rgb), 0.55);
+  }
+}
+
+// Titles: badges with a Game Icon sigil
+
+.wrapup-titles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.wrapup-title {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.3);
+  background:
+    radial-gradient(circle at 2.5rem 50%, rgba(var(--bs-primary-rgb), 0.14), transparent 9rem),
+    var(--bs-tertiary-bg);
+}
+
+.wrapup-title-sigil {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  color: var(--bs-primary);
+  font-size: 2rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.45);
+  border-radius: 50%;
+  box-shadow: 0 0 1.25rem rgba(var(--bs-primary-rgb), 0.25);
+}
+
+.wrapup-title-name {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.wrapup-title-reason {
+  margin: 0.2rem 0 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.9rem;
+}
+
+// Empty state and outro
+
+.wrapup-empty-line {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  max-width: 40rem;
+  margin: 0;
+  font-size: clamp(1.15rem, 2.5vw, 1.5rem);
+
+  i {
+    color: var(--bs-primary);
+    font-size: 2.5rem;
+  }
+}
+
+.wrapup-outro {
+  text-align: center;
+
+  .wrapup-chapter-title {
+    margin-right: auto;
+    margin-left: auto;
+  }
+}
+
+.wrapup-outro-sigil {
+  display: block;
+  margin-bottom: 1rem;
+  color: var(--bs-primary);
+  font-size: 3rem;
+  text-shadow: 0 0 1.5rem rgba(var(--bs-primary-rgb), 0.45);
+}
+
+.wrapup-share-status {
+  min-height: 1.5rem;
+  margin: 0.75rem 0 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.9rem;
+}
+
+.wrapup-years {
+  margin-top: 2rem;
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.wrapup-years-title {
+  margin-bottom: 0.75rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+// Reveal on scroll, only when wrapup.js runs and motion is allowed
+
+.wrapup.is-enhanced [data-wrapup-chapter] {
+  > .container {
+    opacity: 0;
+    transform: translateY(1.5rem);
+    transition: opacity 600ms ease, transform 600ms ease;
+  }
+
+  .wrapup-bar {
+    transform: scaleY(0);
+    transition: transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1) 200ms;
+  }
+
+  &.is-visible {
+    > .container {
+      opacity: 1;
+      transform: none;
+    }
+
+    .wrapup-bar {
+      transform: none;
+    }
+  }
+}
+
+@media print, (prefers-reduced-motion: reduce) {
+  .wrapup.is-enhanced [data-wrapup-chapter] {
+    > .container,
+    .wrapup-bar {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+  }
+}

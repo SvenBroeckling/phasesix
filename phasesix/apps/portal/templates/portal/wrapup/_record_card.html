@@ -1,0 +1,39 @@
+{% load i18n portal_extras %}
+{% comment %}
+  One roll as a compact card. Parameters: roll, label, value, caption (optional), worst (danger accent).
+  Header and dice only for rolls in roll_detail_ids, which the view checks fresh on every request, since the
+  rolls themselves come from the cache.
+  Characters in hidden_character_ids (plot NPCs the viewer may not see) appear without name or portrait;
+  the cached roll still carries both.
+{% endcomment %}
+{% with character=roll.character %}
+  <article class="wrapup-record{% if worst %} is-worst{% endif %}">
+    <div class="wrapup-record-portrait">
+      {% if character.image and roll.character_id not in hidden_character_ids %}
+        <img src="{% image_url character "160x160" %}" alt="" loading="lazy">
+      {% else %}
+        <span class="wrapup-record-sigil" aria-hidden="true"><i class="gi {% if worst %}gi-lorc-skull-crack{% else %}gi-delapouite-dice-twenty-faces-twenty{% endif %}"></i></span>
+      {% endif %}
+    </div>
+    <div class="wrapup-record-body">
+      <p class="wrapup-record-label">{{ label }}</p>
+      <p class="wrapup-record-value">{{ value }}{% if caption %} <span>{{ caption }}</span>{% endif %}</p>
+      <p class="wrapup-record-character">
+        {% if not character %}
+          {% translate "Game master" %}
+        {% elif roll.character_id in hidden_character_ids %}
+          {% translate "A non-player character" %}
+        {% elif character.id in sheet_character_ids %}
+          <a href="{{ character.get_absolute_url }}">{{ character.name }}</a>
+        {% else %}
+          {{ character.name }}
+        {% endif %}
+        · <time datetime="{{ roll.created_at|date:"c" }}">{{ roll.created_at|date:"DATE_FORMAT" }}</time>
+      </p>
+      {% if roll.id in roll_detail_ids %}
+        {% if roll.header %}<p class="wrapup-record-header">{{ roll.header }}</p>{% endif %}
+        {% include "campaigns/_dice_socket_results.html" with roll=roll %}
+      {% endif %}
+    </div>
+  </article>
+{% endwith %}

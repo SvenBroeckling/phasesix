@@ -301,7 +301,9 @@ def played_campaigns(rolls):
         .order_by("-rolls", "campaign")
     )
     campaigns = (
-        Campaign.objects.select_related("created_by")
+        Campaign.objects.select_related(
+            "created_by", "epoch_extension", "world_extension"
+        )
         .prefetch_related("character_set")
         .in_bulk([row["campaign"] for row in rows])
     )

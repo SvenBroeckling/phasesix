@@ -1,5 +1,6 @@
 from datetime import date, datetime
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from django.contrib.auth.models import User
 from django.contrib.staticfiles import finders
@@ -427,6 +428,11 @@ class PlatformWrapUpTests(WrapUpFixtureMixin, TestCase):
             platform_wrapup(YEAR)
 
 
+# The fixture's extensions have no images, so the campaign widget needs a thumbnail stand-in.
+@patch(
+    "apps.campaigns.models.get_thumbnail",
+    new=Mock(return_value=SimpleNamespace(url="/static/campaign.png")),
+)
 class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
     def test_unknown_user_is_not_found(self):
         response = self.client.get(

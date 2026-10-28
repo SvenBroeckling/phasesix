@@ -1,0 +1,24 @@
+{% load i18n %}
+<section class="wrapup-chapter" id="wrapup-titles" aria-labelledby="wrapup-titles-title" data-wrapup-chapter>
+  <div class="container">
+    <p class="wrapup-eyebrow"><i class="gi gi-lorc-laurel-crown" aria-hidden="true"></i>{% translate "Titles" %}</p>
+    <h2 class="wrapup-chapter-title" id="wrapup-titles-title">
+      {% if is_own %}
+        {% translate "Your titles of the year" %}
+      {% else %}
+        {% blocktranslate with name=wrapup_name %}The titles of {{ name }}{% endblocktranslate %}
+      {% endif %}
+    </h2>
+    <ul class="wrapup-titles">
+      {% for title, reason in titles_display %}
+        <li class="wrapup-title">
+          <span class="wrapup-title-sigil" aria-hidden="true"><i class="gi {{ title.icon }}"></i></span>
+          <div>
+            <h3 class="wrapup-title-name">{{ title.name }}</h3>
+            <p class="wrapup-title-reason">{{ reason }}</p>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
