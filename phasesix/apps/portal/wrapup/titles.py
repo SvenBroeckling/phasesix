@@ -13,6 +13,13 @@ from .creator import WORLDBUILDING_KEYS
 #: Rolls a user needs before a share of their rolls earns a title.
 TITLE_MIN_ROLLS = 20
 
+#: Rolls a user needs before their crit, explode or success rate earns a title;
+#: more than for shares, so a few lucky rolls make no Crit Magnet.
+RATE_TITLE_MIN_ROLLS = 50
+
+#: Sessions (days with rolls at the user's own tables) a Storyteller needs.
+STORYTELLER_MIN_SESSIONS = 3
+
 #: Share of rolls (0..1) for Night Owl, Weekend Warrior and Loyal Companion.
 NIGHT_OWL_SHARE = 0.3
 WEEKEND_WARRIOR_SHARE = 0.7
@@ -44,8 +51,10 @@ def _share_above(sorted_values, value):
 
 
 def _ranked(wrapup):
-    """Whether the user is part of the community rate distributions."""
-    return wrapup.dice is not None and wrapup.hero.rolls >= LUCK_MIN_ROLLS
+    """Whether the user is in the community rate distributions with enough rolls."""
+    return wrapup.dice is not None and wrapup.hero.rolls >= max(
+        LUCK_MIN_ROLLS, RATE_TITLE_MIN_ROLLS
+    )
 
 
 def _active(wrapup):
@@ -110,7 +119,7 @@ def ensemble_cast(wrapup, community):
 
 def storyteller(wrapup, community):
     gm = wrapup.tables.gm
-    if gm is None:
+    if gm is None or gm.sessions < STORYTELLER_MIN_SESSIONS:
         return None
     player_rolls = wrapup.hero.rolls - gm.own_rolls
     if gm.rolls > player_rolls:

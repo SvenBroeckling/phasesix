@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -12,6 +12,7 @@ from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign, Roll
 from apps.characters.models import Character, CharacterReputationAward, Pronoun
 from apps.forum.models import Board, Post, Thread
+from apps.plots.models import Plot
 from apps.portal.wrapup.activity import (
     dice_stats,
     gm_tables,
@@ -25,8 +26,16 @@ from apps.portal.wrapup.creator import (
     CreatorLine,
     creator,
 )
-from apps.portal.wrapup.titles import ADVENTURER, TITLE_RULES, Title, titles
+from apps.portal.wrapup.titles import (
+    ADVENTURER,
+    RATE_TITLE_MIN_ROLLS,
+    TITLE_RULES,
+    Title,
+    titles,
+)
 from apps.rules.models import Extension, Lineage
+from apps.table.cloning import clone_plot_table
+from apps.table.defaults import seed_default_table
 from apps.table.models import Table, TableObject
 
 TZ = ZoneInfo("Europe/Berlin")
@@ -287,6 +296,7 @@ class CreatorTests(WrapUpFixtureMixin, TestCase):
             post = Post.objects.create(thread=thread, text="Hi", created_by=cls.player)
             backdate(post, local(5, 1))
         table = Table.objects.create(name="Table", campaign=cls.campaign)
+        backdate(table, local(1, 1))
         for kind in ("map", "token", "token", "measure"):
             obj = TableObject.objects.create(
                 table=table, kind=kind, created_by=cls.player
@@ -321,6 +331,76 @@ class CreatorTests(WrapUpFixtureMixin, TestCase):
     def test_creator_runs_two_queries(self):
         with self.assertNumQueries(2):
             creator(self.player, START, END)
+
+
+class CreatorCopiesTests(WrapUpFixtureMixin, TestCase):
+    """Plots and table objects made automatically for the user are no creations."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        when = local(6, 1)
+
+        def campaign(name, user):
+            return Campaign.objects.create(
+                name=name,
+                created_by=user,
+                world_extension=cls.campaign.world_extension,
+                epoch_extension=cls.campaign.epoch_extension,
+                currency_map=cls.currency,
+            )
+
+        def plot(user, campaign=None):
+            return Plot.objects.create(
+                name="The Heist",
+                player_abstract="A job.",
+                gm_description="The vault is empty.",
+                epoch_extension=cls.campaign.epoch_extension,
+                world_extension=cls.campaign.world_extension,
+                created_by=user,
+                campaign=campaign,
+            )
+
+        # A stub plot for a campaign without one.
+        Plot.objects.create_stub(campaign("Stub campaign", cls.player))
+        # An own plot, published as a master.
+        cls.own_plot = plot(cls.player, campaign("Own campaign", cls.player))
+        cls.own_plot.make_master(cls.player)
+        # Adopting someone else's master plot with its table.
+        master = plot(cls.other)
+        master_table = Table.objects.create(name="Vault", plot=master)
+        for kind in ("map", "note"):
+            TableObject.objects.create(
+                table=master_table, kind=kind, created_by=cls.other
+            )
+        adopted = campaign("Adopted campaign", cls.player)
+        master.clone(campaign=adopted, owner=cls.player)
+        clone_plot_table(master, adopted, created_by=cls.player)
+        # A new table with its default layout, and a token placed an hour later.
+        seeded = Table.objects.create(name="Seeded", campaign=adopted)
+        seed_default_table(seeded, cls.player)
+
+        Plot.objects.update(created_at=when)
+        Table.objects.update(created_at=when)
+        TableObject.objects.update(created_at=when + timedelta(seconds=1))
+        placed = TableObject.objects.create(
+            table=seeded, kind="token", created_by=cls.player
+        )
+        backdate(placed, when + timedelta(hours=1))
+
+    def test_fixture_has_automatic_copies(self):
+        self.assertEqual(Plot.objects.filter(created_by=self.player).count(), 4)
+        self.assertGreater(
+            TableObject.objects.filter(created_by=self.player).count(), 3
+        )
+
+    def test_creator_counts_only_the_written_plot_and_the_placed_object(self):
+        result = creator(self.player, START, END)
+
+        self.assertEqual(
+            [(line.key, line.count) for line in result.lines],
+            [("plot", 1), ("table_object:token", 1)],
+        )
 
 
 class CreatorTableTests(SimpleTestCase):
@@ -392,7 +472,9 @@ class TitleRuleTests(SimpleTestCase):
             },
             "ensemble_cast": {"hero": SimpleNamespace(rolls=100, characters_played=5)},
             "storyteller": {
-                "tables": SimpleNamespace(gm=SimpleNamespace(rolls=150, own_rolls=10))
+                "tables": SimpleNamespace(
+                    gm=SimpleNamespace(sessions=3, rolls=150, own_rolls=10)
+                )
             },
             "worldbuilder": {
                 "creator": SimpleNamespace(
@@ -418,7 +500,29 @@ class TitleRuleTests(SimpleTestCase):
 
     def test_storyteller_needs_more_gm_rolls_than_player_rolls(self):
         wrapup = neutral_wrapup(
-            tables=SimpleNamespace(gm=SimpleNamespace(rolls=90, own_rolls=10))
+            tables=SimpleNamespace(
+                gm=SimpleNamespace(sessions=3, rolls=90, own_rolls=10)
+            )
+        )
+
+        self.assertEqual(title_keys(wrapup), ["adventurer"])
+
+    def test_storyteller_needs_sessions(self):
+        wrapup = neutral_wrapup(
+            tables=SimpleNamespace(
+                gm=SimpleNamespace(sessions=2, rolls=150, own_rolls=0)
+            )
+        )
+
+        self.assertEqual(title_keys(wrapup), ["adventurer"])
+
+    def test_rate_titles_need_more_rolls(self):
+        wrapup = neutral_wrapup(
+            hero=SimpleNamespace(rolls=RATE_TITLE_MIN_ROLLS - 1, characters_played=2),
+            dice=SimpleNamespace(success_rate=0.3, crit_rate=0.2, explode_rate=0.5),
+            cast=SimpleNamespace(
+                top=[SimpleNamespace(character=SimpleNamespace(name="Ash"), rolls=25)]
+            ),
         )
 
         self.assertEqual(title_keys(wrapup), ["adventurer"])
@@ -428,7 +532,9 @@ class TitleRuleTests(SimpleTestCase):
             hero=SimpleNamespace(rolls=100, characters_played=6),
             table_year=SimpleNamespace(night_share=0.5, weekend_share=0.8),
             dice=SimpleNamespace(success_rate=0.5, crit_rate=0.2, explode_rate=0.5),
-            tables=SimpleNamespace(gm=SimpleNamespace(rolls=150, own_rolls=0)),
+            tables=SimpleNamespace(
+                gm=SimpleNamespace(sessions=3, rolls=150, own_rolls=0)
+            ),
         )
 
         self.assertEqual(
@@ -457,7 +563,9 @@ class TitleRuleTests(SimpleTestCase):
             cast=SimpleNamespace(
                 top=[SimpleNamespace(character=SimpleNamespace(name="Ash"), rolls=95)]
             ),
-            tables=SimpleNamespace(gm=SimpleNamespace(rolls=150, own_rolls=0)),
+            tables=SimpleNamespace(
+                gm=SimpleNamespace(sessions=3, rolls=150, own_rolls=0)
+            ),
             creator=SimpleNamespace(count=lambda keys: 7),
         )
         matched = [

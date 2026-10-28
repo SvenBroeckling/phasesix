@@ -1,9 +1,10 @@
 """WrapUp chapter about what the user created: homebrew, wiki pages, plots, forum posts, table objects."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Subquery
+from django.db.models import Count, F, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils.translation import ngettext_lazy
 
@@ -12,7 +13,7 @@ from apps.body_modifications.models import BodyModification
 from apps.forum.models import Post, Thread
 from apps.magic.models import BaseSpell
 from apps.pantheon.models import Entity
-from apps.plots.models import Plot
+from apps.plots.models import STUB_PLOT_MARKER, Plot
 from apps.potions.models import Recipe
 from apps.rules.models import Foe, Lineage, Template
 from apps.table.models import TableObject
@@ -37,6 +38,23 @@ CREATOR_MODELS = (
     ("forum_thread", Thread),
     ("forum_post", Post),
 )
+
+#: Objects of a counted model the user did not write although ``created_by``
+#: names them: a stub plot made for a campaign without one
+#: (``Plot.objects.create_stub``), a campaign's copy of an adopted plot
+#: (``cloned_from``) and the published master of a plot the user already has
+#: (``Plot.make_master``: no campaign, no ``cloned_from``, ``homebrew_campaign``
+#: names the source).
+CREATOR_EXCLUDES = {
+    "plot": Q(gm_description=STUB_PLOT_MARKER)
+    | Q(cloned_from__isnull=False)
+    | Q(campaign__isnull=True, homebrew_campaign__isnull=False),
+}
+
+#: Table objects created this soon after their table came with it: the default
+#: layout (``seed_default_table``) or a copy of a plot's table
+#: (``clone_table``), not placed by the user.
+TABLE_SEED_WINDOW = timedelta(seconds=60)
 
 #: Table object kinds worth a line, in display order (measurements are not creations).
 TABLE_OBJECT_KINDS = (
@@ -165,14 +183,16 @@ class Creator:
         return sum(line.count for line in self.lines if line.key in keys)
 
 
-def _created_count(model, user, start, end):
+def _created_count(key, model, user, start, end):
     """Scalar subquery: objects of ``model`` the user created in ``[start, end)``."""
+    objects = model.objects.filter(
+        created_by=user, created_at__gte=start, created_at__lt=end
+    )
+    if key in CREATOR_EXCLUDES:
+        objects = objects.exclude(CREATOR_EXCLUDES[key])
     return Coalesce(
         Subquery(
-            model.objects.filter(
-                created_by=user, created_at__gte=start, created_at__lt=end
-            )
-            .order_by()
+            objects.order_by()
             .values("created_by")
             .annotate(count=Count("pk"))
             .values("count")
@@ -193,7 +213,7 @@ def creator(user, start, end):
         .objects.filter(pk=user.pk)
         .values(
             **{
-                f"wrapup_{key}": _created_count(model, user, start, end)
+                f"wrapup_{key}": _created_count(key, model, user, start, end)
                 for key, model in CREATOR_MODELS
             }
         )
@@ -206,6 +226,7 @@ def creator(user, start, end):
             created_at__lt=end,
             kind__in=TABLE_OBJECT_KINDS,
         )
+        .filter(created_at__gte=F("table__created_at") + TABLE_SEED_WINDOW)
         .order_by()
         .values("kind")
         .annotate(count=Count("pk"))
