@@ -1,0 +1,35 @@
+{% load i18n portal_extras %}
+{% comment %}
+  One roll as a compact card. Parameters: roll, label, value, caption (optional),
+  worst (danger accent), public_details (show header and dice without checking roll_detail_ids,
+  for community records that are public by definition).
+{% endcomment %}
+{% with character=roll.character %}
+  <article class="wrapup-record{% if worst %} is-worst{% endif %}">
+    <div class="wrapup-record-portrait">
+      {% if character.image %}
+        <img src="{% image_url character "160x160" %}" alt="" loading="lazy">
+      {% else %}
+        <span class="wrapup-record-sigil" aria-hidden="true"><i class="gi {% if worst %}gi-lorc-skull-crack{% else %}gi-delapouite-dice-twenty-faces-twenty{% endif %}"></i></span>
+      {% endif %}
+    </div>
+    <div class="wrapup-record-body">
+      <p class="wrapup-record-label">{{ label }}</p>
+      <p class="wrapup-record-value">{{ value }}{% if caption %} <span>{{ caption }}</span>{% endif %}</p>
+      <p class="wrapup-record-character">
+        {% if not character %}
+          {% translate "Game master" %}
+        {% elif character.id in sheet_character_ids %}
+          <a href="{{ character.get_absolute_url }}">{{ character.name }}</a>
+        {% else %}
+          {{ character.name }}
+        {% endif %}
+        · <time datetime="{{ roll.created_at|date:"c" }}">{{ roll.created_at|date:"DATE_FORMAT" }}</time>
+      </p>
+      {% if public_details or roll.id in roll_detail_ids %}
+        {% if roll.header %}<p class="wrapup-record-header">{{ roll.header }}</p>{% endif %}
+        {% include "campaigns/_dice_socket_results.html" with roll=roll %}
+      {% endif %}
+    </div>
+  </article>
+{% endwith %}

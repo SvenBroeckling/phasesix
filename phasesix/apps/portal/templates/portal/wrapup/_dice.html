@@ -1,0 +1,69 @@
+{% load i18n l10n %}
+{% with dice=wrapup.dice %}
+  <section class="wrapup-chapter" id="wrapup-dice" aria-labelledby="wrapup-dice-title" data-wrapup-chapter>
+    <div class="container">
+      <p class="wrapup-eyebrow"><i class="gi gi-delapouite-dice-six-faces-five" aria-hidden="true"></i>{% translate "The dice" %}</p>
+      <h2 class="wrapup-chapter-title" id="wrapup-dice-title">
+        {% if is_own %}
+          {% translate "How your dice fell" %}
+        {% else %}
+          {% blocktranslate with name=wrapup_name %}How the dice of {{ name }} fell{% endblocktranslate %}
+        {% endif %}
+      </h2>
+
+      <p class="wrapup-big-number">
+        <span class="wrapup-number" data-wrapup-count="{{ dice.dice|unlocalize }}">{{ dice.dice }}</span>
+        <span class="wrapup-big-number-label">{% translate "Dice thrown" %}</span>
+      </p>
+
+      <dl class="wrapup-facts">
+        {% if dice.success_rate is not None %}
+          {% widthratio dice.success_rate 1 100 as success_percent %}
+          <div class="wrapup-fact">
+            <dt>{% translate "Success rate" %}</dt>
+            <dd>
+              {{ success_percent }} %
+              {% if dice.luck_percentile is not None %}
+                <span>{% blocktranslate with percent=dice.luck_percentile %}Luckier than {{ percent }} % of players{% endblocktranslate %}</span>
+              {% endif %}
+            </dd>
+          </div>
+        {% endif %}
+        {% if dice.crits %}
+          <div class="wrapup-fact">
+            <dt>{% translate "Crits" %}</dt>
+            <dd>{{ dice.crits }}</dd>
+          </div>
+        {% endif %}
+        {% if dice.exploded %}
+          <div class="wrapup-fact">
+            <dt>{% translate "Exploded dice" %}</dt>
+            <dd>{{ dice.exploded }}</dd>
+          </div>
+        {% endif %}
+        {# Headers are aggregated across campaigns and cannot be checked per roll, so only the owner sees them. #}
+        {% if is_own and dice.top_headers %}
+          <div class="wrapup-fact">
+            <dt>{% translate "Most rolled" %}</dt>
+            <dd>
+              <ol class="wrapup-ranking">
+                {% for header, count in dice.top_headers %}
+                  <li>{{ header }} <span>{% blocktranslate count counter=count %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktranslate %}</span></li>
+                {% endfor %}
+              </ol>
+            </dd>
+          </div>
+        {% endif %}
+      </dl>
+
+      {# The cursed roll is often the worst roll as well; the hall of rolls shows it then. #}
+      {% if dice.cursed_roll and dice.cursed_roll.id != wrapup.records.worst.roll.id %}
+        <div class="wrapup-records wrapup-records-single">
+          {% translate "The cursed roll" as cursed_label %}
+          {% translate "dice, not a single success" as cursed_caption %}
+          {% include "portal/wrapup/_record_card.html" with roll=dice.cursed_roll label=cursed_label value=dice.cursed_roll.get_dice_list|length caption=cursed_caption worst=True public_details=False %}
+        </div>
+      {% endif %}
+    </div>
+  </section>
+{% endwith %}

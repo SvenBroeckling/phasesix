@@ -1,0 +1,84 @@
+{% load i18n l10n %}
+<section class="wrapup-chapter" id="wrapup-community" aria-labelledby="wrapup-community-title" data-wrapup-chapter>
+  <div class="container">
+    <p class="wrapup-eyebrow"><i class="gi gi-lorc-two-shadows" aria-hidden="true"></i>{% translate "The community's year" %}</p>
+    <h2 class="wrapup-chapter-title" id="wrapup-community-title">{% translate "What else was happening?" %}</h2>
+
+    {% if community.rolls or community.dice or community.characters_created or community.campaigns_created %}
+      <dl class="wrapup-stats">
+        {% if community.rolls %}
+          <div class="wrapup-stat">
+            <dt>{% translate "Rolls" %}</dt>
+            <dd class="wrapup-number" data-wrapup-count="{{ community.rolls|unlocalize }}">{{ community.rolls }}</dd>
+          </div>
+        {% endif %}
+        {% if community.dice %}
+          <div class="wrapup-stat">
+            <dt>{% translate "Dice thrown" %}</dt>
+            <dd class="wrapup-number" data-wrapup-count="{{ community.dice|unlocalize }}">{{ community.dice }}</dd>
+          </div>
+        {% endif %}
+        {% if community.characters_created %}
+          <div class="wrapup-stat">
+            <dt>{% translate "Characters created" %}</dt>
+            <dd class="wrapup-number" data-wrapup-count="{{ community.characters_created|unlocalize }}">{{ community.characters_created }}</dd>
+          </div>
+        {% endif %}
+        {% if community.campaigns_created %}
+          <div class="wrapup-stat">
+            <dt>{% translate "Campaigns started" %}</dt>
+            <dd class="wrapup-number" data-wrapup-count="{{ community.campaigns_created|unlocalize }}">{{ community.campaigns_created }}</dd>
+          </div>
+        {% endif %}
+      </dl>
+    {% endif %}
+
+    <dl class="wrapup-facts">
+      {% if community.play_days %}
+        <div class="wrapup-fact">
+          <dt>{% translate "Play days" %}</dt>
+          <dd>{{ community.play_days }}</dd>
+        </div>
+      {% endif %}
+      {% if community.busiest_day %}
+        <div class="wrapup-fact">
+          <dt>{% translate "Busiest day" %}</dt>
+          <dd>
+            <time datetime="{{ community.busiest_day|date:"Y-m-d" }}">{{ community.busiest_day|date:"DATE_FORMAT" }}</time>
+            <span>{% blocktranslate count counter=community.busiest_day_rolls %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktranslate %}</span>
+          </dd>
+        </div>
+      {% endif %}
+      {% if community.top_lineage %}
+        <div class="wrapup-fact">
+          <dt>{% translate "Most popular lineage" %}</dt>
+          <dd>{{ community.top_lineage }}</dd>
+        </div>
+      {% endif %}
+      {% if community.top_world %}
+        <div class="wrapup-fact">
+          <dt>{% translate "Most popular world" %}</dt>
+          <dd>{{ community.top_world }}</dd>
+        </div>
+      {% endif %}
+      {% if is_own and dice_share %}
+        <div class="wrapup-fact">
+          <dt>{% translate "Your share" %}</dt>
+          <dd>
+            {{ dice_share|floatformat:"-1" }} %
+            <span>{% blocktranslate with share=dice_share|floatformat:"-1" %}You threw {{ share }} % of all dice this year.{% endblocktranslate %}</span>
+          </dd>
+        </div>
+      {% endif %}
+    </dl>
+
+    {% if community.records %}
+      <h3 class="wrapup-subtitle">{% translate "Top rolls" %}</h3>
+      <div class="wrapup-records">
+        {% for record in community.records %}
+          {% include "portal/wrapup/_record_card.html" with roll=record.roll label=record.label value=record.value worst=record.is_worst public_details=True %}
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</section>

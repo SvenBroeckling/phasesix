@@ -1,0 +1,109 @@
+{% load i18n portal_extras %}
+{% with cast=wrapup.cast %}
+  <section class="wrapup-chapter" id="wrapup-cast" aria-labelledby="wrapup-cast-title" data-wrapup-chapter>
+    <div class="container">
+      <p class="wrapup-eyebrow"><i class="gi gi-delapouite-meeple-group" aria-hidden="true"></i>{% translate "The cast" %}</p>
+      <h2 class="wrapup-chapter-title" id="wrapup-cast-title">
+        {% if is_own %}
+          {% blocktranslate count counter=wrapup.hero.characters_played %}You played {{ counter }} character.{% plural %}You played {{ counter }} characters.{% endblocktranslate %}
+        {% else %}
+          {% blocktranslate with name=wrapup_name count counter=wrapup.hero.characters_played %}{{ name }} played {{ counter }} character.{% plural %}{{ name }} played {{ counter }} characters.{% endblocktranslate %}
+        {% endif %}
+      </h2>
+
+      {% if cast.top %}
+        <div class="wrapup-cast">
+          {% for member in cast.top %}
+            {% with character=member.character %}
+              <article class="catalog-card wrapup-cast-card">
+                <div class="catalog-card-visual">
+                  {% if character.image %}
+                    <img src="{% image_url character "400x400" %}" alt="" loading="lazy" {% focal_image_attrs character %}>
+                  {% else %}
+                    <div class="catalog-card-sigil" aria-hidden="true"><i class="gi gi-delapouite-person"></i></div>
+                  {% endif %}
+                  <div class="catalog-card-shade" aria-hidden="true"></div>
+                  <div class="catalog-card-heading">
+                    <span class="catalog-card-type">#{{ forloop.counter }}{% if character.lineage %} · {{ character.lineage }}{% endif %}{% if member.world %} · {{ member.world }}{% endif %}</span>
+                    <h3>
+                      {% if character.id in sheet_character_ids %}
+                        <a class="catalog-card-title-link" href="{{ character.get_absolute_url }}">{{ character.name }}</a>
+                      {% else %}
+                        {{ character.name }}
+                      {% endif %}
+                    </h3>
+                  </div>
+                </div>
+                <div class="catalog-card-body">
+                  <div class="catalog-card-meta">
+                    <span><i class="fas fa-dice" aria-hidden="true"></i>{% blocktranslate count counter=member.rolls %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktranslate %}</span>
+                    <span><i class="far fa-calendar-alt" aria-hidden="true"></i>{% blocktranslate count counter=member.play_days %}{{ counter }} play day{% plural %}{{ counter }} play days{% endblocktranslate %}</span>
+                    {% if member.success_rate is not None %}
+                      {% widthratio member.success_rate 1 100 as success_percent %}
+                      <span><i class="fas fa-bullseye" aria-hidden="true"></i>{% blocktranslate with percent=success_percent %}{{ percent }} % successes{% endblocktranslate %}</span>
+                    {% endif %}
+                  </div>
+                </div>
+              </article>
+            {% endwith %}
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <dl class="wrapup-facts">
+        {% if cast.new_characters %}
+          <div class="wrapup-fact">
+            <dt>{% translate "New characters" %}</dt>
+            <dd>
+              {{ cast.new_characters }}
+              {% if cast.lineage_mix %}
+                <span>{% for lineage, count in cast.lineage_mix %}{{ lineage }} × {{ count }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+              {% endif %}
+              {% if cast.world_mix %}
+                <span>{% for world, count in cast.world_mix %}{{ world }} × {{ count }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+              {% endif %}
+            </dd>
+          </div>
+        {% endif %}
+        {% if cast.reputation %}
+          <div class="wrapup-fact">
+            <dt>{% translate "Reputation earned" %}</dt>
+            <dd>
+              {{ cast.reputation }}
+              {% if cast.biggest_award %}
+                <span>
+                  {% if cast.biggest_award.reason %}
+                    {% blocktranslate with amount=cast.biggest_award.amount reason=cast.biggest_award.reason %}Biggest award: {{ amount }} for “{{ reason }}”{% endblocktranslate %}
+                  {% else %}
+                    {% blocktranslate with amount=cast.biggest_award.amount %}Biggest award: {{ amount }}{% endblocktranslate %}
+                  {% endif %}
+                </span>
+              {% endif %}
+            </dd>
+          </div>
+        {% endif %}
+        {% if cast.templates_learned %}
+          <div class="wrapup-fact">
+            <dt>{% translate "Templates learned" %}</dt>
+            <dd>{{ cast.templates_learned }}</dd>
+          </div>
+        {% endif %}
+        {% if cast.quirks_gained %}
+          <div class="wrapup-fact">
+            <dt>{% translate "Quirks gained" %}</dt>
+            <dd>
+              {{ cast.quirks_gained }}
+              <span>{% blocktranslate count counter=cast.quirks_gained %}Something whispered, and a mind gave way.{% plural %}Something whispered, and minds gave way, {{ counter }} times.{% endblocktranslate %}</span>
+            </dd>
+          </div>
+        {% endif %}
+        {% if cast.body_modifications %}
+          <div class="wrapup-fact">
+            <dt>{% translate "Body modifications installed" %}</dt>
+            <dd>{{ cast.body_modifications }}</dd>
+          </div>
+        {% endif %}
+      </dl>
+    </div>
+  </section>
+{% endwith %}

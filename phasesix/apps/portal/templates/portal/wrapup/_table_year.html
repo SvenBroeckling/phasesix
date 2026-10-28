@@ -1,0 +1,96 @@
+{% load i18n l10n %}
+{% with table_year=wrapup.table_year %}
+  <section class="wrapup-chapter" id="wrapup-table-year" aria-labelledby="wrapup-table-year-title" data-wrapup-chapter>
+    <div class="container">
+      <p class="wrapup-eyebrow"><i class="gi gi-delapouite-calendar" aria-hidden="true"></i>{% translate "The year at the table" %}</p>
+      <h2 class="wrapup-chapter-title" id="wrapup-table-year-title">
+        {% if is_own %}
+          {% blocktranslate count counter=table_year.play_days %}You sat at the table on {{ counter }} day.{% plural %}You sat at the table on {{ counter }} days.{% endblocktranslate %}
+        {% else %}
+          {% blocktranslate with name=wrapup_name count counter=table_year.play_days %}{{ name }} sat at the table on {{ counter }} day.{% plural %}{{ name }} sat at the table on {{ counter }} days.{% endblocktranslate %}
+        {% endif %}
+      </h2>
+
+      <ol class="wrapup-bars" aria-label="{% translate "Rolls per month" %}">
+        {% for month, count, percent in table_year.month_bars %}
+          <li class="{% if month.month == table_year.busiest_month %}is-peak{% endif %}" style="--bar-height: {{ percent|unlocalize }}%">
+            <span class="wrapup-bar-value" aria-hidden="true">{{ count }}</span>
+            <span class="wrapup-bar" aria-hidden="true"></span>
+            <span class="wrapup-bar-label" aria-hidden="true">{{ month|date:"M" }}</span>
+            <span class="visually-hidden">{% blocktranslate with month=month|date:"F" count counter=count %}{{ month }}: {{ counter }} roll{% plural %}{{ month }}: {{ counter }} rolls{% endblocktranslate %}</span>
+          </li>
+        {% endfor %}
+      </ol>
+
+      <dl class="wrapup-facts">
+        {% if table_year.busiest_month %}
+          <div class="wrapup-fact">
+            <dt>{% translate "Busiest month" %}</dt>
+            <dd>{% for month, count, percent in table_year.month_bars %}{% if month.month == table_year.busiest_month %}{{ month|date:"F" }}<span>{% blocktranslate count counter=count %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktranslate %}</span>{% endif %}{% endfor %}</dd>
+          </div>
+        {% endif %}
+        {% if table_year.favourite_weekday is not None %}
+          <div class="wrapup-fact">
+            <dt>{% translate "Favourite weekday" %}</dt>
+            <dd>
+              {% for label, count, percent in table_year.weekday_bars %}{% if forloop.counter0 == table_year.favourite_weekday %}{{ label }}{% endif %}{% endfor %}
+              <ol class="wrapup-bars wrapup-bars-small" aria-label="{% translate "Rolls per weekday" %}">
+                {% for label, count, percent in table_year.weekday_bars %}
+                  <li class="{% if forloop.counter0 == table_year.favourite_weekday %}is-peak{% endif %}" style="--bar-height: {{ percent|unlocalize }}%">
+                    <span class="wrapup-bar" aria-hidden="true"></span>
+                    <span class="visually-hidden">{% blocktranslate with weekday=label count counter=count %}{{ weekday }}: {{ counter }} roll{% plural %}{{ weekday }}: {{ counter }} rolls{% endblocktranslate %}</span>
+                  </li>
+                {% endfor %}
+              </ol>
+            </dd>
+          </div>
+        {% endif %}
+        {% if table_year.longest_week_streak %}
+          <div class="wrapup-fact">
+            <dt>{% translate "Longest streak" %}</dt>
+            <dd>{% blocktranslate count counter=table_year.longest_week_streak %}{{ counter }} week in a row{% plural %}{{ counter }} weeks in a row{% endblocktranslate %}</dd>
+          </div>
+        {% endif %}
+        {% if table_year.first_roll %}
+          {% with roll=table_year.first_roll %}
+            <div class="wrapup-fact">
+              <dt>{% translate "First roll" %}</dt>
+              <dd>
+                <time datetime="{{ roll.created_at|date:"c" }}">{{ roll.created_at|date:"DATE_FORMAT" }}</time>
+                {% if roll.header and roll.id in roll_detail_ids %}<span>{{ roll.header }}</span>{% endif %}
+              </dd>
+            </div>
+          {% endwith %}
+        {% endif %}
+        {% if table_year.last_roll %}
+          {% with roll=table_year.last_roll %}
+            <div class="wrapup-fact">
+              <dt>{% translate "Last roll" %}</dt>
+              <dd>
+                <time datetime="{{ roll.created_at|date:"c" }}">{{ roll.created_at|date:"DATE_FORMAT" }}</time>
+                {% if roll.header and roll.id in roll_detail_ids %}<span>{{ roll.header }}</span>{% endif %}
+              </dd>
+            </div>
+          {% endwith %}
+        {% endif %}
+        {% if table_year.latest_roll %}
+          {% with roll=table_year.latest_roll %}
+            <div class="wrapup-fact">
+              <dt>{% translate "Latest roll of the day" %}</dt>
+              <dd>
+                {{ roll.created_at|time:"H:i" }}
+                <span>
+                  {% if is_own %}
+                    {% blocktranslate with weekday=roll.created_at|date:"l" %}Your latest roll happened on a {{ weekday }}.{% endblocktranslate %}
+                  {% else %}
+                    {% blocktranslate with name=wrapup_name weekday=roll.created_at|date:"l" %}The latest roll of {{ name }} happened on a {{ weekday }}.{% endblocktranslate %}
+                  {% endif %}
+                </span>
+              </dd>
+            </div>
+          {% endwith %}
+        {% endif %}
+      </dl>
+    </div>
+  </section>
+{% endwith %}
