@@ -3,11 +3,13 @@
   One roll as a compact card. Parameters: roll, label, value, caption (optional),
   worst (danger accent), public_details (show header and dice without checking roll_detail_ids,
   for community records that are public by definition).
+  Characters in hidden_character_ids (plot NPCs the viewer may not see) appear without name or portrait;
+  the cached roll still carries both.
 {% endcomment %}
 {% with character=roll.character %}
   <article class="wrapup-record{% if worst %} is-worst{% endif %}">
     <div class="wrapup-record-portrait">
-      {% if character.image %}
+      {% if character.image and roll.character_id not in hidden_character_ids %}
         <img src="{% image_url character "160x160" %}" alt="" loading="lazy">
       {% else %}
         <span class="wrapup-record-sigil" aria-hidden="true"><i class="gi {% if worst %}gi-lorc-skull-crack{% else %}gi-delapouite-dice-twenty-faces-twenty{% endif %}"></i></span>
@@ -19,6 +21,8 @@
       <p class="wrapup-record-character">
         {% if not character %}
           {% translate "Game master" %}
+        {% elif roll.character_id in hidden_character_ids %}
+          {% translate "A non-player character" %}
         {% elif character.id in sheet_character_ids %}
           <a href="{{ character.get_absolute_url }}">{{ character.name }}</a>
         {% else %}

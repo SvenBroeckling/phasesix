@@ -72,7 +72,8 @@
               {{ cast.reputation }}
               {% if cast.biggest_award %}
                 <span>
-                  {% if cast.biggest_award.reason %}
+                  {# The reason is free text from the game master, so only the owner reads it. #}
+                  {% if is_own and cast.biggest_award.reason %}
                     {% blocktranslate with amount=cast.biggest_award.amount reason=cast.biggest_award.reason %}Biggest award: {{ amount }} for “{{ reason }}”{% endblocktranslate %}
                   {% else %}
                     {% blocktranslate with amount=cast.biggest_award.amount %}Biggest award: {{ amount }}{% endblocktranslate %}

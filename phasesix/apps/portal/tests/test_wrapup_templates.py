@@ -4,8 +4,11 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
+from django.db import connection
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import resolve, reverse
 from django.utils import translation
 
@@ -13,6 +16,7 @@ from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign, Roll
 from apps.characters.models import Character, Pronoun
 from apps.portal.models import Profile
+from apps.portal.tests.test_wrapup import WrapUpFixtureMixin
 from apps.rules.models import Extension, Lineage
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -213,6 +217,7 @@ class WrapUpChapterTemplateTests(TestCase):
             if is_own
             else {self.public_roll.id},
             "sheet_character_ids": {self.character.id},
+            "hidden_character_ids": set(),
             "visible_played": [SimpleNamespace(campaign=self.campaign, rolls=40)]
             if is_own
             else [],
@@ -312,3 +317,80 @@ class WrapUpChapterTemplateTests(TestCase):
         self.assertNotIn("Behind the screen", html)
         self.assertNotIn("And your worst one", html)
         self.assertIn('id="wrapup-records"', html)
+
+
+@override_settings(COMPRESS_ENABLED=False)
+@patch(
+    "apps.campaigns.models.get_thumbnail",
+    return_value=SimpleNamespace(url="/static/campaign.png"),
+)
+class WrapUpPageTests(WrapUpFixtureMixin, TestCase):
+    """The real page through the view, rendered in English."""
+
+    def page(self, viewer=None, owner=None):
+        self.client.logout()
+        if viewer:
+            self.client.force_login(viewer)
+        return self.client.get(self.url(owner), headers={"accept-language": "en"})
+
+    def test_owner_reads_your_and_visitor_reads_the_name(self, thumbnail):
+        owner_page = self.page(self.player)
+        self.assertContains(owner_page, "Your best rolls")
+        self.assertContains(owner_page, "You rolled in 2 campaigns.")
+        self.assertNotContains(owner_page, "The best rolls of")
+
+        for viewer in (None, self.visitor):
+            with self.subTest(viewer=viewer):
+                visitor_page = self.page(viewer)
+                self.assertContains(visitor_page, "The best rolls of Wrapup-player")
+                self.assertContains(
+                    visitor_page, "Wrapup-player rolled in 2 campaigns."
+                )
+                self.assertNotContains(visitor_page, "Your best rolls")
+                self.assertNotContains(visitor_page, "Your share")
+
+    def test_empty_year_shows_hero_empty_line_and_community(self, thumbnail):
+        response = self.page(self.visitor, owner=self.visitor)
+
+        self.assertContains(response, "2025 in Review")
+        self.assertContains(response, "No dice were rolled this year")
+        self.assertContains(response, 'id="wrapup-community"')
+        for chapter in ("wrapup-cast", "wrapup-records", "wrapup-tables"):
+            with self.subTest(chapter=chapter):
+                self.assertNotContains(response, f'id="{chapter}"')
+
+    def test_visitor_does_not_see_header_or_dice_of_a_private_campaign(self, thumbnail):
+        # Roll A (12,12,12 = 36) in the private campaign holds the highest total.
+        sum_of_roll_a = '<span class="text-muted">= 36</span>'
+        self.assertContains(self.page(self.player), sum_of_roll_a)
+
+        response = self.page(self.visitor)
+
+        self.assertContains(response, "Highest total")
+        self.assertNotContains(response, sum_of_roll_a)
+        self.assertNotContains(response, "Private table")
+        self.assertContains(response, "1 more campaign is private.")
+
+    def test_hidden_plot_npc_is_shown_as_a_non_player_character(self, thumbnail):
+        # The innkeeper's roll is a community record on the player's page.
+        for viewer in (None, self.visitor, self.player):
+            with self.subTest(viewer=viewer):
+                response = self.page(viewer)
+                self.assertContains(response, "A non-player character")
+                self.assertNotContains(response, ">Innkeeper<")
+                self.assertNotContains(response, "Innkeeper\n")
+
+        response = self.page(self.game_master)
+        self.assertContains(response, "Innkeeper")
+        self.assertNotContains(response, "A non-player character")
+
+    def test_rendered_page_queries_are_bounded_on_a_cold_cache(self, thumbnail):
+        for viewer in (self.player, self.visitor):
+            with self.subTest(viewer=viewer):
+                self.client.force_login(viewer)
+                cache.clear()
+                with CaptureQueriesContext(connection) as queries:
+                    response = self.client.get(self.url())
+
+                self.assertEqual(response.status_code, 200)
+                self.assertLessEqual(len(queries), 50)

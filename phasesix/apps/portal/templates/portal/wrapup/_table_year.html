@@ -26,14 +26,17 @@
         {% if table_year.busiest_month %}
           <div class="wrapup-fact">
             <dt>{% translate "Busiest month" %}</dt>
-            <dd>{% for month, count, percent in table_year.month_bars %}{% if month.month == table_year.busiest_month %}{{ month|date:"F" }}<span>{% blocktranslate count counter=count %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktranslate %}</span>{% endif %}{% endfor %}</dd>
+            <dd>
+              {{ table_year.busiest_month_date|date:"F" }}
+              {% for month, count, percent in table_year.month_bars %}{% if month.month == table_year.busiest_month %}<span>{% blocktranslate count counter=count %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktranslate %}</span>{% endif %}{% endfor %}
+            </dd>
           </div>
         {% endif %}
         {% if table_year.favourite_weekday is not None %}
           <div class="wrapup-fact">
             <dt>{% translate "Favourite weekday" %}</dt>
             <dd>
-              {% for label, count, percent in table_year.weekday_bars %}{% if forloop.counter0 == table_year.favourite_weekday %}{{ label }}{% endif %}{% endfor %}
+              {{ table_year.favourite_weekday_name }}
               <ol class="wrapup-bars wrapup-bars-small" aria-label="{% translate "Rolls per weekday" %}">
                 {% for label, count, percent in table_year.weekday_bars %}
                   <li class="{% if forloop.counter0 == table_year.favourite_weekday %}is-peak{% endif %}" style="--bar-height: {{ percent|unlocalize }}%">
