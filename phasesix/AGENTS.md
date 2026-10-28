@@ -29,11 +29,19 @@ directory; collected static files and uploads are stored in `static_files/` and
   the configured `DATABASE_*` (PostgreSQL) database, with migrations. `--keepdb`
   reuses the `test_<DATABASE_NAME>` database and only applies new migrations;
   drop it after editing or removing an existing migration, or when the test
-  database is out of sync. With `--parallel`, the clones (`test_<name>_1..N`)
-  are kept but not migrated, so also run once without `--keepdb` after adding
-  a new migration. Parallel agents or worktrees set their own
-  `DATABASE_NAME` (e.g. `DATABASE_NAME=phasesix_<agent>`) so their test
+  database is out of sync. The project test runner clones the worker
+  databases (`test_<name>_1..N`) afresh on every run, so they always match
+  the kept database. Without `--keepdb` every run applies all migrations
+  again, which takes about a minute. Parallel agents or worktrees set their
+  own `DATABASE_NAME` (e.g. `DATABASE_NAME=phasesix_<agent>`) so their test
   databases don't collide; pass `--noinput` in non-interactive runs.
+- `uv run manage.py test --keepdb --parallel 12 --noinput --exclude-tag slow`:
+  the fast suite for the edit-test loop of a task, skipping the migration
+  round trips (about 50 s instead of 2.5 min). Run the full suite
+  (without `--exclude-tag slow`) once before handing the work in. When
+  several agents test at once, cap `--parallel` (e.g. 12) instead of `auto`:
+  each worker holds a PostgreSQL connection (`max_connections` is 100) and
+  a CPU core.
 - `uv run manage.py makemigrations --check --dry-run`: verify model changes have
   matching migrations.
 - `uv run ruff check --fix . && uv run ruff format .`: lint and format Python

@@ -70,6 +70,25 @@ class PhaseSixTestRunner(DiscoverRunner):
         # django.setup() configured logging before the override.
         configure_logging(settings.LOGGING_CONFIG, settings.LOGGING)
 
+    def setup_databases(self, **kwargs):
+        """Clone the parallel workers' databases afresh even with ``--keepdb``.
+
+        With ``--keepdb`` Django keeps existing clones as they are, so they
+        miss the migrations applied to the kept database since. Cloning takes
+        a fraction of a second; migrating takes a minute.
+        """
+        old_config = super().setup_databases(**kwargs)
+        if self.keepdb and self.parallel > 1:
+            for connection, _old_name, is_first in old_config:
+                if is_first:
+                    for index in range(self.parallel):
+                        connection.creation.clone_test_db(
+                            suffix=str(index + 1),
+                            verbosity=self.verbosity,
+                            keepdb=False,
+                        )
+        return old_config
+
     def build_suite(self, *args, **kwargs):
         suite = super().build_suite(*args, **kwargs)
         if isinstance(suite, ParallelTestSuite):
