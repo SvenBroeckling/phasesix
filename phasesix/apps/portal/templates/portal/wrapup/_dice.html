@@ -61,7 +61,7 @@
         <div class="wrapup-records wrapup-records-single">
           {% translate "The cursed roll" as cursed_label %}
           {% translate "dice, not a single success" as cursed_caption %}
-          {% include "portal/wrapup/_record_card.html" with roll=dice.cursed_roll label=cursed_label value=dice.cursed_roll.get_dice_list|length caption=cursed_caption worst=True public_details=False %}
+          {% include "portal/wrapup/_record_card.html" with roll=dice.cursed_roll label=cursed_label value=dice.cursed_roll.get_dice_list|length caption=cursed_caption worst=True %}
         </div>
       {% endif %}
     </div>

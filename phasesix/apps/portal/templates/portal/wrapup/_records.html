@@ -15,7 +15,7 @@
         {% if records.records %}
           <div class="wrapup-records">
             {% for record in records.records %}
-              {% include "portal/wrapup/_record_card.html" with roll=record.roll label=record.label value=record.value worst=False public_details=False %}
+              {% include "portal/wrapup/_record_card.html" with roll=record.roll label=record.label value=record.value worst=False %}
             {% endfor %}
           </div>
         {% endif %}
@@ -29,7 +29,7 @@
             {% endif %}
           </h3>
           <div class="wrapup-records wrapup-records-single">
-            {% include "portal/wrapup/_record_card.html" with roll=records.worst.roll label=records.worst.label value=records.worst.value worst=True public_details=False %}
+            {% include "portal/wrapup/_record_card.html" with roll=records.worst.roll label=records.worst.label value=records.worst.value worst=True %}
           </div>
         {% endif %}
       </div>

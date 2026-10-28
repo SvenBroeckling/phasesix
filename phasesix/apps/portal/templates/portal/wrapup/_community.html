@@ -76,7 +76,7 @@
       <h3 class="wrapup-subtitle">{% translate "Top rolls" %}</h3>
       <div class="wrapup-records">
         {% for record in community.records %}
-          {% include "portal/wrapup/_record_card.html" with roll=record.roll label=record.label value=record.value worst=record.is_worst public_details=True %}
+          {% include "portal/wrapup/_record_card.html" with roll=record.roll label=record.label value=record.value worst=record.is_worst %}
         {% endfor %}
       </div>
     {% endif %}

@@ -426,3 +426,24 @@ class WrapUpPageTests(WrapUpFixtureMixin, TestCase):
 
                 self.assertEqual(response.status_code, 200)
                 self.assertLessEqual(len(queries), 50)
+
+    def test_community_record_details_follow_campaign_changes_after_caching(
+        self, thumbnail
+    ):
+        # The innkeeper's roll (10,10,10,10 = 40) in the public campaign is a community record.
+        sum_of_npc_roll = '<span class="text-muted">= 40</span>'
+        self.assertContains(self.page(self.visitor), sum_of_npc_roll)
+        Campaign.objects.filter(pk=self.public.pk).update(
+            may_appear_on_start_page=False
+        )
+
+        for viewer in (None, self.visitor):
+            with self.subTest(viewer=viewer):
+                with patch(
+                    "apps.portal.wrapup.platform.compute_platform_wrapup"
+                ) as compute:
+                    response = self.page(viewer)
+
+                compute.assert_not_called()
+                self.assertContains(response, 'id="wrapup-community"')
+                self.assertNotContains(response, sum_of_npc_roll)
