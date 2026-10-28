@@ -1,14 +1,16 @@
 """Relation documents: what a character has, such as its templates or weapons.
 
 A relation is one of the character's through models (``CharacterTemplate``,
-``CharacterWeapon``, ...), shown as three documents below
+``CharacterWeapon``, ...), shown as up to three documents below
 ``/characters/<slug>/<name>/``:
 
     index.md       the character's rows; ``write`` adds a row from
-                   ``{"id": <catalog id>, **create_fields}``
+                   ``{"id": <catalog id>, **create fields}``, or from the
+                   create fields alone for a relation without a catalog
     <id>.md        one row (``id`` is the through model's pk); ``write`` takes
-                   the relation's ``fields``, ``delete`` removes the row
-    available.md   read-only list of what may be added, with the catalog ids
+                   the row's fields, ``delete`` removes the row
+    available.md   read-only list of what may be added, with the catalog ids;
+                   only for addable relations with a catalog
 
 Their route names are ``character-<name>``, ``character-<name>-row`` (with
 ``id``) and ``character-<name>-available``, all with ``character=<slug>``.
@@ -27,31 +29,47 @@ Attributes:
     title          heading of the list ("Status effects")
     singular       for messages and the row type ``character-<singular>``
     model          the through model, with a ``character`` FK
-    catalog_field  the through model's FK to the catalog object
+    catalog_field  the through model's FK to the catalog object; ``None``
+                   for rows without one (contacts): adding takes only the
+                   create fields and goes through ``create``
+    addable        ``False`` for fixed rows (attributes, skills): no
+                   available.md, adding and deleting are refused
     fields         ``{name: hint}`` of writable row fields (``assign``)
-    create_fields  ``{name: hint}`` accepted next to ``id`` when adding
+    create_fields  ``{name: hint}`` accepted (next to ``id``) when adding
+    character_object, buyable, add_refused   see :class:`SheetObjectRelation`
 
 Hooks; each gets the character, the documents have already checked
-``may_edit`` and looked the catalog object up in ``catalog()``:
+``may_edit``, the field whitelist and, with a catalog, looked the object up
+in ``catalog()``:
 
     catalog(character)             addable objects, scoped exactly like the
                                    sheet (extensions, world, homebrew)
     add(character, obj, fields)    create the row with the sheet's model
                                    logic; returns the row
-    update(character, row, fields) default: ``assign`` the row fields, save
+    create(character, fields)      the same without a catalog; default:
+                                   ``assign``, ``full_clean``, save
+    update(character, row, fields) default: ``assign`` the row fields, save;
+                                   override it for FK/M2M fields (ids)
     remove(character, row)         default: ``row.delete()``
     rows(character)                default: the model's rows of the character
     is_owned(character, pk)        catalog ids the character may not add again
-    section(obj), describe_catalog(obj), describe_row(row), row_values(row),
-    row_body(row), budget(character)   presentation
+    create_hints(character)        ``{name: hint}`` when adding (default
+                                   ``create_fields``), e.g. with the choices
+    field_hints(row)               ``{name: hint}`` of a row (default
+                                   ``fields``), e.g. its container choices
+    sheet_post(character, obj, fields)  the sheet ``add``'s ``request.POST``
+    row_title(row), section(obj), describe_catalog(obj), describe_row(row),
+    row_values(row), row_body(row), budget(character)   presentation
 
+The hint hooks are also the whitelists, so a field they leave out is refused.
 Hooks raise a ``ValidationError`` for anything the LLM can fix, naming the
 valid choice. Never write computed counters (health, arcana, ...) here.
 """
 
 from types import SimpleNamespace
 
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.urls import path
 
@@ -59,8 +77,14 @@ from apps.homebrew.models import exclude_homebrew
 from apps.knowledge.docs import Doc, Entry, assign, document, index, link
 from apps.knowledge.kinds.data import readable_character
 from apps.rules.models import filter_for_extensions
+from apps.worlds.models import World
 
 RELATIONS = []
+
+BUY_HINT = (
+    "true pays the price from the character's money, as the sheet's buy "
+    "button does; false or left out adds it for free."
+)
 
 
 def catalog_object(queryset, value, name, source):
@@ -83,13 +107,23 @@ class Relation:
     singular = None
     model = None
     catalog_field = None
+    addable = True
     fields = {}
     create_fields = {}
 
+    @property
+    def has_catalog(self):
+        return self.catalog_field is not None
+
+    @property
+    def has_available(self):
+        return self.addable and self.has_catalog
+
     def rows(self, character):
-        return self.model.objects.filter(character=character).select_related(
-            self.catalog_field
-        )
+        rows = self.model.objects.filter(character=character)
+        if self.has_catalog:
+            rows = rows.select_related(self.catalog_field)
+        return rows
 
     def catalog(self, character):
         raise NotImplementedError
@@ -97,15 +131,36 @@ class Relation:
     def is_owned(self, character, pk):
         return False
 
+    def create_hints(self, character):
+        """``{name: hint}`` of what adding takes besides ``id``; also the whitelist."""
+        return dict(self.create_fields)
+
+    def field_hints(self, row):
+        """``{name: hint}`` of the writable fields of ``row``; also the whitelist."""
+        return dict(self.fields)
+
     def add(self, character, obj, fields):
         raise NotImplementedError
 
+    def create(self, character, fields):
+        """A row without a catalog object, from the ``create_fields``."""
+        row = self.model(character=character)
+        assign(row, fields, tuple(self.create_hints(character)))
+        row.full_clean()
+        row.save()
+        return row
+
     def update(self, character, row, fields):
-        assign(row, fields, tuple(self.fields))
+        assign(row, fields, tuple(self.field_hints(row)))
         row.save()
 
     def remove(self, character, row):
         row.delete()
+
+    def row_title(self, row):
+        if self.has_catalog:
+            return str(self.catalog_object(row))
+        return str(row)
 
     def section(self, obj):
         """The heading ``obj`` is listed under in ``available.md``."""
@@ -115,7 +170,9 @@ class Relation:
         return None
 
     def describe_row(self, row):
-        return self.describe_catalog(self.catalog_object(row))
+        if self.has_catalog:
+            return self.describe_catalog(self.catalog_object(row))
+        return None
 
     def row_values(self, row):
         """Extra read-only frontmatter values of a row."""
@@ -148,24 +205,57 @@ class Relation:
         return self.link(character, "-available")
 
 
+def character_world(character):
+    """The world of the character's campaign or plot, ``None`` without one.
+
+    Stands in for ``request.world`` of the sheet, which only matters for a
+    character without extensions.
+    """
+    source = character.pc_or_npc_campaign or character.plot
+    if source is None:
+        return None
+    return World.objects.filter(extension_id=source.world_extension_id).first()
+
+
 class SheetObjectRelation(Relation):
     """A relation the sheet's object modal adds, via ``character_object``.
 
     ``character_object`` is the ``CharacterObject`` subclass of
     ``apps.characters.character_objects``; its categories, extension scope,
-    campaign homebrew, owned ids and ``add`` are reused as they are.
-    ``add_refused`` is the message for a ``ValueError`` from its ``add``
-    (e.g. not enough reputation).
+    campaign homebrew, owned ids, ``get_price`` and ``add`` are reused as
+    they are. ``sheet_post`` turns the create fields into the ``request.POST``
+    its ``add`` reads. ``buyable`` adds the create field ``buy``, which
+    charges ``get_price`` with ``Character.subtract_currency`` first, like
+    the modal's buy action. ``add_refused`` is the message for a
+    ``ValueError`` from ``add`` (e.g. not enough reputation).
     """
 
     character_object = None
+    buyable = False
     add_refused = "The sheet does not allow adding this."
 
-    def sheet_object(self, character):
-        request = SimpleNamespace(world=None, POST={})
+    def sheet_object(self, character, post=None):
+        request = SimpleNamespace(world=character_world(character), POST=post or {})
         return self.character_object(
             request, character, campaign=character.pc_or_npc_campaign
         )
+
+    def sheet_post(self, character, obj, fields):
+        """The ``request.POST`` for the sheet's ``add``: the fields as strings.
+
+        Override it to rename fields or to validate ids the sheet would look
+        up unchecked (it raises ``DoesNotExist`` for a wrong one).
+        """
+        return {
+            name: str(value).lower() if isinstance(value, bool) else str(value)
+            for name, value in fields.items()
+        }
+
+    def create_hints(self, character):
+        hints = super().create_hints(character)
+        if self.buyable:
+            hints["buy"] = BUY_HINT
+        return hints
 
     def catalog(self, character):
         sheet = self.sheet_object(character)
@@ -182,11 +272,39 @@ class SheetObjectRelation(Relation):
         return self.sheet_object(character).is_owned(pk)
 
     def add(self, character, obj, fields):
+        fields = dict(fields)
+        buy = fields.pop("buy", False)
+        if not isinstance(buy, bool):
+            raise ValidationError("buy: expected true or false")
+        sheet = self.sheet_object(character, self.sheet_post(character, obj, fields))
+        money = self.budget(character) if buy else None
         try:
-            self.sheet_object(character).add(obj.pk)
+            with transaction.atomic():
+                if buy:
+                    price = sheet.get_price(obj.pk)
+                    if price and not character.subtract_currency(price):
+                        raise ValidationError(
+                            f"Not enough money to buy {obj} (price {price}). "
+                            + (money or "")
+                        )
+                sheet.add(obj.pk)
         except ValueError:
             raise ValidationError(self.add_refused.format(obj=obj)) from None
+        except ObjectDoesNotExist:
+            hints = self.create_hints(character)
+            raise ValidationError(
+                f"A create field names something that does not exist; "
+                f"{_fields_hint(hints) or 'no create fields'}"
+            ) from None
         return self.rows(character).filter(**{self.catalog_field: obj}).latest("pk")
+
+    def budget(self, character):
+        budget = self.sheet_object(character).budget
+        if budget is None:
+            return None
+        return (
+            f"{budget.label} available: {budget.available} {budget.unit}".strip() + "."
+        )
 
 
 def editable_character(user, slug, action):
@@ -200,6 +318,14 @@ def _fields_hint(fields):
     return "; ".join(f"`{name}`: {hint}" for name, hint in fields.items())
 
 
+def _check_fields(fields, allowed):
+    unknown = sorted(set(fields) - set(allowed))
+    if unknown:
+        raise ValidationError(
+            f"unknown field '{unknown[0]}'; writable: {', '.join(allowed) or 'none'}"
+        )
+
+
 class RelationIndex(Doc):
     """The character's rows of ``relation``; ``write`` adds one."""
 
@@ -209,37 +335,55 @@ class RelationIndex(Doc):
         entries = [
             Entry(
                 relation.row_link(row),
-                str(relation.catalog_object(row)),
+                relation.row_title(row),
                 relation.describe_row(row),
             )
             for row in relation.rows(character)
         ]
-        intro = f"{relation.title} of [{character.name}]({link('character', slug=character.slug)})."
+        intro = (
+            f"{relation.title} of "
+            f"[{character.name}]({link('character', slug=character.slug)})."
+        )
         if character.may_edit(self.user):
-            create = {
-                "id": f"the id of a {relation.singular} from "
-                f"{relation.available_link(character)}",
-                **relation.create_fields,
-            }
-            intro += (
-                f" Write {_fields_hint(create)} to add a {relation.singular}; "
-                f"delete a row's document to remove it."
-            )
+            intro += " " + self.editing_hint(character)
         return index(
             f"{relation.title}: {character.name}",
             {relation.title: entries},
             intro=intro,
         )
 
+    def editing_hint(self, character):
+        relation = self.relation
+        if not relation.addable:
+            return (
+                f"Write a row's document to change it; {relation.title.lower()} "
+                f"cannot be added or removed."
+            )
+        create = relation.create_hints(character)
+        if relation.has_catalog:
+            create = {
+                "id": f"the id of a {relation.singular} from "
+                f"{relation.available_link(character)}",
+                **create,
+            }
+        return (
+            f"Write {_fields_hint(create)} to add a {relation.singular}; "
+            f"delete a row's document to remove it."
+        )
+
     def write(self, fields):
         relation = self.relation
         character = editable_character(self.user, self.character, "change")
-        allowed = ("id", *relation.create_fields)
-        unknown = sorted(set(fields) - set(allowed))
-        if unknown:
+        if not relation.addable:
             raise ValidationError(
-                f"unknown field '{unknown[0]}'; writable: {', '.join(allowed)}"
+                f"{relation.title} cannot be added; write a row's document "
+                f"to change it."
             )
+        hints = relation.create_hints(character)
+        if not relation.has_catalog:
+            _check_fields(fields, tuple(hints))
+            return relation.row_link(relation.create(character, fields))
+        _check_fields(fields, ("id", *hints))
         if "id" not in fields:
             raise ValidationError(
                 f"id: required, use an id from {relation.available_link(character)}"
@@ -267,19 +411,20 @@ class RelationRow(Doc):
         relation = self.relation
         character = readable_character(self.user, self.character)
         row = self.get_row(character)
-        obj = relation.catalog_object(row)
         editable = character.may_edit(self.user)
         return document(
             f"character-{relation.singular}",
-            str(obj),
+            relation.row_title(row),
             relation.row_body(row),
             description=relation.describe_row(row),
             resource=character.get_absolute_url(),
             editable=editable,
-            fields=relation.fields if editable else {},
+            fields=relation.field_hints(row) if editable else {},
             character=link("character", slug=character.slug),
             list=relation.index_link(character),
-            catalog_id=obj.pk,
+            catalog_id=relation.catalog_object(row).pk
+            if relation.has_catalog
+            else None,
             **relation.row_values(row),
         )
 
@@ -287,7 +432,7 @@ class RelationRow(Doc):
         relation = self.relation
         character = editable_character(self.user, self.character, "change")
         row = self.get_row(character)
-        if not relation.fields:
+        if not relation.field_hints(row):
             raise ValidationError(
                 f"A {relation.singular} has no writable fields; delete this "
                 f"document to remove it."
@@ -298,7 +443,13 @@ class RelationRow(Doc):
     def delete(self):
         relation = self.relation
         character = editable_character(self.user, self.character, "change")
-        relation.remove(character, self.get_row(character))
+        row = self.get_row(character)
+        if not relation.addable:
+            raise ValidationError(
+                f"{relation.title} cannot be removed; write this document to "
+                f"change the {relation.singular}."
+            )
+        relation.remove(character, row)
 
 
 class RelationAvailable(Doc):
@@ -330,7 +481,10 @@ class RelationAvailable(Doc):
 
 
 def relation_patterns(*relations):
-    """The three paths of each relation class, which also registers them."""
+    """The paths of each relation class, which also registers them.
+
+    ``available.md`` exists only for addable relations with a catalog.
+    """
     patterns = []
     for relation_class in relations:
         relation = relation_class()
@@ -340,14 +494,17 @@ def relation_patterns(*relations):
         kwargs = {"relation": relation}
         patterns += [
             path(f"{base}/index.md", RelationIndex, kwargs, name=name),
-            path(
-                f"{base}/available.md",
-                RelationAvailable,
-                kwargs,
-                name=f"{name}-available",
-            ),
             path(f"{base}/<int:id>.md", RelationRow, kwargs, name=f"{name}-row"),
         ]
+        if relation.has_available:
+            patterns.append(
+                path(
+                    f"{base}/available.md",
+                    RelationAvailable,
+                    kwargs,
+                    name=f"{name}-available",
+                )
+            )
     return patterns
 
 
