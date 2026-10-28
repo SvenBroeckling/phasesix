@@ -1,5 +1,11 @@
 """The document paths, resolved with ``urlconf=PATHS_URLCONF`` only."""
 
-from apps.knowledge.kinds import data, plots, root, world
+from apps.knowledge.kinds import character_templates, data, plots, root, world
 
-urlpatterns = [*root.patterns, *world.patterns, *plots.patterns, *data.patterns]
+urlpatterns = [
+    *root.patterns,
+    *world.patterns,
+    *plots.patterns,
+    *data.patterns,
+    *character_templates.patterns,
+]

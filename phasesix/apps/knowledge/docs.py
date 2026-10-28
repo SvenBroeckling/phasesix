@@ -53,9 +53,16 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
     character    /characters/<slug:slug>.md                       data
     notes        /characters/<slug:character>/notes/index.md      data
     note         /characters/<slug:character>/notes/<int:id>.md   data
+    character-<relation>            .../<relation>/index.md       character_relations
+    character-<relation>-row        .../<relation>/<int:id>.md    character_relations
+    character-<relation>-available  .../<relation>/available.md   character_relations
     foe          /foes/<slug:slug>.md                             data
     campaigns    /campaigns/index.md                              data
     campaign     /campaigns/<slug:slug>.md                        data
+
+The ``character-<relation>`` routes live below
+``/characters/<slug:character>/`` (``character`` kwarg; ``<relation>`` is
+e.g. ``templates``), see ``kinds/character_relations.py``.
 
 Link to documents only through :func:`link`, and keep these routes as listed.
 """

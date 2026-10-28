@@ -1,0 +1,59 @@
+"""A character's templates, as on the sheet's template modal (``TemplateObject``)."""
+
+from django.utils.translation import get_language
+
+from apps.characters.character_objects import TemplateObject
+from apps.characters.models import CharacterTemplate
+from apps.knowledge.kinds.character_relations import (
+    SheetObjectRelation,
+    relation_patterns,
+)
+
+
+class TemplatesRelation(SheetObjectRelation):
+    name = "templates"
+    title = "Templates"
+    singular = "template"
+    model = CharacterTemplate
+    catalog_field = "template"
+    character_object = TemplateObject
+    add_refused = (
+        "Not enough reputation: {obj} costs {obj.cost}; see the reputation "
+        "available in available.md."
+    )
+
+    def rows(self, character):
+        return super().rows(character).select_related("template__category")
+
+    def catalog(self, character):
+        return (
+            super()
+            .catalog(character)
+            .select_related("category")
+            .order_by("category__sort_order", f"name_{get_language()}")
+        )
+
+    def remove(self, character, row):
+        character.remove_template(row.template)
+
+    def section(self, obj):
+        return str(obj.category)
+
+    def describe_catalog(self, obj):
+        text = f"{obj.category}, cost {obj.cost}"
+        return text + (", mastery" if obj.is_mastery else "")
+
+    def row_values(self, row):
+        return {"category": str(row.template.category), "cost": row.template.cost}
+
+    def row_body(self, row):
+        return row.template.rules or ""
+
+    def budget(self, character):
+        return (
+            f"Reputation available: {character.reputation_available}; adding a "
+            f"template spends its cost, removing it gives the cost back."
+        )
+
+
+patterns = relation_patterns(TemplatesRelation)
