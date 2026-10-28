@@ -1,10 +1,16 @@
-"""Checking images uploaded through the LLM access (MCP tool and mirror)."""
+"""Checking images uploaded through the LLM access (MCP tool and mirror).
+
+Also signs the single-use upload URLs of the ``image_upload_url`` tool, which
+let an agent upload a large file with curl without knowing its bearer token.
+"""
 
 import io
+import secrets
 import warnings
 from pathlib import PurePosixPath
 
 from django.conf import settings
+from django.core import signing
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.utils.text import slugify
@@ -21,6 +27,8 @@ IMAGE_FORMATS = {
 }
 NOT_AN_IMAGE = "The file is not a JPEG, PNG, WebP or GIF image."
 TOO_LARGE = "too_large"
+UPLOAD_URL_SALT = "apps.knowledge.upload-url"
+UPLOAD_URL_MAX_AGE = 15 * 60
 
 
 def too_large(size=None):
@@ -68,3 +76,32 @@ def load_image(data, filename=""):
     return ContentFile(
         data, name=f"{stem.strip('-') or 'image'}.{IMAGE_FORMATS[image_format]}"
     )
+
+
+def sign_upload(access_token, path, options):
+    """The signed part of an upload URL for ``options`` at the doc at ``path``.
+
+    It is bound to the access token, so revoking or replacing the token
+    makes the URL useless. A random nonce makes every URL distinct, so each
+    can be used once.
+    """
+    return signing.dumps(
+        {
+            "user": access_token.user_id,
+            "token": access_token.pk,
+            "path": path,
+            "options": options,
+            "nonce": secrets.token_urlsafe(8),
+        },
+        salt=UPLOAD_URL_SALT,
+        compress=True,
+    )
+
+
+def unsign_upload(signed):
+    """The payload of ``sign_upload``.
+
+    Raises ``signing.SignatureExpired`` after ``UPLOAD_URL_MAX_AGE`` seconds
+    and ``signing.BadSignature`` for anything not signed by ``sign_upload``.
+    """
+    return signing.loads(signed, salt=UPLOAD_URL_SALT, max_age=UPLOAD_URL_MAX_AGE)

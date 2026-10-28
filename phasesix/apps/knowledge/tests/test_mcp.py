@@ -2,11 +2,15 @@ import base64
 import hashlib
 import io
 import os
+import re
+import time
 from datetime import date
 from decimal import Decimal
 from unittest import mock
+from urllib.parse import urlsplit
 
 from django.conf import settings
+from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import Http404
@@ -19,7 +23,7 @@ from PIL import Image
 
 from apps.knowledge import docs
 from apps.knowledge.docs import Doc, Entry
-from apps.knowledge.images import load_image
+from apps.knowledge.images import UPLOAD_URL_SALT, load_image, sign_upload
 from apps.knowledge.kinds import root
 from apps.knowledge.mcp import normalize, preferred_language
 from apps.knowledge.models import AccessToken
@@ -78,7 +82,7 @@ class ImageDoc(Doc):
     uploads = []
 
     def read(self):
-        return "image doc"
+        return docs.document("image", "Image", image_slots=["main"])
 
     def upload_image(self, image, **options):
         if options["slot"] != "main":
@@ -149,11 +153,11 @@ class ProtocolTest(KnowledgeTestCase):
         self.assertEqual(response.json()["id"], 7)
         self.assertEqual(response.json()["error"]["code"], -32602)
 
-    def test_tools_list_offers_the_five_tools(self):
+    def test_tools_list_offers_the_six_tools(self):
         tools = self.rpc("tools/list")["result"]["tools"]
         self.assertEqual(
             [tool["name"] for tool in tools],
-            ["read", "search", "write", "delete", "upload_image"],
+            ["read", "search", "write", "delete", "upload_image", "image_upload_url"],
         )
         for tool in tools:
             self.assertEqual(tool["inputSchema"]["type"], "object")
@@ -619,6 +623,173 @@ class UploadTest(KnowledgeTestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertIn(b"'file'", response.content)
+
+
+@TEST_PATHS
+class UploadUrlTest(KnowledgeTestCase):
+    OPTIONS = {
+        "slot": "main",
+        "caption": "At the gate",
+        "copyright": "Artist",
+        "copyright_url": "https://example.com/artist",
+    }
+
+    def setUp(self):
+        super().setUp()
+        ImageDoc.uploads.clear()
+        # No Authorization header and CSRF checks like a plain curl.
+        self.curl = Client(enforce_csrf_checks=True)
+
+    def upload_url(self, path="/img/x.md", **arguments):
+        """The site path of the URL the ``image_upload_url`` tool returns."""
+        text = self.call("image_upload_url", path=path, **arguments)
+        url = re.search(r"https?://\S+/llm/upload/[^\s\"]+", text).group()
+        self.assertTrue(url.startswith(settings.BASE_URL))
+        return urlsplit(url).path
+
+    def put(self, url, data=None):
+        data = image_bytes() if data is None else data
+        return self.curl.put(url, data, "image/png")
+
+    def signed_url(self, access_token, **payload):
+        """An upload URL signed like the tool's, with ``payload`` changed."""
+        signed = sign_upload(
+            access_token, "/img/x.md", {"filename": "", **self.OPTIONS}
+        )
+        values = {**signing.loads(signed, salt=UPLOAD_URL_SALT), **payload}
+        return f"/llm/upload/{signing.dumps(values, salt=UPLOAD_URL_SALT)}"
+
+    def assertRefused(self, response, status, message):
+        self.assertEqual(response.status_code, status, response.content)
+        self.assertIn(message, response.content.decode())
+        self.assertEqual(ImageDoc.uploads, [])
+
+    def test_a_raw_upload_needs_no_authorization(self):
+        url = self.upload_url(filename="npc.webp", **self.OPTIONS)
+        response = self.put(url)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            response.json(),
+            {"path": "/llm/img/x.md", "image": "https://example.com/media/image.png"},
+        )
+        self.assertEqual(ImageDoc.uploads, [("npc.png", image_bytes(), self.OPTIONS)])
+
+    def test_a_multipart_upload_takes_the_options_from_the_url(self):
+        url = self.upload_url("/img/x", **self.OPTIONS)
+        file = SimpleUploadedFile("Map.gif", image_bytes("GIF"))
+        response = self.curl.post(url, {"file": file, "caption": "ignored"})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["path"], "/llm/img/x.md")
+        self.assertEqual(
+            ImageDoc.uploads, [("map.gif", image_bytes("GIF"), self.OPTIONS)]
+        )
+
+    def test_the_tool_text_explains_the_upload(self):
+        text = self.call("image_upload_url", path="/img/x.md")
+        self.assertIn("for one upload within 15 minutes", text)
+        self.assertIn('curl -T portrait.png "http', text)
+        self.assertIn("without an Authorization header", text)
+
+    def test_the_url_works_once(self):
+        url = self.upload_url()
+        self.assertEqual(self.put(url).status_code, 200)
+        self.assertEqual(len(ImageDoc.uploads), 1)
+        response = self.put(url)
+        self.assertEqual(response.status_code, 410)
+        self.assertIn(b"already been used", response.content)
+        self.assertEqual(len(ImageDoc.uploads), 1)
+        self.assertEqual(self.put(self.upload_url()).status_code, 200)
+
+    def test_a_failed_upload_leaves_the_url_usable(self):
+        url = self.upload_url()
+        response = self.put(url, b"hello")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.content, b"The file is not a JPEG, PNG, WebP or GIF image."
+        )
+        self.assertEqual(self.put(url).status_code, 200)
+
+    def test_an_expired_url_is_refused(self):
+        sixteen_minutes_ago = time.time() - 16 * 60
+        with mock.patch(
+            "django.core.signing.time.time", return_value=sixteen_minutes_ago
+        ):
+            url = self.upload_url()
+        self.assertRefused(self.put(url), 410, "expired")
+
+    def test_a_tampered_url_is_refused(self):
+        url = self.upload_url()
+        signed = url.removeprefix("/llm/upload/")
+        payload = signing.loads(signed, salt=UPLOAD_URL_SALT)
+        forged = signing.dumps(payload, key="not-the-secret", salt=UPLOAD_URL_SALT)
+        for bad in (signed[:-2], signed + "x", forged, "x"):
+            with self.subTest(bad=bad[-6:]):
+                response = self.put(f"/llm/upload/{bad}")
+                self.assertRefused(response, 400, "not a valid upload URL")
+
+    def test_a_revoked_or_replaced_token_kills_the_url(self):
+        url = self.upload_url()
+        AccessToken.issue(self.user)
+        self.assertRefused(self.put(url), 403, "has been revoked")
+        AccessToken.objects.filter(user=self.user).delete()
+        self.assertRefused(self.put(url), 403, "has been revoked")
+
+    def test_a_url_for_another_users_token_is_refused(self):
+        other = create_user("other")
+        AccessToken.issue(other)
+        url = self.signed_url(AccessToken.objects.get(user=other), user=self.user.pk)
+        self.assertRefused(self.put(url), 403, "has been revoked")
+
+    def test_inactive_users_and_users_without_ai_access_are_refused(self):
+        url = self.upload_url()
+        self.user.is_active = False
+        self.user.save()
+        self.assertRefused(self.put(url), 403, "has been revoked")
+        user = create_user("no-ai", may_use_ai=False)
+        AccessToken.issue(user)
+        url = self.signed_url(AccessToken.objects.get(user=user))
+        self.assertRefused(self.put(url), 403, "not enabled")
+
+    def test_the_tool_checks_document_and_slot(self):
+        for path, slot, message in (
+            ("/nowhere.md", "main", "No document at /nowhere.md"),
+            ("/index.md", "main", "This document has no image you may upload."),
+            ("/fail/denied.md", "main", "Not yours."),
+            (
+                "/img/x.md",
+                "backdrop",
+                "Unknown image slot 'backdrop'; image_slots: main.",
+            ),
+        ):
+            with self.subTest(path=path, slot=slot):
+                text = self.call(
+                    "image_upload_url", path=path, slot=slot, expect_error=True
+                )
+                self.assertIn(message, text)
+        text = self.call(
+            "image_upload_url", path="/img/x.md", caption=1, expect_error=True
+        )
+        self.assertEqual(text, "'caption' must be a string.")
+
+    @override_settings(KNOWLEDGE_MAX_IMAGE_BYTES=50)
+    def test_oversize_images_are_refused_with_the_limit(self):
+        data = image_bytes(size=(64, 64)) + b"\0" * 100
+        self.assertRefused(self.put(self.upload_url(), data), 413, "limit is")
+        file = SimpleUploadedFile("big.png", data)
+        response = self.curl.post(self.upload_url(), {"file": file})
+        self.assertRefused(response, 413, "limit is")
+
+    def test_upload_urls_are_rate_limited_per_user(self):
+        first, second = self.upload_url(), self.upload_url()
+        with mock.patch("apps.knowledge.mcp.RATE", "1/m"):
+            self.assertEqual(self.put(first).status_code, 200)
+            self.assertEqual(self.put(second).status_code, 429)
+
+    def test_only_uploads_are_accepted(self):
+        url = self.upload_url()
+        self.assertEqual(self.curl.get(url).status_code, 405)
+        self.assertEqual(self.curl.delete(url).status_code, 405)
+        self.assertEqual(self.put(url).status_code, 200)
 
 
 class SaveImageTest(KnowledgeTestCase):
