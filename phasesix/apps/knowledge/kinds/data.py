@@ -34,15 +34,22 @@ from apps.plots.models import Plot
 from apps.rules.models import Foe
 
 PROMPT_NOTES = """\
-Game values (attributes, skills, health, gear, foe stats) are read-only; \
-players change them on the character sheet. You can write a character's name \
+Game values (attributes, skills, health, gear) are read-only; players \
+change them on the character sheet. You can write a character's name \
 and description, its notes, and, as game master, a campaign's name and \
 abstract. Private notes are visible only to those who may edit the character.
 
 Characters (including plot NPCs) and campaigns have two image slots: `main` \
 (the portrait or cover, frontmatter `image`) and `backdrop` (a wide banner \
 behind the page header, frontmatter `backdrop`). Upload to a character you \
-may edit or, as game master, to a campaign. Foe images are read-only."""
+may edit or, as game master, to a campaign.
+
+Foes you created (frontmatter `editable: true`) take writes of their values, \
+including `type`, `resistances` and `weaknesses` by name or id from the \
+choices in `fields`, and an image in slot `main`. Their actions are documents \
+in `/foes/<slug>/actions/`: write to its index to add one, write or delete an \
+action's document to change or remove it. As game master, create a homebrew \
+foe for your campaign by writing to `/campaigns/<slug>/foes/`."""
 
 IMAGE_SLOTS = {"main": "image", "backdrop": "backdrop_image"}
 
@@ -391,50 +398,6 @@ def readable_foe(user, slug):
     raise Http404("No such foe.")
 
 
-class FoeDoc(Doc):
-    def read(self):
-        foe = readable_foe(self.user, self.slug)
-        values = foe.as_dict()
-        actions = values.pop("actions")
-        for key in ("name", "short_description", "type", "extensions"):
-            values.pop(key)
-        lines = [
-            f"* {key.replace('_', ' ')}: "
-            + (", ".join(value) if isinstance(value, list) else str(value))
-            for key, value in values.items()
-            if value != []
-        ]
-        lines.append(f"* actions per round: {foe.actions}")
-        body = "\n\n".join(
-            [
-                foe.short_description or "",
-                "## Values\n\nRead-only.\n\n" + "\n".join(lines),
-                "## Actions\n\n"
-                + (
-                    "\n".join(
-                        f"* **{a['name']}** (skill {a['skill']}): {a['effect']}"
-                        for a in actions
-                    )
-                    or "None."
-                ),
-            ]
-        )
-        return document(
-            "foe",
-            foe.name,
-            body,
-            description=_short(foe.short_description),
-            resource=foe.get_absolute_url(),
-            editable=False,
-            fields={},
-            image=image_url(foe.image),
-            lang=self.ctx.lang,
-            foe_type=foe.type.name,
-            world=_world_ref(foe.extensions.all(), self.user),
-            is_homebrew=foe.is_homebrew,
-        )
-
-
 def foe_entry(foe):
     return Entry(link("foe", slug=foe.slug), foe.name, _short(foe.short_description))
 
@@ -508,6 +471,7 @@ class CampaignDoc(Doc):
             plot=_plot_ref(plot.first(), self.user),
             world=_world_ref([campaign.world_extension_id], self.user),
             characters=[pc.path for pc in pcs],
+            foes=link("campaign-foes", campaign=campaign.slug),
         )
 
     def write(self, fields):
@@ -579,7 +543,6 @@ patterns = [
     path("characters/<slug:slug>.md", CharacterDoc, name="character"),
     path("characters/<slug:character>/notes/index.md", NotesIndex, name="notes"),
     path("characters/<slug:character>/notes/<int:id>.md", NoteDoc, name="note"),
-    path("foes/<slug:slug>.md", FoeDoc, name="foe"),
     path("campaigns/index.md", CampaignsIndex, name="campaigns"),
     path("campaigns/<slug:slug>.md", CampaignDoc, name="campaign"),
 ]

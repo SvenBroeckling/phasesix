@@ -10,9 +10,9 @@ A kind module (``kinds/<kind>.py``) exports ``patterns``, a list of
 ``path(route, DocClass, name=...)`` that ``paths.py`` collects into a urlconf
 used only for ``resolve()`` and :func:`link`, and optionally ``PROMPT_NOTES``,
 text ``prompts.py`` appends to the matching prompt (plots: ``plot``, world:
-``world``, data: ``data``). Kinds register search with :func:`searcher`;
-a searcher filters by permission itself, the core does not, and returns name
-matches first.
+``world``, data: ``data``; data's also covers foes). Kinds register search
+with :func:`searcher`; a searcher filters by permission itself, the core does
+not, and returns name matches first.
 
 A ``Doc`` signals failure only with Django's ``Http404``, ``PermissionDenied``
 or ``ValidationError``. The core turns these into MCP ``isError`` tool results
@@ -53,9 +53,12 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
     character    /characters/<slug:slug>.md                       data
     notes        /characters/<slug:character>/notes/index.md      data
     note         /characters/<slug:character>/notes/<int:id>.md   data
-    foe          /foes/<slug:slug>.md                             data
+    foe          /foes/<slug:slug>.md                             foes
+    foe-actions  /foes/<slug:foe>/actions/index.md                foes
+    foe-action   /foes/<slug:foe>/actions/<int:id>.md             foes
     campaigns    /campaigns/index.md                              data
     campaign     /campaigns/<slug:slug>.md                        data
+    campaign-foes /campaigns/<slug:campaign>/foes/index.md        foes
 
 Link to documents only through :func:`link`, and keep these routes as listed.
 """

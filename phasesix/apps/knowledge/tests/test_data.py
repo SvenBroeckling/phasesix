@@ -322,7 +322,7 @@ class FoeTest(DataTestCase):
         self.call("read", path=path)
         self.call("read", token=self.admin_token, expect_error=True, path=path)
 
-    def test_foes_are_read_only(self):
+    def test_core_foes_are_read_only(self):
         self.call(
             "write", expect_error=True, path="/foes/wolf.md", fields={"health": 1}
         )
@@ -493,13 +493,12 @@ class ImageUploadTest(DataTestCase):
         self.pc.refresh_from_db()
         self.assertFalse(self.pc.image)
 
-    def test_foes_and_notes_take_no_upload(self):
+    def test_notes_take_no_upload(self):
         note = self.pc.characternote_set.create(text="Hello.")
-        for path in ("/foes/wolf.md", f"/characters/{self.pc.slug}/notes/{note.pk}.md"):
-            with self.subTest(path=path):
-                text = self.upload_tool(path, expect_error=True)
-                self.assertEqual(text, "This document has no image to upload.")
-                self.assertEqual(self.upload(path).status_code, 403)
+        path = f"/characters/{self.pc.slug}/notes/{note.pk}.md"
+        text = self.upload_tool(path, expect_error=True)
+        self.assertEqual(text, "This document has no image to upload.")
+        self.assertEqual(self.upload(path).status_code, 403)
 
     def test_foe_frontmatter_shows_its_image(self):
         self.assertNotIn("image", self.call("read", path="/foes/wolf.md"))
