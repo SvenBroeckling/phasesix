@@ -643,6 +643,126 @@
   text-transform: uppercase;
 }
 
+// Start-page banner (index.html) leading to the latest WrapUp: artwork, year and call to action
+
+.wrapup-banner {
+  background:
+    radial-gradient(circle at 22% 50%, rgba(var(--bs-primary-rgb), 0.12), transparent 45%),
+    var(--bs-body-bg);
+}
+
+.wrapup-banner-card {
+  position: relative;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+  background:
+    linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.08), transparent 50%),
+    var(--bs-tertiary-bg);
+  box-shadow: inset 0 0 0 1px rgba(var(--bs-white-rgb), 0.03), 0 0.75rem 2rem rgba(var(--bs-black-rgb), 0.28);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    width: 2.25rem;
+    height: 2.25rem;
+    pointer-events: none;
+  }
+
+  &::before {
+    top: 0.4rem;
+    left: 0.4rem;
+    border-top: 1px solid rgba(var(--bs-primary-rgb), 0.65);
+    border-left: 1px solid rgba(var(--bs-primary-rgb), 0.65);
+  }
+
+  &::after {
+    right: 0.4rem;
+    bottom: 0.4rem;
+    border-right: 1px solid rgba(var(--bs-primary-rgb), 0.65);
+    border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.65);
+  }
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(var(--bs-primary-rgb), 0.75);
+    box-shadow:
+      inset 0 0 0 1px rgba(var(--bs-white-rgb), 0.05),
+      0 1rem 2.5rem rgba(var(--bs-black-rgb), 0.36),
+      0 0 1.5rem rgba(var(--bs-primary-rgb), 0.18);
+    transform: translateY(-0.15rem);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 3px;
+  }
+}
+
+.wrapup-banner-art {
+  min-height: 11rem;
+  overflow: hidden;
+
+  img {
+    object-position: center bottom;
+    filter: saturate(0.8) contrast(1.05);
+    transition: filter 250ms ease, transform 350ms ease;
+  }
+
+  // The artwork fades into the card: downwards on phones, to the right next to the text.
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(180deg, transparent 55%, var(--bs-tertiary-bg) 100%);
+    pointer-events: none;
+  }
+
+  // Next to the text the artwork takes the text's height instead of 16:9, which keeps the banner compact.
+  @media (min-width: 768px) {
+    min-height: 14rem;
+
+    &::before {
+      padding-top: 0;
+    }
+
+    &::after {
+      background: linear-gradient(90deg, transparent 55%, var(--bs-tertiary-bg) 100%);
+    }
+  }
+
+  .wrapup-banner-card:hover & img {
+    filter: saturate(0.95) contrast(1.08);
+    transform: scale(1.03);
+  }
+}
+
+.wrapup-banner-eyebrow {
+  letter-spacing: 0.18em;
+}
+
+.wrapup-banner-title {
+  color: var(--bs-emphasis-color);
+  font-family: $headings-font-family;
+  font-size: clamp(1.6rem, 3.5vw, 2.3rem);
+  line-height: 1.1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapup-banner-card,
+  .wrapup-banner-art img {
+    transition: none;
+  }
+
+  .wrapup-banner-card:hover,
+  .wrapup-banner-card:focus-visible,
+  .wrapup-banner-card:hover .wrapup-banner-art img {
+    transform: none;
+  }
+}
+
 // Reveal on scroll, only when wrapup.js runs and motion is allowed
 
 .wrapup.is-enhanced [data-wrapup-chapter] {
