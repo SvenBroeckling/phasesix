@@ -120,8 +120,8 @@ class ActivityStatsTests(WrapUpFixtureMixin, TestCase):
         roll(cls.ash, local(1, 8, 23, 30), "2,1,3", "Shoot")
         # Tue, week 3, 02:10: the latest roll of the day, two successes, one crit.
         cls.latest = roll(cls.ash, local(1, 14, 2, 10), "11,5", "Dodge")
-        # Mon, week 4: one fail.
-        roll(cls.ash, local(1, 20, 19), "4", "Shoot")
+        # Mon, week 4, 22:15 (night from 22:00 on): one fail.
+        roll(cls.ash, local(1, 20, 22, 15), "4", "Shoot")
         # Sat 1 Feb 00:30 local is 31 Jan in UTC: counts for February, week 5.
         roll(cls.ash, local(2, 1, 0, 30), "5", "Sneak")
         # Sat, week 11, another character: two successes, then four fails.
@@ -161,7 +161,7 @@ class ActivityStatsTests(WrapUpFixtureMixin, TestCase):
     def test_table_year_shares_of_night_and_weekend_rolls(self):
         year = table_year(self.rolls(), 2025, TZ)
 
-        self.assertAlmostEqual(year.night_share, 3 / 7)
+        self.assertAlmostEqual(year.night_share, 4 / 7)
         self.assertAlmostEqual(year.weekend_share, 3 / 7)
 
     def test_table_year_bars_are_relative_to_the_maximum(self):
@@ -422,7 +422,7 @@ def neutral_wrapup(**changes):
     """A WrapUp that earns no title; ``changes`` replace whole chapters."""
     wrapup = {
         "hero": SimpleNamespace(rolls=100, characters_played=2),
-        "table_year": SimpleNamespace(night_share=0.01, weekend_share=0.3),
+        "table_year": SimpleNamespace(night_share=0.3, weekend_share=0.3),
         "dice": SimpleNamespace(success_rate=0.5, crit_rate=0.05, explode_rate=0.2),
         "cast": SimpleNamespace(
             top=[
@@ -482,7 +482,7 @@ class TitleRuleTests(SimpleTestCase):
         dice = {"success_rate": 0.5, "crit_rate": 0.05, "explode_rate": 0.2}
         fixtures = {
             "night_owl": {
-                "table_year": SimpleNamespace(night_share=0.04, weekend_share=0.3)
+                "table_year": SimpleNamespace(night_share=0.45, weekend_share=0.3)
             },
             "weekend_warrior": {
                 "table_year": SimpleNamespace(night_share=0.01, weekend_share=0.5)
@@ -575,11 +575,11 @@ class TitleRuleTests(SimpleTestCase):
             self.assertEqual(str(title.name), "Night Owl")
             self.assertEqual(
                 title.reason(True, "Sven"),
-                "41 % of your rolls happened between 23:00 and 04:00.",
+                "41 % of your rolls happened between 22:00 and 04:00.",
             )
             self.assertEqual(
                 title.reason(False, "Sven"),
-                "41 % of Sven's rolls happened between 23:00 and 04:00.",
+                "41 % of Sven's rolls happened between 22:00 and 04:00.",
             )
 
     def test_every_reason_formats_with_its_params(self):

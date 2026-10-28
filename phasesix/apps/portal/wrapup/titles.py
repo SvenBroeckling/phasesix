@@ -24,9 +24,10 @@ STORYTELLER_MIN_SESSIONS = 3
 # active players get two or three titles, none goes to nearly everyone.
 
 #: Share of rolls (0..1) for Night Owl, Weekend Warrior and Loyal Companion.
-#: Groups play in the evening, so even the latest players roll only a few
-#: percent after 23:00; 50 % on weekends is twice an even spread.
-NIGHT_OWL_SHARE = 0.04
+#: Groups play from about 20:00 to 23:00: active players roll 6-59 % of their
+#: dice after 22:00, so 45 % marks the late tables. 50 % on weekends is twice
+#: an even spread.
+NIGHT_OWL_SHARE = 0.45
 WEEKEND_WARRIOR_SHARE = 0.5
 LOYAL_COMPANION_SHARE = 0.9
 
@@ -195,8 +196,8 @@ TITLE_RULES = (
         "night_owl",
         "gi-lorc-owl",
         _("Night Owl"),
-        _("%(share)s %% of your rolls happened between 23:00 and 04:00."),
-        _("%(share)s %% of %(name)s's rolls happened between 23:00 and 04:00."),
+        _("%(share)s %% of your rolls happened between 22:00 and 04:00."),
+        _("%(share)s %% of %(name)s's rolls happened between 22:00 and 04:00."),
         night_owl,
     ),
     TitleRule(
