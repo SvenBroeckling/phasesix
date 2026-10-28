@@ -10,6 +10,7 @@ from django.templatetags.static import static
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import translation
 
 from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign, Roll
@@ -301,7 +302,8 @@ class UserWrapUpTests(WrapUpFixtureMixin, TestCase):
             ("fails_count", self.roll_e, 5),
         )
         self.assertTrue(records.worst.is_worst)
-        self.assertEqual(str(records.records[0].label), "Highest total")
+        with translation.override("en"):
+            self.assertEqual(str(records.records[0].label), "Highest total")
 
     def test_tables_list_played_campaigns_by_rolls(self):
         played = user_wrapup(self.player, YEAR).tables.played
