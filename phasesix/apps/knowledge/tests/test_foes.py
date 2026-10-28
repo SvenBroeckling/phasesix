@@ -115,8 +115,11 @@ class FoeDocTest(FoeEditTestCase):
 
     def test_invalid_values_are_refused_with_clear_messages(self):
         cases = [
-            ({"health": 0}, "health: must be at least 1"),
-            ({"mind": -1}, "mind: must be at least 0"),
+            ({"health": 0}, "health: must be from 1 to 1000"),
+            ({"mind": -1}, "mind: must be from 0 to 100"),
+            ({"health": 1001}, "health: must be from 1 to 1000"),
+            ({"dexterity": 2_000_000_000}, "dexterity: must be from 0 to 100"),
+            ({"actions": 21}, "actions: must be from 1 to 20"),
             ({"health": "many"}, "health: expected an integer"),
             ({"type": "Dragon"}, "type: no choice 'Dragon'; use a name or id of: "),
             ({"type": 99999}, "use a name or id of: Beast, Undead"),
@@ -154,6 +157,40 @@ class FoeDocTest(FoeEditTestCase):
         self.write("/foes/wolf.md", {"health": 8}, token=self.admin_token)
         self.core.refresh_from_db()
         self.assertEqual(self.core.health, 8)
+
+    def test_action_skill_above_the_limit_is_refused_on_write(self):
+        path = f"{self.actions}{self.bite.pk}.md"
+        text = self.write(path, {"skill": 1000}, expect_error=True)
+        self.assertIn("skill: must be from 0 to 100", text)
+        self.bite.refresh_from_db()
+        self.assertEqual(self.bite.skill, 5)
+
+    def test_author_of_an_accepted_foe_may_not_change_it(self):
+        # A curator accepting homebrew sets is_homebrew=False but keeps created_by.
+        self.foe.is_homebrew = False
+        self.foe.save()
+        action = f"{self.actions}{self.bite.pk}.md"
+        text = self.call("read", path=self.path, lang="en")
+        self.assertIn("editable: false", text)
+        self.assertNotIn("image_slots", text)
+        self.assertNotIn(
+            "Write here", self.call("read", path=f"{self.actions}index.md")
+        )
+        self.assertIn("editable: false", self.call("read", path=action))
+        self.write(self.path, {"health": 1}, expect_error=True)
+        self.write(self.actions, {"name": "Claw", "effect": "x"}, expect_error=True)
+        self.write(action, {"skill": 1}, expect_error=True)
+        self.call("delete", expect_error=True, path=action)
+        self.assertEqual(self.upload(self.path).status_code, 403)
+        self.foe.refresh_from_db()
+        self.bite.refresh_from_db()
+        self.assertEqual((self.foe.health, self.bite.skill), (6, 5))
+        self.assertFalse(self.foe.image)
+        self.assertEqual(self.foe.foeaction_set.count(), 1)
+
+        self.write(self.path, {"health": 2}, token=self.admin_token)
+        self.foe.refresh_from_db()
+        self.assertEqual(self.foe.health, 2)
 
 
 class FoeActionTest(FoeEditTestCase):
@@ -194,7 +231,14 @@ class FoeActionTest(FoeEditTestCase):
         cases = [
             ({"skill": 3}, "name: required"),
             ({"name": "Claw"}, "effect: required"),
-            ({"name": "Claw", "effect": "x", "skill": -1}, "skill: must be at least 0"),
+            (
+                {"name": "Claw", "effect": "x", "skill": -1},
+                "skill: must be from 0 to 100",
+            ),
+            (
+                {"name": "Claw", "effect": "x", "skill": 101},
+                "skill: must be from 0 to 100",
+            ),
             ({"name": "Claw", "effect": "x", "skill": "high"}, "skill: expected"),
             ({"name": "Claw", "effect": "x", "foe": 1}, "unknown field 'foe'"),
         ]
@@ -319,7 +363,14 @@ class CampaignFoesTest(FoeEditTestCase):
         cases = [
             ({"name": "Nameless"}, "type: required; use a name or id of: "),
             ({"type": "Beast"}, "name: required"),
-            ({"name": "X", "type": "Beast", "health": 0}, "health: must be at least 1"),
+            (
+                {"name": "X", "type": "Beast", "health": 0},
+                "health: must be from 1 to 1000",
+            ),
+            (
+                {"name": "X", "type": "Beast", "mind": 101},
+                "mind: must be from 0 to 100",
+            ),
         ]
         for fields, message in cases:
             with self.subTest(fields=fields):

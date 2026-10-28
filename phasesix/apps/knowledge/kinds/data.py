@@ -44,7 +44,7 @@ Characters (including plot NPCs) and campaigns have two image slots: `main` \
 behind the page header, frontmatter `backdrop`). Upload to a character you \
 may edit or, as game master, to a campaign.
 
-Foes you created (frontmatter `editable: true`) take writes of their values, \
+Homebrew foes you created (frontmatter `editable: true`) take writes of their values, \
 including `type`, `resistances` and `weaknesses` by name or id from the \
 choices in `fields`, and an image in slot `main`. Their actions are documents \
 in `/foes/<slug>/actions/`: write to its index to add one, write or delete an \

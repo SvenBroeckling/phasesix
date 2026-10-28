@@ -1,7 +1,7 @@
 """Foes: their values, their actions and a campaign's homebrew foes.
 
-Whoever may edit a foe (``Foe.may_edit``: its creator or a superuser) writes
-its values, its actions (``/foes/<slug>/actions/``, like a character's notes)
+Whoever may edit a homebrew foe (``Foe.may_edit``: its creator or a
+superuser; core foes only a superuser, see :func:`may_write`) writes its values, its actions (``/foes/<slug>/actions/``, like a character's notes)
 and its image. A campaign's game master creates homebrew foes in
 ``/campaigns/<slug>/foes/``, scoped like the homebrew dialog of the campaign
 page: homebrew of the campaign, with the campaign's extensions, kept in the
@@ -13,7 +13,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.urls import path
 from django.utils.translation import get_language
-from transmeta import fallback_language
+from transmeta import fallback_language, get_real_fieldname_in_each_language
 
 from apps.campaigns.models import Campaign
 from apps.knowledge.docs import (
@@ -40,43 +40,53 @@ FOE_FIELDS = {
     "name": "The foe's name.",
     "short_description": "What the foe is and how it fights, as Markdown.",
     "type": "The foe type, by name or id.",
-    "health": "Health, at least 1.",
-    "movement": "Movement, at least 0.",
-    "strength": "Strength, at least 0.",
-    "dexterity": "Dexterity, at least 0.",
-    "mind": "Mind, at least 0.",
-    "actions": "Actions per round, at least 1.",
-    "stress_test_succeeded_stress": "Stress for a succeeded stress test, at least 0.",
-    "stress_test_failed_stress": "Stress for a failed stress test, at least 0.",
+    "health": "Health, 1 to 1000.",
+    "movement": "Movement, 0 to 100.",
+    "strength": "Strength, 0 to 100.",
+    "dexterity": "Dexterity, 0 to 100; also the initiative dice.",
+    "mind": "Mind, 0 to 100.",
+    "actions": "Actions per round, 1 to 20.",
+    "stress_test_succeeded_stress": "Stress for a succeeded stress test, 0 to 100.",
+    "stress_test_failed_stress": "Stress for a failed stress test, 0 to 100.",
     "resistances": "List of resistances, by name or id; replaces the current ones.",
     "weaknesses": "List of weaknesses, by name or id; replaces the current ones.",
 }
 FOE_TRANSLATED = ("name", "short_description")
-FOE_MINIMUMS = {
-    "health": 1,
-    "movement": 0,
-    "strength": 0,
-    "dexterity": 0,
-    "mind": 0,
-    "actions": 1,
-    "stress_test_succeeded_stress": 0,
-    "stress_test_failed_stress": 0,
+# (minimum, maximum); dexterity and an action's skill are rolled as that many d6.
+FOE_RANGES = {
+    "health": (1, 1000),
+    "movement": (0, 100),
+    "strength": (0, 100),
+    "dexterity": (0, 100),
+    "mind": (0, 100),
+    "actions": (1, 20),
+    "stress_test_succeeded_stress": (0, 100),
+    "stress_test_failed_stress": (0, 100),
 }
 
 ACTION_FIELDS = {
     "name": "The action's name, e.g. Bite.",
-    "skill": "The skill value rolled for the action, at least 0.",
+    "skill": "The number of d6 rolled for the action, 0 to 100.",
     "effect": "What the action does on a hit, as Markdown.",
 }
 ACTION_TRANSLATED = ("name", "effect")
-ACTION_MINIMUMS = {"skill": 0}
+ACTION_RANGES = {"skill": (0, 100)}
 
 IMAGE_SLOTS = ["main"]
 
 
+def may_write(foe, user):
+    """Whether ``user`` may change ``foe``, its actions and its image.
+
+    A curator who accepts a homebrew foe keeps its ``created_by``; only a
+    superuser changes core foes, so they stay as reviewed.
+    """
+    return foe.may_edit(user) and (foe.is_homebrew or user.is_superuser)
+
+
 def editable_foe(user, slug, message="You may not edit this foe."):
     foe = readable_foe(user, slug)
-    if not foe.may_edit(user):
+    if not may_write(foe, user):
         raise PermissionDenied(message)
     return foe
 
@@ -91,9 +101,10 @@ def _choice(queryset, value, name):
         found = queryset.filter(pk=value).first()
     elif isinstance(value, str) and value.strip():
         value = value.strip()
-        found = queryset.filter(
-            Q(name_de__iexact=value) | Q(name_en__iexact=value)
-        ).first()
+        names = Q()
+        for field in get_real_fieldname_in_each_language("name"):
+            names |= Q(**{f"{field}__iexact": value})
+        found = queryset.filter(names).order_by("pk").first()
     else:
         found = None
     if found is None:
@@ -109,10 +120,10 @@ def _choices(queryset, values, name):
     return [_choice(queryset, value, name) for value in values]
 
 
-def _check_minimums(obj, fields, minimums):
-    for name, minimum in minimums.items():
-        if name in fields and getattr(obj, name) < minimum:
-            raise ValidationError(f"{name}: must be at least {minimum}")
+def _check_ranges(obj, fields, ranges):
+    for name, (minimum, maximum) in ranges.items():
+        if name in fields and not minimum <= getattr(obj, name) <= maximum:
+            raise ValidationError(f"{name}: must be from {minimum} to {maximum}")
 
 
 def _fill_fallback(obj, translated):
@@ -144,7 +155,7 @@ def _assign_foe(foe, fields):
         if name in fields
     }
     assign(foe, fields, tuple(FOE_FIELDS), FOE_TRANSLATED)
-    _check_minimums(foe, fields, FOE_MINIMUMS)
+    _check_ranges(foe, fields, FOE_RANGES)
     if "type" in special:
         foe.type = _choice(FoeType.objects.all(), special["type"], "type")
     return {
@@ -183,7 +194,7 @@ def action_line(foe, action, editable):
 class FoeDoc(Doc):
     def read(self):
         foe = readable_foe(self.user, self.slug)
-        editable = foe.may_edit(self.user)
+        editable = may_write(foe, self.user)
         values = foe.as_dict()
         for key in ("name", "short_description", "type", "extensions", "actions"):
             values.pop(key)
@@ -261,7 +272,7 @@ class FoeActionsIndex(Doc):
             for action in foe.foeaction_set.order_by("pk")
         ]
         intro = f"Actions of [{foe.name}]({link('foe', slug=foe.slug)})."
-        if foe.may_edit(self.user):
+        if may_write(foe, self.user):
             intro += (
                 " Write here to add one: "
                 + ", ".join(f"`{name}`" for name in ACTION_FIELDS)
@@ -273,7 +284,7 @@ class FoeActionsIndex(Doc):
         foe = editable_foe(self.user, self.foe, "You may not add actions to this foe.")
         action = FoeAction(foe=foe)
         assign(action, fields, tuple(ACTION_FIELDS), ACTION_TRANSLATED)
-        _check_minimums(action, fields, ACTION_MINIMUMS)
+        _check_ranges(action, fields, ACTION_RANGES)
         _fill_fallback(action, ACTION_TRANSLATED)
         action.full_clean()
         action.save()
@@ -287,7 +298,7 @@ class FoeActionDoc(Doc):
 
     def read(self):
         foe, action = self.get_action()
-        editable = foe.may_edit(self.user)
+        editable = may_write(foe, self.user)
         return document(
             "foe-action",
             action.name,
@@ -306,16 +317,16 @@ class FoeActionDoc(Doc):
 
     def write(self, fields):
         foe, action = self.get_action()
-        if not foe.may_edit(self.user):
+        if not may_write(foe, self.user):
             raise PermissionDenied("You may not edit this action.")
         assign(action, fields, tuple(ACTION_FIELDS), ACTION_TRANSLATED)
-        _check_minimums(action, fields, ACTION_MINIMUMS)
+        _check_ranges(action, fields, ACTION_RANGES)
         action.save()
         return link("foe-action", foe=foe.slug, id=action.pk)
 
     def delete(self):
         foe, action = self.get_action()
-        if not foe.may_edit(self.user):
+        if not may_write(foe, self.user):
             raise PermissionDenied("You may not delete this action.")
         action.delete()
 
@@ -347,8 +358,10 @@ class CampaignFoesIndex(Doc):
                 " Write here to create one with the fields of a foe document "
                 "(name and type required; "
                 f"types: {_names(FoeType.objects.all())}). It is kept in the "
-                "campaign plot's holding element, hidden from the players. Add "
-                "its actions afterwards in its actions list."
+                "campaign plot's holding element, not revealed in the plot; "
+                "the players still see the campaign's homebrew foes here and "
+                "on the campaign page. Add its actions afterwards in its "
+                "actions list."
             )
         return index(f"{campaign.name}: homebrew foes", {"Foes": entries}, intro=intro)
 
