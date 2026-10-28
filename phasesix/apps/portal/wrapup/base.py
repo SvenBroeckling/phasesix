@@ -1,5 +1,6 @@
 """Year bounds, release years, artwork and caching shared by every WrapUp chapter."""
 
+from bisect import bisect_left
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -10,7 +11,7 @@ from django.utils import timezone
 WRAPUP_FIRST_YEAR = 2023
 
 #: Part of every cache key; bump it after a change to the statistics.
-WRAPUP_VERSION = 1
+WRAPUP_VERSION = 2
 
 #: Years, days, weekdays and hours are counted in the players' local time.
 WRAPUP_TIME_ZONE = ZoneInfo("Europe/Berlin")
@@ -65,6 +66,13 @@ def wrapup_art(year):
 
 def wrapup_cta_art(year):
     return WRAPUP_CTA_ART.get(year, WRAPUP_DEFAULT_ART)
+
+
+def percentile(sorted_values, value):
+    """Share (0..100) of ``sorted_values`` strictly below ``value``."""
+    if value is None or not sorted_values:
+        return None
+    return round(bisect_left(sorted_values, value) / len(sorted_values) * 100)
 
 
 def cache_key(*parts):

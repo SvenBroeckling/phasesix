@@ -1,6 +1,5 @@
 """The community's year: global numbers, public records and per-player rates."""
 
-from bisect import bisect_left
 from dataclasses import dataclass
 from datetime import date
 
@@ -9,7 +8,7 @@ from django.db.models import Count, Q, Sum
 from apps.campaigns.models import Campaign, Roll
 from apps.campaigns.statistics import LUCK_MIN_ROLLS
 from apps.characters.models import Character
-from apps.portal.wrapup.base import cache_key, cached
+from apps.portal.wrapup.base import cache_key, cached, percentile  # noqa: F401
 from apps.portal.wrapup.user import (
     Record,
     find_records,
@@ -35,13 +34,6 @@ class Community:
     success_rates: list[float]
     crit_rates: list[float]
     explode_rates: list[float]
-
-
-def percentile(sorted_values, value):
-    """Share (0..100) of ``sorted_values`` strictly below ``value``."""
-    if value is None or not sorted_values:
-        return None
-    return round(bisect_left(sorted_values, value) / len(sorted_values) * 100)
 
 
 def player_rates(rolls):

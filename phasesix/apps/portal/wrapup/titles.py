@@ -1,14 +1,14 @@
 """WrapUp chapter with playful titles picked by threshold rules."""
 
-from bisect import bisect_left, bisect_right
+from bisect import bisect_right
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from django.utils.translation import gettext_lazy as _
 
 from apps.campaigns.statistics import LUCK_MIN_ROLLS
-
-from .creator import WORLDBUILDING_KEYS
+from apps.portal.wrapup.base import percentile
+from apps.portal.wrapup.creator import WORLDBUILDING_KEYS
 
 #: Rolls a user needs before a share of their rolls earns a title.
 TITLE_MIN_ROLLS = 20
@@ -39,15 +39,10 @@ def _percent(share):
     return round(share * 100)
 
 
-def _share_below(sorted_values, value):
-    """Share (0..100) of ``sorted_values`` strictly below ``value``."""
-    return int(bisect_left(sorted_values, value) * 100 / len(sorted_values))
-
-
 def _share_above(sorted_values, value):
-    """Share (0..100) of ``sorted_values`` strictly above ``value``."""
+    """Share (0..100) of ``sorted_values`` strictly above ``value``; see ``percentile``."""
     above = len(sorted_values) - bisect_right(sorted_values, value)
-    return int(above * 100 / len(sorted_values))
+    return round(above / len(sorted_values) * 100)
 
 
 def _ranked(wrapup):
@@ -76,8 +71,8 @@ def weekend_warrior(wrapup, community):
 def _top_rate(rate, sorted_values):
     if rate is None or not sorted_values:
         return None
-    percentile = _share_below(sorted_values, rate)
-    return {"percentile": percentile} if percentile >= TOP_PERCENTILE else None
+    share = percentile(sorted_values, rate)
+    return {"percentile": share} if share >= TOP_PERCENTILE else None
 
 
 def exploder(wrapup, community):
@@ -96,8 +91,8 @@ def cursed_soul(wrapup, community):
     rate = wrapup.dice.success_rate if _ranked(wrapup) else None
     if rate is None or not community.success_rates:
         return None
-    percentile = _share_above(community.success_rates, rate)
-    return {"percentile": percentile} if percentile >= TOP_PERCENTILE else None
+    share = _share_above(community.success_rates, rate)
+    return {"percentile": share} if share >= TOP_PERCENTILE else None
 
 
 def loyal_companion(wrapup, community):

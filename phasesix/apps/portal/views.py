@@ -16,6 +16,7 @@ from django.templatetags.static import static
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import DetailView, TemplateView
@@ -493,6 +494,14 @@ class YearlyWrapUpView(TemplateView):
             or character.may_view_sheet(viewer)
         }
 
+    @staticmethod
+    def titles_display(wrapup, wrapup_user, is_own):
+        """``(title, reason)`` pairs, the reasons worded for the viewer."""
+        if wrapup.titles is None:
+            return []
+        name = capfirst(wrapup_user.username)
+        return [(title, title.reason(is_own, name)) for title in wrapup.titles.titles]
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         year = self.kwargs["year"]
@@ -542,6 +551,7 @@ class YearlyWrapUpView(TemplateView):
                 "visible_played": visible_played,
                 "hidden_played_count": len(played) - len(visible_played),
                 "dice_share": dice_share,
+                "titles_display": self.titles_display(wrapup, wrapup_user, is_own),
             }
         )
         return context

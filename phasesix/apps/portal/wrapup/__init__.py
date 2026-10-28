@@ -1,5 +1,10 @@
 """Statistics of the yearly WrapUp, split by topic and re-exported here."""
 
+from apps.portal.wrapup.activity import (  # noqa: F401
+    Dice,
+    GmTables,
+    TableYear,
+)
 from apps.portal.wrapup.base import (  # noqa: F401
     WRAPUP_ART,
     WRAPUP_CTA_ART,
@@ -15,11 +20,13 @@ from apps.portal.wrapup.base import (  # noqa: F401
     wrapup_years,
     year_bounds,
 )
+from apps.portal.wrapup.creator import Creator, CreatorLine  # noqa: F401
 from apps.portal.wrapup.platform import (  # noqa: F401
     Community,
     percentile,
     platform_wrapup,
 )
+from apps.portal.wrapup.titles import TITLE_RULES, Title, Titles  # noqa: F401
 from apps.portal.wrapup.user import (  # noqa: F401
     RECORD_CATEGORIES,
     WORST_CATEGORY,
