@@ -1,7 +1,8 @@
 """Game data: characters with their notes, foes and campaigns.
 
-Game values are shown as read-only lists; ``write`` only ever takes the text
-fields named in ``fields``.
+Game values are shown as read-only lists; ``write`` only ever takes the
+fields named in ``fields``. A character's relation lists (templates, ...) are
+documents of their own, see ``character_relations``.
 """
 
 from functools import reduce
@@ -15,7 +16,12 @@ from django.urls import path
 from django.utils.text import Truncator
 
 from apps.campaigns.models import Campaign
-from apps.characters.models import Character, CharacterNote, CharacterSkill
+from apps.characters.models import (
+    Character,
+    CharacterNote,
+    CharacterSkill,
+    Pronoun,
+)
 from apps.knowledge.docs import (
     Doc,
     Entry,
@@ -219,15 +225,34 @@ def _values(character):
     )
 
 
+def pronoun_choices():
+    return ", ".join(f"{p.pk} ({p})" for p in Pronoun.objects.order_by("pk"))
+
+
 class CharacterDoc(Doc):
+    """A character; relation lists (templates, ...) link to their own documents.
+
+    Lineage is read-only: the sheet sets it only at creation.
+    """
+
     fields = {
         "name": "The character's name.",
         "description": "Appearance, background and personality, as Markdown.",
+        "pronoun": "The id of the character's pronouns.",
     }
 
+    def field_hints(self):
+        return {
+            **self.fields,
+            "pronoun": f"The id of the pronouns: {pronoun_choices()}.",
+        }
+
     def read(self):
+        from apps.knowledge.kinds.character_relations import RELATIONS, relation_links
+
         character = readable_character(self.user, self.slug)
         editable = character.may_edit(self.user)
+        relations = ", ".join(relation.name for relation in RELATIONS)
         campaign = character.pc_or_npc_campaign
         notes = "\n\n".join(
             f"### [{note.subject or 'Note'}]"
@@ -239,7 +264,9 @@ class CharacterDoc(Doc):
         body = "\n\n".join(
             [
                 character.description or "",
-                "## Game values\n\nRead-only.\n\n" + _values(character),
+                "## Game values\n\n"
+                f"Change the {relations} through their lists linked in the "
+                "frontmatter; the other values are read-only.\n\n" + _values(character),
                 "## Notes\n\n" + (notes or "No notes."),
             ]
         )
@@ -250,20 +277,32 @@ class CharacterDoc(Doc):
             description=character_entry(character).description,
             resource=character.get_absolute_url(),
             editable=editable,
-            fields=self.fields if editable else {},
+            fields=self.field_hints() if editable else {},
             **_images(character, editable),
             lang=self.ctx.lang,
             campaign=_campaign_ref(campaign, self.user),
             plot=_plot_ref(character.plot, self.user),
             lineage=character.lineage.name,
+            pronoun=str(character.pronoun),
             is_npc=character.is_plot_npc,
             notes=link("notes", character=character.slug),
+            **relation_links(character),
         )
 
     def write(self, fields):
+        from apps.knowledge.kinds.character_relations import catalog_object
+
         character = readable_character(self.user, self.slug)
         if not character.may_edit(self.user):
             raise PermissionDenied("You may not edit this character.")
+        fields = dict(fields)
+        if "pronoun" in fields:
+            character.pronoun = catalog_object(
+                Pronoun.objects.all(),
+                fields.pop("pronoun"),
+                "pronoun",
+                pronoun_choices(),
+            )
         assign(character, fields, tuple(self.fields))
         character.save()
         return link("character", slug=character.slug)
