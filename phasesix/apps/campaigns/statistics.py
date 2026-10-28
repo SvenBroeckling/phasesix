@@ -54,13 +54,13 @@ class CharacterStats:
         return None if rate is None else round(rate * 100)
 
 
-def roll_records(campaign, field, lower_is_better=False, count=3):
-    """The best and the worst rolls of the campaign by ``field``.
+def roll_records(rolls, field, lower_is_better=False, count=3):
+    """The best and the worst of ``rolls`` (a roll queryset) by ``field``.
 
     Rolls without dice (only a modifier, or recorded empty) are no records, and
     a roll is never both among the best and the worst.
     """
-    rolls = campaign.roll_set.exclude(results_csv="").select_related("character")
+    rolls = rolls.exclude(results_csv="").select_related("character")
     ascending = rolls.order_by(field, "-created_at")
     descending = rolls.order_by(f"-{field}", "-created_at")
     best, worst = (
@@ -69,6 +69,30 @@ def roll_records(campaign, field, lower_is_better=False, count=3):
     best = list(best[:count])
     worst = list(worst.exclude(pk__in=[roll.pk for roll in best])[:count])
     return {"best": best, "worst": worst}
+
+
+def distinct_records(rolls, fields):
+    """The roll with the highest value per field, each roll used at most once.
+
+    Fields are filled in the given order; a later field falls back to its
+    next-best roll when the best one already holds an earlier record. Rolls
+    without dice and zero values are no records. Returns ``(field, roll)``
+    pairs, one query per field.
+    """
+    rolls = rolls.exclude(results_csv="")
+    used = []
+    records = []
+    for field in fields:
+        roll = (
+            rolls.filter(**{f"{field}__gt": 0})
+            .exclude(pk__in=used)
+            .order_by(f"-{field}", "-created_at", "-pk")
+            .first()
+        )
+        if roll is not None:
+            used.append(roll.pk)
+            records.append((field, roll))
+    return records
 
 
 def character_stats(campaign):
@@ -161,7 +185,10 @@ def campaign_statistics(campaign):
         "rolls_per_day": days,
         "day_label_format": day_label_format(days),
         "records": [
-            {"label": label, **roll_records(campaign, field, lower_is_better)}
+            {
+                "label": label,
+                **roll_records(campaign.roll_set.all(), field, lower_is_better),
+            }
             for field, label, lower_is_better in RECORD_STATS
         ],
     }

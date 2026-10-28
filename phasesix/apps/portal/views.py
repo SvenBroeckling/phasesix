@@ -7,9 +7,9 @@ from django.contrib.auth.views import PasswordResetView as BasePasswordResetView
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
 from django.db import models
-from django.db.models import Count, Q
-from django.db.models.functions import Length, Trunc
-from django.http import HttpResponseRedirect, JsonResponse
+from django.db.models import Q
+from django.db.models.functions import Length
+from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.templatetags.static import static
@@ -27,11 +27,19 @@ from django_registration.backends.activation.views import (
     RegistrationView as BaseRegistrationView,
 )
 
-from apps.campaigns.models import Campaign, Roll
+from apps.campaigns.models import Campaign
 from apps.characters.models import Character
 from apps.portal.email import activation_url, email_brand_context, send_templated_email
 from apps.portal.forms import ProfileSettingsForm
 from apps.portal.models import Profile
+from apps.portal.wrapup import (
+    WRAPUP_FIRST_YEAR,
+    latest_wrapup_year,
+    platform_wrapup,
+    user_wrapup,
+    wrapup_art,
+    wrapup_years,
+)
 from apps.worlds.models import WikiPage, World, WorldLeadImage
 
 
@@ -402,102 +410,97 @@ class ProfileView(DetailView):
 
 
 class YearlyWrapUpView(TemplateView):
+    """A user's year in review. Public; visitors see only the details they
+    could see elsewhere (``roll_detail_ids``, ``sheet_character_ids``,
+    ``visible_played``)."""
+
     template_name = "portal/yearly_wrapup.html"
 
-    def get_most_played(self, qs):
-        res = []
-        for mp in (
-            qs.values("character")
-            .annotate(total=Count("character"))
-            .order_by("-total")[:3]
-        ):
-            character = Character.objects.get(id=mp["character"])
-            days = self._get_days(qs, character)
-            res.append((character, mp["total"], days))
-        return res
+    @staticmethod
+    def shown_rolls(wrapup, community):
+        """Every roll a chapter may show with its details."""
+        rolls = [record.roll for record in wrapup.records.records]
+        if wrapup.records.worst is not None:
+            rolls.append(wrapup.records.worst.roll)
+        if wrapup.table_year is not None:
+            rolls += [
+                wrapup.table_year.first_roll,
+                wrapup.table_year.last_roll,
+                wrapup.table_year.latest_roll,
+            ]
+        if wrapup.dice is not None:
+            rolls.append(wrapup.dice.cursed_roll)
+        rolls += [record.roll for record in community.records]
+        return [roll for roll in rolls if roll is not None]
 
-    def get_played_campaigns(self, qs):
-        return [
-            (Campaign.objects.get(id=mp["campaign"]), mp["total"])
-            for mp in qs.exclude(campaign__isnull=True)
-            .values("campaign")
-            .annotate(total=Count("campaign"))
-            .order_by("-total")
-        ]
+    def roll_detail_ids(self, rolls, is_own):
+        """Rolls whose header and dice the viewer may see."""
+        if is_own:
+            return {roll.pk for roll in rolls}
+        viewer = self.request.user
+        may_view_rolls = {}
+        ids = set()
+        for roll in rolls:
+            if roll.campaign_id is not None:
+                if roll.campaign_id not in may_view_rolls:
+                    may_view_rolls[roll.campaign_id] = roll.campaign.may_view_rolls(
+                        viewer
+                    )
+                if not may_view_rolls[roll.campaign_id]:
+                    continue
+            ids.add(roll.pk)
+        return ids
 
-    def get_highest_roll(self, qs, mode):
-        try:
-            return qs.order_by(f"-{mode}")[0]
-        except IndexError:
-            return None
-
-    def get_platform_stats(self):
-        qs = Roll.objects.filter(
-            created_at__year=self.kwargs["year"], character__isnull=False
-        )
+    def sheet_character_ids(self, characters):
+        """Characters whose sheet the viewer may open; always their own."""
+        viewer = self.request.user
         return {
-            "platform_crit_count": self.get_highest_roll(qs, "crit_count"),
-            "platform_exploded_dice_count": self.get_highest_roll(
-                qs, "exploded_dice_count"
-            ),
-            "platform_successes_count": self.get_highest_roll(qs, "successes_count"),
-            "platform_fails_count": self.get_highest_roll(qs, "fails_count"),
-            "platform_highest_single_roll": self.get_highest_roll(
-                qs, "highest_single_roll"
-            ),
-            "platform_total_sum": self.get_highest_roll(qs, "total_sum"),
-            "platform_roll_count": qs.count(),
-            "platform_days": self._get_days(qs),
-            "platform_characters_created": Character.objects.filter(
-                created_at__year=self.kwargs["year"]
-            ).count(),
-            "platform_campaigns_created": Campaign.objects.filter(
-                created_at__year=self.kwargs["year"]
-            ).count(),
-        }
-
-    def get_user_stats(self):
-        qs = Roll.objects.filter(
-            character__created_by=User.objects.get(id=self.kwargs["pk"]),
-            created_at__year=self.kwargs["year"],
-        )
-        return {
-            "wrapup_user": User.objects.get(id=self.kwargs["pk"]),
-            "year": self.kwargs["year"],
-            "qs": qs,
-            "most_played": self.get_most_played(qs),
-            "played_campaigns": self.get_played_campaigns(qs),
-            "roll_crit_count": self.get_highest_roll(qs, "crit_count"),
-            "roll_exploded_dice_count": self.get_highest_roll(
-                qs, "exploded_dice_count"
-            ),
-            "roll_successes_count": self.get_highest_roll(qs, "successes_count"),
-            "roll_fails_count": self.get_highest_roll(qs, "fails_count"),
-            "roll_highest_single_roll": self.get_highest_roll(
-                qs, "highest_single_roll"
-            ),
-            "roll_total_sum": self.get_highest_roll(qs, "total_sum"),
+            character.pk
+            for character in characters
+            if (viewer.is_authenticated and character.created_by_id == viewer.pk)
+            or character.may_view_sheet(viewer)
         }
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context.update(self.get_user_stats())
-        context.update(self.get_platform_stats())
-        if self.kwargs["year"] == 2023:
-            context["header_image"] = static("img/wrapup_2023.png")
-        elif self.kwargs["year"] == 2024:
-            context["header_image"] = static("img/wrapup_2024.png")
-        else:
-            context["header_image"] = static("img/wrapup_2025.png")
-        return context
-
-    def _get_days(self, qs, character=None):
-        if character:
-            qs = qs.filter(character=character)
-
-        return (
-            qs.annotate(created_at_day=Trunc("created_at", "day"))
-            .values("created_at_day")
-            .annotate(total=Count("created_at_day"))
-            .count()
+        year = self.kwargs["year"]
+        if not WRAPUP_FIRST_YEAR <= year <= latest_wrapup_year():
+            raise Http404("No WrapUp for this year.")
+        wrapup_user = get_object_or_404(
+            User.objects.select_related("profile"), pk=self.kwargs["pk"]
         )
+        viewer = self.request.user
+        is_own = viewer == wrapup_user
+        wrapup = user_wrapup(wrapup_user, year)
+        community = platform_wrapup(year)
+
+        rolls = self.shown_rolls(wrapup, community)
+        characters = [member.character for member in wrapup.cast.top]
+        characters += [roll.character for roll in rolls if roll.character_id]
+        played = wrapup.tables.played
+        visible_played = (
+            played
+            if is_own
+            else [entry for entry in played if entry.campaign.may_view(viewer)]
+        )
+        dice_share = None
+        if is_own and wrapup.hero.dice and community.dice:
+            dice_share = wrapup.hero.dice / community.dice * 100
+
+        context.update(
+            {
+                "wrapup_user": wrapup_user,
+                "year": year,
+                "is_own": is_own,
+                "wrapup": wrapup,
+                "community": community,
+                "art_url": static(wrapup_art(year)),
+                "other_years": [y for y in wrapup_years() if y != year],
+                "roll_detail_ids": self.roll_detail_ids(rolls, is_own),
+                "sheet_character_ids": self.sheet_character_ids(characters),
+                "visible_played": visible_played,
+                "hidden_played_count": len(played) - len(visible_played),
+                "dice_share": dice_share,
+            }
+        )
+        return context
