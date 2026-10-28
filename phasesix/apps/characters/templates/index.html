@@ -24,15 +24,38 @@
 
 {% block raw_content %}
   <div class="atmospheric-index">
-    {#  {% if user.is_authenticated %}#}
-    {#    <a href="{% url "portal:wrapup" pk=user.id year=2025 %}" class="no-decoration no-link-colors">#}
-    {#      <header class="d-flex flex-column justify-content-center align-items-center"#}
-    {#              style="height: 30vh; background: url({% static "img/wrapup_2025.png" %}) no-repeat; background-size: cover; background-position: 0% 80%">#}
-    {#        <h3 style="text-shadow: #333 3px 3px" class="display-4">{% blocktrans with t_year=2025 %}{{ t_year }} in Review{% endblocktrans %}</h3>#}
-    {#        <h4 style="text-shadow: #333 3px 3px">{% trans "Click here" %}</h4>#}
-    {#      </header>#}
-    {#    </a>#}
-    {#  {% endif %}#}
+    {% if wrapup_year %}
+      <section class="container-fluid atmospheric-index-section wrapup-banner">
+        <div class="container py-4">
+          <a href="{% url "portal:wrapup" pk=user.id year=wrapup_year %}"
+             class="card wrapup-banner-card overflow-hidden text-reset text-decoration-none card-hover">
+            <div class="row g-0 align-items-stretch">
+              <div class="col-12 col-md-5">
+                <div class="ratio ratio-16x9 h-100 wrapup-banner-art">
+                  <img src="{{ wrapup_art_url }}" class="object-fit-cover" alt="" loading="lazy" decoding="async">
+                </div>
+              </div>
+              <div class="col-12 col-md-7 d-flex align-items-center">
+                <div class="card-body p-4">
+                  <div class="text-uppercase small text-body-secondary mb-1 wrapup-banner-eyebrow">
+                    {% translate "Your year in review" %}
+                  </div>
+                  <h2 class="mb-2 wrapup-banner-title">
+                    {% blocktranslate with t_year=wrapup_year %}{{ t_year }} in Review{% endblocktranslate %}
+                  </h2>
+                  <p class="text-body-secondary mb-3">
+                    {% translate "Your characters, your best and worst rolls, your tables and the titles you earned." %}
+                  </p>
+                  <span class="btn btn-primary">
+                    <i class="fas fa-scroll me-1" aria-hidden="true"></i> {% translate "Open your WrapUp" %}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </a>
+        </div>
+      </section>
+    {% endif %}
 
   <header class="container-fluid hero atmospheric-index-hero py-5">
     <div class="container py-3">
