@@ -1,16 +1,19 @@
 """Year bounds, release years, artwork and caching shared by every WrapUp chapter."""
 
+from bisect import bisect_left
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from django.core.cache import cache
 from django.utils import timezone
 
+from apps.campaigns.models import Roll
+
 #: The first year with a WrapUp.
 WRAPUP_FIRST_YEAR = 2023
 
 #: Part of every cache key; bump it after a change to the statistics.
-WRAPUP_VERSION = 1
+WRAPUP_VERSION = 2
 
 #: Years, days, weekdays and hours are counted in the players' local time.
 WRAPUP_TIME_ZONE = ZoneInfo("Europe/Berlin")
@@ -20,6 +23,7 @@ WRAPUP_ART = {
     2023: "img/wrapup_2023.png",
     2024: "img/wrapup_2024.png",
     2025: "img/wrapup_2025.png",
+    2026: "img/wrapup_2026.png",
 }
 
 #: Profile call-to-action image per year, as static paths.
@@ -27,6 +31,7 @@ WRAPUP_CTA_ART = {
     2023: "img/profile_cta_images/profile_wrapup_2023.png",
     2024: "img/profile_cta_images/profile_wrapup_2024.png",
     2025: "img/wrapup_2025.png",
+    2026: "img/profile_cta_images/profile_wrapup_2026.png",
 }
 
 #: Neutral picture for years without artwork of their own.
@@ -59,12 +64,36 @@ def wrapup_years(today=None):
     return list(range(latest_wrapup_year(today), WRAPUP_FIRST_YEAR - 1, -1))
 
 
+def banner_wrapup_year(user, today=None):
+    """The WrapUp year the start page advertises to ``user``, or None.
+
+    The banner runs from 1 December to 31 January, for the latest year, and
+    only for users with a roll in that year.
+    """
+    today = today or local_today()
+    if today.month not in (12, 1) or not user.is_authenticated:
+        return None
+    year = latest_wrapup_year(today)
+    start, end = year_bounds(year)
+    has_rolls = Roll.objects.filter(
+        character__created_by=user, created_at__gte=start, created_at__lt=end
+    ).exists()
+    return year if has_rolls else None
+
+
 def wrapup_art(year):
     return WRAPUP_ART.get(year, WRAPUP_DEFAULT_ART)
 
 
 def wrapup_cta_art(year):
     return WRAPUP_CTA_ART.get(year, WRAPUP_DEFAULT_ART)
+
+
+def percentile(sorted_values, value):
+    """Share (0..100) of ``sorted_values`` strictly below ``value``."""
+    if value is None or not sorted_values:
+        return None
+    return round(bisect_left(sorted_values, value) / len(sorted_values) * 100)
 
 
 def cache_key(*parts):

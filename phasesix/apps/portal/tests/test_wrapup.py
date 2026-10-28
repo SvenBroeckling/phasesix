@@ -3,8 +3,10 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from django.contrib.auth.models import User
+from django.contrib.staticfiles import finders
 from django.core.cache import cache
 from django.db import connection
+from django.templatetags.static import static
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -18,8 +20,11 @@ from apps.characters.models import (
     Pronoun,
 )
 from apps.portal.wrapup import (
+    WRAPUP_ART,
+    WRAPUP_CTA_ART,
     WRAPUP_DEFAULT_ART,
     WRAPUP_TIME_ZONE,
+    banner_wrapup_year,
     cache_key,
     latest_wrapup_year,
     percentile,
@@ -60,6 +65,13 @@ class WrapUpBaseTests(TestCase):
         self.assertEqual(wrapup_art(2024), "img/wrapup_2024.png")
         self.assertEqual(wrapup_art(2031), WRAPUP_DEFAULT_ART)
         self.assertEqual(wrapup_cta_art(2031), WRAPUP_DEFAULT_ART)
+
+    def test_every_mapped_artwork_exists(self):
+        paths = {*WRAPUP_ART.values(), *WRAPUP_CTA_ART.values(), WRAPUP_DEFAULT_ART}
+
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertIsNotNone(finders.find(path))
 
     def test_percentile_counts_values_strictly_below(self):
         self.assertEqual(percentile([0.1, 0.2, 0.3, 0.4], 0.3), 50)
@@ -134,6 +146,8 @@ class WrapUpFixtureMixin:
                 **kw,
             )
             Character.objects.filter(pk=obj.pk).update(created_at=created_at)
+            # Character pages and cards look up the epoch.
+            obj.extensions.add(epoch)
             return obj
 
         cls.alpha = character("Alpha", local(2025, 1, 1), campaign=cls.private)
@@ -306,6 +320,65 @@ class UserWrapUpTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(wrapup.records.records, [])
         self.assertIsNone(wrapup.records.worst)
         self.assertEqual(wrapup.tables.played, [])
+        self.assertIsNone(wrapup.table_year)
+        self.assertIsNone(wrapup.dice)
+        self.assertIsNone(wrapup.tables.gm)
+        self.assertIsNone(wrapup.creator)
+        self.assertIsNone(wrapup.titles)
+
+    def test_pure_game_master_gets_gm_tables_and_titles(self):
+        pure_gm = User.objects.create_user("wrapup-pure-gm")
+        table = Campaign.objects.create(
+            name="Pure GM table",
+            created_by=pure_gm,
+            world_extension=self.world,
+            epoch_extension=self.private.epoch_extension,
+            currency_map=self.private.currency_map,
+        )
+        for day in (1, 8, 15):
+            roll = Roll.objects.create(
+                campaign=table, character=self.rival_hero, results_csv="6"
+            )
+            Roll.objects.filter(pk=roll.pk).update(created_at=local(2025, 9, day))
+
+        wrapup = user_wrapup(pure_gm, YEAR)
+
+        self.assertFalse(wrapup.has_rolls)
+        self.assertIsNone(wrapup.table_year)
+        self.assertIsNone(wrapup.dice)
+        self.assertEqual(wrapup.tables.gm.sessions, 3)
+        self.assertEqual(wrapup.tables.gm.rolls_by_others, 3)
+        self.assertEqual([t.key for t in wrapup.titles.titles], ["storyteller"])
+
+    def test_activity_chapters_are_filled(self):
+        wrapup = user_wrapup(self.player, YEAR)
+
+        table_year = wrapup.table_year
+        self.assertEqual(table_year.play_days, 3)
+        self.assertEqual(table_year.months[:6], [1, 0, 2, 0, 0, 2])
+        self.assertEqual(table_year.first_roll, self.roll_a)
+        self.assertEqual(table_year.last_roll, self.roll_e)
+        self.assertEqual(table_year.latest_roll, self.roll_a)
+        self.assertEqual(wrapup.dice.dice, 16)
+        self.assertEqual(wrapup.dice.cursed_roll, self.roll_e)
+        # The player is the only one with enough rolls to be ranked.
+        self.assertEqual(wrapup.dice.luck_percentile, 0)
+        self.assertIsNone(wrapup.tables.gm)
+        self.assertEqual([t.key for t in wrapup.titles.titles], ["adventurer"])
+
+    def test_game_master_gets_gm_tables_and_the_storyteller_title(self):
+        wrapup = user_wrapup(self.game_master, YEAR)
+
+        gm = wrapup.tables.gm
+        self.assertEqual(gm.campaigns, 2)
+        self.assertEqual(gm.sessions, 5)
+        self.assertEqual(gm.players_hosted, 2)
+        self.assertEqual(gm.rolls, 6)
+        self.assertEqual(gm.rolls_by_others, 5)
+        self.assertEqual(gm.own_rolls, 1)
+        # The campaign's automatic stub plot is no creation.
+        self.assertIsNone(wrapup.creator)
+        self.assertEqual([t.key for t in wrapup.titles.titles], ["storyteller"])
 
     def test_wrapup_is_cached_per_user_and_year(self):
         first = user_wrapup(self.player, YEAR)
@@ -407,6 +480,29 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
             <= context["sheet_character_ids"]
         )
 
+    def test_titles_are_worded_for_the_viewer(self):
+        url = self.url(self.game_master)
+        self.client.force_login(self.game_master)
+        own = self.client.get(url, headers={"accept-language": "en"}).context
+        self.client.force_login(self.visitor)
+        visitor = self.client.get(url, headers={"accept-language": "en"}).context
+
+        own, visitor = own["titles_display"], visitor["titles_display"]
+        self.assertEqual([title.key for title, _reason in own], ["storyteller"])
+        self.assertIn("your own tables", own[0][1])
+        self.assertIn("Wrapup-gm's tables", visitor[0][1])
+
+    def test_year_rolls_follow_the_privacy_of_their_campaign(self):
+        self.client.force_login(self.visitor)
+
+        context = self.client.get(self.url()).context
+
+        wrapup = context["wrapup"]
+        self.assertEqual(wrapup.table_year.first_roll, self.roll_a)
+        self.assertNotIn(self.roll_a.pk, context["roll_detail_ids"])
+        self.assertIn(wrapup.table_year.last_roll.pk, context["roll_detail_ids"])
+        self.assertIn(wrapup.dice.cursed_roll.pk, context["roll_detail_ids"])
+
     def test_visitor_does_not_see_private_campaign_details(self):
         for viewer in (None, self.visitor):
             with self.subTest(viewer=viewer):
@@ -495,8 +591,8 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
             user_wrapup(self.player, YEAR)
             platform_wrapup(YEAR)
 
-        # One query per statistic (34 today), independent of the number of rolls.
-        self.assertLessEqual(len(queries), 36)
+        # One query per statistic (45 today), independent of the number of rolls.
+        self.assertLessEqual(len(queries), 46)
 
     def test_page_queries_are_bounded_on_a_cold_cache(self):
         self.client.force_login(self.visitor)
@@ -504,7 +600,8 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
         with CaptureQueriesContext(connection) as queries:
             self.client.get(self.url())
 
-        self.assertLessEqual(len(queries), 50)
+        # 55 today: the statistics plus session, privacy lookups and rendering.
+        self.assertLessEqual(len(queries), 56)
 
     def test_second_request_for_a_past_year_runs_no_statistics(self):
         self.client.get(self.url())
@@ -520,3 +617,107 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         compute_user.assert_not_called()
         compute_platform.assert_not_called()
+
+
+class ReleaseGatingTests(WrapUpFixtureMixin, TestCase):
+    """The start-page banner and the profile links follow the calendar.
+
+    The player has a roll on 1 Jan 2026 (local time); the visitor has none.
+    """
+
+    def at(self, *args):
+        return patch("django.utils.timezone.now", return_value=local(*args))
+
+    def test_banner_runs_from_december_to_january(self):
+        for moment, year in (
+            ((2026, 11, 30, 23, 59), None),
+            ((2026, 12, 1, 0, 0), 2026),
+            ((2027, 1, 31, 23, 59), 2026),
+            ((2027, 2, 1, 0, 0), None),
+        ):
+            with self.subTest(moment=moment), self.at(*moment):
+                self.assertEqual(banner_wrapup_year(self.player), year)
+
+    def test_banner_needs_a_roll_in_the_year(self):
+        with self.at(2026, 12, 1, 12):
+            self.assertIsNone(banner_wrapup_year(self.visitor))
+        with self.at(2025, 12, 1, 12):
+            # A single roll in the year is enough.
+            self.assertEqual(banner_wrapup_year(self.rival), 2025)
+        with self.at(2024, 12, 1, 12):
+            self.assertIsNone(banner_wrapup_year(self.rival))
+
+    def test_index_shows_the_banner_only_in_season(self):
+        url = reverse("portal:wrapup", kwargs={"pk": self.player.pk, "year": 2026})
+        for moment, shown in (
+            ((2026, 12, 1, 12), True),
+            ((2027, 1, 31, 12), True),
+            ((2026, 11, 30, 12), False),
+            ((2027, 2, 1, 12), False),
+        ):
+            with self.subTest(moment=moment), self.at(*moment):
+                self.client.force_login(self.player)
+
+                response = self.client.get(reverse("index"))
+
+                self.assertEqual(
+                    response.context["wrapup_year"], 2026 if shown else None
+                )
+                if shown:
+                    self.assertContains(response, url)
+                    self.assertContains(response, static("img/wrapup_2026.png"))
+                else:
+                    self.assertNotContains(response, url)
+
+    def test_index_hides_the_banner_without_rolls_and_for_anonymous_visitors(self):
+        with self.at(2026, 12, 1, 12):
+            anonymous = self.client.get(reverse("index"))
+            self.client.force_login(self.visitor)
+            visitor = self.client.get(reverse("index"))
+
+        self.assertIsNone(anonymous.context["wrapup_year"])
+        self.assertIsNone(visitor.context["wrapup_year"])
+        self.assertNotContains(visitor, "wrapup-banner")
+
+    def test_profile_lists_every_released_year(self):
+        profile_url = self.player.profile.get_absolute_url()
+        for moment, years in (
+            ((2026, 11, 30, 12), [2025, 2024, 2023]),
+            ((2026, 12, 1, 12), [2026, 2025, 2024, 2023]),
+        ):
+            with self.subTest(moment=moment), self.at(*moment):
+                response = self.client.get(profile_url)
+
+                self.assertEqual(
+                    [year for year, _ in response.context["wrapups"]], years
+                )
+                for year in years:
+                    self.assertContains(
+                        response,
+                        reverse(
+                            "portal:wrapup",
+                            kwargs={"pk": self.player.pk, "year": year},
+                        ),
+                    )
+                self.assertNotContains(
+                    response,
+                    reverse(
+                        "portal:wrapup",
+                        kwargs={"pk": self.player.pk, "year": years[0] + 1},
+                    ),
+                )
+
+    def test_profile_uses_the_call_to_action_art(self):
+        with self.at(2026, 12, 1, 12):
+            wrapups = dict(
+                self.client.get(self.player.profile.get_absolute_url()).context[
+                    "wrapups"
+                ]
+            )
+
+        self.assertEqual(
+            wrapups[2024], static("img/profile_cta_images/profile_wrapup_2024.png")
+        )
+        self.assertEqual(
+            wrapups[2026], static("img/profile_cta_images/profile_wrapup_2026.png")
+        )

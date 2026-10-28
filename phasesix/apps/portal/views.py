@@ -16,6 +16,7 @@ from django.templatetags.static import static
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import DetailView, TemplateView
@@ -34,10 +35,12 @@ from apps.portal.forms import ProfileSettingsForm
 from apps.portal.models import Profile
 from apps.portal.wrapup import (
     WRAPUP_FIRST_YEAR,
+    banner_wrapup_year,
     latest_wrapup_year,
     platform_wrapup,
     user_wrapup,
     wrapup_art,
+    wrapup_cta_art,
     wrapup_years,
 )
 from apps.worlds.models import WikiPage, World, WorldLeadImage
@@ -324,6 +327,11 @@ class IndexView(TemplateView):
         context.update(self.get_context_campaigns())
         context.update(self.get_context_wiki_pages())
 
+        wrapup_year = banner_wrapup_year(self.request.user)
+        context["wrapup_year"] = wrapup_year
+        if wrapup_year is not None:
+            context["wrapup_art_url"] = static(wrapup_art(wrapup_year))
+
         if self.request.world:
             world = self.request.world
             context["world"] = world
@@ -392,6 +400,9 @@ class ProfileView(DetailView):
         context = super().get_context_data(**kwargs)
         context["may_edit"] = self.request.user == self.object.user
         context["form"] = ProfileSettingsForm(instance=self.object)
+        context["wrapups"] = [
+            (year, static(wrapup_cta_art(year))) for year in wrapup_years()
+        ]
         return context
 
     def post(self, request, *args, **kwargs):
@@ -493,6 +504,14 @@ class YearlyWrapUpView(TemplateView):
             or character.may_view_sheet(viewer)
         }
 
+    @staticmethod
+    def titles_display(wrapup, wrapup_user, is_own):
+        """``(title, reason)`` pairs, the reasons worded for the viewer."""
+        if wrapup.titles is None:
+            return []
+        name = capfirst(wrapup_user.username)
+        return [(title, title.reason(is_own, name)) for title in wrapup.titles.titles]
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         year = self.kwargs["year"]
@@ -542,6 +561,7 @@ class YearlyWrapUpView(TemplateView):
                 "visible_played": visible_played,
                 "hidden_played_count": len(played) - len(visible_played),
                 "dice_share": dice_share,
+                "titles_display": self.titles_display(wrapup, wrapup_user, is_own),
             }
         )
         return context

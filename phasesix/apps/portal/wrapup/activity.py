@@ -1,6 +1,5 @@
 """WrapUp chapters about play activity: the year at the table, the dice and the GM tables."""
 
-from bisect import bisect_left
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -17,6 +16,7 @@ from django.utils.dates import WEEKDAYS, WEEKDAYS_ABBR
 from apps.campaigns.models import Roll
 from apps.campaigns.statistics import LUCK_MIN_ROLLS
 from apps.characters.models import CharacterReputationAward
+from apps.portal.wrapup.base import percentile
 
 #: Local hours that count as night for the Night Owl title (23:00 to 04:00).
 NIGHT_HOURS = frozenset({23, 0, 1, 2, 3})
@@ -37,13 +37,6 @@ def _index_of_max(values):
     """Index of the first largest value; None when every value is zero."""
     peak = max(values, default=0)
     return values.index(peak) if peak else None
-
-
-def _percentile(sorted_values, value):
-    """Share (0..100) of ``sorted_values`` strictly below ``value``."""
-    if not sorted_values or value is None:
-        return None
-    return int(bisect_left(sorted_values, value) * 100 / len(sorted_values))
 
 
 def longest_week_streak(days):
@@ -229,7 +222,7 @@ def dice_stats(rolls, success_rates):
         successes=totals["successes"],
         success_rate=success_rate,
         luck_percentile=(
-            _percentile(success_rates, success_rate)
+            percentile(success_rates, success_rate)
             if totals["rolls"] >= LUCK_MIN_ROLLS
             else None
         ),
