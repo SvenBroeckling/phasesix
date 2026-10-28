@@ -309,7 +309,31 @@ class UserWrapUpTests(WrapUpFixtureMixin, TestCase):
         self.assertIsNone(wrapup.dice)
         self.assertIsNone(wrapup.tables.gm)
         self.assertIsNone(wrapup.creator)
-        self.assertEqual([t.key for t in wrapup.titles.titles], ["adventurer"])
+        self.assertIsNone(wrapup.titles)
+
+    def test_pure_game_master_gets_gm_tables_and_titles(self):
+        pure_gm = User.objects.create_user("wrapup-pure-gm")
+        table = Campaign.objects.create(
+            name="Pure GM table",
+            created_by=pure_gm,
+            world_extension=self.world,
+            epoch_extension=self.private.epoch_extension,
+            currency_map=self.private.currency_map,
+        )
+        for day in (1, 8, 15):
+            roll = Roll.objects.create(
+                campaign=table, character=self.rival_hero, results_csv="6"
+            )
+            Roll.objects.filter(pk=roll.pk).update(created_at=local(2025, 9, day))
+
+        wrapup = user_wrapup(pure_gm, YEAR)
+
+        self.assertFalse(wrapup.has_rolls)
+        self.assertIsNone(wrapup.table_year)
+        self.assertIsNone(wrapup.dice)
+        self.assertEqual(wrapup.tables.gm.sessions, 3)
+        self.assertEqual(wrapup.tables.gm.rolls_by_others, 3)
+        self.assertEqual([t.key for t in wrapup.titles.titles], ["storyteller"])
 
     def test_activity_chapters_are_filled(self):
         wrapup = user_wrapup(self.player, YEAR)

@@ -322,7 +322,8 @@ def compute_user_wrapup(user, year):
     wrapup = UserWrapUp(
         year=year,
         hero=hero,
-        # Without rolls the page shows the empty state instead of these chapters.
+        # Without own rolls these chapters stay empty; the GM part and the
+        # creations count anyway, for game masters who never roll themselves.
         table_year=table_year(rolls, year, WRAPUP_TIME_ZONE) if hero.rolls else None,
         cast=cast(user, year, rolls),
         dice=dice_stats(rolls, community.success_rates) if hero.rolls else None,
@@ -334,7 +335,8 @@ def compute_user_wrapup(user, year):
         creator=creator(user, start, end),
         titles=None,
     )
-    wrapup.titles = titles(wrapup, community)
+    if hero.rolls or wrapup.tables.gm is not None:
+        wrapup.titles = titles(wrapup, community)
     return wrapup
 
 
