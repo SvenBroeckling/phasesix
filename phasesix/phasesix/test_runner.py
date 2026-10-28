@@ -8,6 +8,24 @@ from django.conf import settings
 from django.test import override_settings
 from django.test.runner import DiscoverRunner, ParallelTestSuite
 from django.utils.log import configure_logging
+from django_libsass import SassCompiler
+
+_compiled_css = {}
+
+
+class CachedSassCompiler(SassCompiler):
+    """Compile each stylesheet once per test process.
+
+    Without compression (``DEBUG``), django-compressor compiles the theme on
+    every page render and never caches class-based precompilers. The SCSS
+    does not change during a test run.
+    """
+
+    def input(self, **kwargs):
+        key = self.filename or self.content
+        if key not in _compiled_css:
+            _compiled_css[key] = super().input(**kwargs)
+        return _compiled_css[key]
 
 
 def quiet_logging():
@@ -27,6 +45,9 @@ def isolation_settings(media_root):
         CACHALOT_ENABLED=False,
         # Hashing passwords with the default PBKDF2 slows every create_user().
         PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
+        COMPRESS_PRECOMPILERS=(
+            ("text/x-scss", "phasesix.test_runner.CachedSassCompiler"),
+        ),
         LOGGING=quiet_logging(),
     )
 

@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.contrib import admin
+from django.contrib.admin import SimpleListFilter
 from django.contrib.auth.models import Group, User
+from django.http import QueryDict
 from django.templatetags.static import static
 from django.test import RequestFactory, TestCase
 from django.urls import resolve, reverse
@@ -11,7 +13,13 @@ from unfold.admin import InlineModelAdmin, ModelAdmin
 from phasesix.admin_dashboard import dashboard_callback
 
 
-class AdminSmokeTests(TestCase):
+class AdminSmokeTestCase(TestCase):
+    """A logged-in superuser for the admin smoke tests.
+
+    The parallel test runner keeps each test class on one worker, so the
+    admin page loads are split into two classes.
+    """
+
     @classmethod
     def setUpTestData(cls):
         cls.superuser = User.objects.create_superuser(
@@ -26,13 +34,8 @@ class AdminSmokeTests(TestCase):
         opts = model._meta
         return reverse(f"admin:{opts.app_label}_{opts.model_name}_{view}", args=args)
 
-    def test_every_admin_uses_unfold(self):
-        for model, model_admin in admin.site._registry.items():
-            with self.subTest(model=model._meta.label):
-                self.assertIsInstance(model_admin, ModelAdmin)
-                for inline in model_admin.inlines:
-                    self.assertTrue(issubclass(inline, InlineModelAdmin), inline)
 
+class AdminChangelistSmokeTests(AdminSmokeTestCase):
     def test_every_changelist_loads(self):
         for model in admin.site._registry:
             with self.subTest(model=model._meta.label):
@@ -51,18 +54,56 @@ class AdminSmokeTests(TestCase):
 
                 self.assertEqual(response.status_code, 200)
 
+    @staticmethod
+    def distinct_filter_choices(spec, changelist):
+        """The choices of ``spec`` that take different code paths.
+
+        A field filter applies each of its values through the same lookup, so
+        one choice per set of query parameters covers it; a SimpleListFilter's
+        ``queryset()`` may branch on every value. "All" drops the parameters
+        and is the plain changelist.
+        """
+        seen = set()
+        for choice in spec.choices(changelist):
+            parameters = frozenset(QueryDict(choice["query_string"].lstrip("?")))
+            if not parameters or parameters in seen:
+                continue
+            if not isinstance(spec, SimpleListFilter):
+                seen.add(parameters)
+            yield choice
+
     def test_every_changelist_filter_choice_loads(self):
         for model in admin.site._registry:
             changelist_url = self.admin_url(model, "changelist")
             changelist = self.client.get(changelist_url).context["cl"]
             for spec in changelist.filter_specs:
-                for choice in spec.choices(changelist):
+                for choice in self.distinct_filter_choices(spec, changelist):
                     with self.subTest(model=model._meta.label, filter=spec.title):
                         response = self.client.get(
                             changelist_url + choice["query_string"]
                         )
 
                         self.assertEqual(response.status_code, 200)
+
+    def test_short_value_filters_apply(self):
+        for url_name, parameter in (
+            ("admin:armory_item_changelist", "short_description"),
+            ("admin:magic_basespell_changelist", "short_rules"),
+        ):
+            for value in ("yes", "no"):
+                with self.subTest(url_name=url_name, value=value):
+                    response = self.client.get(reverse(url_name), {parameter: value})
+
+                    self.assertEqual(response.status_code, 200)
+
+
+class AdminFormSmokeTests(AdminSmokeTestCase):
+    def test_every_admin_uses_unfold(self):
+        for model, model_admin in admin.site._registry.items():
+            with self.subTest(model=model._meta.label):
+                self.assertIsInstance(model_admin, ModelAdmin)
+                for inline in model_admin.inlines:
+                    self.assertTrue(issubclass(inline, InlineModelAdmin), inline)
 
     def test_every_add_view_loads(self):
         request = RequestFactory().get("/")
@@ -91,17 +132,6 @@ class AdminSmokeTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-
-    def test_short_value_filters_apply(self):
-        for url_name, parameter in (
-            ("admin:armory_item_changelist", "short_description"),
-            ("admin:magic_basespell_changelist", "short_rules"),
-        ):
-            for value in ("yes", "no"):
-                with self.subTest(url_name=url_name, value=value):
-                    response = self.client.get(reverse(url_name), {parameter: value})
-
-                    self.assertEqual(response.status_code, 200)
 
 
 class AdminDashboardTests(TestCase):
