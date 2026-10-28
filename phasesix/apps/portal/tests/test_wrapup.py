@@ -319,6 +319,65 @@ class UserWrapUpTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(wrapup.records.records, [])
         self.assertIsNone(wrapup.records.worst)
         self.assertEqual(wrapup.tables.played, [])
+        self.assertIsNone(wrapup.table_year)
+        self.assertIsNone(wrapup.dice)
+        self.assertIsNone(wrapup.tables.gm)
+        self.assertIsNone(wrapup.creator)
+        self.assertIsNone(wrapup.titles)
+
+    def test_pure_game_master_gets_gm_tables_and_titles(self):
+        pure_gm = User.objects.create_user("wrapup-pure-gm")
+        table = Campaign.objects.create(
+            name="Pure GM table",
+            created_by=pure_gm,
+            world_extension=self.world,
+            epoch_extension=self.private.epoch_extension,
+            currency_map=self.private.currency_map,
+        )
+        for day in (1, 8, 15):
+            roll = Roll.objects.create(
+                campaign=table, character=self.rival_hero, results_csv="6"
+            )
+            Roll.objects.filter(pk=roll.pk).update(created_at=local(2025, 9, day))
+
+        wrapup = user_wrapup(pure_gm, YEAR)
+
+        self.assertFalse(wrapup.has_rolls)
+        self.assertIsNone(wrapup.table_year)
+        self.assertIsNone(wrapup.dice)
+        self.assertEqual(wrapup.tables.gm.sessions, 3)
+        self.assertEqual(wrapup.tables.gm.rolls_by_others, 3)
+        self.assertEqual([t.key for t in wrapup.titles.titles], ["storyteller"])
+
+    def test_activity_chapters_are_filled(self):
+        wrapup = user_wrapup(self.player, YEAR)
+
+        table_year = wrapup.table_year
+        self.assertEqual(table_year.play_days, 3)
+        self.assertEqual(table_year.months[:6], [1, 0, 2, 0, 0, 2])
+        self.assertEqual(table_year.first_roll, self.roll_a)
+        self.assertEqual(table_year.last_roll, self.roll_e)
+        self.assertEqual(table_year.latest_roll, self.roll_a)
+        self.assertEqual(wrapup.dice.dice, 16)
+        self.assertEqual(wrapup.dice.cursed_roll, self.roll_e)
+        # The player is the only one with enough rolls to be ranked.
+        self.assertEqual(wrapup.dice.luck_percentile, 0)
+        self.assertIsNone(wrapup.tables.gm)
+        self.assertEqual([t.key for t in wrapup.titles.titles], ["adventurer"])
+
+    def test_game_master_gets_gm_tables_and_the_storyteller_title(self):
+        wrapup = user_wrapup(self.game_master, YEAR)
+
+        gm = wrapup.tables.gm
+        self.assertEqual(gm.campaigns, 2)
+        self.assertEqual(gm.sessions, 5)
+        self.assertEqual(gm.players_hosted, 2)
+        self.assertEqual(gm.rolls, 6)
+        self.assertEqual(gm.rolls_by_others, 5)
+        self.assertEqual(gm.own_rolls, 1)
+        # The campaign's automatic stub plot is no creation.
+        self.assertIsNone(wrapup.creator)
+        self.assertEqual([t.key for t in wrapup.titles.titles], ["storyteller"])
 
     def test_wrapup_is_cached_per_user_and_year(self):
         first = user_wrapup(self.player, YEAR)
@@ -415,6 +474,29 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
             <= context["sheet_character_ids"]
         )
 
+    def test_titles_are_worded_for_the_viewer(self):
+        url = self.url(self.game_master)
+        self.client.force_login(self.game_master)
+        own = self.client.get(url, headers={"accept-language": "en"}).context
+        self.client.force_login(self.visitor)
+        visitor = self.client.get(url, headers={"accept-language": "en"}).context
+
+        own, visitor = own["titles_display"], visitor["titles_display"]
+        self.assertEqual([title.key for title, _reason in own], ["storyteller"])
+        self.assertIn("your own tables", own[0][1])
+        self.assertIn("Wrapup-gm's tables", visitor[0][1])
+
+    def test_year_rolls_follow_the_privacy_of_their_campaign(self):
+        self.client.force_login(self.visitor)
+
+        context = self.client.get(self.url()).context
+
+        wrapup = context["wrapup"]
+        self.assertEqual(wrapup.table_year.first_roll, self.roll_a)
+        self.assertNotIn(self.roll_a.pk, context["roll_detail_ids"])
+        self.assertIn(wrapup.table_year.last_roll.pk, context["roll_detail_ids"])
+        self.assertIn(wrapup.dice.cursed_roll.pk, context["roll_detail_ids"])
+
     def test_visitor_does_not_see_private_campaign_details(self):
         for viewer in (None, self.visitor):
             with self.subTest(viewer=viewer):
@@ -503,8 +585,8 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
             user_wrapup(self.player, YEAR)
             platform_wrapup(YEAR)
 
-        # One query per statistic (34 today), independent of the number of rolls.
-        self.assertLessEqual(len(queries), 36)
+        # One query per statistic (45 today), independent of the number of rolls.
+        self.assertLessEqual(len(queries), 46)
 
     def test_page_queries_are_bounded_on_a_cold_cache(self):
         self.client.force_login(self.visitor)
@@ -512,7 +594,8 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
         with CaptureQueriesContext(connection) as queries:
             self.client.get(self.url())
 
-        self.assertLessEqual(len(queries), 50)
+        # 55 today: the statistics plus session, privacy lookups and rendering.
+        self.assertLessEqual(len(queries), 56)
 
     def test_second_request_for_a_past_year_runs_no_statistics(self):
         self.client.get(self.url())

@@ -1,4 +1,5 @@
-"""A user's year: hero numbers, cast, records and tables."""
+"""A user's year: hero numbers, cast, records and tables, plus the chapters of
+``activity``, ``creator`` and ``titles``."""
 
 from dataclasses import dataclass
 from datetime import date
@@ -16,7 +17,17 @@ from apps.characters.models import (
     CharacterReputationAward,
     CharacterTemplate,
 )
+from apps.portal.wrapup.activity import (
+    Dice,
+    GmTables,
+    TableYear,
+    dice_stats,
+    gm_tables,
+    table_year,
+)
 from apps.portal.wrapup.base import WRAPUP_TIME_ZONE, cache_key, cached, year_bounds
+from apps.portal.wrapup.creator import Creator, creator
+from apps.portal.wrapup.titles import Titles, titles
 from apps.rules.models import Extension, Lineage
 
 #: Record categories of the hall of rolls, in the order they are filled.
@@ -105,20 +116,20 @@ class CampaignRolls:
 @dataclass
 class Tables:
     played: list[CampaignRolls]
-    gm: object | None = None
+    gm: GmTables | None = None
 
 
 @dataclass
 class UserWrapUp:
     year: int
     hero: Hero
-    table_year: object | None
+    table_year: TableYear | None
     cast: Cast
-    dice: object | None
+    dice: Dice | None
     records: Records
     tables: Tables
-    creator: object | None
-    titles: object | None
+    creator: Creator | None
+    titles: Titles | None
 
     @property
     def has_rolls(self):
@@ -301,18 +312,32 @@ def played_campaigns(rolls):
 
 
 def compute_user_wrapup(user, year):
+    # platform imports from this module.
+    from apps.portal.wrapup.platform import platform_wrapup
+
+    community = platform_wrapup(year)
+    start, end = year_bounds(year)
     rolls = user_rolls(user, year)
-    return UserWrapUp(
+    hero = hero_numbers(user, rolls)
+    wrapup = UserWrapUp(
         year=year,
-        hero=hero_numbers(user, rolls),
-        table_year=None,
+        hero=hero,
+        # Without own rolls these chapters stay empty; the GM part and the
+        # creations count anyway, for game masters who never roll themselves.
+        table_year=table_year(rolls, year, WRAPUP_TIME_ZONE) if hero.rolls else None,
         cast=cast(user, year, rolls),
-        dice=None,
+        dice=dice_stats(rolls, community.success_rates) if hero.rolls else None,
         records=records(rolls),
-        tables=Tables(played=played_campaigns(rolls)),
-        creator=None,
+        tables=Tables(
+            played=played_campaigns(rolls),
+            gm=gm_tables(user, start, end, WRAPUP_TIME_ZONE),
+        ),
+        creator=creator(user, start, end),
         titles=None,
     )
+    if hero.rolls or wrapup.tables.gm is not None:
+        wrapup.titles = titles(wrapup, community)
+    return wrapup
 
 
 def user_wrapup(user, year):
