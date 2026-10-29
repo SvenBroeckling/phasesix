@@ -1,6 +1,7 @@
 from unittest import mock
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.test import TestCase
 from django.utils import translation
 
@@ -15,7 +16,7 @@ from apps.table.tests.utils import (
     plot_element,
     stored_table_files,
 )
-from apps.table.uploads import UploadError
+from apps.table.uploads import UploadError, remove_files_on_error
 
 
 def sent(group_send, group):
@@ -52,12 +53,13 @@ class ObjectOperationsTest(TestCase):
     def test_create_object_puts_a_note_on_top_and_tells_everyone(self, group_send):
         self.note(z=7)
 
-        obj = operations.create_object(
-            self.table,
-            self.gm,
-            TableObject.KIND_NOTE,
-            {"x": 10, "y": 20, "name": "Clue", "data": {"text": "Look up"}},
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            obj = operations.create_object(
+                self.table,
+                self.gm,
+                TableObject.KIND_NOTE,
+                {"x": 10, "y": 20, "name": "Clue", "data": {"text": "Look up"}},
+            )
 
         obj.refresh_from_db()
         self.assertEqual((obj.z, obj.width, obj.height), (8, 240, 180))
@@ -68,9 +70,10 @@ class ObjectOperationsTest(TestCase):
         self.assertEqual(sent(group_send, self.table.players_group), [upserted])
 
     def test_a_hidden_object_reaches_the_gm_only(self, group_send):
-        operations.create_object(
-            self.table, self.gm, TableObject.KIND_NOTE, {"hidden": True}
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            operations.create_object(
+                self.table, self.gm, TableObject.KIND_NOTE, {"hidden": True}
+            )
 
         self.assertEqual(len(sent(group_send, self.table.gm_group)), 1)
         self.assertEqual(sent(group_send, self.table.players_group), [])
@@ -125,9 +128,10 @@ class ObjectOperationsTest(TestCase):
     def test_update_object_hides_an_object_from_the_players(self, group_send):
         obj = self.note(name="Old")
 
-        updated, carried = operations.update_object(
-            self.table, str(obj.pk), {"name": "New", "hidden": True}
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            updated, carried = operations.update_object(
+                self.table, str(obj.pk), {"name": "New", "hidden": True}
+            )
 
         obj.refresh_from_db()
         self.assertEqual((obj.name, obj.hidden, carried), ("New", True, []))
@@ -178,14 +182,57 @@ class ObjectOperationsTest(TestCase):
             height=64,
         )
 
-        _obj, carried = operations.update_object(
-            self.table, battlemap.pk, {"x": 100, "y": 50}
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            _obj, carried = operations.update_object(
+                self.table, battlemap.pk, {"x": 100, "y": 50}
+            )
 
         token.refresh_from_db()
         self.assertEqual([t.pk for t in carried], [token.pk])
         self.assertEqual((token.x, token.y), (164, 114))
         self.assertEqual(len(sent(group_send, self.table.gm_group)), 2)
+
+    def test_broadcasts_wait_for_the_commit(self, group_send):
+        with self.captureOnCommitCallbacks() as callbacks:
+            operations.create_object(self.table, self.gm, TableObject.KIND_NOTE, {})
+            group_send.assert_not_called()
+
+        for callback in callbacks:
+            callback()
+        self.assertEqual(len(sent(group_send, self.table.gm_group)), 1)
+
+    def test_a_rolled_back_write_broadcasts_nothing_and_keeps_files(self, group_send):
+        with self.captureOnCommitCallbacks(execute=True):
+            kept = operations.create_file_object(
+                self.table, self.gm, image_bytes(), "image/png", 0, 0
+            )
+        kept_pk, kept_file = kept.pk, kept.file.name
+        note = self.note(name="Old")
+        group_send.reset_mock()
+        before = stored_table_files()
+
+        with (
+            self.captureOnCommitCallbacks(execute=True) as callbacks,
+            self.assertRaisesMessage(RuntimeError, "later"),
+            remove_files_on_error(),
+            transaction.atomic(),
+        ):
+            operations.delete_object(self.table, kept)
+            operations.update_object(self.table, note.pk, {"name": "New"})
+            operations.create_object(self.table, self.gm, TableObject.KIND_NOTE, {})
+            operations.create_file_object(
+                self.table, self.gm, image_bytes(), "image/png", 0, 0
+            )
+            raise RuntimeError("later")
+
+        self.assertEqual(callbacks, [])
+        group_send.assert_not_called()
+        self.assertTrue(TableObject.objects.filter(pk=kept_pk).exists())
+        self.assertTrue(kept.file.storage.exists(kept_file))
+        note.refresh_from_db()
+        self.assertEqual(note.name, "Old")
+        self.assertEqual(self.table.tableobject_set.count(), 2)
+        self.assertEqual(stored_table_files(), before)
 
     def test_delete_object_removes_it_and_its_file(self, group_send):
         obj = operations.create_file_object(
@@ -194,7 +241,10 @@ class ObjectOperationsTest(TestCase):
         name = obj.file.name
         group_send.reset_mock()
 
-        operations.delete_object(self.table, operations.get_object(self.table, obj.pk))
+        with self.captureOnCommitCallbacks(execute=True):
+            operations.delete_object(
+                self.table, operations.get_object(self.table, obj.pk)
+            )
 
         self.assertFalse(TableObject.objects.filter(pk=obj.pk).exists())
         self.assertFalse(obj.file.storage.exists(name))
@@ -218,7 +268,8 @@ class FileObjectTest(TestCase):
         )
 
     def test_an_image_from_bytes_is_centred_and_broadcast(self, group_send):
-        obj = self.create(image_bytes((40, 20)), "image/png", name="Inn")
+        with self.captureOnCommitCallbacks(execute=True):
+            obj = self.create(image_bytes((40, 20)), "image/png", name="Inn")
 
         obj.refresh_from_db()
         self.assertEqual((obj.kind, obj.name, obj.layer), ("image", "Inn", "objects"))
@@ -297,7 +348,10 @@ class TableOperationsTest(TestCase):
         self.assertEqual(Table.objects.count(), count)
 
     def test_update_table_saves_and_tells_everyone(self):
-        with mock.patch("apps.table.table_settings.group_send") as group_send:
+        with (
+            mock.patch("apps.table.table_settings.group_send") as group_send,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             table = operations.update_table(self.table, {"name": "Crypt"})
 
         self.table.refresh_from_db()

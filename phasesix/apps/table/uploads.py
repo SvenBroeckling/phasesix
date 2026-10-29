@@ -165,9 +165,12 @@ def remove_files_on_error():
 
     Wrap it tightly around the ``transaction.atomic()`` block whose rows
     refer to the files: an exception that rolls the rows back also removes
-    the files, so no file is left without its row.
+    the files, so no file is left without its row. Nested in another one,
+    a block that succeeds hands its files to the outer block, whose
+    transaction may still roll their rows back.
     """
     saved = []
+    outer = _saved_files.get()
     token = _saved_files.set(saved)
     try:
         yield
@@ -178,6 +181,9 @@ def remove_files_on_error():
             except OSError:
                 logger.warning("Could not remove %s after a failed save", name)
         raise
+    else:
+        if outer is not None:
+            outer.extend(saved)
     finally:
         _saved_files.reset(token)
 

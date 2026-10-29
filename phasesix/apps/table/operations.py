@@ -3,11 +3,19 @@
 Every function validates its input with the cleaning functions of the table
 protocol, saves and broadcasts the change to the open table sockets, so an
 open table updates live whoever made the change. They are synchronous; call
-them from a request, a sync consumer or the MCP.
+them from a request, a sync consumer or the MCP (see "Transactions").
 
 The caller decides who acts: these functions act as the game master
 ``user`` of ``table`` and check no role. Check it first with
 ``require_gm(table, user)`` (the socket fixes the role at connect).
+
+Transactions: the broadcasts and the deletion of files wait until the
+transaction commits (``after_commit``), so open tables never show a change
+that is rolled back. Callers that run an operation inside their own
+transaction wrap it in ``uploads.remove_files_on_error()`` (outside
+``transaction.atomic()``), so the files an operation stored are removed
+again when the transaction fails later. Outside a transaction (the socket,
+the views) everything happens at once.
 
 Errors: ``ProtocolError`` for invalid input (its message is translated and
 meant for the user), ``UploadError`` for unusable files, ``ValidationError``
@@ -38,6 +46,7 @@ leave them at their defaults for the game master.
 """
 
 import copy
+import functools
 import uuid
 
 from django.conf import settings
@@ -67,6 +76,11 @@ DEFAULT_SIZES = {
     TableObject.KIND_VIDEO: (480, 270),
     TableObject.KIND_AUDIO: (320, 112),
 }
+
+
+def after_commit(func, *args, **kwargs):
+    """Call ``func`` once the current transaction commits; at once without one."""
+    transaction.on_commit(functools.partial(func, *args, **kwargs))
 
 
 def require_gm(table, user):
@@ -101,7 +115,7 @@ def update_table(table, patch):
         table = Table.objects.select_for_update().get(pk=table.pk)
         cleaned = table_settings.clean_table_patch(table, patch)
         table_settings.apply_table_patch(table, cleaned)
-    table_settings.broadcast_table(table)
+    after_commit(table_settings.broadcast_table, table)
     return table
 
 
@@ -177,7 +191,7 @@ def create_object(
             **{**protocol.CREATE_DEFAULTS[kind], **patch},
         )
         protocol.apply_patch(obj, related)
-    protocol.broadcast_upserted(obj, was_hidden=True)
+    after_commit(protocol.broadcast_upserted, obj, was_hidden=True)
     return obj
 
 
@@ -314,7 +328,7 @@ def create_file_object(
             **fields,
         )
         save_file(obj.file, f"{uuid.uuid4().hex}.{extension}", content)
-    protocol.broadcast_upserted(obj, was_hidden=True)
+    after_commit(protocol.broadcast_upserted, obj, was_hidden=True)
     return obj
 
 
@@ -355,11 +369,11 @@ def update_object(
             carried = protocol.carry_tokens_on(
                 obj, before, include_hidden=include_hidden
             )
-    protocol.broadcast_upserted(obj, was_hidden=was_hidden)
+    after_commit(protocol.broadcast_upserted, obj, was_hidden=was_hidden)
     if obj.hidden != was_hidden and combat.is_combatant(obj):
-        combat.broadcast(table, groups=("players",))
+        after_commit(combat.broadcast, table, groups=("players",))
     for token in carried:
-        protocol.broadcast_upserted(token, was_hidden=token.hidden)
+        after_commit(protocol.broadcast_upserted, token, was_hidden=token.hidden)
     return obj, carried
 
 
@@ -386,7 +400,9 @@ def delete_object(table, obj):
     in_combat = combat.forget_token(table, obj)
     obj.delete()
     if obj.file:
-        obj.file.delete(save=False)
-    protocol.broadcast_deleted(table, object_id, was_hidden)
+        # The row comes back if the caller's transaction rolls back, so the
+        # file must stay until it commits.
+        after_commit(obj.file.storage.delete, obj.file.name)
+    after_commit(protocol.broadcast_deleted, table, object_id, was_hidden)
     if in_combat:
-        combat.broadcast(table)
+        after_commit(combat.broadcast, table)
