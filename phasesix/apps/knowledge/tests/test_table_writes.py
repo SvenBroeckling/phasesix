@@ -275,6 +275,19 @@ class ObjectWriteTest(TableWriteCase):
             {"enabled": True, "size": 50, "offsetX": 20, "offsetY": 0},
         )
 
+    def test_snapping_can_be_switched_off_on_a_map(self, group_send):
+        map_path = self.object_path(self.map)
+        self.write(map_path, {"data": {"grid": {"snap": False}}})
+
+        self.map.refresh_from_db()
+        self.assertIs(self.map.data["grid"]["snap"], False)
+        self.assertIn(
+            "snap must be a boolean",
+            self.write(map_path, {"data": {"grid": {"snap": "no"}}}, expect_error=True),
+        )
+        self.map.refresh_from_db()
+        self.assertIs(self.map.data["grid"]["snap"], False)
+
     def test_the_game_master_deletes_an_object(self, group_send):
         path = self.object_path(self.trap)
 

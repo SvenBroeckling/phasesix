@@ -62,7 +62,7 @@ class TableUploadTest(TableFixture):
                 "columns": 10,
                 "locked": True,
                 "position": {"col": 30, "row": 0},
-                "grid": {"color": "#ffffff", "offset": [5, 0]},
+                "grid": {"color": "#ffffff", "offset": [5, 0], "snap": False},
             }
         )
         obj = self.created(self.put(url, image_bytes(size=(200, 100))))
@@ -76,6 +76,7 @@ class TableUploadTest(TableFixture):
             (True, 50, "ft", 5),
         )
         self.assertEqual((grid["color"], grid["offsetX"]), ("#ffffff", 5))
+        self.assertIs(grid["snap"], False)
         upserted = {"type": "object.upserted", "object": obj.as_dict()}
         self.assertEqual(sent(group_send, self.table.players_group), [upserted])
         self.assertEqual(sent(group_send, self.table.gm_group), [upserted])
@@ -158,6 +159,10 @@ class TableUploadTest(TableFixture):
             ({"kind": "map", "grid": {"size": 2}}, "grid.size"),
             ({"kind": "map", "grid": {"step": 2}}, "grid: unknown key 'step'"),
             ({"kind": "map", "grid": {"unit": "km"}}, "grid.unit"),
+            (
+                {"kind": "map", "grid": {"snap": "no"}},
+                "grid.snap: expected true or false",
+            ),
             ({"kind": "image", "width": "big"}, "width: expected a number"),
             ({"kind": "audio", "volume": 2}, "volume: must be from 0 to 1"),
             ({"kind": "video", "hidden": "yes"}, "hidden: expected true or false"),

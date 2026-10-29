@@ -229,16 +229,19 @@ def clean_amount(value):
 
 
 def clean_grid_measure(grid):
-    """Check a grid's ``unit`` and ``amount`` (the distance of one cell) if given.
+    """Check a grid's ``unit``, ``amount`` and ``snap`` if given.
 
-    The other grid keys are the client's business. Missing ones read as
-    ``1 m``.
+    ``unit`` and ``amount`` are the distance of one cell, ``snap`` whether
+    objects moved onto the map snap to its cells. The other grid keys are the
+    client's business. Missing ones read as ``1 m`` and snapping on.
     """
     grid = dict(grid)
     if "unit" in grid:
         grid["unit"] = clean_unit(grid["unit"])
     if "amount" in grid:
         grid["amount"] = clean_amount(grid["amount"])
+    if "snap" in grid and not isinstance(grid["snap"], bool):
+        raise ProtocolError(_("%(field)s must be a boolean") % {"field": "snap"})
     return grid
 
 

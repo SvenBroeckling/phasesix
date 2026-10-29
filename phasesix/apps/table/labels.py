@@ -64,6 +64,7 @@ def table_labels() -> dict[str, str]:
         "map.title": pgettext("table", "Battlemap"),
         "map.use": pgettext("table", "Use as battlemap"),
         "map.grid": pgettext("table", "Show grid"),
+        "map.snap": pgettext("table", "Snap to grid"),
         "map.size": pgettext("table", "Cell size"),
         "map.offsetX": pgettext("table", "Offset X"),
         "map.offsetY": pgettext("table", "Offset Y"),

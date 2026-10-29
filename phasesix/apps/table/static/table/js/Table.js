@@ -266,7 +266,10 @@ export class Table {
     this.startView = null;
     /** What players may create and change (`table.player_permissions`). */
     this.permissions = readPermissions(null);
-    /** Snap moved objects to the grid of the battlemap under them (local preference). */
+    /**
+     * Snap moved objects to the grid of the battlemap under them, where that map snaps (local
+     * preference, on until switched off).
+     */
     this.snapEnabled = readSnapPreference();
     this.hud.setSnap(this.snapEnabled);
     this.transformer = new Transformer({
@@ -1164,7 +1167,8 @@ export class Table {
   }
 
   /**
-   * Snapped position for a moved object: the grid of the topmost battlemap under its centre.
+   * Snapped position for a moved object: the grid of the topmost battlemap under its centre,
+   * unless that map's `grid.snap` is off (then nothing snaps there, whatever lies below).
    * Battlemaps themselves never snap.
    * @param {TableObject} object
    * @param {Transform} box
@@ -1178,7 +1182,7 @@ export class Table {
       box.y + box.height / 2,
       (other) => other.id === object.id,
     );
-    return found ? snapPosition(found.map, found.grid, box) : null;
+    return found?.grid.snap ? snapPosition(found.map, found.grid, box) : null;
   }
 
   _bindInput() {
@@ -2297,11 +2301,12 @@ function isEditable(target) {
   );
 }
 
+/** The HUD's snap switch: on unless this user switched it off ("0"). */
 function readSnapPreference() {
   try {
-    return window.localStorage.getItem(SNAP_STORAGE_KEY) === "1";
+    return window.localStorage.getItem(SNAP_STORAGE_KEY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 
