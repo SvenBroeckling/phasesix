@@ -425,6 +425,23 @@
   outline-offset: -2px;
 }
 
+/* Images and maps draw the same mark as a border on ::before: an outline around an animated
+   image frame made Chrome repaint and re-raster the image on every frame. As the first positioned
+   child, ::before lies over the picture and under the frame, the grid and the effect, like the
+   outline did. (Tokens do the same in their section.) */
+.table-object.is-hidden:is([data-kind="image"], [data-kind="map"]) > .table-object__content {
+  outline: none;
+}
+
+.table-object.is-hidden:is([data-kind="image"], [data-kind="map"]) > .table-object__content::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  border: 2px dashed rgba(var(--table-white-rgb), 0.5);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
 .table-object__image {
   display: block;
   width: 100%;
