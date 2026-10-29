@@ -946,11 +946,13 @@ A pattern over the cloth's colour, stored as `Table.settings["pattern"]` and alw
   (256 or 512 device px), the tile shows as a bitmap made at the tile's size when the camera
   settles (rounded up by at most 9 %; `bakePattern` draws it in strips of about 30 ms each, every
   strip an SVG whose viewBox shows only that strip, so no task runs long), filled with the colour
-  in a canvas. While the camera moves the nearest bitmap is scaled; a look keeps at most three
-  (the least recently shown are revoked, and all of them on a new look), and none are made while
-  the pattern is switched off in the Performance tab. Chrome draws the SVG off the main thread and
-  keeps it. A `null` colour is derived from the background colour (lighter on a dark cloth, darker on a
-  light one). The layer sits above the colour and a cover image;
+  in a canvas. A first bitmap at the limit's size is made as soon as a look shows (page load, a
+  new pattern or colour), so even the first zoom never falls back to the SVG. While the camera
+  moves the nearest bitmap is scaled; a look keeps at most three (the least recently shown are
+  revoked, and all of them on a new look), and none are made while the pattern is switched off in
+  the Performance tab. Chrome draws the SVG off the main thread and keeps it. A `null` colour is
+  derived from the background colour (lighter on a dark cloth, darker on a light one). The layer
+  sits above the colour and a cover image;
 - `image`: the uploaded cloth image repeated on the table (`Cloth.js` "tile"), in its own
   colours. Without it the image fills the screen behind everything like a backdrop
   ("cover"). Migration 0018 turned every table with the old `cloth_mode` "tile" into this

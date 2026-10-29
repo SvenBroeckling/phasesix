@@ -32,10 +32,9 @@ const MAX_TILE_PX = 1800;
  * tile. Above it a bitmap shows, made when the camera settles at the tile's size rounded up to a
  * step of 2^(1 / `BITMAP_STEPS`) (at most `MAX_BITMAP_PX`): scaled down further, the noise would
  * lose contrast. While the camera moves (or the right one is being made) the nearest one shows,
- * scaled; a first one at the limit's size, made from `BAKE_FROM` of the limit on, means a zoom
- * never falls back to the slow SVG. A look keeps at most `KEEP_BITMAPS` of them.
+ * scaled; a first one at the limit's size, made as soon as the look shows (at any zoom), means
+ * even the first zoom never falls back to the slow SVG. A look keeps at most `KEEP_BITMAPS` of them.
  */
-const BAKE_FROM = 0.75;
 const MAX_BITMAP_PX = 2048;
 const BITMAP_STEPS = 8;
 const KEEP_BITMAPS = 3;
@@ -54,7 +53,7 @@ const KEEP_BITMAPS = 3;
  * layer. Tiles larger than `MAX_TILE_PX` on screen (a large pattern scale, zoomed in far) keep a
  * viewport-sized layer whose tiles follow the camera. Small features on screen fade out (see
  * `FADE_START`), so a zoomed-out table stays calm. In Firefox, larger noise tiles show as bitmaps
- * (see `BAKE_FROM`); switched off in the Performance tab, none are made.
+ * (see `MAX_BITMAP_PX`); switched off in the Performance tab, none are made.
  */
 export class ClothPattern {
   /**
@@ -234,14 +233,15 @@ export class ClothPattern {
   }
 
   /**
-   * Make the bitmap of a noise tile for the current size, in Firefox, when the camera has settled
-   * with the tile above `BAKE_FROM` of its limit and the pattern isn't switched off (a first one at
-   * the limit's size before, if there is none yet). Drawn in small tasks (`bakePattern`); a new look, the switch or a newer
-   * settle stops it, and the next settle asks again.
+   * Make the bitmaps a noise tile needs in Firefox, unless the pattern is switched off: a first one
+   * at the limit's size as soon as the look shows (so the first zoom already has one), and when
+   * the camera settles with the tile above the limit, one for that size. Drawn in small tasks
+   * (`bakePattern`); a new look, the switch or a newer settle stops it, and the next settle asks
+   * again.
    */
   async _bake() {
     const look = this.look;
-    if (!look?.noise || !this.gecko || this.size <= BAKE_FROM * look.noise || !effectSwitchedOn("cloth-pattern")) return;
+    if (!look?.noise || !this.gecko || !effectSwitchedOn("cloth-pattern")) return;
     /** @type {number[]} */
     const wanted = [];
     if (!this.bitmaps.size) wanted.push(look.noise);
