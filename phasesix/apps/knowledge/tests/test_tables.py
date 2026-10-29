@@ -2,16 +2,24 @@ from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.test import TestCase
+from django.http import Http404
+from django.test import TestCase, override_settings
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
 from apps.knowledge.docs import read_frontmatter
 from apps.knowledge.kinds import table_creators
-from apps.knowledge.kinds.table_creators import CREATORS, Creator, register
+from apps.knowledge.kinds.table_creators import (
+    CREATORS,
+    Creator,
+    centred,
+    get_table_object,
+    register,
+)
 from apps.knowledge.kinds.table_placement import (
     AUTO,
     cell_box,
+    grid_under,
     map_cell_box,
     parse_position,
     place,
@@ -26,8 +34,12 @@ from apps.knowledge.tests.utils import (
 )
 from apps.plots.models import Handout, Location, PlotElement
 from apps.rules.models import Foe, FoeType
+from apps.table import operations
 from apps.table.models import Table, TableObject, TableProp
 from apps.table.placement import MARGIN
+from apps.table.protocol import ProtocolError
+from apps.table.tests.utils import IN_MEMORY_LAYERS
+from apps.table.uploads import UploadError
 from apps.worlds.models import WikiPage, World
 
 
@@ -505,14 +517,22 @@ class PlaceTest(TestCase):
 class Marker(Creator):
     kind = "marker"
     description = "A test marker."
-    fields = {"color": "Its colour.", "side": "Its side in px."}
+    fields = {
+        "color": "Its colour.",
+        "side": "Its side in px.",
+        "fail": "protocol or upload: raise that error.",
+    }
     required = ("color",)
 
-    def size(self, table, fields):
+    def size(self, table, fields, position):
         side = fields.get("side", 40)
         return side, side
 
     def create(self, table, user, fields, values):
+        if fields.get("fail") == "protocol":
+            raise ProtocolError("unknown prop")
+        if fields.get("fail") == "upload":
+            raise UploadError("The file is too large.")
         return TableObject.objects.create(
             table=table,
             kind=TableObject.KIND_NOTE,
@@ -522,6 +542,20 @@ class Marker(Creator):
         )
 
 
+class Pin(Creator):
+    """A token that takes the cell size of the map under its position."""
+
+    kind = "pin"
+    layer = TableObject.LAYER_TOKENS
+
+    def size(self, table, fields, position):
+        side = grid_under(table, position) or 30
+        return side, side
+
+    def create(self, table, user, fields, values):
+        return operations.create_object(table, user, "token", centred(values))
+
+
 class CreatorRegistryTest(TableFixture):
     def setUp(self):
         super().setUp()
@@ -529,6 +563,7 @@ class CreatorRegistryTest(TableFixture):
         patcher.start()
         self.addCleanup(patcher.stop)
         register(Marker)
+        register(Pin)
         self.index_path = f"/tables/{self.table.pk}/objects/index.md"
 
     def write(self, token=None, expect_error=False, **fields):
@@ -577,8 +612,8 @@ class CreatorRegistryTest(TableFixture):
 
     def test_bad_fields_are_refused(self):
         for fields, message in (
-            ({"color": "red"}, "kind: one of marker"),
-            ({"kind": "dragon", "color": "red"}, "kind: one of marker"),
+            ({"color": "red"}, "kind: one of marker, pin"),
+            ({"kind": "dragon", "color": "red"}, "kind: one of marker, pin"),
             ({"kind": "marker"}, "color: required for a marker"),
             ({"kind": "marker", "color": "red", "size": 3}, "unknown field 'size'"),
             ({"kind": "marker", "color": "red", "hidden": "yes"}, "hidden: expected"),
@@ -600,4 +635,47 @@ class CreatorRegistryTest(TableFixture):
 
     def test_creators_register_by_kind(self):
         self.assertIs(type(table_creators.CREATORS["marker"]), Marker)
-        self.assertEqual([c.kind for c in table_creators.creators()], ["marker"])
+        self.assertEqual([c.kind for c in table_creators.creators()], ["marker", "pin"])
+
+    def test_table_errors_of_a_creator_become_validation_errors(self):
+        for fail, message in (
+            ("protocol", "unknown prop"),
+            ("upload", "The file is too large."),
+        ):
+            with self.subTest(fail=fail):
+                text = self.write(
+                    expect_error=True, kind="marker", color="red", fail=fail
+                )
+                self.assertIn(message, text)
+                self.assertNotIn("internal", text.lower())
+        self.assertEqual(self.table.tableobject_set.count(), 3)
+
+    @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
+    def test_a_token_takes_the_grid_under_its_position_and_keeps_its_box(self):
+        on_map = {"on": str(self.map.pk), "col": 3, "row": 1}
+        over_map = {"x": 500, "y": 300}
+        for position, box in (
+            (on_map, (320, 100, 100)),
+            (over_map, (500, 300, 100)),
+            ({"col": -10, "row": 0}, (-500, 0, 30)),
+        ):
+            with self.subTest(position=position):
+                path = self.write(kind="pin", position=position)
+                obj = self.table.tableobject_set.get(pk=path.rsplit("/", 1)[1][:-3])
+                self.assertEqual((obj.x, obj.y, obj.width), box)
+                self.assertEqual((obj.kind, obj.layer), ("token", "tokens"))
+
+    def test_grid_under_names_the_grid_of_the_position(self):
+        self.assertIsNone(grid_under(self.table, AUTO))
+        self.assertIsNone(grid_under(self.table, {"near": self.map.pk}))
+        self.assertEqual(
+            grid_under(self.table, {"on": self.map.pk, "col": 0, "row": 0}), 100
+        )
+        self.assertEqual(grid_under(self.table, {"x": 10.0, "y": 10.0}), 100)
+        self.assertIsNone(grid_under(self.table, {"x": -10.0, "y": 10.0}))
+
+    def test_get_table_object_is_404_for_unknown_and_foreign_objects(self):
+        self.assertEqual(get_table_object(self.table, str(self.trap.pk)), self.trap)
+        for object_id in ("nonsense", self.other_object.pk):
+            with self.subTest(object_id=object_id), self.assertRaises(Http404):
+                get_table_object(self.table, object_id)

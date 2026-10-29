@@ -6,17 +6,35 @@ creator with its fields, so a creator documents itself. A module that adds
 creators decorates them with ``@register`` and is imported in ``paths.py``.
 
 Every kind takes the ``COMMON_FIELDS``. ``create_object`` checks them,
-asks the creator for the object's size, turns ``position`` into a box
-(``table_placement``) and hands the creator its own fields and the
-``values`` every object gets: the box plus ``name``, ``hidden``,
-``locked`` and ``layer``. The creator makes the object the way the table's
-websocket does (same cleaning, broadcast to open tables) and returns it.
+asks the creator for the object's size at the parsed position, turns
+``position`` into a box (``table_placement``) and hands the creator its own
+fields and the ``values`` every object gets: the box plus ``name``,
+``hidden``, ``locked`` and ``layer``. The creator makes the object through
+``apps.table.operations`` (the websocket's cleaning, broadcast to open
+tables) as its last step and returns it.
+
+Errors: ``create_object`` turns the ``ProtocolError`` and ``UploadError`` of
+the table app into a ``ValidationError`` (``operation_errors``), so creators
+just call the operations. Row writes and deletes use ``operation_errors``
+too, and ``get_table_object`` for the object, which is a 404 when unknown.
+
+A file object (TB4: map, image, audio, video by signed upload) cannot be
+created here, as its size is known only once the file arrives. Sign the
+*raw* ``position`` (a parsed one holds UUIDs) and run ``parse_position``
+and ``place`` again in the upload view, as the table may have changed since
+the URL was signed; ``create_file_object`` then takes the box centre.
 """
 
+from contextlib import contextmanager
+
 from django.core.exceptions import ValidationError
+from django.http import Http404
 
 from apps.knowledge.kinds.table_placement import POSITION_HINT, parse_position, place
+from apps.table import operations
 from apps.table.models import TableObject
+from apps.table.protocol import ProtocolError
+from apps.table.uploads import UploadError
 
 CREATORS = {}
 LAYERS = tuple(layer for layer, _label in TableObject.LAYER_CHOICES)
@@ -37,6 +55,12 @@ class Creator:
 
     ``fields`` are the creator's own ``{name: hint}`` besides the
     ``COMMON_FIELDS``; ``required`` names those that must be given.
+
+    Positions here are top-left corners, like everything the documents show
+    and the database stores. ``operations.create_object`` takes the top-left
+    corner for notes, maps, measures and paths, but the *centre* for tokens
+    and props: creators of tokens and props pass ``centred(values)``, with
+    ``width`` and ``height``, so the operation keeps the placed box.
     """
 
     kind = None
@@ -45,8 +69,13 @@ class Creator:
     required = ()
     layer = TableObject.LAYER_OBJECTS
 
-    def size(self, table, fields):
-        """``(width, height)`` in px of the new object, before it is placed."""
+    def size(self, table, fields, position):
+        """``(width, height)`` in px of the new object, before it is placed.
+
+        ``position`` is the parsed position (``table_placement``), so tokens
+        and props can take the grid of the map there
+        (``table_placement.grid_under``) like the table's drop does.
+        """
         raise NotImplementedError
 
     def create(self, table, user, fields, values):
@@ -54,9 +83,37 @@ class Creator:
 
         ``fields`` are the creator's own fields as given, ``values`` the box
         (``x, y, width, height, rotation``) and the common ``name``,
-        ``hidden``, ``locked`` and ``layer``.
+        ``hidden``, ``locked`` and ``layer``. Make the object with one
+        operation, as the last step: it broadcasts at once, so nothing that
+        can fail may follow it.
         """
         raise NotImplementedError
+
+
+def centred(values):
+    """``values`` with ``x``/``y`` moved from the box's top-left corner to its centre."""
+    return {
+        **values,
+        "x": values["x"] + values["width"] / 2,
+        "y": values["y"] + values["height"] / 2,
+    }
+
+
+@contextmanager
+def operation_errors():
+    """Turn the table operations' ``ProtocolError``/``UploadError`` into a ``ValidationError``."""
+    try:
+        yield
+    except (ProtocolError, UploadError) as error:
+        raise ValidationError(str(error)) from error
+
+
+def get_table_object(table, object_id):
+    """The object ``object_id`` of ``table`` (hidden ones included); 404 when unknown."""
+    try:
+        return operations.get_object(table, object_id)
+    except ProtocolError:
+        raise Http404("No such object on this table.") from None
 
 
 def register(creator_class):
@@ -109,9 +166,10 @@ def create_object(table, user, fields):
         raise ValidationError(f"{missing[0]}: required for a {kind}")
     values = _common(fields, creator)
     position = parse_position(fields.get("position"))
-    width, height = creator.size(table, own)
-    values.update(place(table, position, width, height))
-    return creator.create(table, user, own, values)
+    with operation_errors():
+        width, height = creator.size(table, own, position)
+        values.update(place(table, position, width, height))
+        return creator.create(table, user, own, values)
 
 
 def creator_help():
