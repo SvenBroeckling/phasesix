@@ -100,10 +100,12 @@ const SVG = {
     '<path d="M-4-44C-12-42-13-30-13-22C-13-16-17-14-18-12H18C17-14 13-16 13-22C13-30 12-42 4-44Z"/>' +
     '<path class="table-ping__north" d="M-9-30C-9-36-7-39-4-40C-6-36-6-32-6-28Z"/>' +
     '<circle cy="-8" r="3.6"/>',
+  // The eye's lid and lashes, and its iris apart: the iris looks around on a layer of its own.
   eye:
     '<path fill="none" stroke-width="2.6" stroke-linejoin="round" d="M-24-30C-14-44 14-44 24-30C14-16-14-16-24-30Z"/>' +
-    [-16, -8, 0, 8, 16].map((x) => `<path fill="none" stroke-width="2" stroke-linecap="round" d="M${x}-${x === 0 ? 41 : 39}l${x * 0.12} -6"/>`).join("") +
-    '<g class="table-ping__iris" stroke="none"><circle cy="-30" r="8"/><circle cy="-30" r="3.6" class="table-ping__void"/>' +
+    [-16, -8, 0, 8, 16].map((x) => `<path fill="none" stroke-width="2" stroke-linecap="round" d="M${x}-${x === 0 ? 41 : 39}l${x * 0.12} -6"/>`).join(""),
+  iris:
+    '<g stroke="none"><circle cy="-30" r="8"/><circle cy="-30" r="3.6" class="table-ping__void"/>' +
     '<circle cx="2.4" cy="-32.6" r="1.6" class="table-ping__north"/></g>',
   feather:
     '<path stroke="none" d="M1 0C-9-8-11-27-3-46C9-33 10-12 1 0Z"/>' +
@@ -133,6 +135,13 @@ function pingParts(style) {
   /** @param {string} shape  @param {string} [className] */
   const svg = (shape, className = "table-ping__shape") =>
     `<svg class="${className}" viewBox="-40 -80 80 120" aria-hidden="true">${shape}</svg>`;
+  /**
+   * A box the size of an SVG shape around SVG parts: it takes one of their motions, so that no
+   * element runs two transform animations at once (the compositor can't play those; they would
+   * repaint the table every frame).
+   * @param {string} className  @param {string} parts
+   */
+  const box = (className, parts) => `<span class="table-ping__box ${className}">${parts}</span>`;
   /** @param {number} count  @param {string} className */
   const spread = (count, className) =>
     Array.from({ length: count }, (_, index) => `<span class="${className}" style="--i:${index};--n:${count}"></span>`).join("");
@@ -154,18 +163,18 @@ function pingParts(style) {
     case "arrow":
       return `${svg(SVG.arrow)}<span class="table-ping__ground"></span>`;
     case "flame":
-      return `${svg(SVG.flame)}${spread(5, "table-ping__ember")}`;
+      return `${box("table-ping__flame", svg(SVG.flame))}${spread(5, "table-ping__ember")}`;
     case "compass":
       return `${ring}${svg(SVG.compass, "table-ping__circle")}`;
     case "portal":
       return (
         `${svg(SVG.portalRim, "table-ping__circle table-ping__portal")}` +
-        `${svg(SVG.portalArms, "table-ping__circle table-ping__portal table-ping__whirl")}${spread(6, "table-ping__mote")}`
+        `${box("table-ping__portal", svg(SVG.portalArms, "table-ping__circle table-ping__whirl"))}${spread(6, "table-ping__mote")}`
       );
     case "bell":
       return `${svg(SVG.bell)}${spread(3, "table-ping__wave")}${spread(3, "table-ping__wave table-ping__wave--left")}<span class="table-ping__ground"></span>`;
     case "eye":
-      return `${svg(SVG.eye, "table-ping__circle table-ping__eye")}${dot}`;
+      return `${box("table-ping__eye", svg(SVG.eye, "table-ping__circle") + svg(SVG.iris, "table-ping__circle table-ping__iris"))}${dot}`;
     case "feather":
       return `${svg(SVG.feather)}<span class="table-ping__ground"></span>${spread(4, "table-ping__puff")}`;
     default:
