@@ -423,7 +423,9 @@ function reach(box, ax, ay) {
 /**
  * Marching dashes, sparkles, ripple rings or rising motes along the curve, on top of the drawing.
  * Each sits in a placed wrapper so its animation can transform it about its own centre: small
- * moving elements cost far less than an animated dash offset along a long stroke.
+ * moving elements cost far less than an animated dash offset along a long stroke. With an HTML
+ * layer (`ctx.html`) the wrapper of a sparkle, ring or mote is a small `<svg>` of its own, so
+ * its transform runs on the compositor rather than repainting the path every frame.
  * @param {PathRenderContext} ctx
  * @param {"march" | "sparkle" | "ripple" | "rise"} id
  * @param {number} speed
@@ -435,8 +437,30 @@ function extras(ctx, id, speed) {
   const count = Math.min(MAX_EXTRAS[id], Math.max(1, Math.floor(sampler.length / step)));
   const gap = sampler.length / count;
   const color = glintColor(data.color);
-  const layer = element(ctx.group, "g", { class: `table-path-extras table-path-extras--${id}` });
-  const marching = id === "march" ? new PhaseGroups(layer) : null;
+  const className = `table-path-extras table-path-extras--${id}`;
+  // Sparkles, rings and motes move by transform: in the HTML layer each is a small SVG of its
+  // own, whose animation runs on the compositor. Marching dashes only switch their opacity.
+  const html = id !== "march" && ctx.html ? ctx.html.appendChild(Object.assign(document.createElement("div"), { className })) : null;
+  const layer = html ? null : element(ctx.group, "g", { class: className });
+  const marching = layer && id === "march" ? new PhaseGroups(layer) : null;
+  /**
+   * The place of one extra: draw it around 0 0 into `parent`; `target`, when given, takes the
+   * animation instead of the shape.
+   * @param {number} x  @param {number} y  @param {number} extent  how far the shape reaches
+   * @returns {{parent: Element, target: SVGElement | null}}
+   */
+  const place = (x, y, extent) => {
+    if (!html) return { parent: element(/** @type {SVGElement} */ (layer), "g", { transform: `translate(${round(x)} ${round(y)})` }), target: null };
+    const box = /** @type {SVGSVGElement} */ (document.createElementNS(SVG_NS, "svg"));
+    const size = round(extent * 2);
+    box.setAttribute("class", "table-path-extra");
+    box.setAttribute("viewBox", `${-round(extent)} ${-round(extent)} ${size} ${size}`);
+    box.style.left = `${round(x - extent)}px`;
+    box.style.top = `${round(y - extent)}px`;
+    box.style.width = box.style.height = `${size}px`;
+    html.append(box);
+    return { parent: box, target: box };
+  };
   for (let index = 0; index < count; index++) {
     const distance = gap * (index + 0.5);
     const at = sampler.pointAt(distance);
@@ -465,20 +489,26 @@ function extras(ctx, id, speed) {
       });
       continue;
     }
-    const place = element(layer, "g", { transform: `translate(${round(x)} ${round(y)})` });
     if (id === "sparkle") {
       const r = Math.max(3, width * 0.9) * (0.7 + scatter * 0.6);
+      const rim = round(Math.max(0.6, r * 0.12));
+      const { parent, target } = place(x, y, r + rim);
       // Pale with a thin rim in the path's colour, so it shows on parchment and the dark table.
-      const star = element(place, "path", { d: sparklePath(r), fill: color, stroke: data.color, "stroke-width": round(Math.max(0.6, r * 0.12)), "stroke-linejoin": "round" });
-      play(star, "sparkle", synced(2.6, speed, scatter));
+      const star = element(parent, "path", { d: sparklePath(r), fill: color, stroke: data.color, "stroke-width": rim, "stroke-linejoin": "round" });
+      play(target || star, "sparkle", synced(2.6, speed, scatter));
     } else if (id === "ripple") {
       // The rings run from the start of the path to its end, a wave of drops.
-      const ring = element(place, "circle", { r: round(width * 1.6 + 8), fill: "none", stroke: color, "stroke-width": round(Math.max(1.2, width * 0.3)) });
-      play(ring, "ripple", synced(2.8, speed, -index * 0.11));
+      const r = round(width * 1.6 + 8);
+      const line = round(Math.max(1.2, width * 0.3));
+      const { parent, target } = place(x, y, r + line);
+      const ring = element(parent, "circle", { r, fill: "none", stroke: color, "stroke-width": line });
+      play(target || ring, "ripple", synced(2.8, speed, -index * 0.11));
     } else {
-      const mote = element(place, "circle", { r: round(Math.max(1.4, width * 0.35) * (0.7 + scatter * 0.6)), fill: color });
-      mote.style.setProperty("--path-rise", `${-round(width * 3 + 18 + scatter * 14)}px`);
-      play(mote, "rise", synced(3.4, speed, scatter));
+      const r = round(Math.max(1.4, width * 0.35) * (0.7 + scatter * 0.6));
+      const { parent, target } = place(x, y, r);
+      const mote = element(parent, "circle", { r, fill: color });
+      (target || mote).style.setProperty("--path-rise", `${-round(width * 3 + 18 + scatter * 14)}px`);
+      play(target || mote, "rise", synced(3.4, speed, scatter));
     }
   }
 }

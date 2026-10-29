@@ -624,9 +624,13 @@ and controllers work as for other objects.
   node drag live. Other data keys in a preview are refused, and so is `data` in a preview of
   any other kind. The permission check stays cached per socket (with the object's kind).
 - **Client:**
-  - `PathObject` draws the style, then the markers and the label (`renderPathExtras`), into an
-    SVG in the box. It re-renders on data or size changes only. A wide invisible stroke along
-    the curve picks it; the GM can always pick a path, others only paths they may change.
+  - `PathObject` draws the style, then the markers and the label (`renderPathExtras`), into the
+    box. It re-renders on data or size changes only. A wide invisible stroke along the curve
+    picks it; the GM can always pick a path, others only paths they may change. Bottom to top:
+    the hit stroke (an SVG of its own, below everything that moves, so Chrome doesn't composite
+    it for overlap); the drawing, a `div` that carries the path's opacity (and the hidden and
+    selected looks) over its three layers, the style's SVG, an HTML layer for sparkles, ripple
+    rings and rising motes, and an SVG with markers and label; then the edit arms and grips.
   - Resizing scales the nodes with the box. After every edit the box re-fits the curve's
     bounding box, with the nodes rebased into it (`fitBox`, rotation included).
   - **Edit mode** (double click, "Edit nodes" in the bar or the context menu) shows node and
@@ -683,7 +687,10 @@ and controllers work as for other objects.
     that would overlap one already grouped starts a new set of groups, so overlaps keep their
     order and their own opacity), and *Draw itself* wraps neighbouring stamps of the same step.
     A long marching path costs three animations instead of hundreds; the picture is the same.
-    Phases come from the stamp's index, so everyone sees the same. Off under
+    Chrome animates transforms of SVG elements on the main thread, repainting the SVG every
+    frame, so on the table each sparkle, ring and mote is a small `<svg>` of its own in the
+    drawing's HTML layer (`ctx.html`), whose animation runs on the compositor; swatches, which
+    have no such layer, keep them in the SVG. Phases come from the stamp's index, so everyone sees the same. Off under
     `prefers-reduced-motion` and "reduce effects" (not rendered), paused while the page is
     hidden. `PathObject` computes the motion (`activeMotion`), stamps take theirs in
     `placeStamps`, path motions wrap the drawing (`applyPathMotion`) before markers and label,
