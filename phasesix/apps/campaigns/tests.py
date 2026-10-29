@@ -213,6 +213,14 @@ class CampaignCreationTileTests(TestCase):
         self.assertContains(response, "plot-choice-card-own")
         self.assertNotContains(response, "bg-light")
 
+    def test_own_plot_card_comes_before_the_plots(self):
+        content = self.get("create").content.decode()
+
+        self.assertLess(
+            content.index("plot-choice-card-own"),
+            content.index('class="creation-choice-card plot-choice-card"'),
+        )
+
     def test_world_and_epoch_pages_use_the_creation_cards(self):
         for response in (
             self.get("create_world"),
