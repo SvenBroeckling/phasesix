@@ -62,12 +62,8 @@ export class ClothPattern {
      * @type {{x: number, y: number, scale: number, width: number, height: number} | null}
      */
     this.laidOut = null;
-    /** The pattern's key and colour while a bundled pattern shows. @type {{key: string, color: string} | null} */
-    this.look = null;
-    /** The tile size in device px the image shown was made for (Infinity: a vector; 0: none yet). */
-    this.imageSize = 0;
-    /** The latest tile image asked for, so a late load can't override a newer one. @type {object | null} */
-    this._request = null;
+    /** The tile image shown or loading (`patternImage` id), so a late load can't override a newer one. */
+    this.image = "";
     camera.on("change", () => this._follow(false));
     camera.on("settle", () => this._follow(true));
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this._follow(true)).observe(viewport);
@@ -81,14 +77,20 @@ export class ClothPattern {
     this.element.hidden = !def;
     if (!def) {
       this.tile = null;
-      this.look = null;
+      this.image = "";
       return;
     }
     const color = pattern.color || derivedPatternColor(table.background_color);
-    if (this.look?.key !== pattern.key || this.look.color !== color) {
-      this.look = { key: pattern.key, color };
+    const image = `${pattern.key} ${color}`;
+    if (image !== this.image) {
+      this.image = image;
       this.element.style.backgroundImage = "";
-      this.imageSize = 0;
+      patternImage(pattern.key, color).then(
+        (url) => {
+          if (this.image === image) this.element.style.backgroundImage = url;
+        },
+        (error) => console.warn(error),
+      );
     }
     this.tile = { width: def.size[0] * pattern.scale, height: def.size[1] * pattern.scale };
     this.detail = def.detail * pattern.scale;
@@ -111,7 +113,7 @@ export class ClothPattern {
     if (Math.max(tileWidth, tileHeight) * (window.devicePixelRatio || 1) > MAX_TILE_PX) {
       this.laidOut = null;
       style.transform = "";
-      this._layout("100%", "100%", x, y, tileWidth, tileHeight, relayout);
+      this._layout("100%", "100%", x, y, tileWidth, tileHeight);
       return;
     }
     let laidOut = this.laidOut;
@@ -126,7 +128,7 @@ export class ClothPattern {
     ) {
       // The layer starts at the viewport's corner and reaches past the other one far enough to
       // cover it however it is shifted below (less than a tile) and scaled (down to MIN_FACTOR).
-      this._layout(`${rect.width / MIN_FACTOR + tileWidth}px`, `${rect.height / MIN_FACTOR + tileHeight}px`, x, y, tileWidth, tileHeight, relayout);
+      this._layout(`${rect.width / MIN_FACTOR + tileWidth}px`, `${rect.height / MIN_FACTOR + tileHeight}px`, x, y, tileWidth, tileHeight);
       laidOut = this.laidOut = { x, y, scale, width: rect.width, height: rect.height };
       factor = 1;
     }
@@ -145,39 +147,13 @@ export class ClothPattern {
    * @param {number} y
    * @param {number} tileWidth  screen px
    * @param {number} tileHeight
-   * @param {boolean} settled  the camera rests (or the pattern or viewport changed): pick the tile
-   *   image for this size; while it moves, the one shown is scaled (up to twice or down to a quarter)
    */
-  _layout(width, height, x, y, tileWidth, tileHeight, settled) {
+  _layout(width, height, x, y, tileWidth, tileHeight) {
     const style = this.element.style;
     style.width = width;
     style.height = height;
     style.backgroundSize = `${tileWidth}px ${tileHeight}px`;
     style.backgroundPosition = `${mod(x, tileWidth)}px ${mod(y, tileHeight)}px`;
-    const size = Math.max(tileWidth, tileHeight) * (window.devicePixelRatio || 1);
-    const shown = this.imageSize;
-    if (settled || size > 2 * shown || (shown !== Infinity && size * 4 < shown)) this._image(size);
-  }
-
-  /**
-   * Show the tile image for a tile of `size` device px. It changes only for the bitmaps of
-   * filtered patterns (see `patternImage`), and while the camera moves only when the one shown
-   * would be scaled up more than twice or down below a quarter: switching bitmaps at every zoom
-   * step slowed Firefox's zoom down. The one shown stays until the new one has loaded.
-   * @param {number} size
-   */
-  _image(size) {
-    const look = this.look;
-    if (!look) return;
-    const request = (this._request = {});
-    patternImage(look.key, look.color, size).then(
-      ({ image, size: sharp }) => {
-        if (this._request !== request) return;
-        this.imageSize = sharp;
-        if (this.element.style.backgroundImage !== image) this.element.style.backgroundImage = image;
-      },
-      (error) => console.warn(error),
-    );
   }
 }
 
