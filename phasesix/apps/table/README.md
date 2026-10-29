@@ -932,7 +932,10 @@ A pattern over the cloth's colour, stored as `Table.settings["pattern"]` and alw
 
 - a bundled pattern: a seamless SVG tile in `static/table/patterns/<key>.svg` (CC0, drawn for
   PhaseSix, see the `LICENSE.md` there). The client (`clothPatterns.js`, which lists the same
-  keys, and `ClothPattern.js`) uses it as a CSS mask over a layer in the pattern `color`. A
+  keys, and `ClothPattern.js`) repeats it as the background of a layer, recoloured to the pattern
+  `color` (`patternImage`: a small SVG that draws the tile through an `feFlood` + `feComposite in`
+  filter, so the colour keeps the tile's alpha; it looks the same as the colour masked by the
+  tile, which the layer used before PF21: a repeated `mask-image` made Firefox slow). A
   `null` colour is derived from the background colour (lighter on a dark cloth, darker on a
   light one). The layer sits above the colour and a cover image;
 - `image`: the uploaded cloth image repeated on the table (`Cloth.js` "tile"), in its own
@@ -942,10 +945,10 @@ A pattern over the cloth's colour, stored as `Table.settings["pattern"]` and alw
 
 A pattern is fixed to the table: one tile px per world px times `scale`, so it pans and zooms with
 the objects. Like the dot grid, the bundled pattern's layer follows a moving camera by transform
-only: `ClothPattern` lays it out (size, mask size and position) when the camera settles, larger
+only: `ClothPattern` lays it out (size, tile size and position) when the camera settles, larger
 than the viewport by a tile plus room for halving the zoom, so a pan doesn't repaint it and a zoom
 only every 25 % in or 50 % out; at rest its transform is none. A tile larger than 1800 device px on
-screen (a large `scale`, zoomed in far) keeps a viewport-sized layer whose mask follows the camera:
+screen (a large `scale`, zoomed in far) keeps a viewport-sized layer whose tiles follow the camera:
 on the larger layer Chrome would draw such a tile at a lower resolution (soft edges). The uploaded
 image tile also follows through background size and position. Patterns fade as their features (a
 board, a hexagon) shrink below 24 px on screen, down to 15 % of the opacity at 6 px, so a

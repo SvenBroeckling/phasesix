@@ -1,8 +1,8 @@
 // @ts-check
 
 /**
- * The table cloth's bundled patterns: seamless SVG tiles in `../patterns/`, used as alpha masks
- * so they take any colour. `size` is the tile in world px at scale 1; `detail` the size of its
+ * The table cloth's bundled patterns: seamless SVG tiles in `../patterns/`, white with alpha, so
+ * they take any colour (`patternImage`). `size` is the tile in world px at scale 1; `detail` the size of its
  * features (a board, a hexagon, a motif), which decides when it fades out as the table zooms
  * out (see `ClothPattern.js`). The server keeps the same
  * keys in `table_settings.PATTERNS`, plus `image` (the uploaded cloth image, see `Cloth.js`).
@@ -55,6 +55,45 @@ export function readPattern(pattern) {
 /** @param {string} key */
 export function patternUrl(key) {
   return new URL(`../patterns/${key}.svg`, import.meta.url).href;
+}
+
+/** `patternImage` results by key and colour. @type {Map<string, Promise<string>>} */
+const images = new Map();
+
+/**
+ * The pattern's tile in `color`, as a CSS image (`url("data:…")`): an SVG that draws the tile and
+ * fills its shapes with the colour, keeping their alpha. This looks the same as a layer of the
+ * colour masked by the tile, but a browser draws a repeated background image natively, where a
+ * repeated mask can cost a lot (Firefox's WebRender rasterizes it on the CPU).
+ * @param {string} key  a key of `PATTERNS`
+ * @param {string} color  `#rrggbb`
+ * @returns {Promise<string>}
+ */
+export function patternImage(key, color) {
+  const id = `${key} ${color}`;
+  let image = images.get(id);
+  if (!image) {
+    image = fetch(patternUrl(key))
+      .then((response) => {
+        if (!response.ok) throw new Error(`pattern ${key}: ${response.status}`);
+        return response.text();
+      })
+      .then((tile) => {
+        const [width, height] = PATTERNS[key].size;
+        // An SVG used as an image can't load other files, so the tile goes in as a data URL.
+        const source = `data:image/svg+xml,${encodeURIComponent(tile)}`;
+        const svg =
+          `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
+          `<filter id="c" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">` +
+          `<feFlood flood-color="${color}"/><feComposite in2="SourceGraphic" operator="in"/></filter>` +
+          `<image href="${source}" width="${width}" height="${height}" filter="url(#c)"/></svg>`;
+        return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+      });
+    images.set(id, image);
+    // A failed load may work next time.
+    image.catch(() => images.delete(id));
+  }
+  return image;
 }
 
 /**
