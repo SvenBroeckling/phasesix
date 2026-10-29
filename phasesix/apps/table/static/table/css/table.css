@@ -117,6 +117,11 @@
   display: none;
 }
 
+/* Switched off in the Performance tab (effectSettings.js): the cloth without its pattern. */
+.table-effect-off--cloth-pattern .table-cloth-pattern {
+  display: none;
+}
+
 /* A patterned cloth has its own structure; the dot grid would only add noise. */
 .table-viewport.has-cloth-pattern .table-dots {
   display: none;
