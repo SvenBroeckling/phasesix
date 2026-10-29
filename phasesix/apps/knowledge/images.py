@@ -1,7 +1,9 @@
 """Checking images uploaded through the LLM access (MCP tool and mirror).
 
-Also signs the single-use upload URLs of the ``image_upload_url`` tool, which
-let an agent upload a large file with curl without knowing its bearer token.
+Also signs the single-use upload URLs of the ``image_upload_url`` and
+``table_upload_url`` tools, which let an agent upload a large file with curl
+without knowing its bearer token. Each tool signs with its own salt, so a URL
+works only at its own endpoint.
 """
 
 import io
@@ -28,6 +30,7 @@ IMAGE_FORMATS = {
 NOT_AN_IMAGE = "The file is not a JPEG, PNG, WebP or GIF image."
 TOO_LARGE = "too_large"
 UPLOAD_URL_SALT = "apps.knowledge.upload-url"
+TABLE_UPLOAD_URL_SALT = "apps.knowledge.table-upload-url"
 UPLOAD_URL_MAX_AGE = 15 * 60
 
 
@@ -78,7 +81,7 @@ def load_image(data, filename=""):
     )
 
 
-def sign_upload(access_token, path, options):
+def sign_upload(access_token, path, options, salt=UPLOAD_URL_SALT):
     """The signed part of an upload URL for ``options`` at the doc at ``path``.
 
     It is bound to the access token, so revoking or replacing the token
@@ -93,15 +96,15 @@ def sign_upload(access_token, path, options):
             "options": options,
             "nonce": secrets.token_urlsafe(8),
         },
-        salt=UPLOAD_URL_SALT,
+        salt=salt,
         compress=True,
     )
 
 
-def unsign_upload(signed):
-    """The payload of ``sign_upload``.
+def unsign_upload(signed, salt=UPLOAD_URL_SALT):
+    """The payload of ``sign_upload`` with the same ``salt``.
 
     Raises ``signing.SignatureExpired`` after ``UPLOAD_URL_MAX_AGE`` seconds
     and ``signing.BadSignature`` for anything not signed by ``sign_upload``.
     """
-    return signing.loads(signed, salt=UPLOAD_URL_SALT, max_age=UPLOAD_URL_MAX_AGE)
+    return signing.loads(signed, salt=salt, max_age=UPLOAD_URL_MAX_AGE)

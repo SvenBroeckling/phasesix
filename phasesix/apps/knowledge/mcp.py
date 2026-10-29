@@ -5,8 +5,9 @@ session, so CSRF does not apply. Every POST gets one ``application/json``
 answer; notifications get 202 and GET on the MCP endpoint 405. The mirror
 answers GET with Markdown and takes image uploads with PUT or POST.
 
-The upload URLs of the ``image_upload_url`` tool stand in for the bearer
-token: their signature names the user and token, and they work only once.
+The upload URLs of the ``image_upload_url`` and ``table_upload_url`` tools
+stand in for the bearer token: their signature names the user and token, and
+they work only once.
 """
 
 import base64
@@ -15,6 +16,7 @@ import hashlib
 import json
 import logging
 import re
+import tempfile
 
 from django.conf import settings
 from django.core import signing
@@ -25,6 +27,7 @@ from django.core.exceptions import (
     PermissionDenied,
     ValidationError,
 )
+from django.core.files import File
 from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse
 from django.http.multipartparser import MultiPartParserError
@@ -46,16 +49,21 @@ from apps.knowledge.docs import (
     read_frontmatter,
 )
 from apps.knowledge.images import (
+    TABLE_UPLOAD_URL_SALT,
     TOO_LARGE,
     UPLOAD_URL_MAX_AGE,
+    UPLOAD_URL_SALT,
     load_image,
     sign_upload,
     too_large,
     unsign_upload,
 )
+from apps.knowledge.kinds import table_files
 from apps.knowledge.models import AccessToken
 from apps.knowledge.prompts import INSTRUCTIONS, PROMPTS
 from apps.portal.models import user_may_use_ai
+from apps.table.operations import max_upload_bytes
+from apps.table.uploads import remove_files_on_error
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +71,8 @@ logger = logging.getLogger(__name__)
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-11-25")
 RATE = "120/m"
 SEARCH_LIMIT = 30
+# Room for the multipart framing around a file of the largest size.
+MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
 PARSE_ERROR = -32700
 INVALID_REQUEST = -32600
@@ -210,6 +220,32 @@ TOOLS = [
         },
         "annotations": {"destructiveHint": False},
     },
+    {
+        "name": "table_upload_url",
+        "description": (
+            "Get a URL to put a map, image, audio or video file on a virtual "
+            "table, if you can run shell commands: path is the table's object "
+            "list (/tables/<id>/objects/index.md), fields are the fields its "
+            "intro lists for the kind (kind, name, position, hidden, ...; "
+            'columns and grid for a map). curl -T map.jpg "<url>" or curl -F '
+            'file=@map.jpg "<url>" uploads the file without an Authorization '
+            "header and creates the object; the answer is JSON with its path. "
+            "The URL works for one upload and expires after "
+            f"{UPLOAD_URL_MAX_AGE // 60} minutes."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": PATH_PROPERTY,
+                "fields": {
+                    "type": "object",
+                    "description": 'Field values, e.g. {"kind": "map", "columns": 30}.',
+                },
+            },
+            "required": ["path", "fields"],
+        },
+        "annotations": {"destructiveHint": False},
+    },
 ]
 
 
@@ -311,14 +347,15 @@ def tool_write(ctx, args):
     if not isinstance(fields, dict):
         raise ToolError("'fields' must be an object of field values.")
     doc = open_doc(ctx, _string(args, "path"))
-    with transaction.atomic():
+    # A table file stored by a failing write goes with its row.
+    with remove_files_on_error(), transaction.atomic():
         path = doc.write(fields)
     return f"Saved {path}"
 
 
 def tool_delete(ctx, args):
     doc = open_doc(ctx, _string(args, "path"))
-    with transaction.atomic():
+    with remove_files_on_error(), transaction.atomic():
         doc.delete()
     return f"Deleted {doc.path}"
 
@@ -344,7 +381,7 @@ def upload(ctx, path, data, filename="", **options):
     """``(document path, image URL)`` of ``data`` uploaded to the doc at ``path``."""
     doc = open_doc(ctx, path)
     image = load_image(data, filename)
-    with transaction.atomic():
+    with remove_files_on_error(), transaction.atomic():
         url = doc.upload_image(image, **options)
     return doc.path, url
 
@@ -403,6 +440,25 @@ def tool_image_upload_url(ctx, args):
     )
 
 
+def tool_table_upload_url(ctx, args):
+    doc = open_doc(ctx, _string(args, "path"))
+    fields = args.get("fields")
+    table = table_files.check_upload(doc, fields)
+    signed = sign_upload(
+        ctx.user.accesstoken, doc.path, fields, salt=TABLE_UPLOAD_URL_SALT
+    )
+    url = absolute_url(reverse("knowledge:table-upload", args=[signed]))
+    return (
+        f"Upload URL for a {fields['kind']} on the table {table.name}, for one "
+        f"upload within {UPLOAD_URL_MAX_AGE // 60} minutes:\n\n{url}\n\n"
+        f'Upload the file with curl -T map.jpg "{url}" or curl -F '
+        f'file=@map.jpg "{url}", without an Authorization header, at most '
+        f"{settings.TABLE_MAX_UPLOAD_MB} MB. The answer is JSON with the "
+        "object's path; the object is placed when the file arrives. A failed "
+        "upload leaves the URL usable; after a successful one, get a new URL."
+    )
+
+
 TOOL_FUNCTIONS = {
     "read": tool_read,
     "search": tool_search,
@@ -410,6 +466,7 @@ TOOL_FUNCTIONS = {
     "delete": tool_delete,
     "upload_image": tool_upload_image,
     "image_upload_url": tool_image_upload_url,
+    "table_upload_url": tool_table_upload_url,
 }
 
 
@@ -652,8 +709,7 @@ class MirrorView(TokenAuthMixin, View):
             path, url = run(self.context(request), mirror_upload, request, path)
         except ToolError as error:
             return plain_text(error)
-        mirror_path = reverse("knowledge:mirror-root") + path.lstrip("/")
-        return JsonResponse({"path": mirror_path, "image": url})
+        return JsonResponse({"path": mirror_path(path), "image": url})
 
     post = put
 
@@ -668,22 +724,27 @@ class UploadUrlView(View):
 
     Takes the image like the mirror, with the document and options from the
     signed URL instead of the path and query. Needs no bearer token, but the
-    token the URL was made with must still be the user's.
+    token the URL was made with must still be the user's. A subclass serves
+    another tool's URLs: it sets ``salt`` and ``tool`` and implements
+    ``upload``.
     """
 
     http_method_names = ["put", "post"]
+    salt = UPLOAD_URL_SALT
+    tool = "image_upload_url"
+    status = 200
 
     def put(self, request, signed):
         try:
-            payload = unsign_upload(signed)
+            payload = unsign_upload(signed, salt=self.salt)
         except signing.SignatureExpired:
             return upload_url_error(
-                "This upload URL has expired; get a new one with image_upload_url.",
+                f"This upload URL has expired; get a new one with {self.tool}.",
                 410,
             )
         except signing.BadSignature:
             return upload_url_error(
-                "This is not a valid upload URL; get one with image_upload_url.",
+                f"This is not a valid upload URL; get one with {self.tool}.",
                 400,
             )
         access_token = (
@@ -711,28 +772,64 @@ class UploadUrlView(View):
         if not cache.add(used, True, UPLOAD_URL_MAX_AGE + 60):
             return upload_url_error(
                 "This upload URL has already been used; get a new one with "
-                "image_upload_url.",
+                f"{self.tool}.",
                 410,
             )
         lang = preferred_language(
             user, request.GET.get("lang"), *accepted_languages(request)
         )
         try:
-            path, url = run(
-                Context(user, lang),
-                signed_upload,
-                request,
-                payload["path"],
-                payload["options"],
-            )
+            answer = run(Context(user, lang), self.upload, request, payload)
         except ToolError as error:
             # Only a successful upload uses the URL up.
             cache.delete(used)
             return plain_text(error)
-        mirror_path = reverse("knowledge:mirror-root") + path.lstrip("/")
-        return JsonResponse({"path": mirror_path, "image": url})
+        return JsonResponse(answer, status=self.status)
 
     post = put
+
+    def upload(self, ctx, request, payload):
+        """The JSON answer to the upload in ``request`` with the signed ``payload``."""
+        path, url = signed_upload(ctx, request, payload["path"], payload["options"])
+        return {"path": mirror_path(path), "image": url}
+
+
+class TableUploadUrlView(UploadUrlView):
+    """``PUT`` or ``POST /llm/table-upload/<signed>``: a ``table_upload_url`` upload.
+
+    The file comes as the raw body or the multipart field ``file``, up to
+    ``TABLE_MAX_UPLOAD_MB``; ``table_files.upload`` makes the object from
+    the signed fields. Answers 201 with the object's path.
+    """
+
+    salt = TABLE_UPLOAD_URL_SALT
+    tool = "table_upload_url"
+    status = 201
+
+    def upload(self, ctx, request, payload):
+        file, filename, _ = receive_file(request, max_upload_bytes(), table_too_large)
+        doc = open_doc(ctx, payload["path"])
+        with remove_files_on_error(), transaction.atomic():
+            obj = table_files.upload(doc, payload["options"], file, filename)
+        path = docs.link("table-object", table=obj.table_id, id=obj.pk)
+        return {
+            "path": mirror_path(path),
+            "id": str(obj.pk),
+            "kind": obj.kind,
+            "file": absolute_url(obj.file.url),
+        }
+
+
+def mirror_path(path):
+    """The mirror's URL path of the document at ``path``."""
+    return reverse("knowledge:mirror-root") + path.lstrip("/")
+
+
+def table_too_large(size=None):
+    """The ``ValidationError`` (413) for a table file above ``TABLE_MAX_UPLOAD_MB``."""
+    return ValidationError(
+        f"The file is larger than {settings.TABLE_MAX_UPLOAD_MB} MB.", code=TOO_LARGE
+    )
 
 
 def upload_url_error(message, status):
@@ -744,8 +841,28 @@ def read_upload(request):
 
     ``form`` holds the other fields of a multipart body, else the query.
     """
-    limit = settings.KNOWLEDGE_MAX_IMAGE_BYTES
-    if request.content_type == "multipart/form-data":
+    file, filename, form = receive_file(
+        request, settings.KNOWLEDGE_MAX_IMAGE_BYTES, too_large
+    )
+    return file.read(), filename, form
+
+
+def receive_file(request, limit, too_large):
+    """``(file, filename, form)`` of the file in a PUT or POST request.
+
+    The file is the multipart field ``file`` (``form`` holds the other
+    fields) or the raw body (``form`` is the query, which may name the
+    ``filename``). More than ``limit`` bytes raise ``too_large(size)``, a
+    body that announces a larger size before it is read.
+    """
+    multipart = request.content_type == "multipart/form-data"
+    try:
+        length = int(request.headers.get("Content-Length") or 0)
+    except ValueError:
+        length = 0
+    if length > limit + (MULTIPART_OVERHEAD_BYTES if multipart else 0):
+        raise too_large(length if not multipart else None)
+    if multipart:
         try:
             if request.method == "POST":
                 form, files = request.POST, request.FILES
@@ -755,21 +872,38 @@ def read_upload(request):
             raise ToolError("The multipart body could not be read.") from error
         file = files.get("file")
         if file is None:
-            raise ToolError("Send the image in the multipart field 'file'.")
+            raise ToolError("Send the file in the multipart field 'file'.")
         if file.size > limit:
             raise too_large(file.size)
-        data, filename = file.read(), file.name
-    else:
-        form = request.GET
-        data, filename = read_body(request, limit), form.get("filename", "")
-        if data is None:
-            raise too_large()
-        if not data:
-            raise ToolError(
-                "Send the image as the request body (curl -T image.png ...) "
-                "or in the multipart field 'file' (curl -F file=@image.png ...)."
-            )
-    return data, filename, form
+        return file, file.name, form
+    file = read_stream(request, limit)
+    if file is None:
+        raise too_large()
+    if not file.size:
+        raise ToolError(
+            "Send the file as the request body (curl -T image.png ...) "
+            "or in the multipart field 'file' (curl -F file=@image.png ...)."
+        )
+    return file, request.GET.get("filename", ""), request.GET
+
+
+def read_stream(request, limit):
+    """The raw request body as a file, or ``None`` when longer than ``limit`` bytes.
+
+    A large body is spooled to disk, like Django's uploads.
+    """
+    spool = tempfile.SpooledTemporaryFile(max_size=settings.FILE_UPLOAD_MAX_MEMORY_SIZE)
+    size = 0
+    while chunk := request.read(64 * 1024):
+        size += len(chunk)
+        if size > limit:
+            spool.close()
+            return None
+        spool.write(chunk)
+    spool.seek(0)
+    file = File(spool)
+    file.size = size
+    return file
 
 
 def mirror_upload(ctx, request, path):
