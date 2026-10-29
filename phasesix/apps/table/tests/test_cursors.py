@@ -94,12 +94,11 @@ class GhostCursorSocketTests(TransactionTestCase):
                     )
                 clock.monotonic.return_value = now
                 await player.send_json_to({"type": "cursor", "x": now, "y": 0})
-                self.assertTrue(await player.receive_nothing(0.05))
-        styles = []
-        while not await gm.receive_nothing():
-            styles.append((await gm.receive_json_from())["style"])
+                await player.handled()
+        styles = [(await gm.receive_json_from())["style"] for _ in range(3)]
         # Read once on the first cursor, again after CURSOR_STYLE_SECONDS.
         self.assertEqual(styles, ["arrow", "arrow", "comet"])
+        self.assertTrue(await gm.receive_nothing())
 
     async def test_the_gms_cursor_reaches_the_players(self):
         gm = await self.join(self.gm)
@@ -180,13 +179,12 @@ class GhostCursorSocketTests(TransactionTestCase):
             for now in (100, 100.02, 100.04, 100.06, 100.09, 100.12):
                 clock.monotonic.return_value = now
                 await player.send_json_to({"type": "cursor", "x": now, "y": 0})
-                # Let the consumer handle it while the clock shows ``now``.
-                self.assertTrue(await player.receive_nothing(0.05))
-        received = []
-        while not await gm.receive_nothing():
-            received.append((await gm.receive_json_from())["x"])
+                # Handled while the clock shows ``now``.
+                await player.handled()
+        received = [(await gm.receive_json_from())["x"] for _ in range(3)]
         # At most one per CURSOR_MIN_INTERVAL (0.05 s): the rest are dropped silently.
         self.assertEqual(received, [100, 100.06, 100.12])
+        self.assertTrue(await gm.receive_nothing())
 
     async def test_invalid_cursors_are_refused(self):
         gm = await self.join(self.gm)

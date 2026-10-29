@@ -118,15 +118,14 @@ class PingAndViewPullTests(TransactionTestCase):
             for now in (100, 100.1, 100.2, 100.3, 101.9, 102.15):
                 clock.monotonic.return_value = now
                 await player.send_json_to({"type": "ping", "x": now, "y": 0})
-                # Let the consumer handle it while the clock shows ``now``.
-                self.assertTrue(await player.receive_nothing(0.05))
-        received = []
-        while not await gm.receive_nothing():
-            received.append((await gm.receive_json_from())["x"])
+                # Handled while the clock shows ``now``; dropped pings are
+                # silent: no error for the pinger.
+                await player.handled()
+        received = [(await gm.receive_json_from())["x"] for _ in range(4)]
         # Three per two seconds: 100.3 and 101.9 are dropped, 102.15 is
         # more than two seconds after the first one.
         self.assertEqual(received, [100, 100.1, 100.2, 102.15])
-        # Dropped pings are silent: no error for the pinger.
+        self.assertTrue(await gm.receive_nothing())
         self.assertTrue(await player.receive_nothing())
 
     async def test_gm_brings_the_players_to_a_rect(self):
@@ -184,11 +183,10 @@ class PingAndViewPullTests(TransactionTestCase):
             for now in (50, 50.2, 50.6):
                 clock.monotonic.return_value = now
                 await gm.send_json_to({"type": "view.pull", "rect": {**rect, "x": now}})
-                self.assertTrue(await gm.receive_nothing(0.05))
-        received = []
-        while not await player.receive_nothing():
-            received.append((await player.receive_json_from())["rect"]["x"])
+                await gm.handled()
+        received = [(await player.receive_json_from())["rect"]["x"] for _ in range(2)]
         self.assertEqual(received, [50, 50.6])
+        self.assertTrue(await player.receive_nothing())
 
     async def test_gm_brings_the_players_to_a_picked_point(self):
         gm = await self.join(self.gm)

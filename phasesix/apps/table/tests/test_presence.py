@@ -210,11 +210,14 @@ class PresenceSocketTests(TransactionTestCase):
     async def test_pings_closer_than_the_interval_are_dropped(self):
         gm, _ = await self.join(self.gm)
 
-        await self.ping(gm)
-        await self.ping(gm, rtt=50)
+        # An interval no test run outlasts: under load the two pings may be
+        # handled further apart than the real one.
+        with mock.patch.object(presence, "PING_MIN_INTERVAL", 3600):
+            await self.ping(gm)
+            await self.ping(gm, rtt=50)
 
-        self.assertEqual((await gm.receive_json_from())["type"], "presence.pong")
-        self.assertTrue(await gm.receive_nothing())
+            self.assertEqual((await gm.receive_json_from())["type"], "presence.pong")
+            self.assertTrue(await gm.receive_nothing())
 
     async def test_viewers_may_ping(self):
         viewer, _ = await self.join(AnonymousUser())
