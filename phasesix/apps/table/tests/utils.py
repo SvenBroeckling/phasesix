@@ -7,6 +7,8 @@ import os
 from channels.testing import WebsocketCommunicator as BaseCommunicator
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.utils import translation
+from django.utils.translation import gettext
 from PIL import Image
 
 from apps.campaigns.models import Campaign
@@ -68,11 +70,22 @@ class WebsocketCommunicator(BaseCommunicator):
         """
         await self.send_json_to({"type": "test.handled"})
         reply = await self.receive_json_from()
-        # The type only: the message is translated to the socket's language.
-        assert reply.get("type") == "error" and "id" not in reply, reply
+        # Exactly that error, in whichever language the socket speaks: any other error (a
+        # refused cursor or ruler) means something before it was answered.
+        assert reply in unknown_type_errors(), reply
 
     async def disconnect(self, code=1000, timeout=RECEIVE_TIMEOUT):
         return await super().disconnect(code, timeout)
+
+
+@functools.cache
+def unknown_type_errors():
+    """The consumer's reply to an unknown message type, in every language of the site."""
+    errors = []
+    for code, _name in settings.LANGUAGES:
+        with translation.override(code):
+            errors.append({"type": "error", "message": gettext("unknown message type")})
+    return errors
 
 
 def create_table_world(test):
