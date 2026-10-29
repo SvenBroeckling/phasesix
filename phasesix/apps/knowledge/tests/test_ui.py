@@ -14,6 +14,7 @@ from apps.knowledge.tests.utils import (
     create_plot,
     create_user,
 )
+from apps.worlds.models import World
 
 CARD_URL = reverse("knowledge:access_card")
 CREATE_URL = reverse("knowledge:token_create")
@@ -190,11 +191,27 @@ class PlotPromptTest(KnowledgeTestCase):
         )
         self.assertNotIn(self.token, text)
 
+    def test_the_prompt_names_the_world_only_when_readable(self):
+        world = World.objects.create(
+            name_de="Bernwelt",
+            brand_name_de="Bernwelt",
+            slug="bernwelt",
+            extension=self.campaign.world_extension,
+            is_active=False,
+        )
+        self.assertNotIn("The plot is set in", plot_prompt(self.plot, self.user))
+
+        world.is_active = True
+        world.save()
+        text = plot_prompt(self.plot, self.user)
+        self.assertIn("The plot is set in the world at /worlds/bernwelt.md.", text)
+        self.assertIn('search(query, path="/worlds/bernwelt")', text)
+
     def test_the_prompt_of_a_master_plot_names_no_campaign(self):
         text = plot_prompt(self.master, self.staff)
 
         self.assertIn(f"/plots/{self.master.pk}.md", text)
-        self.assertNotIn("/campaigns/", text)
+        self.assertNotIn("The plot belongs to the campaign", text)
 
     def test_the_game_master_copies_the_prompt_from_the_plot_menu(self):
         page = self.plot_html(self.user)

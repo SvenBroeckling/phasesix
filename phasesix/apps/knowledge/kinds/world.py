@@ -387,13 +387,15 @@ def matching(field, query):
 
 @searcher
 def search_wiki(ctx, query):
-    """Readable pages whose name matches, then those whose text matches."""
+    """Readable pages whose name matches, then those whose text matches.
+
+    Not cut off: the core keeps only the pages below the requested world,
+    so a cap here would let other worlds crowd them out.
+    """
     pages = readable_pages(ctx.user)
-    by_name = list(pages.filter(matching("name", query))[:30])
-    by_text = pages.filter(matching("text", query)).exclude(
-        pk__in=[page.pk for page in by_name]
-    )
-    return map(page_entry, [*by_name, *by_text[: 30 - len(by_name)]])
+    by_name = matching("name", query)
+    yield from map(page_entry, pages.filter(by_name))
+    yield from map(page_entry, pages.filter(matching("text", query)).exclude(by_name))
 
 
 patterns = [

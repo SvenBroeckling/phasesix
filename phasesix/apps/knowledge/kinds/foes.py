@@ -36,6 +36,16 @@ from apps.knowledge.kinds.data import (
 from apps.knowledge.kinds.world import untranslated
 from apps.rules.models import Foe, FoeAction, FoeResistanceOrWeakness, FoeType
 
+PROMPT_NOTES = """\
+Foes: the world's foes (/worlds/<slug>/foes/) are shared rules content. A \
+foe whose frontmatter says `editable: true` (your homebrew foes) takes \
+writes of its values, including `type`, `resistances` and `weaknesses` by \
+name or id from the choices in `fields`, and an image in slot `main`. Its \
+actions are documents in /foes/<slug>/actions/: write to its index to add \
+one, write or delete an action's document to change or remove it. As game \
+master, create a homebrew foe for your campaign by writing to \
+/campaigns/<slug>/foes/; plot elements can then link it."""
+
 FOE_FIELDS = {
     "name": "The foe's name.",
     "short_description": "What the foe is and how it fights, as Markdown.",

@@ -22,7 +22,7 @@ from django.utils.translation import gettext_lazy
 from PIL import Image
 
 from apps.knowledge import docs
-from apps.knowledge.docs import Doc, Entry
+from apps.knowledge.docs import Doc, Entry, frontmatter, read_frontmatter
 from apps.knowledge.images import UPLOAD_URL_SALT, load_image, sign_upload
 from apps.knowledge.kinds import root
 from apps.knowledge.mcp import normalize, preferred_language
@@ -184,6 +184,36 @@ class ProtocolTest(KnowledgeTestCase):
         self.assertTrue(text.startswith(INSTRUCTIONS))
         self.assertIn("/plots/12.md", text)
         self.assertIn("Goal: A heist", text)
+
+    def test_instructions_explain_the_content_and_the_tools(self):
+        for text in (
+            "image_upload_url(path, slot)",
+            'search(query, path="/worlds/<slug>")',
+            "NPCs belong to the plot",
+            "/campaigns/<slug>/foes/",
+            "available.md",
+        ):
+            self.assertIn(text, INSTRUCTIONS)
+
+    def test_the_plot_prompt_points_at_campaign_and_world(self):
+        result = self.rpc("prompts/get", name="plot", arguments={"plot": "12"})
+        text = result["result"]["messages"][0]["content"]["text"]
+        self.assertIn('frontmatter "campaign"', text)
+        self.assertIn("research the world's wiki", text)
+        self.assertIn("/campaigns/<slug>/foes/", text)
+
+    def test_the_data_prompt_covers_relations_and_foes(self):
+        result = self.rpc("prompts/get", name="data", arguments={})
+        text = result["result"]["messages"][0]["content"]["text"]
+        self.assertIn("/characters/<slug>/<relation>/", text)
+        self.assertIn('"buy"', text)
+        self.assertIn("/foes/<slug>/actions/", text)
+
+    def test_read_frontmatter_reads_what_frontmatter_writes(self):
+        values = {"title": "A --- B", "image_slots": ["main"], "editable": True}
+        text = frontmatter(**values, empty=None) + "\n# A\n\n---\n"
+        self.assertEqual(read_frontmatter(text), values)
+        self.assertEqual(read_frontmatter("# No frontmatter\n"), {})
 
     def test_prompts_get_accepts_plot_ids_and_paths(self):
         for plot in (12, "12", "/plots/12.md", "plots/12"):
@@ -682,6 +712,21 @@ class UploadUrlTest(KnowledgeTestCase):
         self.assertEqual(response.json()["path"], "/llm/img/x.md")
         self.assertEqual(
             ImageDoc.uploads, [("map.gif", image_bytes("GIF"), self.OPTIONS)]
+        )
+
+    def test_overlong_options_are_refused_before_signing(self):
+        for name, length in (("caption", 121), ("copyright", 41), ("filename", 101)):
+            with self.subTest(name=name):
+                text = self.call(
+                    "image_upload_url",
+                    path="/img/x.md",
+                    expect_error=True,
+                    **{name: "x" * length},
+                )
+                self.assertIn(f"'{name}' is longer than {length - 1} characters", text)
+        self.assertIn(
+            "/llm/upload/",
+            self.call("image_upload_url", path="/img/x.md", caption="x" * 120),
         )
 
     def test_the_tool_text_explains_the_upload(self):

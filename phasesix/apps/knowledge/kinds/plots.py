@@ -54,7 +54,10 @@ them). Elements link NPCs, foes, handouts and locations. Write an element's \
 link lists as complete lists of paths: what you leave out is unlinked. \
 Anything you create or link is hidden from players until the game master \
 reveals it in PhaseSix. Create NPCs through /plots/<id>/npcs/index.md, then \
-link them to elements."""
+link them to elements. Link foes from the campaign's foes; as game master, \
+create a missing one as campaign homebrew in /campaigns/<slug>/foes/. Keep \
+names, places and history consistent with the world's wiki and the \
+campaign's characters."""
 
 PLOT_FIELDS = {
     "name": "The plot's title.",
@@ -385,15 +388,7 @@ class PlotConcept(PlotDoc):
             body.append(f"## GM description\n\n{plot.gm_description}")
         body.append("## Outline\n\n" + ("\n".join(outline) or "No elements yet."))
         body.append(f"Everything in this plot: {link('plot-index', plot=plot.pk)}")
-        world = World.objects.filter(extension_id=plot.world_extension_id).first()
-        if (
-            world
-            and world.slug
-            and readable_worlds(self.user).filter(pk=world.pk).exists()
-        ):
-            world = link("world", world=world.slug)
-        elif world:
-            world = world.name
+        world = plot_world(plot, self.user)
         return document(
             "plot",
             plot.name,
@@ -718,6 +713,14 @@ def may_match(query):
         )
         match |= Q(pk__in=links.values("plotelement__plot"))
     return match
+
+
+def plot_world(plot, user):
+    """The path of ``plot``'s world if ``user`` may read it, else its name or None."""
+    world = World.objects.filter(extension_id=plot.world_extension_id).first()
+    if world and world.slug and readable_worlds(user).filter(pk=world.pk).exists():
+        return link("world", world=world.slug)
+    return world.name if world else None
 
 
 @searcher
