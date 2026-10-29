@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import Q
 from django.http import Http404, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect, resolve_url
@@ -26,6 +26,7 @@ from apps.characters.views import CharacterDetailView
 from apps.plots.models import Plot
 from apps.table import (
     dice,
+    operations,
     plot_items,
     preferences,
     props,
@@ -39,9 +40,7 @@ from apps.table.labels import table_labels
 from apps.table.models import Table, TableObject
 from apps.table.sources import token_image_url, token_sources, world_foe_listing
 from apps.table.uploads import (
-    MEDIA_EXTENSIONS,
     UploadError,
-    media_matches_type,
     prepare_image,
     remove_files_on_error,
     save_file,
@@ -49,12 +48,6 @@ from apps.table.uploads import (
 from phasesix.utils import websocket_url
 
 logger = logging.getLogger(__name__)
-
-MAX_IMAGE_SIDE = 1024
-DEFAULT_SIZES = {
-    TableObject.KIND_VIDEO: (480, 270),
-    TableObject.KIND_AUDIO: (320, 112),
-}
 
 
 def get_campaign(slug):
@@ -100,10 +93,9 @@ class TableCreateView(TableListView):
         form = TableForm(request.POST)
         if not form.is_valid():
             return self.render_to_response(self.get_context_data(form=form), status=400)
-        form.instance.campaign = self.campaign
-        with remove_files_on_error(), transaction.atomic():
-            table = form.save()
-            seed_default_table(table, request.user)
+        table = operations.create_campaign_table(
+            self.campaign, request.user, form.cleaned_data["name"]
+        )
         return redirect(table)
 
 
@@ -168,7 +160,7 @@ class MasterTableCreateView(View):
             table = plot.tables.newest()
             if table is None:
                 name_length = Table._meta.get_field("name").max_length
-                table = Table.objects.create(plot=plot, name=plot.name[:name_length])
+                table = operations.create_master_table(plot, plot.name[:name_length])
         return redirect(table)
 
 
@@ -541,7 +533,7 @@ class TableUploadView(View):
 
     @staticmethod
     def max_bytes():
-        return settings.TABLE_MAX_UPLOAD_MB * 1024 * 1024
+        return operations.max_upload_bytes()
 
     def too_large(self):
         return self.error(
@@ -563,45 +555,18 @@ class TableUploadView(View):
         except (ValueError, protocol.ProtocolError):
             return self.error(_("Invalid position."))
 
-        content_type = (upload.content_type or "").split(";")[0].strip().lower()
-        content = upload
-        if content_type.startswith("image/"):
-            kind = TableObject.KIND_IMAGE
-            try:
-                extension, width, height, content = prepare_image(upload)
-            except UploadError as error:
-                return self.error(str(error))
-            scale = min(1, MAX_IMAGE_SIDE / max(width, height, 1))
-            width, height = width * scale, height * scale
-        elif content_type in MEDIA_EXTENSIONS:
-            if not media_matches_type(upload, content_type):
-                return self.error(_("The file content does not match its type."))
-            kind = content_type.split("/")[0]
-            extension = MEDIA_EXTENSIONS[content_type]
-            width, height = DEFAULT_SIZES[kind]
-        else:
-            return self.error(_("Only images, videos and audio files are allowed."))
-
-        top = table.tableobject_set.aggregate(top=Max("z"))["top"]
-        obj = TableObject(
-            table=table,
-            kind=kind,
-            name=posixpath.splitext(upload.name)[0][:120],
-            # The client sends the drop point, so the object is centred on it.
-            x=x - width / 2,
-            y=y - height / 2,
-            width=width,
-            height=height,
-            z=0 if top is None else top + 1,
-            created_by=request.user,
-        )
-        if kind in DEFAULT_SIZES:
-            obj.data = {"playback": protocol.default_playback()}
-        # The stored name never comes from the client, so the file is always
-        # served with the type that was checked here.
-        with remove_files_on_error(), transaction.atomic():
-            save_file(obj.file, f"{uuid.uuid4().hex}.{extension}", content)
-        protocol.broadcast_upserted(obj, was_hidden=True)
+        try:
+            obj = operations.create_file_object(
+                table,
+                request.user,
+                upload,
+                upload.content_type,
+                x,
+                y,
+                name=posixpath.splitext(upload.name)[0],
+            )
+        except UploadError as error:
+            return self.error(str(error))
         return JsonResponse(obj.as_dict(), status=201)
 
     @staticmethod

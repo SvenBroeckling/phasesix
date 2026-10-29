@@ -19,6 +19,10 @@ with no framework and no build step.
   `object.upserted`.
 - **Files go over HTTP, everything else over the websocket.** The upload view and the consumer
   share `protocol.py`, so both validate and broadcast the same way.
+- **One place for the GM's changes.** `operations.py` creates, updates and deletes objects,
+  creates file objects and tables and changes the table settings, with the same validation and
+  broadcasts as the socket. The consumer, the upload and table views and the MCP call it; it
+  checks no role, so callers check the GM first (`operations.require_gm`).
 - **One module knows other apps in depth.** `sources.py` lists campaign PCs, NPCs and foes as
   token sources. Outside the app, only settings (`INSTALLED_APPS`, `TABLE_MAX_UPLOAD_MB`),
   `phasesix/urls.py` (`/table/`), `phasesix/asgi.py` (websocket routes) and the "Open campaign
