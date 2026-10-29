@@ -10,6 +10,7 @@ from apps.knowledge.kinds import (
     foes,
     plots,
     root,
+    table_source_creators,  # noqa: F401 (registers its creators)
     table_sources,
     tables,
     world,
