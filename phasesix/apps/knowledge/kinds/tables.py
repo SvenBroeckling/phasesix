@@ -304,6 +304,8 @@ class Layout:
             parts.append(
                 f"grid {px(grid['size'])} px = {px(grid['amount'])} {grid['unit']}"
             )
+            if not grid["snap"]:
+                parts.append("no snap")
         parts += [flag for flag in ("hidden", "locked") if getattr(obj, flag)]
         return ", ".join(parts)
 
@@ -340,7 +342,10 @@ def token_source(obj):
 
 
 def map_grid(obj):
-    """``{size, offset, unit, amount}`` of a battlemap's enabled grid, else ``None``."""
+    """``{size, offset, unit, amount, snap}`` of a battlemap's enabled grid, else ``None``.
+
+    ``snap`` is false only for ``grid.snap: false`` (the client's ``readGrid``).
+    """
     size = protocol._grid_size(obj)
     if size is None:
         return None
@@ -355,6 +360,7 @@ def map_grid(obj):
         "offset": list(protocol._grid_offsets(obj, size)),
         "unit": unit,
         "amount": amount,
+        "snap": grid.get("snap") is not False,
     }
 
 
