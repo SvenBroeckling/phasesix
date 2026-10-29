@@ -100,6 +100,8 @@ export class Camera extends Emitter {
     this._anchor = { x: 0, y: 0 };
     this._frame = 0;
     this._settleTimer = 0;
+    /** Counts camera changes, so a pending settle sees whether the camera moved again. */
+    this._changes = 0;
     /** Animation frame of a running `flyTo`, 0 when none runs. */
     this._fly = 0;
 
@@ -449,10 +451,25 @@ export class Camera extends Emitter {
       this._paused = [...this.world.querySelectorAll(PAUSE_WHILE_MOVING)];
       for (const element of this._paused) element.classList.add("is-camera-moving");
     }
+    this._changes += 1;
     window.clearTimeout(this._settleTimer);
-    this._settleTimer = window.setTimeout(() => {
-      if (!this.isPanning) this._settle();
-    }, SETTLE_MS);
+    this._settleTimer = window.setTimeout(() => this._settleWhenStill(), SETTLE_MS);
+  }
+
+  /**
+   * Settle once the camera stood still for SETTLE_MS and the following frame. A running zoom
+   * easing or fly is not still: its last step marks the camera moving again. On a slow machine a
+   * frame takes longer than SETTLE_MS, and settling between two frames of one zoom made every
+   * step lay out, show and re-raster the table again (and the next step undo it).
+   */
+  _settleWhenStill() {
+    if (this.isPanning || this._frame || this._fly) return;
+    const changes = this._changes;
+    requestAnimationFrame(() => {
+      const still = changes === this._changes && !this.isPanning && !this._frame && !this._fly;
+      // Not again when something settled it meanwhile (a fly's end, a fit).
+      if (still && this.world.classList.contains("is-moving")) this._settle();
+    });
   }
 
   /** The camera stopped: render sharply again and update the scale-dependent sizes once. */

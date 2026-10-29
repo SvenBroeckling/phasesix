@@ -1127,7 +1127,10 @@ the `data` editors, the inspector or the map panel.
   Per frame it only writes compositor transforms and reads no layout (the viewport rectangle is
   cached and refreshed on resize). While it moves, the world has `.is-moving`
   (`will-change: transform`) and image frames `.is-camera-moving` (their animations pause).
-  When it settles (`settle` event), it writes `--cam-scale` into one style rule for just the
+  It settles 200 ms after the last change, but not while a zoom easing or fly runs and only
+  when the next frame brought no change (on a slow machine a frame can outlast the 200 ms, and
+  settling between two steps of one zoom made each step re-lay out and re-raster the table).
+  When it settles (`settle` event; image effect canvases then take the new resolution), it writes `--cam-scale` into one style rule for just the
   elements that use it (`CAM_SCALE_SELECTOR`): on the viewport, every node of a busy table
   restyled at each settle. A new CSS rule that uses `--cam-scale` adds its element there.
   It also moves the background dot grid (`.table-dots`) by transform only. Zoomed out, the

@@ -30,8 +30,6 @@ const HIGH_DPI = 1.75;
 const HIGH_DPI_RESOLUTION = 0.75;
 /** The canvas resolution moves in steps of this factor, so a zoom does not resize it every frame. */
 const RESOLUTION_STEP = Math.SQRT2;
-/** Time after the last camera change before the canvases take the new zoom's resolution. */
-const RESOLUTION_DELAY_MS = 200;
 const MAX_DT = 0.05;
 
 /**
@@ -71,7 +69,6 @@ export class ImageEffects {
     this.entries = new Map();
     this._frame = 0;
     this._scanFrame = 0;
-    this._resolutionTimer = 0;
     /** Time spent drawing all image effects, for the performance test (`resetStats` / `stats`). */
     this.stats = { frames: 0, drawMs: 0, maxMs: 0, samples: /** @type {number[]} */ ([]) };
     this._tick = this._tick.bind(this);
@@ -80,11 +77,10 @@ export class ImageEffects {
       if (!this._scanFrame) this._scanFrame = requestAnimationFrame(() => this.scan());
     };
     for (const event of /** @type {const} */ (["added", "changed", "moved", "removed", "state"])) store.on(event, scan);
-    camera.on("change", () => {
-      this._schedule();
-      window.clearTimeout(this._resolutionTimer);
-      this._resolutionTimer = window.setTimeout(() => this._updateResolutions(), RESOLUTION_DELAY_MS);
-    });
+    camera.on("change", () => this._schedule());
+    // The canvases take the new zoom's resolution once the camera settles: resizing a canvas
+    // waits for the GPU, which a timer of its own also did in the middle of a slow zoom.
+    camera.on("settle", () => this._updateResolutions());
     document.addEventListener("visibilitychange", () => this._schedule());
     const refresh = () => this._refreshMotion();
     window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", refresh);
