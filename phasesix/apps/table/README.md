@@ -904,8 +904,8 @@ server or other people at the table, and every change applies at once.
   animations without per-object code; `.table-root.is-effects-reduced` stays the master's class.
   The stored values are cached (effects ask every frame) and read again on a `storage` event.
 - **The cloth pattern** has a switch as well (asked for by the user), ranked low: drawn as a
-  background image since PF21 it costs about nothing, in Firefox with hardware WebRender too
-  (see "Cloth pattern").
+  background image since PF21 it costs about nothing, in Firefox with hardware WebRender too,
+  except during a wheel zoom with the noise patterns (see "Cloth pattern").
 - **Left out because they measured as free:** the dot grid, presence, notes, shadows and masks.
 - **Ranking**, from fps with one switch off against all on on a busy table (91 objects, 86 of them
   GM-only, fog at 30 fps; 1813×920 @ DPR 1.4, fit view; headless Chrome with the GPU, headless
@@ -940,10 +940,8 @@ A pattern over the cloth's colour, stored as `Table.settings["pattern"]` and alw
   filter, so the colour keeps the tile's alpha; it looks the same as the colour masked by the
   tile, which the layer used before PF21: in Firefox with hardware WebRender a repeated
   `mask-image` made panning about 3× and wheel zoom up to 50× slower). Tiles with filters of their
-  own (the noise of `grain`, `marble`, `topo`) are drawn once per size into a bitmap (sizes in
-  steps of 2^(1/8), cached), because an SVG image is rasterized again at every size it is shown
-  at, and their filters made every zoom step slow; while the camera moves the bitmap is only
-  scaled (up to 2× larger, down to ¼), and the right size follows when it settles. A
+  own (the noise of `grain`, `marble`, `topo`) are still rasterized again by Firefox at every
+  relayout of a wheel zoom, which slows that zoom down (topo: about 35–60 instead of 156 fps). A
   `null` colour is derived from the background colour (lighter on a dark cloth, darker on a
   light one). The layer sits above the colour and a cover image;
 - `image`: the uploaded cloth image repeated on the table (`Cloth.js` "tile"), in its own
