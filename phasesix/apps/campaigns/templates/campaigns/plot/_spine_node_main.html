@@ -182,7 +182,7 @@
              data-inline-edit-placeholder="{% trans 'Add player summary…' %}"
              data-inline-edit-label="{% trans 'Player summary' %}">
           <template data-inline-edit-raw>{{ element.player_summary|default_if_none:"" }}</template>
-          <div data-inline-edit-display>{% if element.player_summary %}{{ element.player_summary|phasesix_markup }}{% endif %}</div>
+          <div data-inline-edit-display>{% if element.player_summary %}{{ element.player_summary|phasesix_markup|resolve_wiki_links:wiki_links }}{% endif %}</div>
         </div>
       </div>
       <div class="spine-node-notes">
@@ -202,14 +202,14 @@
              data-inline-edit-placeholder="{% trans 'Add GM notes…' %}"
              data-inline-edit-label="{% trans 'GM notes' %}">
           <template data-inline-edit-raw>{{ element.gm_notes|default_if_none:"" }}</template>
-          <div data-inline-edit-display>{% if element.gm_notes %}{{ element.gm_notes|phasesix_markup }}{% endif %}</div>
+          <div data-inline-edit-display>{% if element.gm_notes %}{{ element.gm_notes|phasesix_markup|resolve_wiki_links:wiki_links }}{% endif %}</div>
         </div>
       </div>
     {% else %}
       {% if element.player_summary and element.may_view_player_summary %}
         <div class="spine-node-summary{% if may_edit and not element.is_visible %} is-veiled{% endif %}">
           <div class="spine-clamp spine-clamp-summary" data-spine-clamp data-more-label="{% trans 'Read more' %}" data-less-label="{% trans 'Show less' %}">
-            {{ element.player_summary|phasesix_markup }}
+            {{ element.player_summary|phasesix_markup|resolve_wiki_links:wiki_links }}
           </div>
         </div>
       {% endif %}
@@ -221,7 +221,7 @@
             {% include 'campaigns/plot/_visibility_mark.html' with visible=False %}
           </div>
           <div class="spine-clamp spine-clamp-notes" data-spine-clamp data-more-label="{% trans 'Read more' %}" data-less-label="{% trans 'Show less' %}">
-            {{ element.gm_notes|phasesix_markup }}
+            {{ element.gm_notes|phasesix_markup|resolve_wiki_links:wiki_links }}
           </div>
         </div>
       {% endif %}

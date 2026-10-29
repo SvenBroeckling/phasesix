@@ -59,7 +59,8 @@ with the pronoun, size, weight and languages that fit them (its intro lists \
 the pronoun ids), then link them to elements. Link foes from the campaign's \
 foes; as game master, create a missing one as campaign homebrew in \
 /campaigns/<slug>/foes/. Keep names, places and history consistent with \
-the world's wiki and the campaign's characters."""
+the world's wiki and the campaign's characters. Plot texts may link the \
+plot world's wiki pages with [[slug|Label]]."""
 
 PLOT_FIELDS = {
     "name": "The plot's title.",

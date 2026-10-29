@@ -58,7 +58,7 @@
 
   {% if object.description %}
     <p>
-      {{ object.description|phasesix_markup }}
+      {{ object.description|phasesix_markup|resolve_wiki_links:wiki_links }}
     </p>
   {% endif %}
 {% endif %}

@@ -9,6 +9,7 @@ from apps.characters.models import Character
 from apps.rulebook.models import Chapter
 from apps.rules.models import modifiers_for_qs
 from apps.worlds.models import WikiPage, WikiPageImage
+from apps.worlds.wiki_links import WikiLinks
 from phasesix.utils import WIKI_IMAGE_RE, markup_html
 
 register = Library()
@@ -169,6 +170,17 @@ def replace_wiki_tags(value, world):
     value = re.sub(WIKI_IMAGE_RE, _repl_image_tags, value)
 
     return mark_safe(value)
+
+
+@register.filter
+def resolve_wiki_links(value, wiki_links):
+    """Link ``[[slug|Label]]`` in safe HTML through the view's ``WikiLinks``.
+
+    Without one, the links show their labels.
+    """
+    if not isinstance(wiki_links, WikiLinks):
+        wiki_links = WikiLinks()
+    return wiki_links.replace(value)
 
 
 @register.simple_tag(takes_context=True)

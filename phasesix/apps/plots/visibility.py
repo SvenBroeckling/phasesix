@@ -5,6 +5,7 @@ from django.db.models import prefetch_related_objects
 from django.utils.functional import cached_property
 
 from apps.plots.models import HOLDING_ELEMENT_NAME, PLOT_ELEMENT_LINKS, PlotElement
+from apps.worlds.wiki_links import WikiLinks
 
 # Link kind -> an element's accessor for its links of that kind.
 _LINK_ACCESSORS = {
@@ -350,7 +351,8 @@ def campaign_plot_context(plot, campaign, user, as_player=False):
     """Context for the campaign's plot read view: the spine and its register.
 
     ``as_player`` lets the game master read the plot as a player would. A
-    master plot is shown with ``campaign=None`` to whoever may edit it.
+    master plot is shown with ``campaign=None`` to whoever may edit it. The
+    texts link the wiki of the plot's world through ``wiki_links``.
     """
     is_game_master = campaign.may_edit(user) if campaign else plot.may_edit(user)
     as_player = as_player and is_game_master
@@ -370,6 +372,7 @@ def campaign_plot_context(plot, campaign, user, as_player=False):
         "can_edit": role.may_edit(user),
         "is_game_master": is_game_master,
         "as_player": as_player,
+        "wiki_links": WikiLinks.for_plot(plot, campaign),
     }
 
 

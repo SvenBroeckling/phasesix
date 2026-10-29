@@ -29,6 +29,6 @@
   {% endif %}
   <div class="col-12">
     <h5 class="mb-2">{{ object.name }}</h5>
-    <div class="text-body">{{ object.description|phasesix_markup }}</div>
+    <div class="text-body">{{ object.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
   </div>
 </div>
