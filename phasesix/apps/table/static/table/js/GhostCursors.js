@@ -103,8 +103,10 @@ export class GhostCursors {
     this.enabled = true;
     /** The trails' canvas, made with the first trail. @type {HTMLCanvasElement | null} */
     this.canvas = null;
-    /** @type {Map<string, HTMLCanvasElement>} */
+    /** Trail sprites per colour, by kind and twinkle step, at `_spriteRatio`. */
+    /** @type {Map<string, Map<string, HTMLCanvasElement>>} */
     this._sprites = new Map();
+    this._spriteRatio = 0;
     /** The viewport's size (CSS px), kept by a ResizeObserver once there is a canvas. */
     this._size = { width: 0, height: 0 };
     this._frame = 0;
@@ -127,6 +129,7 @@ export class GhostCursors {
   clear() {
     for (const ghost of this.ghosts.values()) this._remove(ghost);
     this.ghosts.clear();
+    this._sprites.clear();
   }
 
   /**
@@ -202,8 +205,13 @@ export class GhostCursors {
   _remove(ghost) {
     window.clearTimeout(ghost.idle);
     window.clearTimeout(ghost.gone);
+    ghost.glide?.cancel();
     ghost.element.remove();
     ghost.points.length = 0;
+    // The colour's sprites go with its last ghost.
+    if (![...this.ghosts.values()].some((other) => other !== ghost && other.color === ghost.color)) {
+      this._sprites.delete(ghost.color);
+    }
   }
 
   /**
@@ -335,11 +343,21 @@ export class GhostCursors {
     const kind = /** @type {TrailKind} */ (ghost.trail);
     // The sparkles twinkle (0.7 s each way, each a little ahead of the one before), in 32 steps.
     const step = kind === "sparkle" ? Math.round(twinkle((now - ghost.born) / 1000 + index * TWINKLE_LEAD) * 32) : 0;
-    const key = `${kind} ${ghost.color} ${ratio} ${step}`;
-    let sprite = this._sprites.get(key);
+    // A new device pixel ratio (browser zoom, another screen) draws them all anew.
+    if (ratio !== this._spriteRatio) {
+      this._sprites.clear();
+      this._spriteRatio = ratio;
+    }
+    let sprites = this._sprites.get(ghost.color);
+    if (!sprites) {
+      sprites = new Map();
+      this._sprites.set(ghost.color, sprites);
+    }
+    const key = `${kind} ${step}`;
+    let sprite = sprites.get(key);
     if (!sprite) {
       sprite = trailSprite(kind, ghost.color, ratio, step / 32);
-      this._sprites.set(key, sprite);
+      sprites.set(key, sprite);
     }
     return sprite;
   }
