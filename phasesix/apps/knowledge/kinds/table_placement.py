@@ -18,6 +18,7 @@ Positions are top-left corners. The LLM gives one of:
 ``{x, y, width, height, rotation}`` (px, rounded to 2 decimals like the
 client), and ``place`` does that for a table. ``auto`` and ``near`` lock the
 table row (``place_free``), so ``place`` runs inside the write's transaction.
+``grid_under`` tells a token or prop creator the grid it lands on.
 """
 
 import math
@@ -176,6 +177,26 @@ def _table_object(table, pk, name):
     if obj is None:
         raise ValidationError(f"position.{name}: no object {pk} on this table")
     return obj
+
+
+def grid_under(table, position):
+    """The cell size (px) of the battlemap a parsed ``position`` lands on, or ``None``.
+
+    For ``on`` it is that map's grid; for ``x``/``y`` and ``col``/``row``
+    the grid of the topmost gridded map under the corner
+    (``protocol.grid_cell_at``, the table's drop rule). ``auto`` and
+    ``near`` find their spot only when placed, so they have none.
+    """
+    if position == AUTO or "near" in position:
+        return None
+    if "on" in position:
+        return protocol._grid_size(_table_object(table, position["on"], "on"))
+    if "x" in position:
+        x, y = position["x"], position["y"]
+    else:
+        size = grid_defaults(table)["size"]
+        x, y = position["col"] * size, position["row"] * size
+    return protocol.grid_cell_at(table, x, y)
 
 
 def place(table, position, width, height):
