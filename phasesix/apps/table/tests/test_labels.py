@@ -8,6 +8,7 @@ from django.utils import translation
 from apps.table.labels import table_labels
 
 I18N_JS = Path(__file__).resolve().parent.parent / "static" / "table" / "js" / "i18n.js"
+EFFECT_SETTINGS_JS = I18N_JS.with_name("effectSettings.js")
 
 
 def english_labels() -> dict[str, str]:
@@ -34,6 +35,27 @@ class TableLabelsTest(SimpleTestCase):
     def test_english_texts_match_the_javascript_fallback(self):
         with translation.override("en"):
             self.assertEqual(table_labels(), english_labels())
+
+    def test_every_performance_switch_has_labels_and_a_rank(self):
+        source = EFFECT_SETTINGS_JS.read_text(encoding="utf-8")
+        block = re.search(
+            r"PERFORMANCE_EFFECTS = \[(.*?)\n\];", source, re.DOTALL
+        ).group(1)
+        keys = re.findall(r'\{ key: "([a-z-]+)"', block)
+        self.assertTrue(keys)
+        rank = re.search(r"const RANK = \{(.*?)\n\};", source, re.DOTALL).group(1)
+        orders = dict(re.findall(r"^  (\w+): \[(.*?)\],$", rank, re.MULTILINE))
+        self.assertEqual(set(orders), {"blink", "gecko"})
+        for engine, order in orders.items():
+            with self.subTest(engine=engine):
+                self.assertCountEqual(re.findall(r'"([a-z-]+)"', order), keys)
+        labels = table_labels()
+        for key in keys:
+            with self.subTest(key=key):
+                self.assertIn(f"perf.{key}", labels)
+                self.assertIn(f"perf.{key}.hint", labels)
+        for cost in ("high", "medium", "low"):
+            self.assertIn(f"perf.cost.{cost}", labels)
 
     def test_labels_are_german(self):
         with translation.override("de"):

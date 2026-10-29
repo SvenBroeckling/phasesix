@@ -540,6 +540,63 @@ def table_labels() -> dict[str, str]:
         "perm.tokens": pgettext("table", "Tokens"),
         "perm.props": pgettext("table", "3D props"),
         "settings.saveError": pgettext("table", "Could not save: {message}"),
+        "perf.title": pgettext("table", "Performance"),
+        "perf.intro": pgettext(
+            "table",
+            "Effects cost computing power. Switch off what slows this device down: it changes only here, everyone else at the table sees the same as before.",
+        ),
+        "perf.master": pgettext("table", "All effects"),
+        "perf.reduceHint": pgettext(
+            "table",
+            "Still pictures instead of motion for every effect below that moves. The blur and the others' pointers have their own switches.",
+        ),
+        "perf.reduceSystem": pgettext(
+            "table",
+            "Your system asks for reduced motion, so effects stay still on this device.",
+        ),
+        "perf.list": pgettext("table", "Effects, most expensive first"),
+        "perf.listHint": pgettext(
+            "table",
+            "Ordered by what they cost in this browser. Switched off, an effect stays off until you switch it on again.",
+        ),
+        "perf.cost.high": pgettext("table", "high cost"),
+        "perf.cost.medium": pgettext("table", "medium cost"),
+        "perf.cost.low": pgettext("table", "low cost"),
+        "perf.path-motions": pgettext("table", "Path motions"),
+        "perf.path-motions.hint": pgettext(
+            "table", "Off: paths stand still (marching, sparkles, flicker, flow)."
+        ),
+        "perf.token-frames": pgettext("table", "Animated token frames"),
+        "perf.token-frames.hint": pgettext("table", "Off: token frames stand still."),
+        "perf.table-effect": pgettext("table", "Table effect (fog, rain, …)"),
+        "perf.table-effect.hint": pgettext(
+            "table", "Off: a still picture of the effect."
+        ),
+        "perf.image-effects": pgettext("table", "Effects on images and maps"),
+        "perf.image-effects.hint": pgettext(
+            "table", "Off: a still picture of each effect."
+        ),
+        "perf.panel-blur": pgettext("table", "Blur behind bars and panels"),
+        "perf.panel-blur.hint": pgettext(
+            "table", "Off: the bars and panels no longer blur the table behind them."
+        ),
+        "perf.image-frames": pgettext("table", "Animated image frames"),
+        "perf.image-frames.hint": pgettext("table", "Off: image frames stand still."),
+        "perf.prop-lights": pgettext("table", "Flickering prop lights"),
+        "perf.prop-lights.hint": pgettext(
+            "table", "Off: candles, torches and lamps burn steadily."
+        ),
+        "perf.cursors": pgettext("table", "Other people's pointers"),
+        "perf.cursors.hint": pgettext(
+            "table", "Off: not shown on this device. Yours is still shared."
+        ),
+        "perf.pings": pgettext("table", "Ping animations"),
+        "perf.pings.hint": pgettext("table", "Off: a pinged spot shows a still ring."),
+        "perf.dice": pgettext("table", "Dice effects"),
+        "perf.dice.hint": pgettext(
+            "table",
+            "Off: a still glow instead of sparks and shakes. The dice still roll.",
+        ),
         "startView.save": pgettext("table", "Save this view as the start view"),
         "startView.saved": pgettext(
             "table", "Start view saved: players open the table here"

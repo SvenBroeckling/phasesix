@@ -1,4 +1,5 @@
 // @ts-check
+import { effectEnabled } from "./effectSettings.js";
 
 /**
  * Effects for dice events: the `effects` map of a `dice.rolled` payload names one effect per
@@ -6,9 +7,10 @@
  * animations in the dice layer plus a glow on the 3D die; register more with
  * `registerDiceEffect`.
  *
- * With `prefers-reduced-motion` or the local "reduce effects" setting, moving effects (all
- * but glow) fall back to a still glow. Every effect is over within about 1.5 s and adds at
- * most a few dozen small elements that only animate transform and opacity.
+ * With `prefers-reduced-motion`, the local "reduce effects" setting or the dice switch of the
+ * Performance tab (effectSettings.js), moving effects (all but glow) fall back to a still glow.
+ * Every effect is over within about 1.5 s and adds at most a few dozen small elements that
+ * only animate transform and opacity.
  *
  * @typedef {"one" | "six" | "explode" | "crit" | "megacrit"} DiceEvent
  *
@@ -26,10 +28,6 @@
  *
  * @typedef {(context: EffectContext) => void} DiceEffect
  */
-
-export const REDUCE_EFFECTS_KEY = "table.reduceEffects";
-/** Dispatched on `window` when the local "reduce effects" setting changes (TableEffects listens). */
-export const REDUCE_EFFECTS_EVENT = "table-reduce-effects";
 
 /** Fallback colours; table.css can override them with `--dice-<event>` on the dice layer. */
 const EVENT_COLORS = {
@@ -167,40 +165,6 @@ export function registerDiceEffect(name, effect) {
   EFFECTS[name] = effect;
 }
 
-/** The user asked for less motion, in the system or in the table. */
-export function effectsReduced() {
-  return motionReduced() || localReduce();
-}
-
-/** The system asks for less motion: dice appear where they land instead of tumbling. */
-export function motionReduced() {
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-}
-
-/** @param {boolean} reduce  the local "reduce effects" setting (for the dice preferences UI) */
-export function setReduceEffects(reduce) {
-  try {
-    if (reduce) window.localStorage.setItem(REDUCE_EFFECTS_KEY, "1");
-    else window.localStorage.removeItem(REDUCE_EFFECTS_KEY);
-  } catch {
-    // Storage blocked: the setting lasts for this page only.
-  }
-  localOverride = reduce;
-  window.dispatchEvent(new CustomEvent(REDUCE_EFFECTS_EVENT));
-}
-
-/** @type {boolean | null} */
-let localOverride = null;
-
-function localReduce() {
-  if (localOverride !== null) return localOverride;
-  try {
-    return window.localStorage.getItem(REDUCE_EFFECTS_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
 /**
  * The colour of an event, from the layer's CSS or the fallback.
  * @param {HTMLElement} layer
@@ -266,7 +230,7 @@ export function playDiceEffect(name, { tint, ...context }) {
   const effect = name && Object.hasOwn(EFFECTS, name) ? EFFECTS[name] : null;
   if (!effect) return;
   const color = tint ? tintColor(tint, context.event) : eventColor(context.layer, context.event);
-  effect({ ...context, color, tinted: !!tint, reduced: effectsReduced() });
+  effect({ ...context, color, tinted: !!tint, reduced: !effectEnabled("dice") });
 }
 
 /**

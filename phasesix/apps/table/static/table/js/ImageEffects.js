@@ -1,5 +1,5 @@
 // @ts-check
-import { effectsReduced, REDUCE_EFFECTS_EVENT } from "./DiceEffects.js";
+import { effectEnabled, EFFECTS_EVENT } from "./effectSettings.js";
 import { ImageObject } from "./objects/ImageObject.js";
 import { intersects as onScreen } from "./OffscreenObjects.js";
 import { EFFECT_KINDS, TABLE_EFFECTS } from "./TableEffects.js";
@@ -84,7 +84,7 @@ export class ImageEffects {
     document.addEventListener("visibilitychange", () => this._schedule());
     const refresh = () => this._refreshMotion();
     window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", refresh);
-    window.addEventListener(REDUCE_EFFECTS_EVENT, refresh);
+    window.addEventListener(EFFECTS_EVENT, refresh);
     window.addEventListener("storage", refresh);
   }
 
@@ -234,7 +234,7 @@ export class ImageEffects {
 
   /** Draw still frames where needed, and run the loop while an animated image is on screen. */
   _schedule() {
-    const reduced = effectsReduced();
+    const reduced = !effectEnabled("image-effects");
     let animate = false;
     if (this.entries.size) {
       const view = this.camera.viewRect();
@@ -258,7 +258,7 @@ export class ImageEffects {
   /** @param {number} now */
   _tick(now) {
     this._frame = 0;
-    if (document.hidden || effectsReduced() || !this.entries.size) {
+    if (document.hidden || !effectEnabled("image-effects") || !this.entries.size) {
       this._schedule();
       return;
     }

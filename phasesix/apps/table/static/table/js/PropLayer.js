@@ -1,5 +1,5 @@
 // @ts-check
-import { effectsReduced } from "./DiceEffects.js";
+import { effectEnabled, EFFECTS_EVENT } from "./effectSettings.js";
 import { battlemapAt } from "./objects/grid.js";
 import { buildCandle } from "./props/candle.js";
 import { buildLamp } from "./props/lamp.js";
@@ -100,6 +100,7 @@ export class PropLayer {
     camera.on("change", () => this._syncCamera());
     new ResizeObserver(() => this._resize()).observe(viewport);
     document.addEventListener("visibilitychange", () => this._updateLoop());
+    window.addEventListener(EFFECTS_EVENT, () => this._updateLoop());
   }
 
   /** @param {TableObject} object  any object; non-props are ignored */
@@ -405,7 +406,7 @@ export class PropLayer {
 
   /** Whether a visible flickering light needs every frame. */
   _needsLoop() {
-    if (document.hidden || effectsReduced()) return false;
+    if (document.hidden || !effectEnabled("prop-lights")) return false;
     const view = this.camera.viewRect();
     for (const entry of this.entries.values()) {
       if (!entry.light || !propLibrary.get(entry.object.data.data.prop)?.light?.flicker) continue;
