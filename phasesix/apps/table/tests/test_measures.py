@@ -465,12 +465,13 @@ class MeasureSocketTests(TransactionTestCase):
                         "to": {"x": now, "y": 0},
                     }
                 )
-                self.assertTrue(await player.receive_nothing(0.05))
+                await player.handled()
             clock.monotonic.return_value = 10.07
             await player.send_json_to({"type": "ruler", "clear": True})
-            self.assertTrue(await player.receive_nothing(0.05))
+            await player.handled()
         received = []
-        while not await gm.receive_nothing():
+        for _ in range(3):
             message = await gm.receive_json_from()
             received.append("clear" if message.get("clear") else message["to"]["x"])
         self.assertEqual(received, [10, 10.06, "clear"])
+        self.assertTrue(await gm.receive_nothing())

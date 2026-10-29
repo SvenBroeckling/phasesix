@@ -57,6 +57,19 @@ class WebsocketCommunicator(BaseCommunicator):
     async def receive_json_from(self, timeout=RECEIVE_TIMEOUT):
         return await super().receive_json_from(timeout)
 
+    async def handled(self):
+        """Wait until the consumer has handled everything sent so far, and
+        check that it answered none of it.
+
+        The consumer handles a socket's messages in order, so the error for an
+        unknown message type comes once the ones before are done. Tests that
+        mock the consumer's clock wait for it before they move the clock on;
+        a short pause instead was too short under a parallel test run.
+        """
+        await self.send_json_to({"type": "test.handled"})
+        reply = await self.receive_json_from()
+        assert reply == {"type": "error", "message": "unknown message type"}, reply
+
     async def disconnect(self, code=1000, timeout=RECEIVE_TIMEOUT):
         return await super().disconnect(code, timeout)
 
