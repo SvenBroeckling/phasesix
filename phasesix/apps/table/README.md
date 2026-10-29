@@ -295,15 +295,14 @@ Robustness and language:
   falling feather (drifts down, tips over, raises a puff). They are DOM and inline SVG parts
   around the spot in the pinger's colour, with a dark drop shadow so they read on light maps;
   animations use transform and opacity only, nothing flashes more than twice a second, and with
-  reduced motion (or the pings' Performance switch) every style shows the same still ring and dot. The picker shows each one paused
-  at a telling moment and plays it when chosen.
-  Every motion must run on the compositor: one that doesn't repaints and re-layerizes the whole
-  table every frame while the ping shows (~30 ms a frame on a busy table). So no element runs two
-  transform animations (the flame's flare-up and the portal's opening sit on a `table-ping__box`
-  around the SVG, the flicker and the whirl on the SVG), no SVG child animates (the eye's iris is
-  an SVG of its own over the lid), no animated element sits inside a parent with a filter (the
-  lid and the iris cast their glow each), and turns use `transform: rotate()` (a `rotate`
-  property animation repainted).
+  reduced motion (or the pings' Performance switch) every style shows the same still ring and dot.
+  The picker shows each one paused at a telling moment and plays it when chosen. Every motion must
+  run on the compositor: one that doesn't repaints and re-layerizes the whole table every frame
+  while the ping shows (~30 ms a frame on a busy table). So no element runs two transform animations
+  (the flame's flare-up and the portal's opening sit on a `table-ping__box` around the SVG, the
+  flicker and the whirl on the SVG), no SVG child animates (the eye's iris is an SVG of its own over
+  the lid), no animated element sits inside a parent with a filter (the lid and the iris cast their
+  glow each), and turns use `transform: rotate()` (a `rotate` property animation repainted).
 - **Throttle and validation.** The server accepts 3 pings per 2 s and socket and drops the rest
   silently; the client counts the same way and shows nothing beyond that. `x`/`y` are checked
   like object coordinates (finite numbers, |v| ≤ 1e6). A ping carries only a position and who
@@ -451,12 +450,14 @@ token's `--token-color`. The animated layer moves only by transform and opacity 
 spin, pulse, sway, twinkle, flicker, rise, breathe, and strike for lightning: two quick strikes,
 then three dark seconds). It stands still while the camera moves and stops with reduced motion,
 "reduce effects" or its switch in the Performance tab. A paused animation would keep its
-compositor layer, and the health bar, badges and frame paint above it would need layers too (about four per token, layerized again on every
-camera frame), so `tokenFrames.js` freezes the rendered layers instead: on `.table-world.is-moving`
-each keeps its pose as inline style without an animation, and one frame after the camera settles
-the animation returns with a negative `animation-delay` of the time it had played. The compositor runs these animations without repainting the token, as long as
-nothing in the token depends on the moving layer: a CSS `outline` on the token does (Chrome then
-repaints and re-rasters it every frame), so a hidden token's dashed mark is a `::before` border.
+compositor layer, and the health bar, badges and frame paint above it would need layers too (about
+four per token, layerized again on every camera frame), so `tokenFrames.js` freezes the rendered
+layers instead: on `.table-world.is-moving` each keeps its pose as inline style without an
+animation, and one frame after the camera settles the animation returns with a negative
+`animation-delay` of the time it had played. The compositor runs these animations without repainting
+the token, as long as nothing in the token depends on the moving layer: a CSS `outline` on the token
+does (Chrome then repaints and re-rasters it every frame), so a hidden token's dashed mark is a
+`::before` border.
 
 ## Ghost cursors
 
@@ -699,12 +700,11 @@ and controllers work as for other objects.
     Chrome animates transforms of SVG elements on the main thread, repainting the SVG every
     frame, so on the table each sparkle, ring and mote is a small `<svg>` of its own in the
     drawing's HTML layer (`ctx.html`), whose animation runs on the compositor; swatches, which
-    have no such layer, keep them in the SVG. Phases come from the stamp's index, so everyone sees the same. Off under
-    `prefers-reduced-motion`, "reduce effects" and the Performance tab's switch (not rendered; a
-    switch change renders the paths again), paused while the page is
-    hidden. `PathObject` computes the motion (`activeMotion`), stamps take theirs in
-    `placeStamps`, path motions wrap the drawing (`applyPathMotion`) before markers and label,
-    which stay still.
+    have no such layer, keep them in the SVG. Phases come from the stamp's index, so everyone sees
+    the same. Off under `prefers-reduced-motion`, "reduce effects" and the Performance tab's switch
+    (not rendered; a switch change renders the paths again), paused while the page is hidden.
+    `PathObject` computes the motion (`activeMotion`), stamps take theirs in `placeStamps`, path
+    motions wrap the drawing (`applyPathMotion`) before markers and label, which stay still.
 
 ## Combat tracker
 
@@ -974,8 +974,8 @@ redraw) the whole table, and its slow drift looks the same at half the frames (p
 the elapsed time, not the frame count). The other effects draw every frame. The animation loop
 stops for "none" and while the tab is hidden. With
 `prefers-reduced-motion`, the device's "reduce effects" setting or the table effect's switch (both
-in the Performance tab) it draws one still frame. Lightning comes as at most two pulses followed by at least four dark seconds, so
-never more than three flashes in a second.
+in the Performance tab) it draws one still frame. Lightning comes as at most two pulses followed by
+at least four dark seconds, so never more than three flashes in a second.
 
 The ocean effects (`water.js`) paint the sea itself: the tint is the water (nearly opaque below
 the objects, a veil above them, see `EffectDef.tint`'s layer argument), and the surface is a few
@@ -1191,15 +1191,15 @@ the `data` editors, the inspector or the map panel.
   It settles 200 ms after the last change, but not while a zoom easing or fly runs and only
   when the next frame brought no change (on a slow machine a frame can outlast the 200 ms, and
   settling between two steps of one zoom made each step re-lay out and re-raster the table).
-  When it settles (`settle` event; image effect canvases then take the new resolution), it writes `--cam-scale` into one style rule for just the
-  elements that use it (`CAM_SCALE_SELECTOR`): on the viewport, every node of a busy table
-  restyled at each settle. A new CSS rule that uses `--cam-scale` adds its element there.
-  It also moves the background dot grid (`.table-dots`) by transform only. Zoomed out, the
-  dots thin out with the scale (`dotLevels`, applied when the dot layer is re-anchored): the
-  fine dots fade out between 16 and 8 px spacing on screen, and below 32 px the coarse period
-  doubles while the dots in between fade out, so the grid never turns into a dense mesh.
-  `viewRect()` is the world rectangle in view, and `flyTo(rect)` animates there (see "Pings and
-  bringing players here"). `pinch()` and `holdGesture()` serve the touch pinch.
+  When it settles (`settle` event; image effect canvases then take the new resolution), it writes
+  `--cam-scale` into one style rule for just the elements that use it (`CAM_SCALE_SELECTOR`): on the
+  viewport, every node of a busy table restyled at each settle. A new CSS rule that uses
+  `--cam-scale` adds its element there. It also moves the background dot grid (`.table-dots`) by
+  transform only. Zoomed out, the dots thin out with the scale (`dotLevels`, applied when the dot
+  layer is re-anchored): the fine dots fade out between 16 and 8 px spacing on screen, and below 32
+  px the coarse period doubles while the dots in between fade out, so the grid never turns into a
+  dense mesh. `viewRect()` is the world rectangle in view, and `flyTo(rect)` animates there (see
+  "Pings and bringing players here"). `pinch()` and `holdGesture()` serve the touch pinch.
 - **`OffscreenObjects`** gives objects outside the view plus a margin (half the viewport, at
   least 300 px) `.table-object--offscreen`, which sets `content-visibility: hidden`: their
   content is neither styled nor painted, so their CSS animations cost nothing, yet those stay on
@@ -1256,7 +1256,8 @@ the `data` editors, the inspector or the map panel.
   point light and a light pool on the maps (a DOM element, `mix-blend-mode: screen`) of its
   radius in metres on the grid under it. It renders on demand; only while a flickering light is
   on screen does it run every frame (never with reduced motion / "reduce effects", the
-  prop lights' Performance switch or a hidden page), with the device pixel ratio capped at 2. three.js loads on the first prop only.
+  prop lights' Performance switch or a hidden page), with the device pixel ratio capped at 2.
+  three.js loads on the first prop only.
 - **`PropPicker`** is the GM's Objects drawer (the token picker's place; a bottom sheet on
   phones): preview tiles (`preview_url`, else rendered by `PropLayer.thumbnail`), click to place
   in the middle of the view or drag onto the table, an ⓘ with the model's credit.
@@ -1293,9 +1294,9 @@ the `data` editors, the inspector or the map panel.
   of which can go with any event. Each one is short (about 1.5 s), uses a few dozen elements
   or one SVG, and animates transform, opacity and stroke offsets only. With
   `prefers-reduced-motion`, the device's "reduce effects" setting or the dice switch of the
-  Performance tab, every effect but "none" becomes a still glow. The selectors in `DicePanel` group the effects
-  (`DICE_EFFECT_GROUPS`: light, impact, magic, festive), and the ▶ next to each one rolls a
-  local preview with that effect.
+  Performance tab, every effect but "none" becomes a still glow. The selectors in `DicePanel` group
+  the effects (`DICE_EFFECT_GROUPS`: light, impact, magic, festive), and the ▶ next to each one
+  rolls a local preview with that effect.
 - **Effect colour** (`DicePreferences.effect_tint`, `dice.EFFECT_TINTS`): `event` (default)
   plays each event in its own colour (`--dice-<event>`), `player` in the roller's player
   colour. `dice.rolled` carries `effect_tint` and, for `player`, `player_color`: the colour the
