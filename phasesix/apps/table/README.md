@@ -904,8 +904,8 @@ server or other people at the table, and every change applies at once.
   animations without per-object code; `.table-root.is-effects-reduced` stays the master's class.
   The stored values are cached (effects ask every frame) and read again on a `storage` event.
 - **The cloth pattern** has a switch as well (asked for by the user), ranked low: drawn as a
-  background image since PF21 it costs about nothing, in Firefox with hardware WebRender too,
-  except during a wheel zoom with the noise patterns (see "Cloth pattern").
+  background image since PF21 it costs about nothing, in Firefox with hardware WebRender too
+  (the noise patterns via bitmaps since PF22, see "Cloth pattern").
 - **Left out because they measured as free:** the dot grid, presence, notes, shadows and masks.
 - **Ranking**, from fps with one switch off against all on on a busy table (91 objects, 86 of them
   GM-only, fog at 30 fps; 1813×920 @ DPR 1.4, fit view; headless Chrome with the GPU, headless
@@ -940,10 +940,19 @@ A pattern over the cloth's colour, stored as `Table.settings["pattern"]` and alw
   filter, so the colour keeps the tile's alpha; it looks the same as the colour masked by the
   tile, which the layer used before PF21: in Firefox with hardware WebRender a repeated
   `mask-image` made panning about 3× and wheel zoom up to 50× slower). Tiles with filters of their
-  own (the noise of `grain`, `marble`, `topo`) are still rasterized again by Firefox at every
-  relayout of a wheel zoom, which slows that zoom down (topo: about 35–60 instead of 156 fps). A
-  `null` colour is derived from the background colour (lighter on a dark cloth, darker on a
-  light one). The layer sits above the colour and a cover image;
+  own (`noise` in `clothPatterns.js`: the noise of `grain`, `marble`, `topo`) need more in
+  Firefox, which draws an SVG image again on the main thread at every size it is shown at: up to
+  0.9 s per camera settle or zoom step for a large tile. There, above the pattern's `noise` limit
+  (256 or 512 device px), the tile shows as a bitmap made at the tile's size when the camera
+  settles (rounded up by at most 9 %; `bakePattern` draws it in strips of about 30 ms each, every
+  strip an SVG whose viewBox shows only that strip, so no task runs long), filled with the colour
+  in a canvas. A first bitmap at the limit's size is made as soon as a look shows (page load, a
+  new pattern or colour), so even the first zoom never falls back to the SVG. While the camera
+  moves the nearest bitmap is scaled; a look keeps at most three (the least recently shown are
+  revoked, and all of them on a new look), and none are made while the pattern is switched off in
+  the Performance tab. Chrome draws the SVG off the main thread and keeps it. A `null` colour is
+  derived from the background colour (lighter on a dark cloth, darker on a light one). The layer
+  sits above the colour and a cover image;
 - `image`: the uploaded cloth image repeated on the table (`Cloth.js` "tile"), in its own
   colours. Without it the image fills the screen behind everything like a backdrop
   ("cover"). Migration 0018 turned every table with the old `cloth_mode` "tile" into this

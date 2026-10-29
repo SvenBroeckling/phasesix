@@ -1,5 +1,6 @@
 // @ts-check
-import { derivedPatternColor, PATTERNS, patternImage, readPattern } from "./clothPatterns.js";
+import { bakePattern, derivedPatternColor, PATTERNS, patternImage, readPattern } from "./clothPatterns.js";
+import { browserEngine, EFFECTS_EVENT, effectSwitchedOn } from "./effectSettings.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./types.js").TableInfo} TableInfo */
@@ -25,6 +26,18 @@ const MAX_FACTOR = 1.25;
  * an oversized layer would show as soft edges where a viewport-sized one draws them sharp.
  */
 const MAX_TILE_PX = 1800;
+/**
+ * Noise tiles in Firefox: up to their `noise` limit (`clothPatterns.js`, device px on screen) the
+ * tile stays an SVG; Firefox draws it again at every size, which takes up to 0.9 s for a large
+ * tile. Above it a bitmap shows, made when the camera settles at the tile's size rounded up to a
+ * step of 2^(1 / `BITMAP_STEPS`) (at most `MAX_BITMAP_PX`): scaled down further, the noise would
+ * lose contrast. While the camera moves (or the right one is being made) the nearest one shows,
+ * scaled; a first one at the limit's size, made as soon as the look shows (at any zoom), means
+ * even the first zoom never falls back to the slow SVG. A look keeps at most `KEEP_BITMAPS` of them.
+ */
+const MAX_BITMAP_PX = 2048;
+const BITMAP_STEPS = 8;
+const KEEP_BITMAPS = 3;
 
 /**
  * A bundled pattern on the table cloth: one layer whose background repeats the pattern's tile in
@@ -39,7 +52,8 @@ const MAX_TILE_PX = 1800;
  * leaves that range. At rest its transform is none, so it looks exactly like a viewport-sized
  * layer. Tiles larger than `MAX_TILE_PX` on screen (a large pattern scale, zoomed in far) keep a
  * viewport-sized layer whose tiles follow the camera. Small features on screen fade out (see
- * `FADE_START`), so a zoomed-out table stays calm.
+ * `FADE_START`), so a zoomed-out table stays calm. In Firefox, larger noise tiles show as bitmaps
+ * (see `MAX_BITMAP_PX`); switched off in the Performance tab, none are made.
  */
 export class ClothPattern {
   /**
@@ -62,11 +76,29 @@ export class ClothPattern {
      * @type {{x: number, y: number, scale: number, width: number, height: number} | null}
      */
     this.laidOut = null;
-    /** The tile image shown or loading (`patternImage` id), so a late load can't override a newer one. */
-    this.image = "";
+    /**
+     * The pattern's key and colour, and its tile's `noise` limit (0: none), while a bundled pattern shows.
+     * @type {{key: string, color: string, noise: number} | null}
+     */
+    this.look = null;
+    /** The look's tile as an SVG (CSS image), once loaded. */
+    this.vector = "";
+    /** Bitmaps of a noise tile for the look, by size (object URLs), least recently used first. @type {Map<number, string>} */
+    this.bitmaps = new Map();
+    /** Bitmaps of an old look, revoked once nothing shows them. @type {string[]} */
+    this.retired = [];
+    /** The bitmaps being made (`_bake`), or null. @type {{sizes: string} | null} */
+    this._baking = null;
+    /** The tile's longer side on screen in device px, at the last layout. */
+    this.size = 0;
+    this.gecko = browserEngine() === "gecko";
     camera.on("change", () => this._follow(false));
     camera.on("settle", () => this._follow(true));
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this._follow(true)).observe(viewport);
+    // Switched on again in the Performance tab: make the bitmaps that are missing.
+    const switched = () => this._bake();
+    window.addEventListener(EFFECTS_EVENT, switched);
+    window.addEventListener("storage", switched);
   }
 
   /** @param {TableInfo} table */
@@ -77,17 +109,21 @@ export class ClothPattern {
     this.element.hidden = !def;
     if (!def) {
       this.tile = null;
-      this.image = "";
+      this._setLook(null);
+      this.element.style.backgroundImage = "";
+      this._revoke();
       return;
     }
     const color = pattern.color || derivedPatternColor(table.background_color);
-    const image = `${pattern.key} ${color}`;
-    if (image !== this.image) {
-      this.image = image;
-      this.element.style.backgroundImage = "";
+    if (this.look?.key !== pattern.key || this.look.color !== color) {
+      const look = { key: pattern.key, color, noise: def.noise ?? 0 };
+      this._setLook(look);
+      // The image shown stays until the new one has loaded.
       patternImage(pattern.key, color).then(
         (url) => {
-          if (this.image === image) this.element.style.backgroundImage = url;
+          if (this.look !== look) return;
+          this.vector = url;
+          this._show();
         },
         (error) => console.warn(error),
       );
@@ -113,7 +149,7 @@ export class ClothPattern {
     if (Math.max(tileWidth, tileHeight) * (window.devicePixelRatio || 1) > MAX_TILE_PX) {
       this.laidOut = null;
       style.transform = "";
-      this._layout("100%", "100%", x, y, tileWidth, tileHeight);
+      this._layout("100%", "100%", x, y, tileWidth, tileHeight, relayout);
       return;
     }
     let laidOut = this.laidOut;
@@ -128,7 +164,7 @@ export class ClothPattern {
     ) {
       // The layer starts at the viewport's corner and reaches past the other one far enough to
       // cover it however it is shifted below (less than a tile) and scaled (down to MIN_FACTOR).
-      this._layout(`${rect.width / MIN_FACTOR + tileWidth}px`, `${rect.height / MIN_FACTOR + tileHeight}px`, x, y, tileWidth, tileHeight);
+      this._layout(`${rect.width / MIN_FACTOR + tileWidth}px`, `${rect.height / MIN_FACTOR + tileHeight}px`, x, y, tileWidth, tileHeight, relayout);
       laidOut = this.laidOut = { x, y, scale, width: rect.width, height: rect.height };
       factor = 1;
     }
@@ -147,13 +183,98 @@ export class ClothPattern {
    * @param {number} y
    * @param {number} tileWidth  screen px
    * @param {number} tileHeight
+   * @param {boolean} settled  the camera rests (or the pattern or viewport changed): bitmaps may be made
    */
-  _layout(width, height, x, y, tileWidth, tileHeight) {
+  _layout(width, height, x, y, tileWidth, tileHeight, settled) {
     const style = this.element.style;
     style.width = width;
     style.height = height;
     style.backgroundSize = `${tileWidth}px ${tileHeight}px`;
     style.backgroundPosition = `${mod(x, tileWidth)}px ${mod(y, tileHeight)}px`;
+    this.size = Math.max(tileWidth, tileHeight) * (window.devicePixelRatio || 1);
+    this._show();
+    if (settled) this._bake();
+  }
+
+  /** @param {{key: string, color: string, noise: number} | null} look */
+  _setLook(look) {
+    this.look = look;
+    this.vector = "";
+    this.retired.push(...this.bitmaps.values());
+    this.bitmaps = new Map();
+    this._baking = null;
+  }
+
+  /** Show the look's tile image for the current size: the SVG, or a noise tile's bitmap in Firefox. */
+  _show() {
+    let image = this.vector;
+    const noise = this.look?.noise;
+    if (noise && this.size > noise && this.bitmaps.size) {
+      // The bitmap closest in size, preferring one at least as large as the tile.
+      const sizes = [...this.bitmaps.keys()].sort((a, b) => a - b);
+      const size = sizes.find((size) => size >= this.size) ?? sizes[sizes.length - 1];
+      const url = /** @type {string} */ (this.bitmaps.get(size));
+      this.bitmaps.delete(size);
+      this.bitmaps.set(size, url);
+      image = `url("${url}")`;
+    }
+    if (image && this.element.style.backgroundImage !== image) this.element.style.backgroundImage = image;
+    this._revoke();
+  }
+
+  /** Revoke the retired bitmaps that nothing shows any more. */
+  _revoke() {
+    const shown = this.element.style.backgroundImage;
+    this.retired = this.retired.filter((url) => {
+      if (shown.includes(url)) return true;
+      URL.revokeObjectURL(url);
+      return false;
+    });
+  }
+
+  /**
+   * Make the bitmaps a noise tile needs in Firefox, unless the pattern is switched off: a first one
+   * at the limit's size as soon as the look shows (so the first zoom already has one), and when
+   * the camera settles with the tile above the limit, one for that size. Drawn in small tasks
+   * (`bakePattern`); a new look, the switch or a newer settle stops it, and the next settle asks
+   * again.
+   */
+  async _bake() {
+    const look = this.look;
+    if (!look?.noise || !this.gecko || !effectSwitchedOn("cloth-pattern")) return;
+    /** @type {number[]} */
+    const wanted = [];
+    if (!this.bitmaps.size) wanted.push(look.noise);
+    if (this.size > look.noise) {
+      wanted.push(Math.min(MAX_BITMAP_PX, Math.ceil(2 ** (Math.ceil(Math.log2(this.size) * BITMAP_STEPS) / BITMAP_STEPS))));
+    }
+    const missing = wanted.filter((size, index) => !this.bitmaps.has(size) && wanted.indexOf(size) === index);
+    // Already being made: let it finish.
+    if (!missing.length || this._baking?.sizes === missing.join()) return;
+    const token = (this._baking = { sizes: missing.join() });
+    const cancelled = () => this._baking !== token || !effectSwitchedOn("cloth-pattern");
+    try {
+      for (const size of missing) {
+        const url = await bakePattern(look.key, look.color, size, cancelled);
+        if (!url) return;
+        if (cancelled()) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        this.bitmaps.set(size, url);
+        // The least recently shown go first (the one shown is retired, so it stays until replaced).
+        while (this.bitmaps.size > KEEP_BITMAPS) {
+          const [oldest, oldUrl] = /** @type {[number, string]} */ (this.bitmaps.entries().next().value);
+          this.bitmaps.delete(oldest);
+          this.retired.push(oldUrl);
+        }
+        this._show();
+      }
+    } catch (error) {
+      console.warn(error);
+    } finally {
+      if (this._baking === token) this._baking = null;
+    }
   }
 }
 
