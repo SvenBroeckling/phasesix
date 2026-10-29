@@ -68,7 +68,8 @@ class WebsocketCommunicator(BaseCommunicator):
         """
         await self.send_json_to({"type": "test.handled"})
         reply = await self.receive_json_from()
-        assert reply == {"type": "error", "message": "unknown message type"}, reply
+        # The type only: the message is translated to the socket's language.
+        assert reply.get("type") == "error" and "id" not in reply, reply
 
     async def disconnect(self, code=1000, timeout=RECEIVE_TIMEOUT):
         return await super().disconnect(code, timeout)

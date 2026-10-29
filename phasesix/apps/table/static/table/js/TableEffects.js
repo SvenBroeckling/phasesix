@@ -49,7 +49,10 @@ const MAX_PIXEL_RATIO = 1;
 /** From this device pixel ratio on, the canvas renders at HIGH_DPI_RESOLUTION of that. */
 const HIGH_DPI = 1.75;
 const HIGH_DPI_RESOLUTION = 0.75;
-/** Frames longer than this (a stalled tab) are treated as this long. */
+/**
+ * Frames longer than this (a stalled tab) are treated as this long; for an effect with a frame
+ * rate cap, at least two of its slots, since a capped draw may come two page frames apart.
+ */
 const MAX_DT = 0.05;
 /**
  * An effect with a frame rate cap (`EffectDef.fps`) draws on the first animation frame at most
@@ -212,7 +215,8 @@ export class TableEffects {
       const interval = 1000 / fps;
       this._due = this._due + interval > now ? this._due + interval : now + interval;
     }
-    const dt = this._last ? Math.min(MAX_DT, (now - this._last) / 1000) : 1 / 60;
+    const maxDt = fps ? Math.max(MAX_DT, 2 / fps) : MAX_DT;
+    const dt = this._last ? Math.min(maxDt, (now - this._last) / 1000) : 1 / 60;
     this._last = now;
     const time = (now - this._start) / 1000;
     const effect = this.effect;
