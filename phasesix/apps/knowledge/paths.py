@@ -10,6 +10,8 @@ from apps.knowledge.kinds import (
     foes,
     plots,
     root,
+    table_sources,
+    tables,
     world,
 )
 
@@ -24,4 +26,6 @@ urlpatterns = [
     *character_companions.patterns,
     *character_gear.patterns,
     *foes.patterns,
+    *tables.patterns,
+    *table_sources.patterns,
 ]

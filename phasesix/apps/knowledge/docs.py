@@ -62,10 +62,18 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
     campaigns    /campaigns/index.md                              data
     campaign     /campaigns/<slug:slug>.md                        data
     campaign-foes /campaigns/<slug:campaign>/foes/index.md        foes
+    campaign-tables /campaigns/<slug:campaign>/tables/index.md    tables
+    plot-tables  /plots/<int:plot>/tables/index.md                tables
+    table        /tables/<int:table>.md                           tables
+    table-objects /tables/<int:table>/objects/index.md            tables
+    table-object /tables/<int:table>/objects/<uuid:id>.md         tables
+    table-sources /tables/<int:table>/sources.md                  table_sources
 
 The ``character-<relation>`` routes live below
 ``/characters/<slug:character>/`` (``character`` kwarg; ``<relation>`` is
 e.g. ``templates``), see ``kinds/character_relations.py``.
+The ``table*`` documents are read by the table's game master only, see
+``kinds/tables.py``.
 
 Link to documents only through :func:`link`, and keep these routes as listed.
 """
