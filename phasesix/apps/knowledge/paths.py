@@ -2,6 +2,7 @@
 
 from apps.knowledge.kinds import (
     character_companions,
+    character_gear,
     character_magic,
     character_templates,
     character_traits,
@@ -21,5 +22,6 @@ urlpatterns = [
     *character_traits.patterns,
     *character_magic.patterns,
     *character_companions.patterns,
+    *character_gear.patterns,
     *foes.patterns,
 ]
