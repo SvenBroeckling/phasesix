@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-28 18:40+0000\n"
+"POT-Creation-Date: 2026-10-29 00:36+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -6822,27 +6822,27 @@ msgstr "Zugangstoken"
 msgid "access tokens"
 msgstr "Zugangstokens"
 
-#: apps/knowledge/prompts.py:153
+#: apps/knowledge/prompts.py:179
 msgid "Work on a plot"
 msgstr "An einem Abenteuer arbeiten"
 
-#: apps/knowledge/prompts.py:154
+#: apps/knowledge/prompts.py:180
 msgid "Read and extend one of your plots."
 msgstr "Eines deiner Abenteuer lesen und erweitern."
 
-#: apps/knowledge/prompts.py:166
+#: apps/knowledge/prompts.py:192
 msgid "Work on a world wiki"
 msgstr "Am Wiki einer Welt arbeiten"
 
-#: apps/knowledge/prompts.py:167
+#: apps/knowledge/prompts.py:193
 msgid "Read and write the wiki of a world."
 msgstr "Das Wiki einer Welt lesen und schreiben."
 
-#: apps/knowledge/prompts.py:182
+#: apps/knowledge/prompts.py:208
 msgid "Work with game data"
 msgstr "Mit Spieldaten arbeiten"
 
-#: apps/knowledge/prompts.py:183
+#: apps/knowledge/prompts.py:209
 msgid "Characters, their notes, campaigns and foes."
 msgstr "Charaktere, ihre Notizen, Kampagnen und Gegner."
 
@@ -6964,7 +6964,7 @@ msgstr ""
 "Clients mit Unterstützung für MCP-Prompts bieten sie direkt an; sonst füge "
 "einen in den Chat ein und fülle die Platzhalter aus."
 
-#: apps/knowledge/tests/test_mcp.py:764 phasesix/settings.py:347
+#: apps/knowledge/tests/test_mcp.py:992 phasesix/settings.py:347
 msgid "Plots"
 msgstr "Abenteuer"
 
