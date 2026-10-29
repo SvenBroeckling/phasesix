@@ -444,7 +444,9 @@ handful of SVG elements per token. Colours are `--tf-a`…`--tf-e` in table.css,
 token's `--token-color`. The animated layer moves only by transform and opacity (`tf-anim--*`:
 spin, pulse, sway, twinkle, flicker, rise, breathe, and strike for lightning: two quick strikes,
 then three dark seconds). It pauses while the camera moves and stops with reduced motion or
-"reduce effects".
+"reduce effects". The compositor runs these animations without repainting the token, as long as
+nothing in the token depends on the moving layer: a CSS `outline` on the token does (Chrome then
+repaints and re-rasters it every frame), so a hidden token's dashed mark is a `::before` border.
 
 ## Ghost cursors
 
