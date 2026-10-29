@@ -22,7 +22,7 @@ from apps.characters.models import (
     CharacterSkill,
     CharacterStatusEffect,
 )
-from apps.knowledge.docs import assign
+from apps.knowledge.docs import assign, check_ranges
 from apps.knowledge.kinds.character_relations import (
     Relation,
     RelationIndex,
@@ -32,12 +32,6 @@ from apps.knowledge.kinds.character_relations import (
 )
 from apps.knowledge.kinds.data import _short
 from apps.rules.models import StatusEffect
-
-
-def check_range(obj, fields, name, minimum, maximum):
-    """Refuse ``obj.<name>`` outside ``minimum..maximum`` if ``fields`` set it."""
-    if name in fields and not minimum <= getattr(obj, name) <= maximum:
-        raise ValidationError(f"{name}: must be from {minimum} to {maximum}")
 
 
 def sheet_limit(character, name):
@@ -87,7 +81,7 @@ class AttributesRelation(Relation):
 
     def update(self, character, row, fields):
         assign(row, fields, tuple(self.fields))
-        check_range(row, fields, "modifier", -10, 10)
+        check_ranges(row, fields, {"modifier": (-10, 10)})
         row.save()
 
 
@@ -252,7 +246,7 @@ class StatusEffectsRelation(Relation):
 
     def update(self, character, row, fields):
         assign(row, fields, tuple(self.fields))
-        check_range(row, fields, "base_value", 1, 20)
+        check_ranges(row, fields, {"base_value": (1, 20)})
         row.save()
 
     def describe_catalog(self, obj):
@@ -286,7 +280,7 @@ class ReputationAwardsRelation(Relation):
         assign(award, fields, tuple(self.create_fields))
         if "amount" not in fields:
             raise ValidationError("amount: required")
-        check_range(award, fields, "amount", -100, 100)
+        check_ranges(award, fields, {"amount": (-100, 100)})
         if award.amount == 0:
             raise ValidationError("amount: must not be 0")
         return character.award_reputation(

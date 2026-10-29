@@ -265,6 +265,27 @@ def assign(obj, fields, allowed, translated=()):
     obj.clean_fields(exclude=others)
 
 
+def check_range(name, value, minimum, maximum):
+    """``value`` if it is an integer from ``minimum`` to ``maximum``.
+
+    Anything else raises a ``ValidationError`` naming the range; integer
+    fields need a maximum, as the database refuses large values with an error
+    the LLM cannot read.
+    """
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValidationError(f"{name}: expected an integer")
+    if not minimum <= value <= maximum:
+        raise ValidationError(f"{name}: must be from {minimum} to {maximum}")
+    return value
+
+
+def check_ranges(obj, fields, ranges):
+    """``check_range`` for each ``{name: (minimum, maximum)}`` that ``fields`` set on ``obj``."""
+    for name, (minimum, maximum) in ranges.items():
+        if name in fields:
+            check_range(name, getattr(obj, name), minimum, maximum)
+
+
 # Django's clean_fields() would store ["a"] in a CharField as "['a']".
 EXPECTED_TYPES = (
     (models.BooleanField, (bool,), "true or false"),

@@ -11,14 +11,14 @@ from django.utils.translation import get_language
 
 from apps.characters.character_objects import FoeObject
 from apps.characters.models import CharacterFoe, Contact
-from apps.knowledge.docs import assign, link
+from apps.knowledge.docs import assign, check_ranges, link
 from apps.knowledge.kinds.character_relations import (
     Relation,
     SheetObjectRelation,
     catalog_object,
     relation_patterns,
 )
-from apps.knowledge.kinds.character_traits import check_range, sheet_limit
+from apps.knowledge.kinds.character_traits import sheet_limit
 from apps.knowledge.kinds.data import _short
 
 
@@ -136,7 +136,9 @@ class FoesRelation(SheetObjectRelation):
 
     def update(self, character, row, fields):
         assign(row, fields, tuple(self.fields))
-        check_range(row, fields, "max_health", 1, 1000)
+        check_ranges(row, fields, {"max_health": (1, 1000)})
+        # The sheet's form leaves health above a lowered maximum.
+        row.health = min(row.health, row.max_health)
         row.save()
 
     def row_title(self, row):

@@ -7,6 +7,7 @@ world's image, a page's image and additional page images.
 """
 
 from functools import cached_property
+from itertools import count
 
 import reversion
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -62,6 +63,8 @@ WORLD_SLOTS = ["main"]
 WIKI_SLOTS = ["main", "additional"]
 WORLD_TRANSLATED = ("name", "brand_claim", *(f"description_{n}" for n in (1, 2, 3)))
 REVISION_COMMENT = "Edited via LLM access"
+# The core shows at most 30 search results.
+SEARCH_CHUNK = 30
 IMAGE_COMMENT = "Image uploaded via LLM access"
 
 
@@ -394,8 +397,23 @@ def search_wiki(ctx, query):
     """
     pages = readable_pages(ctx.user)
     by_name = matching("name", query)
-    yield from map(page_entry, pages.filter(by_name))
-    yield from map(page_entry, pages.filter(matching("text", query)).exclude(by_name))
+    yield from map(page_entry, in_chunks(pages.filter(by_name)))
+    text = pages.filter(matching("text", query)).exclude(by_name)
+    yield from map(page_entry, in_chunks(text))
+
+
+def in_chunks(pages):
+    """``pages`` fetched ``SEARCH_CHUNK`` at a time.
+
+    A search that stops early then loads only the pages it shows, not every
+    matching page with its text.
+    """
+    pages = pages.order_by("ordering", "pk")
+    for start in count(0, SEARCH_CHUNK):
+        chunk = list(pages[start : start + SEARCH_CHUNK])
+        yield from chunk
+        if len(chunk) < SEARCH_CHUNK:
+            return
 
 
 patterns = [

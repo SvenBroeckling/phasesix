@@ -41,15 +41,21 @@ from apps.rules.models import Foe
 
 PROMPT_NOTES = """\
 Characters: you can write a character's name, description and pronoun \
-(see "fields") and its notes (/characters/<slug>/notes/). Private notes are \
-visible only to those who may edit the character. The frontmatter links the \
-character's relation lists, such as `templates`, at \
-/characters/<slug>/<relation>/: index.md lists the rows and its intro says \
-what writing to it adds, available.md lists what may be added with the ids \
-to write, and a row's document takes its "fields" or is deleted to remove \
-it. Adding follows the sheet's rules (reputation, costs); where "buy" is \
-offered, true pays from the character's money. Health, arcana, stress and \
-other counters stay on the sheet.
+(see "fields"); lineage and currency map are set at creation. Notes are at \
+/characters/<slug>/notes/; private ones are visible only to those who may \
+edit the character. Everything else is in the relation lists the \
+frontmatter links, at /characters/<slug>/<relation>/: templates, \
+attributes, skills, languages, quirks, status-effects, reputation-awards, \
+contacts, foes (its companions and familiars, not the world's foes), \
+spells, spell-templates, recipes, weapons, armor, items, body-modifications \
+and currencies. index.md lists the rows and its intro says what writing to \
+it adds; available.md, where a list has one, lists what may be added, \
+with the ids to write; a row's document takes its "fields", and deleting it removes the row. \
+Attributes and skills are fixed rows that cannot be added or removed. \
+Adding follows the sheet's rules (reputation, costs, free slots). Where \
+"buy" is offered (gear), true pays the price from the character's money; \
+without it the gear is free. Health, arcana, stress and other counters stay \
+on the sheet.
 
 As game master you can write a campaign's name and abstract.
 

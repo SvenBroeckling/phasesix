@@ -21,13 +21,17 @@ from django.utils import translation
 from django.utils.translation import gettext_lazy
 from PIL import Image
 
-from apps.knowledge import docs
+from apps.knowledge import (
+    docs,
+    paths,  # noqa: F401 (registers the relations)
+)
 from apps.knowledge.docs import Doc, Entry, frontmatter, read_frontmatter
 from apps.knowledge.images import UPLOAD_URL_SALT, load_image, sign_upload
 from apps.knowledge.kinds import root
+from apps.knowledge.kinds.character_relations import RELATIONS
 from apps.knowledge.mcp import normalize, preferred_language
 from apps.knowledge.models import AccessToken
-from apps.knowledge.prompts import INSTRUCTIONS
+from apps.knowledge.prompts import INSTRUCTIONS, PROMPTS
 from apps.knowledge.tests.utils import (
     MCP_URL,
     KnowledgeTestCase,
@@ -194,6 +198,14 @@ class ProtocolTest(KnowledgeTestCase):
             "available.md",
         ):
             self.assertIn(text, INSTRUCTIONS)
+
+    def test_the_data_prompt_names_every_character_relation(self):
+        notes = PROMPTS["data"].notes
+        names = [relation.name for relation in RELATIONS]
+        self.assertIn("weapons", names)
+        for name in names:
+            with self.subTest(name=name):
+                self.assertRegex(notes, rf"(?<![\w-]){re.escape(name)}(?![\w-])")
 
     def test_the_plot_prompt_points_at_campaign_and_world(self):
         result = self.rpc("prompts/get", name="plot", arguments={"plot": "12"})

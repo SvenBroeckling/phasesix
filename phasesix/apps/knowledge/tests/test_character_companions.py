@@ -133,6 +133,16 @@ class FoesTest(CharacterTestCase):
         self.call("delete", path=path)
         self.assertFalse(CharacterFoe.objects.filter(pk=row.pk).exists())
 
+    def test_lowering_max_health_clamps_health(self):
+        row = self.pc.characterfoe_set.create(foe=self.wolf, health=7, max_health=7)
+        path = self.path("foes", f"{row.pk}.md")
+        self.write(path, {"max_health": 4})
+        row.refresh_from_db()
+        self.assertEqual((row.health, row.max_health), (4, 4))
+        self.write(path, {"max_health": 9})
+        row.refresh_from_db()
+        self.assertEqual((row.health, row.max_health), (4, 9))
+
     def test_non_editor_may_not_change_companions(self):
         row = self.pc.characterfoe_set.create(foe=self.wolf, health=7, max_health=7)
         path = self.path("foes", f"{row.pk}.md")
