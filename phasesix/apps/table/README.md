@@ -447,6 +447,8 @@ then three dark seconds). It pauses while the camera moves and stops with reduce
 "reduce effects". The compositor runs these animations without repainting the token, as long as
 nothing in the token depends on the moving layer: a CSS `outline` on the token does (Chrome then
 repaints and re-rasters it every frame), so a hidden token's dashed mark is a `::before` border.
+Hidden images and maps do the same for their animated image frames. The other hidden objects keep
+the plain `outline`: they have no compositor animations inside it.
 
 ## Ghost cursors
 
@@ -461,6 +463,15 @@ draws them in screen space (the same size at every zoom), translucent with a nam
 the wand's sparkles and the comet's tail. Small motions (the orb's and lantern's glow, the
 lantern's flame, the rune ring, the wisp's bob, the eye's blink) and the trails stop with reduced
 motion or "reduce effects". The server and the client keep the same list (`test_cursors`).
+
+Nothing about a ghost changes per frame on the main thread: on a busy table every style change
+re-layerizes the whole page (~30 ms a frame on a table with hundreds of animated nodes). Each update
+and each camera change hands the glide (the gap shrinks to 1e-9 per second) to the compositor as a
+Web Animation with one keyframe per 60 Hz frame. The trails are laid per frame as before, but drawn
+on one canvas under the cursors (a canvas redraw needs no layerizing) from sprites that match the
+former CSS dots (`trailSprite`: the comet's ball with an 8px 2px glow, the sparkle's star with its
+twinkle and a 3px drop shadow); the canvas exists only once a trail style shows and is hidden
+while no trail moves.
 
 ## From adventure
 

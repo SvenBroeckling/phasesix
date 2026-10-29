@@ -18,6 +18,14 @@ const CATCH_UP = 1e-9;
 /** Trail points kept per cursor, and the shortest move (screen px) that adds one. */
 const TRAIL_POINTS = { sparkle: 7, comet: 9 };
 const TRAIL_STEP = 3;
+/** The trails show at this opacity over the dots' own, like the ghosts' pointers. */
+const TRAIL_OPACITY = 0.6;
+/** One way of a sparkle's twinkle (s), and how far each sparkle is ahead of the one before. */
+const TWINKLE_S = 0.7;
+const TWINKLE_LEAD = 0.13;
+/** The glide's keyframes: one per frame of this length (ms), until it rests, at most this many. */
+const FRAME_MS = 1000 / 60;
+const MAX_FRAMES = 120;
 
 /** The switch as set on this page, for when storage refuses it. @type {boolean | null} */
 let shareSetting = null;
@@ -43,27 +51,41 @@ export function setShareCursor(share) {
   }
 }
 
+/** @typedef {{x: number, y: number}} Point */
+/** @typedef {"sparkle" | "comet"} TrailKind */
+
 /**
  * @typedef {Object} Ghost
+ * @property {number} by  the user
  * @property {HTMLElement} element
  * @property {string} style
  * @property {string} color
  * @property {string} name
  * @property {number} x  world position it moves towards
  * @property {number} y
- * @property {number} shownX  world position it is drawn at
- * @property {number} shownY
+ * @property {number} fromX  world position the glide started at
+ * @property {number} fromY
+ * @property {number} start  performance.now() the glide started
+ * @property {number} born  performance.now() it appeared (the sparkles twinkle from then on)
  * @property {number} seen  performance.now() of the last update
  * @property {number} fadeAt  when it started fading, or 0
- * @property {HTMLElement[]} trail  trail dots, oldest first
- * @property {{x: number, y: number}[]} points  their screen positions
+ * @property {Animation | null} glide
+ * @property {TrailKind | null} trail
+ * @property {Point[]} points  the trail's screen positions, oldest first
+ * @property {number | undefined} idle  timer that fades it out
+ * @property {number | undefined} gone  timer that removes it after the fade
  */
 
 /**
  * Everyone else's mouse pointers on the table, as Miro-style ghost cursors: the user's cursor
  * style in their colour with a name chip, gliding between updates, following the camera and
- * fading out when idle or gone. One animation loop runs while any cursor is on screen; per frame
- * only transforms (and the opacity of trail dots) change.
+ * fading out when idle or gone.
+ *
+ * On a busy table any style change re-layerizes the whole page (~30 ms), so nothing about a cursor
+ * changes per frame on the main thread: each update (and camera change) hands the glide to the
+ * compositor as a Web Animation, keyframes per frame worked out ahead the way a frame loop would.
+ * The wand's sparkles and the comet's tail are laid per frame as before, but drawn on one canvas
+ * (a canvas redraw needs no layerizing) from sprites that look like the former CSS dots.
  */
 export class GhostCursors {
   /**
@@ -79,12 +101,18 @@ export class GhostCursors {
     this.ghosts = new Map();
     /** Whether the table shares cursors (the GM's switch). */
     this.enabled = true;
+    /** The trails' canvas, made with the first trail. @type {HTMLCanvasElement | null} */
+    this.canvas = null;
+    /** @type {Map<string, HTMLCanvasElement>} */
+    this._sprites = new Map();
+    /** The viewport's size (CSS px), kept by a ResizeObserver once there is a canvas. */
+    this._size = { width: 0, height: 0 };
     this._frame = 0;
-    this._last = 0;
-    /** @type {number | undefined} wakes the loop when the next cursor goes idle */
-    this._idle = undefined;
     this._tick = this._tick.bind(this);
-    camera.on("change", () => this._schedule());
+    camera.on("change", () => {
+      const now = performance.now();
+      for (const ghost of this.ghosts.values()) this._glide(ghost, now);
+    });
   }
 
   /**
@@ -108,6 +136,7 @@ export class GhostCursors {
   update({ by, x, y, name, style, color }) {
     if (!this.enabled) return;
     const shape = readCursorStyle(style);
+    const now = performance.now();
     let ghost = this.ghosts.get(by);
     if (ghost && (ghost.style !== shape || ghost.color !== color || ghost.name !== name)) {
       this._remove(ghost);
@@ -115,42 +144,38 @@ export class GhostCursors {
     }
     if (!ghost) {
       ghost = {
+        by,
         element: cursorElement(shape, color, name),
         style: shape,
         color,
         name,
         x,
         y,
-        shownX: x,
-        shownY: y,
-        seen: 0,
+        fromX: x,
+        fromY: y,
+        start: now,
+        born: now,
+        seen: now,
         fadeAt: 0,
-        trail: [],
+        glide: null,
+        trail: cursorTrail(shape),
         points: [],
+        idle: undefined,
+        gone: undefined,
       };
-      const trail = cursorTrail(shape);
-      if (trail) {
-        for (let index = 0; index < TRAIL_POINTS[trail]; index++) {
-          const dot = document.createElement("span");
-          dot.className = `table-cursor-trail table-cursor-trail--${trail}`;
-          dot.style.setProperty("--cursor-color", color);
-          dot.style.setProperty("--i", String(index));
-          dot.style.opacity = "0";
-          ghost.trail.push(dot);
-        }
-        this.element.append(...ghost.trail);
-      }
       this.element.append(ghost.element);
       this.ghosts.set(by, ghost);
     }
-    ghost.x = x;
-    ghost.y = y;
-    ghost.seen = performance.now();
+    ghost.seen = now;
     if (ghost.fadeAt) {
       ghost.fadeAt = 0;
+      window.clearTimeout(ghost.gone);
       ghost.element.classList.remove("is-fading");
     }
-    this._schedule();
+    this._glide(ghost, now, x, y);
+    window.clearTimeout(ghost.idle);
+    const idle = ghost;
+    ghost.idle = window.setTimeout(() => this._fade(idle), CURSOR_IDLE_MS);
   }
 
   /**
@@ -159,116 +184,245 @@ export class GhostCursors {
    */
   leave(by) {
     const ghost = this.ghosts.get(by);
-    if (ghost && !ghost.fadeAt) this._fade(ghost, performance.now());
+    if (ghost && !ghost.fadeAt) this._fade(ghost);
   }
 
-  /** @param {Ghost} ghost @param {number} now */
-  _fade(ghost, now) {
-    ghost.fadeAt = now;
+  /** @param {Ghost} ghost */
+  _fade(ghost) {
+    window.clearTimeout(ghost.idle);
+    ghost.fadeAt = performance.now();
     ghost.element.classList.add("is-fading");
-    for (const dot of ghost.trail) dot.style.opacity = "0";
-    this._schedule();
+    ghost.gone = window.setTimeout(() => {
+      this._remove(ghost);
+      this.ghosts.delete(ghost.by);
+    }, FADE_MS);
   }
 
   /** @param {Ghost} ghost */
   _remove(ghost) {
+    window.clearTimeout(ghost.idle);
+    window.clearTimeout(ghost.gone);
     ghost.element.remove();
-    for (const dot of ghost.trail) dot.remove();
+    ghost.points.length = 0;
+  }
+
+  /**
+   * Where the ghost is drawn at `now` (world), and whether it still glides.
+   * @param {Ghost} ghost
+   * @param {number} now
+   */
+  _at(ghost, now) {
+    const left = CATCH_UP ** (Math.max(0, now - ghost.start) / 1000);
+    const dx = (ghost.fromX - ghost.x) * left;
+    const dy = (ghost.fromY - ghost.y) * left;
+    // Close enough (a twentieth of a screen pixel): it rests on the target.
+    const moving = Math.abs(dx) + Math.abs(dy) >= 0.05 / this.camera.scale;
+    return moving ? { x: ghost.x + dx, y: ghost.y + dy, moving } : { x: ghost.x, y: ghost.y, moving };
+  }
+
+  /**
+   * Glide from where the ghost is now towards (x, y), or towards the same target through the
+   * current camera: the gap shrinks to CATCH_UP per second, as screen keyframes per frame.
+   * @param {Ghost} ghost
+   * @param {number} now
+   * @param {number} [x]
+   * @param {number} [y]
+   */
+  _glide(ghost, now, x = ghost.x, y = ghost.y) {
+    const at = this._at(ghost, now);
+    Object.assign(ghost, { fromX: at.x, fromY: at.y, x, y, start: now });
+    /** @type {Keyframe[]} */
+    const keyframes = [];
+    for (let frame = 0; frame < MAX_FRAMES; frame++) {
+      const point = this._at(ghost, now + frame * FRAME_MS);
+      const screen = this.camera.worldToScreen(point.x, point.y);
+      keyframes.push({ transform: `translate3d(${screen.x}px, ${screen.y}px, 0)` });
+      if (!point.moving) break;
+    }
+    if (keyframes.length < 2) keyframes.push(keyframes[0]);
+    ghost.glide?.cancel();
+    ghost.glide = ghost.element.animate(keyframes, { duration: (keyframes.length - 1) * FRAME_MS, fill: "both" });
+    // From the update on, not from the next frame (an animation starts late otherwise); until the
+    // frame's time catches up with `now`, it holds the first keyframe.
+    ghost.glide.startTime = now;
+    if (ghost.trail) this._schedule();
   }
 
   _schedule() {
-    window.clearTimeout(this._idle);
-    if (this._frame || !this.ghosts.size) return;
-    this._frame = requestAnimationFrame(this._tick);
-  }
-
-  /** @param {number} now */
-  _tick(now) {
-    this._frame = 0;
-    const dt = this._last ? Math.min(0.1, (now - this._last) / 1000) : 0;
-    this._last = now;
-    // Ease towards the latest position: smooth at ~16 updates/s, but never far behind.
-    const follow = 1 - CATCH_UP ** dt;
-    const reduced = effectsReduced();
-    let moving = false;
-    for (const [by, ghost] of this.ghosts) {
-      if (ghost.fadeAt && now - ghost.fadeAt > FADE_MS) {
-        this._remove(ghost);
-        this.ghosts.delete(by);
-        continue;
-      }
-      if (!ghost.fadeAt && now - ghost.seen > CURSOR_IDLE_MS) this._fade(ghost, now);
-      const dx = ghost.x - ghost.shownX;
-      const dy = ghost.y - ghost.shownY;
-      if (Math.abs(dx) + Math.abs(dy) < 0.05 / this.camera.scale) {
-        ghost.shownX = ghost.x;
-        ghost.shownY = ghost.y;
-      } else {
-        ghost.shownX += dx * follow;
-        ghost.shownY += dy * follow;
-        moving = true;
-      }
-      const screen = this.camera.worldToScreen(ghost.shownX, ghost.shownY);
-      ghost.element.style.transform = `translate3d(${screen.x}px, ${screen.y}px, 0)`;
-      if (ghost.trail.length) moving = this._trail(ghost, screen, reduced) || moving;
-    }
-    // Run while anything moves or fades; otherwise wait for the next cursor to go idle.
-    if (moving || [...this.ghosts.values()].some((ghost) => ghost.fadeAt)) {
-      this._frame = requestAnimationFrame(this._tick);
-    } else {
-      this._last = 0;
-      if (this.ghosts.size) this._idleTimer(now);
-    }
+    if (!this._frame) this._frame = requestAnimationFrame(this._tick);
   }
 
   /**
-   * Wake up when the next cursor goes idle; nothing else changes until then.
+   * One frame of the trails: lay each along its cursor's screen positions and draw them.
    * @param {number} now
    */
-  _idleTimer(now) {
-    let next = Infinity;
+  _tick(now) {
+    this._frame = 0;
+    const reduced = effectsReduced();
+    const ratio = window.devicePixelRatio || 1;
+    const canvas = this._canvas(ratio);
+    const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    let busy = false;
     for (const ghost of this.ghosts.values()) {
-      if (!ghost.fadeAt) next = Math.min(next, ghost.seen + CURSOR_IDLE_MS - now);
+      if (!ghost.trail) continue;
+      const at = this._at(ghost, now);
+      if (reduced || ghost.fadeAt) {
+        ghost.points.length = 0;
+        busy ||= at.moving;
+        continue;
+      }
+      const screen = this.camera.worldToScreen(at.x, at.y);
+      const points = ghost.points;
+      const last = points[points.length - 1];
+      if (!last || Math.hypot(screen.x - last.x, screen.y - last.y) >= TRAIL_STEP) {
+        points.push({ x: screen.x, y: screen.y });
+      } else if (points.length > 1) {
+        // Standing still, the trail shrinks back into the cursor.
+        points.shift();
+      }
+      const size = TRAIL_POINTS[ghost.trail];
+      if (points.length > size) points.shift();
+      busy ||= at.moving || points.length > 1;
+      if (points.length < 2) continue;
+      for (let index = size - points.length; index < size; index++) {
+        const point = points[index - (size - points.length)];
+        const age = (size - 1 - index) / size;
+        const sprite = this._sprite(ghost, index, now, ratio);
+        const scale = 1 - age * 0.6;
+        const width = sprite.width * scale;
+        const height = sprite.height * scale;
+        context.globalAlpha = (1 - age) * 0.9 * TRAIL_OPACITY;
+        context.drawImage(sprite, point.x * ratio - width / 2, point.y * ratio - height / 2, width, height);
+      }
     }
-    if (next === Infinity) return;
-    this._idle = window.setTimeout(() => this._schedule(), Math.max(16, next + 16));
+    if (canvas.hidden === busy) canvas.hidden = !busy;
+    if (busy) this._schedule();
   }
 
   /**
-   * Lay the trail along the cursor's recent screen positions; returns whether it still moves.
-   * @param {Ghost} ghost
-   * @param {{x: number, y: number}} screen
-   * @param {boolean} reduced
+   * The trails' canvas, sized to the viewport in device pixels. The size is watched, not read per
+   * frame: reading it would lay out the busy page in the middle of each frame.
+   * @param {number} ratio  device pixels per CSS pixel
    */
-  _trail(ghost, screen, reduced) {
-    if (reduced || ghost.fadeAt) {
-      if (ghost.points.length) {
-        ghost.points.length = 0;
-        for (const dot of ghost.trail) dot.style.opacity = "0";
-      }
-      return false;
+  _canvas(ratio) {
+    if (!this.canvas) {
+      this.canvas = document.createElement("canvas");
+      this.canvas.className = "table-cursor-trails";
+      this.element.prepend(this.canvas);
+      this._size = { width: this.element.clientWidth, height: this.element.clientHeight };
+      new ResizeObserver(([entry]) => {
+        this._size = { width: entry.contentRect.width, height: entry.contentRect.height };
+      }).observe(this.element);
     }
-    const last = ghost.points[ghost.points.length - 1];
-    if (!last || Math.hypot(screen.x - last.x, screen.y - last.y) >= TRAIL_STEP) {
-      ghost.points.push({ x: screen.x, y: screen.y });
-    } else if (ghost.points.length > 1) {
-      // Standing still, the trail shrinks back into the cursor.
-      ghost.points.shift();
+    const width = Math.round(this._size.width * ratio);
+    const height = Math.round(this._size.height * ratio);
+    if (this.canvas.width !== width || this.canvas.height !== height) {
+      this.canvas.width = width;
+      this.canvas.height = height;
     }
-    if (ghost.points.length > ghost.trail.length) ghost.points.shift();
-    const count = ghost.points.length;
-    ghost.trail.forEach((dot, index) => {
-      const point = ghost.points[index - (ghost.trail.length - count)];
-      if (!point || count < 2) {
-        dot.style.opacity = "0";
-        return;
-      }
-      const age = (ghost.trail.length - 1 - index) / ghost.trail.length;
-      dot.style.opacity = String((1 - age) * 0.9);
-      dot.style.transform = `translate3d(${point.x}px, ${point.y}px, 0) scale(${1 - age * 0.6})`;
-    });
-    return count > 1;
+    return this.canvas;
   }
+
+  /**
+   * One trail dot at full opacity, centred: the comet's glowing ball, or a sparkle in its twinkle.
+   * @param {Ghost} ghost
+   * @param {number} index  the dot's place in the trail
+   * @param {number} now
+   * @param {number} ratio  device pixels per CSS pixel
+   */
+  _sprite(ghost, index, now, ratio) {
+    const kind = /** @type {TrailKind} */ (ghost.trail);
+    // The sparkles twinkle (0.7 s each way, each a little ahead of the one before), in 32 steps.
+    const step = kind === "sparkle" ? Math.round(twinkle((now - ghost.born) / 1000 + index * TWINKLE_LEAD) * 32) : 0;
+    const key = `${kind} ${ghost.color} ${ratio} ${step}`;
+    let sprite = this._sprites.get(key);
+    if (!sprite) {
+      sprite = trailSprite(kind, ghost.color, ratio, step / 32);
+      this._sprites.set(key, sprite);
+    }
+    return sprite;
+  }
+}
+
+/**
+ * Where a sparkle is in its twinkle at `seconds`: 0 (small) to 1 (large), eased in and out,
+ * there and back.
+ * @param {number} seconds
+ */
+export function twinkle(seconds) {
+  const run = seconds / TWINKLE_S;
+  const turn = Math.floor(run);
+  const part = run - turn;
+  return easeInOut(turn % 2 ? 1 - part : part);
+}
+
+/**
+ * CSS `ease-in-out` (cubic-bezier(0.42, 0, 0.58, 1)).
+ * @param {number} t
+ */
+function easeInOut(t) {
+  /** @param {number} u @param {number} a @param {number} b */
+  const bezier = (u, a, b) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 20; i++) {
+    const mid = (low + high) / 2;
+    if (bezier(mid, 0.42, 0.58) < t) low = mid;
+    else high = mid;
+  }
+  return bezier((low + high) / 2, 0, 1);
+}
+
+/** The sparkle's four-pointed star in its 12 px box, as fractions of the box. */
+const STAR = [
+  [0.5, 0],
+  [0.62, 0.38],
+  [1, 0.5],
+  [0.62, 0.62],
+  [0.5, 1],
+  [0.38, 0.62],
+  [0, 0.5],
+  [0.38, 0.38],
+];
+
+/**
+ * A trail dot drawn the way the CSS dots were: the comet's 10 px ball with its glow
+ * (`box-shadow: 0 0 8px 2px`), or the 12 px sparkle star scaled and turned by its twinkle with
+ * `drop-shadow(0 0 3px)`; centred on a canvas with room for the glow.
+ * @param {TrailKind} kind
+ * @param {string} color
+ * @param {number} ratio  device pixels per CSS pixel
+ * @param {number} twinkled  0 to 1
+ */
+export function trailSprite(kind, color, ratio, twinkled) {
+  const half = kind === "comet" ? 24 : 18;
+  const sprite = document.createElement("canvas");
+  sprite.width = sprite.height = Math.ceil(half * 2 * ratio);
+  const context = /** @type {CanvasRenderingContext2D} */ (sprite.getContext("2d"));
+  context.translate(sprite.width / 2, sprite.height / 2);
+  context.scale(ratio, ratio);
+  context.fillStyle = color;
+  if (kind === "comet") {
+    // The shadow: the ball grown by the spread, blurred (a CSS blur radius is two standard deviations).
+    context.filter = `blur(${4 * ratio}px)`;
+    context.beginPath();
+    context.arc(0, 0, 7, 0, Math.PI * 2);
+    context.fill();
+    context.filter = "none";
+    context.beginPath();
+    context.arc(0, 0, 5, 0, Math.PI * 2);
+    context.fill();
+    return sprite;
+  }
+  context.filter = `drop-shadow(0 0 ${3 * ratio}px ${color})`;
+  context.rotate((twinkled * 45 * Math.PI) / 180);
+  context.scale(0.6 + twinkled * 0.55, 0.6 + twinkled * 0.55);
+  context.beginPath();
+  for (const [x, y] of STAR) context.lineTo((x - 0.5) * 12, (y - 0.5) * 12);
+  context.closePath();
+  context.fill();
+  return sprite;
 }
 
 /**

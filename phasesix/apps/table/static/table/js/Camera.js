@@ -1,5 +1,6 @@
 // @ts-check
 import { Emitter } from "./Emitter.js";
+import { OFFSCREEN_CLASS } from "./OffscreenObjects.js";
 
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 6;
@@ -40,9 +41,10 @@ const CAM_SCALE_SELECTOR = [
 ].join(", ");
 /**
  * Elements whose animations pause while the camera moves (`.is-camera-moving` in table.css). The
- * class goes on them rather than on the world, so starting and settling restyle only them.
+ * class goes on them rather than on the world, so starting and settling restyle only them, and
+ * not on those in skipped objects (OffscreenObjects), which are neither styled nor animated.
  */
-const PAUSE_WHILE_MOVING = ".table-image-frame";
+const PAUSE_WHILE_MOVING = `.table-object:not(.${OFFSCREEN_CLASS}) .table-image-frame`;
 /** Duration of `flyTo`, the animated move to a world rectangle. */
 const FLY_MS = 700;
 /** Duration of `panBy`. */

@@ -425,6 +425,23 @@
   outline-offset: -2px;
 }
 
+/* Images and maps draw the same mark as a border on ::before: an outline around an animated
+   image frame made Chrome repaint and re-raster the image on every frame. As the first positioned
+   child, ::before lies over the picture and under the frame, the grid and the effect, like the
+   outline did. (Tokens do the same in their section.) */
+.table-object.is-hidden:is([data-kind="image"], [data-kind="map"]) > .table-object__content {
+  outline: none;
+}
+
+.table-object.is-hidden:is([data-kind="image"], [data-kind="map"]) > .table-object__content::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  border: 2px dashed rgba(var(--table-white-rgb), 0.5);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
 .table-object__image {
   display: block;
   width: 100%;
@@ -4051,6 +4068,10 @@ body.is-transforming .table-step-arrows {
   width: 0;
   height: 0;
   transition: opacity 0.35s ease;
+}
+
+/* Only the ghosts glide; the previews in the looks panel stay put and get no layer of their own. */
+.table-ghost-cursors .table-cursor {
   will-change: transform;
 }
 
@@ -4077,14 +4098,6 @@ body.is-transforming .table-step-arrows {
 .table-ghost-cursors .table-cursor__name {
   background: color-mix(in srgb, var(--cursor-color) 70%, transparent);
   box-shadow: 0 1px 3px rgba(var(--table-black-rgb), 0.3);
-}
-
-.table-ghost-cursors .table-cursor-trail {
-  filter: opacity(0.6);
-}
-
-.table-ghost-cursors .table-cursor-trail--sparkle {
-  filter: opacity(0.6) drop-shadow(0 0 3px var(--cursor-color));
 }
 
 /* Shape parts: the user's colour, a pale edge drawn under it, dark ink and pale highlights. */
@@ -4244,39 +4257,15 @@ body.is-transforming .table-step-arrows {
   left: 12px;
 }
 
-/* Trails: sparkles behind the wand, a glowing tail behind the comet. */
-.table-cursor-trail {
-  position: absolute;
-  top: 0;
-  left: 0;
-  pointer-events: none;
-  will-change: transform, opacity;
-}
-
-.table-cursor-trail--comet {
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
-  background: var(--cursor-color);
-  border-radius: 50%;
-  box-shadow: 0 0 8px 2px var(--cursor-color);
-}
-
-.table-cursor-trail--sparkle {
-  width: 12px;
-  height: 12px;
-  margin: -6px 0 0 -6px;
-  filter: drop-shadow(0 0 3px var(--cursor-color));
-}
-
-.table-cursor-trail--sparkle::before {
+/* Trails: sparkles behind the wand, a glowing tail behind the comet, drawn on one canvas under
+   the cursors (GhostCursors.js `trailSprite` draws the dots: the comet's ball with an 8px 2px glow,
+   the sparkle's star twinkling with a 3px drop shadow, both at 60% like the pointers). */
+.table-cursor-trails {
   position: absolute;
   inset: 0;
-  background: var(--cursor-color);
-  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
-  animation: table-cursor-twinkle 0.7s ease-in-out infinite alternate;
-  animation-delay: calc(var(--i) * -0.13s);
-  content: "";
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 @keyframes table-cursor-pulse {
@@ -4332,27 +4321,16 @@ body.is-transforming .table-step-arrows {
   }
 }
 
-@keyframes table-cursor-twinkle {
-  from {
-    transform: scale(0.6) rotate(0deg);
-  }
-
-  to {
-    transform: scale(1.15) rotate(45deg);
-  }
-}
-
 /* Still cursors without trails (GhostCursors.js also stops laying them). */
 .table-root.is-effects-reduced .table-cursor .c-glow,
 .table-root.is-effects-reduced .table-cursor__spin,
 .table-root.is-effects-reduced .table-cursor__flicker,
 .table-root.is-effects-reduced .table-cursor__bob,
-.table-root.is-effects-reduced .table-cursor__blink,
-.table-root.is-effects-reduced .table-cursor-trail--sparkle::before {
+.table-root.is-effects-reduced .table-cursor__blink {
   animation: none;
 }
 
-.table-root.is-effects-reduced .table-cursor-trail {
+.table-root.is-effects-reduced .table-cursor-trails {
   display: none;
 }
 
@@ -4361,12 +4339,11 @@ body.is-transforming .table-step-arrows {
   .table-cursor__spin,
   .table-cursor__flicker,
   .table-cursor__bob,
-  .table-cursor__blink,
-  .table-cursor-trail--sparkle::before {
+  .table-cursor__blink {
     animation: none;
   }
 
-  .table-cursor-trail {
+  .table-cursor-trails {
     display: none;
   }
 
