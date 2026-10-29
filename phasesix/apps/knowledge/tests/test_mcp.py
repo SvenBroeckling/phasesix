@@ -157,11 +157,19 @@ class ProtocolTest(KnowledgeTestCase):
         self.assertEqual(response.json()["id"], 7)
         self.assertEqual(response.json()["error"]["code"], -32602)
 
-    def test_tools_list_offers_the_six_tools(self):
+    def test_tools_list_offers_the_seven_tools(self):
         tools = self.rpc("tools/list")["result"]["tools"]
         self.assertEqual(
             [tool["name"] for tool in tools],
-            ["read", "search", "write", "delete", "upload_image", "image_upload_url"],
+            [
+                "read",
+                "search",
+                "write",
+                "delete",
+                "upload_image",
+                "image_upload_url",
+                "table_upload_url",
+            ],
         )
         for tool in tools:
             self.assertEqual(tool["inputSchema"]["type"], "object")

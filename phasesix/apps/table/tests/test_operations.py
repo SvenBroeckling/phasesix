@@ -293,6 +293,50 @@ class FileObjectTest(TestCase):
         self.assertEqual((obj.kind, obj.width, obj.height), ("audio", 320, 112))
         self.assertIn("playback", obj.data)
 
+    def test_fields_set_size_layer_lock_and_data(self, group_send):
+        grid = {"enabled": True, "size": 50, "unit": "ft", "amount": 5}
+        with self.captureOnCommitCallbacks(execute=True):
+            obj = self.create(
+                image_bytes((40, 20)),
+                "image/png",
+                kind="map",
+                fields={
+                    "width": 400,
+                    "height": 200,
+                    "layer": "objects",
+                    "locked": True,
+                    "data": {"grid": grid},
+                },
+            )
+
+        obj.refresh_from_db()
+        self.assertEqual((obj.x, obj.y, obj.width, obj.height), (-100, 100, 400, 200))
+        self.assertEqual((obj.kind, obj.layer, obj.locked), ("map", "objects", True))
+        self.assertEqual(obj.data, {"grid": grid})
+        self.assertEqual(
+            sent(group_send, self.table.players_group),
+            [{"type": "object.upserted", "object": obj.as_dict()}],
+        )
+        audio = self.create(
+            media_bytes("audio/ogg"), "audio/ogg", fields={"data": {"label": "Rain"}}
+        )
+        self.assertEqual(audio.data["label"], "Rain")
+        self.assertIn("playback", audio.data)
+
+    def test_invalid_fields_store_nothing(self, group_send):
+        before = stored_table_files()
+        for fields in (
+            {"width": -1},
+            {"layer": "sky"},
+            {"hidden": True},
+            {"data": {"text": "x" * 70_000}},
+        ):
+            with self.subTest(fields=fields), self.assertRaises(ProtocolError):
+                self.create(image_bytes(), "image/png", fields=fields)
+        self.assertFalse(self.table.tableobject_set.exists())
+        self.assertEqual(stored_table_files(), before)
+        group_send.assert_not_called()
+
     def test_unusable_files_are_refused_and_nothing_is_stored(self, group_send):
         before = stored_table_files()
         for content, content_type, kwargs, error in (

@@ -1,6 +1,11 @@
 from django.urls import path
 
-from apps.knowledge.mcp import McpView, MirrorView, UploadUrlView
+from apps.knowledge.mcp import (
+    McpView,
+    MirrorView,
+    TableUploadUrlView,
+    UploadUrlView,
+)
 from apps.knowledge.views import AccessCardView, TokenCreateView, TokenRevokeView
 
 app_name = "knowledge"
@@ -10,6 +15,11 @@ urlpatterns = [
     path("access/token/", TokenCreateView.as_view(), name="token_create"),
     path("access/revoke/", TokenRevokeView.as_view(), name="token_revoke"),
     path("upload/<str:signed>", UploadUrlView.as_view(), name="upload"),
+    path(
+        "table-upload/<str:signed>",
+        TableUploadUrlView.as_view(),
+        name="table-upload",
+    ),
     path("", MirrorView.as_view(), name="mirror-root"),
     path("<path:path>", MirrorView.as_view(), name="mirror"),
 ]

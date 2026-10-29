@@ -35,7 +35,7 @@ for an invalid table name.
   ``z`` is given.
 - ``create_file_object(table, user, content, content_type, x, y, ...)``: an
   image, map, audio or video object from an uploaded file or bytes, centred on
-  ``x``/``y`` (``TableUploadView``).
+  ``x``/``y`` (``TableUploadView``); the MCP adds size, layer, lock and grid.
 - ``update_object(table, object_id, patch)``: an ``object.update`` patch;
   tokens on a changed battlemap move with it.
 - ``delete_object(table, obj)``: the object, its file and its place in combat.
@@ -72,6 +72,8 @@ from apps.table.uploads import (
 # Uploaded images are shown at most this many px on their longest side.
 MAX_IMAGE_SIDE = 1024
 # The size audio and video players start with.
+# The fields ``create_file_object`` takes besides the file's own.
+FILE_FIELDS = ("width", "height", "rotation", "layer", "locked", "data")
 DEFAULT_SIZES = {
     TableObject.KIND_VIDEO: (480, 270),
     TableObject.KIND_AUDIO: (320, 112),
@@ -266,7 +268,16 @@ def max_upload_bytes():
 
 
 def create_file_object(
-    table, user, content, content_type, x, y, name="", kind=None, hidden=False
+    table,
+    user,
+    content,
+    content_type,
+    x,
+    y,
+    name="",
+    kind=None,
+    hidden=False,
+    fields=None,
 ):
     """Create an image, map, audio or video object from a file and broadcast it.
 
@@ -274,9 +285,13 @@ def create_file_object(
     like an upload: images go through ``prepare_image`` and are shown at
     most ``MAX_IMAGE_SIDE`` px, media must match ``content_type``. An image
     becomes a map with ``kind="map"``: on the map layer, with the table's
-    default grid. The object is centred on ``x``/``y`` and put on top. The
-    stored name never comes from the caller, so the file is always served
-    with the type that was checked here.
+    default grid. ``fields`` are more of the object's ``FILE_FIELDS``,
+    cleaned like an ``object.update``: ``width``/``height`` replace the size
+    (``rotation`` turns the object),
+    ``layer`` and ``locked`` the kind's, and ``data`` is merged over the
+    kind's data (a map's grid, media playback). The object is centred on
+    ``x``/``y`` and put on top. The stored name never comes from the caller,
+    so the file is always served with the type that was checked here.
     """
     if isinstance(content, bytes):
         content = ContentFile(content)
@@ -290,6 +305,7 @@ def create_file_object(
     content_type = (content_type or "").split(";")[0].strip().lower()
     if kind not in (None, TableObject.KIND_IMAGE, TableObject.KIND_MAP):
         raise ProtocolError(_("unknown kind"))
+    extra = protocol.clean_patch(table, fields or {}, FILE_FIELDS)
     fields = {}
     if content_type.startswith("image/"):
         extension, width, height, content = prepare_image(content)
@@ -313,6 +329,9 @@ def create_file_object(
     else:
         raise UploadError(_("Only images, videos and audio files are allowed."))
 
+    data = {**fields.pop("data", {}), **extra.pop("data", {})}
+    width = extra.pop("width", width)
+    height = extra.pop("height", height)
     with remove_files_on_error(), transaction.atomic():
         obj = TableObject(
             table=table,
@@ -325,9 +344,11 @@ def create_file_object(
             z=next_z(table),
             hidden=hidden,
             created_by=user,
-            **fields,
+            **{**fields, **extra},
         )
-        save_file(obj.file, f"{uuid.uuid4().hex}.{extension}", content)
+        save_file(obj.file, f"{uuid.uuid4().hex}.{extension}", content, save=False)
+        # Saved through apply_patch, which also bounds the size of data.
+        protocol.apply_patch(obj, {"data": data})
     after_commit(protocol.broadcast_upserted, obj, was_hidden=True)
     return obj
 

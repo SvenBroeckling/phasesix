@@ -1,12 +1,13 @@
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db.models import Max
 from PIL import Image
 
 from apps.characters.models import Character, CharacterFoe
 from apps.knowledge.tests.test_tables import TableFixture
 from apps.knowledge.tests.utils import create_plot, image_bytes
-from apps.plots.models import Location, PlotElement
+from apps.plots.models import Handout, Location, PlotElement
 from apps.rules.models import Extension, Foe
 from apps.table.models import TableProp
 from apps.worlds.models import WikiPage, World
@@ -274,6 +275,8 @@ class SourceCreatorTest(TableFixture):
         self.assertEqual(sent(self.group_send, self.table.players_group), [])
 
     def test_plot_items_come_only_from_the_tables_plot(self):
+        # A location id may also be a handout id; take one no handout has.
+        missing_handout = (Handout.objects.aggregate(top=Max("pk"))["top"] or 0) + 1
         for fields, message in (
             ({"item": f"location {self.other_location.pk}"}, "no location"),
             (
@@ -282,7 +285,7 @@ class SourceCreatorTest(TableFixture):
             ),
             ({"item": f"element {self.element.pk}"}, "show: gm_notes or"),
             ({"item": f"location {self.cellar.pk}", "show": "image"}, "no image"),
-            ({"item": f"handout {self.cellar.pk}"}, "no handout"),
+            ({"item": f"handout {missing_handout}"}, "no handout"),
             ({"item": "wiki 3"}, "item: expected one of element, location"),
         ):
             with self.subTest(fields=fields):
