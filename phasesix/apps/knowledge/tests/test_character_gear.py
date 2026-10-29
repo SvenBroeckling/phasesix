@@ -333,7 +333,7 @@ class ItemsTest(GearTestCase):
         backpack_path = self.path("items", f"{backpack.pk}.md")
         self.assertNotIn('"container"', self.call("read", path=backpack_path))
         text = self.refused(backpack_path, {"container": backpack.pk})
-        self.assertIn("is a container and cannot be put into another one", text)
+        self.assertIn("unknown field 'container'; writable: quantity", text)
         self.assertIn("at least 1", self.refused(rope_path, {"quantity": 0}))
         rope.refresh_from_db()
         self.assertIsNone(rope.in_container)

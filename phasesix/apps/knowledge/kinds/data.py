@@ -40,22 +40,23 @@ from apps.plots.models import Plot
 from apps.rules.models import Foe
 
 PROMPT_NOTES = """\
-Game values (attributes, skills, health, gear) are read-only; players \
-change them on the character sheet. You can write a character's name \
-and description, its notes, and, as game master, a campaign's name and \
-abstract. Private notes are visible only to those who may edit the character.
+Characters: you can write a character's name, description and pronoun \
+(see "fields") and its notes (/characters/<slug>/notes/). Private notes are \
+visible only to those who may edit the character. The frontmatter links the \
+character's relation lists, such as `templates`, at \
+/characters/<slug>/<relation>/: index.md lists the rows and its intro says \
+what writing to it adds, available.md lists what may be added with the ids \
+to write, and a row's document takes its "fields" or is deleted to remove \
+it. Adding follows the sheet's rules (reputation, costs); where "buy" is \
+offered, true pays from the character's money. Health, arcana, stress and \
+other counters stay on the sheet.
+
+As game master you can write a campaign's name and abstract.
 
 Characters (including plot NPCs) and campaigns have two image slots: `main` \
 (the portrait or cover, frontmatter `image`) and `backdrop` (a wide banner \
 behind the page header, frontmatter `backdrop`). Upload to a character you \
-may edit or, as game master, to a campaign.
-
-Homebrew foes you created (frontmatter `editable: true`) take writes of their values, \
-including `type`, `resistances` and `weaknesses` by name or id from the \
-choices in `fields`, and an image in slot `main`. Their actions are documents \
-in `/foes/<slug>/actions/`: write to its index to add one, write or delete an \
-action's document to change or remove it. As game master, create a homebrew \
-foe for your campaign by writing to `/campaigns/<slug>/foes/`."""
+may edit or, as game master, to a campaign."""
 
 IMAGE_SLOTS = {"main": "image", "backdrop": "backdrop_image"}
 

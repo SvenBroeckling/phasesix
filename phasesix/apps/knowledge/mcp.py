@@ -37,7 +37,14 @@ from django.views.decorators.csrf import csrf_exempt
 from django_ratelimit.core import is_ratelimited
 
 from apps.knowledge import docs
-from apps.knowledge.docs import LANGUAGES, PATHS_URLCONF, Context, absolute_url, index
+from apps.knowledge.docs import (
+    LANGUAGES,
+    PATHS_URLCONF,
+    Context,
+    absolute_url,
+    index,
+    read_frontmatter,
+)
 from apps.knowledge.images import (
     TOO_LARGE,
     UPLOAD_URL_MAX_AGE,
@@ -70,6 +77,14 @@ LANG_PROPERTY = {
 }
 PATH_PROPERTY = {"type": "string", "description": "A document path, e.g. /index.md."}
 IMAGE_OPTIONS = ("slot", "caption", "copyright", "copyright_url")
+# The model field lengths (WikiPageImage.caption, image_copyright, ...).
+IMAGE_OPTION_LENGTHS = {
+    "filename": 100,
+    "slot": 20,
+    "caption": 120,
+    "copyright": 40,
+    "copyright_url": 150,
+}
 IMAGE_PROPERTIES = {
     "filename": {
         "type": "string",
@@ -82,7 +97,7 @@ IMAGE_PROPERTIES = {
     },
     "caption": {
         "type": "string",
-        "description": "Caption of an additional image.",
+        "description": "Caption of an additional image, at most 120 characters.",
     },
     "copyright": {
         "type": "string",
@@ -90,7 +105,7 @@ IMAGE_PROPERTIES = {
     },
     "copyright_url": {
         "type": "string",
-        "description": "Where the image comes from.",
+        "description": "Where the image comes from, at most 150 characters.",
     },
 }
 
@@ -335,12 +350,20 @@ def upload(ctx, path, data, filename="", **options):
 
 
 def image_options(args):
-    """``filename`` and ``IMAGE_OPTIONS`` from tool arguments; ``slot`` defaults to main."""
+    """``filename`` and ``IMAGE_OPTIONS`` from tool arguments; ``slot`` defaults to main.
+
+    Lengths are capped here, before an upload URL signs them, so a long
+    caption cannot make the URL too long for a proxy.
+    """
     options = {}
     for name in ("filename", *IMAGE_OPTIONS):
         value = args.get(name)
         if value is not None and not isinstance(value, str):
             raise ToolError(f"'{name}' must be a string.")
+        if value and len(value) > IMAGE_OPTION_LENGTHS[name]:
+            raise ToolError(
+                f"'{name}' is longer than {IMAGE_OPTION_LENGTHS[name]} characters."
+            )
         options[name] = value or ""
     options["slot"] = options["slot"] or "main"
     return options
@@ -355,14 +378,7 @@ def tool_upload_image(ctx, args):
 
 def image_slots(doc):
     """The frontmatter ``image_slots`` of ``doc``: empty unless the reader may upload."""
-    text = doc.read()
-    if text.startswith("---\n"):
-        head = text[4 : text.find("\n---\n", 3)]
-        for line in head.splitlines():
-            key, _, value = line.partition(": ")
-            if key == "image_slots":
-                return json.loads(value)
-    return []
+    return read_frontmatter(doc.read()).get("image_slots", [])
 
 
 def tool_image_upload_url(ctx, args):

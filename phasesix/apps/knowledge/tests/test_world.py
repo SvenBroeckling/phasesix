@@ -331,6 +331,20 @@ class WikiSearchTest(WorldTestCase):
         self.assertIn("/worlds/welt/wiki/hidden.md", text)
         self.assertIn("/worlds/geheimwelt/wiki/secret-city.md", text)
 
+    def test_search_in_a_world_is_not_crowded_out_by_other_worlds(self):
+        crowded = World.objects.create(
+            name_de="Voll", brand_name_de="Voll", slug="voll", is_active=True
+        )
+        WikiPage.objects.bulk_create(
+            WikiPage(world=crowded, slug=f"stadt-{n}", name_de=f"Stadt {n}", ordering=0)
+            for n in range(40)
+        )
+        text = self.call("search", query="stadt", path="/worlds/welt", lang="de")
+
+        self.assertIn("/worlds/welt/wiki/city.md", text)
+        self.assertIn("/worlds/welt/wiki/market.md", text)
+        self.assertNotIn("/worlds/voll/", text)
+
     def test_search_is_limited_to_the_path(self):
         text = self.call(
             "search",

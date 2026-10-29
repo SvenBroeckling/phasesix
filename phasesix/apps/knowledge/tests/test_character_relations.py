@@ -185,7 +185,9 @@ class CharacterDocRelationsTest(DataTestCase):
         )
         self.assertIn('pronoun: "they/them"', text)
         self.assertIn(f"{self.she.pk} (she/her)", text)
-        self.assertRegex(text, r"Change the [a-z, -]*\btemplates\b[a-z, -]* through")
+        self.assertRegex(
+            text, r"Change the [a-z, -]*\btemplates\b[a-z, -]* through their lists"
+        )
 
     def test_pronoun_is_writable_by_id(self):
         path = f"/characters/{self.pc.slug}"
@@ -252,6 +254,17 @@ class FixedAttributes(Relation):
         return {"modifier": f"The modifier of {row.attribute}."}
 
 
+class RawAttributes(FixedAttributes):
+    """An ``update`` that writes whatever it gets, like a careless FK override."""
+
+    name = "test-raw-attributes"
+
+    def update(self, character, row, fields):
+        for name, value in fields.items():
+            setattr(row, name, value)
+        row.save()
+
+
 class QuantityItemObject(ItemObject):
     """The sheet's item modal, reading a quantity and a container from POST."""
 
@@ -279,7 +292,7 @@ class BuyableItems(SheetObjectRelation):
 
 
 class RelationHooksTest(DataTestCase):
-    relations = (FreeContacts, FixedAttributes, BuyableItems)
+    relations = (FreeContacts, FixedAttributes, RawAttributes, BuyableItems)
 
     @classmethod
     def setUpClass(cls):
@@ -383,6 +396,23 @@ class RelationHooksTest(DataTestCase):
         self.assertTrue(
             CharacterAttribute.objects.filter(pk=self.pc_strength.pk).exists()
         )
+
+    def test_row_fields_are_whitelisted_before_an_overridden_update(self):
+        path = f"{self.base('test-raw-attributes')}/{self.pc_strength.pk}.md"
+        text = self.call(
+            "write",
+            expect_error=True,
+            path=path,
+            fields={"modifier": 1, "character_id": self.other_pc.pk},
+        )
+        self.assertIn("unknown field 'character_id'; writable: modifier", text)
+        self.pc_strength.refresh_from_db()
+        self.assertEqual(
+            (self.pc_strength.character, self.pc_strength.modifier), (self.pc, 0)
+        )
+        self.call("write", path=path, fields={"modifier": 1})
+        self.pc_strength.refresh_from_db()
+        self.assertEqual(self.pc_strength.modifier, 1)
 
     def test_create_fields_reach_the_sheet_add(self):
         index_path = f"{self.base('test-items')}/index.md"
