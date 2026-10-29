@@ -10,7 +10,7 @@ A kind module (``kinds/<kind>.py``) exports ``patterns``, a list of
 ``path(route, DocClass, name=...)`` that ``paths.py`` collects into a urlconf
 used only for ``resolve()`` and :func:`link`, and optionally ``PROMPT_NOTES``,
 text ``prompts.py`` appends to the matching prompt (plots: ``plot``, world:
-``world``, data: ``data``; data's also covers foes). Kinds register search
+``world``, data and foes: ``data``). Kinds register search
 with :func:`searcher`; a searcher filters by permission itself, the core does
 not, and returns name matches first.
 
@@ -150,6 +150,20 @@ def frontmatter(**values):
         if value is not None
     ]
     return "---\n" + "".join(f"{line}\n" for line in lines) + "---\n"
+
+
+def read_frontmatter(text):
+    """The values :func:`frontmatter` wrote at the start of ``text``; ``{}`` without."""
+    if not text.startswith("---\n"):
+        return {}
+    head, fence, _rest = text[4:].partition("---\n")
+    if not fence:
+        return {}
+    values = {}
+    for line in head.splitlines():
+        key, _sep, value = line.partition(": ")
+        values[key] = json.loads(value)
+    return values
 
 
 def absolute_url(url):
