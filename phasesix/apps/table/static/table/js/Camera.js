@@ -21,6 +21,28 @@ const COARSE_MIN = 32;
 /** The dot layer is re-anchored when the zoom since the last anchor leaves this range. */
 const DOT_MIN_FACTOR = 0.5;
 const DOT_MAX_FACTOR = 2;
+/**
+ * The elements that size by the settled camera scale (`var(--cam-scale)` in table.css: grid
+ * lines, badges, measures, path hit strokes and handles, selection glows). The scale is written
+ * into one style rule for just these, which their few descendants inherit: set on the viewport,
+ * every node of the table restyled on each settle (100–250 ms on a busy table). A new rule that
+ * uses `--cam-scale` adds its element here.
+ */
+const CAM_SCALE_SELECTOR = [
+  ".table-grid",
+  ".table-object__badges",
+  ".table-measure",
+  ".table-path__hit",
+  ".table-path__node",
+  ".table-path__control",
+  ".table-object.is-selected .table-path__drawing",
+  ".table-object.is-selected .table-prop",
+].join(", ");
+/**
+ * Elements whose animations pause while the camera moves (`.is-camera-moving` in table.css). The
+ * class goes on them rather than on the world, so starting and settling restyle only them.
+ */
+const PAUSE_WHILE_MOVING = ".table-image-frame";
 /** Duration of `flyTo`, the animated move to a world rectangle. */
 const FLY_MS = 700;
 /** Duration of `panBy`. */
@@ -36,10 +58,14 @@ const KEY_PAN_MAX_DT = 100;
  *
  * Per frame the camera only changes compositor transforms (world and background dots) and keeps
  * `will-change: transform` on the world while it moves. The `--cam-scale` custom property, which
- * keeps grid lines and badges at a constant screen size, is written only when the camera settles:
- * writing it every frame invalidated the style of every node and re-rasterized the whole world.
+ * keeps grid lines and badges at a constant screen size, is written only when the camera settles
+ * (`CAM_SCALE_SELECTOR`): writing it every frame invalidated the style of every node and
+ * re-rasterized the whole world. Nothing per frame reads layout: the viewport's rectangle is
+ * cached and refreshed when it resizes.
  *
- * @extends {Emitter<{change: Camera}>}
+ * `change` fires on every camera frame, `settle` once the camera stopped moving.
+ *
+ * @extends {Emitter<{change: Camera, settle: Camera}>}
  */
 export class Camera extends Emitter {
   /**
@@ -52,6 +78,13 @@ export class Camera extends Emitter {
     this.viewport = viewport;
     this.world = world;
     this.dots = dots;
+    /** The viewport's client rectangle, refreshed on resize (see `rect`). */
+    this._rect = viewport.getBoundingClientRect();
+    /** The rule that carries `--cam-scale` (CAM_SCALE_SELECTOR). */
+    this._scaleRule = camScaleRule();
+    /** Elements paused by PAUSE_WHILE_MOVING while the camera moves. */
+    /** @type {Element[]} */
+    this._paused = [];
     /** Camera scale the dot layer's background size was last computed for. */
     this._dotsScale = 1;
     /** Coarse dot period in world px at that scale (DOT_PERIOD times a power of two). */
@@ -83,16 +116,23 @@ export class Camera extends Emitter {
     this._onPanMove = this._onPanMove.bind(this);
     this._onPanEnd = this._onPanEnd.bind(this);
     viewport.addEventListener("wheel", this._onWheel, { passive: false });
-    if (dots && typeof ResizeObserver !== "undefined") {
-      new ResizeObserver(() => this._placeDots(true)).observe(viewport);
-    }
+    const refreshRect = () => {
+      this._rect = viewport.getBoundingClientRect();
+      this._placeDots(true);
+    };
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(refreshRect).observe(viewport);
+    window.addEventListener("resize", refreshRect);
     this.apply();
     this._settle();
   }
 
-  /** @returns {DOMRect} */
+  /**
+   * The viewport's client rectangle. It is cached, so reading it per frame never forces a style
+   * and layout pass: the viewport fills the fixed table root and only moves when it resizes.
+   * @returns {DOMRect}
+   */
   get rect() {
-    return this.viewport.getBoundingClientRect();
+    return this._rect;
   }
 
   /**
@@ -402,7 +442,11 @@ export class Camera extends Emitter {
    * the content sharply at the new zoom. Keep it: without it panning drops to 30 fps.
    */
   _markMoving() {
-    this.world.classList.add("is-moving");
+    if (!this.world.classList.contains("is-moving")) {
+      this.world.classList.add("is-moving");
+      this._paused = [...this.world.querySelectorAll(PAUSE_WHILE_MOVING)];
+      for (const element of this._paused) element.classList.add("is-camera-moving");
+    }
     window.clearTimeout(this._settleTimer);
     this._settleTimer = window.setTimeout(() => {
       if (!this.isPanning) this._settle();
@@ -413,8 +457,13 @@ export class Camera extends Emitter {
   _settle() {
     window.clearTimeout(this._settleTimer);
     this.world.classList.remove("is-moving");
-    this.viewport.style.setProperty("--cam-scale", String(this.scale));
+    for (const element of this._paused) element.classList.remove("is-camera-moving");
+    this._paused = [];
+    const scale = String(this.scale);
+    const style = this._scaleRule?.style;
+    if (style && style.getPropertyValue("--cam-scale") !== scale) style.setProperty("--cam-scale", scale);
     this._placeDots(true);
+    this.emit("settle", this);
   }
 
   /**
@@ -511,6 +560,19 @@ export class Camera extends Emitter {
   _onPanEnd(event) {
     if (this._pan && event.pointerId === this._pan.pointerId) this.endPan();
   }
+}
+
+/**
+ * The style rule that carries `--cam-scale` for CAM_SCALE_SELECTOR, in a style element of its own.
+ * @returns {CSSStyleRule | null}
+ */
+function camScaleRule() {
+  const element = document.createElement("style");
+  element.dataset.tableCamScale = "";
+  element.textContent = `${CAM_SCALE_SELECTOR} { --cam-scale: 1; }`;
+  document.head.append(element);
+  const rule = element.sheet?.cssRules[0];
+  return rule instanceof CSSStyleRule ? rule : null;
 }
 
 /**
