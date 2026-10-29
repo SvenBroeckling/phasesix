@@ -135,11 +135,13 @@ export function synced(seconds, speed, offset = 0) {
 }
 
 /**
- * The animation of stamp `index` of `count` for a per-stamp motion, or null.
+ * The animation of stamp `index` of `count` for a per-stamp motion, or null. Stamps with the
+ * same `phase` play the same opacity animation in step: `placeStamps` gives them one shared
+ * group (`PhaseGroups`) instead of an animation each.
  * @param {PathRenderContext} ctx
  * @param {number} index
  * @param {number} count
- * @returns {{animation: string, delay: number, duration: number} | null}
+ * @returns {{animation: string, delay: number, duration: number, phase?: number} | null}
  */
 export function stampMotion(ctx, index, count) {
   const motion = ctx.motion;
@@ -181,7 +183,7 @@ export function stampMotion(ctx, index, count) {
     case "march":
       // Marching ants: in each run of three stamps one is bright, and the bright one jumps a
       // stamp forward every step. Stepped opacity changes nothing between the steps.
-      return { animation: "march", ...synced(0.9, speed, -(index % 3) / 3) };
+      return { animation: "march", ...synced(0.9, speed, -(index % 3) / 3), phase: index % 3 };
     case "heartbeat":
       return { animation: "heartbeat", ...synced(1.5, speed) };
     default:
@@ -311,9 +313,119 @@ function play(target, name, timing) {
 }
 
 /**
+ * A rectangle a group member covers: centre, turn in degrees, half width and half height.
+ * @typedef {{x: number, y: number, angle: number, hx: number, hy: number}} PhaseBox
+ */
+
+/** Room between two members of a band, so that not even their anti-aliased edges touch. */
+const PHASE_MARGIN = 1;
+/** Cell size (px) of the grid that finds the members of a band near a new one. */
+const PHASE_CELL = 64;
+
+/**
+ * Shared groups for elements that play the same opacity animation in step ("march": one in
+ * three stamps or dashes is bright). Chrome gives every animated SVG element a compositing
+ * layer of its own and restyles it every frame, so a long marching path of hundreds of stamps
+ * cost hundreds of layers; one animated group per phase costs one.
+ *
+ * A group's opacity looks like its members' own only where they don't overlap, and grouping
+ * moves members of one phase ahead of the others. So the members form bands: an element that
+ * would overlap a member of the current band starts a new band, with new groups after the old
+ * ones. Overlapping elements keep their order and their own opacity; the picture is the same.
+ */
+export class PhaseGroups {
+  /** @param {Element} parent  where the groups go, in order */
+  constructor(parent) {
+    this.parent = parent;
+    this.close();
+  }
+
+  /**
+   * The group that an element covering `box` joins to play `motion`.
+   * @param {PhaseBox} box
+   * @param {{animation: string, duration: number, delay: number, phase: number}} motion
+   */
+  group(box, motion) {
+    const keys = cellKeys(box);
+    if (keys.some((key) => this.cells.get(key)?.some((other) => boxesOverlap(box, other)))) this.close();
+    for (const key of keys) {
+      const cell = this.cells.get(key);
+      if (cell) cell.push(box);
+      else this.cells.set(key, [box]);
+    }
+    let group = this.groups.get(motion.phase);
+    if (!group) {
+      group = element(this.parent, "g");
+      play(group, motion.animation, motion);
+      this.groups.set(motion.phase, group);
+    }
+    return group;
+  }
+
+  /** End the band: what follows goes into new groups after everything placed so far. */
+  close() {
+    /** @type {Map<number, SVGElement>} the current band's group per phase */
+    this.groups = new Map();
+    /** @type {Map<string, PhaseBox[]>} the current band's members by grid cell */
+    this.cells = new Map();
+  }
+}
+
+/**
+ * The grid cells a box (with its margin) touches.
+ * @param {PhaseBox} box
+ */
+function cellKeys(box) {
+  const turn = (box.angle * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(turn));
+  const sin = Math.abs(Math.sin(turn));
+  const ex = box.hx * cos + box.hy * sin + PHASE_MARGIN;
+  const ey = box.hx * sin + box.hy * cos + PHASE_MARGIN;
+  const keys = [];
+  for (let cx = Math.floor((box.x - ex) / PHASE_CELL); cx <= Math.floor((box.x + ex) / PHASE_CELL); cx++) {
+    for (let cy = Math.floor((box.y - ey) / PHASE_CELL); cy <= Math.floor((box.y + ey) / PHASE_CELL); cy++) keys.push(`${cx},${cy}`);
+  }
+  return keys;
+}
+
+/**
+ * Whether two turned rectangles come closer than PHASE_MARGIN (separating axis test).
+ * @param {PhaseBox} a
+ * @param {PhaseBox} b
+ */
+function boxesOverlap(a, b) {
+  for (const box of [a, b]) {
+    const turn = (box.angle * Math.PI) / 180;
+    for (const [ax, ay] of [
+      [Math.cos(turn), Math.sin(turn)],
+      [-Math.sin(turn), Math.cos(turn)],
+    ]) {
+      const gap = Math.abs((b.x - a.x) * ax + (b.y - a.y) * ay) - reach(a, ax, ay) - reach(b, ax, ay);
+      if (gap > PHASE_MARGIN) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Half the length of a box's shadow on the unit axis `ax` `ay`.
+ * @param {PhaseBox} box
+ * @param {number} ax
+ * @param {number} ay
+ */
+function reach(box, ax, ay) {
+  const turn = (box.angle * Math.PI) / 180;
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  return box.hx * Math.abs(cos * ax + sin * ay) + box.hy * Math.abs(-sin * ax + cos * ay);
+}
+
+/**
  * Marching dashes, sparkles, ripple rings or rising motes along the curve, on top of the drawing.
  * Each sits in a placed wrapper so its animation can transform it about its own centre: small
- * moving elements cost far less than an animated dash offset along a long stroke.
+ * moving elements cost far less than an animated dash offset along a long stroke. With an HTML
+ * layer (`ctx.html`) the wrapper of a sparkle, ring or mote is a small `<svg>` of its own, so
+ * its transform runs on the compositor rather than repainting the path every frame.
  * @param {PathRenderContext} ctx
  * @param {"march" | "sparkle" | "ripple" | "rise"} id
  * @param {number} speed
@@ -325,7 +437,30 @@ function extras(ctx, id, speed) {
   const count = Math.min(MAX_EXTRAS[id], Math.max(1, Math.floor(sampler.length / step)));
   const gap = sampler.length / count;
   const color = glintColor(data.color);
-  const layer = element(ctx.group, "g", { class: `table-path-extras table-path-extras--${id}` });
+  const className = `table-path-extras table-path-extras--${id}`;
+  // Sparkles, rings and motes move by transform: in the HTML layer each is a small SVG of its
+  // own, whose animation runs on the compositor. Marching dashes only switch their opacity.
+  const html = id !== "march" && ctx.html ? ctx.html.appendChild(Object.assign(document.createElement("div"), { className })) : null;
+  const layer = html ? null : element(ctx.group, "g", { class: className });
+  const marching = layer && id === "march" ? new PhaseGroups(layer) : null;
+  /**
+   * The place of one extra: draw it around 0 0 into `parent`; `target`, when given, takes the
+   * animation instead of the shape.
+   * @param {number} x  @param {number} y  @param {number} extent  how far the shape reaches
+   * @returns {{parent: Element, target: SVGElement | null}}
+   */
+  const place = (x, y, extent) => {
+    if (!html) return { parent: element(/** @type {SVGElement} */ (layer), "g", { transform: `translate(${round(x)} ${round(y)})` }), target: null };
+    const box = /** @type {SVGSVGElement} */ (document.createElementNS(SVG_NS, "svg"));
+    const size = round(extent * 2);
+    box.setAttribute("class", "table-path-extra");
+    box.setAttribute("viewBox", `${-round(extent)} ${-round(extent)} ${size} ${size}`);
+    box.style.left = `${round(x - extent)}px`;
+    box.style.top = `${round(y - extent)}px`;
+    box.style.width = box.style.height = `${size}px`;
+    html.append(box);
+    return { parent: box, target: box };
+  };
   for (let index = 0; index < count; index++) {
     const distance = gap * (index + 0.5);
     const at = sampler.pointAt(distance);
@@ -336,33 +471,44 @@ function extras(ctx, id, speed) {
     const onCurve = id === "ripple" || id === "march";
     const x = onCurve ? at.x : at.x - tangent.y * side;
     const y = onCurve ? at.y : at.y + tangent.x * side;
-    const place = element(layer, "g", { transform: `translate(${round(x)} ${round(y)})` });
-    if (id === "march") {
+    if (marching) {
       // A dash along the tangent; like the stamps, one in three is bright, and the bright one
-      // jumps forward every step.
+      // jumps forward every step. Dashes of one phase share their group's animation.
       const angle = round((Math.atan2(tangent.y, tangent.x) * 180) / Math.PI);
       const length = round(Math.min(gap * 0.6, Math.max(8, width * 2.6)));
-      const dash = element(place, "path", {
+      const strokeWidth = round(Math.max(1.5, width * 0.55));
+      const box = { x, y, angle, hx: (length + strokeWidth) / 2, hy: strokeWidth / 2 };
+      const group = marching.group(box, { animation: "march", ...synced(0.9, speed, -(index % 3) / 3), phase: index % 3 });
+      const place = element(group, "g", { transform: `translate(${round(x)} ${round(y)})` });
+      element(place, "path", {
         d: `M${-length / 2} 0H${length / 2}`,
         transform: `rotate(${angle})`,
         stroke: color,
-        "stroke-width": round(Math.max(1.5, width * 0.55)),
+        "stroke-width": strokeWidth,
         "stroke-linecap": "round",
       });
-      play(dash, "march", synced(0.9, speed, -(index % 3) / 3));
-    } else if (id === "sparkle") {
+      continue;
+    }
+    if (id === "sparkle") {
       const r = Math.max(3, width * 0.9) * (0.7 + scatter * 0.6);
+      const rim = round(Math.max(0.6, r * 0.12));
+      const { parent, target } = place(x, y, r + rim);
       // Pale with a thin rim in the path's colour, so it shows on parchment and the dark table.
-      const star = element(place, "path", { d: sparklePath(r), fill: color, stroke: data.color, "stroke-width": round(Math.max(0.6, r * 0.12)), "stroke-linejoin": "round" });
-      play(star, "sparkle", synced(2.6, speed, scatter));
+      const star = element(parent, "path", { d: sparklePath(r), fill: color, stroke: data.color, "stroke-width": rim, "stroke-linejoin": "round" });
+      play(target || star, "sparkle", synced(2.6, speed, scatter));
     } else if (id === "ripple") {
       // The rings run from the start of the path to its end, a wave of drops.
-      const ring = element(place, "circle", { r: round(width * 1.6 + 8), fill: "none", stroke: color, "stroke-width": round(Math.max(1.2, width * 0.3)) });
-      play(ring, "ripple", synced(2.8, speed, -index * 0.11));
+      const r = round(width * 1.6 + 8);
+      const line = round(Math.max(1.2, width * 0.3));
+      const { parent, target } = place(x, y, r + line);
+      const ring = element(parent, "circle", { r, fill: "none", stroke: color, "stroke-width": line });
+      play(target || ring, "ripple", synced(2.8, speed, -index * 0.11));
     } else {
-      const mote = element(place, "circle", { r: round(Math.max(1.4, width * 0.35) * (0.7 + scatter * 0.6)), fill: color });
-      mote.style.setProperty("--path-rise", `${-round(width * 3 + 18 + scatter * 14)}px`);
-      play(mote, "rise", synced(3.4, speed, scatter));
+      const r = round(Math.max(1.4, width * 0.35) * (0.7 + scatter * 0.6));
+      const { parent, target } = place(x, y, r);
+      const mote = element(parent, "circle", { r, fill: color });
+      (target || mote).style.setProperty("--path-rise", `${-round(width * 3 + 18 + scatter * 14)}px`);
+      play(target || mote, "rise", synced(3.4, speed, scatter));
     }
   }
 }
@@ -405,11 +551,22 @@ function drawPieces(ctx, target, timing) {
     }
   }
   // Each stamp shows at its place along the curve, so styles that stamp in several passes
-  // (shadows then stones, dust then stars) still draw from start to end, once.
+  // (shadows then stones, dust then stars) still draw from start to end, once. Neighbouring
+  // stamps of the same step share one animated group (one compositing layer, not one each);
+  // only neighbours, so the stacking order stays as drawn.
   const along = curvePlace(ctx.sampler);
+  /** @type {{step: number, group: SVGGElement} | null} */
+  let current = null;
   stamps.forEach((stamp, index) => {
     const fraction = along(stamp) ?? index / stamps.length;
-    play(/** @type {SVGElement} */ (stamp), `draw-in-${Math.min(DRAW_PIECES - 1, Math.floor(fraction * DRAW_PIECES))}`, timing);
+    const step = Math.min(DRAW_PIECES - 1, Math.floor(fraction * DRAW_PIECES));
+    if (!current || current.step !== step || stamp.previousElementSibling !== current.group) {
+      const group = /** @type {SVGGElement} */ (document.createElementNS(SVG_NS, "g"));
+      target.insertBefore(group, stamp);
+      play(group, `draw-in-${step}`, timing);
+      current = { step, group };
+    }
+    current.group.append(stamp);
   });
   if (!runs.length) return;
 

@@ -1,7 +1,7 @@
 // @ts-check
 import { stampOffsets } from "./pathGeometry.js";
-import { stampMotion } from "./pathMotions.js";
-import { STAMP_BOX, STAMP_ROTATION, stampPath } from "./pathStamps.js";
+import { PhaseGroups, stampMotion } from "./pathMotions.js";
+import { STAMP_BOX, STAMP_ROTATION, stampBounds, stampPath } from "./pathStamps.js";
 
 /**
  * Helpers for the decorated path styles in `pathStyles.js`: stamping artwork from
@@ -47,7 +47,8 @@ function element(parent, tag, attributes = {}) {
 /**
  * Place stamps; each artwork is defined once per render in `<defs>` and drawn with `<use>`.
  * Stamps take the path's per-stamp motion unless `still` (markers) or they bring their own
- * animation (a style's own motion).
+ * animation (a style's own motion). Stamps whose motion has a `phase` join a shared group
+ * that plays it (`PhaseGroups`) instead of animating one by one.
  * @param {PathRenderContext} ctx
  * @param {Stamp[]} stamps
  * @param {Element} [parent]  defaults to the render group
@@ -58,6 +59,7 @@ export function placeStamps(ctx, stamps, parent = ctx.group, { still = false } =
   const defs = element(parent, "defs");
   /** @type {Set<string>} */
   const defined = new Set();
+  const phased = new PhaseGroups(parent);
   stamps.forEach((stamp, index) => {
     const id = `${ctx.id}-${stamp.name}`;
     if (!defined.has(stamp.name)) {
@@ -74,6 +76,16 @@ export function placeStamps(ctx, stamps, parent = ctx.group, { still = false } =
     attributes.color = stamp.color || ctx.data.color;
     if (stamp.opacity !== undefined && stamp.opacity < 1) attributes.opacity = round(stamp.opacity, 3);
     const motion = stamp.animation || still ? null : stampMotion(ctx, index, stamps.length);
+    const phase = motion?.phase;
+    if (motion && phase !== undefined) {
+      const group = phased.group(stampBox(stamp), { ...motion, phase });
+      // The animation sets the opacity, as it did on the stamp itself, where it overrode this one.
+      delete attributes.opacity;
+      element(group, "use", { ...attributes, transform: placement });
+      return;
+    }
+    // Whatever comes next stays after the stamps placed so far.
+    phased.close();
     if (motion) stamp = { ...stamp, ...motion };
     if (stamp.animation) {
       // A CSS transform animation would replace the transform attribute: place a wrapper and
@@ -88,6 +100,27 @@ export function placeStamps(ctx, stamps, parent = ctx.group, { still = false } =
       element(parent, "use", { ...attributes, transform: placement });
     }
   });
+}
+
+/**
+ * The turned rectangle a placed stamp's artwork covers.
+ * @param {Stamp} stamp
+ * @returns {import("./pathMotions.js").PhaseBox}
+ */
+function stampBox(stamp) {
+  const art = stampBounds(stamp.name);
+  const scale = stamp.size / STAMP_BOX;
+  // The artwork's centre relative to the stamp's, mirrored and turned like the stamp.
+  const dx = (art.x + art.width / 2 - STAMP_BOX / 2) * scale * (stamp.mirror ? -1 : 1);
+  const dy = (art.y + art.height / 2 - STAMP_BOX / 2) * scale;
+  const turn = (stamp.angle * Math.PI) / 180;
+  return {
+    x: stamp.x + dx * Math.cos(turn) - dy * Math.sin(turn),
+    y: stamp.y + dx * Math.sin(turn) + dy * Math.cos(turn),
+    angle: stamp.angle,
+    hx: (art.width / 2) * scale,
+    hy: (art.height / 2) * scale,
+  };
 }
 
 /**

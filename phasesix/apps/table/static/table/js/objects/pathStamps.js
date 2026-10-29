@@ -311,6 +311,36 @@ export const STAMP_ROTATION = 90;
 /** The shapes are drawn in a 24 px box around (12, 12). */
 export const STAMP_BOX = 24;
 
+/** @type {Map<string, {x: number, y: number, width: number, height: number}>} */
+const bounds = new Map();
+
+/**
+ * The box a stamp's artwork fills within its 24 px box, measured once per stamp; the whole box
+ * where it can't be measured (no rendered document).
+ * @param {string} name
+ */
+export function stampBounds(name) {
+  let box = bounds.get(name);
+  if (!box) {
+    box = { x: 0, y: 0, width: STAMP_BOX, height: STAMP_BOX };
+    try {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("style", "position: absolute; width: 0; height: 0; visibility: hidden");
+      const path = stampPath(name, "");
+      path.removeAttribute("id");
+      svg.append(path);
+      document.body.append(svg);
+      const measured = path.getBBox();
+      svg.remove();
+      if (measured.width > 0 && measured.height > 0) box = { x: measured.x, y: measured.y, width: measured.width, height: measured.height };
+    } catch {
+      // Keep the whole box.
+    }
+    bounds.set(name, box);
+  }
+  return box;
+}
+
 /**
  * A `<path>` with a stamp's artwork, for a `<defs>` block: `<use>` elements then place it.
  * @param {string} name

@@ -28,6 +28,8 @@ import { motionSpeed, ownMotion } from "./pathMotions.js";
  * @property {string} id  unique per render, a prefix for ids in `<defs>`
  * @property {{id: string, stamps: boolean} | null} [motion]  the motion this render plays
  *   (`pathMotions.activeMotion`); none when missing
+ * @property {HTMLElement} [html]  an HTML layer over `group` in the same px, for parts whose
+ *   motion must run on the compositor (`pathMotions.extras`); without it they go into `group`
  */
 
 /**

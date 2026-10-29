@@ -1063,6 +1063,18 @@
   overflow: visible;
 }
 
+/* The drawing's layers (the style's SVG, the HTML layer of moving extras, markers and label)
+   share one opacity, so they blend as one picture. */
+.table-path__drawing,
+.table-path__html {
+  position: absolute;
+  inset: 0;
+}
+
+.table-path__drawing {
+  opacity: var(--path-opacity, 1);
+}
+
 .table-path__label {
   fill: var(--table-text);
   font-family: inherit;
@@ -9091,6 +9103,12 @@ button.table-adventure-picker__thumb:focus-visible {
 /* "Sparkle", "Ripple", "Rise": small extras along the path, hidden between their moments. */
 .table-path-extras {
   pointer-events: none;
+}
+
+/* A sparkle, ring or mote in the HTML layer: a small SVG around its place, drawn around 0 0. */
+.table-path-extra {
+  position: absolute;
+  overflow: visible;
 }
 
 .table-path-extras .table-path-anim {

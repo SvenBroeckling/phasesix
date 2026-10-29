@@ -37,24 +37,46 @@ export class PathObject extends TableObject {
     this.editing = null;
   }
 
-  /** The SVG parts, made on first use (the base class renders before this constructor). */
+  /**
+   * The parts, made on first use (the base class renders before this constructor), bottom to
+   * top: the invisible hit stroke; the drawing, which carries the path's opacity (and the hidden
+   * and selected looks) over all of its layers: the style's artwork, an HTML layer for sparkles,
+   * rings and motes, and the markers and label; then the edit arms and handles.
+   *
+   * Chrome animates transforms of SVG elements on the main thread and repaints the SVG every
+   * frame; small SVGs of their own in an HTML layer move on the compositor instead. The hit
+   * stroke takes no part in that: above animated parts, Chrome would give it a compositing
+   * layer of its own for overlapping them, as large as the whole curve.
+   */
   _parts() {
     if (!this.parts) {
       this.content.classList.add("table-path");
-      const svg = /** @type {SVGSVGElement} */ (document.createElementNS(SVG, "svg"));
-      svg.classList.add("table-path__svg");
-      svg.setAttribute("aria-hidden", "true");
-      const drawing = /** @type {SVGGElement} */ (document.createElementNS(SVG, "g"));
-      drawing.classList.add("table-path__drawing");
+      const layer = () => {
+        const svg = /** @type {SVGSVGElement} */ (document.createElementNS(SVG, "svg"));
+        svg.classList.add("table-path__svg");
+        svg.setAttribute("aria-hidden", "true");
+        const group = /** @type {SVGGElement} */ (document.createElementNS(SVG, "g"));
+        svg.append(group);
+        return { svg, group };
+      };
+      const hitLayer = layer();
       const hit = /** @type {SVGPathElement} */ (document.createElementNS(SVG, "path"));
       hit.classList.add("table-path__hit");
-      const arms = /** @type {SVGGElement} */ (document.createElementNS(SVG, "g"));
+      hitLayer.group.replaceWith(hit);
+      const art = layer();
+      const html = document.createElement("div");
+      html.className = "table-path__html";
+      const top = layer();
+      const drawing = document.createElement("div");
+      drawing.className = "table-path__drawing";
+      drawing.append(art.svg, html, top.svg);
+      const armsLayer = layer();
+      const arms = armsLayer.group;
       arms.classList.add("table-path__arms");
-      svg.append(drawing, hit, arms);
       const handles = document.createElement("div");
       handles.className = "table-path__handles";
-      this.content.append(svg, handles);
-      this.parts = { svg, drawing, hit, arms, handles };
+      this.content.append(hitLayer.svg, drawing, armsLayer.svg, handles);
+      this.parts = { drawing, art: art.group, html, top: top.group, hit, arms, handles };
     }
     return this.parts;
   }
@@ -65,12 +87,15 @@ export class PathObject extends TableObject {
   }
 
   renderContent() {
-    const { drawing, hit } = this._parts();
+    const { drawing, art, html, top, hit } = this._parts();
     const data = this.pathData;
     const style = pathStyle(data.style);
     const d = pathD(data.nodes, data.closed);
-    drawing.replaceChildren();
-    drawing.setAttribute("opacity", String(data.opacity));
+    art.replaceChildren();
+    html.replaceChildren();
+    top.replaceChildren();
+    // A custom property, so the hidden look (table.css) still replaces it.
+    drawing.style.setProperty("--path-opacity", String(data.opacity));
     drawing.dataset.style = data.style;
     const motion = activeMotion(style, data);
     drawing.dataset.motion = motion ? motion.id : "none";
@@ -78,7 +103,8 @@ export class PathObject extends TableObject {
     hit.style.setProperty("--path-hit", String(data.width + 10));
     if (data.nodes.length >= 2) {
       const ctx = {
-        group: drawing,
+        group: art,
+        html,
         d,
         sampler: createSampler(data.nodes, data.closed),
         data,
@@ -90,7 +116,8 @@ export class PathObject extends TableObject {
       try {
         style.render(ctx);
         applyPathMotion(ctx);
-        renderPathExtras(ctx);
+        // Markers and label stay still, above everything that moves.
+        renderPathExtras({ ...ctx, group: top });
       } catch (error) {
         console.error("[table] path style failed", data.style, error);
       }
