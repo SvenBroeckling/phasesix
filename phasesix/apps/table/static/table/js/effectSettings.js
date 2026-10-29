@@ -35,14 +35,14 @@ export const EFFECTS_EVENT = "table-reduce-effects";
  * `RANK`). Measured on a busy table (91 objects, fog) in headless Chrome with the GPU and in
  * headless Firefox (software WebRender); see the table README, "Performance tab". In Firefox every
  * frame in which anything changes redraws the whole table: what changes on its own (table effect,
- * image effects, flickering lights, others' pointers, pings) costs the most there, and paths,
- * token frames and the blur make each redraw dearer. Left out because they measured as free: the
+ * image effects, flickering lights, others' pointers, pings) costs the most there, and the blur
+ * (most), paths and token frames make each redraw dearer. Left out because they measured as free: the
  * cloth pattern, the dot grid, presence, notes, shadows and masks.
  * @type {PerformanceEffect[]}
  */
 export const PERFORMANCE_EFFECTS = [
-  { key: "path-motions", cost: { blink: "high", gecko: "high" }, reduced: true },
-  { key: "token-frames", cost: { blink: "medium", gecko: "high" }, reduced: true },
+  { key: "path-motions", cost: { blink: "high", gecko: "medium" }, reduced: true },
+  { key: "token-frames", cost: { blink: "medium", gecko: "medium" }, reduced: true },
   { key: "table-effect", cost: { blink: "low", gecko: "high" }, reduced: true },
   { key: "image-effects", cost: { blink: "medium", gecko: "high" }, reduced: true },
   { key: "panel-blur", cost: { blink: "low", gecko: "high" }, reduced: false },
@@ -58,7 +58,7 @@ const REDUCED = new Set(PERFORMANCE_EFFECTS.filter((effect) => effect.reduced).m
 /** Keys of `PERFORMANCE_EFFECTS`, most expensive first, per engine. */
 const RANK = {
   blink: ["path-motions", "token-frames", "image-effects", "prop-lights", "table-effect", "cursors", "pings", "image-frames", "panel-blur", "dice"],
-  gecko: ["table-effect", "panel-blur", "cursors", "path-motions", "token-frames", "image-effects", "prop-lights", "pings", "image-frames", "dice"],
+  gecko: ["table-effect", "panel-blur", "cursors", "image-effects", "prop-lights", "path-motions", "token-frames", "pings", "image-frames", "dice"],
 };
 
 /** @returns {BrowserEngine} */

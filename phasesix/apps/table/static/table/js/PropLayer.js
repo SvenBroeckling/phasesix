@@ -100,7 +100,11 @@ export class PropLayer {
     camera.on("change", () => this._syncCamera());
     new ResizeObserver(() => this._resize()).observe(viewport);
     document.addEventListener("visibilitychange", () => this._updateLoop());
-    window.addEventListener(EFFECTS_EVENT, () => this._updateLoop());
+    // The prop lights' switch or "reduce effects", here, in another tab or in the system.
+    const update = () => this._updateLoop();
+    window.addEventListener(EFFECTS_EVENT, update);
+    window.addEventListener("storage", update);
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", update);
   }
 
   /** @param {TableObject} object  any object; non-props are ignored */
