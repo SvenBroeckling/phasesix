@@ -25,6 +25,8 @@
  * @property {string} label  i18n key
  * @property {string} group  the picker's group (`EFFECT_GROUPS` in TableEffects.js)
  * @property {number} [resolution]  canvas resolution factor (soft effects render smaller)
+ * @property {number} [fps]  at most this many frames per second (slow effects redraw less often;
+ *   every canvas change makes the browser recomposite the whole table)
  * @property {(intensity: number, layer: "below" | "above") => string} [tint]  a still colour veil
  *   behind the particles, painted as the canvas' CSS background so it costs nothing per frame
  * @property {() => TableEffect} create

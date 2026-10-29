@@ -51,6 +51,11 @@ const HIGH_DPI = 1.75;
 const HIGH_DPI_RESOLUTION = 0.75;
 /** Frames longer than this (a stalled tab) are treated as this long. */
 const MAX_DT = 0.05;
+/**
+ * An effect with a frame rate cap (`EffectDef.fps`) draws on the first animation frame at most
+ * this many ms before its slot is due, so display rates that don't divide the cap still reach it.
+ */
+const FRAME_SLACK_MS = 5;
 
 /**
  * The table's animated effect (`table.effect`, set in the GM's settings): one canvas in screen
@@ -85,6 +90,8 @@ export class TableEffects {
     this._frame = 0;
     this._last = 0;
     this._start = 0;
+    /** When an effect with a frame rate cap draws next (`performance.now()` ms). */
+    this._due = 0;
     /**
      * Whether motion is reduced (`effectsReduced`), kept current by the listeners below: asking
      * every frame cost a media query and a localStorage read.
@@ -154,6 +161,8 @@ export class TableEffects {
     // A high-DPI screen composites the canvas at four times the pixels: render it smaller there.
     const highDpi = (window.devicePixelRatio || 1) >= HIGH_DPI;
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO) * (this.def.resolution ?? 1) * (highDpi ? HIGH_DPI_RESOLUTION : 1);
+    // A new size clears the canvas: draw again on the next frame, even within a capped rate.
+    this._due = 0;
     this.canvas.width = Math.max(1, Math.round(this.width * this.pixelRatio));
     this.canvas.height = Math.max(1, Math.round(this.height * this.pixelRatio));
     this.effect.resize(this._view());
@@ -191,6 +200,16 @@ export class TableEffects {
     if (!this.effect || document.hidden || this.reduced) {
       this._schedule();
       return;
+    }
+    const fps = this.def?.fps;
+    if (fps) {
+      // Slots on a fixed grid, so the average rate stays at the cap; after a stall it starts anew.
+      if (now < this._due - FRAME_SLACK_MS) {
+        this._frame = requestAnimationFrame(this._tick);
+        return;
+      }
+      const interval = 1000 / fps;
+      this._due = this._due + interval > now ? this._due + interval : now + interval;
     }
     const dt = this._last ? Math.min(MAX_DT, (now - this._last) / 1000) : 1 / 60;
     this._last = now;

@@ -312,6 +312,7 @@ export const WEATHER = {
     label: "effect.fog",
     group: "weather",
     resolution: 0.5,
+    fps: 30,
     create: fog,
   },
   sandstorm: {
