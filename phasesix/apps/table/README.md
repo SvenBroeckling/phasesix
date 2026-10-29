@@ -447,6 +447,8 @@ then three dark seconds). It pauses while the camera moves and stops with reduce
 "reduce effects". The compositor runs these animations without repainting the token, as long as
 nothing in the token depends on the moving layer: a CSS `outline` on the token does (Chrome then
 repaints and re-rasters it every frame), so a hidden token's dashed mark is a `::before` border.
+Hidden images and maps do the same for their animated image frames. The other hidden objects keep
+the plain `outline`: they have no compositor animations inside it.
 
 ## Ghost cursors
 
