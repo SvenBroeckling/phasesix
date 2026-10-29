@@ -664,7 +664,13 @@ and controllers work as for other objects.
     stepped opacity are much cheaper than animating a dash offset along a long stroke, which is
     why *Marching* on lines does not use one.
   - CSS only: opacity, the transform of a stamp's wrapper, `stroke-dashoffset`. No script per
-    frame. Phases come from the stamp's index, so everyone sees the same. Off under
+    frame. Chrome gives every animated SVG element a compositing layer of its own and restyles
+    it every frame, so elements that play the same opacity animation in step share one animated
+    group: *Marching* stamps and dashes join one group per phase (`PhaseGroups`; an element
+    that would overlap one already grouped starts a new set of groups, so overlaps keep their
+    order and their own opacity), and *Draw itself* wraps neighbouring stamps of the same step.
+    A long marching path costs three animations instead of hundreds; the picture is the same.
+    Phases come from the stamp's index, so everyone sees the same. Off under
     `prefers-reduced-motion` and "reduce effects" (not rendered), paused while the page is
     hidden. `PathObject` computes the motion (`activeMotion`), stamps take theirs in
     `placeStamps`, path motions wrap the drawing (`applyPathMotion`) before markers and label,
