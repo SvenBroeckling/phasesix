@@ -36,8 +36,9 @@ export const EFFECTS_EVENT = "table-reduce-effects";
  * headless Firefox (software WebRender); see the table README, "Performance tab". In Firefox every
  * frame in which anything changes redraws the whole table: what changes on its own (table effect,
  * image effects, flickering lights, others' pointers, pings) costs the most there, and the blur
- * (most), paths and token frames make each redraw dearer. Left out because they measured as free: the
- * cloth pattern, the dot grid, presence, notes, shadows and masks.
+ * (most), paths and token frames make each redraw dearer. The cloth pattern has a switch too (the
+ * user asked for one), though drawn as a background image it measured as almost free. Left out
+ * because they measured as free: the dot grid, presence, notes, shadows and masks.
  * @type {PerformanceEffect[]}
  */
 export const PERFORMANCE_EFFECTS = [
@@ -52,13 +53,15 @@ export const PERFORMANCE_EFFECTS = [
   { key: "cursors", cost: { blink: "low", gecko: "high" }, reduced: false },
   { key: "pings", cost: { blink: "low", gecko: "medium" }, reduced: true },
   { key: "dice", cost: { blink: "low", gecko: "low" }, reduced: true },
+  // A still picture, so "reduce effects" leaves it; its switch hides it.
+  { key: "cloth-pattern", cost: { blink: "low", gecko: "low" }, reduced: false },
 ];
 const REDUCED = new Set(PERFORMANCE_EFFECTS.filter((effect) => effect.reduced).map((effect) => effect.key));
 
 /** Keys of `PERFORMANCE_EFFECTS`, most expensive first, per engine. */
 const RANK = {
-  blink: ["path-motions", "token-frames", "image-effects", "prop-lights", "table-effect", "cursors", "pings", "image-frames", "panel-blur", "dice"],
-  gecko: ["table-effect", "panel-blur", "cursors", "image-effects", "prop-lights", "path-motions", "token-frames", "pings", "image-frames", "dice"],
+  blink: ["path-motions", "token-frames", "image-effects", "prop-lights", "table-effect", "cursors", "pings", "image-frames", "panel-blur", "cloth-pattern", "dice"],
+  gecko: ["table-effect", "panel-blur", "cursors", "image-effects", "prop-lights", "path-motions", "token-frames", "pings", "image-frames", "cloth-pattern", "dice"],
 };
 
 /** @returns {BrowserEngine} */

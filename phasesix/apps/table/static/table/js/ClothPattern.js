@@ -1,5 +1,5 @@
 // @ts-check
-import { derivedPatternColor, PATTERNS, patternUrl, readPattern } from "./clothPatterns.js";
+import { derivedPatternColor, PATTERNS, patternImage, readPattern } from "./clothPatterns.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./types.js").TableInfo} TableInfo */
@@ -20,24 +20,26 @@ const FADE_MIN = 0.15;
 const MIN_FACTOR = 0.5;
 const MAX_FACTOR = 1.25;
 /**
- * Device px of a tile on screen above which the layer stays viewport-sized and its mask follows the
- * camera instead (`_follow`): Chrome rasterizes a large repeated mask tile at a lower resolution,
- * which an oversized layer would show as soft edges where a viewport-sized one draws them sharp.
+ * Device px of a tile on screen above which the layer stays viewport-sized and its tiles follow the
+ * camera instead (`_follow`): Chrome rasterizes a large repeated tile at a lower resolution, which
+ * an oversized layer would show as soft edges where a viewport-sized one draws them sharp.
  */
 const MAX_TILE_PX = 1800;
 
 /**
- * A bundled pattern on the table cloth: one layer in the pattern colour, masked by the pattern's
- * tile, above the cloth colour and a cover image. Like a tiled cloth image it is fixed to the table
- * (one tile px per world px times the pattern's scale), so it pans and zooms with the objects. Like
- * the dot grid (`Camera._placeDots`) it follows the camera by transform: it is laid out (size, mask
- * size and position for the camera of that moment) when the camera settles, large enough to cover
- * the viewport while a pan shifts it by less than a tile and a zoom scales it by
- * `MIN_FACTOR`…`MAX_FACTOR`. A pan never repaints it, a zoom only when it leaves that range. At
- * rest its transform is none, so it looks exactly like a viewport-sized layer. Tiles larger than
- * `MAX_TILE_PX` on screen (a large pattern scale, zoomed in far) keep a viewport-sized layer whose
- * mask follows the camera. Small features on screen fade out (see `FADE_START`), so a zoomed-out
- * table stays calm.
+ * A bundled pattern on the table cloth: one layer whose background repeats the pattern's tile in
+ * the pattern colour (`patternImage`), above the cloth colour and a cover image. (It used to be a
+ * layer of the colour masked by the tile, which looks the same, but Firefox's WebRender rasterizes
+ * a repeated mask on the CPU, and on this large layer that made every frame slow.) Like a tiled
+ * cloth image it is fixed to the table (one tile px per world px times the pattern's scale), so it
+ * pans and zooms with the objects. Like the dot grid (`Camera._placeDots`) it follows the camera by
+ * transform: it is laid out (size, tile size and position for the camera of that moment) when the
+ * camera settles, large enough to cover the viewport while a pan shifts it by less than a tile and
+ * a zoom scales it by `MIN_FACTOR`…`MAX_FACTOR`. A pan never repaints it, a zoom only when it
+ * leaves that range. At rest its transform is none, so it looks exactly like a viewport-sized
+ * layer. Tiles larger than `MAX_TILE_PX` on screen (a large pattern scale, zoomed in far) keep a
+ * viewport-sized layer whose tiles follow the camera. Small features on screen fade out (see
+ * `FADE_START`), so a zoomed-out table stays calm.
  */
 export class ClothPattern {
   /**
@@ -60,6 +62,8 @@ export class ClothPattern {
      * @type {{x: number, y: number, scale: number, width: number, height: number} | null}
      */
     this.laidOut = null;
+    /** The tile image shown or loading (`patternImage` id), so a late load can't override a newer one. */
+    this.image = "";
     camera.on("change", () => this._follow(false));
     camera.on("settle", () => this._follow(true));
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this._follow(true)).observe(viewport);
@@ -73,13 +77,21 @@ export class ClothPattern {
     this.element.hidden = !def;
     if (!def) {
       this.tile = null;
+      this.image = "";
       return;
     }
-    const mask = `url("${patternUrl(pattern.key)}")`;
-    const style = this.element.style;
-    style.setProperty("mask-image", mask);
-    style.setProperty("-webkit-mask-image", mask);
-    style.backgroundColor = pattern.color || derivedPatternColor(table.background_color);
+    const color = pattern.color || derivedPatternColor(table.background_color);
+    const image = `${pattern.key} ${color}`;
+    if (image !== this.image) {
+      this.image = image;
+      this.element.style.backgroundImage = "";
+      patternImage(pattern.key, color).then(
+        (url) => {
+          if (this.image === image) this.element.style.backgroundImage = url;
+        },
+        (error) => console.warn(error),
+      );
+    }
     this.tile = { width: def.size[0] * pattern.scale, height: def.size[1] * pattern.scale };
     this.detail = def.detail * pattern.scale;
     this.opacity = pattern.opacity;
@@ -101,7 +113,7 @@ export class ClothPattern {
     if (Math.max(tileWidth, tileHeight) * (window.devicePixelRatio || 1) > MAX_TILE_PX) {
       this.laidOut = null;
       style.transform = "";
-      this._mask("100%", "100%", x, y, tileWidth, tileHeight);
+      this._layout("100%", "100%", x, y, tileWidth, tileHeight);
       return;
     }
     let laidOut = this.laidOut;
@@ -116,7 +128,7 @@ export class ClothPattern {
     ) {
       // The layer starts at the viewport's corner and reaches past the other one far enough to
       // cover it however it is shifted below (less than a tile) and scaled (down to MIN_FACTOR).
-      this._mask(`${rect.width / MIN_FACTOR + tileWidth}px`, `${rect.height / MIN_FACTOR + tileHeight}px`, x, y, tileWidth, tileHeight);
+      this._layout(`${rect.width / MIN_FACTOR + tileWidth}px`, `${rect.height / MIN_FACTOR + tileHeight}px`, x, y, tileWidth, tileHeight);
       laidOut = this.laidOut = { x, y, scale, width: rect.width, height: rect.height };
       factor = 1;
     }
@@ -128,7 +140,7 @@ export class ClothPattern {
   }
 
   /**
-   * Size the layer and lay its mask out for the camera at (x, y): world point (0, 0) on a tile corner.
+   * Size the layer and lay its tiles out for the camera at (x, y): world point (0, 0) on a tile corner.
    * @param {string} width
    * @param {string} height
    * @param {number} x
@@ -136,16 +148,12 @@ export class ClothPattern {
    * @param {number} tileWidth  screen px
    * @param {number} tileHeight
    */
-  _mask(width, height, x, y, tileWidth, tileHeight) {
+  _layout(width, height, x, y, tileWidth, tileHeight) {
     const style = this.element.style;
     style.width = width;
     style.height = height;
-    const size = `${tileWidth}px ${tileHeight}px`;
-    const position = `${mod(x, tileWidth)}px ${mod(y, tileHeight)}px`;
-    style.setProperty("mask-size", size);
-    style.setProperty("-webkit-mask-size", size);
-    style.setProperty("mask-position", position);
-    style.setProperty("-webkit-mask-position", position);
+    style.backgroundSize = `${tileWidth}px ${tileHeight}px`;
+    style.backgroundPosition = `${mod(x, tileWidth)}px ${mod(y, tileHeight)}px`;
   }
 }
 

@@ -498,6 +498,8 @@ const ENGLISH = {
   "perf.pings.hint": "Off: a pinged spot shows a still ring.",
   "perf.dice": "Dice effects",
   "perf.dice.hint": "Off: a still glow instead of sparks and shakes. The dice still roll.",
+  "perf.cloth-pattern": "Cloth pattern",
+  "perf.cloth-pattern.hint": "Off: the table cloth shows its colour or image without the pattern.",
   "startView.save": "Save this view as the start view",
   "startView.saved": "Start view saved: players open the table here",
   "startView.go": "Go to the start view",

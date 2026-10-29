@@ -100,20 +100,25 @@
 
 /* ---- Cloth pattern: a bundled pattern over the cloth (ClothPattern.js, PatternControls.js) -- */
 
-/* The pattern colour, masked by the pattern's tile. ClothPattern sizes it (larger than the
-   viewport) and its mask when the camera settles, and moves it by transform and opacity only. */
+/* The pattern's tile in the pattern colour, repeated as the background. ClothPattern sizes it
+   (larger than the viewport) and its tiles when the camera settles, and moves it by transform and
+   opacity only. */
 .table-cloth-pattern {
   position: absolute;
   top: 0;
   left: 0;
   transform-origin: 0 0;
   pointer-events: none;
-  -webkit-mask-repeat: repeat;
-  mask-repeat: repeat;
+  background-repeat: repeat;
   will-change: transform;
 }
 
 .table-cloth-pattern[hidden] {
+  display: none;
+}
+
+/* Switched off in the Performance tab (effectSettings.js): the cloth without its pattern. */
+.table-effect-off--cloth-pattern .table-cloth-pattern {
   display: none;
 }
 

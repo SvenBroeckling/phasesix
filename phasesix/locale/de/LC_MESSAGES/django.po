@@ -12134,6 +12134,14 @@ msgctxt "table"
 msgid "Off: a pinged spot shows a still ring."
 msgstr "Aus: Eine gepingte Stelle zeigt einen ruhenden Ring."
 
+msgctxt "table"
+msgid "Cloth pattern"
+msgstr "Tischtuchmuster"
+
+msgctxt "table"
+msgid "Off: the table cloth shows its colour or image without the pattern."
+msgstr "Aus: Das Tischtuch zeigt seine Farbe oder sein Bild ohne Muster."
+
 #: apps/table/labels.py:595
 msgctxt "table"
 msgid "Dice effects"

@@ -597,6 +597,11 @@ def table_labels() -> dict[str, str]:
             "table",
             "Off: a still glow instead of sparks and shakes. The dice still roll.",
         ),
+        "perf.cloth-pattern": pgettext("table", "Cloth pattern"),
+        "perf.cloth-pattern.hint": pgettext(
+            "table",
+            "Off: the table cloth shows its colour or image without the pattern.",
+        ),
         "startView.save": pgettext("table", "Save this view as the start view"),
         "startView.saved": pgettext(
             "table", "Start view saved: players open the table here"

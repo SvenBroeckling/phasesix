@@ -896,14 +896,17 @@ server or other people at the table, and every change applies at once.
   | `cursors` | the others' pointers are not shown (CSS); "reduce effects" only stills them | no |
   | `pings` | the still ring and dot | yes |
   | `dice` | a still glow instead of the moving dice effects; the dice still roll | yes |
+  | `cloth-pattern` | the pattern layer is hidden (CSS); colour and cloth image stay | no |
 
 - **Code:** effects ask `effectEnabled(key)` (switched on and not covered by "reduce effects")
   and listen to `EFFECTS_EVENT` on `window` plus `storage` (another tab). `applyEffectClasses`
   keeps `table-effect-off--<key>` on `<body>` for every switch that is off, so CSS rules can stop
   animations without per-object code; `.table-root.is-effects-reduced` stays the master's class.
   The stored values are cached (effects ask every frame) and read again on a `storage` event.
-- **Left out because they measured as free:** the cloth pattern (moved by transform), the dot
-  grid, presence, notes, shadows and masks.
+- **The cloth pattern** has a switch as well (asked for by the user), ranked low: drawn as a
+  background image since PF21 it costs about nothing, in Firefox with hardware WebRender too,
+  except during a wheel zoom with the noise patterns (see "Cloth pattern").
+- **Left out because they measured as free:** the dot grid, presence, notes, shadows and masks.
 - **Ranking**, from fps with one switch off against all on on a busy table (91 objects, 86 of them
   GM-only, fog at 30 fps; 1813×920 @ DPR 1.4, fit view; headless Chrome with the GPU, headless
   Firefox with software WebRender; medians of three runs):
@@ -932,7 +935,13 @@ A pattern over the cloth's colour, stored as `Table.settings["pattern"]` and alw
 
 - a bundled pattern: a seamless SVG tile in `static/table/patterns/<key>.svg` (CC0, drawn for
   PhaseSix, see the `LICENSE.md` there). The client (`clothPatterns.js`, which lists the same
-  keys, and `ClothPattern.js`) uses it as a CSS mask over a layer in the pattern `color`. A
+  keys, and `ClothPattern.js`) repeats it as the background of a layer, recoloured to the pattern
+  `color` (`patternImage`: a small SVG that draws the tile through an `feFlood` + `feComposite in`
+  filter, so the colour keeps the tile's alpha; it looks the same as the colour masked by the
+  tile, which the layer used before PF21: in Firefox with hardware WebRender a repeated
+  `mask-image` made panning about 3× and wheel zoom up to 50× slower). Tiles with filters of their
+  own (the noise of `grain`, `marble`, `topo`) are still rasterized again by Firefox at every
+  relayout of a wheel zoom, which slows that zoom down (topo: about 35–60 instead of 156 fps). A
   `null` colour is derived from the background colour (lighter on a dark cloth, darker on a
   light one). The layer sits above the colour and a cover image;
 - `image`: the uploaded cloth image repeated on the table (`Cloth.js` "tile"), in its own
@@ -942,10 +951,10 @@ A pattern over the cloth's colour, stored as `Table.settings["pattern"]` and alw
 
 A pattern is fixed to the table: one tile px per world px times `scale`, so it pans and zooms with
 the objects. Like the dot grid, the bundled pattern's layer follows a moving camera by transform
-only: `ClothPattern` lays it out (size, mask size and position) when the camera settles, larger
+only: `ClothPattern` lays it out (size, tile size and position) when the camera settles, larger
 than the viewport by a tile plus room for halving the zoom, so a pan doesn't repaint it and a zoom
 only every 25 % in or 50 % out; at rest its transform is none. A tile larger than 1800 device px on
-screen (a large `scale`, zoomed in far) keeps a viewport-sized layer whose mask follows the camera:
+screen (a large `scale`, zoomed in far) keeps a viewport-sized layer whose tiles follow the camera:
 on the larger layer Chrome would draw such a tile at a lower resolution (soft edges). The uploaded
 image tile also follows through background size and position. Patterns fade as their features (a
 board, a hexagon) shrink below 24 px on screen, down to 15 % of the opacity at 6 px, so a
