@@ -26,6 +26,8 @@ from apps.knowledge.docs import (
     Doc,
     Entry,
     assign,
+    check_range,
+    check_ranges,
     document,
     image_url,
     index,
@@ -40,8 +42,8 @@ from apps.plots.models import Plot
 from apps.rules.models import Foe
 
 PROMPT_NOTES = """\
-Characters: you can write a character's name, description and pronoun \
-(see "fields"); lineage and currency map are set at creation. Notes are at \
+Characters: you can write a character's name, description, pronoun, size \
+(cm), weight (kg) and date of birth (see "fields"); lineage and currency map are set at creation. Notes are at \
 /characters/<slug>/notes/; private ones are visible only to those who may \
 edit the character. Everything else is in the relation lists the \
 frontmatter links, at /characters/<slug>/<relation>/: templates, \
@@ -243,6 +245,26 @@ def pronoun_choices():
     return ", ".join(f"{p.pk} ({p})" for p in Pronoun.objects.order_by("pk"))
 
 
+def choose_pronoun(value):
+    """The ``Pronoun`` with id ``value``; the error lists the choices."""
+    from apps.knowledge.kinds.character_relations import catalog_object
+
+    return catalog_object(Pronoun.objects.all(), value, "pronoun", pronoun_choices())
+
+
+# Centimetres and kilograms; a world may name the units differently.
+BODY_FIELDS = {
+    "size": "Height in cm, 1 to 1000, or null.",
+    "weight": "Weight in kg, 1 to 10000, or null.",
+}
+BODY_RANGES = {"size": (1, 1000), "weight": (1, 10000)}
+
+
+def body_value(name, value):
+    """``value`` of ``size`` or ``weight`` within ``BODY_RANGES``; ``None`` passes."""
+    return None if value is None else check_range(name, value, *BODY_RANGES[name])
+
+
 class CharacterDoc(Doc):
     """A character; relation lists (templates, ...) link to their own documents.
 
@@ -253,6 +275,8 @@ class CharacterDoc(Doc):
         "name": "The character's name.",
         "description": "Appearance, background and personality, as Markdown.",
         "pronoun": "The id of the character's pronouns.",
+        **BODY_FIELDS,
+        "date_of_birth": "The date of birth as text, at most 40 characters, or null.",
     }
 
     def field_hints(self):
@@ -298,26 +322,23 @@ class CharacterDoc(Doc):
             plot=_plot_ref(character.plot, self.user),
             lineage=character.lineage.name,
             pronoun=str(character.pronoun),
+            size=character.size,
+            weight=character.weight,
+            date_of_birth=character.date_of_birth,
             is_npc=character.is_plot_npc,
             notes=link("notes", character=character.slug),
             **relation_links(character),
         )
 
     def write(self, fields):
-        from apps.knowledge.kinds.character_relations import catalog_object
-
         character = readable_character(self.user, self.slug)
         if not character.may_edit(self.user):
             raise PermissionDenied("You may not edit this character.")
         fields = dict(fields)
         if "pronoun" in fields:
-            character.pronoun = catalog_object(
-                Pronoun.objects.all(),
-                fields.pop("pronoun"),
-                "pronoun",
-                pronoun_choices(),
-            )
+            character.pronoun = choose_pronoun(fields.pop("pronoun"))
         assign(character, fields, tuple(self.fields))
+        check_ranges(character, fields, BODY_RANGES)
         character.save()
         return link("character", slug=character.slug)
 

@@ -280,9 +280,12 @@ def check_range(name, value, minimum, maximum):
 
 
 def check_ranges(obj, fields, ranges):
-    """``check_range`` for each ``{name: (minimum, maximum)}`` that ``fields`` set on ``obj``."""
+    """``check_range`` for each ``{name: (minimum, maximum)}`` that ``fields`` set on ``obj``.
+
+    ``None``, which clears a nullable field, passes.
+    """
     for name, (minimum, maximum) in ranges.items():
-        if name in fields:
+        if name in fields and getattr(obj, name) is not None:
             check_range(name, getattr(obj, name), minimum, maximum)
 
 

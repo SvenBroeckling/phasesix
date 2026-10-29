@@ -168,6 +168,32 @@ class CharacterTest(DataTestCase):
         self.pc.refresh_from_db()
         self.assertEqual((self.pc.name, self.pc.description), ("Renamed", "Tall."))
 
+    def test_owner_writes_size_weight_and_date_of_birth(self):
+        path = f"/characters/{self.pc.slug}.md"
+        fields = {"size": 181, "weight": 77, "date_of_birth": "3rd of Frost"}
+        self.call("write", path=path, fields=fields)
+        self.pc.refresh_from_db()
+        self.assertEqual((self.pc.size, self.pc.weight), (181, 77))
+        self.assertEqual(self.pc.date_of_birth, "3rd of Frost")
+        text = self.call("read", path=path)
+        self.assertIn("size: 181", text)
+        self.assertIn("weight: 77", text)
+        self.assertIn('date_of_birth: "3rd of Frost"', text)
+        self.assertIn('"size": "Height in cm, 1 to 1000, or null."', text)
+
+        for fields, message in (
+            ({"size": 0}, "size: must be from 1 to 1000"),
+            ({"weight": 10001}, "weight: must be from 1 to 10000"),
+            ({"size": "tall"}, "size"),
+            ({"date_of_birth": "x" * 41}, "date_of_birth"),
+        ):
+            with self.subTest(fields=fields):
+                text = self.call("write", expect_error=True, path=path, fields=fields)
+                self.assertIn(message, text)
+        self.call("write", path=path, fields={"size": None})
+        self.pc.refresh_from_db()
+        self.assertEqual((self.pc.size, self.pc.weight), (None, 77))
+
     def test_game_values_are_not_writable(self):
         for field in ("health", "arcana", "reputation", "lineage", "campaign"):
             text = self.call(

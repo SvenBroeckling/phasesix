@@ -5,7 +5,7 @@ from unittest import mock
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from apps.characters.models import Character
+from apps.characters.models import Character, Pronoun
 from apps.knowledge import docs
 from apps.knowledge.models import AccessToken
 from apps.knowledge.tests.utils import (
@@ -16,9 +16,10 @@ from apps.knowledge.tests.utils import (
     image_bytes,
 )
 from apps.plots.models import Handout, Location, PlotElement, PlotElementHandout
-from apps.plots.npcs import create_quick_npc
+from apps.plots.npcs import create_quick_npc, default_pronoun
 from apps.plots.visibility import campaign_plot_context
-from apps.worlds.models import World
+from apps.rules.models import Extension
+from apps.worlds.models import Language, LanguageGroup, World
 
 
 class PlotDocsTest(KnowledgeTestCase):
@@ -522,3 +523,114 @@ class PlotDocsTest(KnowledgeTestCase):
                 self.assertEqual(response.status_code, 400)
         self.plot.refresh_from_db()
         self.assertFalse(self.plot.image)
+
+
+class QuickNpcDetailsTest(KnowledgeTestCase):
+    """NPCs created with pronoun, size, weight and languages."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.gm = create_user("gm")
+        cls.player = create_user("player")
+        cls.tokens = {user: AccessToken.issue(user) for user in (cls.gm, cls.player)}
+        cls.plot = create_plot(
+            "Heist", cls.gm, create_campaign("Saga", cls.gm, players=[cls.player])
+        )
+        cls.she = Pronoun.objects.create(
+            nominative_en="she",
+            dative_en="her",
+            possessive_en="her",
+            copula_verb_en="is",
+        )
+        group = LanguageGroup.objects.create(name_en="Common tongues")
+        world = cls.plot.world_extension
+        cls.common = cls.language("Common", group, world)
+        cls.elvish = cls.language("Elvish", group, world)
+        cls.foreign = cls.language(
+            "Martian",
+            group,
+            Extension.objects.create(name_de="Mars", identifier="mars", type="w"),
+        )
+
+    @classmethod
+    def language(cls, name, group, extension):
+        language = Language.objects.create(
+            name_de=name,
+            name_en=name,
+            country_name_de=name,
+            amount_of_people_speaking=1,
+            group=group,
+        )
+        language.extensions.add(extension)
+        return language
+
+    as_user = PlotDocsTest.as_user
+    path = PlotDocsTest.path
+
+    def create(self, expect_error=False, **fields):
+        return self.as_user(
+            self.gm,
+            "write",
+            expect_error,
+            path=self.path("/npcs/"),
+            fields={"name": "Bram", **fields},
+        )
+
+    def test_the_intro_lists_the_new_fields_and_pronoun_ids(self):
+        intro = self.as_user(self.gm, "read", path=self.path("/npcs/index.md"))
+        for text in ("pronoun (an id:", f"{self.she.pk} (she", "size", "languages"):
+            self.assertIn(text, intro)
+
+    def test_creating_an_npc_with_all_details(self):
+        self.create(
+            pronoun=self.she.pk,
+            size=172,
+            weight=64,
+            languages=[self.elvish.pk, "common", self.elvish.pk],
+        )
+        npc = Character.objects.get(name="Bram")
+        self.assertEqual((npc.pronoun, npc.size, npc.weight), (self.she, 172, 64))
+        self.assertEqual(
+            set(npc.characterlanguage_set.values_list("language", flat=True)),
+            {self.common.pk, self.elvish.pk},
+        )
+        text = self.as_user(self.gm, "read", path=f"/characters/{npc.slug}.md")
+        self.assertIn('pronoun: "she', text)
+        self.assertIn("size: 172", text)
+        self.assertIn("weight: 64", text)
+
+    def test_omitted_details_keep_the_defaults(self):
+        self.create()
+        npc = Character.objects.get(name="Bram")
+        self.assertEqual(npc.pronoun, default_pronoun())
+        self.assertIsNone(npc.size)
+        self.assertIsNone(npc.weight)
+        self.assertFalse(npc.characterlanguage_set.exists())
+
+    def test_invalid_details_create_nothing(self):
+        for fields, message in (
+            ({"pronoun": 0}, "pronoun: no id 0; use an id from"),
+            ({"pronoun": "she"}, "pronoun: expected an integer id"),
+            ({"size": 0}, "size: must be from 1 to 1000"),
+            ({"weight": 10001}, "weight: must be from 1 to 10000"),
+            ({"size": "tall"}, "size: expected an integer"),
+            ({"languages": "Common"}, "languages: expected a list"),
+            ({"languages": [self.foreign.pk]}, f"no language {self.foreign.pk}"),
+            ({"languages": ["Klingon"]}, f"choices: {self.common.pk} (Common)"),
+            ({"species": "elf"}, "unknown field 'species'"),
+        ):
+            with self.subTest(fields=fields):
+                text = self.create(True, **{"languages": [self.common.pk], **fields})
+                self.assertIn(message, text)
+        self.assertFalse(Character.objects.filter(name="Bram").exists())
+
+    def test_players_may_not_create_npcs_with_details(self):
+        self.as_user(
+            self.player,
+            "write",
+            True,
+            path=self.path("/npcs/"),
+            fields={"name": "Bram", "languages": [self.common.pk]},
+        )
+        self.assertFalse(Character.objects.filter(name="Bram").exists())

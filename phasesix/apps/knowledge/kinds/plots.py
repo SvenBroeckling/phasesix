@@ -11,6 +11,7 @@ game master as well.
 """
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import Max, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -43,7 +44,7 @@ from apps.plots.models import (
     keep_if_unlinked,
     may_delete_linked,
 )
-from apps.plots.npcs import create_quick_npc
+from apps.plots.npcs import create_quick_npc, default_pronoun
 from apps.plots.visibility import campaign_plot_context, register_add_target
 from apps.table.sources import campaign_foes
 from apps.worlds.models import World
@@ -53,11 +54,12 @@ A plot is a tree of elements (chapters at the top, scenes and parts below \
 them). Elements link NPCs, foes, handouts and locations. Write an element's \
 link lists as complete lists of paths: what you leave out is unlinked. \
 Anything you create or link is hidden from players until the game master \
-reveals it in PhaseSix. Create NPCs through /plots/<id>/npcs/index.md, then \
-link them to elements. Link foes from the campaign's foes; as game master, \
-create a missing one as campaign homebrew in /campaigns/<slug>/foes/. Keep \
-names, places and history consistent with the world's wiki and the \
-campaign's characters."""
+reveals it in PhaseSix. Create NPCs through /plots/<id>/npcs/index.md, \
+with the pronoun, size, weight and languages that fit them (its intro lists \
+the pronoun ids), then link them to elements. Link foes from the campaign's \
+foes; as game master, create a missing one as campaign homebrew in \
+/campaigns/<slug>/foes/. Keep names, places and history consistent with \
+the world's wiki and the campaign's characters."""
 
 PLOT_FIELDS = {
     "name": "The plot's title.",
@@ -643,23 +645,40 @@ class MaterialConcept(MaterialDoc):
         ).delete()
 
 
+NPC_FIELDS = ("name", "role", "note", "pronoun", "size", "weight", "languages")
+
+
 class NpcList(PlotDoc):
-    """``/plots/<id>/npcs/index.md``; writing creates a quick NPC."""
+    """``/plots/<id>/npcs/index.md``; writing creates a quick NPC.
+
+    The character helpers are imported where they are used, as ``data``
+    imports this module.
+    """
 
     def read(self):
+        from apps.knowledge.kinds.data import pronoun_choices
+
         intro = ""
         if self.view.is_gm:
             intro = (
                 "Write to this list to create an NPC; fields: name, role, note "
-                "(Markdown), element (the path of the element to link it to; "
-                "default: the plot's register element), create_anyway (true to "
-                "create one although an NPC of that name exists). Its link "
-                "starts hidden from players."
+                "(Markdown), pronoun (an id: "
+                f"{pronoun_choices()}), size (height in cm, 1 to 1000), weight "
+                "(in kg, 1 to 10000), languages (a list of language names or ids "
+                "of the plot's world; a wrong one is refused with the choices), "
+                "element (the path of the element to link it to; default: the "
+                "plot's register element), create_anyway (true to create one "
+                "although an NPC of that name exists). Set the pronoun, size, "
+                "weight and languages that fit the NPC; without a pronoun it "
+                f"gets {default_pronoun()}. Its link starts hidden from players."
             )
         sections = {"NPCs": self.view.npc_entries()}
         return index(f"{self.view.plot.name}: NPCs", sections, intro)
 
     def write(self, fields):
+        from apps.knowledge.kinds.character_traits import LanguagesRelation
+        from apps.knowledge.kinds.data import BODY_FIELDS, body_value, choose_pronoun
+
         view = self.view
         view.require_edit()
         fields = dict(fields)
@@ -669,23 +688,39 @@ class NpcList(PlotDoc):
             if value is None
             else view.resolve_element(value, "element")
         )
-        allowed = ("name", "role", "note", "create_anyway")
+        allowed = (*NPC_FIELDS, "create_anyway")
         unknown = sorted(set(fields) - set(allowed))
         if unknown:
             raise ValidationError(
                 f"unknown field '{unknown[0]}'; writable: {', '.join(allowed)}, element"
             )
+        details = {}
+        if "pronoun" in fields:
+            details["pronoun"] = choose_pronoun(fields.pop("pronoun"))
+        for name in BODY_FIELDS:
+            if name in fields:
+                details[name] = body_value(name, fields.pop(name))
+        languages = fields.pop("languages", [])
+        if not isinstance(languages, list):
+            raise ValidationError("languages: expected a list of language ids or names")
         form = QuickNpcForm(fields, plot=view.plot)
         if not form.is_valid():
             raise ValidationError(form.errors.as_data())
-        npc = create_quick_npc(
-            view.plot,
-            self.user,
-            form.cleaned_data["name"],
-            role=form.cleaned_data["role"],
-            note=form.cleaned_data["note"],
-            element=element,
-        )
+        relation = LanguagesRelation()
+        # The languages are looked up in the new NPC's own scope; a wrong one
+        # rolls the NPC back.
+        with transaction.atomic():
+            npc = create_quick_npc(
+                view.plot,
+                self.user,
+                form.cleaned_data["name"],
+                role=form.cleaned_data["role"],
+                note=form.cleaned_data["note"],
+                element=element,
+                **details,
+            )
+            for language in relation.choose(npc, languages):
+                relation.add(npc, language, {}, check_slots=False)
         return character_path(npc)
 
 

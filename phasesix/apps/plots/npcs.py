@@ -50,13 +50,29 @@ def _currency_map(plot):
     )
 
 
+def default_pronoun():
+    """The pronoun of a quick NPC created without one."""
+    return Pronoun.objects.order_by("id").first()
+
+
 @transaction.atomic
-def create_quick_npc(plot, created_by, name, role="", note="", element=None):
+def create_quick_npc(
+    plot,
+    created_by,
+    name,
+    role="",
+    note="",
+    element=None,
+    pronoun=None,
+    size=None,
+    weight=None,
+):
     """Create a bare NPC that belongs to ``plot``, and link it to ``element``.
 
     Follows character creation (``CreateCharacterDataView.form_valid``) with
-    defaults for what a quick NPC does not ask for: the first lineage and
-    pronoun of the plot's extensions, the campaign's currency without money.
+    defaults for what a quick NPC does not ask for: the first lineage of the
+    plot's extensions, the first pronoun unless ``pronoun`` is given, the
+    campaign's currency without money.
     The NPC is the plot's own copy (``character.plot``), so its campaign is
     the plot's campaign. A new link to ``element`` is hidden from players.
     """
@@ -70,7 +86,9 @@ def create_quick_npc(plot, created_by, name, role="", note="", element=None):
         name=name,
         description=quick_npc_description(role, note),
         lineage=lineage,
-        pronoun=Pronoun.objects.order_by("id").first(),
+        pronoun=pronoun or default_pronoun(),
+        size=size,
+        weight=weight,
         currency_map=currency_map,
         created_by=created_by,
         plot=plot,
