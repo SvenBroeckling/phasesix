@@ -1,11 +1,11 @@
 // @ts-check
 import { effectsReduced, REDUCE_EFFECTS_EVENT } from "./DiceEffects.js";
 import { ImageObject } from "./objects/ImageObject.js";
+import { intersects as onScreen } from "./OffscreenObjects.js";
 import { EFFECT_KINDS, TABLE_EFFECTS } from "./TableEffects.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
-/** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
 /** @typedef {import("./tableEffects/common.js").EffectDef} EffectDef */
 /** @typedef {import("./tableEffects/common.js").EffectView} EffectView */
 /** @typedef {import("./tableEffects/common.js").TableEffect} TableEffect */
@@ -340,21 +340,4 @@ function createCanvas() {
   canvas.className = "table-image-effect";
   canvas.setAttribute("aria-hidden", "true");
   return canvas;
-}
-
-/**
- * Whether any part of the object lies in the world rectangle (by its rotated bounding box).
- * @param {TableObject} object
- * @param {{x: number, y: number, width: number, height: number}} view
- */
-function onScreen(object, view) {
-  const { x, y, width, height, rotation } = object.data;
-  const angle = (rotation * Math.PI) / 180;
-  const cos = Math.abs(Math.cos(angle));
-  const sin = Math.abs(Math.sin(angle));
-  const halfWidth = (width * cos + height * sin) / 2;
-  const halfHeight = (width * sin + height * cos) / 2;
-  const cx = x + width / 2;
-  const cy = y + height / 2;
-  return cx + halfWidth > view.x && cx - halfWidth < view.x + view.width && cy + halfHeight > view.y && cy - halfHeight < view.y + view.height;
 }

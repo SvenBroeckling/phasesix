@@ -26,6 +26,7 @@ import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, readGrid, snapPosition } from "./objects/grid.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
 import { ObjectStore } from "./ObjectStore.js";
+import { OffscreenObjects } from "./OffscreenObjects.js";
 import { PATH_KIND, setPathCameraScale } from "./objects/PathObject.js";
 import { PathBar } from "./PathBar.js";
 import { PathTool } from "./PathTool.js";
@@ -222,6 +223,8 @@ export class Table {
     this.store = new ObjectStore();
     /** Animated effects on single images and battlemaps (`data.effect`). */
     this.imageEffects = new ImageEffects({ store: this.store, camera: this.camera });
+    /** Pauses the animations of objects well outside the view. */
+    this.offscreen = new OffscreenObjects({ store: this.store, camera: this.camera });
     /** The 3D props: one three.js canvas between the objects and the tokens layer. */
     this.propLayer = new PropLayer({
       world: this.world,
