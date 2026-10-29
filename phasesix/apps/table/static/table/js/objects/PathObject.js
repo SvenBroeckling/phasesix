@@ -50,7 +50,10 @@ export class PathObject extends TableObject {
       hit.classList.add("table-path__hit");
       const arms = /** @type {SVGGElement} */ (document.createElementNS(SVG, "g"));
       arms.classList.add("table-path__arms");
-      svg.append(drawing, hit, arms);
+      // The invisible hit stroke goes below the drawing (which takes no pointer input): above
+      // the animated stamps, Chrome would give it a compositing layer of its own for overlapping
+      // them, as large as the whole curve.
+      svg.append(hit, drawing, arms);
       const handles = document.createElement("div");
       handles.className = "table-path__handles";
       this.content.append(svg, handles);
