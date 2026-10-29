@@ -130,6 +130,7 @@ export const tokenLooks = new TokenLooks();
  */
 export function applyFrame(token, frameElement, frame, shape) {
   const key = `${frame}/${shape}`;
+  watchCamera(token);
   token.dataset.frame = frame;
   if (token.dataset.frameBuilt === key) return;
   token.dataset.frameBuilt = key;
@@ -139,6 +140,79 @@ export function applyFrame(token, frameElement, frame, shape) {
   const base = layer("tf-base", markup.base);
   const anim = layer(`tf-anim tf-anim--${markup.motion}`, markup.anim);
   frameElement.after(base, anim);
+}
+
+/**
+ * While the camera moves (`.table-world.is-moving`, set by Camera), the animated layers stand
+ * still. A CSS animation that is only paused keeps its compositor layer, and the health bar, the
+ * badges and the layer's own paint above it need layers of their own then: about four per token,
+ * which Chrome layerizes again on every camera frame (~8 ms per frame for 25 tokens). So the
+ * rendered layers are frozen instead: each keeps its current pose as inline style, without an
+ * animation. When the camera settles the animation comes back with a negative delay of the time
+ * it had played, so it goes on from the same point, as after the pause. Layers of skipped objects
+ * (OffscreenObjects) and layers built during a move are held by the CSS pause.
+ * @type {Map<SVGElement, number>} frozen layer → active time of its animation in ms
+ */
+const frozen = new Map();
+/** @type {Element | null} the world whose `is-moving` class is watched */
+let watchedWorld = null;
+
+/**
+ * Start watching the camera, once the table's world exists (pickers have none).
+ * @param {HTMLElement} token
+ */
+function watchCamera(token) {
+  if (watchedWorld || typeof MutationObserver === "undefined") return;
+  const world = token.closest(".table-world") || document.querySelector(".table-world");
+  if (!world) return;
+  watchedWorld = world;
+  let moving = world.classList.contains("is-moving");
+  new MutationObserver(() => {
+    const now = world.classList.contains("is-moving");
+    if (now === moving) return;
+    moving = now;
+    if (now) {
+      freezeFrames(world);
+      return;
+    }
+    // Wait for the next frame: on a slow machine Camera may settle between two frames of one
+    // gesture, and thawing and freezing all layers again then cost more than the pause saves.
+    requestAnimationFrame(() => {
+      if (!world.classList.contains("is-moving")) thawFrames();
+    });
+  }).observe(world, { attributes: true, attributeFilter: ["class"] });
+}
+
+/** @param {Element} world */
+function freezeFrames(world) {
+  /** @type {[SVGElement, number, string, string][]} */
+  const poses = [];
+  for (const layer of /** @type {NodeListOf<SVGElement>} */ (world.querySelectorAll(".tf-anim"))) {
+    if (frozen.has(layer) || layer.closest(".table-object--offscreen")) continue;
+    const animation = layer.getAnimations().find((item) => item instanceof CSSAnimation);
+    const timing = animation?.effect?.getComputedTiming();
+    if (!timing || typeof timing.localTime !== "number") continue;
+    const computed = getComputedStyle(layer);
+    poses.push([layer, timing.localTime - Number(timing.delay || 0), computed.transform, computed.opacity]);
+  }
+  // Read all poses before writing any, so the style is computed once.
+  for (const [layer, active, transform, opacity] of poses) {
+    layer.style.animation = "none";
+    layer.style.transform = transform;
+    layer.style.opacity = opacity;
+    frozen.set(layer, active);
+  }
+}
+
+function thawFrames() {
+  for (const [layer, active] of frozen) {
+    const style = layer.style;
+    style.removeProperty("animation");
+    style.removeProperty("transform");
+    style.removeProperty("opacity");
+    style.animationDelay = `${-Math.round(active)}ms`;
+  }
+  frozen.clear();
 }
 
 /**

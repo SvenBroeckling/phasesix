@@ -443,8 +443,12 @@ outline (`Outline.at`/`path`, offset outward by up to 14 % of the token) and man
 handful of SVG elements per token. Colours are `--tf-a`…`--tf-e` in table.css, mixed with the
 token's `--token-color`. The animated layer moves only by transform and opacity (`tf-anim--*`:
 spin, pulse, sway, twinkle, flicker, rise, breathe, and strike for lightning: two quick strikes,
-then three dark seconds). It pauses while the camera moves and stops with reduced motion or
-"reduce effects". The compositor runs these animations without repainting the token, as long as
+then three dark seconds). It stands still while the camera moves and stops with reduced motion or
+"reduce effects". A paused animation would keep its compositor layer, and the health bar, badges
+and frame paint above it would need layers too (about four per token, layerized again on every
+camera frame), so `tokenFrames.js` freezes the rendered layers instead: on `.table-world.is-moving`
+each keeps its pose as inline style without an animation, and one frame after the camera settles
+the animation returns with a negative `animation-delay` of the time it had played. The compositor runs these animations without repainting the token, as long as
 nothing in the token depends on the moving layer: a CSS `outline` on the token does (Chrome then
 repaints and re-rasters it every frame), so a hidden token's dashed mark is a `::before` border.
 Hidden images and maps do the same for their animated image frames. The other hidden objects keep
