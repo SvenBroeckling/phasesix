@@ -170,6 +170,27 @@ class SourceCreatorTest(TableFixture):
         )
         self.assertEqual((off_map.x, off_map.y, off_map.width), (-1000, 0, 100))
 
+    def test_auto_and_near_never_put_a_token_on_a_map(self):
+        # The start view looks at the middle of a map with a 70 px grid; a
+        # free spot covers no object, so the token lands beside the map and
+        # keeps the size off the maps.
+        self.table.start_view = {"x": 500, "y": 250, "scale": 1}
+        self.table.save()
+        self.map.data = {"grid": {"enabled": True, "size": 70}}
+        self.map.save()
+        for position in ("auto", {"near": str(self.npc_token.pk)}):
+            with self.subTest(position=position):
+                token = self.create(
+                    kind="token", source=f"npc {self.npc.pk}", position=position
+                )
+                self.assertEqual(token.width, 100)
+                self.assertTrue(
+                    token.x >= 1000
+                    or token.y >= 500
+                    or token.x + 100 <= 0
+                    or token.y + 100 <= 0
+                )
+
     def test_tokens_come_only_from_the_tables_sources(self):
         for source, message in (
             (f"npc {self.other_npc.pk}", f"no npc {self.other_npc.pk}"),
@@ -179,6 +200,7 @@ class SourceCreatorTest(TableFixture):
             ("dragon 3", "source: expected one of character, npc"),
             ("npc", "source: expected"),
             ("npc 99999999999999999999", "source: expected"),
+            ("npc ²", "source: expected"),
             (12, "source: expected"),
         ):
             with self.subTest(source=source):

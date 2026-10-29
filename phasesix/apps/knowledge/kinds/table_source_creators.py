@@ -47,7 +47,7 @@ def reference(name, value, kinds):
     """``(kind, id)`` of a ``"<kind> <id>"`` reference as sources.md lists it."""
     kind, _space, pk = (value if isinstance(value, str) else "").strip().partition(" ")
     pk = pk.strip()
-    if kind not in kinds or not pk.isdigit() or not 0 < int(pk) <= protocol.MAX_ID:
+    if kind not in kinds or not pk.isdecimal() or not 0 < int(pk) <= protocol.MAX_ID:
         example = f'"{kinds[0]} 12"'
         raise ValidationError(
             f"{name}: expected one of {', '.join(kinds)} and an id from "
@@ -85,7 +85,9 @@ class TokenCreator(Creator):
         "A token of a player character, NPC, pet or foe with the defaults of "
         "the table's token picker: its image, name, border colour and health; "
         "a PC's or pet's player controls it. It is one cell of the battlemap "
-        "it lands on, else 100 px. Each foe token keeps its own health."
+        "it lands on, else 100 px. Each foe token keeps its own health. "
+        '"auto" and "near" never put it on a map, as they take a spot that '
+        'covers nothing, maps included: use {"on": ...} for that.'
     )
     fields = {
         "source": 'The token source as sources.md lists it: "<kind> <id>" with '
@@ -119,7 +121,8 @@ class PropCreator(Creator):
     kind = TableObject.KIND_PROP
     description = (
         "A 3D object of the prop library, named after it. On a battlemap it "
-        "has its real size in the map's grid, else 64 px."
+        "has its real size in the map's grid, else 64 px. Like tokens, it "
+        'lands on a map only with {"on": ...}.'
     )
     fields = {
         "prop": 'The prop\'s identifier as sources.md lists it, such as "lantern".',
