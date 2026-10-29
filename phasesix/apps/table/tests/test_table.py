@@ -1466,14 +1466,17 @@ class TableConsumerTests(TransactionTestCase):
     async def test_previews_are_throttled_per_object(self):
         gm, _ = await self.join(self.gm)
         player, _ = await self.join(self.player)
-        await self.preview(player, self.controlled, x=1)
-        await self.preview(player, self.controlled, x=2)
-        self.assertEqual((await gm.receive_json_from())["patch"], {"x": 1.0})
-        self.assertTrue(await gm.receive_nothing())
-        # Other objects have their own clock.
-        await self.preview(gm, self.visible, x=3)
-        await self.preview(gm, self.hidden, x=4)
-        self.assertEqual((await player.receive_json_from())["patch"], {"x": 3.0})
+        # An interval no test run outlasts: under load two previews may be handled
+        # more than the real 40 ms apart, and the second one then rightly passes.
+        with mock.patch("apps.table.consumers.PREVIEW_MIN_INTERVAL", 3600):
+            await self.preview(player, self.controlled, x=1)
+            await self.preview(player, self.controlled, x=2)
+            self.assertEqual((await gm.receive_json_from())["patch"], {"x": 1.0})
+            self.assertTrue(await gm.receive_nothing())
+            # Other objects have their own clock.
+            await self.preview(gm, self.visible, x=3)
+            await self.preview(gm, self.hidden, x=4)
+            self.assertEqual((await player.receive_json_from())["patch"], {"x": 3.0})
 
         with mock.patch("apps.table.consumers.PREVIEW_MIN_INTERVAL", 0):
             for x in (5, 6, 7):

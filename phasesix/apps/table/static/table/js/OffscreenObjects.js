@@ -13,7 +13,15 @@ export const OFFSCREEN_CLASS = "table-object--offscreen";
 const MARGIN = 0.5;
 const MIN_MARGIN_PX = 300;
 /** Mutations inside an object that may create animations (new nodes, classes, inline styles). */
-const OBSERVED = { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] };
+const OBSERVED = {
+  childList: true,
+  subtree: true,
+  attributes: true,
+  attributeOldValue: true,
+  attributeFilter: ["class", "style"],
+};
+/** Classes whose toggling never adds an animation: the camera's pause while it moves. */
+const IGNORED_CLASSES = new Set(["is-camera-moving"]);
 
 /**
  * Skips the content of objects that are well outside the view (path motions, token frames, image
@@ -127,7 +135,7 @@ export class OffscreenObjects {
       const target = record.target;
       const element = target instanceof Element ? target.closest(".table-object") : target.parentElement?.closest(".table-object");
       // The object's own classes (selection, this class) and style (its transform) never add animations.
-      if (!element || (record.type === "attributes" && target === element)) continue;
+      if (!element || (record.type === "attributes" && (target === element || onlyIgnoredClasses(record)))) continue;
       const id = /** @type {HTMLElement} */ (element).dataset.objectId;
       const object = id ? this.skipped.get(id) : undefined;
       if (!object || object.element !== element) continue;
@@ -147,6 +155,19 @@ export class OffscreenObjects {
     const view = camera.viewRect();
     return { x: view.x - marginX, y: view.y - marginY, width: view.width + marginX * 2, height: view.height + marginY * 2 };
   }
+}
+
+/**
+ * Whether a class mutation only toggled IGNORED_CLASSES.
+ * @param {MutationRecord} record
+ */
+function onlyIgnoredClasses(record) {
+  if (record.attributeName !== "class" || !(record.target instanceof Element)) return false;
+  const before = new Set((record.oldValue || "").split(/\s+/).filter(Boolean));
+  const after = new Set(record.target.classList);
+  for (const name of before) if (!after.has(name) && !IGNORED_CLASSES.has(name)) return false;
+  for (const name of after) if (!before.has(name) && !IGNORED_CLASSES.has(name)) return false;
+  return true;
 }
 
 /**
