@@ -1,4 +1,4 @@
-"""What the LLM is told: the server instructions and the three entry prompts.
+"""What the LLM is told: the server instructions and the entry prompts.
 
 The text is for the LLM, so it stays English; only the titles and
 descriptions clients and the profile card show are translated. Each kind
@@ -14,8 +14,9 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.knowledge.docs import LANGUAGES, absolute_url, link
 from apps.knowledge.images import UPLOAD_URL_MAX_AGE
-from apps.knowledge.kinds import data, foes, plots, world
+from apps.knowledge.kinds import data, foes, plots, tables, world
 from apps.knowledge.kinds.plots import plot_world
+from apps.knowledge.kinds.tables import plot_tables_path
 
 MAX_IMAGE_MB = settings.KNOWLEDGE_MAX_IMAGE_BYTES // 1024 // 1024
 
@@ -37,6 +38,9 @@ npcs list, not as loose characters.
 - Characters (/characters/<slug>.md) are player characters and plot NPCs. \
 Foes are listed per world (/worlds/<slug>/foes/) and per campaign \
 (/campaigns/<slug>/foes/, the campaign's homebrew).
+- A virtual table (/tables/<id>.md) is where the group plays: maps, tokens \
+and notes on a grid. Only the game master reads and builds it; the \
+frontmatter "tables" of a campaign or master plot lists them.
 
 Working:
 - Start at /index.md. Files named index.md are lists of links; follow them \
@@ -44,7 +48,9 @@ instead of guessing paths.
 - Tools: read(path) returns a document; search(query, path) finds documents \
 below a path; write(path, fields) changes a document, and a path ending in \
 "/" or "index.md" creates a new one in that list; delete(path) removes one; \
-image_upload_url(path, slot) and upload_image(path, data) attach images.
+image_upload_url(path, slot) and upload_image(path, data) attach images; \
+table_upload_url(path, fields) puts a map, image, audio or video file on a \
+table.
 - Research before you write: read the world's concept and \
 /worlds/<slug>/index.md, search(query, path="/worlds/<slug>") for the \
 people, places and history you need, and follow the frontmatter "links". \
@@ -142,7 +148,47 @@ def _plot_task(plot, goal=""):
         'frontmatter "campaign" leads to the players and their characters, '
         '"world" to the setting: research the world\'s wiki with '
         'search(query, path="/worlds/<slug>") before you invent people, '
-        "places or history."
+        'places or history. For the game master, its frontmatter "tables" '
+        "lists the virtual tables to play it on."
+    )
+    if goal:
+        text += f"\n\nGoal: {goal}"
+    return text
+
+
+def table_scope_argument(value):
+    """``/plots/<id>`` or ``/campaigns/<slug>`` from a plot id, a campaign slug or their paths."""
+    valid = isinstance(value, (int, str)) and not isinstance(value, bool)
+    text = str(value).strip() if valid else ""
+    plot = re.fullmatch(r"(?:/?plots/)?(\d+)(?:\.md)?", text)
+    if plot:
+        return f"/plots/{plot.group(1)}"
+    campaign = re.fullmatch(r"(?:/?campaigns/)?([-a-zA-Z0-9_]+)(?:\.md)?", text)
+    if campaign:
+        return f"/campaigns/{campaign.group(1)}"
+    raise ValueError(
+        "expected a campaign slug, a plot id or a path like /campaigns/<slug>.md"
+    )
+
+
+def _table_task(scope, goal=""):
+    if scope.startswith("/plots/"):
+        plot = scope.removeprefix("/plots/")
+        text = (
+            f"Build or extend a virtual table for the plot at /plots/{plot}.md. "
+            f"A master plot has its own tables at /plots/{plot}/tables/index.md; "
+            'a campaign plot plays on its campaign\'s, linked as "tables" in '
+            "the plot's frontmatter."
+        )
+    else:
+        text = (
+            f"Build or extend a virtual table of the campaign at {scope}.md. Its "
+            f"tables are at {scope}/tables/index.md, and its frontmatter "
+            '"plot" leads to the plot the table serves.'
+        )
+    text += (
+        " Work on the table you are asked for or the one that fits; write "
+        '{"name": ...} to the list of tables to create a new one.'
     )
     if goal:
         text += f"\n\nGoal: {goal}"
@@ -213,6 +259,23 @@ PROMPTS = {
             task=_data_task,
             notes=data.PROMPT_NOTES + "\n\n" + foes.PROMPT_NOTES,
         ),
+        Prompt(
+            name="table",
+            title=_("Build a table"),
+            description=_("Lay out a virtual table for a campaign or a plot."),
+            arguments=(
+                Argument(
+                    "scope",
+                    "The campaign's slug or the plot's id (or /campaigns/<slug>.md, "
+                    "/plots/<id>.md).",
+                    True,
+                    table_scope_argument,
+                ),
+                Argument("goal", "What the table is for, such as a scene."),
+            ),
+            task=_table_task,
+            notes=tables.PROMPT_NOTES,
+        ),
     )
 }
 
@@ -244,5 +307,11 @@ def plot_prompt(plot, user):
         parts.append(
             f"The plot is set in the world at {world}. Search its wiki with "
             f'search(query, path="/worlds/{slug}").'
+        )
+    tables_path = plot_tables_path(plot) if plot.may_edit(user) else None
+    if tables_path:
+        parts.append(
+            f"Its virtual tables are listed at {tables_path}. Before you build "
+            "on one, read the table, its sources.md and its object list's intro."
         )
     return "\n\n".join(parts)

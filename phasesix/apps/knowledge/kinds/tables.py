@@ -451,3 +451,28 @@ patterns = [
     path("tables/<int:table>/objects/index.md", ObjectsIndex, name="table-objects"),
     path("tables/<int:table>/objects/<uuid:id>.md", ObjectDoc, name="table-object"),
 ]
+
+PROMPT_NOTES = """\
+Building a table:
+- Research first: read the plot (/plots/<id>.md, /plots/<id>/index.md) and \
+search the world's wiki for the places of the scenes you lay out.
+- Read the table (/tables/<id>.md): its settings, its grid and what lies on \
+it. Positions are cells of the table grid, counted from an object's top-left \
+corner. /tables/<id>/sources.md lists what you can add, with ids; the intro \
+of /tables/<id>/objects/index.md documents every kind you can create there.
+- Maps lie on the map layer. Upload a battlemap with \
+table_upload_url(path, fields) ("kind": "map", with "columns" or "grid") and \
+curl the file to the URL, or add a location's, handout's or wiki page's \
+image ("kind": "plot_item" or "wiki_item") with "layer": "map".
+- Hide what the players should discover ("hidden": true) until the game \
+master reveals it. Notes for the game master, such as an element's \
+gm_notes, stay hidden.
+- Tokens ("kind": "token", "source" from sources.md) go onto a map with \
+"position": {"on": "<map id>", "col": c, "row": r}; "auto" and "near" take a \
+spot that covers nothing, so they never land on a map. Keep foes and secret \
+NPCs hidden until they appear.
+- Use props and paths sparingly, where they help play.
+- Set the table's "start_view" on the first scene.
+- Change or move an object through its own document \
+(/tables/<id>/objects/<uuid>.md). Read the table again at the end and check \
+every object's place and visibility."""

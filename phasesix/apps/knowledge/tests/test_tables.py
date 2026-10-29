@@ -1,15 +1,18 @@
+import re
 from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import Http404
 from django.test import TestCase, override_settings
+from django.urls import resolve
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
-from apps.knowledge.docs import read_frontmatter
+from apps.knowledge.docs import PATHS_URLCONF, read_frontmatter
 from apps.knowledge.kinds import table_creators
 from apps.knowledge.kinds.table_creators import (
+    COMMON_FIELDS,
     CREATORS,
     Creator,
     centred,
@@ -26,6 +29,7 @@ from apps.knowledge.kinds.table_placement import (
     table_box,
 )
 from apps.knowledge.models import AccessToken
+from apps.knowledge.prompts import INSTRUCTIONS, PROMPTS, plot_prompt
 from apps.knowledge.tests.utils import (
     KnowledgeTestCase,
     create_campaign,
@@ -679,3 +683,70 @@ class CreatorRegistryTest(TableFixture):
         for object_id in ("nonsense", self.other_object.pk):
             with self.subTest(object_id=object_id), self.assertRaises(Http404):
                 get_table_object(self.table, object_id)
+
+
+class TablePromptNamesTest(TableFixture):
+    """Every path, tool, field and kind the table texts name exists."""
+
+    def texts(self):
+        prompt = PROMPTS["table"]
+        return [
+            INSTRUCTIONS,
+            prompt.notes,
+            prompt.task(scope=f"/campaigns/{self.campaign.slug}", goal=""),
+            prompt.task(scope=f"/plots/{self.master_plot.pk}", goal=""),
+            plot_prompt(self.plot, self.user),
+        ]
+
+    def test_every_document_path_resolves(self):
+        placeholders = {
+            "<id>": "1",
+            "<slug>": "x",
+            "<uuid>": "6f1c2c3e-8d6f-4d0b-9a77-3f6c0c4e2b11",
+            "<relation>": "templates",
+        }
+        for text in self.texts():
+            for found in re.findall(r"/[\w<>/.-]+\.md", text):
+                path = found
+                for placeholder, value in placeholders.items():
+                    path = path.replace(placeholder, value)
+                with self.subTest(path=found):
+                    resolve(path, urlconf=PATHS_URLCONF)
+
+    def test_every_tool_called_exists(self):
+        tools = {tool["name"] for tool in self.rpc("tools/list")["result"]["tools"]}
+        for text in self.texts():
+            for name in re.findall(r"\b([a-z_]+)\(", text):
+                with self.subTest(name=name):
+                    self.assertIn(name, tools)
+
+    def test_every_quoted_name_of_the_table_notes_exists(self):
+        table = read_frontmatter(self.read(f"/tables/{self.table.pk}.md"))
+        names = {*COMMON_FIELDS, *CREATORS, *table_creators.LAYERS}
+        names |= {"auto", "near", "on", "col", "row", "x", "y"}
+        names |= set(table["fields"])
+        for creator in CREATORS.values():
+            names |= set(creator.fields)
+        for path in (
+            f"/campaigns/{self.campaign.slug}.md",
+            f"/plots/{self.plot.pk}.md",
+        ):
+            names |= set(read_frontmatter(self.read(path)))
+        prompt = PROMPTS["table"]
+        text = prompt.notes + prompt.task(scope="/campaigns/x", goal="")
+        quoted = set(re.findall(r'"([a-z_]+)"', text))
+        self.assertIn("start_view", quoted)
+        for name in quoted:
+            with self.subTest(name=name):
+                self.assertIn(name, names)
+        for kind in re.findall(r'"kind": "([a-z_]+)"', text):
+            with self.subTest(kind=kind):
+                self.assertIn(kind, CREATORS)
+
+    def test_the_named_fields_belong_to_their_kinds(self):
+        self.assertIn("gm_notes", CREATORS["plot_item"].fields["show"])
+        self.assertIn("source", CREATORS["token"].fields)
+        self.assertIn("columns", CREATORS["map"].fields)
+        self.assertIn("grid", CREATORS["map"].fields)
+        start_view = read_frontmatter(self.read(f"/tables/{self.table.pk}.md"))
+        self.assertIn("start_view", start_view["fields"])

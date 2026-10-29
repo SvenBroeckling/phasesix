@@ -82,12 +82,13 @@ def snippets(token):
 
 
 def prompts(user):
-    """The three entry prompts, with placeholders for their arguments."""
+    """The entry prompts, with placeholders for their arguments."""
     lang = preferred_language(user)
     values = {
         "plot": {"plot": "<id>"},
         "world": {"world": "<slug>", "lang": lang},
         "data": {},
+        "table": {"scope": "/campaigns/<slug>"},
     }
     return [
         {

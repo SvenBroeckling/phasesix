@@ -212,6 +212,15 @@ class PlotPromptTest(KnowledgeTestCase):
 
         self.assertIn(f"/plots/{self.master.pk}.md", text)
         self.assertNotIn("The plot belongs to the campaign", text)
+        self.assertIn(f"/plots/{self.master.pk}/tables/index.md", text)
+
+    def test_the_prompt_lists_the_campaign_tables(self):
+        text = plot_prompt(self.plot, self.user)
+        self.assertIn(
+            f"Its virtual tables are listed at /campaigns/{self.campaign.slug}"
+            "/tables/index.md.",
+            text,
+        )
 
     def test_the_game_master_copies_the_prompt_from_the_plot_menu(self):
         page = self.plot_html(self.user)
