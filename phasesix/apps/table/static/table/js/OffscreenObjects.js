@@ -4,52 +4,63 @@
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
 
-/** The class that pauses an object's animations (table.css). */
+/** The class that skips an object's content (`content-visibility: hidden` in table.css). */
 export const OFFSCREEN_CLASS = "table-object--offscreen";
 /**
  * Objects count as in view up to this fraction of the viewport (but at least MIN_MARGIN_PX)
- * beyond each edge, so whatever a pan brings in is running before it shows.
+ * beyond each edge, so whatever a pan brings in is rendered before it shows.
  */
 const MARGIN = 0.5;
 const MIN_MARGIN_PX = 300;
-/** While the camera moves, objects that come near are resumed at most this often. */
-const MOVING_INTERVAL_MS = 200;
+/** Mutations inside an object that may create animations (new nodes, classes, inline styles). */
+const OBSERVED = { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] };
 
 /**
- * Pauses the CSS animations of objects that are well outside the view (path motions, token
- * frames, image frames, ...): every running animation restyles and repaints its element each
- * frame, seen or not. An object outside the view plus a margin gets `OFFSCREEN_CLASS`, which
- * pauses its whole subtree; when it comes back, its animations are moved on by the time they were
- * paused, so they run in the same phase as if they had never stopped (path motions are locked to
- * the server clock, the same on every client).
+ * Skips the content of objects that are well outside the view (path motions, token frames, image
+ * frames, ...): every running CSS animation restyles and repaints its element each frame, seen or
+ * not. An object outside the view plus a margin gets `OFFSCREEN_CLASS`, so the browser neither
+ * styles nor paints its content. Its animations stay on the document timeline and show in phase
+ * when the class goes again.
  *
- * Objects are paused only after the camera settled or an object changed, and resumed as soon as
- * they come near, also while the camera moves. Image effect canvases pause on their own
- * (ImageEffects.js).
+ * A CSS animation only starts when its element is styled, though, and path motions lock their
+ * phase to the server clock through the `animation-delay` they compute when they render. So an
+ * object is skipped only once its content went through a style pass: not in the frame it was
+ * added in, and a skipped object whose content changes (a re-render, another user's edit) is
+ * shown again for a frame, then skipped once more. This needs nothing from the objects.
+ *
+ * Objects are skipped only after the camera settled or an object changed, and shown again in the
+ * camera frame that brings them near (a few comparisons per object). Image effect canvases pause
+ * on their own (ImageEffects.js).
  */
 export class OffscreenObjects {
   /** @param {{store: ObjectStore, camera: Camera}} options */
   constructor({ store, camera }) {
     this.store = store;
     this.camera = camera;
+    /** @type {Map<string, TableObject>} skipped objects by id */
+    this.skipped = new Map();
     /**
-     * Paused objects by id, with the time (`performance.now()`) they were paused.
-     * @type {Map<string, {object: TableObject, since: number}>}
+     * Objects whose content has not been styled since it was rendered: they are skipped at the
+     * earliest in the frame after the next one.
+     * @type {Set<string>}
      */
-    this.paused = new Map();
+    this.unstyled = new Set();
     this._frame = 0;
-    this._movingTimer = 0;
 
     const update = () => this._schedule();
-    for (const event of /** @type {const} */ (["added", "changed", "moved", "removed", "state"])) store.on(event, update);
+    store.on("added", (object) => {
+      this.unstyled.add(object.id);
+      update();
+    });
+    for (const event of /** @type {const} */ (["changed", "moved", "removed", "state"])) store.on(event, update);
     camera.on("settle", update);
     camera.on("change", () => {
-      if (this._movingTimer || this._frame) return;
-      this._movingTimer = window.setTimeout(() => {
-        this._movingTimer = 0;
-        this.update(false);
-      }, MOVING_INTERVAL_MS);
+      if (this.skipped.size) this.update(false);
     });
+    // Mutation records arrive before the next style pass, in time to show the object for it.
+    if (typeof MutationObserver !== "undefined") {
+      new MutationObserver((records) => this._onMutations(records)).observe(camera.world, OBSERVED);
+    }
   }
 
   _schedule() {
@@ -62,36 +73,69 @@ export class OffscreenObjects {
   }
 
   /**
-   * Resume the objects in view and, with `pause`, pause the ones outside it.
-   * @param {boolean} pause
+   * Show the objects in view and, with `skip`, skip the ones outside it.
+   * @param {boolean} skip
    */
-  update(pause) {
+  update(skip) {
     const view = this._view();
-    const now = performance.now();
+    // Content rendered before this frame is styled in it; skip it from the next frame on.
+    const unstyled = this.unstyled;
+    if (skip) this.unstyled = new Set();
+    let waiting = false;
     /** @type {Set<string>} */
     const seen = new Set();
     for (const object of this.store.all()) {
       seen.add(object.id);
-      let entry = this.paused.get(object.id);
-      if (entry && entry.object !== object) {
-        this.paused.delete(object.id);
-        entry = undefined;
+      let skipped = this.skipped.get(object.id);
+      if (skipped && skipped !== object) {
+        this.skipped.delete(object.id);
+        skipped = undefined;
       }
       const near = intersects(object, view);
-      if (near && entry) {
-        object.element.classList.remove(OFFSCREEN_CLASS);
-        this.paused.delete(object.id);
-      } else if (!near && !entry && pause) {
+      if (near && skipped) {
+        this._show(object);
+      } else if (!near && !skipped && skip) {
+        if (unstyled.has(object.id)) {
+          waiting = true;
+          continue;
+        }
         object.element.classList.add(OFFSCREEN_CLASS);
-        this.paused.set(object.id, { object, since: now });
+        this.skipped.set(object.id, object);
       }
     }
-    for (const [id, entry] of this.paused) {
-      if (!seen.has(id)) {
-        entry.object.element.classList.remove(OFFSCREEN_CLASS);
-        this.paused.delete(id);
-      }
+    for (const [id, object] of this.skipped) {
+      if (!seen.has(id)) this._show(object);
     }
+    if (waiting) this._schedule();
+  }
+
+  /** @param {TableObject} object */
+  _show(object) {
+    object.element.classList.remove(OFFSCREEN_CLASS);
+    this.skipped.delete(object.id);
+  }
+
+  /**
+   * Content changed inside a skipped object: show it, so new animations start now with the
+   * phase they were rendered for, and skip it again after it has been styled.
+   * @param {MutationRecord[]} records
+   */
+  _onMutations(records) {
+    if (!this.skipped.size) return;
+    let changed = false;
+    for (const record of records) {
+      const target = record.target;
+      const element = target instanceof Element ? target.closest(".table-object") : target.parentElement?.closest(".table-object");
+      // The object's own classes (selection, this class) and style (its transform) never add animations.
+      if (!element || (record.type === "attributes" && target === element)) continue;
+      const id = /** @type {HTMLElement} */ (element).dataset.objectId;
+      const object = id ? this.skipped.get(id) : undefined;
+      if (!object || object.element !== element) continue;
+      this._show(object);
+      this.unstyled.add(object.id);
+      changed = true;
+    }
+    if (changed) this._schedule();
   }
 
   /** @returns {{x: number, y: number, width: number, height: number}} the world rect that counts as in view */
@@ -102,20 +146,6 @@ export class OffscreenObjects {
     const marginY = Math.max(MIN_MARGIN_PX, rect.height * MARGIN) / camera.scale;
     const view = camera.viewRect();
     return { x: view.x - marginX, y: view.y - marginY, width: view.width + marginX * 2, height: view.height + marginY * 2 };
-  }
-}
-
-/**
- * Move the running animations of `element` and its subtree on by `elapsed` ms. Animations that
- * something else holds paused (camera moving, reduced motion, hidden page) are left alone.
- * @param {Element} element
- * @param {number} elapsed
- */
-function catchUp(element, elapsed) {
-  if (!(elapsed > 0) || typeof element.getAnimations !== "function") return;
-  for (const animation of element.getAnimations({ subtree: true })) {
-    const current = animation.currentTime;
-    if (animation.playState === "running" && typeof current === "number") animation.currentTime = current + elapsed;
   }
 }
 

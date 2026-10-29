@@ -1100,10 +1100,13 @@ the `data` editors, the inspector or the map panel.
   least 300 px) `.table-object--offscreen`, which sets `content-visibility: hidden`: their
   content is neither styled nor painted, so their CSS animations cost nothing, yet those stay on
   their timeline and show in phase (path motions are locked to the server clock) when the
-  object comes back. Objects are skipped after the camera settled or an object changed, and
-  shown again as soon as they come near, also while the camera moves (every 200 ms). Paths and
-  token frames rely on this instead of pausing themselves; image effects pause their canvases
-  on their own (`ImageEffects`).
+  object comes back. A CSS animation only starts when its element is styled, so an object is
+  skipped only once its content went through a style pass: not in the frame it was added in, and
+  a skipped object whose content changes (a re-render, another user's edit; a MutationObserver
+  on the world sees it) is shown for one frame and then skipped again. Objects are skipped after
+  the camera settled or an object changed, and shown again in the camera frame that brings them
+  near. Paths and token frames rely on this instead of pausing themselves; image effects pause
+  their canvases on their own (`ImageEffects`).
 - **`TouchGestures`** runs two-finger pinch zoom and pan, and exports the touch slop and
   `touchTarget` (enlarged token hit area); see "Touch input".
 - **`Cloth`** draws the table cloth image (see "Table settings"): `cover` stays put behind
