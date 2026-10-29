@@ -8,10 +8,10 @@ import { Cloth } from "./Cloth.js";
 import { ClothPattern } from "./ClothPattern.js";
 import { CombatTracker, mayControl } from "./CombatTracker.js";
 import { ContextMenu } from "./ContextMenu.js";
-import { effectsReduced, REDUCE_EFFECTS_EVENT } from "./DiceEffects.js";
 import { DicePanel } from "./DicePanel.js";
 import { DiceTray } from "./DiceTray.js";
 import { CursorSection } from "./CursorSection.js";
+import { applyEffectClasses, effectEnabled, effectsReduced, EFFECTS_EVENT } from "./effectSettings.js";
 import { CursorShare, GhostCursors, shareCursor } from "./GhostCursors.js";
 import { GmActions } from "./GmActions.js";
 import { Hud } from "./Hud.js";
@@ -528,9 +528,6 @@ export class Table {
       maxUploadMb,
       notify: (message) => this.hud.notify(message, "error"),
     });
-    this.hud.settings.hidden = !this.settings.available;
-    // Credits of the table's props make the dialog worth opening for players too.
-    propLibrary.on("change", () => (this.hud.settings.hidden = !this.settings.available));
     this.addMenu = new AddMenu(root, this.hud.add, this._addEntries(), {
       onFiles: (files) => this.uploader.uploadFiles(files, this.camera.center()),
     });
@@ -649,11 +646,21 @@ export class Table {
       this._queuedNotice = true;
       this.hud.notify(t("status.queued"));
     });
-    // Token frames follow the users' choices; their motion stops with "reduce effects".
+    // Token frames follow the users' choices; their motion stops with "reduce effects" or the
+    // Performance tab's switch (CSS, by the root's classes).
     tokenLooks.on("change", () => this._refreshFrames());
-    const reduceEffects = () => root.classList.toggle("is-effects-reduced", effectsReduced());
+    applyEffectClasses(document.body);
+    let pathMotions = effectEnabled("path-motions");
+    const reduceEffects = () => {
+      root.classList.toggle("is-effects-reduced", effectsReduced());
+      // Path motions are chosen when a path renders (pathMotions.activeMotion).
+      const motions = effectEnabled("path-motions");
+      if (motions === pathMotions) return;
+      pathMotions = motions;
+      for (const object of this.store.all()) if (object.kind === PATH_KIND) object.renderContent();
+    };
     reduceEffects();
-    window.addEventListener(REDUCE_EFFECTS_EVENT, reduceEffects);
+    window.addEventListener(EFFECTS_EVENT, reduceEffects);
     window.addEventListener("storage", reduceEffects);
     soundGate.install();
     soundGate.on("change", (blocked) => this.hud.setSoundHint(blocked));
@@ -700,7 +707,8 @@ export class Table {
     this.root.classList.add("is-viewer");
     this.hud.setViewOnly(true);
     this.hud.setAdd(false);
-    this.hud.settings.hidden = !this.settings.available;
+    // Viewers too get the settings: their Performance tab.
+    this.hud.settings.hidden = false;
     this.setRulerMode(false);
     this.selection.clear();
     this.menu.close();
@@ -997,7 +1005,7 @@ export class Table {
     });
     store.on("state", ({ table, first }) => {
       this.settings.setGm(this.store.me.is_gm);
-      this.hud.settings.hidden = !this.settings.available;
+      this.hud.settings.hidden = false;
       this._applyTable(table);
       for (const object of store.all()) this._applyPermissions(object);
       if (!this.store.me.is_gm) {

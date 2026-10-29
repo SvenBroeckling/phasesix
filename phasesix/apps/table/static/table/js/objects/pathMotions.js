@@ -1,5 +1,5 @@
 // @ts-check
-import { effectsReduced } from "../DiceEffects.js";
+import { effectEnabled } from "../effectSettings.js";
 import { serverClock } from "../ServerClock.js";
 
 /**
@@ -100,7 +100,7 @@ export function motionFits(style, id) {
 export function activeMotion(style, data) {
   watchPageVisibility();
   const id = data.motion;
-  if (!id || id === "none" || !motionFits(style, id) || effectsReduced()) return null;
+  if (!id || id === "none" || !motionFits(style, id) || !effectEnabled("path-motions")) return null;
   return { id, stamps: style.stamped === true && PER_STAMP.has(id) };
 }
 

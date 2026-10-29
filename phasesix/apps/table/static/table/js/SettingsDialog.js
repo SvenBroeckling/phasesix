@@ -2,6 +2,7 @@
 import { t } from "./i18n.js";
 import { MIN_CELL, readGridDefaults, UNITS } from "./objects/grid.js";
 import { PatternControls } from "./PatternControls.js";
+import { PerformancePanel } from "./PerformancePanel.js";
 import { PERMISSION_KINDS, PERMISSION_PROPERTIES, readPermissions } from "./permissions.js";
 import { creditElement } from "./props/credits.js";
 import { propLibrary } from "./props/library.js";
@@ -12,7 +13,7 @@ import { appendEffectOptions, readEffect } from "./TableEffects.js";
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").TableInfo} TableInfo */
 /** @typedef {import("./types.js").TablePatch} TablePatch */
-/** @typedef {"dice" | "looks" | "table" | "players" | "credits"} Section */
+/** @typedef {"dice" | "looks" | "table" | "players" | "credits" | "performance"} Section */
 /** Kinds only the GM places, listed in the players section so the GM sees they exist. */
 const GM_ONLY_KINDS = /** @type {const} */ (["perm.uploads", "perm.maps", "perm.tokens", "perm.props"]);
 
@@ -21,8 +22,9 @@ const GM_ONLY_KINDS = /** @type {const} */ (["perm.uploads", "perm.maps", "perm.
  * user's dice preferences, when the page has them), "Appearance" for everyone with preferences
  * (the user's token frame, see LooksPanel), "Table" for the GM (the table's name, start
  * view, cloth, animated effect and the defaults for new battlemaps), "Players" for the GM (what
- * players may create and change, see permissions.js), and "Credits" for everyone while a 3D prop of
- * the table has one (who made which model, under which licence). The table section can also
+ * players may create and change, see permissions.js), "Credits" for everyone while a 3D prop of
+ * the table has one (who made which model, under which licence), and "Performance" for everyone
+ * (which effects this device shows, see PerformancePanel). The table section can also
  * remove the start view, which the HUD's camera button saves. Table changes are sent right away
  * (`table.update`, the cloth image over HTTP) and the fields follow `table.updated` from anyone.
  */
@@ -78,7 +80,8 @@ export class SettingsDialog {
     this.tableTab = this._tab("table", t("settings.table"));
     this.playersTab = this._tab("players", t("settings.players"));
     this.creditsTab = this._tab("credits", t("props.credits"));
-    this.tabs.append(this.diceTab, this.looksTab, this.tableTab, this.playersTab, this.creditsTab);
+    this.performanceTab = this._tab("performance", t("perf.title"));
+    this.tabs.append(this.diceTab, this.looksTab, this.tableTab, this.playersTab, this.creditsTab, this.performanceTab);
     this.tabs.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       const tabs = this._visibleTabs();
@@ -131,7 +134,10 @@ export class SettingsDialog {
     this._buildPermissions();
 
     this.creditsPane = this._pane("credits");
-    this.element.append(head, this.tabs, this.dicePane, this.looksPane, this.tablePane, this.playersPane, this.creditsPane);
+    this.performance = new PerformancePanel();
+    this.performancePane = this._pane("performance");
+    this.performancePane.append(this.performance.element);
+    this.element.append(head, this.tabs, this.dicePane, this.looksPane, this.tablePane, this.playersPane, this.creditsPane, this.performancePane);
     propLibrary.on("change", () => this._applyRole());
     this.backdrop.append(this.element);
     root.append(this.backdrop);
@@ -147,13 +153,8 @@ export class SettingsDialog {
     return !this.backdrop.hidden;
   }
 
-  /** Whether the dialog has anything to show for this user. */
-  get available() {
-    return !!this.dicePanel || !!this.looksPanel || this.isGm || propLibrary.credited().length > 0;
-  }
-
   open() {
-    if (this.isOpen || !this.available) return;
+    if (this.isOpen) return;
     this._returnFocus = /** @type {HTMLElement | null} */ (document.activeElement);
     this.backdrop.hidden = false;
     this.button.setAttribute("aria-expanded", "true");
@@ -183,6 +184,7 @@ export class SettingsDialog {
       [this.tableTab, this.tablePane, "table"],
       [this.playersTab, this.playersPane, "players"],
       [this.creditsTab, this.creditsPane, "credits"],
+      [this.performanceTab, this.performancePane, "performance"],
     ])) {
       tab.setAttribute("aria-selected", String(name === section));
       tab.tabIndex = name === section ? 0 : -1;
@@ -191,6 +193,7 @@ export class SettingsDialog {
     if (section === "dice") this.dicePanel?.show();
     else if (section === "looks") this.looksPanel?.show();
     else if (section === "credits") this._showCredits();
+    else if (section === "performance") this.performance.show();
     else if (section === "players" && this.table) this._showPermissions(this.table);
     else if (this.table) this._showTable(this.table);
   }
@@ -224,8 +227,7 @@ export class SettingsDialog {
     this.creditsTab.hidden = !propLibrary.credited().length;
     // A single section needs no tabs.
     this.tabs.hidden = this._visibleTabs().length < 2;
-    if (!this.available) this.close();
-    else if (this.isOpen) this.select(this.section);
+    if (this.isOpen) this.select(this.section);
   }
 
   _playersHidden() {
@@ -233,7 +235,7 @@ export class SettingsDialog {
   }
 
   _visibleTabs() {
-    return [this.diceTab, this.looksTab, this.tableTab, this.playersTab, this.creditsTab].filter((tab) => !tab.hidden);
+    return [this.diceTab, this.looksTab, this.tableTab, this.playersTab, this.creditsTab, this.performanceTab].filter((tab) => !tab.hidden);
   }
 
   /** Every credited prop the table knows, by name. */

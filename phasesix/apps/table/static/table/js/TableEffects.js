@@ -1,5 +1,5 @@
 // @ts-check
-import { effectsReduced, REDUCE_EFFECTS_EVENT } from "./DiceEffects.js";
+import { effectEnabled, EFFECTS_EVENT } from "./effectSettings.js";
 import { MAGIC } from "./tableEffects/magic.js";
 import { WATER } from "./tableEffects/water.js";
 import { WEATHER } from "./tableEffects/weather.js";
@@ -61,8 +61,8 @@ const FRAME_SLACK_MS = 5;
  * The table's animated effect (`table.effect`, set in the GM's settings): one canvas in screen
  * space, either between the cloth and the objects or above everything on the table (below the
  * HUD). It never takes pointer input. The animation loop runs only while an effect is on and the
- * tab is visible; with reduced motion (the system's or the device's "reduce effects") it draws
- * one still frame instead, without lightning.
+ * tab is visible; with reduced motion (the system's or the device's "reduce effects") or its
+ * switch in the Performance tab it draws one still frame instead, without lightning.
  */
 export class TableEffects {
   /**
@@ -93,10 +93,11 @@ export class TableEffects {
     /** When an effect with a frame rate cap draws next (`performance.now()` ms). */
     this._due = 0;
     /**
-     * Whether motion is reduced (`effectsReduced`), kept current by the listeners below: asking
-     * every frame cost a media query and a localStorage read.
+     * Whether the effect stands still (reduced motion or its Performance switch, `effectEnabled`),
+     * kept current by the listeners below: asking every frame cost a media query and a
+     * localStorage read.
      */
-    this.reduced = effectsReduced();
+    this.reduced = !effectEnabled("table-effect");
     /** Time spent drawing, for the performance test (`resetStats` / `stats`). */
     this.stats = { frames: 0, drawMs: 0, maxMs: 0, samples: /** @type {number[]} */ ([]) };
     this._tick = this._tick.bind(this);
@@ -105,11 +106,11 @@ export class TableEffects {
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this._resize()).observe(viewport);
     document.addEventListener("visibilitychange", () => this._schedule());
     const refresh = () => {
-      this.reduced = effectsReduced();
+      this.reduced = !effectEnabled("table-effect");
       this._restart();
     };
     window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", refresh);
-    window.addEventListener(REDUCE_EFFECTS_EVENT, refresh);
+    window.addEventListener(EFFECTS_EVENT, refresh);
     window.addEventListener("storage", refresh);
   }
 

@@ -1,6 +1,7 @@
 // @ts-check
 import { chainText, dieClass, rolledDice, successCount } from "./diceResult.js";
-import { motionReduced, playDiceEffect, tintColor } from "./DiceEffects.js";
+import { playDiceEffect, tintColor } from "./DiceEffects.js";
+import { motionReduced } from "./effectSettings.js";
 import { diceSkin, faceCanvas } from "./diceSkins.js";
 import { t } from "./i18n.js";
 import { isUserColor, userColor } from "./userColors.js";

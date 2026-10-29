@@ -1,5 +1,5 @@
 // @ts-check
-import { effectsReduced } from "./DiceEffects.js";
+import { effectEnabled, effectsReduced } from "./effectSettings.js";
 import { cursorElement, cursorTrail, readCursorStyle } from "./cursorStyles.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
@@ -266,7 +266,7 @@ export class GhostCursors {
    */
   _tick(now) {
     this._frame = 0;
-    const reduced = effectsReduced();
+    const reduced = effectsReduced() || !effectEnabled("cursors");
     const ratio = window.devicePixelRatio || 1;
     const canvas = this._canvas(ratio);
     const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));

@@ -1,6 +1,7 @@
 // @ts-check
 import { chainOf } from "../diceResult.js";
-import { diceEffectNames, setReduceEffects } from "../DiceEffects.js";
+import { diceEffectNames } from "../DiceEffects.js";
+import { setReduceEffects } from "../effectSettings.js";
 import { diceSkinNames } from "../diceSkins.js";
 
 /** @typedef {import("../types.js").DiceRoll} DiceRoll */

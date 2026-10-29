@@ -2069,7 +2069,8 @@ body.is-transforming .table-step-arrows {
   animation-play-state: paused;
 }
 
-.table-root.is-effects-reduced .tf-anim {
+.table-root.is-effects-reduced .tf-anim,
+.table-effect-off--token-frames .tf-anim {
   animation: none;
 }
 
@@ -2398,7 +2399,11 @@ body.is-transforming .table-step-arrows {
 .table-root.is-effects-reduced .table-image-frame,
 .table-root.is-effects-reduced .table-image-frame *,
 .table-root.is-effects-reduced .table-image-frame *::before,
-.table-root.is-effects-reduced .table-image-frame *::after {
+.table-root.is-effects-reduced .table-image-frame *::after,
+.table-effect-off--image-frames .table-image-frame,
+.table-effect-off--image-frames .table-image-frame *,
+.table-effect-off--image-frames .table-image-frame *::before,
+.table-effect-off--image-frames .table-image-frame *::after {
   animation-play-state: paused !important;
 }
 
@@ -4008,7 +4013,8 @@ body.is-transforming .table-step-arrows {
   }
 }
 
-.table-root.is-effects-reduced .table-ping-arrow__head {
+.table-root.is-effects-reduced .table-ping-arrow__head,
+.table-effect-off--pings .table-ping-arrow__head {
   animation: none;
 }
 
@@ -4370,6 +4376,12 @@ body.is-transforming .table-step-arrows {
   display: none;
 }
 
+/* Switched off in the Performance tab (effectSettings.js): the others' pointers are not shown. */
+.table-effect-off--cursors .table-ghost-cursors,
+.table-effect-off--cursors .table-cursor-trails {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .table-cursor .c-glow,
   .table-cursor__spin,
@@ -4397,6 +4409,12 @@ body.is-transforming .table-step-arrows {
 }
 
 /* ---- Panels ------------------------------------------------------------------------------ */
+
+/* Switched off in the Performance tab (effectSettings.js): panels and bars no longer blur what
+   lies behind them. Their backgrounds are opaque enough to read on their own. */
+.table-effect-off--panel-blur * {
+  backdrop-filter: none !important;
+}
 
 .table-panel {
   position: absolute;
@@ -5991,6 +6009,71 @@ body:has(.table-root) {
 .table-panel__distance select option,
 .table-settings__distance select option {
   color: #111;
+}
+
+/* The Performance tab (PerformancePanel.js): a switch per effect, its cost and what "off"
+   means below it. Held rows are off while "reduce effects" is on. */
+.table-perf,
+.table-perf__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.table-perf__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.table-perf__switch {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--table-text);
+  cursor: pointer;
+}
+
+.table-perf__switch input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--table-accent);
+  cursor: inherit;
+}
+
+.table-perf__switch.is-master .table-perf__name {
+  font-weight: 600;
+}
+
+.table-perf__effect.is-held .table-perf__switch {
+  color: var(--table-muted);
+  cursor: default;
+}
+
+.table-perf__hint {
+  padding-left: 24px;
+}
+
+.table-perf__cost {
+  padding: 1px 7px;
+  font-size: 11px;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+.table-perf__cost.is-high {
+  color: var(--bs-warning, #ffc107);
+}
+
+.table-perf__cost.is-medium {
+  color: var(--table-accent);
+}
+
+.table-perf__cost.is-low {
+  color: var(--table-muted);
 }
 
 .table-hud__settings {
@@ -10092,7 +10175,10 @@ button.table-adventure-picker__thumb:focus-visible {
    effects and reduced motion show the resting state instead; moving the camera only pauses. */
 .table-root.is-effects-reduced .table-image-frame .if-li-arcs,
 .table-root.is-effects-reduced .table-image-frame .if-hud-scan,
-.table-root.is-effects-reduced .table-image-frame .if-ar-band {
+.table-root.is-effects-reduced .table-image-frame .if-ar-band,
+.table-effect-off--image-frames .table-image-frame .if-li-arcs,
+.table-effect-off--image-frames .table-image-frame .if-hud-scan,
+.table-effect-off--image-frames .table-image-frame .if-ar-band {
   animation-name: none;
 }
 

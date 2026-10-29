@@ -1,5 +1,5 @@
 // @ts-check
-import { effectsReduced } from "./DiceEffects.js";
+import { effectEnabled } from "./effectSettings.js";
 import { userColor } from "./userColors.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
@@ -120,7 +120,7 @@ const SVG = {
  * @param {string} color
  * @param {boolean} [reduced]
  */
-export function pingElement(style, color, reduced = effectsReduced()) {
+export function pingElement(style, color, reduced = !effectEnabled("pings")) {
   const element = document.createElement("div");
   element.className = `table-ping table-ping--${reduced ? "still" : style}`;
   element.style.setProperty("--ping-color", color);

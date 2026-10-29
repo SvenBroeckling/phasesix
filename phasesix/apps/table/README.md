@@ -115,15 +115,15 @@ checked by the server:
   (`EFFECT_KINDS`) and `intensity` 0.1–1; the server checks both (`protocol.clean_object_effect`),
   fills in missing ones (`none`, 0.6) and accepts `null`. The GM sets it in the inspector. Each image
   gets its own canvas, sized to its size on screen (capped); one animation loop serves all, and an
-  image off-screen keeps its last frame, while a hidden image (GM only) and reduced motion show a
-  still frame. Copies and cloned tables keep it.
+  image off-screen keeps its last frame, while a hidden image (GM only), reduced motion and the
+  Performance tab's switch show a still frame. Copies and cloned tables keep it.
 - `imageFrame` puts a frame over or around one image or battlemap (`objects/imageFrames.js`,
   frames 6–15 in `imageFramesSet2.js`): a frame name or `null` for none. The server accepts only
   `protocol.IMAGE_FRAMES` (`clean_image_frame`); the GM sets it in the inspector's "Frame" picker.
   The frame is a layer above the image, its effect and its grid, never takes pointer input and
   never changes the object's bounds; its thickness follows the image's shorter side
-  (`frameThickness`). Its CSS animations pause with reduced motion or "reduce effects". Copies and
-  cloned tables keep it.
+  (`frameThickness`). Its CSS animations pause with reduced motion, "reduce effects" or their switch
+  in the Performance tab. Copies and cloned tables keep it.
 
 ## Websocket protocol
 
@@ -295,7 +295,7 @@ Robustness and language:
   falling feather (drifts down, tips over, raises a puff). They are DOM and inline SVG parts
   around the spot in the pinger's colour, with a dark drop shadow so they read on light maps;
   animations use transform and opacity only, nothing flashes more than twice a second, and with
-  reduced motion every style shows the same still ring and dot. The picker shows each one paused
+  reduced motion (or the pings' Performance switch) every style shows the same still ring and dot. The picker shows each one paused
   at a telling moment and plays it when chosen.
   Every motion must run on the compositor: one that doesn't repaints and re-layerizes the whole
   table every frame while the ping shows (~30 ms a frame on a busy table). So no element runs two
@@ -449,9 +449,9 @@ outline (`Outline.at`/`path`, offset outward by up to 14 % of the token) and man
 handful of SVG elements per token. Colours are `--tf-a`…`--tf-e` in table.css, mixed with the
 token's `--token-color`. The animated layer moves only by transform and opacity (`tf-anim--*`:
 spin, pulse, sway, twinkle, flicker, rise, breathe, and strike for lightning: two quick strikes,
-then three dark seconds). It stands still while the camera moves and stops with reduced motion or
-"reduce effects". A paused animation would keep its compositor layer, and the health bar, badges
-and frame paint above it would need layers too (about four per token, layerized again on every
+then three dark seconds). It stands still while the camera moves and stops with reduced motion,
+"reduce effects" or its switch in the Performance tab. A paused animation would keep its
+compositor layer, and the health bar, badges and frame paint above it would need layers too (about four per token, layerized again on every
 camera frame), so `tokenFrames.js` freezes the rendered layers instead: on `.table-world.is-moving`
 each keeps its pose as inline style without an animation, and one frame after the camera settles
 the animation returns with a negative `animation-delay` of the time it had played. The compositor runs these animations without repainting the token, as long as
@@ -470,7 +470,8 @@ compass needle, pixel arrow, sword, magnifier, lantern, ghost wisp and watchful 
 draws them in screen space (the same size at every zoom), translucent with a name chip, and lays
 the wand's sparkles and the comet's tail. Small motions (the orb's and lantern's glow, the
 lantern's flame, the rune ring, the wisp's bob, the eye's blink) and the trails stop with reduced
-motion or "reduce effects". The server and the client keep the same list (`test_cursors`).
+motion or "reduce effects". The Performance tab's switch hides the others' pointers on this device.
+The server and the client keep the same list (`test_cursors`).
 
 Nothing about a ghost changes per frame on the main thread: on a busy table every style change
 re-layerizes the whole page (~30 ms a frame on a table with hundreds of animated nodes). Each update
@@ -699,7 +700,8 @@ and controllers work as for other objects.
     frame, so on the table each sparkle, ring and mote is a small `<svg>` of its own in the
     drawing's HTML layer (`ctx.html`), whose animation runs on the compositor; swatches, which
     have no such layer, keep them in the SVG. Phases come from the stamp's index, so everyone sees the same. Off under
-    `prefers-reduced-motion` and "reduce effects" (not rendered), paused while the page is
+    `prefers-reduced-motion`, "reduce effects" and the Performance tab's switch (not rendered; a
+    switch change renders the paths again), paused while the page is
     hidden. `PathObject` computes the motion (`activeMotion`), stamps take theirs in
     `placeStamps`, path motions wrap the drawing (`applyPathMotion`) before markers and label,
     which stay still.
@@ -867,6 +869,60 @@ them. `state.table` and `table.updated.table` carry the table dict
   1 m). They fill the grid of the seeded campaign map (`defaults.default_grid`, still switched
   off) and, on the client, a grid switched on for the first time. Existing maps keep theirs.
 
+## Performance tab
+
+The settings dialog's last tab, for everyone (GM, players, viewers), says which effects this
+device shows (`PerformancePanel.js`, `effectSettings.js`). It is client-only and per device in
+`localStorage`, because what a device can afford depends on the device; it never reaches the
+server or other people at the table, and every change applies at once.
+
+- **"Reduce effects"** (`table.reduceEffects`, also in the dice preferences) is the master switch
+  on top and keeps its meaning: still pictures instead of motion. The system's
+  `prefers-reduced-motion` does the same and can't be overruled here. The switches it covers are
+  shown off and disabled while it is on.
+- **One switch per effect** (`table.effectsOff`, a list of keys), most expensive first in this
+  browser (`effectsByCost`: Firefox, i.e. Gecko, ranks differently from Chrome/Edge/Safari), each
+  with its cost (high, medium, low) and what "off" means:
+
+  | key | off | covered by "reduce effects" |
+  |---|---|---|
+  | `path-motions` | paths stand still (not rendered; switching re-renders the paths) | yes |
+  | `token-frames` | frames stand still (CSS) | yes |
+  | `table-effect` | one still frame of the table's effect | yes |
+  | `image-effects` | a still frame per image | yes |
+  | `panel-blur` | no `backdrop-filter` on bars, panels and the back link (CSS) | no |
+  | `image-frames` | frames stand still at rest (CSS) | yes |
+  | `prop-lights` | flickering lights burn steadily | yes |
+  | `cursors` | the others' pointers are not shown (CSS); "reduce effects" only stills them | no |
+  | `pings` | the still ring and dot | yes |
+  | `dice` | a still glow instead of the moving dice effects; the dice still roll | yes |
+
+- **Code:** effects ask `effectEnabled(key)` (switched on and not covered by "reduce effects")
+  and listen to `EFFECTS_EVENT` on `window` plus `storage` (another tab). `applyEffectClasses`
+  keeps `table-effect-off--<key>` on `<body>` for every switch that is off, so CSS rules can stop
+  animations without per-object code; `.table-root.is-effects-reduced` stays the master's class.
+  The stored values are cached (effects ask every frame) and read again on a `storage` event.
+- **Left out because they measured as free:** the cloth pattern (moved by transform), the dot
+  grid, presence, notes, shadows and masks.
+- **Ranking**, from fps with one switch off against all on on a busy table (91 objects, 86 of them
+  GM-only, fog at 30 fps; 1813×920 @ DPR 1.4, fit view; headless Chrome with the GPU, headless
+  Firefox with software WebRender; medians of three runs):
+
+  | switched off | Chrome | Firefox |
+  |---|---|---|
+  | table effect | idle 52 → 51, no gain (fog at 30 fps) | idle 6.8 → **60**; player view 11 → **60** |
+  | panel blur | no gain | player view idle 11 → **60** (the blur is redone on every fog frame) |
+  | others' pointers (4 moving) | 40 → 44 | 5.1 → **58** with the table effect off too |
+  | path motions | idle 52 → 56, pan 30 → **39**, wheel 14 → **20** | pan 2.9 → 5.3 |
+  | token frames | idle 52 → **58**, wheel 14 → 18 | pan 2.9 → 4.7 |
+  | pings (one every 0.7 s) | 38 → 41 | 39 → 50 with the table effect off |
+  | paths, token frames and table effect | idle **60** | idle **60** |
+
+  Image effects, flickering prop lights, image frames and dice weren't on the measured table: image
+  effects redraw a canvas per image every frame (like the table effect before its 30 fps cap), lit
+  props render the 3D canvas every frame, image frames animate on the compositor, and dice effects
+  last about 1.5 s per roll; they are ranked by that.
+
 ## Cloth pattern
 
 A pattern over the cloth's colour, stored as `Table.settings["pattern"]` and always read complete
@@ -916,8 +972,8 @@ most 30 times a second, because every canvas change makes the browser recomposit
 redraw) the whole table, and its slow drift looks the same at half the frames (positions follow
 the elapsed time, not the frame count). The other effects draw every frame. The animation loop
 stops for "none" and while the tab is hidden. With
-`prefers-reduced-motion` or the device's "reduce effects" setting (dice preferences) it draws one
-still frame. Lightning comes as at most two pulses followed by at least four dark seconds, so
+`prefers-reduced-motion`, the device's "reduce effects" setting or the table effect's switch (both
+in the Performance tab) it draws one still frame. Lightning comes as at most two pulses followed by at least four dark seconds, so
 never more than three flashes in a second.
 
 The ocean effects (`water.js`) paint the sea itself: the tint is the water (nearly opaque below
@@ -1198,8 +1254,8 @@ the `data` editors, the inspector or the map panel.
   fitted into the box and leaning back a little so they read from above. A lit prop adds a
   point light and a light pool on the maps (a DOM element, `mix-blend-mode: screen`) of its
   radius in metres on the grid under it. It renders on demand; only while a flickering light is
-  on screen does it run every frame (never with reduced motion / "reduce effects" or a hidden
-  page), with the device pixel ratio capped at 2. three.js loads on the first prop only.
+  on screen does it run every frame (never with reduced motion / "reduce effects", the
+  prop lights' Performance switch or a hidden page), with the device pixel ratio capped at 2. three.js loads on the first prop only.
 - **`PropPicker`** is the GM's Objects drawer (the token picker's place; a bottom sheet on
   phones): preview tiles (`preview_url`, else rendered by `PropLayer.thumbnail`), click to place
   in the middle of the view or drag onto the table, an ⓘ with the model's credit.
@@ -1235,8 +1291,8 @@ the `data` editors, the inspector or the map panel.
   layer for an event (a 1, a 6, an exploding die, a critical, a mega critical): 16 of them, any
   of which can go with any event. Each one is short (about 1.5 s), uses a few dozen elements
   or one SVG, and animates transform, opacity and stroke offsets only. With
-  `prefers-reduced-motion` or the device's "reduce effects" setting every effect but "none"
-  becomes a still glow. The selectors in `DicePanel` group the effects
+  `prefers-reduced-motion`, the device's "reduce effects" setting or the dice switch of the
+  Performance tab, every effect but "none" becomes a still glow. The selectors in `DicePanel` group the effects
   (`DICE_EFFECT_GROUPS`: light, impact, magic, festive), and the ▶ next to each one rolls a
   local preview with that effect.
 - **Effect colour** (`DicePreferences.effect_tint`, `dice.EFFECT_TINTS`): `event` (default)

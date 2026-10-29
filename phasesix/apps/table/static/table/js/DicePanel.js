@@ -1,5 +1,6 @@
 // @ts-check
-import { DICE_EFFECT_GROUPS, diceEffectNames, effectsReduced, motionReduced, setReduceEffects } from "./DiceEffects.js";
+import { DICE_EFFECT_GROUPS, diceEffectNames } from "./DiceEffects.js";
+import { effectsReduced, motionReduced, setReduceEffects } from "./effectSettings.js";
 import { DICE_SKIN_FAMILIES, diceSkinFamily, diceSkinNames, faceCanvas } from "./diceSkins.js";
 import { SessionExpiredError, fetchJson } from "./http.js";
 import { t } from "./i18n.js";
