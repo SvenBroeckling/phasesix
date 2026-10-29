@@ -457,8 +457,6 @@ each keeps its pose as inline style without an animation, and one frame after th
 the animation returns with a negative `animation-delay` of the time it had played. The compositor runs these animations without repainting the token, as long as
 nothing in the token depends on the moving layer: a CSS `outline` on the token does (Chrome then
 repaints and re-rasters it every frame), so a hidden token's dashed mark is a `::before` border.
-Hidden images and maps do the same for their animated image frames. The other hidden objects keep
-the plain `outline`: they have no compositor animations inside it.
 
 ## Ghost cursors
 
@@ -872,12 +870,18 @@ A pattern over the cloth's colour, stored as `Table.settings["pattern"]` and alw
   ("cover"). Migration 0018 turned every table with the old `cloth_mode` "tile" into this
   pattern at opacity 1, and 0019 removed `cloth_mode`.
 
-A pattern is fixed to the table: one tile px per world px times `scale`, so it pans and zooms
-with the objects. Only mask size, position and opacity follow the camera, and only while it
-moves. Patterns fade as their features (a board, a hexagon) shrink below 24 px on screen, down
-to 15 % of the opacity at 6 px, so a zoomed-out table stays calm (an image tile keeps its veil
-in its average colour). The dot grid hides while a pattern shows. Cloning a table (`cloning.py`)
-copies `settings`, so the pattern travels with it.
+A pattern is fixed to the table: one tile px per world px times `scale`, so it pans and zooms with
+the objects. Like the dot grid, the bundled pattern's layer follows a moving camera by transform
+only: `ClothPattern` lays it out (size, mask size and position) when the camera settles, larger
+than the viewport by a tile plus room for halving the zoom, so a pan doesn't repaint it and a zoom
+only every 25 % in or 50 % out; at rest its transform is none. A tile larger than 1800 device px on
+screen (a large `scale`, zoomed in far) keeps a viewport-sized layer whose mask follows the camera:
+on the larger layer Chrome would draw such a tile at a lower resolution (soft edges). The uploaded
+image tile also follows through background size and position. Patterns fade as their features (a
+board, a hexagon) shrink below 24 px on screen, down to 15 % of the opacity at 6 px, so a
+zoomed-out table stays calm (an image tile keeps its veil in its average colour). The dot grid
+hides while a pattern shows. Cloning a table (`cloning.py`) copies `settings`, so the pattern
+travels with it.
 
 ## Animated effect
 
@@ -1268,7 +1272,11 @@ Objects (`js/objects/`):
 - **`registry.js`** maps a kind to its class. Unknown kinds use `FallbackObject`, which shows the
   kind and the name.
 - **`ImageObject`** is used for `image` and `map`. If `data.grid` is set, it draws the grid
-  (helpers in `grid.js`: validation, scaling, local/world conversion, snapping).
+  (helpers in `grid.js`: validation, scaling, local/world conversion, snapping). A hidden image
+  or map shows the GM's dashed mark as a `::before` border instead of the `outline` of the other
+  hidden objects: an outline around an animated image frame made Chrome repaint and re-raster
+  the image every frame (the same trap as with token frames). The other kinds keep the outline;
+  nothing inside them runs on the compositor.
 - **`NoteObject`** is a sticky note. It shows the server's `html` (the plain text offline or
   while a changed text is on its way). Double click edits the raw Markdown, and the change is
   reported as a bubbling `table-object-edit` event.

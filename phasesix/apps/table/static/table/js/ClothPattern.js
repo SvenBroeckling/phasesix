@@ -12,13 +12,32 @@ import { derivedPatternColor, PATTERNS, patternUrl, readPattern } from "./clothP
 const FADE_START = 24;
 const FADE_END = 6;
 const FADE_MIN = 0.15;
+/**
+ * While the camera moves, the layer is only scaled by transform, within these factors of the
+ * scale it was laid out for; beyond them (and when the camera settles) it is laid out again.
+ * Zooming in enlarges the raster, so that range is short: the fine lines stay crisp enough.
+ */
+const MIN_FACTOR = 0.5;
+const MAX_FACTOR = 1.25;
+/**
+ * Device px of a tile on screen above which the layer stays viewport-sized and its mask follows the
+ * camera instead (`_follow`): Chrome rasterizes a large repeated mask tile at a lower resolution,
+ * which an oversized layer would show as soft edges where a viewport-sized one draws them sharp.
+ */
+const MAX_TILE_PX = 1800;
 
 /**
- * A bundled pattern on the table cloth: one viewport-sized layer in the pattern colour, masked by
- * the pattern's tile, above the cloth colour and a cover image. Like a tiled cloth image it is
- * fixed to the table (one tile px per world px times the pattern's scale), so it pans and zooms
- * with the objects; mask size and position follow the camera, which only changes while it moves.
- * Small features on screen fade out (see `FADE_START`), so a zoomed-out table stays calm.
+ * A bundled pattern on the table cloth: one layer in the pattern colour, masked by the pattern's
+ * tile, above the cloth colour and a cover image. Like a tiled cloth image it is fixed to the table
+ * (one tile px per world px times the pattern's scale), so it pans and zooms with the objects. Like
+ * the dot grid (`Camera._placeDots`) it follows the camera by transform: it is laid out (size, mask
+ * size and position for the camera of that moment) when the camera settles, large enough to cover
+ * the viewport while a pan shifts it by less than a tile and a zoom scales it by
+ * `MIN_FACTOR`…`MAX_FACTOR`. A pan never repaints it, a zoom only when it leaves that range. At
+ * rest its transform is none, so it looks exactly like a viewport-sized layer. Tiles larger than
+ * `MAX_TILE_PX` on screen (a large pattern scale, zoomed in far) keep a viewport-sized layer whose
+ * mask follows the camera. Small features on screen fade out (see `FADE_START`), so a zoomed-out
+ * table stays calm.
  */
 export class ClothPattern {
   /**
@@ -36,7 +55,14 @@ export class ClothPattern {
     /** The size of the pattern's features in world px. */
     this.detail = 0;
     this.opacity = 0;
-    camera.on("change", () => this._follow());
+    /**
+     * The camera the layer was laid out for, and the viewport size then.
+     * @type {{x: number, y: number, scale: number, width: number, height: number} | null}
+     */
+    this.laidOut = null;
+    camera.on("change", () => this._follow(false));
+    camera.on("settle", () => this._follow(true));
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this._follow(true)).observe(viewport);
   }
 
   /** @param {TableInfo} table */
@@ -57,23 +83,69 @@ export class ClothPattern {
     this.tile = { width: def.size[0] * pattern.scale, height: def.size[1] * pattern.scale };
     this.detail = def.detail * pattern.scale;
     this.opacity = pattern.opacity;
-    this._follow();
+    this._follow(true);
   }
 
-  /** Keep the tiles fixed to the table: world point (0, 0) is a tile corner. */
-  _follow() {
+  /**
+   * Keep the tiles fixed to the table: world point (0, 0) is a tile corner.
+   * @param {boolean} relayout  lay the layer out for the current camera
+   */
+  _follow(relayout) {
     if (!this.tile) return;
     const { x, y, scale } = this.camera;
-    const width = this.tile.width * scale;
-    const height = this.tile.height * scale;
+    const rect = this.camera.rect;
+    const tileWidth = this.tile.width * scale;
+    const tileHeight = this.tile.height * scale;
     const style = this.element.style;
-    const size = `${width}px ${height}px`;
-    const position = `${mod(x, width)}px ${mod(y, height)}px`;
+    style.opacity = String(this.opacity * fade(this.detail * scale));
+    if (Math.max(tileWidth, tileHeight) * (window.devicePixelRatio || 1) > MAX_TILE_PX) {
+      this.laidOut = null;
+      style.transform = "";
+      this._mask("100%", "100%", x, y, tileWidth, tileHeight);
+      return;
+    }
+    let laidOut = this.laidOut;
+    let factor = laidOut ? scale / laidOut.scale : 1;
+    if (
+      relayout ||
+      !laidOut ||
+      factor < MIN_FACTOR ||
+      factor > MAX_FACTOR ||
+      rect.width !== laidOut.width ||
+      rect.height !== laidOut.height
+    ) {
+      // The layer starts at the viewport's corner and reaches past the other one far enough to
+      // cover it however it is shifted below (less than a tile) and scaled (down to MIN_FACTOR).
+      this._mask(`${rect.width / MIN_FACTOR + tileWidth}px`, `${rect.height / MIN_FACTOR + tileHeight}px`, x, y, tileWidth, tileHeight);
+      laidOut = this.laidOut = { x, y, scale, width: rect.width, height: rect.height };
+      factor = 1;
+    }
+    // The tiles lie at mod(laidOut.x, tile) + k * tile in the layer, so shifting the layer by the
+    // camera's move, less whole tiles, keeps them in place; the shift stays within (-tile, 0].
+    const translateX = shift(x - factor * laidOut.x, tileWidth);
+    const translateY = shift(y - factor * laidOut.y, tileHeight);
+    style.transform = translateX || translateY || factor !== 1 ? `translate(${translateX}px, ${translateY}px) scale(${factor})` : "";
+  }
+
+  /**
+   * Size the layer and lay its mask out for the camera at (x, y): world point (0, 0) on a tile corner.
+   * @param {string} width
+   * @param {string} height
+   * @param {number} x
+   * @param {number} y
+   * @param {number} tileWidth  screen px
+   * @param {number} tileHeight
+   */
+  _mask(width, height, x, y, tileWidth, tileHeight) {
+    const style = this.element.style;
+    style.width = width;
+    style.height = height;
+    const size = `${tileWidth}px ${tileHeight}px`;
+    const position = `${mod(x, tileWidth)}px ${mod(y, tileHeight)}px`;
     style.setProperty("mask-size", size);
     style.setProperty("-webkit-mask-size", size);
     style.setProperty("mask-position", position);
     style.setProperty("-webkit-mask-position", position);
-    style.opacity = String(this.opacity * fade(this.detail * scale));
   }
 }
 
@@ -84,6 +156,16 @@ export class ClothPattern {
 export function fade(size) {
   const t = Math.min(1, Math.max(0, (FADE_START - size) / (FADE_START - FADE_END)));
   return 1 - (1 - FADE_MIN) * t * t * (3 - 2 * t);
+}
+
+/**
+ * `value` less whole multiples of `size`, within (-size, 0].
+ * @param {number} value
+ * @param {number} size
+ */
+function shift(value, size) {
+  const rest = mod(value, size);
+  return rest ? rest - size : 0;
 }
 
 /**
