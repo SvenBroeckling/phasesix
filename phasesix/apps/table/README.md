@@ -294,10 +294,16 @@ Robustness and language:
   (swings, sound waves to both sides), opening eye (opens, looks left and right, blinks once) and
   falling feather (drifts down, tips over, raises a puff). They are DOM and inline SVG parts
   around the spot in the pinger's colour, with a dark drop shadow so they read on light maps;
-  animations use transform and opacity only (the portal's whirl uses the `rotate` property next
-  to the opening's `scale`), nothing flashes more than twice a second, and with reduced motion
-  every style shows the same still ring and dot. The picker shows each one paused at a
-  telling moment and plays it when chosen.
+  animations use transform and opacity only, nothing flashes more than twice a second, and with
+  reduced motion every style shows the same still ring and dot. The picker shows each one paused
+  at a telling moment and plays it when chosen.
+  Every motion must run on the compositor: one that doesn't repaints and re-layerizes the whole
+  table every frame while the ping shows (~30 ms a frame on a busy table). So no element runs two
+  transform animations (the flame's flare-up and the portal's opening sit on a `table-ping__box`
+  around the SVG, the flicker and the whirl on the SVG), no SVG child animates (the eye's iris is
+  an SVG of its own over the lid), no animated element sits inside a parent with a filter (the
+  lid and the iris cast their glow each), and turns use `transform: rotate()` (a `rotate`
+  property animation repainted).
 - **Throttle and validation.** The server accepts 3 pings per 2 s and socket and drops the rest
   silently; the client counts the same way and shows nothing beyond that. `x`/`y` are checked
   like object coordinates (finite numbers, |v| ≤ 1e6). A ping carries only a position and who

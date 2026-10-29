@@ -3204,7 +3204,8 @@ body.is-transforming .table-step-arrows {
 
 /* Ping styles (Ping.js `pingElement`): the parts sit around the spot, which is the 0×0 box of
    .table-ping; SVG shapes use a viewBox of -40 -80 80 120 at 1 px per unit, so their (0 0) is
-   the spot too. Everything animates transform and opacity only and ends within PING_MS. */
+   the spot too. Everything animates transform and opacity only, on the compositor (see the
+   README's ping styles for what keeps it there), and ends within PING_MS. */
 .table-ping__shape,
 .table-ping__circle {
   position: absolute;
@@ -3221,6 +3222,22 @@ body.is-transforming .table-step-arrows {
 
 .table-ping__shape {
   stroke: none;
+}
+
+/* A box around SVG parts (Ping.js `box`), placed and pivoting like them, plays one of their
+   motions; no element runs two transform animations, which the compositor can't play. */
+.table-ping__box {
+  position: absolute;
+  top: -80px;
+  left: -40px;
+  width: 80px;
+  height: 120px;
+  transform-origin: 40px 80px;
+}
+
+.table-ping__box > svg {
+  top: 0;
+  left: 0;
 }
 
 .table-ping__flash {
@@ -3360,11 +3377,15 @@ body.is-transforming .table-step-arrows {
   animation-delay: 0.45s;
 }
 
-.table-ping--flame .table-ping__shape {
+/* The flame flares up (its box), then flickers (the shape). */
+.table-ping__flame {
   transform-origin: 40px 89px;
-  animation:
-    table-ping-flame-in 0.35s ease-out,
-    table-ping-flame 0.32s ease-in-out 0.35s infinite alternate;
+  animation: table-ping-flame-in 0.35s ease-out;
+}
+
+.table-ping__flame .table-ping__shape {
+  transform-origin: 40px 89px;
+  animation: table-ping-flame 0.32s ease-in-out 0.35s infinite alternate;
 }
 
 .table-ping__core {
@@ -3403,16 +3424,14 @@ body.is-transforming .table-step-arrows {
   animation-delay: 0.4s;
 }
 
-/* Portal: rim and whirl open, the whirl turns (the rotate property, apart from the scale of the
-   opening), motes are drawn in, then it closes. */
+/* Portal: rim and whirl open (the whirl in its box), the whirl turns, motes are drawn in, then
+   it closes. */
 .table-ping--portal .table-ping__portal {
   animation: table-ping-portal 2.4s ease-in-out forwards;
 }
 
 .table-ping--portal .table-ping__whirl {
-  animation:
-    table-ping-portal 2.4s ease-in-out forwards,
-    table-ping-whirl 1.1s linear infinite;
+  animation: table-ping-whirl 1.1s linear infinite;
 }
 
 .table-ping__mote {
@@ -3464,7 +3483,7 @@ body.is-transforming .table-step-arrows {
   animation-delay: 0.2s;
 }
 
-/* Eye: it opens, looks left and right, blinks once and closes. */
+/* Eye: it opens, looks left and right (the iris, a layer over the lid), blinks once and closes. */
 .table-ping--eye .table-ping__eye {
   transform-origin: 40px 50px;
   animation: table-ping-eye 2.4s ease-in-out forwards;
@@ -3580,7 +3599,7 @@ body.is-transforming .table-step-arrows {
 
 @keyframes table-ping-whirl {
   to {
-    rotate: 360deg;
+    transform: rotate(360deg);
   }
 }
 
