@@ -234,7 +234,7 @@ class TablePermissionTest(TableFixture):
         response = self.mirror(f"/plots/{self.plot.pk}/tables/index.md")
         self.assertEqual(response.status_code, 404)
 
-    def test_table_documents_are_read_only_until_creators_exist(self):
+    def test_the_object_list_refuses_writes_without_creators(self):
         with patch.dict(CREATORS, clear=True):
             index_path = f"/tables/{self.table.pk}/objects/index.md"
             self.assertIn(
@@ -244,13 +244,6 @@ class TablePermissionTest(TableFixture):
                 "write", path=index_path, fields={"kind": "note"}, expect_error=True
             )
         self.assertIn("No kind of object can be created here yet.", text)
-        text = self.call(
-            "write",
-            path=f"/tables/{self.table.pk}.md",
-            fields={"name": "New"},
-            expect_error=True,
-        )
-        self.assertIn("read-only", text)
 
 
 class TableContentTest(TableFixture):

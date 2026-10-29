@@ -14,11 +14,16 @@ one holding its top-left corner. An object lying on a battlemap also shows
 the cell of the map's own grid (``protocol.battlemap_at``, as the table's
 token rule finds it). ``table_creators`` creates objects through the object
 list, ``table_placement`` turns a ``position`` into a box.
+
+Writes go through ``apps.table.operations``, so they are checked like the
+websocket's messages and reach open tables (after the commit): writing a
+table list creates a table, writing a table changes its settings, writing
+an object changes it (``DATA_KEYS`` per kind) and deleting it removes it.
 """
 
 import math
 
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -34,12 +39,32 @@ from apps.knowledge.docs import (
     index,
     link,
 )
-from apps.knowledge.kinds.table_creators import create_object, creator_help
+from apps.knowledge.kinds.table_creators import (
+    LAYERS,
+    MAX_NAME,
+    create_object,
+    creator_help,
+    get_table_object,
+    operation_errors,
+)
+from apps.knowledge.kinds.table_placement import (
+    POSITION_HINT,
+    parse_position,
+    place,
+)
 from apps.plots.models import Plot
-from apps.table import protocol
+from apps.table import operations, protocol
 from apps.table.models import Table, TableObject
+from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
 from apps.table.permissions import player_permissions
+from apps.table.plot_items import MAX_NOTE_CHARACTERS
+from apps.table.protocol import ProtocolError
 from apps.table.table_settings import (
+    COLOR_RE,
+    EFFECT_KINDS,
+    EFFECT_LAYERS,
+    PATTERNS,
+    clean_table_patch,
     cursors_enabled,
     grid_defaults,
     pattern,
@@ -65,6 +90,117 @@ KIND_TITLES = {
 }
 # The table document lists at most this many objects; the object list has all.
 OVERVIEW_LIMIT = 300
+MAX_TABLE_NAME = Table._meta.get_field("name").max_length
+
+
+def choices(values):
+    return ", ".join(values)
+
+
+TABLE_FIELDS = {
+    "name": f"The table's name, up to {MAX_TABLE_NAME} characters.",
+    "background_color": "The table's colour, like #1b1d22.",
+    "grid_defaults": "The grid new battlemaps get, changed key by key: size (px, "
+    "8 to 1000), color (#rrggbb), opacity (0 to 1), unit (m or ft) and amount "
+    "(the distance of one cell). size is also the cell of the table grid "
+    "positions are given in.",
+    "pattern": "The cloth pattern, changed key by key: enabled (true/false), key "
+    f"({choices(PATTERNS)}), color (#rrggbb, or null to follow the background), "
+    "opacity (0 to 1), scale (0.25 to 4).",
+    "effect": "The animated effect, changed key by key: kind "
+    f"({choices(EFFECT_KINDS)}), layer ({choices(EFFECT_LAYERS)} the objects), "
+    "intensity (0.1 to 1).",
+    "start_view": "Where the table opens: {x, y, scale} (the world px in the "
+    "middle of the screen, zoom 0.1 to 6), {col, row, scale} (the centre of "
+    "that cell of the table grid) or null to show everything.",
+    "cursors": "true shares everyone's mouse pointer at the table, false not.",
+}
+TABLE_LIST_FIELDS = {
+    "name": f"The new table's name, up to {MAX_TABLE_NAME} characters "
+    "(default: the campaign's or plot's name).",
+}
+OBJECT_FIELDS = {
+    "name": f"The object's name, up to {MAX_NAME} characters.",
+    "hidden": "true hides it from the players, false reveals it.",
+    "locked": "true keeps players and accidental drags from moving it.",
+    "layer": f"{choices(LAYERS)}, bottom to top.",
+    "position": "Moves the object, keeping its size. " + POSITION_HINT,
+    "x": "The top-left corner's x in px (instead of position).",
+    "y": "The top-left corner's y in px (instead of position).",
+    "width": "The width in px.",
+    "height": "The height in px.",
+    "rotation": "The rotation in degrees, clockwise around the centre.",
+}
+COLOR_HINT = "a colour like #1a2b3c"
+GRID_KEYS = (
+    "enabled",
+    "size",
+    "offsetX",
+    "offsetY",
+    "color",
+    "opacity",
+    "unit",
+    "amount",
+)
+GRID_HINT = (
+    "the battlemap grid, changed key by key: enabled (true/false), size (px), "
+    f"offsetX, offsetY (px), color ({COLOR_HINT}), opacity (0 to 1), unit (m or "
+    "ft), amount (the distance of one cell); tokens on the map keep their cells"
+)
+IMAGE_DATA = {
+    "grid": GRID_HINT,
+    "effect": "an animated effect over the image: {kind, intensity} or null",
+    "imageFrame": "a frame around the image by name, or null",
+}
+# The ``data`` keys an object row write may change, by kind, with their hints.
+DATA_KEYS = {
+    TableObject.KIND_NOTE: {
+        "text": f"the note's Markdown text, up to {MAX_NOTE_CHARACTERS} characters",
+        "color": COLOR_HINT,
+        "style": f"the paper: {choices(protocol.NOTE_STYLES)}",
+        "font": choices(protocol.NOTE_FONTS),
+        "size": f"the text size: {choices(protocol.NOTE_SIZES)}",
+        "align": choices(protocol.NOTE_ALIGNS),
+    },
+    TableObject.KIND_PATH: {
+        "nodes": "2 to 200 nodes {x, y, in, out, type} in px from the box's "
+        "top-left corner; in/out are [dx, dy] handles or null, type smooth or corner",
+        "closed": "true joins the last node to the first",
+        "style": choices(PATH_STYLES),
+        "color": COLOR_HINT,
+        "width": "the line width in px, 1 to 80",
+        "spacing": "the stamp spacing, 0.25 to 4",
+        "opacity": "0.1 to 1",
+        "start": f"the start marker: {choices(PATH_MARKERS)}",
+        "end": f"the end marker: {choices(PATH_MARKERS)}",
+        "label": f"a text along the path, up to {protocol.PATH_MAX_LABEL} characters",
+        "label_side": choices(protocol.PATH_LABEL_SIDES),
+        "motion": choices(PATH_MOTIONS),
+        "motion_speed": "0.25 to 4",
+    },
+    TableObject.KIND_MEASURE: {
+        "shape": choices(protocol.MEASURE_SHAPES),
+        "color": COLOR_HINT,
+        "angle": "a cone's width in degrees, 1 to 180",
+    },
+    TableObject.KIND_PROP: {
+        "prop": "the prop's identifier (see sources.md)",
+        "light": "true/false: whether its light shines",
+    },
+    TableObject.KIND_MAP: IMAGE_DATA,
+    TableObject.KIND_IMAGE: IMAGE_DATA,
+    TableObject.KIND_TOKEN: {
+        "border": f"{{color ({COLOR_HINT}), width, style: solid, double, dashed or glow}}",
+        "shape": "round or square",
+        "frame": "a frame around the token by name, or null",
+    },
+    TableObject.KIND_AUDIO: {
+        "playback": "{playing, loop, volume, position}: the shared playback",
+    },
+    TableObject.KIND_VIDEO: {
+        "playback": "{playing, loop, volume, position}: the shared playback",
+    },
+}
 
 
 def gm_table(user, pk):
@@ -226,6 +362,33 @@ def table_entry(table):
     return Entry(link("table", table=table.pk), table.name, f"{count} objects")
 
 
+def refuse_unknown(fields, writable):
+    unknown = sorted(set(fields) - set(writable))
+    if unknown:
+        raise ValidationError(
+            f"unknown field '{unknown[0]}'; writable: {', '.join(writable)}"
+        )
+
+
+def table_name(fields, default):
+    """The checked ``name`` of a new table, ``default`` when not given."""
+    refuse_unknown(fields, TABLE_LIST_FIELDS)
+    name = fields.get("name", default)
+    if not isinstance(name, str) or not name.strip():
+        raise ValidationError("name: expected a non-empty string")
+    name = name.strip()
+    if len(name) > MAX_TABLE_NAME:
+        raise ValidationError(f"name: at most {MAX_TABLE_NAME} characters")
+    return name
+
+
+def create_table(create, *args):
+    """Create a table through ``operations``; the new table's path."""
+    with operation_errors():
+        table = create(*args)
+    return link("table", table=table.pk)
+
+
 class CampaignTables(Doc):
     """``/campaigns/<slug>/tables/index.md``: the campaign's tables, for its GM."""
 
@@ -238,11 +401,22 @@ class CampaignTables(Doc):
             f"The virtual tables of the campaign "
             f"[{campaign.name}]({link('campaign', slug=campaign.slug)})."
         )
+        intro += (
+            ' Write {"name": ...} here to create a table; it starts with the '
+            "campaign's picture as its map and a token for every player character."
+        )
         return index(
             f"Tables of {campaign.name}",
             {"Tables": [table_entry(table) for table in tables]},
             intro,
         )
+
+    def write(self, fields):
+        campaign = get_object_or_404(Campaign, slug=self.campaign)
+        if not campaign.may_edit(self.user):
+            raise PermissionDenied("Only the game master may create a table.")
+        name = table_name(fields, campaign.name[:MAX_TABLE_NAME])
+        return create_table(operations.create_campaign_table, campaign, self.user, name)
 
 
 class PlotTables(Doc):
@@ -263,11 +437,21 @@ class PlotTables(Doc):
             f"[{plot.name}]({link('plot', plot=plot.pk)}); a campaign adopting "
             "the plot gets a copy of them."
         )
+        intro += ' Write {"name": ...} here to create an empty table.'
         return index(
             f"Tables of {plot.name}",
             {"Tables": [table_entry(table) for table in tables]},
             intro,
         )
+
+    def write(self, fields):
+        plot = get_object_or_404(Plot.objects.select_related("campaign"), pk=self.plot)
+        if not plot.is_master:
+            raise Http404("Only master plots have tables of their own.")
+        if not plot.may_edit(self.user):
+            raise PermissionDenied("Only staff may create the tables of a master plot.")
+        name = table_name(fields, plot.name[:MAX_TABLE_NAME])
+        return create_table(operations.create_master_table, plot, name)
 
 
 def _settings_lines(table):
@@ -352,8 +536,8 @@ class TableDoc(Doc):
             "\n\n".join(body),
             description=f"Virtual table of the {owner}, {len(layout.objects)} objects.",
             resource=table.get_absolute_url(),
-            editable=False,
-            fields={},
+            editable=True,
+            fields=TABLE_FIELDS,
             **scope,
             master=table.is_master,
             objects=link("table-objects", table=table.pk),
@@ -369,6 +553,55 @@ class TableDoc(Doc):
             cursors=cursors_enabled(table),
             player_permissions=None if table.is_master else player_permissions(table),
         )
+
+    def write(self, fields):
+        table = gm_table(self.user, self.table)
+        refuse_unknown(fields, TABLE_FIELDS)
+        if not fields:
+            raise ValidationError(
+                f"Nothing to change; writable: {', '.join(TABLE_FIELDS)}"
+            )
+        patch = dict(fields)
+        if "name" in patch:
+            patch["name"] = table_name({"name": patch["name"]}, None)
+        cleaned = {}
+        for field, value in patch.items():
+            if field == "start_view":
+                continue
+            cleaned.update(clean_table_field(table, field, value))
+        view = patch.get("start_view")
+        if isinstance(view, dict):
+            # A cell of the grid this write leaves the table with.
+            grid = cleaned.get("grid_defaults") or grid_defaults(table)
+            patch["start_view"] = view_from_cell(grid["size"], view)
+        if "start_view" in patch:
+            clean_table_field(table, "start_view", patch["start_view"])
+        with operation_errors():
+            operations.update_table(table, patch)
+        return link("table", table=table.pk)
+
+
+def clean_table_field(table, field, value):
+    """``table.update``'s cleaning of one field; the error names the field."""
+    try:
+        return clean_table_patch(table, {field: value})
+    except ProtocolError as error:
+        raise ValidationError(f"{field}: {error}") from None
+
+
+def view_from_cell(size, view):
+    """A start view given by ``{col, row, scale}`` (cells of ``size`` px) as ``{x, y, scale}``."""
+    if set(view) != {"col", "row", "scale"}:
+        return view
+    for axis in ("col", "row"):
+        value = view[axis]
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            raise ValidationError(f"start_view.{axis}: expected a number")
+    return {
+        "x": (view["col"] + 0.5) * size,
+        "y": (view["row"] + 0.5) * size,
+        "scale": view["scale"],
+    }
 
 
 class ObjectsIndex(Doc):
@@ -415,8 +648,8 @@ class ObjectDoc(Doc):
             body,
             description=layout.describe(obj),
             resource=table.get_absolute_url(),
-            editable=False,
-            fields={},
+            editable=True,
+            fields=object_fields(obj.kind),
             table=link("table", table=table.pk),
             kind=obj.kind,
             layer=obj.layer,
@@ -438,6 +671,129 @@ class ObjectDoc(Doc):
             controlled_by=sorted(user.username for user in obj.controlled_by.all()),
             data=data,
         )
+
+    def write(self, fields):
+        table = gm_table(self.user, self.table)
+        obj = get_table_object(table, self.id)
+        patch = object_patch(table, obj, fields)
+        with operation_errors():
+            obj, carried = operations.update_object(table, obj.pk, patch)
+        answer = object_path(obj)
+        if carried:
+            answer += f"; the map carried {len(carried)} token(s) along: " + ", ".join(
+                object_path(token) for token in carried
+            )
+        return answer
+
+    def delete(self):
+        table = gm_table(self.user, self.table)
+        obj = get_table_object(table, self.id)
+        with operation_errors():
+            operations.delete_object(table, obj)
+
+
+def object_fields(kind):
+    """The fields an object row write takes, with its kind's ``data`` keys."""
+    keys = DATA_KEYS.get(kind, {})
+    data = "Changes of the object's data, merged key by key: " + "; ".join(
+        f"{key}: {hint}" for key, hint in keys.items()
+    )
+    if kind == TableObject.KIND_NOTE:
+        data += ". The text is the document's body."
+    return {**OBJECT_FIELDS, "data": data}
+
+
+def _flag(fields, name):
+    value = fields[name]
+    if not isinstance(value, bool):
+        raise ValidationError(f"{name}: expected true or false")
+    return value
+
+
+def object_patch(table, obj, fields):
+    """The ``object.update`` patch of a row write, checked against ``DATA_KEYS``."""
+    writable = object_fields(obj.kind)
+    refuse_unknown(fields, writable)
+    if not fields:
+        raise ValidationError(f"Nothing to change; writable: {', '.join(writable)}")
+    patch = {}
+    if "name" in fields:
+        name = fields["name"]
+        if not isinstance(name, str):
+            raise ValidationError("name: expected a string")
+        if len(name.strip()) > MAX_NAME:
+            raise ValidationError(f"name: at most {MAX_NAME} characters")
+        patch["name"] = name.strip()
+    for flag in ("hidden", "locked"):
+        if flag in fields:
+            patch[flag] = _flag(fields, flag)
+    if "layer" in fields:
+        if fields["layer"] not in LAYERS:
+            raise ValidationError(f"layer: one of {choices(LAYERS)}")
+        patch["layer"] = fields["layer"]
+    for name in ("x", "y", "width", "height", "rotation"):
+        if name in fields:
+            value = fields[name]
+            if isinstance(value, bool) or not isinstance(value, int | float):
+                raise ValidationError(f"{name}: expected a number")
+            patch[name] = value
+    if "position" in fields:
+        if "x" in fields or "y" in fields:
+            raise ValidationError("position: give either position or x and y")
+        position = parse_position(fields["position"])
+        with operation_errors():
+            box = place(
+                table,
+                position,
+                patch.get("width", obj.width),
+                patch.get("height", obj.height),
+            )
+        patch["x"], patch["y"] = box["x"], box["y"]
+        if isinstance(position, dict) and "on" in position:
+            # On a battlemap's cell the object turns with the map.
+            patch["rotation"] = box["rotation"]
+    if "data" in fields:
+        patch["data"] = object_data(obj, fields["data"])
+    return patch
+
+
+def object_data(obj, data):
+    """A row write's ``data``, limited to the keys of the object's kind."""
+    keys = DATA_KEYS.get(obj.kind, {})
+    if not isinstance(data, dict):
+        raise ValidationError("data: expected an object")
+    unknown = sorted(set(data) - set(keys))
+    if unknown:
+        raise ValidationError(
+            f"data: unknown key '{unknown[0]}' for a {obj.kind}; "
+            f"writable: {', '.join(keys) or 'none'}"
+        )
+    if "text" in data:
+        if not isinstance(data["text"], str):
+            raise ValidationError("data.text: expected a string")
+        if len(data["text"]) > MAX_NOTE_CHARACTERS:
+            raise ValidationError(
+                f"data.text: at most {MAX_NOTE_CHARACTERS} characters"
+            )
+    if "color" in data and not (
+        isinstance(data["color"], str) and COLOR_RE.fullmatch(data["color"])
+    ):
+        raise ValidationError(f"data.color: expected {COLOR_HINT}")
+    if obj.kind == TableObject.KIND_TOKEN and "shape" in data:
+        if data["shape"] not in ("round", "square"):
+            raise ValidationError("data.shape: round or square")
+    grid = data.get("grid")
+    if grid is not None:
+        if not isinstance(grid, dict):
+            raise ValidationError("data.grid: expected an object")
+        unknown = sorted(set(grid) - set(GRID_KEYS))
+        if unknown:
+            raise ValidationError(
+                f"data.grid: unknown key '{unknown[0]}'; keys: {', '.join(GRID_KEYS)}"
+            )
+        # A grid is changed key by key, like the inspector does.
+        data = {**data, "grid": {**(obj.data or {}).get("grid", {}), **grid}}
+    return data
 
 
 patterns = [
