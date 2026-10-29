@@ -47,8 +47,8 @@
 
 .table-viewport {
   --table-bg: #171b22;
-  /* Settled camera scale, written by Camera when it stops moving (not every frame). */
-  --cam-scale: 1;
+  /* The settled camera scale (`var(--cam-scale, 1)`) is not set here: Camera writes it into a
+     rule for only the elements that use it (CAM_SCALE_SELECTOR), so a settle restyles just them. */
 
   position: absolute;
   inset: 0;
@@ -411,6 +411,13 @@
 .table-object[data-layer="map"] > .table-object__content {
   border-radius: 0;
   box-shadow: 0 0 60px rgba(var(--table-black-rgb), 0.6);
+}
+
+/* Objects well outside the view (OffscreenObjects.js): their content is skipped, so its
+   animations are neither styled nor painted, yet stay on their timeline and show in phase when
+   the object comes back. */
+.table-object--offscreen {
+  content-visibility: hidden;
 }
 
 .table-object.is-hidden > .table-object__content {
@@ -2329,10 +2336,12 @@ body.is-transforming .table-step-arrows {
   transform-origin: 0 0;
 }
 
-.table-world.is-moving .table-image-frame,
-.table-world.is-moving .table-image-frame *,
-.table-world.is-moving .table-image-frame *::before,
-.table-world.is-moving .table-image-frame *::after {
+/* Camera sets .is-camera-moving on the frames themselves: a class on the world restyled every
+   node of the table at each start and stop of a camera move. */
+.table-image-frame.is-camera-moving,
+.table-image-frame.is-camera-moving *,
+.table-image-frame.is-camera-moving *::before,
+.table-image-frame.is-camera-moving *::after {
   animation-play-state: paused !important;
 }
 
