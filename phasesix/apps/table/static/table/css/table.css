@@ -1424,6 +1424,22 @@ body.is-transforming .table-step-arrows {
   box-shadow: none;
 }
 
+/* A hidden token's dashed mark (the GM's view) is a border on ::before, not the `outline` of other
+   hidden objects: an outline around the animated frame layers made Chrome repaint and re-raster
+   every hidden token on every frame. The border looks the same and, as the first positioned
+   child, lies under the frame like the outline did. */
+.table-object.is-hidden > .table-token {
+  outline: none;
+}
+
+.table-object.is-hidden > .table-token::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  border: 2px dashed rgba(var(--table-white-rgb), 0.5);
+  pointer-events: none;
+}
+
 .table-token__frame {
   position: absolute;
   inset: 0;
