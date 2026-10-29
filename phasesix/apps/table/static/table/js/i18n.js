@@ -49,6 +49,7 @@ const ENGLISH = {
   "map.title": "Battlemap",
   "map.use": "Use as battlemap",
   "map.grid": "Show grid",
+  "map.snap": "Snap to grid",
   "map.size": "Cell size",
   "map.offsetX": "Offset X",
   "map.offsetY": "Offset Y",

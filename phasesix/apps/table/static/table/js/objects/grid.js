@@ -19,6 +19,7 @@ import { roundNodes, scaleNodes } from "./pathGeometry.js";
  * @property {number} opacity  0..1
  * @property {Unit} unit  unit of the distance per cell
  * @property {number} amount  distance per cell, > 0
+ * @property {boolean} snap  objects moved onto the map snap to its cells
  */
 
 /** @typedef {"m" | "ft"} Unit */
@@ -77,6 +78,8 @@ export function readGrid(data) {
     // Existing maps without a measurement count as 1 m per cell.
     unit: UNITS.includes(raw.unit) ? raw.unit : base.unit,
     amount: amount > 0 ? Math.min(MAX_AMOUNT, round(amount)) : base.amount,
+    // Maps from before the switch snap.
+    snap: raw.snap !== false,
   };
 }
 

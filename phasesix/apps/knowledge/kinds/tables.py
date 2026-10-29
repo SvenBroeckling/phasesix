@@ -141,11 +141,14 @@ GRID_KEYS = (
     "opacity",
     "unit",
     "amount",
+    "snap",
 )
 GRID_HINT = (
     "the battlemap grid, changed key by key: enabled (true/false), size (px), "
     f"offsetX, offsetY (px), color ({COLOR_HINT}), opacity (0 to 1), unit (m or "
-    "ft), amount (the distance of one cell); tokens on the map keep their cells"
+    "ft), amount (the distance of one cell), snap (true/false, default true: "
+    "tokens moved onto the map in play snap to its cells); tokens on the map "
+    "keep their cells"
 )
 IMAGE_DATA = {
     "grid": GRID_HINT,

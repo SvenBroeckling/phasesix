@@ -47,7 +47,16 @@ from apps.table.uploads import (
 
 MAX_WIDTH = 50_000
 MAX_COLUMNS = 1000
-GRID_KEYS = ("enabled", "size", "offset", "unit", "amount", "color", "opacity")
+GRID_KEYS = (
+    "enabled",
+    "size",
+    "offset",
+    "unit",
+    "amount",
+    "color",
+    "opacity",
+    "snap",
+)
 FORMATS = {
     TableObject.KIND_IMAGE: "JPEG, PNG, WebP or GIF",
     TableObject.KIND_AUDIO: "MP3, Ogg, WAV, WebM, M4A, AAC or FLAC",
@@ -147,8 +156,10 @@ class MapCreator(ImageCreator):
         "grid": "The map's grid, over the table's defaults for new maps: "
         '{"enabled": true/false, "size": px per cell, "offset": [x, y] px, '
         '"unit": "m" or "ft", "amount": distance per cell, "color": "#rrggbb", '
-        '"opacity": 0 to 1}, each optional. Giving it (or columns) turns the '
-        'grid on unless "enabled" is false; without either the map has none.',
+        '"opacity": 0 to 1, "snap": true/false (default true: tokens moved '
+        "onto the map in play snap to its cells)}, each optional. Giving it "
+        '(or columns) turns the grid on unless "enabled" is false; without '
+        "either the map has none.",
     }
 
     def clean(self, own):
@@ -181,8 +192,8 @@ class MapCreator(ImageCreator):
             )
         cleaned = {}
         for key, value in grid.items():
-            if key == "enabled":
-                cleaned[key] = _flag("grid.enabled", value)
+            if key in ("enabled", "snap"):
+                cleaned[key] = _flag(f"grid.{key}", value)
             elif key == "offset":
                 if not isinstance(value, list) or len(value) != 2:
                     raise ValidationError("grid.offset: expected [x, y]")

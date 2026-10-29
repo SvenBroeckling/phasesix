@@ -388,9 +388,44 @@ class TableUpdateTests(TransactionTestCase):
             ({"amount": -1}, "amount is out of range"),
             ({"amount": "5"}, "amount must be a number"),
             ({"amount": True}, "amount must be a number"),
+            ({"snap": "no"}, "snap must be a boolean"),
+            ({"snap": 0}, "snap must be a boolean"),
+            ({"snap": None}, "snap must be a boolean"),
         ):
             with self.subTest(grid=grid):
                 message = await update(grid)
                 self.assertEqual(
                     (message["type"], message["message"]), ("error", error)
                 )
+
+    async def test_grid_snapping_is_a_boolean(self):
+        def create_map():
+            return TableObject.objects.create(
+                table=self.table,
+                kind="map",
+                layer="map",
+                width=500,
+                height=500,
+                data={"grid": {"enabled": True, "size": 50}},
+            )
+
+        battlemap = await database_sync_to_async(create_map)()
+        gm, _ = await self.join(self.gm)
+        for snap in (False, True):
+            with self.subTest(snap=snap):
+                await gm.send_json_to(
+                    {
+                        "type": "object.update",
+                        "id": str(battlemap.pk),
+                        "patch": {
+                            "data": {
+                                "grid": {"enabled": True, "size": 50, "snap": snap}
+                            }
+                        },
+                    }
+                )
+                message = await gm.receive_json_from()
+                self.assertEqual(message["type"], "object.upserted")
+                self.assertIs(message["object"]["data"]["grid"]["snap"], snap)
+                await database_sync_to_async(battlemap.refresh_from_db)()
+                self.assertIs(battlemap.data["grid"]["snap"], snap)

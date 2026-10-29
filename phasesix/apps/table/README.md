@@ -87,12 +87,14 @@ select those relations along with the objects.
 Conventions for `data`. The client reads and validates these, and only `data.playback` is
 checked by the server:
 
-- `grid` `{enabled, size, offsetX, offsetY, color, opacity, unit, amount}` turns an image into a
-  battlemap. The grid is measured in the object's unrotated frame. `unit` (`m` or `ft`) and
-  `amount` (> 0, ≤ 1000, 2 decimals) give the distance of one cell; the server checks those two
-  and reads missing ones as `1 m`. A grid switched on for the first time takes size, colour,
-  opacity, unit and amount from the table's `grid_defaults`. Tokens follow the grid, see
-  "Tokens on battlemaps" below.
+- `grid` `{enabled, size, offsetX, offsetY, color, opacity, unit, amount, snap}` turns an image
+  into a battlemap. The grid is measured in the object's unrotated frame. `unit` (`m` or `ft`)
+  and `amount` (> 0, ≤ 1000, 2 decimals) give the distance of one cell; the server checks those
+  two and reads missing ones as `1 m`. `snap` (the map panel's "Snap to grid", a boolean the
+  server checks) says whether objects moved onto the map snap to its cells; anything but
+  `false` reads as on, so maps without it snap. A grid switched on for the first time takes
+  size, colour, opacity, unit and amount from the table's `grid_defaults` and snaps. Tokens
+  follow the grid, see "Tokens on battlemaps" below.
 - `playback` `{playing, loop, volume, position, updated_at}` holds the shared audio/video state.
   `updated_at` is a ms epoch, and while playing the current position is `position + elapsed`.
   The server validates these keys and always overwrites `updated_at` with its own clock.
@@ -242,6 +244,14 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
 - **Dropping a token (client).** A token dragged onto another battlemap takes that map's
   cells, keeping its cell count `n` from the map it started on (`scaledTokenBox`: size only,
   around the drop point; snapping then aligns it).
+- **Snapping (client).** A dragged object that is neither on the map layer nor a battlemap snaps
+  to the grid of the battlemap under its centre (`Table._snap`, `grid.js` `snapPosition`):
+  objects about one cell or larger align their edges with grid lines, smaller ones are centred
+  in a cell. The touch step arrows snap the same way. It needs three things: that map's
+  `grid.snap` is on (a map with `snap: false` lets nothing snap on it, even where it lies over
+  another map), the user's HUD snap button is on (a per-device preference, `localStorage`
+  `table.snap`: on unless the user switched it off, stored as `"0"`), and Alt is not held while
+  dragging. The server never snaps: it stores the positions the clients send.
 
 ### Server → client
 
@@ -1263,7 +1273,9 @@ the `data` editors, the inspector or the map panel.
   position of the cursor or the drop. Several dropped files are offset from each other.
 - **`Hud`** is the minimal chrome: connection status, the Add menu (the GM's Tokens and
   Objects drawers live there), settings, ruler, snap and zoom buttons, the sound hint and toast
-  notifications. The GM's "Bring players here" is in the right-click menu of the empty table.
+  notifications. The snap button is the user's own off switch for snapping (on by default, see
+  "Tokens on battlemaps"). The GM's "Bring players here" is in the right-click menu of the empty
+  table.
 - **`PropLayer`** draws the 3D props (see "3D props"): one three.js canvas inside the world
   between the objects and the tokens layer, covering exactly the visible world rect, with an
   orthographic camera synced to `Camera`. Each prop's mesh follows its **`PropObject`** box (an
@@ -1349,8 +1361,8 @@ the `data` editors, the inspector or the map panel.
   keyboard and closes on Escape, an outside press, wheel or blur. On the empty table it offers
   "Add a note here".
 - **`MapPanel`** is the GM panel for a selected image: "Use as battlemap" (map layer plus
-  default grid), grid toggle, cell size, offset, colour, opacity, and "fit grid" (drag a
-  rectangle over exactly one map cell).
+  default grid), grid toggle, "Snap to grid" (`grid.snap`), cell size, offset, colour, opacity,
+  and "fit grid" (drag a rectangle over exactly one map cell).
 - **`TokenPicker`** is the GM side panel. It loads `sources_url`, groups the sources into PCs,
   companions, NPCs, foes and adventure foes (the plot's), and has a search filter. A source
   dragged onto the table, or clicked to place it at the view centre, sends `object.create` with

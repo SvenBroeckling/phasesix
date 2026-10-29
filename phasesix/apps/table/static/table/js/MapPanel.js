@@ -58,6 +58,7 @@ export class MapPanel {
     this.fields = document.createElement("div");
     this.fields.className = "table-panel__fields";
     this.enabledInput = input("checkbox");
+    this.snapInput = input("checkbox");
     this.sizeInput = input("number", { min: String(MIN_CELL), step: "0.5" });
     this.offsetXInput = input("number", { step: "0.5" });
     this.offsetYInput = input("number", { step: "0.5" });
@@ -100,6 +101,7 @@ export class MapPanel {
     this.fields.hidden = !grid;
     if (!grid) return;
     this._setValue(this.enabledInput, grid.enabled);
+    this._setValue(this.snapInput, grid.snap);
     this._setValue(this.sizeInput, grid.size);
     this._setValue(this.offsetXInput, grid.offsetX);
     this._setValue(this.offsetYInput, grid.offsetY);
@@ -157,6 +159,7 @@ export class MapPanel {
 
     this.fields.append(
       field(t("map.grid"), this.enabledInput, "is-check"),
+      field(t("map.snap"), this.snapInput, "is-check"),
       field(t("map.size"), this.sizeInput),
       field(t("map.offsetX"), this.offsetXInput),
       field(t("map.offsetY"), this.offsetYInput),
@@ -166,6 +169,7 @@ export class MapPanel {
     );
     for (const element of [
       this.enabledInput,
+      this.snapInput,
       this.sizeInput,
       this.offsetXInput,
       this.offsetYInput,
@@ -203,6 +207,7 @@ export class MapPanel {
       opacity: Number(this.opacityInput.value) / 100,
       unit: UNITS.includes(/** @type {any} */ (this.unitSelect.value)) ? /** @type {Grid["unit"]} */ (this.unitSelect.value) : current.unit,
       amount: amount > 0 && amount <= 1000 ? Math.round(amount * 100) / 100 : current.amount,
+      snap: this.snapInput.checked,
     };
     this._send({ data: { grid } }, final);
   }
