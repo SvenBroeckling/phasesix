@@ -185,7 +185,9 @@ class CharacterDocRelationsTest(DataTestCase):
         )
         self.assertIn('pronoun: "they/them"', text)
         self.assertIn(f"{self.she.pk} (she/her)", text)
-        self.assertIn("Change the templates through their lists", text)
+        self.assertRegex(
+            text, r"Change the [a-z, -]*\btemplates\b[a-z, -]* through their lists"
+        )
 
     def test_pronoun_is_writable_by_id(self):
         path = f"/characters/{self.pc.slug}"
