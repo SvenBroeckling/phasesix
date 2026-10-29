@@ -29,7 +29,7 @@ from apps.characters.models import (
     CharacterRiotGear,
     CharacterWeapon,
 )
-from apps.knowledge.docs import assign
+from apps.knowledge.docs import assign, check_range, check_ranges
 from apps.knowledge.kinds.character_relations import (
     Relation,
     SheetObjectRelation,
@@ -44,19 +44,9 @@ CONDITION_HINT = (
 )
 
 
-def integer(name, value, minimum):
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError(f"{name}: expected an integer")
-    if value < minimum:
-        raise ValidationError(f"{name}: must be at least {minimum}")
-    return value
-
-
-def check_condition(fields):
-    if "condition" in fields:
-        integer("condition", fields["condition"], 0)
-        if fields["condition"] > 100:
-            raise ValidationError("condition: must be at most 100")
+# Far below the database's integer limit, which would fail unreadably.
+MAX_QUANTITY = 1_000_000
+CONDITION_RANGE = {"condition": (0, 100)}
 
 
 def price_text(obj):
@@ -84,8 +74,9 @@ class GearRelation(SheetObjectRelation):
         return f"{obj.type}, {price_text(obj)}"
 
     def update(self, character, row, fields):
-        check_condition(fields)
-        super().update(character, row, fields)
+        assign(row, fields, tuple(self.field_hints(row)))
+        check_ranges(row, fields, CONDITION_RANGE)
+        row.save()
 
 
 class WeaponsRelation(GearRelation):
@@ -131,8 +122,8 @@ class WeaponsRelation(GearRelation):
         modifications = None
         if "modifications" in fields:
             modifications = self.modifications(row, fields.pop("modifications"))
-        check_condition(fields)
         assign(row, fields, ("condition",))
+        check_ranges(row, fields, CONDITION_RANGE)
         row.save()
         if modifications is not None:
             row.modifications.set(modifications)
@@ -217,13 +208,13 @@ class ItemsRelation(GearRelation):
 
     def create_hints(self, character):
         return {
-            "quantity": "How many, at least 1; defaults to 1.",
+            "quantity": f"How many, 1 to {MAX_QUANTITY}; defaults to 1.",
             "container": self.container_hint(character),
             **super().create_hints(character),
         }
 
     def field_hints(self, row):
-        hints = {"quantity": "How many, at least 1."}
+        hints = {"quantity": f"How many, 1 to {MAX_QUANTITY}."}
         if not row.item.is_container:
             hints["container"] = self.container_hint(row.character)
         return hints
@@ -248,7 +239,7 @@ class ItemsRelation(GearRelation):
         buy = fields.pop("buy", False)
         if not isinstance(buy, bool):
             raise ValidationError("buy: expected true or false")
-        quantity = integer("quantity", fields.pop("quantity", 1), 1)
+        quantity = check_range("quantity", fields.pop("quantity", 1), 1, MAX_QUANTITY)
         container = self.container(character, fields.pop("container", None), obj)
         money = self.budget(character) if buy else None
         with transaction.atomic():
@@ -266,6 +257,12 @@ class ItemsRelation(GearRelation):
                     .last()
                 )
                 if stack is not None:
+                    if stack.quantity + quantity > MAX_QUANTITY:
+                        raise ValidationError(
+                            f"quantity: {character.name} already has "
+                            f"{stack.quantity} {obj}; at most {MAX_QUANTITY} fit in "
+                            "one row"
+                        )
                     stack.quantity += quantity
                     stack.save()
                     return stack
@@ -279,9 +276,8 @@ class ItemsRelation(GearRelation):
             row.in_container = self.container(
                 character, fields.pop("container"), row.item
             )
-        if "quantity" in fields:
-            integer("quantity", fields["quantity"], 1)
         assign(row, fields, ("quantity",))
+        check_ranges(row, fields, {"quantity": (1, MAX_QUANTITY)})
         row.save()
 
     def describe_row(self, row):
@@ -377,8 +373,8 @@ class CurrenciesRelation(Relation):
     singular = "currency"
     model = CharacterCurrency
     catalog_field = "currency_map_unit"
-    create_fields = {"quantity": "The amount, at least 0."}
-    fields = {"quantity": "The amount, at least 0."}
+    create_fields = {"quantity": f"The amount, 0 to {MAX_QUANTITY}."}
+    fields = {"quantity": f"The amount, 0 to {MAX_QUANTITY}."}
 
     def units(self, character):
         return CurrencyMapUnit.objects.filter(currency_map=character.currency_map_id)
@@ -391,15 +387,15 @@ class CurrenciesRelation(Relation):
         return self.rows(character).filter(currency_map_unit=pk).exists()
 
     def add(self, character, obj, fields):
-        quantity = integer("quantity", fields.get("quantity", 0), 0)
+        quantity = check_range("quantity", fields.get("quantity", 0), 0, MAX_QUANTITY)
         return character.charactercurrency_set.create(
             currency_map_unit=obj, quantity=quantity
         )
 
     def update(self, character, row, fields):
-        if "quantity" in fields:
-            integer("quantity", fields["quantity"], 0)
-        super().update(character, row, fields)
+        assign(row, fields, tuple(self.fields))
+        check_ranges(row, fields, {"quantity": (0, MAX_QUANTITY)})
+        row.save()
 
     def describe_catalog(self, obj):
         return f"worth {obj.value}" + (", the common unit" if obj.is_common else "")

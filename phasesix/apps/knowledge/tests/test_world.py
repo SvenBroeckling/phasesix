@@ -1,8 +1,11 @@
 import base64
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from reversion.models import Version
 
-from apps.knowledge.docs import image_url
+from apps.knowledge.docs import Context, image_url
+from apps.knowledge.kinds.world import search_wiki
 from apps.knowledge.models import AccessToken
 from apps.knowledge.tests.utils import KnowledgeTestCase, create_user, image_bytes
 from apps.rules.models import Extension, Foe, FoeType
@@ -344,6 +347,32 @@ class WikiSearchTest(WorldTestCase):
         self.assertIn("/worlds/welt/wiki/city.md", text)
         self.assertIn("/worlds/welt/wiki/market.md", text)
         self.assertNotIn("/worlds/voll/", text)
+
+    def test_search_fetches_pages_in_chunks(self):
+        crowded = World.objects.create(
+            name_de="Voll", brand_name_de="Voll", slug="voll", is_active=True
+        )
+        WikiPage.objects.bulk_create(
+            WikiPage(
+                world=crowded, slug=f"page-{n}", name_de=f"Seite {n}", text_de="Turm"
+            )
+            for n in range(70)
+        )
+        WikiPage.objects.bulk_create(
+            WikiPage(world=crowded, slug=f"turm-{n}", name_de=f"Turm {n}")
+            for n in range(5)
+        )
+        ctx = Context(self.user, "de")
+        with CaptureQueriesContext(connection) as queries:
+            first = next(search_wiki(ctx, "turm"))
+        self.assertTrue(first.path.endswith("/turm-0.md"), first.path)
+        self.assertEqual(len(queries), 1)
+        self.assertIn("LIMIT 30", queries[0]["sql"])
+
+        paths = [entry.path for entry in search_wiki(ctx, "turm")]
+        self.assertEqual(len(paths), 75)
+        self.assertEqual(len(set(paths)), 75)
+        self.assertTrue(all("/turm-" in path for path in paths[:5]))
 
     def test_search_is_limited_to_the_path(self):
         text = self.call(

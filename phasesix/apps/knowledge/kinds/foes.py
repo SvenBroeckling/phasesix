@@ -20,6 +20,7 @@ from apps.knowledge.docs import (
     Doc,
     Entry,
     assign,
+    check_ranges,
     document,
     image_url,
     index,
@@ -130,12 +131,6 @@ def _choices(queryset, values, name):
     return [_choice(queryset, value, name) for value in values]
 
 
-def _check_ranges(obj, fields, ranges):
-    for name, (minimum, maximum) in ranges.items():
-        if name in fields and not minimum <= getattr(obj, name) <= maximum:
-            raise ValidationError(f"{name}: must be from {minimum} to {maximum}")
-
-
 def _fill_fallback(obj, translated):
     """Copy required fallback-language text from the active language.
 
@@ -165,7 +160,7 @@ def _assign_foe(foe, fields):
         if name in fields
     }
     assign(foe, fields, tuple(FOE_FIELDS), FOE_TRANSLATED)
-    _check_ranges(foe, fields, FOE_RANGES)
+    check_ranges(foe, fields, FOE_RANGES)
     if "type" in special:
         foe.type = _choice(FoeType.objects.all(), special["type"], "type")
     return {
@@ -294,7 +289,7 @@ class FoeActionsIndex(Doc):
         foe = editable_foe(self.user, self.foe, "You may not add actions to this foe.")
         action = FoeAction(foe=foe)
         assign(action, fields, tuple(ACTION_FIELDS), ACTION_TRANSLATED)
-        _check_ranges(action, fields, ACTION_RANGES)
+        check_ranges(action, fields, ACTION_RANGES)
         _fill_fallback(action, ACTION_TRANSLATED)
         action.full_clean()
         action.save()
@@ -330,7 +325,7 @@ class FoeActionDoc(Doc):
         if not may_write(foe, self.user):
             raise PermissionDenied("You may not edit this action.")
         assign(action, fields, tuple(ACTION_FIELDS), ACTION_TRANSLATED)
-        _check_ranges(action, fields, ACTION_RANGES)
+        check_ranges(action, fields, ACTION_RANGES)
         action.save()
         return link("foe-action", foe=foe.slug, id=action.pk)
 

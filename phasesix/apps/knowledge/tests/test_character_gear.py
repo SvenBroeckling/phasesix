@@ -171,8 +171,8 @@ class WeaponsTest(GearTestCase):
         row.refresh_from_db()
         self.assertEqual(row.condition, 60)
         for value, message in (
-            (101, "at most 100"),
-            (-1, "at least 0"),
+            (101, "condition: must be from 0 to 100"),
+            (-1, "condition: must be from 0 to 100"),
             ("x", "integer"),
         ):
             with self.subTest(value=value):
@@ -283,12 +283,18 @@ class ItemsTest(GearTestCase):
             self.path("items"), {"id": self.rope.pk, "quantity": 2, "buy": True}
         )
         self.assertIn("Not enough money to buy 2 Rope (price 6.00)", text)
-        for quantity in (0, "2", True):
+        for quantity in (0, "2", True, 2**31):
             with self.subTest(quantity=quantity):
                 text = self.refused(
                     self.path("items"), {"id": self.rope.pk, "quantity": quantity}
                 )
                 self.assertIn("quantity:", text)
+        text = self.refused(
+            self.path("items"), {"id": self.rope.pk, "quantity": 1_000_000}
+        )
+        self.assertIn(
+            "quantity: reader's character already has 4 Rope; at most 1000000", text
+        )
         row.refresh_from_db()
         self.assertEqual(row.quantity, 4)
         self.assertEqual(self.coins(), 5)
@@ -334,7 +340,9 @@ class ItemsTest(GearTestCase):
         self.assertNotIn('"container"', self.call("read", path=backpack_path))
         text = self.refused(backpack_path, {"container": backpack.pk})
         self.assertIn("unknown field 'container'; writable: quantity", text)
-        self.assertIn("at least 1", self.refused(rope_path, {"quantity": 0}))
+        for quantity in (0, 1_000_001):
+            text = self.refused(rope_path, {"quantity": quantity})
+            self.assertIn("quantity: must be from 1 to 1000000", text)
         rope.refresh_from_db()
         self.assertIsNone(rope.in_container)
 
@@ -426,13 +434,19 @@ class CurrenciesTest(GearTestCase):
         self.assertNotIn("Shell", text)
         self.assertIn("100", self.call("read", path=self.path("currencies")))
 
+        text = self.refused(
+            self.path("currencies"), {"id": self.gold.pk, "quantity": 2**31}
+        )
+        self.assertIn("quantity: must be from 0 to 1000000", text)
         path = self.add("currencies", id=self.gold.pk, quantity=3)
         row = self.pc.charactercurrency_set.get(currency_map_unit=self.gold)
         self.assertEqual(row.quantity, 3)
         self.call("write", path=path, fields={"quantity": 0})
         row.refresh_from_db()
         self.assertEqual(row.quantity, 0)
-        self.assertIn("at least 0", self.refused(path, {"quantity": -1}))
+        for quantity in (-1, 1_000_001):
+            text = self.refused(path, {"quantity": quantity})
+            self.assertIn("quantity: must be from 0 to 1000000", text)
 
         text = self.refused(self.path("currencies"), {"id": self.coin.pk})
         self.assertIn("already has this currency", text)
