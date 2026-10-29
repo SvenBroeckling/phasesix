@@ -539,6 +539,9 @@ class CampaignDoc(Doc):
             world=_world_ref([campaign.world_extension_id], self.user),
             characters=[pc.path for pc in pcs],
             foes=link("campaign-foes", campaign=campaign.slug),
+            tables=link("campaign-tables", campaign=campaign.slug)
+            if editable
+            else None,
         )
 
     def write(self, fields):

@@ -1,0 +1,603 @@
+from unittest.mock import patch
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.test import TestCase
+
+from apps.campaigns.models import Campaign
+from apps.characters.models import Character
+from apps.knowledge.docs import read_frontmatter
+from apps.knowledge.kinds import table_creators
+from apps.knowledge.kinds.table_creators import CREATORS, Creator, register
+from apps.knowledge.kinds.table_placement import (
+    AUTO,
+    cell_box,
+    map_cell_box,
+    parse_position,
+    place,
+    table_box,
+)
+from apps.knowledge.models import AccessToken
+from apps.knowledge.tests.utils import (
+    KnowledgeTestCase,
+    create_campaign,
+    create_plot,
+    create_user,
+)
+from apps.plots.models import Handout, Location, PlotElement
+from apps.rules.models import Foe, FoeType
+from apps.table.models import Table, TableObject, TableProp
+from apps.table.placement import MARGIN
+from apps.worlds.models import WikiPage, World
+
+
+def battlemap(table, **fields):
+    """A 1000 × 500 px map at 0, 0 with a 100 px grid shifted 20 px right."""
+    values = {
+        "kind": TableObject.KIND_MAP,
+        "layer": TableObject.LAYER_MAP,
+        "name": "Crypt",
+        "width": 1000,
+        "height": 500,
+        "data": {"grid": {"enabled": True, "size": 100, "offsetX": 20, "offsetY": 0}},
+    }
+    return TableObject.objects.create(table=table, **{**values, **fields})
+
+
+def note(table, **fields):
+    values = {"kind": TableObject.KIND_NOTE, "width": 240, "height": 180}
+    return TableObject.objects.create(table=table, **{**values, **fields})
+
+
+class TableFixture(KnowledgeTestCase):
+    """A campaign table with a battlemap, an NPC token on it and a hidden note.
+
+    ``self.user`` is the game master; the player and an outsider have tokens.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.player = create_user("player")
+        cls.player_token = AccessToken.issue(cls.player)
+        cls.outsider = create_user("outsider")
+        cls.outsider_token = AccessToken.issue(cls.outsider)
+        cls.staff = create_user("curator", is_staff=True)
+        cls.staff_token = AccessToken.issue(cls.staff)
+        cls.campaign = create_campaign("Bernstedt", cls.user, players=[cls.player])
+        cls.plot = create_plot("Amber road", cls.user, campaign=cls.campaign)
+        pc = cls.campaign.character_set.get()
+        cls.npc = Character.objects.create(
+            name="Innkeeper",
+            created_by=cls.user,
+            plot=cls.plot,
+            lineage=pc.lineage,
+            pronoun=pc.pronoun,
+            currency_map=pc.currency_map,
+        )
+        foe_type = FoeType.objects.create(name_en="Beasts")
+        cls.wolf = Foe.objects.create(name_en="Wolf", name_de="Wolf", type=foe_type)
+        cls.bear = Foe.objects.create(name_en="Bear", name_de="Bär", type=foe_type)
+        cls.bear.extensions.add(cls.campaign.world_extension)
+        cls.element = PlotElement.objects.create(
+            plot=cls.plot, name="Gate", gm_notes="Guards", player_summary="Arrive"
+        )
+        cls.element.foes.set([cls.wolf])
+        cls.cellar = Location.objects.create(name="Cellar", description="Dark")
+        cls.element.locations.set([cls.cellar])
+        cls.letter = Handout.objects.create(name="Letter", description="Sealed")
+        cls.element.handouts.set([cls.letter])
+        cls.lantern = TableProp.objects.create(
+            identifier="lantern",
+            name_en="Lantern",
+            name_de="Laterne",
+            procedural="lamp",
+            light_color="#ffcc00",
+            size=0.4,
+        )
+        cls.lantern.extensions.add(cls.campaign.world_extension)
+        cls.world = World.objects.create(
+            name_en="Bernwelt", slug="bernwelt", extension=cls.campaign.world_extension
+        )
+        cls.page = WikiPage.objects.create(
+            world=cls.world, name_en="Harbour", name_de="Hafen", text_en="By the sea."
+        )
+        WikiPage.objects.create(world=cls.world, name_en="Empty", name_de="Leer")
+
+        cls.table = Table.objects.create(
+            campaign=cls.campaign,
+            name="Ruins",
+            settings={"grid_defaults": {"size": 50, "unit": "ft", "amount": 5}},
+        )
+        cls.map = battlemap(cls.table)
+        cls.npc_token = TableObject.objects.create(
+            table=cls.table,
+            kind=TableObject.KIND_TOKEN,
+            layer=TableObject.LAYER_TOKENS,
+            character=cls.npc,
+            x=220,
+            y=100,
+        )
+        cls.trap = note(
+            cls.table,
+            name="Trap",
+            hidden=True,
+            x=-400,
+            data={"text": "Pit trap here", "style": "paper"},
+        )
+        other = create_campaign("Elsewhere", cls.outsider)
+        cls.other_object = note(Table.objects.create(campaign=other, name="Far"))
+
+        cls.master_plot = create_plot(
+            "Master road", cls.staff, extensions_from=cls.campaign
+        )
+        cls.master_table = Table.objects.create(plot=cls.master_plot, name="Prepared")
+
+    def paths(self):
+        table = f"/tables/{self.table.pk}"
+        return [
+            f"/campaigns/{self.campaign.slug}/tables/index.md",
+            f"{table}.md",
+            f"{table}/objects/index.md",
+            f"{table}/objects/{self.trap.pk}.md",
+            f"{table}/objects/{self.npc_token.pk}.md",
+            f"{table}/sources.md",
+        ]
+
+    def read(self, path, token=None):
+        return self.call("read", path=path, token=token)
+
+
+class TablePermissionTest(TableFixture):
+    def test_the_game_master_reads_every_table_document(self):
+        for path in self.paths():
+            with self.subTest(path=path):
+                self.assertEqual(self.mirror(path).status_code, 200)
+
+    def test_players_and_viewers_get_403_and_never_a_hidden_object(self):
+        for token in (self.player_token, self.outsider_token):
+            for path in self.paths():
+                with self.subTest(path=path):
+                    response = self.mirror(path, token=token)
+                    self.assertEqual(response.status_code, 403)
+                    self.assertNotIn(b"Pit trap", response.content)
+                    text = self.call("read", path=path, token=token, expect_error=True)
+                    self.assertNotIn("Trap", text)
+
+    def test_outsiders_of_a_participants_only_campaign_get_404(self):
+        Campaign.objects.filter(pk=self.campaign.pk).update(
+            visibility=Campaign.Visibility.PARTICIPANTS
+        )
+        for path in self.paths()[1:]:
+            with self.subTest(path=path):
+                response = self.mirror(path, token=self.outsider_token)
+                self.assertEqual(response.status_code, 404)
+
+    def test_unknown_tables_and_objects_of_other_tables_are_404(self):
+        self.assertEqual(self.mirror("/tables/999999.md").status_code, 404)
+        path = f"/tables/{self.table.pk}/objects/{self.other_object.pk}.md"
+        self.assertEqual(self.mirror(path).status_code, 404)
+
+    def test_the_campaign_links_its_tables_for_the_game_master_only(self):
+        path = f"/campaigns/{self.campaign.slug}.md"
+        values = read_frontmatter(self.read(path))
+        self.assertEqual(
+            values["tables"], f"/campaigns/{self.campaign.slug}/tables/index.md"
+        )
+        self.assertNotIn("tables", read_frontmatter(self.read(path, self.player_token)))
+
+    def test_a_plot_links_the_tables_for_its_game_master(self):
+        values = read_frontmatter(self.read(f"/plots/{self.plot.pk}.md"))
+        self.assertEqual(
+            values["tables"], f"/campaigns/{self.campaign.slug}/tables/index.md"
+        )
+        player_view = self.read(f"/plots/{self.plot.pk}.md", self.player_token)
+        self.assertNotIn("tables", read_frontmatter(player_view))
+        master = read_frontmatter(
+            self.read(f"/plots/{self.master_plot.pk}.md", self.staff_token)
+        )
+        self.assertEqual(
+            master["tables"], f"/plots/{self.master_plot.pk}/tables/index.md"
+        )
+
+    def test_staff_read_master_plot_tables_and_no_one_else(self):
+        listing = f"/plots/{self.master_plot.pk}/tables/index.md"
+        text = self.read(listing, self.staff_token)
+        self.assertIn(f"[Prepared](/tables/{self.master_table.pk}.md)", text)
+        doc = self.read(f"/tables/{self.master_table.pk}.md", self.staff_token)
+        values = read_frontmatter(doc)
+        self.assertTrue(values["master"])
+        self.assertEqual(values["plot"], f"/plots/{self.master_plot.pk}.md")
+        self.assertNotIn("player_permissions", values)
+
+        self.assertEqual(self.mirror(listing).status_code, 403)
+        path = f"/tables/{self.master_table.pk}.md"
+        self.assertEqual(self.mirror(path).status_code, 404)
+
+    def test_a_campaign_plot_has_no_table_list_of_its_own(self):
+        response = self.mirror(f"/plots/{self.plot.pk}/tables/index.md")
+        self.assertEqual(response.status_code, 404)
+
+    def test_table_documents_are_read_only_until_creators_exist(self):
+        with patch.dict(CREATORS, clear=True):
+            index_path = f"/tables/{self.table.pk}/objects/index.md"
+            self.assertIn(
+                "No kind of object can be created here yet.", self.read(index_path)
+            )
+            text = self.call(
+                "write", path=index_path, fields={"kind": "note"}, expect_error=True
+            )
+        self.assertIn("No kind of object can be created here yet.", text)
+        text = self.call(
+            "write",
+            path=f"/tables/{self.table.pk}.md",
+            fields={"name": "New"},
+            expect_error=True,
+        )
+        self.assertIn("read-only", text)
+
+
+class TableContentTest(TableFixture):
+    def test_the_campaign_lists_its_tables(self):
+        text = self.read(f"/campaigns/{self.campaign.slug}/tables/index.md")
+        self.assertIn(f"* [Ruins](/tables/{self.table.pk}.md) - 3 objects", text)
+
+    def test_the_table_shows_settings_grid_and_objects_by_layer(self):
+        text = self.read(f"/tables/{self.table.pk}.md")
+        values = read_frontmatter(text)
+
+        self.assertEqual(values["type"], "table")
+        self.assertEqual(values["campaign"], f"/campaigns/{self.campaign.slug}.md")
+        self.assertEqual(values["objects"], f"/tables/{self.table.pk}/objects/index.md")
+        self.assertEqual(values["sources"], f"/tables/{self.table.pk}/sources.md")
+        self.assertEqual(values["grid_defaults"]["size"], 50)
+        self.assertFalse(values["master"])
+        self.assertIn("player_permissions", values)
+        self.assertIn("* Start view: none", text)
+        self.assertIn("* Cloth pattern: off", text)
+        self.assertIn("50 px cells", text)
+        self.assertIn("50 px = 5 ft", text)
+
+        layers = [text.index(f"### {layer}") for layer in ("Map", "Objects", "Tokens")]
+        self.assertEqual(layers, sorted(layers))
+        self.assertIn(
+            f"[Crypt](/tables/{self.table.pk}/objects/{self.map.pk}.md) - map, "
+            "cell 0,0 (x 0, y 0), 1000×500 px, grid 100 px = 1 m",
+            text,
+        )
+        # The token's corner lies 200 px right of the map grid's offset.
+        self.assertIn(
+            "token, npc Innkeeper, cell 4,2 (x 220, y 100), 100×100 px, "
+            "on map Crypt cell 2,1",
+            text,
+        )
+        self.assertIn("[Trap]", text)
+        self.assertIn("cell -8,0 (x -400, y 0), 240×180 px, hidden", text)
+
+    def test_the_start_view_reads_as_a_cell_and_zoom(self):
+        Table.objects.filter(pk=self.table.pk).update(
+            start_view={"x": 120, "y": -10, "scale": 1.5}
+        )
+        text = self.read(f"/tables/{self.table.pk}.md")
+        self.assertIn("* Start view: centre cell 2,-1 (x 120, y -10), zoom 1.5", text)
+
+    def test_the_object_list_groups_by_kind(self):
+        text = self.read(f"/tables/{self.table.pk}/objects/index.md")
+        self.assertIn(f"/tables/{self.table.pk}/sources.md", text)
+        self.assertIn("## Maps\n\n* [Crypt]", text)
+        self.assertIn("## Tokens\n\n* [Unnamed token]", text)
+        self.assertIn("## Notes\n\n* [Trap]", text)
+        self.assertIn("## Paths\n\nNothing here yet.", text)
+
+    def test_an_object_shows_its_box_source_and_map_cell(self):
+        text = self.read(f"/tables/{self.table.pk}/objects/{self.npc_token.pk}.md")
+        values = read_frontmatter(text)
+
+        self.assertEqual(values["type"], "table object")
+        self.assertEqual(values["kind"], "token")
+        self.assertEqual(values["cell"], [4, 2])
+        self.assertEqual(
+            values["map"],
+            {
+                "object": f"/tables/{self.table.pk}/objects/{self.map.pk}.md",
+                "cell": [2, 1],
+            },
+        )
+        self.assertEqual((values["x"], values["y"], values["width"]), (220, 100, 100))
+        self.assertEqual(
+            values["source"], {"kind": "npc", "id": self.npc.pk, "name": "Innkeeper"}
+        )
+        self.assertFalse(values["hidden"])
+        self.assertEqual(values["table"], f"/tables/{self.table.pk}.md")
+
+    def test_a_map_shows_its_grid(self):
+        values = read_frontmatter(
+            self.read(f"/tables/{self.table.pk}/objects/{self.map.pk}.md")
+        )
+        self.assertEqual(
+            values["grid"], {"size": 100, "offset": [20, 0], "unit": "m", "amount": 1}
+        )
+        self.assertNotIn("map", values)
+
+    def test_a_note_has_its_text_as_body(self):
+        text = self.read(f"/tables/{self.table.pk}/objects/{self.trap.pk}.md")
+        values = read_frontmatter(text)
+        self.assertTrue(values["hidden"])
+        self.assertEqual(values["data"], {"style": "paper"})
+        self.assertTrue(text.endswith("# Trap\n\nPit trap here\n"))
+
+    def test_sources_list_everything_to_add_with_ids(self):
+        text = self.read(f"/tables/{self.table.pk}/sources.md")
+        values = read_frontmatter(text)
+        self.assertEqual(values["type"], "table sources")
+
+        pc = self.campaign.character_set.get()
+        self.assertIn(f"* {pc.name} - character {pc.pk}", text)
+        self.assertIn(f"* Innkeeper - npc {self.npc.pk}", text)
+        self.assertIn(f"* Wolf - plot_foe {self.wolf.pk}", text)
+        self.assertIn(f"* Bear - world_foe {self.bear.pk}, Beasts", text)
+        self.assertNotIn(f"world_foe {self.wolf.pk}", text)
+        self.assertIn("* Lantern - prop `lantern`, 0.4 m, gives light", text)
+        self.assertIn(
+            f"* element {self.element.pk} Gate: gm_notes, player_summary", text
+        )
+        self.assertIn(f"  * location {self.cellar.pk} Cellar: text", text)
+        self.assertIn(f"  * handout {self.letter.pk} Letter: text", text)
+        self.assertIn(
+            f"* [Harbour](/worlds/bernwelt/wiki/{self.page.slug}.md) - "
+            f"wiki {self.page.pk}: text",
+            text,
+        )
+        self.assertNotIn("Empty", text)
+
+    def test_master_plot_sources_have_no_player_characters(self):
+        text = self.read(f"/tables/{self.master_table.pk}/sources.md", self.staff_token)
+        pc = self.campaign.character_set.get()
+        self.assertNotIn(pc.name, text)
+        self.assertIn("### Player characters (`character`)\n\nNone.", text)
+
+
+class PositionTest(TestCase):
+    def test_parse_position_accepts_the_documented_shapes(self):
+        self.assertEqual(parse_position(None), AUTO)
+        self.assertEqual(parse_position("auto"), AUTO)
+        self.assertEqual(parse_position({"x": 1, "y": -2.5}), {"x": 1.0, "y": -2.5})
+        self.assertEqual(parse_position({"col": 3, "row": -1}), {"col": 3, "row": -1})
+        map_id = "6f1c2c3e-8d6f-4d0b-9a77-3f6c0c4e2b11"
+        parsed = parse_position({"on": map_id, "col": 0, "row": 2})
+        self.assertEqual(str(parsed["on"]), map_id)
+        self.assertEqual(str(parse_position({"near": map_id})["near"]), map_id)
+
+    def test_parse_position_rejects_other_values(self):
+        for value in (
+            "here",
+            {"x": 1},
+            {"x": 1, "y": 2, "col": 3},
+            {"x": True, "y": 2},
+            {"x": "1", "y": 2},
+            {"x": 2_000_000, "y": 0},
+            {"x": float("nan"), "y": 0},
+            {"col": 1.5, "row": 0},
+            {"near": "not-an-id"},
+            {"near": 5},
+            [1, 2],
+        ):
+            with self.subTest(value=value), self.assertRaises(ValidationError):
+                parse_position(value)
+
+    def test_a_cell_box_starts_at_the_cell_corner(self):
+        self.assertEqual(
+            cell_box(50, 2, -1, 100, 40),
+            {"x": 100, "y": -50, "width": 100, "height": 40, "rotation": 0},
+        )
+
+    def test_a_box_must_stay_in_the_coordinate_range(self):
+        with self.assertRaises(ValidationError):
+            cell_box(1000, 1000, 0, 100, 100)
+
+    def test_a_map_cell_counts_from_the_grid_offset(self):
+        crypt = TableObject(
+            x=10,
+            y=20,
+            width=1000,
+            height=500,
+            data={"grid": {"size": 100, "offsetX": 20, "offsetY": 130}},
+        )
+        # Offsets are folded into one cell: 130 counts as 30.
+        self.assertEqual(
+            map_cell_box(crypt, 2, 1, 100, 100),
+            {"x": 230, "y": 150, "width": 100, "height": 100, "rotation": 0},
+        )
+
+    def test_a_map_cell_turns_with_the_map(self):
+        crypt = TableObject(
+            x=0, y=0, width=200, height=100, rotation=90, data={"grid": {"size": 50}}
+        )
+        # The map turns around its centre (100, 50); local cell 0,0's centre
+        # (25, 25) lands at (125, -25).
+        self.assertEqual(
+            map_cell_box(crypt, 0, 0, 50, 50),
+            {"x": 100, "y": -50, "width": 50, "height": 50, "rotation": 90},
+        )
+
+    def test_a_map_cell_needs_a_grid_and_must_lie_on_the_map(self):
+        plain = TableObject(width=200, height=100, data={})
+        with self.assertRaisesMessage(ValidationError, "no grid"):
+            map_cell_box(plain, 0, 0, 50, 50)
+        gridded = TableObject(width=200, height=100, data={"grid": {"size": 50}})
+        for col, row in ((4, 0), (0, 2), (-1, 0)):
+            with self.subTest(col=col, row=row):
+                with self.assertRaisesMessage(ValidationError, "col 0..3, row 0..1"):
+                    map_cell_box(gridded, col, row, 50, 50)
+
+    def test_auto_prefers_the_start_view_then_the_content_then_the_origin(self):
+        view = {"x": 500, "y": 300, "scale": 1}
+        box, free = table_box(AUTO, 100, 60, grid_size=64, view=view)
+        self.assertTrue(free)
+        self.assertEqual((box["x"], box["y"]), (450, 270))
+        box, _free = table_box(AUTO, 100, 60, grid_size=64, boxes=[(0, 0, 200, 100)])
+        self.assertEqual((box["x"], box["y"]), (50, 20))
+        box, _free = table_box(AUTO, 100, 60, grid_size=64)
+        self.assertEqual((box["x"], box["y"]), (-50, -30))
+
+    def test_near_starts_right_of_the_object(self):
+        other = TableObject(x=10, y=20, width=100, height=50)
+        box, free = table_box({"near": other.pk}, 40, 40, grid_size=64, near=other)
+        self.assertTrue(free)
+        self.assertEqual((box["x"], box["y"]), (110 + MARGIN, 20))
+
+    def test_explicit_positions_are_exact(self):
+        box, free = table_box({"x": 5, "y": 6}, 40, 40, grid_size=64)
+        self.assertFalse(free)
+        self.assertEqual((box["x"], box["y"]), (5, 6))
+        box, free = table_box({"col": 1, "row": 2}, 40, 40, grid_size=64)
+        self.assertFalse(free)
+        self.assertEqual((box["x"], box["y"]), (64, 128))
+
+
+class PlaceTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        gm = create_user("gm")
+        campaign = create_campaign("Placing", gm)
+        cls.table = Table.objects.create(campaign=campaign, name="Board")
+        cls.map = battlemap(cls.table)
+
+    def place(self, position, width=50, height=50):
+        with transaction.atomic():
+            return place(self.table, parse_position(position), width, height)
+
+    def overlaps(self, box, obj):
+        return (
+            box["x"] < obj.x + obj.width
+            and obj.x < box["x"] + box["width"]
+            and box["y"] < obj.y + obj.height
+            and obj.y < box["y"] + box["height"]
+        )
+
+    def test_auto_finds_a_free_spot(self):
+        box = self.place("auto")
+        self.assertFalse(self.overlaps(box, self.map))
+
+    def test_near_keeps_clear_of_the_object(self):
+        box = self.place({"near": str(self.map.pk)})
+        self.assertEqual((box["x"], box["y"]), (1000 + MARGIN, 0))
+
+    def test_on_a_map_takes_its_cell(self):
+        box = self.place({"on": str(self.map.pk), "col": 1, "row": 2})
+        self.assertEqual((box["x"], box["y"]), (120, 200))
+
+    def test_on_needs_a_map_of_this_table(self):
+        token = note(self.table, layer=TableObject.LAYER_TOKENS)
+        with self.assertRaisesMessage(ValidationError, "not on the map layer"):
+            self.place({"on": str(token.pk), "col": 0, "row": 0})
+        other = create_campaign("Other", create_user("other-gm"))
+        foreign = battlemap(Table.objects.create(campaign=other, name="Far"))
+        for position in (
+            {"on": str(foreign.pk), "col": 0, "row": 0},
+            {"near": str(foreign.pk)},
+        ):
+            with self.subTest(position=position):
+                with self.assertRaisesMessage(ValidationError, "no object"):
+                    self.place(position)
+
+
+class Marker(Creator):
+    kind = "marker"
+    description = "A test marker."
+    fields = {"color": "Its colour.", "side": "Its side in px."}
+    required = ("color",)
+
+    def size(self, table, fields):
+        side = fields.get("side", 40)
+        return side, side
+
+    def create(self, table, user, fields, values):
+        return TableObject.objects.create(
+            table=table,
+            kind=TableObject.KIND_NOTE,
+            created_by=user,
+            data={"color": fields["color"]},
+            **values,
+        )
+
+
+class CreatorRegistryTest(TableFixture):
+    def setUp(self):
+        super().setUp()
+        patcher = patch.dict(CREATORS, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        register(Marker)
+        self.index_path = f"/tables/{self.table.pk}/objects/index.md"
+
+    def write(self, token=None, expect_error=False, **fields):
+        return self.call(
+            "write",
+            path=self.index_path,
+            fields=fields,
+            token=token,
+            expect_error=expect_error,
+        )
+
+    def test_the_object_list_documents_the_creators(self):
+        text = self.read(self.index_path)
+        self.assertIn("Write to this list to create an object.", text)
+        self.assertIn("* `position`: Where the object goes", text)
+        self.assertIn("### marker\n\nA test marker.", text)
+        self.assertIn("* `color` (required): Its colour.", text)
+        self.assertIn("* `side`: Its side in px.", text)
+
+    def test_writing_creates_the_object_at_its_position(self):
+        path = self.write(
+            kind="marker",
+            color="red",
+            side=30,
+            name=" Exit ",
+            hidden=True,
+            position={"col": 2, "row": 3},
+        )
+        obj = self.table.tableobject_set.get(name="Exit")
+        self.assertEqual(path, f"Saved /tables/{self.table.pk}/objects/{obj.pk}.md")
+        self.assertEqual((obj.x, obj.y, obj.width, obj.height), (100, 150, 30, 30))
+        self.assertTrue(obj.hidden)
+        self.assertFalse(obj.locked)
+        self.assertEqual(obj.layer, TableObject.LAYER_OBJECTS)
+        self.assertEqual(obj.data, {"color": "red"})
+
+    def test_writing_places_on_a_map_cell(self):
+        self.write(
+            kind="marker",
+            color="blue",
+            layer="tokens",
+            position={"on": str(self.map.pk), "col": 0, "row": 0},
+        )
+        obj = self.table.tableobject_set.get(data__color="blue")
+        self.assertEqual((obj.x, obj.y, obj.layer), (20, 0, "tokens"))
+
+    def test_bad_fields_are_refused(self):
+        for fields, message in (
+            ({"color": "red"}, "kind: one of marker"),
+            ({"kind": "dragon", "color": "red"}, "kind: one of marker"),
+            ({"kind": "marker"}, "color: required for a marker"),
+            ({"kind": "marker", "color": "red", "size": 3}, "unknown field 'size'"),
+            ({"kind": "marker", "color": "red", "hidden": "yes"}, "hidden: expected"),
+            ({"kind": "marker", "color": "red", "name": 5}, "name: expected a string"),
+            ({"kind": "marker", "color": "red", "name": "x" * 121}, "at most 120"),
+            ({"kind": "marker", "color": "red", "layer": "sky"}, "layer: one of"),
+            ({"kind": "marker", "color": "red", "position": "left"}, "position:"),
+        ):
+            with self.subTest(fields=fields):
+                self.assertIn(message, self.write(expect_error=True, **fields))
+        self.assertEqual(self.table.tableobject_set.count(), 3)
+
+    def test_players_cannot_create(self):
+        response = self.write(
+            token=self.player_token, expect_error=True, kind="marker", color="red"
+        )
+        self.assertNotIn("Saved", response)
+        self.assertEqual(self.table.tableobject_set.count(), 3)
+
+    def test_creators_register_by_kind(self):
+        self.assertIs(type(table_creators.CREATORS["marker"]), Marker)
+        self.assertEqual([c.kind for c in table_creators.creators()], ["marker"])

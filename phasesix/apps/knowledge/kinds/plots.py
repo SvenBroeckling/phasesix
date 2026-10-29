@@ -33,6 +33,7 @@ from apps.knowledge.docs import (
     save_image,
     searcher,
 )
+from apps.knowledge.kinds.tables import plot_tables_path
 from apps.knowledge.kinds.world import readable_worlds
 from apps.plots.forms import QuickNpcForm
 from apps.plots.models import (
@@ -404,6 +405,7 @@ class PlotConcept(PlotDoc):
             campaign=plot.campaign and link("campaign", slug=plot.campaign.slug),
             world=world,
             is_master=plot.is_master,
+            tables=plot_tables_path(plot) if view.is_gm else None,
             **view.image(plot),
         )
 
