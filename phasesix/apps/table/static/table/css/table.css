@@ -2048,6 +2048,8 @@ body.is-transforming .table-step-arrows {
   }
 }
 
+/* tokenFrames.js freezes the rendered layers while the camera moves (a paused animation keeps
+   its compositor layers); this pause holds the others. */
 .table-world.is-moving .tf-anim {
   animation-play-state: paused;
 }

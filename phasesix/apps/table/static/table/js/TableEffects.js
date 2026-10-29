@@ -85,6 +85,11 @@ export class TableEffects {
     this._frame = 0;
     this._last = 0;
     this._start = 0;
+    /**
+     * Whether motion is reduced (`effectsReduced`), kept current by the listeners below: asking
+     * every frame cost a media query and a localStorage read.
+     */
+    this.reduced = effectsReduced();
     /** Time spent drawing, for the performance test (`resetStats` / `stats`). */
     this.stats = { frames: 0, drawMs: 0, maxMs: 0, samples: /** @type {number[]} */ ([]) };
     this._tick = this._tick.bind(this);
@@ -92,7 +97,10 @@ export class TableEffects {
     viewport.insertBefore(this.canvas, world);
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this._resize()).observe(viewport);
     document.addEventListener("visibilitychange", () => this._schedule());
-    const refresh = () => this._restart();
+    const refresh = () => {
+      this.reduced = effectsReduced();
+      this._restart();
+    };
     window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", refresh);
     window.addEventListener(REDUCE_EFFECTS_EVENT, refresh);
     window.addEventListener("storage", refresh);
@@ -167,11 +175,11 @@ export class TableEffects {
 
   /** Run the loop while it is needed; draw a still frame when motion is reduced. */
   _schedule() {
-    const animate = !!this.effect && !document.hidden && !effectsReduced();
+    const animate = !!this.effect && !document.hidden && !this.reduced;
     if (!animate) {
       cancelAnimationFrame(this._frame);
       this._frame = 0;
-      if (this.effect && effectsReduced()) this._draw((ctx, view) => this.effect?.still(ctx, view));
+      if (this.effect && this.reduced) this._draw((ctx, view) => this.effect?.still(ctx, view));
       return;
     }
     if (!this._frame) this._frame = requestAnimationFrame(this._tick);
@@ -180,7 +188,7 @@ export class TableEffects {
   /** @param {number} now */
   _tick(now) {
     this._frame = 0;
-    if (!this.effect || document.hidden || effectsReduced()) {
+    if (!this.effect || document.hidden || this.reduced) {
       this._schedule();
       return;
     }
