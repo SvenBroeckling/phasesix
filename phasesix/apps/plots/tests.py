@@ -4432,6 +4432,9 @@ class PlotWikiLinkTests(OwnPlotTestCase):
             ),
         )
         WikiPage.objects.create(name_de="Fremd", slug="fremd", world=elsewhere)
+        WikiPage.objects.create(
+            name_de="Entwurf", slug="entwurf", world=world, is_active=False
+        )
         cls.plot.player_abstract = (
             "Ride to [[asgoran|the city]] and [[nowhere|the void]]."
         )
@@ -4466,6 +4469,15 @@ class PlotWikiLinkTests(OwnPlotTestCase):
             response,
             "<template data-inline-edit-raw>The gate of [[asgoran|Asgoran]].</template>",
         )
+
+    def test_inactive_pages_show_their_label(self):
+        self.plot.player_abstract = "See [[entwurf|the draft]] and [[entwurf]]."
+        self.plot.save()
+
+        response = self.plot_view()
+
+        self.assertContains(response, "See the draft and entwurf.")
+        self.assertNotContains(response, "/entwurf")
 
     def test_player_view_links_the_wiki(self):
         self.client.force_login(self.player)

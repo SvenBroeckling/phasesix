@@ -213,6 +213,16 @@ class CampaignCreationTileTests(TestCase):
         self.assertContains(response, "plot-choice-card-own")
         self.assertNotContains(response, "bg-light")
 
+    def test_plot_card_shows_wiki_labels_instead_of_tags(self):
+        self.plot.player_abstract = "Fog over [[moor|the *moor*]].{{moor-map|left}}"
+        self.plot.save()
+
+        response = self.get("create")
+
+        self.assertContains(response, "Fog over the *moor*.")
+        self.assertNotContains(response, "[[")
+        self.assertNotContains(response, "{{")
+
     def test_own_plot_card_comes_before_the_plots(self):
         content = self.get("create").content.decode()
 
@@ -1829,6 +1839,25 @@ class CampaignPlotTemplateTests(TestCase):
         self.assertEqual(
             list(response.context["available_plots"]), [self.published_master]
         )
+
+    def test_dramaturgy_plot_cards_show_wiki_labels_instead_of_tags(self):
+        self.campaign_plot.delete_with_content()
+        self.published_master.player_abstract = (
+            "Ride to [[asgoran|Asgoran]] and [[brann]].{{gate|right}}"
+        )
+        self.published_master.save()
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(
+            reverse(
+                "campaigns:xhr_campaign_fragment",
+                kwargs={"pk": self.campaign.pk, "fragment_template": "dramaturgy"},
+            )
+        )
+
+        self.assertContains(response, "Ride to Asgoran and brann.")
+        self.assertNotContains(response, "[[")
+        self.assertNotContains(response, "{{")
 
     def test_private_master_of_another_user_cannot_be_previewed_or_adopted(self):
         self.client.force_login(self.game_master)

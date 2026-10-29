@@ -10,7 +10,7 @@ from apps.rulebook.models import Chapter
 from apps.rules.models import modifiers_for_qs
 from apps.worlds.models import WikiPage, WikiPageImage
 from apps.worlds.wiki_links import WikiLinks
-from phasesix.utils import WIKI_IMAGE_RE, markup_html
+from phasesix.utils import WIKI_IMAGE_RE, markup_html, strip_wiki_tags
 
 register = Library()
 
@@ -170,6 +170,10 @@ def replace_wiki_tags(value, world):
     value = re.sub(WIKI_IMAGE_RE, _repl_image_tags, value)
 
     return mark_safe(value)
+
+
+# Labels instead of wiki links, for plain-text previews.
+register.filter("strip_wiki_tags", strip_wiki_tags)
 
 
 @register.filter
