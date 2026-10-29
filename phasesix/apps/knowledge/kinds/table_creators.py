@@ -84,8 +84,9 @@ class Creator:
         ``fields`` are the creator's own fields as given, ``values`` the box
         (``x, y, width, height, rotation``) and the common ``name``,
         ``hidden``, ``locked`` and ``layer``. Make the object with one
-        operation, as the last step: it broadcasts at once, so nothing that
-        can fail may follow it.
+        operation, as the last step. Its broadcast waits for the commit, so
+        a later failure leaves no ghost on open tables, but one operation
+        keeps a creator simple to reason about.
         """
         raise NotImplementedError
 

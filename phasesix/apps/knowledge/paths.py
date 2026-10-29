@@ -11,6 +11,7 @@ from apps.knowledge.kinds import (
     plots,
     root,
     table_files,  # noqa: F401 (registers the file creators)
+    table_notes,  # noqa: F401 (only registers table object creators)
     table_source_creators,  # noqa: F401 (registers its creators)
     table_sources,
     tables,

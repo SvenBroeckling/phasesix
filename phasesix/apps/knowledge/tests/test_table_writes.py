@@ -1,0 +1,443 @@
+from unittest.mock import patch
+
+from apps.knowledge.docs import read_frontmatter
+from apps.knowledge.tests.test_tables import TableFixture
+from apps.table.models import Table, TableObject
+
+
+def sent(group_send, group):
+    """The messages ``group_send`` sent to ``group``, in order."""
+    return [call.args[1] for call in group_send.call_args_list if call.args[0] == group]
+
+
+class TableWriteCase(TableFixture):
+    def write(self, path, fields, token=None, expect_error=False):
+        """The written path, or the error text with ``expect_error``."""
+        with self.captureOnCommitCallbacks(execute=True):
+            text = self.call(
+                "write",
+                path=path,
+                fields=fields,
+                token=token,
+                expect_error=expect_error,
+            )
+        return text if expect_error else text.removeprefix("Saved ")
+
+    def object_path(self, obj):
+        return f"/tables/{self.table.pk}/objects/{obj.pk}.md"
+
+
+class TableListWriteTest(TableWriteCase):
+    def test_the_game_master_creates_a_campaign_table(self):
+        listing = f"/campaigns/{self.campaign.slug}/tables/index.md"
+        self.assertIn('Write {"name": ...} here', self.read(listing))
+
+        path = self.write(listing, {"name": " Crypt "})
+
+        table = self.campaign.table_set.get(name="Crypt")
+        self.assertEqual(path, f"/tables/{table.pk}.md")
+        # Seeded like the table list's form: a token per player character.
+        self.assertTrue(table.tableobject_set.filter(kind="token").exists())
+        default = self.write(listing, {})
+        self.assertTrue(self.campaign.table_set.filter(name="Bernstedt").exists())
+        self.assertNotEqual(default, path)
+
+    def test_invalid_tables_are_refused(self):
+        listing = f"/campaigns/{self.campaign.slug}/tables/index.md"
+        count = Table.objects.count()
+        for fields, message in (
+            ({"name": ""}, "name: expected a non-empty string"),
+            ({"name": "x" * 81}, "name: at most 80 characters"),
+            ({"name": "A", "grid": 5}, "unknown field 'grid'; writable: name"),
+        ):
+            with self.subTest(fields=fields):
+                self.assertIn(message, self.write(listing, fields, expect_error=True))
+        for token in (self.player_token, self.outsider_token):
+            self.write(listing, {"name": "X"}, token=token, expect_error=True)
+        self.assertEqual(Table.objects.count(), count)
+
+    def test_staff_create_a_master_plot_table(self):
+        listing = f"/plots/{self.master_plot.pk}/tables/index.md"
+
+        path = self.write(listing, {"name": "Second map"}, token=self.staff_token)
+
+        table = self.master_plot.tables.get(name="Second map")
+        self.assertEqual(path, f"/tables/{table.pk}.md")
+        self.assertTrue(table.is_master)
+        self.assertFalse(table.tableobject_set.exists())
+        self.write(listing, {"name": "X"}, expect_error=True)
+        self.write(
+            f"/plots/{self.plot.pk}/tables/index.md", {"name": "X"}, expect_error=True
+        )
+        self.assertEqual(self.master_plot.tables.count(), 2)
+
+
+class TableSettingsWriteTest(TableWriteCase):
+    def path(self):
+        return f"/tables/{self.table.pk}.md"
+
+    def test_the_table_document_documents_its_fields(self):
+        values = read_frontmatter(self.read(self.path()))
+        self.assertTrue(values["editable"])
+        self.assertEqual(
+            list(values["fields"]),
+            [
+                "name",
+                "background_color",
+                "grid_defaults",
+                "pattern",
+                "effect",
+                "start_view",
+                "cursors",
+            ],
+        )
+        self.assertIn("damask", values["fields"]["pattern"])
+
+    def test_the_game_master_changes_the_settings_and_tables_hear_it(self):
+        with patch("apps.table.table_settings.group_send") as group_send:
+            path = self.write(
+                self.path(),
+                {
+                    "name": "Deep ruins",
+                    "background_color": "#AABBCC",
+                    "grid_defaults": {"size": 70},
+                    "pattern": {"enabled": True, "key": "damask"},
+                    "effect": {"kind": "fog", "intensity": 0.4},
+                    "start_view": {"col": 2, "row": 1, "scale": 1.5},
+                    "cursors": False,
+                },
+            )
+
+        self.assertEqual(path, self.path())
+        self.table.refresh_from_db()
+        self.assertEqual(
+            (self.table.name, self.table.background_color),
+            ("Deep ruins", "#aabbcc"),
+        )
+        settings = self.table.settings
+        self.assertEqual(settings["grid_defaults"]["size"], 70)
+        # Changed key by key: the unit stays.
+        self.assertEqual(settings["grid_defaults"]["unit"], "ft")
+        self.assertEqual(settings["pattern"]["key"], "damask")
+        self.assertEqual(settings["effect"]["kind"], "fog")
+        self.assertFalse(settings["cursors"])
+        # The centre of cell 2, 1 of the table's new 70 px grid.
+        self.assertEqual(self.table.start_view, {"x": 175, "y": 105, "scale": 1.5})
+        updated = {"type": "table.updated", "table": self.table.as_dict()}
+        self.assertEqual(sent(group_send, self.table.gm_group), [updated])
+        self.assertEqual(sent(group_send, self.table.players_group), [updated])
+
+        self.write(self.path(), {"start_view": None})
+        self.table.refresh_from_db()
+        self.assertIsNone(self.table.start_view)
+
+    def test_invalid_settings_are_refused_with_the_field(self):
+        for fields, message in (
+            ({}, "Nothing to change"),
+            ({"colour": "red"}, "unknown field 'colour'"),
+            ({"name": "  "}, "name: expected a non-empty string"),
+            ({"background_color": "red"}, "background_color: background_color must"),
+            ({"pattern": {"key": "plaid"}}, "pattern: unknown pattern"),
+            ({"grid_defaults": {"size": 2}}, "grid_defaults: size is out of range"),
+            ({"effect": {"kind": "meteors"}}, "effect: unknown effect"),
+            ({"start_view": {"col": "a", "row": 0, "scale": 1}}, "start_view.col"),
+            ({"start_view": {"x": 0}}, "start_view: start_view must be"),
+            ({"cursors": "yes"}, "cursors: cursors must be a boolean"),
+        ):
+            with self.subTest(fields=fields):
+                text = self.write(self.path(), fields, expect_error=True)
+                self.assertIn(message, text)
+                self.assertNotIn("internal", text.lower())
+        self.table.refresh_from_db()
+        self.assertEqual(self.table.name, "Ruins")
+
+    def test_players_may_not_change_the_settings(self):
+        for token in (self.player_token, self.outsider_token):
+            self.write(self.path(), {"name": "Mine"}, token=token, expect_error=True)
+        self.table.refresh_from_db()
+        self.assertEqual(self.table.name, "Ruins")
+
+
+@patch("apps.table.protocol.group_send")
+class ObjectWriteTest(TableWriteCase):
+    def test_an_object_documents_the_data_keys_of_its_kind(self, group_send):
+        values = read_frontmatter(self.read(self.object_path(self.trap)))
+        self.assertTrue(values["editable"])
+        self.assertIn("position", values["fields"])
+        self.assertIn("style: the paper: sticky", values["fields"]["data"])
+        token = read_frontmatter(self.read(self.object_path(self.npc_token)))
+        self.assertIn("border:", token["fields"]["data"])
+        self.assertNotIn("text:", token["fields"]["data"])
+
+    def test_the_game_master_moves_and_renames_an_object(self, group_send):
+        path = self.object_path(self.trap)
+
+        self.assertEqual(
+            self.write(path, {"name": "Pit", "position": {"col": 3, "row": -2}}), path
+        )
+
+        self.trap.refresh_from_db()
+        self.assertEqual((self.trap.name, self.trap.x, self.trap.y), ("Pit", 150, -100))
+        self.write(path, {"x": 10.5, "y": 20, "width": 300, "rotation": 45})
+        self.trap.refresh_from_db()
+        self.assertEqual(
+            (self.trap.x, self.trap.y, self.trap.width, self.trap.rotation),
+            (10.5, 20, 300, 45),
+        )
+
+    def test_on_a_map_cell_the_object_turns_with_the_map(self, group_send):
+        TableObject.objects.filter(pk=self.map.pk).update(rotation=90)
+        path = self.object_path(self.trap)
+
+        self.write(path, {"position": {"on": str(self.map.pk), "col": 0, "row": 0}})
+
+        self.trap.refresh_from_db()
+        self.assertEqual(self.trap.rotation, 90)
+
+    def test_hiding_and_revealing_never_shows_players_a_hidden_object(self, group_send):
+        path = self.object_path(self.trap)
+
+        self.write(path, {"hidden": False})
+        self.trap.refresh_from_db()
+        revealed = sent(group_send, self.table.players_group)
+        self.assertEqual(
+            revealed, [{"type": "object.upserted", "object": self.trap.as_dict()}]
+        )
+
+        group_send.reset_mock()
+        self.write(path, {"hidden": True, "data": {"text": "Secret pit"}})
+
+        self.assertEqual(
+            sent(group_send, self.table.players_group),
+            [{"type": "object.deleted", "id": str(self.trap.pk)}],
+        )
+        self.assertNotIn("Secret pit", str(sent(group_send, self.table.players_group)))
+        self.assertIn("Secret pit", str(sent(group_send, self.table.gm_group)))
+
+    def test_data_changes_merge_and_keep_to_the_kind(self, group_send):
+        path = self.object_path(self.trap)
+
+        self.write(path, {"data": {"text": "New text", "font": "hand"}})
+
+        self.trap.refresh_from_db()
+        self.assertEqual(
+            self.trap.data, {"text": "New text", "style": "paper", "font": "hand"}
+        )
+        self.assertIn("New text", self.read(path))
+
+    def test_invalid_object_writes_are_refused(self, group_send):
+        path = self.object_path(self.trap)
+        for fields, message in (
+            ({}, "Nothing to change"),
+            ({"kind": "map"}, "unknown field 'kind'"),
+            ({"hidden": "no"}, "hidden: expected true or false"),
+            ({"layer": "sky"}, "layer: one of map, objects, tokens"),
+            ({"x": "left"}, "x: expected a number"),
+            ({"x": 1e9}, "x is out of range"),
+            ({"x": 1, "position": "auto"}, "give either position or x and y"),
+            ({"position": {"col": 1}}, "position:"),
+            ({"data": {"grid": {}}}, "data: unknown key 'grid' for a note"),
+            ({"data": {"style": "papyrus"}}, "unknown style"),
+            ({"data": {"color": "red"}}, "data.color: expected a colour"),
+            ({"data": {"text": 5}}, "data.text: expected a string"),
+            ({"data": "x"}, "data: expected an object"),
+        ):
+            with self.subTest(fields=fields):
+                text = self.write(path, fields, expect_error=True)
+                self.assertIn(message, text)
+                self.assertNotIn("internal", text.lower())
+        map_path = self.object_path(self.map)
+        self.assertIn(
+            "data.grid: unknown key 'step'",
+            self.write(map_path, {"data": {"grid": {"step": 2}}}, expect_error=True),
+        )
+        self.trap.refresh_from_db()
+        self.assertEqual((self.trap.name, self.trap.x), ("Trap", -400))
+        group_send.assert_not_called()
+
+    def test_moving_a_map_reports_the_tokens_it_carried(self, group_send):
+        answer = self.write(self.object_path(self.map), {"x": 100})
+
+        self.assertEqual(
+            answer,
+            f"{self.object_path(self.map)}; the map carried 1 token(s) along: "
+            f"{self.object_path(self.npc_token)}",
+        )
+        self.npc_token.refresh_from_db()
+        self.assertEqual(self.npc_token.x, 320)
+
+    def test_a_grid_change_merges_into_the_map_grid(self, group_send):
+        self.write(self.object_path(self.map), {"data": {"grid": {"size": 50}}})
+
+        self.map.refresh_from_db()
+        self.assertEqual(
+            self.map.data["grid"],
+            {"enabled": True, "size": 50, "offsetX": 20, "offsetY": 0},
+        )
+
+    def test_the_game_master_deletes_an_object(self, group_send):
+        path = self.object_path(self.trap)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.call("delete", path=path), f"Deleted {path}")
+
+        self.assertFalse(TableObject.objects.filter(pk=self.trap.pk).exists())
+        deleted = {"type": "object.deleted", "id": str(self.trap.pk)}
+        self.assertEqual(sent(group_send, self.table.gm_group), [deleted])
+        self.assertEqual(sent(group_send, self.table.players_group), [])
+        self.call("delete", path=path, expect_error=True)
+
+    def test_players_and_outsiders_may_not_change_objects(self, group_send):
+        path = self.object_path(self.npc_token)
+        for token in (self.player_token, self.outsider_token):
+            with self.subTest(token=token):
+                self.write(path, {"name": "Mine"}, token=token, expect_error=True)
+                self.call("delete", path=path, token=token, expect_error=True)
+        foreign = f"/tables/{self.table.pk}/objects/{self.other_object.pk}.md"
+        self.assertIn(
+            "No such object", self.write(foreign, {"x": 1}, expect_error=True)
+        )
+        self.npc_token.refresh_from_db()
+        self.assertEqual(self.npc_token.name, "")
+        group_send.assert_not_called()
+
+
+@patch("apps.table.protocol.group_send")
+class NoteAndPathCreatorTest(TableWriteCase):
+    def create(self, expect_error=False, **fields):
+        return self.write(
+            f"/tables/{self.table.pk}/objects/index.md",
+            fields,
+            expect_error=expect_error,
+        )
+
+    def test_the_object_list_documents_notes_and_paths(self, group_send):
+        text = self.read(f"/tables/{self.table.pk}/objects/index.md")
+        self.assertIn("### note", text)
+        self.assertIn("### path", text)
+        self.assertIn("* `nodes` (required):", text)
+
+    def test_a_note_is_sized_to_its_text_and_broadcast(self, group_send):
+        path = self.create(
+            kind="note",
+            name="Rumour",
+            text="The bridge is out.",
+            style="parchment",
+            font="serif",
+            size="l",
+            position={"col": 1, "row": 1},
+            hidden=True,
+        )
+
+        obj = self.table.tableobject_set.get(name="Rumour")
+        self.assertEqual(path, self.object_path(obj))
+        self.assertEqual((obj.x, obj.y, obj.width, obj.height), (50, 50, 360, 200))
+        self.assertEqual(
+            obj.data,
+            {
+                "text": "The bridge is out.",
+                "style": "parchment",
+                "font": "serif",
+                "size": "l",
+            },
+        )
+        self.assertTrue(obj.hidden)
+        self.assertEqual(len(sent(group_send, self.table.gm_group)), 1)
+        self.assertEqual(sent(group_send, self.table.players_group), [])
+
+    def test_a_path_takes_its_shape_from_cells_and_its_place_from_position(
+        self, group_send
+    ):
+        path = self.create(
+            kind="path",
+            name="Road",
+            nodes=[{"col": 1, "row": 1}, {"col": 5, "row": 1}, {"col": 5, "row": 3}],
+            style="footprints",
+            end="arrow",
+            label="To the inn",
+            position={"x": 1000, "y": 2000},
+        )
+
+        obj = self.table.tableobject_set.get(name="Road")
+        self.assertEqual(path, self.object_path(obj))
+        self.assertEqual((obj.x, obj.y, obj.width, obj.height), (1000, 2000, 200, 100))
+        self.assertEqual(
+            [(node["x"], node["y"], node["type"]) for node in obj.data["nodes"]],
+            [(0, 0, "corner"), (200, 0, "corner"), (200, 100, "corner")],
+        )
+        self.assertEqual(
+            (obj.data["style"], obj.data["end"], obj.data["label"]),
+            ("footprints", "arrow", "To the inn"),
+        )
+        self.assertEqual(obj.layer, TableObject.LAYER_OBJECTS)
+        self.assertEqual(len(sent(group_send, self.table.players_group)), 1)
+
+    def test_a_smooth_path_gets_the_pen_tools_handles(self, group_send):
+        self.create(
+            kind="path",
+            name="River",
+            nodes=[{"x": 0, "y": 0}, {"x": 300, "y": 0}, {"x": 300, "y": 300}],
+            smooth=True,
+            position={"x": 0, "y": 0},
+        )
+
+        obj = self.table.tableobject_set.get(name="River")
+        middle = obj.data["nodes"][1]
+        self.assertEqual(middle["type"], "smooth")
+        # The tangent runs from the first node to the last, 100 px each way.
+        self.assertEqual(middle["in"], [-70.71, -70.71])
+        self.assertEqual(middle["out"], [70.71, 70.71])
+        self.assertIsNone(obj.data["nodes"][0]["in"])
+        # The box holds the handles, which reach past the corner node.
+        self.assertGreater(obj.width, 300)
+
+    def test_invalid_notes_and_paths_are_refused(self, group_send):
+        for fields, message in (
+            ({"kind": "note", "style": "papyrus"}, "style: one of sticky"),
+            ({"kind": "note", "text": 5}, "text: expected a string"),
+            ({"kind": "note", "color": "blue"}, "color: expected a colour"),
+            ({"kind": "path"}, "nodes: required for a path"),
+            ({"kind": "path", "nodes": [{"x": 0, "y": 0}]}, "nodes: a list of 2"),
+            (
+                {"kind": "path", "nodes": [{"x": 0, "y": 0}, {"col": 1}]},
+                "nodes[1]: expected",
+            ),
+            (
+                {"kind": "path", "nodes": [{"x": 0, "y": 0}, {"x": "a", "y": 0}]},
+                "nodes[1].x: expected a number",
+            ),
+            (
+                {"kind": "path", "nodes": [{"x": 0, "y": 0}] * 2, "style": "glitter"},
+                "style: one of solid",
+            ),
+            (
+                {"kind": "path", "nodes": [{"x": 0, "y": 0}] * 2, "width": 500},
+                "width is out of range",
+            ),
+            (
+                {"kind": "path", "nodes": [{"x": 0, "y": 0}] * 2, "smooth": "yes"},
+                "smooth: expected true or false",
+            ),
+        ):
+            with self.subTest(fields=fields):
+                text = self.create(expect_error=True, **fields)
+                self.assertIn(message, text)
+                self.assertNotIn("internal", text.lower())
+        self.assertEqual(self.table.tableobject_set.count(), 3)
+        group_send.assert_not_called()
+
+    def test_a_note_without_text_keeps_the_smallest_height(self, group_send):
+        self.create(kind="note", name="N")
+
+        obj = self.table.tableobject_set.get(name="N")
+        self.assertEqual((obj.width, obj.height), (360, 200))
+        self.assertEqual(obj.data, {"text": ""})
+
+    def test_players_may_not_create_notes(self, group_send):
+        self.write(
+            f"/tables/{self.table.pk}/objects/index.md",
+            {"kind": "note", "text": "Mine"},
+            token=self.player_token,
+            expect_error=True,
+        )
+        self.assertEqual(self.table.tableobject_set.count(), 3)
