@@ -1,4 +1,4 @@
-{% load i18n thumbnail portal_extras %}
+{% load i18n thumbnail portal_extras rules_extras %}
 {% with has_table=plot.has_table %}
 {# The creation-choice-card of /campaigns/new/, with its own actions instead of one link. #}
 <article class="creation-choice-card plot-choice-card dramaturgy-choice">
@@ -38,7 +38,7 @@
       </div>
     {% endif %}
     {% if plot.player_abstract %}
-      <p class="creation-choice-card-description mb-0">{{ plot.player_abstract|striptags|truncatewords:24 }}</p>
+      <p class="creation-choice-card-description mb-0">{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:24 }}</p>
     {% endif %}
     <div class="dramaturgy-choice-actions">
       {% if plot.scope_change or has_table and object.table_set.exists %}

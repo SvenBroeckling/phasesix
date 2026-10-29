@@ -14,7 +14,7 @@ class WikiLinks:
 
     The pages are loaded with one query at the first link, so a view renders
     all its texts through one instance. Without an extension, and for an
-    unknown slug, a link shows its label (or its slug).
+    unknown or inactive page, a link shows its label (or its slug).
     """
 
     def __init__(self, extension_id=None):
@@ -38,7 +38,9 @@ class WikiLinks:
             for name in get_real_fieldname_in_each_language(field)
         ]
         pages = (
-            WikiPage.objects.filter(world__extension_id=self.extension_id)
+            WikiPage.objects.filter(
+                world__extension_id=self.extension_id, is_active=True
+            )
             .select_related("world")
             .only("slug", "world__slug", *names)
         )

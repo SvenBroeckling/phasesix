@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n portal_extras thumbnail %}
+{% load i18n portal_extras thumbnail rules_extras %}
 
 {% block title %}{% trans "Create Campaign" %} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{% trans "Choose a plot" %}{% endblock %}
@@ -62,7 +62,7 @@
             </span>
           {% endif %}
           {% if plot.player_abstract %}
-            <span class="creation-choice-card-description">{{ plot.player_abstract|striptags|truncatewords:24 }}</span>
+            <span class="creation-choice-card-description">{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:24 }}</span>
           {% endif %}
           <span class="creation-choice-card-footer">
             <span></span>
