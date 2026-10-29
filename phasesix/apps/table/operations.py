@@ -1,0 +1,392 @@
+"""The game master's changes to a table, shared by the socket, the views and the MCP.
+
+Every function validates its input with the cleaning functions of the table
+protocol, saves and broadcasts the change to the open table sockets, so an
+open table updates live whoever made the change. They are synchronous; call
+them from a request, a sync consumer or the MCP.
+
+The caller decides who acts: these functions act as the game master
+``user`` of ``table`` and check no role. Check it first with
+``require_gm(table, user)`` (the socket fixes the role at connect).
+
+Errors: ``ProtocolError`` for invalid input (its message is translated and
+meant for the user), ``UploadError`` for unusable files, ``ValidationError``
+for an invalid table name.
+
+- ``create_campaign_table(campaign, user, name)``: a new campaign table with
+  its starting layout (``TableCreateView``).
+- ``create_master_table(plot, name)``: a new, empty table of a master plot
+  (``MasterTableCreateView``).
+- ``update_table(table, patch)``: name, cloth, battlemap defaults, start view
+  and the other ``table.update`` settings (``table_settings``).
+- ``get_object(table, object_id)``: one object of the table.
+- ``create_object(table, user, kind, values)``: an ``object.create`` message
+  without its ``type``: a note, token (from ``character_id``,
+  ``character_foe_id`` or ``foe_id``), map, measure, prop or path, centred on
+  ``x``/``y`` where the kind is (tokens, props), on top of everything unless
+  ``z`` is given.
+- ``create_file_object(table, user, content, content_type, x, y, ...)``: an
+  image, map, audio or video object from an uploaded file or bytes, centred on
+  ``x``/``y`` (``TableUploadView``).
+- ``update_object(table, object_id, patch)``: an ``object.update`` patch;
+  tokens on a changed battlemap move with it.
+- ``delete_object(table, obj)``: the object, its file and its place in combat.
+
+The socket passes its players' rules through the ``fields``, ``check`` and
+``include_hidden`` arguments of ``create_object`` and ``update_object``;
+leave them at their defaults for the game master.
+"""
+
+import copy
+import uuid
+
+from django.conf import settings
+from django.core.exceptions import PermissionDenied
+from django.core.files.base import ContentFile
+from django.db import transaction
+from django.db.models import Max
+from django.utils.translation import gettext as _
+
+from apps.table import combat, props, protocol, sources, table_settings
+from apps.table.defaults import default_grid, seed_default_table
+from apps.table.models import Table, TableObject
+from apps.table.protocol import ProtocolError
+from apps.table.uploads import (
+    MEDIA_EXTENSIONS,
+    UploadError,
+    media_matches_type,
+    prepare_image,
+    remove_files_on_error,
+    save_file,
+)
+
+# Uploaded images are shown at most this many px on their longest side.
+MAX_IMAGE_SIDE = 1024
+# The size audio and video players start with.
+DEFAULT_SIZES = {
+    TableObject.KIND_VIDEO: (480, 270),
+    TableObject.KIND_AUDIO: (320, 112),
+}
+
+
+def require_gm(table, user):
+    """Raise ``PermissionDenied`` unless ``user`` is the table's game master."""
+    if not table.is_gm(user):
+        raise PermissionDenied
+
+
+def _new_table(name, **fields):
+    table = Table(name=name, **fields)
+    table.full_clean()
+    table.save()
+    return table
+
+
+def create_campaign_table(campaign, user, name):
+    """A new table of ``campaign``, seeded with its starting layout."""
+    with remove_files_on_error(), transaction.atomic():
+        table = _new_table(name, campaign=campaign)
+        seed_default_table(table, user)
+    return table
+
+
+def create_master_table(plot, name):
+    """A new, empty table of the master ``plot``."""
+    return _new_table(name, plot=plot)
+
+
+def update_table(table, patch):
+    """Apply a ``table.update`` patch and tell everyone; return the saved table."""
+    with transaction.atomic():
+        table = Table.objects.select_for_update().get(pk=table.pk)
+        cleaned = table_settings.clean_table_patch(table, patch)
+        table_settings.apply_table_patch(table, cleaned)
+    table_settings.broadcast_table(table)
+    return table
+
+
+def get_object(table, object_id, queryset=None, include_hidden=True):
+    """The object ``object_id`` (a UUID or its text) of ``table``.
+
+    Without ``include_hidden`` a hidden object is unknown, as for players.
+    """
+    try:
+        object_id = uuid.UUID(str(object_id))
+    except ValueError:
+        raise ProtocolError(_("unknown object")) from None
+    queryset = queryset if queryset is not None else TableObject.objects.all()
+    queryset = queryset.filter(table=table, pk=object_id)
+    if not include_hidden:
+        queryset = queryset.filter(hidden=False)
+    obj = queryset.select_related(
+        "table",
+        "character",
+        "foe",
+        "character_foe__foe",
+        "character_foe__character",
+    ).first()
+    if obj is None:
+        raise ProtocolError(_("unknown object"))
+    return obj
+
+
+def next_z(table):
+    """The ``z`` that puts a new object on top of everything."""
+    top = table.tableobject_set.aggregate(top=Max("z"))["top"]
+    return 0 if top is None else top + 1
+
+
+def create_object(
+    table, user, kind, values, *, fields=protocol.CREATE_FIELDS, check=None
+):
+    """Create an object of ``kind`` from ``values`` and broadcast it.
+
+    ``values`` are the fields of an ``object.create`` message (without
+    ``type``, ``kind`` and ``request``), cleaned to ``fields``. ``check``,
+    called with the completed values inside the transaction, may refuse
+    them or add ``controlled_by``. Returns the saved object.
+    """
+    if kind not in protocol.CREATE_KINDS:
+        raise ProtocolError(_("unknown kind"))
+    patch = protocol.clean_patch(table, values, fields)
+    if patch.get("foe_id") is not None and kind != TableObject.KIND_TOKEN:
+        raise ProtocolError(_("only tokens are made from plot foes"))
+    with transaction.atomic():
+        if kind == TableObject.KIND_TOKEN:
+            patch = token_patch(table, patch)
+        if kind == TableObject.KIND_MEASURE:
+            patch = measure_patch(patch)
+        if kind == TableObject.KIND_PROP:
+            patch = prop_patch(table, patch)
+        if kind == TableObject.KIND_PATH:
+            patch["data"] = protocol.path_data({}, patch.get("data", {}))
+        if kind == TableObject.KIND_NOTE and "data" in patch:
+            patch["data"] = protocol.note_data(patch["data"])
+        if check is not None:
+            check(patch)
+        # Saved through apply_patch, which also bounds the size of data.
+        related = {"data": patch.pop("data", {})}
+        if "controlled_by" in patch:
+            related["controlled_by"] = patch.pop("controlled_by")
+        if "z" not in patch:
+            patch["z"] = next_z(table)
+        obj = TableObject(
+            table=table,
+            kind=kind,
+            created_by=user,
+            **{**protocol.CREATE_DEFAULTS[kind], **patch},
+        )
+        protocol.apply_patch(obj, related)
+    protocol.broadcast_upserted(obj, was_hidden=True)
+    return obj
+
+
+def measure_patch(patch):
+    """Complete a new measure: checked data on the objects layer."""
+    if patch.get("layer", TableObject.LAYER_OBJECTS) != TableObject.LAYER_OBJECTS:
+        raise ProtocolError(_("measures lie on the objects layer"))
+    patch["data"] = protocol.measure_data({}, patch.get("data", {}))
+    return patch
+
+
+def prop_patch(table, patch):
+    """Complete a new prop (GM only): a prop of this campaign, centred on x/y.
+
+    The box is square, ``size`` metres on the grid under the drop point
+    (see ``props.box_size``) unless the message names a size; the name
+    is the prop's.
+    """
+    data = props.prop_data(table, {}, patch.get("data", {}))
+    prop = props.available_prop(table, data.get("prop"))
+    x, y = patch.get("x", 0.0), patch.get("y", 0.0)
+    if "width" not in patch and "height" not in patch:
+        patch["width"] = patch["height"] = props.box_size(table, prop, x, y)
+    width = patch.get("width", patch.get("height"))
+    height = patch.get("height", width)
+    patch["width"], patch["height"] = width, height
+    patch["x"], patch["y"] = x - width / 2, y - height / 2
+    patch.setdefault("name", prop.name)
+    patch["data"] = data
+    return patch
+
+
+def token_patch(table, patch):
+    """Fill a token from its campaign source and centre it on x/y.
+
+    The client sends the drop point. The token takes the cell size of the
+    topmost gridded map under that point (else the default size), unless
+    the message names a size itself. Other fields of the message win over
+    the source's defaults; its data is merged over the default data.
+
+    A foe (``foe_id``, a plot foe or another foe in the campaign's scope)
+    token starts at the foe's full health and keeps its own health from
+    then on.
+    """
+    defaults = {}
+    links = protocol.SOURCE_LINKS
+    if any(patch.get(field) for field in links):
+        try:
+            source_kind, source = sources.resolve_source(
+                table.scope,
+                **{field: patch.get(field) for field in links},
+            )
+        except LookupError:
+            raise ProtocolError(_("unknown token source")) from None
+        defaults = sources.token_defaults(source_kind, source)
+        defaults.pop("kind")
+        defaults.pop("url")
+    x, y = patch.get("x", 0.0), patch.get("y", 0.0)
+    if "width" not in patch and "height" not in patch:
+        size = protocol.grid_cell_at(table, x, y) or sources.TOKEN_SIZE
+        patch["width"] = patch["height"] = size
+    width = patch.get("width", defaults.get("width", sources.TOKEN_SIZE))
+    height = patch.get("height", defaults.get("height", sources.TOKEN_SIZE))
+    data = {**defaults.pop("data", {}), **patch.pop("data", {})}
+    patch = {**defaults, **patch, "data": data}
+    patch["x"], patch["y"] = x - width / 2, y - height / 2
+    return patch
+
+
+def max_upload_bytes():
+    return settings.TABLE_MAX_UPLOAD_MB * 1024 * 1024
+
+
+def create_file_object(
+    table, user, content, content_type, x, y, name="", kind=None, hidden=False
+):
+    """Create an image, map, audio or video object from a file and broadcast it.
+
+    ``content`` is a file (an upload, a ``ContentFile``) or bytes, checked
+    like an upload: images go through ``prepare_image`` and are shown at
+    most ``MAX_IMAGE_SIDE`` px, media must match ``content_type``. An image
+    becomes a map with ``kind="map"``: on the map layer, with the table's
+    default grid. The object is centred on ``x``/``y`` and put on top. The
+    stored name never comes from the caller, so the file is always served
+    with the type that was checked here.
+    """
+    if isinstance(content, bytes):
+        content = ContentFile(content)
+    if content.size > max_upload_bytes():
+        raise UploadError(
+            _("The file is larger than %(size)s MB.")
+            % {"size": settings.TABLE_MAX_UPLOAD_MB}
+        )
+    position = protocol.clean_patch(table, {"x": x, "y": y}, ("x", "y"))
+    x, y = position["x"], position["y"]
+    content_type = (content_type or "").split(";")[0].strip().lower()
+    if kind not in (None, TableObject.KIND_IMAGE, TableObject.KIND_MAP):
+        raise ProtocolError(_("unknown kind"))
+    fields = {}
+    if content_type.startswith("image/"):
+        extension, width, height, content = prepare_image(content)
+        scale = min(1, MAX_IMAGE_SIDE / max(width, height, 1))
+        width, height = width * scale, height * scale
+        if kind == TableObject.KIND_MAP:
+            fields = {
+                "layer": TableObject.LAYER_MAP,
+                "data": {"grid": default_grid(table)},
+            }
+        kind = kind or TableObject.KIND_IMAGE
+    elif kind is not None:
+        raise UploadError(_("Only images can be maps."))
+    elif content_type in MEDIA_EXTENSIONS:
+        if not media_matches_type(content, content_type):
+            raise UploadError(_("The file content does not match its type."))
+        kind = content_type.split("/")[0]
+        extension = MEDIA_EXTENSIONS[content_type]
+        width, height = DEFAULT_SIZES[kind]
+        fields = {"data": {"playback": protocol.default_playback()}}
+    else:
+        raise UploadError(_("Only images, videos and audio files are allowed."))
+
+    with remove_files_on_error(), transaction.atomic():
+        obj = TableObject(
+            table=table,
+            kind=kind,
+            name=name[: TableObject._meta.get_field("name").max_length],
+            x=x - width / 2,
+            y=y - height / 2,
+            width=width,
+            height=height,
+            z=next_z(table),
+            hidden=hidden,
+            created_by=user,
+            **fields,
+        )
+        save_file(obj.file, f"{uuid.uuid4().hex}.{extension}", content)
+    protocol.broadcast_upserted(obj, was_hidden=True)
+    return obj
+
+
+def update_object(
+    table,
+    object_id,
+    patch,
+    *,
+    fields=protocol.GM_FIELDS,
+    check=None,
+    include_hidden=True,
+):
+    """Apply an ``object.update`` patch and broadcast the change.
+
+    ``fields`` are the fields the patch may change, or a function of the
+    object returning them (it may refuse the object); ``check(obj, patch)``
+    sees the cleaned patch before it is applied. Without ``include_hidden``
+    hidden objects are unknown and stay where they are. Tokens on a battlemap
+    move, turn and scale with it, keeping their cells. Returns the object and
+    the tokens it carried.
+    """
+    with transaction.atomic():
+        # Lock only the object row: PostgreSQL refuses FOR UPDATE on the
+        # nullable side of the outer joins select_related adds.
+        locked = TableObject.objects.select_for_update(of=("self",))
+        obj = get_object(table, object_id, locked, include_hidden)
+        allowed = fields(obj) if callable(fields) else fields
+        patch = clean_object_patch(table, obj, patch, allowed)
+        if check is not None:
+            check(obj, patch)
+        was_hidden = obj.hidden
+        # apply_patch replaces data instead of changing it, so the copy
+        # keeps the old grid.
+        before = copy.copy(obj)
+        protocol.apply_patch(obj, patch)
+        carried = []
+        if protocol.battlemap_changed(before, obj):
+            carried = protocol.carry_tokens_on(
+                obj, before, include_hidden=include_hidden
+            )
+    protocol.broadcast_upserted(obj, was_hidden=was_hidden)
+    if obj.hidden != was_hidden and combat.is_combatant(obj):
+        combat.broadcast(table, groups=("players",))
+    for token in carried:
+        protocol.broadcast_upserted(token, was_hidden=token.hidden)
+    return obj, carried
+
+
+def clean_object_patch(table, obj, patch, fields):
+    """``patch`` for ``obj`` cleaned to ``fields``, its data checked by kind."""
+    patch = protocol.clean_patch(table, patch, fields)
+    if obj.kind == TableObject.KIND_MEASURE:
+        if patch.get("layer", obj.layer) != TableObject.LAYER_OBJECTS:
+            raise ProtocolError(_("measures lie on the objects layer"))
+        if "data" in patch:
+            patch["data"] = protocol.measure_data(obj.data, patch["data"])
+    if obj.kind == TableObject.KIND_PATH and "data" in patch:
+        patch["data"] = protocol.path_data(obj.data, patch["data"])
+    if obj.kind == TableObject.KIND_PROP and "data" in patch:
+        patch["data"] = props.prop_data(table, obj.data, patch["data"])
+    if obj.kind == TableObject.KIND_NOTE and "data" in patch:
+        patch["data"] = protocol.note_data(patch["data"])
+    return patch
+
+
+def delete_object(table, obj):
+    """Delete ``obj`` with its file, take it out of combat and tell everyone."""
+    object_id, was_hidden = obj.pk, obj.hidden
+    in_combat = combat.forget_token(table, obj)
+    obj.delete()
+    if obj.file:
+        obj.file.delete(save=False)
+    protocol.broadcast_deleted(table, object_id, was_hidden)
+    if in_combat:
+        combat.broadcast(table)

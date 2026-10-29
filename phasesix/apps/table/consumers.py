@@ -18,6 +18,7 @@ from django.utils.translation import pgettext
 
 from apps.table import (
     combat,
+    operations,
     permissions,
     preferences,
     presence,
@@ -308,24 +309,9 @@ class TableConsumer(WebsocketConsumer):
 
     def get_object(self, content, queryset=None):
         """The object named by ``content["id"]`` as far as this user may see it."""
-        try:
-            object_id = uuid.UUID(str(content.get("id")))
-        except ValueError:
-            raise ProtocolError(_("unknown object")) from None
-        queryset = queryset if queryset is not None else TableObject.objects.all()
-        queryset = queryset.filter(table=self.table, pk=object_id)
-        if not self.is_gm:
-            queryset = queryset.filter(hidden=False)
-        obj = queryset.select_related(
-            "table",
-            "character",
-            "foe",
-            "character_foe__foe",
-            "character_foe__character",
-        ).first()
-        if obj is None:
-            raise ProtocolError(_("unknown object"))
-        return obj
+        return operations.get_object(
+            self.table, content.get("id"), queryset, include_hidden=self.is_gm
+        )
 
     def require_gm(self):
         if not self.is_gm:
@@ -346,43 +332,25 @@ class TableConsumer(WebsocketConsumer):
             raise ProtocolError(_("not allowed to move this object"))
 
     def update_object(self, content):
-        with transaction.atomic():
-            # Lock only the object row: PostgreSQL refuses FOR UPDATE on the
-            # nullable side of the outer joins select_related adds.
-            locked = TableObject.objects.select_for_update(of=("self",))
-            obj = self.get_object(content, locked)
-            allowed = (
-                None if self.is_gm else permissions.current_permissions(self.table)
-            )
-            self.check_player_may_move(obj, allowed)
-            edits_all = allowed is not None and permissions.edits_all(allowed)
-            is_measure = obj.kind == TableObject.KIND_MEASURE
-            is_path = obj.kind == TableObject.KIND_PATH
+        # The player's permissions, read once the object is locked.
+        allowed = None
+
+        def fields(obj):
+            nonlocal allowed
             if self.is_gm:
-                fields = protocol.GM_FIELDS
-            elif edits_all:
-                fields = protocol.PLAYER_EDIT_FIELDS
-            elif is_measure:
-                fields = protocol.PLAYER_MEASURE_FIELDS
-            elif is_path:
-                fields = protocol.PLAYER_PATH_FIELDS
-            elif obj.kind == TableObject.KIND_NOTE:
-                fields = protocol.PLAYER_NOTE_FIELDS
-            else:
-                fields = protocol.PLAYER_FIELDS
-            patch = protocol.clean_patch(self.table, content.get("patch"), fields)
-            if is_measure:
-                if patch.get("layer", obj.layer) != TableObject.LAYER_OBJECTS:
-                    raise ProtocolError(_("measures lie on the objects layer"))
-                if "data" in patch:
-                    patch["data"] = protocol.measure_data(obj.data, patch["data"])
-            if is_path and "data" in patch:
-                patch["data"] = protocol.path_data(obj.data, patch["data"])
-            if obj.kind == TableObject.KIND_PROP and "data" in patch:
-                patch["data"] = props.prop_data(self.table, obj.data, patch["data"])
-            if obj.kind == TableObject.KIND_NOTE and "data" in patch:
-                patch["data"] = protocol.note_data(patch["data"])
-            if not self.is_gm and not edits_all:
+                return protocol.GM_FIELDS
+            allowed = permissions.current_permissions(self.table)
+            self.check_player_may_move(obj, allowed)
+            if permissions.edits_all(allowed):
+                return protocol.PLAYER_EDIT_FIELDS
+            return {
+                TableObject.KIND_MEASURE: protocol.PLAYER_MEASURE_FIELDS,
+                TableObject.KIND_PATH: protocol.PLAYER_PATH_FIELDS,
+                TableObject.KIND_NOTE: protocol.PLAYER_NOTE_FIELDS,
+            }.get(obj.kind, protocol.PLAYER_FIELDS)
+
+        def check(obj, patch):
+            if allowed is not None and not permissions.edits_all(allowed):
                 permissions.check_update(
                     allowed,
                     obj,
@@ -390,25 +358,19 @@ class TableConsumer(WebsocketConsumer):
                     # apply_patch merges data into the stored data.
                     {**(obj.data or {}), **patch.get("data", {})},
                 )
-            was_hidden = obj.hidden
-            # apply_patch replaces data instead of changing it, so the copy
-            # keeps the old grid.
-            before = copy.copy(obj)
-            protocol.apply_patch(obj, patch)
-            # Tokens on a battlemap move, turn and scale with it, keeping their
-            # cells; players never shift hidden ones.
-            carried = []
-            if protocol.battlemap_changed(before, obj):
-                carried = protocol.carry_tokens_on(
-                    obj, before, include_hidden=self.is_gm
-                )
-                self.preview_checks.pop(obj.pk, None)
-        protocol.broadcast_upserted(obj, was_hidden=was_hidden)
-        if obj.hidden != was_hidden and combat.is_combatant(obj):
-            combat.broadcast(self.table, groups=("players",))
+
+        obj, carried = operations.update_object(
+            self.table,
+            content.get("id"),
+            content.get("patch"),
+            fields=fields,
+            check=check,
+            include_hidden=self.is_gm,
+        )
+        if carried:
+            self.preview_checks.pop(obj.pk, None)
         for token in carried:
             self.preview_checks.pop(token.pk, None)
-            protocol.broadcast_upserted(token, was_hidden=token.hidden)
 
     def preview_object(self, content):
         """Forward a drag preview, throttled and without a query per message.
@@ -499,44 +461,19 @@ class TableConsumer(WebsocketConsumer):
             fields = protocol.PLAYER_EDIT_FIELDS
         else:
             fields = protocol.PLAYER_CREATE_FIELDS
-        patch = protocol.clean_patch(self.table, values, fields)
-        if patch.get("foe_id") is not None and kind != TableObject.KIND_TOKEN:
-            raise ProtocolError(_("only tokens are made from plot foes"))
-        with transaction.atomic():
-            if kind == TableObject.KIND_TOKEN:
-                patch = self.token_patch(patch)
-            if kind == TableObject.KIND_MEASURE:
-                patch = self.measure_patch(patch)
-            if kind == TableObject.KIND_PROP:
-                patch = self.prop_patch(patch)
-            if kind == TableObject.KIND_PATH:
-                patch["data"] = protocol.path_data({}, patch.get("data", {}))
-            if kind == TableObject.KIND_NOTE and "data" in patch:
-                patch["data"] = protocol.note_data(patch["data"])
-            if not self.is_gm:
-                if not edits_all:
-                    permissions.check_create(
-                        allowed,
-                        kind,
-                        patch.get("name", ""),
-                        patch.get("data", {}),
-                    )
-                patch["controlled_by"] = [self.user]
-            # Saved through apply_patch, which also bounds the size of data.
-            related = {"data": patch.pop("data", {})}
-            if "controlled_by" in patch:
-                related["controlled_by"] = patch.pop("controlled_by")
-            if "z" not in patch:
-                top = self.table.tableobject_set.aggregate(top=Max("z"))["top"]
-                patch["z"] = 0 if top is None else top + 1
-            obj = TableObject(
-                table=self.table,
-                kind=kind,
-                created_by=self.user,
-                **{**protocol.CREATE_DEFAULTS[kind], **patch},
-            )
-            protocol.apply_patch(obj, related)
-        protocol.broadcast_upserted(obj, was_hidden=True)
+
+        def check(patch):
+            if self.is_gm:
+                return
+            if not edits_all:
+                permissions.check_create(
+                    allowed, kind, patch.get("name", ""), patch.get("data", {})
+                )
+            patch["controlled_by"] = [self.user]
+
+        obj = operations.create_object(
+            self.table, self.user, kind, values, fields=fields, check=check
+        )
         if request is not None:
             self.reply_after_broadcasts(
                 {"type": "object.created", "request": request, "id": str(obj.pk)}
@@ -662,71 +599,6 @@ class TableConsumer(WebsocketConsumer):
             or permissions.may_create(allowed, obj.kind)
         )
 
-    def measure_patch(self, patch):
-        """Complete a new measure: checked data, the objects layer, a controller."""
-        if patch.get("layer", TableObject.LAYER_OBJECTS) != TableObject.LAYER_OBJECTS:
-            raise ProtocolError(_("measures lie on the objects layer"))
-        patch["data"] = protocol.measure_data({}, patch.get("data", {}))
-        if not self.is_gm:
-            patch["controlled_by"] = [self.user]
-        return patch
-
-    def prop_patch(self, patch):
-        """Complete a new prop (GM only): a prop of this campaign, centred on x/y.
-
-        The box is square, ``size`` metres on the grid under the drop point
-        (see ``props.box_size``) unless the message names a size; the name
-        is the prop's.
-        """
-        data = props.prop_data(self.table, {}, patch.get("data", {}))
-        prop = props.available_prop(self.table, data.get("prop"))
-        x, y = patch.get("x", 0.0), patch.get("y", 0.0)
-        if "width" not in patch and "height" not in patch:
-            patch["width"] = patch["height"] = props.box_size(self.table, prop, x, y)
-        width = patch.get("width", patch.get("height"))
-        height = patch.get("height", width)
-        patch["width"], patch["height"] = width, height
-        patch["x"], patch["y"] = x - width / 2, y - height / 2
-        patch.setdefault("name", prop.name)
-        patch["data"] = data
-        return patch
-
-    def token_patch(self, patch):
-        """Fill a token from its campaign source and centre it on x/y.
-
-        The client sends the drop point. The token takes the cell size of the
-        topmost gridded map under that point (else the default size), unless
-        the message names a size itself. Other fields of the message win over
-        the source's defaults; its data is merged over the default data.
-
-        A foe (``foe_id``, a plot foe or another foe in the campaign's scope)
-        token starts at the foe's full health and keeps its own health from
-        then on.
-        """
-        defaults = {}
-        links = protocol.SOURCE_LINKS
-        if any(patch.get(field) for field in links):
-            try:
-                source_kind, source = sources.resolve_source(
-                    self.table.scope,
-                    **{field: patch.get(field) for field in links},
-                )
-            except LookupError:
-                raise ProtocolError(_("unknown token source")) from None
-            defaults = sources.token_defaults(source_kind, source)
-            defaults.pop("kind")
-            defaults.pop("url")
-        x, y = patch.get("x", 0.0), patch.get("y", 0.0)
-        if "width" not in patch and "height" not in patch:
-            size = protocol.grid_cell_at(self.table, x, y) or sources.TOKEN_SIZE
-            patch["width"] = patch["height"] = size
-        width = patch.get("width", defaults.get("width", sources.TOKEN_SIZE))
-        height = patch.get("height", defaults.get("height", sources.TOKEN_SIZE))
-        data = {**defaults.pop("data", {}), **patch.pop("data", {})}
-        patch = {**defaults, **patch, "data": data}
-        patch["x"], patch["y"] = x - width / 2, y - height / 2
-        return patch
-
     def show_showcase(self, content):
         """Show a campaign source's whole image to everyone (GM only).
 
@@ -760,14 +632,7 @@ class TableConsumer(WebsocketConsumer):
             if not self.player_may_copy_or_delete(allowed, obj):
                 self.require_gm()
             self.check_player_may_move(obj, allowed)
-        object_id, was_hidden = obj.pk, obj.hidden
-        in_combat = combat.forget_token(self.table, obj)
-        obj.delete()
-        if obj.file:
-            obj.file.delete(save=False)
-        protocol.broadcast_deleted(self.table, object_id, was_hidden)
-        if in_combat:
-            combat.broadcast(self.table)
+        operations.delete_object(self.table, obj)
 
     def ping(self, content):
         """Show a world position to everyone, GM and players alike.
@@ -920,13 +785,8 @@ class TableConsumer(WebsocketConsumer):
     def update_table(self, content):
         """GM: change the table's name, cloth, battlemap defaults or start view."""
         self.require_gm()
-        with transaction.atomic():
-            table = Table.objects.select_for_update().get(pk=self.table.pk)
-            cleaned = table_settings.clean_table_patch(table, content.get("patch"))
-            table_settings.apply_table_patch(table, cleaned)
-        self.table = table
-        self.cursors = table_settings.cursors_enabled(table)
-        table_settings.broadcast_table(table)
+        self.table = operations.update_table(self.table, content.get("patch"))
+        self.cursors = table_settings.cursors_enabled(self.table)
 
     def add_to_combat(self, content):
         combat.add(self.table, content.get("token_ids"), self.user, self.is_gm)
