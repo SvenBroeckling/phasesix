@@ -178,9 +178,11 @@ class ProtocolTest(KnowledgeTestCase):
         body = self.rpc("tools/call", name="shell", arguments={})
         self.assertEqual(body["error"]["code"], -32602)
 
-    def test_prompts_list_offers_the_three_entry_points(self):
+    def test_prompts_list_offers_the_entry_points(self):
         prompts = self.rpc("prompts/list")["result"]["prompts"]
-        self.assertEqual([p["name"] for p in prompts], ["plot", "world", "data"])
+        self.assertEqual(
+            [p["name"] for p in prompts], ["plot", "world", "data", "table"]
+        )
         plot = prompts[0]
         self.assertEqual(
             [(a["name"], a["required"]) for a in plot["arguments"]],
@@ -204,6 +206,8 @@ class ProtocolTest(KnowledgeTestCase):
             "NPCs belong to the plot",
             "/campaigns/<slug>/foes/",
             "available.md",
+            "table_upload_url(path, fields)",
+            "A virtual table (/tables/<id>.md)",
         ):
             self.assertIn(text, INSTRUCTIONS)
 
@@ -221,6 +225,45 @@ class ProtocolTest(KnowledgeTestCase):
         self.assertIn('frontmatter "campaign"', text)
         self.assertIn("research the world's wiki", text)
         self.assertIn("/campaigns/<slug>/foes/", text)
+        self.assertIn('its frontmatter "tables"', text)
+
+    def test_the_table_prompt_takes_a_campaign_or_a_plot(self):
+        for scope, expected in (
+            ("bernstedt", "the campaign at /campaigns/bernstedt.md"),
+            ("/campaigns/bernstedt.md", "/campaigns/bernstedt/tables/index.md"),
+            ("campaigns/12", "the campaign at /campaigns/12.md"),
+            (12, "the plot at /plots/12.md"),
+            ("/plots/12.md", "/plots/12/tables/index.md"),
+        ):
+            with self.subTest(scope=scope):
+                result = self.rpc(
+                    "prompts/get",
+                    name="table",
+                    arguments={"scope": scope, "goal": "The ambush"},
+                )
+                text = result["result"]["messages"][0]["content"]["text"]
+                self.assertTrue(text.startswith(INSTRUCTIONS))
+                self.assertIn(expected, text)
+                self.assertIn("Goal: The ambush", text)
+                self.assertIn("Building a table:", text)
+
+    def test_the_table_prompt_covers_the_building_steps(self):
+        notes = PROMPTS["table"].notes
+        for text in (
+            "search the world's wiki",
+            "/tables/<id>/sources.md",
+            "map layer",
+            "table_upload_url(path, fields)",
+            '"hidden": true',
+            "gm_notes",
+            '{"on": "<map id>", "col": c, "row": r}',
+            "never land on a map",
+            "props and paths sparingly",
+            '"start_view"',
+            "Read the table again",
+        ):
+            with self.subTest(text=text):
+                self.assertIn(text, notes)
 
     def test_the_data_prompt_covers_relations_and_foes(self):
         result = self.rpc("prompts/get", name="data", arguments={})
@@ -248,6 +291,9 @@ class ProtocolTest(KnowledgeTestCase):
             ("plot", {"plot": True}),
             ("plot", {"plot": "12", "goal": ["x"]}),
             ("world", {"world": "tirakan", "lang": "fr"}),
+            ("table", {"scope": "/worlds/tirakan.md"}),
+            ("table", {"scope": "a b"}),
+            ("table", {"scope": True}),
         ):
             with self.subTest(arguments=arguments):
                 body = self.rpc("prompts/get", name=name, arguments=arguments)

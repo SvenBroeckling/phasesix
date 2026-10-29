@@ -10,7 +10,7 @@ A kind module (``kinds/<kind>.py``) exports ``patterns``, a list of
 ``path(route, DocClass, name=...)`` that ``paths.py`` collects into a urlconf
 used only for ``resolve()`` and :func:`link`, and optionally ``PROMPT_NOTES``,
 text ``prompts.py`` appends to the matching prompt (plots: ``plot``, world:
-``world``, data and foes: ``data``). Kinds register search
+``world``, data and foes: ``data``, tables: ``table``). Kinds register search
 with :func:`searcher`; a searcher filters by permission itself, the core does
 not, and returns name matches first.
 
