@@ -913,8 +913,9 @@ server or other people at the table, and every change applies at once.
   | table effect | idle 52 → 51, no gain (fog at 30 fps) | idle 6.8 → **60**; player view 11 → **60** |
   | panel blur | no gain | player view idle 11 → **60** (the blur is redone on every fog frame) |
   | others' pointers (4 moving) | 40 → 44 | 5.1 → **58** with the table effect off too |
-  | path motions | idle 52 → 56, pan 30 → **39**, wheel 14 → **20** | pan 2.9 → 5.3 |
-  | token frames | idle 52 → **58**, wheel 14 → 18 | pan 2.9 → 4.7 |
+  | path motions | idle 52 → 56, pan 30 → **39**, wheel 14 → **20** | pan 2.9 → 5.3; with table effect and blur off: pan 4.4 → 5.2 |
+  | token frames | idle 52 → **58**, wheel 14 → 18 | pan 2.9 → 4.7; with table effect and blur off: pan 4.4 → 5.2 |
+  | path motions and token frames | | with table effect and blur off: pan 4.4 → 6.7, pings 41 → 56 |
   | pings (one every 0.7 s) | 38 → 41 | 39 → 50 with the table effect off |
   | paths, token frames and table effect | idle **60** | idle **60** |
 

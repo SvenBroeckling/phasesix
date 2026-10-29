@@ -662,6 +662,7 @@ export class Table {
     reduceEffects();
     window.addEventListener(EFFECTS_EVENT, reduceEffects);
     window.addEventListener("storage", reduceEffects);
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", reduceEffects);
     soundGate.install();
     soundGate.on("change", (blocked) => this.hud.setSoundHint(blocked));
   }
