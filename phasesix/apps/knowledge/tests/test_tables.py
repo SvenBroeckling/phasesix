@@ -324,9 +324,32 @@ class TableContentTest(TableFixture):
             self.read(f"/tables/{self.table.pk}/objects/{self.map.pk}.md")
         )
         self.assertEqual(
-            values["grid"], {"size": 100, "offset": [20, 0], "unit": "m", "amount": 1}
+            values["grid"],
+            {"size": 100, "offset": [20, 0], "unit": "m", "amount": 1, "snap": True},
         )
         self.assertNotIn("map", values)
+
+    def test_a_map_without_snapping_says_so_in_its_summary(self):
+        line = "map, cell 0,0 (x 0, y 0), 1000×500 px, grid 100 px = 1 m"
+        grid = {"enabled": True, "size": 100, "offsetX": 20, "offsetY": 0}
+        for snap, description in (
+            (None, line),
+            (True, line),
+            (False, f"{line}, no snap"),
+        ):
+            with self.subTest(snap=snap):
+                data = {"grid": grid if snap is None else {**grid, "snap": snap}}
+                TableObject.objects.filter(pk=self.map.pk).update(data=data)
+                values = read_frontmatter(
+                    self.read(f"/tables/{self.table.pk}/objects/{self.map.pk}.md")
+                )
+                self.assertEqual(values["description"], description)
+                self.assertIs(values["grid"]["snap"], snap is not False)
+                self.assertIn(
+                    f"[Crypt](/tables/{self.table.pk}/objects/{self.map.pk}.md) - "
+                    f"{description}\n",
+                    self.read(f"/tables/{self.table.pk}.md"),
+                )
 
     def test_a_note_has_its_text_as_body(self):
         text = self.read(f"/tables/{self.table.pk}/objects/{self.trap.pk}.md")
