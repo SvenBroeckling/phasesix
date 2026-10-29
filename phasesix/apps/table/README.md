@@ -911,7 +911,11 @@ the table.
 the effects live in `tableEffects/` (`weather.js`, `magic.js`, `water.js`, `wonders.js`). Particle counts scale with the
 viewport area and the intensity, particles are pre-rendered sprites, still colour veils are the
 canvas' CSS background, and the canvas renders at most one pixel per CSS px (less for soft effects
-and on high-DPI screens). The animation loop stops for "none" and while the tab is hidden. With
+and on high-DPI screens). An effect may cap its frame rate (`EffectDef.fps`): the fog redraws at
+most 30 times a second, because every canvas change makes the browser recomposite (Firefox:
+redraw) the whole table, and its slow drift looks the same at half the frames (positions follow
+the elapsed time, not the frame count). The other effects draw every frame. The animation loop
+stops for "none" and while the tab is hidden. With
 `prefers-reduced-motion` or the device's "reduce effects" setting (dice preferences) it draws one
 still frame. Lightning comes as at most two pulses followed by at least four dark seconds, so
 never more than three flashes in a second.
