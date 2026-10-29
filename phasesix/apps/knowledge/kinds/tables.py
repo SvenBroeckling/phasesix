@@ -819,7 +819,9 @@ of /tables/<id>/objects/index.md documents every kind you can create there.
 - Maps lie on the map layer. Upload a battlemap with \
 table_upload_url(path, fields) ("kind": "map", with "columns" or "grid") and \
 curl the file to the URL, or add a location's, handout's or wiki page's \
-image ("kind": "plot_item" or "wiki_item") with "layer": "map".
+image ("kind": "plot_item" or "wiki_item") with "layer": "map". Such an \
+image has no grid until you write one into its data on its object \
+document; tokens need that grid to go "on" it.
 - Hide what the players should discover ("hidden": true) until the game \
 master reveals it. Notes for the game master, such as an element's \
 gm_notes, stay hidden.
