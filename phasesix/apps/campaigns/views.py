@@ -44,6 +44,7 @@ from apps.plots.visibility import (
 from apps.rules.models import Extension, Foe
 from apps.table.cloning import clone_plot_table
 from apps.table.uploads import remove_files_on_error
+from apps.worlds.wiki_links import WikiLinks
 
 
 def campaign_character_creation_url(campaign):
@@ -657,6 +658,7 @@ class XhrCharacterSidebarView(BaseSidebarView):
         context["character_panel_url"] = reverse(
             "table:character_panel", kwargs={"pk": self.object.pk}
         )
+        context["wiki_links"] = WikiLinks.for_plot(None, campaign)
         return context
 
 
@@ -693,6 +695,7 @@ def plot_sidebar_context(context, request, kwargs):
     context["campaign"] = campaign
     context["as_player"] = as_player
     context["may_edit"] = campaign.may_edit(request.user) and not as_player
+    context["wiki_links"] = WikiLinks.for_plot(None, campaign)
     return context
 
 

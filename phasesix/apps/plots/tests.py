@@ -4400,3 +4400,204 @@ class DeleteUnassignedNpcTests(PlotNpcTestCase):
                 self.assertTrue(self.Character.objects.filter(pk=npc.pk).exists())
         self.hero.refresh_from_db()
         self.assertEqual(self.hero.campaign, self.campaign)
+
+
+class PlotWikiLinkTests(OwnPlotTestCase):
+    """Plot texts link ``[[slug|Label]]`` to the wiki pages of the plot's world."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        from apps.rules.models import Extension
+        from apps.worlds.models import WikiPage, World
+
+        world = World.objects.create(
+            name_de="Moorwelt",
+            brand_name_de="Moor",
+            slug="moorwelt",
+            extension=cls.world,
+        )
+        cls.page = WikiPage.objects.create(
+            name_de="Asgoran", slug="asgoran", world=world
+        )
+        WikiPage.objects.create(
+            name_de="Brann", short_name_de="Brann der Alte", slug="brann", world=world
+        )
+        elsewhere = World.objects.create(
+            name_de="Anderswo",
+            brand_name_de="Anderswo",
+            slug="anderswo",
+            extension=Extension.objects.create(
+                name_en="Elsewhere", identifier="wiki-elsewhere", type="w"
+            ),
+        )
+        WikiPage.objects.create(name_de="Fremd", slug="fremd", world=elsewhere)
+        cls.plot.player_abstract = (
+            "Ride to [[asgoran|the city]] and [[nowhere|the void]]."
+        )
+        cls.plot.gm_description = "Beware [[brann]]."
+        cls.plot.save()
+        cls.element = PlotElement.objects.create(
+            plot=cls.plot,
+            name="Gate",
+            player_summary="The gate of [[asgoran|Asgoran]].",
+            gm_notes="Not [[fremd|a foreign page]].",
+            is_visible=True,
+        )
+        cls.link = f'<a href="{cls.page.get_absolute_url()}">'
+
+    def test_campaign_plot_view_links_the_wiki_and_keeps_the_raw_text(self):
+        response = self.plot_view()
+
+        self.assertContains(response, f"{self.link}the city</a>")
+        self.assertContains(response, f"{self.link}Asgoran</a>")
+        self.assertContains(response, ">Brann der Alte</a>")
+        # Unknown slugs and pages of other worlds show their label.
+        self.assertContains(response, "and the void.")
+        self.assertContains(response, "Not a foreign page.")
+        self.assertNotContains(response, "/fremd")
+        # The inline editors keep the raw text.
+        self.assertContains(
+            response,
+            "<template data-inline-edit-raw>Ride to [[asgoran|the city]] and "
+            "[[nowhere|the void]].</template>",
+        )
+        self.assertContains(
+            response,
+            "<template data-inline-edit-raw>The gate of [[asgoran|Asgoran]].</template>",
+        )
+
+    def test_player_view_links_the_wiki(self):
+        self.client.force_login(self.player)
+
+        response = self.plot_view()
+
+        self.assertContains(response, f"{self.link}Asgoran</a>")
+        self.assertNotContains(response, "[[asgoran")
+
+    def test_player_preview_and_plot_preview_link_the_wiki(self):
+        preview = self.client.get(
+            reverse(
+                "campaigns:xhr_plot_preview",
+                kwargs={"pk": self.campaign.pk, "plot_pk": self.plot.pk},
+            )
+        )
+        player_preview = self.plot_view(query="?as_player=1")
+
+        for response in (preview, player_preview):
+            with self.subTest(response=response):
+                self.assertContains(response, f"{self.link}the city</a>")
+                self.assertContains(response, f"{self.link}Asgoran</a>")
+                self.assertNotContains(response, "[[")
+
+    def test_master_plot_editor_links_the_wiki(self):
+        master = Plot.objects.create(
+            name="Master",
+            player_abstract="See [[asgoran|Asgoran]].",
+            gm_description="",
+            epoch_extension=self.epoch,
+            world_extension=self.world,
+            created_by=self.staff,
+        )
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("plots:xhr_master_plot_view", kwargs={"plot_pk": master.pk})
+        )
+
+        self.assertContains(response, f"{self.link}Asgoran</a>")
+        self.assertContains(
+            response,
+            "<template data-inline-edit-raw>See [[asgoran|Asgoran]].</template>",
+        )
+
+    def test_without_a_world_links_show_their_label(self):
+        from apps.rules.models import Extension
+
+        lonely = Extension.objects.create(
+            name_en="Lonely", identifier="wiki-lonely", type="w"
+        )
+        campaign, plot = self.make_campaign("Lonely")
+        plot.world_extension = lonely
+        plot.player_abstract = "Ride to [[asgoran|the city]] and [[asgoran]]."
+        plot.save()
+
+        response = self.plot_view(plot)
+
+        self.assertContains(response, "Ride to the city and asgoran.")
+        self.assertNotContains(response, self.link)
+
+    def test_html_in_a_label_stays_escaped(self):
+        self.plot.player_abstract = (
+            "[[asgoran|<script>alert(1)</script>]] [[nowhere|<iframe>x</iframe>]] "
+            '[[asgoran|x" onclick="alert(1)]]'
+        )
+        self.plot.save()
+
+        response = self.plot_view()
+
+        self.assertContains(
+            response, f"{self.link}&lt;script&gt;alert(1)&lt;/script&gt;</a>"
+        )
+        self.assertContains(response, "&lt;iframe&gt;x&lt;/iframe&gt;")
+        # A quote in the label stays text; it never reaches the link's attributes.
+        self.assertContains(response, f'{self.link}x" onclick="alert(1)</a>')
+        self.assertNotContains(response, "<script>alert(1)")
+        self.assertNotContains(response, "<iframe>")
+
+    def test_the_wiki_pages_are_loaded_once_however_many_links(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def queries(text):
+            self.plot.player_abstract = text
+            self.plot.save()
+            self.element.player_summary = text
+            self.element.save()
+            with CaptureQueriesContext(connection) as context:
+                self.assertContains(self.plot_view(), "the city")
+            return [query["sql"] for query in context.captured_queries]
+
+        one = queries("[[asgoran|the city]]")
+        many = queries(
+            " ".join(f"[[{slug}|the city]]" for slug in ["asgoran", "brann"] * 6)
+            + " [[nowhere|x]] [[fremd|y]]"
+        )
+
+        self.assertEqual(len(one), len(many))
+        self.assertEqual(sum("worlds_wikipage" in sql for sql in many), 1)
+
+    def test_inline_save_answers_linked_html_and_stores_the_raw_text(self):
+        text = "The gate of [[asgoran|Asgoran]]."
+        response = self.client.post(
+            reverse("plots:inline_plot_element_field", kwargs={"pk": self.element.pk}),
+            {"field": "player_summary", "value": text},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["value"], text)
+        self.assertIn(f"{self.link}Asgoran</a>", response.json()["html"])
+        self.element.refresh_from_db()
+        self.assertEqual(self.element.player_summary, text)
+
+    def test_handout_and_location_sidebars_link_the_wiki(self):
+        handout = Handout.objects.create(
+            name="Letter", description="Come to [[asgoran|Asgoran]]."
+        )
+        location = Location.objects.create(
+            name="Inn", description="An inn in [[asgoran|Asgoran]]."
+        )
+        self.element.handouts.add(handout)
+        self.element.locations.add(location)
+
+        for name, item in (
+            ("campaigns:xhr_handout_sidebar", handout),
+            ("campaigns:xhr_location_sidebar", location),
+        ):
+            with self.subTest(name=name):
+                response = self.client.get(
+                    reverse(
+                        name, kwargs={"campaign_pk": self.campaign.pk, "pk": item.pk}
+                    )
+                )
+                self.assertContains(response, f"{self.link}Asgoran</a>")

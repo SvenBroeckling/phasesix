@@ -18,12 +18,12 @@
     {% endif %}
     <div>
       {% if plot.player_abstract %}
-        <div class="dramaturgy-abstract">{{ plot.player_abstract|phasesix_markup }}</div>
+        <div class="dramaturgy-abstract">{{ plot.player_abstract|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
       {% endif %}
       {% if plot.gm_description %}
         <details class="spine-node-notes dramaturgy-gm-description">
           <summary class="spine-node-notes-label">{% trans "GM description" %}</summary>
-          {{ plot.gm_description|phasesix_markup }}
+          {{ plot.gm_description|phasesix_markup|resolve_wiki_links:wiki_links }}
         </details>
       {% endif %}
     </div>

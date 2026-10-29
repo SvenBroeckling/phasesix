@@ -65,6 +65,7 @@ from apps.plots.visibility import (
 from apps.portal.models import user_may_use_ai
 from apps.rules.models import Extension, Foe
 from apps.rules.templatetags.rules_extras import phasesix_markup
+from apps.worlds.wiki_links import WikiLinks
 
 logger = logging.getLogger(__name__)
 
@@ -308,7 +309,14 @@ class XhrMasterPlotSidebarView(MasterPlotMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context.update({"campaign": None, "may_view": True, "may_edit": False})
+        context.update(
+            {
+                "campaign": None,
+                "may_view": True,
+                "may_edit": False,
+                "wiki_links": WikiLinks.for_plot(self.plot),
+            }
+        )
         if self.kwargs["kind"] == "npc":
             # The master's editors may open the NPC's sheet, so they get its game
             # values. The curators desk has no campaign socket: the panel shows
@@ -560,7 +568,9 @@ def inline_field_value(instance, field):
     """The raw value and its display HTML, as ``inline_edit.js`` swaps them in."""
     if field in INLINE_MARKUP_FIELDS:
         value = getattr(instance, field) or ""
-        return value, phasesix_markup(value)
+        plot = instance.plot if isinstance(instance, PlotElement) else instance
+        html = WikiLinks.for_plot(plot).replace(phasesix_markup(value))
+        return value, html
     if field == "extensions":
         extensions = list(instance.extensions.all())
         return (

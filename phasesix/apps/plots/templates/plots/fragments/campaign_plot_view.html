@@ -34,7 +34,7 @@
              data-inline-edit-placeholder="{% trans 'Add a summary for the players…' %}"
              data-inline-edit-label="{% trans 'Player abstract' %}">
           <template data-inline-edit-raw>{{ plot.player_abstract|default_if_none:"" }}</template>
-          <div data-inline-edit-display>{% if plot.player_abstract %}{{ plot.player_abstract|phasesix_markup }}{% endif %}</div>
+          <div data-inline-edit-display>{% if plot.player_abstract %}{{ plot.player_abstract|phasesix_markup|resolve_wiki_links:wiki_links }}{% endif %}</div>
         </div>
         {# With content the description stays collapsible and is edited inside the opened body; empty, it starts open. #}
         <details class="spine-node-notes dramaturgy-gm-description"{% if not plot.gm_description %} open{% endif %}>
@@ -49,13 +49,13 @@
                data-inline-edit-placeholder="{% trans 'Add a GM description…' %}"
                data-inline-edit-label="{% trans 'GM description' %}">
             <template data-inline-edit-raw>{{ plot.gm_description|default_if_none:"" }}</template>
-            <div data-inline-edit-display>{% if plot.gm_description %}{{ plot.gm_description|phasesix_markup }}{% endif %}</div>
+            <div data-inline-edit-display>{% if plot.gm_description %}{{ plot.gm_description|phasesix_markup|resolve_wiki_links:wiki_links }}{% endif %}</div>
           </div>
         </details>
       {% else %}
         <h2 class="dramaturgy-title">{{ plot.name }}</h2>
         {% if plot.player_abstract %}
-          <div class="dramaturgy-abstract">{{ plot.player_abstract|phasesix_markup }}</div>
+          <div class="dramaturgy-abstract">{{ plot.player_abstract|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
         {% endif %}
         {% if may_edit and plot.gm_description %}
           <details class="spine-node-notes dramaturgy-gm-description">
@@ -63,7 +63,7 @@
               {% trans "GM description" %}
               {% include 'campaigns/plot/_visibility_mark.html' with visible=False %}
             </summary>
-            {{ plot.gm_description|phasesix_markup }}
+            {{ plot.gm_description|phasesix_markup|resolve_wiki_links:wiki_links }}
           </details>
         {% endif %}
       {% endif %}
