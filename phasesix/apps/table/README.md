@@ -460,6 +460,15 @@ the wand's sparkles and the comet's tail. Small motions (the orb's and lantern's
 lantern's flame, the rune ring, the wisp's bob, the eye's blink) and the trails stop with reduced
 motion or "reduce effects". The server and the client keep the same list (`test_cursors`).
 
+Nothing about a ghost changes per frame on the main thread: on a busy table every style change
+re-layerizes the whole page (~30 ms a frame on a table with hundreds of animated nodes). Each update
+and each camera change hands the glide (the gap shrinks to 1e-9 per second) to the compositor as a
+Web Animation with one keyframe per 60 Hz frame. The trails are laid per frame as before, but drawn
+on one canvas under the cursors (a canvas redraw needs no layerizing) from sprites that match the
+former CSS dots (`trailSprite`: the comet's ball with an 8px 2px glow, the sparkle's star with its
+twinkle and a 3px drop shadow); the canvas exists only once a trail style shows and is hidden
+while no trail moves.
+
 ## From adventure
 
 "From adventure" in the GM's Add menu opens a picker of the campaign plot (`table:plot`):
