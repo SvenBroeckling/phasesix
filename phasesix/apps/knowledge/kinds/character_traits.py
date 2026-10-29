@@ -12,6 +12,7 @@ awarding user, as in the sheet's reputation sidebar, and cannot be removed.
 from django.core.exceptions import ValidationError
 from django.urls import path
 from django.utils.translation import get_language
+from transmeta import get_real_fieldname_in_each_language
 
 from apps.characters.character_objects import LanguageObject, QuirkObject
 from apps.characters.models import (
@@ -134,6 +135,21 @@ class SkillsRelation(Relation):
         )
 
 
+def matches_language(language, value):
+    """Whether ``value`` is the id or, in any language, the name of ``language``."""
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return language.pk == value
+    if not isinstance(value, str):
+        return False
+    names = (
+        getattr(language, field)
+        for field in get_real_fieldname_in_each_language("name")
+    )
+    return value.strip().casefold() in {name.casefold() for name in names if name}
+
+
 class LanguagesRelation(SheetObjectRelation):
     name = "languages"
     title = "Languages"
@@ -150,15 +166,42 @@ class LanguagesRelation(SheetObjectRelation):
             .order_by(f"name_{get_language()}")
         )
 
-    def add(self, character, obj, fields):
+    def add(self, character, obj, fields, check_slots=True):
+        """Add like the sheet; ``check_slots=False`` skips the slot limit.
+
+        The game master skips it when creating a plot NPC with its
+        languages, as a fresh NPC's attributes give it no slots yet.
+        """
         limit = sheet_limit(character, "max_languages")
         count = character.characterlanguage_set.count()
-        if limit is not None and count >= limit:
+        if check_slots and limit is not None and count >= limit:
             raise ValidationError(
                 f"{character.name} already knows {count} of {limit} languages; "
                 f"the sheet has no open language slot."
             )
         return super().add(character, obj, fields)
+
+    def choose(self, character, values):
+        """The languages of ``catalog()`` that ``values`` name, by id or name.
+
+        A wrong value raises a ``ValidationError`` listing the choices.
+        """
+        if not isinstance(values, list):
+            raise ValidationError("languages: expected a list of language ids or names")
+        catalog = list(self.catalog(character))
+        chosen = []
+        for value in values:
+            language = next(
+                (obj for obj in catalog if matches_language(obj, value)), None
+            )
+            if language is None:
+                choices = ", ".join(f"{obj.pk} ({obj})" for obj in catalog)
+                raise ValidationError(
+                    f"languages: no language {value!r}; choices: {choices or 'none'}"
+                )
+            if language not in chosen:
+                chosen.append(language)
+        return chosen
 
     def section(self, obj):
         return str(obj.group or "Other")
