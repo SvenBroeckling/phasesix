@@ -328,10 +328,22 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         ``with_table`` also copies the campaign's newest table onto the master,
         with the master's NPCs on its tokens (see ``apps.table.cloning``).
         A plot without an image passes the campaign's image on to the master.
+
+        Every homebrew object the master uses becomes canon content of its
+        world, in place (``apps.plots.canon``). AI fills its empty English
+        texts first, outside the transaction; ``master.canon`` is the
+        ``CanonReport``.
         """
+        from apps.homebrew.canon import english_translations, promote
+        from apps.plots.canon import canon_extensions, flatten, plot_homebrew
         from apps.table.cloning import clone_table
         from apps.table.uploads import remove_files_on_error
 
+        table = None
+        if with_table and self.campaign:
+            table = self.campaign.table_set.newest()
+        homebrew = flatten(plot_homebrew(self, table))
+        translations = english_translations(homebrew, user)
         npc_map = {}
         with remove_files_on_error(), transaction.atomic():
             master = self.clone(
@@ -346,9 +358,14 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 master.image_focal_x = self.campaign.image_focal_x
                 master.image_focal_y = self.campaign.image_focal_y
                 master.save(update_fields=["image", "image_focal_x", "image_focal_y"])
-            table = self.campaign.table_set.newest() if self.campaign else None
-            if with_table and table is not None:
+            if table is not None:
                 clone_table(table, plot=master, npc_map=npc_map, created_by=user)
+            master.canon = promote(
+                homebrew,
+                extensions=canon_extensions(master),
+                user=user,
+                translations=translations,
+            )
             return master
 
     @property

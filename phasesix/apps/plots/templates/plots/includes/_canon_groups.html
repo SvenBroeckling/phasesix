@@ -1,0 +1,12 @@
+{% load i18n %}
+<ul class="list-unstyled small mb-2">
+  {% for group in groups %}
+    <li>
+      <i class="gi {{ group.icon }} me-1" aria-hidden="true"></i>
+      <span class="fw-semibold">{{ group.title }}:</span>
+      {% for obj in group.objects %}
+        {{ obj }}{% if obj.keep_as_homebrew %} <span class="text-warning" data-canon-rejected>({% trans "rejected by a curator earlier" %})</span>{% endif %}{% if not forloop.last %},{% endif %}
+      {% endfor %}
+    </li>
+  {% endfor %}
+</ul>

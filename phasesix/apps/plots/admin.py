@@ -2,6 +2,8 @@ from django.contrib import admin, messages
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 
+from apps.homebrew.canon import promote
+from apps.plots.canon import canon_extensions, flatten, plot_homebrew, report_messages
 from apps.plots.models import (
     Handout,
     Location,
@@ -82,7 +84,7 @@ class PlotAdmin(ModelAdmin):
     list_display = ["name", "kind", "world_extension", "cloned_from", "campaign"]
     list_editable = ("world_extension",)
     list_filter = (PlotKindListFilter, "language", "world_extension", "epoch_extension")
-    actions = ("publish_masters", "make_private", "make_masters")
+    actions = ("publish_masters", "make_private", "make_masters", "make_homebrew_canon")
     search_fields = ("name", "player_abstract", "gm_description")
     inlines = [PlotElementInline]
     filter_horizontal = ("extensions",)
@@ -156,13 +158,35 @@ class PlotAdmin(ModelAdmin):
     )
     def make_masters(self, request, queryset):
         plots = queryset.filter(campaign__isnull=False)
-        for plot in plots:
-            plot.make_master(request.user)
+        masters = [plot.make_master(request.user) for plot in plots]
         self.message_user(
             request,
             _("%(count)d masters created and published.") % {"count": len(plots)},
             messages.SUCCESS,
         )
+        for level, text in report_messages([master.canon for master in masters]):
+            self.message_user(request, text, level)
+
+    @admin.action(description=_("Make homebrew canon"), permissions=["change"])
+    def make_homebrew_canon(self, request, queryset):
+        """Make the homebrew of masters canon, as mastering does now.
+
+        For masters made before mastering did; the campaigns playing them
+        link the same objects, which are promoted in place.
+        """
+        reports = [
+            promote(
+                flatten(plot_homebrew(master)),
+                extensions=canon_extensions(master),
+                user=request.user,
+            )
+            for master in queryset.templates()
+        ]
+        result = report_messages(reports) or [
+            (messages.INFO, _("The selected masters use no homebrew."))
+        ]
+        for level, text in result:
+            self.message_user(request, text, level)
 
 
 class PlotElementNpcInline(TabularInline):

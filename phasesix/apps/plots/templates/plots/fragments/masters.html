@@ -7,6 +7,10 @@
       {% trans "Master created and published. Every game master can adopt it now." %}
       <a class="alert-link" href="{% url 'curators_desk:master_plot' pk=created %}">{% trans "Edit it on the curators desk" %}</a>
     </div>
+    {# What became canon content, from XhrMasterPlotView. #}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.level_tag }}" role="status" data-master-canon-message>{{ message }}</div>
+    {% endfor %}
   {% endif %}
   <div class="text-uppercase text-muted small mb-2">{% trans "Masters of this campaign" %}</div>
   <div class="list-group atmospheric-navigation">

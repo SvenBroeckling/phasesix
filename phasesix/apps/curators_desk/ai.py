@@ -9,8 +9,11 @@ from phasesix.ai import get_client, parse_json_object, response_text
 logger = logging.getLogger(__name__)
 
 
-def translate_to_english(payload):
-    """Translate a ``{field: German text}`` mapping; returns the same keys."""
+def translate_to_english(payload, timeout=None):
+    """Translate a ``{field: German text}`` mapping; returns the same keys.
+
+    ``timeout`` (seconds) replaces the client's default for this request.
+    """
     prompt = (
         "Translate the following German text values into English. "
         "Return ONLY a JSON object mapping the same keys to English translations. "
@@ -24,7 +27,10 @@ def translate_to_english(payload):
         list(payload.keys()),
         len(prompt),
     )
-    response = get_client().responses.create(model=model, input=prompt)
+    client = get_client()
+    if timeout is not None:
+        client = client.with_options(timeout=timeout)
+    response = client.responses.create(model=model, input=prompt)
     output_text = response_text(response)
     logger.info(
         "OpenAI translate response received model=%s output_length=%s",
