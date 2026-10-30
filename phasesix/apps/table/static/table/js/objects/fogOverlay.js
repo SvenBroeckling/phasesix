@@ -220,9 +220,9 @@ export class FogOverlay {
  */
 
 /**
- * A moving layer: its tile as background, sized in world px, and its stepped animation (the
- * keyframes are in table.css). A drifting layer reaches past the map on the side it comes from
- * by as many repeats as it travels, so it covers the map all the way.
+ * A layer: its tile as background, sized in world px, and its stepped animation unless it is
+ * `still` (the keyframes are in table.css). A drifting layer reaches past the map on the side it
+ * comes from by as many repeats as it travels, so it covers the map all the way.
  * @param {FogLayer} layer
  * @param {number} cell
  */
@@ -232,7 +232,8 @@ function layerElement(layer, cell) {
   const size = Math.max(1, layer.cells * cell);
   const style = element.style;
   style.backgroundSize = `${size}px ${size}px`;
-  style.animationDuration = `${layer.seconds}s`;
+  const seconds = layer.seconds ?? 0;
+  if (layer.motion !== "still") style.animationDuration = `${seconds}s`;
   if (layer.motion === "drift") {
     const [dx, dy] = layer.direction || [1, 0];
     style.left = `${-Math.max(dx, 0) * size}px`;
@@ -242,11 +243,11 @@ function layerElement(layer, cell) {
     style.setProperty("--fog-dx", `${dx * size}px`);
     style.setProperty("--fog-dy", `${dy * size}px`);
     style.opacity = String(layer.opacity ?? 1);
-    style.animationTimingFunction = `steps(${Math.max(1, Math.round(layer.seconds * STEPS_PER_SECOND))}, end)`;
-  } else {
+    style.animationTimingFunction = `steps(${Math.max(1, Math.round(seconds * STEPS_PER_SECOND))}, end)`;
+  } else if (layer.motion === "twinkle") {
     // Steps per half: the keyframes go up and down once per loop.
-    style.animationTimingFunction = `steps(${Math.max(1, Math.round((layer.seconds * STEPS_PER_SECOND) / 2))}, end)`;
-    style.animationDelay = `${-(layer.phase ?? 0) * layer.seconds}s`;
+    style.animationTimingFunction = `steps(${Math.max(1, Math.round((seconds * STEPS_PER_SECOND) / 2))}, end)`;
+    style.animationDelay = `${-(layer.phase ?? 0) * seconds}s`;
   }
   tileUrl(layer.texture, layer.size, layer.draw)
     .then((url) => {
