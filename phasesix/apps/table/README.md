@@ -109,13 +109,15 @@ keys the server checks as well, among them the grid's `unit`, `amount` and `snap
   `updated_at` is a ms epoch, and while playing the current position is `position + elapsed`.
   The server validates these keys and always overwrites `updated_at` with its own clock.
   Uploaded media start with a stopped default playback.
-- `border` `{color, width, style: solid|double|dashed|glow, glow}`, `shape` `round|square` and
-  `health` `{value, max}` describe tokens.
-- `text` (Markdown, shown as the `html` above) and an optional `color` belong to notes, with their look: `style` (paper), `font`,
-  `size` and `align` (`left`, `center`, `right`, `justify`), all optional ids that the server
-  checks (`protocol.note_data`, lists in `noteStyles.js`). Notes too small for a line of their
-  text shrink their padding and frame in CSS (container query units on the note's element);
-  notes with room for a line look exactly as before.
+- `border` `{color, width}`, `shape` `round|square` and `health` `{value, max}` describe
+  tokens. The server drops a border's retired `style` and `glow` (`protocol.clean_border`);
+  token frames (`frame`) replaced them.
+- `text` (Markdown, shown as the `html` above) and an optional `color` belong to notes, with
+  their look: `style` (paper), `font`, `size` and `align` (`left`, `center`, `right`,
+  `justify`), all optional ids that the server checks (`protocol.note_data`, lists in
+  `noteStyles.js`). Notes too small for a line of their text shrink their padding and frame in
+  CSS (container query units on the note's element); notes with room for a line look exactly
+  as before.
 - **Remembered looks.** The look a user last gave a note (style, font, size, alignment,
   colour) or a path (style, colour, width, spacing, opacity, markers, label side, motion and its
   speed) in the inspector, context menu or path bar is kept in their browser per table
@@ -1320,8 +1322,8 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   three foes (the last one hidden), candles from the two procedural props, a measured area, a
   "Try this" note and a hidden GM note. The heroes start in the doorway with a 6-cell range, so
   the first view has most of the hall explored, with a foe and a lit candle in it. The side
-  room's foe waits in the fog (`test_the_first_view_shows_a_foe_and_leaves_one_to_discover`). Note `html` is rendered on the server like a real
-  note's. The heroes are random `may_appear_on_start_page` characters with a portrait,
+  room's foe waits in the fog (`test_the_first_view_shows_a_foe_and_leaves_one_to_discover`).
+  Note `html` is rendered on the server like a real note's. The heroes are random `may_appear_on_start_page` characters with a portrait,
   scoped like the index page (a world brand's own, all of them on PhaseSix). The foes are
   random foes of the brand's world (`Foe.objects.for_world`), or of the core extensions on
   PhaseSix (`for_world(None)` has no world to read). Without homebrew, and with images first.
