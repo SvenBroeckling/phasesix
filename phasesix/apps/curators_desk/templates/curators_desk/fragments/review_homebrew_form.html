@@ -86,34 +86,39 @@
         <div class="homebrew-review-actions" role="group" aria-labelledby="homebrew-decide-{{ model_name }}-{{ object.id }}">
           <h5 class="homebrew-review-actions-title" id="homebrew-decide-{{ model_name }}-{{ object.id }}">{% trans "Decide" %}</h5>
           {# Accept and keep take the entry out of the queue, so they swap the whole section. #}
-          <button type="button"
-                  class="btn btn-primary btn-sm"
-                  name="post_save_action"
-                  value="accept"
-                  hx-post="{% url 'curators_desk:update_homebrew' %}"
-                  hx-include="closest form"
-                  hx-target="#homebrew-table-{{ model_name }}"
-                  hx-swap="outerHTML"
-                  hx-disabled-elt="this">
-            <i class="fas fa-check" aria-hidden="true"></i> {% trans 'Save and accept' %}
-          </button>
-          <button type="button"
-                  class="btn btn-secondary btn-sm"
-                  name="post_save_action"
-                  value="keep"
-                  hx-post="{% url 'curators_desk:update_homebrew' %}"
-                  hx-include="closest form"
-                  hx-target="#homebrew-table-{{ model_name }}"
-                  hx-swap="outerHTML"
-                  hx-disabled-elt="this">
-            <i class="fas fa-home" aria-hidden="true"></i> {% trans 'Save and keep as Homebrew' %}
-          </button>
+          {# They need the AI permission, like the accept and keep views. #}
+          {% if request.user.is_authenticated and request.user.profile.may_use_ai %}
+            <button type="button"
+                    class="btn btn-primary btn-sm"
+                    name="post_save_action"
+                    value="accept"
+                    hx-post="{% url 'curators_desk:update_homebrew' %}"
+                    hx-include="closest form"
+                    hx-target="#homebrew-table-{{ model_name }}"
+                    hx-swap="outerHTML"
+                    hx-disabled-elt="this">
+              <i class="fas fa-check" aria-hidden="true"></i> {% trans 'Save and accept' %}
+            </button>
+            <button type="button"
+                    class="btn btn-secondary btn-sm"
+                    name="post_save_action"
+                    value="keep"
+                    hx-post="{% url 'curators_desk:update_homebrew' %}"
+                    hx-include="closest form"
+                    hx-target="#homebrew-table-{{ model_name }}"
+                    hx-swap="outerHTML"
+                    hx-disabled-elt="this">
+              <i class="fas fa-home" aria-hidden="true"></i> {% trans 'Save and keep as Homebrew' %}
+            </button>
+          {% endif %}
           <button type="submit" class="btn btn-outline-secondary btn-sm">
             <i class="fas fa-save" aria-hidden="true"></i> {% trans 'Save' %}
           </button>
-          <p class="small text-body-secondary mb-0">
-            {% trans "Accepting makes it shared content for everyone. Keeping leaves it with its owner and takes it out of this queue." %}
-          </p>
+          {% if request.user.is_authenticated and request.user.profile.may_use_ai %}
+            <p class="small text-body-secondary mb-0">
+              {% trans "Accepting makes it shared content for everyone. Keeping leaves it with its owner and takes it out of this queue." %}
+            </p>
+          {% endif %}
         </div>
       </aside>
     </div>

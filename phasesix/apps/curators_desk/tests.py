@@ -506,6 +506,9 @@ class HomebrewReviewQueueTests(TestCase):
         from apps.rules.models import Extension
 
         cls.curator = User.objects.create_user("curator", is_staff=True)
+        # Accepting and keeping need the AI permission.
+        cls.curator.profile.may_use_ai = True
+        cls.curator.profile.save()
         cls.creator = User.objects.create_user("brewer")
         cls.extension = Extension.objects.create(
             name_de="Kern", name_en="Core", identifier="core", type="x"
@@ -694,6 +697,112 @@ class HomebrewReviewQueueTests(TestCase):
             f'id="homebrew-form-Item-{item.pk}"\n           class="collapse show"',
         )
         self.assertContains(response, "is-invalid")
+
+
+class HomebrewDecisionPathsTests(TestCase):
+    """Accept and keep do the same and need the same permission, whether a
+    curator decides alone or saves the edit form and decides."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import ItemType
+        from apps.rules.models import Extension
+
+        cls.curator = User.objects.create_user("ai-curator", is_staff=True)
+        cls.curator.profile.may_use_ai = True
+        cls.curator.profile.save()
+        cls.staff = User.objects.create_user("staff", is_staff=True)
+        cls.item_type = ItemType.objects.create(name_de="Ausrüstung", name_en="Gear")
+        cls.extension = Extension.objects.create(
+            name_de="Kern", name_en="Core", identifier="core", type="x"
+        )
+
+    def create_item(self, **fields):
+        from apps.armory.models import Item
+
+        item = Item.objects.create(
+            name_de="Seil",
+            type=self.item_type,
+            weight=1,
+            price=1,
+            is_homebrew=True,
+            **fields,
+        )
+        item.extensions.set([self.extension])
+        return item
+
+    def decide(self, item, action):
+        return self.client.post(
+            reverse(f"curators_desk:{action}_homebrew"),
+            {"model_name": "Item", "object_id": item.pk},
+        )
+
+    def save_and_decide(self, item, action):
+        return self.client.post(
+            reverse("curators_desk:update_homebrew"),
+            {
+                **HomebrewReviewQueueTests.form_data(item, name_en="Rope"),
+                "post_save_action": action,
+            },
+        )
+
+    def test_both_accept_paths_make_shared_content(self):
+        self.client.force_login(self.curator)
+        for path in (self.decide, self.save_and_decide):
+            with self.subTest(path=path.__name__):
+                # Kept earlier, accepted now: it is no longer kept as homebrew.
+                item = self.create_item(keep_as_homebrew=True)
+
+                self.assertLess(path(item, "accept").status_code, 300)
+
+                item.refresh_from_db()
+                self.assertFalse(item.is_homebrew)
+                self.assertFalse(item.keep_as_homebrew)
+
+    def test_both_keep_paths_keep_the_homebrew(self):
+        self.client.force_login(self.curator)
+        for path in (self.decide, self.save_and_decide):
+            with self.subTest(path=path.__name__):
+                item = self.create_item()
+
+                self.assertLess(path(item, "keep").status_code, 300)
+
+                item.refresh_from_db()
+                self.assertTrue(item.is_homebrew)
+                self.assertTrue(item.keep_as_homebrew)
+
+    def test_staff_without_ai_permission_may_neither_accept_nor_keep(self):
+        self.client.force_login(self.staff)
+        item = self.create_item()
+
+        for path in (self.decide, self.save_and_decide):
+            for action in ("accept", "keep"):
+                with self.subTest(path=path.__name__, action=action):
+                    self.assertEqual(path(item, action).status_code, 403)
+
+        item.refresh_from_db()
+        self.assertTrue(item.is_homebrew)
+        self.assertFalse(item.keep_as_homebrew)
+        self.assertIsNone(item.name_en)
+
+    def test_staff_without_ai_permission_may_still_save(self):
+        self.client.force_login(self.staff)
+        item = self.create_item()
+
+        form = self.client.get(
+            reverse("curators_desk:update_homebrew"),
+            {"model_name": "Item", "object_id": item.pk},
+        )
+        response = self.client.post(
+            reverse("curators_desk:update_homebrew"),
+            HomebrewReviewQueueTests.form_data(item, name_en="Rope"),
+        )
+
+        self.assertNotContains(form, 'name="post_save_action"')
+        self.assertEqual(response.status_code, 200)
+        item.refresh_from_db()
+        self.assertEqual(item.name_en, "Rope")
+        self.assertTrue(item.is_homebrew)
 
 
 class MasterPlotCuratorsDeskTests(TestCase):
@@ -960,6 +1069,8 @@ class MasterPlotCuratorsDeskTests(TestCase):
         foe = Foe.objects.create(
             name_de="Ghost", type=FoeType.objects.create(name_en="Spirits")
         )
+        # A foe of the master's world: foes out of its scope are refused.
+        foe.extensions.add(self.world)
         self.client.post(
             reverse(
                 "plots:quick_create_plot_element", kwargs={"plot_pk": self.master.pk}

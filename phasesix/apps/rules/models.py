@@ -16,6 +16,7 @@ from apps.homebrew.models import (
     HomebrewModel,
     HomebrewQuerySet,
     exclude_homebrew,
+    own_homebrew_q,
 )
 from apps.worlds.models import World
 from apps.worlds.unique_slugify import unique_slugify
@@ -781,7 +782,38 @@ class FoeResistanceOrWeakness(models.Model, metaclass=TransMeta):
 
 
 class FoeQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
-    pass
+    def for_plot(self, plot):
+        """The foes ``plot`` may link.
+
+        Canon foes of its world, epoch and extensions (and the core), the
+        homebrew foes of its campaign, whatever extensions they carry, and the
+        foes it already links: a copy of a master plot links the homebrew of
+        the campaign it was made from. Other homebrew stays out; a master plot
+        has none of its own.
+        """
+        extensions = Extension.objects.filter(
+            Q(pk__in=[plot.world_extension_id, plot.epoch_extension_id])
+            | Q(pk__in=plot.extensions.all())
+        )
+        return self._in_plot_scope(
+            extensions, plot.campaign, self.filter(plotelement__plot=plot)
+        )
+
+    def for_campaign(self, campaign):
+        """``for_plot`` of the campaign's plot, which need not exist yet."""
+        return self._in_plot_scope(
+            campaign.rule_extensions(),
+            campaign,
+            self.filter(plotelement__plot__campaign=campaign),
+        )
+
+    def _in_plot_scope(self, extensions, campaign, linked):
+        canon = self.for_extensions(extensions).without_homebrew()
+        return self.filter(
+            Q(pk__in=canon.values("pk"))
+            | own_homebrew_q(campaign=campaign)
+            | Q(pk__in=linked.values("pk"))
+        )
 
 
 class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
