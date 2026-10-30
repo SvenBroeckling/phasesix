@@ -69,7 +69,8 @@ class TableConsumer(WebsocketConsumer):
 
     Every change is validated, permission checked and persisted here before it
     is broadcast. The GM socket joins the ``gm`` group, player sockets join the
-    ``players`` group, which never receives hidden objects.
+    ``players`` group, which never receives hidden objects (hidden by the GM
+    or in unexplored fog of war).
 
     The role is fixed at connect; the GM is the campaign's creator and stays
     one. A master plot's table has only a GM (staff), no players and no
@@ -128,7 +129,7 @@ class TableConsumer(WebsocketConsumer):
         self.removed = False
         # object id -> monotonic time of the last accepted preview
         self.preview_times = {}
-        # object id -> (expires, hidden, error message or None)
+        # object id -> (expires, hidden from players, kind, error message or None)
         self.preview_checks = {}
         # monotonic times of the last accepted pings
         self.ping_times = deque(maxlen=PING_LIMIT)
@@ -181,7 +182,7 @@ class TableConsumer(WebsocketConsumer):
             "character_foe__character",
         ).prefetch_related("controlled_by")
         if not self.is_gm:
-            objects = objects.filter(hidden=False)
+            objects = objects.visible_to_players()
         self.send_json(
             {
                 "type": "state",
@@ -416,13 +417,19 @@ class TableConsumer(WebsocketConsumer):
         )
 
     def check_preview(self, object_id, now):
-        """The object's hidden flag and kind; raise if this user may not move it."""
+        """Whether players can't see the object, and its kind; raise if this user
+        may not move it."""
         check = self.preview_checks.get(object_id)
         if check is None or check[0] < now:
             try:
                 obj = self.get_object({"id": str(object_id)})
                 self.check_player_may_move(obj)
-                check = (now + PREVIEW_CACHE_SECONDS, obj.hidden, obj.kind, None)
+                check = (
+                    now + PREVIEW_CACHE_SECONDS,
+                    obj.hidden_from_players,
+                    obj.kind,
+                    None,
+                )
             except ProtocolError as error:
                 check = (now + PREVIEW_CACHE_SECONDS, False, None, str(error))
             if len(self.preview_checks) >= PREVIEW_CACHE_SIZE:
@@ -503,7 +510,7 @@ class TableConsumer(WebsocketConsumer):
         request = protocol.clean_request_id(content.get("request"))
         originals = self.table.tableobject_set.filter(pk__in=ids)
         if not self.is_gm:
-            originals = originals.filter(hidden=False)
+            originals = originals.visible_to_players()
         originals = {
             obj.pk: obj
             for obj in originals.select_related(
@@ -579,6 +586,8 @@ class TableConsumer(WebsocketConsumer):
                     source.controlled_by.all() if self.is_gm else [self.user]
                 )
                 copies.append(obj)
+            # Copied maps reveal around the tokens on them, copies in fog are fogged.
+            operations.settle_new_objects(self.table, copies)
         for obj in copies:
             protocol.broadcast_upserted(obj, was_hidden=True)
         self.reply_after_broadcasts(

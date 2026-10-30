@@ -189,6 +189,12 @@ def table_object_upload_path(instance, filename):
     return posixpath.join("table", str(instance.table_id), filename)
 
 
+class TableObjectQuerySet(models.QuerySet):
+    def visible_to_players(self):
+        """What players may see: neither hidden by the GM nor in unexplored fog."""
+        return self.filter(hidden=False, fogged=False)
+
+
 class TableObject(PhaseSixModel):
     KIND_IMAGE = "image"
     KIND_MAP = "map"
@@ -274,6 +280,9 @@ class TableObject(PhaseSixModel):
     fog_explored = models.BinaryField(
         _("explored fog of war"), default=b"", blank=True, editable=False
     )
+    # Whether the object lies in a battlemap's unexplored fog of war, kept up
+    # to date by the server (``apps.table.fog``); players don't get it then.
+    fogged = models.BooleanField(_("in fog of war"), default=False, editable=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -283,6 +292,8 @@ class TableObject(PhaseSixModel):
         verbose_name=_("created by"),
     )
 
+    objects = TableObjectQuerySet.as_manager()
+
     class Meta:
         ordering = ("z", "created_at")
         verbose_name = _("table object")
@@ -290,6 +301,11 @@ class TableObject(PhaseSixModel):
 
     def __str__(self):
         return self.name or f"{self.get_kind_display()} {self.pk}"
+
+    @property
+    def hidden_from_players(self):
+        """Hidden by the GM or in unexplored fog: players neither see nor change it."""
+        return self.hidden or self.fogged
 
     def controller_ids(self):
         return sorted(user.pk for user in self.controlled_by.all())
@@ -342,6 +358,7 @@ class TableObject(PhaseSixModel):
             "z": self.z,
             "layer": self.layer,
             "hidden": self.hidden,
+            "fogged": self.fogged,
             "locked": self.locked,
             "url": self.get_url(),
             "controlled_by": self.controller_ids(),

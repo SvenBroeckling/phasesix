@@ -412,7 +412,9 @@ class TokenHealthView(View):
                 token.data = {**data, "health": {"value": health, "max": maximum}}
                 token.save(update_fields=["data", "modified_at"])
                 transaction.on_commit(
-                    lambda: protocol.broadcast_upserted(token, was_hidden=token.hidden),
+                    lambda: protocol.broadcast_upserted(
+                        token, was_hidden=token.hidden_from_players
+                    ),
                     robust=True,
                 )
         return JsonResponse({"status": "ok", "health": health, "max": maximum})

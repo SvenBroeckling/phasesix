@@ -16,7 +16,9 @@ with no framework and no build step.
   `state` leaves hidden objects out for players, and `protocol.broadcast_*` sends
   upserts/previews/deletes of hidden objects to the GM group only. When an object becomes
   hidden, players get `object.deleted`. When it becomes visible again, they get
-  `object.upserted`.
+  `object.upserted`. Objects in unexplored fog of war (`fogged`, see "Fog of war") count as
+  hidden for players: `TableObject.hidden_from_players` and
+  `TableObject.objects.visible_to_players()` are the one rule for both.
 - **Files go over HTTP, everything else over the websocket.** The upload view and the consumer
   share `protocol.py`, so both validate and broadcast the same way.
 - **One place for the GM's changes.** `operations.py` creates, updates and deletes objects,
@@ -64,13 +66,14 @@ adventure and world pickers draw from it.
 | `character`, `foe`, `character_foe` | nullable FKs (set null) for tokens: a character, a plot foe (`rules.Foe`), a pet |
 | `data` | JSON dict with kind-specific state, see below |
 | `fog_explored` | bytes, a battlemap's explored fog of war, written by the server only (see "Fog of war") |
+| `fogged` | bool, the object lies in unexplored fog of war; kept up to date by the server (see "Fog of war") |
 | `created_by` | FK user |
 
 `TableObject.as_dict()` is the only shape a client ever sees:
 
 ```json
 {"id": "uuid", "kind": "image", "name": "", "x": 0, "y": 0, "width": 100, "height": 100,
- "rotation": 0, "z": 0, "layer": "objects", "hidden": false, "locked": false,
+ "rotation": 0, "z": 0, "layer": "objects", "hidden": false, "fogged": false, "locked": false,
  "url": "/media/... or null", "controlled_by": [3, 7], "character_id": null,
  "foe_id": null, "character_foe_id": null, "owner_character_id": null, "data": {}}
 ```
@@ -596,7 +599,30 @@ revealed: there are no walls and no line of sight. All of it is per map object.
   PC tokens on the map again and broadcasts it. Switching fog off keeps the mask, so switching
   it on again brings the explored area back.
 - **Copies start unexplored.** Duplicating or pasting a map and cloning a table
-  (`cloning.clone_table`) copy `data.fog` but not `fog_explored`.
+  (`cloning.clone_table`) copy `data.fog` but not `fog_explored`. A new or copied map with fog
+  on reveals around the PC tokens on it at once.
+- **Fogged objects** (`TableObject.fogged`, `fog.is_fogged`): an object whose centre lies on a
+  map with fog on (the battlemap at that point) at an unexplored sample. PC tokens (hidden ones
+  too) and map-layer objects are never fogged; NPC, pet and foe tokens, notes, images,
+  measures, paths and props are. Players never get a fogged object, exactly like a hidden one
+  (`hidden_from_players` = `hidden or fogged`, `visible_to_players()`): not in `state`, not in
+  upserts, previews or deletes (`protocol.broadcast_*` take "was hidden from players"), not as a
+  combatant (`combat.snapshot`, `may_act_for`) and not as the target of dice. They can't move,
+  change, copy or delete one (`operations.get_object(include_hidden=False)`). The GM gets every
+  object with its `fogged` flag.
+- **Keeping `fogged` up to date** (`fog.refresh_fogged(table, area)`: one query for the table's
+  maps, each fog mask decoded once, the objects whose centre lies in the area, changed flags
+  saved with two `UPDATE`s). `operations` refreshes:
+  - the object itself when it is created or moved (`refresh_fog`, `settle_new_objects` for
+    objects made elsewhere: copies, picked plot items, MCP images);
+  - the revealed capsule's area after a token's reveal, and a map's area after a reset;
+  - a map-layer object's area before and after a change of its layer, box, `z`, grid, fog
+    settings or mask (`fog.changes_fog`), and after it is deleted;
+  - a whole cloned table.
+
+  `operations.broadcast_fog_changes` tells everyone after the commit: players get
+  `object.deleted` for an object that went into the fog and `object.upserted` for one that came
+  out (unless the GM hides it), and the players' combat tracker when a combatant changed.
 
 ## Measuring
 
@@ -1529,6 +1555,10 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
 - `test_sources.py`: token sources, defaults, query counts and the sources endpoint.
 - `test_fog.py`: fog of war: the mask's geometry and wire format, `data.fog` validation, what
   reveals (and what doesn't), reset over the socket and copies starting unexplored.
+- `test_fog_players.py`: fogged objects: who is fogged, the transitions players hear about
+  (exploring, moving, fog on and off, reset, new and deleted maps, raised maps), objects made
+  in fog, combat and dice, cloning, a reveal racing a map move, and `state`, previews,
+  updates and copies over the socket.
 - `test_grid_tokens.py`: the battlemap rule, token scaling and carrying tokens with their
   battlemap (grid changes, move, resize, rotation, membership, locked and hidden tokens,
   player moves, broadcasts).

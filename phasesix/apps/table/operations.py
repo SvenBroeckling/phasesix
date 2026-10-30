@@ -44,7 +44,10 @@ for an invalid table name.
 Fog of war (``fog.py``): creating or moving a player character's token
 reveals the fog under it (``reveal_for_token``, after the commit), and a map
 whose fog is switched on or whose range grows reveals around the tokens on
-it.
+it. Every change keeps ``TableObject.fogged`` up to date for the objects it
+touched and tells the players about those that went into or came out of the
+fog (``broadcast_fog_changes``). Objects made outside these functions go
+through ``settle_new_objects``.
 
 The socket passes its players' rules through the ``fields``, ``check`` and
 ``include_hidden`` arguments of ``create_object`` and ``update_object``;
@@ -64,7 +67,7 @@ from django.utils.translation import gettext as _
 
 from apps.table import combat, fog, props, protocol, sources, table_settings
 from apps.table.defaults import default_grid, seed_default_table
-from apps.table.models import Table, TableObject
+from apps.table.models import Combatant, Table, TableObject
 from apps.table.protocol import ProtocolError
 from apps.table.uploads import (
     MEDIA_EXTENSIONS,
@@ -130,7 +133,8 @@ def update_table(table, patch):
 def get_object(table, object_id, queryset=None, include_hidden=True):
     """The object ``object_id`` (a UUID or its text) of ``table``.
 
-    Without ``include_hidden`` a hidden object is unknown, as for players.
+    Without ``include_hidden`` an object hidden from players (hidden or in
+    unexplored fog) is unknown, as for players.
     """
     try:
         object_id = uuid.UUID(str(object_id))
@@ -139,7 +143,7 @@ def get_object(table, object_id, queryset=None, include_hidden=True):
     queryset = queryset if queryset is not None else TableObject.objects.all()
     queryset = queryset.filter(table=table, pk=object_id)
     if not include_hidden:
-        queryset = queryset.filter(hidden=False)
+        queryset = queryset.visible_to_players()
     obj = queryset.select_related(
         "table",
         "character",
@@ -199,7 +203,7 @@ def create_object(
             **{**protocol.CREATE_DEFAULTS[kind], **patch},
         )
         protocol.apply_patch(obj, related)
-        reveal_on_map(None, obj)
+        settle_new_objects(table, [obj])
     after_commit(protocol.broadcast_upserted, obj, was_hidden=True)
     if fog.reveals(obj):
         after_commit(reveal_for_token, obj)
@@ -358,7 +362,7 @@ def create_file_object(
         save_file(obj.file, f"{uuid.uuid4().hex}.{extension}", content, save=False)
         # Saved through apply_patch, which also bounds the size of data.
         protocol.apply_patch(obj, {"data": data})
-        reveal_on_map(None, obj)
+        settle_new_objects(table, [obj])
     after_commit(protocol.broadcast_upserted, obj, was_hidden=True)
     return obj
 
@@ -377,11 +381,12 @@ def update_object(
     ``fields`` are the fields the patch may change, or a function of the
     object returning them (it may refuse the object); ``check(obj, patch)``
     sees the cleaned patch before it is applied. Without ``include_hidden``
-    hidden objects are unknown and stay where they are. Tokens on a battlemap
-    move, turn and scale with it, keeping their cells. A player character's
-    token that moves (or shows up) reveals fog, a map whose fog is switched
-    on or whose range grows reveals around its tokens. Returns the object
-    and the tokens it carried.
+    objects hidden from players are unknown and stay where they are. Tokens
+    on a battlemap move, turn and scale with it, keeping their cells. A player
+    character's token that moves (or shows up) reveals fog, a map whose fog
+    is switched on or whose range grows reveals around its tokens, and the
+    objects the change moved into or out of the fog are told so. Returns the
+    object and the tokens it carried.
     """
     with transaction.atomic():
         # Lock only the object row: PostgreSQL refuses FOR UPDATE on the
@@ -392,7 +397,7 @@ def update_object(
         patch = clean_object_patch(table, obj, patch, allowed)
         if check is not None:
             check(obj, patch)
-        was_hidden = obj.hidden
+        was_hidden = obj.hidden_from_players
         # apply_patch replaces data instead of changing it, so the copy
         # keeps the old grid.
         before = copy.copy(obj)
@@ -402,21 +407,104 @@ def update_object(
             carried = protocol.carry_tokens_on(
                 obj, before, include_hidden=include_hidden
             )
+        carried_hidden = {token.pk: token.hidden_from_players for token in carried}
         # After the carry, so the tokens stand where they end up.
         reveal_on_map(before, obj)
+        changes = refresh_fog(table, before, obj)
+        for token in carried:
+            token.fogged = changes.get(token.pk, token.fogged)
     after_commit(protocol.broadcast_upserted, obj, was_hidden=was_hidden)
-    if fog.reveals(obj) and (
-        before.hidden or protocol._box(before) != protocol._box(obj)
-    ):
+    moved = protocol._box(before) != protocol._box(obj)
+    if (before.hidden or moved) and fog.reveals(obj):
         # A token that shows up reveals only where it stands.
         after_commit(
             reveal_for_token, obj, None if before.hidden else fog.centre(before)
         )
-    if obj.hidden != was_hidden and combat.is_combatant(obj):
+    if obj.hidden != before.hidden and combat.is_combatant(obj):
         after_commit(combat.broadcast, table, groups=("players",))
     for token in carried:
-        after_commit(protocol.broadcast_upserted, token, was_hidden=token.hidden)
+        after_commit(
+            protocol.broadcast_upserted, token, was_hidden=carried_hidden[token.pk]
+        )
+    broadcast_fog_changes(table, changes, told={obj.pk, *carried_hidden})
     return obj, carried
+
+
+def refresh_fog(table, before, obj):
+    """Update ``fogged`` after ``obj`` changed from ``before``; return the changes.
+
+    A change of a map-layer object that can move the fog (``fog.changes_fog``)
+    refreshes everything on the map before and after it; another object
+    that moved refreshes itself. ``obj`` gets its new flag in memory; the
+    result is ``{pk: fogged}`` as from ``fog.refresh_fogged``.
+    """
+    if fog.changes_fog(before, obj):
+        changes = fog.refresh_fogged(table, fog.area_of(before, obj))
+        if obj.layer == TableObject.LAYER_MAP and obj.fogged:
+            # Battlemaps are never fogged.
+            TableObject.objects.filter(pk=obj.pk).update(fogged=False)
+            changes[obj.pk] = False
+    elif obj.layer != TableObject.LAYER_MAP and (
+        before.layer != obj.layer or protocol._box(before) != protocol._box(obj)
+    ):
+        fogged = fog.is_fogged(table, obj)
+        changes = {obj.pk: fogged} if fogged != obj.fogged else {}
+        if changes:
+            TableObject.objects.filter(pk=obj.pk).update(fogged=fogged)
+    else:
+        changes = {}
+    obj.fogged = changes.get(obj.pk, obj.fogged)
+    return changes
+
+
+def settle_new_objects(table, objects):
+    """Fog of war for objects just saved: maps with fog on reveal around the
+    player characters' tokens on them, and everything in their area gets its
+    ``fogged``. The objects get their flag in memory (their callers broadcast
+    them as new); other objects that went into the fog are told so. Call
+    inside the transaction that saved them.
+    """
+    if not objects:
+        return
+    for obj in objects:
+        reveal_on_map(None, obj)
+    changes = fog.refresh_fogged(table, fog.area_of(*objects))
+    for obj in objects:
+        obj.fogged = changes.get(obj.pk, obj.fogged)
+    broadcast_fog_changes(table, changes, told={obj.pk for obj in objects})
+
+
+def broadcast_fog_changes(table, changes, told=()):
+    """Once committed, tell everyone about the objects that went into or came
+    out of the fog: ``changes`` maps their pk to their new ``fogged``.
+
+    Players get ``object.deleted`` for an object now in fog and
+    ``object.upserted`` for one that came out (unless the GM hides it). The
+    objects in ``told`` are broadcast by the caller. The players' combat
+    tracker follows when a combatant changed.
+    """
+    pks = [pk for pk in changes if pk not in told]
+    if pks:
+
+        def send():
+            objects = (
+                TableObject.objects.filter(pk__in=pks)
+                .select_related(
+                    "table",
+                    "character",
+                    "foe",
+                    "character_foe__foe",
+                    "character_foe__character",
+                )
+                .prefetch_related("controlled_by")
+            )
+            for obj in objects:
+                was_hidden = obj.hidden or not changes[obj.pk]
+                protocol.broadcast_upserted(obj, was_hidden=was_hidden)
+
+        after_commit(send)
+    if changes and Combatant.objects.filter(token_id__in=list(changes)).exists():
+        after_commit(combat.broadcast, table, groups=("players",))
 
 
 def reveal_on_map(before, obj):
@@ -439,10 +527,12 @@ def reveal_for_token(token, start=None):
 
     Call it once the token's change has committed (``after_commit``): it
     locks just the map in a transaction of its own, so it can't deadlock with
-    a map change, which locks the map before the tokens it carries.
+    a map change, which locks the map before the tokens it carries. Objects
+    in the revealed area come out of the fog.
     """
+    table = token.table
     end = fog.centre(token)
-    maps = protocol._battlemaps(token.table)
+    maps = protocol._battlemaps(table)
     battlemap = fog.fog_map_at(maps, *end, exclude=token.pk)
     if battlemap is None:
         return
@@ -452,25 +542,43 @@ def reveal_for_token(token, start=None):
     ):
         start = end
     with transaction.atomic():
+        seen = battlemap
         battlemap = (
             TableObject.objects.select_for_update().filter(pk=battlemap.pk).first()
         )
         if battlemap is None or not fog.is_active(battlemap):
             return
-        battlemap.table = token.table
+        battlemap.table = table
+        if protocol._box(battlemap) != protocol._box(seen):
+            # A map change committed before the lock carried the token
+            # along: its way keeps its place on the map.
+            start, end = (fog.carried_point(seen, battlemap, p) for p in (start, end))
         mask = fog.Mask.of(battlemap)
         radius = fog.range_px(battlemap) + token.width / 2
         if not mask.reveal(battlemap, start, end, radius):
             return
         battlemap.fog_explored = mask.encode()
         battlemap.save(update_fields=["fog_explored", "modified_at"])
-    after_commit(protocol.broadcast_upserted, battlemap, was_hidden=battlemap.hidden)
+        after_commit(
+            protocol.broadcast_upserted,
+            battlemap,
+            was_hidden=battlemap.hidden_from_players,
+        )
+        (sx, sy), (ex, ey) = start, end
+        area = (
+            min(sx, ex) - radius,
+            min(sy, ey) - radius,
+            max(sx, ex) + radius,
+            max(sy, ey) + radius,
+        )
+        broadcast_fog_changes(table, fog.refresh_fogged(table, area))
 
 
 def reset_fog(table, obj):
     """Clear the explored fog of the map ``obj`` and tell everyone; return the map.
 
-    The player characters' tokens on it reveal around them again at once.
+    The player characters' tokens on it reveal around them again at once;
+    the objects on it outside that go back into the fog.
     """
     with transaction.atomic():
         locked = TableObject.objects.select_for_update(of=("self",))
@@ -480,7 +588,10 @@ def reset_fog(table, obj):
         obj.fog_explored = b""
         fog.reveal_present(obj)
         obj.save(update_fields=["fog_explored", "modified_at"])
-    after_commit(protocol.broadcast_upserted, obj, was_hidden=obj.hidden)
+        after_commit(
+            protocol.broadcast_upserted, obj, was_hidden=obj.hidden_from_players
+        )
+        broadcast_fog_changes(table, fog.refresh_fogged(table, fog.area_of(obj)))
     return obj
 
 
@@ -502,8 +613,11 @@ def clean_object_patch(table, obj, patch, fields):
 
 
 def delete_object(table, obj):
-    """Delete ``obj`` with its file, take it out of combat and tell everyone."""
-    object_id, was_hidden = obj.pk, obj.hidden
+    """Delete ``obj`` with its file, take it out of combat and tell everyone.
+
+    The objects under a deleted battlemap come out of its fog.
+    """
+    object_id, was_hidden = obj.pk, obj.hidden_from_players
     in_combat = combat.forget_token(table, obj)
     obj.delete()
     if obj.file:
@@ -513,3 +627,5 @@ def delete_object(table, obj):
     after_commit(protocol.broadcast_deleted, table, object_id, was_hidden)
     if in_combat:
         after_commit(combat.broadcast, table)
+    if obj.layer == TableObject.LAYER_MAP:
+        broadcast_fog_changes(table, fog.refresh_fogged(table, fog.area_of(obj)))

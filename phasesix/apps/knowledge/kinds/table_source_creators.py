@@ -220,6 +220,7 @@ def create_image(table, user, values, image):
             **patch,
         )
         save_file(obj.file, f"{uuid.uuid4().hex}.{extension}", content)
+        operations.settle_new_objects(table, [obj])
     operations.after_commit(protocol.broadcast_upserted, obj, was_hidden=True)
     return obj
 
