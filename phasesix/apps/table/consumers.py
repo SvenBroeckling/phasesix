@@ -222,6 +222,7 @@ class TableConsumer(WebsocketConsumer):
         "showcase.show": "show_showcase",
         "showcase.hide": "hide_showcase",
         "table.update": "update_table",
+        "fog.reset": "reset_fog",
         "ruler": "ruler",
         "cursor": "cursor",
         "cursor.leave": "leave_cursor",
@@ -494,8 +495,8 @@ class TableConsumer(WebsocketConsumer):
         object deletes its file). Players copy what they may move and delete
         (``player_may_copy_or_delete``) but no object with an uploaded file, so
         they can't multiply what the table stores; their copies are theirs.
-        Combat state is not copied. The sender alone hears the new ids, in the
-        order of ``ids``, after the upserts.
+        Combat state and explored fog of war are not copied. The sender alone
+        hears the new ids, in the order of ``ids``, after the upserts.
         """
         ids = protocol.clean_object_ids(content.get("ids"), protocol.MAX_DUPLICATE)
         point = protocol.clean_point(content)
@@ -787,6 +788,11 @@ class TableConsumer(WebsocketConsumer):
         self.require_gm()
         self.table = operations.update_table(self.table, content.get("patch"))
         self.cursors = table_settings.cursors_enabled(self.table)
+
+    def reset_fog(self, content):
+        """GM: explore a battlemap's fog of war afresh (see ``fog.py``)."""
+        self.require_gm()
+        operations.reset_fog(self.table, self.get_object(content))
 
     def add_to_combat(self, content):
         combat.add(self.table, content.get("token_ids"), self.user, self.is_gm)

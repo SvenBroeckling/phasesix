@@ -314,6 +314,52 @@ def clean_image_frame(value):
     return value
 
 
+# The looks of a battlemap's unexplored fog (``data.fog.style``), in picker
+# order; the client draws them. ``plain`` is the default.
+FOG_STYLES = (
+    "plain",
+    "fog",
+    "clouds",
+    "darkness",
+    "stars",
+    "parchment",
+    "ink",
+    "frost",
+    "arcane",
+    "static",
+)
+# The largest reveal range (``data.fog.range``), in the map grid's unit.
+MAX_FOG_RANGE = 1000
+
+
+def clean_fog(value):
+    """Validate a battlemap's ``data.fog`` ``{enabled, range, style}``.
+
+    Each key is optional (see ``fog.py`` for what missing ones mean):
+    ``enabled`` a bool, ``range`` the reveal range in the grid's unit (above
+    0, up to ``MAX_FOG_RANGE``, 2 decimals), ``style`` one of ``FOG_STYLES``.
+    """
+    if not isinstance(value, dict):
+        raise ProtocolError(_("%(field)s must be an object") % {"field": "fog"})
+    unknown = set(value) - {"enabled", "range", "style"}
+    if unknown:
+        raise ProtocolError(
+            _("unknown field %(field)s") % {"field": sorted(unknown)[0]}
+        )
+    fog = {}
+    if "enabled" in value:
+        if not isinstance(value["enabled"], bool):
+            raise ProtocolError(_("%(field)s must be a boolean") % {"field": "enabled"})
+        fog["enabled"] = value["enabled"]
+    if "range" in value:
+        fog["range"] = round(_in_range("range", value["range"], 0, MAX_FOG_RANGE), 2)
+        if fog["range"] <= 0:
+            raise ProtocolError(_("%(field)s is out of range") % {"field": "range"})
+    if "style" in value:
+        fog["style"] = _choice("fog style", value["style"], FOG_STYLES)
+    return fog
+
+
 def measure_data(current, patch):
     """A measure's whole ``data`` after ``patch``, checked and completed.
 
@@ -557,6 +603,8 @@ def _clean_value(table, field, value):
             value = {**value, "playback": clean_playback(value["playback"])}
         if isinstance(value.get("grid"), dict):
             value = {**value, "grid": clean_grid_measure(value["grid"])}
+        if "fog" in value:
+            value = {**value, "fog": clean_fog(value["fog"])}
         if "effect" in value:
             value = {**value, "effect": clean_object_effect(value["effect"])}
         if "imageFrame" in value:

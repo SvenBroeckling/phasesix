@@ -39,6 +39,12 @@ for an invalid table name.
 - ``update_object(table, object_id, patch)``: an ``object.update`` patch;
   tokens on a changed battlemap move with it.
 - ``delete_object(table, obj)``: the object, its file and its place in combat.
+- ``reset_fog(table, obj)``: a battlemap's fog of war explored afresh.
+
+Fog of war (``fog.py``): creating or moving a player character's token
+reveals the fog under it (``reveal_for_token``, after the commit), and a map
+whose fog is switched on or whose range grows reveals around the tokens on
+it.
 
 The socket passes its players' rules through the ``fields``, ``check`` and
 ``include_hidden`` arguments of ``create_object`` and ``update_object``;
@@ -56,7 +62,7 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils.translation import gettext as _
 
-from apps.table import combat, props, protocol, sources, table_settings
+from apps.table import combat, fog, props, protocol, sources, table_settings
 from apps.table.defaults import default_grid, seed_default_table
 from apps.table.models import Table, TableObject
 from apps.table.protocol import ProtocolError
@@ -193,7 +199,10 @@ def create_object(
             **{**protocol.CREATE_DEFAULTS[kind], **patch},
         )
         protocol.apply_patch(obj, related)
+        reveal_on_map(None, obj)
     after_commit(protocol.broadcast_upserted, obj, was_hidden=True)
+    if fog.reveals(obj):
+        after_commit(reveal_for_token, obj)
     return obj
 
 
@@ -349,6 +358,7 @@ def create_file_object(
         save_file(obj.file, f"{uuid.uuid4().hex}.{extension}", content, save=False)
         # Saved through apply_patch, which also bounds the size of data.
         protocol.apply_patch(obj, {"data": data})
+        reveal_on_map(None, obj)
     after_commit(protocol.broadcast_upserted, obj, was_hidden=True)
     return obj
 
@@ -368,8 +378,10 @@ def update_object(
     object returning them (it may refuse the object); ``check(obj, patch)``
     sees the cleaned patch before it is applied. Without ``include_hidden``
     hidden objects are unknown and stay where they are. Tokens on a battlemap
-    move, turn and scale with it, keeping their cells. Returns the object and
-    the tokens it carried.
+    move, turn and scale with it, keeping their cells. A player character's
+    token that moves (or shows up) reveals fog, a map whose fog is switched
+    on or whose range grows reveals around its tokens. Returns the object
+    and the tokens it carried.
     """
     with transaction.atomic():
         # Lock only the object row: PostgreSQL refuses FOR UPDATE on the
@@ -390,12 +402,86 @@ def update_object(
             carried = protocol.carry_tokens_on(
                 obj, before, include_hidden=include_hidden
             )
+        # After the carry, so the tokens stand where they end up.
+        reveal_on_map(before, obj)
     after_commit(protocol.broadcast_upserted, obj, was_hidden=was_hidden)
+    if fog.reveals(obj) and (
+        before.hidden or protocol._box(before) != protocol._box(obj)
+    ):
+        # A token that shows up reveals only where it stands.
+        after_commit(
+            reveal_for_token, obj, None if before.hidden else fog.centre(before)
+        )
     if obj.hidden != was_hidden and combat.is_combatant(obj):
         after_commit(combat.broadcast, table, groups=("players",))
     for token in carried:
         after_commit(protocol.broadcast_upserted, token, was_hidden=token.hidden)
     return obj, carried
+
+
+def reveal_on_map(before, obj):
+    """Reveal around the tokens on ``obj`` when its fog just became active or
+    its range grew (``before``: the map before the change, None for a new
+    one); save the mask. Call inside the transaction that saved ``obj``.
+    """
+    if fog.newly_revealing(before, obj) and fog.reveal_present(obj):
+        obj.save(update_fields=["fog_explored"])
+
+
+def reveal_for_token(token, start=None):
+    """Reveal the fog a player character's token explored on its way; tell everyone.
+
+    The token now stands at its box; ``start`` is its centre before the
+    move (None: it was just placed or shown). On the fog map under its new
+    centre (``fog.fog_map_at``) it reveals the capsule from ``start`` to its
+    new centre, with the map's reveal range plus half its width as radius;
+    only around the new centre when ``start`` was not on that map.
+
+    Call it once the token's change has committed (``after_commit``): it
+    locks just the map in a transaction of its own, so it can't deadlock with
+    a map change, which locks the map before the tokens it carries.
+    """
+    end = fog.centre(token)
+    maps = protocol._battlemaps(token.table)
+    battlemap = fog.fog_map_at(maps, *end, exclude=token.pk)
+    if battlemap is None:
+        return
+    if (
+        start is None
+        or protocol.battlemap_at(maps, *start, exclude=token.pk) is not battlemap
+    ):
+        start = end
+    with transaction.atomic():
+        battlemap = (
+            TableObject.objects.select_for_update().filter(pk=battlemap.pk).first()
+        )
+        if battlemap is None or not fog.is_active(battlemap):
+            return
+        battlemap.table = token.table
+        mask = fog.Mask.of(battlemap)
+        radius = fog.range_px(battlemap) + token.width / 2
+        if not mask.reveal(battlemap, start, end, radius):
+            return
+        battlemap.fog_explored = mask.encode()
+        battlemap.save(update_fields=["fog_explored", "modified_at"])
+    after_commit(protocol.broadcast_upserted, battlemap, was_hidden=battlemap.hidden)
+
+
+def reset_fog(table, obj):
+    """Clear the explored fog of the map ``obj`` and tell everyone; return the map.
+
+    The player characters' tokens on it reveal around them again at once.
+    """
+    with transaction.atomic():
+        locked = TableObject.objects.select_for_update(of=("self",))
+        obj = get_object(table, obj.pk, locked)
+        if obj.layer != TableObject.LAYER_MAP:
+            raise ProtocolError(_("only battlemaps have fog of war"))
+        obj.fog_explored = b""
+        fog.reveal_present(obj)
+        obj.save(update_fields=["fog_explored", "modified_at"])
+    after_commit(protocol.broadcast_upserted, obj, was_hidden=obj.hidden)
+    return obj
 
 
 def clean_object_patch(table, obj, patch, fields):
