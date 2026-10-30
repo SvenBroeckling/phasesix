@@ -18,6 +18,19 @@ Player character tokens reveal (``reveals``): the capsule they swept, with
 the reveal range plus half their width as radius. ``operations`` calls the
 reveals when such a token is placed or moved, when fog is switched on or its
 range grows (``newly_revealing``), and on a reset.
+
+An object whose centre lies in unexplored fog is ``fogged`` (``is_fogged``)
+and never reaches players, like a hidden one, unless players already know
+it: map-layer objects, player characters' and pets' tokens and everything a
+player controls stay in sight. The fog hides only what the GM controls alone.
+
+``fogged`` depends on other rows (the maps and their masks), so every
+transaction that changes a fog input or works ``fogged`` out takes the
+table's fog lock (``lock``) first, before any row lock: they happen one
+after the other per table, and none computes from a state another is
+changing. ``operations``
+keeps the flag up to date with ``refresh_fogged``, for the objects in the
+area a change touched.
 """
 
 import base64
@@ -25,7 +38,8 @@ import math
 import struct
 import zlib
 
-from django.db.models import Q
+from django.db import connection
+from django.db.models import Exists, F, OuterRef, Q
 
 from apps.table import protocol
 from apps.table.models import TableObject
@@ -38,6 +52,27 @@ DEFAULT_RANGE_CELLS = 6
 HEADER = struct.Struct(">HH")
 # The tokens that reveal: tokens of player characters (NPCs have no campaign).
 PC_TOKENS = Q(kind=TableObject.KIND_TOKEN, character__campaign__isnull=False)
+# The first key of a table's fog lock (``lock``); the second is the table's pk.
+LOCK_NAMESPACE = 0x464F47
+
+
+def lock(table):
+    """Hold the fog lock of ``table`` until the transaction ends.
+
+    A PostgreSQL advisory lock: it conflicts only with itself, so it blocks
+    neither row locks nor the inserts of other objects. Take it first in
+    every transaction that changes what is fogged (objects created, moved
+    or deleted, a map's box, layer, ``z``, grid, fog or mask) or that works
+    ``fogged`` out, before any row lock, so the order is always fog lock →
+    object or map → the tokens a map carries. It may be taken again in the
+    same transaction. Call it inside ``transaction.atomic()``: outside a
+    transaction it would end with the statement.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(%s::integer, %s::integer)",
+            [LOCK_NAMESPACE, table.pk],
+        )
 
 
 def wire(stored):
@@ -60,6 +95,8 @@ class Mask:
 
     def __init__(self, cols, rows, bits=0):
         self.cols, self.rows, self.bits = cols, rows, bits
+        # The bits as bytes, for lookups; made on the first one.
+        self._bytes = None
 
     @classmethod
     def for_box(cls, width, height):
@@ -99,7 +136,10 @@ class Mask:
             return False
         col = min(self.cols - 1, int(local_x * self.cols / battlemap.width))
         row = min(self.rows - 1, int(local_y * self.rows / battlemap.height))
-        return bool(self.bits >> (row * self.cols + col) & 1)
+        if self._bytes is None:
+            self._bytes = self.bits.to_bytes((self.cols * self.rows + 7) // 8, "little")
+        index = row * self.cols + col
+        return bool(self._bytes[index >> 3] >> (index & 7) & 1)
 
     def reveal(self, battlemap, start, end, radius):
         """Explore the samples within ``radius`` of the segment ``start``–``end``.
@@ -126,7 +166,8 @@ class Mask:
                 run = (1 << (last - first + 1)) - 1
                 bits |= run << (row * self.cols + first)
         changed = bits != self.bits
-        self.bits = bits
+        if changed:
+            self.bits, self._bytes = bits, None
         return changed
 
 
@@ -233,18 +274,148 @@ def newly_revealing(before, after):
     return range_cells(after) > range_cells(before)
 
 
+def is_pc_token(obj):
+    """Whether ``obj`` is a player character's token: it is never fogged."""
+    return (
+        obj.kind == TableObject.KIND_TOKEN
+        and obj.character_id is not None
+        and obj.character.campaign_id is not None
+    )
+
+
 def reveals(token):
     """Whether ``token`` reveals fog: a visible token of a player character."""
-    return (
-        token.kind == TableObject.KIND_TOKEN
-        and token.character_id is not None
-        and not token.hidden
-        and token.character.campaign_id is not None
-    )
+    return not token.hidden and is_pc_token(token)
 
 
 def centre(obj):
     return obj.x + obj.width / 2, obj.y + obj.height / 2
+
+
+def area_of(*objects):
+    """The world rectangle ``(left, top, right, bottom)`` around ``objects``' boxes."""
+    xs, ys = zip(
+        *(corner for obj in objects for corner in protocol._corners(obj)), strict=True
+    )
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def carried_point(before, after, point):
+    """World ``point`` on a map that changed from ``before`` to ``after``, kept
+    at its relative place on the map (as the map carries its tokens)."""
+    local_x, local_y = protocol._to_local(before, *point)
+    return protocol._to_world(
+        after,
+        local_x * after.width / before.width,
+        local_y * after.height / before.height,
+    )
+
+
+def changes_fog(before, after):
+    """Whether a change of an object (on the map layer before or after) can
+    change which objects are fogged: its layer, box, ``z`` (which map is on
+    top), grid, fog settings or explored mask changed."""
+    if TableObject.LAYER_MAP not in (before.layer, after.layer):
+        return False
+
+    def data(obj, key):
+        return obj.data.get(key) if isinstance(obj.data, dict) else None
+
+    return (
+        before.layer != after.layer
+        or before.z != after.z
+        or protocol._box(before) != protocol._box(after)
+        or any(data(before, key) != data(after, key) for key in ("grid", "fog"))
+        or bytes(before.fog_explored or b"") != bytes(after.fog_explored or b"")
+    )
+
+
+class FogMaps:
+    """A table's battlemaps with their fog, for many lookups in one operation.
+
+    Each fog map's mask is decoded once, on its first lookup.
+    """
+
+    def __init__(self, table):
+        self.maps = protocol._battlemaps(table)
+        self.fog_ids = {obj.pk for obj in self.maps if fog_settings(obj)["enabled"]}
+        self._masks = {}
+
+    def fogged_at(self, x, y):
+        """Whether world point x/y lies in unexplored fog of the battlemap there."""
+        if not self.fog_ids:
+            return False
+        battlemap = protocol.battlemap_at(self.maps, x, y)
+        if battlemap is None or battlemap.pk not in self.fog_ids:
+            return False
+        mask = self._masks.get(battlemap.pk)
+        if mask is None:
+            mask = self._masks[battlemap.pk] = Mask.of(battlemap)
+        return not mask.explored_at(battlemap, x, y)
+
+
+def is_fogged(table, obj, fog_maps=None):
+    """Whether the fog hides ``obj``: its centre lies in unexplored fog of the
+    battlemap there, and players don't know it already (no map-layer object,
+    no PC or pet token, no controllers)."""
+    if (
+        obj.layer == TableObject.LAYER_MAP
+        or obj.character_foe_id is not None
+        or is_pc_token(obj)
+    ):
+        return False
+    if not (fog_maps or FogMaps(table)).fogged_at(*centre(obj)):
+        return False
+    return not obj.controlled_by.exists()
+
+
+def refresh_fogged(table, area=None):
+    """Bring ``fogged`` up to date for the objects whose centre lies in ``area``.
+
+    ``area`` is a world rectangle ``(left, top, right, bottom)`` (``area_of``),
+    None for the whole table. Saves the changes; returns ``{pk: fogged}`` of
+    the objects that changed. Map-layer objects are left alone.
+    """
+    objects = table.tableobject_set.exclude(layer=TableObject.LAYER_MAP)
+    if area is not None:
+        left, top, right, bottom = area
+        objects = objects.alias(
+            cx=F("x") + F("width") / 2, cy=F("y") + F("height") / 2
+        ).filter(cx__gte=left, cx__lte=right, cy__gte=top, cy__lte=bottom)
+    fog_maps = FogMaps(table)
+    if not fog_maps.fog_ids:
+        # Without fog nothing is fogged: only stale flags change.
+        objects = objects.filter(fogged=True)
+    controllers = TableObject.controlled_by.through.objects.filter(
+        tableobject_id=OuterRef("pk")
+    )
+    rows = objects.annotate(controlled=Exists(controllers)).values_list(
+        "pk",
+        "x",
+        "y",
+        "width",
+        "height",
+        "kind",
+        "fogged",
+        "character__campaign_id",
+        "character_foe_id",
+        "controlled",
+    )
+    changes = {}
+    for pk, x, y, width, height, kind, fogged, campaign_id, pet, controlled in rows:
+        known = (
+            controlled
+            or pet is not None
+            or (kind == TableObject.KIND_TOKEN and campaign_id is not None)
+        )
+        now = not known and fog_maps.fogged_at(x + width / 2, y + height / 2)
+        if now != fogged:
+            changes[pk] = now
+    for value in (True, False):
+        pks = [pk for pk, now in changes.items() if now is value]
+        if pks:
+            TableObject.objects.filter(pk__in=pks).update(fogged=value)
+    return changes
 
 
 def fog_map_at(maps, x, y, exclude=None):

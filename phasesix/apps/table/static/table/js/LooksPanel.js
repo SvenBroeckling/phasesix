@@ -283,15 +283,21 @@ export class LooksPanel {
   }
 
   /**
-   * Save a partial change; on failure, show the error and put the controls back.
+   * Save a partial change; on failure, show the error and put the controls back. Without a url
+   * (the sandbox) the change only lasts for this page.
    * @param {Partial<TablePreferences>} patch
    */
   _save(patch) {
-    this._pending += 1;
-    this._setStatus(t("looks.saving"), "busy");
     if (patch.token_frame) this.onFrame(readFrame(patch.token_frame));
     if (patch.ping_style) this.onPingStyle(readPingStyle(patch.ping_style));
     if (patch.color !== undefined) this.onColor(patch.color);
+    if (!this.url) {
+      this.saved = normalise({ ...this.saved, ...patch });
+      this._show(this.saved);
+      return this._queue;
+    }
+    this._pending += 1;
+    this._setStatus(t("looks.saving"), "busy");
     this._queue = this._queue.then(async () => {
       try {
         const body = await fetchJson(this.url, {
@@ -324,6 +330,7 @@ export class LooksPanel {
 
   /** Fetch the stored preferences (another tab may have changed them). */
   async _reload() {
+    if (!this.url) return;
     try {
       const body = await fetchJson(this.url);
       if (this._pending) return;

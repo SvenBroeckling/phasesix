@@ -4,7 +4,7 @@ A table has at most one ``Combat``. Its participants are tokens
 (``Combatant``), so two tokens of one foe are two participants. Clients never
 patch the tracker themselves: after every change ``broadcast`` sends the whole
 snapshot, filtered per group like the objects (players never learn about
-hidden tokens).
+tokens hidden from them, by the GM or by fog of war).
 
 The consumer calls the functions here with the acting user and whether they
 are the GM; they validate, lock the combat row, change it and broadcast.
@@ -50,7 +50,9 @@ def snapshot(combat, for_gm):
     """The ``combat`` payload for the GM or the players, None without combat."""
     if combat is None:
         return None
-    combatants = [c for c in ordered(combat) if for_gm or not c.token.hidden]
+    combatants = [
+        c for c in ordered(combat) if for_gm or not c.token.hidden_from_players
+    ]
     active = None
     if combat.active_id is not None:
         token = next(
@@ -58,7 +60,8 @@ def snapshot(combat, for_gm):
             None,
         )
         if token is not None:
-            active = "hidden" if token.hidden and not for_gm else str(token.pk)
+            hidden = token.hidden_from_players and not for_gm
+            active = "hidden" if hidden else str(token.pk)
     return {
         "round": combat.round,
         "started": combat.started,
@@ -126,7 +129,7 @@ def clean_token_ids(value):
 
 def may_act_for(token, user, is_gm):
     """GM always; a player for the visible tokens they control."""
-    return is_gm or (not token.hidden and token.is_controlled_by(user))
+    return is_gm or (not token.hidden_from_players and token.is_controlled_by(user))
 
 
 def tokens_for(table, token_ids, user, is_gm):
@@ -145,7 +148,7 @@ def tokens_for(table, token_ids, user, is_gm):
     result = []
     for token_id in token_ids:
         token = tokens.get(token_id)
-        if token is None or (token.hidden and not is_gm):
+        if token is None or (token.hidden_from_players and not is_gm):
             raise ProtocolError(_("unknown object"))
         if not may_act_for(token, user, is_gm):
             raise ProtocolError(_("not allowed to act for this token"))

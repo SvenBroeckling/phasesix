@@ -1,0 +1,237 @@
+/* The "Try the table" sandbox page (templates/table/sandbox.html): a bar above the table that
+   says nothing is saved and leads to signing up. Like table.css it uses the Bootstrap variables
+   with PhaseSix-like fallbacks, since the table page loads no theme. The table root starts below
+   the bar; Camera and the menus measure the root, so the offset needs nothing else. */
+
+.table-sandbox-page {
+  --sandbox-bar-height: 48px;
+}
+
+.table-sandbox-page .table-root {
+  top: var(--sandbox-bar-height);
+}
+
+.sandbox-bar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: var(--table-z-back-link);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  height: var(--sandbox-bar-height);
+  padding: 0 16px;
+  color: var(--bs-body-color, #dee2e6);
+  font-family: var(--bs-body-font-family, system-ui, sans-serif);
+  font-size: 13px;
+  line-height: 1.25;
+  background: rgba(var(--bs-body-bg-rgb, 22, 26, 34), 0.96);
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb, 79, 143, 219), 0.3);
+  box-shadow: 0 4px 16px rgba(var(--bs-black-rgb, 0, 0, 0), 0.35);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sandbox-bar a,
+.sandbox-bar button {
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+}
+
+.sandbox-bar a:focus-visible,
+.sandbox-bar button:focus-visible {
+  outline: 2px solid var(--bs-primary, #4f8fdb);
+  outline-offset: 2px;
+}
+
+.sandbox-bar__back {
+  display: inline-flex;
+  flex: 0 1 auto;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.sandbox-bar__back:hover {
+  color: var(--bs-primary, #4f8fdb);
+}
+
+.sandbox-bar__brand {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sandbox-bar__badge {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: rgba(var(--bs-primary-rgb, 79, 143, 219), 0.12);
+  border: 1px solid rgba(var(--bs-primary-rgb, 79, 143, 219), 0.35);
+  border-radius: 999px;
+}
+
+.sandbox-bar__badge strong {
+  color: var(--bs-primary, #4f8fdb);
+  font-weight: 600;
+}
+
+.sandbox-bar__note {
+  color: var(--bs-secondary-color, rgba(222, 226, 230, 0.75));
+}
+
+.sandbox-bar__tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.sandbox-bar__views {
+  display: inline-flex;
+  padding: 2px;
+  background: rgba(var(--bs-black-rgb, 0, 0, 0), 0.25);
+  border: 1px solid rgba(var(--bs-white-rgb, 255, 255, 255), 0.1);
+  border-radius: 8px;
+}
+
+.sandbox-bar__views a {
+  padding: 4px 10px;
+  white-space: nowrap;
+  border-radius: 6px;
+}
+
+.sandbox-bar__views a:hover {
+  background: rgba(var(--bs-primary-rgb, 79, 143, 219), 0.15);
+}
+
+.sandbox-bar__views a[aria-current="page"] {
+  color: var(--bs-body-bg, #161a22);
+  font-weight: 600;
+  background: var(--bs-primary, #4f8fdb);
+}
+
+.sandbox-bar__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid rgba(var(--bs-white-rgb, 255, 255, 255), 0.12);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.sandbox-bar__button:hover {
+  background: rgba(var(--bs-primary-rgb, 79, 143, 219), 0.15);
+  border-color: rgba(var(--bs-primary-rgb, 79, 143, 219), 0.45);
+}
+
+.sandbox-bar__button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--bs-primary, #4f8fdb);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sandbox-bar__button circle {
+  fill: var(--bs-primary, #4f8fdb);
+  stroke: none;
+}
+
+.sandbox-bar .sandbox-bar__cta {
+  flex: 0 0 auto;
+  padding: 7px 14px;
+  color: var(--bs-body-bg, #161a22);
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--bs-primary, #4f8fdb);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgba(var(--bs-primary-rgb, 79, 143, 219), 0.4), 0 4px 14px rgba(var(--bs-primary-rgb, 79, 143, 219), 0.3);
+}
+
+.sandbox-bar__cta:hover {
+  filter: brightness(1.1);
+}
+
+.sandbox-bar__short {
+  display: none;
+}
+
+/* Below the toolbar's width: the brand, the badge and the call to action in the first row,
+   the view switch and the tools in the second. */
+@media (max-width: 860px) {
+  .table-sandbox-page {
+    --sandbox-bar-height: 88px;
+  }
+
+  .sandbox-bar {
+    display: grid;
+    grid-template-areas:
+      "back badge cta"
+      "tools tools tools";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 6px;
+    column-gap: 10px;
+    align-content: center;
+    padding: 0 12px;
+  }
+
+  .sandbox-bar__back {
+    grid-area: back;
+    max-width: 34vw;
+  }
+
+  .sandbox-bar__badge {
+    grid-area: badge;
+    justify-self: start;
+    max-width: 100%;
+  }
+
+  .sandbox-bar__tools {
+    grid-area: tools;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+
+  .sandbox-bar__cta {
+    grid-area: cta;
+  }
+}
+
+@media (max-width: 576px) {
+  .sandbox-bar__long {
+    display: none;
+  }
+
+  .sandbox-bar__short {
+    display: inline;
+  }
+
+  .sandbox-bar__badge {
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+
+  .sandbox-bar__views a,
+  .sandbox-bar__button {
+    padding: 0 8px;
+  }
+
+  .sandbox-bar__views a {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+  }
+}

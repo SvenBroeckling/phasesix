@@ -16,7 +16,7 @@ from django.utils.translation import gettext as _
 from sorl.thumbnail import get_thumbnail
 
 from apps.plots.models import Handout, Location, Plot, PlotElement
-from apps.table import placement
+from apps.table import operations, placement
 from apps.table.models import TableObject
 from apps.table.protocol import MAX_DATA_BYTES
 from apps.table.uploads import prepare_image, save_file
@@ -208,6 +208,7 @@ def create_image(table, user, name, x, y, image, hidden=False):
         hidden=hidden,
     )
     save_file(obj.file, f"{uuid.uuid4().hex}.{extension}", content)
+    operations.settle_new_objects(table, [obj])
     return obj
 
 
@@ -236,4 +237,5 @@ def create_note(table, user, name, text, x, y, hidden=False):
         data={"text": text},
     )
     obj.save()
+    operations.settle_new_objects(table, [obj])
     return obj
