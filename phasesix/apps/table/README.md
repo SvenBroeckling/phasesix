@@ -597,6 +597,9 @@ revealed: there are no walls and no line of sight. All of it is per map object.
   it on again brings the explored area back.
 - **Copies start unexplored.** Duplicating or pasting a map and cloning a table
   (`cloning.clone_table`) copy `data.fog` but not `fog_explored`.
+- **Client.** The map panel switches fog on and off, sets the range and resets. A canvas inside
+  the map draws the fog once per change, opaque for players and at 50 % for the GM, and fogged
+  objects carry the GM's "In fog of war" badge. See "Fog of war" under "Client" for details.
 
 ## Measuring
 
@@ -1310,12 +1313,21 @@ the `data` editors, the inspector or the map panel.
   get a fresh `updated_at`. `fog.reset` is sent live only, like a showcase.
 - **`OfflineSync`** has the same interface and works in memory. It answers asynchronously like
   the consumer (including the token sources) and powers `dev.html`. It keeps the fog of war
-  like the server, with the shared `objects/fog.js`: character tokens explore on create and on
-  every committed move (the capsule from the old centre when it was on the same map), switching
-  fog on or growing the range explores around them, `fogReset` starts over, and the objects'
-  `fogged` follows. As a player it leaves fogged objects out of `state` and sends
-  `object.deleted`/`object.upserted` when they go into or come out of the fog. It encodes masks
-  as zlib "stored" blocks (valid zlib, uncompressed), so it answers synchronously and in order.
+  like the server (see "Fog of war"), with the shared `objects/fog.js`:
+  - player characters' tokens explore, and it knows them from the token sources of kind
+    `character` (the server: a character with a campaign; NPCs don't explore);
+  - they explore when placed, moved (the capsule from the old centre when it was on the same
+    map) or shown again by the GM (only where they stand);
+  - fog that becomes active, a map created with fog on, or a range grown in cells explores
+    around them;
+  - copies explore nothing;
+  - `fogReset` takes map-layer objects only, makes a fresh mask for the map's size and explores
+    again, also while fog is off;
+  - the objects' `fogged` follows. As a player it leaves fogged objects out of `state` and sends
+    `object.deleted`/`object.upserted` when they go into or come out of the fog.
+
+  It encodes masks as zlib "stored" blocks (valid zlib, uncompressed), so it answers
+  synchronously and in order.
 - **`Selection`** is the set of selected ids, with a `change` event.
 - **`Transformer`** draws selection frames and handles in screen space, so they keep their size
   at every zoom. It runs move, 8-handle resize (keeps the aspect ratio, also on the edge handles, which
@@ -1448,12 +1460,20 @@ Objects (`js/objects/`):
   the image every frame (the same trap as with token frames). The other kinds keep the outline;
   nothing inside them runs on the compositor.
 - **Fog of war** (`fog.js`, `fogOverlay.js`). `fog.js` holds what the overlay and `OfflineSync`
-  share: `readFog` (`data.fog` completed: range 6 cells, style `plain`), `activeFog` (fog on, map
-  layer, grid on; the range in px), the mask's size, sample lookup, `revealCapsule` (samples
-  whose centre lies within the radius of a segment, in the map's local frame), `isFogged`, and
-  the wire format (`decodeMask` with `DecompressionStream("deflate")`, `encodeMask`). A map whose
-  fog hides draws a `FogOverlay` inside its element, above the image, its effect and its grid
-  and below its frame, so it moves, scales and turns with the map and higher maps cover it.
+  share, mirroring the server's `fog.py`. `test_fog.ClientParityTests` checks that the style list
+  and the limits match.
+  - `readFog` (`data.fog` completed: range 6 cells, style `plain`) and `rangeCells`
+    (`range / grid.amount`).
+  - `activeFog` (fog on, map layer, grid on; the range in cells and px) and `revealRangePx`.
+  - The mask's size (`Mask.for_box`), the sample lookup, and `revealCapsule` (samples whose
+    centre lies within the radius of a segment, edges included, in the map's local frame; the
+    same samples as `Mask.reveal`, rotated maps included).
+  - `isPcToken`/`revealsFog`/`isFogged`, which take the caller's `IsPc` rule.
+  - The wire format (`decodeMask` with `DecompressionStream("deflate")`, `encodeMask`).
+
+  A map whose fog hides draws a `FogOverlay` inside its element, above the image, its effect and
+  its grid and below its frame, so it moves, scales and turns with the map and higher maps cover
+  it.
   - It is a canvas of one pixel per mask sample. A change of the explored area, the style or the
     soft edge draws it once: the style's **fill** (`FogFill.paint`, the look of unexplored fog;
     only `plain`, the theme's `--table-fog-rgb` darkened, so far, and every other style shows as

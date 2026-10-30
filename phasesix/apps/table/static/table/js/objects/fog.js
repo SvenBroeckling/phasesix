@@ -3,7 +3,7 @@ import { battlemapAt, readGrid, toLocal } from "./grid.js";
 
 /**
  * Fog of war on battlemaps, shared by the map overlay (`fogOverlay.js`) and the dev harness
- * (`OfflineSync`), which mirrors the server's `fog.py`.
+ * (`OfflineSync`), which mirrors the server's `fog.py` and `operations.py`.
  *
  * - `data.fog` `{enabled, range, style}` holds a map's settings. `range` is in the grid's unit,
  *   missing means 6 cells; `style` is one of `FOG_STYLES`, missing means `plain`.
@@ -68,10 +68,32 @@ export function validRange(value) {
 }
 
 /**
- * The fog a map hides with: its settings while fog is on, it is a battlemap (map layer, grid
- * switched on), and its reveal range in world px. Null when it hides nothing.
+ * The reveal range in cells of the map's grid: `range / grid.amount`, 6 without a range
+ * (`fog.range_cells`). A range "grows" when this grows, so a resize, which scales the grid,
+ * reveals nothing.
+ * @param {Record<string, any>} data  the map's `data` dict
+ */
+export function rangeCells(data) {
+  const range = data?.fog?.range;
+  return validRange(range) ? range / (readGrid(data)?.amount ?? 1) : DEFAULT_RANGE_CELLS;
+}
+
+/**
+ * The reveal range of a battlemap (map layer, grid switched on) in world px, whether its fog is
+ * on or not (`fog.range_px`; a reset reveals with it even while fog is off). Null for others.
  * @param {Pick<ObjectData, "layer" | "data">} map
- * @returns {{fog: FogSettings, grid: Grid, rangePx: number} | null}
+ */
+export function revealRangePx(map) {
+  const grid = readGrid(map.data);
+  return map.layer === "map" && grid?.enabled ? rangeCells(map.data) * grid.size : null;
+}
+
+/**
+ * The fog a map hides with: its settings while fog is on and it is a battlemap (map layer,
+ * grid switched on; `fog.is_active`), with its reveal range in cells and in world px. Null when
+ * it hides nothing.
+ * @param {Pick<ObjectData, "layer" | "data">} map
+ * @returns {{fog: FogSettings, grid: Grid, cells: number, rangePx: number} | null}
  */
 export function activeFog(map) {
   if (map.layer !== "map") return null;
@@ -79,20 +101,22 @@ export function activeFog(map) {
   if (!grid?.enabled) return null;
   const fog = readFog(map.data);
   if (!fog?.enabled) return null;
-  return { fog, grid, rangePx: (fog.range / grid.amount) * grid.size };
+  const cells = rangeCells(map.data);
+  return { fog, grid, cells, rangePx: cells * grid.size };
 }
 
 /**
- * Mask size for a map of this size: the long side has `MASK_SIDE` samples (`fog.py` computes
- * it the same way).
+ * Mask size for a map of this size: the long side has `MASK_SIDE` samples, the other side
+ * rounded up, after rounding to 6 decimals like `fog.Mask.for_box`.
  * @param {number} width
  * @param {number} height
  * @returns {{cols: number, rows: number}}
  */
 export function maskSize(width, height) {
-  const step = Math.max(width, height) / MASK_SIDE;
-  if (!(step > 0)) return { cols: 1, rows: 1 };
-  return { cols: Math.max(1, Math.ceil(width / step)), rows: Math.max(1, Math.ceil(height / step)) };
+  const long = Math.max(width, height);
+  if (!(long > 0)) return { cols: 1, rows: 1 };
+  const samples = (/** @type {number} */ side) => Math.max(1, Math.ceil(Math.round(((MASK_SIDE * side) / long) * 1e6) / 1e6));
+  return { cols: samples(width), rows: samples(height) };
 }
 
 /**
@@ -132,7 +156,8 @@ export function exploredAt(mask, width, height, x, y) {
 
 /**
  * Explore every sample whose centre lies within `radius` of the segment from `a` to `b` (a
- * capsule; a == b is a circle), all in the map's local frame.
+ * capsule; a == b is a circle), all in the map's local frame. Samples on the edge count, like
+ * in `fog.Mask.reveal`.
  * @param {FogMask} mask
  * @param {number} width  the map's size
  * @param {number} height
@@ -174,24 +199,41 @@ export function revealCapsule(mask, width, height, a, b, radius) {
 }
 
 /**
- * A token that explores the fog: a character's (`character_id`) token that is not hidden. Pets
- * and foes explore nothing.
- * @param {Pick<ObjectData, "kind" | "character_id" | "hidden">} object
+ * Whether a character is a player character. The server counts a character with a campaign
+ * (`fog.PC_TOKENS`); NPCs (plot characters) have none. Clients see only `character_id`, so the
+ * caller decides, e.g. from its token sources.
+ * @typedef {(characterId: number) => boolean} IsPc
  */
-export function revealsFog(object) {
-  return object.kind === "token" && object.character_id != null && !object.hidden;
+
+/**
+ * A player character's token (pets, NPCs and foes are none).
+ * @param {Pick<ObjectData, "kind" | "character_id">} object
+ * @param {IsPc} isPc
+ */
+export function isPcToken(object, isPc) {
+  return object.kind === "token" && object.character_id != null && isPc(object.character_id);
+}
+
+/**
+ * A token that explores the fog: a player character's token that is not hidden (`fog.reveals`).
+ * @param {Pick<ObjectData, "kind" | "character_id" | "hidden">} object
+ * @param {IsPc} isPc
+ */
+export function revealsFog(object, isPc) {
+  return isPcToken(object, isPc) && !object.hidden;
 }
 
 /**
  * Whether the fog hides an object (the server's `fogged`): it is no map-layer object and no
- * character token, and its centre lies on a battlemap with fog on (the topmost one there) at an
- * unexplored sample.
+ * player character's token, and its centre lies on a battlemap with fog on (the topmost one
+ * there) at an unexplored sample.
  * @param {Iterable<ObjectData>} objects  the table
  * @param {ObjectData} object
  * @param {(mapId: string) => FogMask | null | undefined} maskOf  a fog map's explored mask
+ * @param {IsPc} isPc
  */
-export function isFogged(objects, object, maskOf) {
-  if (object.layer === "map" || (object.kind === "token" && object.character_id != null)) return false;
+export function isFogged(objects, object, maskOf, isPc) {
+  if (object.layer === "map" || isPcToken(object, isPc)) return false;
   const x = object.x + object.width / 2;
   const y = object.y + object.height / 2;
   const found = battlemapAt(objects, x, y, (other) => other.id === object.id);

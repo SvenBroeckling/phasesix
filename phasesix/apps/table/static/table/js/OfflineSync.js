@@ -3,7 +3,7 @@ import { IMAGE_PATTERN, PATTERNS, readPattern } from "./clothPatterns.js";
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
 import { OfflineCombat } from "./OfflineCombat.js";
-import { activeFog, emptyMask, encodeMask, isFogged, maskSize, revealCapsule, revealsFog } from "./objects/fog.js";
+import { activeFog, emptyMask, encodeMask, isFogged, maskSize, revealCapsule, revealRangePx, revealsFog } from "./objects/fog.js";
 import { battlemapAt, carriedPatch, carryChange, keptOnGridChange, readGridDefaults, toLocal, tokensOn } from "./objects/grid.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 import { playerMay, readPermissions } from "./permissions.js";
@@ -36,10 +36,11 @@ const WORLD_FOE_RESULTS = 50;
  * In-memory stand-in for the server with the same interface as SyncClient. It answers like the
  * consumer would (asynchronously), so the dev harness exercises the real message flow.
  *
- * It keeps the fog of war like the server: character tokens explore the battlemaps they are
- * placed or moved on, switching fog on or growing its range explores around them, `fogReset`
- * starts over, and a player never receives objects in unexplored fog (`fogged`). Maps that start
- * with fog on are explored as if it had just been switched on.
+ * It keeps the fog of war like the server: player characters' tokens (sources of kind
+ * `character`; NPCs don't count) explore the battlemaps they are placed, moved or shown on,
+ * switching fog on or growing its range (in cells) explores around them, `fogReset` starts over,
+ * and a player never receives objects in unexplored fog (`fogged`). Copies explore nothing. Maps
+ * that start with fog on are explored as if it had just been switched on.
  *
  * @extends {Emitter<SyncEvents>}
  * @implements {Sync}
@@ -80,6 +81,10 @@ export class OfflineSync extends Emitter {
       player_permissions: readPermissions(table.player_permissions),
     };
     this.sources = sources;
+    /** The player characters among the sources: only their tokens explore the fog. */
+    const pcs = new Set(sources.filter((source) => source.kind === "character").map((source) => source.id));
+    /** @type {import("./objects/fog.js").IsPc} */
+    this.isPc = (id) => pcs.has(id);
     this.props = props;
     this.plot = plot;
     this.plotTexts = plotTexts;
@@ -100,7 +105,7 @@ export class OfflineSync extends Emitter {
      */
     this.fogMasks = new Map();
     for (const map of this.objects.values()) {
-      if (this._revealAround(map)) this._storeFog(map);
+      if (activeFog(map) && this._revealAround(map)) this._storeFog(map);
     }
     this._refreshFogged();
     /** @type {import("./types.js").ShowcaseData | null} */
@@ -191,16 +196,17 @@ export class OfflineSync extends Emitter {
         changed.push(token.id);
       }
     }
-    // Fog switched on or a longer range explores around the characters on the map; a moved
-    // character token explores the way it went (carried tokens explore nothing).
+    // Fog that became active or a range that grew in cells explores around the player
+    // characters on the map (after the carry). A moved PC token explores the way it went, one
+    // the GM shows only where it stands; carried tokens explore nothing.
     const fogBefore = activeFog(before);
     const fogAfter = activeFog(object);
-    if (fogAfter && (!fogBefore || fogAfter.fog.range > fogBefore.fog.range) && this._revealAround(object)) {
+    if (fogAfter && (!fogBefore || fogAfter.cells > fogBefore.cells) && this._revealAround(object)) {
       this._storeFog(object);
     }
     const moved = (/** @type {const} */ (["x", "y", "width", "height", "rotation"])).some((key) => before[key] !== object[key]);
-    if (moved) {
-      const map = this._revealBy(object, { x: before.x + before.width / 2, y: before.y + before.height / 2 });
+    if (moved || before.hidden) {
+      const map = this._revealBy(object, before.hidden ? null : { x: before.x + before.width / 2, y: before.y + before.height / 2 });
       if (map) changed.push(map.id);
     }
     this._publish([...changed, ...this._refreshFogged()], visibility);
@@ -211,14 +217,16 @@ export class OfflineSync extends Emitter {
   }
 
   /**
-   * Like the consumer's `fog.reset` (GM only): the map's explored area is cleared, then the
-   * character tokens on it explore around them again.
+   * Like the consumer's `fog.reset` (GM only, map-layer objects only): the map's explored area
+   * is cleared and made for its size now, then the player characters' tokens on it explore
+   * around them again, also while its fog is off.
    * @param {string} id
    */
   fogReset(id) {
     const map = this.objects.get(id);
-    if (!this.me.is_gm || !map) {
-      this._reply({ type: "error", message: map ? "only the game master may do this" : "Unknown object", id });
+    if (!this.me.is_gm || !map || map.layer !== "map") {
+      const message = !this.me.is_gm ? "only the game master may do this" : map ? "only battlemaps have fog of war" : "Unknown object";
+      this._reply({ type: "error", message, id });
       return;
     }
     const visibility = this._visibility();
@@ -395,7 +403,7 @@ export class OfflineSync extends Emitter {
         ...(this.me.is_gm ? {} : { controlled_by: [this.me.user_id ?? 0] }),
       });
     });
-    for (const copy of copies) this._insert(copy);
+    for (const copy of copies) this._insert(copy, false);
     const request = "offline";
     this._reply({ type: "object.duplicated", request, ids: copies.map((copy) => copy.id) });
     // Answered after the copies' upserts, like the server.
@@ -645,15 +653,20 @@ export class OfflineSync extends Emitter {
   }
 
   /**
-   * Add a new object like the server: a character token explores around it, and players get
-   * it only outside unexplored fog.
+   * Add a new object like the server: a player character's token explores around it, a map
+   * with fog on explores around the tokens on it, and players get it only outside unexplored
+   * fog. Copies (`reveal` false) explore nothing, like the consumer's `object.duplicate`.
    * @param {ObjectData} object
+   * @param {boolean} [reveal]
    */
-  _insert(object) {
+  _insert(object, reveal = true) {
     const visibility = this._visibility();
     this.objects.set(object.id, object);
-    const map = this._revealBy(object, null);
-    this._publish([object.id, ...(map ? [map.id] : []), ...this._refreshFogged()], visibility);
+    const ids = [object.id];
+    if (reveal && activeFog(object) && this._revealAround(object)) this._storeFog(object);
+    const map = reveal ? this._revealBy(object, null) : null;
+    if (map) ids.push(map.id);
+    this._publish([...ids, ...this._refreshFogged()], visibility);
   }
 
   /** Whether this client receives an object: players get no hidden or fogged ones. */
@@ -713,7 +726,7 @@ export class OfflineSync extends Emitter {
    * @returns {ObjectData | null} the map, when more of it is explored now
    */
   _revealBy(token, from) {
-    if (!revealsFog(token)) return null;
+    if (!revealsFog(token, this.isPc)) return null;
     const objects = [...this.objects.values()];
     const skip = (/** @type {ObjectData} */ other) => other.id === token.id;
     const centre = { x: token.x + token.width / 2, y: token.y + token.height / 2 };
@@ -729,23 +742,23 @@ export class OfflineSync extends Emitter {
   }
 
   /**
-   * Explore around every character token on a fog map (fog switched on, a longer range, a
-   * reset).
+   * Explore around every visible player character's token on a battlemap (fog switched on, a
+   * longer range, a reset), like `fog.reveal_present`. It doesn't ask whether fog is on.
    * @param {ObjectData} map
    * @returns {boolean} whether more of it is explored now
    */
   _revealAround(map) {
-    const active = activeFog(map);
-    if (!active) return false;
+    const rangePx = revealRangePx(map);
+    if (rangePx === null) return false;
     const objects = [...this.objects.values()];
     let changed = false;
     for (const token of objects) {
-      if (!revealsFog(token)) continue;
+      if (!revealsFog(token, this.isPc)) continue;
       const x = token.x + token.width / 2;
       const y = token.y + token.height / 2;
       if (battlemapAt(objects, x, y)?.map.id !== map.id) continue;
       const centre = toLocal(map, x, y);
-      changed = revealCapsule(this._mask(map), map.width, map.height, centre, centre, active.rangePx + token.width / 2) || changed;
+      changed = revealCapsule(this._mask(map), map.width, map.height, centre, centre, rangePx + token.width / 2) || changed;
     }
     return changed;
   }
@@ -759,7 +772,7 @@ export class OfflineSync extends Emitter {
     /** @type {string[]} */
     const changed = [];
     for (const object of objects) {
-      const fogged = isFogged(objects, object, (id) => this.fogMasks.get(id));
+      const fogged = isFogged(objects, object, (id) => this.fogMasks.get(id), this.isPc);
       if (fogged !== !!object.fogged) changed.push(object.id);
       object.fogged = fogged;
     }
