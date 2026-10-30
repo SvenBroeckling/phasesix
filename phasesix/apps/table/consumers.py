@@ -225,6 +225,7 @@ class TableConsumer(WebsocketConsumer):
         "showcase.hide": "hide_showcase",
         "table.update": "update_table",
         "fog.reset": "reset_fog",
+        "battlemap.remove": "remove_battlemap",
         "ruler": "ruler",
         "cursor": "cursor",
         "cursor.leave": "leave_cursor",
@@ -805,6 +806,11 @@ class TableConsumer(WebsocketConsumer):
         """GM: explore a battlemap's fog of war afresh (see ``fog.py``)."""
         self.require_gm()
         operations.reset_fog(self.table, self.get_object(content))
+
+    def remove_battlemap(self, content):
+        """GM: make a battlemap a plain image again (``operations.remove_battlemap``)."""
+        self.require_gm()
+        operations.remove_battlemap(self.table, self.get_object(content))
 
     def add_to_combat(self, content):
         combat.add(self.table, content.get("token_ids"), self.user, self.is_gm)

@@ -40,7 +40,8 @@ const WORLD_FOE_RESULTS = 50;
  * `character`; NPCs don't count) explore the battlemaps they are placed, moved or shown on,
  * switching fog on or growing its range (in cells) explores around them, `fogReset` starts over,
  * and a player never receives objects in unexplored fog (`fogged`). Copies explore nothing. Maps
- * that start with fog on are explored as if it had just been switched on.
+ * that start with fog on are explored as if it had just been switched on. `removeBattlemap` makes
+ * a battlemap a plain image again, and what its fog hid comes out.
  *
  * @extends {Emitter<SyncEvents>}
  * @implements {Sync}
@@ -233,6 +234,40 @@ export class OfflineSync extends Emitter {
     this.fogMasks.delete(id);
     this._revealAround(map);
     this._storeFog(map);
+    this._publish([id, ...this._refreshFogged()], visibility);
+  }
+
+  /**
+   * Like the consumer's `battlemap.remove` (GM only, images and maps): the battlemap goes to the
+   * bottom of the objects layer, without its grid, fog settings and explored area. The tokens on
+   * it stay where they are, and what its fog hid comes out of it.
+   * @param {string} id
+   */
+  removeBattlemap(id) {
+    const map = this.objects.get(id);
+    const image = !!map && (map.kind === "image" || map.kind === "map");
+    const battlemap = image && (map.layer === "map" || "grid" in map.data || "fog" in map.data || !!map.fog);
+    if (!this.me.is_gm || !map || !battlemap) {
+      const message = !this.me.is_gm
+        ? "only the game master may do this"
+        : !map
+          ? "Unknown object"
+          : image
+            ? "this image is no battlemap"
+            : "only images can be battlemaps";
+      this._reply({ type: "error", message, id });
+      return;
+    }
+    const visibility = this._visibility();
+    const others = [...this.objects.values()].filter((other) => other.layer === "objects" && other.id !== id);
+    const bottom = Math.min(...others.map((other) => other.z));
+    if (others.length && bottom <= map.z) map.z = bottom - 1;
+    map.layer = "objects";
+    const { grid: _grid, fog: _fog, ...data } = map.data;
+    map.data = data;
+    // The server sends `fog` only for map-layer objects and explored fog.
+    delete map.fog;
+    this.fogMasks.delete(id);
     this._publish([id, ...this._refreshFogged()], visibility);
   }
 

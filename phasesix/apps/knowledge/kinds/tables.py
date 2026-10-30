@@ -22,8 +22,8 @@ an object changes it (``DATA_KEYS`` per kind) and deleting it removes it.
 
 A battlemap's fog of war (``apps.table.fog``) shows in its summary line and
 as ``fog`` in its document; its ``data.fog`` is written like its grid, key by
-key, and ``reset_fog`` explores it afresh. Objects in unexplored fog show
-``fogged``.
+key, and ``reset_fog`` explores it afresh. ``remove_battlemap`` makes a
+battlemap a plain image again. Objects in unexplored fog show ``fogged``.
 """
 
 import math
@@ -168,6 +168,13 @@ RESET_FOG_HINT = (
     "cleared, and only what the player characters' tokens on it see now is "
     "explored again. Map layer only."
 )
+REMOVE_BATTLEMAP_HINT = (
+    "true makes the battlemap a plain image again: it moves to the bottom of the "
+    "objects layer and loses its grid, its fog of war and the explored part; the "
+    "tokens on it stay where they are."
+)
+# Row write fields that act instead of changing a value, in the order they run.
+ACTION_FIELDS = ("reset_fog", "remove_battlemap")
 IMAGE_DATA = {
     "grid": GRID_HINT,
     "fog": FOG_HINT,
@@ -754,13 +761,15 @@ class ObjectDoc(Doc):
         table = gm_table(self.user, self.table)
         obj = get_table_object(table, self.id)
         fields = dict(fields) if isinstance(fields, dict) else fields
-        reset = False
-        if isinstance(fields, dict) and "reset_fog" in fields:
-            refuse_unknown(fields, object_fields(obj.kind))
-            reset = _flag(fields, "reset_fog")
-            del fields["reset_fog"]
+        actions = set()
+        for name in ACTION_FIELDS:
+            if isinstance(fields, dict) and name in fields:
+                refuse_unknown(fields, object_fields(obj.kind))
+                if _flag(fields, name):
+                    actions.add(name)
+                del fields[name]
         answer = object_path(obj)
-        if fields or not reset:
+        if fields or not actions:
             patch = object_patch(table, obj, fields)
             with operation_errors():
                 obj, carried = operations.update_object(table, obj.pk, patch)
@@ -769,10 +778,14 @@ class ObjectDoc(Doc):
                     f"; the map carried {len(carried)} token(s) along: "
                     + ", ".join(object_path(token) for token in carried)
                 )
-        if reset:
+        if "reset_fog" in actions:
             with operation_errors():
                 operations.reset_fog(table, obj)
             answer += "; its fog of war is explored afresh"
+        if "remove_battlemap" in actions:
+            with operation_errors():
+                operations.remove_battlemap(table, obj)
+            answer += "; it is a plain image now"
         return answer
 
     def delete(self):
@@ -793,6 +806,7 @@ def object_fields(kind):
     fields = {**OBJECT_FIELDS, "data": data}
     if kind in (TableObject.KIND_MAP, TableObject.KIND_IMAGE):
         fields["reset_fog"] = RESET_FOG_HINT
+        fields["remove_battlemap"] = REMOVE_BATTLEMAP_HINT
     return fields
 
 
@@ -933,7 +947,8 @@ document; tokens need that grid to go "on" it.
 on its object document. Player characters' tokens reveal it as they move; \
 foes, NPCs and the game master's notes in unexplored fog stay hidden from \
 the players until a character comes near (pets and what players control \
-stay in sight). "reset_fog": true explores a map afresh.
+stay in sight). "reset_fog": true explores a map afresh, and \
+"remove_battlemap": true makes it a plain image again.
 - Hide what the players should discover ("hidden": true) until the game \
 master reveals it. Notes for the game master, such as an element's \
 gm_notes, stay hidden.

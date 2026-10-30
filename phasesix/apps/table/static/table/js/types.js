@@ -443,6 +443,8 @@
  *   snapshot (dropped while offline)
  * @property {(id: string) => void} fogReset  cover a battlemap's explored area with fog again; the
  *   character tokens on it explore around them anew (GM only; dropped while offline)
+ * @property {(id: string) => void} removeBattlemap  make a battlemap a plain image again: the
+ *   objects layer, no grid, no fog of war; the tokens on it stay (GM only; dropped while offline)
  * @property {<K extends keyof SyncEvents>(event: K, handler: (payload: SyncEvents[K]) => void) => () => void} on
  */
 

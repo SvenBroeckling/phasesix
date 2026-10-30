@@ -215,6 +215,14 @@ export class SyncClient extends Emitter {
   }
 
   /**
+   * Make a battlemap a plain image again (GM only); live only, like a showcase.
+   * @param {string} id
+   */
+  removeBattlemap(id) {
+    this._send({ type: "battlemap.remove", id });
+  }
+
+  /**
    * Change the table's settings (GM only); live only, like a showcase.
    * @param {import("./types.js").TablePatch} patch
    */

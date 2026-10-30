@@ -313,6 +313,7 @@ export class Table {
         if (final) this.sync.update(id, patch);
       },
       onFogReset: (id) => this.sync.fogReset(id),
+      onRemoveBattlemap: (id) => this.sync.removeBattlemap(id),
     });
     /** Measure objects: their size labels, and the bar for changing a selected one. */
     this.measureLabels = new MeasureLabels(this.store);

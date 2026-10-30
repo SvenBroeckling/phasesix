@@ -602,6 +602,8 @@ const ENGLISH = {
   "map.fogReset": "Reset fog",
   "map.fogResetTitle": "Cover the whole map with fog again; character tokens explore around them anew",
   "map.fogStyle": "Fog look",
+  "map.remove": "Remove battlemap",
+  "map.removeTitle": "Make this a plain image again, without grid and fog of war; tokens stay where they are",
   "fog.style.plain": "Plain",
   "fog.style.fog": "Drifting mist",
   "fog.style.clouds": "Clouds",

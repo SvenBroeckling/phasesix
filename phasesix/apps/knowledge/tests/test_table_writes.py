@@ -391,6 +391,58 @@ class ObjectWriteTest(TableWriteCase):
         self.assertTrue(self.explored_at(100, 100))
         group_send.assert_not_called()
 
+    def test_the_game_master_removes_a_battlemap(self, group_send):
+        self.explored_map()
+        path = self.object_path(self.map)
+        token = (self.npc_token.x, self.npc_token.y)
+        self.assertIn("remove_battlemap", read_frontmatter(self.read(path))["fields"])
+
+        answer = self.write(path, {"remove_battlemap": True})
+
+        self.assertEqual(answer, f"{path}; it is a plain image now")
+        self.map.refresh_from_db()
+        self.assertEqual(self.map.layer, TableObject.LAYER_OBJECTS)
+        self.assertEqual(self.map.data, {})
+        self.assertEqual(bytes(self.map.fog_explored), b"")
+        self.npc_token.refresh_from_db()
+        self.assertEqual((self.npc_token.x, self.npc_token.y), token)
+        upserts = [
+            message["object"]
+            for message in sent(group_send, self.table.players_group)
+            if message["type"] == "object.upserted"
+        ]
+        self.assertEqual(upserts[-1], self.map.as_dict())
+
+    def test_removing_a_battlemap_is_for_the_game_master_and_battlemaps(
+        self, group_send
+    ):
+        image = TableObject.objects.create(
+            table=self.table, kind=TableObject.KIND_IMAGE
+        )
+        map_path = self.object_path(self.map)
+        for path, fields, token, message in (
+            (
+                map_path,
+                {"remove_battlemap": 1},
+                None,
+                "remove_battlemap: expected true or false",
+            ),
+            (
+                self.object_path(self.trap),
+                {"remove_battlemap": True},
+                None,
+                "unknown field",
+            ),
+            (self.object_path(image), {"remove_battlemap": True}, None, "no battlemap"),
+            (map_path, {"remove_battlemap": True}, self.player_token, ""),
+        ):
+            with self.subTest(fields=fields, token=token):
+                text = self.write(path, fields, token=token, expect_error=True)
+                self.assertIn(message, text)
+        self.map.refresh_from_db()
+        self.assertEqual(self.map.layer, TableObject.LAYER_MAP)
+        group_send.assert_not_called()
+
     def test_players_and_outsiders_may_not_change_objects(self, group_send):
         path = self.object_path(self.npc_token)
         for token in (self.player_token, self.outsider_token):

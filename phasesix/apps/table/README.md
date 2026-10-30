@@ -102,7 +102,11 @@ keys the server checks as well, among them the grid's `unit`, `amount` and `snap
   server checks) says whether objects moved onto the map snap to its cells; anything but
   `false` reads as on, so maps without it snap. A grid switched on for the first time takes
   size, colour, opacity, unit and amount from the table's `grid_defaults` and snaps. Tokens
-  follow the grid, see "Tokens on battlemaps" below.
+  follow the grid, see "Tokens on battlemaps" below. A patch can't drop the key (`data` is
+  merged), so the GM's `battlemap.remove` (`operations.remove_battlemap`) turns a battlemap back
+  into a plain image: it moves to the objects layer, below everything there (so it stays under
+  what lay on it), and loses `grid`, `fog` and its explored fog. Its kind and other keys stay,
+  and the tokens on it stay where they are. Players can't do it, not even with `edit_all`.
 - `fog` `{enabled, range, style}`: a battlemap's fog of war, checked by the server
   (`protocol.clean_fog`); see "Fog of war".
 - `playback` `{playing, loop, volume, position, updated_at}` holds the shared audio/video state.
@@ -161,6 +165,7 @@ users, strangers and foreign origins are closed without being accepted.
 | `showcase.hide` | GM | – |
 | `table.update` | GM | `patch` with any of `name`, `background_color`, `pattern`, `grid_defaults`, `start_view` (see "Table settings") |
 | `fog.reset` | GM | `id` of a map-layer object: its fog is explored afresh (see "Fog of war") |
+| `battlemap.remove` | GM | `id` of a battlemap (an `image` or `map`): it becomes a plain image again (see `grid` under the `data` conventions) |
 | `combat.add`, `combat.remove` | GM, player (tokens they control) | `token_ids` |
 | `combat.roll` | same; GM only for `who` | `token_ids`, or `who: "npcs"` |
 | `combat.set_initiative` | same as roll | `token_id`, `value` (-99..999) |
@@ -602,6 +607,10 @@ revealed: there are no walls and no line of sight. All of it is per map object.
 - **Reset.** `fog.reset` (GM only, `operations.reset_fog`) clears the mask, reveals around the
   PC tokens on the map again and broadcasts it. Switching fog off keeps the mask, so switching
   it on again brings the explored area back.
+- **Removing the battlemap.** `battlemap.remove` (GM only, `operations.remove_battlemap`) drops
+  `data.fog` and the mask with the grid and takes the image off the map layer. The objects its
+  fog hid come out of it, and the image itself is fogged when it now lies in another map's
+  unexplored fog. Using the image as a battlemap again starts with no fog and nothing explored.
 - **Copies start unexplored.** Duplicating or pasting a map and cloning a table
   (`cloning.clone_table`) copy `data.fog` but not `fog_explored`. A new or copied map with fog
   on reveals around the PC tokens on it at once.
@@ -636,13 +645,13 @@ revealed: there are no walls and no line of sight. All of it is per map object.
   `fogged` false, and players would get it. So every transaction that changes a fog input or
   works `fogged` out takes the table's fog lock first, before any row lock (`fog.lock`, a
   PostgreSQL `pg_advisory_xact_lock(namespace, table id)`): `update_object`, `create_object`,
-  `create_file_object`, `delete_object` of a map, `reset_fog`, `reveal_for_token`, the
-  consumer's duplicate, `settle_new_objects` and `placement.place_free` (picked items, MCP
-  placement), which takes it before it locks the table row. An advisory lock conflicts only
-  with itself, so object inserts and the table row aren't blocked by it. The order is always
-  fog lock → object or map → the tokens a map carries; paths without it (health sync, combat)
-  never wait for it, so it adds no deadlock. It serialises the commits of one table, not the
-  previews.
+  `create_file_object`, `delete_object` of a map, `reset_fog`, `remove_battlemap`,
+  `reveal_for_token`, the consumer's duplicate, `settle_new_objects` and `placement.place_free`
+  (picked items, MCP placement), which takes it before it locks the table row. An advisory lock
+  conflicts only with itself, so object inserts and the table row aren't blocked by it. The
+  order is always fog lock → object or map → the tokens a map carries; paths without it (health
+  sync, combat) never wait for it, so it adds no deadlock. It serialises the commits of one
+  table, not the previews.
 - **Known limits.** A GM (or `edit_all`) drag of a visible object into unexplored fog is
   relayed to players as previews until the final update deletes it for them, so they see where
   it went. Changes outside these operations don't recompute `fogged`: a character switched
@@ -653,7 +662,9 @@ revealed: there are no walls and no line of sight. All of it is per map object.
   has `fog` `{enabled, active, style, range, unit, explored}`. Every object document has
   `fogged`, and a fogged object's line ends in "fogged". A write sets `data.fog` key by key,
   like the grid, checked by `protocol.clean_fog`. `"reset_fog": true` on a map's document
-  calls `operations.reset_fog`. A map uploaded with `table_upload_url` takes a `fog` field.
+  calls `operations.reset_fog`, and `"remove_battlemap": true` calls
+  `operations.remove_battlemap` (after the other fields and a reset). A map uploaded with
+  `table_upload_url` takes a `fog` field.
 - **Client.** The map panel switches fog on and off, picks its look, sets the range and resets.
   A canvas inside the map draws the fog once per change, opaque for players and at 50 % for the
   GM. Most looks add slowly moving layers, and fogged objects carry the GM's "In fog of war"
@@ -1413,7 +1424,8 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   reconnect re-syncs from `state`. It throttles previews to about 20/s per object, and the final
   update is sent on pointer up. While the socket is down it queues the last merged patch per
   object, deletions and creations, and flushes them after the resync. Queued playback changes
-  get a fresh `updated_at`. `fog.reset` is sent live only, like a showcase.
+  get a fresh `updated_at`. `fog.reset` and `battlemap.remove` are sent live only, like a
+  showcase.
 - **`OfflineSync`** has the same interface and works in memory. It answers asynchronously like
   the consumer (including the token sources) and powers `dev.html` and, as `SandboxSync`,
   the sandbox. It keeps the fog of war like the server (see "Fog of war"), with the shared
@@ -1427,6 +1439,8 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   - copies explore nothing;
   - `fogReset` takes map-layer objects only, makes a fresh mask for the map's size and explores
     again, also while fog is off;
+  - `removeBattlemap` takes the GM's battlemaps (`image` or `map`) to the bottom of the objects
+    layer without `grid`, `fog` and mask, and refuses with the server's words;
   - the objects' `fogged` follows. As a player it leaves fogged objects out of `state` and sends
     `object.deleted`/`object.upserted` when they go into or come out of the fog.
 
@@ -1540,8 +1554,10 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   switch, its look ("Fog look", a select of all 10 styles), "Reveal range" in the grid's unit,
   6 cells while unset, and the GM's "Reset fog",
   enabled while fog is on, which sends `fog.reset` without asking first), cell size, offset,
-  colour, opacity, and "fit grid" (drag a rectangle over exactly one map cell). A fog change
-  sends the whole `data.fog`, keeping a missing range and style missing.
+  colour, opacity, "fit grid" (drag a rectangle over exactly one map cell) and the GM's "Remove
+  battlemap", which sends `battlemap.remove`, also without asking (like "Reset fog"), and then
+  offers "Use as battlemap" again. A fog change sends the whole `data.fog`, keeping a missing
+  range and style missing.
 - **`TokenPicker`** is the GM side panel. It loads `sources_url`, groups the sources into PCs,
   companions, NPCs, foes and adventure foes (the plot's), and has a search filter. A source
   dragged onto the table, or clicked to place it at the view centre, sends `object.create` with

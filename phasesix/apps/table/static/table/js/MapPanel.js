@@ -16,23 +16,26 @@ const MAP_KINDS = new Set(["image", "map"]);
 /**
  * GM panel for the selected image: turn it into a battlemap and adjust its grid, including
  * "fit grid", where the GM drags a rectangle over one cell of the map, and its fog of war (on or
- * off, its look, the reveal range in the grid's unit, and for the GM "Reset fog"). While the GM
- * lets players edit everything, they adjust the grid and the fog of a battlemap too; making one
- * changes its layer, and resetting its fog, which stay the GM's.
+ * off, its look, the reveal range in the grid's unit, and for the GM "Reset fog"), and for the GM
+ * "Remove battlemap", which makes it a plain image again. While the GM lets players edit
+ * everything, they adjust the grid and the fog of a battlemap too; making one and removing it
+ * change its layer, and resetting its fog, which stay the GM's.
  */
 export class MapPanel {
   /**
    * @param {{root: HTMLElement, viewport: HTMLElement, overlay: HTMLElement, camera: Camera,
    *   store: ObjectStore, selection: Selection,
    *   onPatch: (id: string, patch: ObjectPatch, final: boolean) => void,
-   *   onFogReset?: (id: string) => void,
+   *   onFogReset?: (id: string) => void, onRemoveBattlemap?: (id: string) => void,
    *   canEditContent?: (object: TableObject) => boolean}} options  `canEditContent`: whether the
    *   user may change the object's data (default: the GM only); `onFogReset`: cover the map
-   *   with fog again (`fog.reset`, GM only)
+   *   with fog again (`fog.reset`, GM only); `onRemoveBattlemap`: make it a plain image again
+   *   (`battlemap.remove`, GM only)
    */
-  constructor({ root, viewport, overlay, camera, store, selection, onPatch, onFogReset = () => {}, canEditContent = () => store.me.is_gm }) {
+  constructor({ root, viewport, overlay, camera, store, selection, onPatch, onFogReset = () => {}, onRemoveBattlemap = () => {}, canEditContent = () => store.me.is_gm }) {
     this.canEditContent = canEditContent;
     this.onFogReset = onFogReset;
+    this.onRemoveBattlemap = onRemoveBattlemap;
     this.viewport = viewport;
     this.camera = camera;
     this.store = store;
@@ -86,6 +89,10 @@ export class MapPanel {
     this.fitHint = document.createElement("div");
     this.fitHint.className = "table-panel__hint";
     this.fitHint.hidden = true;
+    this.removeButton = panelButton(t("map.remove"), () => {
+      if (this.target) this.onRemoveBattlemap(this.target.id);
+    });
+    this.removeButton.title = t("map.removeTitle");
     this._build();
 
     const refresh = () => this.update();
@@ -129,9 +136,10 @@ export class MapPanel {
     if (document.activeElement !== this.fogStyleSelect) this.fogStyleSelect.value = fog?.style ?? DEFAULT_FOG_STYLE;
     this._setValue(this.rangeInput, fog ? fog.range : 6 * grid.amount);
     this.rangeUnit.textContent = t(`unit.${grid.unit}`);
-    // Only the GM resets the fog, also while players edit everything.
+    // Only the GM resets the fog and removes the battlemap, also while players edit everything.
     this.resetFogButton.hidden = !gm;
     this.resetFogButton.disabled = !fog?.enabled;
+    this.removeButton.hidden = !gm;
   }
 
   /** A fresh grid with the table's defaults for new battlemaps. */
@@ -223,7 +231,7 @@ export class MapPanel {
     const hintText = document.createElement("span");
     hintText.textContent = t("map.fitHint");
     this.fitHint.append(hintText, panelButton(t("map.fitCancel"), () => this.cancelFit()));
-    this.fields.append(this.fitButton, this.fitHint);
+    this.fields.append(this.fitButton, this.fitHint, this.removeButton);
 
     this.element.append(title, this.useButton, this.fields);
   }

@@ -40,6 +40,7 @@ for an invalid table name.
   tokens on a changed battlemap move with it.
 - ``delete_object(table, obj)``: the object, its file and its place in combat.
 - ``reset_fog(table, obj)``: a battlemap's fog of war explored afresh.
+- ``remove_battlemap(table, obj)``: a battlemap made a plain image again.
 
 Fog of war (``fog.py``): creating or moving a player character's token
 reveals the fog under it (``reveal_for_token``, after the commit), and a map
@@ -63,7 +64,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Min
 from django.utils.translation import gettext as _
 
 from apps.table import combat, fog, props, protocol, sources, table_settings
@@ -608,6 +609,46 @@ def reset_fog(table, obj):
             protocol.broadcast_upserted, obj, was_hidden=obj.hidden_from_players
         )
         broadcast_fog_changes(table, fog.refresh_fogged(table, fog.area_of(obj)))
+    return obj
+
+
+def remove_battlemap(table, obj):
+    """Turn the battlemap ``obj`` back into a plain image and tell everyone; return it.
+
+    It leaves the map layer for the objects layer, below everything there, so
+    it stays under what lay on it, and loses its grid, its fog settings and
+    its explored fog. The tokens on it stay where they are, and the objects
+    its fog hid come out of it. ``obj`` is read again under the fog lock.
+    """
+    with transaction.atomic():
+        fog.lock(table)
+        locked = TableObject.objects.select_for_update(of=("self",))
+        obj = get_object(table, obj.pk, locked)
+        if obj.kind not in (TableObject.KIND_IMAGE, TableObject.KIND_MAP):
+            raise ProtocolError(_("only images can be battlemaps"))
+        data = obj.data if isinstance(obj.data, dict) else {}
+        if obj.layer != TableObject.LAYER_MAP and not (
+            {"grid", "fog"} & set(data) or obj.fog_explored
+        ):
+            raise ProtocolError(_("this image is no battlemap"))
+        was_hidden = obj.hidden_from_players
+        before = copy.copy(obj)
+        bottom = (
+            table.tableobject_set.filter(layer=TableObject.LAYER_OBJECTS)
+            .exclude(pk=obj.pk)
+            .aggregate(bottom=Min("z"))["bottom"]
+        )
+        if bottom is not None and bottom <= obj.z:
+            obj.z = max(-protocol.MAX_Z, bottom - 1)
+        obj.layer = TableObject.LAYER_OBJECTS
+        obj.data = {
+            key: value for key, value in data.items() if key not in ("grid", "fog")
+        }
+        obj.fog_explored = b""
+        obj.save()
+        changes = refresh_fog(table, before, obj)
+    after_commit(protocol.broadcast_upserted, obj, was_hidden=was_hidden)
+    broadcast_fog_changes(table, changes, told={obj.pk})
     return obj
 
 
