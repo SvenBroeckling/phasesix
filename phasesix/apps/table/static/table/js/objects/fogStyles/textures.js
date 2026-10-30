@@ -105,6 +105,178 @@ export function noise(size, { seed, period = 4, octaves = 5, persistence = 0.5 }
 }
 
 /**
+ * Noise sampled through two more noises (domain warping): swirling, ink-like structures, still
+ * seamless. `warp` is the largest shift as a share of the tile.
+ * @param {number} size
+ * @param {{seed: number, period?: number, octaves?: number, warp?: number}} options
+ * @returns {Float32Array}
+ */
+export function warpedNoise(size, { seed, period = 3, octaves = 5, warp = 0.15 }) {
+  const base = noise(size, { seed, period, octaves });
+  const wx = noise(size, { seed: seed + 101, period: 2, octaves: 3 });
+  const wy = noise(size, { seed: seed + 202, period: 2, octaves: 3 });
+  const shift = warp * size * 2;
+  const values = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      values[i] = sampleWrapped(base, size, x + (wx[i] - 0.5) * shift, y + (wy[i] - 0.5) * shift);
+    }
+  }
+  return values;
+}
+
+/**
+ * A value of a tileable field between its pixels (bilinear, wrapping around).
+ * @param {Float32Array} values
+ * @param {number} size
+ * @param {number} x
+ * @param {number} y
+ */
+function sampleWrapped(values, size, x, y) {
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const tx = x - x0;
+  const ty = y - y0;
+  const c0 = ((x0 % size) + size) % size;
+  const c1 = (c0 + 1) % size;
+  const r0 = (((y0 % size) + size) % size) * size;
+  const r1 = ((((y0 + 1) % size) + size) % size) * size;
+  const top = values[r0 + c0] + (values[r0 + c1] - values[r0 + c0]) * tx;
+  const bottom = values[r1 + c0] + (values[r1 + c1] - values[r1 + c0]) * tx;
+  return top + (bottom - top) * ty;
+}
+
+/**
+ * Fine grain: every pixel a random alpha up to `alpha` of one colour.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} size
+ * @param {{seed: number, alpha: number, colour: [number, number, number]}} options
+ */
+export function paintGrain(ctx, size, { seed, alpha, colour }) {
+  const image = ctx.createImageData(size, size);
+  const pixels = image.data;
+  for (let i = 0; i < size * size; i++) {
+    pixels[i * 4] = colour[0];
+    pixels[i * 4 + 1] = colour[1];
+    pixels[i * 4 + 2] = colour[2];
+    pixels[i * 4 + 3] = Math.round(hash(i, 21, seed) * alpha * 255);
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+/**
+ * Draw `draw(x, y)` at a point and at its copies across the tile's edges, so a shape that
+ * reaches over an edge continues on the other side.
+ * @param {number} size
+ * @param {number} x
+ * @param {number} y
+ * @param {number} reach  how far the shape reaches from its point
+ * @param {(x: number, y: number) => void} draw
+ */
+export function wrapped(size, x, y, reach, draw) {
+  for (const dx of [-size, 0, size]) {
+    for (const dy of [-size, 0, size]) {
+      const cx = x + dx;
+      const cy = y + dy;
+      if (cx < -reach || cy < -reach || cx > size + reach || cy > size + reach) continue;
+      draw(cx, cy);
+    }
+  }
+}
+
+/**
+ * Ice crystals: six-armed dendrites with two pairs of side branches per arm, thin and pale.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} size
+ * @param {{seed: number, count: number}} options
+ */
+export function paintCrystals(ctx, size, { seed, count }) {
+  ctx.lineCap = "round";
+  for (let i = 0; i < count; i++) {
+    const radius = (0.012 + hash(i, 13, seed) ** 2 * 0.045) * size;
+    const turn = (hash(i, 14, seed) * Math.PI) / 3;
+    ctx.strokeStyle = `rgba(240, 248, 255, ${0.18 + hash(i, 15, seed) * 0.32})`;
+    ctx.lineWidth = 0.7 + radius / 40;
+    wrapped(size, hash(i, 11, seed) * size, hash(i, 12, seed) * size, radius, (x, y) => {
+      ctx.beginPath();
+      for (let arm = 0; arm < 6; arm++) {
+        const angle = turn + (arm * Math.PI) / 3;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + cos * radius, y + sin * radius);
+        for (const at of [0.4, 0.7]) {
+          const bx = x + cos * radius * at;
+          const by = y + sin * radius * at;
+          const length = radius * (1 - at) * 0.6;
+          for (const side of [-1, 1]) {
+            const branch = angle + (side * Math.PI) / 3;
+            ctx.moveTo(bx, by);
+            ctx.lineTo(bx + Math.cos(branch) * length, by + Math.sin(branch) * length);
+          }
+        }
+      }
+      ctx.stroke();
+    });
+  }
+}
+
+/**
+ * Runes: small glowing glyphs of straight and curved strokes on a stem, each slightly turned.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} size
+ * @param {{seed: number, count: number, colour: string}} options  `colour` as "r, g, b"
+ */
+export function paintRunes(ctx, size, { seed, count, colour }) {
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (let i = 0; i < count; i++) {
+    const height = (0.035 + hash(i, 33, seed) * 0.025) * size;
+    const half = height / 2;
+    const strokes = [0, 1, 2, 3, 4, 5].filter((stroke) => hash(i, 40 + stroke, seed) < 0.38);
+    const turn = (hash(i, 34, seed) - 0.5) * 0.5;
+    wrapped(size, hash(i, 31, seed) * size, hash(i, 32, seed) * size, height, (x, y) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(turn);
+      ctx.strokeStyle = `rgba(${colour}, ${0.55 + hash(i, 35, seed) * 0.35})`;
+      ctx.shadowColor = `rgba(${colour}, 0.9)`;
+      ctx.shadowBlur = height * 0.35;
+      ctx.lineWidth = Math.max(1, height * 0.08);
+      ctx.beginPath();
+      ctx.moveTo(0, -half);
+      ctx.lineTo(0, half);
+      const w = height * 0.32;
+      for (const stroke of strokes.length ? strokes : [0]) {
+        if (stroke === 0) {
+          ctx.moveTo(0, -half);
+          ctx.lineTo(w, -half * 0.3);
+        } else if (stroke === 1) {
+          ctx.moveTo(0, half * 0.2);
+          ctx.lineTo(-w, half * 0.75);
+        } else if (stroke === 2) {
+          ctx.moveTo(-w * 0.8, 0);
+          ctx.lineTo(w * 0.8, 0);
+        } else if (stroke === 3) {
+          ctx.moveTo(0, -half * 0.6);
+          ctx.arc(0, -half * 0.15, half * 0.45, -Math.PI / 2, Math.PI / 2);
+        } else if (stroke === 4) {
+          ctx.moveTo(0, -half * 0.2);
+          ctx.lineTo(-w, -half * 0.7);
+        } else {
+          ctx.moveTo(-w * 0.7, half);
+          ctx.lineTo(0, half * 0.55);
+          ctx.lineTo(w * 0.7, half);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+}
+
+/**
  * Paint noise into a tile: `colour(value)` gives `[r, g, b, a]` (0..255) per pixel.
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} size
@@ -129,9 +301,10 @@ export function paintNoise(ctx, size, values, colour) {
  * around the edges so the tile repeats seamlessly.
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} size
- * @param {{seed: number, count: number, bright?: number}} options  `bright`: share of glowing stars
+ * @param {{seed: number, count: number, bright?: number, warm?: boolean}} options  `bright`: share of
+ *   glowing stars; `warm` false: no warm tints (ice glints)
  */
-export function paintStars(ctx, size, { seed, count, bright = 0.08 }) {
+export function paintStars(ctx, size, { seed, count, bright = 0.08, warm = true }) {
   for (let i = 0; i < count; i++) {
     const x = hash(i, 1, seed) * size;
     const y = hash(i, 2, seed) * size;
@@ -139,7 +312,7 @@ export function paintStars(ctx, size, { seed, count, bright = 0.08 }) {
     const radius = glow ? 1.2 + hash(i, 4, seed) * 1.1 : 0.45 + hash(i, 4, seed) * 0.7;
     // Mostly white, some faintly blue or warm.
     const tint = hash(i, 5, seed);
-    const colour = tint < 0.2 ? "200, 215, 255" : tint > 0.88 ? "255, 228, 196" : "240, 244, 255";
+    const colour = tint < 0.2 ? "200, 215, 255" : tint > 0.88 && warm ? "255, 228, 196" : "240, 244, 255";
     for (const dx of [-size, 0, size]) {
       for (const dy of [-size, 0, size]) {
         const cx = x + dx;
