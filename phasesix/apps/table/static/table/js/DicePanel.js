@@ -273,10 +273,16 @@ export class DicePanel {
   }
 
   /**
-   * Save a partial change; on failure, show the error and put the controls back.
+   * Save a partial change; on failure, show the error and put the controls back. Without a url
+   * (the sandbox) the change only lasts for this page.
    * @param {{skin?: string, effects?: Record<string, string>, effect_tint?: string}} patch
    */
   _save(patch) {
+    if (!this.url) {
+      this.saved = normalise({ ...this.saved, ...patch, effects: { ...this.saved.effects, ...patch.effects } });
+      this._show(this.saved);
+      return this._queue;
+    }
     this._pending += 1;
     this._setStatus(t("dice.saving"), "busy");
     this._queue = this._queue.then(async () => {
@@ -310,6 +316,7 @@ export class DicePanel {
 
   /** Fetch the stored preferences (another tab may have changed them). */
   async _reload() {
+    if (!this.url) return;
     try {
       const body = await fetchJson(this.url);
       if (this._pending) return;

@@ -1192,6 +1192,44 @@ campaign table to prepare it for adopting campaigns (`clone_plot_table`):
 The client mirrors these rules only to hide controls the server would refuse. Players never get
 the `data` editors, the inspector or the map panel.
 
+## Sandbox
+
+"Try the table" (`/table/try/`, `table:sandbox`, `sandbox.TableSandboxView`) lets anyone,
+logged in or not, play a demo scene without an account. It runs entirely in the browser:
+
+- **Nothing reaches the server.** The page config has no endpoint URLs, no `ws_url` and no
+  CSRF token (the view never calls `get_token`). `static/table/js/sandbox/main.js` runs the
+  real client on `SandboxSync`, which extends `OfflineSync`, so it acts like the dev harness
+  (and picks up whatever OfflineSync learns). Dropped images become object URLs. The dev
+  harness itself (`dev.html`, `js/dev/`) never ships, so the sandbox has its own modules.
+  `test_sandbox` checks that every module the sandbox imports is in the import map.
+- **The scene is built in Python** (`sandbox.scene`), so its texts go through gettext: a
+  locked, gridded battlemap (`static/table/sandbox/battlemap.svg`, our own work), three heroes,
+  three foes (the last one hidden), candles from the two procedural props, a measured area, a
+  "Try this" note and a hidden GM note. Note `html` is rendered on the server like a real
+  note's. The heroes are random `may_appear_on_start_page` characters with a portrait,
+  scoped like the index page (a world brand's own, all of them on PhaseSix). The foes are
+  random foes of the brand's world (`Foe.objects.for_world`), or of the core extensions on
+  PhaseSix (`for_world(None)` has no world to read). Without homebrew, and with images first.
+  Fallback heroes and foes fill up what is missing. Ids are synthetic, so no token links a
+  real character or foe. The view only reads; it never creates a table or an object.
+- **Roles.** The visitor is the GM (user 1) with every tool. `?as=player` shows the scene as
+  the player (user 2) who controls the heroes: hidden objects are left out, as the consumer
+  would.
+- **Settings stay local.** `DicePanel` and `LooksPanel` take an empty `url` as "local only":
+  a change applies to the page and is stored nowhere (no fetch). The initial values are the
+  logged-in user's saved preferences, else the defaults. `SandboxSync` puts the Dice settings
+  on every roll, the combat tracker's initiative included. The HUD's "Offline" status reads
+  "Sandbox": the page passes that label for `status.offline`.
+- **The sandbox bar** (`templates/table/sandbox.html`, `static/table/css/sandbox.css`):
+  back to the brand, "Sandbox – nothing is saved", Game master / Player, Roll dice
+  (`SandboxSync.rollDice`: 4d6 like the campaign roller, on the selected token), Reset (reloads
+  the page, which is a fresh scene) and "Sign up to play for real", or "Start a campaign" when
+  logged in. The table root starts below the bar, which has two rows below 860 px. The page
+  includes `shared/opengraph.html`.
+- **Portrait screens** get the notes above the map and a start view that fits notes and map to
+  the screen's width (`config.portrait`); "show everything" would keep 80 px margins.
+
 ## Client (`static/table/`)
 
 `js/main.js` reads `#table-config`, passes `labels` to `i18n.setLabels`, and starts a
@@ -1256,7 +1294,8 @@ the `data` editors, the inspector or the map panel.
   object, deletions and creations, and flushes them after the resync. Queued playback changes
   get a fresh `updated_at`.
 - **`OfflineSync`** has the same interface and works in memory. It answers asynchronously like
-  the consumer (including the token sources) and powers `dev.html`.
+  the consumer (including the token sources) and powers `dev.html` and, as `SandboxSync`,
+  the sandbox.
 - **`Selection`** is the set of selected ids, with a `change` event.
 - **`Transformer`** draws selection frames and handles in screen space, so they keep their size
   at every zoom. It runs move, 8-handle resize (keeps the aspect ratio, also on the edge handles, which

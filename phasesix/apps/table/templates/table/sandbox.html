@@ -1,0 +1,50 @@
+{% load static i18n table_assets %}
+<!doctype html>
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% translate "Try the table" as page_title %}
+  <title>{{ page_title }} - {{ brand_name }}</title>
+  {% blocktranslate asvar og_description %}Move tokens, measure distances, run a combat round and roll 3D dice right in your browser, no account needed. Nothing is saved.{% endblocktranslate %}
+  {% include "shared/opengraph.html" with og_title=page_title og_description=og_description %}
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicon/favicon-32x32.png' %}">
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/table.css' %}">
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/sandbox.css' %}">
+</head>
+<body class="table-sandbox-page">
+  <header class="sandbox-bar">
+    <a class="sandbox-bar__back" href="{% url 'index' %}">
+      <span aria-hidden="true">&larr;</span> <span class="sandbox-bar__brand">{{ brand_name }}</span>
+    </a>
+    <p class="sandbox-bar__badge">
+      <strong>{% translate "Sandbox" context "table" %}</strong>
+      <span class="sandbox-bar__note">&ndash; {% translate "nothing is saved" %}</span>
+    </p>
+    <div class="sandbox-bar__tools">
+      <nav class="sandbox-bar__views" aria-label="{% translate 'Play as' %}">
+        <a href="{{ request.path }}"{% if not as_player %} aria-current="page"{% endif %}>{% translate "Game master" context "table" %}</a>
+        <a href="{{ request.path }}?as=player"{% if as_player %} aria-current="page"{% endif %}>{% translate "Player" context "table" %}</a>
+      </nav>
+      <button type="button" class="sandbox-bar__button" data-sandbox-roll>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="3"/><circle cx="5" cy="5" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="11" cy="11" r="1.2"/></svg>
+        {% translate "Roll dice" %}
+      </button>
+      {# A fresh page is a fresh scene: nothing to send anywhere #}
+      <a class="sandbox-bar__button" href="{{ request.path }}{% if as_player %}?as=player{% endif %}">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9"/><path d="M2.5 1.5v3h3"/></svg>
+        {% translate "Reset" %}
+      </a>
+    </div>
+    <a class="sandbox-bar__cta" href="{{ cta_url }}">
+      <span class="sandbox-bar__long">{{ cta_label }}</span><span class="sandbox-bar__short">{{ cta_short }}</span>
+    </a>
+  </header>
+  <div id="table-root"></div>
+  {{ config|json_script:"table-config" }}
+  {# Versioned module URLs, so a deploy never mixes cached old modules with new ones #}
+  {% table_import_map %}
+  <script type="module" src="{% table_module_url 'table/js/sandbox/main.js' %}"></script>
+</body>
+</html>

@@ -1,10 +1,11 @@
 from django.urls import path
 
-from apps.table import views
+from apps.table import sandbox, views
 
 app_name = "table"
 
 urlpatterns = [
+    path("try/", sandbox.TableSandboxView.as_view(), name="sandbox"),
     path(
         "campaign/<slug:campaign_slug>/",
         views.TableListView.as_view(),
