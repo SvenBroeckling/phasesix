@@ -4628,6 +4628,29 @@ body.is-transforming .table-step-arrows {
   cursor: default;
 }
 
+/* A destructive panel action ("Remove battlemap"): red on hover, solid red while it waits for
+   the second click (`is-armed`). */
+.table-panel__button.is-danger:not(.is-armed):hover,
+.table-panel__button.is-danger:not(.is-armed):focus-visible {
+  color: var(--table-danger);
+}
+
+.table-panel__button.is-danger.is-armed,
+.table-panel__button.is-danger.is-armed:hover:not(:disabled) {
+  color: rgb(var(--table-white-rgb));
+  background: var(--table-danger);
+  border-color: var(--table-danger);
+}
+
+/* Set apart from the panel's other actions, at its end (MapPanel's "Remove battlemap"). */
+.table-panel__aside {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(var(--table-white-rgb), 0.12);
+}
+
 .table-panel__hint {
   display: flex;
   flex-direction: column;

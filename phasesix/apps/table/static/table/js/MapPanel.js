@@ -13,11 +13,15 @@ import { defaultGrid, MIN_CELL, mod, readGrid, toLocal, UNITS } from "./objects/
 /** Kinds that can carry a battlemap grid. */
 const MAP_KINDS = new Set(["image", "map"]);
 
+/** How long "Remove battlemap" waits for the second click once armed. */
+const REMOVE_ARMED_MS = 4000;
+
 /**
  * GM panel for the selected image: turn it into a battlemap and adjust its grid, including
  * "fit grid", where the GM drags a rectangle over one cell of the map, and its fog of war (on or
  * off, its look, the reveal range in the grid's unit, and for the GM "Reset fog"), and for the GM
- * "Remove battlemap", which makes it a plain image again. While the GM lets players edit
+ * "Remove battlemap", which makes it a plain image again: set apart at the end, it takes a second
+ * click within a few seconds, and anything else disarms it. While the GM lets players edit
  * everything, they adjust the grid and the fog of a battlemap too; making one and removing it
  * change its layer, and resetting its fog, which stay the GM's.
  */
@@ -89,10 +93,15 @@ export class MapPanel {
     this.fitHint = document.createElement("div");
     this.fitHint.className = "table-panel__hint";
     this.fitHint.hidden = true;
-    this.removeButton = panelButton(t("map.remove"), () => {
-      if (this.target) this.onRemoveBattlemap(this.target.id);
-    });
+    this.removeButton = panelButton(t("map.remove"), () => this._remove());
+    this.removeButton.classList.add("is-danger");
     this.removeButton.title = t("map.removeTitle");
+    this.removeRow = document.createElement("div");
+    this.removeRow.className = "table-panel__aside";
+    this.removeRow.append(this.removeButton);
+    /** @type {number | null} the timer while "Remove battlemap" waits for the second click */
+    this._removeTimer = null;
+    this._onArmedInput = this._onArmedInput.bind(this);
     this._build();
 
     const refresh = () => this.update();
@@ -114,7 +123,10 @@ export class MapPanel {
     const gm = this.store.me.is_gm;
     const editable = !!object && MAP_KINDS.has(object.kind) && this.canEditContent(object);
     const target = object && editable && (gm || readGrid(object.data.data)) ? object : null;
-    if (target !== this.target && this.fitting) this.cancelFit();
+    if (target !== this.target) {
+      if (this.fitting) this.cancelFit();
+      this.disarmRemove();
+    }
     this.target = target;
     this.element.hidden = !target;
     if (!target) return;
@@ -139,7 +151,7 @@ export class MapPanel {
     // Only the GM resets the fog and removes the battlemap, also while players edit everything.
     this.resetFogButton.hidden = !gm;
     this.resetFogButton.disabled = !fog?.enabled;
-    this.removeButton.hidden = !gm;
+    this.removeRow.hidden = !gm;
   }
 
   /** A fresh grid with the table's defaults for new battlemaps. */
@@ -178,6 +190,46 @@ export class MapPanel {
     this.viewport.classList.remove("is-fitting");
     this.fitHint.hidden = true;
     this.fitButton.hidden = false;
+  }
+
+  /** "Remove battlemap": the first click arms the button, a second one while armed removes it. */
+  _remove() {
+    if (!this.target) return;
+    if (this._removeTimer === null) {
+      this.removeButton.textContent = t("map.removeConfirm");
+      this.removeButton.classList.add("is-armed");
+      this._removeTimer = window.setTimeout(() => this.disarmRemove(), REMOVE_ARMED_MS);
+      document.addEventListener("pointerdown", this._onArmedInput, true);
+      document.addEventListener("keydown", this._onArmedInput, true);
+      return;
+    }
+    const id = this.target.id;
+    this.disarmRemove();
+    this.onRemoveBattlemap(id);
+  }
+
+  /** Back to "Remove battlemap", waiting for a first click again. */
+  disarmRemove() {
+    if (this._removeTimer === null) return;
+    window.clearTimeout(this._removeTimer);
+    this._removeTimer = null;
+    this.removeButton.textContent = t("map.remove");
+    this.removeButton.classList.remove("is-armed");
+    document.removeEventListener("pointerdown", this._onArmedInput, true);
+    document.removeEventListener("keydown", this._onArmedInput, true);
+  }
+
+  /**
+   * While armed, any press or key but pressing the button again disarms it.
+   * @param {PointerEvent | KeyboardEvent} event
+   */
+  _onArmedInput(event) {
+    const onButton = event.target instanceof Node && this.removeButton.contains(event.target);
+    if (!onButton) return this.disarmRemove();
+    if (!(event instanceof KeyboardEvent)) return;
+    // A held key repeats its click: only a new press counts as the second one.
+    if (event.repeat) event.preventDefault();
+    else if (event.key !== "Enter" && event.key !== " ") this.disarmRemove();
   }
 
   _build() {
@@ -231,7 +283,7 @@ export class MapPanel {
     const hintText = document.createElement("span");
     hintText.textContent = t("map.fitHint");
     this.fitHint.append(hintText, panelButton(t("map.fitCancel"), () => this.cancelFit()));
-    this.fields.append(this.fitButton, this.fitHint, this.removeButton);
+    this.fields.append(this.fitButton, this.fitHint, this.removeRow);
 
     this.element.append(title, this.useButton, this.fields);
   }

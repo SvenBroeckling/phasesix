@@ -106,7 +106,10 @@ keys the server checks as well, among them the grid's `unit`, `amount` and `snap
   merged), so the GM's `battlemap.remove` (`operations.remove_battlemap`) turns a battlemap back
   into a plain image: it moves to the objects layer, below everything there (so it stays under
   what lay on it), and loses `grid`, `fog` and its explored fog. Its kind and other keys stay,
-  and the tokens on it stay where they are. Players can't do it, not even with `edit_all`.
+  and the tokens on it stay where they are. Players can't do it, not even with `edit_all`. The
+  objects layer lies above the whole map layer, so an image that lay under another battlemap
+  covers it now; the GM sets its layer back to "Map" in the inspector, where it is no battlemap
+  without a grid (`protocol.battlemap_at` passes over it).
 - `fog` `{enabled, range, style}`: a battlemap's fog of war, checked by the server
   (`protocol.clean_fog`); see "Fog of war".
 - `playback` `{playing, loop, volume, position, updated_at}` holds the shared audio/video state.
@@ -1554,10 +1557,12 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   switch, its look ("Fog look", a select of all 10 styles), "Reveal range" in the grid's unit,
   6 cells while unset, and the GM's "Reset fog",
   enabled while fog is on, which sends `fog.reset` without asking first), cell size, offset,
-  colour, opacity, "fit grid" (drag a rectangle over exactly one map cell) and the GM's "Remove
-  battlemap", which sends `battlemap.remove`, also without asking (like "Reset fog"), and then
-  offers "Use as battlemap" again. A fog change sends the whole `data.fog`, keeping a missing
-  range and style missing.
+  colour, opacity, "fit grid" (drag a rectangle over exactly one map cell) and, set apart at the
+  end, the GM's "Remove battlemap". Its first click arms it ("Click again to remove", in the
+  danger colour, for 4 s); only a second click within that time sends `battlemap.remove` (a
+  held Enter's repeats don't count), and any other press or key, or the time running out,
+  disarms it. There is no browser dialog. The panel then offers "Use as battlemap" again. A fog
+  change sends the whole `data.fog`, keeping a missing range and style missing.
 - **`TokenPicker`** is the GM side panel. It loads `sources_url`, groups the sources into PCs,
   companions, NPCs, foes and adventure foes (the plot's), and has a search filter. A source
   dragged onto the table, or clicked to place it at the view centre, sends `object.create` with
