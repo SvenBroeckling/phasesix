@@ -12,10 +12,12 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_
 from django.utils import translation
 
 from apps.table import cloning, fog, operations, protocol
+from apps.table.consumers import TableConsumer
 from apps.table.models import TableObject
 from apps.table.protocol import ProtocolError
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.test_operations import sent
+from apps.table.tests.test_permissions import allow
 from apps.table.tests.test_pets import create_pets
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
@@ -162,6 +164,15 @@ class ClientParityTests(SimpleTestCase):
             int(self.constant("DEFAULT_RANGE_CELLS")), fog.DEFAULT_RANGE_CELLS
         )
         self.assertEqual(int(self.constant("MAX_RANGE")), protocol.MAX_FOG_RANGE)
+
+    def test_the_clients_remove_battlemaps_like_the_server(self):
+        js = Path(__file__).resolve().parents[1] / "static/table/js"
+        self.assertIn('type: "battlemap.remove"', (js / "SyncClient.js").read_text())
+        self.assertEqual(TableConsumer.handlers["battlemap.remove"], "remove_battlemap")
+        # The harness refuses with the server's words.
+        harness = (js / "OfflineSync.js").read_text()
+        for message in ("only images can be battlemaps", "this image is no battlemap"):
+            self.assertIn(f'"{message}"', harness)
 
 
 class FogSettingsTests(SimpleTestCase):
@@ -607,6 +618,31 @@ class FogSocketTests(TransactionTestCase):
         self.assertFalse(explored.explored_at(target, 900, 900))
         self.assertTrue(explored.explored_at(target, 100, 100))
         self.assertEqual(upserted["fog"], fog.wire(target.fog_explored))
+
+    async def test_the_gm_removes_a_battlemap_and_players_may_not(self):
+        # Not even while the GM lets players edit everything.
+        await database_sync_to_async(allow)(self.table, {"edit_all": True})
+        gm = await self.join(self.gm)
+        player = await self.join(self.player)
+        message = {"type": "battlemap.remove", "id": str(self.map.pk)}
+
+        await player.send_json_to(message)
+        self.assertEqual(
+            await player.receive_json_from(),
+            {
+                "type": "error",
+                "message": "only the game master may do this",
+                "id": str(self.map.pk),
+            },
+        )
+        self.assertEqual(await self.stored(), b"")
+
+        await gm.send_json_to(message)
+        upserted = await self.map_upsert(player)
+
+        self.assertEqual(upserted["layer"], TableObject.LAYER_OBJECTS)
+        self.assertEqual(upserted["data"], {})
+        self.assertNotIn("fog", upserted)
 
     async def test_a_duplicated_map_starts_unexplored(self):
         def explore():

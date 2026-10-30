@@ -10,7 +10,7 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import translation
 
-from apps.table import cloning, combat, dice, fog, operations, plot_items
+from apps.table import cloning, combat, dice, fog, operations, plot_items, protocol
 from apps.table.models import Combat, Combatant, TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.test_fog import GRID
@@ -448,6 +448,137 @@ class FoggedObjectTests(TestCase):
         self.assertFalse(mask.explored_at(self.map, 2000 + 900 - 400, 900))
 
 
+@mock.patch("apps.table.protocol.group_send")
+class RemoveBattlemapTests(TestCase):
+    """The GM makes a battlemap a plain image again (``operations.remove_battlemap``)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        fog_world(cls)
+
+    def setUp(self):
+        self.enterContext(translation.override("en"))
+        self.players = self.table.players_group
+        # fog_world explored the map and fogged the wolf in the database.
+        self.map.refresh_from_db()
+        self.wolf_token.refresh_from_db()
+
+    def remove(self, obj):
+        with self.captureOnCommitCallbacks(execute=True):
+            return operations.remove_battlemap(self.table, obj)
+
+    def note(self, x, y, **fields):
+        return TableObject.objects.create(
+            table=self.table, kind=TableObject.KIND_NOTE, x=x, y=y, **fields
+        )
+
+    def test_it_becomes_a_plain_image_without_grid_and_fog(self, group_send):
+        self.map.data = {**self.map.data, "imageFrame": "gilded"}
+        self.map.save()
+        self.assertNotEqual(bytes(self.map.fog_explored), b"")
+
+        self.remove(self.map)
+
+        self.map.refresh_from_db()
+        self.assertEqual(self.map.layer, TableObject.LAYER_OBJECTS)
+        self.assertEqual(self.map.data, {"imageFrame": "gilded"})
+        self.assertEqual(bytes(self.map.fog_explored), b"")
+        self.assertFalse(self.map.fogged)
+        # Nothing else lies on the objects layer, so its place in the stack stays.
+        self.assertEqual(self.map.z, 0)
+        upserted = [
+            message["object"]
+            for message in sent(group_send, self.players)
+            if message["type"] == "object.upserted"
+            and message["object"]["id"] == str(self.map.pk)
+        ]
+        self.assertEqual(upserted, [self.map.as_dict()])
+        self.assertNotIn("fog", upserted[0])
+
+    def test_what_its_fog_hid_comes_out(self, group_send):
+        self.assertTrue(self.wolf_token.fogged)
+
+        self.remove(self.map)
+
+        self.wolf_token.refresh_from_db()
+        self.assertFalse(self.wolf_token.fogged)
+        self.assertIn(str(self.wolf_token.pk), upserted_ids(group_send, self.players))
+        self.assertEqual(deleted_ids(group_send, self.players), [])
+
+    def test_the_tokens_on_it_stay_and_are_no_longer_carried(self, group_send):
+        boxes = {obj.pk: protocol._box(obj) for obj in (self.pc, self.wolf_token)}
+
+        self.remove(self.map)
+        with self.captureOnCommitCallbacks(execute=True):
+            _obj, carried = operations.update_object(
+                self.table, self.map.pk, {"x": 300}
+            )
+
+        self.assertEqual(carried, [])
+        for token in (self.pc, self.wolf_token):
+            token.refresh_from_db()
+            self.assertEqual(protocol._box(token), boxes[token.pk])
+
+    def test_it_goes_below_everything_on_the_objects_layer(self, group_send):
+        self.note(2000, 0, z=3)
+        self.note(2400, 0, z=-2)
+
+        self.remove(self.map)
+
+        self.map.refresh_from_db()
+        self.assertEqual(self.map.z, -3)
+
+    def test_an_image_left_in_another_maps_fog_is_fogged(self, group_send):
+        cover = TableObject.objects.create(
+            table=self.table,
+            kind=TableObject.KIND_IMAGE,
+            layer=TableObject.LAYER_MAP,
+            x=850,
+            y=850,
+            width=150,
+            height=150,
+            z=5,
+            data={"grid": GRID},
+        )
+
+        self.remove(cover)
+
+        cover.refresh_from_db()
+        self.assertTrue(cover.fogged)
+        self.assertEqual(deleted_ids(group_send, self.players), [str(cover.pk)])
+        self.assertNotIn(str(cover.pk), upserted_ids(group_send, self.players))
+
+    def test_only_battlemaps_can_be_removed(self, group_send):
+        image = TableObject.objects.create(
+            table=self.table, kind=TableObject.KIND_IMAGE, x=2000
+        )
+        for obj, message in (
+            (self.note(2000, 0), "only images can be battlemaps"),
+            (self.pc, "only images can be battlemaps"),
+            (image, "this image is no battlemap"),
+        ):
+            with self.subTest(kind=obj.kind):
+                with self.assertRaisesMessage(protocol.ProtocolError, message):
+                    self.remove(obj)
+        group_send.assert_not_called()
+
+    def test_using_it_again_starts_without_fog(self, group_send):
+        self.remove(self.map)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            obj, _carried = operations.update_object(
+                self.table,
+                self.map.pk,
+                {"layer": TableObject.LAYER_MAP, "data": {"grid": GRID}},
+            )
+
+        self.assertNotIn("fog", obj.data)
+        self.assertEqual(bytes(obj.fog_explored), b"")
+        self.assertIsNone(obj.as_dict()["fog"])
+        self.wolf_token.refresh_from_db()
+        self.assertFalse(self.wolf_token.fogged)
+
+
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
 @disconnect_sockets
 class FoggedSocketTests(TransactionTestCase):
@@ -654,6 +785,11 @@ class FogLockTests(TestCase):
         ):
             with self.subTest(action=action):
                 self.assert_locks_first(action)
+
+    def test_removing_a_battlemap(self, group_send):
+        self.assert_locks_first(
+            lambda: operations.remove_battlemap(self.table, self.map)
+        )
 
     def test_deleting_locks_no_object_row(self, group_send):
         """delete_object reads the object again without a row lock, so it keeps
