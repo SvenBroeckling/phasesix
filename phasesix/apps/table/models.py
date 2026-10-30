@@ -268,6 +268,12 @@ class TableObject(PhaseSixModel):
         verbose_name=_("pet"),
     )
     data = models.JSONField(_("data"), default=dict, blank=True)
+    # A battlemap's explored fog of war, written by the server only (see
+    # ``apps.table.fog``); empty while nothing is explored. Copies start
+    # without it.
+    fog_explored = models.BinaryField(
+        _("explored fog of war"), default=b"", blank=True, editable=False
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -320,7 +326,9 @@ class TableObject(PhaseSixModel):
         """The only shape of a table object the client ever sees.
 
         A note also carries ``html``, its text rendered by the server: it is
-        outside ``data``, so no client can write it.
+        outside ``data``, so no client can write it. A map-layer object (and
+        any object with explored fog) carries ``fog``, its explored fog of war
+        or None (``fog.wire``).
         """
         shape = {
             "id": str(self.pk),
@@ -349,6 +357,10 @@ class TableObject(PhaseSixModel):
         if self.kind == self.KIND_NOTE:
             text = self.data.get("text") if isinstance(self.data, dict) else None
             shape["html"] = note_html(text)
+        if self.layer == self.LAYER_MAP or self.fog_explored:
+            from apps.table.fog import wire
+
+            shape["fog"] = wire(self.fog_explored)
         return shape
 
 
