@@ -593,8 +593,9 @@ revealed: there are no walls and no line of sight. All of it is per map object.
     cells: around every visible PC token on the map (`fog.reveal_present`).
 
   A token's reveal runs once its change has committed (`operations.reveal_for_token`), in a
-  transaction that locks only the map, so it can't deadlock with a map change that locks the
-  map and then the tokens it carries. A map that changed is broadcast with `broadcast_upserted`.
+  transaction of its own that takes the table's fog lock and then the map, so it never holds
+  the token while it waits for the map (a map change locks the map and then the tokens it
+  carries). A map that changed is broadcast with `broadcast_upserted`.
 - **Reset.** `fog.reset` (GM only, `operations.reset_fog`) clears the mask, reveals around the
   PC tokens on the map again and broadcasts it. Switching fog off keeps the mask, so switching
   it on again brings the explored area back.
@@ -626,6 +627,24 @@ revealed: there are no walls and no line of sight. All of it is per map object.
   `operations.broadcast_fog_changes` tells everyone after the commit: players get
   `object.deleted` for an object that went into the fog and `object.upserted` for one that came
   out (unless the GM hides it), and the players' combat tracker when a combatant changed.
+- **Serialised per table.** `fogged` depends on other rows (the maps, their masks), so two
+  concurrent changes could each work it out from a state the other one is changing: a foe
+  moved into an area while the GM switches its fog on or resets it would end up in fog with
+  `fogged` false, and players would get it. So every transaction that changes a fog input or
+  works `fogged` out takes the table's fog lock first, before any row lock (`fog.lock`, a
+  PostgreSQL `pg_advisory_xact_lock(namespace, table id)`): `update_object`, `create_object`,
+  `create_file_object`, `delete_object` of a map, `reset_fog`, `reveal_for_token`, the
+  consumer's duplicate, `settle_new_objects` and `placement.place_free` (picked items, MCP
+  placement), which takes it before it locks the table row. An advisory lock conflicts only
+  with itself, so object inserts and the table row aren't blocked by it. The order is always
+  fog lock → object or map → the tokens a map carries; paths without it (health sync, combat)
+  never wait for it, so it adds no deadlock. It serialises the commits of one table, not the
+  previews.
+- **Known limits.** A GM (or `edit_all`) drag of a visible object into unexplored fog is
+  relayed to players as previews until the final update deletes it for them, so they see where
+  it went. Changes outside these operations don't recompute `fogged`: a character switched
+  between PC and NPC, a deleted pet (its token's `character_foe` becomes null) or a deleted
+  controller. Such a token keeps its flag until it or its area changes again.
 - **Client.** The map panel switches fog on and off, sets the range and resets. A canvas inside
   the map draws the fog once per change, opaque for players and at 50 % for the GM, and fogged
   objects carry the GM's "In fog of war" badge. See "Fog of war" under "Client" for details.
@@ -1616,8 +1635,9 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   reveals (and what doesn't), reset over the socket and copies starting unexplored.
 - `test_fog_players.py`: fogged objects: who is fogged, the transitions players hear about
   (exploring, moving, fog on and off, reset, new and deleted maps, raised maps), objects made
-  in fog, combat and dice, cloning, a reveal racing a map move, and `state`, previews,
-  updates and copies over the socket.
+  in fog, combat and dice, cloning, a reveal racing a map move, `state`, previews,
+  updates and copies over the socket, and the fog lock: each path takes it before any row
+  lock or write, and a move waits while another fog change holds it.
 - `test_grid_tokens.py`: the battlemap rule, token scaling and carrying tokens with their
   battlemap (grid changes, move, resize, rotation, membership, locked and hidden tokens,
   player moves, broadcasts).

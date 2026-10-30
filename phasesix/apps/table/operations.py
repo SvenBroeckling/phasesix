@@ -47,7 +47,8 @@ whose fog is switched on or whose range grows reveals around the tokens on
 it. Every change keeps ``TableObject.fogged`` up to date for the objects it
 touched and tells the players about those that went into or came out of the
 fog (``broadcast_fog_changes``). Objects made outside these functions go
-through ``settle_new_objects``.
+through ``settle_new_objects``. Each of these transactions takes the table's
+fog lock (``fog.lock``) first, so they happen one after the other per table.
 
 The socket passes its players' rules through the ``fields``, ``check`` and
 ``include_hidden`` arguments of ``create_object`` and ``update_object``;
@@ -178,6 +179,7 @@ def create_object(
     if patch.get("foe_id") is not None and kind != TableObject.KIND_TOKEN:
         raise ProtocolError(_("only tokens are made from plot foes"))
     with transaction.atomic():
+        fog.lock(table)
         if kind == TableObject.KIND_TOKEN:
             patch = token_patch(table, patch)
         if kind == TableObject.KIND_MEASURE:
@@ -346,6 +348,7 @@ def create_file_object(
     width = extra.pop("width", width)
     height = extra.pop("height", height)
     with remove_files_on_error(), transaction.atomic():
+        fog.lock(table)
         obj = TableObject(
             table=table,
             kind=kind,
@@ -389,6 +392,8 @@ def update_object(
     object and the tokens it carried.
     """
     with transaction.atomic():
+        # First, before the object's row: see fog.lock.
+        fog.lock(table)
         # Lock only the object row: PostgreSQL refuses FOR UPDATE on the
         # nullable side of the outer joins select_related adds.
         locked = TableObject.objects.select_for_update(of=("self",))
@@ -467,10 +472,13 @@ def settle_new_objects(table, objects):
     player characters' tokens on them, and everything in their area gets its
     ``fogged``. The objects get their flag in memory (their callers broadcast
     them as new); other objects that went into the fog are told so. Call
-    inside the transaction that saved them.
+    inside the transaction that saved them, which took ``fog.lock`` before
+    saving anything.
     """
     if not objects:
         return
+    # Taken again here in case a caller forgot (it should come first).
+    fog.lock(table)
     for obj in objects:
         reveal_on_map(None, obj)
     changes = fog.refresh_fogged(table, fog.area_of(*objects))
@@ -530,10 +538,11 @@ def reveal_for_token(token, start=None):
     new centre, with the map's reveal range plus half its width as radius;
     only around the new centre when ``start`` was not on that map.
 
-    Call it once the token's change has committed (``after_commit``): it
-    locks just the map in a transaction of its own, so it can't deadlock with
-    a map change, which locks the map before the tokens it carries. Objects
-    in the revealed area come out of the fog.
+    Call it once the token's change has committed (``after_commit``): in a
+    transaction of its own it takes the fog lock and then the map, so it never
+    holds the token while waiting for the map, which a map change locks
+    before the tokens it carries. Objects in the revealed area come out of
+    the fog.
     """
     table = token.table
     end = fog.centre(token)
@@ -547,6 +556,7 @@ def reveal_for_token(token, start=None):
     ):
         start = end
     with transaction.atomic():
+        fog.lock(table)
         seen = battlemap
         battlemap = (
             TableObject.objects.select_for_update().filter(pk=battlemap.pk).first()
@@ -586,6 +596,7 @@ def reset_fog(table, obj):
     the objects on it outside that go back into the fog.
     """
     with transaction.atomic():
+        fog.lock(table)
         locked = TableObject.objects.select_for_update(of=("self",))
         obj = get_object(table, obj.pk, locked)
         if obj.layer != TableObject.LAYER_MAP:
@@ -622,15 +633,20 @@ def delete_object(table, obj):
 
     The objects under a deleted battlemap come out of its fog.
     """
-    object_id, was_hidden = obj.pk, obj.hidden_from_players
-    in_combat = combat.forget_token(table, obj)
-    obj.delete()
-    if obj.file:
-        # The row comes back if the caller's transaction rolls back, so the
-        # file must stay until it commits.
-        after_commit(obj.file.storage.delete, obj.file.name)
-    after_commit(protocol.broadcast_deleted, table, object_id, was_hidden)
-    if in_combat:
-        after_commit(combat.broadcast, table)
-    if obj.layer == TableObject.LAYER_MAP:
-        broadcast_fog_changes(table, fog.refresh_fogged(table, fog.area_of(obj)))
+    battlemap = obj.layer == TableObject.LAYER_MAP
+    with transaction.atomic():
+        if battlemap:
+            fog.lock(table)
+        object_id, was_hidden = obj.pk, obj.hidden_from_players
+        in_combat = combat.forget_token(table, obj)
+        obj.delete()
+        if obj.file:
+            # The row comes back if the caller's transaction rolls back, so
+            # the file must stay until it commits.
+            after_commit(obj.file.storage.delete, obj.file.name)
+        after_commit(protocol.broadcast_deleted, table, object_id, was_hidden)
+        if in_combat:
+            after_commit(combat.broadcast, table)
+        if battlemap:
+            changes = fog.refresh_fogged(table, fog.area_of(obj))
+            broadcast_fog_changes(table, changes)

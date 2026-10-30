@@ -22,7 +22,13 @@ range grows (``newly_revealing``), and on a reset.
 An object whose centre lies in unexplored fog is ``fogged`` (``is_fogged``)
 and never reaches players, like a hidden one, unless players already know
 it: map-layer objects, player characters' and pets' tokens and everything a
-player controls stay in sight. The fog hides only what the GM controls alone. ``operations``
+player controls stay in sight. The fog hides only what the GM controls alone.
+
+``fogged`` depends on other rows (the maps and their masks), so every
+transaction that changes a fog input or works ``fogged`` out takes the
+table's fog lock (``lock``) first, before any row lock: they happen one
+after the other per table, and none computes from a state another is
+changing. ``operations``
 keeps the flag up to date with ``refresh_fogged``, for the objects in the
 area a change touched.
 """
@@ -32,6 +38,7 @@ import math
 import struct
 import zlib
 
+from django.db import connection
 from django.db.models import Exists, F, OuterRef, Q
 
 from apps.table import protocol
@@ -45,6 +52,27 @@ DEFAULT_RANGE_CELLS = 6
 HEADER = struct.Struct(">HH")
 # The tokens that reveal: tokens of player characters (NPCs have no campaign).
 PC_TOKENS = Q(kind=TableObject.KIND_TOKEN, character__campaign__isnull=False)
+# The first key of a table's fog lock (``lock``); the second is the table's pk.
+LOCK_NAMESPACE = 0x464F47
+
+
+def lock(table):
+    """Hold the fog lock of ``table`` until the transaction ends.
+
+    A PostgreSQL advisory lock: it conflicts only with itself, so it blocks
+    neither row locks nor the inserts of other objects. Take it first in
+    every transaction that changes what is fogged (objects created, moved
+    or deleted, a map's box, layer, ``z``, grid, fog or mask) or that works
+    ``fogged`` out, before any row lock, so the order is always fog lock →
+    object or map → the tokens a map carries. It may be taken again in the
+    same transaction. Call it inside ``transaction.atomic()``: outside a
+    transaction it would end with the statement.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(%s::integer, %s::integer)",
+            [LOCK_NAMESPACE, table.pk],
+        )
 
 
 def wire(stored):

@@ -18,6 +18,7 @@ from django.utils.translation import pgettext
 
 from apps.table import (
     combat,
+    fog,
     operations,
     permissions,
     preferences,
@@ -547,6 +548,8 @@ class TableConsumer(WebsocketConsumer):
         )
         copies = []
         with uploads.remove_files_on_error(), transaction.atomic():
+            # Before the copies are saved: see fog.lock.
+            fog.lock(self.table)
             top = self.table.tableobject_set.aggregate(top=Max("z"))["top"]
             stacked = sorted(
                 originals.values(), key=lambda obj: (obj.z, obj.created_at)

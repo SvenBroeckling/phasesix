@@ -26,7 +26,15 @@ from django.db import transaction
 
 from apps.knowledge.kinds.table_creators import Creator, centred, register
 from apps.knowledge.kinds.table_placement import AUTO, grid_under, map_cell_box
-from apps.table import operations, plot_items, props, protocol, sources, world_items
+from apps.table import (
+    fog,
+    operations,
+    plot_items,
+    props,
+    protocol,
+    sources,
+    world_items,
+)
 from apps.table.models import TableObject
 from apps.table.table_settings import grid_defaults
 from apps.table.uploads import UploadError, remove_files_on_error, save_file
@@ -212,6 +220,8 @@ def create_image(table, user, values, image):
     extension, _width, _height, content = image
     patch = protocol.clean_patch(table, values, protocol.GM_FIELDS)
     with remove_files_on_error(), transaction.atomic():
+        # Before the image is saved: see fog.lock.
+        fog.lock(table)
         obj = TableObject(
             table=table,
             kind=TableObject.KIND_IMAGE,

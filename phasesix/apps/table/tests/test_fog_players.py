@@ -1,11 +1,13 @@
 """Objects in unexplored fog of war never reach players, like hidden ones."""
 
+import threading
 from unittest import mock
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from django.db import transaction
+from django.db import connection, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import translation
 
 from apps.table import cloning, combat, dice, fog, operations, plot_items
@@ -18,6 +20,7 @@ from apps.table.tests.test_pets import create_pets
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
     WebsocketCommunicator,
+    assert_fog_lock_first,
     create_table_world,
     disconnect_sockets,
     image_bytes,
@@ -488,6 +491,27 @@ class FoggedSocketTests(TransactionTestCase):
             {"type": "error", "message": "unknown object", "id": wolf},
         )
 
+    async def test_duplicating_takes_the_fog_lock(self):
+        gm, _objects = await self.join(self.gm)
+        with mock.patch("apps.table.fog.lock", wraps=fog.lock) as lock:
+            await gm.send_json_to(
+                {
+                    "type": "object.duplicate",
+                    "ids": [str(self.wolf_token.pk)],
+                    "x": 900,
+                    "y": 900,
+                    "request": "copy",
+                }
+            )
+            await receive_until(
+                gm,
+                lambda received: any(
+                    m["type"] == "object.duplicated" for m in received
+                ),
+            )
+        self.assertTrue(lock.called)
+        self.assertEqual(lock.call_args_list[0].args[0].pk, self.table.pk)
+
     async def test_duplicated_maps_reveal_and_duplicates_in_fog_are_fogged(self):
         def place():
             hero = token(self, 3000, 500, character=self.character)
@@ -559,3 +583,106 @@ class FoggedTransactionTests(TestCase):
         self.assertTrue(clue.fogged)
         clue.refresh_from_db()
         self.assertTrue(clue.fogged)
+
+
+@mock.patch("apps.table.protocol.group_send")
+class FogLockTests(TestCase):
+    """Every transaction that changes or works out ``fogged`` takes the
+    table's fog lock before it locks or writes a row."""
+
+    @classmethod
+    def setUpTestData(cls):
+        fog_world(cls)
+
+    def assert_locks_first(self, action):
+        with (
+            CaptureQueriesContext(connection) as queries,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            action()
+        assert_fog_lock_first(self, queries)
+
+    def test_updates(self, group_send):
+        for obj, patch in (
+            (self.wolf_token, {"x": 500}),
+            (self.map, {"data": {"fog": {"enabled": False}}}),
+            (self.map, {"x": 10}),
+        ):
+            with self.subTest(patch=patch):
+                self.assert_locks_first(
+                    lambda obj=obj, patch=patch: operations.update_object(
+                        self.table, obj.pk, patch
+                    )
+                )
+
+    def test_creations(self, group_send):
+        for action in (
+            lambda: operations.create_object(
+                self.table, self.gm, TableObject.KIND_NOTE, {"x": 800, "y": 500}
+            ),
+            lambda: operations.create_file_object(
+                self.table, self.gm, image_bytes(), "image/png", 800, 800
+            ),
+            lambda: plot_items.create_note(self.table, self.gm, "Clue", "?", 0, 0),
+        ):
+            with self.subTest(action=action):
+                self.assert_locks_first(
+                    lambda action=action: transaction.atomic()(action)()
+                )
+
+    def test_reset_reveal_and_deleting_a_map(self, group_send):
+        moved = TableObject.objects.select_related("table", "character").get(
+            pk=self.pc.pk
+        )
+        moved.x = 600
+        for action in (
+            lambda: operations.reset_fog(self.table, self.map),
+            lambda: operations.reveal_for_token(moved, (100, 100)),
+            lambda: operations.delete_object(self.table, self.map),
+        ):
+            with self.subTest(action=action):
+                self.assert_locks_first(action)
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
+class FogLockRaceTests(TransactionTestCase):
+    def setUp(self):
+        fog_world(self)
+
+    def test_a_move_waits_while_another_fog_change_runs(self):
+        """A foe moved while a map change holds the fog lock waits for it, so it
+        works its ``fogged`` out from the map's new state."""
+        locked, release, moved = threading.Event(), threading.Event(), threading.Event()
+
+        def map_change():
+            try:
+                with transaction.atomic():
+                    fog.lock(self.table)
+                    locked.set()
+                    release.wait(10)
+                    TableObject.objects.filter(pk=self.map.pk).update(fog_explored=b"")
+            finally:
+                connection.close()
+
+        def move():
+            try:
+                operations.update_object(
+                    self.table, self.wolf_token.pk, {"x": 75, "y": 75}
+                )
+                moved.set()
+            finally:
+                connection.close()
+
+        holder = threading.Thread(target=map_change)
+        holder.start()
+        self.assertTrue(locked.wait(10))
+        mover = threading.Thread(target=move)
+        mover.start()
+        self.assertFalse(moved.wait(0.5))
+        release.set()
+        self.assertTrue(moved.wait(10))
+        holder.join(10)
+        mover.join(10)
+        # The move saw the cleared mask: the foe stands in unexplored fog.
+        self.wolf_token.refresh_from_db()
+        self.assertEqual((self.wolf_token.x, self.wolf_token.fogged), (75, True))
