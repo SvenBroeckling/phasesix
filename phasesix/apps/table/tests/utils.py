@@ -3,6 +3,7 @@ import functools
 import inspect
 import io
 import os
+import re
 
 from channels.testing import WebsocketCommunicator as BaseCommunicator
 from django.conf import settings
@@ -86,6 +87,25 @@ def unknown_type_errors():
         with translation.override(code):
             errors.append({"type": "error", "message": gettext("unknown message type")})
     return errors
+
+
+# A statement that locks rows or writes the table's objects (or the table).
+ROW_LOCK_OR_WRITE = re.compile(
+    r'FOR (NO KEY )?UPDATE|^(INSERT INTO|UPDATE|DELETE FROM) "table_', re.MULTILINE
+)
+
+
+def assert_fog_lock_first(test, queries):
+    """``queries`` (a ``CaptureQueriesContext``) take the table's fog lock
+    (``fog.lock``) before they lock a row or write the table's objects."""
+    statements = [query["sql"] for query in queries]
+    locks = [i for i, sql in enumerate(statements) if "pg_advisory_xact_lock" in sql]
+    test.assertTrue(locks, "the fog lock was not taken")
+    first = next(
+        (i for i, sql in enumerate(statements) if ROW_LOCK_OR_WRITE.search(sql)), None
+    )
+    test.assertIsNotNone(first, "nothing was locked or written")
+    test.assertLess(locks[0], first, statements[first])
 
 
 def create_table_world(test):

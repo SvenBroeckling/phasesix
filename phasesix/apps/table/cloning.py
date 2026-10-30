@@ -4,7 +4,9 @@ A master plot may carry a copy of its campaign's table (``Plot.make_master``);
 a campaign that adopts the plot gets a copy of that table in turn. The copy
 has its own files and none of the campaign's players: tokens of player
 characters and pets are left out, controllers are cleared and no combat is
-copied. Battlemaps keep their fog of war settings but start unexplored. Tokens of the plot's NPCs follow the NPC copies of the plot clone.
+copied. Tokens of the plot's NPCs follow the NPC copies of the plot clone.
+Battlemaps keep their fog of war settings but start unexplored, so what lies
+on them is fogged.
 """
 
 import copy
@@ -13,6 +15,7 @@ import posixpath
 from django.core.files.base import ContentFile
 from django.db import transaction
 
+from apps.table import fog
 from apps.table.models import Table, TableObject
 from apps.table.uploads import remove_files_on_error, save_file
 
@@ -86,6 +89,7 @@ def clone_table(table, *, campaign=None, plot=None, npc_map=None, created_by=Non
             if source.file:
                 _copy_file(source.file, obj.file)
             obj.save()
+        fog.refresh_fogged(clone)
         return clone
 
 

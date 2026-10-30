@@ -16,7 +16,9 @@ with no framework and no build step.
   `state` leaves hidden objects out for players, and `protocol.broadcast_*` sends
   upserts/previews/deletes of hidden objects to the GM group only. When an object becomes
   hidden, players get `object.deleted`. When it becomes visible again, they get
-  `object.upserted`.
+  `object.upserted`. Objects in unexplored fog of war (`fogged`, see "Fog of war") count as
+  hidden for players: `TableObject.hidden_from_players` and
+  `TableObject.objects.visible_to_players()` are the one rule for both.
 - **Files go over HTTP, everything else over the websocket.** The upload view and the consumer
   share `protocol.py`, so both validate and broadcast the same way.
 - **One place for the GM's changes.** `operations.py` creates, updates and deletes objects,
@@ -64,13 +66,14 @@ adventure and world pickers draw from it.
 | `character`, `foe`, `character_foe` | nullable FKs (set null) for tokens: a character, a plot foe (`rules.Foe`), a pet |
 | `data` | JSON dict with kind-specific state, see below |
 | `fog_explored` | bytes, a battlemap's explored fog of war, written by the server only (see "Fog of war") |
+| `fogged` | bool, the object lies in unexplored fog of war; kept up to date by the server (see "Fog of war") |
 | `created_by` | FK user |
 
 `TableObject.as_dict()` is the only shape a client ever sees:
 
 ```json
 {"id": "uuid", "kind": "image", "name": "", "x": 0, "y": 0, "width": 100, "height": 100,
- "rotation": 0, "z": 0, "layer": "objects", "hidden": false, "locked": false,
+ "rotation": 0, "z": 0, "layer": "objects", "hidden": false, "fogged": false, "locked": false,
  "url": "/media/... or null", "controlled_by": [3, 7], "character_id": null,
  "foe_id": null, "character_foe_id": null, "owner_character_id": null, "data": {}}
 ```
@@ -590,13 +593,58 @@ revealed: there are no walls and no line of sight. All of it is per map object.
     cells: around every visible PC token on the map (`fog.reveal_present`).
 
   A token's reveal runs once its change has committed (`operations.reveal_for_token`), in a
-  transaction that locks only the map, so it can't deadlock with a map change that locks the
-  map and then the tokens it carries. A map that changed is broadcast with `broadcast_upserted`.
+  transaction of its own that takes the table's fog lock and then the map, so it never holds
+  the token while it waits for the map (a map change locks the map and then the tokens it
+  carries). A map that changed is broadcast with `broadcast_upserted`.
 - **Reset.** `fog.reset` (GM only, `operations.reset_fog`) clears the mask, reveals around the
   PC tokens on the map again and broadcasts it. Switching fog off keeps the mask, so switching
   it on again brings the explored area back.
 - **Copies start unexplored.** Duplicating or pasting a map and cloning a table
-  (`cloning.clone_table`) copy `data.fog` but not `fog_explored`.
+  (`cloning.clone_table`) copy `data.fog` but not `fog_explored`. A new or copied map with fog
+  on reveals around the PC tokens on it at once.
+- **Fogged objects** (`TableObject.fogged`, `fog.is_fogged`): an object whose centre lies on a
+  map with fog on (the battlemap at that point) at an unexplored sample. What players already
+  know is never fogged: map-layer objects, the tokens of player characters (hidden ones too)
+  and pets, and every object with someone in `controlled_by` (a player's notes, measures,
+  paths, tokens). The fog hides only what the GM controls alone: NPC and foe tokens, the GM's
+  notes, images, measures, paths and props. This is decided per object, not per player.
+  Players never get a fogged object, exactly like a hidden one
+  (`hidden_from_players` = `hidden or fogged`, `visible_to_players()`): not in `state`, not in
+  upserts, previews or deletes (`protocol.broadcast_*` take "was hidden from players"), not as a
+  combatant (`combat.snapshot`, `may_act_for`) and not as the target of dice. They can't move,
+  change, copy or delete one (`operations.get_object(include_hidden=False)`). The GM gets every
+  object with its `fogged` flag.
+- **Keeping `fogged` up to date** (`fog.refresh_fogged(table, area)`: one query for the table's
+  maps, each fog mask decoded once, the objects whose centre lies in the area, changed flags
+  saved with two `UPDATE`s). `operations` refreshes:
+  - the object itself when it is created, moved or gets other controllers (`refresh_fog`,
+    `settle_new_objects` for objects made elsewhere: copies, picked plot items, MCP images);
+  - the revealed capsule's area after a token's reveal, and a map's area after a reset;
+  - a map-layer object's area before and after a change of its layer, box, `z`, grid, fog
+    settings or mask (`fog.changes_fog`), and after it is deleted;
+  - a whole cloned table.
+
+  `operations.broadcast_fog_changes` tells everyone after the commit: players get
+  `object.deleted` for an object that went into the fog and `object.upserted` for one that came
+  out (unless the GM hides it), and the players' combat tracker when a combatant changed.
+- **Serialised per table.** `fogged` depends on other rows (the maps, their masks), so two
+  concurrent changes could each work it out from a state the other one is changing: a foe
+  moved into an area while the GM switches its fog on or resets it would end up in fog with
+  `fogged` false, and players would get it. So every transaction that changes a fog input or
+  works `fogged` out takes the table's fog lock first, before any row lock (`fog.lock`, a
+  PostgreSQL `pg_advisory_xact_lock(namespace, table id)`): `update_object`, `create_object`,
+  `create_file_object`, `delete_object` of a map, `reset_fog`, `reveal_for_token`, the
+  consumer's duplicate, `settle_new_objects` and `placement.place_free` (picked items, MCP
+  placement), which takes it before it locks the table row. An advisory lock conflicts only
+  with itself, so object inserts and the table row aren't blocked by it. The order is always
+  fog lock → object or map → the tokens a map carries; paths without it (health sync, combat)
+  never wait for it, so it adds no deadlock. It serialises the commits of one table, not the
+  previews.
+- **Known limits.** A GM (or `edit_all`) drag of a visible object into unexplored fog is
+  relayed to players as previews until the final update deletes it for them, so they see where
+  it went. Changes outside these operations don't recompute `fogged`: a character switched
+  between PC and NPC, a deleted pet (its token's `character_foe` becomes null) or a deleted
+  controller. Such a token keeps its flag until it or its area changes again.
 - **Client.** The map panel switches fog on and off, sets the range and resets. A canvas inside
   the map draws the fog once per change, opaque for players and at 50 % for the GM, and fogged
   objects carry the GM's "In fog of war" badge. See "Fog of war" under "Client" for details.
@@ -1625,6 +1673,11 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
 - `test_sources.py`: token sources, defaults, query counts and the sources endpoint.
 - `test_fog.py`: fog of war: the mask's geometry and wire format, `data.fog` validation, what
   reveals (and what doesn't), reset over the socket and copies starting unexplored.
+- `test_fog_players.py`: fogged objects: who is fogged, the transitions players hear about
+  (exploring, moving, fog on and off, reset, new and deleted maps, raised maps), objects made
+  in fog, combat and dice, cloning, a reveal racing a map move, `state`, previews,
+  updates and copies over the socket, and the fog lock: each path takes it before any row
+  lock or write, and a move waits while another fog change holds it.
 - `test_grid_tokens.py`: the battlemap rule, token scaling and carrying tokens with their
   battlemap (grid changes, move, resize, rotation, membership, locked and hidden tokens,
   player moves, broadcasts).

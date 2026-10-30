@@ -682,8 +682,9 @@ class TableConsumerTests(TransactionTestCase):
             set(hero),
             {
                 "id", "kind", "name", "x", "y", "width", "height", "rotation", "z",
-                "layer", "hidden", "locked", "url", "controlled_by", "character_id",
-                "foe_id", "character_foe_id", "owner_character_id", "data",
+                "layer", "hidden", "fogged", "locked", "url", "controlled_by",
+                "character_id", "foe_id", "character_foe_id", "owner_character_id",
+                "data",
             },
         )  # fmt: skip
 

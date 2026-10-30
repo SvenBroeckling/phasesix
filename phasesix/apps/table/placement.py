@@ -10,6 +10,7 @@ import heapq
 import math
 from collections import defaultdict
 
+from apps.table import fog
 from apps.table.models import Table
 from apps.table.protocol import MAX_COORDINATE
 
@@ -153,8 +154,11 @@ def place_free(table, x, y, width, height):
     """Free position for a new object on ``table``; call inside a transaction.
 
     The table row is locked, so concurrent placements happen one
-    after the other and never on top of each other.
+    after the other and never on top of each other. The table's fog lock
+    comes first (the new object's ``fogged`` is worked out in the same
+    transaction; see ``fog.lock``).
     """
+    fog.lock(table)
     Table.objects.select_for_update().filter(pk=table.pk).first()
     boxes = [
         bounds(*values)

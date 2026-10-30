@@ -132,9 +132,9 @@ def sync_token_health(instance):
             changed.append(token)
 
     for token in changed:
-        # Hidden tokens reach the GM only, and players get no object.deleted:
-        # the token was hidden before and still is.
-        broadcast_upserted(token, was_hidden=token.hidden)
+        # Hidden (or fogged) tokens reach the GM only, and players get no
+        # object.deleted: the token was hidden from them before and still is.
+        broadcast_upserted(token, was_hidden=token.hidden_from_players)
 
 
 # What decides whether a character is a campaign's player character, and whose.

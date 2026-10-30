@@ -1,7 +1,9 @@
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.db.models import Max
+from django.test.utils import CaptureQueriesContext
 from PIL import Image
 
 from apps.characters.models import Character, CharacterFoe
@@ -10,6 +12,7 @@ from apps.knowledge.tests.utils import create_plot, image_bytes
 from apps.plots.models import Handout, Location, PlotElement
 from apps.rules.models import Extension, Foe
 from apps.table.models import TableProp
+from apps.table.tests.utils import assert_fog_lock_first
 from apps.worlds.models import WikiPage, World
 
 
@@ -241,6 +244,15 @@ class SourceCreatorTest(TableFixture):
         self.assertTrue(obj.file.name.startswith(f"table/{self.table.pk}/"))
         with obj.file.open("rb") as stored, Image.open(stored) as image:
             self.assertEqual(image.size, (400, 200))
+
+    def test_an_image_takes_the_fog_lock_before_it_is_saved(self):
+        with CaptureQueriesContext(connection) as queries:
+            self.create(
+                kind="plot_item",
+                item=f"location {self.tower.pk}",
+                position={"x": 0, "y": 900},
+            )
+        assert_fog_lock_first(self, queries)
 
     def test_plot_texts_become_notes(self):
         tower = self.create(
