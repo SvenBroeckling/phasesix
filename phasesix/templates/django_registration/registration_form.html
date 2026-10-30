@@ -7,7 +7,7 @@
 
 {% block opengraph %}
   {% trans "Create an account" as og_title %}
-  {% blocktrans asvar og_description %}Create an account to build characters, manage adventures, and participate in the community.{% endblocktrans %}
+  {% blocktrans asvar og_description %}Create a free account to keep your characters, run or join campaigns and play at the virtual table.{% endblocktrans %}
   {% include "shared/opengraph.html" with og_title=og_title og_description=og_description %}
 {% endblock %}
 
@@ -15,11 +15,11 @@
   <div class="row">
     <div class="col-12 col-md-8 offset-md-2 col-xl-6 offset-xl-3">
       <p>
-        {% blocktrans %}
-          You have to create an account to create persistent characters and (some day) manage adventures, write in the
-          forums or do many more things. Choose an username and a password, and enter your mail address to
-          create an account.
-        {% endblocktrans %}
+        {% blocktranslate trimmed %}
+          With a free account you keep your characters, run or join campaigns, play at the virtual table and write
+          in the forum. Choose a username and a password and enter your email address: we send you a link to
+          activate the account.
+        {% endblocktranslate %}
       </p>
       <form action="" method="POST">
         <div class="row">

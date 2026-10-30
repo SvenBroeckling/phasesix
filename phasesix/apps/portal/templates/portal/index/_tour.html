@@ -31,7 +31,7 @@
           {% include "portal/index/_card_visual.html" with image_object=showcase_character sigil="gi-delapouite-person" type=_("Characters") title=_("Create your character") url=character_create_url %}
           <div class="catalog-card-body index-card-body">
             <p class="catalog-card-description">
-              {% translate "Pick a lineage, templates, skills and gear step by step. In play, the sheet tracks health, stress and every roll." %}
+              {% translate "Pick a lineage, skills and gear step by step. In play, the sheet tracks health, stress and every roll." %}
             </p>
             <div class="index-card-actions">
               <a class="btn btn-sm btn-primary" href="{{ character_create_url }}">
@@ -121,14 +121,14 @@
       <div class="col">
         <article class="catalog-card index-card h-100">
           {% url "rulebook:download" as rulebook_url %}
-          {% include "portal/index/_card_visual.html" with image_object=None sigil="gi-lorc-open-book" type=_("Rules & material") title=_("Read the rules") url=rulebook_url %}
+          {% include "portal/index/_card_visual.html" with image_object=None sigil="gi-lorc-open-book" type=_("Rules & material") title=_("Get the rulebook") url=rulebook_url %}
           <div class="catalog-card-body index-card-body">
             <p class="catalog-card-description">
-              {% translate "The rules need only a few six-sided dice. The catalog lists weapons, armor, spells and foes with their rules." %}
+              {% translate "The rulebook is a free PDF, and the rules need only a few six-sided dice. The catalog lists weapons, armor, spells and foes with their rules." %}
             </p>
             <div class="index-card-actions">
               <a class="btn btn-sm btn-primary" href="{{ rulebook_url }}">
-                <i class="fas fa-book-open" aria-hidden="true"></i> {% translate "Rulebook" %}
+                <i class="fas fa-book-open" aria-hidden="true"></i> {% translate "Rulebook (PDF)" %}
               </a>
               <a class="btn btn-sm btn-outline-primary" href="{{ material_url }}">
                 <i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i> {% translate "Material" %}

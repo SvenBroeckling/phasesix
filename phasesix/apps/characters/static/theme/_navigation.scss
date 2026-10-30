@@ -282,11 +282,21 @@
   .badge {
     border: 1px solid rgba(var(--bs-primary-rgb), 0.22);
   }
+
+  // "Sign up" for logged-out visitors: a plain button, without the nav-link frames.
+  .main-nav-signup {
+    margin-left: 0.35rem;
+  }
 }
 
 @media (max-width: 767px) {
   .atmospheric-main-navigation {
     padding: 0 0.25rem;
+
+    .main-nav-signup {
+      margin-left: 0.15rem;
+      padding: 0.25rem 0.5rem;
+    }
 
     .navbar {
       > .container {
@@ -301,6 +311,35 @@
     .nav-link {
       min-width: 0;
       padding: 0.55rem 0.6rem;
+    }
+  }
+}
+
+// Logged-out visitors also get "Sign up": tighter links keep the navigation on one row.
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .atmospheric-main-navigation .navbar:has(.main-nav-signup) {
+    .navbar-nav {
+      gap: 0;
+    }
+
+    .nav-link {
+      min-width: 3rem;
+      padding-right: 0.45rem;
+      padding-left: 0.45rem;
+    }
+  }
+}
+
+@media (max-width: 399.98px) {
+  .atmospheric-main-navigation .navbar:has(.main-nav-signup) {
+    .nav-link {
+      padding-right: 0.35rem;
+      padding-left: 0.35rem;
+    }
+
+    .main-nav-signup {
+      padding-right: 0.35rem;
+      padding-left: 0.35rem;
     }
   }
 }

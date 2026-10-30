@@ -1,5 +1,5 @@
 {% load thumbnail portal_extras %}
-{# The framed header of an index catalog card: image_object's art or the Game Icon sigil, type, linked title. #}
+{# The framed header of a catalog card: image_object's art or the Game Icon sigil, type, title (linked with url). #}
 <div class="catalog-card-visual">
   {% if image_object.image %}
     {% focal_crop image_object as image_crop %}
@@ -12,6 +12,6 @@
   <span class="catalog-card-shade"></span>
   <div class="catalog-card-heading">
     <span class="catalog-card-type">{{ type }}</span>
-    <h3><a class="catalog-card-title-link" href="{{ url }}">{{ title }}</a></h3>
+    <h3>{% if url %}<a class="catalog-card-title-link" href="{{ url }}">{{ title }}</a>{% else %}{{ title }}{% endif %}</h3>
   </div>
 </div>
