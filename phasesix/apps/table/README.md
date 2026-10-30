@@ -91,8 +91,9 @@ it; every upsert renders it afresh (short texts come from a small per-process ca
 linked character or foe (`sources.token_image_url`). `state` and the consumer's object lookup
 select those relations along with the objects.
 
-Conventions for `data`. The client reads and validates these, and only `data.playback` is
-checked by the server:
+Conventions for `data`. The client reads and validates all of these. Each entry says which
+keys the server checks as well, among them the grid's `unit`, `amount` and `snap`, `fog`,
+`playback`, a note's look, `effect` and `imageFrame`:
 
 - `grid` `{enabled, size, offsetX, offsetY, color, opacity, unit, amount, snap}` turns an image
   into a battlemap. The grid is measured in the object's unrotated frame. `unit` (`m` or `ft`)
@@ -1311,7 +1312,9 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   locked, gridded battlemap (`static/table/sandbox/battlemap.svg`, our own work) with fog of
   war (`OfflineSync` explores it around the heroes, who are `character` sources), three heroes,
   three foes (the last one hidden), candles from the two procedural props, a measured area, a
-  "Try this" note and a hidden GM note. Note `html` is rendered on the server like a real
+  "Try this" note and a hidden GM note. The heroes start in the doorway with a 6-cell range, so
+  the first view has most of the hall explored, with a foe and a lit candle in it. The side
+  room's foe waits in the fog (`test_the_first_view_shows_a_foe_and_leaves_one_to_discover`). Note `html` is rendered on the server like a real
   note's. The heroes are random `may_appear_on_start_page` characters with a portrait,
   scoped like the index page (a world brand's own, all of them on PhaseSix). The foes are
   random foes of the brand's world (`Foe.objects.for_world`), or of the core extensions on

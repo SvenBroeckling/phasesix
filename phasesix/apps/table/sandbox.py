@@ -41,6 +41,8 @@ PORTRAIT_MARGIN = 24
 # Ids of the two users of the sandbox; the visitor is one of them.
 GM_ID = 1
 PLAYER_ID = 2
+# A hero's full health costs four queries (``Character.max_health`` sums its aspect
+# modifiers); with more heroes, ``lineage.base_max_health`` alone would keep the page flat.
 HERO_COUNT = 3
 FOE_COUNT = 3
 # The last foe lurks hidden: the GM sees it, players don't.
@@ -54,8 +56,16 @@ GM_NOTE = (360, 190)
 ROLL_DICE = 4
 ROLL_MINIMUM = 5
 PROP_SIZE = 24
-# The heroes explore this many cells around them; players see only what they explored.
-FOG_RANGE = 4
+# The heroes explore this many cells around them, from the doorway most of the hall; the
+# side room and its foe stay to be discovered. Players see only what was explored.
+FOG_RANGE = 6
+# Where the tokens stand, in cells: the heroes in the doorway, one foe at the hall's door to
+# the side room (explored from the start), one in the side room, the hidden one in the hall's
+# far corner.
+HERO_CELLS = ((5, 11), (6, 11), (7, 11))
+FOE_CELLS = ((10, 6), (15, 6), (11, 2))
+# Two candles on the side room's altar, one on the hall's long table.
+CANDLE_POINTS = ((15.3, 4.5), (16.7, 4.5), (7, 8.6))
 
 
 def cell(column, row):
@@ -354,7 +364,7 @@ def scene(heroes, foes):
             data={"shape": "circle", "color": "#e8b04a"},
         )
     )
-    for index, (column, row) in enumerate(((15.3, 4.5), (16.7, 4.5), (3, 3)), start=1):
+    for index, (column, row) in enumerate(CANDLE_POINTS, start=1):
         objects.append(
             table_object(
                 f"sandbox-candle-{index}",
@@ -368,13 +378,11 @@ def scene(heroes, foes):
             )
         )
     z = 10
-    for source, (column, row) in zip(heroes, ((5, 12), (6, 12), (7, 12)), strict=False):
+    for source, (column, row) in zip(heroes, HERO_CELLS, strict=False):
         objects.append(token(source, column, row, z))
         z += 1
     visible = len(foes) - HIDDEN_FOES
-    for index, (source, (column, row)) in enumerate(
-        zip(foes, ((14, 6), (16, 6), (11, 3)), strict=False)
-    ):
+    for index, (source, (column, row)) in enumerate(zip(foes, FOE_CELLS, strict=False)):
         objects.append(token(source, column, row, z, hidden=index >= visible))
         z += 1
     # Portrait screens: both notes side by side above the map, and a start view that fits

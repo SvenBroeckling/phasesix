@@ -1,4 +1,5 @@
 import io
+import math
 import posixpath
 import re
 
@@ -12,6 +13,7 @@ from PIL import Image
 
 from apps.armory.models import CurrencyMap
 from apps.characters.models import Character, Pronoun
+from apps.plots.models import Plot
 from apps.rules.models import Extension, Foe, FoeType, Lineage
 from apps.table import importmap, sandbox
 from apps.table.models import DicePreferences, Table, TableObject, TablePreferences
@@ -79,7 +81,7 @@ class TableSandboxTests(TestCase):
         )
         owner = User.objects.create_user("sandbox-owner")
 
-        def character(name, extension, on_start_page=True, image=True):
+        def character(name, extension, on_start_page=True, image=True, **fields):
             character = Character.objects.create(
                 name=name,
                 created_by=owner,
@@ -87,6 +89,7 @@ class TableSandboxTests(TestCase):
                 pronoun=pronoun,
                 currency_map=currency,
                 may_appear_on_start_page=on_start_page,
+                **fields,
             )
             character.extensions.set([extension])
             if image:
@@ -97,6 +100,18 @@ class TableSandboxTests(TestCase):
         character("Vex of Nexus", cls.nexus)
         character("Hidden from the start page", cls.tirakan, on_start_page=False)
         character("Without a portrait", cls.tirakan, image=False)
+        # A master plot's NPC, on the start page and with a portrait like a showcase hero.
+        plot = Plot.objects.create(
+            name="Sandbox plot",
+            created_by=owner,
+            player_abstract="",
+            gm_description="",
+            world_extension=cls.tirakan,
+            epoch_extension=Extension.objects.create(
+                name_en="Epoch", identifier="sandbox-epoch", type="e"
+            ),
+        )
+        character("Plot NPC", cls.tirakan, plot=plot)
 
         foe_type = FoeType.objects.create(name_en="Beasts")
 
@@ -235,6 +250,35 @@ class TableSandboxTests(TestCase):
         self.assertEqual(heroes[0]["data"]["health"], {"value": 7, "max": 7})
         self.assertIn("<strong>Try this</strong>", config["objects"][1]["html"])
         self.assertEqual(config["labels"]["status.offline"], "Sandbox")
+
+    def test_plot_npcs_never_become_heroes(self):
+        for host in HOSTS:
+            config = self.get(host).context["config"]
+            self.assertNotIn("Plot NPC", self.names(config, "character"))
+
+    def test_the_first_view_shows_a_foe_and_leaves_one_to_discover(self):
+        """The heroes explore FOG_RANGE cells around them at the start (OfflineSync): the GM's
+        first view is mostly explored, but a foe waits in the fog."""
+        objects = self.get().context["config"]["objects"]
+        battlemap = objects[0]
+        # An object is explored when its centre is within the range plus half a hero of a
+        # hero's centre (fog.js, ``revealCapsule``); a few px of mask sampling either way.
+        reach = (battlemap["data"]["fog"]["range"] + 0.5) * sandbox.CELL
+        sample = max(battlemap["width"], battlemap["height"]) / 256
+
+        def centre(obj):
+            return obj["x"] + obj["width"] / 2, obj["y"] + obj["height"] / 2
+
+        heroes = [centre(obj) for obj in objects if obj["character_id"]]
+
+        def distance(obj):
+            return min(math.dist(centre(obj), hero) for hero in heroes)
+
+        foes = [obj for obj in objects if obj["foe_id"] and not obj["hidden"]]
+        self.assertTrue(any(distance(foe) < reach - sample for foe in foes))
+        self.assertTrue(any(distance(foe) > reach + sample for foe in foes))
+        candles = [obj for obj in objects if obj["kind"] == "prop"]
+        self.assertTrue(any(distance(candle) < reach - sample for candle in candles))
 
     def test_visitors_play_the_gm_and_see_hidden_objects(self):
         config = self.get().context["config"]
