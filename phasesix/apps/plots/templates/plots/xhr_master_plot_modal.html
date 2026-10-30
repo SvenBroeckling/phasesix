@@ -23,6 +23,40 @@
       {% bootstrap_field form.with_table %}
     </div>
   {% endif %}
+  {% if canon.groups or canon.table_groups %}
+    <section class="mb-3" aria-labelledby="master-canon-title" data-master-canon>
+      <h3 class="h6" id="master-canon-title">{% trans "Homebrew becomes canon" %}</h3>
+      {% if canon.groups %}
+        <p class="text-muted small mb-2">
+          {% blocktrans trimmed with scope=canon.scope count counter=canon.count %}
+            This homebrew object of the campaign becomes canon content of {{ scope }}, so the master keeps it even if
+            the campaign is deleted:
+          {% plural %}
+            These {{ counter }} homebrew objects of the campaign become canon content of {{ scope }}, so the master
+            keeps them even if the campaign is deleted:
+          {% endblocktrans %}
+        </p>
+        {% include "plots/includes/_canon_groups.html" with groups=canon.groups %}
+      {% endif %}
+      {% if canon.table_groups %}
+        <p class="text-muted small mb-2">
+          {% blocktrans trimmed with scope=canon.scope %}
+            With the table, these become canon content of {{ scope }} as well:
+          {% endblocktrans %}
+        </p>
+        {% include "plots/includes/_canon_groups.html" with groups=canon.table_groups %}
+      {% endif %}
+      {% if canon.missing_english %}
+        <p class="text-muted small mb-0">
+          {% if canon.may_translate %}
+            {% trans "Missing English texts are translated by AI." %}
+          {% else %}
+            {% trans "Some have no English text. It stays empty: AI translation is not enabled for your account." %}
+          {% endif %}
+        </p>
+      {% endif %}
+    </section>
+  {% endif %}
   <p class="text-muted small">
     {% blocktrans trimmed %}
       The master is published right away: every game master can adopt it. Staff can make it private again on the

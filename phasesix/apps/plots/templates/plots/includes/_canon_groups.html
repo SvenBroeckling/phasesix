@@ -1,0 +1,9 @@
+<ul class="list-unstyled small mb-2">
+  {% for group in groups %}
+    <li>
+      <i class="gi {{ group.icon }} me-1" aria-hidden="true"></i>
+      <span class="fw-semibold">{{ group.title }}:</span>
+      {{ group.objects|join:", " }}
+    </li>
+  {% endfor %}
+</ul>

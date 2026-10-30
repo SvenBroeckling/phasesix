@@ -1,5 +1,6 @@
 import logging
 
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -23,6 +24,7 @@ from django.views.generic import CreateView, DetailView, FormView, UpdateView
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
+from apps.plots.canon import mastering_preview, report_messages
 from apps.plots.forms import (
     HandoutForm,
     LocationForm,
@@ -771,6 +773,7 @@ class XhrMasterPlotView(CampaignPlotMasterMixin, FormView):
         context = super().get_context_data(**kwargs)
         context["plot"] = self.plot
         context["masters"] = campaign_masters(self.plot)
+        context["canon"] = mastering_preview(self.plot, self.request.user)
         return context
 
     def form_valid(self, form):
@@ -780,6 +783,9 @@ class XhrMasterPlotView(CampaignPlotMasterMixin, FormView):
             reset_visibility=form.cleaned_data["reset_visibility"],
             with_table=form.cleaned_data.get("with_table", False),
         )
+        # Shown by the masters list the success page loads.
+        for level, text in report_messages([self.master.canon]):
+            messages.add_message(self.request, level, text)
         return super().form_valid(form)
 
     def get_success_url(self):

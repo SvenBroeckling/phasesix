@@ -65,6 +65,11 @@
                   <i class="fas fa-crown" aria-hidden="true"></i>
                   {% trans "Brewed by the game master" %}
                 {% endif %}
+                {% if not obj.is_homebrew %}
+                  <span class="badge text-bg-success ms-1"
+                        title="{% trans 'Canon content now, no longer homebrew of this campaign alone.' %}"
+                        data-canon-badge>{% trans "Canon" %}</span>
+                {% endif %}
               </p>
             </div>
           {% endfor %}
