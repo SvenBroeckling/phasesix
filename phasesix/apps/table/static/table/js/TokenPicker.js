@@ -26,11 +26,14 @@ const GROUP_HINTS = /** @type {Record<string, import("./i18n.js").LabelKey>} */ 
 export class TokenPicker {
   /**
    * @param {{root: HTMLElement, viewport: HTMLElement, camera: Camera, sync: Sync,
-   *   onError: (message: string) => void, onShowcase?: (source: TokenSource) => void}} options
+   *   onError: (message: string) => void, onShowcase?: (source: TokenSource) => void,
+   *   snapDrop?: (at: {x: number, y: number}) => {x: number, y: number}}} options  `snapDrop`:
+   *   where a token dropped at a point goes (the table's snapping)
    */
-  constructor({ root, viewport, camera, sync, onError, onShowcase }) {
+  constructor({ root, viewport, camera, sync, onError, onShowcase, snapDrop = (at) => at }) {
     /** Shows the source's image to everyone; the button is left out without it. */
     this.onShowcase = onShowcase;
+    this.snapDrop = snapDrop;
     this.root = root;
     this.viewport = viewport;
     this.camera = camera;
@@ -145,14 +148,15 @@ export class TokenPicker {
   }
 
   /**
-   * Ask the server for a token of the source at a world position (the token's centre).
+   * Ask the server for a token of the source at a world position (the token's centre), in the
+   * cell there when the battlemap snaps.
    * @param {{kind: string, id: number}} source
    * @param {{x: number, y: number}} at
    */
   place(source, at) {
     const id = Number(source.id);
     if (!Number.isInteger(id)) return;
-    const position = { x: Math.round(at.x), y: Math.round(at.y) };
+    const position = this.snapDrop({ x: Math.round(at.x), y: Math.round(at.y) });
     this.sync.create("token", { ...position, ...sourceLink(source.kind, id) });
   }
 

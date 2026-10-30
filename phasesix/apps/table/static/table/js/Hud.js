@@ -24,7 +24,7 @@ export class Hud {
   /**
    * @param {HTMLElement} root
    * @param {{onZoomIn: () => void, onZoomOut: () => void, onFit: () => void,
-   *   onToggleSnap: () => void, onEnableSound: () => void, onToggleCharacter: () => void,
+   *   onEnableSound: () => void, onToggleCharacter: () => void,
    *   onToggleRuler: () => void, onSaveView: () => void, onStartView: () => void}} actions
    */
   constructor(root, actions) {
@@ -43,7 +43,7 @@ export class Hud {
     this.zoom.className = "table-hud__zoom";
     this.zoom.title = `${t("zoom.fit")}\n${t("pan.hint")}`;
     this.zoom.addEventListener("click", actions.onFit);
-    /** The ruler tool (key M): an icon only, like the snap toggle next to it. */
+    /** The ruler tool (key M): an icon only. */
     this.ruler = document.createElement("button");
     this.ruler.type = "button";
     this.ruler.className = "table-hud__ruler";
@@ -52,9 +52,6 @@ export class Hud {
     this.ruler.setAttribute("aria-pressed", "false");
     this.ruler.append(icon("ruler"));
     this.ruler.addEventListener("click", actions.onToggleRuler);
-    this.snap = button("#", t("snap.toggle"), actions.onToggleSnap);
-    this.snap.classList.add("table-hud__snap");
-    this.snap.setAttribute("aria-pressed", "false");
     /** The GM's camera: saves the current view as the table's start view. */
     this.saveView = iconButton("camera", t("startView.save"), actions.onSaveView);
     this.saveView.classList.add("table-hud__save-view");
@@ -129,7 +126,6 @@ export class Hud {
       this.add,
       this.settings,
       this.ruler,
-      this.snap,
       this.saveView,
       this.startView,
       button("−", t("zoom.out"), actions.onZoomOut),
@@ -167,12 +163,6 @@ export class Hud {
   setRuler(active) {
     this.ruler.setAttribute("aria-pressed", String(active));
     this.ruler.classList.toggle("is-active", active);
-  }
-
-  /** @param {boolean} enabled */
-  setSnap(enabled) {
-    this.snap.setAttribute("aria-pressed", String(enabled));
-    this.snap.classList.toggle("is-active", enabled);
   }
 
   /**

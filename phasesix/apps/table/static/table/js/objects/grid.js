@@ -184,6 +184,45 @@ export function battlemapAt(objects, x, y, skip) {
 }
 
 /**
+ * Snapped position for a moved object landing on `box`: the grid of the topmost battlemap under
+ * its centre, unless that map's `grid.snap` is off (then nothing snaps there, whatever lies
+ * below). The map decides for everyone at the table. Objects on the map layer and battlemaps
+ * themselves never snap.
+ * @param {Iterable<ObjectData>} objects
+ * @param {ObjectData} object  the moved object
+ * @param {Transform} box  where it lands
+ * @returns {{x: number, y: number} | null}
+ */
+export function snapMove(objects, object, box) {
+  if (object.layer === "map" || readGrid(object.data)) return null;
+  const centreX = box.x + box.width / 2;
+  const centreY = box.y + box.height / 2;
+  const found = battlemapAt(objects, centreX, centreY, (other) => other.id === object.id);
+  return found?.grid.snap ? snapPosition(found.map, found.grid, box) : null;
+}
+
+/**
+ * The centre of a new token dropped at a world point onto a battlemap that snaps: the server
+ * makes it one cell of that map (`protocol.grid_cell_at`), so it snaps like a moved token of
+ * that size, into the cell under the point. Null when the point is on no battlemap, the map
+ * there does not snap, or that cell's centre lies off the map (the token would get another
+ * size there).
+ * @param {Iterable<ObjectData>} objects
+ * @param {{x: number, y: number}} at  the drop point
+ * @returns {{x: number, y: number} | null}
+ */
+export function snapDrop(objects, at) {
+  const all = [...objects];
+  const found = battlemapAt(all, at.x, at.y);
+  if (!found?.grid.snap) return null;
+  const size = found.grid.size;
+  const box = { x: at.x - size / 2, y: at.y - size / 2, width: size, height: size, rotation: 0 };
+  const snapped = snapPosition(found.map, found.grid, box);
+  const centre = { x: snapped.x + size / 2, y: snapped.y + size / 2 };
+  return battlemapAt(all, centre.x, centre.y)?.map.id === found.map.id ? centre : null;
+}
+
+/**
  * A token's box on another grid: it keeps its number of cells across, `n = max(1, round(width /
  * from))` (1 without a grid), becomes `n` cells of the new grid wide, keeps its aspect ratio and
  * its centre. The server's grid-change rescale uses the same rule.

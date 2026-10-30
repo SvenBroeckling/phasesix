@@ -56,7 +56,7 @@ export class Transformer {
    * @param {{overlay: HTMLElement, camera: Camera, store: ObjectStore, selection: Selection,
    *   sync: Sync, canEdit: (object: TableObject) => boolean,
    *   canEditContent?: (object: TableObject) => boolean,
-   *   snap?: (object: TableObject, box: Transform) => {x: number, y: number} | null,
+   *   snap?: (object: TableObject, box: Transform, free?: boolean) => {x: number, y: number} | null,
    *   trail?: (from: {x: number, y: number} | null, to?: {x: number, y: number}, radius?: number) => void,
    *   onPathNode?: (id: string, index: number) => void}} options
    */
@@ -69,7 +69,7 @@ export class Transformer {
     this.canEdit = canEdit;
     /** Whether `data` may change (the grid is scaled along on resize): GM only. */
     this.canEditContent = canEditContent || (() => false);
-    /** Snaps a moved object's position, or returns null; Alt while dragging disables it. */
+    /** Snaps a moved object's position, or returns null; `free` is Alt held while dragging. */
     this.snap = snap || (() => null);
     /** Shows how far a dragged token went from its start on a battlemap; null ends it. */
     this.trail = trail || (() => {});
@@ -200,13 +200,11 @@ export class Transformer {
       const point = this.camera.screenToWorld(move.clientX, move.clientY);
       let dx = point.x - origin.x;
       let dy = point.y - origin.y;
-      if (!move.altKey) {
-        const moved = landing(primary.id, primaryStart, dx, dy);
-        const snapped = this.snap(primary, moved);
-        if (snapped) {
-          dx += snapped.x - moved.x;
-          dy += snapped.y - moved.y;
-        }
+      const moved = landing(primary.id, primaryStart, dx, dy);
+      const snapped = this.snap(primary, moved, move.altKey);
+      if (snapped) {
+        dx += snapped.x - moved.x;
+        dy += snapped.y - moved.y;
       }
       if (trailFrom) {
         const box = landing(primary.id, primaryStart, dx, dy);

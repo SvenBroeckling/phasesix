@@ -23,7 +23,7 @@ import { LooksPanel } from "./LooksPanel.js";
 import { MapPanel } from "./MapPanel.js";
 import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
-import { battlemapAt, readGrid, snapPosition } from "./objects/grid.js";
+import { battlemapAt, snapDrop, snapMove } from "./objects/grid.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { OffscreenObjects } from "./OffscreenObjects.js";
@@ -100,7 +100,6 @@ const KEY_PAN_DIRECTIONS = {
   KeyK: [0, -1],
   KeyJ: [0, 1],
 };
-const SNAP_STORAGE_KEY = "table.snap";
 /** Offset in world px between copies pasted again at the same spot. */
 const PASTE_CASCADE = 32;
 /** The server copies at most this many objects per request. */
@@ -255,7 +254,6 @@ export class Table {
       onZoomIn: () => this._zoomStep(ZOOM_STEP),
       onZoomOut: () => this._zoomStep(1 / ZOOM_STEP),
       onFit: () => this.fitAll(),
-      onToggleSnap: () => this.setSnap(!this.snapEnabled),
       onEnableSound: () => soundGate.unlock(),
       onToggleCharacter: () => this.toggleMyCharacter(),
       onToggleRuler: () => this.setRulerMode(!this.rulerTool.active),
@@ -266,12 +264,6 @@ export class Table {
     this.startView = null;
     /** What players may create and change (`table.player_permissions`). */
     this.permissions = readPermissions(null);
-    /**
-     * Snap moved objects to the grid of the battlemap under them, where that map snaps (local
-     * preference, on until switched off).
-     */
-    this.snapEnabled = readSnapPreference();
-    this.hud.setSnap(this.snapEnabled);
     this.transformer = new Transformer({
       overlay: this.overlay,
       camera: this.camera,
@@ -280,7 +272,7 @@ export class Table {
       sync,
       canEdit: (object) => this.canEdit(object),
       canEditContent: (object) => this.canEditContent(object),
-      snap: (object, box) => this._snap(object, box),
+      snap: (object, box, free) => this._snap(object, box, free),
       onPathNode: (id, index) => this.pathTool.selectNode(id, index),
       trail: (from, to, radius = 0) => {
         if (from && to) {
@@ -424,6 +416,7 @@ export class Table {
       sync,
       onError: (message) => this.hud.notify(message, "error"),
       onShowcase: (source) => this.showcaseSource(source),
+      snapDrop: (at) => this._snapDrop(at),
     });
     this.propPicker = new PropPicker({
       root,
@@ -446,6 +439,7 @@ export class Table {
     this.worldPicker = new WorldPicker({
       root,
       sync,
+      snapDrop: (at) => this._snapDrop(at),
       onError: (message) => this.hud.notify(message, "error"),
       onCreated: (object) => {
         this.store.upsert(object);
@@ -670,17 +664,6 @@ export class Table {
     window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", reduceEffects);
     soundGate.install();
     soundGate.on("change", (blocked) => this.hud.setSoundHint(blocked));
-  }
-
-  /** @param {boolean} enabled */
-  setSnap(enabled) {
-    this.snapEnabled = enabled;
-    this.hud.setSnap(enabled);
-    try {
-      window.localStorage.setItem(SNAP_STORAGE_KEY, enabled ? "1" : "0");
-    } catch {
-      // storage unavailable: the preference lasts for this page only
-    }
   }
 
   /** Open the connection; the server answers with the full state. */
@@ -1169,22 +1152,26 @@ export class Table {
   }
 
   /**
-   * Snapped position for a moved object: the grid of the topmost battlemap under its centre,
-   * unless that map's `grid.snap` is off (then nothing snaps there, whatever lies below).
-   * Battlemaps themselves never snap.
+   * Snapped position for a moved object, as the battlemap under it says (`snapMove`): the map
+   * decides for everyone; only the GM moves freely, with `free` (Alt held).
    * @param {TableObject} object
    * @param {Transform} box
+   * @param {boolean} [free]  the user asked for a free move
    * @returns {{x: number, y: number} | null}
    */
-  _snap(object, box) {
-    if (!this.snapEnabled || object.data.layer === "map" || readGrid(object.data.data)) return null;
-    const found = battlemapAt(
-      this.store.all().map((other) => other.data),
-      box.x + box.width / 2,
-      box.y + box.height / 2,
-      (other) => other.id === object.id,
-    );
-    return found?.grid.snap ? snapPosition(found.map, found.grid, box) : null;
+  _snap(object, box, free = false) {
+    if (free && this.store.me.is_gm) return null;
+    return snapMove(this.store.all().map((other) => other.data), object.data, box);
+  }
+
+  /**
+   * Where a new token dropped at a world point (its centre) goes: into the cell under the point
+   * when the battlemap there snaps (`snapDrop`).
+   * @param {{x: number, y: number}} at
+   * @returns {{x: number, y: number}}
+   */
+  _snapDrop(at) {
+    return snapDrop(this.store.all().map((object) => object.data), at) || at;
   }
 
   _bindInput() {
@@ -2301,15 +2288,6 @@ function isEditable(target) {
     target instanceof HTMLElement &&
     (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
   );
-}
-
-/** The HUD's snap switch: on unless this user switched it off ("0"). */
-function readSnapPreference() {
-  try {
-    return window.localStorage.getItem(SNAP_STORAGE_KEY) !== "0";
-  } catch {
-    return true;
-  }
 }
 
 /**
