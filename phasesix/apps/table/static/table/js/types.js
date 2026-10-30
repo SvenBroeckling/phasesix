@@ -31,6 +31,15 @@
  * @property {number | null} [owner_character_id]  the pet's owner, whose sheet the pet opens
  * @property {Record<string, any>} data
  * @property {string} [html]  notes: `data.text` as the server renders it (Markdown, cleaned); clients never send it
+ * @property {FogWire | null} [fog]  map-layer objects: the explored part of their fog of war (server-owned, see
+ *   `objects/fog.js`), null while nothing is explored
+ * @property {boolean} [fogged]  the object lies in unexplored fog; only the GM receives such objects
+ */
+
+/**
+ * A battlemap's explored area as the server sends it: a `cols × rows` bitmask, zlib-compressed and
+ * base64-encoded (`objects/fog.js`).
+ * @typedef {{cols: number, rows: number, explored: string}} FogWire
  */
 
 /**
@@ -432,6 +441,8 @@
  *   show a source's image to everyone, or hide it with null (GM only; dropped while offline)
  * @property {(request: CombatRequest) => void} combat  change the combat; everyone gets the new
  *   snapshot (dropped while offline)
+ * @property {(id: string) => void} fogReset  cover a battlemap's explored area with fog again; the
+ *   character tokens on it explore around them anew (GM only; dropped while offline)
  * @property {<K extends keyof SyncEvents>(event: K, handler: (payload: SyncEvents[K]) => void) => () => void} on
  */
 

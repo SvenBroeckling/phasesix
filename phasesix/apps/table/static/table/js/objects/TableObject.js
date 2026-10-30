@@ -63,12 +63,16 @@ export class TableObject {
     this.renderContent();
   }
 
-  /** Eye-slash (hidden; only the GM ever receives hidden objects) and lock badges. */
+  /**
+   * Eye-slash (hidden), fog (in unexplored fog of war; only the GM ever receives hidden or
+   * fogged objects) and lock badges.
+   */
   renderBadges() {
     const { hidden, locked } = this.data;
+    const fogged = !!this.data.fogged;
     /** @type {HTMLElement | null} */
     let badges = this.element.querySelector(":scope > .table-object__badges");
-    if (!hidden && !locked) {
+    if (!hidden && !fogged && !locked) {
       badges?.remove();
       return;
     }
@@ -80,6 +84,7 @@ export class TableObject {
     badges.replaceChildren();
     for (const [on, name, label] of /** @type {const} */ ([
       [hidden, "eyeSlash", "badge.hidden"],
+      [fogged, "fog", "badge.fogged"],
       [locked, "lock", "badge.locked"],
     ])) {
       if (!on) continue;
