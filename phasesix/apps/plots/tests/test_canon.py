@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 from django.db import connection
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import translation
 from django.utils.html import strip_tags
 
 from apps.armory.models import CurrencyMap, Item, ItemType, Weapon, WeaponType
@@ -396,7 +397,8 @@ class MasteringCanonTests(CanonTestCase):
         self.assertFalse(self.foe.is_homebrew)
         self.assertFalse(self.foe.name_en)
         self.assertIn(self.foe, master.canon.untranslated)
-        self.assertIn("not enabled", str(master.canon.reason))
+        with translation.override("en"):
+            self.assertIn("not enabled", str(master.canon.reason))
 
     def test_an_ai_failure_does_not_fail_mastering(self):
         with patch(TRANSLATOR, side_effect=RuntimeError("API down")):
@@ -407,7 +409,8 @@ class MasteringCanonTests(CanonTestCase):
         self.assertFalse(self.foe.is_homebrew)
         self.assertFalse(self.foe.name_en)
         self.assertIn(self.foe, master.canon.untranslated)
-        self.assertEqual(str(master.canon.reason), "The AI translation failed.")
+        with translation.override("en"):
+            self.assertEqual(str(master.canon.reason), "The AI translation failed.")
 
     @patch(TRANSLATOR, side_effect=echo_english)
     def test_campaigns_playing_the_master_keep_the_foe(self, translator):
