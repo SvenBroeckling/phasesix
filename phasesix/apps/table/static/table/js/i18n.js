@@ -29,7 +29,6 @@ const ENGLISH = {
   "zoom.out": "Zoom out",
   "zoom.fit": "Show everything (Home)",
   "pan.hint": "Pan: Space+drag, arrows/WASD/hjkl, Shift+scroll",
-  "snap.toggle": "Snap to grid",
   "upload.busy": "Uploading…",
   "upload.unsupported": "Unsupported file type: {type}",
   "upload.unreadable": "The image could not be read",

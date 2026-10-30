@@ -99,10 +99,10 @@ keys the server checks as well, among them the grid's `unit`, `amount` and `snap
   into a battlemap. The grid is measured in the object's unrotated frame. `unit` (`m` or `ft`)
   and `amount` (> 0, ≤ 1000, 2 decimals) give the distance of one cell; the server checks those
   two and reads missing ones as `1 m`. `snap` (the map panel's "Snap to grid", a boolean the
-  server checks) says whether objects moved onto the map snap to its cells; anything but
-  `false` reads as on, so maps without it snap. A grid switched on for the first time takes
-  size, colour, opacity, unit and amount from the table's `grid_defaults` and snaps. Tokens
-  follow the grid, see "Tokens on battlemaps" below.
+  server checks) says whether objects moved or placed onto the map snap to its cells, for
+  everyone at the table; anything but `false` reads as on, so maps without it snap. A grid
+  switched on for the first time takes size, colour, opacity, unit and amount from the table's
+  `grid_defaults` and snaps. Tokens follow the grid, see "Tokens on battlemaps" below.
 - `fog` `{enabled, range, style}`: a battlemap's fog of war, checked by the server
   (`protocol.clean_fog`); see "Fog of war".
 - `playback` `{playing, loop, volume, position, updated_at}` holds the shared audio/video state.
@@ -194,7 +194,9 @@ A client-chosen `id` on create is rejected.
 `sources.resolve_source` + `token_defaults`:
 - name, image, `controlled_by` (the PC's owner) and the default border/shape/health;
 - size: the grid cell of the battlemap under the drop point (see below), else 100;
-- position: centred on `x`/`y`.
+- position: centred on `x`/`y`. The server never snaps it: the token and foe pickers send a
+  point already snapped (see "Snapping" below), while MCP writes and other server placement
+  keep the position they are given.
 
 Fields in the message override these defaults, and `data` is merged over the default data.
 
@@ -260,11 +262,13 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
 - **Snapping (client).** A dragged object that is neither on the map layer nor a battlemap snaps
   to the grid of the battlemap under its centre (`Table._snap`, `grid.js` `snapPosition`):
   objects about one cell or larger align their edges with grid lines, smaller ones are centred
-  in a cell. The touch step arrows snap the same way. It needs three things: that map's
-  `grid.snap` is on (a map with `snap: false` lets nothing snap on it, even where it lies over
-  another map), the user's HUD snap button is on (a per-device preference, `localStorage`
-  `table.snap`: on unless the user switched it off, stored as `"0"`), and Alt is not held while
-  dragging. The server never snaps: it stores the positions the clients send.
+  in a cell. The touch step arrows snap the same way. The map alone decides, for everyone:
+  snapping happens where its `grid.snap` is on (a map with `snap: false` lets nothing snap on
+  it, even where it lies over another map). Only the GM can drag freely, with Alt held;
+  players always snap. A new token from the token picker or the world picker's foes lands in
+  the cell under the drop point (`grid.js` `snapDrop`): the server makes it one cell of that
+  map, so the client sends that cell's centre, or the drop point itself where the cell's
+  centre lies off the map. The server never snaps: it stores the positions the clients send.
 
 ### Server → client
 
@@ -346,7 +350,7 @@ Robustness and language:
   to what it was before the press: moving on or releasing then drags, selects and deselects
   nothing, and a double click whose second press became a ping opens no character sheet.
   Middle-button and Space pans never ping. A second finger cancels the long press. Alt keeps
-  its meaning from the press on: drag without snapping.
+  its meaning from the press on: the GM drags without snapping.
 
 ### Touch input
 
@@ -556,7 +560,8 @@ like the plot additions above. The
 note text keeps the Markdown, turns wiki links (`[[slug]]`, `[[slug|text]]`) into their link text
 and drops gallery images (`{{...}}`). Pages that are inactive or belong to another world are 404,
 and without a world the listing has `world: null`. **Foes** searches the campaign's foes that are
-not plot foes and places one as a token through `object.create` with `foe_id`.
+not plot foes and places one as a token through `object.create` with `foe_id`, at the view
+centre, snapped like a token from the token picker.
 
 ## Fog of war
 
@@ -1360,10 +1365,9 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
 - **`Table`** builds the DOM (viewport, world, one element per layer) and wires the other parts
   together. It handles pointer input on the table (marquee selection on the empty table, pan;
   a right click on the empty table opens the GM's table menu) and the keyboard: Delete/Backspace deletes the selection (GM), Escape deselects or cancels "fit grid",
-  Home fits everything into view, `+`/`-` zoom. It also keeps the snap-to-grid preference in
-  `localStorage`, turns held presses into pings (a finger: double-taps into pings, long presses
-  into the context menu) and handles `ping`/`view.pull`
-  messages, which pass the store by.
+  Home fits everything into view, `+`/`-` zoom. It also turns held presses into pings (a
+  finger: double-taps into pings, long presses into the context menu) and handles
+  `ping`/`view.pull` messages, which pass the store by.
 - **`Camera`** owns the world element's transform: `screen = world * scale + (x, y)`. It pans
   with the middle mouse button (anywhere on the table, over objects and handles too; the
   browser's middle-click autoscroll and paste are suppressed) or space + left drag, and zooms
@@ -1447,8 +1451,8 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
 - **`Uploader`** turns Ctrl+V images and dropped files into `POST upload_url` at the world
   position of the cursor or the drop. Several dropped files are offset from each other.
 - **`Hud`** is the minimal chrome: connection status, the Add menu (the GM's Tokens and
-  Objects drawers live there), settings, ruler, snap and zoom buttons, the sound hint and toast
-  notifications. The snap button is the user's own off switch for snapping (on by default, see
+  Objects drawers live there), settings, ruler and zoom buttons, the sound hint and toast
+  notifications. Snapping has no switch here: each battlemap's "Snap to grid" decides (see
   "Tokens on battlemaps"). The GM's "Bring players here" is in the right-click menu of the empty
   table.
 - **`PropLayer`** draws the 3D props (see "3D props"): one three.js canvas inside the world
@@ -1545,7 +1549,8 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
 - **`TokenPicker`** is the GM side panel. It loads `sources_url`, groups the sources into PCs,
   companions, NPCs, foes and adventure foes (the plot's), and has a search filter. A source
   dragged onto the table, or clicked to place it at the view centre, sends `object.create` with
-  `kind: "token"` and the source id (`foe_id` for an adventure foe).
+  `kind: "token"` and the source id (`foe_id` for an adventure foe), at a point snapped into
+  the cell of a battlemap that snaps (`Table._snapDrop`).
 - **`SoundGate`** collects media whose playback the browser blocked and retries them on the
   next user gesture. Until then the HUD shows "Click to enable sound".
 - **`Emitter`** is a minimal typed event emitter used by the classes above.

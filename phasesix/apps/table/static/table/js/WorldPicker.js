@@ -30,10 +30,13 @@ const TABS = ["wiki", "foes"];
 export class WorldPicker {
   /**
    * @param {{root: HTMLElement, sync: Sync,
-   *   onCreated: (object: ObjectData) => void, onError: (message: string) => void}} options
+   *   onCreated: (object: ObjectData) => void, onError: (message: string) => void,
+   *   snapDrop?: (at: {x: number, y: number}) => {x: number, y: number}}} options  `snapDrop`:
+   *   where a foe token placed at a point goes (the table's snapping)
    */
-  constructor({ root, sync, onCreated, onError }) {
+  constructor({ root, sync, onCreated, onError, snapDrop = (at) => at }) {
     this.sync = sync;
+    this.snapDrop = snapDrop;
     this.onCreated = onCreated;
     this.onError = onError;
     /** World point the new object is centred on. */
@@ -393,11 +396,13 @@ export class WorldPicker {
   }
 
   /**
-   * Ask the server for a token of the foe at the view centre; it arrives like any new object.
+   * Ask the server for a token of the foe at the view centre (in the cell there when the
+   * battlemap snaps); it arrives like any new object.
    * @param {WorldFoeInfo} foe
    */
   _placeFoe(foe) {
-    this.sync.create("token", { x: Math.round(this.at.x), y: Math.round(this.at.y), foe_id: foe.id });
+    const position = this.snapDrop({ x: Math.round(this.at.x), y: Math.round(this.at.y) });
+    this.sync.create("token", { ...position, foe_id: foe.id });
     this.close();
   }
 

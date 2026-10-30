@@ -40,7 +40,6 @@ def table_labels() -> dict[str, str]:
         "pan.hint": pgettext(
             "table", "Pan: Space+drag, arrows/WASD/hjkl, Shift+scroll"
         ),
-        "snap.toggle": pgettext("table", "Snap to grid"),
         "upload.busy": pgettext("table", "Uploading…"),
         "upload.unsupported": pgettext("table", "Unsupported file type: {type}"),
         "upload.unreadable": pgettext("table", "The image could not be read"),

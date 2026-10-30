@@ -6337,8 +6337,7 @@ body:has(.table-root) {
   }
 }
 
-.table-hud__ruler.is-active,
-.table-hud__snap.is-active {
+.table-hud__ruler.is-active {
   color: var(--table-accent) !important;
   background: rgba(var(--table-accent-rgb), 0.2) !important;
 }
@@ -7713,7 +7712,6 @@ body:has(.table-root) {
 .table-root.is-viewer .table-hud__add,
 .table-root.is-viewer .table-character-badge,
 .table-root.is-viewer .table-hud__ruler,
-.table-root.is-viewer .table-hud__snap,
 .table-root.is-viewer .table-hud__save-view {
   display: none !important;
 }
