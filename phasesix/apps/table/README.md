@@ -654,9 +654,10 @@ revealed: there are no walls and no line of sight. All of it is per map object.
   `fogged`, and a fogged object's line ends in "fogged". A write sets `data.fog` key by key,
   like the grid, checked by `protocol.clean_fog`. `"reset_fog": true` on a map's document
   calls `operations.reset_fog`. A map uploaded with `table_upload_url` takes a `fog` field.
-- **Client.** The map panel switches fog on and off, sets the range and resets. A canvas inside
-  the map draws the fog once per change, opaque for players and at 50 % for the GM, and fogged
-  objects carry the GM's "In fog of war" badge. See "Fog of war" under "Client" for details.
+- **Client.** The map panel switches fog on and off, picks its look, sets the range and resets.
+  A canvas inside the map draws the fog once per change, opaque for players and at 50 % for the
+  GM. Most looks add slowly moving layers, and fogged objects carry the GM's "In fog of war"
+  badge. See "Fog of war" under "Client" for details.
 
 ## Measuring
 
@@ -1015,6 +1016,7 @@ server or other people at the table, and every change applies at once.
   | `image-effects` | a still frame per image | yes |
   | `panel-blur` | no `backdrop-filter` on bars, panels and the back link (CSS) | no |
   | `image-frames` | frames stand still at rest (CSS) | yes |
+  | `fog-styles` | the moving layers of fog of war styles stand still (CSS); the fog hides as before | yes |
   | `prop-lights` | flickering lights burn steadily | yes |
   | `cursors` | the others' pointers are not shown (CSS); "reduce effects" only stills them | no |
   | `pings` | the still ring and dot | yes |
@@ -1532,7 +1534,8 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   "Add a note here".
 - **`MapPanel`** is the GM panel for a selected image: "Use as battlemap" (map layer plus
   default grid), grid toggle, "Snap to grid" (`grid.snap`), the fog of war (a "Fog of war"
-  switch, "Reveal range" in the grid's unit, 6 cells while unset, and the GM's "Reset fog",
+  switch, its look ("Fog look", a select of all 10 styles), "Reveal range" in the grid's unit,
+  6 cells while unset, and the GM's "Reset fog",
   enabled while fog is on, which sends `fog.reset` without asking first), cell size, offset,
   colour, opacity, and "fit grid" (drag a rectangle over exactly one map cell). A fog change
   sends the whole `data.fog`, keeping a missing range and style missing.
@@ -1573,20 +1576,58 @@ Objects (`js/objects/`):
   A map whose fog hides draws a `FogOverlay` inside its element, above the image, its effect and
   its grid and below its frame, so it moves, scales and turns with the map and higher maps cover
   it.
-  - It is a canvas of one pixel per mask sample. A change of the explored area, the style or the
-    soft edge draws it once: the style's **fill** (`FogFill.paint`, the look of unexplored fog;
-    only `plain`, the theme's `--table-fog-rgb` darkened, so far, and every other style shows as
-    `plain`) with the explored area cut out (`destination-out`). The cut rises from 0 on an
-    unexplored sample to 1 over half a cell (1.5–8 samples) into the explored area (a Euclidean
-    distance transform), so the soft edge lies on the explored side and never shows what is in
-    the fog. The browser scales the canvas up smoothly; a resize just stretches it, like the
-    mask.
+  - **The base** is a canvas of one pixel per mask sample. A change of the explored area, the
+    style, the cell size or the soft edge draws it once:
+    - the style's still picture (`FogStyle.paint`), painted over black, with black then put behind
+      it (`destination-over`), so the base is opaque whatever a style does; a style that throws
+      leaves black;
+    - the explored area cut out (`destination-out`). The cut is 0 on unexplored samples and on
+      their explored neighbours (diagonal ones too), then rises to 1 over half a cell (1.5–8
+      samples, a Euclidean distance transform). So the smooth upscaling never blends an
+      unexplored sample with a cleared one, and the soft edge never shows what is in the fog.
+
+    The browser scales the canvas up smoothly; a resize just stretches it, like the mask.
+  - **Styles** (`objects/fogStyles/`) are one module each plus the registry `index.js`.
+    `fogStyle(id)` shows the five not made yet as `plain`.
+    - `plain`: the theme's `--table-fog-rgb`, darkened.
+    - `fog`: drifting mist, two banks of light mist sliding over a dark grey ground at different
+      speeds.
+    - `clouds`: a pale cloud deck with its shadows and brighter tops drifting at two speeds.
+    - `darkness`: near black, with two veils of faint violet smoke drifting apart.
+    - `stars`: a night with a faint nebula and three star fields twinkling at their own pace.
+
+    Textures are generated in code once per page (`textures.js`: tileable Perlin noise, star
+    fields). The base uses them as canvas patterns, the layers as PNG object URLs; their sizes
+    are in grid cells.
+  - **Moving layers** (`FogLayer`, in `.table-fog__motion`) lie above the base and are masked by
+    it: a PNG of the base canvas, set once decoded; the layers stay hidden until then. `drift`
+    moves a layer by whole repeats per loop, so it is seamless; `twinkle` fades it between 25 %
+    and 100 %.
+    - Both are CSS animations of transform or opacity in `steps()` of 1/12 s, so at most 12
+      frames a second change. In Chrome steps cost less main-thread time than linear timing.
+    - They pause while the camera moves (Camera's `.is-camera-moving`, like image frames),
+      off-screen (OffscreenObjects), with reduced motion, "reduce effects" and the `fog-styles`
+      switch (`table-effect-off--fog-styles`), which leaves a still picture.
+    - They only add to the opaque base, so for players the fog stays opaque in every setting.
   - Nothing happens per camera frame or zoom step: no CSS filter, no re-raster, no redraw. In
     `dev.html` with fog on (range 2), wheel zoom and pan ran at the same fps as with fog off in
     headless Chrome with the GPU (GM 55 → 57 wheel, 60 pan; player 59 → 60, 60) and headless
     Firefox with software WebRender (GM 3.9 → 3.8 wheel, 4.0 → 3.9 pan; player 3.8 → 3.9, 3.9 →
     3.9; that harness runs at about 4 fps in Firefox either way), with no fog drawing during the
     moves.
+  - The moving layers were measured on a lean `dev.html` (the crypt with fog at range 2 and its
+    tokens only), against an image effect (`fog`) on the same map. These are medians of 3–5
+    alternating runs, under heavy machine load.
+    - **Chrome** (headless, GPU, 1813×920 @ 1.4; main-thread ms per second): idle plain 38,
+      image effect 72; `fog` 55, `clouds` 47, `darkness` 69, `stars` 63. Wheel: 236 / 243 /
+      222 / 218 / 251 / 257. rAF stays at 60 fps.
+    - **Firefox** (headless, software WebRender, 1280×720; idle fps with the motion running):
+      plain 60, image effect 6.8, `fog` 7.7, `clouds` 7.0, `darkness` 6.6, `stars` 60. Opacity
+      twinkles cost nothing there; moving large tiles costs about what an image effect costs,
+      mask or not. Wheel and pan ran at about 3 fps for every look (the motion pauses), plain 3.9
+      / 3.3.
+
+    Hence `fog-styles` ranks high in Firefox and low in Chrome.
   - Players and viewers see the fog opaque, the GM at 50 % (`.table-fog.is-gm`). Until the first
     drawing (a new mask is decoded, or the layer has just joined the page and has no theme
     colours yet) the layer's CSS background covers the whole map, and while a new mask is

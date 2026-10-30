@@ -903,6 +903,72 @@
   height: 100%;
 }
 
+/* A style's moving layers (objects/fogStyles/): generated tiles above the base, cut out by the
+   base canvas as their mask (set when it is ready; hidden until then). Each layer moves by a
+   stepped animation of transform (drift) or opacity (twinkle), whose duration, steps and travel
+   (--fog-dx/--fog-dy) the layer sets. The animations pause while the camera moves (Camera puts
+   .is-camera-moving on the motion layer), with reduced motion, "reduce effects" and the
+   fog-styles switch, which leaves a still picture. */
+.table-fog__motion {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+.table-fog__motion:not(.is-masked) {
+  visibility: hidden;
+}
+
+.table-fog__layer {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat;
+  background-position: 0 0;
+  animation-iteration-count: infinite;
+}
+
+.table-fog__layer--drift {
+  animation-name: table-fog-drift;
+}
+
+.table-fog__layer--twinkle {
+  animation-name: table-fog-twinkle;
+}
+
+@keyframes table-fog-drift {
+  to {
+    transform: translate(var(--fog-dx, 0), var(--fog-dy, 0));
+  }
+}
+
+@keyframes table-fog-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+.table-fog__motion.is-camera-moving .table-fog__layer,
+.table-root.is-effects-reduced .table-fog__layer,
+.table-effect-off--fog-styles .table-fog__layer {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-fog__layer {
+    animation-play-state: paused;
+  }
+}
+
 /* Hidden / locked badges keep a constant screen size: sizes are divided by the camera scale. */
 .table-object__badges {
   --badge: calc(22px / var(--cam-scale, 1));
