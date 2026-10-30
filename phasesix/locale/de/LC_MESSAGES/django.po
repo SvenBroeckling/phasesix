@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-30 01:53+0000\n"
+"POT-Creation-Date: 2026-10-30 02:14+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -3459,8 +3459,8 @@ msgstr "Erstelle einen Charakter"
 #: apps/portal/templates/portal/index/_tour.html:87
 #: apps/portal/templates/portal/index/_welcome.html:21
 #: apps/table/templates/table/sandbox.html:8
-#: templates/django_registration/activation_complete.html:85
-#: templates/django_registration/activation_complete.html:92
+#: templates/django_registration/activation_complete.html:86
+#: templates/django_registration/activation_complete.html:93
 msgid "Try the table"
 msgstr "Spieltisch ausprobieren"
 
@@ -8220,8 +8220,8 @@ msgid ""
 "Start a campaign as game master, or join one through the invite link your "
 "game master sends you."
 msgstr ""
-"Starte als Spielleitung eine eigene Kampagne oder tritt einer bei, über den "
-"Einladungslink, den dir deine Spielleitung schickt."
+"Starte als Spielleitung eine eigene Kampagne oder tritt über den "
+"Einladungslink, den dir deine Spielleitung schickt, einer Kampagne bei."
 
 #: apps/portal/templates/portal/index/_own_campaigns.html:22
 #: apps/portal/templates/portal/wrapup/_record_card.html:23
@@ -14246,8 +14246,8 @@ msgstr ""
 "- Messen: Drück **M** oder den Lineal-Knopf und zieh dann.\n"
 "- Klick mit rechts auf eine Spielfigur (am Handy: gedrückt halten) und wähl "
 "**Zum Kampf hinzufügen**, dann **Initiative würfeln**.\n"
-"- **Würfeln** in der Leiste oben. Eine Würfeloptik wählst du unter "
-"**Einstellungen → Würfel**.\n"
+"- Würfle mit **Würfeln** in der Leiste oben. Eine Würfeloptik wählst du "
+"unter **Einstellungen → Würfel**.\n"
 "- Zieh ein Bild von deinem Computer auf den Tisch.\n"
 "- Schick einen Helden in die Halle: Wo er hingeht, lichtet sich der "
 "Kriegsnebel.\n"
@@ -15511,11 +15511,12 @@ msgstr ""
 "Hat dich eine Spielleitung eingeladen? Öffne den Einladungslink, den sie dir "
 "geschickt hat, und erstelle den Charakter, den du in ihrer Kampagne spielst."
 
-#: templates/django_registration/activation_complete.html:85
+#: templates/django_registration/activation_complete.html:83
+msgctxt "who a start card is for"
 msgid "Everyone"
-msgstr "Für alle"
+msgstr "Alle"
 
-#: templates/django_registration/activation_complete.html:88
+#: templates/django_registration/activation_complete.html:89
 msgid ""
 "Move tokens, measure distances and roll dice on a practice table. Nothing "
 "you do there is saved."
