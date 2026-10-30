@@ -722,6 +722,7 @@ def table_labels() -> dict[str, str]:
         ),
         "map.fogStyle": pgettext("table", "Fog look"),
         "map.remove": pgettext("table", "Remove battlemap"),
+        "map.removeConfirm": pgettext("table", "Click again to remove"),
         "map.removeTitle": pgettext(
             "table",
             "Make this a plain image again, without grid and fog of war; tokens stay where they are",
