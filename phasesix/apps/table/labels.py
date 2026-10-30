@@ -356,6 +356,7 @@ def table_labels() -> dict[str, str]:
             "table", "You are no longer logged in. Please log in again."
         ),
         "badge.hidden": pgettext("table", "Hidden from players"),
+        "badge.fogged": pgettext("table", "In fog of war"),
         "badge.locked": pgettext("table", "Locked"),
         "tokens.open": pgettext("table", "Tokens"),
         "tokens.title": pgettext("table", "Campaign tokens"),
@@ -708,6 +709,13 @@ def table_labels() -> dict[str, str]:
             "table", "Used when a grid is switched on for the first time."
         ),
         "map.distance": pgettext("table", "Distance per cell"),
+        "map.fog": pgettext("table", "Fog of war"),
+        "map.fogRange": pgettext("table", "Reveal range"),
+        "map.fogReset": pgettext("table", "Reset fog"),
+        "map.fogResetTitle": pgettext(
+            "table",
+            "Cover the whole map with fog again; character tokens explore around them anew",
+        ),
         "unit.m": pgettext("table", "metres"),
         "unit.ft": pgettext("table", "feet"),
         "add.measure": pgettext("table", "Measurement"),

@@ -3,7 +3,8 @@ import { IMAGE_PATTERN, PATTERNS, readPattern } from "./clothPatterns.js";
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
 import { OfflineCombat } from "./OfflineCombat.js";
-import { battlemapAt, carriedPatch, carryChange, keptOnGridChange, readGridDefaults, tokensOn } from "./objects/grid.js";
+import { activeFog, emptyMask, encodeMask, isFogged, maskSize, revealCapsule, revealsFog } from "./objects/fog.js";
+import { battlemapAt, carriedPatch, carryChange, keptOnGridChange, readGridDefaults, toLocal, tokensOn } from "./objects/grid.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 import { playerMay, readPermissions } from "./permissions.js";
 import { readEffect } from "./TableEffects.js";
@@ -18,6 +19,7 @@ import { readEffect } from "./TableEffects.js";
 /** @typedef {import("./types.js").TableInfo} TableInfo */
 /** @typedef {import("./types.js").TokenSource} TokenSource */
 /** @typedef {import("./types.js").PlotListing} PlotListing */
+/** @typedef {import("./objects/fog.js").FogMask} FogMask */
 
 const MAX_IMAGE_SIDE = 1024;
 /** Most pages one wiki search lists (`world_items.MAX_RESULTS`). */
@@ -33,6 +35,11 @@ const WORLD_FOE_RESULTS = 50;
 /**
  * In-memory stand-in for the server with the same interface as SyncClient. It answers like the
  * consumer would (asynchronously), so the dev harness exercises the real message flow.
+ *
+ * It keeps the fog of war like the server: character tokens explore the battlemaps they are
+ * placed or moved on, switching fog on or growing its range explores around them, `fogReset`
+ * starts over, and a player never receives objects in unexplored fog (`fogged`). Maps that start
+ * with fog on are explored as if it had just been switched on.
  *
  * @extends {Emitter<SyncEvents>}
  * @implements {Sync}
@@ -87,6 +94,15 @@ export class OfflineSync extends Emitter {
       const full = this._complete(object);
       this.objects.set(full.id, full);
     }
+    /**
+     * The explored samples of each fog map, like the server's `fog_explored`.
+     * @type {Map<string, FogMask>}
+     */
+    this.fogMasks = new Map();
+    for (const map of this.objects.values()) {
+      if (this._revealAround(map)) this._storeFog(map);
+    }
+    this._refreshFogged();
     /** @type {import("./types.js").ShowcaseData | null} */
     this.currentShowcase = null;
     this.combatRules = new OfflineCombat({ me, objects: this.objects, sources, rollOnSite, seed: combat });
@@ -102,7 +118,7 @@ export class OfflineSync extends Emitter {
       server_time: Date.now(),
       me: this.me,
       table: this.table,
-      objects: [...this.objects.values()].map((object) => structuredClone(object)),
+      objects: [...this.objects.values()].filter((object) => this._visible(object)).map((object) => structuredClone(object)),
       showcase: this.currentShowcase,
       combat: this.combatRules.snapshot(),
       props: Object.fromEntries(this.props.map((def) => [def.identifier, structuredClone(def)])),
@@ -156,27 +172,60 @@ export class OfflineSync extends Emitter {
       this._reply({ type: "error", message: "Unknown object", id });
       return;
     }
+    const visibility = this._visibility();
     const before = structuredClone(object);
     const { data, ...rest } = patch;
     Object.assign(object, rest);
     if (data) object.data = { ...object.data, ...data };
-    this._reply({ type: "object.upserted", object: structuredClone(object) });
+    const changed = [object.id];
+    // Like the consumer: a battlemap whose box or grid size changed carries its tokens.
+    const change = carryChange(before, object);
+    if (change) {
+      const table = [...this.objects.values()].map((other) => (other.id === object.id ? before : other));
+      for (const token of tokensOn(table, before)) {
+        // Hidden tokens move with the GM only; locked ones only when the map's box changed.
+        if ((token.hidden && !this.me.is_gm) || (keptOnGridChange(token) && !change.box)) continue;
+        const { data, ...box } = carriedPatch(token, before, object);
+        Object.assign(token, box);
+        if (data) token.data = { ...token.data, ...data };
+        changed.push(token.id);
+      }
+    }
+    // Fog switched on or a longer range explores around the characters on the map; a moved
+    // character token explores the way it went (carried tokens explore nothing).
+    const fogBefore = activeFog(before);
+    const fogAfter = activeFog(object);
+    if (fogAfter && (!fogBefore || fogAfter.fog.range > fogBefore.fog.range) && this._revealAround(object)) {
+      this._storeFog(object);
+    }
+    const moved = (/** @type {const} */ (["x", "y", "width", "height", "rotation"])).some((key) => before[key] !== object[key]);
+    if (moved) {
+      const map = this._revealBy(object, { x: before.x + before.width / 2, y: before.y + before.height / 2 });
+      if (map) changed.push(map.id);
+    }
+    this._publish([...changed, ...this._refreshFogged()], visibility);
     // Players get a fresh snapshot when a combatant's token is hidden or shown.
     if (before.hidden !== object.hidden && this.combatRules.state) {
       this._reply({ type: "combat", combat: this.combatRules.snapshot() });
     }
-    // Like the consumer: a battlemap whose box or grid size changed carries its tokens.
-    const change = carryChange(before, object);
-    if (!change) return;
-    const table = [...this.objects.values()].map((other) => (other.id === object.id ? before : other));
-    for (const token of tokensOn(table, before)) {
-      // Hidden tokens move with the GM only; locked ones only when the map's box changed.
-      if ((token.hidden && !this.me.is_gm) || (keptOnGridChange(token) && !change.box)) continue;
-      const { data, ...box } = carriedPatch(token, before, object);
-      Object.assign(token, box);
-      if (data) token.data = { ...token.data, ...data };
-      this._reply({ type: "object.upserted", object: structuredClone(token) });
+  }
+
+  /**
+   * Like the consumer's `fog.reset` (GM only): the map's explored area is cleared, then the
+   * character tokens on it explore around them again.
+   * @param {string} id
+   */
+  fogReset(id) {
+    const map = this.objects.get(id);
+    if (!this.me.is_gm || !map) {
+      this._reply({ type: "error", message: map ? "only the game master may do this" : "Unknown object", id });
+      return;
     }
+    const visibility = this._visibility();
+    this.fogMasks.delete(id);
+    this._revealAround(map);
+    this._storeFog(map);
+    this._publish([id, ...this._refreshFogged()], visibility);
   }
 
   /**
@@ -254,8 +303,7 @@ export class OfflineSync extends Emitter {
       extra = { ...extra, hidden: false, locked: false, controlled_by: [this.me.user_id], z };
     }
     const object = this._complete({ ...props, ...extra, kind });
-    this.objects.set(object.id, object);
-    this._reply({ type: "object.upserted", object: structuredClone(object) });
+    this._insert(object);
     return object.id;
   }
 
@@ -337,7 +385,8 @@ export class OfflineSync extends Emitter {
     const maxZ = Math.max(0, ...[...this.objects.values()].map((other) => other.z));
     const byZ = [...objects].sort((a, b) => a.z - b.z);
     const copies = objects.map((source) => {
-      const { id: _id, ...rest } = structuredClone(source);
+      // A copied map starts unexplored.
+      const { id: _id, fog: _fog, ...rest } = structuredClone(source);
       return this._complete({
         ...rest,
         x: source.x + dx,
@@ -346,10 +395,7 @@ export class OfflineSync extends Emitter {
         ...(this.me.is_gm ? {} : { controlled_by: [this.me.user_id ?? 0] }),
       });
     });
-    for (const copy of copies) {
-      this.objects.set(copy.id, copy);
-      this._reply({ type: "object.upserted", object: structuredClone(copy) });
-    }
+    for (const copy of copies) this._insert(copy);
     const request = "offline";
     this._reply({ type: "object.duplicated", request, ids: copies.map((copy) => copy.id) });
     // Answered after the copies' upserts, like the server.
@@ -359,8 +405,11 @@ export class OfflineSync extends Emitter {
 
   /** @param {string} id */
   delete(id) {
+    const visibility = this._visibility();
     this.objects.delete(id);
+    this.fogMasks.delete(id);
     this._reply({ type: "object.deleted", id });
+    this._publish(this._refreshFogged(), visibility);
     if (this.combatRules.dropToken(id)) this._reply({ type: "combat", combat: this.combatRules.snapshot() });
   }
 
@@ -392,8 +441,7 @@ export class OfflineSync extends Emitter {
       height: h,
       data: kind === "image" ? {} : { playback: { playing: false, loop: false, volume: 0.8, position: 0, updated_at: 0 } },
     });
-    this.objects.set(object.id, object);
-    this._reply({ type: "object.upserted", object: structuredClone(object) });
+    this._insert(object);
     return structuredClone(object);
   }
 
@@ -444,8 +492,7 @@ export class OfflineSync extends Emitter {
       x: Math.round(x - width / 2),
       y: Math.round(y - height / 2),
     });
-    this.objects.set(object.id, object);
-    this._reply({ type: "object.upserted", object: structuredClone(object) });
+    this._insert(object);
     return structuredClone(object);
   }
 
@@ -490,8 +537,7 @@ export class OfflineSync extends Emitter {
       x: Math.round(x - width / 2),
       y: Math.round(y - height / 2),
     });
-    this.objects.set(object.id, object);
-    this._reply({ type: "object.upserted", object: structuredClone(object) });
+    this._insert(object);
     return structuredClone(object);
   }
 
@@ -540,8 +586,7 @@ export class OfflineSync extends Emitter {
       height: size,
       data: { prop: def.identifier },
     });
-    this.objects.set(object.id, object);
-    this._reply({ type: "object.upserted", object: structuredClone(object) });
+    this._insert(object);
     return object.id;
   }
 
@@ -583,8 +628,7 @@ export class OfflineSync extends Emitter {
       controlled_by: (source.kind === "character" || source.kind === "pet") && source.owner_user_id ? [source.owner_user_id] : [],
       data: { border: { ...DEFAULT_BORDER }, shape: "round", ...(source.health ? { health: source.health } : {}) },
     });
-    this.objects.set(object.id, object);
-    this._reply({ type: "object.upserted", object: structuredClone(object) });
+    this._insert(object);
     return object.id;
   }
 
@@ -598,6 +642,128 @@ export class OfflineSync extends Emitter {
     if (!foe) return undefined;
     const health = { value: foe.health, max: foe.health };
     return { kind: "world_foe", id: foe.id, name: foe.name, image_url: foe.image_url, owner_user_id: null, health };
+  }
+
+  /**
+   * Add a new object like the server: a character token explores around it, and players get
+   * it only outside unexplored fog.
+   * @param {ObjectData} object
+   */
+  _insert(object) {
+    const visibility = this._visibility();
+    this.objects.set(object.id, object);
+    const map = this._revealBy(object, null);
+    this._publish([object.id, ...(map ? [map.id] : []), ...this._refreshFogged()], visibility);
+  }
+
+  /** Whether this client receives an object: players get no hidden or fogged ones. */
+  _visible(/** @type {ObjectData} */ object) {
+    return this.me.is_gm || (!object.hidden && !object.fogged);
+  }
+
+  /** Who sees what before a change, for `_publish`. */
+  _visibility() {
+    return new Map([...this.objects.values()].map((object) => [object.id, this._visible(object)]));
+  }
+
+  /**
+   * Send changed objects like the server's broadcasts: an upsert while this client may see one,
+   * a deletion when it just went out of sight (into the fog). Each id once, in order.
+   * @param {string[]} ids
+   * @param {Map<string, boolean>} visibility  from before the change
+   */
+  _publish(ids, visibility) {
+    for (const id of new Set(ids)) {
+      const object = this.objects.get(id);
+      if (!object) continue;
+      if (this._visible(object)) this._reply({ type: "object.upserted", object: structuredClone(object) });
+      else if (visibility.get(id)) this._reply({ type: "object.deleted", id });
+    }
+  }
+
+  /**
+   * A fog map's explored mask, made on first use.
+   * @param {ObjectData} map
+   * @returns {FogMask}
+   */
+  _mask(map) {
+    let mask = this.fogMasks.get(map.id);
+    if (!mask) {
+      mask = emptyMask(maskSize(map.width, map.height));
+      this.fogMasks.set(map.id, mask);
+    }
+    return mask;
+  }
+
+  /**
+   * Put a map's explored area into its `fog` (null while nothing is explored).
+   * @param {ObjectData} map
+   */
+  _storeFog(map) {
+    const mask = this.fogMasks.get(map.id);
+    map.fog = mask?.bits.some((byte) => byte !== 0) ? encodeMask(mask) : null;
+  }
+
+  /**
+   * A character token explores the fog map under its centre: the capsule from `from` (where its
+   * centre was, if that is on the same map) to its centre, as wide as the map's range plus half
+   * the token.
+   * @param {ObjectData} token
+   * @param {{x: number, y: number} | null} from
+   * @returns {ObjectData | null} the map, when more of it is explored now
+   */
+  _revealBy(token, from) {
+    if (!revealsFog(token)) return null;
+    const objects = [...this.objects.values()];
+    const skip = (/** @type {ObjectData} */ other) => other.id === token.id;
+    const centre = { x: token.x + token.width / 2, y: token.y + token.height / 2 };
+    const map = battlemapAt(objects, centre.x, centre.y, skip)?.map;
+    const active = map && activeFog(map);
+    if (!map || !active) return null;
+    const start = from && battlemapAt(objects, from.x, from.y, skip)?.map.id === map.id ? from : centre;
+    const a = toLocal(map, start.x, start.y);
+    const b = toLocal(map, centre.x, centre.y);
+    if (!revealCapsule(this._mask(map), map.width, map.height, a, b, active.rangePx + token.width / 2)) return null;
+    this._storeFog(map);
+    return map;
+  }
+
+  /**
+   * Explore around every character token on a fog map (fog switched on, a longer range, a
+   * reset).
+   * @param {ObjectData} map
+   * @returns {boolean} whether more of it is explored now
+   */
+  _revealAround(map) {
+    const active = activeFog(map);
+    if (!active) return false;
+    const objects = [...this.objects.values()];
+    let changed = false;
+    for (const token of objects) {
+      if (!revealsFog(token)) continue;
+      const x = token.x + token.width / 2;
+      const y = token.y + token.height / 2;
+      if (battlemapAt(objects, x, y)?.map.id !== map.id) continue;
+      const centre = toLocal(map, x, y);
+      changed = revealCapsule(this._mask(map), map.width, map.height, centre, centre, active.rangePx + token.width / 2) || changed;
+    }
+    return changed;
+  }
+
+  /**
+   * Work out `fogged` for every object again.
+   * @returns {string[]} the objects whose `fogged` changed
+   */
+  _refreshFogged() {
+    const objects = [...this.objects.values()];
+    /** @type {string[]} */
+    const changed = [];
+    for (const object of objects) {
+      const fogged = isFogged(objects, object, (id) => this.fogMasks.get(id));
+      if (fogged !== !!object.fogged) changed.push(object.id);
+      object.fogged = fogged;
+    }
+    return changed;
   }
 
   /** @param {ServerMessage} message */

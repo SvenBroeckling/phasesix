@@ -150,11 +150,11 @@ export class ImageEffects {
     } else {
       this._layout(entry, false);
     }
-    // The image's content may have been re-rendered: keep the canvas on the image, below the grid
-    // and the frame.
+    // The image's content may have been re-rendered: keep the canvas on the image, below the grid,
+    // the fog and the frame.
     const content = object.content;
     if (entry.canvas.parentElement !== content) {
-      const above = content.querySelector(":scope > .table-grid, :scope > .table-image-frame");
+      const above = content.querySelector(":scope > .table-grid, :scope > .table-fog, :scope > .table-image-frame");
       if (above) content.insertBefore(entry.canvas, above);
       else content.append(entry.canvas);
     }
