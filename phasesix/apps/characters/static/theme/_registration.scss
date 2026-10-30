@@ -46,6 +46,21 @@
   background: rgba(var(--bs-primary-rgb), 0.1);
 }
 
+.activation-complete-header {
+  h1 {
+    margin-bottom: 0.75rem;
+    font-family: $headings-font-family;
+  }
+
+  .lead {
+    max-width: 40rem;
+    margin-right: auto;
+    margin-left: auto;
+    color: var(--bs-secondary-color);
+    line-height: 1.7;
+  }
+}
+
 .registration-complete-content h1 {
   margin-bottom: 1rem;
   font-family: $headings-font-family;

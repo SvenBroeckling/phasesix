@@ -158,7 +158,7 @@ class AnonymousIndexTests(IndexTestData):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "New to role-playing games?")
-        self.assertContains(response, "Read the rules")
+        self.assertContains(response, "Download the rulebook")
         self.assertContains(response, reverse("rulebook:download"))
         self.assertContains(response, reverse("characters:create_character"))
         self.assertNotContains(response, "Your characters")

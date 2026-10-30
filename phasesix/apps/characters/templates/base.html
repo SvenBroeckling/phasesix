@@ -154,6 +154,14 @@
           <ul class="list-unstyled">
             {% create_character_url as create_url %}
             <li><a href="{{ create_url }}">{% trans 'Create a character' %}</a></li>
+            {# Linked once the table sandbox (table:sandbox) exists. #}
+            {% url 'table:sandbox' as sandbox_url %}
+            {% if sandbox_url %}
+              <li><a href="{{ sandbox_url }}">{% trans 'Try the table' %}</a></li>
+            {% endif %}
+            {% if not user.is_authenticated %}
+              <li><a href="{% url 'django_registration_register' %}">{% trans 'Sign up' %}</a></li>
+            {% endif %}
             <li><a href="{% url 'rules:foe_list' %}">{% trans 'Foes' %}</a></li>
             <li><a href="{% url 'rulebook:download' %}">{% trans 'Rules' %}</a></li>
             <li><a href="{% url 'contact' %}">{% trans 'Privacy' %}</a></li>

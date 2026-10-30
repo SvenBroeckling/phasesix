@@ -2,6 +2,8 @@
 {% load django_bootstrap5 i18n %}
 
 {% block title %}{% trans 'Login' %} - {{ block.super }}{% endblock %}
+{% block in_page_title %}{% trans 'Login' %}{% endblock %}
+{% block in_page_subtitle %}{% endblock %}
 
 {% block opengraph %}
   {% trans "Login" as og_title %}
@@ -12,7 +14,6 @@
 {% block content %}
   <div class="row mt-3">
     <div class="col-md-6 offset-md-3">
-      <h1>Login</h1>
       <form action="{% url 'login' %}" method="post">
         <input type="hidden" name="next" value="{{ request.GET.next }}">
         {% bootstrap_field form.username %}
@@ -20,8 +21,9 @@
         <div class="mb-3"><a href="{% url "password_reset" %}">{% trans "Forgot password?" %}</a></div>
         {% csrf_token %}
         <button type="submit" class="btn btn-primary mt-2">{% trans 'Login' %}</button>
+        {# Keep the destination (an invite link, a protected page) through sign-up and activation. #}
         <a class="btn btn-secondary mt-2"
-           href="{% url 'django_registration_register' %}">{% trans 'Create Account' %}</a>
+           href="{% url 'django_registration_register' %}{% if next %}?next={{ next|urlencode }}{% endif %}">{% trans 'Create Account' %}</a>
       </form>
     </div>
   </div>

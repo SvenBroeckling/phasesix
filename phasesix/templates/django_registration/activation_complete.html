@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load i18n static thumbnail portal_extras %}
+{% load i18n static thumbnail portal_extras campaign_extras %}
 
 {% block title %}{% trans 'Account activated' %} - {{ block.super }}{% endblock %}
 
@@ -17,42 +17,85 @@
   {% endif %}
 {% endblock %}
 
+{% block header %}{% endblock %}
+
 {% block content %}
-  <section class="registration-complete-page">
-    <div class="container py-4 py-lg-5">
-      <div class="registration-complete-panel row g-0 align-items-stretch">
-        <div class="col-12 col-lg-6 d-flex">
-          <div class="registration-complete-content">
-            <div class="registration-complete-mark" aria-hidden="true">
-              <i class="fas fa-check"></i>
-            </div>
-            <h1>{% trans 'Account activated' %}</h1>
-            <p class="lead mb-4">
-              {% trans "Your account is active. You can now return to the world and begin your character journey." %}
-            </p>
-            <a class="btn btn-primary btn-lg" href="{% url 'index' %}">
-              <i class="fas fa-compass me-1" aria-hidden="true"></i>
-              {% trans "Explore the world" %}
-            </a>
-          </div>
-        </div>
-        <div class="col-12 col-lg-6">
-          <div class="registration-complete-visual">
-            {% if lead_image %}
-              <img src="{{ lead_image.image.url }}"
-                   alt=""
-                   style="object-position: {{ lead_image.get_image_focal_point }}"
-                   {% focal_image_attrs lead_image %}
-                   width="{{ lead_image.image.width }}"
-                   height="{{ lead_image.image.height }}"
-                   loading="eager"
-                   decoding="async">
-            {% else %}
-              <i class="gi gi-delapouite-check-mark" aria-hidden="true"></i>
-            {% endif %}
-          </div>
-        </div>
+  {# Linked once the table sandbox (table:sandbox) exists. #}
+  {% url 'table:sandbox' as sandbox_url %}
+  {% create_character_url as character_create_url %}
+  {% create_campaign_url as campaign_create_url %}
+  <section class="activation-complete-page py-4 py-lg-5" aria-labelledby="activation-complete-title">
+    <header class="activation-complete-header text-center mb-4 mb-lg-5">
+      <div class="registration-complete-mark" aria-hidden="true">
+        <i class="fas fa-check"></i>
       </div>
+      <h1 id="activation-complete-title">{% trans 'Account activated' %}</h1>
+      <p class="lead mb-0">
+        {% translate "Welcome! Here is how to start. Everything stays one click away on the start page." %}
+      </p>
+    </header>
+
+    <div class="row row-cols-1 row-cols-md-2 {% if sandbox_url %}row-cols-xl-4{% else %}row-cols-xl-3{% endif %} g-4">
+      <div class="col">
+        <article class="catalog-card index-card h-100">
+          {% include "portal/index/_card_visual.html" with image_object=None sigil="gi-delapouite-person" type=_("Players") title=_("Create a character") url=character_create_url %}
+          <div class="catalog-card-body index-card-body">
+            <p class="catalog-card-description">
+              {% translate "Build the hero you want to play. The character builder guides you step by step and does the maths." %}
+            </p>
+            <div class="index-card-actions">
+              <a class="btn btn-sm btn-primary" href="{{ character_create_url }}">
+                <i class="fas fa-user-plus" aria-hidden="true"></i> {% translate "Create character" %}
+              </a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="col">
+        <article class="catalog-card index-card h-100">
+          {% include "portal/index/_card_visual.html" with image_object=None sigil="gi-delapouite-scroll-quill" type=_("Game masters") title=_("Start a campaign") url=campaign_create_url %}
+          <div class="catalog-card-body index-card-body">
+            <p class="catalog-card-description">
+              {% translate "Tell your own story: prepare plots, NPCs and foes, then invite your friends with a link." %}
+            </p>
+            <div class="index-card-actions">
+              <a class="btn btn-sm btn-primary" href="{{ campaign_create_url }}">
+                <i class="fas fa-flag" aria-hidden="true"></i> {% translate "Start a campaign" %}
+              </a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="col">
+        <article class="catalog-card index-card h-100">
+          {% include "portal/index/_card_visual.html" with image_object=None sigil="gi-lorc-wax-seal" type=_("Players") title=_("Join via an invite link") url="" %}
+          <div class="catalog-card-body index-card-body">
+            <p class="catalog-card-description">
+              {% translate "Has a game master invited you? Open the invite link they sent you and create the character you will play in their campaign." %}
+            </p>
+          </div>
+        </article>
+      </div>
+
+      {% if sandbox_url %}
+        <div class="col">
+          <article class="catalog-card index-card h-100">
+            {% include "portal/index/_card_visual.html" with image_object=None sigil="gi-delapouite-round-table" type=_("Everyone") title=_("Try the table") url=sandbox_url %}
+            <div class="catalog-card-body index-card-body">
+              <p class="catalog-card-description">
+                {% translate "Move tokens, measure distances and roll dice on a practice table. Nothing you do there is saved." %}
+              </p>
+              <div class="index-card-actions">
+                <a class="btn btn-sm btn-primary" href="{{ sandbox_url }}">
+                  <i class="gi gi-delapouite-round-table" aria-hidden="true"></i> {% translate "Try the table" %}
+                </a>
+              </div>
+            </div>
+          </article>
+        </div>
+      {% endif %}
     </div>
   </section>
 {% endblock %}
