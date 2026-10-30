@@ -645,6 +645,12 @@ revealed: there are no walls and no line of sight. All of it is per map object.
   it went. Changes outside these operations don't recompute `fogged`: a character switched
   between PC and NPC, a deleted pet (its token's `character_foe` becomes null) or a deleted
   controller. Such a token keeps its flag until it or its area changes again.
+- **MCP** (`apps.knowledge.kinds.tables`, game master only). A battlemap's summary line says
+  "fog of war on, clouds, 9 m, 40 % explored" (or "fog of war off"), and its object document
+  has `fog` `{enabled, active, style, range, unit, explored}`. Every object document has
+  `fogged`, and a fogged object's line ends in "fogged". A write sets `data.fog` key by key,
+  like the grid, checked by `protocol.clean_fog`. `"reset_fog": true` on a map's document
+  calls `operations.reset_fog`. A map uploaded with `table_upload_url` takes a `fog` field.
 - **Client.** The map panel switches fog on and off, sets the range and resets. A canvas inside
   the map draws the fog once per change, opaque for players and at 50 % for the GM, and fogged
   objects carry the GM's "In fog of war" badge. See "Fog of war" under "Client" for details.

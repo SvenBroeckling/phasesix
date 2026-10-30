@@ -39,8 +39,9 @@ npcs list, not as loose characters.
 Foes are listed per world (/worlds/<slug>/foes/) and per campaign \
 (/campaigns/<slug>/foes/, the campaign's homebrew).
 - A virtual table (/tables/<id>.md) is where the group plays: maps, tokens \
-and notes on a grid. Only the game master reads and builds it; the \
-frontmatter "tables" of a campaign or master plot lists them.
+and notes on a grid; a battlemap's fog of war can hide what the party hasn't \
+explored yet. Only the game master reads and builds it; the frontmatter \
+"tables" of a campaign or master plot lists them.
 
 Working:
 - Start at /index.md. Files named index.md are lists of links; follow them \
