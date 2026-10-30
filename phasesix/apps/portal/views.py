@@ -31,6 +31,7 @@ from django_registration.backends.activation.views import (
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
+from apps.plots.visibility import players_see_campaign_plot
 from apps.portal.email import activation_url, email_brand_context, send_templated_email
 from apps.portal.forms import ProfileSettingsForm
 from apps.portal.models import Profile
@@ -301,7 +302,9 @@ class IndexView(TemplateView):
     def get_context_showcase(self):
         """A public character and campaign of the brand for the feature tour.
 
-        Campaigns with a table come first, so visitors can watch one.
+        The campaign is a random one whose plot shows visitors something, as
+        its page decides it. Without one, campaigns with a table come first,
+        so visitors can at least watch it.
         """
         world = self.request.world
         character = (
@@ -312,15 +315,21 @@ class IndexView(TemplateView):
             .order_by("?")
             .first()
         )
-        campaign = (
+        campaigns = (
             Campaign.objects.for_world(world)
             .filter(
                 may_appear_on_start_page=True,
                 visibility=Campaign.Visibility.PUBLIC,
             )
-            .annotate(
-                has_table=Exists(Table.objects.filter(campaign=OuterRef("pk"))),
-                newest_table_id=self.newest_table_id(),
+            .annotate(newest_table_id=self.newest_table_id())
+        )
+        campaign = (
+            campaigns.filter(players_see_campaign_plot(OuterRef("pk")))
+            .order_by("?")
+            .first()
+        ) or (
+            campaigns.annotate(
+                has_table=Exists(Table.objects.filter(campaign=OuterRef("pk")))
             )
             .order_by("-has_table", "?")
             .first()
@@ -481,7 +490,8 @@ class ProfileView(DetailView):
 class YearlyWrapUpView(TemplateView):
     """A user's year in review. Public; visitors see only the details they
     could see elsewhere (``roll_detail_ids``, ``sheet_character_ids``,
-    ``hidden_character_ids``, ``visible_played``).
+    ``visible_played``). Plot NPCs show their name and portrait to everyone,
+    but link their sheet only for those who may open it.
 
     The statistics are cached, so every privacy decision runs on campaigns
     and characters loaded fresh for the request.
@@ -616,9 +626,9 @@ class YearlyWrapUpView(TemplateView):
                     own_rolls, community_rolls, campaigns, is_own
                 ),
                 "sheet_character_ids": sheet_character_ids,
-                # Rolling characters shown as "a non-player character": plot
-                # NPCs whose sheet the viewer may not open (and deleted ones).
-                "hidden_character_ids": roll_character_ids - sheet_character_ids,
+                # Rolling characters deleted since the statistics were cached:
+                # there is nothing left to show of them.
+                "deleted_character_ids": roll_character_ids - characters.keys(),
                 "visible_played": visible_played,
                 "hidden_played_count": len(played) - len(visible_played),
                 "dice_share": dice_share,

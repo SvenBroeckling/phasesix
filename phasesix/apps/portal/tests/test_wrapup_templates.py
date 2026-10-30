@@ -219,7 +219,7 @@ class WrapUpChapterTemplateTests(TestCase):
             if is_own
             else {self.public_roll.id},
             "sheet_character_ids": {self.character.id},
-            "hidden_character_ids": set(),
+            "deleted_character_ids": set(),
             "visible_played": [SimpleNamespace(campaign=self.campaign, rolls=40)]
             if is_own
             else [],
@@ -403,18 +403,46 @@ class WrapUpPageTests(WrapUpFixtureMixin, TestCase):
         self.assertNotContains(response, "Private table")
         self.assertContains(response, "1 more campaign is private.")
 
-    def test_hidden_plot_npc_is_shown_as_a_non_player_character(self, thumbnail):
+    @patch(
+        "apps.characters.models.character.get_thumbnail",
+        return_value=SimpleNamespace(url="/media/innkeeper.png"),
+    )
+    def test_plot_npcs_show_name_and_portrait_but_link_only_for_the_gm(
+        self, portrait, thumbnail
+    ):
+        Character.objects.filter(pk=self.npc.pk).update(image="innkeeper.png")
+        portrait_html = '<img src="/media/innkeeper.png"'
+        sheet_link = f'<a href="{self.npc.get_absolute_url()}">Innkeeper</a>'
         # The innkeeper's roll is a community record on the player's page.
         for viewer in (None, self.visitor, self.player):
             with self.subTest(viewer=viewer):
                 response = self.page(viewer)
-                self.assertContains(response, "A non-player character")
-                self.assertNotContains(response, ">Innkeeper<")
-                self.assertNotContains(response, "Innkeeper\n")
+                self.assertContains(response, "Innkeeper ·")
+                self.assertContains(response, portrait_html)
+                self.assertNotContains(response, sheet_link)
 
         response = self.page(self.game_master)
-        self.assertContains(response, "Innkeeper")
-        self.assertNotContains(response, "A non-player character")
+        self.assertContains(response, sheet_link)
+        self.assertContains(response, portrait_html)
+
+    @patch(
+        "apps.characters.models.character.get_thumbnail",
+        return_value=SimpleNamespace(url="/media/innkeeper.png"),
+    )
+    def test_a_character_deleted_after_caching_shows_only_the_date(
+        self, portrait, thumbnail
+    ):
+        Character.objects.filter(pk=self.npc.pk).update(image="innkeeper.png")
+        self.assertContains(self.page(self.visitor), "Innkeeper ·")
+        Character.objects.filter(pk=self.npc.pk).delete()
+
+        with patch("apps.portal.wrapup.platform.compute_platform_wrapup") as compute:
+            response = self.page(self.visitor)
+
+        compute.assert_not_called()
+        self.assertNotContains(response, "Innkeeper")
+        self.assertNotContains(response, "/media/innkeeper.png")
+        self.assertContains(response, 'datetime="2025-04-02')
 
     def test_rendered_page_queries_are_bounded_on_a_cold_cache(self, thumbnail):
         for viewer in (self.player, self.visitor):

@@ -310,6 +310,48 @@ class PlotContentTests(TestCase):
         self.assertEqual(content.locations[0].element_ids, [self.act_two.id])
         self.assertTrue(self.content(self.game_master).locations[0].is_visible)
 
+    def test_players_see_the_campaign_plot_when_its_spine_shows_them_a_part(self):
+        from django.contrib.auth.models import AnonymousUser
+        from django.db.models import OuterRef
+
+        from apps.campaigns.models import Campaign
+        from apps.plots.models import PLOT_ELEMENT_LINKS
+        from apps.plots.visibility import (
+            campaign_plot_context,
+            players_see_campaign_plot,
+        )
+
+        def show(model, **lookups):
+            return lambda: model.objects.filter(**lookups).update(is_visible=True)
+
+        changes = {
+            "nothing": lambda: None,
+            "the nested part": show(PlotElement, pk=self.act_two.pk),
+        }
+        for kind, (_relation, through) in PLOT_ELEMENT_LINKS.items():
+            changes[f"{kind} links"] = show(through, plotelement__plot=self.plot)
+
+        for shown, change in changes.items():
+            with self.subTest(shown=shown):
+                PlotElement.objects.filter(plot=self.plot).update(is_visible=False)
+                for _relation, through in PLOT_ELEMENT_LINKS.values():
+                    through.objects.filter(plotelement__plot=self.plot).update(
+                        is_visible=False
+                    )
+                change()
+
+                context = campaign_plot_context(
+                    self.plot, self.campaign, AnonymousUser()
+                )
+                sees = (
+                    Campaign.objects.filter(pk=self.campaign.pk)
+                    .filter(players_see_campaign_plot(OuterRef("pk")))
+                    .exists()
+                )
+
+                self.assertEqual(sees, bool(context["chapters"]))
+                self.assertEqual(sees, shown != "nothing")
+
     def test_player_preview_sees_what_players_see(self):
         from apps.plots.visibility import PlotContent
 
