@@ -655,6 +655,19 @@ class FogLockTests(TestCase):
             with self.subTest(action=action):
                 self.assert_locks_first(action)
 
+    def test_deleting_locks_no_object_row(self, group_send):
+        """delete_object reads the object again without a row lock, so it keeps
+        combat.add's order: the combat first, then the token (its key share)."""
+        Combat.objects.create(table=self.table)
+        with (
+            CaptureQueriesContext(connection) as queries,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            operations.delete_object(self.table, self.wolf_token)
+        locks = [query["sql"] for query in queries if "FOR UPDATE" in query["sql"]]
+        self.assertTrue(any('FROM "table_combat"' in sql for sql in locks))
+        self.assertFalse(any('FROM "table_tableobject"' in sql for sql in locks))
+
 
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
 class FogLockRaceTests(TransactionTestCase):
