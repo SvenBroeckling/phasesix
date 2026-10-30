@@ -1,7 +1,7 @@
 from collections import defaultdict
 from functools import cache
 
-from django.db.models import prefetch_related_objects
+from django.db.models import Exists, prefetch_related_objects
 from django.utils.functional import cached_property
 
 from apps.plots.models import HOLDING_ELEMENT_NAME, PLOT_ELEMENT_LINKS, PlotElement
@@ -87,6 +87,25 @@ def prepare_campaign_plot_elements(elements, campaign, user, role=None):
         element.may_view_player_summary = may_edit or element.is_visible
         element.may_view_gm_notes = may_edit
         element.may_view_any = may_edit or element.shown_to_players
+
+
+def players_see_campaign_plot(campaign):
+    """Whether players see any part of the campaign's plot, as one condition
+    for ``filter`` (``campaign`` may be an ``OuterRef``).
+
+    The rule of ``prepare_campaign_plot_elements``: a part is shown if it is
+    visible, has a visible link or a shown descendant. Any visible part or
+    visible link anywhere in the plot is therefore enough, since it shows its
+    ancestors as context up to a chapter.
+    """
+    shown = Exists(PlotElement.objects.filter(plot__campaign=campaign, is_visible=True))
+    for _relation, through in PLOT_ELEMENT_LINKS.values():
+        shown |= Exists(
+            through.objects.filter(
+                plotelement__plot__campaign=campaign, is_visible=True
+            )
+        )
+    return shown
 
 
 def register_add_target(plot):

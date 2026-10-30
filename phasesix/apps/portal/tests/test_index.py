@@ -11,7 +11,7 @@ from PIL import Image
 from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, Pronoun
-from apps.plots.models import Plot
+from apps.plots.models import Location, Plot, PlotElement
 from apps.portal.views import IndexView
 from apps.rules.models import Extension, Lineage
 from apps.table.models import Table
@@ -123,6 +123,13 @@ class IndexTestData(TestCase):
             **fields,
         )
 
+    @staticmethod
+    def plot_part(campaign, visible=True):
+        """A part of the campaign's plot, shown to visitors or for the GM alone."""
+        return PlotElement.objects.create(
+            plot=campaign.get_or_create_plot(), name="Prologue", is_visible=visible
+        )
+
     @classmethod
     def character(cls, name, user, world=None, image=False, **fields):
         character = Character.objects.create(
@@ -216,8 +223,39 @@ class AnonymousIndexTests(IndexTestData):
         self.assertEqual(response.context["worlds"], [self.brand])
         self.assertContains(response, f'href="{reverse("worlds:list")}"')
 
-    def test_campaigns_with_a_table_come_first_in_the_showcase(self):
+    def test_the_showcase_picks_campaigns_whose_plot_visitors_see(self):
+        # The moor with the table has a part and a link for the GM alone.
+        hidden = self.plot_part(self.public_campaign, visible=False)
+        hidden.locations.add(Location.objects.create(name="Crypt"))
+        told = self.campaign("Told moor", self.gm, may_appear_on_start_page=True)
+        self.plot_part(told)
+
+        for _ in range(5):
+            response = self.get_index()
+            self.assertEqual(response.context["showcase_campaign"], told)
+        self.assertNotContains(response, "Watch its table")
+
+        table = Table.objects.create(campaign=told, name="Inn")
+        response = self.get_index()
+        self.assertContains(response, f'href="{table.get_absolute_url()}"')
+        self.assertContains(response, "Watch its table")
+
+    def test_a_visible_link_of_a_hidden_part_shows_visitors_the_plot(self):
+        # Without it, the moor with the table would come first.
+        linked = self.campaign("Linked moor", self.gm, may_appear_on_start_page=True)
+        part = self.plot_part(linked, visible=False)
+        part.locations.add(
+            Location.objects.create(name="Crypt"),
+            through_defaults={"is_visible": True},
+        )
+
+        for _ in range(5):
+            response = self.get_index()
+            self.assertEqual(response.context["showcase_campaign"], linked)
+
+    def test_without_visible_plots_campaigns_with_a_table_come_first(self):
         self.campaign("Tableless moor", self.gm, may_appear_on_start_page=True)
+        self.plot_part(self.public_campaign, visible=False)
 
         for _ in range(5):
             response = self.get_index()
@@ -235,6 +273,25 @@ class AnonymousIndexTests(IndexTestData):
         self.assertContains(response, "Browse the material")
         self.assertNotContains(response, "#homebrew")
         self.assertNotContains(response, "Watch its table")
+
+    def test_a_brand_picks_only_its_own_campaigns_with_visible_plots(self):
+        self.plot_part(self.public_campaign)
+        told = self.campaign(
+            "Told brand",
+            self.stranger,
+            world=self.brand_extension,
+            may_appear_on_start_page=True,
+        )
+        self.plot_part(told)
+
+        for _ in range(5):
+            response = self.get_index(host=BRAND_HOST)
+            self.assertEqual(response.context["showcase_campaign"], told)
+
+        told.delete()
+        response = self.get_index(host=BRAND_HOST)
+        # The brand falls back to its own campaign, not the told moor.
+        self.assertEqual(response.context["showcase_campaign"], self.brand_campaign)
 
     def test_a_brand_shows_only_its_own_content(self):
         response = self.get_index(host=BRAND_HOST)

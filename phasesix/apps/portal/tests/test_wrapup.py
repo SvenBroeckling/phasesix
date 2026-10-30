@@ -539,14 +539,14 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
         self.assertIn(self.npc.pk, context["sheet_character_ids"])
         self.assertEqual(context["hidden_played_count"], 0)
 
-    def test_plot_npcs_are_hidden_from_viewers_without_their_sheet(self):
-        for viewer, owner, hidden in (
-            (self.visitor, self.game_master, {self.npc.pk}),
-            (None, self.game_master, {self.npc.pk}),
-            (self.game_master, self.game_master, set()),
+    def test_plot_npcs_link_their_sheet_only_for_those_who_may_open_it(self):
+        for viewer, owner, may_open in (
+            (self.visitor, self.game_master, False),
+            (None, self.game_master, False),
+            (self.game_master, self.game_master, True),
             # The NPC holds a community record on the player's page.
-            (self.visitor, self.player, {self.npc.pk}),
-            (self.player, self.player, {self.npc.pk}),
+            (self.visitor, self.player, False),
+            (self.player, self.player, False),
         ):
             with self.subTest(viewer=viewer, owner=owner):
                 self.client.logout()
@@ -555,7 +555,22 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
 
                 context = self.client.get(self.url(owner)).context
 
-                self.assertEqual(context["hidden_character_ids"], hidden)
+                # Its name and portrait show either way.
+                self.assertEqual(context["deleted_character_ids"], set())
+                self.assertEqual(
+                    self.npc.pk in context["sheet_character_ids"], may_open
+                )
+
+    def test_characters_deleted_after_caching_are_left_generic(self):
+        self.client.get(self.url())
+        Character.objects.filter(pk=self.npc.pk).delete()
+
+        with patch("apps.portal.wrapup.platform.compute_platform_wrapup") as compute:
+            context = self.client.get(self.url()).context
+
+        compute.assert_not_called()
+        self.assertEqual(context["deleted_character_ids"], {self.npc.pk})
+        self.assertNotIn(self.npc.pk, context["sheet_character_ids"])
 
     def test_privacy_follows_campaign_changes_after_caching(self):
         self.client.force_login(self.player)
