@@ -1,0 +1,27 @@
+{% load i18n %}
+<header class="container-fluid atmospheric-index-welcome">
+  <div class="container py-4">
+    <div class="d-flex flex-column flex-md-row align-items-center gap-3 text-center text-md-start">
+      <img class="index-welcome-logo" src="{{ brand_logo }}" alt="">
+      <div class="flex-grow-1">
+        <span class="index-welcome-eyebrow">{{ brand_name }}</span>
+        <h1 class="h2 mb-0">
+          {% blocktranslate with t_name=user.username|capfirst %}Welcome, {{ t_name }}{% endblocktranslate %}
+        </h1>
+      </div>
+      <div class="d-flex flex-wrap justify-content-center gap-2">
+        <a class="btn btn-sm btn-primary" href="{{ character_create_url }}">
+          <i class="fas fa-user-plus" aria-hidden="true"></i> {% translate "Create character" %}
+        </a>
+        <a class="btn btn-sm btn-outline-primary" href="{{ campaign_create_url }}">
+          <i class="fas fa-flag" aria-hidden="true"></i> {% translate "Create campaign" %}
+        </a>
+        {% if sandbox_url %}
+          <a class="btn btn-sm btn-outline-primary" href="{{ sandbox_url }}">
+            <i class="gi gi-delapouite-round-table" aria-hidden="true"></i> {% translate "Try the table" %}
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</header>

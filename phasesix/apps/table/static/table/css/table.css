@@ -32,6 +32,8 @@
   --table-text: var(--bs-body-color, #dee2e6);
   --table-muted: var(--bs-secondary-color, rgba(222, 226, 230, 0.65));
   --table-panel-rgb: var(--bs-body-bg-rgb, 22, 26, 34);
+  /* Fog of war (`plain`): this colour, darkened (fogOverlay.js). */
+  --table-fog-rgb: var(--table-panel-rgb);
   --table-danger: var(--bs-danger, #dc3545);
   --table-handle-size: 10px;
 
@@ -871,6 +873,36 @@
   background-position: var(--grid-x, 0) var(--grid-y, 0);
 }
 
+/* Fog of war (objects/fogOverlay.js): above the grid, below the image frame. The canvas holds one
+   pixel per mask sample and is scaled up smoothly; nothing about it changes with the camera. Until
+   its first drawing the layer's own background hides the whole map (the darkened fog colour). */
+.table-fog {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.table-fog:not(.is-drawn) {
+  background:
+    linear-gradient(rgba(var(--table-black-rgb), 0.38), rgba(var(--table-black-rgb), 0.38)),
+    rgb(var(--table-fog-rgb));
+}
+
+/* The GM sees through the fog. */
+.table-fog.is-gm {
+  opacity: 0.5;
+}
+
+.table-fog__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* Hidden / locked badges keep a constant screen size: sizes are divided by the camera scale. */
 .table-object__badges {
   --badge: calc(22px / var(--cam-scale, 1));
@@ -904,6 +936,10 @@
 
 .table-object__badge--eyeSlash {
   color: var(--bs-warning, #ffc107);
+}
+
+.table-object__badge--fog {
+  color: var(--bs-info, #6edff6);
 }
 
 /* Hidden objects: translucent for the GM, but the badge stays readable. */
@@ -4515,10 +4551,15 @@ body.is-transforming .table-step-arrows {
   cursor: pointer;
 }
 
-.table-panel__button:hover,
+.table-panel__button:hover:not(:disabled),
 .table-panel__button:focus-visible {
   background: rgba(var(--table-accent-rgb), 0.32);
   outline: none;
+}
+
+.table-panel__button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .table-panel__hint {
@@ -5999,6 +6040,12 @@ body:has(.table-root) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px;
+}
+
+/* The reveal range's unit (MapPanel). */
+.table-panel__unit {
+  align-self: center;
+  color: var(--table-muted);
 }
 
 .table-panel__distance select,

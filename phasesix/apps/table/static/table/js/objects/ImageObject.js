@@ -1,4 +1,6 @@
 // @ts-check
+import { activeFog } from "./fog.js";
+import { FogOverlay } from "./fogOverlay.js";
 import { readGrid } from "./grid.js";
 import { createFrameLayer, drawImageFrame, getImageFrame, readImageFrame } from "./imageFrames.js";
 import { TableObject } from "./TableObject.js";
@@ -6,13 +8,15 @@ import { TableObject } from "./TableObject.js";
 /**
  * An uploaded image. With `data.grid` it is a battlemap and draws its grid on top; the grid
  * line width follows the settled camera scale (`--cam-scale`), so lines are 1 screen px at every
- * zoom once the camera stops (during a zoom gesture they scale with the world). With
- * `data.imageFrame` a frame lies over or around it (imageFrames.js), above the grid.
+ * zoom once the camera stops (during a zoom gesture they scale with the world). A battlemap with
+ * fog of war on (`data.fog`) covers its unexplored area above the grid (fogOverlay.js). With
+ * `data.imageFrame` a frame lies over or around it (imageFrames.js), above the grid and the fog.
  */
 export class ImageObject extends TableObject {
   renderContent() {
     this.renderImage();
     this.renderGrid();
+    this.renderFog();
     this.renderFrame();
   }
 
@@ -55,7 +59,7 @@ export class ImageObject extends TableObject {
     if (!overlay) {
       overlay = document.createElement("div");
       overlay.className = "table-grid";
-      this.content.insertBefore(overlay, this.content.querySelector(":scope > .table-image-frame"));
+      this.content.insertBefore(overlay, this.content.querySelector(":scope > .table-fog, :scope > .table-image-frame"));
     }
     const style = overlay.style;
     style.setProperty("--grid-size", `${grid.size}px`);
@@ -63,6 +67,27 @@ export class ImageObject extends TableObject {
     style.setProperty("--grid-y", `${grid.offsetY}px`);
     style.setProperty("--grid-color", grid.color);
     style.setProperty("--grid-opacity", String(grid.opacity));
+  }
+
+  /**
+   * The fog of war layer while the map hides with fog: opaque for players and viewers, about
+   * half transparent for the GM. It is drawn again only when the explored area, the style or
+   * the soft edge changed; a resize just stretches it, like the mask.
+   */
+  renderFog() {
+    const active = activeFog(this.data);
+    if (!active) {
+      this._fog?.element.remove();
+      /** @type {FogOverlay | null} */
+      this._fog = null;
+      return;
+    }
+    if (!this._fog) this._fog = new FogOverlay();
+    const layer = this._fog.element;
+    if (layer.parentElement !== this.content) this.content.insertBefore(layer, this.content.querySelector(":scope > .table-image-frame"));
+    layer.classList.toggle("is-gm", this.viewer.isGm);
+    const { width, height } = this.data;
+    this._fog.update({ wire: this.data.fog ?? null, style: active.fog.style, width, height, cell: active.grid.size });
   }
 
   /** The frame layer, drawn again only when the frame or the image's size changed. */

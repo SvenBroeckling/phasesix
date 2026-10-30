@@ -207,6 +207,14 @@ export class SyncClient extends Emitter {
   }
 
   /**
+   * Reset a battlemap's fog of war (GM only); live only, like a showcase.
+   * @param {string} id
+   */
+  fogReset(id) {
+    this._send({ type: "fog.reset", id });
+  }
+
+  /**
    * Change the table's settings (GM only); live only, like a showcase.
    * @param {import("./types.js").TablePatch} patch
    */

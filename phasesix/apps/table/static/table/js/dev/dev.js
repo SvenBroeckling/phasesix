@@ -14,6 +14,8 @@ if (params.has("de")) {
   // A few German labels, to check that translated labels from #table-config are used.
   setLabels({ "status.offline": "Offline-Modus", "map.title": "Kampfkarte", "map.use": "Als Kampfkarte nutzen" });
 }
+const fogRange = Number(params.get("fog"));
+const demoFog = { enabled: true, ...(fogRange > 0 ? { range: fogRange } : {}) };
 const sync = new OfflineSync({
   // `?playerNotes`: players may create and style notes and draw paths; `?editAll`: players edit
   // everything.
@@ -33,8 +35,11 @@ const sync = new OfflineSync({
     : player
       ? { user_id: 2, is_gm: false }
       : { user_id: 1, is_gm: true },
-  // Players never receive hidden objects; the harness imitates the server filter.
-  objects: demoObjects().filter((object) => !(player && object.hidden)),
+  // Players never receive hidden objects; the harness imitates the server filter. `?fog`: the
+  // crypt starts with fog of war on (`?fog=2`: with a reveal range of 2 m).
+  objects: demoObjects()
+    .filter((object) => !(player && object.hidden))
+    .map((object) => (params.has("fog") && object.name === "Crypt" ? { ...object, data: { ...object.data, fog: demoFog } } : object)),
   sources: demoSources(),
   // `?noplot`: a campaign without a plot.
   plot: params.has("noplot") ? null : demoPlot(),

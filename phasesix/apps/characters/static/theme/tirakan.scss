@@ -11,7 +11,7 @@ $font-family-sans-serif:
     sans-serif !default;
 $headings-font-family: "Morris Roman", system-ui;
 
-// Theme build marker: 2026-10-28 wrapup start-page banner
+// Theme build marker: 2026-10-30 landing page rework (VD2)
 
 $primary: #9f784f;
 $secondary: #66615b;
@@ -100,7 +100,7 @@ $link-hover-color-dark: #d6b98f;
 $tirakan-ornament-cards:
     ".catalog-card", ".item-card", ".foe-card", ".wiki-page-index-card",
     ".world-card", ".rulebook-volume", ".body-modification-card",
-    ".material-overview-card", ".index-avatar-card", ".index-create-card",
+    ".material-overview-card", ".index-step", ".index-create-card",
     ".index-lore-card",
     ".profile-sheet-content .character-list-widget-container",
     ".profile-sheet-content .campaign-list-widget-container",

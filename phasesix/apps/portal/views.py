@@ -1,3 +1,4 @@
+import random
 from math import ceil
 
 from django.contrib import messages
@@ -7,7 +8,7 @@ from django.contrib.auth.views import PasswordResetView as BasePasswordResetView
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
 from django.db import models
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q, Subquery
 from django.db.models.functions import Length
 from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
@@ -43,6 +44,7 @@ from apps.portal.wrapup import (
     wrapup_cta_art,
     wrapup_years,
 )
+from apps.table.models import Table
 from apps.worlds.models import WikiPage, World, WorldLeadImage
 
 
@@ -258,73 +260,129 @@ class UpdateImageFocalPointView(View):
 
 
 class IndexView(TemplateView):
+    """The landing page of the brand.
+
+    Visitors get a hero, a short introduction to role-playing games and a tour
+    of the features, each card opening something real. Logged-in users get
+    their characters and their campaigns (as game master and as player) first.
+    Everything is scoped to the brand of the request.
+    """
+
     template_name = "index.html"
+    # Hero art for a brand without lead images.
+    HERO_FALLBACK_IMAGES = (
+        "img/index-gerion.png",
+        "img/index-marcus.png",
+        "img/index-thyria.png",
+    )
+    OWN_CHARACTERS = 3
+    OWN_CAMPAIGNS = 6
 
-    def get_context_characters(self):
-        context = {}
-        characters = Character.objects.filter(image__isnull=False)
+    @staticmethod
+    def newest_table_id():
+        """The pk of a campaign's most recently modified table, for ``annotate``."""
+        tables = Table.objects.filter(campaign=OuterRef("pk")).order_by(
+            "-modified_at", "-pk"
+        )
+        return Subquery(tables.values("pk")[:1])
 
+    def get_context_hero(self):
         lead_images = WorldLeadImage.objects.all()
-
         if self.request.world is not None:
-            characters = characters.filter(extensions=self.request.world.extension)
             lead_images = lead_images.filter(world=self.request.world)
-        if self.request.user.is_authenticated:
-            characters = (
-                characters.pc()
-                .filter(created_by=self.request.user)
-                .order_by("-is_favorite", "modified_at")
-            )
-        else:
-            characters = (
-                characters.without_plot_npcs()
-                .filter(may_appear_on_start_page=True)
-                .order_by("?")
-            )
+        lead_image = lead_images.order_by("?").first()
+        return {
+            "lead_image": lead_image,
+            "hero_fallback_image": None
+            if lead_image
+            else random.choice(self.HERO_FALLBACK_IMAGES),
+        }
 
-        context["characters"] = characters[:3]
-        try:
-            context["lead_image"] = lead_images.order_by("?").first()
-        except WorldLeadImage.DoesNotExist:
-            context["lead_image"] = None
-        return context
+    def get_context_showcase(self):
+        """A public character and campaign of the brand for the feature tour.
 
-    def get_context_campaigns(self):
-        context = {}
-        campaigns = Campaign.objects.filter(image__isnull=False)
-        if self.request.world is not None:
-            campaigns = campaigns.filter(world_extension=self.request.world.extension)
-
-        if self.request.user.is_authenticated:
-            campaigns = campaigns.filter(created_by=self.request.user).order_by(
-                "-created_at"
+        Campaigns with a table come first, so visitors can watch one.
+        """
+        world = self.request.world
+        character = (
+            Character.objects.for_world(world)
+            .without_plot_npcs()
+            .filter(may_appear_on_start_page=True, image__isnull=False)
+            .exclude(image="")
+            .order_by("?")
+            .first()
+        )
+        campaign = (
+            Campaign.objects.for_world(world)
+            .filter(
+                may_appear_on_start_page=True,
+                visibility=Campaign.Visibility.PUBLIC,
             )
-        else:
-            campaigns = campaigns.filter(may_appear_on_start_page=True).order_by("?")
-        context["campaigns"] = campaigns[:3]
-        return context
+            .annotate(
+                has_table=Exists(Table.objects.filter(campaign=OuterRef("pk"))),
+                newest_table_id=self.newest_table_id(),
+            )
+            .order_by("-has_table", "?")
+            .first()
+        )
+        return {"showcase_character": character, "showcase_campaign": campaign}
+
+    def get_context_own(self):
+        """The user's characters and the campaigns they run or play in."""
+        user = self.request.user
+        world = self.request.world
+        characters = list(
+            Character.objects.for_world(world)
+            .pc()
+            .filter(created_by=user)
+            .select_related("campaign", "lineage")
+            .order_by("-is_favorite", "-modified_at")[: self.OWN_CHARACTERS + 1]
+        )
+        played = Character.objects.filter(
+            created_by=user, campaign__isnull=False
+        ).values("campaign")
+        campaigns = (
+            Campaign.objects.for_world(world)
+            .filter(Q(created_by=user) | Q(pk__in=played))
+            .select_related("world_extension")
+            .annotate(newest_table_id=self.newest_table_id())
+            .order_by("-is_favorite", "-created_at")[: self.OWN_CAMPAIGNS]
+        )
+        return {
+            "own_characters": characters[: self.OWN_CHARACTERS],
+            "more_own_characters": len(characters) > self.OWN_CHARACTERS,
+            "own_campaigns": list(campaigns),
+        }
 
     def get_context_worlds(self):
-        context = {}
-        if not self.request.world:
-            context["worlds"] = World.objects.filter(is_active=True)
-        return context
+        """The worlds to discover on PhaseSix, and the world the tour shows."""
+        if self.request.world is not None:
+            return {"tour_world": self.request.world}
+        worlds = list(World.objects.filter(is_active=True))
+        return {
+            "worlds": worlds,
+            "tour_world": next((world for world in worlds if world.image), None),
+        }
 
     def get_context_wiki_pages(self):
         context = {}
         if self.request.world is not None:
-            context["wiki_pages"] = (
+            context["wiki_pages"] = list(
                 WikiPage.objects.annotate(text_len=Length("text_de"))
-                .filter(world=self.request.world, text_len__gte=30)
+                .filter(world=self.request.world, is_active=True, text_len__gte=30)
+                .select_related("parent", "world")
                 .order_by("?")[:3]
             )
         return context
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context.update(self.get_context_characters())
+        if self.request.user.is_authenticated:
+            context.update(self.get_context_own())
+        else:
+            context.update(self.get_context_hero())
+        context.update(self.get_context_showcase())
         context.update(self.get_context_worlds())
-        context.update(self.get_context_campaigns())
         context.update(self.get_context_wiki_pages())
 
         wrapup_year = banner_wrapup_year(self.request.user)

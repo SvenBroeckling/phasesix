@@ -63,6 +63,7 @@ adventure and world pickers draw from it.
 | `controlled_by` | M2M to users who may move the object |
 | `character`, `foe`, `character_foe` | nullable FKs (set null) for tokens: a character, a plot foe (`rules.Foe`), a pet |
 | `data` | JSON dict with kind-specific state, see below |
+| `fog_explored` | bytes, a battlemap's explored fog of war, written by the server only (see "Fog of war") |
 | `created_by` | FK user |
 
 `TableObject.as_dict()` is the only shape a client ever sees:
@@ -73,6 +74,9 @@ adventure and world pickers draw from it.
  "url": "/media/... or null", "controlled_by": [3, 7], "character_id": null,
  "foe_id": null, "character_foe_id": null, "owner_character_id": null, "data": {}}
 ```
+
+A map-layer object (and any object with explored fog) also carries `fog`: its explored fog of
+war or null (see "Fog of war").
 
 A note also carries `html`: its `data.text` as Markdown rendered by the server
 (`note_markup.note_html`, built on `phasesix.utils.markup_html` like the site's
@@ -95,6 +99,8 @@ checked by the server:
   `false` reads as on, so maps without it snap. A grid switched on for the first time takes
   size, colour, opacity, unit and amount from the table's `grid_defaults` and snaps. Tokens
   follow the grid, see "Tokens on battlemaps" below.
+- `fog` `{enabled, range, style}`: a battlemap's fog of war, checked by the server
+  (`protocol.clean_fog`); see "Fog of war".
 - `playback` `{playing, loop, volume, position, updated_at}` holds the shared audio/video state.
   `updated_at` is a ms epoch, and while playing the current position is `position + elapsed`.
   The server validates these keys and always overwrites `updated_at` with its own clock.
@@ -148,6 +154,7 @@ users, strangers and foreign origins are closed without being accepted.
 | `showcase.show` | GM | `character_id`, `character_foe_id` or `foe_id` of this campaign (see "Image showcase") |
 | `showcase.hide` | GM | – |
 | `table.update` | GM | `patch` with any of `name`, `background_color`, `pattern`, `grid_defaults`, `start_view` (see "Table settings") |
+| `fog.reset` | GM | `id` of a map-layer object: its fog is explored afresh (see "Fog of war") |
 | `combat.add`, `combat.remove` | GM, player (tokens they control) | `token_ids` |
 | `combat.roll` | same; GM only for `who` | `token_ids`, or `who: "npcs"` |
 | `combat.set_initiative` | same as roll | `token_id`, `value` (-99..999) |
@@ -544,6 +551,55 @@ note text keeps the Markdown, turns wiki links (`[[slug]]`, `[[slug|text]]`) int
 and drops gallery images (`{{...}}`). Pages that are inactive or belong to another world are 404,
 and without a world the listing has `world: null`. **Foes** searches the campaign's foes that are
 not plot foes and places one as a token through `object.create` with `foe_id`.
+
+## Fog of war
+
+A battlemap can hide the parts its player characters haven't explored yet. Explored parts stay
+revealed: there are no walls and no line of sight. All of it is per map object.
+
+- **Settings** live in the map's `data.fog` `{enabled, range, style}`, changed like the rest of
+  its `data`. `protocol.clean_fog` checks them: `enabled` a bool (fog is on only with `true`),
+  `range` the reveal range in the grid's unit (> 0, ≤ 1000, 2 decimals; missing: 6 cells,
+  `6 * grid.amount`), `style` the look of the unexplored fog, one of `protocol.FOG_STYLES`
+  (`plain`, the default, `fog`, `clouds`, `darkness`, `stars`, `parchment`, `ink`, `frost`,
+  `arcane`, `static`). In px the range is `range / grid.amount * grid.size`.
+- **Where it applies.** Fog covers a map only where it is the battlemap at a point (the rule of
+  "Tokens on battlemaps": the topmost map-layer object with an enabled grid). A map whose grid
+  is off hides nothing (`fog.is_active`).
+- **Explored mask** (`fog.Mask`, `TableObject.fog_explored`, written by the server only):
+  `cols × rows` samples over the map's local, unrotated frame, the long side 256
+  (`step = max(width, height) / 256`, `cols = ceil(width / step)`, `rows = ceil(height / step)`).
+  Sample (c, r) covers local `[c * width / cols, (c + 1) * width / cols)` and likewise down, so
+  a moved or resized map keeps its mask, stretched with it; grid changes don't touch it. It is
+  stored as a 4-byte header (cols, rows) and the zlib-compressed bitmask, empty while nothing is
+  explored.
+- **Wire format.** `as_dict()["fog"]` is null while nothing is explored, else
+  `{"cols": int, "rows": int, "explored": "<base64>"}`: the bitmask, row-major, 1 = explored,
+  bit i in byte `i >> 3` at position `i & 7` (LSB first), `zlib.compress`ed, then standard
+  padded base64. Clients decode it with `DecompressionStream("deflate")`.
+- **Revealing.** Tokens of player characters reveal: `kind` token with a `character` that
+  belongs to the campaign (`fog.reveals`). NPC, pet, foe and hidden tokens reveal nothing. On
+  the fog map under its centre a token reveals the samples whose centre lies within
+  `range px + width / 2` of the way it took (`Mask.reveal`, a capsule):
+  - placed (`object.create`, the MCP) or shown by the GM: around its centre;
+  - moved by an `object.update` that changes its box: the capsule from its old centre to the
+    new one, so a long drag reveals the corridor it crossed; around the new centre only when
+    the old one was not on that map. `object.preview` reveals nothing, nor does a map carrying
+    its tokens along;
+  - fog switched on (or the map becoming a battlemap with fog on), or its range growing in
+    cells: around every visible PC token on the map (`fog.reveal_present`).
+
+  A token's reveal runs once its change has committed (`operations.reveal_for_token`), in a
+  transaction that locks only the map, so it can't deadlock with a map change that locks the
+  map and then the tokens it carries. A map that changed is broadcast with `broadcast_upserted`.
+- **Reset.** `fog.reset` (GM only, `operations.reset_fog`) clears the mask, reveals around the
+  PC tokens on the map again and broadcasts it. Switching fog off keeps the mask, so switching
+  it on again brings the explored area back.
+- **Copies start unexplored.** Duplicating or pasting a map and cloning a table
+  (`cloning.clone_table`) copy `data.fog` but not `fog_explored`.
+- **Client.** The map panel switches fog on and off, sets the range and resets. A canvas inside
+  the map draws the fog once per change, opaque for players and at 50 % for the GM, and fogged
+  objects carry the GM's "In fog of war" badge. See "Fog of war" under "Client" for details.
 
 ## Measuring
 
@@ -1292,10 +1348,25 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   reconnect re-syncs from `state`. It throttles previews to about 20/s per object, and the final
   update is sent on pointer up. While the socket is down it queues the last merged patch per
   object, deletions and creations, and flushes them after the resync. Queued playback changes
-  get a fresh `updated_at`.
+  get a fresh `updated_at`. `fog.reset` is sent live only, like a showcase.
 - **`OfflineSync`** has the same interface and works in memory. It answers asynchronously like
   the consumer (including the token sources) and powers `dev.html` and, as `SandboxSync`,
-  the sandbox.
+  the sandbox. It keeps the fog of war like the server (see "Fog of war"), with the shared
+  `objects/fog.js`:
+  - player characters' tokens explore, and it knows them from the token sources of kind
+    `character` (the server: a character with a campaign; NPCs don't explore);
+  - they explore when placed, moved (the capsule from the old centre when it was on the same
+    map) or shown again by the GM (only where they stand);
+  - fog that becomes active, a map created with fog on, or a range grown in cells explores
+    around them;
+  - copies explore nothing;
+  - `fogReset` takes map-layer objects only, makes a fresh mask for the map's size and explores
+    again, also while fog is off;
+  - the objects' `fogged` follows. As a player it leaves fogged objects out of `state` and sends
+    `object.deleted`/`object.upserted` when they go into or come out of the fog.
+
+  It encodes masks as zlib "stored" blocks (valid zlib, uncompressed), so it answers
+  synchronously and in order.
 - **`Selection`** is the set of selected ids, with a `change` event.
 - **`Transformer`** draws selection frames and handles in screen space, so they keep their size
   at every zoom. It runs move, 8-handle resize (keeps the aspect ratio, also on the edge handles, which
@@ -1400,8 +1471,11 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   keyboard and closes on Escape, an outside press, wheel or blur. On the empty table it offers
   "Add a note here".
 - **`MapPanel`** is the GM panel for a selected image: "Use as battlemap" (map layer plus
-  default grid), grid toggle, "Snap to grid" (`grid.snap`), cell size, offset, colour, opacity,
-  and "fit grid" (drag a rectangle over exactly one map cell).
+  default grid), grid toggle, "Snap to grid" (`grid.snap`), the fog of war (a "Fog of war"
+  switch, "Reveal range" in the grid's unit, 6 cells while unset, and the GM's "Reset fog",
+  enabled while fog is on, which sends `fog.reset` without asking first), cell size, offset,
+  colour, opacity, and "fit grid" (drag a rectangle over exactly one map cell). A fog change
+  sends the whole `data.fog`, keeping a missing range and style missing.
 - **`TokenPicker`** is the GM side panel. It loads `sources_url`, groups the sources into PCs,
   companions, NPCs, foes and adventure foes (the plot's), and has a search filter. A source
   dragged onto the table, or clicked to place it at the view centre, sends `object.create` with
@@ -1424,6 +1498,40 @@ Objects (`js/objects/`):
   hidden objects: an outline around an animated image frame made Chrome repaint and re-raster
   the image every frame (the same trap as with token frames). The other kinds keep the outline;
   nothing inside them runs on the compositor.
+- **Fog of war** (`fog.js`, `fogOverlay.js`). `fog.js` holds what the overlay and `OfflineSync`
+  share, mirroring the server's `fog.py`. `test_fog.ClientParityTests` checks that the style list
+  and the limits match.
+  - `readFog` (`data.fog` completed: range 6 cells, style `plain`) and `rangeCells`
+    (`range / grid.amount`).
+  - `activeFog` (fog on, map layer, grid on; the range in cells and px) and `revealRangePx`.
+  - The mask's size (`Mask.for_box`), the sample lookup, and `revealCapsule` (samples whose
+    centre lies within the radius of a segment, edges included, in the map's local frame; the
+    same samples as `Mask.reveal`, rotated maps included).
+  - `isPcToken`/`revealsFog`/`isFogged`, which take the caller's `IsPc` rule.
+  - The wire format (`decodeMask` with `DecompressionStream("deflate")`, `encodeMask`).
+
+  A map whose fog hides draws a `FogOverlay` inside its element, above the image, its effect and
+  its grid and below its frame, so it moves, scales and turns with the map and higher maps cover
+  it.
+  - It is a canvas of one pixel per mask sample. A change of the explored area, the style or the
+    soft edge draws it once: the style's **fill** (`FogFill.paint`, the look of unexplored fog;
+    only `plain`, the theme's `--table-fog-rgb` darkened, so far, and every other style shows as
+    `plain`) with the explored area cut out (`destination-out`). The cut rises from 0 on an
+    unexplored sample to 1 over half a cell (1.5–8 samples) into the explored area (a Euclidean
+    distance transform), so the soft edge lies on the explored side and never shows what is in
+    the fog. The browser scales the canvas up smoothly; a resize just stretches it, like the
+    mask.
+  - Nothing happens per camera frame or zoom step: no CSS filter, no re-raster, no redraw. In
+    `dev.html` with fog on (range 2), wheel zoom and pan ran at the same fps as with fog off in
+    headless Chrome with the GPU (GM 55 → 57 wheel, 60 pan; player 59 → 60, 60) and headless
+    Firefox with software WebRender (GM 3.9 → 3.8 wheel, 4.0 → 3.9 pan; player 3.8 → 3.9, 3.9 →
+    3.9; that harness runs at about 4 fps in Firefox either way), with no fog drawing during the
+    moves.
+  - Players and viewers see the fog opaque, the GM at 50 % (`.table-fog.is-gm`). Until the first
+    drawing (a new mask is decoded, or the layer has just joined the page and has no theme
+    colours yet) the layer's CSS background covers the whole map, and while a new mask is
+    decoded the old drawing stays. An unreadable mask shows all fog.
+  - Objects the GM receives with `fogged` get an "In fog of war" badge (`TableObject`).
 - **`NoteObject`** is a sticky note. It shows the server's `html` (the plain text offline or
   while a changed text is on its way). Double click edits the raw Markdown, and the change is
   reported as a bubbling `table-object-edit` event.
@@ -1495,6 +1603,7 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
 # http://localhost:8000/dev.html?player   as a player (hidden objects filtered)
 # http://localhost:8000/dev.html?de       with a few German labels
 # http://localhost:8000/dev.html?viewer   read-only, as a viewer
+# http://localhost:8000/dev.html?fog      the crypt with fog of war on (?fog=2: reveal range 2 m)
 # http://localhost:8000/dev.html?denied   the access dialog (&anon: with "Log in")
 ```
 
@@ -1513,6 +1622,8 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   unexpected success: remove the marker. `tests.py` closes its sockets the same way with the
   `disconnect_sockets` class decorator.
 - `test_sources.py`: token sources, defaults, query counts and the sources endpoint.
+- `test_fog.py`: fog of war: the mask's geometry and wire format, `data.fog` validation, what
+  reveals (and what doesn't), reset over the socket and copies starting unexplored.
 - `test_grid_tokens.py`: the battlemap rule, token scaling and carrying tokens with their
   battlemap (grid changes, move, resize, rotation, membership, locked and hidden tokens,
   player moves, broadcasts).
