@@ -1194,7 +1194,9 @@ class AssignPlotFoeView(PlotElementEditMixin, View):
     plot_element_kwarg = "pk"
 
     def post(self, request, *args, **kwargs):
-        foe = get_object_or_404(Foe.objects.for_plot(self.plot), id=kwargs["foe_pk"])
+        foe = get_object_or_404(
+            Foe.objects.linkable_by_plot(self.plot), id=kwargs["foe_pk"]
+        )
         self.plot_element.foes.add(foe)
         return JsonResponse({"status": "ok"})
 

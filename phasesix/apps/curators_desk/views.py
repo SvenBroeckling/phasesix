@@ -792,6 +792,8 @@ class TranslateHomebrewView(View):
         return payload
 
     def post(self, request, *args, **kwargs):
+        if not user_may_use_ai(request.user):
+            raise PermissionDenied()
         model_name = request.POST.get("model_name")
         object_id = request.POST.get("object_id")
 
@@ -873,6 +875,8 @@ class GenerateHomebrewImageView(View):
         return " ".join(prompt_parts)
 
     def post(self, request, *args, **kwargs):
+        if not user_may_use_ai(request.user):
+            raise PermissionDenied()
         model_name = request.POST.get("model_name")
         object_id = request.POST.get("object_id")
 

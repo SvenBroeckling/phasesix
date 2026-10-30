@@ -181,7 +181,10 @@ class HomebrewAIViewTests(TestCase):
     def setUp(self):
         from apps.armory.models import Item, ItemType
 
-        self.client.force_login(User.objects.create_user("curator", is_staff=True))
+        curator = User.objects.create_user("curator", is_staff=True)
+        curator.profile.may_use_ai = True
+        curator.profile.save()
+        self.client.force_login(curator)
         # The English requests below leave English active in this thread
         # (LocaleMiddleware does not reset it), so restore the default afterwards.
         self.addCleanup(translation.deactivate)
@@ -244,6 +247,21 @@ class HomebrewAIViewTests(TestCase):
         self.item.refresh_from_db()
         with self.item.image.open("rb") as image:
             self.assertEqual(image.read(), png)
+
+    def test_staff_without_ai_permission_may_not_use_the_ai(self):
+        self.client.force_login(User.objects.create_user("staff", is_staff=True))
+
+        with patch("phasesix.ai.OpenAI") as openai:
+            for url_name, data in (
+                ("translate_homebrew", {f"{self.prefix}-name_de": "Seil"}),
+                ("generate_homebrew_image", {f"{self.prefix}-name_en": "Rope"}),
+            ):
+                with self.subTest(url_name=url_name):
+                    self.assertEqual(self.post(url_name, data).status_code, 403)
+
+        openai.assert_not_called()
+        self.item.refresh_from_db()
+        self.assertFalse(self.item.image)
 
 
 class TemplateStatisticsViewTests(TestCase):

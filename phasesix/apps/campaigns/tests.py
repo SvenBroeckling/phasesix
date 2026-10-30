@@ -2190,13 +2190,13 @@ class CampaignPlotContentEntryPointTests(TestCase):
     def test_only_the_game_master_may_add_a_foe(self):
         from apps.plots.models import Plot
 
-        self.add_foe(self.stranger)
+        self.assertEqual(self.add_foe(self.stranger).status_code, 403)
 
         self.assertFalse(Plot.objects.filter(campaign=self.campaign).exists())
 
-    def test_foreign_homebrew_and_other_worlds_foes_are_refused_by_id(self):
+    def test_foreign_homebrew_is_refused_by_id(self):
         from apps.plots.models import Plot
-        from apps.rules.models import Extension, Foe
+        from apps.rules.models import Foe
 
         foreign = Foe.objects.create(
             name_de="Fen witch",
@@ -2205,6 +2205,14 @@ class CampaignPlotContentEntryPointTests(TestCase):
             homebrew_campaign=self.other_campaign(),
         )
         foreign.extensions.add(self.campaign.world_extension)
+
+        self.assertEqual(self.add_foe(self.game_master, foreign).status_code, 404)
+
+        self.assertFalse(Plot.objects.filter(campaign=self.campaign).exists())
+
+    def test_another_worlds_foe_is_added_and_flagged_out_of_scope(self):
+        from apps.rules.models import Extension, Foe
+
         alien = Foe.objects.create(name_de="Sand worm", type=self.beasts)
         alien.extensions.add(
             Extension.objects.create(
@@ -2212,11 +2220,11 @@ class CampaignPlotContentEntryPointTests(TestCase):
             )
         )
 
-        for foe in (foreign, alien):
-            with self.subTest(foe=foe.name):
-                self.assertEqual(self.add_foe(self.game_master, foe).status_code, 404)
+        self.assertEqual(self.add_foe(self.game_master, alien).status_code, 200)
 
-        self.assertFalse(Plot.objects.filter(campaign=self.campaign).exists())
+        element = self.campaign.plot.get_or_create_holding_element()
+        self.assertEqual(list(element.foes.all()), [alien])
+        self.assertEqual(list(self.campaign.out_of_scope_content()["foes"]), [alien])
 
     def test_own_homebrew_and_foes_the_plot_links_may_be_added(self):
         from apps.plots.models import PlotElement

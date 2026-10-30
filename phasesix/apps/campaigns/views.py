@@ -487,12 +487,13 @@ class XhrRemoveCharacterView(View):
 
 class XhrAddFoeToCampaignView(View):
     def post(self, request, *args, **kwargs):
-        campaign = Campaign.objects.get(id=kwargs["pk"])
-        if campaign.may_edit(request.user):
-            foe = get_object_or_404(
-                Foe.objects.for_campaign(campaign), id=kwargs["foe_pk"]
-            )
-            campaign.get_or_create_plot().get_or_create_holding_element().foes.add(foe)
+        campaign = get_object_or_404(Campaign, id=kwargs["pk"])
+        if not campaign.may_edit(request.user):
+            raise PermissionDenied()
+        foe = get_object_or_404(
+            Foe.objects.linkable_by_campaign(campaign), id=kwargs["foe_pk"]
+        )
+        campaign.get_or_create_plot().get_or_create_holding_element().foes.add(foe)
         return JsonResponse({"status": "ok"})
 
 

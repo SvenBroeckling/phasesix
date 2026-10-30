@@ -3686,9 +3686,9 @@ class PlotPickerTabTests(OwnPlotTestCase):
 
 
 class PlotFoeScopeTests(OwnPlotTestCase):
-    """The foe picker offers and the foe assignment accepts the same foes: canon
-    foes of the plot's rules, the campaign's own homebrew and the foes the plot
-    already links, never other campaigns' homebrew."""
+    """The foe picker offers canon foes of the plot's rules, the campaign's own
+    homebrew and the foes the plot already links. The foe assignment accepts
+    these and canon foes of other worlds, never other campaigns' homebrew."""
 
     @classmethod
     def setUpTestData(cls):
@@ -3718,7 +3718,7 @@ class PlotFoeScopeTests(OwnPlotTestCase):
             foe("Ghost", cls.extension),
             foe("Rat", core),
         ]
-        cls.alien = foe("Sand worm", elsewhere)
+        cls.aliens = [foe("Sand worm", elsewhere), foe("Stray dog")]
         cls.own_homebrew = foe(
             "Moor hag", is_homebrew=True, homebrew_campaign=cls.campaign
         )
@@ -3778,12 +3778,21 @@ class PlotFoeScopeTests(OwnPlotTestCase):
 
         self.assertEqual(set(self.element.foes.all()), set(allowed))
 
-    def test_foreign_homebrew_and_other_worlds_foes_are_refused_by_id(self):
-        for foe in (self.foreign_homebrew, self.alien):
-            with self.subTest(foe=foe.name):
-                self.assertEqual(self.assign(self.element, foe).status_code, 404)
+    def test_foreign_homebrew_is_refused_by_id(self):
+        self.assertEqual(
+            self.assign(self.element, self.foreign_homebrew).status_code, 404
+        )
 
         self.assertFalse(self.element.foes.exists())
+
+    def test_canon_foes_out_of_scope_are_not_offered_but_assigned(self):
+        self.assertFalse(self.picker(self.element) & set(self.aliens))
+
+        for foe in self.aliens:
+            with self.subTest(foe=foe.name):
+                self.assertEqual(self.assign(self.element, foe).status_code, 200)
+
+        self.assertEqual(set(self.element.foes.all()), set(self.aliens))
 
     def test_a_master_plot_has_no_campaign_homebrew_but_keeps_its_links(self):
         self.client.force_login(self.staff)
