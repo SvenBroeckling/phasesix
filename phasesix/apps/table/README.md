@@ -1564,10 +1564,11 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   enabled while fog is on, which sends `fog.reset` without asking first), cell size, offset,
   colour, opacity, "fit grid" (drag a rectangle over exactly one map cell) and, set apart at the
   end, the GM's "Remove battlemap". Its first click arms it ("Click again to remove", in the
-  danger colour, for 4 s); only a second click within that time sends `battlemap.remove` (a
-  held Enter's repeats don't count), and any other press or key, or the time running out,
-  disarms it. There is no browser dialog. The panel then offers "Use as battlemap" again. A fog
-  change sends the whole `data.fog`, keeping a missing range and style missing.
+  danger colour, for 4 s, announced by its polite live region); only a second click within
+  that time sends `battlemap.remove` (a held Enter's repeats don't count), and any other press
+  or key, or the time running out, disarms it. There is no browser dialog. The panel then offers
+  "Use as battlemap" again. A fog change sends the whole `data.fog`, keeping a missing range and
+  style missing.
 - **`TokenPicker`** is the GM side panel. It loads `sources_url`, groups the sources into PCs,
   companions, NPCs, foes and adventure foes (the plot's), and has a search filter. A source
   dragged onto the table, or clicked to place it at the view centre, sends `object.create` with

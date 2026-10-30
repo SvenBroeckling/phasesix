@@ -98,6 +98,9 @@ export class MapPanel {
     this.removeButton.title = t("map.removeTitle");
     this.removeRow = document.createElement("div");
     this.removeRow.className = "table-panel__aside";
+    // Screen readers announce the armed "Click again to remove" even where a focused button's
+    // new name goes unread.
+    this.removeRow.setAttribute("aria-live", "polite");
     this.removeRow.append(this.removeButton);
     /** @type {number | null} the timer while "Remove battlemap" waits for the second click */
     this._removeTimer = null;

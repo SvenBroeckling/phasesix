@@ -231,7 +231,7 @@ export class StepArrows {
 
   /**
    * One cell of the battlemap under the token (the table's default cell size off a map), snapped
-   * like a drag when snapping is on.
+   * like a drag on a map that snaps.
    * @param {Direction} direction
    * @param {boolean} preview  send the step as a preview (while held)
    */
