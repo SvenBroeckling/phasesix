@@ -13,6 +13,7 @@ from apps.table.models import Combat, Combatant, TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.test_fog import GRID
 from apps.table.tests.test_operations import sent
+from apps.table.tests.test_permissions import allow
 from apps.table.tests.test_pets import create_pets
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
@@ -124,10 +125,20 @@ class FoggedObjectTests(TestCase):
             [],
         )
 
-    def test_player_character_tokens_and_maps_are_never_fogged(self, group_send):
+    def test_what_players_know_is_never_fogged(self, group_send):
         hidden_pc = token(self, 900, 100, character=self.character, hidden=True)
         pet = token(self, 900, 200, character_foe=self.pet)
         npc = token(self, 900, 300, character=self.npc_pet.character)
+        npc_pet = token(self, 900, 400, character_foe=self.npc_pet)
+        ruler = TableObject.objects.create(
+            table=self.table, kind=TableObject.KIND_MEASURE, x=850, y=550
+        )
+        ruler.controlled_by.set([self.player])
+        led_wolf = token(self, 900, 700, foe=self.wolf)
+        led_wolf.controlled_by.set([self.other_player])
+        gm_note = TableObject.objects.create(
+            table=self.table, kind=TableObject.KIND_NOTE, x=850, y=650
+        )
         other_map = TableObject.objects.create(
             table=self.table,
             kind=TableObject.KIND_MAP,
@@ -140,10 +151,44 @@ class FoggedObjectTests(TestCase):
         )
         fog.refresh_fogged(self.table)
 
-        self.assertFalse(self.fogged(hidden_pc))
-        self.assertFalse(self.fogged(other_map))
-        self.assertTrue(self.fogged(pet))
-        self.assertTrue(self.fogged(npc))
+        for known in (hidden_pc, other_map, pet, npc_pet, ruler, led_wolf):
+            with self.subTest(known=known.kind):
+                self.assertFalse(self.fogged(known))
+        for unknown in (npc, gm_note, self.wolf_token):
+            with self.subTest(unknown=unknown.kind):
+                self.assertTrue(self.fogged(unknown))
+
+    def test_controllers_take_an_object_out_of_the_fog_and_back(self, group_send):
+        self.update(self.wolf_token, controlled_by=[self.player.pk])
+
+        self.assertFalse(self.fogged(self.wolf_token))
+        self.assertEqual(
+            upserted_ids(group_send, self.players), [str(self.wolf_token.pk)]
+        )
+
+        group_send.reset_mock()
+        self.update(self.wolf_token, controlled_by=[])
+
+        self.assertTrue(self.fogged(self.wolf_token))
+        self.assertEqual(
+            deleted_ids(group_send, self.players), [str(self.wolf_token.pk)]
+        )
+
+    def test_objects_players_made_stay_in_sight_in_the_fog(self, group_send):
+        def mark(patch):
+            patch["controlled_by"] = [self.player.pk]
+
+        with self.captureOnCommitCallbacks(execute=True):
+            mark_obj = operations.create_object(
+                self.table,
+                self.player,
+                TableObject.KIND_MEASURE,
+                {"x": 850, "y": 500},
+                check=mark,
+            )
+
+        self.assertFalse(self.fogged(mark_obj))
+        self.assertIn(str(mark_obj.pk), upserted_ids(group_send, self.players))
 
     def test_exploring_its_spot_sends_it_to_players(self, group_send):
         self.move(self.pc, 700, 700)
@@ -416,7 +461,8 @@ class FoggedSocketTests(TransactionTestCase):
         wolf, pet = str(self.wolf_token.pk), str(self.pet_token.pk)
 
         self.assertNotIn(wolf, player_objects)
-        self.assertNotIn(pet, player_objects)
+        # Their pet in the fog stays in sight: players know it.
+        self.assertIn(pet, player_objects)
         self.assertIn(str(self.pc.pk), player_objects)
         self.assertIs(gm_objects[wolf]["fogged"], True)
 
@@ -432,13 +478,14 @@ class FoggedSocketTests(TransactionTestCase):
         self.assertEqual(upserts[0]["object"]["id"], wolf)
         self.assertTrue(await player.receive_nothing())
 
-        # The player's own pet went into the fog: it is out of their reach.
+        # Even while players may edit everything, a fogged object is unknown.
+        await database_sync_to_async(allow)(self.table, {"edit_all": True})
         await player.send_json_to(
-            {"type": "object.update", "id": pet, "patch": {"x": 100}}
+            {"type": "object.update", "id": wolf, "patch": {"x": 100}}
         )
         self.assertEqual(
             await player.receive_json_from(),
-            {"type": "error", "message": "unknown object", "id": pet},
+            {"type": "error", "message": "unknown object", "id": wolf},
         )
 
     async def test_duplicated_maps_reveal_and_duplicates_in_fog_are_fogged(self):

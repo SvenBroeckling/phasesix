@@ -602,9 +602,12 @@ revealed: there are no walls and no line of sight. All of it is per map object.
   (`cloning.clone_table`) copy `data.fog` but not `fog_explored`. A new or copied map with fog
   on reveals around the PC tokens on it at once.
 - **Fogged objects** (`TableObject.fogged`, `fog.is_fogged`): an object whose centre lies on a
-  map with fog on (the battlemap at that point) at an unexplored sample. PC tokens (hidden ones
-  too) and map-layer objects are never fogged; NPC, pet and foe tokens, notes, images,
-  measures, paths and props are. Players never get a fogged object, exactly like a hidden one
+  map with fog on (the battlemap at that point) at an unexplored sample. What players already
+  know is never fogged: map-layer objects, the tokens of player characters (hidden ones too)
+  and pets, and every object with someone in `controlled_by` (a player's notes, measures,
+  paths, tokens). The fog hides only what the GM controls alone: NPC and foe tokens, the GM's
+  notes, images, measures, paths and props. This is decided per object, not per player.
+  Players never get a fogged object, exactly like a hidden one
   (`hidden_from_players` = `hidden or fogged`, `visible_to_players()`): not in `state`, not in
   upserts, previews or deletes (`protocol.broadcast_*` take "was hidden from players"), not as a
   combatant (`combat.snapshot`, `may_act_for`) and not as the target of dice. They can't move,
@@ -613,8 +616,8 @@ revealed: there are no walls and no line of sight. All of it is per map object.
 - **Keeping `fogged` up to date** (`fog.refresh_fogged(table, area)`: one query for the table's
   maps, each fog mask decoded once, the objects whose centre lies in the area, changed flags
   saved with two `UPDATE`s). `operations` refreshes:
-  - the object itself when it is created or moved (`refresh_fog`, `settle_new_objects` for
-    objects made elsewhere: copies, picked plot items, MCP images);
+  - the object itself when it is created, moved or gets other controllers (`refresh_fog`,
+    `settle_new_objects` for objects made elsewhere: copies, picked plot items, MCP images);
   - the revealed capsule's area after a token's reveal, and a map's area after a reset;
   - a map-layer object's area before and after a change of its layer, box, `z`, grid, fog
     settings or mask (`fog.changes_fog`), and after it is deleted;

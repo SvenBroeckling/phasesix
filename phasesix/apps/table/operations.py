@@ -398,6 +398,8 @@ def update_object(
         if check is not None:
             check(obj, patch)
         was_hidden = obj.hidden_from_players
+        # apply_patch takes controlled_by out of the patch.
+        controllers_changed = "controlled_by" in patch
         # apply_patch replaces data instead of changing it, so the copy
         # keeps the old grid.
         before = copy.copy(obj)
@@ -410,7 +412,7 @@ def update_object(
         carried_hidden = {token.pk: token.hidden_from_players for token in carried}
         # After the carry, so the tokens stand where they end up.
         reveal_on_map(before, obj)
-        changes = refresh_fog(table, before, obj)
+        changes = refresh_fog(table, before, obj, controllers_changed)
         for token in carried:
             token.fogged = changes.get(token.pk, token.fogged)
     after_commit(protocol.broadcast_upserted, obj, was_hidden=was_hidden)
@@ -430,13 +432,14 @@ def update_object(
     return obj, carried
 
 
-def refresh_fog(table, before, obj):
+def refresh_fog(table, before, obj, controllers_changed=False):
     """Update ``fogged`` after ``obj`` changed from ``before``; return the changes.
 
     A change of a map-layer object that can move the fog (``fog.changes_fog``)
     refreshes everything on the map before and after it; another object
-    that moved refreshes itself. ``obj`` gets its new flag in memory; the
-    result is ``{pk: fogged}`` as from ``fog.refresh_fogged``.
+    that moved or got other controllers (the fog spares controlled objects)
+    refreshes itself. ``obj`` gets its new flag in memory; the result is
+    ``{pk: fogged}`` as from ``fog.refresh_fogged``.
     """
     if fog.changes_fog(before, obj):
         changes = fog.refresh_fogged(table, fog.area_of(before, obj))
@@ -445,7 +448,9 @@ def refresh_fog(table, before, obj):
             TableObject.objects.filter(pk=obj.pk).update(fogged=False)
             changes[obj.pk] = False
     elif obj.layer != TableObject.LAYER_MAP and (
-        before.layer != obj.layer or protocol._box(before) != protocol._box(obj)
+        controllers_changed
+        or before.layer != obj.layer
+        or protocol._box(before) != protocol._box(obj)
     ):
         fogged = fog.is_fogged(table, obj)
         changes = {obj.pk: fogged} if fogged != obj.fogged else {}

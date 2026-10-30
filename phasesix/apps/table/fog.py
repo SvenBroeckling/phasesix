@@ -19,8 +19,10 @@ the reveal range plus half their width as radius. ``operations`` calls the
 reveals when such a token is placed or moved, when fog is switched on or its
 range grows (``newly_revealing``), and on a reset.
 
-Every other object whose centre lies in unexplored fog is ``fogged``
-(``is_fogged``) and never reaches players, like a hidden one. ``operations``
+An object whose centre lies in unexplored fog is ``fogged`` (``is_fogged``)
+and never reaches players, like a hidden one, unless players already know
+it: map-layer objects, player characters' and pets' tokens and everything a
+player controls stay in sight. The fog hides only what the GM controls alone. ``operations``
 keeps the flag up to date with ``refresh_fogged``, for the objects in the
 area a change touched.
 """
@@ -30,7 +32,7 @@ import math
 import struct
 import zlib
 
-from django.db.models import F, Q
+from django.db.models import Exists, F, OuterRef, Q
 
 from apps.table import protocol
 from apps.table.models import TableObject
@@ -325,11 +327,18 @@ class FogMaps:
 
 
 def is_fogged(table, obj, fog_maps=None):
-    """Whether ``obj`` lies in unexplored fog: not on the map layer, no player
-    character's token, and its centre in unexplored fog of the battlemap there."""
-    if obj.layer == TableObject.LAYER_MAP or is_pc_token(obj):
+    """Whether the fog hides ``obj``: its centre lies in unexplored fog of the
+    battlemap there, and players don't know it already (no map-layer object,
+    no PC or pet token, no controllers)."""
+    if (
+        obj.layer == TableObject.LAYER_MAP
+        or obj.character_foe_id is not None
+        or is_pc_token(obj)
+    ):
         return False
-    return (fog_maps or FogMaps(table)).fogged_at(*centre(obj))
+    if not (fog_maps or FogMaps(table)).fogged_at(*centre(obj)):
+        return False
+    return not obj.controlled_by.exists()
 
 
 def refresh_fogged(table, area=None):
@@ -349,12 +358,29 @@ def refresh_fogged(table, area=None):
     if not fog_maps.fog_ids:
         # Without fog nothing is fogged: only stale flags change.
         objects = objects.filter(fogged=True)
+    controllers = TableObject.controlled_by.through.objects.filter(
+        tableobject_id=OuterRef("pk")
+    )
+    rows = objects.annotate(controlled=Exists(controllers)).values_list(
+        "pk",
+        "x",
+        "y",
+        "width",
+        "height",
+        "kind",
+        "fogged",
+        "character__campaign_id",
+        "character_foe_id",
+        "controlled",
+    )
     changes = {}
-    for pk, x, y, width, height, kind, fogged, campaign_id in objects.values_list(
-        "pk", "x", "y", "width", "height", "kind", "fogged", "character__campaign_id"
-    ):
-        pc_token = kind == TableObject.KIND_TOKEN and campaign_id is not None
-        now = not pc_token and fog_maps.fogged_at(x + width / 2, y + height / 2)
+    for pk, x, y, width, height, kind, fogged, campaign_id, pet, controlled in rows:
+        known = (
+            controlled
+            or pet is not None
+            or (kind == TableObject.KIND_TOKEN and campaign_id is not None)
+        )
+        now = not known and fog_maps.fogged_at(x + width / 2, y + height / 2)
         if now != fogged:
             changes[pk] = now
     for value in (True, False):

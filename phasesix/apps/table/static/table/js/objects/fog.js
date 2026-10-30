@@ -224,16 +224,17 @@ export function revealsFog(object, isPc) {
 }
 
 /**
- * Whether the fog hides an object (the server's `fogged`): it is no map-layer object and no
- * player character's token, and its centre lies on a battlemap with fog on (the topmost one
- * there) at an unexplored sample.
+ * Whether the fog hides an object (the server's `fogged`): players don't know it already (no
+ * map-layer object, no player character's or pet's token, no controllers), and its centre lies
+ * on a battlemap with fog on (the topmost one there) at an unexplored sample.
  * @param {Iterable<ObjectData>} objects  the table
  * @param {ObjectData} object
  * @param {(mapId: string) => FogMask | null | undefined} maskOf  a fog map's explored mask
  * @param {IsPc} isPc
  */
 export function isFogged(objects, object, maskOf, isPc) {
-  if (object.layer === "map" || isPcToken(object, isPc)) return false;
+  if (object.layer === "map" || object.character_foe_id != null || object.controlled_by.length > 0) return false;
+  if (isPcToken(object, isPc)) return false;
   const x = object.x + object.width / 2;
   const y = object.y + object.height / 2;
   const found = battlemapAt(objects, x, y, (other) => other.id === object.id);
