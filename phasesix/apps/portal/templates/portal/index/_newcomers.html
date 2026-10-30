@@ -1,0 +1,55 @@
+{% load i18n %}
+<section class="container-fluid bg-body-tertiary atmospheric-index-section" aria-labelledby="index-newcomers-title">
+  <div class="container py-5">
+    <div class="text-center mb-4">
+      <h2 id="index-newcomers-title" class="atmospheric-index-section-title">{% translate "New to role-playing games?" %}</h2>
+      <p class="section-subtitle mt-3 mb-0">
+        {% blocktranslate trimmed %}
+          A role-playing game is a story you tell together. One player, the game master, describes the world
+          and plays everyone in it. Everyone else plays one character and decides what they do. When the outcome
+          is uncertain, the dice decide.
+        {% endblocktranslate %}
+      </p>
+    </div>
+
+    <ol class="row row-cols-1 row-cols-md-3 g-3 g-lg-4 list-unstyled mb-0">
+      <li class="col">
+        <div class="index-step h-100">
+          <div class="index-step-head">
+            <span class="index-step-number">1</span>
+            <i class="gi gi-delapouite-person" aria-hidden="true"></i>
+          </div>
+          <h3 class="h5">{% translate "Create a character" %}</h3>
+          <p>{% translate "Choose who you want to be. The character builder guides you step by step and does the maths." %}</p>
+          <a href="{{ character_create_url }}" class="index-lore-link">{% translate "Create character" %}</a>
+        </div>
+      </li>
+      <li class="col">
+        <div class="index-step h-100">
+          <div class="index-step-head">
+            <span class="index-step-number">2</span>
+            <i class="gi gi-delapouite-scroll-quill" aria-hidden="true"></i>
+          </div>
+          <h3 class="h5">{% translate "Play a campaign with friends" %}</h3>
+          <p>{% translate "A game master starts a campaign and invites the players with a link. Plots, characters and dice rolls stay together in one place." %}</p>
+          {% if showcase_campaign %}
+            <a href="{{ showcase_campaign.get_absolute_url }}" class="index-lore-link">{% translate "See a campaign" %}</a>
+          {% endif %}
+        </div>
+      </li>
+      <li class="col">
+        <div class="index-step h-100">
+          <div class="index-step-head">
+            <span class="index-step-number">3</span>
+            <i class="gi gi-delapouite-round-table" aria-hidden="true"></i>
+          </div>
+          <h3 class="h5">{% translate "Meet at the virtual table" %}</h3>
+          <p>{% translate "Maps, tokens, dice and your character sheet, right in the browser. There is nothing to install." %}</p>
+          {% if sandbox_url %}
+            <a href="{{ sandbox_url }}" class="index-lore-link">{% translate "Try the table" %}</a>
+          {% endif %}
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>

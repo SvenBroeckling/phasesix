@@ -19,6 +19,11 @@ Writes go through ``apps.table.operations``, so they are checked like the
 websocket's messages and reach open tables (after the commit): writing a
 table list creates a table, writing a table changes its settings, writing
 an object changes it (``DATA_KEYS`` per kind) and deleting it removes it.
+
+A battlemap's fog of war (``apps.table.fog``) shows in its summary line and
+as ``fog`` in its document; its ``data.fog`` is written like its grid, key by
+key, and ``reset_fog`` explores it afresh. Objects in unexplored fog show
+``fogged``.
 """
 
 import math
@@ -53,7 +58,7 @@ from apps.knowledge.kinds.table_placement import (
     place,
 )
 from apps.plots.models import Plot
-from apps.table import operations, protocol
+from apps.table import fog, operations, protocol
 from apps.table.models import Table, TableObject
 from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
 from apps.table.permissions import player_permissions
@@ -150,8 +155,22 @@ GRID_HINT = (
     "tokens moved onto the map in play snap to its cells); tokens on the map "
     "keep their cells"
 )
+FOG_KEYS = ("enabled", "range", "style")
+FOG_HINT = (
+    "the battlemap's fog of war, changed key by key: enabled (true/false), range "
+    "(how far a player character's token reveals, in the grid's unit; default 6 "
+    f"cells), style ({choices(protocol.FOG_STYLES)}). While it is on, players see "
+    "only what their characters' tokens explored, and what the GM alone controls "
+    "stays hidden from them in unexplored fog; it needs the grid"
+)
+RESET_FOG_HINT = (
+    "true explores the battlemap's fog of war afresh: the explored part is "
+    "cleared, and only what the player characters' tokens on it see now is "
+    "explored again. Map layer only."
+)
 IMAGE_DATA = {
     "grid": GRID_HINT,
+    "fog": FOG_HINT,
     "effect": "an animated effect over the image: {kind, intensity} or null",
     "imageFrame": "a frame around the image by name, or null",
 }
@@ -306,7 +325,10 @@ class Layout:
             )
             if not grid["snap"]:
                 parts.append("no snap")
-        parts += [flag for flag in ("hidden", "locked") if getattr(obj, flag)]
+        fog_state = map_fog(obj)
+        if fog_state:
+            parts.append(fog_line(fog_state))
+        parts += [flag for flag in ("hidden", "locked", "fogged") if getattr(obj, flag)]
         return ", ".join(parts)
 
     def entry(self, obj):
@@ -362,6 +384,51 @@ def map_grid(obj):
         "amount": amount,
         "snap": grid.get("snap") is not False,
     }
+
+
+def map_fog(obj):
+    """``{enabled, active, style, range, unit, explored}`` of a map's ``data.fog``.
+
+    None without it. ``active``: it hides something (map layer, grid on);
+    ``range`` is in the grid's unit (default 6 cells); ``explored`` is the
+    explored share of the map in percent, 1 to 99 unless none or all of it.
+    """
+    data = obj.data if isinstance(obj.data, dict) else {}
+    if not isinstance(data.get("fog"), dict):
+        return None
+    settings = fog.fog_settings(obj)
+    grid = data.get("grid") if isinstance(data.get("grid"), dict) else {}
+    try:
+        unit = protocol.clean_unit(grid.get("unit", "m"))
+        amount = protocol.clean_amount(grid.get("amount", 1))
+    except protocol.ProtocolError:
+        unit, amount = "m", 1
+    mask = fog.Mask.of(obj)
+    total, explored = mask.cols * mask.rows, mask.bits.bit_count()
+    share = explored * 100 / total
+    if 0 < explored < total:
+        share = min(99, max(1, round(share)))
+    return {
+        "enabled": settings["enabled"],
+        "active": fog.is_active(obj),
+        "style": settings["style"],
+        "range": settings["range"] or fog.DEFAULT_RANGE_CELLS * amount,
+        "unit": unit,
+        "explored": round(share),
+    }
+
+
+def fog_line(state):
+    """A map's fog for its summary line, e.g. "fog of war on, clouds, 9 m, 40 % explored"."""
+    if not state["enabled"]:
+        return "fog of war off"
+    line = "fog of war on"
+    if not state["active"]:
+        line += " (hiding nothing without the grid)"
+    return (
+        f"{line}, {state['style']}, {px(state['range'])} {state['unit']}, "
+        f"{state['explored']} % explored"
+    )
 
 
 def table_entry(table):
@@ -674,7 +741,9 @@ class ObjectDoc(Doc):
             z=obj.z,
             hidden=obj.hidden,
             locked=obj.locked,
+            fogged=obj.fogged,
             grid=map_grid(obj),
+            fog=map_fog(obj),
             source=token_source(obj),
             url=absolute_url(obj.get_url()),
             controlled_by=sorted(user.username for user in obj.controlled_by.all()),
@@ -684,14 +753,26 @@ class ObjectDoc(Doc):
     def write(self, fields):
         table = gm_table(self.user, self.table)
         obj = get_table_object(table, self.id)
-        patch = object_patch(table, obj, fields)
-        with operation_errors():
-            obj, carried = operations.update_object(table, obj.pk, patch)
+        fields = dict(fields) if isinstance(fields, dict) else fields
+        reset = False
+        if isinstance(fields, dict) and "reset_fog" in fields:
+            refuse_unknown(fields, object_fields(obj.kind))
+            reset = _flag(fields, "reset_fog")
+            del fields["reset_fog"]
         answer = object_path(obj)
-        if carried:
-            answer += f"; the map carried {len(carried)} token(s) along: " + ", ".join(
-                object_path(token) for token in carried
-            )
+        if fields or not reset:
+            patch = object_patch(table, obj, fields)
+            with operation_errors():
+                obj, carried = operations.update_object(table, obj.pk, patch)
+            if carried:
+                answer += (
+                    f"; the map carried {len(carried)} token(s) along: "
+                    + ", ".join(object_path(token) for token in carried)
+                )
+        if reset:
+            with operation_errors():
+                operations.reset_fog(table, obj)
+            answer += "; its fog of war is explored afresh"
         return answer
 
     def delete(self):
@@ -709,7 +790,10 @@ def object_fields(kind):
     )
     if kind == TableObject.KIND_NOTE:
         data += ". The text is the document's body."
-    return {**OBJECT_FIELDS, "data": data}
+    fields = {**OBJECT_FIELDS, "data": data}
+    if kind in (TableObject.KIND_MAP, TableObject.KIND_IMAGE):
+        fields["reset_fog"] = RESET_FOG_HINT
+    return fields
 
 
 def _flag(fields, name):
@@ -802,6 +886,19 @@ def object_data(obj, data):
             )
         # A grid is changed key by key, like the inspector does.
         data = {**data, "grid": {**(obj.data or {}).get("grid", {}), **grid}}
+    fog_patch = data.get("fog")
+    if fog_patch is not None:
+        if not isinstance(fog_patch, dict):
+            raise ValidationError("data.fog: expected an object")
+        unknown = sorted(set(fog_patch) - set(FOG_KEYS))
+        if unknown:
+            raise ValidationError(
+                f"data.fog: unknown key '{unknown[0]}'; keys: {', '.join(FOG_KEYS)}"
+            )
+        # Changed key by key too; protocol.clean_fog checks the values.
+        current = (obj.data or {}).get("fog")
+        current = current if isinstance(current, dict) else {}
+        data = {**data, "fog": {**current, **fog_patch}}
     return data
 
 
@@ -831,6 +928,12 @@ curl the file to the URL, or add a location's, handout's or wiki page's \
 image ("kind": "plot_item" or "wiki_item") with "layer": "map". Such an \
 image has no grid until you write one into its data on its object \
 document; tokens need that grid to go "on" it.
+- A battlemap with a grid can hide what the party hasn't explored yet: write \
+"data": {"fog": {"enabled": true}} (with "range" and "style" if you like) \
+on its object document. Player characters' tokens reveal it as they move; \
+foes, NPCs and the game master's notes in unexplored fog stay hidden from \
+the players until a character comes near (pets and what players control \
+stay in sight). "reset_fog": true explores a map afresh.
 - Hide what the players should discover ("hidden": true) until the game \
 master reveals it. Notes for the game master, such as an element's \
 gm_notes, stay hidden.

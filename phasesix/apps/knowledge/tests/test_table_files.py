@@ -63,6 +63,7 @@ class TableUploadTest(TableFixture):
                 "locked": True,
                 "position": {"col": 30, "row": 0},
                 "grid": {"color": "#ffffff", "offset": [5, 0], "snap": False},
+                "fog": {"enabled": True, "style": "stars"},
             }
         )
         obj = self.created(self.put(url, image_bytes(size=(200, 100))))
@@ -77,6 +78,7 @@ class TableUploadTest(TableFixture):
         )
         self.assertEqual((grid["color"], grid["offsetX"]), ("#ffffff", 5))
         self.assertIs(grid["snap"], False)
+        self.assertEqual(obj.data["fog"], {"enabled": True, "style": "stars"})
         upserted = {"type": "object.upserted", "object": obj.as_dict()}
         self.assertEqual(sent(group_send, self.table.players_group), [upserted])
         self.assertEqual(sent(group_send, self.table.gm_group), [upserted])
@@ -159,6 +161,8 @@ class TableUploadTest(TableFixture):
             ({"kind": "map", "grid": {"size": 2}}, "grid.size"),
             ({"kind": "map", "grid": {"step": 2}}, "grid: unknown key 'step'"),
             ({"kind": "map", "grid": {"unit": "km"}}, "grid.unit"),
+            ({"kind": "map", "fog": {"style": "smog"}}, "fog: unknown fog style"),
+            ({"kind": "map", "fog": "on"}, "fog: fog must be an object"),
             (
                 {"kind": "map", "grid": {"snap": "no"}},
                 "grid.snap: expected true or false",

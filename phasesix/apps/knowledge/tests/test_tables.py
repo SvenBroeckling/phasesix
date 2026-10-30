@@ -9,6 +9,7 @@ from django.urls import resolve
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
+from apps.knowledge import paths  # noqa: F401 (registers the creators first)
 from apps.knowledge.docs import PATHS_URLCONF, read_frontmatter
 from apps.knowledge.kinds import table_creators
 from apps.knowledge.kinds.table_creators import (
@@ -28,6 +29,7 @@ from apps.knowledge.kinds.table_placement import (
     place,
     table_box,
 )
+from apps.knowledge.kinds.tables import FOG_KEYS, object_fields
 from apps.knowledge.models import AccessToken
 from apps.knowledge.prompts import INSTRUCTIONS, PROMPTS, plot_prompt
 from apps.knowledge.tests.utils import (
@@ -38,7 +40,7 @@ from apps.knowledge.tests.utils import (
 )
 from apps.plots.models import Handout, Location, PlotElement
 from apps.rules.models import Foe, FoeType
-from apps.table import operations
+from apps.table import fog, operations
 from apps.table.models import Table, TableObject, TableProp
 from apps.table.placement import MARGIN
 from apps.table.protocol import ProtocolError
@@ -350,6 +352,68 @@ class TableContentTest(TableFixture):
                     f"{description}\n",
                     self.read(f"/tables/{self.table.pk}.md"),
                 )
+
+    def test_a_map_shows_its_fog_of_war(self):
+        path = f"/tables/{self.table.pk}/objects/{self.map.pk}.md"
+        line = "map, cell 0,0 (x 0, y 0), 1000×500 px, grid 100 px = 1 m"
+        self.assertNotIn("fog", read_frontmatter(self.read(path)))
+
+        battle = TableObject.objects.get(pk=self.map.pk)
+        battle.data = {
+            **battle.data,
+            "fog": {"enabled": True, "style": "clouds", "range": 9},
+        }
+        mask = fog.Mask.of(battle)
+        mask.reveal(battle, (250, 250), (250, 250), 150)
+        battle.fog_explored = mask.encode()
+        battle.save()
+        share = round(mask.bits.bit_count() * 100 / (mask.cols * mask.rows))
+        values = read_frontmatter(self.read(path))
+
+        self.assertEqual(
+            values["description"],
+            f"{line}, fog of war on, clouds, 9 m, {share} % explored",
+        )
+        self.assertEqual(
+            values["fog"],
+            {
+                "enabled": True,
+                "active": True,
+                "style": "clouds",
+                "range": 9,
+                "unit": "m",
+                "explored": share,
+            },
+        )
+        self.assertIn(
+            f"{line}, fog of war on, clouds", self.read(f"/tables/{self.table.pk}.md")
+        )
+
+        battle.data["fog"] = {"enabled": False}
+        battle.save()
+        self.assertEqual(
+            read_frontmatter(self.read(path))["description"], f"{line}, fog of war off"
+        )
+        battle.data = {"fog": {"enabled": True}}
+        battle.fog_explored = b""
+        battle.save()
+        self.assertEqual(
+            read_frontmatter(self.read(path))["description"],
+            "map, cell 0,0 (x 0, y 0), 1000×500 px, fog of war on (hiding nothing "
+            "without the grid), plain, 6 m, 0 % explored",
+        )
+
+    def test_objects_in_unexplored_fog_say_so(self):
+        path = f"/tables/{self.table.pk}/objects/{self.npc_token.pk}.md"
+        self.assertIs(read_frontmatter(self.read(path))["fogged"], False)
+        TableObject.objects.filter(pk=self.map.pk).update(
+            data={**self.map.data, "fog": {"enabled": True}}
+        )
+        fog.refresh_fogged(self.table)
+
+        values = read_frontmatter(self.read(path))
+        self.assertIs(values["fogged"], True)
+        self.assertTrue(values["description"].endswith(", fogged"))
 
     def test_a_note_has_its_text_as_body(self):
         text = self.read(f"/tables/{self.table.pk}/objects/{self.trap.pk}.md")
@@ -743,6 +807,8 @@ class TablePromptNamesTest(TableFixture):
         names |= set(table["fields"])
         for creator in CREATORS.values():
             names |= set(creator.fields)
+        # A battlemap's object document and the keys of its data.fog.
+        names |= {*object_fields(TableObject.KIND_MAP), *FOG_KEYS}
         for path in (
             f"/campaigns/{self.campaign.slug}.md",
             f"/plots/{self.plot.pk}.md",

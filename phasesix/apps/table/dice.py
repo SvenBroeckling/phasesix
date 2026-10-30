@@ -240,19 +240,22 @@ def _player_color(user):
 
 
 def _hidden_anchors(tables, field, target_id):
-    """Ids of the tables where every token of ``target_id`` is hidden.
+    """Ids of the tables where every token of ``target_id`` is hidden from players.
 
-    The players' clients never get hidden objects, but the id alone would
-    still tell them that such a token is on the table (and which one it is
-    once it is revealed), so the players' copy of the roll drops it there.
+    The players' clients never get hidden (or fogged) objects, but the id
+    alone would still tell them that such a token is on the table (and which
+    one it is once it is revealed), so the players' copy of the roll drops it
+    there.
     """
     if target_id is None:
         return set()
     tokens = TableObject.objects.filter(table__in=tables, **{field: target_id})
     hidden = set()
     visible = set()
-    for table_id, is_hidden in tokens.values_list("table_id", "hidden"):
-        (hidden if is_hidden else visible).add(table_id)
+    for table_id, is_hidden, fogged in tokens.values_list(
+        "table_id", "hidden", "fogged"
+    ):
+        (hidden if is_hidden or fogged else visible).add(table_id)
     return hidden - visible
 
 
@@ -301,7 +304,7 @@ def broadcast_roll(
             if token is not None and table.pk == token.table_id:
                 gm_message = {**message, "token_id": str(token.pk)}
             players_message = gm_message
-            if token is not None and token.hidden:
+            if token is not None and token.hidden_from_players:
                 players_message = message
             hidden = {
                 "character_id": table.pk in hidden_character,

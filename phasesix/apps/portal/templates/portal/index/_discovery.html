@@ -1,0 +1,68 @@
+{% load i18n thumbnail portal_extras rules_extras %}
+{% if wiki_pages or worlds %}
+  <section class="container-fluid bg-body-tertiary atmospheric-index-section atmospheric-index-discovery">
+    <div class="container py-5">
+      <div class="text-center mb-4">
+        {% if wiki_pages %}
+          <h2 class="atmospheric-index-section-title">{% translate "Discover the world" %}</h2>
+        {% else %}
+          <h2 class="atmospheric-index-section-title">{% translate "Discover worlds" %}</h2>
+          <p class="section-subtitle mt-3 mb-0">{% translate "Play in one of these worlds, or use Terra to play on earth." %}</p>
+        {% endif %}
+      </div>
+
+      <div class="row">
+        {% for wiki_page in wiki_pages %}
+          <div class="col-12 col-md-6 col-xl-4 {% if forloop.last %}d-none d-xl-block{% endif %}">
+            <article class="card card-hover index-lore-card">
+              {% if wiki_page.image %}
+                {% focal_crop wiki_page as image_crop %}
+                {% thumbnail wiki_page.image "800x450" crop=image_crop as im %}
+                  <img src="{{ im.url }}" alt="" class="card-img-top" {% focal_image_attrs wiki_page %} loading="lazy" decoding="async">
+                {% endthumbnail %}
+              {% else %}
+                <div class="index-lore-sigil" aria-hidden="true">
+                  <i class="gi gi-delapouite-book-cover"></i>
+                </div>
+              {% endif %}
+              <div class="card-body index-lore-card-body">
+                <h3 class="h4">{{ wiki_page }}</h3>
+                {% if wiki_page.parent %}
+                  <span class="text-body-secondary">{{ wiki_page.parent }}</span>
+                {% endif %}
+                <p>
+                  {{ wiki_page.text|to_first_linebreak|phasesix_markup|replace_wiki_tags:world }}
+                  <a href="{{ wiki_page.get_absolute_url }}" class="index-lore-link stretched-link">{% translate "Discover" %}</a>
+                </p>
+              </div>
+            </article>
+          </div>
+        {% endfor %}
+
+        {% for world in worlds %}
+          <div class="col-12 col-md-6 col-xl-4 {% if forloop.last %}d-none d-xl-block{% endif %}">
+            <article class="card card-hover index-lore-card">
+              {% if world.image %}
+                {% focal_crop world as image_crop %}
+                {% thumbnail world.image "800x450" crop=image_crop as im %}
+                  <img src="{{ im.url }}" alt="" class="card-img-top" {% focal_image_attrs world %} loading="lazy" decoding="async">
+                {% endthumbnail %}
+              {% else %}
+                <div class="index-lore-sigil" aria-hidden="true">
+                  <i class="gi gi-delapouite-book-cover"></i>
+                </div>
+              {% endif %}
+              <div class="card-body index-lore-card-body">
+                <h3 class="h4">{{ world }}</h3>
+                <p>
+                  {{ world.description_1 }}
+                  <a href="{% url "worlds:detail" slug=world.slug %}" class="index-lore-link stretched-link">{% translate "Discover" %}</a>
+                </p>
+              </div>
+            </article>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+{% endif %}

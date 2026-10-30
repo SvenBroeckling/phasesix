@@ -2225,7 +2225,7 @@ class PlotNpcSheetAccessTests(TestCase):
 
         response = self.get_as(None, reverse("index"))
 
-        self.assertEqual(list(response.context["characters"]), [self.pc])
+        self.assertEqual(response.context["showcase_character"], self.pc)
         self.assertNotContains(response, self.npc.get_absolute_url())
 
     def test_creation_steps_and_contacts_of_an_npc_are_refused(self):

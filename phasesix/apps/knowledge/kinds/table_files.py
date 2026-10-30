@@ -145,7 +145,8 @@ class MapCreator(ImageCreator):
     description = (
         f"A battlemap ({FORMATS[TableObject.KIND_MAP]}) uploaded with "
         "table_upload_url, on the map layer. Tokens on a map with a grid take "
-        "its cell size; locking it keeps it from being dragged in play."
+        "its cell size; locking it keeps it from being dragged in play, and its "
+        "fog of war can hide what the party hasn't explored yet."
     )
     fields = {
         **ImageCreator.fields,
@@ -160,6 +161,12 @@ class MapCreator(ImageCreator):
         "onto the map in play snap to its cells)}, each optional. Giving it "
         '(or columns) turns the grid on unless "enabled" is false; without '
         "either the map has none.",
+        "fog": "The map's fog of war (it needs the grid): "
+        '{"enabled": true/false, "range": how far a player character\'s token '
+        'reveals, in the grid\'s unit (default 6 cells), "style": '
+        f"{' | '.join(protocol.FOG_STYLES)}}}, each optional. While it is on, "
+        "players see only what their characters' tokens explored; tokens of "
+        "player characters on the map reveal around them at once.",
     }
 
     def clean(self, own):
@@ -172,6 +179,11 @@ class MapCreator(ImageCreator):
                 raise ValidationError(f"columns: must be from 1 to {MAX_COLUMNS}")
             if "width" in own:
                 raise ValidationError("columns: give columns or width, not both")
+        if "fog" in own:
+            try:
+                own = {**own, "fog": protocol.clean_fog(own["fog"])}
+            except ProtocolError as error:
+                raise ValidationError(f"fog: {error}") from error
         if "grid" in own:
             own = {**own, "grid": self.clean_grid(own["grid"])}
             if "columns" in own and "size" in own["grid"]:
@@ -214,9 +226,13 @@ class MapCreator(ImageCreator):
         return super().box_size(table, own, width, height)
 
     def data(self, table, own):
-        if "columns" not in own and "grid" not in own:
-            return {}
-        return {"grid": {**default_grid(table), "enabled": True, **own.get("grid", {})}}
+        data = {}
+        if "columns" in own or "grid" in own:
+            grid = {**default_grid(table), "enabled": True, **own.get("grid", {})}
+            data["grid"] = grid
+        if "fog" in own:
+            data["fog"] = own["fog"]
+        return data
 
 
 class MediaCreator(FileCreator):

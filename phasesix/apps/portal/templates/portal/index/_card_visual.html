@@ -1,0 +1,17 @@
+{% load thumbnail portal_extras %}
+{# The framed header of an index catalog card: image_object's art or the Game Icon sigil, type, linked title. #}
+<div class="catalog-card-visual">
+  {% if image_object.image %}
+    {% focal_crop image_object as image_crop %}
+    {% thumbnail image_object.image "800x450" crop=image_crop as thumb %}
+      <img src="{{ thumb.url }}" alt="" loading="lazy" decoding="async" {% focal_image_attrs image_object %}>
+    {% endthumbnail %}
+  {% else %}
+    <span class="catalog-card-sigil" aria-hidden="true"><i class="gi {{ sigil }}"></i></span>
+  {% endif %}
+  <span class="catalog-card-shade"></span>
+  <div class="catalog-card-heading">
+    <span class="catalog-card-type">{{ type }}</span>
+    <h3><a class="catalog-card-title-link" href="{{ url }}">{{ title }}</a></h3>
+  </div>
+</div>

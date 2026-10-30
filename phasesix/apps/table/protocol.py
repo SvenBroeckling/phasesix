@@ -1,7 +1,9 @@
 """Validation of table object changes and the broadcasts that follow them.
 
 The websocket consumer and the upload view share this module, so both send
-exactly the same messages and filter hidden objects the same way.
+exactly the same messages and filter hidden objects the same way. "Hidden"
+for players means hidden by the GM or in unexplored fog of war
+(``TableObject.hidden_from_players``).
 """
 
 import json
@@ -1047,21 +1049,24 @@ def group_send(group, message, exclude=None):
 
 
 def broadcast_upserted(obj, was_hidden=False):
-    """Send ``obj`` to the GM, and to the players only while it is visible.
+    """Send ``obj`` to the GM, and to the players only while they may see it.
 
-    Players get ``object.deleted`` when the object has just been hidden, so a
-    hidden object never stays on (or reaches) a player's screen.
+    ``was_hidden``: whether it was hidden from players before the change
+    (hidden or fogged). Players get ``object.deleted`` when it has just become
+    hidden from them, so a hidden object never stays on (or reaches) a
+    player's screen.
     """
     table = obj.table
     message = {"type": "object.upserted", "object": obj.as_dict()}
     group_send(table.gm_group, message)
-    if not obj.hidden:
+    if not obj.hidden_from_players:
         group_send(table.players_group, message)
     elif not was_hidden:
         group_send(table.players_group, {"type": "object.deleted", "id": str(obj.pk)})
 
 
 def broadcast_deleted(table, object_id, was_hidden):
+    """Tell everyone ``object_id`` is gone; players only if they could see it."""
     message = {"type": "object.deleted", "id": str(object_id)}
     group_send(table.gm_group, message)
     if not was_hidden:
