@@ -141,7 +141,10 @@ class IndexTestData(TestCase):
     def get_index(self, user=None, host=None):
         if user is not None:
             self.client.force_login(user)
-        headers = {"x-forwarded-host": host} if host else {}
+        # In English: the tests read the page's texts.
+        headers = {"accept-language": "en"}
+        if host:
+            headers["x-forwarded-host"] = host
         return self.client.get(reverse("index"), headers=headers)
 
     @staticmethod

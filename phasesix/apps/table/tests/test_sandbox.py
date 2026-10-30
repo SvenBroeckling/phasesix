@@ -129,7 +129,12 @@ class TableSandboxTests(TestCase):
         cls.user = User.objects.create_user("sandbox-visitor")
 
     def get(self, host="testserver", **params):
-        return self.client.get(reverse("table:sandbox"), params, headers={"host": host})
+        # In English: the tests read the page's texts.
+        return self.client.get(
+            reverse("table:sandbox"),
+            params,
+            headers={"host": host, "accept-language": "en"},
+        )
 
     def names(self, config, kind):
         return {
