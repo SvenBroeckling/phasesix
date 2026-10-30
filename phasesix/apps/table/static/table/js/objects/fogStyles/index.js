@@ -1,9 +1,14 @@
 // @ts-check
+import arcane from "./arcane.js";
 import clouds from "./clouds.js";
 import darkness from "./darkness.js";
 import fog from "./fog.js";
+import frost from "./frost.js";
+import ink from "./ink.js";
+import parchment from "./parchment.js";
 import plain from "./plain.js";
 import stars from "./stars.js";
+import staticStyle from "./static.js";
 
 /**
  * The looks of unexplored fog of war (`data.fog.style`, the ids of `FOG_STYLES`), one module per
@@ -33,17 +38,18 @@ import stars from "./stars.js";
  */
 
 /**
- * A moving layer: a generated tile repeated over the map, `cells` grid cells per repeat.
+ * A layer above the base: a generated tile repeated over the map, `cells` grid cells per repeat.
  * `drift` moves it by `direction` repeats (each -2..2) per loop of `seconds`, at `opacity`;
- * `twinkle` fades it between 25 % and 100 % once per loop, starting `phase` (0..1) into it.
- * Both move in steps of about 1/12 s, so most frames change nothing.
+ * `twinkle` fades it between 25 % and 100 % once per loop, starting `phase` (0..1) into it;
+ * `still` only adds detail sharper than the base. The moving ones change in steps of about
+ * 1/12 s, so most frames change nothing.
  * @typedef {Object} FogLayer
  * @property {string} texture  the tile's cache key
  * @property {number} size  the tile's px per side
  * @property {(ctx: CanvasRenderingContext2D, size: number) => void} draw
  * @property {number} cells
- * @property {"drift" | "twinkle"} motion
- * @property {number} seconds
+ * @property {"drift" | "twinkle" | "still"} motion
+ * @property {number} [seconds]  one loop (not for `still`)
  * @property {[number, number]} [direction]
  * @property {number} [opacity]
  * @property {number} [phase]
@@ -57,10 +63,10 @@ import stars from "./stars.js";
  */
 
 /** @type {Record<string, FogStyle>} */
-export const FOG_FILLS = { plain, fog, clouds, darkness, stars };
+export const FOG_FILLS = { plain, fog, clouds, darkness, stars, parchment, ink, frost, arcane, static: staticStyle };
 
 /**
- * A style by id; the ones not made yet show as `plain`.
+ * A style by id; an unknown one shows as `plain`.
  * @param {string} id
  * @returns {FogStyle}
  */

@@ -1050,7 +1050,9 @@ server or other people at the table, and every change applies at once.
   Image effects, flickering prop lights, image frames and dice weren't on the measured table: image
   effects redraw a canvas per image every frame (like the table effect before its 30 fps cap), lit
   props render the 3D canvas every frame, image frames animate on the compositor, and dice effects
-  last about 1.5 s per roll; they are ranked by that.
+  last about 1.5 s per roll; they are ranked by that. Fog of war styles weren't on it either:
+  they were measured on their own against an image effect (see "Fog of war" under "Client"),
+  which puts `fog-styles` high in Firefox and low in Chrome.
 
 ## Cloth pattern
 
@@ -1325,12 +1327,13 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   "Try this" note and a hidden GM note. The heroes start in the doorway with a 6-cell range, so
   the first view has most of the hall explored, with a foe and a lit candle in it. The side
   room's foe waits in the fog (`test_the_first_view_shows_a_foe_and_leaves_one_to_discover`).
-  Note `html` is rendered on the server like a real note's. The heroes are random `may_appear_on_start_page` characters with a portrait,
-  scoped like the index page (a world brand's own, all of them on PhaseSix). The foes are
-  random foes of the brand's world (`Foe.objects.for_world`), or of the core extensions on
-  PhaseSix (`for_world(None)` has no world to read). Without homebrew, and with images first.
-  Fallback heroes and foes fill up what is missing. Ids are synthetic, so no token links a
-  real character or foe. The view only reads; it never creates a table or an object.
+  Note `html` is rendered on the server like a real note's. The heroes are random
+  `may_appear_on_start_page` characters with a portrait, scoped like the index page (a world
+  brand's own, all of them on PhaseSix). The foes are random foes of the brand's world
+  (`Foe.objects.for_world`), or of the core extensions on PhaseSix (`for_world(None)` has no
+  world to read). Without homebrew, and with images first. Fallback heroes and foes fill up
+  what is missing. Ids are synthetic, so no token links a real character or foe. The view only
+  reads; it never creates a table or an object.
 - **Roles.** The visitor is the GM (user 1) with every tool. `?as=player` shows the scene as
   the player (user 2) who controls the heroes: hidden objects are left out, as the consumer
   would.
@@ -1588,21 +1591,33 @@ Objects (`js/objects/`):
 
     The browser scales the canvas up smoothly; a resize just stretches it, like the mask.
   - **Styles** (`objects/fogStyles/`) are one module each plus the registry `index.js`.
-    `fogStyle(id)` shows the five not made yet as `plain`.
+    `fogStyle(id)` shows an unknown id as `plain`.
     - `plain`: the theme's `--table-fog-rgb`, darkened.
     - `fog`: drifting mist, two banks of light mist sliding over a dark grey ground at different
       speeds.
     - `clouds`: a pale cloud deck with its shadows and brighter tops drifting at two speeds.
     - `darkness`: near black, with two veils of faint violet smoke drifting apart.
     - `stars`: a night with a faint nebula and three star fields twinkling at their own pace.
+    - `parchment` ("Uncharted"): blank aged paper like the unfinished part of a map, with
+      stains, fibres and a faint pencilled grid. It stands still.
+    - `ink` ("Ink wash"): dark ink in water, its lighter and darker clouds swirling past each
+      other in two directions.
+    - `frost`: a sheet of rime with fine ice crystals and glints that catch the light now and
+      then.
+    - `arcane` ("Arcane veil"): a deep violet veil that shimmers, with faint runes drifting up
+      through it.
+    - `static` ("Signal static"): a dark screen with scanlines, faint noise and a soft bar
+      rolling down. It never flashes: the noise fades in and out over 3 s and the bar takes
+      14 s, so nothing changes faster than twice a second at any contrast.
 
-    Textures are generated in code once per page (`textures.js`: tileable Perlin noise, star
-    fields). The base uses them as canvas patterns, the layers as PNG object URLs; their sizes
+    Textures are generated in code once per page (`textures.js`: tileable Perlin noise, warped
+    noise, star fields, grain, ice crystals, runes). The base uses them as canvas patterns, the layers as PNG object URLs; their sizes
     are in grid cells.
   - **Moving layers** (`FogLayer`, in `.table-fog__motion`) lie above the base and are masked by
     it: a PNG of the base canvas, set once decoded; the layers stay hidden until then. `drift`
     moves a layer by whole repeats per loop, so it is seamless; `twinkle` fades it between 25 %
-    and 100 %.
+    and 100 %; `still` only adds detail sharper than the 256-sample base (paper, crystals,
+    scanlines) and costs nothing per frame.
     - Both are CSS animations of transform or opacity in `steps()` of 1/12 s, so at most 12
       frames a second change. In Chrome steps cost less main-thread time than linear timing.
     - They pause while the camera moves (Camera's `.is-camera-moving`, like image frames),
@@ -1626,6 +1641,12 @@ Objects (`js/objects/`):
       twinkles cost nothing there; moving large tiles costs about what an image effect costs,
       mask or not. Wheel and pan ran at about 3 fps for every look (the motion pauses), plain 3.9
       / 3.3.
+    - **The second five** (same setup, lighter load, Firefox 4 runs):
+      - Chrome idle main-thread ms/s: plain 29, image effect 82; `parchment` 30, `ink` 55,
+        `frost` 39, `arcane` 44, `static` 48. Wheel: 233 / 236 / 217 / 207 / 196 / 213 / 200.
+      - Firefox idle fps: plain 60.5, image effect 11.8; `parchment` 60.5 (still only), `frost`
+        60 (twinkles only), `ink` 15.1, `arcane` 11.7, `static` 11.6 (each with a drift).
+        Wheel 4.4–5.7 and pan 5.0–6.2 fps for every look.
 
     Hence `fog-styles` ranks high in Firefox and low in Chrome.
   - Players and viewers see the fog opaque, the GM at 50 % (`.table-fog.is-gm`). Until the first
