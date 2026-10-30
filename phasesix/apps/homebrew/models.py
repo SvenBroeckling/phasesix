@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as gt
 
 
@@ -17,10 +18,33 @@ class HomebrewQuerySet(models.QuerySet):
         return self.filter(is_homebrew=False)
 
 
+def own_homebrew_q(character=None, campaign=None):
+    """Match the homebrew of ``character`` or ``campaign``; nothing without either.
+
+    Other characters' and campaigns' homebrew is foreign to them: it must not
+    be offered to them or accepted from them by id.
+    """
+    q = Q(pk__in=[])
+    if character is not None:
+        q |= Q(is_homebrew=True, homebrew_character=character)
+    if campaign is not None:
+        q |= Q(is_homebrew=True, homebrew_campaign=campaign)
+    return q
+
+
 def exclude_homebrew(queryset):
     """Drop homebrew objects; querysets of models without homebrew pass through."""
     if issubclass(queryset.model, HomebrewModel):
         return queryset.filter(is_homebrew=False)
+    return queryset
+
+
+def exclude_foreign_homebrew(queryset, character=None, campaign=None):
+    """Drop other characters' and campaigns' homebrew; models without homebrew pass through."""
+    if issubclass(queryset.model, HomebrewModel):
+        return queryset.filter(
+            Q(is_homebrew=False) | own_homebrew_q(character, campaign)
+        )
     return queryset
 
 

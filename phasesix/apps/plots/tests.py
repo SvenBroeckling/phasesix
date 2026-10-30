@@ -1889,6 +1889,7 @@ class CampaignPlotInlineEditingTests(TestCase):
             name_de="Marsh troll",
             type=FoeType.objects.create(name_en="Giants"),
         )
+        cls.foe.extensions.add(world)
         cls.location = Location.objects.create(name="Old mill", description="-")
         cls.chapter.locations.add(cls.location)
         cls.npc = Character.objects.create(
@@ -3682,6 +3683,128 @@ class PlotPickerTabTests(OwnPlotTestCase):
             response,
             reverse("characters:xhr_character_objects", kwargs={"object_type": "foe"}),
         )
+
+
+class PlotFoeScopeTests(OwnPlotTestCase):
+    """The foe picker offers canon foes of the plot's rules, the campaign's own
+    homebrew and the foes the plot already links. The foe assignment accepts
+    these and canon foes of other worlds, never other campaigns' homebrew."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        from apps.rules.models import Extension, Foe, FoeType
+
+        foe_type = FoeType.objects.create(name_en="Beasts")
+        core = Extension.objects.create(
+            name_en="Core", identifier="scope-core", type="x", is_mandatory=True
+        )
+        elsewhere = Extension.objects.create(
+            name_en="Elsewhere", identifier="scope-elsewhere", type="w"
+        )
+        other_campaign, _other_plot = cls.make_campaign("Fen")
+        cls.plot.extensions.add(cls.extension)
+
+        def foe(name, *extensions, **fields):
+            foe = Foe.objects.create(
+                name_en=name, name_de=name, type=foe_type, **fields
+            )
+            foe.extensions.set(extensions)
+            return foe
+
+        cls.canon = [
+            foe("Wolf", cls.world),
+            foe("Bandit", cls.epoch),
+            foe("Ghost", cls.extension),
+            foe("Rat", core),
+        ]
+        cls.aliens = [foe("Sand worm", elsewhere), foe("Stray dog")]
+        cls.own_homebrew = foe(
+            "Moor hag", is_homebrew=True, homebrew_campaign=cls.campaign
+        )
+        cls.foreign_homebrew = foe(
+            "Fen witch", cls.world, is_homebrew=True, homebrew_campaign=other_campaign
+        )
+        # Another campaign's homebrew the plot already links, e.g. from the
+        # master plot it was copied from.
+        cls.linked_homebrew = foe(
+            "Bog troll", is_homebrew=True, homebrew_campaign=other_campaign
+        )
+        PlotElement.objects.create(plot=cls.plot, name="Mill").foes.add(
+            cls.linked_homebrew
+        )
+        cls.master = Plot.objects.create(
+            name="Master",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=cls.epoch,
+            world_extension=cls.world,
+            created_by=cls.staff,
+        )
+        PlotElement.objects.create(plot=cls.master, name="Mill").foes.add(
+            cls.own_homebrew
+        )
+
+    def setUp(self):
+        super().setUp()
+        self.element = PlotElement.objects.create(plot=self.plot, name="Arrival")
+
+    def picker(self, element):
+        response = self.client.get(
+            reverse("plots:select_plot_foe", kwargs={"pk": element.pk})
+        )
+        self.assertEqual(response.status_code, 200)
+        return set(response.context["foes"])
+
+    def assign(self, element, foe):
+        return self.client.post(
+            reverse(
+                "plots:assign_plot_foe", kwargs={"pk": element.pk, "foe_pk": foe.pk}
+            )
+        )
+
+    def test_the_picker_lists_canon_own_and_linked_foes_only(self):
+        self.assertEqual(
+            self.picker(self.element),
+            {*self.canon, self.own_homebrew, self.linked_homebrew},
+        )
+
+    def test_foes_in_scope_may_be_assigned(self):
+        allowed = [*self.canon, self.own_homebrew, self.linked_homebrew]
+
+        for foe in allowed:
+            with self.subTest(foe=foe.name):
+                self.assertEqual(self.assign(self.element, foe).status_code, 200)
+
+        self.assertEqual(set(self.element.foes.all()), set(allowed))
+
+    def test_foreign_homebrew_is_refused_by_id(self):
+        self.assertEqual(
+            self.assign(self.element, self.foreign_homebrew).status_code, 404
+        )
+
+        self.assertFalse(self.element.foes.exists())
+
+    def test_canon_foes_out_of_scope_are_not_offered_but_assigned(self):
+        self.assertFalse(self.picker(self.element) & set(self.aliens))
+
+        for foe in self.aliens:
+            with self.subTest(foe=foe.name):
+                self.assertEqual(self.assign(self.element, foe).status_code, 200)
+
+        self.assertEqual(set(self.element.foes.all()), set(self.aliens))
+
+    def test_a_master_plot_has_no_campaign_homebrew_but_keeps_its_links(self):
+        self.client.force_login(self.staff)
+        element = PlotElement.objects.create(plot=self.master, name="Arrival")
+        # The master plot has no extensions, so the Ghost is out of its scope.
+        canon = {foe for foe in self.canon if foe.name != "Ghost"}
+
+        self.assertEqual(self.picker(element), {*canon, self.own_homebrew})
+        for foe in (self.foreign_homebrew, self.linked_homebrew):
+            with self.subTest(foe=foe.name):
+                self.assertEqual(self.assign(element, foe).status_code, 404)
+        self.assertEqual(self.assign(element, self.own_homebrew).status_code, 200)
 
 
 class PlotInlineFieldTests(TestCase):

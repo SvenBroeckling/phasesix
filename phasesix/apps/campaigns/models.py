@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
 
 from apps.campaigns.ws_rooms import room_name
+from apps.homebrew.models import own_homebrew_q
 from apps.worlds.unique_slugify import unique_slugify
 from phasesix.models import ModelWithImage, image_upload_path
 from phasesix.utils import static_thumbnail
@@ -300,14 +301,20 @@ class Campaign(ModelWithImage):
         plot.extensions.set(self.extensions.all())
 
     def out_of_scope_content(self):
-        """Plot foes and forbidden templates outside the campaign's extensions."""
+        """Plot foes and forbidden templates outside the campaign's extensions.
+
+        The campaign's own homebrew foes stay in scope, whatever extensions
+        they carry.
+        """
         Foe = apps.get_model("rules", "Foe")
         Template = apps.get_model("rules", "Template")
         extensions = self.rule_extensions()
         plot_foes = Foe.objects.filter(plotelement__plot__campaign=self).distinct()
         templates = self.forbidden_templates.all()
         return {
-            "foes": plot_foes.exclude(pk__in=Foe.objects.for_extensions(extensions)),
+            "foes": plot_foes.exclude(
+                pk__in=Foe.objects.for_extensions(extensions)
+            ).exclude(own_homebrew_q(campaign=self)),
             "templates": templates.exclude(
                 pk__in=Template.objects.for_extensions(extensions)
             ),

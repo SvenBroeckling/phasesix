@@ -2283,3 +2283,123 @@ class PlotNpcSheetAccessTests(TestCase):
                 self.assertEqual(list(response.context["characters"]), [])
         response = self.get_as(None, f"{url}?q=Hero")
         self.assertEqual(list(response.context["characters"]), [self.pc])
+
+
+class CharacterRandomFillHomebrewTests(TestCase):
+    """The AI random fill offers and adds canon content and the homebrew of the
+    character and its campaign, never other characters' or campaigns' homebrew."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.campaigns.models import Campaign
+        from apps.plots.models import Plot
+        from apps.rules.models import Foe, FoeType
+
+        player = User.objects.create_user("fill-player")
+        world = Extension.objects.create(
+            name_de="World", identifier="fill-world", type="w"
+        )
+        epoch = Extension.objects.create(
+            name_de="Epoch", identifier="fill-epoch", type="e"
+        )
+
+        def campaign(name):
+            return Campaign.objects.create(
+                name=name,
+                created_by=player,
+                world_extension=world,
+                epoch_extension=epoch,
+                currency_map=CurrencyMap.objects.create(name="Coins"),
+            )
+
+        cls.campaign = campaign("Moor")
+        other_campaign = campaign("Fen")
+        cls.character = make_character(player, name="Hero", campaign=cls.campaign)
+        cls.npc = make_character(
+            player,
+            name="Guide",
+            plot=Plot.objects.create(
+                name="Moor plot",
+                player_abstract="",
+                gm_description="",
+                epoch_extension=epoch,
+                world_extension=world,
+                created_by=player,
+                campaign=cls.campaign,
+            ),
+        )
+        stranger = make_character(player, name="Stranger", campaign=other_campaign)
+        for character in (cls.character, cls.npc):
+            character.extensions.set([world, epoch])
+
+        item_type = ItemType.objects.create(name_de="Gear")
+        foe_type = FoeType.objects.create(name_de="Beasts")
+
+        def content(name, **fields):
+            item = Item.objects.create(
+                name_de=name, type=item_type, weight=1, price=1, **fields
+            )
+            foe = Foe.objects.create(name_de=name, type=foe_type, **fields)
+            item.extensions.set([world])
+            foe.extensions.set([world])
+            return item, foe
+
+        cls.canon = content("Canon")
+        cls.own = content("Own", is_homebrew=True, homebrew_character=cls.character)
+        cls.campaign_homebrew = content(
+            "Campaign", is_homebrew=True, homebrew_campaign=cls.campaign
+        )
+        cls.foreign = [
+            content(
+                "Other campaign", is_homebrew=True, homebrew_campaign=other_campaign
+            ),
+            content("Other character", is_homebrew=True, homebrew_character=stranger),
+            content("Orphaned", is_homebrew=True),
+        ]
+
+    def options(self, character):
+        from apps.characters.openai import CharacterRandomFillService
+
+        options = CharacterRandomFillService(character)._openai_random_fill_options()
+        return {
+            model: {option["name"] for option in options[model]}
+            for model in ("Item", "Foe")
+        }
+
+    def test_options_leave_out_foreign_homebrew(self):
+        self.assertEqual(
+            self.options(self.character),
+            {
+                "Item": {"Canon", "Own", "Campaign"},
+                "Foe": {"Canon", "Own", "Campaign"},
+            },
+        )
+
+    def test_an_npc_is_offered_the_homebrew_of_its_plots_campaign(self):
+        self.assertEqual(
+            self.options(self.npc),
+            {"Item": {"Canon", "Campaign"}, "Foe": {"Canon", "Campaign"}},
+        )
+
+    def test_foreign_homebrew_is_not_added_by_id(self):
+        from apps.characters.openai import CharacterRandomFillService
+
+        allowed = [self.canon, self.own, self.campaign_homebrew]
+        everything = allowed + self.foreign
+
+        added = CharacterRandomFillService(self.character)._apply_openai_random_fill(
+            {
+                "items": [{"pk": item.pk} for item, _foe in everything],
+                "foes": [{"pk": foe.pk} for _item, foe in everything],
+            }
+        )
+
+        self.assertEqual((added["items"], added["foes"]), (3, 3))
+        self.assertEqual(
+            set(self.character.characteritem_set.values_list("item", flat=True)),
+            {item.pk for item, _foe in allowed},
+        )
+        self.assertEqual(
+            set(self.character.characterfoe_set.values_list("foe", flat=True)),
+            {foe.pk for _item, foe in allowed},
+        )

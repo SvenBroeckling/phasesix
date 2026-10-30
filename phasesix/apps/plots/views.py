@@ -3,7 +3,7 @@ import logging
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F
 from django.forms import modelform_factory
 from django.http import (
     Http404,
@@ -63,7 +63,7 @@ from apps.plots.visibility import (
     part_states,
 )
 from apps.portal.models import user_may_use_ai
-from apps.rules.models import Extension, Foe
+from apps.rules.models import Foe
 from apps.rules.templatetags.rules_extras import phasesix_markup
 from apps.worlds.wiki_links import WikiLinks
 
@@ -1130,21 +1130,9 @@ class XhrSelectPlotFoeView(PlotElementEditMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         plot = self.object.plot
-        foes = Foe.objects.all()
-        if plot.world_extension_id:
-            extensions = Extension.objects.filter(
-                Q(id__in=[p.id for p in plot.extensions.all()])
-                | Q(id=plot.world_extension.id)
-            )
-            foes = foes.for_extensions(extensions)
-        if plot.campaign_id:
-            # The campaign's own homebrew foes, whatever extensions they carry.
-            foes = Foe.objects.filter(
-                Q(id__in=foes.values("id"))
-                | Q(is_homebrew=True, homebrew_campaign_id=plot.campaign_id)
-            )
         context["foes"] = list(
-            foes.exclude(id__in=self.object.foes.all())
+            Foe.objects.for_plot(plot)
+            .exclude(id__in=self.object.foes.all())
             .select_related("type")
             .order_by("name_de")
         )
@@ -1206,7 +1194,9 @@ class AssignPlotFoeView(PlotElementEditMixin, View):
     plot_element_kwarg = "pk"
 
     def post(self, request, *args, **kwargs):
-        foe = get_object_or_404(Foe, id=kwargs["foe_pk"])
+        foe = get_object_or_404(
+            Foe.objects.linkable_by_plot(self.plot), id=kwargs["foe_pk"]
+        )
         self.plot_element.foes.add(foe)
         return JsonResponse({"status": "ok"})
 

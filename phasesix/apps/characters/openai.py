@@ -12,6 +12,7 @@ from django.db.models import Q
 from apps.armory.models import Item, RiotGear, Weapon
 from apps.body_modifications.models import BodyModification
 from apps.curators_desk.utils import get_homebrew_models
+from apps.homebrew.models import exclude_foreign_homebrew
 from apps.horror.models import Quirk
 from apps.magic.models import BaseSpell
 from apps.potions.models import Recipe
@@ -75,6 +76,16 @@ class CharacterRandomFillService:
         self.character = character
 
     def _qs_for_extensions(self, model):
+        """The objects of ``model`` the character may get: those of its
+        extensions, without other characters' and campaigns' homebrew. An NPC
+        may get the homebrew of the campaign whose plot it belongs to."""
+        return exclude_foreign_homebrew(
+            self._qs_in_extensions(model),
+            character=self.character,
+            campaign=self.character.pc_or_npc_campaign,
+        )
+
+    def _qs_in_extensions(self, model):
         if hasattr(model.objects, "for_extensions"):
             try:
                 return model.objects.for_extensions(self.character.extensions)
@@ -248,7 +259,9 @@ class CharacterRandomFillService:
             )
             if spell_pks and self._has_extension("magic"):
                 allowed_origins = list(self.character.unlocked_spell_origins)
-                for spell in BaseSpell.objects.filter(pk__in=spell_pks):
+                for spell in self._qs_for_extensions(BaseSpell).filter(
+                    pk__in=spell_pks
+                ):
                     if spell.origin and spell.origin not in allowed_origins:
                         continue
                     if (

@@ -27,7 +27,7 @@ from transmeta import get_real_fieldname, get_real_fieldname_in_each_language
 
 from apps.characters.models import Character, CharacterFoe
 from apps.plots.models import Plot
-from apps.rules.models import Extension, Foe
+from apps.rules.models import Foe
 
 KIND_CHARACTER = "character"
 KIND_NPC = "npc"
@@ -134,29 +134,13 @@ def plot_foes(campaign):
     return Foe.objects.filter(plotelement__plot__campaign=campaign).distinct()
 
 
-def rule_extensions(campaign):
-    """World, epoch and extensions of the campaign or the master plot."""
-    if not is_master(campaign):
-        return campaign.rule_extensions()
-    return Extension.objects.filter(
-        Q(pk__in=[campaign.world_extension_id, campaign.epoch_extension_id])
-        | Q(pk__in=campaign.extensions.all())
-    )
-
-
 def campaign_foes(campaign):
     """Every foe a token of this campaign may link: its plot foes, the foes of
     its rule extensions (and the core) and its own homebrew foes. A master
     plot has no homebrew foes of its own."""
-    in_scope = (
-        Foe.objects.for_extensions(rule_extensions(campaign))
-        .without_homebrew()
-        .values("pk")
-    )
-    scope = Q(pk__in=in_scope) | Q(pk__in=plot_foes(campaign).values("pk"))
-    if not is_master(campaign):
-        scope |= Q(is_homebrew=True, homebrew_campaign=campaign)
-    return Foe.objects.filter(scope)
+    if is_master(campaign):
+        return Foe.objects.for_plot(campaign)
+    return Foe.objects.for_campaign(campaign)
 
 
 def world_foes(campaign):

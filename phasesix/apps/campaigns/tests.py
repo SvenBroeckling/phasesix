@@ -2131,17 +2131,27 @@ class CampaignPlotContentEntryPointTests(TestCase):
             currency_map=CurrencyMap.objects.create(name="Coins"),
         )
         cls.campaign.extensions.add(cls.extra)
-        cls.wolf = Foe.objects.create(
-            name_de="Wolf", type=FoeType.objects.create(name_de="Beasts")
-        )
+        cls.beasts = FoeType.objects.create(name_de="Beasts")
+        # A foe of the campaign's world, as on its wiki page.
+        cls.wolf = Foe.objects.create(name_de="Wolf", type=cls.beasts)
+        cls.wolf.extensions.add(cls.campaign.world_extension)
 
-    def add_foe(self, user):
+    def add_foe(self, user, foe=None):
         self.client.force_login(user)
         return self.client.post(
             reverse(
                 "campaigns:xhr_add_foe",
-                kwargs={"pk": self.campaign.pk, "foe_pk": self.wolf.pk},
+                kwargs={"pk": self.campaign.pk, "foe_pk": (foe or self.wolf).pk},
             )
+        )
+
+    def other_campaign(self):
+        return Campaign.objects.create(
+            name="Other campaign",
+            created_by=self.stranger,
+            world_extension=self.campaign.world_extension,
+            epoch_extension=self.campaign.epoch_extension,
+            currency_map=self.campaign.currency_map,
         )
 
     def test_get_or_create_plot_makes_a_stub_plot_once(self):
@@ -2180,9 +2190,70 @@ class CampaignPlotContentEntryPointTests(TestCase):
     def test_only_the_game_master_may_add_a_foe(self):
         from apps.plots.models import Plot
 
-        self.add_foe(self.stranger)
+        self.assertEqual(self.add_foe(self.stranger).status_code, 403)
 
         self.assertFalse(Plot.objects.filter(campaign=self.campaign).exists())
+
+    def test_foreign_homebrew_is_refused_by_id(self):
+        from apps.plots.models import Plot
+        from apps.rules.models import Foe
+
+        foreign = Foe.objects.create(
+            name_de="Fen witch",
+            type=self.beasts,
+            is_homebrew=True,
+            homebrew_campaign=self.other_campaign(),
+        )
+        foreign.extensions.add(self.campaign.world_extension)
+
+        self.assertEqual(self.add_foe(self.game_master, foreign).status_code, 404)
+
+        self.assertFalse(Plot.objects.filter(campaign=self.campaign).exists())
+
+    def test_another_worlds_foe_is_added_and_flagged_out_of_scope(self):
+        from apps.rules.models import Extension, Foe
+
+        alien = Foe.objects.create(name_de="Sand worm", type=self.beasts)
+        alien.extensions.add(
+            Extension.objects.create(
+                name_de="Elsewhere", identifier="entry-elsewhere", type="w"
+            )
+        )
+
+        self.assertEqual(self.add_foe(self.game_master, alien).status_code, 200)
+
+        element = self.campaign.plot.get_or_create_holding_element()
+        self.assertEqual(list(element.foes.all()), [alien])
+        self.assertEqual(list(self.campaign.out_of_scope_content()["foes"]), [alien])
+
+    def test_own_homebrew_and_foes_the_plot_links_may_be_added(self):
+        from apps.plots.models import PlotElement
+        from apps.rules.models import Foe
+
+        own = Foe.objects.create(
+            name_de="Moor hag",
+            type=self.beasts,
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+        )
+        # Another campaign's homebrew the plot already links, e.g. from the
+        # master plot it was copied from.
+        linked = Foe.objects.create(
+            name_de="Bog troll",
+            type=self.beasts,
+            is_homebrew=True,
+            homebrew_campaign=self.other_campaign(),
+        )
+        PlotElement.objects.create(
+            plot=self.campaign.get_or_create_plot(), name="Mill"
+        ).foes.add(linked)
+
+        for foe in (own, linked):
+            with self.subTest(foe=foe.name):
+                self.assertEqual(self.add_foe(self.game_master, foe).status_code, 200)
+
+        element = self.campaign.plot.get_or_create_holding_element()
+        self.assertEqual(set(element.foes.all()), {own, linked})
 
     def test_campaign_homebrew_foe_goes_into_the_holding_element(self):
         from types import SimpleNamespace
@@ -2448,6 +2519,39 @@ class CampaignSettingsTests(TestCase):
         self.assertEqual(list(plot.extensions.all()), [self.magic])
         # Saving alone does not touch the characters.
         self.assertIn(self.epoch, self.pc.extensions.all())
+
+    def test_own_homebrew_foes_are_never_out_of_scope(self):
+        from apps.rules.models import Foe
+
+        holding = self.campaign.get_or_create_plot().get_or_create_holding_element()
+        beasts = self.old_foe.type
+        own = Foe.objects.create(
+            name_de="Moor hag",
+            type=beasts,
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+        )
+        foreign = Foe.objects.create(
+            name_de="Fen witch",
+            type=beasts,
+            is_homebrew=True,
+            homebrew_campaign=Campaign.objects.create(
+                name="Other campaign",
+                created_by=self.player,
+                world_extension=self.world,
+                epoch_extension=self.epoch,
+                currency_map=self.coins,
+            ),
+        )
+        canon = Foe.objects.create(name_de="Stray dog", type=beasts)
+        holding.foes.add(own, foreign, canon)
+        self.campaign.epoch_extension = self.new_epoch
+        self.campaign.save()
+
+        self.assertEqual(
+            set(self.campaign.out_of_scope_content()["foes"]),
+            {self.old_foe, foreign, canon},
+        )
 
     def test_confirm_step_applies_to_player_characters_by_default(self):
         from apps.campaigns.forms import ApplyCampaignSettingsForm

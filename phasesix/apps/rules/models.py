@@ -16,6 +16,7 @@ from apps.homebrew.models import (
     HomebrewModel,
     HomebrewQuerySet,
     exclude_homebrew,
+    own_homebrew_q,
 )
 from apps.worlds.models import World
 from apps.worlds.unique_slugify import unique_slugify
@@ -781,7 +782,61 @@ class FoeResistanceOrWeakness(models.Model, metaclass=TransMeta):
 
 
 class FoeQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
-    pass
+    """Foes for a plot, or the campaign of a plot: canon foes, the campaign's
+    own homebrew, whatever extensions it carries, and the foes the plot
+    already links (a copy of a master plot links the homebrew of the campaign
+    it was made from). Other homebrew stays out; a master plot has none of
+    its own.
+    """
+
+    def for_plot(self, plot):
+        """The foes ``plot`` offers: canon foes of its world, epoch and
+        extensions (and the core) only."""
+        return self._of_plot(plot, in_scope=True)
+
+    def linkable_by_plot(self, plot):
+        """The foes ``plot`` may link by id: canon foes of any world or
+        extension, as they are public. ``Campaign.out_of_scope_content``
+        warns about those outside a campaign's extensions."""
+        return self._of_plot(plot, in_scope=False)
+
+    def for_campaign(self, campaign):
+        """``for_plot`` of the campaign's plot, which need not exist yet."""
+        return self._of_campaign(campaign, in_scope=True)
+
+    def linkable_by_campaign(self, campaign):
+        """``linkable_by_plot`` of the campaign's plot, which need not exist yet."""
+        return self._of_campaign(campaign, in_scope=False)
+
+    def _of_plot(self, plot, in_scope):
+        extensions = None
+        if in_scope:
+            extensions = Extension.objects.filter(
+                Q(pk__in=[plot.world_extension_id, plot.epoch_extension_id])
+                | Q(pk__in=plot.extensions.all())
+            )
+        return self._scoped(
+            extensions, plot.campaign, self.filter(plotelement__plot=plot)
+        )
+
+    def _of_campaign(self, campaign, in_scope):
+        return self._scoped(
+            campaign.rule_extensions() if in_scope else None,
+            campaign,
+            self.filter(plotelement__plot__campaign=campaign),
+        )
+
+    def _scoped(self, extensions, campaign, linked):
+        """Canon foes of ``extensions`` (any canon foe for None), the homebrew
+        of ``campaign`` and the ``linked`` foes."""
+        canon = Q(is_homebrew=False)
+        if extensions is not None:
+            canon = Q(
+                pk__in=self.for_extensions(extensions).without_homebrew().values("pk")
+            )
+        return self.filter(
+            canon | own_homebrew_q(campaign=campaign) | Q(pk__in=linked.values("pk"))
+        )
 
 
 class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):

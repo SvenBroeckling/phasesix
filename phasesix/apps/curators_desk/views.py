@@ -189,6 +189,19 @@ def get_homebrew_object(model, object_id):
     return model.objects.filter(id=object_id).first()
 
 
+def accept_homebrew(obj):
+    """Make ``obj`` shared content for everyone; it leaves the review queue."""
+    obj.is_homebrew = False
+    obj.keep_as_homebrew = False
+    obj.save(update_fields=["is_homebrew", "keep_as_homebrew"])
+
+
+def keep_homebrew(obj):
+    """Leave ``obj`` with its owner; it leaves the review queue."""
+    obj.keep_as_homebrew = True
+    obj.save(update_fields=["keep_as_homebrew"])
+
+
 class DashboardView(TemplateView):
     template_name = "curators_desk/dashboard.html"
 
@@ -657,8 +670,7 @@ class KeepHomebrewView(View):
             obj = get_homebrew_object(model, object_id)
             if obj is None:
                 return HttpResponse("Object not found", status=404)
-            obj.keep_as_homebrew = True
-            obj.save()
+            keep_homebrew(obj)
 
             response = HttpResponse(status=204)
             response["HX-Trigger"] = "refresh-curators-desk-review-homebrew"
@@ -684,8 +696,7 @@ class AcceptHomebrewView(View):
             obj = get_homebrew_object(model, object_id)
             if obj is None:
                 return HttpResponse("Object not found", status=404)
-            obj.is_homebrew = False
-            obj.save()
+            accept_homebrew(obj)
 
             response = HttpResponse(status=204)
             response["HX-Trigger"] = "refresh-curators-desk-review-homebrew"
@@ -710,6 +721,11 @@ class UpdateHomebrewView(View):
         )
 
     def post(self, request, *args, **kwargs):
+        post_save_action = request.POST.get("post_save_action")
+        # Saving and accepting or keeping decides like AcceptHomebrewView and
+        # KeepHomebrewView, so it needs the same permission.
+        if post_save_action and not user_may_use_ai(request.user):
+            raise PermissionDenied()
         model_name = request.POST.get("model_name")
         object_id = request.POST.get("object_id")
 
@@ -733,16 +749,12 @@ class UpdateHomebrewView(View):
             prefix=prefix,
         )
 
-        post_save_action = request.POST.get("post_save_action")
         if form.is_valid():
             obj = form.save()
             if post_save_action == "accept":
-                obj.is_homebrew = False
-                obj.keep_as_homebrew = False
-                obj.save(update_fields=["is_homebrew", "keep_as_homebrew"])
+                accept_homebrew(obj)
             elif post_save_action == "keep":
-                obj.keep_as_homebrew = True
-                obj.save(update_fields=["keep_as_homebrew"])
+                keep_homebrew(obj)
             if not post_save_action:
                 refreshed_form = form_class(instance=obj, prefix=prefix)
                 return render_review_form(request, obj, refreshed_form)
@@ -780,6 +792,8 @@ class TranslateHomebrewView(View):
         return payload
 
     def post(self, request, *args, **kwargs):
+        if not user_may_use_ai(request.user):
+            raise PermissionDenied()
         model_name = request.POST.get("model_name")
         object_id = request.POST.get("object_id")
 
@@ -861,6 +875,8 @@ class GenerateHomebrewImageView(View):
         return " ".join(prompt_parts)
 
     def post(self, request, *args, **kwargs):
+        if not user_may_use_ai(request.user):
+            raise PermissionDenied()
         model_name = request.POST.get("model_name")
         object_id = request.POST.get("object_id")
 
