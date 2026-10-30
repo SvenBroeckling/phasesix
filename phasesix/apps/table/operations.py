@@ -631,12 +631,15 @@ def clean_object_patch(table, obj, patch, fields):
 def delete_object(table, obj):
     """Delete ``obj`` with its file, take it out of combat and tell everyone.
 
-    The objects under a deleted battlemap come out of its fog.
+    The objects under a deleted battlemap come out of its fog. ``obj`` is
+    read again under the fog lock, so a change committed since it was loaded
+    (a map moved or put on another layer) decides what comes out.
     """
-    battlemap = obj.layer == TableObject.LAYER_MAP
     with transaction.atomic():
-        if battlemap:
-            fog.lock(table)
+        fog.lock(table)
+        locked = TableObject.objects.select_for_update(of=("self",))
+        obj = get_object(table, obj.pk, locked)
+        battlemap = obj.layer == TableObject.LAYER_MAP
         object_id, was_hidden = obj.pk, obj.hidden_from_players
         in_combat = combat.forget_token(table, obj)
         obj.delete()

@@ -341,6 +341,18 @@ class FoggedObjectTests(TestCase):
         self.assertFalse(self.fogged(self.wolf_token))
         self.assertIn(str(self.wolf_token.pk), upserted_ids(group_send, self.players))
 
+    def test_deleting_decides_from_the_state_under_the_lock(self, group_send):
+        # Loaded before the GM put it on the map layer: deleting it still
+        # releases what lies under it.
+        stale = TableObject.objects.get(pk=self.map.pk)
+        stale.layer, stale.x = TableObject.LAYER_OBJECTS, 5000
+
+        with self.captureOnCommitCallbacks(execute=True):
+            operations.delete_object(self.table, stale)
+
+        self.assertFalse(self.fogged(self.wolf_token))
+        self.assertIn(str(self.wolf_token.pk), upserted_ids(group_send, self.players))
+
     def test_moving_the_fog_map_away_releases_what_it_left(self, group_send):
         # Notes stay where they are when a map moves; tokens ride along.
         clue = self.note(900, 900)

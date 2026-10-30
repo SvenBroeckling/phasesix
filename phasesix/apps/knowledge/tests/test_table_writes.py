@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 from apps.knowledge.docs import read_frontmatter
 from apps.knowledge.tests.test_tables import TableFixture
+from apps.table import fog
 from apps.table.models import Table, TableObject
 
 
@@ -299,6 +300,96 @@ class ObjectWriteTest(TableWriteCase):
         self.assertEqual(sent(group_send, self.table.gm_group), [deleted])
         self.assertEqual(sent(group_send, self.table.players_group), [])
         self.call("delete", path=path, expect_error=True)
+
+    def test_fog_of_war_is_written_key_by_key(self, group_send):
+        path = self.object_path(self.map)
+        self.write(path, {"data": {"fog": {"enabled": True, "range": 4}}})
+        self.write(path, {"data": {"fog": {"style": "frost"}}})
+
+        self.map.refresh_from_db()
+        self.assertEqual(
+            self.map.data["fog"], {"enabled": True, "range": 4, "style": "frost"}
+        )
+        # The NPC's token on the map now lies in unexplored fog.
+        self.npc_token.refresh_from_db()
+        self.assertTrue(self.npc_token.fogged)
+
+    def test_invalid_fog_of_war_is_refused(self, group_send):
+        path = self.object_path(self.map)
+        for value, message in (
+            ("on", "data.fog: expected an object"),
+            ({"colour": "#000000"}, "data.fog: unknown key 'colour'"),
+            ({"style": "smog"}, "unknown fog style"),
+            ({"range": 0}, "range is out of range"),
+            ({"enabled": "yes"}, "enabled must be a boolean"),
+        ):
+            with self.subTest(fog=value):
+                self.assertIn(
+                    message,
+                    self.write(path, {"data": {"fog": value}}, expect_error=True),
+                )
+        self.map.refresh_from_db()
+        self.assertNotIn("fog", self.map.data)
+        group_send.assert_not_called()
+
+    def explored_map(self):
+        """The map with fog on (1 m reveal range) and its corner explored, and
+        the player's character standing at (600, 250)."""
+        TableObject.objects.create(
+            table=self.table,
+            kind=TableObject.KIND_TOKEN,
+            layer=TableObject.LAYER_TOKENS,
+            character=self.campaign.character_set.get(),
+            x=575,
+            y=225,
+            width=50,
+            height=50,
+        )
+        battle = TableObject.objects.get(pk=self.map.pk)
+        battle.data = {**battle.data, "fog": {"enabled": True, "range": 1}}
+        mask = fog.Mask.of(battle)
+        mask.reveal(battle, (100, 100), (100, 100), 80)
+        battle.fog_explored = mask.encode()
+        battle.save()
+
+    def explored_at(self, x, y):
+        self.map.refresh_from_db()
+        return fog.Mask.of(self.map).explored_at(self.map, x, y)
+
+    def test_the_game_master_resets_a_maps_fog(self, group_send):
+        self.explored_map()
+        path = self.object_path(self.map)
+
+        answer = self.write(path, {"reset_fog": True, "name": "Cave"})
+
+        self.assertEqual(answer, f"{path}; its fog of war is explored afresh")
+        self.assertFalse(self.explored_at(100, 100))
+        self.assertTrue(self.explored_at(600, 250))
+        self.assertEqual(self.map.name, "Cave")
+        upserts = [
+            message["object"]
+            for message in sent(group_send, self.table.players_group)
+            if message["type"] == "object.upserted"
+        ]
+        self.assertEqual(upserts[-1]["fog"], fog.wire(self.map.fog_explored))
+
+    def test_resetting_fog_is_for_the_game_master_and_battlemaps(self, group_send):
+        self.explored_map()
+        image = TableObject.objects.create(
+            table=self.table, kind=TableObject.KIND_IMAGE
+        )
+        map_path = self.object_path(self.map)
+        for path, fields, token, message in (
+            (map_path, {"reset_fog": "yes"}, None, "reset_fog: expected true or false"),
+            (self.object_path(self.trap), {"reset_fog": True}, None, "unknown field"),
+            (self.object_path(image), {"reset_fog": True}, None, "only battlemaps"),
+            (map_path, {"reset_fog": True}, self.player_token, ""),
+        ):
+            with self.subTest(fields=fields, token=token):
+                text = self.write(path, fields, token=token, expect_error=True)
+                self.assertIn(message, text)
+        self.assertTrue(self.explored_at(100, 100))
+        group_send.assert_not_called()
 
     def test_players_and_outsiders_may_not_change_objects(self, group_send):
         path = self.object_path(self.npc_token)
