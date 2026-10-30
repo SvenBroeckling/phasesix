@@ -1607,12 +1607,13 @@ Objects (`js/objects/`):
     - `arcane` ("Arcane veil"): a deep violet veil that shimmers, with faint runes drifting up
       through it.
     - `static` ("Signal static"): a dark screen with scanlines, faint noise and a soft bar
-      rolling down. It never flashes: the noise fades in and out over 3 s and the bar takes
-      14 s, so nothing changes faster than twice a second at any contrast.
+      rolling down. It never flashes: its layers move 12 times a second, but only in tiny
+      steps, and no light/dark swing is faster than once every 1.5 s (the noise fades in and
+      out over 3 s, the bar takes 14 s).
 
     Textures are generated in code once per page (`textures.js`: tileable Perlin noise, warped
-    noise, star fields, grain, ice crystals, runes). The base uses them as canvas patterns, the layers as PNG object URLs; their sizes
-    are in grid cells.
+    noise, star fields, grain, ice crystals, runes). The base uses them as canvas patterns, the
+    layers as PNG object URLs; their sizes are in grid cells.
   - **Moving layers** (`FogLayer`, in `.table-fog__motion`) lie above the base and are masked by
     it: a PNG of the base canvas, set once decoded; the layers stay hidden until then. `drift`
     moves a layer by whole repeats per loop, so it is seamless; `twinkle` fades it between 25 %

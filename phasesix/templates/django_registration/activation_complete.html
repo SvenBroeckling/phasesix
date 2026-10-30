@@ -80,9 +80,10 @@
       </div>
 
       {% if sandbox_url %}
+        {% translate "Everyone" context "who a start card is for" as for_everyone %}
         <div class="col">
           <article class="catalog-card index-card h-100">
-            {% include "portal/index/_card_visual.html" with image_object=None sigil="gi-delapouite-round-table" type=_("Everyone") title=_("Try the table") url=sandbox_url %}
+            {% include "portal/index/_card_visual.html" with image_object=None sigil="gi-delapouite-round-table" type=for_everyone title=_("Try the table") url=sandbox_url %}
             <div class="catalog-card-body index-card-body">
               <p class="catalog-card-description">
                 {% translate "Move tokens, measure distances and roll dice on a practice table. Nothing you do there is saved." %}
