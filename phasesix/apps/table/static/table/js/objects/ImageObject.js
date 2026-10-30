@@ -78,6 +78,7 @@ export class ImageObject extends TableObject {
     const active = activeFog(this.data);
     if (!active) {
       this._fog?.element.remove();
+      this._fog?.destroy();
       /** @type {FogOverlay | null} */
       this._fog = null;
       return;
@@ -88,6 +89,12 @@ export class ImageObject extends TableObject {
     layer.classList.toggle("is-gm", this.viewer.isGm);
     const { width, height } = this.data;
     this._fog.update({ wire: this.data.fog ?? null, style: active.fog.style, width, height, cell: active.grid.size });
+  }
+
+  /** @param {boolean} [fade] */
+  destroy(fade = false) {
+    this._fog?.destroy();
+    super.destroy(fade);
   }
 
   /** The frame layer, drawn again only when the frame or the image's size changed. */

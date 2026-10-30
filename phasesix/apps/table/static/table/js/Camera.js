@@ -40,11 +40,14 @@ const CAM_SCALE_SELECTOR = [
   ".table-object.is-selected .table-prop",
 ].join(", ");
 /**
- * Elements whose animations pause while the camera moves (`.is-camera-moving` in table.css). The
- * class goes on them rather than on the world, so starting and settling restyle only them, and
- * not on those in skipped objects (OffscreenObjects), which are neither styled nor animated.
+ * Elements whose animations pause while the camera moves (`.is-camera-moving` in table.css): image
+ * frames and the moving layers of fog of war styles. The class goes on them rather than on the
+ * world, so starting and settling restyle only them, and not on those in skipped objects
+ * (OffscreenObjects), which are neither styled nor animated.
  */
-const PAUSE_WHILE_MOVING = `.table-object:not(.${OFFSCREEN_CLASS}) .table-image-frame`;
+const PAUSE_WHILE_MOVING = [".table-image-frame", ".table-fog__motion"]
+  .map((selector) => `.table-object:not(.${OFFSCREEN_CLASS}) ${selector}`)
+  .join(", ");
 /** Duration of `flyTo`, the animated move to a world rectangle. */
 const FLY_MS = 700;
 /** Duration of `panBy`. */

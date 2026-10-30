@@ -48,6 +48,9 @@ export const PERFORMANCE_EFFECTS = [
   { key: "image-effects", cost: { blink: "medium", gecko: "high" }, reduced: true },
   { key: "panel-blur", cost: { blink: "low", gecko: "high" }, reduced: false },
   { key: "image-frames", cost: { blink: "low", gecko: "medium" }, reduced: true },
+  // The moving layers of fog of war styles; stopped, the fog still hides as before. In Firefox a
+  // drifting look costs about what an image effect does, a twinkling one nearly nothing.
+  { key: "fog-styles", cost: { blink: "low", gecko: "high" }, reduced: true },
   { key: "prop-lights", cost: { blink: "medium", gecko: "high" }, reduced: true },
   // "Reduce effects" stills the pointers; their switch hides them.
   { key: "cursors", cost: { blink: "low", gecko: "high" }, reduced: false },
@@ -60,8 +63,8 @@ const REDUCED = new Set(PERFORMANCE_EFFECTS.filter((effect) => effect.reduced).m
 
 /** Keys of `PERFORMANCE_EFFECTS`, most expensive first, per engine. */
 const RANK = {
-  blink: ["path-motions", "token-frames", "image-effects", "prop-lights", "table-effect", "cursors", "pings", "image-frames", "panel-blur", "cloth-pattern", "dice"],
-  gecko: ["table-effect", "panel-blur", "cursors", "image-effects", "prop-lights", "path-motions", "token-frames", "pings", "image-frames", "cloth-pattern", "dice"],
+  blink: ["path-motions", "token-frames", "image-effects", "prop-lights", "table-effect", "cursors", "pings", "image-frames", "fog-styles", "panel-blur", "cloth-pattern", "dice"],
+  gecko: ["table-effect", "panel-blur", "cursors", "image-effects", "fog-styles", "prop-lights", "path-motions", "token-frames", "pings", "image-frames", "cloth-pattern", "dice"],
 };
 
 /** @returns {BrowserEngine} */

@@ -1,6 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
-import { FOG_STYLES, MAX_RANGE, readFog, validRange } from "./objects/fog.js";
+import { DEFAULT_FOG_STYLE, FOG_STYLES, MAX_RANGE, readFog, validRange } from "./objects/fog.js";
 import { defaultGrid, MIN_CELL, mod, readGrid, toLocal, UNITS } from "./objects/grid.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
@@ -16,8 +16,8 @@ const MAP_KINDS = new Set(["image", "map"]);
 /**
  * GM panel for the selected image: turn it into a battlemap and adjust its grid, including
  * "fit grid", where the GM drags a rectangle over one cell of the map, and its fog of war (on or
- * off, the reveal range in the grid's unit, and for the GM "Reset fog"). While the GM lets
- * players edit everything, they adjust the grid and the fog of a battlemap too; making one
+ * off, its look, the reveal range in the grid's unit, and for the GM "Reset fog"). While the GM
+ * lets players edit everything, they adjust the grid and the fog of a battlemap too; making one
  * changes its layer, and resetting its fog, which stay the GM's.
  */
 export class MapPanel {
@@ -73,6 +73,8 @@ export class MapPanel {
     this.unitSelect = document.createElement("select");
     for (const unit of UNITS) this.unitSelect.append(new Option(t(`unit.${unit}`), unit));
     this.fogInput = input("checkbox");
+    this.fogStyleSelect = document.createElement("select");
+    for (const style of FOG_STYLES) this.fogStyleSelect.append(new Option(t(/** @type {any} */ (`fog.style.${style}`)), style));
     this.rangeInput = input("number", { min: "0.5", max: String(MAX_RANGE), step: "0.5" });
     this.rangeUnit = document.createElement("span");
     this.rangeUnit.className = "table-panel__unit";
@@ -124,6 +126,7 @@ export class MapPanel {
     if (document.activeElement !== this.unitSelect) this.unitSelect.value = grid.unit;
     const fog = readFog(target.data.data);
     this._setValue(this.fogInput, !!fog?.enabled);
+    if (document.activeElement !== this.fogStyleSelect) this.fogStyleSelect.value = fog?.style ?? DEFAULT_FOG_STYLE;
     this._setValue(this.rangeInput, fog ? fog.range : 6 * grid.amount);
     this.rangeUnit.textContent = t(`unit.${grid.unit}`);
     // Only the GM resets the fog, also while players edit everything.
@@ -184,6 +187,7 @@ export class MapPanel {
       field(t("map.grid"), this.enabledInput, "is-check"),
       field(t("map.snap"), this.snapInput, "is-check"),
       field(t("map.fog"), this.fogInput, "is-check"),
+      field(t("map.fogStyle"), this.fogStyleSelect, "is-wide"),
       field(t("map.fogRange"), range, "is-wide"),
       this.resetFogButton,
       field(t("map.size"), this.sizeInput),
@@ -208,6 +212,7 @@ export class MapPanel {
       element.addEventListener("change", () => this._fromInputs(true));
     }
     this.fogInput.addEventListener("change", () => this._sendFog({ enabled: this.fogInput.checked }, true));
+    this.fogStyleSelect.addEventListener("change", () => this._sendFog({ style: this.fogStyleSelect.value }, true));
     for (const [type, final] of /** @type {const} */ ([["input", false], ["change", true]])) {
       this.rangeInput.addEventListener(type, () => {
         const value = Math.round(Number(this.rangeInput.value) * 100) / 100;
@@ -248,7 +253,7 @@ export class MapPanel {
   /**
    * Change the map's fog settings. The values it has keep their place; a missing range and
    * style stay missing (6 cells, `plain`) until set.
-   * @param {{enabled?: boolean, range?: number}} change
+   * @param {{enabled?: boolean, range?: number, style?: string}} change
    * @param {boolean} final
    */
   _sendFog(change, final) {

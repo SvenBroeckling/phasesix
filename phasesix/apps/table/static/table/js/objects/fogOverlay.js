@@ -1,45 +1,12 @@
 // @ts-check
 import { decodeMask, isExplored, maskSize } from "./fog.js";
+import { fogStyle } from "./fogStyles/index.js";
+import { tileUrl } from "./fogStyles/textures.js";
 
 /** @typedef {import("../types.js").FogWire} FogWire */
 /** @typedef {import("./fog.js").FogMask} FogMask */
-
-/**
- * Colours of the table's theme a fill paints with, read from the fog layer's CSS.
- * @typedef {{fog: string, black: string}} FogColors  `fog`: the `--table-fog-rgb` triple,
- *   `black`: `--table-black-rgb`, both as "r, g, b"
- */
-
-/**
- * The look of unexplored fog in one style. `paint` covers the whole canvas opaquely; the overlay
- * then cuts the explored area out of it.
- * @typedef {Object} FogFill
- * @property {(ctx: CanvasRenderingContext2D, width: number, height: number, colors: FogColors) => void} paint
- */
-
-/**
- * The fills by style. Only `plain` exists so far; every other style shows as `plain`.
- * @type {Record<string, FogFill>}
- */
-const FILLS = {
-  plain: {
-    // The theme's panel colour darkened, like `.table-fog` before its first drawing.
-    paint(ctx, width, height, { fog, black }) {
-      ctx.fillStyle = `rgb(${fog})`;
-      ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = `rgba(${black}, 0.38)`;
-      ctx.fillRect(0, 0, width, height);
-    },
-  },
-};
-
-/**
- * @param {string} style
- * @returns {FogFill}
- */
-export function fogFill(style) {
-  return FILLS[style] || FILLS.plain;
-}
+/** @typedef {import("./fogStyles/index.js").FogStyle} FogStyle */
+/** @typedef {import("./fogStyles/index.js").FogLayer} FogLayer */
 
 /** The soft edge, as a share of a grid cell, and its limits in mask samples. */
 const FEATHER_CELLS = 0.5;
@@ -47,6 +14,8 @@ const MIN_FEATHER = 1.5;
 const MAX_FEATHER = 8;
 /** Frames to wait for the layer to join the page before giving up on a drawing. */
 const CONNECT_FRAMES = 30;
+/** Moving layers change at most this often a second (the steps of their CSS animations). */
+const STEPS_PER_SECOND = 12;
 
 /**
  * What the overlay shows.
@@ -60,10 +29,17 @@ const CONNECT_FRAMES = 30;
 
 /**
  * The fog of war layer of one battlemap, inside the map's element (above the image, its effect
- * and its grid, below its frame), so it pans, zooms and turns with the map for free. It is a
- * canvas of one pixel per mask sample: the style's fill with the explored area cut out, the edge
- * softened once per change. The browser scales it up smoothly, so nothing is drawn per camera
- * frame or zoom step. Until the first drawing, the layer's CSS background covers the whole map.
+ * and its grid, below its frame), so it pans, zooms and turns with the map for free.
+ *
+ * - The **base** is a canvas of one pixel per mask sample: the style's still picture
+ *   (`FogStyle.paint`) with the explored area cut out, the edge softened once per change. The
+ *   browser scales it up smoothly, so nothing is drawn per camera frame or zoom step. Until the
+ *   first drawing, the layer's CSS background covers the whole map.
+ * - A style's moving **layers** (`.table-fog__motion`) lie above the base, cut out by the base
+ *   itself as a CSS mask. They are generated tiles moved by stepped CSS animations of transform
+ *   and opacity, which the compositor runs; CSS pauses them while the camera moves, with reduced
+ *   motion, "reduce effects" and the `fog-styles` switch. They only add to the base, so they can
+ *   never show what lies in the fog.
  */
 export class FogOverlay {
   constructor() {
@@ -79,23 +55,33 @@ export class FogOverlay {
     this._decodedFrom = "";
     /** @type {FogMask | null} */
     this._decoded = null;
+    /** @type {HTMLElement | null} the moving layers, if the style has any */
+    this._motion = null;
+    this._motionKey = "";
+    /** The object URL of the base as the moving layers' mask. */
+    this._maskUrl = "";
   }
 
   /** @param {FogView} view */
   update(view) {
+    const style = fogStyle(view.style);
+    const cell = Math.round(view.cell * 100) / 100;
+    this._syncLayers(style, cell);
     const { cols, rows } = view.wire || maskSize(view.width, view.height);
-    const feather = Math.round(Math.min(MAX_FEATHER, Math.max(MIN_FEATHER, (FEATHER_CELLS * view.cell * cols) / view.width)) * 2) / 2;
-    const key = `${view.wire?.explored ?? ""} ${cols}x${rows} ${view.style} ${feather}`;
+    const feather = Math.round(Math.min(MAX_FEATHER, Math.max(MIN_FEATHER, (FEATHER_CELLS * cell * cols) / view.width)) * 2) / 2;
+    const key = `${view.wire?.explored ?? ""} ${cols}x${rows} ${style.id} ${cell} ${feather}`;
     if (key === this._key) return;
     this._key = key;
     const version = ++this._version;
+    /** @type {Drawing} */
+    const drawing = { version, mask: null, cols, rows, style, scale: cols / view.width, cell, feather };
     const wire = view.wire;
     if (!wire) {
-      this._draw(version, null, cols, rows, view.style, feather, 0);
+      this._draw(drawing, 0);
       return;
     }
     if (wire.explored === this._decodedFrom && this._decoded?.cols === cols && this._decoded.rows === rows) {
-      this._draw(version, this._decoded, cols, rows, view.style, feather, 0);
+      this._draw({ ...drawing, mask: this._decoded }, 0);
       return;
     }
     // Until the new mask is decoded the old drawing stays; a broken mask shows all fog.
@@ -108,23 +94,26 @@ export class FogOverlay {
         if (version !== this._version) return;
         this._decoded = mask;
         this._decodedFrom = mask ? wire.explored : "";
-        this._draw(version, mask, cols, rows, view.style, feather, 0);
+        this._draw({ ...drawing, mask }, 0);
       });
   }
 
+  /** The layer leaves the map for good: let go of its mask image. */
+  destroy() {
+    this._version += 1;
+    if (this._maskUrl) URL.revokeObjectURL(this._maskUrl);
+    this._maskUrl = "";
+  }
+
   /**
-   * @param {number} version
-   * @param {FogMask | null} mask
-   * @param {number} cols
-   * @param {number} rows
-   * @param {string} style
-   * @param {number} feather  width of the soft edge in samples
+   * @param {Drawing} drawing
    * @param {number} attempt  frames waited for the layer to be on the page (it has no theme colours before)
    */
-  _draw(version, mask, cols, rows, style, feather, attempt) {
+  _draw(drawing, attempt) {
+    const { version, mask, cols, rows, style, scale, cell, feather } = drawing;
     if (version !== this._version) return;
     if (!this.element.isConnected) {
-      if (attempt < CONNECT_FRAMES) requestAnimationFrame(() => this._draw(version, mask, cols, rows, style, feather, attempt + 1));
+      if (attempt < CONNECT_FRAMES) requestAnimationFrame(() => this._draw(drawing, attempt + 1));
       return;
     }
     const css = getComputedStyle(this.element);
@@ -139,21 +128,140 @@ export class FogOverlay {
     }
     const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
     ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, cols, rows);
-    fogFill(style).paint(ctx, cols, rows, colors);
+    // Fail closed: the style paints over black, and black goes behind whatever it left
+    // translucent, so unexplored fog is opaque even if a style misbehaves.
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, cols, rows);
+    ctx.save();
+    try {
+      style.paint({ ctx, width: cols, height: rows, scale, cell, colors });
+    } catch (error) {
+      console.warn("[table] fog style failed", style.id, error);
+    }
+    ctx.restore();
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, cols, rows);
     if (mask) {
       ctx.globalCompositeOperation = "destination-out";
       ctx.drawImage(clearedArea(mask, feather), 0, 0, cols, rows);
-      ctx.globalCompositeOperation = "source-over";
     }
+    ctx.globalCompositeOperation = "source-over";
     this.element.classList.add("is-drawn");
+    this._updateMask(version);
+  }
+
+  /**
+   * The moving layers of a style, built again when the style or the cell size changes. A new
+   * set stays hidden until it has its mask.
+   * @param {FogStyle} style
+   * @param {number} cell
+   */
+  _syncLayers(style, cell) {
+    const layers = style.layers || [];
+    const key = layers.length ? `${style.id} ${cell}` : "";
+    if (key === this._motionKey) return;
+    this._motionKey = key;
+    this._motion?.remove();
+    this._motion = null;
+    if (!layers.length) return;
+    const motion = document.createElement("div");
+    motion.className = "table-fog__motion";
+    for (const layer of layers) motion.append(layerElement(layer, cell));
+    this.element.append(motion);
+    this._motion = motion;
+  }
+
+  /**
+   * Give the moving layers the base as their mask, once it is decoded (so they never show
+   * unmasked over explored ground). The previous mask's URL is let go afterwards.
+   * @param {number} version
+   */
+  _updateMask(version) {
+    const motion = this._motion;
+    if (!motion) return;
+    this.canvas.toBlob((blob) => {
+      if (!blob || version !== this._version || motion !== this._motion) return;
+      const url = URL.createObjectURL(blob);
+      const image = new Image();
+      image.src = url;
+      image
+        .decode()
+        .catch(() => {})
+        .then(() => {
+          if (version !== this._version || motion !== this._motion) {
+            URL.revokeObjectURL(url);
+            return;
+          }
+          const value = `url("${url}")`;
+          motion.style.setProperty("-webkit-mask-image", value);
+          motion.style.setProperty("mask-image", value);
+          motion.classList.add("is-masked");
+          if (this._maskUrl) URL.revokeObjectURL(this._maskUrl);
+          this._maskUrl = url;
+        });
+    });
   }
 }
 
 /**
- * How much of the fog each sample clears (its alpha): 0 on unexplored samples, rising to 1 over
- * `feather` samples into the explored area, so the soft edge never shows what lies in the fog.
- * Off the map counts as explored, so a fully explored edge stays clear.
+ * One drawing of the base.
+ * @typedef {Object} Drawing
+ * @property {number} version
+ * @property {FogMask | null} mask
+ * @property {number} cols
+ * @property {number} rows
+ * @property {FogStyle} style
+ * @property {number} scale  canvas px per world px
+ * @property {number} cell
+ * @property {number} feather  width of the soft edge in samples
+ */
+
+/**
+ * A moving layer: its tile as background, sized in world px, and its stepped animation (the
+ * keyframes are in table.css). A drifting layer reaches past the map on the side it comes from
+ * by as many repeats as it travels, so it covers the map all the way.
+ * @param {FogLayer} layer
+ * @param {number} cell
+ */
+function layerElement(layer, cell) {
+  const element = document.createElement("div");
+  element.className = `table-fog__layer table-fog__layer--${layer.motion}`;
+  const size = Math.max(1, layer.cells * cell);
+  const style = element.style;
+  style.backgroundSize = `${size}px ${size}px`;
+  style.animationDuration = `${layer.seconds}s`;
+  if (layer.motion === "drift") {
+    const [dx, dy] = layer.direction || [1, 0];
+    style.left = `${-Math.max(dx, 0) * size}px`;
+    style.right = `${-Math.max(-dx, 0) * size}px`;
+    style.top = `${-Math.max(dy, 0) * size}px`;
+    style.bottom = `${-Math.max(-dy, 0) * size}px`;
+    style.setProperty("--fog-dx", `${dx * size}px`);
+    style.setProperty("--fog-dy", `${dy * size}px`);
+    style.opacity = String(layer.opacity ?? 1);
+    style.animationTimingFunction = `steps(${Math.max(1, Math.round(layer.seconds * STEPS_PER_SECOND))}, end)`;
+  } else {
+    // Steps per half: the keyframes go up and down once per loop.
+    style.animationTimingFunction = `steps(${Math.max(1, Math.round((layer.seconds * STEPS_PER_SECOND) / 2))}, end)`;
+    style.animationDelay = `${-(layer.phase ?? 0) * layer.seconds}s`;
+  }
+  tileUrl(layer.texture, layer.size, layer.draw)
+    .then((url) => {
+      style.backgroundImage = `url("${url}")`;
+    })
+    .catch((error) => console.warn("[table] fog texture", error));
+  return element;
+}
+
+/**
+ * How much of the fog each sample clears (its alpha): 0 on unexplored samples and on explored
+ * ones next to them (also diagonally), then rising to 1 over `feather` samples into the
+ * explored area. So the smooth upscaling never blends an unexplored sample with a cleared one,
+ * and the soft edge never shows what lies in the fog. Off the map counts as explored, so a
+ * fully explored edge stays clear.
  * @param {FogMask} mask
  * @param {number} feather
  * @returns {HTMLCanvasElement}
@@ -168,7 +276,7 @@ function clearedArea(mask, feather) {
   const image = ctx.createImageData(cols, rows);
   const pixels = image.data;
   for (let i = 0; i < cols * rows; i++) {
-    const t = Math.min(1, Math.max(0, (Math.sqrt(distance[i]) - 0.5) / feather));
+    const t = Math.min(1, Math.max(0, (Math.sqrt(distance[i]) - 1.5) / feather));
     pixels[i * 4 + 3] = Math.round(t * t * (3 - 2 * t) * 255);
   }
   ctx.putImageData(image, 0, 0);
