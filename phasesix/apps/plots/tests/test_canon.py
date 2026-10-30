@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 from django.db import connection
 from django.test import TestCase
 from django.urls import reverse
+from django.utils.html import strip_tags
 
 from apps.armory.models import CurrencyMap, Item, ItemType, Weapon, WeaponType
 from apps.campaigns.models import Campaign
@@ -11,7 +12,7 @@ from apps.characters.models import Character, Pronoun
 from apps.homebrew.models import HomebrewModel
 from apps.horror.models import Quirk, QuirkCategory
 from apps.magic.models import BaseSpell, SpellOrigin, SpellType, SpellVariant
-from apps.plots.canon import NPC_RELATIONS, plot_homebrew
+from apps.plots.canon import NPC_RELATIONS, foreign_homebrew, plot_homebrew
 from apps.plots.models import Plot, PlotElement, PlotElementFoe
 from apps.rules.models import (
     Attribute,
@@ -30,9 +31,14 @@ from apps.worlds.models import Language, LanguageGroup
 TRANSLATOR = "apps.homebrew.canon.translate_to_english"
 
 
-def echo_english(payload):
+def echo_english(payload, timeout=None):
     """A stand-in for the AI: every German text, marked as English."""
     return {key: f"EN {german}" for key, german in payload.items()}
+
+
+def page_text(response):
+    """The response's text without tags, its whitespace collapsed as a browser shows it."""
+    return " ".join(strip_tags(response.content.decode()).split())
 
 
 class CanonTestCase(TestCase):
@@ -239,6 +245,7 @@ class PlotHomebrewTests(CanonTestCase):
             epoch_extension=self.epoch,
             world_extension=self.world,
             created_by=self.game_master,
+            homebrew_campaign=self.campaign,
         )
         TableObject.objects.create(
             table=Table.objects.create(plot=master, name="Master table"),
@@ -304,9 +311,8 @@ class MasteringCanonTests(CanonTestCase):
         self.assertEqual(self.foe.slug, slug)
         self.assertEqual(self.foe.homebrew_campaign, self.campaign)
         self.assertEqual(self.foe.created_by, self.game_master)
-        self.assertCountEqual(
-            self.foe.extensions.all(), [self.epoch, self.world, self.plot_extension]
-        )
+        self.assertCountEqual(self.foe.extensions.all(), [self.epoch, self.world])
+        self.assertFalse(self.plot_extension.foe_set.exists())
         self.assertEqual(master.plotelement_set.get(name="Act one").foes.count(), 2)
         self.assertCountEqual(
             master.canon.promoted,
@@ -344,7 +350,7 @@ class MasteringCanonTests(CanonTestCase):
         depth = len(connection.atomic_blocks)
         calls = []
 
-        def translate(payload):
+        def translate(payload, timeout=None):
             calls.append((payload, len(connection.atomic_blocks)))
             return {**echo_english(payload), f"rules.foe:{self.foe.pk}:name": "AI"}
 
@@ -431,19 +437,31 @@ class MasteringDialogTests(CanonTestCase):
 
         response = self.client.get(self.master_url(), HTTP_ACCEPT_LANGUAGE="en")
 
+        text = page_text(response)
         self.assertContains(response, "data-master-canon")
-        self.assertContains(
-            response, "These 10 homebrew objects of the campaign become canon content"
+        self.assertIn(
+            "These 10 homebrew objects become canon content of Moorland", text
         )
-        self.assertContains(response, "Moorland")
-        self.assertContains(response, "Moorgeist, Irrlicht, Rabe")
-        self.assertContains(response, "Torfstecher, Fährmann")
-        self.assertContains(
-            response, "With the table, these become canon content of Moorland"
-        )
-        self.assertContains(response, "Golem")
+        self.assertIn("Foes: Moorgeist, Irrlicht, Rabe", text)
+        self.assertIn("Templates: Torfstecher, Fährmann", text)
+        self.assertIn("With the table, these become canon content of Moorland", text)
+        self.assertIn("Foes: Golem", text)
         self.assertNotContains(response, "Ungenutzt")
+        self.assertNotContains(response, "data-master-canon-foreign")
+        self.assertNotContains(response, "data-canon-rejected")
         self.assertContains(response, "Missing English texts are translated by AI.")
+
+    def test_the_dialog_flags_what_a_curator_rejected(self):
+        self.foe.keep_as_homebrew = True
+        self.foe.save()
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(self.master_url(), HTTP_ACCEPT_LANGUAGE="en")
+
+        self.assertContains(response, "data-canon-rejected", count=1)
+        self.assertIn(
+            "Moorgeist (rejected by a curator earlier), Irrlicht", page_text(response)
+        )
 
     def test_the_dialog_says_when_english_stays_empty(self):
         self.game_master.profile.may_use_ai = False
@@ -501,6 +519,102 @@ class MasteringDialogTests(CanonTestCase):
         self.assertContains(response, "Ungenutzt")
 
 
+class ForeignHomebrewTests(CanonTestCase):
+    """Homebrew of other campaigns and characters stays theirs; orphans don't."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        other = cls.create_campaign("Other campaign", cls.game_master)
+        # The game master's character in another campaign, with its homebrew,
+        # copied into the plot as an NPC: the copy links the same objects.
+        hero = Character.objects.create(
+            name="Wanderer",
+            campaign=other,
+            created_by=cls.game_master,
+            **cls.character_fields,
+        )
+        cls.other_item = Item.objects.create(
+            name_de="Fremde Laterne",
+            type=cls.item.type,
+            weight=1,
+            price=1,
+            is_homebrew=True,
+            homebrew_campaign=other,
+            homebrew_character=hero,
+            created_by=cls.game_master,
+        )
+        hero.characteritem_set.create(item=cls.other_item)
+        cls.private_quirk = Quirk.objects.create(
+            name_de="Heimweh",
+            category=cls.quirk.category,
+            is_homebrew=True,
+            homebrew_character=hero,
+        )
+        hero.characterquirk_set.create(quirk=cls.private_quirk)
+        cls.element.npc.add(hero.clone(plot=cls.plot, created_by=cls.game_master))
+        cls.other_foe = Foe.objects.create(
+            name_de="Fremder Geist",
+            type=cls.foe_type,
+            is_homebrew=True,
+            homebrew_campaign=other,
+            created_by=cls.game_master,
+        )
+        cls.orphan_foe = Foe.objects.create(
+            name_de="Verwaist", type=cls.foe_type, is_homebrew=True
+        )
+        cls.element.foes.add(cls.other_foe, cls.orphan_foe)
+
+    def test_only_the_plots_own_and_orphaned_homebrew_becomes_canon(self):
+        found = plot_homebrew(self.plot)
+
+        self.assertNotIn(self.other_item, found[Item])
+        self.assertNotIn(self.private_quirk, found[Quirk])
+        self.assertNotIn(self.other_foe, found[Foe])
+        self.assertIn(self.orphan_foe, found[Foe])
+        self.assertEqual(
+            foreign_homebrew(self.plot),
+            {
+                Item: [self.other_item],
+                Quirk: [self.private_quirk],
+                Foe: [self.other_foe],
+            },
+        )
+
+    @patch(TRANSLATOR, side_effect=echo_english)
+    def test_mastering_leaves_foreign_homebrew_as_it_is(self, translator):
+        master = self.plot.make_master(self.game_master)
+
+        for obj in (self.other_item, self.private_quirk, self.other_foe):
+            with self.subTest(obj=str(obj)):
+                obj.refresh_from_db()
+                self.assertTrue(obj.is_homebrew)
+                self.assertNotIn(obj, master.canon.promoted)
+        self.assertFalse(self.other_item.extensions.exists())
+        self.assertEqual(self.other_foe.homebrew_campaign.name, "Other campaign")
+        self.assertIn(
+            self.other_foe, master.plotelement_set.get(name="Act one").foes.all()
+        )
+        self.orphan_foe.refresh_from_db()
+        self.assertFalse(self.orphan_foe.is_homebrew)
+        self.assertEqual(list(self.orphan_foe.extensions.all()), [self.world])
+
+    def test_the_dialog_warns_about_foreign_homebrew(self):
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(
+            reverse("plots:master_plot", kwargs={"pk": self.plot.pk}),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertIn(
+            "3 objects stay homebrew of another campaign or character: "
+            "Fremde Laterne, Heimweh, Fremder Geist",
+            page_text(response),
+        )
+        self.assertIn("These 11 homebrew objects become canon", page_text(response))
+
+
 class MakeHomebrewCanonAdminTests(CanonTestCase):
     def test_the_admin_action_makes_an_existing_masters_homebrew_canon(self):
         """A master made before mastering promoted anything."""
@@ -515,9 +629,18 @@ class MakeHomebrewCanonAdminTests(CanonTestCase):
             homebrew_campaign=self.campaign,
         )
         PlotElement.objects.create(plot=master, name="Start").foes.add(self.foe)
-        Character.objects.create(
+        hermit = Character.objects.create(
             name="Old hermit", plot=master, created_by=admin, **self.character_fields
-        ).characteritem_set.create(item=self.item)
+        )
+        hermit.characteritem_set.create(item=self.item)
+        # Brewed for the master's own NPC: it has no campaign.
+        hermit_quirk = Quirk.objects.create(
+            name_de="Eigenbrötler",
+            category=self.quirk.category,
+            is_homebrew=True,
+            homebrew_character=hermit,
+        )
+        hermit.characterquirk_set.create(quirk=hermit_quirk)
         self.client.force_login(admin)
 
         with patch(TRANSLATOR) as translator:
@@ -532,12 +655,14 @@ class MakeHomebrewCanonAdminTests(CanonTestCase):
             )
 
         translator.assert_not_called()  # the admin may not use AI
-        self.assertContains(response, "2 homebrew objects became canon content.")
+        self.assertContains(response, "3 homebrew objects became canon content.")
         self.foe.refresh_from_db()
         self.item.refresh_from_db()
         self.held_foe.refresh_from_db()
+        hermit_quirk.refresh_from_db()
         self.assertFalse(self.foe.is_homebrew)
         self.assertFalse(self.item.is_homebrew)
+        self.assertFalse(hermit_quirk.is_homebrew)
         self.assertIn(self.world, self.foe.extensions.all())
         self.assertIn(self.world, self.item.extensions.all())
         self.assertTrue(self.held_foe.is_homebrew, "the campaign plot is no master")

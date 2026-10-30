@@ -22,6 +22,9 @@ logger = logging.getLogger(__name__)
 #: Child rows with texts of their own, translated with their object.
 CHILD_ROWS = {"rules.foe": ("foeaction_set",)}
 
+#: Seconds the batched translation may take; the client's default is ten minutes.
+TRANSLATION_TIMEOUT = 120
+
 
 @dataclass
 class Translations:
@@ -92,7 +95,7 @@ def english_translations(objects, user):
         return translations
     payload = {key: german for key, (_obj, german) in missing.items()}
     try:
-        answer = translate_to_english(payload)
+        answer = translate_to_english(payload, timeout=TRANSLATION_TIMEOUT)
         if not isinstance(answer, dict):
             raise ValueError("The translation is not an object")
     except Exception:

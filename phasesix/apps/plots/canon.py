@@ -2,10 +2,12 @@
 
 A master, and every campaign that adopts it, links the rules content of the
 campaign it came from: the foes of its elements and table tokens, and
-whatever its NPCs carry. ``plot_homebrew`` finds the homebrew among it;
-``Plot.make_master`` and the "Make homebrew canon" admin action make it canon
-of the master's world with ``apps.homebrew.canon.promote``, in place, so it
-outlives the campaign that brewed it.
+whatever its NPCs carry. ``plot_homebrew`` finds the homebrew among it that is
+the plot's to give away; ``Plot.make_master`` and the "Make homebrew canon"
+admin action make it canon of the master's world with
+``apps.homebrew.canon.promote``, in place, so it outlives the campaign that
+brewed it. Other campaigns' and characters' homebrew stays theirs
+(``foreign_homebrew``).
 """
 
 from functools import reduce
@@ -21,7 +23,7 @@ from apps.campaigns.homebrew import HOMEBREW_TYPES
 from apps.characters.models import Character
 from apps.homebrew.canon import missing_english
 from apps.portal.models import user_may_use_ai
-from apps.rules.models import Extension, Foe
+from apps.rules.models import Foe
 from apps.table.models import TableObject
 
 #: What a plot's NPCs link, as lookups from ``Character``: the relations
@@ -77,15 +79,14 @@ def plot_npcs(plot):
     ).distinct()
 
 
-def plot_homebrew(plot, table=None):
-    """Every homebrew object ``plot`` uses, as ``{model: [objects]}``.
+def _uses(plot, table):
+    """``{model: Q}`` matching what ``plot`` (and ``table``) link, by model.
 
     That is the foes of its elements (the holding element's too), the foes of
     the tokens on the plot's own tables (a master's) and on ``table``, a
     campaign table mastered with it, and what the plot's NPCs carry
     (``NPC_RELATIONS``), their pets' foes included. Pet tokens don't count:
-    copies of a table leave them out. Models come in the order of the
-    campaign's homebrew tab, objects by pk.
+    copies of a table leave them out.
     """
     npcs = Character.objects.filter(pk__in=plot_npcs(plot).values("pk"))
     sources = {}
@@ -102,13 +103,59 @@ def plot_homebrew(plot, table=None):
             ),
         ]
     )
+    return {
+        model: reduce(or_, (Q(pk__in=ids) for ids in sources[model]))
+        for model in sorted(sources, key=_type_order)
+    }
+
+
+def _owned(plot):
+    """Homebrew that is the plot's to make canon.
+
+    It belongs to the plot's campaign (a master's source campaign), to one of
+    the plot's own NPCs, or to nobody any more: its campaign and character
+    are gone.
+    """
+    owned = Q(homebrew_campaign__isnull=True, homebrew_character__isnull=True) | Q(
+        homebrew_character__in=plot.plot_npc_set.filter(campaign__isnull=True)
+    )
+    campaign_id = plot.campaign_id or plot.homebrew_campaign_id
+    if campaign_id:
+        owned |= Q(homebrew_campaign_id=campaign_id)
+    return owned
+
+
+def _homebrew(plot, table, owned):
     found = {}
-    for model in sorted(sources, key=_type_order):
-        used = reduce(or_, (Q(pk__in=ids) for ids in sources[model]))
-        objects = list(model.objects.filter(used, is_homebrew=True).order_by("pk"))
+    owners = _owned(plot)
+    for model, used in _uses(plot, table).items():
+        queryset = model.objects.filter(used, is_homebrew=True)
+        if owned:
+            queryset = queryset.filter(owners)
+        else:
+            queryset = queryset.exclude(owners)
+        objects = list(queryset.order_by("pk"))
         if objects:
             found[model] = objects
     return found
+
+
+def plot_homebrew(plot, table=None):
+    """The homebrew ``plot`` uses and may make canon, as ``{model: [objects]}``.
+
+    ``_uses`` says what counts as used, ``_owned`` whose homebrew the plot may
+    give away. Models come in the order of the campaign's homebrew tab,
+    objects by pk.
+    """
+    return _homebrew(plot, table, owned=True)
+
+
+def foreign_homebrew(plot, table=None):
+    """The homebrew ``plot`` uses that another campaign or character owns.
+
+    Mastering leaves it homebrew; the master links it as before.
+    """
+    return _homebrew(plot, table, owned=False)
 
 
 def flatten(found):
@@ -116,17 +163,13 @@ def flatten(found):
     return [obj for objects in found.values() for obj in objects]
 
 
-def canon_scope(plot):
-    """The world of the plot, or its epoch if it has none: where its homebrew goes."""
-    return plot.world_extension if plot.world_extension_id else plot.epoch_extension
-
-
 def canon_extensions(plot):
-    """The plot's world (else epoch) and its extensions, which canon homebrew joins."""
-    return Extension.objects.filter(
-        Q(pk=canon_scope(plot).pk)
-        | Q(pk__in=plot.extensions.filter(type=Extension.TYPE_EXTENSION))
-    )
+    """The extensions canon homebrew of ``plot`` joins: only its world.
+
+    Content matches any of its extensions, so the plot's extensions would
+    show it to the campaigns of other worlds that use them as well.
+    """
+    return [plot.world_extension]
 
 
 def homebrew_groups(found):
@@ -145,7 +188,7 @@ def mastering_preview(plot, user):
     """What the mastering dialog says about the plot's homebrew becoming canon.
 
     ``groups`` are made canon in any case, ``table_groups`` only when the
-    campaign's table is mastered too.
+    campaign's table is mastered too; ``foreign`` stays homebrew.
     """
     found = plot_homebrew(plot)
     table = plot.campaign.table_set.newest() if plot.campaign_id else None
@@ -159,7 +202,8 @@ def mastering_preview(plot, user):
         "groups": homebrew_groups(found),
         "table_groups": homebrew_groups(table_only),
         "count": len(flatten(found)),
-        "scope": canon_scope(plot),
+        "foreign": flatten(foreign_homebrew(plot, table)),
+        "scope": plot.world_extension,
         "missing_english": bool(missing_english(flatten(with_table))),
         "may_translate": user_may_use_ai(user),
     }

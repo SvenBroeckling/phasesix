@@ -6,7 +6,8 @@ from django.test import TestCase
 
 from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign
-from apps.homebrew.canon import promote
+from apps.curators_desk.ai import translate_to_english
+from apps.homebrew.canon import TRANSLATION_TIMEOUT, promote
 from apps.homebrew.forms import CreateRecipeForm
 from apps.horror.models import Quirk, QuirkCategory
 from apps.potions.models import RecipeCategory, RecipeDifficulty
@@ -116,7 +117,7 @@ class PromoteTests(TestCase):
         self.assertEqual(report.promoted, [self.foe, self.quirk])
 
     def test_one_call_translates_the_empty_english_texts_with_child_rows(self):
-        def translate(payload):
+        def translate(payload, timeout=None):
             return {key: f"EN {german}" for key, german in payload.items()}
 
         with patch(
@@ -150,3 +151,22 @@ class PromoteTests(TestCase):
         self.assertEqual(report.translated, 1)
         self.assertEqual(report.untranslated, [self.foe])
         self.assertEqual(report.reason, "")
+
+    def test_the_batched_call_has_its_own_timeout(self):
+        with patch("apps.curators_desk.ai.get_client") as get_client:
+            client = get_client.return_value.with_options.return_value
+            client.responses.create.return_value.output_text = "{}"
+            self.promote()
+
+        get_client.return_value.with_options.assert_called_once_with(
+            timeout=TRANSLATION_TIMEOUT
+        )
+        client.responses.create.assert_called_once()
+
+    def test_the_curators_desk_keeps_the_client_default(self):
+        with patch("apps.curators_desk.ai.get_client") as get_client:
+            get_client.return_value.responses.create.return_value.output_text = "{}"
+            translate_to_english({"name_de": "Fluch"})
+
+        get_client.return_value.with_options.assert_not_called()
+        get_client.return_value.responses.create.assert_called_once()
