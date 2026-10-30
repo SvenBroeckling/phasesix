@@ -1,0 +1,44 @@
+{% load i18n %}
+<section class="container-fluid atmospheric-index-section" aria-labelledby="index-own-characters-title">
+  <div class="container py-5">
+    <div class="text-center mb-4">
+      <h2 id="index-own-characters-title" class="atmospheric-index-section-title">{% translate "Your characters" %}</h2>
+      {% if not own_characters %}
+        <p class="section-subtitle mt-3 mb-0">
+          {% translate "Create your first character. Your game master can then add it to their campaign." %}
+        </p>
+      {% endif %}
+    </div>
+
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3">
+      {% for character in own_characters %}
+        <div class="col">
+          <article class="catalog-card index-card index-own-card h-100">
+            {% include "portal/index/_card_visual.html" with image_object=character sigil="gi-delapouite-person" type=character.lineage title=character.name url=character.get_absolute_url %}
+            <div class="catalog-card-body index-card-body">
+              <div class="catalog-card-meta my-0">
+                {% if character.campaign %}
+                  <span><i class="fas fa-dungeon" aria-hidden="true"></i><span class="visually-hidden">{% translate "Campaign" %}:</span> {{ character.campaign }}</span>
+                {% else %}
+                  <span>{% translate "Not in a campaign yet" %}</span>
+                {% endif %}
+              </div>
+            </div>
+          </article>
+        </div>
+      {% endfor %}
+      <div class="col">
+        <a href="{{ character_create_url }}" class="card index-create-card h-100 text-decoration-none">
+          <i class="fas fa-plus fa-2x" aria-hidden="true"></i>
+          <span class="invite-text">{% translate "Create character" %}</span>
+        </a>
+      </div>
+    </div>
+
+    {% if more_own_characters %}
+      <div class="text-center mt-4">
+        <a href="{{ user.profile.get_absolute_url }}#characters" class="index-lore-link mx-auto">{% translate "All your characters" %}</a>
+      </div>
+    {% endif %}
+  </div>
+</section>

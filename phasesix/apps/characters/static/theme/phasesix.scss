@@ -12,7 +12,7 @@ $font-family-sans-serif:
 $headings-font-family: $font-family-sans-serif;
 $headings-font-weight: 650;
 
-// Theme build marker: 2026-10-28 wrapup start-page banner
+// Theme build marker: 2026-10-30 landing page rework (VD2)
 
 $primary: #4f8fdb;
 $secondary: #74859a;
@@ -58,7 +58,7 @@ $border-radius-lg: 0.65rem;
 $phasesix-panel-cards:
     ".catalog-card", ".item-card", ".foe-card", ".wiki-page-index-card",
     ".world-card", ".rulebook-volume", ".body-modification-card",
-    ".material-overview-card", ".index-avatar-card", ".index-create-card",
+    ".material-overview-card", ".index-step", ".index-create-card",
     ".index-lore-card",
     ".profile-sheet-content .character-list-widget-container",
     ".profile-sheet-content .campaign-list-widget-container",

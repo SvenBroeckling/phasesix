@@ -67,6 +67,59 @@
   filter: saturate(0.76) contrast(1.1);
 }
 
+.index-hero-fallback {
+  aspect-ratio: 1;
+}
+
+.index-hero-link {
+  color: var(--bs-secondary-color);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-primary);
+  }
+}
+
+.index-hero-note {
+  color: var(--bs-secondary-color);
+  font-size: 0.9rem;
+}
+
+/* Welcome strip for logged-in users */
+
+.atmospheric-index-welcome {
+  position: relative;
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.38);
+  background:
+    radial-gradient(circle at 85% 50%, rgba(var(--bs-primary-rgb), 0.14), transparent 40%),
+    linear-gradient(135deg, var(--bs-body-bg) 0%, rgba(var(--bs-primary-rgb), 0.07) 60%, rgba(var(--bs-primary-rgb), 0.12) 100%);
+  box-shadow: 0 0.6rem 2rem rgba(var(--bs-black-rgb), 0.25);
+
+  h1 {
+    font-family: $headings-font-family;
+  }
+
+  .btn {
+    border-radius: 0;
+  }
+}
+
+.index-welcome-logo {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: contain;
+  filter: drop-shadow(0 0 0.75rem rgba(var(--bs-primary-rgb), 0.35));
+}
+
+.index-welcome-eyebrow {
+  display: block;
+  color: var(--bs-secondary-color);
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
 .atmospheric-index-section {
   position: relative;
   border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.12);
@@ -109,13 +162,7 @@
   line-height: 1.65;
 }
 
-.atmospheric-index-gallery {
-  a {
-    text-decoration: none;
-  }
-}
-
-.index-avatar-card,
+.index-step,
 .index-create-card,
 .index-lore-card {
   position: relative;
@@ -159,28 +206,13 @@
   }
 }
 
-.index-avatar-card {
-  display: block;
-  width: 250px;
-  height: 250px;
-
-  img {
-    width: 100%;
-    height: 100%;
-    border-radius: 0 !important;
-    object-fit: cover;
-    filter: saturate(0.72) contrast(1.1);
-    transition: filter 180ms ease, transform 280ms ease;
-  }
-
-  &:hover img {
-    filter: saturate(0.95) contrast(1.14);
-    transform: scale(1.035);
-  }
-}
-
 .index-create-card {
+  display: flex;
+  flex-direction: column;
   gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 12rem;
   color: var(--bs-secondary-color);
   border: 1px dashed rgba(var(--bs-primary-rgb), 0.55);
   background:
@@ -193,6 +225,106 @@
 
   .invite-text {
     font-family: $headings-font-family;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-body-color);
+  }
+}
+
+/* "New to role-playing games?" steps */
+
+.index-step {
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem;
+  color: var(--bs-secondary-color);
+
+  // A step is no link: it keeps still on hover.
+  &:hover {
+    border-color: var(--index-border);
+    transform: none;
+  }
+
+  h3 {
+    color: var(--bs-body-color);
+    font-family: $headings-font-family;
+  }
+
+  p {
+    flex-grow: 1;
+    line-height: 1.6;
+  }
+
+  .index-lore-link {
+    padding-top: 0;
+  }
+}
+
+.index-step-head {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+
+  .gi {
+    color: rgba(var(--bs-primary-rgb), 0.55);
+    font-size: 2.5rem;
+  }
+}
+
+.index-step-number {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  color: var(--bs-primary);
+  font-family: $headings-font-family;
+  font-size: 1.25rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.55);
+  background: rgba(var(--bs-primary-rgb), 0.08);
+}
+
+/* Feature tour and the user's own characters and campaigns (catalog cards) */
+
+.index-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.index-card-body {
+  display: flex;
+  flex-grow: 1;
+  flex-direction: column;
+}
+
+.index-card-actions {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: auto;
+
+  form {
+    display: contents;
+  }
+}
+
+.index-own-card {
+  .catalog-card-visual {
+    min-height: 9rem;
+  }
+
+  .catalog-card-heading {
+    padding-top: 2.5rem;
+
+    h3 {
+      font-size: 1.35rem;
+      overflow-wrap: anywhere;
+    }
   }
 }
 
@@ -278,6 +410,18 @@
   }
 }
 
+@media (min-width: 768px) {
+  .atmospheric-index-section-title-start {
+    margin-left: 0;
+    padding-left: 0;
+
+    &::after {
+      right: auto;
+      margin: 0;
+    }
+  }
+}
+
 .atmospheric-index-open-source {
   .lead {
     color: var(--bs-secondary-color);
@@ -303,13 +447,5 @@
   .atmospheric-index-section-title {
     padding-right: 1rem;
     padding-left: 1rem;
-  }
-
-  .index-avatar-card,
-  .index-create-card {
-    width: calc(100vw - 3rem) !important;
-    max-width: 250px;
-    height: calc(100vw - 3rem) !important;
-    max-height: 250px;
   }
 }

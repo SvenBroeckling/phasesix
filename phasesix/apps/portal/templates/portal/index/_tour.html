@@ -1,0 +1,177 @@
+{% load i18n %}
+{# The feature tour: every card opens something real of this brand. #}
+{% if showcase_campaign.newest_table_id %}
+  {% url "table:detail" pk=showcase_campaign.newest_table_id as showcase_table_url %}
+{% endif %}
+{% url "worlds:list" as worlds_url %}
+{% url "armory:material_overview" as material_url %}
+{% firstof showcase_campaign.get_absolute_url campaign_create_url as campaign_card_url %}
+{% firstof sandbox_url showcase_table_url campaign_create_url as table_card_url %}
+{% firstof world.get_absolute_url worlds_url as worlds_card_url %}
+{% if world %}
+  {% blocktranslate with t_world=world asvar worlds_card_title %}Explore {{ t_world }}{% endblocktranslate %}
+{% else %}
+  {% translate "Discover worlds" as worlds_card_title %}
+{% endif %}
+
+<section class="container-fluid atmospheric-index-section" aria-labelledby="index-tour-title">
+  <div class="container py-5">
+    <div class="text-center mb-4">
+      <h2 id="index-tour-title" class="atmospheric-index-section-title">
+        {% blocktranslate with t_brand=brand_name %}What you can do on {{ t_brand }}{% endblocktranslate %}
+      </h2>
+      <p class="section-subtitle mt-3 mb-0">
+        {% translate "Characters, campaigns, a virtual table and the whole rulebook, free and in the browser." %}
+      </p>
+    </div>
+
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
+      <div class="col">
+        <article class="catalog-card index-card h-100">
+          {% include "portal/index/_card_visual.html" with image_object=showcase_character sigil="gi-delapouite-person" type=_("Characters") title=_("Create your character") url=character_create_url %}
+          <div class="catalog-card-body index-card-body">
+            <p class="catalog-card-description">
+              {% translate "Pick a lineage, templates, skills and gear step by step. In play, the sheet tracks health, stress and every roll." %}
+            </p>
+            <div class="index-card-actions">
+              <a class="btn btn-sm btn-primary" href="{{ character_create_url }}">
+                <i class="fas fa-user-plus" aria-hidden="true"></i> {% translate "Create character" %}
+              </a>
+              {% if showcase_character %}
+                <a class="btn btn-sm btn-outline-primary" href="{{ showcase_character.get_absolute_url }}">
+                  {% blocktranslate with t_name=showcase_character.name %}Meet {{ t_name }}{% endblocktranslate %}
+                </a>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="col">
+        <article class="catalog-card index-card h-100">
+          {% include "portal/index/_card_visual.html" with image_object=showcase_campaign sigil="gi-delapouite-scroll-quill" type=_("Campaigns & plots") title=_("Run a campaign") url=campaign_card_url %}
+          <div class="catalog-card-body index-card-body">
+            <p class="catalog-card-description">
+              {% translate "Game masters prepare plots with locations, NPCs, foes and handouts, and invite their players with a link." %}
+            </p>
+            <div class="index-card-actions">
+              {% if showcase_campaign %}
+                <a class="btn btn-sm btn-primary" href="{{ showcase_campaign.get_absolute_url }}">
+                  {% blocktranslate with t_campaign=showcase_campaign.name %}Visit {{ t_campaign }}{% endblocktranslate %}
+                </a>
+                {% if showcase_table_url %}
+                  <a class="btn btn-sm btn-outline-primary" href="{{ showcase_table_url }}">
+                    <i class="fas fa-eye" aria-hidden="true"></i> {% translate "Watch its table" %}
+                  </a>
+                {% endif %}
+              {% else %}
+                <a class="btn btn-sm btn-primary" href="{{ campaign_create_url }}">
+                  <i class="fas fa-flag" aria-hidden="true"></i> {% translate "Create campaign" %}
+                </a>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="col">
+        <article class="catalog-card index-card h-100">
+          {% include "portal/index/_card_visual.html" with image_object=None sigil="gi-delapouite-round-table" type=_("Virtual table") title=_("Play at the table") url=table_card_url %}
+          <div class="catalog-card-body index-card-body">
+            <p class="catalog-card-description">
+              {% translate "Battlemaps, tokens, measuring, initiative and 3D dice, next to the character sheets. Players join from the browser." %}
+            </p>
+            <div class="index-card-actions">
+              {% if sandbox_url %}
+                <a class="btn btn-sm btn-primary" href="{{ sandbox_url }}">
+                  <i class="gi gi-delapouite-round-table" aria-hidden="true"></i> {% translate "Try the table" %}
+                </a>
+              {% endif %}
+              {% if showcase_table_url %}
+                <a class="btn btn-sm btn-outline-primary" href="{{ showcase_table_url }}">
+                  <i class="fas fa-eye" aria-hidden="true"></i> {% translate "Watch a game" %}
+                </a>
+              {% endif %}
+              {% if not sandbox_url and not showcase_table_url %}
+                <a class="btn btn-sm btn-primary" href="{{ campaign_create_url }}">
+                  <i class="fas fa-flag" aria-hidden="true"></i> {% translate "Create campaign" %}
+                </a>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="col">
+        <article class="catalog-card index-card h-100">
+          {% include "portal/index/_card_visual.html" with image_object=tour_world sigil="gi-delapouite-book-cover" type=_("Worlds & wiki") title=worlds_card_title url=worlds_card_url %}
+          <div class="catalog-card-body index-card-body">
+            <p class="catalog-card-description">
+              {% translate "Every world has a wiki of places, people and history to read before and during play." %}
+            </p>
+            <div class="index-card-actions">
+              <a class="btn btn-sm btn-primary" href="{{ worlds_card_url }}">
+                <i class="fas fa-spa" aria-hidden="true"></i> {{ worlds_card_title }}
+              </a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="col">
+        <article class="catalog-card index-card h-100">
+          {% url "rulebook:download" as rulebook_url %}
+          {% include "portal/index/_card_visual.html" with image_object=None sigil="gi-lorc-open-book" type=_("Rules & material") title=_("Read the rules") url=rulebook_url %}
+          <div class="catalog-card-body index-card-body">
+            <p class="catalog-card-description">
+              {% translate "The rules need only a few six-sided dice. The catalog lists weapons, armor, spells and foes with their rules." %}
+            </p>
+            <div class="index-card-actions">
+              <a class="btn btn-sm btn-primary" href="{{ rulebook_url }}">
+                <i class="fas fa-book-open" aria-hidden="true"></i> {% translate "Rulebook" %}
+              </a>
+              <a class="btn btn-sm btn-outline-primary" href="{{ material_url }}">
+                <i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i> {% translate "Material" %}
+              </a>
+              <a class="btn btn-sm btn-outline-primary" href="{% url "rules:foe_list" %}">
+                <i class="gi gi-lorc-dragon-head" aria-hidden="true"></i> {% translate "Foes" %}
+              </a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="col">
+        <article class="catalog-card index-card h-100">
+          {% if showcase_campaign %}
+            {% with homebrew_url=showcase_campaign.get_absolute_url|add:"#homebrew" %}
+              {% include "portal/index/_card_visual.html" with image_object=None sigil="gi-lorc-cauldron" type=_("Homebrew") title=_("Make it your own") url=homebrew_url %}
+              <div class="catalog-card-body index-card-body">
+                <p class="catalog-card-description">
+                  {% translate "Add your own lineages, gear, spells and foes to a campaign. They stay in that campaign, next to the official material." %}
+                </p>
+                <div class="index-card-actions">
+                  <a class="btn btn-sm btn-primary" href="{{ homebrew_url }}">
+                    <i class="gi gi-lorc-cauldron" aria-hidden="true"></i> {% translate "See a campaign's homebrew" %}
+                  </a>
+                </div>
+              </div>
+            {% endwith %}
+          {% else %}
+            {% include "portal/index/_card_visual.html" with image_object=None sigil="gi-lorc-cauldron" type=_("Homebrew") title=_("Make it your own") url=material_url %}
+            <div class="catalog-card-body index-card-body">
+              <p class="catalog-card-description">
+                {% translate "Add your own lineages, gear, spells and foes to a campaign. They stay in that campaign, next to the official material." %}
+              </p>
+              <div class="index-card-actions">
+                <a class="btn btn-sm btn-primary" href="{{ material_url }}">
+                  <i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i> {% translate "Browse the material" %}
+                </a>
+              </div>
+            </div>
+          {% endif %}
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
