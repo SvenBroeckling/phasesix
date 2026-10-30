@@ -4,7 +4,7 @@ A master plot may carry a copy of its campaign's table (``Plot.make_master``);
 a campaign that adopts the plot gets a copy of that table in turn. The copy
 has its own files and none of the campaign's players: tokens of player
 characters and pets are left out, controllers are cleared and no combat is
-copied. Tokens of the plot's NPCs follow the NPC copies of the plot clone.
+copied. Battlemaps keep their fog of war settings but start unexplored. Tokens of the plot's NPCs follow the NPC copies of the plot clone.
 """
 
 import copy
