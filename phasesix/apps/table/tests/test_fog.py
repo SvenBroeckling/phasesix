@@ -1,7 +1,9 @@
 """Fog of war on battlemaps: settings, the explored mask, reveals and resets."""
 
 import base64
+import re
 import zlib
+from pathlib import Path
 from unittest import mock
 
 from channels.db import database_sync_to_async
@@ -135,6 +137,31 @@ class MaskTests(SimpleTestCase):
         self.assertEqual((resized.cols, resized.rows), (256, 256))
         self.assertTrue(resized.explored_at(target, 200, 50))
         self.assertFalse(resized.explored_at(target, 100, 100))
+
+
+class ClientParityTests(SimpleTestCase):
+    """The client's ``objects/fog.js`` uses the same lists and limits."""
+
+    source = (
+        Path(__file__).resolve().parents[1] / "static/table/js/objects/fog.js"
+    ).read_text()
+
+    def constant(self, name):
+        return re.search(rf"export const {name} = (.*?);", self.source, re.S).group(1)
+
+    def test_server_fog_styles_match_the_client(self):
+        styles = re.findall(r'"(\w+)"', self.constant("FOG_STYLES"))
+        self.assertEqual(tuple(styles), protocol.FOG_STYLES)
+        self.assertEqual(
+            self.constant("DEFAULT_FOG_STYLE"), f'"{protocol.FOG_STYLES[0]}"'
+        )
+
+    def test_mask_size_and_ranges_match_the_client(self):
+        self.assertEqual(int(self.constant("MASK_SIDE")), fog.SAMPLES)
+        self.assertEqual(
+            int(self.constant("DEFAULT_RANGE_CELLS")), fog.DEFAULT_RANGE_CELLS
+        )
+        self.assertEqual(int(self.constant("MAX_RANGE")), protocol.MAX_FOG_RANGE)
 
 
 class FogSettingsTests(SimpleTestCase):

@@ -312,6 +312,7 @@ export class Table {
         this.store.patchLocal(id, patch);
         if (final) this.sync.update(id, patch);
       },
+      onFogReset: (id) => this.sync.fogReset(id),
     });
     /** Measure objects: their size labels, and the bar for changing a selected one. */
     this.measureLabels = new MeasureLabels(this.store);
