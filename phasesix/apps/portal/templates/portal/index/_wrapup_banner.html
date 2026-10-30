@@ -1,0 +1,31 @@
+{% load i18n %}
+<section class="container-fluid atmospheric-index-section wrapup-banner">
+  <div class="container py-4">
+    <a href="{% url "portal:wrapup" pk=user.id year=wrapup_year %}"
+       class="card wrapup-banner-card overflow-hidden text-reset text-decoration-none">
+      <div class="row g-0 align-items-stretch">
+        <div class="col-12 col-md-5">
+          <div class="ratio ratio-16x9 h-100 wrapup-banner-art">
+            <img src="{{ wrapup_art_url }}" class="object-fit-cover" alt="" decoding="async">
+          </div>
+        </div>
+        <div class="col-12 col-md-7 d-flex align-items-center">
+          <div class="card-body p-4">
+            <div class="text-uppercase small text-body-secondary mb-1 wrapup-banner-eyebrow">
+              {% translate "Your year in review" %}
+            </div>
+            <h2 class="mb-2 wrapup-banner-title">
+              {% blocktranslate with t_year=wrapup_year %}{{ t_year }} in Review{% endblocktranslate %}
+            </h2>
+            <p class="text-body-secondary mb-3">
+              {% translate "Your characters, your best and worst rolls, your tables and the titles you earned." %}
+            </p>
+            <span class="btn btn-primary">
+              <i class="fas fa-scroll me-1" aria-hidden="true"></i> {% translate "Open your WrapUp" %}
+            </span>
+          </div>
+        </div>
+      </div>
+    </a>
+  </div>
+</section>

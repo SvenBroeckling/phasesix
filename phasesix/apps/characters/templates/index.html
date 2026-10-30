@@ -1,7 +1,5 @@
 {% extends 'base.html' %}
-{% load campaign_extras %}
-{% load portal_extras %}
-{% load rules_extras thumbnail i18n static %}
+{% load campaign_extras portal_extras thumbnail %}
 
 {% block extraheader %}
   {% if lead_image %}
@@ -23,275 +21,26 @@
 {% block header %}{% endblock %}
 
 {% block raw_content %}
+  {# The sandbox comes with VD1; until then its links stay hidden. #}
+  {% url 'table:sandbox' as sandbox_url %}
+  {% create_character_url as character_create_url %}
+  {% create_campaign_url as campaign_create_url %}
   <div class="atmospheric-index">
     {% if wrapup_year %}
-      <section class="container-fluid atmospheric-index-section wrapup-banner">
-        <div class="container py-4">
-          <a href="{% url "portal:wrapup" pk=user.id year=wrapup_year %}"
-             class="card wrapup-banner-card overflow-hidden text-reset text-decoration-none">
-            <div class="row g-0 align-items-stretch">
-              <div class="col-12 col-md-5">
-                <div class="ratio ratio-16x9 h-100 wrapup-banner-art">
-                  <img src="{{ wrapup_art_url }}" class="object-fit-cover" alt="" decoding="async">
-                </div>
-              </div>
-              <div class="col-12 col-md-7 d-flex align-items-center">
-                <div class="card-body p-4">
-                  <div class="text-uppercase small text-body-secondary mb-1 wrapup-banner-eyebrow">
-                    {% translate "Your year in review" %}
-                  </div>
-                  <h2 class="mb-2 wrapup-banner-title">
-                    {% blocktranslate with t_year=wrapup_year %}{{ t_year }} in Review{% endblocktranslate %}
-                  </h2>
-                  <p class="text-body-secondary mb-3">
-                    {% translate "Your characters, your best and worst rolls, your tables and the titles you earned." %}
-                  </p>
-                  <span class="btn btn-primary">
-                    <i class="fas fa-scroll me-1" aria-hidden="true"></i> {% translate "Open your WrapUp" %}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </a>
-        </div>
-      </section>
+      {% include "portal/index/_wrapup_banner.html" %}
     {% endif %}
 
-  <header class="container-fluid hero atmospheric-index-hero py-5">
-    <div class="container py-3">
-      <div class="row align-items-center">
-        <div class="col-12 col-lg-6 text-center text-lg-start atmospheric-index-hero-content mb-4">
-          <img class="display-logo mb-3" src="{{ brand_logo }}" alt="{% trans "Logo" %}">
-          <h1 class="display-5 mb-2">{{ brand_name }}</h1>
-          <div class="lead mb-4">{{ brand_description }}</div>
-          <div class="d-flex flex-wrap gap-2 justify-content-center justify-content-lg-start">
-            {% create_character_url as create_char_url %}
-            <a href="{{ create_char_url }}" class="btn btn-primary">
-              <i class="fas fa-user-plus me-1"></i> {% trans "Create Character" %}
-            </a>
-            <a href="{% url "rulebook:download" %}" class="btn btn-outline-primary">
-              <i class="fas fa-flag me-1"></i> {% trans "Download rulebook" %}
-            </a>
-          </div>
-        </div>
-        {% if lead_image %}
-          <div class="col-12 col-lg-6 mt-4 mt-lg-0 d-flex align-items-center align-self-lg-end justify-content-center">
-            {% if lead_image.character and not lead_image.character.is_plot_npc %}
-              <a href="{{ lead_image.character.get_absolute_url }}" class="d-inline-block">
-            {% endif %}
-            <img class="img-fluid atmospheric-index-lead-image"
-                 src="{{ lead_image.image.url }}"
-                 alt="{% trans "Lead Image" %}"
-                 style="object-position: {% focal_position lead_image %}"
-                 {% focal_image_attrs lead_image %}
-                 width="{{ lead_image.image.width }}"
-                 height="{{ lead_image.image.height }}"
-                 loading="eager"
-                 decoding="async"
-                 fetchpriority="high">
-            {% if lead_image.character and not lead_image.character.is_plot_npc %}
-              </a>
-            {% endif %}
-          </div>
-        {% endif %}
-      </div>
-    </div>
-  </header>
+    {% if user.is_authenticated %}
+      {% include "portal/index/_welcome.html" %}
+      {% include "portal/index/_own_characters.html" %}
+      {% include "portal/index/_own_campaigns.html" %}
+    {% else %}
+      {% include "portal/index/_hero.html" %}
+      {% include "portal/index/_newcomers.html" %}
+    {% endif %}
 
-  <section class="container-fluid pt-0 bg-body-tertiary atmospheric-index-section">
-    <div class="container py-5">
-      <div class="text-center mb-4">
-        <h2 class="section-title atmospheric-index-section-title">{% trans "Create Characters" %}</h2>
-        <p class="section-subtitle mb-0">
-          {% blocktrans %}
-            This website lets you create and manage your characters as well as their equipment
-            and possessions. This makes it really easy to use a platform like
-            <a href="https://roll20.net">Roll20</a> for your sessions.
-          {% endblocktrans %}
-        </p>
-      </div>
-
-      <div class="d-flex justify-content-center flex-wrap gap-3 avatar-grid atmospheric-index-gallery">
-        {% for c in characters %}
-          {% if c.image %}
-            <a href="{{ c.get_absolute_url }}" class="index-avatar-card card-hover">
-              {% focal_crop c as image_crop %}
-              {% thumbnail c.image "250x250" crop=image_crop as im %}
-                <img src="{{ im.url }}" class="img-fluid rounded character-image"
-                     alt="{{ c }}"
-                     {% focal_image_attrs c %}
-                     width="{{ im.width }}"
-                     height="{{ im.height }}"
-                     loading="lazy"
-                     decoding="async">
-              {% endthumbnail %}
-            </a>{% if forloop.last %}<br>{% endif %}
-          {% endif %}
-        {% endfor %}
-
-        {% create_character_url as create_url %}
-        <a href="{{ create_url }}">
-          <div class="card create-card card-hover d-flex justify-content-center align-items-center index-create-card"
-               style="width: 250px; height: 250px">
-            <i class="fas fa-plus fa-2x"></i>
-            <span class="invite-text">{% trans "Create Character" %}</span>
-          </div>
-        </a>
-      </div>
-    </div>
-  </section>
-
-  <section class="container-fluid pt-0 atmospheric-index-section">
-    <div class="container py-5">
-      <div class="text-center mb-4">
-        <h2 class="section-title atmospheric-index-section-title">{% trans "Manage Campaigns" %}</h2>
-        <p class="section-subtitle mb-0">
-          {% blocktrans %}
-            Create and manage your campaigns. Invite your friends to join and play with you.
-            You can also add enemies and foes to your campaign to keep track of them. Dice rolls
-            may be sent to discord.
-          {% endblocktrans %}
-        </p>
-      </div>
-
-      <div class="d-flex justify-content-center flex-wrap gap-3 avatar-grid atmospheric-index-gallery">
-        {% for c in campaigns %}
-          {% if c.image %}
-            <a href="{{ c.get_absolute_url }}" class="index-avatar-card card-hover">
-              {% focal_crop c as image_crop %}
-              {% thumbnail c.image "250x250" crop=image_crop as im %}
-                <img src="{{ im.url }}"
-                     class="img-fluid rounded character-image"
-                     alt="{{ c }}"
-                     {% focal_image_attrs c %}
-                     width="{{ im.width }}"
-                     height="{{ im.height }}"
-                     loading="lazy"
-                     decoding="async">
-              {% endthumbnail %}
-            </a>{% if forloop.last %}<br>{% endif %}
-          {% endif %}
-        {% endfor %}
-
-        {% create_campaign_url as create_url %}
-        <a href="{{ create_url }}">
-          <div class="card create-card card-hover d-flex justify-content-center align-items-center index-create-card"
-               style="width: 250px; height: 250px">
-            <i class="fas fa-plus fa-2x"></i>
-            <span class="invite-text">{% trans "Create Campaign" %}</span>
-          </div>
-        </a>
-      </div>
-    </div>
-  </section>
-
-
-  <section class="container-fluid pt-0 pt-md-5 bg-body-tertiary atmospheric-index-section atmospheric-index-discovery">
-    <div class="container pt-0 pt-md-2">
-
-      {% if wiki_pages.exists %}  {# world configuration domain #}
-        <div class="row py-2 py-md-5">
-          <div class="col-12">
-            <div class="text-center mb-3">
-              <h2 class="mx-auto my-0 atmospheric-index-section-title">{% trans 'Discover the world' %}</h2>
-              <h5 class="mb-4"></h5>
-            </div>
-          </div>
-
-          {% for wiki_page in wiki_pages %}
-            <div class="col-12 col-md-6 col-xl-4 {% if forloop.last %}d-none d-xl-block{% endif %}">
-              <article class="card mb-2 mb-xl-0 card-hover index-lore-card">
-                {% if wiki_page.image %}
-                  {% thumbnail wiki_page.image "1024" as im %}
-                    <img src="{{ im.url }}"
-                         alt="{{ world }}"
-                         class="card-img-top"
-                         style="object-position: {% focal_position wiki_page %}"
-                         {% focal_image_attrs wiki_page %}
-                         loading="lazy"
-                         decoding="async">
-                  {% endthumbnail %}
-                {% endif %}
-                <div class="card-body index-lore-card-body">
-                  <h4>{{ wiki_page }}</h4>
-                  <span class="text-muted">{{ wiki_page.parent }}</span>
-                  <p>
-                    {{ wiki_page.text|to_first_linebreak|phasesix_markup|replace_wiki_tags:world }}
-                    <br>
-                    <a href="{% url "worlds:wiki_page" world_slug=wiki_page.world.slug slug=wiki_page.slug %}"
-                       class="index-lore-link stretched-link">{% trans "Discover" %}</a>
-                  </p>
-                </div>
-              </article>
-            </div>
-          {% endfor %}
-        </div>
-      {% endif %}
-
-      {% if worlds.exists %} {# generic phase six page #}
-        <div class="row py-2 py-md-5">
-          <div class="col-12">
-            <div class="text-center mb-3">
-              <h2 class="mx-auto my-0 atmospheric-index-section-title">{% trans 'Discover worlds' %}</h2>
-              <h5 class="mb-4">{% trans "Play in one of these worlds, or use Terra to play on earth." %}</h5>
-            </div>
-          </div>
-
-          {% for world in worlds %}
-            <div class="col-12 col-md-6 col-xl-4 mb-2 {% if forloop.last %}d-none d-xl-block{% endif %}">
-              <article class="card mb-2 mb-md-0 card-hover index-lore-card">
-                {% if world.get_image %}
-                  {% thumbnail world.get_image.image "800" as im %}
-                    <img src="{{ im.url }}"
-                         alt="{{ world }}"
-                         class="card-img-top"
-                         style="object-position: {% focal_position world %}"
-                         {% focal_image_attrs world %}
-                         loading="lazy"
-                         decoding="async">
-                  {% endthumbnail %}
-                {% else %}
-                  <div class="index-lore-sigil" aria-hidden="true">
-                    <i class="gi gi-delapouite-book-cover"></i>
-                  </div>
-                {% endif %}
-                <div class="card-body index-lore-card-body">
-                  <h4>{{ world }}</h4>
-                  <p>
-                    {{ world.description_1 }}
-                    <br>
-                    <a href="{% url "worlds:detail" slug=world.slug %}"
-                       class="index-lore-link stretched-link">{% trans "Discover" %}</a>
-                  </p>
-                </div>
-              </article>
-            </div>
-          {% endfor %}
-        </div>
-      {% endif %}
-    </div>
-  </section>
-
-  <section class="container-fluid pt-0 atmospheric-index-section atmospheric-index-open-source">
-    <div class="container py-5">
-      <div class="row align-items-center">
-        <div class="col-12 col-md-7 text-center text-md-start">
-          <h2 class="section-title atmospheric-index-section-title">{% trans "Open Source Role Playing Game" %}</h2>
-          {% url "contact" as contact_url %}
-          <p class="lead">
-            {% blocktrans with t_brand_name=brand_name t_contact_url=contact_url %}
-              <em>{{ t_brand_name }}</em> is an open source role playing game that is free to use, copy and modify.
-              The content, rules and code are all available, licensed under CC-BY-NC-SA, GPL and CC0 license.
-              Find out more on the <a href="{{ t_contact_url }}">contact page</a>.
-            {% endblocktrans %}
-          </p>
-        </div>
-        <div class="col-12 col-md-5 text-center mt-4 mt-md-0">
-          <span class="index-open-source-mark" aria-hidden="true">🄯</span>
-        </div>
-      </div>
-    </div>
-  </section>
+    {% include "portal/index/_tour.html" %}
+    {% include "portal/index/_discovery.html" %}
+    {% include "portal/index/_open_source.html" %}
   </div>
-
 {% endblock %}

@@ -1,0 +1,21 @@
+{% load i18n %}
+<section class="container-fluid atmospheric-index-section atmospheric-index-open-source">
+  <div class="container py-5">
+    <div class="row align-items-center">
+      <div class="col-12 col-md-7 text-center text-md-start">
+        <h2 class="atmospheric-index-section-title atmospheric-index-section-title-start">{% translate "Open Source Role Playing Game" %}</h2>
+        {% url "contact" as contact_url %}
+        <p class="lead mt-3">
+          {% blocktranslate with t_brand_name=brand_name t_contact_url=contact_url %}
+            <em>{{ t_brand_name }}</em> is an open source role playing game that is free to use, copy and modify.
+            The content, rules and code are all available, licensed under CC-BY-NC-SA, GPL and CC0 license.
+            Find out more on the <a href="{{ t_contact_url }}">contact page</a>.
+          {% endblocktranslate %}
+        </p>
+      </div>
+      <div class="col-12 col-md-5 text-center mt-4 mt-md-0">
+        <span class="index-open-source-mark" aria-hidden="true">🄯</span>
+      </div>
+    </div>
+  </div>
+</section>
