@@ -102,5 +102,6 @@ class TableLabelsTest(SimpleTestCase):
                 "imageFrame.frost",
                 "imageFrame.vignette",
                 "presence.ms",
+                "fog.style.frost",
             },
         )
