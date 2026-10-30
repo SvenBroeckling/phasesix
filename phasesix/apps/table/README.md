@@ -1260,7 +1260,8 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   harness itself (`dev.html`, `js/dev/`) never ships, so the sandbox has its own modules.
   `test_sandbox` checks that every module the sandbox imports is in the import map.
 - **The scene is built in Python** (`sandbox.scene`), so its texts go through gettext: a
-  locked, gridded battlemap (`static/table/sandbox/battlemap.svg`, our own work), three heroes,
+  locked, gridded battlemap (`static/table/sandbox/battlemap.svg`, our own work) with fog of
+  war (`OfflineSync` explores it around the heroes, who are `character` sources), three heroes,
   three foes (the last one hidden), candles from the two procedural props, a measured area, a
   "Try this" note and a hidden GM note. Note `html` is rendered on the server like a real
   note's. The heroes are random `may_appear_on_start_page` characters with a portrait,

@@ -48,12 +48,14 @@ HIDDEN_FOES = 1
 # Synthetic source ids: the tokens link no real character or foe.
 FOE_ID_OFFSET = 100
 FALLBACK_HERO_HEALTH = 8
-TRY_NOTE = (360, 440)
+TRY_NOTE = (360, 490)
 GM_NOTE = (360, 190)
 # A PhaseSix roll: every die of at least 5 is a success, a 6 explodes.
 ROLL_DICE = 4
 ROLL_MINIMUM = 5
 PROP_SIZE = 24
+# The heroes explore this many cells around them; players see only what they explored.
+FOG_RANGE = 4
 
 
 def cell(column, row):
@@ -272,6 +274,7 @@ def try_note_text():
         "then **Roll initiative**.\n"
         "- **Roll dice** in the bar above. Pick a dice skin under **Settings → Dice**.\n"
         "- Drop an image from your computer onto the table.\n"
+        "- Walk a hero into the hall: the fog of war clears where they go.\n"
         "- Switch to the **Player** view to see what your players see.\n\n"
         "Everything stays in your browser."
     )
@@ -313,7 +316,8 @@ def scene(heroes, foes):
                     "unit": "m",
                     "amount": 1,
                     "snap": True,
-                }
+                },
+                "fog": {"enabled": True, "range": FOG_RANGE, "style": "fog"},
             },
         )
     ]

@@ -220,6 +220,7 @@ class TableSandboxTests(TestCase):
         battlemap = next(obj for obj in config["objects"] if obj["kind"] == "map")
         self.assertTrue(battlemap["locked"])
         self.assertTrue(battlemap["data"]["grid"]["enabled"])
+        self.assertTrue(battlemap["data"]["fog"]["enabled"])
         self.assertTrue(finders.find("table/sandbox/battlemap.svg"))
         props = {prop["identifier"] for prop in config["props"]}
         for obj in config["objects"]:
