@@ -207,6 +207,24 @@ class PlotPromptTest(KnowledgeTestCase):
         self.assertIn("The plot is set in the world at /worlds/bernwelt.md.", text)
         self.assertIn('search(query, path="/worlds/bernwelt")', text)
 
+    def test_the_prompt_explains_the_wiki_only_to_the_worlds_editors(self):
+        world = World.objects.create(
+            name_de="Bernwelt",
+            brand_name_de="Bernwelt",
+            slug="bernwelt",
+            extension=self.campaign.world_extension,
+        )
+        notes = PROMPTS["world"].notes.strip().replace("<world>", "bernwelt")
+        text = plot_prompt(self.plot, self.user)
+        self.assertNotIn("You may also edit this wiki.", text)
+        self.assertNotIn(notes, text)
+
+        world.created_by = self.user
+        world.save()
+        text = plot_prompt(self.plot, self.user)
+        self.assertIn("You may also edit this wiki.", text)
+        self.assertIn(notes, text)
+
     def test_the_prompt_of_a_master_plot_names_no_campaign(self):
         text = plot_prompt(self.master, self.staff)
 

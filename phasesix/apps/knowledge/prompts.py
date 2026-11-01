@@ -17,6 +17,7 @@ from apps.knowledge.images import UPLOAD_URL_MAX_AGE
 from apps.knowledge.kinds import data, foes, plots, tables, world
 from apps.knowledge.kinds.plots import plot_world
 from apps.knowledge.kinds.tables import plot_tables_path
+from apps.worlds.models import World
 
 MAX_IMAGE_MB = settings.KNOWLEDGE_MAX_IMAGE_BYTES // 1024 // 1024
 
@@ -286,7 +287,9 @@ def plot_prompt(plot, user):
 
     For clients without MCP prompts: it says which server to connect and
     where ``user`` sets up the token, and points the plot at its campaign
-    and at its world, if ``user`` may read it. It never contains the token.
+    and at its world, if ``user`` may read it. If ``user`` may edit that
+    world, it adds the world prompt's notes on its wiki. It never contains
+    the token.
     """
     mcp_url = absolute_url(reverse("knowledge:mcp"))
     settings_url = absolute_url(user.profile.get_absolute_url()) + "#settings"
@@ -309,6 +312,13 @@ def plot_prompt(plot, user):
             f"The plot is set in the world at {world}. Search its wiki with "
             f'search(query, path="/worlds/{slug}").'
         )
+        if World.objects.get(slug=slug).may_edit(user):
+            parts.append(
+                "You may also edit this wiki. Change it only when the user asks "
+                "you to add or change canon; what happens in the plot belongs in "
+                "the plot.\n\n"
+                + PROMPTS["world"].notes.strip().replace("<world>", slug)
+            )
     tables_path = plot_tables_path(plot) if plot.may_edit(user) else None
     if tables_path:
         parts.append(
