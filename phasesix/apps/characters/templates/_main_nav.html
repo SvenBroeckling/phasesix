@@ -70,7 +70,7 @@
             {% create_character_url as create_url %}
             {% active_if_url_name_matches "characters:create_character,characters:create_character_epoch,characters:create_character_extensions,characters:create_character_data" as active %}
             <a href="{{ create_url }}"
-               class="nav-link {{ active }} d-md-flex flex-md-column align-items-center justify-content-center"
+               class="nav-link {{ active }} d-md-flex flex-md-column align-items-center justify-content-center h-100"
                title="{% trans 'Create character' %}"
                aria-label="{% trans 'Create character' %}">
               <i class="fas fa-user-plus" aria-hidden="true"></i>
@@ -256,9 +256,13 @@
         </li>
 
         {% if not user.is_authenticated %}
-          <li class="nav-item d-flex align-items-center">
-            <a href="{% url 'django_registration_register' %}" class="btn btn-primary btn-sm text-nowrap main-nav-signup">
-              {% translate "Sign up" context "short navigation button" %}
+          {# The call to action keeps its label on small screens too, next to the icon. #}
+          <li class="nav-item">
+            {% active_if_url_name_matches "django_registration_register" as active %}
+            <a href="{% url 'django_registration_register' %}"
+               class="nav-link main-nav-signup {{ active }} d-flex flex-md-column align-items-center justify-content-center h-100 text-nowrap">
+              <i class="fas fa-id-card mb-0" aria-hidden="true"></i>
+              <span>{% translate "Sign up" context "short navigation button" %}</span>
             </a>
           </li>
         {% endif %}
