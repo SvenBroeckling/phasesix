@@ -65,6 +65,40 @@
       color: var(--bs-white);
       filter: drop-shadow(0 0 0.35rem rgba(var(--bs-primary-rgb), 0.65));
     }
+
+    // "Sign up" for logged-out visitors: framed like the active item, but always tinted with the primary color.
+    &.main-nav-signup {
+      color: var(--bs-body-color);
+      border-color: rgba(var(--bs-primary-rgb), 0.62);
+      background:
+        linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.3), rgba(var(--bs-primary-rgb), 0.12)),
+        rgba(var(--bs-black-rgb), 0.12);
+
+      i,
+      svg {
+        color: var(--bs-primary);
+      }
+
+      &:hover,
+      &:focus-visible,
+      &.active {
+        color: var(--bs-white);
+        border-color: var(--bs-primary);
+        background:
+          linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.44), rgba(var(--bs-primary-rgb), 0.2)),
+          rgba(var(--bs-black-rgb), 0.12);
+
+        i,
+        svg {
+          color: var(--bs-white);
+          filter: drop-shadow(0 0 0.35rem rgba(var(--bs-primary-rgb), 0.65));
+        }
+      }
+
+      &:focus-visible {
+        box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.45);
+      }
+    }
   }
 
   .dropdown-menu {
@@ -282,20 +316,19 @@
   .badge {
     border: 1px solid rgba(var(--bs-primary-rgb), 0.22);
   }
-
-  // "Sign up" for logged-out visitors: a plain button, without the nav-link frames.
-  .main-nav-signup {
-    margin-left: 0.35rem;
-  }
 }
 
 @media (max-width: 767px) {
   .atmospheric-main-navigation {
     padding: 0 0.25rem;
 
+    // Icon and a smaller label side by side, stretched to the height of the icon-only links.
     .main-nav-signup {
-      margin-left: 0.15rem;
-      padding: 0.25rem 0.5rem;
+      gap: 0.35rem;
+
+      span {
+        font-size: 0.875rem;
+      }
     }
 
     .navbar {
@@ -333,11 +366,6 @@
 @media (max-width: 399.98px) {
   .atmospheric-main-navigation .navbar:has(.main-nav-signup) {
     .nav-link {
-      padding-right: 0.35rem;
-      padding-left: 0.35rem;
-    }
-
-    .main-nav-signup {
       padding-right: 0.35rem;
       padding-left: 0.35rem;
     }

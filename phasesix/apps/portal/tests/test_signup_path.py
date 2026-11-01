@@ -55,6 +55,27 @@ class NavigationAndFooterTests(TestCase):
         self.assertIn(f'href="{reverse("characters:create_character")}"', nav)
         self.assertIn(f'href="{reverse("login")}"', nav)
 
+    def test_sign_up_is_a_nav_link_marked_active_on_the_registration_page(self):
+        register = reverse("django_registration_register")
+        for url, active in ((reverse("contact"), False), (register, True)):
+            with self.subTest(url=url):
+                nav = navigation(self.client.get(url, headers=ENGLISH))
+
+                link = re.search(
+                    rf'<a href="{re.escape(register)}"\s+class="([^"]*)">(.*?)</a>',
+                    nav,
+                    re.DOTALL,
+                )
+                classes = link.group(1).split()
+                self.assertIn("nav-link", classes)
+                self.assertIn("main-nav-signup", classes)
+                self.assertNotIn("btn", classes)
+                self.assertEqual("active" in classes, active)
+                self.assertIn(
+                    'class="fas fa-id-card mb-0" aria-hidden="true"', link.group(2)
+                )
+                self.assertIn("<span>Sign up</span>", link.group(2))
+
     def test_users_get_neither_in_the_navigation(self):
         self.client.force_login(self.user)
 
