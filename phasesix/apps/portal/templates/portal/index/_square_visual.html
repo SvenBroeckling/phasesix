@@ -1,0 +1,13 @@
+{% load thumbnail portal_extras %}
+{# The square art of an index tile: image_object's art cropped 1:1 at size ("600x600"), or the Game Icon sigil. #}
+{# Without a focal point, portrait art keeps its upper part, where the faces usually are. #}
+<div class="index-square-visual">
+  {% if image_object.image %}
+    {% focal_crop image_object unset="50% 20%" as image_crop %}
+    {% thumbnail image_object.image size crop=image_crop as thumb %}
+      <img src="{{ thumb.url }}" alt="" loading="lazy" decoding="async" {% focal_image_attrs image_object unset="50% 20%" %}>
+    {% endthumbnail %}
+  {% else %}
+    <span class="index-square-sigil" aria-hidden="true"><i class="gi {{ sigil }}"></i></span>
+  {% endif %}
+</div>

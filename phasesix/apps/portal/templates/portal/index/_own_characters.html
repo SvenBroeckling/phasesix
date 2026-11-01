@@ -13,10 +13,14 @@
     <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3">
       {% for character in own_characters %}
         <div class="col">
-          <article class="catalog-card index-card index-own-card h-100">
-            {% include "portal/index/_card_visual.html" with image_object=character sigil="gi-delapouite-person" type=character.lineage title=character.name url=character.get_absolute_url %}
+          <article class="catalog-card index-card index-character-tile h-100">
+            {% include "portal/index/_square_visual.html" with image_object=character sigil="gi-delapouite-person" size="600x600" %}
+            <div class="index-tile-plate">
+              <span class="index-tile-type">{{ character.lineage }}</span>
+              <h3><a class="catalog-card-title-link" href="{{ character.get_absolute_url }}">{{ character.name }}</a></h3>
+            </div>
             <div class="catalog-card-body index-card-body">
-              <div class="catalog-card-meta my-0">
+              <div class="catalog-card-meta mt-auto mb-0">
                 {% if character.campaign %}
                   <span><i class="fas fa-dungeon" aria-hidden="true"></i><span class="visually-hidden">{% translate "Campaign" %}:</span> {{ character.campaign }}</span>
                 {% else %}
