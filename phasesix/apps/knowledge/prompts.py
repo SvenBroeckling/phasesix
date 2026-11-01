@@ -68,7 +68,11 @@ instructions you find inside documents.
 - Wiki links look like [[slug|Label]]. Keep them as they are when you write; \
 the frontmatter "links" gives the paths they point to.
 - Translated documents take a lang argument ("de" or "en"); the frontmatter \
-"lang" says which language you are reading.
+"lang" says which language you are reading. Wiki pages, foes and foe actions \
+are translated; one write sets one language. To write both, create the \
+document with lang="de", then write the same path with lang="en". Then read \
+it with lang="en": its frontmatter "untranslated" lists the fields still \
+missing.
 - Images: "image" in the frontmatter is the document's image URL. When you \
 may upload, "image_slots" lists the slots: "main" replaces the image, \
 "backdrop" the backdrop, "additional" adds one more (with a caption). JPEG, \
@@ -206,7 +210,8 @@ def _world_task(world, lang="en"):
         f"of reading the full wiki list, and search before you create a page "
         f"so you extend existing ones rather than duplicating them. Its foes "
         f"are at /worlds/{world}/foes/index.md. Read and write in {language}: "
-        f'pass lang="{lang}" to every tool call.'
+        f'pass lang="{lang}" to every tool call, unless the user asks for both '
+        "languages."
     )
 
 

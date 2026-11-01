@@ -208,6 +208,7 @@ class ProtocolTest(KnowledgeTestCase):
             "available.md",
             "table_upload_url(path, fields)",
             "A virtual table (/tables/<id>.md)",
+            'then write the same path with lang="en"',
         ):
             self.assertIn(text, INSTRUCTIONS)
 
