@@ -1,8 +1,11 @@
 import io
+import re
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.templatetags.static import static
 from django.test import TestCase, override_settings
 from django.urls import NoReverseMatch, reverse
@@ -23,6 +26,15 @@ BRAND_HOST = "brand.example"
 def png(name="art.png"):
     buffer = io.BytesIO()
     Image.new("RGB", (32, 18), "#335577").save(buffer, "PNG")
+    return ContentFile(buffer.getvalue(), name)
+
+
+def portrait_png(name="portrait.png"):
+    """A portrait picture: red in its upper fifth, where a face would be, blue below."""
+    image = Image.new("RGB", (60, 180), "#0000ff")
+    image.paste((255, 0, 0), (0, 0, 60, 36))
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
     return ContentFile(buffer.getvalue(), name)
 
 
@@ -160,6 +172,22 @@ class IndexTestData(TestCase):
         content = response.content.decode()
         start = content.index('<div class="atmospheric-index">')
         return content[start : content.index("<footer", start)]
+
+    @staticmethod
+    def section_html(response, title_id):
+        """The landing page section labelled by title_id."""
+        content = response.content.decode()
+        start = content.index(f'aria-labelledby="{title_id}"')
+        return content[start : content.index("</section>", start)]
+
+    @staticmethod
+    def thumbnails(html):
+        """The pictures of the img tags in html, read from the thumbnail files."""
+        images = []
+        for src in re.findall(r'<img src="([^"]+)"', html):
+            with default_storage.open(src.removeprefix(settings.MEDIA_URL)) as file:
+                images.append(Image.open(file).convert("RGB"))
+        return images
 
 
 class AnonymousIndexTests(IndexTestData):
@@ -325,6 +353,13 @@ class AnonymousIndexTests(IndexTestData):
         self.assertIsNone(response.context["hero_fallback_image"])
         self.assertContains(response, lead_image.image.url)
 
+    def test_the_tour_keeps_its_wide_cards(self):
+        html = self.section_html(self.get_index(), "index-tour-title")
+
+        self.assertIn("catalog-card-visual", html)
+        self.assertNotIn("index-square-visual", html)
+        self.assertEqual({image.size for image in self.thumbnails(html)}, {(800, 450)})
+
     def test_sandbox_links_appear_only_when_the_sandbox_exists(self):
         for exists in (False, True):
             with self.subTest(exists=exists), sandbox_reverse(exists):
@@ -414,3 +449,44 @@ class LoggedInIndexTests(IndexTestData):
 
         self.assertEqual(response.context["own_campaigns"], [self.brand_campaign])
         self.assertEqual(response.context["own_characters"], [self.brand_character])
+
+    def test_own_characters_and_campaigns_get_square_art_or_their_sigil(self):
+        self.played_campaign.image.save("moor.png", png(), save=True)
+
+        response = self.get_index(self.player)
+
+        html = self.section_html(response, "index-own-characters-title")
+        self.assertEqual(html.count("index-square-visual"), 2)
+        self.assertNotIn("catalog-card-visual", html)
+        self.assertEqual([image.size for image in self.thumbnails(html)], [(600, 600)])
+        self.assertIn('alt=""', html)
+        # "Played hero" has no picture.
+        self.assertIn("gi-delapouite-person", html)
+        self.assertIn(f'href="{self.public_character.get_absolute_url()}"', html)
+        html = self.section_html(response, "index-own-campaigns-title")
+        self.assertIn("index-campaign-card", html)
+        self.assertEqual([image.size for image in self.thumbnails(html)], [(320, 320)])
+        self.assertNotIn("gi-delapouite-scroll-quill", html)
+        html = self.section_html(self.get_index(self.gm), "index-own-campaigns-title")
+        self.assertEqual(html.count("gi-delapouite-scroll-quill"), 2)
+        self.assertEqual(self.thumbnails(html), [])
+
+    def test_portrait_art_keeps_its_upper_part_until_a_focal_point_is_set(self):
+        user = User.objects.create_user("index-painter")
+        character = self.character("Portrait hero", user)
+        character.image.save("portrait.png", portrait_png(), save=True)
+
+        html = self.section_html(self.get_index(user), "index-own-characters-title")
+        (thumbnail,) = self.thumbnails(html)
+        red, _, blue = thumbnail.getpixel((300, 20))
+        self.assertGreater(red, 200)
+        self.assertLess(blue, 80)
+
+        # A focal point at the bottom wins.
+        character.image_focal_x, character.image_focal_y = 50, 100
+        character.save()
+        html = self.section_html(self.get_index(user), "index-own-characters-title")
+        (thumbnail,) = self.thumbnails(html)
+        red, _, blue = thumbnail.getpixel((300, 20))
+        self.assertLess(red, 80)
+        self.assertGreater(blue, 200)

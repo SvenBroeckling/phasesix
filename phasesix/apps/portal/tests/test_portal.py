@@ -18,7 +18,11 @@ from django_registration.backends.activation import REGISTRATION_SALT
 
 from apps.portal.email import activation_url, email_brand_context
 from apps.portal.models import Profile
-from apps.portal.templatetags.portal_extras import absolute_url
+from apps.portal.templatetags.portal_extras import (
+    absolute_url,
+    focal_crop,
+    focal_image_attrs,
+)
 from apps.portal.views import (
     ActivationCompleteView,
     ActivationView,
@@ -228,6 +232,24 @@ class ImageFocalPointHelperTests(SimpleTestCase):
         profile = Profile(backdrop_image_focal_x=10, backdrop_image_focal_y=90)
 
         self.assertEqual(profile.get_image_crop(field_name="backdrop_image"), "10% 90%")
+
+    def test_focal_crop_takes_the_unset_crop_until_a_focal_point_is_set(self):
+        self.assertEqual(focal_crop(Profile(), unset="50% 20%"), "50% 20%")
+        self.assertEqual(focal_crop(Profile()), "50% 50%")
+        focused = Profile(image_focal_x=25, image_focal_y=75)
+        self.assertEqual(focal_crop(focused, unset="50% 20%"), "25% 75%")
+
+    def test_focal_image_attrs_start_the_editor_where_the_picture_is_cropped(self):
+        context = {"user": User(is_staff=True)}
+        profile = Profile(pk=1, image="profiles/face.png")
+
+        attrs = focal_image_attrs(context, profile, unset="50% 20%")
+        self.assertIn('data-focal-x="50" data-focal-y="20"', attrs)
+        attrs = focal_image_attrs(context, profile)
+        self.assertIn('data-focal-x="50" data-focal-y="50"', attrs)
+        profile.image_focal_x, profile.image_focal_y = 25, 75
+        attrs = focal_image_attrs(context, profile, unset="50% 20%")
+        self.assertIn('data-focal-x="25" data-focal-y="75"', attrs)
 
 
 class ProfileCreationTests(TestCase):

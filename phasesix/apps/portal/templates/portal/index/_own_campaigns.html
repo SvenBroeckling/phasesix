@@ -10,13 +10,15 @@
       {% endif %}
     </div>
 
-    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+    <div class="row row-cols-1 row-cols-lg-2 g-3">
       {% for campaign in own_campaigns %}
         <div class="col">
-          <article class="catalog-card index-card index-own-card h-100">
-            {% include "portal/index/_card_visual.html" with image_object=campaign sigil="gi-delapouite-scroll-quill" type=campaign.world_extension title=campaign.name url=campaign.get_absolute_url %}
-            <div class="catalog-card-body index-card-body">
-              <div class="mb-3">
+          <article class="catalog-card index-campaign-card h-100">
+            {% include "portal/index/_square_visual.html" with image_object=campaign sigil="gi-delapouite-scroll-quill" size="320x320" %}
+            <div class="index-campaign-card-heading">
+              <span class="index-tile-type">{{ campaign.world_extension }}</span>
+              <h3><a class="catalog-card-title-link" href="{{ campaign.get_absolute_url }}">{{ campaign.name }}</a></h3>
+              <div>
                 {% if campaign.created_by_id == user.pk %}
                   <span class="badge text-bg-primary">
                     <i class="fas fa-crown" aria-hidden="true"></i> {% translate "Game master" %}
@@ -27,29 +29,29 @@
                   </span>
                 {% endif %}
               </div>
-              <div class="index-card-actions">
-                {% if campaign.newest_table_id %}
-                  <a class="btn btn-sm btn-primary" href="{% url "table:detail" pk=campaign.newest_table_id %}">
-                    <i class="gi gi-delapouite-round-table" aria-hidden="true"></i> {% translate "Open campaign table" %}
-                  </a>
-                {% else %}
-                  <form method="post" action="{% url "table:open" campaign_slug=campaign.slug %}">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-sm btn-primary" title="{% translate "No table yet – create one" %}">
-                      <i class="gi gi-delapouite-round-table" aria-hidden="true"></i> {% translate "Open campaign table" %}
-                    </button>
-                  </form>
-                {% endif %}
-                <a class="btn btn-sm btn-outline-primary" href="{{ campaign.get_absolute_url }}">
-                  <i class="fas fa-dungeon" aria-hidden="true"></i> {% translate "Campaign" %}
+            </div>
+            <div class="index-card-actions">
+              {% if campaign.newest_table_id %}
+                <a class="btn btn-sm btn-primary" href="{% url "table:detail" pk=campaign.newest_table_id %}">
+                  <i class="gi gi-delapouite-round-table" aria-hidden="true"></i> {% translate "Open campaign table" %}
                 </a>
-              </div>
+              {% else %}
+                <form method="post" action="{% url "table:open" campaign_slug=campaign.slug %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-primary" title="{% translate "No table yet – create one" %}">
+                    <i class="gi gi-delapouite-round-table" aria-hidden="true"></i> {% translate "Open campaign table" %}
+                  </button>
+                </form>
+              {% endif %}
+              <a class="btn btn-sm btn-outline-primary" href="{{ campaign.get_absolute_url }}">
+                <i class="fas fa-dungeon" aria-hidden="true"></i> {% translate "Campaign" %}
+              </a>
             </div>
           </article>
         </div>
       {% endfor %}
       <div class="col">
-        <a href="{{ campaign_create_url }}" class="card index-create-card h-100 text-decoration-none">
+        <a href="{{ campaign_create_url }}" class="card index-create-card index-campaign-create h-100 text-decoration-none">
           <i class="fas fa-plus fa-2x" aria-hidden="true"></i>
           <span class="invite-text">{% translate "Create campaign" %}</span>
         </a>

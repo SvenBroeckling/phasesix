@@ -8,8 +8,25 @@ from apps.characters.utils import phasesix_character_creation_url
 register = Library()
 
 
+def unset_focal_point(obj, field_name, unset):
+    """The (x, y) of ``unset`` while obj's focal point is still the default.
+
+    ``unset`` is a crop in percent ("50% 20%") for pictures nobody has focused
+    yet; a focal point set to exactly 50% 50% counts as not set.
+    """
+    if not unset:
+        return None
+    x = getattr(obj, f"{field_name}_focal_x", None)
+    y = getattr(obj, f"{field_name}_focal_y", None)
+    if (x, y) != (50, 50):
+        return None
+    return tuple(int(value.rstrip("%")) for value in unset.split())
+
+
 @register.simple_tag
-def focal_crop(obj, crop="center", field_name="image"):
+def focal_crop(obj, crop="center", field_name="image", unset=None):
+    if unset_focal_point(obj, field_name, unset):
+        return unset
     if hasattr(obj, "get_image_crop"):
         return obj.get_image_crop(crop, field_name)
     return crop
@@ -23,15 +40,18 @@ def focal_position(obj, field_name="image"):
 
 
 @register.simple_tag(takes_context=True)
-def focal_image_attrs(context, obj, field_name="image"):
+def focal_image_attrs(context, obj, field_name="image", unset=None):
     user = context.get("user")
     if not user or not user.is_staff or not getattr(obj, "pk", None):
         return ""
     image = getattr(obj, field_name, None)
     if not image:
         return ""
-    x = getattr(obj, f"{field_name}_focal_x", None)
-    y = getattr(obj, f"{field_name}_focal_y", None)
+    # The editor starts where the picture is cropped, as focal_crop with the same unset.
+    x, y = unset_focal_point(obj, field_name, unset) or (
+        getattr(obj, f"{field_name}_focal_x", None),
+        getattr(obj, f"{field_name}_focal_y", None),
+    )
     if x is None or y is None:
         return ""
     return format_html(

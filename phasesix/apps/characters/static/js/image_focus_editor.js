@@ -42,6 +42,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }, true);
 
     image.addEventListener("load", positionMarker);
+    // The modal shows after its backdrop fades in: a quickly loaded image was measured hidden.
+    modalElement.addEventListener("shown.bs.modal", positionMarker);
 
     editor.addEventListener("click", (event) => {
         const rect = image.getBoundingClientRect();
