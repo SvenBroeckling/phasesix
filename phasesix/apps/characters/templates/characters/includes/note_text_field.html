@@ -1,0 +1,24 @@
+{% load i18n characters_extras %}
+{# The text of a note. With a world wiki, typing [[ suggests its pages (js/wiki_link_suggestions.js). #}
+{% character_wiki_links character as wiki_links %}
+{% with world=wiki_links.world %}
+  <div class="position-relative mb-2" data-wiki-link-field>
+    <textarea class="form-control"
+              name="text"
+              required
+              placeholder="{% trans 'Note Text (Markdown allowed)' %}"
+              rows="7"
+              {% if world %}data-wiki-links-url="{% url 'world:xhr_wiki_link_suggestions' world_slug=world.slug %}" data-wiki-links-empty="{% trans 'No matching wiki page' %}"{% endif %}>{{ text|default:"" }}</textarea>
+    {% if world %}
+      <div class="form-text">
+        <button type="button"
+                class="btn btn-link btn-sm p-0 align-baseline text-decoration-none"
+                title="{% blocktrans with world=world.name %}Link a page of the {{ world }} wiki{% endblocktrans %}"
+                data-wiki-link-insert>
+          <i class="fas fa-link" aria-hidden="true"></i> {% trans "Link a wiki page" %}
+        </button>
+        {% blocktrans %}or type <kbd>[[</kbd>{% endblocktrans %}
+      </div>
+    {% endif %}
+  </div>
+{% endwith %}

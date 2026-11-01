@@ -320,6 +320,9 @@ class CharacterDoc(Doc):
             lang=self.ctx.lang,
             campaign=_campaign_ref(campaign, self.user),
             plot=_plot_ref(character.plot, self.user),
+            world=_world_ref(
+                character.extensions.filter(type="w", is_mandatory=False), self.user
+            ),
             lineage=character.lineage.name,
             pronoun=str(character.pronoun),
             size=character.size,
@@ -386,7 +389,9 @@ class NotesIndex(Doc):
 class NoteDoc(Doc):
     fields = {
         "subject": "A short subject, at most 80 characters.",
-        "text": "The note, as Markdown.",
+        "text": "The note, as Markdown. It may link the wiki pages of the "
+        "character's world (the character's frontmatter \"world\") with "
+        "[[slug|Label]].",
         "is_private": "true hides the note from everyone who may not edit "
         "the character.",
     }

@@ -54,6 +54,11 @@ urlpatterns = [
         name="xhr_search_links",
     ),
     path(
+        "wiki_link_suggestions/<str:world_slug>/",
+        views.XhrWikiLinkSuggestionsView.as_view(),
+        name="xhr_wiki_link_suggestions",
+    ),
+    path(
         r"upload_image/<str:slug>/<str:kind>",
         views.XhrUploadImageView.as_view(),
         name="xhr_upload_image",

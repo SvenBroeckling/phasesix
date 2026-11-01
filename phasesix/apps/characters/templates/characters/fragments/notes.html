@@ -14,6 +14,7 @@
     {% endif %}
     <div class="column-container">
       {% character_notes character user as notes %}
+      {% character_wiki_links character as wiki_links %}
       {% for note in notes %}
         <div data-sidebar-right-title="{% trans 'Note' %}"
              data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=note.id sidebar_template="note" %}"
@@ -25,7 +26,7 @@
             {{ note.subject|default:"Note" }}
           </div>
           <div class="card-body">
-            {{ note.text|default:""|phasesix_markup }}
+            {{ note.text|default:""|phasesix_markup|resolve_wiki_links:wiki_links }}
           </div>
         </div>
       {% endfor %}

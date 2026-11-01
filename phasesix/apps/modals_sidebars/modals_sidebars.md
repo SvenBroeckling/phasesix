@@ -151,7 +151,8 @@ element, but there is currently only a `SidebarRight` known. A sidebar on the le
 
 ### Data Attribute
 
-* `data-sidebar-right-url`:  **Required** This URL is fetched via `fetch()` with the method GET.
+* `data-sidebar-right-url`:  **Required** This URL is fetched via `fetch()` with the method GET. A click on a link
+  (`a[href]`) inside the trigger, such as a wiki link in a note card, follows the link instead.
 * `data-sidebar-right-title`: Gives a title to the sidebar.
 * `data-sidebar-right-body`: If set, the given content is copied as the first content in the sidebar.
 * `data-sidebar-right-body-from-id`: If set to an HTML ID (`#mytemplate`), the content of this element is copied into the sidebar.

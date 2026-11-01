@@ -2403,3 +2403,93 @@ class CharacterRandomFillHomebrewTests(TestCase):
             set(self.character.characterfoe_set.values_list("foe", flat=True)),
             {foe.pk for _item, foe in allowed},
         )
+
+
+class CharacterNoteWikiLinkTests(TestCase):
+    """Notes link ``[[slug|Label]]`` to the wiki of the character's world."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.worlds.models import WikiPage
+
+        cls.owner = User.objects.create_user("note-owner")
+        cls.viewer = User.objects.create_user("note-viewer")
+        extension = Extension.objects.create(
+            name_de="Moor", identifier="moor-world", type="w"
+        )
+        world = World.objects.create(
+            name_de="Moorwelt",
+            brand_name_de="Moor",
+            slug="moorwelt",
+            extension=extension,
+        )
+        cls.page = WikiPage.objects.create(
+            name_de="Asgoran", slug="asgoran", world=world
+        )
+        elsewhere = World.objects.create(
+            name_de="Anderswo",
+            brand_name_de="Anderswo",
+            slug="anderswo",
+            extension=Extension.objects.create(
+                name_de="Anders", identifier="anders-world", type="w"
+            ),
+        )
+        WikiPage.objects.create(name_de="Fremd", slug="fremd", world=elsewhere)
+        cls.character = make_character(cls.owner)
+        cls.character.extensions.add(extension)
+        cls.note = cls.character.characternote_set.create(
+            subject="Travel", text="Ride to [[asgoran|the city]], not [[fremd|abroad]]."
+        )
+        cls.link = f'<a href="{cls.page.get_absolute_url()}">the city</a>'
+        cls.suggestions_url = reverse(
+            "world:xhr_wiki_link_suggestions", kwargs={"world_slug": "moorwelt"}
+        )
+
+    def get(self, user, name, **kwargs):
+        self.client.force_login(user)
+        response = self.client.get(reverse(f"characters:{name}", kwargs=kwargs))
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def notes(self, user, character=None):
+        pk = (character or self.character).pk
+        return self.get(user, "xhr_detail_fragment", pk=pk, fragment_template="notes")
+
+    def sidebar(self, user, template, pk):
+        return self.get(user, "xhr_sidebar", pk=pk, sidebar_template=template)
+
+    def test_notes_link_the_wiki_of_the_characters_world(self):
+        response = self.notes(self.owner)
+
+        self.assertContains(response, self.link)
+        # A page of another world shows its label.
+        self.assertContains(response, "not abroad.")
+        self.assertNotContains(response, "/fremd")
+
+    def test_the_note_editor_keeps_the_raw_text_and_offers_wiki_links(self):
+        response = self.sidebar(self.owner, "note", self.note.pk)
+
+        self.assertContains(response, "Ride to [[asgoran|the city]]")
+        self.assertNotContains(response, self.link)
+        self.assertContains(response, f'data-wiki-links-url="{self.suggestions_url}"')
+        self.assertContains(response, "data-wiki-link-insert")
+
+    def test_a_new_note_offers_wiki_links(self):
+        response = self.sidebar(self.owner, "create_note", self.character.pk)
+
+        self.assertContains(response, f'data-wiki-links-url="{self.suggestions_url}"')
+
+    def test_viewers_read_the_linked_note(self):
+        response = self.sidebar(self.viewer, "note", self.note.pk)
+
+        self.assertContains(response, self.link)
+        self.assertNotContains(response, "data-wiki-links-url")
+
+    def test_without_a_world_links_show_their_label_and_no_suggestions(self):
+        loner = make_character(self.owner, name="Loner")
+        loner.characternote_set.create(text="Ride to [[asgoran|the city]].")
+
+        self.assertContains(self.notes(self.owner, loner), "Ride to the city.")
+        response = self.sidebar(self.owner, "create_note", loner.pk)
+        self.assertNotContains(response, "data-wiki-links-url")
+        self.assertNotContains(response, "data-wiki-link-insert")

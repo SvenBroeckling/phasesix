@@ -1,6 +1,7 @@
 import re
 from io import BytesIO
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
@@ -151,3 +152,98 @@ class WikiPageImageTagEscapingTests(TestCase):
         self.assertContains(response, "First &lt;b onclick=&quot;alert(2)&quot;&gt;")
         for unsafe in ('onerror="', "onload", 'onclick="'):
             self.assertNotContains(response, unsafe)
+
+
+class WikiLinkSuggestionTests(TestCase):
+    """The ``[[`` suggestions list a world's active wiki pages as JSON."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user("suggest-owner")
+        cls.world = World.objects.create(
+            name_de="Moorwelt",
+            brand_name_de="Moor",
+            slug="moorwelt",
+            created_by=cls.owner,
+        )
+        cities = WikiPage.objects.create(
+            name_de="Städte",
+            name_en="Cities",
+            slug="staedte",
+            world=cls.world,
+            ordering=2,
+        )
+        WikiPage.objects.create(
+            name_de="Völker", slug="voelker", world=cls.world, ordering=1
+        )
+        WikiPage.objects.create(
+            name_de="Hafenstadt Asgoran",
+            short_name_de="Asgoran",
+            slug="asgoran",
+            world=cls.world,
+            parent=cities,
+        )
+        WikiPage.objects.create(
+            name_de="Altstadt", slug="altstadt", world=cls.world, parent=cities
+        )
+        WikiPage.objects.create(
+            name_de="Stadtwache", slug="stadtwache", world=cls.world
+        )
+        WikiPage.objects.create(
+            name_de="Stadtentwurf", slug="entwurf", world=cls.world, is_active=False
+        )
+        other = World.objects.create(
+            name_de="Anderswo", brand_name_de="Anderswo", slug="anderswo"
+        )
+        WikiPage.objects.create(name_de="Stadt der Anderen", slug="anders", world=other)
+
+    def suggest(self, query=None, lang="de", world="moorwelt"):
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = lang
+        url = reverse("world:xhr_wiki_link_suggestions", kwargs={"world_slug": world})
+        return self.client.get(url, {} if query is None else {"q": query})
+
+    def slugs(self, *args, **kwargs):
+        response = self.suggest(*args, **kwargs)
+        self.assertEqual(response.status_code, 200)
+        return [page["slug"] for page in response.json()["pages"]]
+
+    def test_without_a_query_it_lists_the_top_level_pages_in_order(self):
+        self.assertEqual(self.slugs(), ["voelker", "staedte", "stadtwache"])
+
+    def test_names_starting_with_the_query_come_first(self):
+        # Inactive pages and pages of other worlds are left out.
+        self.assertEqual(self.slugs("stadt"), ["stadtwache", "altstadt", "asgoran"])
+
+    def test_a_page_gives_its_link_text_and_parent(self):
+        self.assertEqual(
+            self.suggest("asgoran").json()["pages"],
+            [
+                {
+                    "slug": "asgoran",
+                    "name": "Hafenstadt Asgoran",
+                    "label": "Asgoran",
+                    "parent": "Städte",
+                }
+            ],
+        )
+
+    def test_names_match_in_every_language(self):
+        self.assertEqual(self.slugs("cities", lang="en"), ["staedte"])
+        self.assertEqual(self.slugs("städte", lang="en"), ["staedte"])
+        page = self.suggest("cities", lang="en").json()["pages"][0]
+        self.assertEqual(page["label"], "Cities")
+
+    def test_at_most_eight_pages_are_suggested(self):
+        for number in range(10):
+            WikiPage.objects.create(
+                name_de=f"Turm {number}", slug=f"turm-{number}", world=self.world
+            )
+        self.assertEqual(len(self.slugs("turm")), 8)
+
+    def test_an_inactive_world_is_suggested_only_to_its_editors(self):
+        self.world.is_active = False
+        self.world.save()
+
+        self.assertEqual(self.suggest().status_code, 404)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.slugs(), ["voelker", "staedte", "stadtwache"])

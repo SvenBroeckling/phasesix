@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-30 15:45+0000\n"
+"POT-Creation-Date: 2026-11-01 22:54+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -1415,8 +1415,8 @@ msgstr "Einstiegs-Checkliste ausgeblendet"
 #: apps/characters/models/character.py:224
 #: apps/curators_desk/templates/curators_desk/fragments/_homebrew_entry_summary.html:27
 #: apps/curators_desk/templates/curators_desk/fragments/_homebrew_entry_summary.html:28
-#: apps/portal/templates/portal/index/_own_campaigns.html:44
-#: apps/portal/templates/portal/index/_own_characters.html:21
+#: apps/portal/templates/portal/index/_own_campaigns.html:47
+#: apps/portal/templates/portal/index/_own_characters.html:25
 #: apps/portal/templates/portal/sidebar/search_results.html:30
 #: apps/worlds/templates/worlds/_add_to_campaign.html:7
 #: templates/shared/creation_summary.html:26
@@ -1647,7 +1647,7 @@ msgstr "Startressourcen"
 
 #: apps/campaigns/templates/campaigns/campaign_form.html:45
 #: apps/characters/templates/_main_nav.html:150
-#: apps/portal/templates/portal/index/_own_campaigns.html:54
+#: apps/portal/templates/portal/index/_own_campaigns.html:56
 #: apps/portal/templates/portal/index/_tour.html:69
 #: apps/portal/templates/portal/index/_tour.html:97
 #: apps/portal/templates/portal/index/_welcome.html:17
@@ -2455,8 +2455,8 @@ msgid "after the first chapter"
 msgstr "nach dem ersten Kapitel"
 
 #: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:15
-#: apps/plots/tests/test_plots.py:2294 apps/plots/tests/test_plots.py:2307
-#: apps/plots/tests/test_plots.py:2462 apps/plots/tests/test_plots.py:2540
+#: apps/plots/tests/test_plots.py:2336 apps/plots/tests/test_plots.py:2349
+#: apps/plots/tests/test_plots.py:2504 apps/plots/tests/test_plots.py:2582
 msgid "Player preview"
 msgstr "Spielervorschau"
 
@@ -2655,7 +2655,7 @@ msgstr "Für Spieler sichtbar"
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:58
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:61
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:65
-#: apps/plots/tests/test_plots.py:2793
+#: apps/plots/tests/test_plots.py:2835
 msgid "Players see only the title"
 msgstr "Spieler sehen nur den Titel"
 
@@ -2710,7 +2710,7 @@ msgid "Drag to move, or press Alt and an arrow key"
 msgstr "Zum Verschieben ziehen oder Alt und eine Pfeiltaste drücken"
 
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:140
-#: apps/plots/tests/test_plots.py:2318 apps/plots/tests/test_plots.py:2332
+#: apps/plots/tests/test_plots.py:2360 apps/plots/tests/test_plots.py:2374
 #, python-format
 msgid "%(counter)s part"
 msgid_plural "%(counter)s parts"
@@ -2732,7 +2732,7 @@ msgstr[0] "%(counter)s Gegner"
 msgstr[1] "%(counter)s Gegner"
 
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:152
-#: apps/plots/tests/test_plots.py:2321
+#: apps/plots/tests/test_plots.py:2363
 #, python-format
 msgid "%(counter)s location"
 msgid_plural "%(counter)s locations"
@@ -2766,7 +2766,7 @@ msgid "Show less"
 msgstr "Weniger anzeigen"
 
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:182
-#: apps/plots/tests/test_plots.py:2501
+#: apps/plots/tests/test_plots.py:2543
 msgid "Add player summary…"
 msgstr "Spielerzusammenfassung hinzufügen…"
 
@@ -2777,7 +2777,7 @@ msgstr "Spielerzusammenfassung"
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:190
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:203
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:220
-#: apps/plots/models.py:435 apps/plots/tests/test_plots.py:2783
+#: apps/plots/models.py:435 apps/plots/tests/test_plots.py:2825
 msgid "GM notes"
 msgstr "SL Notizen"
 
@@ -2792,7 +2792,7 @@ msgstr "Verknüpft mit %(name)s"
 
 #: apps/campaigns/templates/campaigns/plot/_visibility_mark.html:5
 #: apps/campaigns/templates/campaigns/plot/_visibility_mark.html:7
-#: apps/plots/tests/test_plots.py:2764
+#: apps/plots/tests/test_plots.py:2806
 msgid "Only you can see this"
 msgstr "Nur du siehst das"
 
@@ -3374,7 +3374,7 @@ msgstr "Forum"
 #: apps/characters/templates/_main_nav.html:142
 #: apps/portal/templates/portal/index/_hero.html:11
 #: apps/portal/templates/portal/index/_newcomers.html:24
-#: apps/portal/templates/portal/index/_own_characters.html:33
+#: apps/portal/templates/portal/index/_own_characters.html:37
 #: apps/portal/templates/portal/index/_tour.html:38
 #: apps/portal/templates/portal/index/_welcome.html:14
 #: templates/django_registration/activation_complete.html:48
@@ -3432,7 +3432,7 @@ msgstr "Abmelden"
 msgid "Login"
 msgstr "Anmelden"
 
-#: apps/characters/templates/_main_nav.html:261
+#: apps/characters/templates/_main_nav.html:265
 msgctxt "short navigation button"
 msgid "Sign up"
 msgstr "Registrieren"
@@ -4372,7 +4372,7 @@ msgstr "Deine aktuellen Zauberpunkte sind:"
 msgid "Take a note"
 msgstr "Notiz anlegen"
 
-#: apps/characters/templates/characters/fragments/notes.html:18
+#: apps/characters/templates/characters/fragments/notes.html:19
 #: apps/plots/kickoff.py:224
 msgid "Note"
 msgstr "Notiz"
@@ -4617,6 +4617,27 @@ msgstr "Klicke, um eine Waffe hinzuzufügen"
 #: apps/curators_desk/views.py:472 phasesix/settings.py:370
 msgid "Skills"
 msgstr "Fertigkeiten"
+
+#: apps/characters/templates/characters/includes/note_text_field.html:9
+msgid "Note Text (Markdown allowed)"
+msgstr "Notiztext (Markdown erlaubt)"
+
+#: apps/characters/templates/characters/includes/note_text_field.html:11
+msgid "No matching wiki page"
+msgstr "Keine passende Wikiseite"
+
+#: apps/characters/templates/characters/includes/note_text_field.html:16
+#, python-format
+msgid "Link a page of the %(world)s wiki"
+msgstr "Eine Seite aus dem Wiki von %(world)s verlinken"
+
+#: apps/characters/templates/characters/includes/note_text_field.html:18
+msgid "Link a wiki page"
+msgstr "Wikiseite verlinken"
+
+#: apps/characters/templates/characters/includes/note_text_field.html:20
+msgid "or type <kbd>[[</kbd>"
+msgstr "oder <kbd>[[</kbd> tippen"
 
 #: apps/characters/templates/characters/includes/persona_table.html:6
 #: apps/characters/templates/characters/pdf/cards/overview/physis.html:4
@@ -5108,17 +5129,12 @@ msgstr ""
 msgid "Subject (optional)"
 msgstr "Thema (optional)"
 
-#: apps/characters/templates/characters/sidebar/create_note.html:16
+#: apps/characters/templates/characters/sidebar/create_note.html:15
 #: apps/characters/templates/characters/sidebar/note.html:16
-msgid "Note Text (Markdown allowed)"
-msgstr "Notiztext (Markdown erlaubt)"
-
-#: apps/characters/templates/characters/sidebar/create_note.html:20
-#: apps/characters/templates/characters/sidebar/note.html:21
 msgid "Private Note"
 msgstr "Private Notiz"
 
-#: apps/characters/templates/characters/sidebar/create_note.html:24
+#: apps/characters/templates/characters/sidebar/create_note.html:19
 msgid "Create Note"
 msgstr "Notiz anlegen"
 
@@ -5377,11 +5393,11 @@ msgstr "Benutztes Arkana"
 msgid "A used arcane slot. This can be refreshed taking a rest."
 msgstr "Ein benutztes Arkana. Dies kann durch eine Rast aufgefrischt werden."
 
-#: apps/characters/templates/characters/sidebar/note.html:25
+#: apps/characters/templates/characters/sidebar/note.html:20
 msgid "Save Note"
 msgstr "Notiz speichern"
 
-#: apps/characters/templates/characters/sidebar/note.html:30
+#: apps/characters/templates/characters/sidebar/note.html:25
 msgid "Delete Note"
 msgstr "Notiz Löschen"
 
@@ -6751,35 +6767,35 @@ msgstr "Zugangstoken"
 msgid "access tokens"
 msgstr "Zugangstokens"
 
-#: apps/knowledge/prompts.py:226
+#: apps/knowledge/prompts.py:232
 msgid "Work on a plot"
 msgstr "An einem Abenteuer arbeiten"
 
-#: apps/knowledge/prompts.py:227
+#: apps/knowledge/prompts.py:233
 msgid "Read and extend one of your plots."
 msgstr "Eines deiner Abenteuer lesen und erweitern."
 
-#: apps/knowledge/prompts.py:239
+#: apps/knowledge/prompts.py:245
 msgid "Work on a world wiki"
 msgstr "Am Wiki einer Welt arbeiten"
 
-#: apps/knowledge/prompts.py:240
+#: apps/knowledge/prompts.py:246
 msgid "Read and write the wiki of a world."
 msgstr "Das Wiki einer Welt lesen und schreiben."
 
-#: apps/knowledge/prompts.py:255
+#: apps/knowledge/prompts.py:261
 msgid "Work with game data"
 msgstr "Mit Spieldaten arbeiten"
 
-#: apps/knowledge/prompts.py:256
+#: apps/knowledge/prompts.py:262
 msgid "Characters, their notes, campaigns and foes."
 msgstr "Charaktere, ihre Notizen, Kampagnen und Gegner."
 
-#: apps/knowledge/prompts.py:265
+#: apps/knowledge/prompts.py:271
 msgid "Build a table"
 msgstr "Einen Spieltisch aufbauen"
 
-#: apps/knowledge/prompts.py:266
+#: apps/knowledge/prompts.py:272
 msgid "Lay out a virtual table for a campaign or a plot."
 msgstr ""
 "Einen virtuellen Spieltisch für eine Kampagne oder ein Abenteuer anlegen."
@@ -6902,7 +6918,7 @@ msgstr ""
 "Clients mit Unterstützung für MCP-Prompts bieten sie direkt an; sonst füge "
 "einen in den Chat ein und fülle die Platzhalter aus."
 
-#: apps/knowledge/tests/test_mcp.py:1046 phasesix/settings.py:347
+#: apps/knowledge/tests/test_mcp.py:1047 phasesix/settings.py:347
 msgid "Plots"
 msgstr "Abenteuer"
 
@@ -7994,7 +8010,7 @@ msgid "How should “%(name)s” be removed from “%(part)s”?"
 msgstr "Wie soll „%(name)s“ aus „%(part)s“ entfernt werden?"
 
 #: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:15
-#: apps/plots/tests/test_plots.py:2577 apps/plots/tests/test_plots.py:2618
+#: apps/plots/tests/test_plots.py:2619 apps/plots/tests/test_plots.py:2660
 msgid "Unlink from this part"
 msgstr "Nur aus diesem Teil lösen"
 
@@ -8062,11 +8078,11 @@ msgid_plural "Deletes it and removes it from %(counter)s parts."
 msgstr[0] "Löscht es und entfernt es aus %(counter)s Teil."
 msgstr[1] "Löscht es und entfernt es aus %(counter)s Teilen."
 
-#: apps/plots/tests/test_plots.py:2455
+#: apps/plots/tests/test_plots.py:2497
 msgid "Edit plot details"
 msgstr "Abenteuer bearbeiten"
 
-#: apps/plots/tests/test_plots.py:2578
+#: apps/plots/tests/test_plots.py:2620
 msgid "Remove and delete"
 msgstr "Entfernen und löschen"
 
@@ -8311,26 +8327,26 @@ msgstr ""
 "Starte als Spielleitung eine eigene Kampagne oder tritt über den "
 "Einladungslink, den dir deine Spielleitung schickt, einer Kampagne bei."
 
-#: apps/portal/templates/portal/index/_own_campaigns.html:22
-#: apps/portal/templates/portal/wrapup/_record_card.html:23
+#: apps/portal/templates/portal/index/_own_campaigns.html:24
+#: apps/portal/templates/portal/wrapup/_record_card.html:24
 #: apps/table/defaults.py:170 apps/table/sandbox.py:347
 #: apps/table/templates/table/_table_create_card.html:9
 msgid "Game master"
 msgstr "Spielleitung"
 
-#: apps/portal/templates/portal/index/_own_campaigns.html:26
+#: apps/portal/templates/portal/index/_own_campaigns.html:28
 #: apps/table/sandbox.py:435
 msgid "Player"
 msgstr "Spieler"
 
-#: apps/portal/templates/portal/index/_own_campaigns.html:33
-#: apps/portal/templates/portal/index/_own_campaigns.html:39
+#: apps/portal/templates/portal/index/_own_campaigns.html:36
+#: apps/portal/templates/portal/index/_own_campaigns.html:42
 #: apps/table/templates/table/_open_table_action.html:20
 #: apps/table/templates/table/_open_table_action.html:28
 msgid "Open campaign table"
 msgstr "Spieltisch öffnen"
 
-#: apps/portal/templates/portal/index/_own_campaigns.html:38
+#: apps/portal/templates/portal/index/_own_campaigns.html:41
 #: apps/table/templates/table/_open_table_action.html:26
 msgid "No table yet – create one"
 msgstr "Noch kein Spieltisch – jetzt anlegen"
@@ -8347,11 +8363,11 @@ msgstr ""
 "Erstelle deinen ersten Charakter. Deine Spielleitung kann ihn dann in ihre "
 "Kampagne aufnehmen."
 
-#: apps/portal/templates/portal/index/_own_characters.html:23
+#: apps/portal/templates/portal/index/_own_characters.html:27
 msgid "Not in a campaign yet"
 msgstr "Noch in keiner Kampagne"
 
-#: apps/portal/templates/portal/index/_own_characters.html:40
+#: apps/portal/templates/portal/index/_own_characters.html:44
 msgid "All your characters"
 msgstr "Alle deine Charaktere"
 
@@ -8762,10 +8778,6 @@ msgstr "Deine anderen Jahre"
 msgid "More years of %(name)s"
 msgstr "Weitere Jahre von %(name)s"
 
-#: apps/portal/templates/portal/wrapup/_record_card.html:25
-msgid "A non-player character"
-msgstr "Ein Nichtspielercharakter"
-
 #: apps/portal/templates/portal/wrapup/_records.html:6
 msgid "Hall of rolls"
 msgstr "Ruhmeshalle der Würfe"
@@ -8985,17 +8997,17 @@ msgstr ""
 "In diesem Jahr wurde nicht gewürfelt, und doch war das Jahr voller "
 "Geschichten."
 
-#: apps/portal/views.py:192
+#: apps/portal/views.py:193
 #, python-format
 msgid "You can request another email in %(seconds)s seconds."
 msgstr "Du kannst in %(seconds)s Sekunden eine weitere E-Mail anfordern."
 
-#: apps/portal/views.py:215
+#: apps/portal/views.py:216
 #: templates/django_registration/registration_complete.html:47
 msgid "A new activation email has been sent."
 msgstr "Eine neue Aktivierungs-E-Mail wurde versendet."
 
-#: apps/portal/views.py:219
+#: apps/portal/views.py:220
 msgid "Please wait before requesting another activation email."
 msgstr "Bitte warte, bevor du eine weitere Aktivierungs-E-Mail anforderst."
 
@@ -15414,7 +15426,7 @@ msgstr "Durchsuche Welten und entdecke ihre Hintergründe und Wiki-Seiten."
 msgid "No worlds are available."
 msgstr "Keine Welten verfügbar."
 
-#: apps/worlds/views.py:101
+#: apps/worlds/views.py:104
 msgid "You do not have permission to edit this world."
 msgstr "Du hast nicht die Berechtigung, diese Welt zu editieren."
 
@@ -15945,6 +15957,9 @@ msgstr "Bereiche"
 #: templates/shared/page_toolbar.html:41
 msgid "Page actions"
 msgstr "Seitenaktionen"
+
+#~ msgid "A non-player character"
+#~ msgstr "Ein Nichtspielercharakter"
 
 #~ msgid "Logo"
 #~ msgstr "Logo"

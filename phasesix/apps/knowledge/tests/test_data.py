@@ -92,6 +92,23 @@ class CharacterTest(DataTestCase):
         text = self.call("read", path=f"/characters/{self.pc.slug}.md", lang="en")
         self.assertIn('description: "Human player character in Ashes"', text)
 
+    def test_the_characters_world_is_linked_for_its_note_links(self):
+        extension = Extension.objects.create(
+            name_de="Moor", identifier="moor-world", type="w"
+        )
+        World.objects.create(
+            name_de="Moorwelt",
+            brand_name_de="Moor",
+            slug="moorwelt",
+            extension=extension,
+        )
+        wanderer = self.character("Wanderer")
+        path = f"/characters/{wanderer.slug}.md"
+        self.assertNotIn("world:", self.call("read", path=path))
+
+        wanderer.extensions.add(extension)
+        self.assertIn('world: "/worlds/moorwelt.md"', self.call("read", path=path))
+
     def test_campaign_is_linked_only_when_readable(self):
         text = self.call("read", path=f"/characters/{self.other_pc.slug}.md")
         self.assertIn('campaign: "Secret"', text)

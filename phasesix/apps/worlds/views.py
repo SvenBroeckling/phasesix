@@ -3,13 +3,16 @@ import re
 import reversion
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
-from django.http import HttpResponseRedirect, JsonResponse
+from django.db.models import Case, F, Q, Value, When
+from django.db.models.functions import Coalesce, Lower, NullIf
+from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse_lazy
+from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import CreateView, DetailView, ListView, TemplateView
+from transmeta import fallback_language, get_real_fieldname_in_each_language
 
 from apps.worlds.forms import WikiPageForm, WikiPageTextForm
 from apps.worlds.models import WikiPage, World
@@ -187,6 +190,55 @@ class XhrSearchLinksView(TemplateView):
             | Q(name_en__icontains=context["query"])
         )
         return context
+
+
+class XhrWikiLinkSuggestionsView(View):
+    """Wiki pages of a world for the ``[[`` link suggestions of texts outside
+    the wiki, such as character notes, as JSON.
+
+    Only active pages, as only those are linked. Without a query the top-level
+    pages; otherwise the pages whose name or short name contains it, those
+    starting with it first.
+    """
+
+    limit = 8
+
+    def get(self, request, *args, **kwargs):
+        world = get_object_or_404(World, slug=self.kwargs["world_slug"])
+        if not world.is_active and not world.may_edit(request.user):
+            raise Http404
+        pages = WikiPage.objects.filter(world=world, is_active=True).select_related(
+            "parent"
+        )
+        query = request.GET.get("q", "").strip()
+        if query:
+            contains, starts = Q(), Q()
+            for field in ("name", "short_name"):
+                for name in get_real_fieldname_in_each_language(field):
+                    contains |= Q(**{f"{name}__icontains": query})
+                    starts |= Q(**{f"{name}__istartswith": query})
+            name = Coalesce(
+                NullIf(F(f"name_{get_language()}"), Value("")),
+                F(f"name_{fallback_language()}"),
+            )
+            pages = pages.filter(contains).order_by(
+                Case(When(starts, then=0), default=1), Lower(name)
+            )
+        else:
+            pages = pages.get_top_level().order_by("ordering", "pk")
+        return JsonResponse(
+            {
+                "pages": [
+                    {
+                        "slug": page.slug,
+                        "name": page.name,
+                        "label": page.get_wiki_link_text(),
+                        "parent": page.parent.name if page.parent else "",
+                    }
+                    for page in pages[: self.limit]
+                ]
+            }
+        )
 
 
 class XhrUploadImageView(View):

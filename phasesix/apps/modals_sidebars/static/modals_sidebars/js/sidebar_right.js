@@ -36,6 +36,11 @@ class SidebarRight {
     setupGlobalListeners() {
         document.addEventListener("click", (e) => {
             let sidebarTrigger = e.target.closest("[data-sidebar-right-url]");
+            // A link inside a trigger, such as a wiki link in a note card, is followed.
+            let link = e.target.closest("a[href]");
+            if (link && sidebarTrigger && link !== sidebarTrigger && sidebarTrigger.contains(link)) {
+                return;
+            }
             if (sidebarTrigger) {
                 this.fillSidebarFromDataSet(sidebarTrigger.dataset);
                 e.preventDefault();

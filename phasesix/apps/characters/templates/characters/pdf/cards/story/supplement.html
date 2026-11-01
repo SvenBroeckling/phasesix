@@ -27,7 +27,7 @@
       {% for note in pdf_notes %}
         <div class="pdf-list-entry">
           {% if note.subject %}<strong>{{ note.subject }}</strong>{% endif %}
-          {{ note.text|phasesix_markup }}
+          {{ note.text|strip_wiki_tags|phasesix_markup }}
         </div>
       {% endfor %}
     </div>

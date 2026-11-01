@@ -1,4 +1,4 @@
-{% load i18n django_bootstrap5 rules_extras %}
+{% load i18n django_bootstrap5 rules_extras characters_extras %}
 
 {% if may_edit %}
   <div class="row">
@@ -9,12 +9,7 @@
             action="{% url 'characters:xhr_update_note' pk=object.character.id note_pk=object.id %}" method="post">
         <input type="text" name="subject" class="form-control mb-2"
                value="{{ object.subject }}" placeholder="{% trans 'Subject (optional)' %}">
-        <textarea
-          class="form-control mb-2"
-          name="text"
-          required
-          placeholder="{% trans 'Note Text (Markdown allowed)' %}"
-          rows="7">{{ object.text }}</textarea>
+        {% include "characters/includes/note_text_field.html" with character=object.character text=object.text %}
         <div class="form-check form-switch mb-2">
           <input {% if object.is_private %}checked{% endif %} type="checkbox" name="private"
                  id="create-note-private-switch" class="form-check-input">
@@ -32,6 +27,7 @@
     </div>
   </div>
 {% else %}
+  {% character_wiki_links object.character as wiki_links %}
   <h1>{{ object.subject }}</h1>
-  {{ object.text|phasesix_markup }}
+  {{ object.text|phasesix_markup|resolve_wiki_links:wiki_links }}
 {% endif %}

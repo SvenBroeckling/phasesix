@@ -1,11 +1,11 @@
-"""Wiki links in texts outside the wiki, such as plots."""
+"""Wiki links in texts outside the wiki, such as plots and character notes."""
 
 from django.utils.functional import cached_property
 from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
 from transmeta import get_real_fieldname_in_each_language
 
-from apps.worlds.models import WikiPage
+from apps.worlds.models import WikiPage, World
 from phasesix.utils import WIKI_LINK_RE
 
 
@@ -26,6 +26,23 @@ class WikiLinks:
         return cls(
             getattr(plot, "world_extension_id", None)
             or getattr(campaign, "world_extension_id", None)
+        )
+
+    @classmethod
+    def for_character(cls, character):
+        """The links of the character's world."""
+        world = character.world
+        return cls(world.pk if world else None)
+
+    @cached_property
+    def world(self):
+        """The world whose wiki the links point to; ``None`` without one."""
+        if self.extension_id is None:
+            return None
+        return (
+            World.objects.filter(extension_id=self.extension_id)
+            .exclude(slug=None)
+            .first()
         )
 
     @cached_property

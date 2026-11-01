@@ -3,6 +3,7 @@ from django.utils.safestring import mark_safe
 
 from apps.armory.models import WeaponModificationType
 from apps.rules.models import filter_for_extensions
+from apps.worlds.wiki_links import WikiLinks
 
 register = Library()
 
@@ -242,6 +243,12 @@ def character_notes(character, user):
     if character.may_edit(user):
         return character.characternote_set.all()
     return character.characternote_set.filter(is_private=False)
+
+
+@register.simple_tag
+def character_wiki_links(character):
+    """The ``WikiLinks`` of the character's world, for its notes."""
+    return WikiLinks.for_character(character)
 
 
 @register.filter

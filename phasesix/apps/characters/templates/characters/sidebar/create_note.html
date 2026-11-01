@@ -9,12 +9,7 @@
             method="post">
         <input type="text" name="subject" class="form-control mb-2"
                placeholder="{% trans 'Subject (optional)' %}">
-        <textarea
-          class="form-control mb-2"
-          name="text"
-          required
-          placeholder="{% trans 'Note Text (Markdown allowed)' %}"
-          rows="7"></textarea>
+        {% include "characters/includes/note_text_field.html" with character=object text="" %}
         <div class="form-check form-switch mb-2">
           <input type="checkbox" name="private" id="create-note-private-switch" class="form-check-input">
           <label for="create-note-private-switch" class="form-check-label">{% trans 'Private Note' %}</label>
