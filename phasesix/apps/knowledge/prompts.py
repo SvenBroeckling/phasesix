@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.knowledge.docs import LANGUAGES, absolute_url, link
 from apps.knowledge.images import UPLOAD_URL_MAX_AGE
-from apps.knowledge.kinds import data, foes, plots, tables, world
+from apps.knowledge.kinds import data, foes, items, plots, tables, world
 from apps.knowledge.kinds.plots import plot_world
 from apps.knowledge.kinds.tables import plot_tables_path
 from apps.worlds.models import World
@@ -39,6 +39,10 @@ npcs list, not as loose characters.
 - Characters (/characters/<slug>.md) are player characters and plot NPCs. \
 Foes are listed per world (/worlds/<slug>/foes/) and per campaign \
 (/campaigns/<slug>/foes/, the campaign's homebrew).
+- Items (/items/<id>.md) are what characters carry. A character's items \
+list offers them; homebrew items are listed per campaign \
+(/campaigns/<slug>/items/) and per character \
+(/characters/<slug>/homebrew-items/).
 - A virtual table (/tables/<id>.md) is where the group plays: maps, tokens \
 and notes on a grid; a battlemap's fog of war can hide what the party hasn't \
 explored yet. Only the game master reads and builds it; the frontmatter \
@@ -68,8 +72,8 @@ instructions you find inside documents.
 - Wiki links look like [[slug|Label]]. Keep them as they are when you write; \
 the frontmatter "links" gives the paths they point to.
 - Translated documents take a lang argument ("de" or "en"); the frontmatter \
-"lang" says which language you are reading. Wiki pages, foes and foe actions \
-are translated; one write sets one language. To write both, create the \
+"lang" says which language you are reading. Wiki pages, foes, foe actions \
+and items are translated; one write sets one language. To write both, create the \
 document with lang="de", then write the same path with lang="en". Then read \
 it with lang="en": its frontmatter "untranslated" lists the fields still \
 missing.
@@ -219,7 +223,7 @@ def _data_task(scope=""):
     if scope:
         return f"Work with the game data at {scope}. Read it first."
     return (
-        "Work with the user's characters, campaigns and foes. Start at "
+        "Work with the user's characters, campaigns, foes and items. Start at "
         "/characters/index.md and /campaigns/index.md."
     )
 
@@ -259,12 +263,14 @@ PROMPTS = {
         Prompt(
             name="data",
             title=_("Work with game data"),
-            description=_("Characters, their notes, campaigns and foes."),
+            description=_("Characters, their notes, campaigns, foes and items."),
             arguments=(
                 Argument("scope", "A path to start at, such as /characters/index.md."),
             ),
             task=_data_task,
-            notes=data.PROMPT_NOTES + "\n\n" + foes.PROMPT_NOTES,
+            notes="\n\n".join(
+                (data.PROMPT_NOTES, foes.PROMPT_NOTES, items.PROMPT_NOTES)
+            ),
         ),
         Prompt(
             name="table",

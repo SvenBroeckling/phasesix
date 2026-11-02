@@ -59,7 +59,10 @@ reveals it in PhaseSix. Create NPCs through /plots/<id>/npcs/index.md, \
 with the pronoun, size, weight and languages that fit them (its intro lists \
 the pronoun ids), then link them to elements. Link foes from the campaign's \
 foes; as game master, create a missing one as campaign homebrew in \
-/campaigns/<slug>/foes/. Keep names, places and history consistent with \
+/campaigns/<slug>/foes/. Items the party can find, such as treasure, keys or \
+artefacts, are campaign homebrew in /campaigns/<slug>/items/ (with a German \
+and English text and an image); elements cannot link them, so name them in \
+the element's text. Keep names, places and history consistent with \
 the world's wiki and the campaign's characters. Plot texts may link the \
 plot world's wiki pages with [[slug|Label]]."""
 

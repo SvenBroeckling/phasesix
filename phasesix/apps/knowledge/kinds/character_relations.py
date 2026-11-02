@@ -61,6 +61,8 @@ in ``catalog()``:
     sheet_post(character, obj, fields)  the sheet ``add``'s ``request.POST``
     row_title(row), section(obj), describe_catalog(obj), describe_row(row),
     row_values(row), row_body(row), budget(character)   presentation
+    catalog_link(obj)              path of a catalog object's own document
+    adding_note(character)         a sentence after the list's adding hint
 
 The hint hooks are also the whitelists, so a field they leave out is refused.
 Hooks raise a ``ValidationError`` for anything the LLM can fix, naming the
@@ -184,6 +186,14 @@ class Relation:
 
     def budget(self, character):
         """A sentence on what the character can still spend, or ``None``."""
+        return None
+
+    def catalog_link(self, obj):
+        """The path of ``obj``'s own document, or ``None`` without one."""
+        return None
+
+    def adding_note(self, character):
+        """A sentence for editors after the list's adding hint, or ``None``."""
         return None
 
     def catalog_object(self, row):
@@ -347,6 +357,8 @@ class RelationIndex(Doc):
         )
         if character.may_edit(self.user):
             intro += " " + self.editing_hint(character)
+            if note := relation.adding_note(character):
+                intro += " " + note
         return index(
             f"{relation.title}: {character.name}",
             {relation.title: entries},
@@ -467,7 +479,7 @@ class RelationAvailable(Doc):
             if details := relation.describe_catalog(obj):
                 description += f"; {details}"
             sections.setdefault(relation.section(obj), []).append(
-                Entry(None, str(obj), description)
+                Entry(relation.catalog_link(obj), str(obj), description)
             )
         intro = (
             f"What may be added to the {relation.title.lower()} of "

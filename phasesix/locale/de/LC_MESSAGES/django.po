@@ -6891,8 +6891,8 @@ msgid "Work with game data"
 msgstr "Mit Spieldaten arbeiten"
 
 #: apps/knowledge/prompts.py:262
-msgid "Characters, their notes, campaigns and foes."
-msgstr "Charaktere, ihre Notizen, Kampagnen und Gegner."
+msgid "Characters, their notes, campaigns, foes and items."
+msgstr "Charaktere, ihre Notizen, Kampagnen, Gegner und Gegenstände."
 
 #: apps/knowledge/prompts.py:271
 msgid "Build a table"

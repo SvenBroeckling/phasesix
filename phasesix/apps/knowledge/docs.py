@@ -10,7 +10,7 @@ A kind module (``kinds/<kind>.py``) exports ``patterns``, a list of
 ``path(route, DocClass, name=...)`` that ``paths.py`` collects into a urlconf
 used only for ``resolve()`` and :func:`link`, and optionally ``PROMPT_NOTES``,
 text ``prompts.py`` appends to the matching prompt (plots: ``plot``, world:
-``world``, data and foes: ``data``, tables: ``table``). Kinds register search
+``world``, data, foes and items: ``data``, tables: ``table``). Kinds register search
 with :func:`searcher`; a searcher filters by permission itself, the core does
 not, and returns name matches first.
 
@@ -62,6 +62,10 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
     campaigns    /campaigns/index.md                              data
     campaign     /campaigns/<slug:slug>.md                        data
     campaign-foes /campaigns/<slug:campaign>/foes/index.md        foes
+    item         /items/<int:id>.md                               items
+    campaign-items /campaigns/<slug:campaign>/items/index.md      items
+    character-homebrew-items
+                 /characters/<slug:character>/homebrew-items/index.md  items
     campaign-tables /campaigns/<slug:campaign>/tables/index.md    tables
     plot-tables  /plots/<int:plot>/tables/index.md                tables
     table        /tables/<int:table>.md                           tables

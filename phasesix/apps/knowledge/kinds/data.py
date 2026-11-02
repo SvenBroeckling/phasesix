@@ -339,6 +339,7 @@ class CharacterDoc(Doc):
             is_npc=character.is_plot_npc,
             notes=link("notes", character=character.slug),
             **relation_links(character),
+            homebrew_items=link("character-homebrew-items", character=character.slug),
         )
 
     def write(self, fields):
@@ -552,6 +553,7 @@ class CampaignDoc(Doc):
             world=_world_path(resolve.campaign_world(campaign), self.user),
             characters=[pc.path for pc in pcs],
             foes=link("campaign-foes", campaign=campaign.slug),
+            items=link("campaign-items", campaign=campaign.slug),
             tables=link("campaign-tables", campaign=campaign.slug)
             if editable
             else None,

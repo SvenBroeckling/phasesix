@@ -8,6 +8,7 @@ from apps.knowledge.kinds import (
     character_traits,
     data,
     foes,
+    items,
     plots,
     root,
     table_files,  # noqa: F401 (registers the file creators)
@@ -29,6 +30,7 @@ urlpatterns = [
     *character_companions.patterns,
     *character_gear.patterns,
     *foes.patterns,
+    *items.patterns,
     *tables.patterns,
     *table_sources.patterns,
 ]

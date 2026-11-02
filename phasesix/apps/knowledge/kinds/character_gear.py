@@ -29,7 +29,7 @@ from apps.characters.models import (
     CharacterRiotGear,
     CharacterWeapon,
 )
-from apps.knowledge.docs import assign, check_range, check_ranges
+from apps.knowledge.docs import assign, check_range, check_ranges, link
 from apps.knowledge.kinds.character_relations import (
     Relation,
     SheetObjectRelation,
@@ -196,6 +196,13 @@ class ItemsRelation(GearRelation):
     def containers(self, character):
         return character.characteritem_set.containers()
 
+    def catalog_link(self, obj):
+        return link("item", id=obj.pk)
+
+    def adding_note(self, character):
+        homebrew = link("character-homebrew-items", character=character.slug)
+        return f"To make up a new item for the character, create it in {homebrew}."
+
     def container_hint(self, character):
         choices = ", ".join(
             f"{row.pk} ({row.item})" for row in self.containers(character)
@@ -288,6 +295,7 @@ class ItemsRelation(GearRelation):
 
     def row_values(self, row):
         return {
+            "item": link("item", id=row.item_id),
             "item_type": str(row.item.type),
             "quantity": row.quantity,
             "is_container": row.item.is_container,
