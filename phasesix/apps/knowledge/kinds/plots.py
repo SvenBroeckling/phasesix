@@ -48,7 +48,7 @@ from apps.plots.models import (
 from apps.plots.npcs import create_quick_npc, default_pronoun
 from apps.plots.visibility import campaign_plot_context, register_add_target
 from apps.table.sources import campaign_foes
-from apps.worlds.models import World
+from apps.worlds import resolve
 
 PROMPT_NOTES = """\
 A plot is a tree of elements (chapters at the top, scenes and parts below \
@@ -755,7 +755,7 @@ def may_match(query):
 
 def plot_world(plot, user):
     """The path of ``plot``'s world if ``user`` may read it, else its name or None."""
-    world = World.objects.filter(extension_id=plot.world_extension_id).first()
+    world = resolve.plot_world(plot)
     if world and world.slug and readable_worlds(user).filter(pk=world.pk).exists():
         return link("world", world=world.slug)
     return world.name if world else None

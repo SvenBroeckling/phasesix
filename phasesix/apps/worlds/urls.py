@@ -8,6 +8,11 @@ urlpatterns = [
     path("", views.WorldListView.as_view(), name="list"),
     path("<slug:slug>", views.WorldDetailView.as_view(), name="detail"),
     path(
+        "<slug:world_slug>/chronicles/<int:pk>",
+        views.ChronicleDetailView.as_view(),
+        name="chronicle",
+    ),
+    path(
         "<slug:world_slug>/<str:slug>",
         views.WikiPageDetailView.as_view(),
         name="wiki_page",
@@ -52,6 +57,11 @@ urlpatterns = [
         r"search_links/<str:world_slug>/",
         views.XhrSearchLinksView.as_view(),
         name="xhr_search_links",
+    ),
+    path(
+        "world_settings/<slug:slug>/",
+        views.XhrWorldSettingsView.as_view(),
+        name="xhr_world_settings",
     ),
     path(
         "wiki_link_suggestions/<str:world_slug>/",

@@ -1,7 +1,7 @@
 """Wiki pages of the campaign's world, added to the table.
 
 ``wiki_listing`` feeds the GM's "From world" picker with the active pages
-of the world whose extension is the campaign's world, searched by name;
+of the campaign's world (``apps.worlds.resolve``), searched by name;
 ``get_wiki_addition`` resolves what the picker asked for. The page's image
 becomes an image object and its text a note, created with the helpers of
 ``plot_items``.
@@ -12,8 +12,10 @@ import re
 from django.db.models import Q
 from transmeta import get_real_fieldname, get_real_fieldname_in_each_language
 
+from apps.plots.models import Plot
 from apps.table.plot_items import thumbnail_url
-from apps.worlds.models import WikiPage, World
+from apps.worlds import resolve
+from apps.worlds.models import WikiPage
 
 # Most pages one search lists.
 MAX_RESULTS = 30
@@ -25,10 +27,12 @@ WIKI_IMAGE_RE = re.compile(r"\{\{[^{}]*\}\}")
 
 
 def campaign_world(campaign):
-    """The active world of the campaign's (or master plot's) world extension, or None."""
-    return World.objects.filter(
-        extension_id=campaign.world_extension_id, is_active=True
-    ).first()
+    """The active world of the campaign (or of the master plot), or None."""
+    if isinstance(campaign, Plot):
+        world = resolve.plot_world(campaign)
+    else:
+        world = resolve.campaign_world(campaign)
+    return world if world is not None and world.is_active else None
 
 
 def _has_text(text):

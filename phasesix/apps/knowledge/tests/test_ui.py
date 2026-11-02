@@ -193,6 +193,7 @@ class PlotPromptTest(KnowledgeTestCase):
 
     def test_the_prompt_names_the_world_only_when_readable(self):
         world = World.objects.create(
+            is_core=True,
             name_de="Bernwelt",
             brand_name_de="Bernwelt",
             slug="bernwelt",
@@ -209,6 +210,7 @@ class PlotPromptTest(KnowledgeTestCase):
 
     def test_the_prompt_explains_the_wiki_only_to_the_worlds_editors(self):
         world = World.objects.create(
+            is_core=True,
             name_de="Bernwelt",
             brand_name_de="Bernwelt",
             slug="bernwelt",

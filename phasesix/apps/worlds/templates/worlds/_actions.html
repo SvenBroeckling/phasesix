@@ -38,6 +38,16 @@
           <i class="fas fa-sort" aria-hidden="true"></i>
           {% trans 'Sort Subpages' %}
         </button>
+        {% if not world.is_core %}
+          <button type="button"
+                  class="dropdown-item"
+                  data-sidebar-right-url="{% url 'worlds:xhr_world_settings' slug=world.slug %}"
+                  data-sidebar-right-refresh-after="true"
+                  data-sidebar-right-title="{% trans 'World settings' %}">
+            <i class="fas fa-pencil-alt" aria-hidden="true"></i>
+            {% trans 'Edit world' %}
+          </button>
+        {% endif %}
       {% else %}
         <a class="dropdown-item"
            data-modal-url="{% url 'world:xhr_create_wiki_page' world_pk=object.world.id parent_pk=object.id %}"

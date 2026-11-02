@@ -4,6 +4,7 @@ from django.urls import reverse
 from apps.campaigns.getting_started import GettingStarted
 from apps.campaigns.models import Campaign
 from apps.campaigns.ws_rooms import room_url
+from apps.worlds import resolve
 
 register = Library()
 
@@ -12,6 +13,15 @@ register = Library()
 def user_campaigns(context, user):
     campaigns = Campaign.objects.for_world(context["request"].world)
     return campaigns.filter(created_by=user)
+
+
+@register.simple_tag
+def campaign_world(campaign, user):
+    """The world the campaign is set in, if ``user`` may open its page."""
+    world = resolve.campaign_world(campaign)
+    if world is None or not world.slug or not world.may_view(user):
+        return None
+    return world
 
 
 @register.simple_tag(takes_context=True)

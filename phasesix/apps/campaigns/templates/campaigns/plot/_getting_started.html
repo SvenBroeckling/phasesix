@@ -78,6 +78,15 @@
                         <i class="gi gi-delapouite-round-table" aria-hidden="true"></i> {% trans "Open the table" %}
                       </button>
                     </form>
+                  {% elif step.key == "world" %}
+                    <button type="button"
+                            class="btn btn-outline-primary btn-sm"
+                            data-modal-url="{% url 'world:xhr_create_wiki_page' world_pk=campaign.world_id %}"
+                            data-modal-size-class="modal-xl"
+                            data-modal-title="{% trans 'Create Wiki Page' %}"
+                            data-modal-event-after="refresh-getting-started">
+                      <i class="fas fa-feather-alt" aria-hidden="true"></i> {% trans "Write a page" %}
+                    </button>
                   {% elif checklist.add_target %}
                     {% if step.key == "npc" %}
                       <button type="button"

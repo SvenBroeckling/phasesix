@@ -40,6 +40,7 @@ from apps.knowledge.kinds.plots import PlotView
 from apps.knowledge.kinds.world import readable_worlds
 from apps.plots.models import Plot
 from apps.rules.models import Foe
+from apps.worlds import resolve
 
 PROMPT_NOTES = """\
 Characters: you can write a character's name, description, pronoun, size \
@@ -73,6 +74,15 @@ SEARCH_LIMIT = 30
 
 def _short(text, length=160):
     return Truncator(" ".join(str(text or "").split())).chars(length) or None
+
+
+def _world_path(world, user):
+    """The path of ``world`` if ``user`` may read it, or None."""
+    if world is None or not world.slug:
+        return None
+    if not readable_worlds(user).filter(pk=world.pk).exists():
+        return None
+    return link("world", world=world.slug)
 
 
 def _world_ref(extensions, user):
@@ -320,9 +330,7 @@ class CharacterDoc(Doc):
             lang=self.ctx.lang,
             campaign=_campaign_ref(campaign, self.user),
             plot=_plot_ref(character.plot, self.user),
-            world=_world_ref(
-                character.extensions.filter(type="w", is_mandatory=False), self.user
-            ),
+            world=_world_path(resolve.character_world(character), self.user),
             lineage=character.lineage.name,
             pronoun=str(character.pronoun),
             size=character.size,
@@ -541,7 +549,7 @@ class CampaignDoc(Doc):
             **_images(campaign, editable),
             role=role,
             plot=_plot_ref(plot.first(), self.user),
-            world=_world_ref([campaign.world_extension_id], self.user),
+            world=_world_path(resolve.campaign_world(campaign), self.user),
             characters=[pc.path for pc in pcs],
             foes=link("campaign-foes", campaign=campaign.slug),
             tables=link("campaign-tables", campaign=campaign.slug)

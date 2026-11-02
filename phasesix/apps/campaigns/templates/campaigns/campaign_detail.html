@@ -4,7 +4,13 @@
 
 {% block title %}{{ object }} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{{ object }}{% endblock %}
-{% block in_page_subtitle %}{% trans 'A campaign by' %} {{ object.created_by }}{% endblock %}
+{% block in_page_subtitle %}
+  {% trans 'A campaign by' %} {{ object.created_by }}
+  {% campaign_world object request.user as world %}
+  {% if world %}
+    · <a class="campaign-world-link" href="{{ world.get_absolute_url }}"><i class="fas fa-globe-europe" aria-hidden="true"></i> {{ world }}</a>
+  {% endif %}
+{% endblock %}
 
 {% block page_actions %}
   {% trans "Campaign sections" as toolbar_label %}

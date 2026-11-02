@@ -12,7 +12,7 @@ from apps.worlds.models import World
 
 class AddCharacterToStartPageForm(forms.Form):
     world = forms.ModelChoiceField(
-        queryset=World.objects.filter(Q(is_active=True) | Q(is_default=True)),
+        queryset=World.objects.filter(Q(is_core=True) | Q(is_default=True)),
         empty_label=None,
         label=_("World"),
     )

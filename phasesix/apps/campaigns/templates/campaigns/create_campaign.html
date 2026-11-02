@@ -36,10 +36,17 @@
             {% endif %}
           </span>
           <span class="creation-choice-card-body">
-            <span class="creation-choice-card-type">{% trans "World" %}</span>
-            <span class="creation-choice-card-title">{{ extension }}</span>
-            {% if extension.description %}
-              <span class="creation-choice-card-description">{{ extension.description|truncatewords:18 }}</span>
+            {% if extension == generic_extension %}
+              {# Not a world of the platform: the campaign gets an empty world of its own. #}
+              <span class="creation-choice-card-type">{% trans "World" %}</span>
+              <span class="creation-choice-card-title">{% trans "Your own world" %}</span>
+              <span class="creation-choice-card-description">{% trans "An empty world of your own: you write its wiki as you play." %}</span>
+            {% else %}
+              <span class="creation-choice-card-type">{% if extension.id in own_extension_ids %}{% trans "Your world" %}{% else %}{% trans "World" %}{% endif %}</span>
+              <span class="creation-choice-card-title">{{ extension }}</span>
+              {% if extension.description %}
+                <span class="creation-choice-card-description">{{ extension.description|truncatewords:18 }}</span>
+              {% endif %}
             {% endif %}
             <span class="creation-choice-card-footer">
               {% if extension.year_range %}<span>{{ extension.year_range }}</span>{% endif %}

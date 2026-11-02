@@ -367,7 +367,7 @@ class IndexView(TemplateView):
         """The worlds to discover on PhaseSix, and the world the tour shows."""
         if self.request.world is not None:
             return {"tour_world": self.request.world}
-        worlds = list(World.objects.filter(is_active=True))
+        worlds = list(World.objects.core())
         return {
             "worlds": worlds,
             "tour_world": next((world for world in worlds if world.image), None),
@@ -445,6 +445,7 @@ class XhrSearchResultsView(TemplateView):
 
             # Plot NPCs belong to the game master; their sheets are not public.
             characters = characters.without_plot_npcs()
+            wiki_pages = wiki_pages.visible_to(self.request.user)
             if self.request.world:
                 wiki_pages = wiki_pages.filter(Q(world=self.request.world))
                 characters = characters.filter(extensions=self.request.world.extension)

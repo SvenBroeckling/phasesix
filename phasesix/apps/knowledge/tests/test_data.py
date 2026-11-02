@@ -97,6 +97,7 @@ class CharacterTest(DataTestCase):
             name_de="Moor", identifier="moor-world", type="w"
         )
         World.objects.create(
+            is_core=True,
             name_de="Moorwelt",
             brand_name_de="Moor",
             slug="moorwelt",
@@ -399,8 +400,28 @@ class CampaignTest(DataTestCase):
         self.assertNotIn("Ashes plot", admin)
         self.assertIn(f'plot: "/plots/{self.plot.pk}.md"', self.call("read", path=path))
 
+    def test_the_campaigns_own_world_is_linked_and_listed(self):
+        world = World.objects.create(
+            name_de="Aschewelt",
+            brand_name_de="Asche",
+            slug="ash-own",
+            created_by=self.gm,
+        )
+        self.campaign.world = world
+        self.campaign.save()
+
+        text = self.call("read", path=f"/campaigns/{self.campaign.slug}.md")
+        self.assertIn('world: "/worlds/ash-own.md"', text)
+        text = self.call("read", path=f"/characters/{self.pc.slug}.md")
+        self.assertIn('world: "/worlds/ash-own.md"', text)
+        index = self.call("read", path="/worlds/index.md")
+        self.assertIn("## Worlds of your campaigns\n\n* [Aschewelt]", index)
+        outsider = self.call("read", token=self.outsider_token, path="/worlds/index.md")
+        self.assertNotIn("ash-own", outsider)
+
     def test_world_is_linked_only_when_readable(self):
         world = World.objects.create(
+            is_core=True,
             name_de="Aschewelt",
             brand_name_de="Aschewelt",
             slug="ash-world",

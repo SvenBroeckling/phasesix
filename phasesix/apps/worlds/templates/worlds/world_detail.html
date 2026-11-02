@@ -28,6 +28,7 @@
       {{ world.description_3|phasesix_markup|replace_wiki_tags:world }}
 
       {% include "worlds/_wiki_page_index.html" with pages=world.wikipage_set.get_top_level.with_world %}
+      {% include "worlds/_chronicle_index.html" %}
     </div>
   </div>
 

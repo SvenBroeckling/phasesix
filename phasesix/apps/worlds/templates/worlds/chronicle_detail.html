@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% load static i18n portal_extras rules_extras thumbnail %}
+
+{% block title %}{{ plot }} - {{ world }} - {{ block.super }}{% endblock %}
+{% block in_page_title %}{{ plot }}{% endblock %}
+{% block in_page_subtitle %}{% blocktrans with world=world %}A chronicle of {{ world }}{% endblocktrans %} · {{ plot.epoch_extension }}{% endblock %}
+
+{% block page_actions %}
+  {% trans "World sections" as toolbar_label %}
+  {% include "shared/page_toolbar.html" with tabs_template="worlds/_tabs.html" actions_template="worlds/_chronicle_actions.html" toolbar_label=toolbar_label link_tabs=True object=world %}
+{% endblock %}
+
+{% block opengraph %}
+  {% if plot.image %}
+    {% image_url plot "1200x630" as image %}
+    {% include "shared/opengraph.html" with og_title=plot og_description=plot.player_abstract|strip_wiki_tags|striptags|truncatechars:200 og_image_path=image %}
+  {% else %}
+    {% include "shared/opengraph.html" with og_title=plot og_description=plot.player_abstract|strip_wiki_tags|striptags|truncatechars:200 %}
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+  <div data-app="worlds" class="world-sheet">
+    <div class="wiki-page atmospheric-world-content chronicle">
+      <nav aria-label="breadcrumbs" style="--bs-breadcrumb-divider: '>';">
+        <ol class="breadcrumb">
+          <li class="breadcrumb-item"><a href="{{ world.get_absolute_url }}">{{ world }}</a></li>
+          <li class="breadcrumb-item"><a href="{{ world.get_absolute_url }}#chronicles">{% trans "Chronicles" %}</a></li>
+          <li class="breadcrumb-item active" aria-current="page">{{ plot }}</li>
+        </ol>
+      </nav>
+
+      {% if plot.image %}
+        {% thumbnail plot.image '1024' as im %}
+          <a class="d-none d-lg-block toggle-lightbox" href="{{ plot.image.url }}" data-gallery="chronicle" data-caption="{{ plot }}">
+            <img class="rounded img-fluid w-25 float-start me-3 mb-2 world-article-image" src="{{ im.url }}" alt="{{ plot }}"/>
+          </a>
+          <img class="d-lg-none rounded img-fluid mb-2 world-article-image" src="{{ im.url }}" alt="{{ plot }}"/>
+        {% endthumbnail %}
+      {% endif %}
+
+      <div class="clearfix chronicle-text">
+        {{ plot.player_abstract|phasesix_markup|resolve_wiki_links:wiki_links }}
+      </div>
+
+      {% with chapters=chronicle.chapters %}
+        {% if chapters %}
+          <h2 class="mt-5 world-section-heading">{% trans "Chapters" %}</h2>
+          <ol class="chronicle-chapters">
+            {% for chapter in chapters %}
+              <li class="chronicle-chapter">
+                <h3 class="chronicle-chapter-title">
+                  <span class="chronicle-numeral">{{ chapter.chapter_numeral }}</span>
+                  {{ chapter.name }}
+                </h3>
+                {% if chapter.player_summary %}
+                  <div class="chronicle-text">{{ chapter.player_summary|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+                {% endif %}
+                {% include "worlds/_chronicle_scenes.html" with scenes=chapter.scenes %}
+              </li>
+            {% endfor %}
+          </ol>
+        {% endif %}
+      {% endwith %}
+
+      {% if chronicle.locations %}
+        <h2 class="mt-5 world-section-heading">{% trans "Locations" %}</h2>
+        {% include "worlds/_chronicle_material.html" with items=chronicle.locations gallery="locations" %}
+      {% endif %}
+
+      {% if chronicle.handouts %}
+        <h2 class="mt-5 world-section-heading">{% trans "Handouts" %}</h2>
+        {% include "worlds/_chronicle_material.html" with items=chronicle.handouts gallery="handouts" %}
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

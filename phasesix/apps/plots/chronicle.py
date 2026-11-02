@@ -1,0 +1,84 @@
+"""Chronicles: master plots told on their world's page, safe for players.
+
+A master is canon of its world. Its chronicle shows the abstract, the
+chapters and scenes with their player summaries, and the locations and
+handouts; never GM notes, the GM description, NPCs or foes. The visibility
+flags are ignored, as a master hides everything from players again (see
+``Plot.make_master``). The GM-only holding element is left out with what it
+holds.
+"""
+
+from collections import defaultdict
+
+from django.utils.functional import cached_property
+
+from apps.plots.models import HOLDING_ELEMENT_NAME, Handout, Location, Plot
+from apps.plots.visibility import roman_numeral
+
+
+def world_chronicles(world, user):
+    """The masters ``user`` may see of the world's extension, newest first.
+
+    A world without an extension (a game master's own world) and the default
+    world, whose generic extension the own worlds' campaigns share, have none.
+    """
+    if world.extension_id is None or world.is_default:
+        return Plot.objects.none()
+    return (
+        Plot.objects.available_to(user)
+        .filter(world_extension_id=world.extension_id)
+        .select_related("epoch_extension")
+        .order_by("-created_at", "-pk")
+    )
+
+
+class Chronicle:
+    def __init__(self, plot):
+        self.plot = plot
+
+    @cached_property
+    def _elements(self):
+        elements = list(self.plot.plotelement_set.order_by("ordering", "pk"))
+        children = defaultdict(list)
+        for element in elements:
+            children[element.parent_id].append(element)
+        roots = [
+            element
+            for element in children[None]
+            if element.name != HOLDING_ELEMENT_NAME
+        ]
+        shown = []
+
+        def attach(element):
+            shown.append(element.id)
+            element.scenes = children[element.id]
+            for scene in element.scenes:
+                attach(scene)
+
+        for root in roots:
+            attach(root)
+        return roots, shown
+
+    @cached_property
+    def chapters(self):
+        """The root elements, numbered, with their ``scenes`` below them."""
+        roots, _ = self._elements
+        for number, chapter in enumerate(roots, start=1):
+            chapter.chapter_numeral = roman_numeral(number)
+        return roots
+
+    def _linked(self, model):
+        _, shown = self._elements
+        return (
+            model.objects.filter(plotelement__in=shown)
+            .distinct()
+            .order_by("name", "pk")
+        )
+
+    @cached_property
+    def locations(self):
+        return list(self._linked(Location))
+
+    @cached_property
+    def handouts(self):
+        return list(self._linked(Handout))

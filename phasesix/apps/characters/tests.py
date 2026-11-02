@@ -369,7 +369,9 @@ class CharacterStartPageImageTests(TestCase):
                 name_de="Epoch", identifier="start-page-epoch", type="e"
             )
         )
-        self.world = World.objects.create(name_de="Tirakan", brand_name_de="Tirakan")
+        self.world = World.objects.create(
+            is_core=True, name_de="Tirakan", brand_name_de="Tirakan"
+        )
         self.url = reverse(
             "characters:add_to_start_page", kwargs={"slug": self.character.slug}
         )

@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n campaign_extras %}
 
 <div class="campaign-settings">
   <header class="campaign-tab-header">
@@ -31,7 +31,26 @@
           {% trans "World" %}
           <span>{% trans "The game world this campaign is set in" %}</span>
         </dt>
-        <dd>{{ object.world_extension }}</dd>
+        <dd>
+          {% campaign_world object request.user as world %}
+          {% if world %}
+            <a href="{{ world.get_absolute_url }}">{{ world }}</a>
+            {% if not world.is_core %}
+              <span class="text-body-secondary">({% blocktrans with rules=object.world_extension %}own world, {{ rules }} rules{% endblocktrans %})</span>
+            {% endif %}
+            {% if not world.is_core and world.created_by_id == request.user.id %}
+              <button type="button"
+                      class="btn btn-outline-primary btn-sm ms-2"
+                      data-sidebar-right-url="{% url 'worlds:xhr_world_settings' slug=world.slug %}"
+                      data-sidebar-right-event-after="refresh-campaign-settings"
+                      data-sidebar-right-title="{% trans 'World settings' %}">
+                <i class="fas fa-pencil-alt" aria-hidden="true"></i> {% trans "Edit world" %}
+              </button>
+            {% endif %}
+          {% else %}
+            {{ object.world_extension }}
+          {% endif %}
+        </dd>
       </div>
       <div class="campaign-settings-row">
         <dt>

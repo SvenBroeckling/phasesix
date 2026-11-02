@@ -38,3 +38,11 @@ def language_widget(context, language, character=None, add_button=False):
         {"language": language, "character": character, "add_button": add_button}
     )
     return context
+
+
+@register.simple_tag
+def has_chronicles(world, user):
+    """Whether the world has chronicles ``user`` may read, for its tabs."""
+    from apps.plots.chronicle import world_chronicles
+
+    return world_chronicles(world, user).exists()

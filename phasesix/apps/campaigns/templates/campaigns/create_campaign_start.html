@@ -31,17 +31,7 @@
         </span>
       </a>
     {% for plot in plots %}
-      {% if world_extension and world_extension.fixed_epoch %}
-        {% url "campaigns:create_data" world_pk=world_extension.id epoch_pk=world_extension.fixed_epoch.id as data_url %}
-      {% elif world_extension %}
-        {% url "campaigns:create_data" world_pk=world_extension.id epoch_pk=plot.epoch_extension.id as data_url %}
-      {% elif plot.world_extension.fixed_epoch %}
-        {% url "campaigns:create_data" world_pk=plot.world_extension.id epoch_pk=plot.world_extension.fixed_epoch.id as data_url %}
-      {% else %}
-        {% url "campaigns:create_data" world_pk=plot.world_extension.id epoch_pk=plot.epoch_extension.id as data_url %}
-      {% endif %}
-      <a class="creation-choice-card plot-choice-card"
-         href="{{ data_url }}?plot_pk={{ plot.id }}{% if not plot.world_extension.fixed_extensions.exists %}{% for extension in plot.extensions.all %}&extensions={{ extension.id }}{% endfor %}{% endif %}">
+      <a class="creation-choice-card plot-choice-card" href="{{ plot.get_adopt_url }}">
         <span class="creation-choice-card-visual">
           {% if plot.image %}
             {% focal_crop plot as image_crop %}

@@ -2,7 +2,8 @@
 
 Every step is read from data the campaign already has, so it ticks itself
 off: a player character, a chapter of the plot, an NPC, a location or
-handout linked into the plot, and a table. The template
+handout linked into the plot, a first wiki page of the campaign's own world
+(only for a world without rules of its own) and a table. The template
 (``campaigns/plot/_getting_started.html``) knows each step's action.
 """
 
@@ -57,8 +58,24 @@ class GettingStarted:
                 _("Add a location or handout"),
                 self._linked(PlotElementLocation, PlotElementHandout),
             ),
+            *self._world_steps(),
             # Opening the table for the first time creates it.
             Step("table", _("Open the table"), self.campaign.table_set.exists()),
+        ]
+
+    def _world_steps(self):
+        """The first wiki page of an own world the game master started empty."""
+        world = self.campaign.world
+        if world is None or world.is_core or world.extension_id is not None:
+            return []
+        if world.created_by_id != self.campaign.created_by_id:
+            return []
+        return [
+            Step(
+                "world",
+                _("Write the first page of your world"),
+                world.wikipage_set.exists(),
+            )
         ]
 
     @cached_property

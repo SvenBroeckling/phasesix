@@ -1,7 +1,9 @@
 """Worlds, their wiki and their foes.
 
-A world is readable when it is active or the user may edit it, a wiki page
-when it is active or the user may edit it. Only wiki pages are writable; every
+A world is readable when ``World.objects.visible_to`` lets the user see it
+(active core worlds, the worlds of campaigns they may view, their own), a wiki
+page of it when it is active or the user may edit it. Only wiki pages are
+writable; every
 write is recorded as a reversion revision of the user. Editors upload the
 world's image, a page's image and additional page images.
 """
@@ -27,6 +29,7 @@ from apps.knowledge.docs import (
     image_url,
     index,
     link,
+    participated_campaigns,
     save_image,
     searcher,
 )
@@ -69,9 +72,7 @@ IMAGE_COMMENT = "Image uploaded via LLM access"
 
 
 def readable_worlds(user):
-    if user.is_superuser:
-        return World.objects.all()
-    return World.objects.filter(Q(is_active=True) | Q(created_by=user))
+    return World.objects.visible_to(user)
 
 
 def readable_pages(user):
@@ -80,7 +81,7 @@ def readable_pages(user):
         return pages
     return pages.filter(
         Q(is_active=True) | Q(created_by=user),
-        Q(world__is_active=True) | Q(world__created_by=user),
+        world__in=readable_worlds(user),
     )
 
 
@@ -199,12 +200,27 @@ class WorldDoc(Doc):
 
 
 class WorldsIndex(Doc):
+    """The core worlds, and the worlds of the user's campaigns and their own."""
+
     def read(self):
-        worlds = [
-            Entry(link("world", world=world.slug), world.name, world.brand_claim)
-            for world in readable_worlds(self.user).exclude(slug=None)
-        ]
-        return index("Worlds", {"Worlds": worlds})
+        worlds = readable_worlds(self.user).exclude(slug=None)
+        own = worlds.filter(is_core=False).filter(
+            Q(created_by=self.user) | Q(campaigns__in=participated_campaigns(self.user))
+        )
+
+        def entries(worlds):
+            return [
+                Entry(link("world", world=world.slug), world.name, world.brand_claim)
+                for world in worlds.distinct()
+            ]
+
+        return index(
+            "Worlds",
+            {
+                "Worlds": entries(worlds.filter(is_core=True)),
+                "Worlds of your campaigns": entries(own),
+            },
+        )
 
 
 class WorldConcept(WorldDoc):

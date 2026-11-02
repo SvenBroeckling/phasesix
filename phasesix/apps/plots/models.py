@@ -1,5 +1,6 @@
 import os
 import uuid
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.core.files.base import ContentFile
@@ -149,6 +150,24 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         if self.campaign_id:
             return self.campaign.get_absolute_url()
         return reverse("curators_desk:master_plot", kwargs={"pk": self.pk})
+
+    def get_adopt_url(self):
+        """Campaign creation starting from this master, in its world and epoch
+        and with its extensions, unless the world fixes them."""
+        world = self.world_extension
+        url = reverse(
+            "campaigns:create_data",
+            kwargs={
+                "world_pk": world.pk,
+                "epoch_pk": (world.fixed_epoch or self.epoch_extension).pk,
+            },
+        )
+        query = [("plot_pk", self.pk)]
+        if not world.fixed_extensions.exists():
+            query += [
+                ("extensions", extension.pk) for extension in self.extensions.all()
+            ]
+        return f"{url}?{urlencode(query)}"
 
     def content_for(self, campaign, user):
         """The PCs, NPCs, foes, locations and handouts ``user`` may see."""

@@ -21,6 +21,7 @@ class WorldTestCase(KnowledgeTestCase):
         cls.owner = create_user("owner")
         cls.owner_token = AccessToken.issue(cls.owner)
         cls.world = World.objects.create(
+            is_core=True,
             name_de="Welt",
             name_en="World",
             brand_name_de="Welt",
@@ -336,7 +337,11 @@ class WikiSearchTest(WorldTestCase):
 
     def test_search_in_a_world_is_not_crowded_out_by_other_worlds(self):
         crowded = World.objects.create(
-            name_de="Voll", brand_name_de="Voll", slug="voll", is_active=True
+            is_core=True,
+            name_de="Voll",
+            brand_name_de="Voll",
+            slug="voll",
+            is_active=True,
         )
         WikiPage.objects.bulk_create(
             WikiPage(world=crowded, slug=f"stadt-{n}", name_de=f"Stadt {n}", ordering=0)
@@ -350,7 +355,11 @@ class WikiSearchTest(WorldTestCase):
 
     def test_search_fetches_pages_in_chunks(self):
         crowded = World.objects.create(
-            name_de="Voll", brand_name_de="Voll", slug="voll", is_active=True
+            is_core=True,
+            name_de="Voll",
+            brand_name_de="Voll",
+            slug="voll",
+            is_active=True,
         )
         WikiPage.objects.bulk_create(
             WikiPage(

@@ -1,0 +1,15 @@
+{% load rules_extras %}
+{# The scenes below a chapter or scene of a chronicle, all levels deep. #}
+{% if scenes %}
+  <ol class="chronicle-scenes">
+    {% for scene in scenes %}
+      <li class="chronicle-scene">
+        <h4 class="chronicle-scene-title">{{ scene.name }}</h4>
+        {% if scene.player_summary %}
+          <div class="chronicle-text">{{ scene.player_summary|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+        {% endif %}
+        {% include "worlds/_chronicle_scenes.html" with scenes=scene.scenes %}
+      </li>
+    {% endfor %}
+  </ol>
+{% endif %}

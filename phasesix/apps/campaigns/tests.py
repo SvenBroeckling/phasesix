@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import ANY, Mock, patch
 from uuid import uuid4
 
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -28,6 +29,8 @@ from apps.campaigns.views import (
     CreateCampaignView,
 )
 from apps.characters.models import Character
+from apps.worlds.models import World
+from phasesix.migration_testing import MigratedBackTestCase
 
 
 class CampaignCreationTests(SimpleTestCase):
@@ -111,7 +114,9 @@ class CampaignCreationTests(SimpleTestCase):
         view.object = None
         form_class = modelform_factory(Campaign, fields=CreateCampaignDataView.fields)
 
-        form = view.get_form(form_class)
+        # A core world: no own world to choose, and no database here.
+        with patch.object(CreateCampaignDataView, "gets_own_world", False):
+            form = view.get_form(form_class)
 
         self.assertNotIn("currency_map", form.fields)
         self.assertIn("starting_template_points", form.fields)
@@ -172,6 +177,14 @@ class CampaignCreationTileTests(TestCase):
         extension_fields = {"is_active": True, "is_mandatory": False}
         cls.world = Extension.objects.create(
             name_en="Vellmoor", identifier="tile-world", type="w", **extension_fields
+        )
+        # Only core worlds (and own worlds) are offered at campaign creation.
+        World.objects.create(
+            is_core=True,
+            name_de="Vellmoor",
+            brand_name_de="Vellmoor",
+            slug="vellmoor",
+            extension=cls.world,
         )
         cls.epoch = Extension.objects.create(
             name_en="Gaslight", identifier="tile-epoch", type="e", **extension_fields
@@ -1991,10 +2004,11 @@ class CampaignDataPageTests(TestCase):
 
         # name, in game date, abstract, currency map, career points
         self.assertContains(response, 'form-floating"', count=5)
+        # The world extension has no core world: the campaign gets its own.
         self.assertEqual(
             response.context["creation_summary"],
             {
-                "world": self.world,
+                "world": gettext("Your own world"),
                 "epoch": self.epoch,
                 "extensions": ANY,
                 "plot": self.master,
@@ -4061,3 +4075,266 @@ class PlotMasterScopeTests(TestCase):
         self.assertEqual(self.question(self.antique_master).status_code, 403)
         self.campaign.refresh_from_db()
         self.assertEqual(self.campaign.epoch_extension, self.modern)
+
+
+class OwnWorldsMigrationTests(MigratedBackTestCase):
+    """campaigns/0042: core worlds are marked, every other campaign gets its world."""
+
+    migrate_to = [
+        ("campaigns", "0041_campaign_world"),
+        ("worlds", "0041_world_is_core"),
+    ]
+
+    def test_campaigns_without_a_core_world_get_their_own(self):
+        import importlib
+
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.rules.models import Extension
+        from apps.worlds.models import World
+
+        migration = importlib.import_module(
+            "apps.campaigns.migrations.0042_campaign_own_worlds"
+        )
+        gm = User.objects.create_user("own-worlds-gm")
+        elinnar = User.objects.create_user("own-worlds-elinnar")
+        epoch = Extension.objects.create(name_de="E", identifier="ow-epoch", type="e")
+        tirakan, generic, froe = (
+            Extension.objects.create(name_de=name, identifier=identifier, type="w")
+            for name, identifier in (
+                ("Tirakan", "tirakan"),
+                ("Phase Six", "ow-generic"),
+                ("Froe", "ow-froe"),
+            )
+        )
+        core = World.objects.create(
+            name_de="Tirakan", brand_name_de="T", slug="ow-tirakan", extension=tirakan
+        )
+        World.objects.create(
+            name_de="Phase Six",
+            brand_name_de="P",
+            slug="ow-phase-six",
+            extension=generic,
+            is_default=True,
+            is_active=False,
+        )
+        froe_world = World.objects.create(
+            name_de="Froe", brand_name_de="F", slug="ow-froe", extension=froe
+        )
+        World.objects.create(name_de="Taken", brand_name_de="T", slug="bernstedt")
+        currency_map = CurrencyMap.objects.create(name="Coins")
+
+        def campaign(name, world_extension, created_by=gm):
+            return Campaign.objects.create(
+                name=name,
+                created_by=created_by,
+                world_extension=world_extension,
+                epoch_extension=epoch,
+                currency_map=currency_map,
+            )
+
+        on_core = campaign("Burg", tirakan)
+        on_froe = campaign("Froe game", froe, elinnar)
+        own = campaign("Bernstedt", generic)
+
+        migration.own_worlds(self.old_apps, None)
+
+        core.refresh_from_db()
+        self.assertTrue(core.is_core)
+        worlds = dict(Campaign.objects.values_list("pk", "world"))
+        self.assertIsNone(worlds[on_core.pk])
+        self.assertEqual(worlds[on_froe.pk], froe_world.pk)
+        created = World.objects.get(pk=worlds[own.pk])
+        self.assertEqual(
+            (created.name, created.slug, created.created_by, created.extension),
+            ("Bernstedt", "bernstedt-2", gm, None),
+        )
+        self.assertFalse(created.is_core)
+
+        migration.no_own_worlds(self.old_apps, None)
+
+        self.assertFalse(Campaign.objects.filter(world__isnull=False).exists())
+        self.assertFalse(World.objects.filter(pk=created.pk).exists())
+        self.assertTrue(World.objects.filter(pk=froe_world.pk).exists())
+
+
+class CampaignOwnWorldTests(TestCase):
+    """A campaign without a core world plays in a world of its own."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.rules.models import Extension
+        from apps.worlds.models import World
+
+        cls.gm = User.objects.create_user("own-world-gm")
+        cls.other_gm = User.objects.create_user("own-world-other")
+        cls.currency = CurrencyMap.objects.create(name="Coins")
+        cls.epoch = Extension.objects.create(
+            name_de="Moderne", identifier="ow-modern", type="e"
+        )
+        cls.generic, cls.core_extension, cls.rules = (
+            Extension.objects.create(name_de=name, identifier=identifier, type="w")
+            for name, identifier in (
+                ("Phase Six", "ow-phasesix"),
+                ("Kernland", "ow-core"),
+                ("Froe", "ow-rules"),
+            )
+        )
+        World.objects.create(
+            name_de="Phase Six",
+            brand_name_de="Phase Six",
+            slug="ow-phase-six",
+            extension=cls.generic,
+            is_default=True,
+            is_active=False,
+        )
+        cls.core = World.objects.create(
+            name_de="Kernland",
+            brand_name_de="Kernland",
+            slug="ow-kernland",
+            extension=cls.core_extension,
+            is_core=True,
+        )
+        cls.rules_world = World.objects.create(
+            name_de="Froewelt",
+            brand_name_de="Froe",
+            slug="ow-froewelt",
+            extension=cls.rules,
+            created_by=cls.gm,
+        )
+
+    def setUp(self):
+        self.client.force_login(self.gm)
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"
+
+    def create(self, world_extension, **data):
+        url = reverse(
+            "campaigns:create_data",
+            kwargs={"world_pk": world_extension.pk, "epoch_pk": self.epoch.pk},
+        )
+        payload = {
+            "name": "Moorlicht",
+            "currency_map": self.currency.pk,
+            "starting_template_points": 10,
+            **data,
+        }
+        response = self.client.post(url, payload)
+        self.assertEqual(response.status_code, 302, response.content)
+        return Campaign.objects.get(name=payload["name"])
+
+    def test_the_world_step_offers_your_own_world(self):
+        response = self.client.get(reverse("campaigns:create_world"))
+
+        self.assertContains(response, "Kernland")
+        self.assertContains(response, "Your own world")
+        self.assertContains(response, "Your world")
+        self.assertContains(response, "Froe")
+        self.client.force_login(self.other_gm)
+        response = self.client.get(reverse("campaigns:create_world"))
+        self.assertNotContains(response, "Froe")
+
+    def test_a_campaign_without_a_core_world_gets_a_new_one(self):
+        campaign = self.create(self.generic)
+
+        world = campaign.world
+        self.assertEqual(
+            (world.name, world.created_by, world.extension, world.is_core),
+            ("Moorlicht", self.gm, None, False),
+        )
+        self.assertEqual(campaign.world_extension, self.generic)
+
+    def test_the_game_master_may_set_it_in_one_of_their_worlds(self):
+        from apps.campaigns.own_worlds import create_own_world
+
+        mine = create_own_world("Nebelreich", self.gm)
+        create_own_world("Fremdreich", self.other_gm)
+        url = reverse(
+            "campaigns:create_data",
+            kwargs={"world_pk": self.generic.pk, "epoch_pk": self.epoch.pk},
+        )
+        form = self.client.get(url).context["form"]
+        self.assertEqual(list(form.fields["own_world"].queryset), [mine])
+
+        campaign = self.create(self.generic, own_world=mine.pk)
+
+        self.assertEqual(campaign.world, mine)
+        self.assertFalse(World.objects.filter(name_de="Moorlicht").exists())
+
+    def test_a_core_world_campaign_has_no_world_of_its_own(self):
+        url = reverse(
+            "campaigns:create_data",
+            kwargs={"world_pk": self.core_extension.pk, "epoch_pk": self.epoch.pk},
+        )
+        self.assertNotContains(self.client.get(url), "plays in a world of its own")
+
+        self.assertIsNone(self.create(self.core_extension).world)
+
+    def test_a_world_with_its_own_rules_is_used_as_it_is(self):
+        self.assertEqual(self.create(self.rules).world, self.rules_world)
+
+    def test_the_campaign_page_links_the_world_and_the_gm_may_edit_it(self):
+        campaign = self.create(self.generic)
+
+        # The fixtures have no images for the page's backdrop.
+        with patch.object(Campaign, "get_backdrop_image_url", return_value=""):
+            page = self.client.get(campaign.get_absolute_url())
+        self.assertContains(page, campaign.world.get_absolute_url())
+        fragment = self.client.get(
+            reverse(
+                "campaigns:xhr_campaign_fragment",
+                kwargs={"pk": campaign.pk, "fragment_template": "settings"},
+            )
+        )
+        self.assertContains(fragment, "own world, Phase Six rules")
+        self.assertContains(
+            fragment,
+            reverse("worlds:xhr_world_settings", kwargs={"slug": campaign.world.slug}),
+        )
+
+    def test_the_checklist_asks_for_the_first_page_of_the_world(self):
+        from apps.campaigns.getting_started import GettingStarted
+        from apps.worlds.models import WikiPage
+
+        campaign = self.create(self.generic)
+
+        steps = {step.key: step.done for step in GettingStarted(campaign).steps}
+        self.assertIs(steps["world"], False)
+        WikiPage.objects.create(name_de="Hafen", world=campaign.world)
+        steps = {step.key: step.done for step in GettingStarted(campaign).steps}
+        self.assertIs(steps["world"], True)
+        core = self.create(self.core_extension, name="Burgfest")
+        self.assertNotIn("world", [s.key for s in GettingStarted(core).steps])
+
+    def test_a_clone_stays_in_the_world(self):
+        campaign = self.create(self.generic)
+
+        self.assertEqual(campaign.clone().world, campaign.world)
+
+    def test_the_game_master_renames_and_describes_their_world(self):
+        campaign = self.create(self.generic)
+        url = reverse("worlds:xhr_world_settings", kwargs={"slug": campaign.world.slug})
+
+        response = self.client.post(
+            url, {"name": "Nebelmoor", "description": "Nebel über allem."}
+        )
+
+        self.assertEqual(response.status_code, 302)
+        world = World.objects.get(pk=campaign.world_id)
+        self.assertEqual((world.name_de, world.name_en), ("Nebelmoor", "Nebelmoor"))
+        self.assertEqual(world.description_1_de, "Nebel über allem.")
+        # The campaign is world viewable: others see the world, not its settings.
+        self.client.force_login(self.other_gm)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_core_worlds_have_no_settings_sidebar(self):
+        from django.contrib.auth.models import User
+
+        admin = User.objects.create_superuser("own-world-admin")
+        self.client.force_login(admin)
+        url = reverse("worlds:xhr_world_settings", kwargs={"slug": self.core.slug})
+
+        self.assertEqual(self.client.get(url).status_code, 403)

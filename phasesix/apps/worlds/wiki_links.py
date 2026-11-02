@@ -5,49 +5,36 @@ from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
 from transmeta import get_real_fieldname_in_each_language
 
-from apps.worlds.models import WikiPage, World
+from apps.worlds import resolve
+from apps.worlds.models import WikiPage
 from phasesix.utils import WIKI_LINK_RE
 
 
 class WikiLinks:
-    """Resolves ``[[slug|Label]]`` to the wiki pages of one world extension.
+    """Resolves ``[[slug|Label]]`` to the wiki pages of one world.
 
     The pages are loaded with one query at the first link, so a view renders
-    all its texts through one instance. Without an extension, and for an
-    unknown or inactive page, a link shows its label (or its slug).
+    all its texts through one instance. Without a world, and for an unknown or
+    inactive page, a link shows its label (or its slug).
     """
 
-    def __init__(self, extension_id=None):
-        self.extension_id = extension_id
+    def __init__(self, world=None):
+        linkable = world is not None and world.slug and world.is_active
+        self.world = world if linkable else None
 
     @classmethod
     def for_plot(cls, plot, campaign=None):
-        """The links of the plot's world, or of the campaign's."""
-        return cls(
-            getattr(plot, "world_extension_id", None)
-            or getattr(campaign, "world_extension_id", None)
-        )
+        """The links of the world of the plot's campaign (or ``campaign``)."""
+        return cls(resolve.plot_world(plot, campaign))
 
     @classmethod
     def for_character(cls, character):
         """The links of the character's world."""
-        world = character.world
-        return cls(world.pk if world else None)
-
-    @cached_property
-    def world(self):
-        """The world whose wiki the links point to; ``None`` without one."""
-        if self.extension_id is None:
-            return None
-        return (
-            World.objects.filter(extension_id=self.extension_id)
-            .exclude(slug=None)
-            .first()
-        )
+        return cls(resolve.character_world(character))
 
     @cached_property
     def pages(self):
-        if self.extension_id is None:
+        if self.world is None:
             return {}
         names = [
             name
@@ -55,9 +42,7 @@ class WikiLinks:
             for name in get_real_fieldname_in_each_language(field)
         ]
         pages = (
-            WikiPage.objects.filter(
-                world__extension_id=self.extension_id, is_active=True
-            )
+            WikiPage.objects.filter(world=self.world, is_active=True)
             .select_related("world")
             .only("slug", "world__slug", *names)
         )

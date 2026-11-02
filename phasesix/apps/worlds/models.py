@@ -1,6 +1,8 @@
 import reversion
+from django.apps import apps
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
@@ -16,6 +18,26 @@ from phasesix.models import (
     image_upload_path,
 )
 from phasesix.utils import static_thumbnail
+
+
+class WorldQuerySet(models.QuerySet):
+    def core(self):
+        """The platform's worlds, listed on the start page and the world list."""
+        return self.filter(is_core=True, is_active=True)
+
+    def visible_to(self, user):
+        """Active core worlds, the user's own worlds and the worlds of the
+        campaigns the user may view; every world for a superuser."""
+        if user.is_superuser:
+            return self.all()
+        Campaign = apps.get_model("campaigns", "Campaign")
+        campaigns = Campaign.objects.viewable_by(user).filter(world__isnull=False)
+        visible = Q(is_core=True, is_active=True) | Q(
+            is_active=True, pk__in=campaigns.values("world")
+        )
+        if user.is_authenticated:
+            visible |= Q(created_by=user)
+        return self.filter(visible)
 
 
 @reversion.register
@@ -35,6 +57,7 @@ class World(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         ("img/pdf_backgrounds/nexus-background.png", "Nexus"),
     )
     image_upload_to = "world_images"
+    objects = WorldQuerySet.as_manager()
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -73,6 +96,14 @@ class World(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
     is_active = models.BooleanField(_("is active"), default=True)
     is_default = models.BooleanField(_("is default"), default=False)
+    is_core = models.BooleanField(
+        _("is core world"),
+        default=False,
+        help_text=_(
+            "One of the platform's worlds, listed for everyone. Other worlds belong "
+            "to game masters and are seen through their campaigns."
+        ),
+    )
     extension = models.ForeignKey(
         "rules.Extension",
         verbose_name=_("extension"),
@@ -129,6 +160,9 @@ class World(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
     def may_edit(self, user):
         return user.is_superuser or user == self.created_by
+
+    def may_view(self, user):
+        return World.objects.visible_to(user).filter(pk=self.pk).exists()
 
     def get_absolute_url(self):
         return reverse("worlds:detail", args=[self.slug])
@@ -221,6 +255,10 @@ class WikiPageQuerySet(models.QuerySet):
         if world is None:
             return self.all()
         return self.filter(world=world)
+
+    def visible_to(self, user):
+        """The pages of the worlds ``user`` may view."""
+        return self.filter(world__in=World.objects.visible_to(user))
 
 
 @reversion.register

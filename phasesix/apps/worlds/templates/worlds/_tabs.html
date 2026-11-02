@@ -1,11 +1,22 @@
 {% load i18n world_extras %}
+{# On a chronicle page ``object`` is the world and ``chronicle`` is set. #}
 <li class="nav-item">
-  <a class="nav-link{% if object.is_world %} active{% endif %}" href="{{ object.world.get_absolute_url }}"
-     {% if object.is_world %}aria-current="page"{% endif %}>
+  <a class="nav-link{% if object.is_world and not chronicle %} active{% endif %}" href="{{ object.world.get_absolute_url }}"
+     {% if object.is_world and not chronicle %}aria-current="page"{% endif %}>
     <i class="fas fa-globe" aria-hidden="true"></i>
     <span>{% trans "World" %}</span>
   </a>
 </li>
+{% has_chronicles object.world user as world_has_chronicles %}
+{% if world_has_chronicles %}
+  <li class="nav-item">
+    <a class="nav-link{% if chronicle %} active{% endif %}" href="{{ object.world.get_absolute_url }}#chronicles"
+       {% if chronicle %}aria-current="true"{% endif %}>
+      <i class="gi gi-delapouite-scroll-quill" aria-hidden="true"></i>
+      <span>{% trans "Chronicles" %}</span>
+    </a>
+  </li>
+{% endif %}
 
 {% for page in object.world.wikipage_set.get_top_level %}
   {% with in_section=object|is_subpage_of:page %}

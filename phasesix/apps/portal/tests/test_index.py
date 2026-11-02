@@ -73,6 +73,7 @@ class IndexTestData(TestCase):
             name_de="Brand", identifier="vd2-brand", type="w"
         )
         cls.brand = World.objects.create(
+            is_core=True,
             name_de="Brandland",
             name_en="Brandland",
             slug="brandland",

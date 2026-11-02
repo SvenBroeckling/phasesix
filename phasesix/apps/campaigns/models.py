@@ -66,6 +66,17 @@ class CampaignQuerySet(models.QuerySet):
             return self.filter(world_extension=world.extension)
         return self.all()
 
+    def viewable_by(self, user):
+        """World viewable campaigns and those ``user`` runs or plays in."""
+        viewable = models.Q(visibility=Campaign.Visibility.PUBLIC)
+        if user.is_authenticated:
+            viewable |= models.Q(created_by=user) | models.Q(
+                pk__in=self.model.objects.filter(character__created_by=user).values(
+                    "pk"
+                )
+            )
+        return self.filter(viewable)
+
 
 class Campaign(ModelWithImage):
     class Visibility(models.TextChoices):
@@ -140,6 +151,18 @@ class Campaign(ModelWithImage):
         on_delete=models.CASCADE,
         related_name="campaign_world_set",
         verbose_name=_("World"),
+    )
+    world = models.ForeignKey(
+        "worlds.World",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="campaigns",
+        verbose_name=_("own world"),
+        help_text=_(
+            "The game master's own world the campaign is set in; empty for a core "
+            "world, which comes from the world extension."
+        ),
     )
     extensions = models.ManyToManyField(
         "rules.Extension",
@@ -439,6 +462,8 @@ class Campaign(ModelWithImage):
                 is_favorite=self.is_favorite,
                 epoch_extension=self.epoch_extension,
                 world_extension=self.world_extension,
+                # The clone is the same game master's, so it shares their world.
+                world=self.world,
                 starting_template_points=self.starting_template_points,
                 roll_on_site=self.roll_on_site,
                 discord_integration=self.discord_integration,

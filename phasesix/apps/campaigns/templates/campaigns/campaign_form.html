@@ -28,6 +28,18 @@
           </div>
         </section>
 
+        {% if own_world %}
+          <section class="character-details-section">
+            <h2>{% trans "World" %}</h2>
+            {% if fixed_world %}
+              <p>{% blocktrans with world=fixed_world %}The campaign is set in your world {{ world }}.{% endblocktrans %}</p>
+            {% else %}
+              <p>{% trans "The campaign plays in a world of its own. You write its wiki while you play; your players read it with the campaign." %}</p>
+              {% if "own_world" in form.fields %}{% bootstrap_field form.own_world layout="floating" %}{% endif %}
+            {% endif %}
+          </section>
+        {% endif %}
+
         <section class="character-details-section">
           <h2>{% trans "Story" %}</h2>
           {% bootstrap_field form.abstract layout="floating" %}

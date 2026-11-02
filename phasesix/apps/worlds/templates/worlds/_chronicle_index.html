@@ -1,0 +1,49 @@
+{% load i18n portal_extras rules_extras thumbnail %}
+{# The world's master plots, told as chronicles (see apps.plots.chronicle). #}
+{% if chronicles %}
+  <section class="wiki-page-index chronicle-index mt-5" id="chronicles" aria-labelledby="chronicle-index-title">
+    <div class="wiki-page-index-heading">
+      <span></span>
+      <h2 id="chronicle-index-title">{% trans "Chronicles" %}</h2>
+      <span></span>
+    </div>
+    <p class="chronicle-index-intro">{% trans "Stories played in this world. Each one can start your own campaign." %}</p>
+
+    <div class="wiki-page-index-grid">
+      {% for plot in chronicles %}
+        {% url 'world:chronicle' world_slug=world.slug pk=plot.id as chronicle_url %}
+        <article class="wiki-page-index-card">
+          <a class="wiki-page-index-visual" href="{{ chronicle_url }}" aria-label="{{ plot }}">
+            {% if plot.image %}
+              {% focal_crop plot as image_crop %}
+              {% thumbnail plot.image "800x450" crop=image_crop as im %}
+                <img src="{{ im.url }}" alt="" {% focal_image_attrs plot %}>
+              {% endthumbnail %}
+            {% else %}
+              <span class="wiki-page-index-sigil" aria-hidden="true">
+                <i class="gi gi-delapouite-scroll-quill"></i>
+              </span>
+            {% endif %}
+            <span class="wiki-page-index-shade"></span>
+            <h3>{{ plot }}</h3>
+          </a>
+
+          <div class="wiki-page-index-excerpt">
+            <p class="chronicle-index-epoch">
+              {{ plot.epoch_extension }}
+              {% if plot.is_homebrew %}{% include 'plots/includes/_private_badge.html' %}{% endif %}
+            </p>
+            {% if plot.player_abstract %}
+              <p>{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:32 }}</p>
+            {% endif %}
+          </div>
+
+          <a class="wiki-page-index-link" href="{{ chronicle_url }}" aria-label="{% trans 'Read the chronicle' %}: {{ plot }}">
+            <span aria-hidden="true"></span>
+            <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
+          </a>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}

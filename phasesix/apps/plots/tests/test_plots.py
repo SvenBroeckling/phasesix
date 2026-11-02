@@ -4695,6 +4695,8 @@ class PlotWikiLinkTests(OwnPlotTestCase):
             name_en="Lonely", identifier="wiki-lonely", type="w"
         )
         campaign, plot = self.make_campaign("Lonely")
+        campaign.world_extension = lonely
+        campaign.save()
         plot.world_extension = lonely
         plot.player_abstract = "Ride to [[asgoran|the city]] and [[asgoran]]."
         plot.save()

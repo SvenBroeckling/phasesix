@@ -115,6 +115,7 @@ class PlotDocsTest(KnowledgeTestCase):
 
     def test_the_world_is_linked_only_when_the_reader_may_read_it(self):
         world = World.objects.create(
+            is_core=True,
             name_de="Sagawelt",
             brand_name_de="Sagawelt",
             slug="sagawelt",

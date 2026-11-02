@@ -1,5 +1,6 @@
 from urllib.parse import urlencode
 
+from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -23,6 +24,7 @@ from django.views.generic import (
     UpdateView,
 )
 
+from apps.campaigns import own_worlds
 from apps.campaigns.forms import (
     ApplyCampaignSettingsForm,
     CampaignSettingsGameForm,
@@ -105,11 +107,20 @@ class CreateCampaignView(TemplateView):
 
 
 class CreateCampaignWorldView(TemplateView):
+    """The core worlds, "Your own world" (the generic world extension) and the
+    game master's own worlds that bring their own rules."""
+
     template_name = "campaigns/create_campaign.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["extensions"] = Extension.objects.selectable(Extension.TYPE_WORLD)
+        context["extensions"] = own_worlds.world_extensions(self.request.user)
+        context["generic_extension"] = own_worlds.generic_world_extension()
+        context["own_extension_ids"] = set(
+            own_worlds.own_rule_worlds(self.request.user).values_list(
+                "extension", flat=True
+            )
+        )
         return context
 
 
@@ -159,6 +170,16 @@ class CreateCampaignDataView(CreateView):
     def world(self):
         return get_object_or_404(Extension, pk=self.kwargs["world_pk"])
 
+    @cached_property
+    def gets_own_world(self):
+        """Whether the campaign is set in a world of its own, not a core world."""
+        return own_worlds.is_own_world_extension(self.world)
+
+    @cached_property
+    def fixed_world(self):
+        """The game master's world that brings the chosen world extension."""
+        return own_worlds.fixed_own_world(self.world, self.request.user)
+
     def selected_extensions(self):
         """The extensions the campaign gets: the world's fixed ones, the master's,
         or the chosen ones."""
@@ -173,12 +194,33 @@ class CreateCampaignDataView(CreateView):
         form = super().get_form(form_class)
         if is_tirakan_world(self.request.world):
             form.fields.pop("currency_map", None)
+        if self.gets_own_world and self.fixed_world is None:
+            choices = own_worlds.own_worlds(self.request.user)
+            if choices.exists():
+                form.fields["own_world"] = forms.ModelChoiceField(
+                    queryset=choices,
+                    required=False,
+                    label=_("World"),
+                    empty_label=_("A new world, named after the campaign"),
+                    help_text=_(
+                        "Set the campaign in one of your worlds to share its wiki "
+                        "with your other campaigns there."
+                    ),
+                )
         return form
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        if self.fixed_world:
+            world = self.fixed_world
+        elif self.gets_own_world:
+            world = _("Your own world")
+        else:
+            world = self.world
+        context["own_world"] = self.gets_own_world
+        context["fixed_world"] = self.fixed_world
         context["creation_summary"] = {
-            "world": self.world,
+            "world": world,
             "epoch": get_object_or_404(Extension, pk=self.kwargs["epoch_pk"]),
             "extensions": self.selected_extensions(),
             "plot": self.plot,
@@ -205,6 +247,12 @@ class CreateCampaignDataView(CreateView):
                 return self.form_invalid(form)
             if plot.image:
                 obj.image = _copy_field_file(plot.image)
+        if self.gets_own_world:
+            obj.world = (
+                self.fixed_world
+                or form.cleaned_data.get("own_world")
+                or own_worlds.create_own_world(obj.name, self.request.user)
+            )
         obj.save()
 
         obj.extensions.set(self.selected_extensions())

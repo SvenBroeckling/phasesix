@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Case, F, Q, Value, When
 from django.db.models.functions import Coalesce, Lower, NullIf
-from django.http import Http404, HttpResponseRedirect, JsonResponse
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse_lazy
 from django.utils.translation import get_language
@@ -14,8 +14,10 @@ from django.views import View
 from django.views.generic import CreateView, DetailView, ListView, TemplateView
 from transmeta import fallback_language, get_real_fieldname_in_each_language
 
-from apps.worlds.forms import WikiPageForm, WikiPageTextForm
+from apps.plots.chronicle import Chronicle, world_chronicles
+from apps.worlds.forms import OwnWorldForm, WikiPageForm, WikiPageTextForm
 from apps.worlds.models import WikiPage, World
+from apps.worlds.wiki_links import WikiLinks
 
 
 class WorldListView(ListView):
@@ -23,10 +25,17 @@ class WorldListView(ListView):
     template_name = "worlds/world_list.html"
 
     def get_queryset(self):
-        return World.objects.filter(is_active=True)
+        return World.objects.core()
 
 
-class WorldDetailView(DetailView):
+class VisibleMixin:
+    """Only worlds, or pages of worlds, the user may view; others are not found."""
+
+    def get_queryset(self):
+        return self.model.objects.visible_to(self.request.user)
+
+
+class WorldDetailView(VisibleMixin, DetailView):
     model = World
     context_object_name = "world"
     template_name = "worlds/world_detail.html"
@@ -34,10 +43,34 @@ class WorldDetailView(DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["may_edit"] = self.object.may_edit(self.request.user)
+        context["chronicles"] = world_chronicles(self.object, self.request.user)
         return context
 
 
-class WikiPageDetailView(DetailView):
+class ChronicleDetailView(DetailView):
+    """A master plot of the world, told safe for players (see ``Chronicle``)."""
+
+    context_object_name = "plot"
+    template_name = "worlds/chronicle_detail.html"
+
+    def get_object(self, queryset=None):
+        self.world = get_object_or_404(
+            World.objects.visible_to(self.request.user), slug=self.kwargs["world_slug"]
+        )
+        return get_object_or_404(
+            world_chronicles(self.world, self.request.user), pk=self.kwargs["pk"]
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["world"] = self.world
+        context["chronicle"] = Chronicle(self.object)
+        context["wiki_links"] = WikiLinks(self.world)
+        context["may_edit_plot"] = self.object.may_edit(self.request.user)
+        return context
+
+
+class WikiPageDetailView(VisibleMixin, DetailView):
     model = WikiPage
     template_name = "worlds/wiki_page_detail.html"
     slug_field = "slug"
@@ -48,7 +81,7 @@ class WikiPageDetailView(DetailView):
         return context
 
 
-class WikiPageEditTextView(DetailView):
+class WikiPageEditTextView(VisibleMixin, DetailView):
     model = WikiPage
     template_name = "worlds/wiki_page_edit.html"
     slug_field = "slug"
@@ -117,7 +150,7 @@ class XhrCreateWikiPageView(CreateView):
         return HttpResponseRedirect(self.get_success_url())
 
 
-class XhrSidebarView(DetailView):
+class XhrSidebarView(VisibleMixin, DetailView):
     model = WikiPage
     slug_field = "slug"
 
@@ -171,8 +204,10 @@ class XhrUpdateItemSortOrderView(View):
         if not obj.may_edit(request.user):
             return JsonResponse({"status": "forbidden"})
 
+        # Only pages of the world that was checked.
+        world = obj if model is World else obj.world
         for pk, order in request.POST.items():
-            WikiPage.objects.filter(id=pk).update(ordering=order)
+            WikiPage.objects.filter(id=pk, world=world).update(ordering=order)
 
         return JsonResponse({"status": "ok"})
 
@@ -183,20 +218,72 @@ class XhrSearchLinksView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["query"] = self.request.GET.get("q")
-        context["pages"] = WikiPage.objects.filter(
-            world__slug=self.kwargs["world_slug"]
-        ).filter(
-            Q(name_de__icontains=context["query"])
-            | Q(name_en__icontains=context["query"])
+        context["pages"] = (
+            WikiPage.objects.visible_to(self.request.user)
+            .filter(world__slug=self.kwargs["world_slug"])
+            .filter(
+                Q(name_de__icontains=context["query"])
+                | Q(name_en__icontains=context["query"])
+            )
         )
         return context
+
+
+class XhrWorldSettingsView(VisibleMixin, DetailView):
+    """The game master renames, describes and illustrates their own world.
+
+    The name goes to both languages, as an own world has one name; the
+    description to the page's language, and to German while that is empty.
+    Core worlds are edited in the admin.
+    """
+
+    model = World
+    template_name = "worlds/sidebar/world_settings.html"
+
+    def get_object(self, queryset=None):
+        world = super().get_object(queryset)
+        if world.is_core or not world.may_edit(self.request.user):
+            raise PermissionDenied
+        return world
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.setdefault(
+            "form",
+            OwnWorldForm(
+                initial={
+                    "name": self.object.name,
+                    "description": self.object.description_1,
+                }
+            ),
+        )
+        return context
+
+    def post(self, request, *args, **kwargs):
+        self.object = world = self.get_object()
+        form = OwnWorldForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return self.render_to_response(self.get_context_data(form=form))
+        name = form.cleaned_data["name"]
+        for lang in ("de", "en"):
+            setattr(world, f"name_{lang}", name)
+            setattr(world, f"brand_name_{lang}", name)
+        description = form.cleaned_data["description"]
+        setattr(world, f"description_1_{get_language()}", description)
+        if not world.description_1_de:
+            world.description_1_de = description
+        if form.cleaned_data["image"]:
+            world.image = form.cleaned_data["image"]
+        world.save()
+        return HttpResponseRedirect(world.get_absolute_url())
 
 
 class XhrWikiLinkSuggestionsView(View):
     """Wiki pages of a world for the ``[[`` link suggestions of texts outside
     the wiki, such as character notes, as JSON.
 
-    Only active pages, as only those are linked. Without a query the top-level
+    Only worlds the user may view, and their active pages, as only those are
+    linked. Without a query the top-level
     pages; otherwise the pages whose name or short name contains it, those
     starting with it first.
     """
@@ -204,9 +291,9 @@ class XhrWikiLinkSuggestionsView(View):
     limit = 8
 
     def get(self, request, *args, **kwargs):
-        world = get_object_or_404(World, slug=self.kwargs["world_slug"])
-        if not world.is_active and not world.may_edit(request.user):
-            raise Http404
+        world = get_object_or_404(
+            World.objects.visible_to(request.user), slug=self.kwargs["world_slug"]
+        )
         pages = WikiPage.objects.filter(world=world, is_active=True).select_related(
             "parent"
         )
@@ -275,13 +362,17 @@ class XhrAdditionalImagesView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["object"] = get_object_or_404(WikiPage, slug=self.kwargs["slug"])
+        context["object"] = get_object_or_404(
+            WikiPage.objects.visible_to(self.request.user), slug=self.kwargs["slug"]
+        )
         return context
 
 
 class XhrAutoTagView(View):
     def post(self, request, *args, **kwargs):
-        wiki_page = WikiPage.objects.get(id=kwargs["pk"])
+        wiki_page = get_object_or_404(
+            WikiPage.objects.visible_to(request.user), id=kwargs["pk"]
+        )
 
         def _tag_text(text: str, lang: str):
             result = []
