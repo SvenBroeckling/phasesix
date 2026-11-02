@@ -74,6 +74,29 @@ class TemplatesRelationTest(DataTestCase):
         for name in ("Foreign", "Noble", "Their rule"):
             self.assertNotIn(name, text)
 
+    def test_npc_only_templates_are_for_plot_npcs(self):
+        lizard = template("Scales", self.category, self.world, cost=0, npc_only=True)
+        text = self.call("read", path=f"{self.base}/available.md")
+        self.assertNotIn("Scales", text)
+        text = self.call(
+            "write",
+            expect_error=True,
+            path=f"{self.base}/index.md",
+            fields={"id": lizard.pk},
+        )
+        self.assertIn(f"use an id from {self.base}/available.md", text)
+
+        npc_base = f"/characters/{self.npc.slug}/templates"
+        text = self.call("read", token=self.gm_token, path=f"{npc_base}/available.md")
+        self.assertIn(f"Scales - id {lizard.pk}", text)
+        self.call(
+            "write",
+            token=self.gm_token,
+            path=f"{npc_base}/index.md",
+            fields={"id": lizard.pk},
+        )
+        self.assertTrue(self.npc.charactertemplate_set.filter(template=lizard).exists())
+
     def test_add_read_and_remove_a_template(self):
         path = self.call(
             "write", path=f"{self.base}/index.md", fields={"id": self.brawler.pk}

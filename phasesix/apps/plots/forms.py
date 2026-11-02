@@ -1,10 +1,13 @@
 from django import forms
 from django.db.models import Q
+from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 
 from apps.characters.models import Character
 from apps.plots.models import Handout, Location, Plot, PlotElement
+from apps.plots.npcs import default_lineage, plot_lineages
 from apps.portal.widgets import BootstrapTextarea
+from apps.rules.models import Lineage
 
 
 class PlotForm(forms.ModelForm):
@@ -103,10 +106,11 @@ class PlotNpcForm(forms.ModelForm):
 
 
 class QuickNpcForm(forms.Form):
-    """Name, role and a note: enough for an NPC to link to a plot element.
+    """Name, role, lineage and a note: enough for an NPC to link to a plot element.
 
     With a ``plot``, a name one of its characters already has is refused
-    until "Create anyway" is ticked, so imports do not double NPCs.
+    until "Create anyway" is ticked, so imports do not double NPCs. The
+    lineages are the plot's, NPC-only ones included.
     """
 
     name = forms.CharField(label=_("Name"), max_length=80)
@@ -115,6 +119,13 @@ class QuickNpcForm(forms.Form):
         max_length=60,
         required=False,
         widget=forms.TextInput(attrs={"list": "plot-npc-roles"}),
+    )
+    # Left out, the NPC gets ``default_lineage``.
+    lineage = forms.ModelChoiceField(
+        label=_("Lineage"),
+        queryset=Lineage.objects.none(),
+        required=False,
+        empty_label=None,
     )
     note = forms.CharField(
         label=_("Short note"),
@@ -130,6 +141,11 @@ class QuickNpcForm(forms.Form):
     def __init__(self, *args, plot=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.plot = plot
+        if plot is not None:
+            self.fields["lineage"].queryset = plot_lineages(plot).order_by(
+                f"name_{get_language()}"
+            )
+            self.fields["lineage"].initial = default_lineage(plot)
 
     def existing_npc(self, name):
         """A character of the plot (its own or linked) with this name, or None."""

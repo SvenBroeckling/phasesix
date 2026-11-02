@@ -10,6 +10,7 @@ from apps.characters.models import (
     CharacterSkill,
     Pronoun,
 )
+from apps.homebrew.models import exclude_foreign_homebrew
 from apps.rules.models import Attribute, Extension, Lineage, Skill
 
 # Suggestions for the role field; any other text is fine too.
@@ -55,6 +56,22 @@ def default_pronoun():
     return Pronoun.objects.order_by("id").first()
 
 
+def plot_lineages(plot):
+    """The lineages an NPC of ``plot`` may have, NPC-only ones and the
+    campaign's homebrew included."""
+    lineages = Lineage.objects.for_extensions(_plot_extensions(plot)).distinct()
+    return exclude_foreign_homebrew(lineages, campaign=plot.campaign)
+
+
+def default_lineage(plot):
+    """The lineage of a quick NPC created without one: the first playable one."""
+    return (
+        plot_lineages(plot).playable().order_by("id").first()
+        or Lineage.objects.playable().order_by("id").first()
+        or Lineage.objects.order_by("id").first()
+    )
+
+
 @transaction.atomic
 def create_quick_npc(
     plot,
@@ -66,21 +83,20 @@ def create_quick_npc(
     pronoun=None,
     size=None,
     weight=None,
+    lineage=None,
 ):
     """Create a bare NPC that belongs to ``plot``, and link it to ``element``.
 
     Follows character creation (``CreateCharacterDataView.form_valid``) with
-    defaults for what a quick NPC does not ask for: the first lineage of the
-    plot's extensions, the first pronoun unless ``pronoun`` is given, the
-    campaign's currency without money.
+    defaults for what a quick NPC does not ask for: the first playable lineage
+    of the plot's extensions unless ``lineage`` is given (NPC-only lineages
+    are fine), the first pronoun unless ``pronoun`` is given, the campaign's
+    currency without money.
     The NPC is the plot's own copy (``character.plot``), so its campaign is
     the plot's campaign. A new link to ``element`` is hidden from players.
     """
     extensions = _plot_extensions(plot)
-    lineage = (
-        Lineage.objects.for_extensions(extensions).distinct().order_by("id").first()
-        or Lineage.objects.order_by("id").first()
-    )
+    lineage = lineage or default_lineage(plot)
     currency_map = _currency_map(plot)
     npc = Character.objects.create(
         name=name,

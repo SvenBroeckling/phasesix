@@ -1127,6 +1127,7 @@ class XhrCreatePlotNpcView(PlotElementEditMixin, View):
             role=form.cleaned_data["role"],
             note=form.cleaned_data["note"],
             element=self.plot_element,
+            lineage=form.cleaned_data["lineage"],
         )
         response = HttpResponseRedirect(self.plot.get_editor_url())
         response["X-Object-Id"] = str(npc.id)

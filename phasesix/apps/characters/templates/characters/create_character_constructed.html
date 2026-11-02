@@ -62,7 +62,8 @@
             <div class="column-container column-layout-2">
               {% for i in tc.template_set.all %}
                 {% has_extensions i object.extensions.all as has_extension %}
-                {% if has_extension %}
+                {# NPC-only templates are for plot NPCs. #}
+                {% if has_extension and not i.npc_only or has_extension and object.is_plot_npc %}
                   <div class="constructed-template {% if i.id in character_template_ids %}selected{% endif %}"
                        data-template-id="{{ i.id }}"
                        data-add-url="{% url 'characters:xhr_constructed_add_template' pk=object.id %}"

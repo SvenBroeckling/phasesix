@@ -78,12 +78,16 @@ class CharacterRandomFillService:
     def _qs_for_extensions(self, model):
         """The objects of ``model`` the character may get: those of its
         extensions, without other characters' and campaigns' homebrew. An NPC
-        may get the homebrew of the campaign whose plot it belongs to."""
-        return exclude_foreign_homebrew(
+        may get the homebrew of the campaign whose plot it belongs to, and the
+        NPC-only lineages and templates."""
+        qs = exclude_foreign_homebrew(
             self._qs_in_extensions(model),
             character=self.character,
             campaign=self.character.pc_or_npc_campaign,
         )
+        if hasattr(qs, "choosable_for"):
+            qs = qs.choosable_for(self.character)
+        return qs
 
     def _qs_in_extensions(self, model):
         if hasattr(model.objects, "for_extensions"):

@@ -45,7 +45,12 @@ from apps.plots.models import (
     keep_if_unlinked,
     may_delete_linked,
 )
-from apps.plots.npcs import create_quick_npc, default_pronoun
+from apps.plots.npcs import (
+    create_quick_npc,
+    default_lineage,
+    default_pronoun,
+    plot_lineages,
+)
 from apps.plots.visibility import campaign_plot_context, register_add_target
 from apps.table.sources import campaign_foes
 from apps.worlds import resolve
@@ -651,7 +656,24 @@ class MaterialConcept(MaterialDoc):
         ).delete()
 
 
-NPC_FIELDS = ("name", "role", "note", "pronoun", "size", "weight", "languages")
+NPC_FIELDS = (
+    "name",
+    "role",
+    "note",
+    "pronoun",
+    "lineage",
+    "size",
+    "weight",
+    "languages",
+)
+
+
+def lineage_choices(plot):
+    """The lineages an NPC of ``plot`` may have, as ``id (name)``."""
+    return ", ".join(
+        f"{lineage.pk} ({lineage}{', NPC only' if lineage.npc_only else ''})"
+        for lineage in plot_lineages(plot).order_by("pk")
+    )
 
 
 class NpcList(PlotDoc):
@@ -669,19 +691,24 @@ class NpcList(PlotDoc):
             intro = (
                 "Write to this list to create an NPC; fields: name, role, note "
                 "(Markdown), pronoun (an id: "
-                f"{pronoun_choices()}), size (height in cm, 1 to 1000), weight "
-                "(in kg, 1 to 10000), languages (a list of language names or ids "
-                "of the plot's world; a wrong one is refused with the choices), "
-                "element (the path of the element to link it to; default: the "
-                "plot's register element), create_anyway (true to create one "
-                "although an NPC of that name exists). Set the pronoun, size, "
-                "weight and languages that fit the NPC; without a pronoun it "
-                f"gets {default_pronoun()}. Its link starts hidden from players."
+                f"{pronoun_choices()}), lineage (an id: "
+                f"{lineage_choices(self.view.plot)}), size (height in cm, 1 to "
+                "1000), weight (in kg, 1 to 10000), languages (a list of "
+                "language names or ids of the plot's world; a wrong one is "
+                "refused with the choices), element (the path of the element to "
+                "link it to; default: the plot's register element), "
+                "create_anyway (true to create one although an NPC of that name "
+                "exists). Set the pronoun, lineage, size, weight and languages "
+                f"that fit the NPC; without a pronoun it gets {default_pronoun()}, "
+                f"without a lineage {default_lineage(self.view.plot)}. NPC-only "
+                "lineages are for NPCs like this one. Its link starts hidden "
+                "from players."
             )
         sections = {"NPCs": self.view.npc_entries()}
         return index(f"{self.view.plot.name}: NPCs", sections, intro)
 
     def write(self, fields):
+        from apps.knowledge.kinds.character_relations import catalog_object
         from apps.knowledge.kinds.character_traits import LanguagesRelation
         from apps.knowledge.kinds.data import BODY_FIELDS, body_value, choose_pronoun
 
@@ -703,6 +730,13 @@ class NpcList(PlotDoc):
         details = {}
         if "pronoun" in fields:
             details["pronoun"] = choose_pronoun(fields.pop("pronoun"))
+        if "lineage" in fields:
+            details["lineage"] = catalog_object(
+                plot_lineages(view.plot),
+                fields.pop("lineage"),
+                "lineage",
+                lineage_choices(view.plot),
+            )
         for name in BODY_FIELDS:
             if name in fields:
                 details[name] = body_value(name, fields.pop(name))

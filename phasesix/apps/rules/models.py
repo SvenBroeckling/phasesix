@@ -381,7 +381,21 @@ class Extension(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         return self.name
 
 
-class LineageQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
+class NpcOnlyQuerySet(models.QuerySet):
+    """Lineages and templates flagged ``npc_only`` are for NPCs, not for players."""
+
+    def playable(self):
+        """What players may choose for their characters."""
+        return self.filter(npc_only=False)
+
+    def choosable_for(self, character):
+        """Everything for a plot NPC, only the playable ones for a player character."""
+        if character.is_plot_npc:
+            return self
+        return self.playable()
+
+
+class LineageQuerySet(NpcOnlyQuerySet, HomebrewQuerySet, ExtensionSelectQuerySet):
     pass
 
 
@@ -389,6 +403,14 @@ class Lineage(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     objects = LineageQuerySet.as_manager()
 
     name = models.CharField(_("name"), max_length=80)
+    npc_only = models.BooleanField(
+        _("NPC only"),
+        default=False,
+        help_text=_(
+            "Players cannot choose this lineage for their characters; only NPCs "
+            "can have it."
+        ),
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         models.CASCADE,
@@ -594,7 +616,7 @@ class TemplateCategory(SearchableCardListMixin, models.Model, metaclass=TransMet
         return ""
 
 
-class TemplateQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
+class TemplateQuerySet(NpcOnlyQuerySet, HomebrewQuerySet, ExtensionSelectQuerySet):
     pass
 
 
@@ -638,6 +660,14 @@ class Template(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tran
 
     cost = models.IntegerField(verbose_name=_("cost"), default=1)
     is_mastery = models.BooleanField(_("is mastery"), default=False)
+    npc_only = models.BooleanField(
+        _("NPC only"),
+        default=False,
+        help_text=_(
+            "Players cannot add this template to their characters; only NPCs can "
+            "have it."
+        ),
+    )
 
     class Meta:
         translate = (
@@ -687,6 +717,7 @@ class Template(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tran
             "quote_author": self.quote_author,
             "cost": self.cost,
             "is_mastery": self.is_mastery,
+            "npc_only": self.npc_only,
             "modifiers": modifiers_for_qs(self.templatemodifier_set.all()),
         }
 

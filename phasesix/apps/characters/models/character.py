@@ -1336,7 +1336,10 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
     def randomize(self, reputation):
         while reputation > 0:
             template = (
-                Template.objects.for_extensions(self.extensions).order_by("?").first()
+                Template.objects.choosable_for(self)
+                .for_extensions(self.extensions)
+                .order_by("?")
+                .first()
             )
             self.charactertemplate_set.create(template=template)
             reputation -= template.cost

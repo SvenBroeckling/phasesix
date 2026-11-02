@@ -132,11 +132,12 @@ class TemplateAdmin(ModelAdmin):
         "category",
         "has_rules",
         "is_mastery",
+        "npc_only",
         "show_rules_in_combat",
         "has_quote",
     )
     list_editable = ("category", "cost", "show_rules_in_combat", "is_mastery")
-    list_filter = ("extensions", "category", "extensions")
+    list_filter = ("extensions", "category", "npc_only")
     save_as = True
     fieldsets = [
         (
@@ -145,6 +146,7 @@ class TemplateAdmin(ModelAdmin):
                 "fields": (
                     ("name_de", "name_en"),
                     ("category", "cost", "is_mastery"),
+                    "npc_only",
                     "extensions",
                 )
             },
@@ -260,8 +262,10 @@ class LineageAdmin(ModelAdmin):
         "template_points",
         "template",
         "base_max_stress",
+        "npc_only",
     )
     list_editable = ("base_max_stress",)
+    list_filter = ("extensions", "npc_only")
     fieldsets = [
         (
             None,
@@ -270,6 +274,7 @@ class LineageAdmin(ModelAdmin):
                     ("name_de", "name_en"),
                     ("description_de", "description_en"),
                     ("template", "template_points"),
+                    "npc_only",
                     "extensions",
                 )
             },

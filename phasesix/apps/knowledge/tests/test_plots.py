@@ -16,9 +16,9 @@ from apps.knowledge.tests.utils import (
     image_bytes,
 )
 from apps.plots.models import Handout, Location, PlotElement, PlotElementHandout
-from apps.plots.npcs import create_quick_npc, default_pronoun
+from apps.plots.npcs import create_quick_npc, default_lineage, default_pronoun
 from apps.plots.visibility import campaign_plot_context
-from apps.rules.models import Extension
+from apps.rules.models import Extension, Lineage
 from apps.worlds.models import Language, LanguageGroup, World
 
 
@@ -601,10 +601,23 @@ class QuickNpcDetailsTest(KnowledgeTestCase):
         self.assertIn("size: 172", text)
         self.assertIn("weight: 64", text)
 
+    def test_an_npc_may_have_an_npc_only_lineage(self):
+        lizard = Lineage.objects.create(
+            name_de="Lizard Folk", name_en="Lizard Folk", npc_only=True
+        )
+        lizard.extensions.add(self.plot.world_extension)
+
+        intro = self.as_user(self.gm, "read", path=self.path("/npcs/index.md"))
+        self.assertIn(f"{lizard.pk} (Lizard Folk, NPC only)", intro)
+        self.create(lineage=lizard.pk)
+
+        self.assertEqual(Character.objects.get(name="Bram").lineage, lizard)
+
     def test_omitted_details_keep_the_defaults(self):
         self.create()
         npc = Character.objects.get(name="Bram")
         self.assertEqual(npc.pronoun, default_pronoun())
+        self.assertEqual(npc.lineage, default_lineage(self.plot))
         self.assertIsNone(npc.size)
         self.assertIsNone(npc.weight)
         self.assertFalse(npc.characterlanguage_set.exists())
@@ -613,6 +626,7 @@ class QuickNpcDetailsTest(KnowledgeTestCase):
         for fields, message in (
             ({"pronoun": 0}, "pronoun: no id 0; use an id from"),
             ({"pronoun": "she"}, "pronoun: expected an integer id"),
+            ({"lineage": 0}, "lineage: no id 0; use an id from"),
             ({"size": 0}, "size: must be from 1 to 1000"),
             ({"weight": 10001}, "weight: must be from 1 to 10000"),
             ({"size": "tall"}, "size: expected an integer"),

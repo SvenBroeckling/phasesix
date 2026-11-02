@@ -3426,6 +3426,23 @@ class PlotKickoffTests(OwnPlotTestCase):
         self.assertFalse(npc.may_edit(self.player))
         self.assertFalse(element.plotelementnpc_set.get(character=npc).is_visible)
 
+    def test_quick_npc_defaults_to_a_playable_lineage(self):
+        from apps.plots.npcs import create_quick_npc
+        from apps.rules.models import Lineage
+
+        lizard = Lineage.objects.create(name_en="Lizard Folk", npc_only=True)
+        elf = Lineage.objects.create(name_en="Elf")
+        for lineage in (lizard, elf):
+            lineage.extensions.add(self.world)
+
+        npc = create_quick_npc(self.plot, self.game_master, "Innkeeper")
+        lizard_npc = create_quick_npc(
+            self.plot, self.game_master, "Scaled one", lineage=lizard
+        )
+
+        self.assertEqual(npc.lineage, elf)
+        self.assertEqual(lizard_npc.lineage, lizard)
+
 
 class PlotLinkDiscoveryTests(OwnPlotTestCase):
     """Parts show how to link content, and the NPC sidebar creates quick NPCs."""
@@ -3544,6 +3561,22 @@ class PlotLinkDiscoveryTests(OwnPlotTestCase):
         )
         self.assertContains(element_view, "Ferryman")
         self.assertNotContains(element_view, 'class="spine-link-row"')
+
+    def test_the_npc_sidebar_offers_npc_only_lineages(self):
+        from apps.rules.models import Lineage
+
+        lizard = Lineage.objects.create(
+            name_de="Echsen", name_en="Lizard Folk", npc_only=True
+        )
+        lizard.extensions.add(self.world)
+
+        sidebar = self.client.get(self.add_urls()["npc"], HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(
+            sidebar, f'<option value="{lizard.pk}">Lizard Folk</option>'
+        )
+        self.create_npc({"name": "Scaled scout", "lineage": lizard.pk})
+
+        self.assertEqual(self.element.npc.get().lineage, lizard)
 
     def test_an_npc_needs_a_name(self):
         characters = self.Character.objects.count()

@@ -122,6 +122,12 @@ def budget_cost(character_object, obj):
 
 
 @register.filter
+def choosable_by(queryset, character_object):
+    """The objects of ``queryset`` the character of the object modal may add."""
+    return character_object.choosable(queryset)
+
+
+@register.filter
 def replace_keyword_value(description, value):
     if not description:
         return ""

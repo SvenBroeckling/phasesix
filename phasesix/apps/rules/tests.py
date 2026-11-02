@@ -2,6 +2,8 @@ from io import BytesIO
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 from django.template import Context, Engine
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
@@ -14,14 +16,18 @@ from apps.rules.models import (
     Foe,
     FoeAction,
     FoeType,
+    Knowledge,
     Lineage,
+    Skill,
     Template,
     TemplateCategory,
     TemplateModifier,
     TemplateRequirement,
+    modifiers_for_qs,
 )
 from apps.rules.templatetags.rules_extras import replace_wiki_tags, to_first_linebreak
 from apps.worlds.models import WikiPage, WikiPageImage, World
+from phasesix.migration_testing import MigratedBackTestCase
 
 
 class ExtensionScopingTests(TestCase):
@@ -118,6 +124,49 @@ class ExtensionScopingTests(TestCase):
         self.assertEqual(
             list(Extension.objects.selectable(Extension.TYPE_EPOCH)), [self.epoch]
         )
+
+
+class NpcOnlyQuerySetTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.characters.models import Character, Pronoun
+        from apps.plots.models import Plot
+
+        epoch = Extension.objects.create(name_de="Epoch", identifier="no-e", type="e")
+        world = Extension.objects.create(name_de="World", identifier="no-w", type="w")
+        cls.human = Lineage.objects.create(name_de="Mensch")
+        cls.lizard = Lineage.objects.create(name_de="Schlangenvolk", npc_only=True)
+        plot = Plot.objects.create(
+            name="Plot",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=epoch,
+            world_extension=world,
+            created_by=User.objects.create_user("npc-only-gm"),
+        )
+        fields = {
+            "lineage": cls.human,
+            "pronoun": Pronoun.objects.create(nominative_de="sie", dative_de="ihr"),
+            "currency_map": CurrencyMap.objects.create(name="Coins"),
+        }
+        cls.pc = Character.objects.create(name="Player", **fields)
+        cls.npc = Character.objects.create(name="Npc", plot=plot, **fields)
+
+    def test_playable_leaves_out_npc_only_lineages(self):
+        lineages = Lineage.objects.filter(pk__in=[self.human.pk, self.lizard.pk])
+
+        self.assertEqual(list(lineages.playable()), [self.human])
+        self.assertEqual(list(lineages.choosable_for(self.pc)), [self.human])
+        self.assertCountEqual(
+            lineages.choosable_for(self.npc), [self.human, self.lizard]
+        )
+
+    def test_no_lizard_folk_without_the_tirakan_extension(self):
+        # The data migration ran on the empty test database.
+        self.assertFalse(Lineage.objects.filter(name_de="Echsen").exists())
 
 
 class ToFirstLinebreakTests(SimpleTestCase):
@@ -393,6 +442,18 @@ class RulesDetailViewTests(TestCase):
 
         self.assertContains(response, f'href="{self.template.get_absolute_url()}"')
 
+    def test_npc_only_template_is_listed_and_marked(self):
+        Template.objects.filter(pk=self.template.pk).update(npc_only=True)
+
+        detail = self.get(self.template)
+        listing = self.client.get(
+            reverse("rules:template_list"), headers={"host": "tirakan.test"}
+        )
+
+        self.assertContains(detail, "fa-user-lock")
+        self.assertContains(listing, f'href="{self.template.get_absolute_url()}"')
+        self.assertContains(listing, "fa-user-lock")
+
     def test_foe_widget_without_link_flag_keeps_plain_title(self):
         html = (
             Engine.get_default()
@@ -401,3 +462,96 @@ class RulesDetailViewTests(TestCase):
         )
 
         self.assertNotIn(self.foe.get_absolute_url(), html)
+
+
+class LizardFolkMigrationTests(MigratedBackTestCase):
+    """rules/0030 creates the NPC-only Lizard Folk of Tirakan, and takes them back."""
+
+    migrate_to = [("rules", "0029_lineage_npc_only_template_npc_only")]
+    migrated = [("rules", "0030_lizard_folk")]
+    add_missing_columns = False
+
+    def setUp(self):
+        super().setUp()
+        from apps.magic.models import SpellOrigin
+
+        self.tirakan = Extension.objects.create(
+            name_de="Tirakan", identifier="tirakan", type="w"
+        )
+        category = TemplateCategory.objects.create(
+            name_de="Abstammung", allow_for_reputation=False
+        )
+        human = Template.objects.create(name_de="Meridian", category=category, cost=0)
+        human.extensions.add(self.tirakan)
+        Lineage.objects.create(name_de="Meridian", template=human).extensions.add(
+            self.tirakan
+        )
+        self.category = category
+        for identifier in ("strength", "resistance", "endurance"):
+            Attribute.objects.create(name_de=identifier, identifier=identifier)
+        reference = Attribute.objects.get(identifier="strength")
+        for name in ("Intimidation", "Hand to Hand Combat", "Stealth"):
+            Skill.objects.create(
+                name_de=name,
+                name_en=name,
+                kind="p",
+                reference_attribute_1=reference,
+                reference_attribute_2=reference,
+            )
+        Knowledge.objects.create(name_de="Schwimmen", name_en="Swimming")
+        self.origin = SpellOrigin.objects.create(
+            name_de="Echsenmagie", name_en="Lizard Folk Magick"
+        )
+
+    def migrate(self, targets):
+        MigrationExecutor(connection).migrate(targets)
+
+    def test_round_trip(self):
+        self.migrate(self.migrated)
+
+        lineage = Lineage.objects.get(name_de="Echsen")
+        template = lineage.template
+        self.assertEqual(lineage.name_en, "Lizard Folk")
+        self.assertTrue(lineage.npc_only)
+        self.assertEqual(list(lineage.extensions.all()), [self.tirakan])
+        self.assertEqual((template.name_de, template.cost), ("Echsen", 0))
+        self.assertTrue(template.npc_only)
+        self.assertEqual(template.category, self.category)
+        self.assertEqual(list(template.extensions.all()), [self.tirakan])
+        self.assertIn("*Kaltblütig*", template.rules_de)
+        self.assertIn("*Cold-blooded*", template.rules_en)
+        modifiers = modifiers_for_qs(template.templatemodifier_set.all())
+        self.assertEqual(modifiers["aspects"], {"Schutz": "+1"})
+        self.assertEqual(
+            set(modifiers["attributes"]), {"strength", "resistance", "endurance"}
+        )
+        self.assertEqual(
+            modifiers["skills"],
+            {"Intimidation": "+2", "Hand to Hand Combat": "+1", "Stealth": "+1"},
+        )
+        self.assertEqual(modifiers["knowledge"], {"Schwimmen": "+2"})
+        self.assertEqual(modifiers["spell_origins"], {"Echsenmagie": True})
+
+        self.migrate(self.migrate_to)
+
+        self.assertFalse(Lineage.objects.filter(name_de="Echsen").exists())
+        self.assertFalse(Template.objects.filter(name_de="Echsen").exists())
+        self.assertTrue(Lineage.objects.filter(name_de="Meridian").exists())
+
+    def test_reverse_keeps_a_lineage_in_use(self):
+        from apps.armory.models import CurrencyMap
+        from apps.characters.models import Character, Pronoun
+
+        self.migrate(self.migrated)
+        lineage = Lineage.objects.get(name_de="Echsen")
+        Character.objects.create(
+            name="Echsenkrieger",
+            lineage=lineage,
+            pronoun=Pronoun.objects.create(nominative_de="sie", dative_de="ihr"),
+            currency_map=CurrencyMap.objects.create(name="Coins"),
+        )
+
+        self.migrate(self.migrate_to)
+
+        self.assertTrue(Lineage.objects.filter(pk=lineage.pk).exists())
+        self.assertTrue(Template.objects.filter(pk=lineage.template_id).exists())

@@ -1201,13 +1201,13 @@ class CharacterCreationDataTests(TestCase):
         )
         return PlotElement.objects.create(plot=plot, name="Scene")
 
-    def post_plot_npc(self, element):
+    def post_plot_npc(self, element, lineage=None):
         return self.client.post(
             f"{self.url}?plot_element_pk={element.pk}",
             {
                 "name": "Plot npc",
                 "pronoun": self.pronoun.pk,
-                "lineage": self.lineage.pk,
+                "lineage": (lineage or self.lineage).pk,
                 "currency_map": self.currency_map.pk,
                 "seed_money": 0,
                 "epoch": self.epoch.pk,
@@ -1226,6 +1226,43 @@ class CharacterCreationDataTests(TestCase):
         self.assertEqual(npc.plot, element.plot)
         self.assertEqual(npc.npc_campaign, element.plot.campaign)
         self.assertIn(npc, element.npc.all())
+
+    def npc_only_lineage(self):
+        lineage = Lineage.objects.create(name_de="Echsen", npc_only=True)
+        lineage.extensions.add(self.world)
+        return lineage
+
+    def test_players_cannot_choose_an_npc_only_lineage(self):
+        lizard = self.npc_only_lineage()
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.url)
+        self.assertNotIn(lizard, response.context["form"].fields["lineage"].queryset)
+        response = self.client.post(
+            self.url,
+            {
+                "name": "Lizard hero",
+                "pronoun": self.pronoun.pk,
+                "lineage": lizard.pk,
+                "currency_map": self.currency_map.pk,
+                "seed_money": 0,
+                "epoch": self.epoch.pk,
+                "world": self.world.pk,
+                "attitude": 50,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Character.objects.filter(name="Lizard hero").exists())
+
+    def test_npc_of_a_plot_element_may_have_an_npc_only_lineage(self):
+        lizard = self.npc_only_lineage()
+        element = self.campaign_plot_element(self.user)
+        self.client.force_login(self.user)
+
+        self.post_plot_npc(element, lineage=lizard)
+
+        self.assertEqual(Character.objects.get(name="Plot npc").lineage, lizard)
 
     def test_npc_for_a_foreign_campaign_plot_is_not_created(self):
         element = self.campaign_plot_element(User.objects.create_user("other-gm"))
@@ -1498,6 +1535,112 @@ class CharacterObjectsTests(TestCase):
         request = RequestFactory().get("/")
 
         self.assertIsNone(self.item_object(request, None).budget)
+
+
+class NpcOnlyTemplateTests(TestCase):
+    """NPC-only templates are offered to plot NPCs, not to player characters."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.plots.models import Plot
+        from apps.rules.models import Template, TemplateCategory
+
+        cls.owner = User.objects.create_user("npc-only-owner")
+        cls.world = Extension.objects.create(
+            name_de="World", identifier="npc-only-world", type="w"
+        )
+        epoch = Extension.objects.create(
+            name_de="Epoch", identifier="npc-only-epoch", type="e"
+        )
+        category = TemplateCategory.objects.create(name_de="Talent", name_en="Talent")
+        cls.playable = Template.objects.create(
+            name_de="Brawler", name_en="Brawler", category=category, cost=0
+        )
+        cls.npc_only = Template.objects.create(
+            name_de="Scales", name_en="Scales", category=category, cost=0, npc_only=True
+        )
+        for template in (cls.playable, cls.npc_only):
+            template.extensions.add(cls.world)
+        cls.pc = make_character(cls.owner, name="Player")
+        plot = Plot.objects.create(
+            name="Plot",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=epoch,
+            world_extension=cls.world,
+            created_by=cls.owner,
+        )
+        cls.npc = make_character(cls.owner, name="Lizard", plot=plot)
+        for character in (cls.pc, cls.npc):
+            character.extensions.add(cls.world, epoch)
+
+    def setUp(self):
+        self.client.force_login(self.owner)
+
+    def objects_url(self, character):
+        return reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": character.pk, "object_type": "template"},
+        )
+
+    def test_sheet_modal_hides_npc_only_templates_from_player_characters(self):
+        response = self.client.get(self.objects_url(self.pc))
+
+        self.assertContains(response, "Brawler")
+        self.assertNotContains(response, "Scales")
+
+    def test_sheet_modal_offers_npc_only_templates_to_plot_npcs(self):
+        response = self.client.get(self.objects_url(self.npc))
+
+        self.assertContains(response, "Scales")
+        self.assertContains(response, "fa-user-lock")
+
+    def test_player_character_cannot_add_an_npc_only_template(self):
+        response = self.client.post(
+            self.objects_url(self.pc), {"action": "add", "object_id": self.npc_only.pk}
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(self.pc.charactertemplate_set.exists())
+
+    def test_plot_npc_adds_an_npc_only_template(self):
+        self.client.post(
+            self.objects_url(self.npc), {"action": "add", "object_id": self.npc_only.pk}
+        )
+
+        self.assertTrue(
+            self.npc.charactertemplate_set.filter(template=self.npc_only).exists()
+        )
+
+    def test_constructed_creation_hides_npc_only_templates(self):
+        response = self.client.get(
+            reverse(
+                "characters:create_character_constructed", kwargs={"pk": self.pc.pk}
+            )
+        )
+        self.assertContains(response, "Brawler")
+        self.assertNotContains(response, "Scales")
+
+        response = self.client.post(
+            reverse(
+                "characters:xhr_constructed_add_template", kwargs={"pk": self.pc.pk}
+            ),
+            {"template_id": self.npc_only.pk},
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(self.pc.charactertemplate_set.exists())
+
+    def test_ai_random_fill_offers_npc_only_templates_to_plot_npcs_only(self):
+        from apps.characters.openai import CharacterRandomFillService
+
+        def offered(character):
+            options = CharacterRandomFillService(
+                character
+            )._openai_random_fill_options()
+            return {option["pk"] for option in options["Template"]}
+
+        self.assertEqual(offered(self.pc), {self.playable.pk})
+        self.assertEqual(offered(self.npc), {self.playable.pk, self.npc_only.pk})
 
 
 class CharacterCloneTests(TestCase):

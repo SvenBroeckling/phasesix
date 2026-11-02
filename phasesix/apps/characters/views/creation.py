@@ -95,7 +95,11 @@ class CreateCharacterDataView(FormView):
 
     @property
     def lineages(self):
-        return Lineage.objects.for_extensions(self.selected_extensions).distinct()
+        lineages = Lineage.objects.for_extensions(self.selected_extensions)
+        # NPC-only lineages are for the NPCs of a plot element, not for players.
+        if not self.request.GET.get("plot_element_pk"):
+            lineages = lineages.playable()
+        return lineages.distinct()
 
     @property
     def entities(self):
@@ -398,7 +402,10 @@ class XhrConstructedAddTemplateView(CharacterEditView):
     forbidden_response = {"status": "noop"}
 
     def edit(self, request, character, **kwargs):
-        template = Template.objects.get(id=request.POST.get("template_id"))
+        template = get_object_or_404(
+            Template.objects.choosable_for(character),
+            id=request.POST.get("template_id"),
+        )
         remaining_points = character.remaining_template_points
         if template.cost > remaining_points:
             return JsonResponse({"status": "notenoughpoints"})

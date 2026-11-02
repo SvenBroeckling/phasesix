@@ -155,11 +155,17 @@ class CharacterObject:
             id__in=[
                 category.id
                 for category in qs
-                if filter_for_extensions(
-                    category.child_item_qs(), self.get_extension_qs()
+                if self.choosable(
+                    filter_for_extensions(
+                        category.child_item_qs(), self.get_extension_qs()
+                    )
                 ).exists()
             ]
         ).distinct()
+
+    def choosable(self, qs):
+        """The objects of ``qs`` the character may add; all of them by default."""
+        return qs
 
     def get_homebrew_qs(self):
         return self.child_model.objects.homebrew(
@@ -354,6 +360,12 @@ class TemplateObject(CharacterObject):
     def get_category_qs(self):
         return super().get_category_qs().filter(allow_for_reputation=True)
 
+    def choosable(self, qs):
+        # The public list shows NPC-only templates too, marked as such.
+        if self.character is None:
+            return qs
+        return qs.choosable_for(self.character)
+
     def get_budget(self):
         return Budget(
             available=self.character.reputation_available,
@@ -377,6 +389,8 @@ class TemplateObject(CharacterObject):
 
     def add(self, pk):
         template = Template.objects.get(id=pk)
+        if template.npc_only and not self.character.is_plot_npc:
+            raise ValueError()
         if template.cost <= self.character.reputation_available:
             self.character.add_template(template)
         else:

@@ -274,7 +274,8 @@ class SheetObjectRelation(Relation):
         ids = set()
         for category in sheet.get_category_qs():
             items = filter_for_extensions(category.child_item_qs(), extensions)
-            ids.update(exclude_homebrew(items).values_list("pk", flat=True))
+            items = sheet.choosable(exclude_homebrew(items))
+            ids.update(items.values_list("pk", flat=True))
         ids.update(sheet.get_homebrew_qs().values_list("pk", flat=True))
         ids -= sheet.owned_ids or set()
         return sheet.child_model.objects.filter(pk__in=ids)

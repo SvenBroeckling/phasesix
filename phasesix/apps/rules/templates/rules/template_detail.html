@@ -22,6 +22,7 @@
   {% if object.is_magic_template %}<span><i class="gi gi-lorc-fairy-wand" aria-hidden="true"></i>{% trans "Magic" %}</span>{% endif %}
   {% if object.has_allows_priest_action %}<span><i class="gi gi-lorc-holy-symbol" aria-hidden="true"></i>{% trans "Priest" %}</span>{% endif %}
   {% if object.show_rules_in_combat %}<span><i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i>{% trans "Combat action" %}</span>{% endif %}
+  {% if object.npc_only %}<span title="{% trans 'Only NPCs can have this template.' %}"><i class="fas fa-user-lock" aria-hidden="true"></i>{% trans "NPC only" %}</span>{% endif %}
 {% endblock %}
 
 {% block material_stats %}

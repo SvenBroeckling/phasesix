@@ -130,7 +130,7 @@
                class="tab-pane searchable-object-card-list-tab-pane {% if forloop.first %}active{% endif %}"
                id="category-{{ category.id }}">
             <div class="column-container column-layout-2 searchable-object-card-list-grid">
-              {% for object in category.child_item_qs.distinct|for_extensions:character_object.get_extension_qs|without_homebrew %}
+              {% for object in category.child_item_qs.distinct|for_extensions:character_object.get_extension_qs|without_homebrew|choosable_by:character_object %}
                 {% include "portal/_searchable_object_card.html" %}
               {% endfor %}
             </div>

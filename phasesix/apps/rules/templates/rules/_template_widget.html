@@ -38,6 +38,7 @@
       <span title="{% trans 'cost' %}"><i class="fas fa-star"></i>{{ template.cost }}</span>
       {% if template.is_mastery %}<span><i class="gi gi-lorc-crossed-swords"></i>{% trans "is mastery" %}</span>{% endif %}
       {% if is_magic %}<span><i class="gi gi-lorc-fairy-wand"></i>{% trans "Magic" %}</span>{% endif %}
+      {% if template.npc_only %}<span title="{% trans 'Only NPCs can have this template.' %}"><i class="fas fa-user-lock" aria-hidden="true"></i>{% trans "NPC only" %}</span>{% endif %}
     </div>
 
     {% if allows_priest %}
