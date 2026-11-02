@@ -12,6 +12,8 @@ from .views import (
     DeletePlotFoeView,
     DeletePlotNpcView,
     DeleteUnassignedPlotNpcView,
+    PlotLibraryDetailView,
+    PlotLibraryView,
     XhrCampaignPlotElementView,
     XhrCampaignPlotRegisterView,
     XhrCampaignPlotViewFragment,
@@ -48,6 +50,8 @@ from .views import (
 app_name = "plots"
 
 urlpatterns = [
+    path("library/", PlotLibraryView.as_view(), name="library"),
+    path("library/<int:pk>/", PlotLibraryDetailView.as_view(), name="library_plot"),
     path(
         "campaign/<int:campaign_pk>/create",
         XhrCreateOwnPlotView.as_view(),

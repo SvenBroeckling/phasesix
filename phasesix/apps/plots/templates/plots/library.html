@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% load i18n portal_extras rules_extras thumbnail %}
+
+{% block title %}{% trans "Plots" %} - {{ block.super }}{% endblock %}
+{% block in_page_title %}{% trans "Plots" %}{% endblock %}
+{% block in_page_subtitle %}{% trans "Stories other groups have played. Each one can start your own campaign." %}{% endblock %}
+
+{% block opengraph %}
+  {% trans "Plots" as og_title %}
+  {% blocktrans asvar og_description %}Stories other groups have played. Each one can start your own campaign.{% endblocktrans %}
+  {% include "shared/opengraph.html" with og_title=og_title og_description=og_description %}
+{% endblock %}
+
+{% block page_actions %}
+  {% trans "Material" as toolbar_label %}
+  {% include "shared/page_toolbar.html" with tabs_template="armory/_tabs.html" toolbar_label=toolbar_label link_tabs=True %}
+{% endblock %}
+
+{% block content %}
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
+    {% for plot in plots %}
+      {% url 'plots:library_plot' pk=plot.id as plot_url %}
+      <div class="col">
+        <article class="catalog-card h-100 mb-0">
+          <div class="catalog-card-visual">
+            {% if plot.image %}
+              {% focal_crop plot as image_crop %}
+              {% thumbnail plot.image "800x450" crop=image_crop as thumb %}
+                <img src="{{ thumb.url }}" alt="" loading="lazy" {% focal_image_attrs plot %}>
+              {% endthumbnail %}
+            {% else %}
+              <span class="catalog-card-sigil" aria-hidden="true"><i class="gi gi-delapouite-scroll-quill"></i></span>
+            {% endif %}
+            <span class="catalog-card-shade"></span>
+            <div class="catalog-card-heading">
+              <span class="catalog-card-type">{{ plot.world_extension }} · {{ plot.epoch_extension }}</span>
+              <h3><a class="catalog-card-title-link" href="{{ plot_url }}">{{ plot.name }}</a></h3>
+            </div>
+          </div>
+
+          <div class="catalog-card-body">
+            {% if plot.is_homebrew %}
+              <div class="mb-2">{% include 'plots/includes/_private_badge.html' %}</div>
+            {% endif %}
+            {% if plot.player_abstract %}
+              <div class="catalog-card-description">
+                <p>{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:40 }}</p>
+              </div>
+            {% endif %}
+            <div class="catalog-card-action">
+              <a class="btn btn-outline-primary btn-sm" href="{{ plot_url }}">
+                {% trans "Read the story" %} <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
+              </a>
+            </div>
+          </div>
+        </article>
+      </div>
+    {% empty %}
+      <div class="col-12">
+        <p class="text-body-secondary">{% trans "No plots yet. Game masters publish them from their campaigns." %}</p>
+      </div>
+    {% endfor %}
+  </div>
+{% endblock %}

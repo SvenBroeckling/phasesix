@@ -23,6 +23,14 @@
 </li>
 
 <li class="nav-item">
+  <a class="nav-link{% if navigation == "plot_library" %} active{% endif %}" href="{% url "plots:library" %}"
+     {% if navigation == "plot_library" %}aria-current="{% if plot %}true{% else %}page{% endif %}"{% endif %}>
+    <i class="gi gi-delapouite-scroll-quill" aria-hidden="true"></i>
+    <span>{% trans "Plots" %}</span>
+  </a>
+</li>
+
+<li class="nav-item">
   <a class="nav-link{% if navigation == "item_list" %} active{% endif %}" href="{% url "armory:item_list" %}"
      {% if navigation == "item_list" %}aria-current="{% if object %}true{% else %}page{% endif %}"{% endif %}>
     <i class="fas fa-box" aria-hidden="true"></i>

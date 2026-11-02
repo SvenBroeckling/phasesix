@@ -24,10 +24,18 @@ def world_chronicles(world, user):
     """
     if world.extension_id is None or world.is_default:
         return Plot.objects.none()
+    return library_plots(user).filter(world_extension_id=world.extension_id)
+
+
+def library_plots(user, world=None):
+    """The masters ``user`` may see on the material page, newest first: the
+    brand world's (see ``world_chronicles``), or every world's on the generic
+    site."""
+    if world is not None:
+        return world_chronicles(world, user)
     return (
         Plot.objects.available_to(user)
-        .filter(world_extension_id=world.extension_id)
-        .select_related("epoch_extension")
+        .select_related("world_extension", "epoch_extension")
         .order_by("-created_at", "-pk")
     )
 

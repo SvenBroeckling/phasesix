@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% load i18n portal_extras rules_extras %}
+
+{% block title %}{{ plot }} - {% trans "Plots" %} - {{ block.super }}{% endblock %}
+{% block in_page_title %}{{ plot }}{% endblock %}
+{% block in_page_subtitle %}{{ plot.world_extension }} · {{ plot.epoch_extension }}{% endblock %}
+
+{% block page_actions %}
+  {% trans "Material" as toolbar_label %}
+  {% include "shared/page_toolbar.html" with tabs_template="armory/_tabs.html" actions_template="plots/_chronicle_actions.html" toolbar_label=toolbar_label link_tabs=True %}
+{% endblock %}
+
+{% block opengraph %}
+  {% if plot.image %}
+    {% image_url plot "1200x630" as image %}
+    {% include "shared/opengraph.html" with og_title=plot og_description=plot.player_abstract|strip_wiki_tags|striptags|truncatechars:200 og_image_path=image %}
+  {% else %}
+    {% include "shared/opengraph.html" with og_title=plot og_description=plot.player_abstract|strip_wiki_tags|striptags|truncatechars:200 %}
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+  <div class="world-sheet">
+    <div class="wiki-page atmospheric-world-content chronicle">
+      <nav aria-label="breadcrumbs" style="--bs-breadcrumb-divider: '>';">
+        <ol class="breadcrumb">
+          <li class="breadcrumb-item"><a href="{% url 'armory:material_overview' %}">{% trans "Material" %}</a></li>
+          <li class="breadcrumb-item"><a href="{% url 'plots:library' %}">{% trans "Plots" %}</a></li>
+          <li class="breadcrumb-item active" aria-current="page">{{ plot }}</li>
+        </ol>
+      </nav>
+
+      {% include "plots/_chronicle.html" %}
+    </div>
+  </div>
+{% endblock %}

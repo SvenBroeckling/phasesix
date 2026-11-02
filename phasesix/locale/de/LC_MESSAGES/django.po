@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-02 09:51+0000\n"
+"POT-Creation-Date: 2026-11-02 15:30+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -686,6 +686,9 @@ msgstr "Deckung"
 #: apps/characters/templates/_main_nav.html:52
 #: apps/characters/templates/base.html:171
 #: apps/characters/templates/characters/character_object_list.html:15
+#: apps/plots/templates/plots/library.html:15
+#: apps/plots/templates/plots/library_plot.html:9
+#: apps/plots/templates/plots/library_plot.html:27
 #: apps/portal/templates/portal/index/_tour.html:134
 #: apps/rules/templates/rules/foetype_list.html:18
 #: apps/rules/templates/rules/templatecategory_list.html:18
@@ -717,6 +720,17 @@ msgstr "Schablonen"
 
 #: apps/armory/templates/armory/_tabs.html:29
 #: apps/armory/templates/armory/material_overview.html:60
+#: apps/knowledge/tests/test_mcp.py:1047
+#: apps/plots/templates/plots/library.html:4
+#: apps/plots/templates/plots/library.html:5
+#: apps/plots/templates/plots/library.html:9
+#: apps/plots/templates/plots/library_plot.html:4
+#: apps/plots/templates/plots/library_plot.html:28 phasesix/settings.py:347
+msgid "Plots"
+msgstr "Abenteuer"
+
+#: apps/armory/templates/armory/_tabs.html:37
+#: apps/armory/templates/armory/material_overview.html:75
 #: apps/armory/views.py:40 apps/armory/views.py:80 apps/campaigns/homebrew.py:7
 #: apps/characters/templates/base.html:175
 #: apps/characters/templates/characters/fragments/gear.html:36
@@ -725,8 +739,8 @@ msgstr "Schablonen"
 msgid "Items"
 msgstr "Gegenstände"
 
-#: apps/armory/templates/armory/_tabs.html:37
-#: apps/armory/templates/armory/material_overview.html:75
+#: apps/armory/templates/armory/_tabs.html:45
+#: apps/armory/templates/armory/material_overview.html:90
 #: apps/armory/views.py:16 apps/armory/views.py:54
 #: apps/campaigns/homebrew.py:11 apps/characters/templates/base.html:174
 #: apps/characters/templates/characters/fragments/gear.html:20
@@ -736,23 +750,23 @@ msgstr "Gegenstände"
 msgid "Weapons"
 msgstr "Waffen"
 
-#: apps/armory/templates/armory/_tabs.html:45
-#: apps/armory/templates/armory/material_overview.html:90
+#: apps/armory/templates/armory/_tabs.html:53
+#: apps/armory/templates/armory/material_overview.html:105
 #: apps/characters/templates/base.html:177
 #: apps/characters/templates/characters/pdf/cards/gear/armour.html:5
 msgid "Armour"
 msgstr "Rüstung"
 
-#: apps/armory/templates/armory/_tabs.html:55
-#: apps/armory/templates/armory/material_overview.html:106
+#: apps/armory/templates/armory/_tabs.html:63
+#: apps/armory/templates/armory/material_overview.html:121
 #: apps/campaigns/homebrew.py:25 apps/characters/templates/base.html:176
 #: apps/curators_desk/views.py:219 apps/rulebook/appendixes.py:89
 #: apps/worlds/templates/worlds/wiki_page_detail.html:83
 msgid "Spells"
 msgstr "Zauber"
 
-#: apps/armory/templates/armory/_tabs.html:66
-#: apps/armory/templates/armory/material_overview.html:123
+#: apps/armory/templates/armory/_tabs.html:74
+#: apps/armory/templates/armory/material_overview.html:138
 #: apps/body_modifications/apps.py:8 apps/body_modifications/apps.py:9
 #: apps/body_modifications/views.py:15 apps/body_modifications/views.py:27
 #: apps/characters/templates/characters/_tabs.html:58
@@ -870,14 +884,18 @@ msgid "Character options"
 msgstr "Charakteroptionen"
 
 #: apps/armory/templates/armory/material_overview.html:59
+msgid "Ready to play"
+msgstr "Bereit zum Spielen"
+
+#: apps/armory/templates/armory/material_overview.html:74
 msgid "Equipment"
 msgstr "Ausrüstung"
 
-#: apps/armory/templates/armory/material_overview.html:74
+#: apps/armory/templates/armory/material_overview.html:89
 msgid "Armory"
 msgstr "Rüstkammer"
 
-#: apps/armory/templates/armory/material_overview.html:89
+#: apps/armory/templates/armory/material_overview.html:104
 #: apps/characters/templates/characters/fragments/status.html:12
 #: apps/characters/templates/characters/fragments/status.html:14
 #: apps/characters/templates/characters/pdf/cards/gear/armour.html:8
@@ -887,7 +905,7 @@ msgstr "Rüstkammer"
 msgid "Protection"
 msgstr "Schutz"
 
-#: apps/armory/templates/armory/material_overview.html:105
+#: apps/armory/templates/armory/material_overview.html:120
 #: apps/characters/templates/characters/fragments/magic.html:11
 #: apps/characters/templates/characters/includes/character_spell_cards.html:29
 #: apps/characters/templates/characters/modals/rest.html:29
@@ -901,7 +919,7 @@ msgstr "Schutz"
 msgid "Arcana"
 msgstr "Arkana"
 
-#: apps/armory/templates/armory/material_overview.html:122
+#: apps/armory/templates/armory/material_overview.html:137
 msgid "Augmentation"
 msgstr "Augmentation"
 
@@ -2634,7 +2652,7 @@ msgstr ""
 "hinzu."
 
 #: apps/campaigns/templates/campaigns/plot/_register.html:25
-#: apps/worlds/templates/worlds/chronicle_detail.html:67
+#: apps/plots/templates/plots/_chronicle.html:37
 msgid "Locations"
 msgstr "Orte"
 
@@ -2643,7 +2661,7 @@ msgid "No locations in this plot yet."
 msgstr "Dieses Abenteuer hat noch keine Orte."
 
 #: apps/campaigns/templates/campaigns/plot/_register.html:28
-#: apps/worlds/templates/worlds/chronicle_detail.html:72
+#: apps/plots/templates/plots/_chronicle.html:42
 msgid "Handouts"
 msgstr "Handouts"
 
@@ -7003,10 +7021,6 @@ msgstr ""
 "Clients mit Unterstützung für MCP-Prompts bieten sie direkt an; sonst füge "
 "einen in den Chat ein und fülle die Platzhalter aus."
 
-#: apps/knowledge/tests/test_mcp.py:1047 phasesix/settings.py:347
-msgid "Plots"
-msgstr "Abenteuer"
-
 #: apps/knowledge/views.py:39
 msgid "Run this in a terminal."
 msgstr "Im Terminal ausführen."
@@ -7722,6 +7736,25 @@ msgstr "Informant"
 msgid "Mentor"
 msgstr "Mentor"
 
+#: apps/plots/templates/plots/_chronicle.html:18
+#: apps/rulebook/templates/rulebook/chapter_detail.html:15
+#: apps/rulebook/templates/rulebook/chapter_detail.html:22
+#: phasesix/admin_dashboard.py:28 phasesix/settings.py:418
+msgid "Chapters"
+msgstr "Kapitel"
+
+#: apps/plots/templates/plots/_chronicle_actions.html:5
+msgid "Play this story"
+msgstr "Dieses Abenteuer spielen"
+
+#: apps/plots/templates/plots/_chronicle_actions.html:10
+msgid "Log in to play this story"
+msgstr "Anmelden, um dieses Abenteuer zu spielen"
+
+#: apps/plots/templates/plots/_chronicle_actions.html:16
+msgid "Edit master"
+msgstr "Abenteuervorlage bearbeiten"
+
 #: apps/plots/templates/plots/fragments/campaign_plot_view.html:34
 msgid "Add a summary for the players…"
 msgstr "Zusammenfassung für Spieler hinzufügen…"
@@ -7879,6 +7912,19 @@ msgstr "Oder"
 #: apps/plots/templates/plots/kickoff/_kickoff.html:34
 msgid "Start empty"
 msgstr "Leer beginnen"
+
+#: apps/plots/templates/plots/library.html:6
+#: apps/plots/templates/plots/library.html:10
+msgid "Stories other groups have played. Each one can start your own campaign."
+msgstr "Abenteuer, die andere Gruppen gespielt haben. Mit jedem kannst du eine eigene Kampagne beginnen."
+
+#: apps/plots/templates/plots/library.html:52
+msgid "Read the story"
+msgstr "Abenteuer lesen"
+
+#: apps/plots/templates/plots/library.html:60
+msgid "No plots yet. Game masters publish them from their campaigns."
+msgstr "Noch keine Abenteuer. Spielleitungen veröffentlichen sie aus ihren Kampagnen."
 
 #: apps/plots/templates/plots/sidebar/_picker_tabs.html:18
 msgctxt "plot picker tab"
@@ -8171,19 +8217,19 @@ msgstr "Abenteuer bearbeiten"
 msgid "Remove and delete"
 msgstr "Entfernen und löschen"
 
-#: apps/plots/views.py:535
+#: apps/plots/views.py:543
 msgid "New plot element"
 msgstr "Neues Abenteuerelement"
 
-#: apps/plots/views.py:609
+#: apps/plots/views.py:617
 msgid "This field cannot be edited here."
 msgstr "Dieses Feld kann hier nicht bearbeitet werden."
 
-#: apps/plots/views.py:719
+#: apps/plots/views.py:727
 msgid "Please provide a plot description."
 msgstr "Bitte gib eine Abenteuerbeschreibung an."
 
-#: apps/plots/views.py:730
+#: apps/plots/views.py:738
 msgid "Plot generation failed. Please try again."
 msgstr "Handlungsgenerierung fehlgeschlagen. Bitte versuche es erneut."
 
@@ -9508,13 +9554,6 @@ msgstr "Zauberschablonen"
 #: phasesix/settings.py:413
 msgid "Rulebook"
 msgstr "Regelbuch"
-
-#: apps/rulebook/templates/rulebook/chapter_detail.html:15
-#: apps/rulebook/templates/rulebook/chapter_detail.html:22
-#: apps/worlds/templates/worlds/chronicle_detail.html:48
-#: phasesix/admin_dashboard.py:28 phasesix/settings.py:418
-msgid "Chapters"
-msgstr "Kapitel"
 
 #: apps/rulebook/templates/rulebook/download.html:5
 #: apps/rulebook/templates/rulebook/download.html:6
@@ -15398,18 +15437,6 @@ msgstr "Unterseite erstellen"
 msgid "Toggle Dropdown"
 msgstr "Menü anzeigen"
 
-#: apps/worlds/templates/worlds/_chronicle_actions.html:5
-msgid "Play this story"
-msgstr "Dieses Abenteuer spielen"
-
-#: apps/worlds/templates/worlds/_chronicle_actions.html:10
-msgid "Log in to play this story"
-msgstr "Anmelden, um dieses Abenteuer zu spielen"
-
-#: apps/worlds/templates/worlds/_chronicle_actions.html:16
-msgid "Edit master"
-msgstr "Abenteuervorlage bearbeiten"
-
 #: apps/worlds/templates/worlds/_chronicle_index.html:7
 #: apps/worlds/templates/worlds/_tabs.html:16
 #: apps/worlds/templates/worlds/chronicle_detail.html:28
@@ -15418,7 +15445,9 @@ msgstr "Chroniken"
 
 #: apps/worlds/templates/worlds/_chronicle_index.html:10
 msgid "Stories played in this world. Each one can start your own campaign."
-msgstr "Abenteuer, die in dieser Welt gespielt wurden. Mit jedem kannst du eine eigene Kampagne beginnen."
+msgstr ""
+"Abenteuer, die in dieser Welt gespielt wurden. Mit jedem kannst du eine "
+"eigene Kampagne beginnen."
 
 #: apps/worlds/templates/worlds/_chronicle_index.html:41
 msgid "Read the chronicle"

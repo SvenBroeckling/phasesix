@@ -50,6 +50,21 @@
     </div>
 
     <div class="col-12 col-md-6">
+      <a href="{% url "plots:library" %}" class="material-overview-link">
+        <article class="material-overview-card">
+          <div class="material-overview-sigil" aria-hidden="true">
+            <i class="gi-delapouite-scroll-quill"></i>
+          </div>
+          <div class="material-overview-heading">
+            <span>{% trans "Ready to play" %}</span>
+            <h2>{% trans "Plots" %}</h2>
+          </div>
+          <i class="fas fa-long-arrow-alt-right material-overview-arrow" aria-hidden="true"></i>
+        </article>
+      </a>
+    </div>
+
+    <div class="col-12 col-md-6">
       <a href="{% url "armory:item_list" %}" class="material-overview-link">
         <article class="material-overview-card">
           <div class="material-overview-sigil" aria-hidden="true">

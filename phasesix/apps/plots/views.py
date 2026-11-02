@@ -20,11 +20,18 @@ from django.urls import reverse
 from django.utils.html import escape
 from django.utils.translation import gettext as _
 from django.views import View
-from django.views.generic import CreateView, DetailView, FormView, UpdateView
+from django.views.generic import (
+    CreateView,
+    DetailView,
+    FormView,
+    TemplateView,
+    UpdateView,
+)
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
 from apps.plots.canon import mastering_preview, report_messages
+from apps.plots.chronicle import Chronicle, library_plots
 from apps.plots.forms import (
     HandoutForm,
     LocationForm,
@@ -67,6 +74,7 @@ from apps.plots.visibility import (
 from apps.portal.models import user_may_use_ai
 from apps.rules.models import Foe
 from apps.rules.templatetags.rules_extras import phasesix_markup
+from apps.worlds import resolve
 from apps.worlds.wiki_links import WikiLinks
 
 logger = logging.getLogger(__name__)
@@ -1254,4 +1262,39 @@ class XhrUpdatePlotFoeView(PlotElementEditMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["plot_element"] = self.plot_element
+        return context
+
+
+class PlotLibraryView(TemplateView):
+    """The master plots on the material page: the brand world's, or every
+    world's on the generic site."""
+
+    template_name = "plots/library.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["navigation"] = "plot_library"
+        context["plots"] = library_plots(self.request.user, self.request.world)
+        return context
+
+
+class PlotLibraryDetailView(DetailView):
+    """A master plot of the material page, told safe for players (see
+    ``Chronicle``); its wiki links only lead into a world the user may view."""
+
+    context_object_name = "plot"
+    template_name = "plots/library_plot.html"
+
+    def get_queryset(self):
+        return library_plots(self.request.user, self.request.world)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        world = resolve.plot_world(self.object)
+        if world is not None and not world.may_view(self.request.user):
+            world = None
+        context["navigation"] = "plot_library"
+        context["chronicle"] = Chronicle(self.object)
+        context["wiki_links"] = WikiLinks(world)
+        context["may_edit_plot"] = self.object.may_edit(self.request.user)
         return context

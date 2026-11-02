@@ -1,0 +1,44 @@
+{% load i18n rules_extras thumbnail %}
+{# A master plot told safe for players: needs ``plot``, ``chronicle`` (apps.plots.chronicle.Chronicle) and ``wiki_links``. #}
+{% if plot.image %}
+  {% thumbnail plot.image '1024' as im %}
+    <a class="d-none d-lg-block toggle-lightbox" href="{{ plot.image.url }}" data-gallery="chronicle" data-caption="{{ plot }}">
+      <img class="rounded img-fluid w-25 float-start me-3 mb-2 world-article-image" src="{{ im.url }}" alt="{{ plot }}"/>
+    </a>
+    <img class="d-lg-none rounded img-fluid mb-2 world-article-image" src="{{ im.url }}" alt="{{ plot }}"/>
+  {% endthumbnail %}
+{% endif %}
+
+<div class="clearfix chronicle-text">
+  {{ plot.player_abstract|phasesix_markup|resolve_wiki_links:wiki_links }}
+</div>
+
+{% with chapters=chronicle.chapters %}
+  {% if chapters %}
+    <h2 class="mt-5 world-section-heading">{% trans "Chapters" %}</h2>
+    <ol class="chronicle-chapters">
+      {% for chapter in chapters %}
+        <li class="chronicle-chapter">
+          <h3 class="chronicle-chapter-title">
+            <span class="chronicle-numeral">{{ chapter.chapter_numeral }}</span>
+            {{ chapter.name }}
+          </h3>
+          {% if chapter.player_summary %}
+            <div class="chronicle-text">{{ chapter.player_summary|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+          {% endif %}
+          {% include "plots/_chronicle_scenes.html" with scenes=chapter.scenes %}
+        </li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+{% endwith %}
+
+{% if chronicle.locations %}
+  <h2 class="mt-5 world-section-heading">{% trans "Locations" %}</h2>
+  {% include "plots/_chronicle_material.html" with items=chronicle.locations gallery="locations" %}
+{% endif %}
+
+{% if chronicle.handouts %}
+  <h2 class="mt-5 world-section-heading">{% trans "Handouts" %}</h2>
+  {% include "plots/_chronicle_material.html" with items=chronicle.handouts gallery="handouts" %}
+{% endif %}
