@@ -9,11 +9,14 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
+from django.utils.html import strip_tags
 from PIL import Image
 
 from apps.armory.models import Item, ItemType
 from apps.characters.models import Character, Pronoun
+from apps.plots.canon import flatten, plot_homebrew
 from apps.plots.models import Plot, PlotElement
+from apps.plots.tests.test_canon import TRANSLATOR, CanonTestCase, echo_english
 from apps.rules.models import Extension, Foe, FoeAction, FoeType, Lineage
 from phasesix.ai import parse_json_object
 
@@ -2146,6 +2149,7 @@ class MasterPlotLoreTests(TestCase):
 
         foe = Foe.objects.get(name_de="Mühlengeist")
         self.assertIn(foe, self.element.foes.all())
+        self.assertFalse(self.element.plotelementfoe_set.get(foe=foe).is_visible)
 
     def test_create_refuses_an_element_of_another_plot(self):
         url = self.url("create_master_plot_lore", object_type="foe")
@@ -2275,3 +2279,90 @@ class MasterPlotLoreTests(TestCase):
 
                 homebrew = response.context["character_object"].get_homebrew_qs()
                 self.assertEqual(list(homebrew), [lore])
+
+
+class MasterPlotCanonPanelTests(CanonTestCase):
+    """The "Canon from this plot" panel of the master editor and its confirm modal."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        with patch(TRANSLATOR, side_effect=echo_english):
+            cls.master = cls.plot.make_master(
+                cls.game_master, canon=flatten(plot_homebrew(cls.plot))
+            )
+
+    def setUp(self):
+        self.client.force_login(self.game_master)
+
+    def confirm_url(self):
+        return reverse(
+            "curators_desk:master_plot_canon_to_lore", kwargs={"pk": self.master.pk}
+        )
+
+    def test_the_editor_shows_the_panel_with_the_canon(self):
+        response = self.client.get(
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertContains(response, "data-master-canon-panel")
+        self.assertContains(response, "Canon from this plot")
+        self.assertContains(response, f'value="rules.foe:{self.foe.pk}"')
+        self.assertContains(response, "curators_desk/js/canon_to_lore.js")
+
+    def test_the_confirm_modal_says_what_happens(self):
+        response = self.client.get(
+            f"{self.confirm_url()}?object=rules.foe:{self.foe.pk}"
+            f"&object=rules.foe:{self.unused_foe.pk}",
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertContains(response, "data-canon-to-lore-object", count=1)
+        self.assertContains(response, "Moorgeist")
+        self.assertContains(response, "becomes homebrew of Source campaign again")
+        self.assertContains(response, f'value="rules.foe:{self.foe.pk}"')
+        self.assertContains(response, "No campaign adopted it yet.")
+
+    def test_the_confirm_modal_names_the_adopting_campaigns(self):
+        adopter = self.create_campaign("Lanterns in the Fog", self.game_master)
+        self.master.clone(campaign=adopter)
+
+        response = self.client.get(
+            f"{self.confirm_url()}?object=rules.foe:{self.foe.pk}",
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertIn(
+            "Adopting campaigns: Lanterns in the Fog",
+            " ".join(strip_tags(response.content.decode()).split()),
+        )
+
+    def test_posting_turns_the_canon_into_lore(self):
+        response = self.client.post(
+            self.confirm_url(), {"object": [f"rules.foe:{self.foe.pk}"]}
+        )
+
+        self.assertEqual(response.status_code, 302)
+        lore = self.master.lore()[Foe].get()
+        self.assertEqual(lore.copied_from, self.foe)
+        self.foe.refresh_from_db()
+        self.assertTrue(self.foe.is_homebrew)
+
+    def test_unknown_objects_change_nothing(self):
+        response = self.client.post(
+            self.confirm_url(), {"object": [f"rules.foe:{self.canon_foe.pk}", "x"]}
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(self.master.lore()[Foe].exists())
+
+    def test_only_staff_may_use_it(self):
+        self.client.force_login(self.player)
+
+        response = self.client.post(
+            self.confirm_url(), {"object": [f"rules.foe:{self.foe.pk}"]}
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(self.master.lore()[Foe].exists())

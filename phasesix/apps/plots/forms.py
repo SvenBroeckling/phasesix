@@ -274,8 +274,42 @@ class MasterPlotForm(forms.Form):
         required=False,
     )
 
-    def __init__(self, *args, has_table=False, **kwargs):
+    LORE = "lore"
+    CANON = "canon"
+
+    def __init__(self, *args, has_table=False, homebrew=(), **kwargs):
         super().__init__(*args, **kwargs)
         # Only a campaign with a table has one to master.
         if not has_table:
             del self.fields["with_table"]
+        # One choice per homebrew object the master may take: plot lore
+        # (the master gets its own copy) or world canon.
+        self.homebrew = list(homebrew)
+        for obj in self.homebrew:
+            self.fields[self.choice_name(obj)] = forms.ChoiceField(
+                label=str(obj),
+                choices=[
+                    (self.LORE, _("Plot lore")),
+                    (self.CANON, _("World canon")),
+                ],
+                initial=self.LORE,
+                # Without an answer it becomes plot lore.
+                required=False,
+                widget=forms.RadioSelect(attrs={"class": "btn-check"}),
+            )
+
+    @staticmethod
+    def choice_name(obj):
+        return f"homebrew-{obj._meta.app_label}-{obj._meta.model_name}-{obj.pk}"
+
+    def choice(self, obj):
+        """The bound lore/canon choice of ``obj``."""
+        return self[self.choice_name(obj)]
+
+    def canon_objects(self):
+        """The homebrew objects chosen to become world canon."""
+        return [
+            obj
+            for obj in self.homebrew
+            if self.cleaned_data.get(self.choice_name(obj)) == self.CANON
+        ]

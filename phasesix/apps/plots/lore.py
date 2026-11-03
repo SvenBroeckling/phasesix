@@ -21,7 +21,7 @@ Nothing is deleted; the originals stay with their owner.
 import uuid
 
 from django.db import models, transaction
-from django.db.models import Case, Value, When
+from django.db.models import Case, Q, Value, When
 
 from apps.characters.models import Character
 from apps.homebrew.models import has_lore, make_lore
@@ -91,7 +91,9 @@ def _new_row(obj, ids):
         if field.primary_key:
             continue
         value = getattr(obj, field.attname)
-        if field.is_relation and value is not None:
+        if field.name == "copied_from":
+            value = obj.pk
+        elif field.is_relation and value is not None:
             value = ids.get(field.related_model, {}).get(value, value)
         if field.unique and value not in (None, ""):
             value = _unique_value(field, value)
@@ -112,48 +114,69 @@ def _save_row(obj, copy, ids):
 
 
 def _give_to(copy, campaign, plot):
-    """Make the unsaved ``copy`` homebrew of ``campaign`` or lore of ``plot``."""
+    """Make the unsaved ``copy`` homebrew of ``campaign`` or lore of ``plot``.
+
+    A campaign's copy is of content staff already reviewed (a master's lore),
+    so it stays out of the review queue (``keep_as_homebrew``).
+    """
     if plot is not None:
         make_lore(copy, plot, save=False)
+        copy.keep_as_homebrew = False
         return
     copy.is_homebrew = True
+    copy.keep_as_homebrew = True
     copy.homebrew_campaign = campaign
     copy.homebrew_character = None
     copy.homebrew_plot = None
 
 
-def copy_homebrew(objects, *, campaign=None, plot=None):
+def _remapped_links(copy, ids):
+    """The foreign keys of ``copy`` that still point at copied originals."""
+    return [
+        field
+        for field in type(copy)._meta.concrete_fields
+        if field.is_relation
+        and field.name != "copied_from"
+        and getattr(copy, field.attname) in ids.get(field.related_model, {})
+    ]
+
+
+def copy_homebrew(objects, *, campaign=None, plot=None, created_by=None, existing=None):
     """Copy ``objects`` as homebrew of ``campaign`` or as lore of ``plot``.
 
     Returns ``{original: copy}``. Each copy keeps its texts in every
-    language, its images and files (by path) and its many-to-many links;
-    its child rows (``CHILD_ROWS``) are copied with it, homebrew ones (a
-    foe's actions) for the new owner as well. Links between the copied
-    objects point at the copies. ``plot`` must be a master (``make_lore``).
-    Child models among ``objects`` are left out: they come with their
-    parents.
+    language, its images and files (by path) and its many-to-many links,
+    and records its original in ``copied_from``; its child rows
+    (``CHILD_ROWS``) are copied with it, homebrew ones (a foe's actions) for
+    the new owner as well. Links between the copied objects point at the
+    copies. ``plot`` must be a master (``make_lore``). ``created_by`` (if
+    given) becomes the author of copies that have one. ``existing``
+    (``{original: copy}``) are copies made before: they are not copied
+    again, copies link them and the result includes them. Child models
+    among ``objects`` are left out: they come with their parents.
     """
     if (campaign is None) == (plot is None):
         raise ValueError("Copy homebrew to either a campaign or a plot")
     children = child_models()
-    objects = [obj for obj in objects if type(obj) not in children]
+    existing = dict(existing or {})
+    objects = [
+        obj for obj in objects if type(obj) not in children and obj not in existing
+    ]
     mapping = {}
     ids = {}
+    for original, copy in existing.items():
+        ids.setdefault(type(original), {})[original.pk] = copy.pk
     with transaction.atomic():
         for obj in objects:
             copy = _new_row(obj, ids)
-            copy.keep_as_homebrew = False
             _give_to(copy, campaign, plot)
+            if created_by is not None and hasattr(copy, "created_by_id"):
+                copy.created_by = created_by
             mapping[obj] = _save_row(obj, copy, ids)
             ids.setdefault(type(obj), {})[obj.pk] = copy.pk
         # Copies made before the objects they link: point them at the copies.
         for copy in mapping.values():
-            fields = [
-                field
-                for field in type(copy)._meta.concrete_fields
-                if field.is_relation
-                and getattr(copy, field.attname) in ids.get(field.related_model, {})
-            ]
+            fields = _remapped_links(copy, ids)
             for field in fields:
                 old = getattr(copy, field.attname)
                 setattr(copy, field.attname, ids[field.related_model][old])
@@ -161,7 +184,7 @@ def copy_homebrew(objects, *, campaign=None, plot=None):
                 copy.save(update_fields=[field.name for field in fields])
         for obj, copy in mapping.items():
             _copy_children(obj, copy, ids, campaign, plot)
-    return mapping
+    return existing | mapping
 
 
 def _copy_children(obj, copy, ids, campaign, plot):
@@ -253,14 +276,234 @@ def _repoint_npc_relation(path, npc_ids, pairs):
     )
 
 
+def campaign_copies(objects, campaign):
+    """``{original: copy}`` of ``objects`` the campaign already has copies of.
+
+    Copies it still owns (``copied_from``, homebrew of ``campaign``), the
+    newest one per original, edited or not. Child models are left out.
+    """
+    children = child_models()
+    by_model = {}
+    for obj in objects:
+        if type(obj) not in children and has_lore(type(obj)):
+            by_model.setdefault(type(obj), {})[obj.pk] = obj
+    found = {}
+    for model, originals in by_model.items():
+        copies = model._default_manager.filter(
+            is_homebrew=True,
+            homebrew_campaign=campaign,
+            homebrew_plot__isnull=True,
+            copied_from__in=list(originals),
+        ).order_by("pk")
+        for copy in copies:
+            found[originals[copy.copied_from_id]] = copy
+    return found
+
+
 def adopt_lore(master, clone, campaign, npcs):
     """Give ``campaign`` its own copies of ``master``'s lore; return the mapping.
 
-    The adopting ``clone`` of the master and its ``npcs`` link the copies
-    afterwards. Tables copied later pass the mapping to ``repoint``
-    (``apps.table.cloning.clone_table``).
+    Copies the campaign kept from adopting the master before are used again,
+    so adopting it twice does not duplicate them; the rest is copied, written
+    by the campaign's game master. The adopting ``clone`` of the master and
+    its ``npcs`` link the copies afterwards. Tables copied later pass the
+    mapping to ``repoint`` (``apps.table.cloning.clone_table``).
     """
     lore = [obj for queryset in master.lore().values() for obj in queryset]
-    mapping = copy_homebrew(lore, campaign=campaign)
+    mapping = copy_homebrew(
+        lore,
+        campaign=campaign,
+        created_by=campaign.created_by,
+        existing=campaign_copies(lore, campaign),
+    )
     repoint(mapping, plot=clone, npcs=npcs)
     return mapping
+
+
+# "Canon from this plot": canon a master took from its source campaign, back
+# into plot lore.
+
+
+def object_key(obj):
+    """``"<app>.<model>:<pk>"``: how forms name one object of any model."""
+    return f"{obj._meta.label_lower}:{obj.pk}"
+
+
+def canon_from_plot(master):
+    """``{model: [objects]}``: canon the master uses that came from its source campaign.
+
+    That is content made canon in place (``apps.homebrew.canon.promote``
+    keeps ``homebrew_campaign``) and linked by the master's elements, NPCs or
+    tables (``apps.plots.canon._uses``). Models in homebrew tab order,
+    objects by pk; empty for a master without a source campaign.
+    """
+    from apps.plots.canon import _uses
+
+    if not master.is_master or not master.homebrew_campaign_id:
+        return {}
+    found = {}
+    for model, used in _uses(master, None).items():
+        objects = list(
+            model.objects.filter(
+                used,
+                is_homebrew=False,
+                homebrew_campaign_id=master.homebrew_campaign_id,
+            ).order_by("pk")
+        )
+        if objects:
+            found[model] = objects
+    return found
+
+
+def objects_by_key(master, keys):
+    """The objects of ``canon_from_plot`` named by ``keys``, in its order."""
+    keys = set(keys)
+    return [
+        obj
+        for objects in canon_from_plot(master).values()
+        for obj in objects
+        if object_key(obj) in keys
+    ]
+
+
+def adopting_plots(master):
+    """The campaign plots that adopted ``master``, with their campaigns."""
+    from apps.plots.models import Plot
+
+    return list(
+        Plot.objects.filter(cloned_from=master, campaign__isnull=False)
+        .select_related("campaign__created_by")
+        .order_by("pk")
+    )
+
+
+def _inside_q(model, campaign_ids, plot_ids):
+    """Rows of ``model`` that belong to the campaigns or plots, as a Q; None if unknown."""
+    from apps.campaigns.models import Campaign
+    from apps.plots.models import Plot, PlotElement
+    from apps.table.models import Table, TableObject
+
+    if model is Character:
+        return Q(campaign__in=campaign_ids) | Q(plot__in=plot_ids)
+    if model is Campaign:
+        return Q(pk__in=campaign_ids)
+    if model is Plot:
+        return Q(pk__in=plot_ids) | Q(campaign__in=campaign_ids)
+    if model is Table:
+        return Q(campaign__in=campaign_ids) | Q(plot__in=plot_ids)
+    if model is TableObject:
+        return Q(table__campaign__in=campaign_ids) | Q(table__plot__in=plot_ids)
+    links = {
+        field.name: field.related_model
+        for field in model._meta.concrete_fields
+        if field.is_relation
+    }
+    if links.get("character") is Character:
+        return Q(character__campaign__in=campaign_ids) | Q(character__plot__in=plot_ids)
+    if links.get("plotelement") is PlotElement:
+        return Q(plotelement__plot__in=plot_ids)
+    if links.get("plot") is Plot:
+        return Q(plot__in=plot_ids)
+    if links.get("campaign") is Campaign:
+        return Q(campaign__in=campaign_ids)
+    return None
+
+
+def used_elsewhere(obj, campaign_ids, plot_ids, selected=()):
+    """Whether anything outside the campaigns and plots links ``obj``.
+
+    Every reverse relation counts but the object's own child rows
+    (``CHILD_ROWS``); rows of a kind with no known owner (another canon
+    lineage using a template, a vehicle's machinery) count as outside, and
+    so do rows of other objects unless they are ``selected`` too.
+    """
+    model = type(obj)
+    own = set(CHILD_ROWS.get(model._meta.label_lower, ()))
+    selected_pks = {}
+    for other in selected:
+        selected_pks.setdefault(type(other), set()).add(other.pk)
+    for relation in model._meta.related_objects:
+        if relation.get_accessor_name() in own:
+            continue
+        related = relation.related_model
+        rows = related._default_manager.filter(**{relation.field.name: obj})
+        inside = _inside_q(related, campaign_ids, plot_ids)
+        if inside is not None:
+            rows = rows.exclude(inside)
+        if related in selected_pks:
+            rows = rows.exclude(pk__in=selected_pks[related])
+        if rows.exists():
+            return True
+    return False
+
+
+def canon_to_lore_plan(master, objects):
+    """What turning ``objects`` into plot lore does, for the confirm dialog.
+
+    ``{"adopters": [plots], "objects": [{"object", "stays_canon"}]}``: every
+    object becomes lore of the master and each adopting campaign gets a copy;
+    the original goes back to the source campaign's homebrew unless
+    something outside that campaign, the master and its adopters links it
+    (``stays_canon``).
+    """
+    from apps.plots.models import Plot
+
+    adopters = adopting_plots(master)
+    source = master.homebrew_campaign
+    campaign_ids = [source.pk] + [plot.campaign_id for plot in adopters]
+    plot_ids = [master.pk] + [plot.pk for plot in adopters]
+    plot_ids += list(Plot.objects.filter(campaign=source).values_list("pk", flat=True))
+    return {
+        "source": source,
+        "adopters": adopters,
+        "objects": [
+            {
+                "object": obj,
+                "stays_canon": used_elsewhere(obj, campaign_ids, plot_ids, objects),
+            }
+            for obj in objects
+        ],
+    }
+
+
+def turn_canon_into_lore(master, objects):
+    """Make ``objects`` (from ``canon_from_plot``) plot lore of ``master``.
+
+    The master gets lore copies and links them; every adopting campaign gets
+    its own copy of that lore (reusing one it has) and its plot, characters
+    and tables link it. Each original goes back to the source campaign's
+    homebrew, reviewed, unless ``canon_to_lore_plan`` says it stays canon.
+    Nothing is deleted. Returns the plan.
+    """
+    plan = canon_to_lore_plan(master, objects)
+    with transaction.atomic():
+        lore = copy_homebrew(objects, plot=master)
+        repoint(
+            lore,
+            plot=master,
+            npcs=master.plot_npc_set.all(),
+            tables=list(master.tables.all()),
+        )
+        for plot in plan["adopters"]:
+            campaign = plot.campaign
+            copies = copy_homebrew(
+                list(lore.values()),
+                campaign=campaign,
+                created_by=campaign.created_by,
+                existing=campaign_copies(list(lore.values()), campaign),
+            )
+            repoint(
+                {original: copies[copy] for original, copy in lore.items()},
+                plot=plot,
+                npcs=Character.objects.filter(Q(plot=plot) | Q(campaign=campaign)),
+                tables=list(campaign.table_set.all()),
+            )
+        for entry in plan["objects"]:
+            if entry["stays_canon"]:
+                continue
+            obj = entry["object"]
+            obj.is_homebrew = True
+            obj.keep_as_homebrew = True
+            obj.save(update_fields=["is_homebrew", "keep_as_homebrew"])
+    plan["lore"] = lore
+    return plan

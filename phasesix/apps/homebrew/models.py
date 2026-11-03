@@ -12,6 +12,9 @@ A homebrew object (``is_homebrew=True``) has one owner:
 
 Canon content (``is_homebrew=False``) may keep ``homebrew_campaign`` as a
 record of the campaign it came from (see ``apps.homebrew.canon.promote``).
+``copied_from`` records the original of a copy (``apps.plots.lore``);
+``keep_as_homebrew`` means "reviewed, stays homebrew": out of the review
+queue.
 """
 
 from django.core.exceptions import ValidationError
@@ -141,8 +144,11 @@ def make_lore(obj, master, save=True):
 class HomebrewModel(models.Model):
     is_homebrew = models.BooleanField(gt("is homebrew"), default=False)
     keep_as_homebrew = models.BooleanField(
-        gt("keep as homebrew"),
-        help_text=gt("This was not accepted as general spell and is kept as homebrew."),
+        gt("reviewed, stays homebrew"),
+        help_text=gt(
+            "A curator reviewed it, or it is a copy of reviewed content: it stays "
+            "homebrew of its owner and is not in the review queue."
+        ),
         default=False,
     )
     homebrew_campaign = models.ForeignKey(
@@ -169,6 +175,18 @@ class HomebrewModel(models.Model):
         verbose_name=gt("homebrew plot"),
         help_text=gt("The master plot this is plot lore of."),
         on_delete=models.CASCADE,
+    )
+    copied_from = models.ForeignKey(
+        "self",
+        related_name="+",
+        blank=True,
+        null=True,
+        verbose_name=gt("copied from"),
+        help_text=gt(
+            "The object this is a copy of: plot lore a campaign adopted, or "
+            "campaign homebrew a master took over as its lore."
+        ),
+        on_delete=models.SET_NULL,
     )
 
     class Meta:

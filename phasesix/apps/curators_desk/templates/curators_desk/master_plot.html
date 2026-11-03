@@ -7,6 +7,7 @@
 
 {% block javascript %}
   <script src="{% static 'campaigns/js/campaign_plot.js' %}"></script>
+  <script src="{% static 'curators_desk/js/canon_to_lore.js' %}"></script>
 {% endblock %}
 
 {% block content %}
@@ -93,6 +94,14 @@
              hx-trigger="refresh-curators-desk-master-plot-lore from:document"
              hx-swap="innerHTML">
       {% include 'curators_desk/fragments/master_plot_lore.html' %}
+    </section>
+
+    <section id="master-plot-canon"
+             class="mt-5"
+             hx-get="{% url 'curators_desk:master_plot_canon' pk=plot.id %}"
+             hx-trigger="refresh-curators-desk-master-plot-lore from:document"
+             hx-swap="innerHTML">
+      {% include 'curators_desk/fragments/master_plot_canon.html' %}
     </section>
   </div>
 {% endblock %}

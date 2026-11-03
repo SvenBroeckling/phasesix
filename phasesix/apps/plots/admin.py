@@ -157,6 +157,7 @@ class PlotAdmin(ModelAdmin):
         description=_("Make master from this campaign plot"), permissions=["add"]
     )
     def make_masters(self, request, queryset):
+        """Master each campaign plot; its homebrew becomes the master's plot lore."""
         plots = queryset.filter(campaign__isnull=False)
         masters = [plot.make_master(request.user) for plot in plots]
         self.message_user(
@@ -164,7 +165,10 @@ class PlotAdmin(ModelAdmin):
             _("%(count)d masters created and published.") % {"count": len(plots)},
             messages.SUCCESS,
         )
-        for level, text in report_messages([master.canon for master in masters]):
+        lore = sum(len(master.lore_copies) for master in masters)
+        for level, text in report_messages(
+            [master.canon for master in masters], lore=lore
+        ):
             self.message_user(request, text, level)
 
     @admin.action(description=_("Make homebrew canon"), permissions=["change"])
