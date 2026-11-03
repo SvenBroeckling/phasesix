@@ -469,7 +469,8 @@ class LizardFolkMigrationTests(MigratedBackTestCase):
 
     migrate_to = [("rules", "0029_lineage_npc_only_template_npc_only")]
     migrated = [("rules", "0030_lizard_folk")]
-    add_missing_columns = False
+    # The test only migrates up to rules/0030, so the columns of later
+    # migrations (homebrew_plot) are added while migrated back.
 
     def setUp(self):
         super().setUp()

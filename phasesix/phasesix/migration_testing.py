@@ -40,6 +40,31 @@ ADDED_COLUMNS = (
     ("campaigns_campaign", "getting_started_hidden", "boolean NOT NULL DEFAULT false"),
     ("campaigns_campaign", "world_id", "integer NULL"),
     ("worlds_world", "is_core", "boolean NOT NULL DEFAULT false"),
+    *(
+        (table, "homebrew_plot_id", "integer NULL")
+        for table in (
+            "armory_item",
+            "armory_riotgear",
+            "armory_weapon",
+            "body_modifications_bodymodification",
+            "horror_quirk",
+            "magic_basespell",
+            "pantheon_entity",
+            "pantheon_priestaction",
+            "potions_recipe",
+            "rulebook_book",
+            "rulebook_chapter",
+            "rules_foe",
+            "rules_foeaction",
+            "rules_lineage",
+            "rules_template",
+            "vehicles_mountpoint",
+            "vehicles_vehicle",
+            "vehicles_vehiclemachinery",
+            "vehicles_vehicletype",
+            "worlds_language",
+        )
+    ),
 )
 
 
