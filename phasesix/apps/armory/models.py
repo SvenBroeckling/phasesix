@@ -580,11 +580,20 @@ class RiotGear(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tran
         return self.name
 
     def get_protection(self):
-        """The protections by protection type order; a prefetched
-        ``riotgearprotection_set`` (in that order) is used as it is."""
+        """The protections by protection type order (then id).
+
+        A prefetched ``riotgearprotection_set`` is sorted here, whatever order
+        it was fetched in; prefetch its ``protection_type`` along with it.
+        """
         if "riotgearprotection_set" in getattr(self, "_prefetched_objects_cache", {}):
-            return self.riotgearprotection_set.all()
-        return self.riotgearprotection_set.order_by("protection_type__ordering")
+            return sorted(
+                self.riotgearprotection_set.all(),
+                key=lambda protection: (
+                    protection.protection_type.ordering,
+                    protection.pk,
+                ),
+            )
+        return self.riotgearprotection_set.order_by("protection_type__ordering", "pk")
 
     def as_dict(self):
         return {

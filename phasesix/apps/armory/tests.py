@@ -8,6 +8,7 @@ from apps.armory.models import (
     Item,
     ItemType,
     Keyword,
+    ProtectionType,
     RiotGear,
     RiotGearType,
     Weapon,
@@ -194,6 +195,46 @@ class RiotGearDetailTests(MaterialWorldMixin, TestCase):
         response = self.get_world(reverse("armory:riot_gear_list"))
 
         self.assertContains(response, f'href="{self.riot_gear.get_absolute_url()}"')
+
+
+class RiotGearProtectionOrderTests(TestCase):
+    """get_protection orders by protection type, prefetched or not."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.riot_gear = RiotGear.objects.create(
+            name_de="Plattenpanzer",
+            type=RiotGearType.objects.create(name_de="Rüstung"),
+            weight=10,
+            price=100,
+        )
+        # Inserted in another order than the protection type ordering.
+        for name, ordering in (("Fire", 30), ("Cut", 10), ("Blunt", 20)):
+            cls.riot_gear.riotgearprotection_set.create(
+                protection_type=ProtectionType.objects.create(
+                    name_de=name, ordering=ordering
+                )
+            )
+
+    def names(self, protections):
+        return [protection.protection_type.name_de for protection in protections]
+
+    def test_unprefetched_protections_follow_the_protection_type_ordering(self):
+        riot_gear = RiotGear.objects.get(pk=self.riot_gear.pk)
+
+        self.assertEqual(
+            self.names(riot_gear.get_protection()), ["Cut", "Blunt", "Fire"]
+        )
+
+    def test_unordered_prefetch_is_sorted_without_queries(self):
+        riot_gear = RiotGear.objects.prefetch_related(
+            "riotgearprotection_set__protection_type"
+        ).get(pk=self.riot_gear.pk)
+
+        with self.assertNumQueries(0):
+            names = self.names(riot_gear.get_protection())
+
+        self.assertEqual(names, ["Cut", "Blunt", "Fire"])
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", WORLD_HOST])
