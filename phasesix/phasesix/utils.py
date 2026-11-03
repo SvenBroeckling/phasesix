@@ -62,10 +62,16 @@ MARKUP_TAGS = frozenset(
 MARKUP_ATTRIBUTES = {"a": ["href", "title"], "img": ["src", "alt"]}
 
 
-#: Texts up to this length are cached by ``markup_html``; longer ones (whole
-#: rulebook chapters) are rare and would crowd out the many short ones.
-MARKUP_CACHED_CHARACTERS = 20_000
-MARKUP_CACHED_TEXTS = 4096
+#: ``markup_html`` caches the HTML of texts up to MARKUP_CACHED_CHARACTERS in
+#: a per-process LRU of MARKUP_CACHED_TEXTS entries. A plot's spine renders
+#: about a hundred such texts (p99 about 6000 characters in dev), so this holds
+#: two or three big spines. Worst case per entry, measured: one 4-byte
+#: character (so the strings take 4 bytes per character) followed by "&",
+#: which escapes to "&amp;": 32 kB text + 160 kB HTML, about 47 MB for the
+#: whole cache. Ordinary prose takes 16 kB per entry, about 4 MB. Anyone who
+#: writes markup can fill the cache, so keep both limits small.
+MARKUP_CACHED_CHARACTERS = 8000
+MARKUP_CACHED_TEXTS = 256
 
 # Markdown and bleach parsers are not thread-safe but costly to build: one per
 # thread and configuration.

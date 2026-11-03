@@ -237,6 +237,26 @@ class MarkupHtmlTests(SimpleTestCase):
             self.assertNotIn("javascript:", html)
             self.assertNotIn("onerror", html)
 
+    def test_texts_over_the_limit_are_not_cached(self):
+        limit = self.utils.MARKUP_CACHED_CHARACTERS
+
+        self.utils.markup_html("a" * limit)
+        self.utils.markup_html("b" * (limit + 1))
+        html = self.utils.markup_html("b" * (limit + 1))
+
+        info = self.utils._cached_markup_html.cache_info()
+        self.assertEqual(info.currsize, 1)
+        self.assertEqual(info.hits, 0)
+        self.assertEqual(html, f"<p>{'b' * (limit + 1)}</p>")
+
+    def test_the_cache_keeps_at_most_its_entry_limit(self):
+        for number in range(self.utils.MARKUP_CACHED_TEXTS + 10):
+            self.utils.markup_html(f"text {number}")
+
+        info = self.utils._cached_markup_html.cache_info()
+        self.assertEqual(info.maxsize, self.utils.MARKUP_CACHED_TEXTS)
+        self.assertEqual(info.currsize, self.utils.MARKUP_CACHED_TEXTS)
+
     def test_other_tags_long_texts_and_unsanitized_html_are_kept_apart(self):
         text = "<span>bold</span> *em*"
 
