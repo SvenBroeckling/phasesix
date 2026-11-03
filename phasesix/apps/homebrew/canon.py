@@ -15,6 +15,7 @@ from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from apps.curators_desk.ai import translate_to_english
+from apps.homebrew.models import has_lore
 from apps.portal.models import user_may_use_ai
 
 logger = logging.getLogger(__name__)
@@ -131,10 +132,10 @@ def _has_extensions(obj):
 def promote(objects, *, extensions, user, translations=None):
     """Make ``objects`` canon content of ``extensions`` in place.
 
-    Each object stops being homebrew (and kept homebrew) and gains the
-    extensions, keeping the ones it has. ``translations`` come from
-    ``english_translations``; without them it asks for them first, so call it
-    outside a transaction then. Returns a ``CanonReport``.
+    Each object stops being homebrew (and kept homebrew) and plot lore, and
+    gains the extensions, keeping the ones it has. ``translations`` come
+    from ``english_translations``; without them it asks for them first, so
+    call it outside a transaction then. Returns a ``CanonReport``.
     """
     objects = list(objects)
     if translations is None:
@@ -144,7 +145,11 @@ def promote(objects, *, extensions, user, translations=None):
         for obj in objects:
             obj.is_homebrew = False
             obj.keep_as_homebrew = False
-            obj.save(update_fields=["is_homebrew", "keep_as_homebrew"])
+            update_fields = ["is_homebrew", "keep_as_homebrew"]
+            if has_lore(type(obj)):
+                obj.homebrew_plot = None
+                update_fields.append("homebrew_plot")
+            obj.save(update_fields=update_fields)
             if extensions and _has_extensions(obj):
                 obj.extensions.add(*extensions)
         filled = {

@@ -590,6 +590,33 @@ class HomebrewReviewQueueTests(TestCase):
         self.assertNotContains(response, "Kiste")
         self.assertNotContains(response, "Laterne")
 
+    def test_plot_lore_is_not_queued(self):
+        from apps.homebrew.models import make_lore
+        from apps.plots.models import Plot
+        from apps.rules.models import Extension
+
+        master = Plot.objects.create(
+            name="Master",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=Extension.objects.create(
+                name_de="Epoch", identifier="queue-epoch", type="e"
+            ),
+            world_extension=Extension.objects.create(
+                name_de="World", identifier="queue-world", type="w"
+            ),
+            created_by=self.curator,
+        )
+        make_lore(self.create_item("Moorlaterne"), master)
+        self.create_item("Seil")
+
+        response = self.pane()
+
+        tables = response.context["homebrew_tables"]
+        self.assertEqual([str(item) for item in tables[0]["objects"]], ["Seil"])
+        self.assertEqual(response.context["summary"]["total"], 1)
+        self.assertNotContains(response, "Moorlaterne")
+
     def test_empty_queue_shows_all_clear(self):
         response = self.pane()
 

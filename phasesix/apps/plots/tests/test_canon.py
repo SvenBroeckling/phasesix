@@ -10,7 +10,7 @@ from django.utils.html import strip_tags
 from apps.armory.models import CurrencyMap, Item, ItemType, Weapon, WeaponType
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, Pronoun
-from apps.homebrew.models import HomebrewModel
+from apps.homebrew.models import HomebrewModel, make_lore
 from apps.horror.models import Quirk, QuirkCategory
 from apps.magic.models import BaseSpell, SpellOrigin, SpellType, SpellVariant
 from apps.plots.canon import NPC_RELATIONS, foreign_homebrew, plot_homebrew
@@ -266,6 +266,38 @@ class PlotHomebrewTests(CanonTestCase):
         drifter.characterfoe_set.create(foe=self.unused_foe)
 
         self.assertIn(self.unused_foe, plot_homebrew(self.plot)[Foe])
+
+    def test_a_masters_lore_is_its_own_and_other_masters_lore_foreign(self):
+        master = Plot.objects.create(
+            name="Master",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=self.epoch,
+            world_extension=self.world,
+            created_by=self.game_master,
+            homebrew_campaign=self.campaign,
+        )
+        other_master = Plot.objects.create(
+            name="Other master",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=self.epoch,
+            world_extension=self.world,
+            created_by=self.game_master,
+        )
+        lore = make_lore(self.brew_foe("Seelenfresser"), master)
+        # Lore that still names the source campaign is no orphan or campaign homebrew.
+        foreign = make_lore(self.brew_foe("Fremdgeist"), other_master)
+        Foe.objects.filter(pk=foreign.pk).update(homebrew_campaign=self.campaign)
+        element = PlotElement.objects.create(plot=master, name="Act one")
+        element.foes.add(lore, foreign)
+        self.element.foes.add(lore, foreign)
+
+        self.assertEqual(plot_homebrew(master), {Foe: [lore]})
+        self.assertEqual(foreign_homebrew(master), {Foe: [foreign]})
+        self.assertNotIn(lore, plot_homebrew(self.plot)[Foe])
+        self.assertNotIn(foreign, plot_homebrew(self.plot)[Foe])
+        self.assertIn(lore, foreign_homebrew(self.plot)[Foe])
 
     def test_npc_relations_cover_what_character_clone_copies(self):
         """Every relation of a character to homebrew is followed, or not copied."""

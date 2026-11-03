@@ -2,6 +2,7 @@ import os
 import uuid
 from urllib.parse import urlencode
 
+from django.apps import apps as django_apps
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
@@ -11,7 +12,7 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from transmeta import TransMeta
 
-from apps.homebrew.models import HomebrewModel
+from apps.homebrew.models import HomebrewModel, has_lore
 from phasesix.models import ImageFocalPointMixin, ModelWithImage, PhaseSixModel
 
 
@@ -79,6 +80,9 @@ class PlotQuerySet(models.QuerySet):
 
 class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     objects = PlotQuerySet.as_manager()
+
+    # A plot owns plot lore (see ``lore``), it is never lore itself.
+    homebrew_plot = None
 
     name = models.CharField(_("name"), max_length=128)
     language = models.CharField(
@@ -387,6 +391,30 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             )
             return master
 
+    def lore(self):
+        """``{model: queryset}`` of this master's plot lore, for every lore model.
+
+        Models come in the order of the campaign's homebrew tab, others after
+        them by label; querysets are lazy, by pk, and empty ones are kept.
+        Campaign plots own no lore (``apps.homebrew.models.make_lore``).
+        """
+        from apps.plots.canon import type_order
+
+        lore_models = sorted(
+            (
+                model
+                for model in django_apps.get_models()
+                if issubclass(model, HomebrewModel) and has_lore(model)
+            ),
+            key=type_order,
+        )
+        return {
+            model: model._default_manager.filter(
+                is_homebrew=True, homebrew_plot=self
+            ).order_by("pk")
+            for model in lore_models
+        }
+
     @property
     def has_table(self):
         """Whether the plot carries a table that adopting campaigns get a copy of."""
@@ -398,7 +426,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         The plot's NPCs are its private copies and go with it; a player
         character that is also listed as one of them only loses the plot.
         Handouts and locations that elements of another plot also use are
-        kept.
+        kept. A master's plot lore goes with it (``homebrew_plot`` cascades).
         """
         with transaction.atomic():
             other_elements = PlotElement.objects.exclude(plot=self)

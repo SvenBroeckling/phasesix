@@ -6,8 +6,9 @@ whatever its NPCs carry. ``plot_homebrew`` finds the homebrew among it that is
 the plot's to give away; ``Plot.make_master`` and the "Make homebrew canon"
 admin action make it canon of the master's world with
 ``apps.homebrew.canon.promote``, in place, so it outlives the campaign that
-brewed it. Other campaigns' and characters' homebrew stays theirs
-(``foreign_homebrew``).
+brewed it. Other campaigns' and characters' homebrew, and other masters'
+plot lore, stays theirs (``foreign_homebrew``); a master's own lore is its to
+make canon.
 """
 
 from functools import reduce
@@ -64,7 +65,7 @@ def _campaign_related_name(model):
     return f"homebrew_{model._meta.app_label}_{model._meta.model_name}_set"
 
 
-def _type_order(model):
+def type_order(model):
     """Models in the order of the campaign's homebrew tab, others after them."""
     related_name = _campaign_related_name(model)
     if related_name in _ORDER:
@@ -105,7 +106,7 @@ def _uses(plot, table):
     )
     return {
         model: reduce(or_, (Q(pk__in=ids) for ids in sources[model]))
-        for model in sorted(sources, key=_type_order)
+        for model in sorted(sources, key=type_order)
     }
 
 
@@ -113,15 +114,22 @@ def _owned(plot):
     """Homebrew that is the plot's to make canon.
 
     It belongs to the plot's campaign (a master's source campaign), to one of
-    the plot's own NPCs, or to nobody any more: its campaign and character
-    are gone.
+    the plot's own NPCs, to nobody any more (its campaign, character and
+    master are gone), or, for a master, is its own plot lore. Other masters'
+    lore is never the plot's.
     """
-    owned = Q(homebrew_campaign__isnull=True, homebrew_character__isnull=True) | Q(
-        homebrew_character__in=plot.plot_npc_set.filter(campaign__isnull=True)
+    not_lore = Q(homebrew_plot__isnull=True)
+    owned = Q(
+        not_lore, homebrew_campaign__isnull=True, homebrew_character__isnull=True
+    ) | Q(
+        not_lore,
+        homebrew_character__in=plot.plot_npc_set.filter(campaign__isnull=True),
     )
     campaign_id = plot.campaign_id or plot.homebrew_campaign_id
     if campaign_id:
-        owned |= Q(homebrew_campaign_id=campaign_id)
+        owned |= Q(not_lore, homebrew_campaign_id=campaign_id)
+    if plot.is_master:
+        owned |= Q(homebrew_plot=plot)
     return owned
 
 

@@ -28,6 +28,7 @@ from apps.curators_desk.utils import (
     translation_issues,
     with_translation_status,
 )
+from apps.homebrew.models import has_lore
 from apps.magic.models import BaseSpell
 from apps.plots.forms import MasterPlotCreateForm, MasterPlotHeaderForm
 from apps.plots.models import Plot
@@ -69,7 +70,10 @@ def get_homebrew_review_models():
 
 
 def homebrew_review_queue(model):
-    """The homebrew of one model that waits for review, oldest first."""
+    """The homebrew of one model that waits for review, oldest first.
+
+    Plot lore is left out: it belongs to its master plot, not to a world.
+    """
     field_names = {field.name for field in model._meta.get_fields()}
     related = ["homebrew_character", "homebrew_campaign"]
     if "created_by" in field_names:
@@ -77,11 +81,10 @@ def homebrew_review_queue(model):
     if "type" in field_names and model._meta.get_field("type").is_relation:
         related.append("type")
     order = ["created_at", "pk"] if "created_at" in field_names else ["pk"]
-    return (
-        model.objects.filter(is_homebrew=True, keep_as_homebrew=False)
-        .select_related(*related)
-        .order_by(*order)
-    )
+    queryset = model.objects.filter(is_homebrew=True, keep_as_homebrew=False)
+    if has_lore(model):
+        queryset = queryset.filter(homebrew_plot__isnull=True)
+    return queryset.select_related(*related).order_by(*order)
 
 
 def describe_homebrew_model(model):
