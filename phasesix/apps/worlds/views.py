@@ -14,6 +14,7 @@ from django.views import View
 from django.views.generic import CreateView, DetailView, ListView, TemplateView
 from transmeta import fallback_language, get_real_fieldname_in_each_language
 
+from apps.characters.models import Character
 from apps.plots.chronicle import Chronicle, world_chronicles
 from apps.worlds.forms import OwnWorldForm, WikiPageForm, WikiPageTextForm
 from apps.worlds.models import WikiPage, World
@@ -78,6 +79,10 @@ class WikiPageDetailView(VisibleMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["may_edit"] = self.object.may_edit(self.request.user)
+        # Character cards name a participants-only campaign only to who may view it.
+        context["viewable_campaign_ids"] = Character.objects.filter(
+            wikipageembedding__wiki_page=self.object
+        ).viewable_campaign_ids(self.request.user)
         return context
 
 

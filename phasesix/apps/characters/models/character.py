@@ -116,6 +116,23 @@ class CharacterQuerySet(models.QuerySet):
             ),
         )
 
+    def viewable_campaign_ids(self, user):
+        """Ids of the campaigns of these characters (PCs' and plot NPCs') that
+        ``user`` may view (``CampaignQuerySet.viewable_by``), in one query.
+        ``characters/_character_list_widget.html`` names a participants-only
+        campaign only when it is in this set, passed as
+        ``viewable_campaign_ids``."""
+        from apps.campaigns.models import Campaign
+
+        return set(
+            Campaign.objects.viewable_by(user)
+            .filter(
+                models.Q(pk__in=self.values("campaign"))
+                | models.Q(pk__in=self.values("plot__campaign"))
+            )
+            .values_list("pk", flat=True)
+        )
+
     def npc(self):
         """NPCs of a campaign: characters of a campaign plot, not its PCs."""
         return self.filter(

@@ -20,12 +20,21 @@
         <h4>{{ character.name }}</h4>
         {% template_category_string character 3 %}
 
-        {% if character.campaign %}
-          <small>{{ character.campaign }}</small>
-        {% endif %}
-        {% if character.npc_campaign %}
-          <small>{% trans "NPC" %}: {{ character.npc_campaign }}</small>
-        {% endif %}
+        {# A participants-only campaign is named only where the including view lists it in viewable_campaign_ids. #}
+        {% with campaign=character.campaign %}
+          {% if campaign %}
+            {% if campaign.visibility == campaign.Visibility.PUBLIC or campaign.pk in viewable_campaign_ids %}
+              <small>{{ campaign }}</small>
+            {% endif %}
+          {% endif %}
+        {% endwith %}
+        {% with campaign=character.npc_campaign %}
+          {% if campaign %}
+            {% if campaign.visibility == campaign.Visibility.PUBLIC or campaign.pk in viewable_campaign_ids %}
+              <small>{% trans "NPC" %}: {{ campaign }}</small>
+            {% endif %}
+          {% endif %}
+        {% endwith %}
       </div>
     </div>
   </a>

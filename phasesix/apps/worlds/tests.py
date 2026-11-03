@@ -692,3 +692,55 @@ class ChronicleTests(TestCase):
         self.client.force_login(self.gm)
         response = self.client.get(self.own_world.get_absolute_url())
         self.assertNotContains(response, "#chronicles")
+
+
+class WikiPageCharacterCardTests(TestCase):
+    """Embedded character cards name a participants-only campaign only to
+    who may view it (``CampaignQuerySet.viewable_by``)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.campaigns.models import Campaign
+        from apps.knowledge.tests.utils import create_campaign, create_user
+        from apps.worlds.models import WikiPageEmbedding
+
+        cls.gm = create_user("card-gm")
+        cls.member = create_user("card-member")
+        cls.other = create_user("card-other")
+        cls.staff = create_user("card-staff", is_staff=True, is_superuser=True)
+        world = World.objects.create(
+            is_core=True, name_de="Cards", brand_name_de="Cards", slug="cards"
+        )
+        cls.page = WikiPage.objects.create(name_de="Heroes", slug="heroes", world=world)
+        for name, visibility in (
+            ("Hidden", Campaign.Visibility.PARTICIPANTS),
+            ("Open", Campaign.Visibility.PUBLIC),
+        ):
+            campaign = create_campaign(name, gm=cls.gm, players=[cls.member])
+            campaign.visibility = visibility
+            campaign.save()
+            character = campaign.character_set.get()
+            character.extensions.add(campaign.epoch_extension)
+            WikiPageEmbedding.objects.create(wiki_page=cls.page, character=character)
+
+    def test_participants_see_their_campaign_names_others_do_not(self):
+        url = reverse(
+            "worlds:wiki_page",
+            kwargs={"world_slug": self.page.world.slug, "slug": self.page.slug},
+        )
+        for label, viewer, hidden in (
+            ("game master", self.gm, True),
+            ("player", self.member, True),
+            ("other user", self.other, False),
+            ("staff", self.staff, False),
+            ("anonymous", None, False),
+        ):
+            with self.subTest(viewer=label):
+                self.client.logout()
+                if viewer is not None:
+                    self.client.force_login(viewer)
+                response = self.client.get(url)
+                self.assertContains(response, "<small>Open</small>", html=True)
+                self.assertContains(
+                    response, "<small>Hidden</small>", count=int(hidden), html=True
+                )
