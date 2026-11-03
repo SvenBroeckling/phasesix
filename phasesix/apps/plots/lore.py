@@ -222,17 +222,20 @@ def _pk_pairs(mapping):
     return pairs
 
 
-def repoint(mapping, *, plot=None, npcs=None, tables=()):
-    """Point what ``plot``, ``npcs`` and ``tables`` link at the copies.
+def repoint(mapping, *, plot=None, npcs=None, tables=(), campaign=None):
+    """Point what ``plot``, ``npcs``, ``tables`` and ``campaign`` link at the copies.
 
     ``mapping`` is ``{original: copy}`` from ``copy_homebrew``. That covers
     the foes of ``plot``'s elements, every relation of ``NPC_RELATIONS`` of
     the ``npcs`` (a queryset or ids of characters; their lineage, gear,
-    spells, pets, contacts' occupations, ...) and the foe tokens of
-    ``tables``.
+    spells, pets, contacts' occupations, ...), the foe tokens of ``tables``
+    and the campaign's own links: its recipes and forbidden templates.
+    ``inside_q`` must match exactly these relations.
     """
+    from apps.campaigns.models import CampaignRecipe
     from apps.plots.models import PlotElementFoe
-    from apps.rules.models import Foe
+    from apps.potions.models import Recipe
+    from apps.rules.models import Foe, Template
     from apps.table.models import TableObject
 
     pairs = _pk_pairs(mapping)
@@ -254,6 +257,30 @@ def repoint(mapping, *, plot=None, npcs=None, tables=()):
                 _repoint_npc_relation(path, npc_ids, pairs)
         if tables:
             _update(TableObject.objects.filter(table__in=tables), "foe_id", foes)
+        if campaign is not None:
+            _update(
+                CampaignRecipe.objects.filter(campaign=campaign),
+                "recipe_id",
+                pairs.get(Recipe, {}),
+            )
+            forbidden = [
+                (original, copy)
+                for original, copy in mapping.items()
+                if isinstance(original, Template)
+            ]
+            forbidden_ids = set(
+                campaign.forbidden_templates.filter(
+                    pk__in=[original.pk for original, _copy in forbidden]
+                ).values_list("pk", flat=True)
+            )
+            swapped = [
+                (original, copy)
+                for original, copy in forbidden
+                if original.pk in forbidden_ids
+            ]
+            if swapped:
+                campaign.forbidden_templates.remove(*(o for o, _c in swapped))
+                campaign.forbidden_templates.add(*(c for _o, c in swapped))
 
 
 def _repoint_npc_relation(path, npc_ids, pairs):
@@ -377,45 +404,52 @@ def adopting_plots(master):
     )
 
 
-def _inside_q(model, campaign_ids, plot_ids):
-    """Rows of ``model`` that belong to the campaigns or plots, as a Q; None if unknown."""
-    from apps.campaigns.models import Campaign
-    from apps.plots.models import Plot, PlotElement
-    from apps.table.models import Table, TableObject
+def inside_q(relation, campaign_ids, plot_ids):
+    """Rows of ``relation`` (a reverse relation of a content model) that
+    belong to the campaigns or plots and that ``repoint`` points at copies, as
+    a Q; None for every other relation.
 
-    if model is Character:
-        return Q(campaign__in=campaign_ids) | Q(plot__in=plot_ids)
-    if model is Campaign:
-        return Q(pk__in=campaign_ids)
-    if model is Plot:
-        return Q(pk__in=plot_ids) | Q(campaign__in=campaign_ids)
-    if model is Table:
-        return Q(campaign__in=campaign_ids) | Q(plot__in=plot_ids)
-    if model is TableObject:
-        return Q(table__campaign__in=campaign_ids) | Q(table__plot__in=plot_ids)
-    links = {
-        field.name: field.related_model
-        for field in model._meta.concrete_fields
-        if field.is_relation
+    Keep it in step with ``repoint``: a row counted inside here must be one
+    ``turn_canon_into_lore`` repoints for the adopters, or the original
+    would leave them linked to the source campaign's homebrew.
+    """
+    from apps.campaigns.models import Campaign, CampaignRecipe
+    from apps.plots.models import PlotElement, PlotElementFoe
+    from apps.table.models import TableObject
+
+    model, name = relation.related_model, relation.field.name
+    characters = Q(campaign__in=campaign_ids) | Q(plot__in=plot_ids)
+    if model is Character and name in NPC_RELATIONS:
+        return characters
+    for path in NPC_RELATIONS:
+        first, _sep, field = path.partition("__")
+        if not field:
+            continue
+        reverse = Character._meta.get_field(first)
+        if model is reverse.related_model and name == field:
+            owner = reverse.field.name
+            return Q(**{f"{owner}__campaign__in": campaign_ids}) | Q(
+                **{f"{owner}__plot__in": plot_ids}
+            )
+    covered = {
+        (PlotElementFoe, "foe"): Q(plotelement__plot__in=plot_ids),
+        (PlotElement, "foes"): Q(plot__in=plot_ids),
+        (TableObject, "foe"): Q(table__campaign__in=campaign_ids)
+        | Q(table__plot__in=plot_ids),
+        (CampaignRecipe, "recipe"): Q(campaign__in=campaign_ids),
+        (Campaign, "forbidden_templates"): Q(pk__in=campaign_ids),
     }
-    if links.get("character") is Character:
-        return Q(character__campaign__in=campaign_ids) | Q(character__plot__in=plot_ids)
-    if links.get("plotelement") is PlotElement:
-        return Q(plotelement__plot__in=plot_ids)
-    if links.get("plot") is Plot:
-        return Q(plot__in=plot_ids)
-    if links.get("campaign") is Campaign:
-        return Q(campaign__in=campaign_ids)
-    return None
+    return covered.get((model, name))
 
 
 def used_elsewhere(obj, campaign_ids, plot_ids, selected=()):
     """Whether anything outside the campaigns and plots links ``obj``.
 
     Every reverse relation counts but the object's own child rows
-    (``CHILD_ROWS``); rows of a kind with no known owner (another canon
-    lineage using a template, a vehicle's machinery) count as outside, and
-    so do rows of other objects unless they are ``selected`` too.
+    (``CHILD_ROWS``). Only relations ``repoint`` covers can be inside
+    (``inside_q``); others (another canon lineage using a template, a
+    vehicle's machinery) count as outside, and so do rows of other objects
+    unless they are ``selected`` too.
     """
     model = type(obj)
     own = set(CHILD_ROWS.get(model._meta.label_lower, ()))
@@ -427,7 +461,7 @@ def used_elsewhere(obj, campaign_ids, plot_ids, selected=()):
             continue
         related = relation.related_model
         rows = related._default_manager.filter(**{relation.field.name: obj})
-        inside = _inside_q(related, campaign_ids, plot_ids)
+        inside = inside_q(relation, campaign_ids, plot_ids)
         if inside is not None:
             rows = rows.exclude(inside)
         if related in selected_pks:
@@ -470,11 +504,13 @@ def turn_canon_into_lore(master, objects):
     """Make ``objects`` (from ``canon_from_plot``) plot lore of ``master``.
 
     The master gets lore copies and links them; every adopting campaign gets
-    its own copy of that lore (reusing one it has) and its plot, characters
-    and tables link it. Each original goes back to the source campaign's
+    its own copy of that lore (reusing one it has) and its plot, characters,
+    tables, recipes and forbidden templates link it. Each original goes back to the source campaign's
     homebrew, reviewed, unless ``canon_to_lore_plan`` says it stays canon.
     Nothing is deleted. Returns the plan.
     """
+    from apps.table.models import Table
+
     plan = canon_to_lore_plan(master, objects)
     with transaction.atomic():
         lore = copy_homebrew(objects, plot=master)
@@ -496,7 +532,8 @@ def turn_canon_into_lore(master, objects):
                 {original: copies[copy] for original, copy in lore.items()},
                 plot=plot,
                 npcs=Character.objects.filter(Q(plot=plot) | Q(campaign=campaign)),
-                tables=list(campaign.table_set.all()),
+                tables=list(Table.objects.filter(Q(campaign=campaign) | Q(plot=plot))),
+                campaign=campaign,
             )
         for entry in plan["objects"]:
             if entry["stays_canon"]:

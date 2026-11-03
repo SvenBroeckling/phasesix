@@ -8,7 +8,7 @@ from django.utils import translation
 from django.utils.html import strip_tags
 
 from apps.armory.models import CurrencyMap, Item, ItemType, Weapon, WeaponType
-from apps.campaigns.models import Campaign
+from apps.campaigns.models import Campaign, CampaignRecipe
 from apps.characters.models import Character, Pronoun
 from apps.homebrew.models import HomebrewModel, make_lore
 from apps.horror.models import Quirk, QuirkCategory
@@ -16,6 +16,7 @@ from apps.magic.models import BaseSpell, SpellOrigin, SpellType, SpellVariant
 from apps.plots.canon import NPC_RELATIONS, flatten, foreign_homebrew, plot_homebrew
 from apps.plots.lore import canon_from_plot, canon_to_lore_plan, turn_canon_into_lore
 from apps.plots.models import Plot, PlotElement, PlotElementFoe
+from apps.potions.models import Recipe, RecipeCategory, RecipeDifficulty
 from apps.rules.models import (
     Attribute,
     Extension,
@@ -907,6 +908,60 @@ class CanonToLoreTests(CanonTestCase):
             self.item,
         )
         self.assertNotIn(self.foe, canon_from_plot(self.master).get(Foe, []))
+
+    def test_adopters_recipes_and_forbidden_templates_follow_the_copies(self):
+        recipe = Recipe.objects.create(
+            name_de="Moortrank",
+            category=RecipeCategory.objects.create(name_de="Tränke"),
+            difficulty=RecipeDifficulty.objects.create(name_de="Leicht"),
+            expected_amount=1,
+            homebrew_campaign=self.campaign,
+        )
+        hermit = self.master.plot_npc_set.get(name="Hermit")
+        hermit.characterrecipe_set.create(recipe=recipe)
+        CampaignRecipe.objects.create(campaign=self.adopter, recipe=recipe)
+        self.adopter.forbidden_templates.add(self.template)
+        plan = canon_to_lore_plan(self.master, [recipe, self.template])
+        self.assertFalse(any(entry["stays_canon"] for entry in plan["objects"]))
+
+        turn_canon_into_lore(self.master, [recipe, self.template])
+
+        recipe_copy = Recipe.objects.get(homebrew_campaign=self.adopter)
+        template_copy = Template.objects.get(homebrew_campaign=self.adopter)
+        self.assertEqual(
+            CampaignRecipe.objects.get(campaign=self.adopter).recipe, recipe_copy
+        )
+        self.assertEqual(list(self.adopter.forbidden_templates.all()), [template_copy])
+        recipe.refresh_from_db()
+        self.template.refresh_from_db()
+        self.assertTrue(recipe.is_homebrew)
+        self.assertTrue(self.template.is_homebrew)
+        # Nothing of the adopter links the source campaign's homebrew.
+        self.assertFalse(
+            CampaignRecipe.objects.filter(campaign=self.adopter, recipe=recipe).exists()
+        )
+        self.assertNotIn(self.template, self.adopter.forbidden_templates.all())
+
+    def test_other_campaigns_recipes_keep_the_original_canon(self):
+        recipe = Recipe.objects.create(
+            name_de="Moortrank",
+            category=RecipeCategory.objects.create(name_de="Tränke"),
+            difficulty=RecipeDifficulty.objects.create(name_de="Leicht"),
+            expected_amount=1,
+            homebrew_campaign=self.campaign,
+        )
+        self.master.plot_npc_set.get(name="Hermit").characterrecipe_set.create(
+            recipe=recipe
+        )
+        CampaignRecipe.objects.create(campaign=self.stranger, recipe=recipe)
+
+        turn_canon_into_lore(self.master, [recipe])
+
+        recipe.refresh_from_db()
+        self.assertFalse(recipe.is_homebrew)
+        self.assertEqual(
+            CampaignRecipe.objects.get(campaign=self.stranger).recipe, recipe
+        )
 
 
 class AdoptionCopiesTests(CanonTestCase):
