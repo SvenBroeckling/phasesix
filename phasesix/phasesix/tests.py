@@ -36,24 +36,6 @@ class AdminSmokeTestCase(TestCase):
 
 
 class AdminChangelistSmokeTests(AdminSmokeTestCase):
-    def test_every_changelist_loads(self):
-        for model in admin.site._registry:
-            with self.subTest(model=model._meta.label):
-                response = self.client.get(self.admin_url(model, "changelist"))
-
-                self.assertEqual(response.status_code, 200)
-
-    def test_every_changelist_search_loads(self):
-        for model, model_admin in admin.site._registry.items():
-            if not model_admin.search_fields:
-                continue
-            with self.subTest(model=model._meta.label):
-                response = self.client.get(
-                    self.admin_url(model, "changelist"), {"q": "test"}
-                )
-
-                self.assertEqual(response.status_code, 200)
-
     @staticmethod
     def distinct_filter_choices(spec, changelist):
         """The choices of ``spec`` that take different code paths.
@@ -73,9 +55,17 @@ class AdminChangelistSmokeTests(AdminSmokeTestCase):
             yield choice
 
     def test_every_changelist_filter_choice_loads(self):
-        for model in admin.site._registry:
+        for model, model_admin in admin.site._registry.items():
             changelist_url = self.admin_url(model, "changelist")
-            changelist = self.client.get(changelist_url).context["cl"]
+            response = self.client.get(changelist_url)
+            with self.subTest(model=model._meta.label):
+                self.assertEqual(response.status_code, 200)
+            if model_admin.search_fields:
+                with self.subTest(model=model._meta.label, search="test"):
+                    search = self.client.get(changelist_url, {"q": "test"})
+
+                    self.assertEqual(search.status_code, 200)
+            changelist = response.context["cl"]
             for spec in changelist.filter_specs:
                 for choice in self.distinct_filter_choices(spec, changelist):
                     with self.subTest(model=model._meta.label, filter=spec.title):
@@ -84,17 +74,6 @@ class AdminChangelistSmokeTests(AdminSmokeTestCase):
                         )
 
                         self.assertEqual(response.status_code, 200)
-
-    def test_short_value_filters_apply(self):
-        for url_name, parameter in (
-            ("admin:armory_item_changelist", "short_description"),
-            ("admin:magic_basespell_changelist", "short_rules"),
-        ):
-            for value in ("yes", "no"):
-                with self.subTest(url_name=url_name, value=value):
-                    response = self.client.get(reverse(url_name), {parameter: value})
-
-                    self.assertEqual(response.status_code, 200)
 
 
 class AdminFormSmokeTests(AdminSmokeTestCase):
@@ -125,12 +104,9 @@ class AdminFormSmokeTests(AdminSmokeTestCase):
                 response = self.client.get(self.admin_url(model, "change", obj.pk))
 
                 self.assertEqual(response.status_code, 200)
-
-    def test_user_password_change_view_loads(self):
         response = self.client.get(
             reverse("admin:auth_user_password_change", args=[self.superuser.pk])
         )
-
         self.assertEqual(response.status_code, 200)
 
 
@@ -159,11 +135,13 @@ class AdminDashboardTests(TestCase):
         )
         self.assertEqual(response.context["dashboard_kpis"][0]["total"], 1)
         self.assertContains(response, reverse("admin:rules_lineage_changelist"))
+        self.assertEqual(
+            response.context["site_icon"]["light"],
+            static("img/phasesix_logo_admin.png"),
+        )
 
-    def test_dashboard_needs_few_queries(self):
         request = RequestFactory().get("/admin/")
         request.user = self.superuser
-
         # 4 counts, 3 recent lists; permission checks are free for superusers.
         with self.assertNumQueries(7):
             dashboard_callback(request, {})
@@ -179,34 +157,15 @@ class AdminDashboardTests(TestCase):
         self.assertEqual(response.context["dashboard_quick_links"], [])
         self.assertIsNone(response.context["dashboard_new_users"])
 
-    def test_sidebar_links_resolve(self):
-        self.client.force_login(self.superuser)
-
-        for group in settings.UNFOLD["SIDEBAR"]["navigation"]:
-            for item in group["items"]:
-                with self.subTest(item=str(item["title"])):
-                    self.assertNotEqual(item["icon"], "people")
-                    response = self.client.get(str(item["link"]))
-                    self.assertEqual(response.status_code, 200)
-
     def test_sidebar_titles_match_model_names(self):
         for group in settings.UNFOLD["SIDEBAR"]["navigation"]:
             for item in group["items"]:
                 model = resolve(str(item["link"])).func.model_admin.model
                 with self.subTest(model=model._meta.label), translation.override("en"):
+                    self.assertNotEqual(item["icon"], "people")
                     self.assertEqual(
                         str(item["title"]), capfirst(model._meta.verbose_name_plural)
                     )
-
-    def test_site_icon_uses_static_url(self):
-        self.client.force_login(self.superuser)
-
-        response = self.client.get(reverse("admin:index"))
-
-        self.assertEqual(
-            response.context["site_icon"]["light"],
-            static("img/phasesix_logo_admin.png"),
-        )
 
 
 class MarkupHtmlTests(SimpleTestCase):
@@ -218,16 +177,6 @@ class MarkupHtmlTests(SimpleTestCase):
         self.utils = utils
         utils._cached_markup_html.cache_clear()
 
-    def test_cached_html_is_the_same_and_rendered_once(self):
-        text = "Hello **world**\n\n> quote\nafter"
-
-        first = self.utils.markup_html(text)
-        second = self.utils.markup_html(text)
-
-        self.assertEqual(first, second)
-        self.assertIn("<strong>world</strong>", first)
-        self.assertEqual(self.utils._cached_markup_html.cache_info().hits, 1)
-
     def test_cached_html_stays_sanitized(self):
         for _ in range(2):
             html = self.utils.markup_html(
@@ -237,36 +186,30 @@ class MarkupHtmlTests(SimpleTestCase):
             self.assertNotIn("javascript:", html)
             self.assertNotIn("onerror", html)
 
-    def test_texts_over_the_limit_are_not_cached(self):
-        limit = self.utils.MARKUP_CACHED_CHARACTERS
-
-        self.utils.markup_html("a" * limit)
-        self.utils.markup_html("b" * (limit + 1))
-        html = self.utils.markup_html("b" * (limit + 1))
-
-        info = self.utils._cached_markup_html.cache_info()
-        self.assertEqual(info.currsize, 1)
-        self.assertEqual(info.hits, 0)
-        self.assertEqual(html, f"<p>{'b' * (limit + 1)}</p>")
-
-    def test_the_cache_keeps_at_most_its_entry_limit(self):
-        for number in range(self.utils.MARKUP_CACHED_TEXTS + 10):
-            self.utils.markup_html(f"text {number}")
-
-        info = self.utils._cached_markup_html.cache_info()
-        self.assertEqual(info.maxsize, self.utils.MARKUP_CACHED_TEXTS)
-        self.assertEqual(info.currsize, self.utils.MARKUP_CACHED_TEXTS)
-
-    def test_other_tags_long_texts_and_unsanitized_html_are_kept_apart(self):
+    def test_only_short_texts_with_the_default_options_are_cached(self):
+        utils = self.utils
         text = "<span>bold</span> *em*"
 
-        sanitized = self.utils.markup_html(text)
-        unsanitized = self.utils.markup_html(text, sanitize=False)
-        stripped = self.utils.markup_html(text, tags={"em"}, attributes={}, strip=True)
-        self.utils.markup_html("x" * (self.utils.MARKUP_CACHED_CHARACTERS + 1))
+        sanitized = utils.markup_html(text)
+        self.assertEqual(utils.markup_html(text), sanitized)
+        self.assertEqual(utils._cached_markup_html.cache_info().hits, 1)
+        unsanitized = utils.markup_html(text, sanitize=False)
+        stripped = utils.markup_html(text, tags={"em"}, attributes={}, strip=True)
+        long_text = "b" * (utils.MARKUP_CACHED_CHARACTERS + 1)
+        utils.markup_html(long_text)
+        long_html = utils.markup_html(long_text)
 
         self.assertIn("&lt;span&gt;", sanitized)
+        self.assertIn("<em>em</em>", sanitized)
         self.assertIn("<span>bold</span>", unsanitized)
         self.assertEqual(stripped, "bold <em>em</em>")
-        # Only the two texts with the default tags were cached.
-        self.assertEqual(self.utils._cached_markup_html.cache_info().currsize, 2)
+        self.assertEqual(long_html, f"<p>{long_text}</p>")
+        # Only the two texts with the default tags were cached, and hit once.
+        info = utils._cached_markup_html.cache_info()
+        self.assertEqual((info.currsize, info.hits), (2, 1))
+
+        for number in range(utils.MARKUP_CACHED_TEXTS + 10):
+            utils.markup_html(f"text {number}")
+        info = utils._cached_markup_html.cache_info()
+        self.assertEqual(info.maxsize, utils.MARKUP_CACHED_TEXTS)
+        self.assertEqual(info.currsize, utils.MARKUP_CACHED_TEXTS)

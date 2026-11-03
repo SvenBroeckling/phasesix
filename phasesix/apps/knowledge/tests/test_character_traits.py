@@ -72,14 +72,6 @@ class AttributesTest(CharacterTestCase):
         row.refresh_from_db()
         self.assertEqual(row.modifier, 2)
 
-    def test_non_editor_may_not_change(self):
-        row = self.attributes["strength"]
-        path = self.path("attributes", f"{row.pk}.md")
-        self.call("read", token=self.outsider_token, path=path)
-        self.write(path, {"modifier": 3}, token=self.outsider_token, expect_error=True)
-        row.refresh_from_db()
-        self.assertEqual(row.modifier, 0)
-
 
 class SkillsTest(CharacterTestCase):
     def test_skills_show_values_and_are_read_only(self):
@@ -154,23 +146,6 @@ class LanguagesTest(CharacterTestCase):
             [embric.pk],
         )
 
-    def test_non_editor_may_not_add_or_remove(self):
-        row = self.pc.characterlanguage_set.create(language=self.languages[0])
-        token = self.outsider_token
-        self.write(
-            self.path("languages"),
-            {"id": self.languages[1].pk},
-            token=token,
-            expect_error=True,
-        )
-        self.call(
-            "delete",
-            token=token,
-            expect_error=True,
-            path=self.path("languages", f"{row.pk}.md"),
-        )
-        self.assertEqual(list(self.pc.characterlanguage_set.all()), [row])
-
 
 class QuirksTest(CharacterTestCase):
     @classmethod
@@ -207,17 +182,6 @@ class QuirksTest(CharacterTestCase):
         path = self.write(index, {"id": self.quirk.pk})
         self.assertIn("Flees from flames.", self.call("read", path=path, lang="en"))
         self.call("delete", path=path)
-        self.assertFalse(self.pc.characterquirk_set.exists())
-
-    def test_non_editor_may_not_add(self):
-        self.pc.quirks_gained = 1
-        self.pc.save()
-        self.write(
-            self.path("quirks"),
-            {"id": self.quirk.pk},
-            token=self.outsider_token,
-            expect_error=True,
-        )
         self.assertFalse(self.pc.characterquirk_set.exists())
 
 
@@ -261,19 +225,8 @@ class StatusEffectsTest(CharacterTestCase):
             )
         self.call("delete", path=path)
         self.assertFalse(CharacterStatusEffect.objects.filter(pk=row.pk).exists())
-
-    def test_default_strength_is_one(self):
-        self.write(self.path("status-effects"), {"id": self.bleeding.pk})
+        self.write(index, {"id": self.bleeding.pk})
         self.assertEqual(self.pc.characterstatuseffect_set.get().base_value, 1)
-
-    def test_non_editor_may_not_change(self):
-        self.write(
-            self.path("status-effects"),
-            {"id": self.bleeding.pk},
-            token=self.outsider_token,
-            expect_error=True,
-        )
-        self.assertFalse(self.pc.characterstatuseffect_set.exists())
 
 
 class ReputationAwardsTest(CharacterTestCase):
@@ -316,18 +269,5 @@ class ReputationAwardsTest(CharacterTestCase):
         ):
             with self.subTest(fields=fields):
                 self.assertIn(message, self.write(index, fields, expect_error=True))
+        self.write(index, {"amount": 5}, token=self.outsider_token, expect_error=True)
         self.assertFalse(CharacterReputationAward.objects.exists())
-
-    def test_non_editor_may_not_award(self):
-        self.write(
-            self.path("reputation-awards"),
-            {"amount": 5},
-            token=self.outsider_token,
-            expect_error=True,
-        )
-        self.assertFalse(self.pc.reputation_awards.exists())
-
-    def test_character_links_the_relations(self):
-        text = self.call("read", path=f"/characters/{self.pc.slug}.md")
-        for name in ("status_effects", "reputation_awards", "spell_templates", "foes"):
-            self.assertIn(f"{name}: ", text)

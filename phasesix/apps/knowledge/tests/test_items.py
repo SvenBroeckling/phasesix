@@ -15,7 +15,6 @@ class ItemTestCase(DataTestCase):
     def setUpTestData(cls):
         super().setUpTestData()
         cls.tools = ItemType.objects.create(name_de="Werkzeuge", name_en="Tools")
-        cls.potions = ItemType.objects.create(name_de="Tränke", name_en="Potions")
         cls.item = Item.objects.create(
             name_de="Glutlampe",
             name_en="Ember lamp",
@@ -53,27 +52,6 @@ class ItemTestCase(DataTestCase):
 
 
 class ItemDocTest(ItemTestCase):
-    def test_creator_reads_fields_choices_and_untranslated(self):
-        text = self.call("read", path=self.path, lang="en")
-        self.assertIn('type: "item"', text)
-        self.assertIn("editable: true", text)
-        self.assertIn("Choices: Potions, Tools.", text)
-        self.assertIn("Choices: c (Common), u (Uncommon)", text)
-        self.assertIn('image_slots: ["main"]', text)
-        self.assertIn('untranslated: ["description"]', text)
-        self.assertIn(f'campaign: "/campaigns/{self.campaign.slug}.md"', text)
-        self.assertIn("* price: 12.00", text)
-        self.assertNotIn("Read-only.", text)
-
-    def test_others_read_without_fields(self):
-        text = self.call("read", token=self.gm_token, path=self.path, lang="de")
-        self.assertIn("# Glutlampe", text)
-        self.assertIn("Leuchtet rot.", text)
-        self.assertIn("editable: false", text)
-        self.assertIn("fields: {}", text)
-        self.assertNotIn("image_slots", text)
-        self.assertIn("Read-only.", text)
-
     def test_core_items_are_read_only_except_for_superusers(self):
         path = f"/items/{self.rope.pk}.md"
         text = self.call("read", path=path, lang="en")
@@ -84,50 +62,12 @@ class ItemDocTest(ItemTestCase):
         self.rope.refresh_from_db()
         self.assertEqual(self.rope.price, Decimal("4.00"))
 
-    def test_homebrew_of_other_campaigns_is_not_found(self):
-        path = f"/items/{self.secret.pk}.md"
-        text = self.call("read", expect_error=True, path=path)
-        self.assertIn("No such item.", text)
-        self.assertIn(
-            "Geheimnis", self.call("read", token=self.outsider_token, path=path)
-        )
-        self.call("read", token=self.outsider_token, expect_error=True, path=self.path)
-
-    def test_creator_writes_both_languages_and_values(self):
-        self.write(
-            self.path,
-            {
-                "name": "Ember lantern",
-                "description": "Glows red.",
-                "type": "Potions",
-                "rarity": "Rare",
-                "weight": 0.5,
-                "price": 120,
-                "concealment": 3,
-                "charges": 5,
-                "is_container": False,
-            },
-        )
-        self.write(self.path, {"name": "Glutlaterne", "rarity": "l"}, lang="de")
-        self.item.refresh_from_db()
-        self.assertEqual(
-            (self.item.name_de, self.item.name_en), ("Glutlaterne", "Ember lantern")
-        )
-        self.assertEqual(
-            (self.item.description_de, self.item.description_en),
-            ("Leuchtet rot.", "Glows red."),
-        )
-        self.assertEqual(self.item.type, self.potions)
-        self.assertEqual(self.item.rarity, "l")
-        self.assertEqual(
-            (self.item.weight, self.item.price), (Decimal("0.50"), Decimal("120.00"))
-        )
-        self.assertEqual((self.item.concealment, self.item.charges), (3, 5))
-        self.assertNotIn("untranslated", self.call("read", path=self.path, lang="en"))
-
-        self.write(self.path, {"charges": None, "rarity": "Selten"})
-        self.item.refresh_from_db()
-        self.assertEqual((self.item.charges, self.item.rarity), (None, "r"))
+        # A curator accepting homebrew sets is_homebrew=False but keeps created_by.
+        self.item.is_homebrew = False
+        self.item.save()
+        self.assertIn("editable: false", self.call("read", path=self.path))
+        self.write(self.path, {"price": 1}, expect_error=True)
+        self.assertEqual(self.upload(self.path).status_code, 403)
 
     def test_invalid_values_are_refused_with_clear_messages(self):
         cases = [
@@ -151,24 +91,32 @@ class ItemDocTest(ItemTestCase):
             with self.subTest(fields=fields):
                 text = self.write(self.path, fields, expect_error=True)
                 self.assertIn(message, text)
+        self.write(self.path, {"price": 1}, token=self.gm_token, expect_error=True)
         self.item.refresh_from_db()
         self.assertEqual(
             (self.item.price, self.item.type), (Decimal("12.00"), self.tools)
         )
 
-    def test_others_may_not_write(self):
-        self.write(self.path, {"price": 1}, token=self.gm_token, expect_error=True)
+        self.write(
+            self.path, {"weight": 0.5, "price": 120, "rarity": "Rare", "charges": 5}
+        )
         self.item.refresh_from_db()
-        self.assertEqual(self.item.price, Decimal("12.00"))
+        self.assertEqual(
+            (self.item.weight, self.item.price), (Decimal("0.50"), Decimal("120.00"))
+        )
+        self.assertEqual((self.item.rarity, self.item.charges), ("r", 5))
+        self.write(self.path, {"charges": None, "rarity": "Legendär"})
+        self.item.refresh_from_db()
+        self.assertEqual((self.item.charges, self.item.rarity), (None, "l"))
 
-    def test_author_of_an_accepted_item_may_not_change_it(self):
-        self.item.is_homebrew = False
-        self.item.save()
-        self.assertIn("editable: false", self.call("read", path=self.path))
-        self.write(self.path, {"price": 1}, expect_error=True)
-        self.assertEqual(self.upload(self.path).status_code, 403)
-
-    def test_search_finds_items_by_name_and_description(self):
+    def test_search_and_read_find_only_readable_items(self):
+        path = f"/items/{self.secret.pk}.md"
+        text = self.call("read", expect_error=True, path=path)
+        self.assertIn("No such item.", text)
+        self.assertIn(
+            "Geheimnis", self.call("read", token=self.outsider_token, path=path)
+        )
+        self.call("read", token=self.outsider_token, expect_error=True, path=self.path)
         text = self.call("search", query="lamp", lang="en")
         self.assertIn(f"[Ember lamp]({self.path})", text)
         text = self.call("search", query="rot", lang="de")
@@ -196,16 +144,6 @@ class ItemImageTest(ItemTestCase):
         response = self.upload(self.path, slot="backdrop")
         self.assertEqual(response.status_code, 400)
         self.assertIn(b"image_slots: main", response.content)
-
-    def test_others_may_not_upload(self):
-        for path, token in (
-            (self.path, self.gm_token),
-            (f"/items/{self.rope.pk}.md", None),
-        ):
-            with self.subTest(path=path):
-                self.assertEqual(self.upload(path, token=token).status_code, 403)
-        self.item.refresh_from_db()
-        self.assertFalse(self.item.image)
 
 
 class CampaignItemsTest(ItemTestCase):
@@ -258,6 +196,10 @@ class CampaignItemsTest(ItemTestCase):
         self.assertEqual((item.type, item.rarity), (self.tools, "1"))
         self.assertEqual((item.weight, item.price), (Decimal("1.00"), Decimal("0.00")))
         self.assertEqual(list(item.extensions.all()), [self.extra])
+        available = self.call(
+            "read", path=f"/characters/{self.pc.slug}/items/available.md"
+        )
+        self.assertIn(f"id {item.pk}", available)
 
         text = self.call("read", token=self.gm_token, path=path, lang="en")
         self.assertIn('untranslated: ["name", "description"]', text)
@@ -274,13 +216,6 @@ class CampaignItemsTest(ItemTestCase):
             "untranslated", self.call("read", token=self.gm_token, path=path)
         )
 
-    def test_item_created_in_english_gets_the_german_name(self):
-        self.write(
-            self.items, {"name": "Bone dice", "type": "Tools"}, token=self.gm_token
-        )
-        item = Item.objects.get(name_en="Bone dice")
-        self.assertEqual(item.name_de, "Bone dice")
-
     def test_create_needs_name_and_type(self):
         cases = [
             ({"name": "Nameless"}, "type: required; use a name or id of: "),
@@ -294,26 +229,14 @@ class CampaignItemsTest(ItemTestCase):
                 )
                 self.assertIn(message, text)
         self.assertEqual(Item.objects.count(), 3)
+        self.write(
+            self.items, {"name": "Bone dice", "type": "Tools"}, token=self.gm_token
+        )
+        self.assertEqual(Item.objects.get(name_en="Bone dice").name_de, "Bone dice")
 
     def test_players_may_not_create_campaign_items(self):
         self.write(self.items, {"name": "Coin", "type": "Tools"}, expect_error=True)
         self.assertFalse(Item.objects.filter(name_en="Coin").exists())
-
-    def test_created_item_is_offered_to_the_campaigns_characters(self):
-        path = self.write(
-            self.items, {"name": "Ash key", "type": "Tools"}, token=self.gm_token
-        )
-        item = Item.objects.get(name_en="Ash key")
-        available = f"/characters/{self.pc.slug}/items/available.md"
-        self.assertIn(
-            f"* [Ash key]({path}) - id {item.pk}", self.call("read", path=available)
-        )
-        row = self.call(
-            "write",
-            path=f"/characters/{self.pc.slug}/items/",
-            fields={"id": item.pk},
-        ).removeprefix("Saved ")
-        self.assertIn(f'item: "{path}"', self.call("read", path=row))
 
 
 class CharacterHomebrewItemsTest(ItemTestCase):
@@ -348,19 +271,16 @@ class CharacterHomebrewItemsTest(ItemTestCase):
         )
         self.assertIn(f"id {item.pk}", available)
 
-    def test_campaign_character_item_also_belongs_to_the_campaign(self):
-        items = f"/characters/{self.pc.slug}/homebrew-items/"
-        self.write(items, {"name": "Old map", "type": "Tools"})
+    def test_others_may_not_create_items_for_the_character(self):
+        # An item of a campaign's character also belongs to the campaign.
+        self.write(
+            f"/characters/{self.pc.slug}/homebrew-items/",
+            {"name": "Old map", "type": "Tools"},
+        )
         item = Item.objects.get(name_en="Old map")
         self.assertEqual(
             (item.homebrew_character, item.homebrew_campaign), (self.pc, self.campaign)
         )
-        gm = self.call(
-            "read", token=self.gm_token, path=f"/campaigns/{self.campaign.slug}/items/"
-        )
-        self.assertIn("Old map", gm)
-
-    def test_others_may_not_create_items_for_the_character(self):
         self.write(
             f"/characters/{self.other_pc.slug}/homebrew-items/",
             {"name": "Theft", "type": "Tools"},

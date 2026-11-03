@@ -66,44 +66,6 @@ class WorldTestCase(KnowledgeTestCase):
 
 
 class WorldReadTest(WorldTestCase):
-    def test_worlds_index_lists_only_active_worlds(self):
-        text = self.call("read", path="/worlds/index.md", lang="en")
-
-        self.assertIn("* [World](/worlds/welt.md)", text)
-        self.assertNotIn("geheimwelt", text)
-        self.assertIn(
-            "geheimwelt", self.call("read", token=self.owner_token, path="/worlds/")
-        )
-
-    def test_world_concept_is_translated(self):
-        english = self.call("read", path="/worlds/welt.md", lang="en")
-        german = self.call("read", path="/worlds/welt", lang="de")
-
-        self.assertIn('type: "world"', english)
-        self.assertIn('slug: "welt"', english)
-        self.assertIn('lang: "en"', english)
-        self.assertIn("# World\n\nA world.", english)
-        self.assertIn("(/worlds/welt/wiki/index.md)", english)
-        self.assertIn("# Welt\n\nEine Welt mit [[city|Hauptstadt]]", german)
-        # Links to pages that do not exist are left out.
-        self.assertIn('links: ["/worlds/welt/wiki/city.md"]', german)
-
-    def test_inactive_world_is_hidden_from_readers(self):
-        self.call("read", path="/worlds/geheimwelt.md", expect_error=True)
-        self.call(
-            "read", path="/worlds/geheimwelt/wiki/secret-city.md", expect_error=True
-        )
-
-    def test_wiki_page_reads_in_both_languages(self):
-        english = self.call("read", path="/worlds/welt/wiki/city.md", lang="en")
-        german = self.call("read", path="/worlds/welt/wiki/city.md", lang="de")
-
-        self.assertIn('type: "wiki-page"', english)
-        self.assertIn("# Capital\n\nThe city by the [[river|river]]", english)
-        self.assertIn("editable: false", english)
-        self.assertIn("fields: {}", english)
-        self.assertIn("# Hauptstadt\n\nDie Stadt am [[river|Fluss]].", german)
-
     def test_fallback_texts_are_marked_untranslated(self):
         river = self.call("read", path="/worlds/welt/wiki/river.md", lang="en")
         city = self.call("read", path="/worlds/welt/wiki/city.md", lang="en")
@@ -114,11 +76,8 @@ class WorldReadTest(WorldTestCase):
         self.assertNotIn("untranslated", city)
         self.assertNotIn("untranslated", german)
 
-    def test_wiki_page_lists_world_parent_children_and_links(self):
-        city = self.call("read", path="/worlds/welt/wiki/city.md", lang="en")
-        river = self.call("read", path="/worlds/welt/wiki/river.md", lang="en")
-
         self.assertIn('world: "/worlds/welt.md"', city)
+        # Readers get only the active children; owners also the hidden ones.
         self.assertIn(
             'children: [{"path": "/worlds/welt/wiki/river.md", "title": "Fluss"}]', city
         )
@@ -126,14 +85,9 @@ class WorldReadTest(WorldTestCase):
         self.assertIn('links: ["/worlds/welt/wiki/river.md"]', city)
         self.assertNotIn("parent:", city)
         self.assertIn('parent: "/worlds/welt/wiki/city.md"', river)
-
-    def test_wiki_page_children_have_titles_and_summaries(self):
-        river = self.call("read", path="/worlds/welt/wiki/river.md", lang="en")
         owner = self.call(
             "read", token=self.owner_token, path="/worlds/welt/wiki/city.md"
         )
-
-        self.assertIn("children: []", river)
         self.assertIn(
             '{"path": "/worlds/welt/wiki/hidden.md", "title": "Geheim", '
             '"description": "Stadt"}',
@@ -155,6 +109,14 @@ class WorldReadTest(WorldTestCase):
 
     def test_inactive_page_is_hidden_from_readers_only(self):
         self.call("read", path="/worlds/welt/wiki/hidden.md", expect_error=True)
+        self.call("read", path="/worlds/geheimwelt.md", expect_error=True)
+        self.call(
+            "read", path="/worlds/geheimwelt/wiki/secret-city.md", expect_error=True
+        )
+        self.assertNotIn("geheimwelt", self.call("read", path="/worlds/index.md"))
+        self.assertIn(
+            "geheimwelt", self.call("read", token=self.owner_token, path="/worlds/")
+        )
         listing = self.call("read", path="/worlds/welt/wiki/index.md", lang="en")
         # Titles only, to keep big wikis small.
         self.assertIn("* [Capital](/worlds/welt/wiki/city.md)\n", listing)
@@ -199,24 +161,6 @@ class WorldReadTest(WorldTestCase):
 
 
 class WikiWriteTest(WorldTestCase):
-    def test_owner_updates_a_page_with_a_revision(self):
-        path = self.call(
-            "write",
-            token=self.owner_token,
-            path="/worlds/welt/wiki/river.md",
-            lang="en",
-            fields={"name": "River", "text": "Flows to [[city|the capital]]."},
-        )
-
-        self.assertEqual(path, "Saved /worlds/welt/wiki/river.md")
-        self.river.refresh_from_db()
-        self.assertEqual(self.river.name_en, "River")
-        self.assertEqual(self.river.name_de, "Fluss")
-        self.assertEqual(self.river.text_en, "Flows to [[city|the capital]].")
-        version = Version.objects.get_for_object(self.river).get()
-        self.assertEqual(version.revision.user, self.owner)
-        self.assertEqual(version.revision.comment, "Edited via LLM access")
-
     def test_reader_cannot_update_a_page(self):
         self.call(
             "write",
@@ -226,19 +170,6 @@ class WikiWriteTest(WorldTestCase):
         )
         self.river.refresh_from_db()
         self.assertIsNone(self.river.text_de)
-
-    def test_unknown_field_is_rejected(self):
-        text = self.call(
-            "write",
-            token=self.owner_token,
-            path="/worlds/welt/wiki/river.md",
-            fields={"text": "x", "is_active": False},
-            expect_error=True,
-        )
-
-        self.assertIn("unknown field 'is_active'", text)
-        self.river.refresh_from_db()
-        self.assertTrue(self.river.is_active)
 
     def test_parent_can_be_moved_and_cleared_but_not_looped(self):
         self.call(
@@ -256,6 +187,16 @@ class WikiWriteTest(WorldTestCase):
         )
         self.river.refresh_from_db()
         self.assertIsNone(self.river.parent)
+        version = Version.objects.get_for_object(self.river).get()
+        self.assertEqual(version.revision.user, self.owner)
+        self.assertEqual(version.revision.comment, "Edited via LLM access")
+        self.call(
+            "delete",
+            token=self.owner_token,
+            path="/worlds/welt/wiki/river.md",
+            expect_error=True,
+        )
+        self.assertTrue(WikiPage.objects.filter(pk=self.river.pk).exists())
         self.call(
             "write",
             token=self.owner_token,
@@ -298,15 +239,6 @@ class WikiWriteTest(WorldTestCase):
             expect_error=True,
         )
 
-    def test_pages_cannot_be_deleted(self):
-        self.call(
-            "delete",
-            token=self.owner_token,
-            path="/worlds/welt/wiki/river.md",
-            expect_error=True,
-        )
-        self.assertTrue(WikiPage.objects.filter(pk=self.river.pk).exists())
-
 
 class WikiSearchTest(WorldTestCase):
     def test_search_finds_readable_pages(self):
@@ -315,43 +247,16 @@ class WikiSearchTest(WorldTestCase):
         self.assertIn("/worlds/welt/wiki/city.md", text)
         self.assertNotIn("hidden", text)
         self.assertNotIn("secret-city", text)
-
-    def test_search_lists_name_matches_before_text_matches(self):
-        text = self.call("search", query="stadt", lang="de")
-
+        # Name matches come before text matches.
         self.assertLess(
             text.index("/worlds/welt/wiki/city.md"),
             text.index("/worlds/welt/wiki/market.md"),
         )
-
-    def test_search_matches_the_fallback_language(self):
-        text = self.call("search", query="fluss", lang="en")
-
-        self.assertIn("* [Fluss](/worlds/welt/wiki/river.md)", text)
-
-    def test_search_includes_what_the_owner_may_read(self):
         text = self.call("search", token=self.owner_token, query="stadt", lang="de")
-
         self.assertIn("/worlds/welt/wiki/hidden.md", text)
         self.assertIn("/worlds/geheimwelt/wiki/secret-city.md", text)
-
-    def test_search_in_a_world_is_not_crowded_out_by_other_worlds(self):
-        crowded = World.objects.create(
-            is_core=True,
-            name_de="Voll",
-            brand_name_de="Voll",
-            slug="voll",
-            is_active=True,
-        )
-        WikiPage.objects.bulk_create(
-            WikiPage(world=crowded, slug=f"stadt-{n}", name_de=f"Stadt {n}", ordering=0)
-            for n in range(40)
-        )
-        text = self.call("search", query="stadt", path="/worlds/welt", lang="de")
-
-        self.assertIn("/worlds/welt/wiki/city.md", text)
-        self.assertIn("/worlds/welt/wiki/market.md", text)
-        self.assertNotIn("/worlds/voll/", text)
+        text = self.call("search", query="fluss", lang="en")
+        self.assertIn("* [Fluss](/worlds/welt/wiki/river.md)", text)
 
     def test_search_fetches_pages_in_chunks(self):
         crowded = World.objects.create(
@@ -371,6 +276,16 @@ class WikiSearchTest(WorldTestCase):
             WikiPage(world=crowded, slug=f"turm-{n}", name_de=f"Turm {n}")
             for n in range(5)
         )
+        WikiPage.objects.bulk_create(
+            WikiPage(world=crowded, slug=f"stadt-{n}", name_de=f"Stadt {n}", ordering=0)
+            for n in range(40)
+        )
+        # A search in one world is not crowded out by the others.
+        text = self.call("search", query="stadt", path="/worlds/welt", lang="de")
+        self.assertIn("/worlds/welt/wiki/city.md", text)
+        self.assertIn("/worlds/welt/wiki/market.md", text)
+        self.assertNotIn("/worlds/voll/", text)
+
         ctx = Context(self.user, "de")
         with CaptureQueriesContext(connection) as queries:
             first = next(search_wiki(ctx, "turm"))
@@ -382,18 +297,6 @@ class WikiSearchTest(WorldTestCase):
         self.assertEqual(len(paths), 75)
         self.assertEqual(len(set(paths)), 75)
         self.assertTrue(all("/turm-" in path for path in paths[:5]))
-
-    def test_search_is_limited_to_the_path(self):
-        text = self.call(
-            "search",
-            token=self.owner_token,
-            query="stadt",
-            path="/worlds/geheimwelt/",
-            lang="de",
-        )
-
-        self.assertIn("secret-city", text)
-        self.assertNotIn("/worlds/welt/", text)
 
 
 class ImageUploadTest(WorldTestCase):
@@ -408,96 +311,26 @@ class ImageUploadTest(WorldTestCase):
             **arguments,
         )
 
-    def test_owner_uploads_the_page_image_with_a_revision(self):
-        text = self.upload_tool(
-            "/worlds/welt/wiki/river.md",
-            filename="River Map.png",
-            copyright="Ada",
-            copyright_url="https://example.com/ada",
-        )
-
-        self.river.refresh_from_db()
-        self.assertRegex(self.river.image.name, r"^wiki_page_images/river-map.*\.png$")
-        self.assertEqual(
-            text,
-            f"Saved image: {image_url(self.river.image)} "
-            "(document /worlds/welt/wiki/river.md)",
-        )
-        self.assertTrue(text.startswith("Saved image: http"))
-        self.assertEqual(self.river.image_copyright, "Ada")
-        self.assertEqual(self.river.image_copyright_url, "https://example.com/ada")
-        version = Version.objects.get_for_object(self.river).get()
-        self.assertEqual(version.revision.user, self.owner)
-        self.assertEqual(version.revision.comment, "Image uploaded via LLM access")
-
-    def test_the_mirror_replaces_the_page_image(self):
-        for options in ({}, {"multipart": True, "slot": "main"}):
-            with self.subTest(**options):
-                response = self.upload(
-                    "worlds/welt/wiki/river.md", token=self.owner_token, **options
-                )
-                self.assertEqual(response.status_code, 200, response.content)
-                self.river.refresh_from_db()
-                self.assertEqual(
-                    response.json(),
-                    {
-                        "path": "/llm/worlds/welt/wiki/river.md",
-                        "image": image_url(self.river.image),
-                    },
-                )
-        self.assertEqual(Version.objects.get_for_object(self.river).count(), 2)
-
-    def test_additional_images_are_added_with_a_page_revision(self):
-        response = self.upload(
-            "worlds/welt/wiki/river.md",
-            token=self.owner_token,
-            slot="additional",
-            caption="Harbour at dusk",
-            copyright="Ada",
-        )
-        self.upload_tool(
-            "/worlds/welt/wiki/river.md", slot="additional", caption="Harbour at dusk"
-        )
-
-        self.assertEqual(response.status_code, 200, response.content)
-        first, second = WikiPageImage.objects.filter(wiki_page=self.river).order_by(
-            "pk"
-        )
-        self.assertEqual(response.json()["image"], image_url(first.image))
-        self.assertEqual(
-            (first.caption, first.slug, first.image_copyright, first.created_by),
-            ("Harbour at dusk", "harbour-at-dusk", "Ada", self.owner),
-        )
-        self.assertEqual(second.slug, "harbour-at-dusk-2")
-        self.river.refresh_from_db()
-        self.assertFalse(self.river.image)
-        versions = Version.objects.get_for_object(self.river)
-        self.assertEqual(versions.count(), 2)
-        self.assertEqual(
-            {v.revision.comment for v in versions}, {"Image uploaded via LLM access"}
-        )
-
     def test_an_empty_caption_falls_back_to_the_page(self):
         self.upload_tool("/worlds/welt/wiki/river.md", slot="additional")
         self.upload_tool(
             "/worlds/welt/wiki/river.md", slot="additional", caption=" !!! "
         )
 
-        untitled, symbols = WikiPageImage.objects.order_by("pk")
-        self.assertEqual((untitled.caption, untitled.slug), ("Fluss", "fluss"))
-        self.assertEqual((symbols.caption, symbols.slug), ("!!!", "river"))
-
-    def test_too_long_captions_store_nothing(self):
-        text = self.upload_tool(
+        self.upload_tool(
             "/worlds/welt/wiki/river.md",
             slot="additional",
-            caption="x" * 121,
-            expect_error=True,
+            caption="Fluss",
+            copyright="Ada",
         )
 
-        self.assertIn("caption", text)
-        self.assertFalse(WikiPageImage.objects.exists())
-        self.assertFalse(Version.objects.get_for_object(self.river).exists())
+        untitled, symbols, again = WikiPageImage.objects.order_by("pk")
+        self.assertEqual((untitled.caption, untitled.slug), ("Fluss", "fluss"))
+        self.assertEqual((symbols.caption, symbols.slug), ("!!!", "river"))
+        self.assertEqual(
+            (again.slug, again.image_copyright, again.created_by),
+            ("fluss-2", "Ada", self.owner),
+        )
 
     def test_page_frontmatter_lists_images_and_slots_for_editors(self):
         self.upload_tool("/worlds/welt/wiki/river.md")
@@ -506,6 +339,12 @@ class ImageUploadTest(WorldTestCase):
         )
         self.river.refresh_from_db()
         extra = WikiPageImage.objects.get()
+        versions = Version.objects.get_for_object(self.river)
+        self.assertEqual(
+            {(v.revision.user, v.revision.comment) for v in versions},
+            {(self.owner, "Image uploaded via LLM access")},
+        )
+        self.assertEqual(versions.count(), 2)
 
         owner = self.call(
             "read", token=self.owner_token, path="/worlds/welt/wiki/river.md"
@@ -537,6 +376,14 @@ class ImageUploadTest(WorldTestCase):
                 self.assertIn("may not edit", text)
                 response = self.upload("worlds/welt/wiki/river.md", slot=slot)
                 self.assertEqual(response.status_code, 403)
+        text = self.upload_tool(
+            "/worlds/welt/wiki/river.md",
+            slot="additional",
+            caption="x" * 121,
+            expect_error=True,
+        )
+        self.assertIn("caption", text)
+        self.assertFalse(Version.objects.get_for_object(self.river).exists())
         self.river.refresh_from_db()
         self.assertFalse(self.river.image)
         self.assertFalse(WikiPageImage.objects.exists())

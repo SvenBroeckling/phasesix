@@ -2,7 +2,6 @@
 
 import math
 import random
-from importlib import import_module
 from unittest import mock
 
 from asgiref.sync import sync_to_async
@@ -119,29 +118,14 @@ def brute_force_position(boxes, x, y, width, height, margin):
 
 
 class FreePositionTests(SimpleTestCase):
-    def test_free_request_is_kept(self):
+    def test_pruned_search_finds_the_nearest_free_spot(self):
         self.assertEqual(
             placement.free_position([(0, 0, 100, 100)], 500, 0, 200, 100), (500, 0)
         )
-
-    def test_overlapping_request_moves_next_to_the_content(self):
-        x, y = placement.free_position([(0, 0, 100, 100)], 0, 0, 200, 100, margin=10)
-        self.assertEqual((x, y), (110, 0))
-
-    def test_crowded_table_is_never_overlapped(self):
-        boxes = [
-            (col * 150, row * 150, col * 150 + 100, row * 150 + 100)
-            for row in range(12)
-            for col in range(12)
-        ]
-        for request in ((0, 0), (700, 700), (1700, 300), (-50, 900)):
-            with self.subTest(request=request):
-                x, y = placement.free_position(boxes, *request, 400, 300, margin=20)
-                rect = (x, y, x + 400, y + 300)
-                grown = [(a - 20, b - 20, c + 20, d + 20) for a, b, c, d in boxes]
-                self.assertFalse(any(placement._overlaps(rect, b) for b in grown))
-
-    def test_pruned_search_finds_the_nearest_free_spot(self):
+        self.assertEqual(
+            placement.free_position([(0, 0, 100, 100)], 0, 0, 200, 100, margin=10),
+            (110, 0),
+        )
         rng = random.Random(7)
         for case in range(60):
             boxes = []
@@ -156,6 +140,20 @@ class FreePositionTests(SimpleTestCase):
                 self.assertAlmostEqual(
                     math.dist(got, request), math.dist(expected, request)
                 )
+
+        # The result stays inside the coordinate range.
+        edge = placement.MAX_COORDINATE
+        x, y = placement.free_position(
+            [(edge - 500, 0, edge, 500)], edge - 400, 0, 1600, 1000
+        )
+        self.assertLessEqual(x + 1600, edge)
+        self.assertGreaterEqual(x, -edge)
+
+        # Rotated objects count with their turned bounds.
+        for got, expected in zip(
+            placement.bounds(0, 0, 200, 100, 90), (50, -50, 150, 150), strict=True
+        ):
+            self.assertAlmostEqual(got, expected)
 
     def test_dense_table_is_placed_quickly(self):
         # 2025 tokens, 50 px apart: the request in the middle must leave the
@@ -183,20 +181,6 @@ class FreePositionTests(SimpleTestCase):
         grown = [(a - 80, b - 80, c + 80, d + 80) for a, b, c, d in boxes]
         self.assertFalse(any(overlaps(rect, b) for b in grown))
         self.assertLess(tests, 250_000)
-
-    def test_result_stays_inside_the_coordinate_range(self):
-        edge = placement.MAX_COORDINATE
-        x, y = placement.free_position(
-            [(edge - 500, 0, edge, 500)], edge - 400, 0, 1600, 1000
-        )
-        self.assertLessEqual(x + 1600, edge)
-        self.assertGreaterEqual(x, -edge)
-
-    def test_rotated_objects_count_with_their_turned_bounds(self):
-        for got, expected in zip(
-            placement.bounds(0, 0, 200, 100, 90), (50, -50, 150, 150), strict=True
-        ):
-            self.assertAlmostEqual(got, expected)
 
 
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
@@ -226,7 +210,8 @@ class PlotAddViewTests(TestCase):
         self.assertEqual(response.json(), obj.as_dict())
         return obj
 
-    def test_gm_lists_the_plot_as_a_tree_with_what_it_offers(self):
+    def test_campaign_without_plot_lists_none(self):
+        # The GM lists the plot as a tree with what it offers.
         plot = self.client.get(self.plot_url).json()["plot"]
         self.assertEqual(plot["name"], "Plot")
         self.assertEqual(
@@ -264,41 +249,19 @@ class PlotAddViewTests(TestCase):
         self.assertIsNone(tavern["locations"][1]["image_url"])
         self.assertEqual(tavern["locations"][0]["id"], self.tavern.pk)
 
-    def test_campaign_without_plot_lists_none(self):
+        # The table page names the endpoints.
+        config = self.client.get(
+            reverse("table:detail", kwargs={"pk": self.table.pk})
+        ).context["config"]
+        self.assertEqual(config["plot_add_url"], self.add_url)
+        self.assertEqual(config["plot_url"], self.plot_url)
+        for old in ("scene_create_url", "scene_image_url", "plot_image_url"):
+            self.assertNotIn(old, config)
+
         self.plot.delete()
         self.assertIsNone(self.client.get(self.plot_url).json()["plot"])
 
-    def test_players_and_strangers_are_refused(self):
-        for user in (self.player, self.stranger):
-            with self.subTest(user=user):
-                self.client.force_login(user)
-                self.assertEqual(self.client.get(self.plot_url).status_code, 403)
-                self.assertEqual(self.add("location", self.tavern).status_code, 403)
-                self.assertEqual(self.add("gm_notes").status_code, 403)
-        self.assertFalse(TableObject.objects.exists())
-
-    def test_image_object_from_a_location(self):
-        obj = self.added("location", self.tavern, x=100, y=50)
-        self.assertEqual(
-            (obj.kind, obj.name, obj.layer), ("image", "Tavern", "objects")
-        )
-        self.assertEqual((obj.width, obj.height), (400, 200))
-        self.assertEqual((obj.x, obj.y), (-100, -50))
-        self.assertFalse(obj.hidden)
-        # A copy of the location image, inside the table's folder.
-        self.assertTrue(obj.file.name.startswith(f"table/{self.table.pk}/"))
-        self.assertNotEqual(obj.file.name, self.tavern.image.name)
-        with obj.file.open("rb") as stored, Image.open(stored) as image:
-            self.assertEqual(image.size, (400, 200))
-        # No NPC or foe tokens come along any more.
-        self.assertEqual(TableObject.objects.count(), 1)
-
-    def test_image_object_from_a_handout_is_sized_like_an_upload(self):
-        obj = self.added("handout", self.letter)
-        self.assertEqual((obj.kind, obj.name), ("image", "Letter"))
-        self.assertEqual((obj.width, obj.height), (1024, 256))
-
-    def test_texts_become_notes(self):
+    def test_long_texts_get_taller_notes_up_to_a_limit(self):
         for what, item, name, text, hidden in (
             ("location_text", self.cellar, "Cellar", "Dark", False),
             ("handout_text", self.letter, "Letter", "Sealed", False),
@@ -321,7 +284,7 @@ class PlotAddViewTests(TestCase):
                 self.assertEqual(obj.height, plot_items.NOTE_HEIGHTS[0])
                 self.assertFalse(obj.file)
 
-    def test_hidden_adds_images_and_texts_hidden(self):
+        # "hidden" adds images and texts hidden; GM notes stay hidden anyway.
         for what, item in (
             ("location", self.tavern),
             ("handout_text", self.letter),
@@ -330,23 +293,7 @@ class PlotAddViewTests(TestCase):
             with self.subTest(what=what):
                 self.assertTrue(self.added(what, item, hidden="1").hidden)
                 self.assertFalse(self.added(what, item, hidden="0").hidden)
-
-    def test_gm_notes_stay_hidden_when_asked_for_visible(self):
         self.assertTrue(self.added("gm_notes", hidden="0").hidden)
-
-    def test_markdown_of_plot_texts_is_rendered(self):
-        self.tavern_element.player_summary = "# Arrival\n\nA **smoky** tavern."
-        self.tavern_element.save()
-
-        response = self.add("player_summary")
-
-        self.assertEqual(
-            response.json()["html"],
-            "<h1>Arrival</h1>\n<p>A <strong>smoky</strong> tavern.</p>",
-        )
-        self.assertNotIn("**", response.json()["html"])
-
-    def test_gm_notes_name_is_translated(self):
         response = self.client.post(
             self.add_url,
             {"element": self.tavern_element.pk, "what": "gm_notes", "x": 0, "y": 0},
@@ -354,7 +301,13 @@ class PlotAddViewTests(TestCase):
         )
         self.assertEqual(response.json()["name"], "At the tavern (SL)")
 
-    def test_long_texts_get_taller_notes_up_to_a_limit(self):
+        self.tavern_element.player_summary = "# Arrival\n\nA **smoky** tavern."
+        self.tavern_element.save()
+        self.assertEqual(
+            self.add("player_summary").json()["html"],
+            "<h1>Arrival</h1>\n<p>A <strong>smoky</strong> tavern.</p>",
+        )
+
         self.tavern_element.player_summary = "word " * 400
         self.tavern_element.save()
         tall = self.added("player_summary")
@@ -364,6 +317,29 @@ class PlotAddViewTests(TestCase):
         self.tavern_element.save()
         huge = self.added("player_summary")
         self.assertEqual(len(huge.data["text"]), plot_items.MAX_NOTE_CHARACTERS)
+
+        # New objects never cover existing ones: a 6x6 grid of notes around
+        # the requested centre.
+        TableObject.objects.all().delete()
+        for row in range(6):
+            for col in range(6):
+                TableObject.objects.create(
+                    table=self.table,
+                    kind="note",
+                    x=-900 + col * 300,
+                    y=-900 + row * 300,
+                    width=200,
+                    height=200,
+                )
+        for what, item in (
+            ("location", self.tavern),
+            ("location", self.tavern),
+            ("gm_notes", None),
+            ("handout_text", self.letter),
+        ):
+            with self.subTest(what=what):
+                before = boxes_of(self.table)
+                self.assertFalse(overlaps_any(self.added(what, item), before))
 
     def test_missing_or_foreign_things_are_not_found(self):
         other = Campaign.objects.create(
@@ -421,14 +397,16 @@ class PlotAddViewTests(TestCase):
         ):
             with self.subTest(what=what, data=data):
                 self.assertEqual(self.add(what, self.tavern, **data).status_code, 400)
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(self.plot_url).status_code, 403)
+                self.assertEqual(self.add("location", self.tavern).status_code, 403)
+                self.assertEqual(self.add("gm_notes").status_code, 403)
         self.assertFalse(TableObject.objects.exists())
 
     def test_unusable_image_is_refused(self):
-        self.tavern.image.storage.delete(self.tavern.image.name)
-        self.assertEqual(self.add("location", self.tavern).status_code, 400)
-        self.assertFalse(TableObject.objects.exists())
-
-    def test_failed_create_leaves_no_file(self):
+        # A failed create leaves no file behind.
         before = stored_table_files()
         with (
             mock.patch.object(
@@ -440,37 +418,28 @@ class PlotAddViewTests(TestCase):
         self.assertEqual(stored_table_files(), before)
         self.assertFalse(TableObject.objects.exists())
 
-    def test_new_objects_never_cover_existing_objects(self):
-        # A crowded table: a 6x6 grid of notes around the requested centre.
-        for row in range(6):
-            for col in range(6):
-                TableObject.objects.create(
-                    table=self.table,
-                    kind="note",
-                    x=-900 + col * 300,
-                    y=-900 + row * 300,
-                    width=200,
-                    height=200,
-                )
-        for what, item in (
-            ("location", self.tavern),
-            ("location", self.tavern),
-            ("gm_notes", None),
-            ("handout_text", self.letter),
-        ):
-            with self.subTest(what=what):
-                before = boxes_of(self.table)
-                self.assertFalse(overlaps_any(self.added(what, item), before))
-
-    def test_detail_config_names_the_endpoints(self):
-        response = self.client.get(
-            reverse("table:detail", kwargs={"pk": self.table.pk})
+        obj = self.added("location", self.tavern, x=100, y=50)
+        self.assertEqual(
+            (obj.kind, obj.name, obj.layer), ("image", "Tavern", "objects")
         )
-        config = response.context["config"]
-        self.assertEqual(config["plot_add_url"], self.add_url)
-        self.assertEqual(config["plot_url"], self.plot_url)
-        for old in ("scene_create_url", "scene_image_url", "plot_image_url"):
-            self.assertNotIn(old, config)
+        self.assertEqual((obj.width, obj.height), (400, 200))
+        self.assertEqual((obj.x, obj.y), (-100, -50))
+        self.assertFalse(obj.hidden)
+        # A copy of the location image, inside the table's folder.
+        self.assertTrue(obj.file.name.startswith(f"table/{self.table.pk}/"))
+        self.assertNotEqual(obj.file.name, self.tavern.image.name)
+        with obj.file.open("rb") as stored, Image.open(stored) as image:
+            self.assertEqual(image.size, (400, 200))
+        # No NPC or foe tokens come along any more.
+        self.assertEqual(TableObject.objects.count(), 1)
+        # A handout image is sized like an upload.
+        obj = self.added("handout", self.letter)
+        self.assertEqual((obj.kind, obj.name), ("image", "Letter"))
+        self.assertEqual((obj.width, obj.height), (1024, 256))
+
+        self.tavern.image.storage.delete(self.tavern.image.name)
+        self.assertEqual(self.add("location", self.tavern).status_code, 400)
+        self.assertEqual(TableObject.objects.count(), 2)
 
 
 @disconnect_sockets
@@ -550,46 +519,3 @@ class PlotAddBroadcastTests(TransactionTestCase):
             await gm.receive_json_from(), {"type": "error", "message": "unknown kind"}
         )
         self.assertFalse(await database_sync_to_async(TableObject.objects.exists)())
-
-
-class SceneMigrationTests(TestCase):
-    """Migration 0004: scenes with an image become maps, the others go."""
-
-    def setUp(self):
-        create_table_world(self)
-
-    def test_scenes_become_maps_or_are_deleted(self):
-        convert_scenes = import_module(
-            "apps.table.migrations.0004_remove_scene_kind"
-        ).convert_scenes
-        pictured = TableObject.objects.create(
-            table=self.table,
-            kind="scene",
-            name="Forest",
-            x=10,
-            y=20,
-            width=1600,
-            height=800,
-            layer="map",
-            data={"background": "#112233", "grid": {"enabled": True}},
-            file=SimpleUploadedFile("forest.png", image_bytes((40, 20)), "image/png"),
-        )
-        TableObject.objects.create(
-            table=self.table, kind="scene", name="Empty", data={"background": "#000000"}
-        )
-        inside = TableObject.objects.create(
-            table=self.table, kind="note", x=100, y=100, width=50, height=50
-        )
-        convert_scenes(TableObject)
-        converted = TableObject.objects.get(pk=pictured.pk)
-        self.assertEqual(
-            (converted.kind, converted.name, converted.x, converted.y),
-            ("map", "Forest", 10, 20),
-        )
-        self.assertEqual((converted.width, converted.height), (1600, 800))
-        self.assertEqual(converted.file.name, pictured.file.name)
-        self.assertEqual(converted.data, {"grid": {"enabled": True}})
-        self.assertEqual(
-            set(TableObject.objects.values_list("pk", flat=True)),
-            {pictured.pk, inside.pk},
-        )

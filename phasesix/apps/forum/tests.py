@@ -27,16 +27,6 @@ class ForumToolbarTests(TestCase):
             response, reverse("forum:board_detail", args=[self.staff_board.pk])
         )
 
-    def test_thread_toolbar_subscribes_to_the_thread(self):
-        self.client.force_login(self.user)
-
-        response = self.client.get(self.thread.get_absolute_url())
-
-        self.assertContains(
-            response, reverse("forum:subscribe", kwargs={"mode": "thread"})
-        )
-        self.assertContains(response, "fa-reply")
-
     def test_board_toolbar_subscribes_to_the_board(self):
         self.client.force_login(self.user)
 

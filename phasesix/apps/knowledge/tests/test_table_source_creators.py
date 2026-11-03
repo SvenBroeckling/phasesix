@@ -117,12 +117,6 @@ class SourceCreatorTest(TableFixture):
         self.assertEqual(self.table.tableobject_set.count(), count)
         self.group_send.assert_not_called()
 
-    def test_the_object_list_documents_the_creators(self):
-        text = self.read(self.index_path)
-        for kind in ("token", "prop", "plot_item", "wiki_item"):
-            self.assertIn(f"### {kind}\n\n", text)
-        self.assertIn('"npc 12"', text)
-
     def test_every_token_source_of_sources_md_makes_a_token(self):
         sources_md = self.read(f"/tables/{self.table.pk}/sources.md")
         for source, link, border in (
@@ -142,12 +136,13 @@ class SourceCreatorTest(TableFixture):
                 # Named as sources.md lists it.
                 self.assertIn(f"* {obj.name} - {source}", sources_md)
 
-    def test_a_token_has_the_defaults_of_its_source(self):
-        pc = self.create(kind="token", source=f"character {self.pc.pk}")
+        # Tokens take the defaults of their source.
+        tokens = self.table.tableobject_set
+        pc = tokens.get(character=self.pc)
         self.assertEqual(
             list(pc.controlled_by.values_list("pk", flat=True)), [self.player.pk]
         )
-        pet = self.create(kind="token", source=f"pet {self.pet.pk}")
+        pet = tokens.get(character_foe=self.pet)
         self.assertEqual(pet.data["health"], {"value": 4, "max": 6})
         self.assertEqual(
             list(pet.controlled_by.values_list("pk", flat=True)), [self.player.pk]
@@ -160,42 +155,8 @@ class SourceCreatorTest(TableFixture):
             wolf.data["health"], {"value": self.wolf.health, "max": self.wolf.health}
         )
 
-    def test_a_token_takes_the_cell_of_the_map_it_lands_on(self):
-        on_map = self.create(
-            kind="token",
-            source=f"npc {self.npc.pk}",
-            position={"on": str(self.map.pk), "col": 2, "row": 1},
-        )
-        self.assertEqual(
-            (on_map.x, on_map.y, on_map.width, on_map.height), (220, 100, 100, 100)
-        )
-        off_map = self.create(
-            kind="token", source=f"npc {self.npc.pk}", position={"col": -20, "row": 0}
-        )
-        self.assertEqual((off_map.x, off_map.y, off_map.width), (-1000, 0, 100))
-
-    def test_auto_and_near_never_put_a_token_on_a_map(self):
-        # The start view looks at the middle of a map with a 70 px grid; a
-        # free spot covers no object, so the token lands beside the map and
-        # keeps the size off the maps.
-        self.table.start_view = {"x": 500, "y": 250, "scale": 1}
-        self.table.save()
-        self.map.data = {"grid": {"enabled": True, "size": 70}}
-        self.map.save()
-        for position in ("auto", {"near": str(self.npc_token.pk)}):
-            with self.subTest(position=position):
-                token = self.create(
-                    kind="token", source=f"npc {self.npc.pk}", position=position
-                )
-                self.assertEqual(token.width, 100)
-                self.assertTrue(
-                    token.x >= 1000
-                    or token.y >= 500
-                    or token.x + 100 <= 0
-                    or token.y + 100 <= 0
-                )
-
-    def test_tokens_come_only_from_the_tables_sources(self):
+        # Tokens come only from the table's sources.
+        self.group_send.reset_mock()
         for source, message in (
             (f"npc {self.other_npc.pk}", f"no npc {self.other_npc.pk}"),
             (f"character {self.npc.pk}", f"no character {self.npc.pk}"),
@@ -210,12 +171,16 @@ class SourceCreatorTest(TableFixture):
             with self.subTest(source=source):
                 self.assertRefused(message, kind="token", source=source)
 
-    def test_a_prop_is_sized_by_the_map_it_lands_on(self):
+    def test_tokens_and_props_are_sized_by_the_map_they_land_on(self):
         obj = self.create(
             kind="prop",
             prop="lantern",
             position={"on": str(self.map.pk), "col": 0, "row": 0},
         )
+        # A new object is broadcast to everyone, hidden ones to the GM only.
+        upserted = {"type": "object.upserted", "object": obj.as_dict()}
+        self.assertEqual(sent(self.group_send, self.table.gm_group), [upserted])
+        self.assertEqual(sent(self.group_send, self.table.players_group), [upserted])
         # 0.4 m on a grid of 100 px = 1 m.
         self.assertEqual((obj.x, obj.y, obj.width, obj.height), (20, 0, 40, 40))
         self.assertEqual(
@@ -228,33 +193,61 @@ class SourceCreatorTest(TableFixture):
         self.assertEqual((off_map.x, off_map.width), (-900, 64))
         self.assertEqual(off_map.data, {"prop": "lantern", "light": False})
 
+        on_map = self.create(
+            kind="token",
+            source=f"npc {self.npc.pk}",
+            position={"on": str(self.map.pk), "col": 2, "row": 1},
+        )
+        self.assertEqual(
+            (on_map.x, on_map.y, on_map.width, on_map.height), (220, 100, 100, 100)
+        )
+        off_map = self.create(
+            kind="token", source=f"npc {self.npc.pk}", position={"col": -20, "row": 0}
+        )
+        self.assertEqual((off_map.x, off_map.y, off_map.width), (-1000, 0, 100))
+
     def test_props_come_only_from_the_tables_library(self):
         self.assertRefused("no prop 'anchor'", kind="prop", prop="anchor")
         self.assertRefused("no prop 'nothing'", kind="prop", prop="nothing")
         self.assertRefused("light: expected", kind="prop", prop="lantern", light="no")
-
-    def test_a_location_image_becomes_an_image(self):
-        obj = self.create(
-            kind="plot_item",
-            item=f"location {self.tower.pk}",
-            position={"x": 0, "y": 900},
+        text = self.write(
+            token=self.player_token, expect_error=True, kind="prop", prop="lantern"
         )
+        self.assertNotIn("Saved", text)
+        self.assertEqual(self.table.tableobject_set.count(), 3)
+        self.group_send.assert_not_called()
+
+    def test_plot_items_come_only_from_the_tables_plot(self):
+        # A location id may also be a handout id; take one no handout has.
+        missing_handout = (Handout.objects.aggregate(top=Max("pk"))["top"] or 0) + 1
+        for fields, message in (
+            ({"item": f"location {self.other_location.pk}"}, "no location"),
+            (
+                {"item": f"element {self.other_element.pk}", "show": "gm_notes"},
+                "Unknown plot element",
+            ),
+            ({"item": f"element {self.element.pk}"}, "show: gm_notes or"),
+            ({"item": f"location {self.cellar.pk}", "show": "image"}, "no image"),
+            ({"item": f"handout {missing_handout}"}, "no handout"),
+            ({"item": "wiki 3"}, "item: expected one of element, location"),
+        ):
+            with self.subTest(fields=fields):
+                self.assertRefused(message, kind="plot_item", **fields)
+
+    def test_plot_and_wiki_items_become_images_or_notes(self):
+        with CaptureQueriesContext(connection) as queries:
+            obj = self.create(
+                kind="plot_item",
+                item=f"location {self.tower.pk}",
+                position={"x": 0, "y": 900},
+            )
+        assert_fog_lock_first(self, queries)
         self.assertEqual((obj.kind, obj.name, obj.layer), ("image", "Tower", "objects"))
         self.assertEqual((obj.x, obj.y, obj.width, obj.height), (0, 900, 400, 200))
         self.assertTrue(obj.file.name.startswith(f"table/{self.table.pk}/"))
         with obj.file.open("rb") as stored, Image.open(stored) as image:
             self.assertEqual(image.size, (400, 200))
 
-    def test_an_image_takes_the_fog_lock_before_it_is_saved(self):
-        with CaptureQueriesContext(connection) as queries:
-            self.create(
-                kind="plot_item",
-                item=f"location {self.tower.pk}",
-                position={"x": 0, "y": 900},
-            )
-        assert_fog_lock_first(self, queries)
-
-    def test_plot_texts_become_notes(self):
         tower = self.create(
             kind="plot_item", item=f"location {self.tower.pk}", show="text"
         )
@@ -275,7 +268,8 @@ class SourceCreatorTest(TableFixture):
                 self.assertEqual(obj.width, 360)
                 self.assertFalse(obj.hidden)
 
-    def test_gm_notes_are_always_hidden(self):
+        # GM notes are always hidden.
+        self.group_send.reset_mock()
         obj = self.create(
             kind="plot_item",
             item=f"element {self.element.pk}",
@@ -285,25 +279,8 @@ class SourceCreatorTest(TableFixture):
         self.assertEqual((obj.name, obj.data["text"]), ("Gate (GM)", "Guards"))
         self.assertTrue(obj.hidden)
         self.assertEqual(sent(self.group_send, self.table.players_group), [])
+        self.assertEqual(len(sent(self.group_send, self.table.gm_group)), 1)
 
-    def test_plot_items_come_only_from_the_tables_plot(self):
-        # A location id may also be a handout id; take one no handout has.
-        missing_handout = (Handout.objects.aggregate(top=Max("pk"))["top"] or 0) + 1
-        for fields, message in (
-            ({"item": f"location {self.other_location.pk}"}, "no location"),
-            (
-                {"item": f"element {self.other_element.pk}", "show": "gm_notes"},
-                "Unknown plot element",
-            ),
-            ({"item": f"element {self.element.pk}"}, "show: gm_notes or"),
-            ({"item": f"location {self.cellar.pk}", "show": "image"}, "no image"),
-            ({"item": f"handout {missing_handout}"}, "no handout"),
-            ({"item": "wiki 3"}, "item: expected one of element, location"),
-        ):
-            with self.subTest(fields=fields):
-                self.assertRefused(message, kind="plot_item", **fields)
-
-    def test_wiki_pages_become_images_or_notes(self):
         image = self.create(kind="wiki_item", page=f"wiki {self.portrait.pk}")
         self.assertEqual((image.kind, image.name), ("image", "Portrait"))
         self.assertEqual((image.width, image.height), (1024, 512))
@@ -343,33 +320,25 @@ class SourceCreatorTest(TableFixture):
             or third.y + third.height <= first.y
         )
 
-    def test_a_new_object_is_broadcast_hidden_ones_to_the_gm_only(self):
-        visible = self.create(kind="prop", prop="lantern")
-        upserted = {"type": "object.upserted", "object": visible.as_dict()}
-        self.assertEqual(sent(self.group_send, self.table.gm_group), [upserted])
-        self.assertEqual(sent(self.group_send, self.table.players_group), [upserted])
-        self.group_send.reset_mock()
-        hidden = self.create(
-            kind="plot_item", item=f"location {self.tower.pk}", hidden=True
-        )
-        self.assertEqual(
-            sent(self.group_send, self.table.gm_group),
-            [{"type": "object.upserted", "object": hidden.as_dict()}],
-        )
-        self.assertEqual(sent(self.group_send, self.table.players_group), [])
-
-    def test_players_cannot_create(self):
-        for fields in (
-            {"kind": "token", "source": f"npc {self.npc.pk}"},
-            {"kind": "prop", "prop": "lantern"},
-            {"kind": "plot_item", "item": f"location {self.tower.pk}"},
-            {"kind": "wiki_item", "page": f"wiki {self.page.pk}"},
-        ):
-            with self.subTest(fields=fields):
-                text = self.write(token=self.player_token, expect_error=True, **fields)
-                self.assertNotIn("Saved", text)
-        self.assertEqual(self.table.tableobject_set.count(), 3)
-        self.group_send.assert_not_called()
+        # Auto and near never put a token on a map: with the start view on
+        # the middle of a map with a 70 px grid, the token lands beside the
+        # map and keeps the size off the maps.
+        self.table.start_view = {"x": 500, "y": 250, "scale": 1}
+        self.table.save()
+        self.map.data = {"grid": {"enabled": True, "size": 70}}
+        self.map.save()
+        for position in ("auto", {"near": str(self.npc_token.pk)}):
+            with self.subTest(position=position):
+                token = self.create(
+                    kind="token", source=f"npc {self.npc.pk}", position=position
+                )
+                self.assertEqual(token.width, 100)
+                self.assertTrue(
+                    token.x >= 1000
+                    or token.y >= 500
+                    or token.x + 100 <= 0
+                    or token.y + 100 <= 0
+                )
 
     def test_a_master_table_draws_from_its_master_plot(self):
         self.index_path = f"/tables/{self.master_table.pk}/objects/index.md"

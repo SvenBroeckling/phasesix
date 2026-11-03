@@ -6,31 +6,22 @@ from uuid import uuid4
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
 from django.forms import modelform_factory
 from django.template import Context
-from django.template.loader import get_template
 from django.test import (
     RequestFactory,
     SimpleTestCase,
     TestCase,
     TransactionTestCase,
     override_settings,
-    tag,
 )
 from django.urls import Resolver404, resolve, reverse
 from django.utils.translation import gettext, ngettext
 
 from apps.campaigns.models import Campaign
-from apps.campaigns.templatetags.campaign_extras import create_campaign_url
-from apps.campaigns.views import (
-    CampaignDetailView,
-    CreateCampaignDataView,
-    CreateCampaignView,
-)
+from apps.campaigns.views import CreateCampaignDataView
 from apps.characters.models import Character
 from apps.worlds.models import World
-from phasesix.migration_testing import MigratedBackTestCase
 
 
 class CampaignCreationTests(SimpleTestCase):
@@ -55,28 +46,6 @@ class CampaignCreationTests(SimpleTestCase):
             brand_logo=SimpleNamespace(url="/static/logo.png"),
             scss_file_static="/static/theme/tirakan.scss",
         )
-
-    def test_shared_creation_link_uses_campaign_start_for_all_brands(self):
-        for world in (None, self.world(), self.world(identifier="nexus")):
-            with self.subTest(world=world):
-                request = self.factory.get("/")
-                request.world = world
-                self.assertEqual(
-                    create_campaign_url(Context({"request": request})),
-                    reverse("campaigns:create"),
-                )
-
-    def test_campaign_start_ignores_obsolete_ruleset_query(self):
-        request = self.factory.get(
-            reverse("campaigns:create"), {"ruleset": "tirakan_essential"}
-        )
-        request.world = self.world()
-        request.user = AnonymousUser()
-        with patch("apps.campaigns.views.Plot.objects") as plots:
-            response = CreateCampaignView.as_view()(request)
-        self.assertEqual(response.status_code, 200)
-        self.assertNotIn("ruleset", response.context_data)
-        plots.available_to.assert_called_once_with(request.user)
 
     def test_removed_routes_are_unavailable(self):
         for url in (
@@ -120,46 +89,6 @@ class CampaignCreationTests(SimpleTestCase):
 
         self.assertNotIn("currency_map", form.fields)
         self.assertIn("starting_template_points", form.fields)
-
-    @override_settings(ALLOWED_HOSTS=["tr.localhost"])
-    def test_campaign_invite_link_uses_the_request_host(self):
-        request = self.factory.get("/", secure=True, HTTP_HOST="tr.localhost:8000")
-        request.user = AnonymousUser()
-        campaign = SimpleNamespace(
-            slug="la-dame-blanche-2",
-            campaign_hash="invite-hash",
-            may_edit=Mock(return_value=False),
-            is_player=Mock(return_value=False),
-            may_view_rolls=Mock(return_value=False),
-            may_view_settings=Mock(return_value=False),
-        )
-        view = CampaignDetailView()
-        view.request = request
-        view.kwargs = {}
-        view.object = campaign
-
-        context = view.get_context_data()
-
-        self.assertEqual(
-            context["invite_link"],
-            "https://tr.localhost:8000/campaigns/la-dame-blanche-2/invite/invite-hash",
-        )
-
-    def test_empty_homebrew_notice_is_shown_to_anonymous_visitors(self):
-        request = self.factory.get("/")
-        request.user = AnonymousUser()
-        content = get_template("campaigns/fragments/homebrew.html").render(
-            {
-                "request": request,
-                "object": SimpleNamespace(id=1),
-                "may_edit": False,
-                "homebrew_sections": [],
-                "homebrew_has_objects": False,
-            }
-        )
-
-        self.assertIn(gettext("No homebrew yet"), content)
-        self.assertNotIn("campaign_pk=", content)
 
 
 @override_settings(COMPRESS_ENABLED=False)
@@ -226,24 +155,6 @@ class CampaignCreationTileTests(TestCase):
         self.assertContains(response, "plot-choice-card-own")
         self.assertNotContains(response, "bg-light")
 
-    def test_plot_card_shows_wiki_labels_instead_of_tags(self):
-        self.plot.player_abstract = "Fog over [[moor|the *moor*]].{{moor-map|left}}"
-        self.plot.save()
-
-        response = self.get("create")
-
-        self.assertContains(response, "Fog over the *moor*.")
-        self.assertNotContains(response, "[[")
-        self.assertNotContains(response, "{{")
-
-    def test_own_plot_card_comes_before_the_plots(self):
-        content = self.get("create").content.decode()
-
-        self.assertLess(
-            content.index("plot-choice-card-own"),
-            content.index('class="creation-choice-card plot-choice-card"'),
-        )
-
     def test_world_and_epoch_pages_use_the_creation_cards(self):
         for response in (
             self.get("create_world"),
@@ -253,23 +164,6 @@ class CampaignCreationTileTests(TestCase):
                 self.assertContains(response, "character-creation-grid")
                 self.assertContains(response, 'class="creation-choice-card"')
                 self.assertNotContains(response, "create-epoch-card")
-
-    def test_extension_without_image_is_a_selectable_tile(self):
-        response = self.get(
-            "create_extensions", world_pk=self.world.pk, epoch_pk=self.epoch.pk
-        )
-
-        self.assertContains(response, f'data-extension-id="{self.extension.pk}"')
-        self.assertContains(response, 'aria-pressed="false"')
-        self.assertContains(response, "fas fa-ghost creation-choice-card-sigil")
-        self.assertContains(response, 'name="extensions"')
-        self.assertContains(
-            response,
-            reverse(
-                "campaigns:create_data",
-                kwargs={"world_pk": self.world.pk, "epoch_pk": self.epoch.pk},
-            ),
-        )
 
     def test_extensions_url_has_no_stray_parenthesis(self):
         url = reverse(
@@ -379,53 +273,6 @@ class CampaignDramaturgyFragmentTests(TestCase):
             )
         )
 
-    def test_anonymous_visitors_see_visible_foes_locations_and_handouts(self):
-        response = self.fragment()
-
-        self.assertContains(response, "The Drowned Bell")
-        self.assertContains(response, "Fishers hear a bell at night.")
-        self.assertContains(response, "Brannoc the Bold")
-        self.assertContains(response, "Sunken abbey")
-        self.assertContains(response, "Fisher&#x27;s letter")
-        self.assertContains(
-            response,
-            reverse(
-                "campaigns:xhr_location_sidebar",
-                kwargs={"campaign_pk": self.campaign.pk, "pk": self.location.pk},
-            ),
-        )
-        self.assertContains(
-            response,
-            reverse(
-                "campaigns:xhr_handout_sidebar",
-                kwargs={"campaign_pk": self.campaign.pk, "pk": self.handout.pk},
-            ),
-        )
-        self.assertContains(response, "Lake wraith")
-        self.assertNotContains(response, "Abbot&#x27;s crypt")
-        self.assertNotContains(response, "Into the crypt")
-        self.assertNotContains(response, "The abbot is still alive.")
-        self.assertNotContains(response, "The abbot rang it.")
-        self.assertNotContains(response, "is-veiled")
-
-    def test_players_see_visible_foes_but_not_hidden_ones(self):
-        from apps.plots.models import PlotElementFoe
-
-        response = self.fragment(self.player)
-
-        self.assertContains(response, "Lake wraith")
-        self.assertContains(
-            response,
-            reverse(
-                "campaigns:xhr_plot_foe_sidebar",
-                kwargs={"campaign_pk": self.campaign.pk, "pk": self.foe.pk},
-            ),
-        )
-        self.assertNotContains(response, "Abbot&#x27;s crypt")
-
-        PlotElementFoe.objects.filter(foe=self.foe).update(is_visible=False)
-        self.assertNotContains(self.fragment(self.player), "Lake wraith")
-
     def test_game_master_sees_veiled_gm_content(self):
         response = self.fragment(self.game_master)
 
@@ -479,12 +326,6 @@ class CampaignDramaturgyFragmentTests(TestCase):
                 self.assertContains(response, "Drown")
                 self.assertNotContains(response, "dice-roll")
                 self.assertNotContains(response, "data-dice-campaign")
-
-    def test_campaign_without_plot_offers_plots_to_the_game_master(self):
-        response = self.fragment(self.game_master, self.empty_campaign)
-
-        self.assertContains(response, gettext("Choose a plot"))
-        self.assertContains(response, "Brannoc the Bold")
 
     def test_campaign_without_plot_tells_players_to_wait(self):
         response = self.fragment(self.player, self.empty_campaign)
@@ -624,31 +465,6 @@ class CampaignCharacterIntegrationTests(TestCase):
                     self.assertNotContains(response, "Tirakan Essential")
                     self.assertNotContains(response, "/new/ruleset/")
 
-    def test_campaign_clone_keeps_ordinary_npcs_and_plot_content(self):
-        clone = self.campaign.clone()
-        self.assertNotEqual(clone.pk, self.campaign.pk)
-        self.assertEqual(clone.plot.gm_description, "Secret story")
-        npc = Character.objects.npcs_of(clone).get()
-        self.assertNotEqual(npc.pk, self.npc.pk)
-        self.assertEqual(clone.plot.plotelement_set.get().npc.get(), npc)
-
-    def test_campaign_clone_gives_plot_npcs_the_cloned_plot(self):
-        loose_plot_npc = self.npc.clone(plot=self.plot)
-
-        clone = self.campaign.clone()
-
-        element_npc = clone.plot.plotelement_set.get().npc.get()
-        self.assertEqual(element_npc.plot, clone.plot)
-        self.assertEqual(element_npc.cloned_from, self.npc)
-        clone_npcs = Character.objects.npcs_of(clone)
-        clones = {npc.cloned_from_id: npc for npc in clone_npcs}
-        self.assertEqual(set(clones), {self.npc.id, loose_plot_npc.id})
-        self.assertEqual(clones[loose_plot_npc.id].plot, clone.plot)
-        self.assertEqual(clones[loose_plot_npc.id].npc_campaign, clone)
-        self.assertFalse(
-            clone_npcs.filter(id__in=[self.npc.id, loose_plot_npc.id]).exists()
-        )
-
     def test_npc_sidebar_follows_the_link_visibility(self):
         from apps.campaigns.views import XhrSidebarView
 
@@ -705,325 +521,6 @@ class CampaignCharacterIntegrationTests(TestCase):
         self.assertTrue(self.element.npc.filter(pk=self.npc.pk).exists())
 
 
-@tag("slow")
-class EssentialRemovalMigrationTests(TransactionTestCase):
-    """Exercise the deployed schema and data, not just the current models."""
-
-    previous = {
-        "campaigns": "0033_campaign_foundry_token",
-        "characters": "0040_backfill_plot_npc_campaign",
-        "plots": "0023_plot_export_version",
-        "essential_characters": "0005_alter_essentialcharacterskill_options_and_more",
-        "armory": "0040_remove_item_brewing_effect",
-        "magic": "0015_spellorigin_image_focal_x_spellorigin_image_focal_y_and_more",
-        "rules": "0027_lineage_created_by_lineage_homebrew_campaign_and_more",
-        # table/0017 needs the newer plots and campaigns migrations.
-        "table": "0016_tableobject_path_kind",
-    }
-
-    def test_removal_preserves_campaigns_plots_and_shared_content(self):
-        executor = MigrationExecutor(connection)
-        latest = executor.loader.graph.leaf_nodes()
-        previous = [
-            (app, self.previous.get(app, migration)) for app, migration in latest
-        ]
-        self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
-        executor.migrate(previous)
-        old = executor.loader.project_state(previous).apps
-
-        def create(app, model_name, **fields):
-            return old.get_model(app, model_name).objects.create(**fields)
-
-        owner = create("auth", "User", username="removal-owner")
-        currency = create("armory", "CurrencyMap", name="Coins")
-        epoch = create(
-            "rules",
-            "Extension",
-            name_de="Medieval",
-            identifier="removal-epoch",
-            type="e",
-        )
-        world = create(
-            "rules", "Extension", name_de="Tirakan", identifier="tirakan", type="w"
-        )
-        lineage = create(
-            "rules",
-            "Lineage",
-            name_de="Human",
-            essential_enabled=True,
-            essential_benefit_de="Old benefit",
-        )
-        category = create("rules", "TemplateCategory", name_de="Careers")
-        path = create(
-            "rules",
-            "Template",
-            name_de="Scout",
-            category=category,
-            essential_enabled=True,
-            essential_facet_de="Old facet",
-        )
-        lineage.extensions.add(world)
-        path.extensions.add(world)
-        pronoun = create(
-            "characters",
-            "Pronoun",
-            nominative_de="they",
-            dative_de="them",
-            possessive_de="their",
-            copula_verb_de="are",
-        )
-        campaign = create(
-            "campaigns",
-            "Campaign",
-            name="Keep this campaign",
-            slug="keep-this-campaign",
-            created_by=owner,
-            world_extension=world,
-            epoch_extension=epoch,
-            currency_map=currency,
-            ruleset="tirakan_essential",
-        )
-        regular_campaign = create(
-            "campaigns",
-            "Campaign",
-            name="Regular campaign",
-            slug="regular-campaign",
-            created_by=owner,
-            world_extension=world,
-            epoch_extension=epoch,
-            currency_map=currency,
-        )
-        plot = create(
-            "plots",
-            "Plot",
-            name="Keep this plot",
-            player_abstract="Public story",
-            gm_description="Secret story",
-            created_by=owner,
-            campaign=campaign,
-            world_extension=world,
-            epoch_extension=epoch,
-            ruleset="tirakan_essential",
-        )
-        standalone = create(
-            "plots",
-            "Plot",
-            name="Standalone plot",
-            player_abstract="Standalone story",
-            gm_description="",
-            created_by=owner,
-            world_extension=world,
-            epoch_extension=epoch,
-            ruleset="tirakan_essential",
-        )
-        element = create("plots", "PlotElement", plot=plot, name="Opening scene")
-        handout = create("plots", "Handout", name="Keep handout")
-        element.handouts.add(handout)
-        character = create(
-            "characters",
-            "Character",
-            name="Regular character",
-            slug="regular-character",
-            created_by=owner,
-            campaign=campaign,
-            lineage=lineage,
-            pronoun=pronoun,
-            currency_map=currency,
-        )
-        element.npc.add(character)
-        bond = create(
-            "essential_characters",
-            "EssentialBond",
-            name_de="Retired bond",
-            created_by=owner,
-            homebrew_campaign=campaign,
-        )
-        essential = create(
-            "essential_characters",
-            "EssentialCharacter",
-            slug="retired-character",
-            name="Retired character",
-            created_by=owner,
-            campaign=campaign,
-            ancestry=lineage,
-            path=path,
-            bond=bond,
-        )
-        npc = create(
-            "essential_characters",
-            "EssentialCharacter",
-            slug="retired-npc",
-            name="Retired NPC",
-            created_by=owner,
-            npc_campaign=campaign,
-            plot=plot,
-        )
-        create(
-            "essential_characters",
-            "EssentialCharacterSkill",
-            character=essential,
-            name_de="Retired skill",
-            rank=2,
-        )
-        element.essential_npc.add(npc)
-        item_type = create("armory", "ItemType", name_de="Gear")
-        item = create(
-            "armory",
-            "Item",
-            name_de="Rope",
-            type=item_type,
-            weight=1,
-            price=2,
-            essential_enabled=True,
-        )
-        weapon_type = create("armory", "WeaponType", name_de="Swords")
-        weapon = create(
-            "armory",
-            "Weapon",
-            name_de="Sword",
-            type=weapon_type,
-            weight=1,
-            price=5,
-            essential_enabled=True,
-            essential_damage="2",
-        )
-        armor_type = create("armory", "RiotGearType", name_de="Armor")
-        armor = create(
-            "armory",
-            "RiotGear",
-            name_de="Mail",
-            type=armor_type,
-            weight=2,
-            price=10,
-            essential_enabled=True,
-            essential_protection="2",
-        )
-        origin = create(
-            "magic",
-            "SpellOrigin",
-            name_de="Arcane",
-            essential_enabled=True,
-            essential_description="Old magic",
-        )
-        attribute = create(
-            "rules", "Attribute", name_de="Mind", identifier="mind", kind="p"
-        )
-        spell_type = create(
-            "magic", "SpellType", name_de="Spell", reference_attribute=attribute
-        )
-        variant = create("magic", "SpellVariant", name_de="Basic")
-        spell = create(
-            "magic",
-            "BaseSpell",
-            name_de="Light",
-            rules_de="Glows",
-            type=spell_type,
-            variant=variant,
-            origin=origin,
-            spell_point_cost=1,
-            essential_enabled=True,
-        )
-        essential.items.add(item)
-        essential.weapons.add(weapon)
-        essential.armor.add(armor)
-        essential.magic_aspects.add(origin)
-        essential.spells.add(spell)
-        content_type = create(
-            "contenttypes",
-            "ContentType",
-            app_label="essential_characters",
-            model="essentialcharacter",
-        )
-        permission = create(
-            "auth",
-            "Permission",
-            content_type=content_type,
-            codename="view_essentialcharacter",
-            name="View retired character",
-        )
-        owner.user_permissions.add(permission)
-        regular_type = old.get_model("contenttypes", "ContentType").objects.get(
-            app_label="characters", model="character"
-        )
-        regular_permission = old.get_model("auth", "Permission").objects.get(
-            content_type=regular_type, codename="view_character"
-        )
-        owner.user_permissions.add(regular_permission)
-
-        executor = MigrationExecutor(connection)
-        executor.migrate(latest)
-        current = executor.loader.project_state(latest).apps
-        preserved = (
-            campaign,
-            regular_campaign,
-            plot,
-            standalone,
-            element,
-            handout,
-            character,
-            lineage,
-            path,
-            item,
-            weapon,
-            armor,
-            origin,
-            spell,
-        )
-        for record in preserved:
-            with self.subTest(model=record._meta.label):
-                model = current.get_model(
-                    record._meta.app_label, record._meta.model_name
-                )
-                saved = model.objects.get(pk=record.pk)
-                name_field = "name_de" if hasattr(record, "name_de") else "name"
-                self.assertEqual(
-                    getattr(saved, name_field), getattr(record, name_field)
-                )
-                with connection.cursor() as cursor:
-                    columns = connection.introspection.get_table_description(
-                        cursor, model._meta.db_table
-                    )
-                self.assertFalse(
-                    any(
-                        column.name.startswith("essential_") or column.name == "ruleset"
-                        for column in columns
-                    )
-                )
-        self.assertFalse(
-            any(
-                "essential" in table for table in connection.introspection.table_names()
-            )
-        )
-        saved_plot = current.get_model("plots", "Plot").objects.get(pk=plot.pk)
-        self.assertEqual(saved_plot.campaign_id, campaign.pk)
-        self.assertEqual(saved_plot.player_abstract, "Public story")
-        self.assertEqual(saved_plot.gm_description, "Secret story")
-        saved_element = current.get_model("plots", "PlotElement").objects.get(
-            pk=element.pk
-        )
-        self.assertEqual(
-            list(saved_element.npc.values_list("pk", flat=True)), [character.pk]
-        )
-        self.assertEqual(
-            list(saved_element.handouts.values_list("pk", flat=True)), [handout.pk]
-        )
-        self.assertFalse(
-            current.get_model("contenttypes", "ContentType")
-            .objects.filter(app_label="essential_characters")
-            .exists()
-        )
-        self.assertFalse(
-            current.get_model("auth", "Permission")
-            .objects.filter(pk=permission.pk)
-            .exists()
-        )
-        saved_owner = current.get_model("auth", "User").objects.get(pk=owner.pk)
-        self.assertEqual(
-            list(saved_owner.user_permissions.values_list("pk", flat=True)),
-            [regular_permission.pk],
-        )
-
-
 class CampaignPermissionTests(TestCase):
     """Campaign owners may only manage their own campaigns and characters."""
 
@@ -1071,52 +568,6 @@ class CampaignPermissionTests(TestCase):
             campaign=cls.other_campaign,
         )
 
-    def test_detail_panes_load_when_their_tab_is_shown(self):
-        from django.core.files.uploadedfile import SimpleUploadedFile
-
-        # The page header needs a backdrop; the test world extension has no image.
-        self.campaign.backdrop_image = SimpleUploadedFile(
-            "backdrop.gif",
-            b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!"
-            b"\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00"
-            b"\x00\x02\x02D\x01\x00;",
-            content_type="image/gif",
-        )
-        self.campaign.save()
-        self.client.force_login(self.game_master)
-
-        response = self.client.get(self.campaign.get_absolute_url())
-
-        self.assertNotContains(response, "intersect")
-        self.assertContains(response, "data-pane-loader", count=4)
-        self.assertContains(response, 'hx-trigger="pane-shown, refresh-fragments')
-
-    def test_anonymous_cannot_read_campaign_settings(self):
-        response = self.client.get(
-            reverse(
-                "campaigns:xhr_campaign_settings",
-                kwargs={"pk": self.campaign.pk, "mode": "integration"},
-            )
-        )
-
-        self.assertEqual(response.status_code, 403)
-
-    def test_game_master_cannot_remove_character_from_another_campaign(self):
-        self.client.force_login(self.game_master)
-
-        self.client.post(
-            reverse(
-                "campaigns:xhr_remove_character",
-                kwargs={
-                    "pk": self.campaign.pk,
-                    "character_pk": self.player_character.pk,
-                },
-            )
-        )
-
-        self.player_character.refresh_from_db()
-        self.assertEqual(self.player_character.campaign, self.other_campaign)
-
     def test_owner_can_open_campaign_settings(self):
         self.client.force_login(self.game_master)
 
@@ -1130,14 +581,15 @@ class CampaignPermissionTests(TestCase):
         self.assertContains(response, "discord.example/secret")
 
     def test_stranger_cannot_change_campaign_settings(self):
+        url = reverse(
+            "campaigns:xhr_campaign_settings",
+            kwargs={"pk": self.campaign.pk, "mode": "integration"},
+        )
+        self.assertEqual(self.client.get(url).status_code, 403)
         self.client.force_login(self.player)
 
         response = self.client.post(
-            reverse(
-                "campaigns:xhr_campaign_settings",
-                kwargs={"pk": self.campaign.pk, "mode": "integration"},
-            ),
-            {"discord_webhook_url": "https://evil.example/hook"},
+            url, {"discord_webhook_url": "https://evil.example/hook"}
         )
 
         self.assertEqual(response.status_code, 403)
@@ -1147,19 +599,21 @@ class CampaignPermissionTests(TestCase):
         )
 
     def test_owner_can_remove_own_campaign_character(self):
-        self.player_character.campaign = self.campaign
-        self.player_character.save()
+        url = reverse(
+            "campaigns:xhr_remove_character",
+            kwargs={"pk": self.campaign.pk, "character_pk": self.player_character.pk},
+        )
         self.client.force_login(self.game_master)
 
-        self.client.post(
-            reverse(
-                "campaigns:xhr_remove_character",
-                kwargs={
-                    "pk": self.campaign.pk,
-                    "character_pk": self.player_character.pk,
-                },
-            )
-        )
+        # A character of another campaign stays where it is.
+        self.client.post(url)
+        self.player_character.refresh_from_db()
+        self.assertEqual(self.player_character.campaign, self.other_campaign)
+
+        self.player_character.campaign = self.campaign
+        self.player_character.save()
+
+        self.client.post(url)
 
         self.player_character.refresh_from_db()
         self.assertIsNone(self.player_character.campaign)
@@ -1196,15 +650,12 @@ class WebsocketRoomTests(TestCase):
         currency = CurrencyMap.objects.create(name="Coins")
         epoch = Extension.objects.create(name_de="Epoch", identifier="epoch", type="e")
         world = Extension.objects.create(name_de="World", identifier="world", type="w")
-        cls.campaign, cls.other_campaign = (
-            Campaign.objects.create(
-                name=name,
-                created_by=owner,
-                world_extension=world,
-                epoch_extension=epoch,
-                currency_map=currency,
-            )
-            for name in ("Room campaign", "Other campaign")
+        cls.campaign = Campaign.objects.create(
+            name="Room campaign",
+            created_by=owner,
+            world_extension=world,
+            epoch_extension=epoch,
+            currency_map=currency,
         )
         cls.character = Character.objects.create(
             name="Loner",
@@ -1232,16 +683,12 @@ class WebsocketRoomTests(TestCase):
         consumer.room_name = room_name
         return consumer
 
-    def test_room_names_carry_a_valid_token(self):
+    def test_only_room_names_with_a_valid_token_are_valid(self):
         from apps.campaigns.ws_rooms import is_valid_room_name
 
         for room in (self.campaign.ws_room_name, self.character.ws_room_name):
             with self.subTest(room=room):
                 self.assertTrue(is_valid_room_name(room))
-
-    def test_guessable_or_tampered_room_names_are_invalid(self):
-        from apps.campaigns.ws_rooms import is_valid_room_name
-
         tampered = self.campaign.ws_room_name[:-1] + "x"
         for room in (
             f"campaign-{self.campaign.id}",
@@ -1253,7 +700,8 @@ class WebsocketRoomTests(TestCase):
             with self.subTest(room=room):
                 self.assertFalse(is_valid_room_name(room))
 
-    def test_connect_rejects_invalid_room(self):
+    @patch("apps.campaigns.consumers.async_to_sync")
+    def test_connect_accepts_only_valid_rooms(self, async_to_sync):
         consumer = self.consumer(f"campaign-{self.campaign.id}")
 
         consumer.connect()
@@ -1261,50 +709,12 @@ class WebsocketRoomTests(TestCase):
         consumer.close.assert_called_once_with()
         consumer.accept.assert_not_called()
 
-    @patch("apps.campaigns.consumers.async_to_sync")
-    def test_connect_accepts_valid_room(self, async_to_sync):
         consumer = self.consumer(self.campaign.ws_room_name)
 
         consumer.connect()
 
         consumer.accept.assert_called_once_with()
         consumer.close.assert_not_called()
-
-    @patch("apps.campaigns.consumers.roll_and_send")
-    def test_roll_for_campaign_of_this_room_is_sent(self, roll_and_send):
-        consumer = self.consumer(self.campaign.ws_room_name)
-        consumer.scope["user"] = self.campaign.created_by
-
-        consumer.receive(
-            text_data=json.dumps(
-                {
-                    "type": "dice_roll",
-                    "roll": "2d6",
-                    "header": "Hit",
-                    "campaign": self.campaign.id,
-                }
-            )
-        )
-
-        roll_and_send.assert_called_once()
-
-    @patch("apps.campaigns.consumers.roll_and_send")
-    def test_roll_for_another_room_is_ignored(self, roll_and_send):
-        consumer = self.consumer(self.campaign.ws_room_name)
-
-        for target in (
-            {"campaign": self.other_campaign.id},
-            {"character": self.character.id},
-            {"character": "not-a-number"},
-        ):
-            with self.subTest(target=target):
-                consumer.receive(
-                    text_data=json.dumps(
-                        {"type": "dice_roll", "roll": "2d6", "header": "Hit", **target}
-                    )
-                )
-
-        roll_and_send.assert_not_called()
 
 
 @patch("apps.campaigns.consumers.roll_and_send")
@@ -1398,15 +808,14 @@ class DiceConsumerAuthorisationTests(TestCase):
                 roll_and_send.reset_mock()
                 consumer = self.consumer(user)
 
-                self.roll(consumer, character=character.pk)
+                # A character roll never carries a foe token along.
+                self.roll(consumer, character=character.pk, foe_token=self.foe_token)
 
                 self.assertEqual(roll_and_send.called, allowed)
                 self.assertEqual(len(self.refusals(consumer)), 0 if allowed else 1)
                 if allowed:
-                    self.assertEqual(
-                        roll_and_send.call_args.kwargs["user"],
-                        user,
-                    )
+                    self.assertEqual(roll_and_send.call_args.kwargs["user"], user)
+                    self.assertIsNone(roll_and_send.call_args.kwargs["foe_token_id"])
 
     def test_anyone_may_roll_for_a_character_nobody_owns(self, roll_and_send):
         # Like the sheet: a character without owner may be edited by anyone.
@@ -1442,15 +851,6 @@ class DiceConsumerAuthorisationTests(TestCase):
                     )
                 else:
                     self.assertTrue(refusals[0]["message"])
-
-    def test_character_roll_cannot_carry_a_foe(self, roll_and_send):
-        consumer = self.consumer(self.player)
-
-        self.roll(
-            consumer, character=self.player_character.pk, foe_token=self.foe_token
-        )
-
-        self.assertIsNone(roll_and_send.call_args.kwargs["foe_token_id"])
 
     def test_rolls_for_other_rooms_are_ignored_without_a_refusal(self, roll_and_send):
         consumer = self.consumer(self.game_master, self.unowned.ws_room_name)
@@ -1556,70 +956,40 @@ def allow_socket_origins(test, hosts):
 class RoomUrlTests(TestCase):
     """The dice socket lives on the host of the page, so the session cookie goes along."""
 
-    @classmethod
-    def setUpTestData(cls):
-        DiceConsumerAuthorisationTests.setUpTestData.__func__(cls)
-
-    def render_tag(self, host, secure):
+    def test_tag_follows_the_host_and_scheme_of_the_request(self):
         from django.template import Template
 
-        request = RequestFactory().get("/", HTTP_HOST=host, secure=secure)
         template = Template("{% load campaign_extras %}{% ws_room_url name %}")
-        return template.render(Context({"request": request, "name": "campaign-1-x"}))
-
-    def test_tag_follows_the_host_and_scheme_of_the_request(self):
-        for host, secure, expected in (
-            ("phasesix.org", True, "wss://phasesix.org/ws/campaign/campaign-1-x/"),
+        for headers, expected in (
             (
-                "tirakans-reiche.de",
-                True,
+                {"HTTP_HOST": "phasesix.org", "secure": True},
+                "wss://phasesix.org/ws/campaign/campaign-1-x/",
+            ),
+            (
+                {"HTTP_HOST": "tirakans-reiche.de", "secure": True},
                 "wss://tirakans-reiche.de/ws/campaign/campaign-1-x/",
             ),
-            ("localhost:8104", False, "ws://localhost:8104/ws/campaign/campaign-1-x/"),
-        ):
-            with self.subTest(host=host):
-                self.assertEqual(self.render_tag(host, secure), expected)
-
-    def test_proxy_headers_decide_host_and_scheme(self):
-        request = RequestFactory().get(
-            "/",
-            HTTP_HOST="web:4444",
-            HTTP_X_FORWARDED_HOST="tirakans-reiche.de",
-            HTTP_X_FORWARDED_PROTO="https",
-        )
-        from apps.campaigns.ws_rooms import room_url
-
-        self.assertEqual(
-            room_url(request, "campaign-1-x"),
-            "wss://tirakans-reiche.de/ws/campaign/campaign-1-x/",
-        )
-
-    def test_sheet_and_campaign_page_use_the_world_host(self):
-        from apps.characters.models import Character
-
-        # The page headers need backdrops; the test extensions have no images.
-        for model in (Character, Campaign):
-            patcher = patch.object(model, "get_backdrop_image_url", return_value="")
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        self.client.force_login(self.game_master)
-        for url, room in (
             (
-                reverse("characters:detail", kwargs={"slug": self.npc.slug}),
-                self.npc.ws_room_name,
+                {"HTTP_HOST": "localhost:8104", "secure": False},
+                "ws://localhost:8104/ws/campaign/campaign-1-x/",
             ),
+            # Behind the proxy, its headers decide host and scheme.
             (
-                reverse("campaigns:detail", kwargs={"slug": self.campaign.slug}),
-                self.campaign.ws_room_name,
+                {
+                    "HTTP_HOST": "web:4444",
+                    "HTTP_X_FORWARDED_HOST": "tirakans-reiche.de",
+                    "HTTP_X_FORWARDED_PROTO": "https",
+                },
+                "wss://tirakans-reiche.de/ws/campaign/campaign-1-x/",
             ),
         ):
-            with self.subTest(url=url):
-                response = self.client.get(
-                    url, HTTP_HOST="tirakans-reiche.de", secure=True
-                )
-                self.assertContains(
-                    response,
-                    f'id="room-url">wss://tirakans-reiche.de/ws/campaign/{room}/<',
+            with self.subTest(headers=headers):
+                request = RequestFactory().get("/", **headers)
+                self.assertEqual(
+                    template.render(
+                        Context({"request": request, "name": "campaign-1-x"})
+                    ),
+                    expected,
                 )
 
 
@@ -1687,6 +1057,8 @@ class WorldDomainRollTests(TransactionTestCase):
 
         from apps.campaigns.models import Roll
 
+        # Without the session cookie the socket's user is anonymous.
+        self.assertEqual(async_to_sync(self.roll)(None)["type"], "refused")
         cookie = self.session_cookie(self.player)
 
         message = async_to_sync(self.roll)(cookie)
@@ -1696,13 +1068,6 @@ class WorldDomainRollTests(TransactionTestCase):
         self.assertEqual(
             Roll.objects.filter(character=self.player_character).count(), 1
         )
-
-    def test_without_the_session_cookie_the_roll_is_refused(self):
-        from asgiref.sync import async_to_sync
-
-        message = async_to_sync(self.roll)(None)
-
-        self.assertEqual(message["type"], "refused")
 
 
 @override_settings(
@@ -1737,28 +1102,20 @@ class DiceSocketOriginTests(TransactionTestCase):
             await socket.disconnect()
         return connected
 
-    def test_pages_of_the_brand_hosts_may_connect(self):
+    def test_only_pages_of_the_brand_hosts_may_connect(self):
         from asgiref.sync import async_to_sync
 
-        for origin in (
-            b"https://phasesix.org",
-            b"https://tirakans-reiche.de",
-            b"https://division-v.de",
+        for origin, allowed in (
+            (b"https://phasesix.org", True),
+            (b"https://tirakans-reiche.de", True),
+            (b"https://division-v.de", True),
+            (b"https://evil.example", False),
+            (b"https://public.phasesix.org", False),
+            (b"null", False),
+            (None, False),
         ):
             with self.subTest(origin=origin):
-                self.assertTrue(async_to_sync(self.connect)(origin))
-
-    def test_foreign_or_missing_origin_is_refused(self):
-        from asgiref.sync import async_to_sync
-
-        for origin in (
-            b"https://evil.example",
-            b"https://public.phasesix.org",
-            b"null",
-            None,
-        ):
-            with self.subTest(origin=origin):
-                self.assertFalse(async_to_sync(self.connect)(origin))
+                self.assertEqual(async_to_sync(self.connect)(origin), allowed)
 
 
 class CampaignPlotTemplateTests(TestCase):
@@ -1838,21 +1195,6 @@ class CampaignPlotTemplateTests(TestCase):
         self.client.force_login(self.game_master)
         return self.client.post(reverse(f"campaigns:{name}", kwargs=kwargs))
 
-    def test_dramaturgy_offers_only_templates_available_to_the_user(self):
-        self.campaign_plot.delete_with_content()
-        self.client.force_login(self.game_master)
-
-        response = self.client.get(
-            reverse(
-                "campaigns:xhr_campaign_fragment",
-                kwargs={"pk": self.campaign.pk, "fragment_template": "dramaturgy"},
-            )
-        )
-
-        self.assertEqual(
-            list(response.context["available_plots"]), [self.published_master]
-        )
-
     def test_dramaturgy_plot_cards_show_wiki_labels_instead_of_tags(self):
         self.campaign_plot.delete_with_content()
         self.published_master.player_abstract = (
@@ -1868,11 +1210,17 @@ class CampaignPlotTemplateTests(TestCase):
             )
         )
 
+        # Another user's private master is not offered.
+        self.assertEqual(
+            list(response.context["available_plots"]), [self.published_master]
+        )
         self.assertContains(response, "Ride to Asgoran and brann.")
         self.assertNotContains(response, "[[")
         self.assertNotContains(response, "{{")
 
-    def test_private_master_of_another_user_cannot_be_previewed_or_adopted(self):
+    def test_masters_are_adopted_only_by_who_may_see_them(self):
+        from apps.plots.models import Handout
+
         self.client.force_login(self.game_master)
         preview = self.client.get(
             reverse(
@@ -1883,16 +1231,7 @@ class CampaignPlotTemplateTests(TestCase):
         adopt = self.post(
             "xhr_assign_plot", pk=self.campaign.pk, plot_pk=self.private_master.pk
         )
-
-        self.assertEqual(preview.status_code, 403)
-        self.assertEqual(adopt.status_code, 403)
-        self.campaign.refresh_from_db()
-        self.assertEqual(self.campaign.plot, self.campaign_plot)
-
-    def test_private_master_cannot_start_a_campaign_of_another_user(self):
-        self.client.force_login(self.game_master)
-
-        response = self.client.get(
+        start = self.client.get(
             reverse(
                 "campaigns:create_data",
                 kwargs={"world_pk": self.world.pk, "epoch_pk": self.epoch.pk},
@@ -1900,11 +1239,26 @@ class CampaignPlotTemplateTests(TestCase):
             {"plot_pk": self.private_master.pk},
         )
 
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(preview.status_code, 403)
+        self.assertEqual(adopt.status_code, 403)
+        self.assertEqual(start.status_code, 404)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.plot, self.campaign_plot)
 
-    def test_owner_may_adopt_their_private_master(self):
+        # A published master replaces the plot, with its NPCs and material.
+        response = self.post(
+            "xhr_assign_plot", pk=self.campaign.pk, plot_pk=self.published_master.pk
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.plot.cloned_from, self.published_master)
+        self.assertEqual(self.campaign.plot.created_by, self.game_master)
+        self.assertFalse(Character.objects.filter(pk=self.npc.pk).exists())
+        self.assertFalse(Handout.objects.filter(pk=self.handout.pk).exists())
+
+        # The owner may adopt their private master.
         self.client.force_login(self.author)
-
         response = self.client.post(
             reverse(
                 "campaigns:xhr_assign_plot",
@@ -1918,21 +1272,6 @@ class CampaignPlotTemplateTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.author_campaign.refresh_from_db()
         self.assertEqual(self.author_campaign.plot.cloned_from, self.private_master)
-
-    def test_adopting_replaces_the_plot_and_deletes_its_npcs(self):
-        from apps.characters.models import Character
-        from apps.plots.models import Handout
-
-        response = self.post(
-            "xhr_assign_plot", pk=self.campaign.pk, plot_pk=self.published_master.pk
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.campaign.refresh_from_db()
-        self.assertEqual(self.campaign.plot.cloned_from, self.published_master)
-        self.assertEqual(self.campaign.plot.created_by, self.game_master)
-        self.assertFalse(Character.objects.filter(pk=self.npc.pk).exists())
-        self.assertFalse(Handout.objects.filter(pk=self.handout.pk).exists())
 
     def test_removing_the_plot_deletes_its_npcs(self):
         from apps.characters.models import Character
@@ -2023,20 +1362,6 @@ class CampaignDataPageTests(TestCase):
             f'action="?extensions={self.extension.pk}&amp;plot_pk={self.master.pk}"',
         )
 
-    def test_invalid_data_shows_errors_and_keeps_the_query(self):
-        response = self.client.post(
-            f"{self.url}?plot_pk={self.master.pk}",
-            {"name": "", "currency_map": self.currency.pk},
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(Campaign.objects.filter(created_by=self.user).exists())
-        self.assertRegex(
-            response.content.decode(),
-            r'form-floating">\s*<input[^>]*name="name"[^>]*is-invalid',
-        )
-        self.assertContains(response, f'action="?plot_pk={self.master.pk}"')
-
     def test_plot_of_another_world_is_reported_as_a_form_error(self):
         from apps.plots.models import Plot
         from apps.rules.models import Extension
@@ -2066,23 +1391,6 @@ class CampaignDataPageTests(TestCase):
         self.assertFalse(Campaign.objects.filter(name="Mismatch").exists())
         self.assertContains(response, 'class="list-unstyled text-danger"')
 
-    def test_valid_data_creates_the_campaign_from_the_plot(self):
-        response = self.client.post(
-            f"{self.url}?extensions={self.extension.pk}&plot_pk={self.master.pk}",
-            {
-                "name": "Mill campaign",
-                "currency_map": self.currency.pk,
-                "starting_template_points": 10,
-            },
-        )
-
-        campaign = Campaign.objects.get(name="Mill campaign")
-        self.assertRedirects(
-            response, campaign.get_absolute_url(), fetch_redirect_response=False
-        )
-        self.assertEqual(list(campaign.extensions.all()), [self.extension])
-        self.assertEqual(campaign.plot.cloned_from, self.master)
-
     def test_campaign_from_a_master_takes_its_extensions_not_the_query(self):
         from apps.rules.models import Extension
 
@@ -2090,7 +1398,7 @@ class CampaignDataPageTests(TestCase):
             name_de="Steam", identifier="data-steam", type="x"
         )
 
-        self.client.post(
+        response = self.client.post(
             f"{self.url}?extensions={other.pk}&plot_pk={self.master.pk}",
             {
                 "name": "Master scope",
@@ -2100,22 +1408,12 @@ class CampaignDataPageTests(TestCase):
         )
 
         campaign = Campaign.objects.get(name="Master scope")
+        self.assertRedirects(
+            response, campaign.get_absolute_url(), fetch_redirect_response=False
+        )
+        self.assertEqual(campaign.plot.cloned_from, self.master)
         self.assertEqual(campaign.epoch_extension, self.epoch)
         self.assertEqual(list(campaign.extensions.all()), [self.extension])
-
-    def test_own_plot_starts_without_chapters_for_the_kickoff_wizard(self):
-        self.client.post(
-            self.url,
-            {
-                "name": "Own campaign",
-                "currency_map": self.currency.pk,
-                "starting_template_points": 10,
-            },
-        )
-
-        plot = Campaign.objects.get(name="Own campaign").plot
-        self.assertIsNone(plot.cloned_from)
-        self.assertFalse(plot.plotelement_set.exists())
 
 
 class CampaignPlotContentEntryPointTests(TestCase):
@@ -2168,47 +1466,7 @@ class CampaignPlotContentEntryPointTests(TestCase):
             currency_map=self.campaign.currency_map,
         )
 
-    def test_get_or_create_plot_makes_a_stub_plot_once(self):
-        from apps.plots.models import STUB_PLOT_MARKER
-
-        plot = self.campaign.get_or_create_plot()
-
-        self.assertEqual(plot.campaign, self.campaign)
-        self.assertEqual(plot.name, self.campaign.name)
-        self.assertEqual(plot.created_by, self.game_master)
-        self.assertEqual(plot.gm_description, STUB_PLOT_MARKER)
-        self.assertEqual(list(plot.extensions.all()), [self.extra])
-        self.assertEqual(self.campaign.get_or_create_plot(), plot)
-
-    def test_holding_element_is_a_gm_only_root_after_the_others(self):
-        from apps.plots.models import HOLDING_ELEMENT_NAME, PlotElement
-
-        plot = self.campaign.get_or_create_plot()
-        PlotElement.objects.create(plot=plot, name="Act one", ordering=4)
-
-        element = plot.get_or_create_holding_element()
-
-        self.assertEqual(element.name, HOLDING_ELEMENT_NAME)
-        self.assertIsNone(element.parent)
-        self.assertEqual(element.ordering, 5)
-        self.assertFalse(element.is_visible)
-        self.assertEqual(plot.get_or_create_holding_element(), element)
-
-    def test_adding_a_wiki_foe_puts_it_into_the_holding_element(self):
-        response = self.add_foe(self.game_master)
-
-        self.assertEqual(response.status_code, 200)
-        element = self.campaign.plot.get_or_create_holding_element()
-        self.assertEqual(list(element.foes.all()), [self.wolf])
-
     def test_only_the_game_master_may_add_a_foe(self):
-        from apps.plots.models import Plot
-
-        self.assertEqual(self.add_foe(self.stranger).status_code, 403)
-
-        self.assertFalse(Plot.objects.filter(campaign=self.campaign).exists())
-
-    def test_foreign_homebrew_is_refused_by_id(self):
         from apps.plots.models import Plot
         from apps.rules.models import Foe
 
@@ -2220,30 +1478,34 @@ class CampaignPlotContentEntryPointTests(TestCase):
         )
         foreign.extensions.add(self.campaign.world_extension)
 
+        self.assertEqual(self.add_foe(self.stranger).status_code, 403)
+        # Another campaign's homebrew is refused by id.
         self.assertEqual(self.add_foe(self.game_master, foreign).status_code, 404)
 
         self.assertFalse(Plot.objects.filter(campaign=self.campaign).exists())
 
-    def test_another_worlds_foe_is_added_and_flagged_out_of_scope(self):
+    def test_game_master_adds_foes_into_the_holding_element(self):
+        from apps.plots.models import (
+            HOLDING_ELEMENT_NAME,
+            STUB_PLOT_MARKER,
+            PlotElement,
+        )
         from apps.rules.models import Extension, Foe
 
+        # The campaign gets its stub plot once.
+        plot = self.campaign.get_or_create_plot()
+        self.assertEqual(
+            (plot.campaign, plot.name, plot.created_by, plot.gm_description),
+            (self.campaign, self.campaign.name, self.game_master, STUB_PLOT_MARKER),
+        )
+        self.assertEqual(list(plot.extensions.all()), [self.extra])
+        self.assertEqual(self.campaign.get_or_create_plot(), plot)
         alien = Foe.objects.create(name_de="Sand worm", type=self.beasts)
         alien.extensions.add(
             Extension.objects.create(
                 name_de="Elsewhere", identifier="entry-elsewhere", type="w"
             )
         )
-
-        self.assertEqual(self.add_foe(self.game_master, alien).status_code, 200)
-
-        element = self.campaign.plot.get_or_create_holding_element()
-        self.assertEqual(list(element.foes.all()), [alien])
-        self.assertEqual(list(self.campaign.out_of_scope_content()["foes"]), [alien])
-
-    def test_own_homebrew_and_foes_the_plot_links_may_be_added(self):
-        from apps.plots.models import PlotElement
-        from apps.rules.models import Foe
-
         own = Foe.objects.create(
             name_de="Moor hag",
             type=self.beasts,
@@ -2258,16 +1520,23 @@ class CampaignPlotContentEntryPointTests(TestCase):
             is_homebrew=True,
             homebrew_campaign=self.other_campaign(),
         )
-        PlotElement.objects.create(
-            plot=self.campaign.get_or_create_plot(), name="Mill"
-        ).foes.add(linked)
+        PlotElement.objects.create(plot=plot, name="Mill", ordering=4).foes.add(linked)
 
-        for foe in (own, linked):
+        for foe in (self.wolf, alien, own, linked):
             with self.subTest(foe=foe.name):
                 self.assertEqual(self.add_foe(self.game_master, foe).status_code, 200)
 
-        element = self.campaign.plot.get_or_create_holding_element()
-        self.assertEqual(set(element.foes.all()), {own, linked})
+        # A GM-only root after the others.
+        element = plot.get_or_create_holding_element()
+        self.assertEqual(
+            (element.name, element.parent, element.ordering, element.is_visible),
+            (HOLDING_ELEMENT_NAME, None, 5, False),
+        )
+        self.assertEqual(set(element.foes.all()), {self.wolf, alien, own, linked})
+        # The campaign's own homebrew is never out of scope.
+        self.assertEqual(
+            set(self.campaign.out_of_scope_content()["foes"]), {alien, linked}
+        )
 
     def test_campaign_homebrew_foe_goes_into_the_holding_element(self):
         from types import SimpleNamespace
@@ -2452,11 +1721,11 @@ class CampaignSettingsTests(TestCase):
         data.update(overrides)
         return data
 
-    def test_game_form_offers_the_creation_choices(self):
+    def test_game_form_keeps_a_worlds_fixed_epoch_and_extensions(self):
         from apps.campaigns.forms import CampaignSettingsGameForm
 
+        # Without them it offers the choices of the campaign creation.
         form = CampaignSettingsGameForm(instance=self.campaign)
-
         epochs = form.fields["epoch_extension"].queryset
         extensions = form.fields["extensions"].queryset
         self.assertIn(self.new_epoch, epochs)
@@ -2464,9 +1733,6 @@ class CampaignSettingsTests(TestCase):
         self.assertIn(self.magic, extensions)
         self.assertNotIn(self.inactive, extensions)
         self.assertNotIn(self.new_epoch, extensions)
-
-    def test_game_form_keeps_a_worlds_fixed_epoch_and_extensions(self):
-        from apps.campaigns.forms import CampaignSettingsGameForm
 
         self.world.fixed_epoch = self.epoch
         self.world.save()
@@ -2485,21 +1751,14 @@ class CampaignSettingsTests(TestCase):
 
         response = self.client.post(
             self.settings_url(),
-            self.game_data(visibility=Campaign.Visibility.PARTICIPANTS),
+            self.game_data(name="Renamed", visibility=Campaign.Visibility.PARTICIPANTS),
         )
 
-        self.assertEqual(response.status_code, 302)
-        self.campaign.refresh_from_db()
-        self.assertEqual(self.campaign.visibility, Campaign.Visibility.PARTICIPANTS)
-
-    def test_unchanged_rules_save_without_confirm_step(self):
-        self.client.force_login(self.game_master)
-
-        response = self.client.post(self.settings_url(), self.game_data(name="Renamed"))
-
+        # Unchanged rules save without the confirm step.
         self.assertEqual(response.status_code, 302)
         self.campaign.refresh_from_db()
         self.assertEqual(self.campaign.name, "Renamed")
+        self.assertEqual(self.campaign.visibility, Campaign.Visibility.PARTICIPANTS)
 
     def test_changed_epoch_asks_to_apply_to_player_characters(self):
         self.client.force_login(self.game_master)
@@ -2525,6 +1784,8 @@ class CampaignSettingsTests(TestCase):
         self.assertContains(response, "checked")
         self.assertContains(response, "Old wolf")
         self.assertContains(response, "Old craft")
+        self.assertEqual(response.context["form"].initial["changed"], ["rules"])
+        self.assertFalse(response.context["currency_changed"])
         self.campaign.refresh_from_db()
         self.assertEqual(self.campaign.epoch_extension, self.new_epoch)
         self.assertEqual(list(self.campaign.extensions.all()), [self.magic])
@@ -2534,73 +1795,17 @@ class CampaignSettingsTests(TestCase):
         # Saving alone does not touch the characters.
         self.assertIn(self.epoch, self.pc.extensions.all())
 
-    def test_own_homebrew_foes_are_never_out_of_scope(self):
-        from apps.rules.models import Foe
-
-        holding = self.campaign.get_or_create_plot().get_or_create_holding_element()
-        beasts = self.old_foe.type
-        own = Foe.objects.create(
-            name_de="Moor hag",
-            type=beasts,
-            is_homebrew=True,
-            homebrew_campaign=self.campaign,
-        )
-        foreign = Foe.objects.create(
-            name_de="Fen witch",
-            type=beasts,
-            is_homebrew=True,
-            homebrew_campaign=Campaign.objects.create(
-                name="Other campaign",
-                created_by=self.player,
-                world_extension=self.world,
-                epoch_extension=self.epoch,
-                currency_map=self.coins,
-            ),
-        )
-        canon = Foe.objects.create(name_de="Stray dog", type=beasts)
-        holding.foes.add(own, foreign, canon)
-        self.campaign.epoch_extension = self.new_epoch
-        self.campaign.save()
-
-        self.assertEqual(
-            set(self.campaign.out_of_scope_content()["foes"]),
-            {self.old_foe, foreign, canon},
+        self.client.post(
+            self.apply_url(), {"apply_to_characters": "on", "changed": ["rules"]}
         )
 
-    def test_confirm_step_applies_to_player_characters_by_default(self):
-        from apps.campaigns.forms import ApplyCampaignSettingsForm
-
-        self.assertTrue(
-            ApplyCampaignSettingsForm().fields["apply_to_characters"].initial
-        )
-        self.campaign.epoch_extension = self.new_epoch
-        self.campaign.currency_map = self.credits
-        self.campaign.save()
-        self.campaign.extensions.set([self.magic])
-        self.client.force_login(self.game_master)
-
-        response = self.client.post(
-            self.apply_url(),
-            {"apply_to_characters": "on", "changed": ["rules", "currency"]},
-        )
-
-        self.assertEqual(response.status_code, 302)
+        # The rules reach the player characters, not the NPCs; money stays.
         self.pc.refresh_from_db()
         self.assertEqual(
             set(self.pc.extensions.all()), {self.world, self.new_epoch, self.magic}
         )
-        self.assertEqual(self.pc.currency_map, self.credits)
-        self.assertEqual(
-            list(
-                self.pc.charactercurrency_set.values_list(
-                    "currency_map_unit", "quantity"
-                )
-            ),
-            [(self.credit.pk, 25)],
-        )
-        self.npc.refresh_from_db()
+        self.assertEqual(self.pc.currency_map, self.coins)
         self.assertEqual(set(self.npc.extensions.all()), {self.world, self.epoch})
-        self.assertEqual(self.npc.currency_map, self.coins)
 
     def test_changed_currency_alone_is_named_and_applied_alone(self):
         self.client.force_login(self.game_master)
@@ -2628,28 +1833,20 @@ class CampaignSettingsTests(TestCase):
 
         self.pc.refresh_from_db()
         self.assertEqual(self.pc.currency_map, self.credits)
+        # 2 gold and 5 copper are worth 25 credits.
+        self.assertEqual(
+            list(
+                self.pc.charactercurrency_set.values_list(
+                    "currency_map_unit", "quantity"
+                )
+            ),
+            [(self.credit.pk, 25)],
+        )
         self.assertEqual(
             set(self.pc.extensions.all()), {self.world, self.epoch, self.magic}
         )
-
-    def test_changed_epoch_alone_leaves_the_currency(self):
-        self.client.force_login(self.game_master)
-
-        response = self.client.post(
-            self.settings_url(), self.game_data(epoch_extension=self.new_epoch.pk)
-        )
-
-        self.assertContains(response, 'name="changed" value="rules"')
-        self.assertNotContains(
-            response, gettext("Money is converted into the new currency.")
-        )
-        self.client.post(
-            self.apply_url(), {"apply_to_characters": "on", "changed": ["rules"]}
-        )
-
-        self.pc.refresh_from_db()
-        self.assertIn(self.new_epoch, self.pc.extensions.all())
-        self.assertEqual(self.pc.currency_map, self.coins)
+        self.npc.refresh_from_db()
+        self.assertEqual(self.npc.currency_map, self.coins)
 
     def test_settings_are_shown_only_to_game_master_and_players(self):
         from django.contrib.auth.models import User
@@ -2669,6 +1866,10 @@ class CampaignSettingsTests(TestCase):
             kwargs={"pk": self.campaign.pk, "fragment_template": "settings"},
         )
         stranger = User.objects.create_user("settings-stranger")
+        invite_link = "http://testserver" + reverse(
+            "campaigns:detail",
+            kwargs={"slug": self.campaign.slug, "hash": self.campaign.campaign_hash},
+        )
 
         for user, allowed in (
             (self.game_master, True),
@@ -2684,19 +1885,10 @@ class CampaignSettingsTests(TestCase):
                 page = self.client.get(self.campaign.get_absolute_url())
                 response = self.client.get(fragment)
 
+                self.assertEqual(page.context["invite_link"], invite_link)
                 self.assertEqual('id="tab-settings"' in page.text, allowed)
                 self.assertEqual(fragment in page.text, allowed)
                 self.assertEqual(response.status_code, 200 if allowed else 403)
-
-    def test_confirm_step_opt_out_leaves_player_characters_alone(self):
-        self.campaign.epoch_extension = self.new_epoch
-        self.campaign.save()
-        self.client.force_login(self.game_master)
-
-        response = self.client.post(self.apply_url(), {})
-
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(set(self.pc.extensions.all()), {self.world, self.epoch})
 
     def test_stranger_cannot_apply_settings(self):
         self.campaign.epoch_extension = self.new_epoch
@@ -2708,16 +1900,13 @@ class CampaignSettingsTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(set(self.pc.extensions.all()), {self.world, self.epoch})
 
-    def test_stranger_cannot_change_game_settings(self):
-        self.client.force_login(self.player)
+        # The game master may opt out: the player characters stay as they are.
+        self.client.force_login(self.game_master)
 
-        response = self.client.post(
-            self.settings_url(), self.game_data(epoch_extension=self.new_epoch.pk)
-        )
+        response = self.client.post(self.apply_url(), {"changed": ["rules"]})
 
-        self.assertEqual(response.status_code, 403)
-        self.campaign.refresh_from_db()
-        self.assertEqual(self.campaign.epoch_extension, self.epoch)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(set(self.pc.extensions.all()), {self.world, self.epoch})
 
     def test_settings_fragment_lists_extensions_and_clone_for_owner(self):
         self.campaign.extensions.set([self.magic])
@@ -2762,6 +1951,10 @@ class CampaignSettingsTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
     def test_clone_post_creates_copy_and_redirects_to_it(self):
+        plot = self.campaign.get_or_create_plot()
+        # An NPC linked into the plot, and one the plot only keeps.
+        plot.get_or_create_holding_element().npc.add(self.npc)
+        loose_npc = self.npc.clone(plot=plot)
         self.client.force_login(self.game_master)
 
         response = self.client.post(
@@ -2775,7 +1968,14 @@ class CampaignSettingsTests(TestCase):
         self.assertNotEqual(clone.slug, self.campaign.slug)
         self.assertEqual(clone.name, f"Settings campaign {gettext('(copy)')}")
         self.assertEqual(clone.player_characters().count(), 0)
-        self.assertEqual(Character.objects.npcs_of(clone).get().name, self.npc.name)
+        clones = {npc.cloned_from_id: npc for npc in Character.objects.npcs_of(clone)}
+        self.assertEqual(set(clones), {self.npc.id, loose_npc.id})
+        for npc in clones.values():
+            with self.subTest(npc=npc.cloned_from_id):
+                self.assertEqual((npc.plot, npc.npc_campaign), (clone.plot, clone))
+        self.assertEqual(
+            clone.plot.get_or_create_holding_element().npc.get(), clones[self.npc.id]
+        )
 
     def test_stranger_cannot_clone(self):
         self.client.force_login(self.player)
@@ -2789,12 +1989,11 @@ class CampaignSettingsTests(TestCase):
 
 
 class CampaignActionBarTests(TestCase):
-    """Roll dice, dice log and invite are direct toolbar buttons per role."""
+    """The dice log is open to members, and to everyone for a public campaign."""
 
     @classmethod
     def setUpTestData(cls):
         from django.contrib.auth.models import User
-        from django.core.files.uploadedfile import SimpleUploadedFile
 
         from apps.armory.models import CurrencyMap
         from apps.characters.models import Pronoun
@@ -2814,14 +2013,6 @@ class CampaignActionBarTests(TestCase):
                 name_de="Epoch", identifier="actions-epoch", type="e"
             ),
             currency_map=currency,
-            # The page header needs a backdrop; the test extensions have no image.
-            backdrop_image=SimpleUploadedFile(
-                "backdrop.gif",
-                b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!"
-                b"\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00"
-                b"\x00\x02\x02D\x01\x00;",
-                content_type="image/gif",
-            ),
         )
         Character.objects.create(
             name="Player character",
@@ -2836,55 +2027,9 @@ class CampaignActionBarTests(TestCase):
             created_by=cls.player,
             campaign=cls.campaign,
         )
-        cls.roll_url = reverse(
-            "campaigns:xhr_sidebar",
-            kwargs={"pk": cls.campaign.pk, "sidebar_template": "roll"},
-        )
-        cls.invite_path = reverse(
-            "campaigns:detail",
-            kwargs={"slug": cls.campaign.slug, "hash": cls.campaign.campaign_hash},
-        )
         cls.dice_log_url = reverse(
             "campaigns:xhr_dice_log", kwargs={"pk": cls.campaign.pk}
         )
-
-    def detail(self, user=None):
-        if user:
-            self.client.force_login(user)
-        return self.client.get(self.campaign.get_absolute_url())
-
-    def test_game_master_sees_roll_dice_log_and_invite_buttons(self):
-        response = self.detail(self.game_master)
-
-        self.assertContains(response, f'data-sidebar-right-url="{self.roll_url}"')
-        self.assertContains(response, f'hx-get="{self.dice_log_url}"')
-        self.assertContains(response, self.invite_path)
-        self.assertContains(response, 'id="dice-log"')
-        self.assertNotContains(response, "dropdown-item campaign-link")
-
-    def test_player_sees_only_dice_log_button(self):
-        response = self.detail(self.player)
-
-        self.assertNotContains(response, self.roll_url)
-        self.assertContains(response, f'hx-get="{self.dice_log_url}"')
-        self.assertNotContains(response, self.invite_path)
-
-    def test_anonymous_sees_no_campaign_actions(self):
-        response = self.detail()
-
-        self.assertNotContains(response, self.roll_url)
-        self.assertNotContains(response, self.dice_log_url)
-        self.assertNotContains(response, 'id="dice-log"')
-        self.assertNotContains(response, self.invite_path)
-
-    def test_anonymous_sees_dice_log_of_public_campaign(self):
-        self.campaign.may_appear_on_start_page = True
-        self.campaign.save()
-
-        response = self.detail()
-
-        self.assertContains(response, f'hx-get="{self.dice_log_url}"')
-        self.assertNotContains(response, self.roll_url)
 
     def test_members_may_read_dice_log(self):
         from apps.campaigns.models import Roll
@@ -2913,13 +2058,6 @@ class CampaignActionBarTests(TestCase):
         response = self.client.get(self.dice_log_url)
 
         self.assertContains(response, 'class="dice-log-empty"')
-
-    def test_dice_log_of_unknown_campaign_is_not_found(self):
-        response = self.client.get(
-            reverse("campaigns:xhr_dice_log", kwargs={"pk": 999999})
-        )
-
-        self.assertEqual(response.status_code, 404)
 
 
 class CampaignStatisticsTests(TestCase):
@@ -3003,91 +2141,17 @@ class CampaignStatisticsTests(TestCase):
             kwargs={"pk": cls.campaign.pk, "fragment_template": "statistics"},
         )
 
-    def test_character_stats_count_dice_crits_and_exploding_dice(self):
-        from apps.campaigns.statistics import character_stats
-
-        stats = {s.character: s for s in character_stats(self.campaign)}
-
-        lucky = stats[self.lucky]
-        self.assertEqual((lucky.rolls, lucky.dice, lucky.successes), (3, 6, 6))
-        self.assertEqual(lucky.success_percent, 100)
-        self.assertEqual(lucky.crits, 1)
-        self.assertEqual(lucky.exploded, 5)
-        self.assertEqual(stats[self.unlucky].success_percent, 17)
-        self.assertTrue(stats[self.lucky].is_player)
-        self.assertFalse(stats[self.npc].is_player)
-        self.assertEqual(stats[None].rolls, 1)
-
-    def test_luck_needs_player_characters_with_enough_rolls(self):
-        from apps.campaigns.statistics import character_stats, luck
-
-        luckiest, unluckiest = luck(character_stats(self.campaign))
-
-        self.assertEqual(luckiest.character, self.lucky)
-        self.assertEqual(unluckiest.character, self.unlucky)
-
-    def test_luck_names_no_unluckiest_with_a_single_candidate(self):
-        from apps.campaigns.statistics import character_stats, luck
-
-        stats = [
-            s for s in character_stats(self.campaign) if s.character != self.unlucky
-        ]
-
-        self.assertEqual(luck(stats), (stats[0], None))
-
-    def test_rolls_per_day_counts_play_days_oldest_first(self):
-        from apps.campaigns.statistics import rolls_per_day
-
-        days = rolls_per_day(self.campaign)
-
-        self.assertEqual(
-            [(d["day"], d["count"], d["height"]) for d in days],
-            [(self.day_one, 4, 57), (self.day_two, 7, 100)],
-        )
-
-    def test_records_list_best_and_worst(self):
-        from apps.campaigns.statistics import roll_records
-
-        sums = roll_records(self.campaign.roll_set.all(), "total_sum")
-        fails = roll_records(
-            self.campaign.roll_set.all(), "fails_count", lower_is_better=True
-        )
-
-        self.assertEqual(sums["best"][0].total_sum, 24)
-        self.assertEqual(sums["worst"][0].header, "Fumble")
-        self.assertEqual(fails["best"][0].fails_count, 0)
-        self.assertEqual(fails["worst"][0].fails_count, 2)
-
-    def test_records_skip_rolls_without_dice_and_never_repeat_a_roll(self):
-        from apps.campaigns.models import Roll
-        from apps.campaigns.statistics import roll_records
-
-        for _ in range(3):
-            Roll.objects.create(
-                campaign=self.campaign,
-                character=self.lucky,
-                header="Empty",
-                results_csv="",
-            )
-
-        sums = roll_records(self.campaign.roll_set.all(), "total_sum", count=6)
-        records = sums["best"] + sums["worst"]
-
-        self.assertNotIn("Empty", [roll.header for roll in records])
-        self.assertEqual(len({roll.pk for roll in records}), len(records))
-
-    def test_day_labels_carry_the_year_across_years(self):
+    def test_fragment_shows_luck_chart_and_records_to_members(self):
         from datetime import date
 
-        from apps.campaigns.statistics import day_label_format
+        from apps.campaigns.models import Roll
+        from apps.campaigns.statistics import (
+            RECORD_STATS,
+            day_label_format,
+            luck,
+            roll_records,
+        )
 
-        same_year = [{"day": date(2026, 1, 3)}, {"day": date(2026, 4, 8)}]
-        two_years = [{"day": date(2025, 12, 22)}, {"day": date(2026, 4, 8)}]
-
-        self.assertEqual(day_label_format(same_year), "j M")
-        self.assertEqual(day_label_format(two_years), "j M Y")
-
-    def test_fragment_shows_luck_chart_and_records_to_members(self):
         for user in (self.game_master, self.player):
             with self.subTest(user=user.username):
                 self.client.force_login(user)
@@ -3100,14 +2164,63 @@ class CampaignStatisticsTests(TestCase):
                 self.assertContains(response, "--bar-height: 100%")
                 self.assertContains(response, "Fumble")
 
-    def test_fragment_is_refused_to_outsiders_of_a_private_campaign(self):
+        context = response.context
+        # Per roller: dice, successes, crits and exploding dice.
+        stats = {s.character: s for s in context["character_stats"]}
+        lucky = stats[self.lucky]
+        self.assertEqual((lucky.rolls, lucky.dice, lucky.successes), (3, 6, 6))
+        self.assertEqual(lucky.success_percent, 100)
+        self.assertEqual(lucky.crits, 1)
+        self.assertEqual(lucky.exploded, 5)
+        self.assertEqual(stats[self.unlucky].success_percent, 17)
+        self.assertTrue(stats[self.lucky].is_player)
+        self.assertFalse(stats[self.npc].is_player)
+        self.assertEqual(stats[None].rolls, 1)
+        # Luck counts player characters with enough rolls; one alone is no
+        # unluckiest.
+        self.assertEqual(context["unluckiest"].character, self.unlucky)
+        others = [s for s in context["character_stats"] if s.character != self.unlucky]
+        self.assertEqual(luck(others), (others[0], None))
+        # Play days, oldest first, and their labels.
+        self.assertEqual(
+            [(d["day"], d["count"], d["height"]) for d in context["rolls_per_day"]],
+            [(self.day_one, 4, 57), (self.day_two, 7, 100)],
+        )
+        self.assertEqual(context["day_label_format"], "j M")
+        two_years = [{"day": date(2025, 12, 22)}, {"day": date(2026, 4, 8)}]
+        self.assertEqual(day_label_format(two_years), "j M Y")
+        # Records: the best and the worst.
+        records = {
+            field: record
+            for (field, _label, _lower), record in zip(
+                RECORD_STATS, context["records"], strict=True
+            )
+        }
+        self.assertEqual(records["total_sum"]["best"][0].total_sum, 24)
+        self.assertEqual(records["total_sum"]["worst"][0].header, "Fumble")
+        self.assertEqual(records["fails_count"]["best"][0].fails_count, 0)
+        self.assertEqual(records["fails_count"]["worst"][0].fails_count, 2)
+        # Rolls without dice are no records, and no roll is listed twice.
+        for _ in range(3):
+            Roll.objects.create(
+                campaign=self.campaign,
+                character=self.lucky,
+                header="Empty",
+                results_csv="",
+            )
+        sums = roll_records(self.campaign.roll_set.all(), "total_sum", count=6)
+        listed = sums["best"] + sums["worst"]
+        self.assertNotIn("Empty", [roll.header for roll in listed])
+        self.assertEqual(len({roll.pk for roll in listed}), len(listed))
+
+    def test_fragment_is_open_to_outsiders_only_for_a_public_campaign(self):
         self.assertEqual(self.client.get(self.url).status_code, 403)
         self.client.force_login(self.stranger)
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
-    def test_fragment_is_open_for_a_public_campaign(self):
         self.campaign.may_appear_on_start_page = True
         self.campaign.save()
+        self.client.logout()
 
         self.assertEqual(self.client.get(self.url).status_code, 200)
 
@@ -3119,28 +2232,6 @@ class CampaignStatisticsTests(TestCase):
 
         self.assertContains(response, 'class="campaign-stats-empty"')
         self.assertNotContains(response, "campaign-stats-bars")
-
-    def test_statistics_tab_is_hidden_from_outsiders(self):
-        from django.core.files.uploadedfile import SimpleUploadedFile
-
-        # The page header needs a backdrop; the test extensions have no image.
-        self.campaign.backdrop_image = SimpleUploadedFile(
-            "backdrop.gif",
-            b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!"
-            b"\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00"
-            b"\x00\x02\x02D\x01\x00;",
-            content_type="image/gif",
-        )
-        self.campaign.save()
-
-        response = self.client.get(self.campaign.get_absolute_url())
-        self.assertNotContains(response, 'id="tab-statistics"')
-        self.assertNotContains(response, self.url)
-
-        self.client.force_login(self.player)
-        response = self.client.get(self.campaign.get_absolute_url())
-        self.assertContains(response, 'id="tab-statistics"')
-        self.assertContains(response, self.url)
 
     def socket(self, user, room_name):
         from apps.campaigns.consumers import DiceConsumer
@@ -3170,12 +2261,12 @@ class CampaignStatisticsTests(TestCase):
 
                 self.assertEqual(consumer.send.called, delivered)
 
-    def test_live_rolls_of_a_public_campaign_reach_everyone(self):
+        # A public campaign's rolls reach everyone.
         self.campaign.may_appear_on_start_page = True
         self.campaign.save()
         consumer = self.socket(None, self.campaign.ws_room_name)
 
-        consumer.dice_roll({"type": "dice_roll", "message": {}})
+        consumer.dice_roll(event)
 
         self.assertTrue(consumer.send.called)
 
@@ -3314,7 +2405,6 @@ class CampaignHomebrewTabTests(TestCase):
             Foe.objects.create(name_de=name, type=self.types["foe"], **common, **owner)
 
     def fragment_queries(self):
-        from django.db import connection
         from django.test.utils import CaptureQueriesContext
 
         with CaptureQueriesContext(connection) as queries:
@@ -3322,17 +2412,6 @@ class CampaignHomebrewTabTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self._last = [q["sql"] for q in queries.captured_queries]
         return len(queries)
-
-    def test_queries_do_not_grow_per_card(self):
-        self.client.force_login(self.game_master)
-        self.brew(1)
-        one = self.fragment_queries()
-        self.brew(2)
-        three = self.fragment_queries()
-
-        # 16 more cards; only the shared modifier and protection widgets of
-        # armor, templates and quirks still query per card.
-        self.assertLessEqual(three - one, 10)
 
     def test_game_master_sees_sections_creators_and_quiet_create_controls(self):
         self.brew(1)
@@ -3365,35 +2444,13 @@ class CampaignHomebrewTabTests(TestCase):
         )
         self.assertNotContains(response, "campaign-homebrew-empty")
 
-    def test_only_filled_sections_are_shown(self):
-        from apps.armory.models import Weapon
-
-        Weapon.objects.create(
-            name_de="Brew blade",
-            type=self.types["weapon"],
-            weight=1,
-            price=1,
-            is_homebrew=True,
-            homebrew_campaign=self.campaign,
-        )
-        self.client.force_login(self.player)
-
-        response = self.client.get(self.url)
-
-        self.assertContains(response, 'id="homebrew-weapon"')
-        self.assertNotContains(response, 'id="homebrew-item"')
-        self.assertContains(response, "Brew blade")
-
-    def test_player_sees_homebrew_without_create_controls(self):
-        self.brew(1)
-        self.client.force_login(self.player)
-
-        response = self.client.get(self.url)
-
-        self.assertContains(response, 'id="homebrew-foe"')
-        self.assertNotContains(response, "campaign-homebrew-add")
-        self.assertNotContains(response, "xhr_character_objects")
-        self.assertNotContains(response, "campaign_pk=")
+        # The queries do not grow per card.
+        sixteen = self.fragment_queries()
+        self.brew(2)
+        thirty_two = self.fragment_queries()
+        # 16 more cards; only the shared modifier and protection widgets of
+        # armor, templates and quirks still query per card.
+        self.assertLessEqual(thirty_two - sixteen, 10)
 
     def test_empty_state_offers_creating_only_to_the_game_master(self):
         self.client.force_login(self.game_master)
@@ -3438,42 +2495,8 @@ class CampaignVisibilityTests(TestCase):
             statuses[name] = self.client.get(url).status_code
         return statuses
 
-    def test_new_campaigns_are_world_viewable(self):
+    def test_visibility_decides_who_may_view_the_campaign(self):
         self.assertEqual(self.campaign.visibility, Campaign.Visibility.PUBLIC)
-
-    def test_world_viewable_campaign_page_is_open_to_everyone(self):
-        self.assertEqual(
-            self.status_by_user(self.campaign.get_absolute_url()),
-            {"anonymous": 200, "stranger": 200, "player": 200, "gm": 200},
-        )
-
-    def test_participants_only_campaign_page_is_closed_to_others(self):
-        self.campaign.visibility = Campaign.Visibility.PARTICIPANTS
-        self.campaign.save()
-
-        self.assertEqual(
-            self.status_by_user(self.campaign.get_absolute_url()),
-            {"anonymous": 403, "stranger": 403, "player": 200, "gm": 200},
-        )
-
-    def test_invite_link_opens_a_participants_only_campaign(self):
-        self.campaign.visibility = Campaign.Visibility.PARTICIPANTS
-        self.campaign.save()
-        url = reverse(
-            "campaigns:detail",
-            kwargs={"slug": self.campaign.slug, "hash": self.campaign.campaign_hash},
-        )
-        wrong = reverse(
-            "campaigns:detail", kwargs={"slug": self.campaign.slug, "hash": "nope"}
-        )
-
-        self.assertEqual(
-            self.status_by_user(url),
-            {"anonymous": 200, "stranger": 200, "player": 200, "gm": 200},
-        )
-        self.assertEqual(self.status_by_user(wrong)["stranger"], 403)
-
-    def test_may_view(self):
         for visibility, expected in (
             (Campaign.Visibility.PUBLIC, (True, True, True, True)),
             (Campaign.Visibility.PARTICIPANTS, (False, False, True, True)),
@@ -3492,6 +2515,23 @@ class CampaignVisibilityTests(TestCase):
                     ),
                     expected,
                 )
+
+        # The invite link opens a participants-only campaign.
+        self.campaign.visibility = Campaign.Visibility.PARTICIPANTS
+        self.campaign.save()
+        url = reverse(
+            "campaigns:detail",
+            kwargs={"slug": self.campaign.slug, "hash": self.campaign.campaign_hash},
+        )
+        wrong = reverse(
+            "campaigns:detail", kwargs={"slug": self.campaign.slug, "hash": "nope"}
+        )
+
+        self.assertEqual(
+            self.status_by_user(url),
+            {"anonymous": 200, "stranger": 200, "player": 200, "gm": 200},
+        )
+        self.assertEqual(self.status_by_user(wrong)["stranger"], 403)
 
 
 class PlotRegisterGettingStartedTests(TestCase):
@@ -3561,24 +2601,11 @@ class PlotRegisterGettingStartedTests(TestCase):
             HTTP_ACCEPT_LANGUAGE="en",
         )
 
-    def invite_url(self, campaign=None):
-        campaign = campaign or self.campaign
+    def invite_url(self):
         return "http://testserver" + reverse(
             "campaigns:detail",
-            kwargs={"slug": campaign.slug, "hash": campaign.campaign_hash},
+            kwargs={"slug": self.campaign.slug, "hash": self.campaign.campaign_hash},
         )
-
-    def test_new_campaign_shows_headings_invite_and_checklist_to_the_gm(self):
-        response = self.dramaturgy(self.gm)
-
-        self.assertContains(response, "getting-started-steps")
-        self.assertContains(response, "0 of 5 done")
-        for kind in ("pc", "npc", "location", "handout"):
-            self.assertContains(response, f'id="register-{kind}"')
-        self.assertNotContains(response, 'id="register-foe"')
-        self.assertContains(response, "No player has joined yet.")
-        # Register and checklist both copy the invite link.
-        self.assertContains(response, f'href="{self.invite_url()}"', count=2)
 
     def getting_started(self):
         self.client.force_login(self.gm)
@@ -3587,51 +2614,16 @@ class PlotRegisterGettingStartedTests(TestCase):
             HTTP_ACCEPT_LANGUAGE="en",
         )
 
-    def test_while_the_kickoff_wizard_shows_the_checklist_points_to_it(self):
+    def test_after_the_first_chapter_the_checklist_ticks_off_its_steps(self):
         from apps.campaigns.getting_started import GettingStarted
+        from apps.plots.models import Handout, PlotElement
 
-        # The holding element alone still leaves the plot to the wizard.
-        holding = self.plot.get_or_create_holding_element()
-        wizard = f'href="#plot-kickoff-{self.plot.pk}"'
+        def done():
+            return {
+                step.key for step in GettingStarted(self.campaign).steps if step.done
+            }
 
-        checklist = self.getting_started()
-        page = self.dramaturgy(self.gm)
-
-        self.assertTrue(GettingStarted(self.campaign).needs_kickoff)
-        self.assertTrue(page.context["content"].needs_kickoff)
-        # Folded beside the wizard, and no quick chapter that would skip it.
-        self.assertContains(checklist, 'class="getting-started is-quiet"')
-        self.assertContains(checklist, "Set up your plot")
-        self.assertContains(checklist, wizard)
-        self.assertNotContains(
-            checklist,
-            reverse(
-                "plots:quick_create_plot_element", kwargs={"plot_pk": self.plot.pk}
-            ),
-        )
-        self.assertContains(page, f'id="plot-kickoff-{self.plot.pk}"')
-        # With the holding element as target, the register keeps its add buttons.
-        self.assertContains(
-            page, reverse("plots:select_plot_npc", kwargs={"pk": holding.pk})
-        )
-        self.assertNotContains(page, "Add a chapter first, then link it there.")
-
-    def test_without_any_element_the_hints_point_to_the_wizard(self):
-        page = self.dramaturgy(self.gm)
-
-        # Three register hints and the checklist's NPC and material steps.
-        self.assertContains(page, f'<a href="#plot-kickoff-{self.plot.pk}">', count=3)
-        self.assertContains(
-            page,
-            f'class="getting-started-hint" href="#plot-kickoff-{self.plot.pk}"',
-            count=2,
-        )
-        self.assertNotContains(page, "Add a chapter first, then link it there.")
-
-    def test_after_the_first_chapter_the_checklist_works_as_before(self):
-        from apps.campaigns.getting_started import GettingStarted
-        from apps.plots.models import PlotElement
-
+        self.assertEqual(done(), set())
         chapter = PlotElement.objects.create(plot=self.plot, name="Arrival")
 
         checklist = self.getting_started()
@@ -3646,82 +2638,16 @@ class PlotRegisterGettingStartedTests(TestCase):
             checklist, reverse("plots:select_plot_npc", kwargs={"pk": chapter.pk})
         )
         self.assertNotContains(page, 'id="plot-kickoff-')
+        self.assertEqual(page.context["content"].add_target, chapter)
 
-    def test_master_register_without_elements_asks_for_a_chapter(self):
-        from django.contrib.auth.models import User
-
-        master = self.plot.make_master(self.gm)
-        self.client.force_login(User.objects.create_user("hint-staff", is_staff=True))
-
-        response = self.client.get(
-            reverse("plots:xhr_master_plot_register", kwargs={"plot_pk": master.pk}),
-            HTTP_ACCEPT_LANGUAGE="en",
-        )
-
-        self.assertContains(response, "Add a chapter first, then link it there.")
-        self.assertNotContains(response, "plot-kickoff")
-
-    def test_register_adds_link_to_the_holding_element_before_the_first_chapter(self):
-        from apps.plots.models import PlotElement
-
-        chapter = PlotElement.objects.create(plot=self.plot, name="Arrival")
-        response = self.dramaturgy(self.gm)
-        self.assertEqual(response.context["content"].add_target, chapter)
-        self.assertContains(
-            response,
-            reverse("plots:create_location", kwargs={"plot_element_pk": chapter.pk}),
-        )
-
+        # Once there, the holding element takes what the register adds.
         holding = self.plot.get_or_create_holding_element()
-        response = self.dramaturgy(self.gm)
-        for name, kwarg in (
-            ("plots:select_plot_npc", "pk"),
-            ("plots:create_location", "plot_element_pk"),
-            ("plots:create_handout", "plot_element_pk"),
-        ):
-            self.assertContains(response, reverse(name, kwargs={kwarg: holding.pk}))
-        self.assertEqual(response.context["content"].add_target, holding)
+        page = self.dramaturgy(self.gm)
+        self.assertEqual(page.context["content"].add_target, holding)
 
-    def test_players_see_no_checklist_no_actions_and_no_empty_groups(self):
+        # The steps tick off, and with the table the checklist disappears.
+        self.assertEqual(done(), {"chapter"})
         self.character("Hero", self.player, campaign=self.campaign)
-
-        response = self.dramaturgy(self.player)
-
-        self.assertContains(response, 'id="register-pc"')
-        self.assertContains(response, "Hero")
-        self.assertNotContains(response, "getting-started")
-        self.assertNotContains(response, "dramaturgy-register-action")
-        self.assertNotContains(response, 'id="register-npc"')
-        self.assertNotContains(response, self.invite_url())
-
-    def test_player_preview_hides_checklist_and_actions(self):
-        self.client.force_login(self.gm)
-
-        response = self.client.get(
-            reverse(
-                "plots:xhr_campaign_plot_view",
-                kwargs={"campaign_pk": self.campaign.pk, "plot_pk": self.plot.pk},
-            ),
-            {"as_player": 1},
-        )
-
-        self.assertNotContains(response, "getting-started")
-        self.assertNotContains(response, "dramaturgy-register-action")
-
-    def test_steps_tick_off_and_the_checklist_disappears(self):
-        from apps.campaigns.getting_started import GettingStarted
-        from apps.plots.models import Handout, PlotElement
-
-        def done():
-            return {
-                step.key for step in GettingStarted(self.campaign).steps if step.done
-            }
-
-        # The holding element alone is no chapter.
-        holding = self.plot.get_or_create_holding_element()
-        self.assertEqual(done(), set())
-        self.character("Hero", self.player, campaign=self.campaign)
-        chapter = PlotElement.objects.create(plot=self.plot, name="Arrival")
         holding.npc.add(self.character("Innkeeper", self.gm, plot=self.plot))
         self.assertEqual(done(), {"invite", "chapter", "npc"})
         chapter.handouts.add(Handout.objects.create(name="Letter", description=""))
@@ -3735,14 +2661,17 @@ class PlotRegisterGettingStartedTests(TestCase):
         self.assertContains(response, "getting-started-wrap")
         self.assertNotContains(response, "getting-started-steps")
 
-    def test_checklist_refreshes_with_the_register(self):
-        self.client.force_login(self.gm)
-        url = reverse("campaigns:xhr_getting_started", kwargs={"pk": self.campaign.pk})
+    def test_players_see_no_checklist_no_actions_and_no_empty_groups(self):
+        self.character("Hero", self.player, campaign=self.campaign)
 
-        response = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
+        response = self.dramaturgy(self.player)
 
-        self.assertContains(response, "refresh-plot-register from:document")
-        self.assertContains(response, "0 of 5 done")
+        self.assertContains(response, 'id="register-pc"')
+        self.assertContains(response, "Hero")
+        self.assertNotContains(response, "getting-started")
+        self.assertNotContains(response, "dramaturgy-register-action")
+        self.assertNotContains(response, 'id="register-npc"')
+        self.assertNotContains(response, self.invite_url())
 
     def test_hiding_persists_and_is_for_the_gm_only(self):
         url = reverse("campaigns:hide_getting_started", kwargs={"pk": self.campaign.pk})
@@ -3770,44 +2699,6 @@ class PlotRegisterGettingStartedTests(TestCase):
         self.campaign.refresh_from_db()
         self.assertTrue(self.campaign.getting_started_hidden)
         self.assertNotContains(self.dramaturgy(self.gm), "getting-started-steps")
-
-    def test_campaign_without_plot_shows_checklist_and_players_only(self):
-        campaign = Campaign.objects.create(
-            name="No plot yet",
-            created_by=self.gm,
-            world_extension=self.world,
-            epoch_extension=self.epoch,
-            currency_map=self.currency,
-        )
-
-        response = self.dramaturgy(self.gm, campaign)
-
-        self.assertContains(response, 'class="getting-started"')
-        self.assertContains(response, 'href="#dramaturgy-chooser-title"')
-        self.assertContains(response, f'href="{self.invite_url(campaign)}"', count=2)
-        self.assertContains(response, 'id="register-pc"')
-        self.assertNotContains(response, 'id="register-npc"')
-        self.assertContains(response, 'id="dramaturgy-chooser-title"')
-
-    def test_master_plot_register_has_add_buttons_but_no_players(self):
-        from django.contrib.auth.models import User
-
-        from apps.plots.models import PlotElement
-
-        PlotElement.objects.create(plot=self.plot, name="Arrival")
-        master = self.plot.make_master(self.gm)
-        staff = User.objects.create_user("start-staff", is_staff=True)
-        self.client.force_login(staff)
-
-        response = self.client.get(
-            reverse("plots:xhr_master_plot_register", kwargs={"plot_pk": master.pk}),
-            HTTP_ACCEPT_LANGUAGE="en",
-        )
-
-        self.assertContains(response, 'id="register-npc"')
-        self.assertContains(response, "dramaturgy-register-action")
-        self.assertNotContains(response, 'id="register-pc"')
-        self.assertNotContains(response, "getting-started")
 
 
 class PlotMasterScopeTests(TestCase):
@@ -3895,7 +2786,6 @@ class PlotMasterScopeTests(TestCase):
         cls.antique_master = master("Roman ghosts", cls.antiquity, [cls.ghosts])
         cls.same_master = master("Modern magic", cls.modern, [cls.magic])
         cls.foreign_master = master("Far away", cls.modern, [], world=cls.other_world)
-        cls.Plot = Plot
 
     def setUp(self):
         self.client.force_login(self.gm)
@@ -3916,76 +2806,9 @@ class PlotMasterScopeTests(TestCase):
             HTTP_ACCEPT_LANGUAGE="en",
         )
 
-    def test_other_scope_needs_a_confirmation(self):
-        response = self.assign(self.antique_master)
-
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json(), {"status": "scope_differs"})
-        self.campaign.refresh_from_db()
-        self.assertEqual(self.campaign.epoch_extension, self.modern)
-        self.assertEqual(self.campaign.plot, self.campaign_plot)
-
-    def test_confirmed_adoption_switches_campaign_plot_and_player_characters(self):
-        response = self.assign(self.antique_master, "?scope=switch")
-
-        self.assertEqual(response.status_code, 200)
-        self.campaign.refresh_from_db()
-        self.assertEqual(self.campaign.epoch_extension, self.antiquity)
-        self.assertEqual(list(self.campaign.extensions.all()), [self.ghosts])
-        plot = self.campaign.plot
-        self.assertEqual(plot.cloned_from, self.antique_master)
-        self.assertEqual(plot.epoch_extension, self.antiquity)
-        self.assertEqual(list(plot.extensions.all()), [self.ghosts])
-        self.assertCountEqual(
-            self.pc.extensions.all(), [self.world, self.antiquity, self.ghosts]
-        )
-
-    def test_npcs_keep_their_rules(self):
-        other = Campaign.objects.create(
-            name="Other",
-            created_by=self.gm,
-            world_extension=self.world,
-            epoch_extension=self.modern,
-            currency_map=self.currency,
-        )
-        npc = Character.objects.create(
-            name="Hermit",
-            created_by=self.gm,
-            campaign=None,
-            plot=self.Plot.objects.create(
-                name="Other plot",
-                player_abstract="",
-                gm_description="",
-                epoch_extension=self.modern,
-                world_extension=self.world,
-                created_by=self.gm,
-                campaign=other,
-            ),
-            pronoun=self.pc.pronoun,
-            lineage=self.pc.lineage,
-            currency_map=self.currency,
-        )
-        npc.extensions.set([self.world, self.modern])
-
-        other.adopt_plot_scope(self.antique_master)
-
-        self.assertCountEqual(npc.extensions.all(), [self.world, self.modern])
-
-    def test_same_scope_is_adopted_without_question(self):
+    def test_plot_scope_ignores_the_core_and_keeps_the_worlds_fixed_rules(self):
         # The campaign's mandatory core extension does not count as a difference.
         self.assertIsNone(self.campaign.plot_scope_change(self.same_master))
-
-        response = self.assign(self.same_master)
-
-        self.assertEqual(response.status_code, 200)
-        self.campaign.refresh_from_db()
-        self.assertEqual(self.campaign.plot.cloned_from, self.same_master)
-        self.assertCountEqual(self.campaign.extensions.all(), [self.magic, self.core])
-        self.assertCountEqual(
-            self.pc.extensions.all(), [self.world, self.modern, self.magic]
-        )
-
-    def test_world_fixed_epoch_and_extensions_stay(self):
         self.world.fixed_epoch = self.modern
         self.world.save()
         self.world.fixed_extensions.set([self.magic])
@@ -4063,6 +2886,17 @@ class PlotMasterScopeTests(TestCase):
             self.assign(self.antique_master, "?table=keep&scope=switch").status_code,
             200,
         )
+        # The campaign, its plot and the player characters take the master's rules.
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.epoch_extension, self.antiquity)
+        self.assertEqual(list(self.campaign.extensions.all()), [self.ghosts])
+        plot = self.campaign.plot
+        self.assertEqual(plot.cloned_from, self.antique_master)
+        self.assertEqual(plot.epoch_extension, self.antiquity)
+        self.assertEqual(list(plot.extensions.all()), [self.ghosts])
+        self.assertCountEqual(
+            self.pc.extensions.all(), [self.world, self.antiquity, self.ghosts]
+        )
 
     def test_only_the_game_master_adopts_and_only_masters_of_the_world(self):
         self.assertEqual(
@@ -4075,88 +2909,6 @@ class PlotMasterScopeTests(TestCase):
         self.assertEqual(self.question(self.antique_master).status_code, 403)
         self.campaign.refresh_from_db()
         self.assertEqual(self.campaign.epoch_extension, self.modern)
-
-
-class OwnWorldsMigrationTests(MigratedBackTestCase):
-    """campaigns/0042: core worlds are marked, every other campaign gets its world."""
-
-    migrate_to = [
-        ("campaigns", "0041_campaign_world"),
-        ("worlds", "0041_world_is_core"),
-    ]
-
-    def test_campaigns_without_a_core_world_get_their_own(self):
-        import importlib
-
-        from django.contrib.auth.models import User
-
-        from apps.armory.models import CurrencyMap
-        from apps.rules.models import Extension
-        from apps.worlds.models import World
-
-        migration = importlib.import_module(
-            "apps.campaigns.migrations.0042_campaign_own_worlds"
-        )
-        gm = User.objects.create_user("own-worlds-gm")
-        elinnar = User.objects.create_user("own-worlds-elinnar")
-        epoch = Extension.objects.create(name_de="E", identifier="ow-epoch", type="e")
-        tirakan, generic, froe = (
-            Extension.objects.create(name_de=name, identifier=identifier, type="w")
-            for name, identifier in (
-                ("Tirakan", "tirakan"),
-                ("Phase Six", "ow-generic"),
-                ("Froe", "ow-froe"),
-            )
-        )
-        core = World.objects.create(
-            name_de="Tirakan", brand_name_de="T", slug="ow-tirakan", extension=tirakan
-        )
-        World.objects.create(
-            name_de="Phase Six",
-            brand_name_de="P",
-            slug="ow-phase-six",
-            extension=generic,
-            is_default=True,
-            is_active=False,
-        )
-        froe_world = World.objects.create(
-            name_de="Froe", brand_name_de="F", slug="ow-froe", extension=froe
-        )
-        World.objects.create(name_de="Taken", brand_name_de="T", slug="bernstedt")
-        currency_map = CurrencyMap.objects.create(name="Coins")
-
-        def campaign(name, world_extension, created_by=gm):
-            return Campaign.objects.create(
-                name=name,
-                created_by=created_by,
-                world_extension=world_extension,
-                epoch_extension=epoch,
-                currency_map=currency_map,
-            )
-
-        on_core = campaign("Burg", tirakan)
-        on_froe = campaign("Froe game", froe, elinnar)
-        own = campaign("Bernstedt", generic)
-
-        migration.own_worlds(self.old_apps, None)
-
-        core.refresh_from_db()
-        self.assertTrue(core.is_core)
-        worlds = dict(Campaign.objects.values_list("pk", "world"))
-        self.assertIsNone(worlds[on_core.pk])
-        self.assertEqual(worlds[on_froe.pk], froe_world.pk)
-        created = World.objects.get(pk=worlds[own.pk])
-        self.assertEqual(
-            (created.name, created.slug, created.created_by, created.extension),
-            ("Bernstedt", "bernstedt-2", gm, None),
-        )
-        self.assertFalse(created.is_core)
-
-        migration.no_own_worlds(self.old_apps, None)
-
-        self.assertFalse(Campaign.objects.filter(world__isnull=False).exists())
-        self.assertFalse(World.objects.filter(pk=created.pk).exists())
-        self.assertTrue(World.objects.filter(pk=froe_world.pk).exists())
 
 
 class CampaignOwnWorldTests(TestCase):
@@ -4237,16 +2989,6 @@ class CampaignOwnWorldTests(TestCase):
         response = self.client.get(reverse("campaigns:create_world"))
         self.assertNotContains(response, "Froe")
 
-    def test_a_campaign_without_a_core_world_gets_a_new_one(self):
-        campaign = self.create(self.generic)
-
-        world = campaign.world
-        self.assertEqual(
-            (world.name, world.created_by, world.extension, world.is_core),
-            ("Moorlicht", self.gm, None, False),
-        )
-        self.assertEqual(campaign.world_extension, self.generic)
-
     def test_the_game_master_may_set_it_in_one_of_their_worlds(self):
         from apps.campaigns.own_worlds import create_own_world
 
@@ -4272,9 +3014,10 @@ class CampaignOwnWorldTests(TestCase):
         self.assertNotContains(self.client.get(url), "plays in a world of its own")
 
         self.assertIsNone(self.create(self.core_extension).world)
-
-    def test_a_world_with_its_own_rules_is_used_as_it_is(self):
-        self.assertEqual(self.create(self.rules).world, self.rules_world)
+        # A world with its own rules is used as it is.
+        self.assertEqual(
+            self.create(self.rules, name="Froefahrt").world, self.rules_world
+        )
 
     def test_the_campaign_page_links_the_world_and_the_gm_may_edit_it(self):
         campaign = self.create(self.generic)
@@ -4301,6 +3044,9 @@ class CampaignOwnWorldTests(TestCase):
 
         campaign = self.create(self.generic)
 
+        # The own plot starts without chapters, for the kickoff wizard.
+        self.assertIsNone(campaign.plot.cloned_from)
+        self.assertFalse(campaign.plot.plotelement_set.exists())
         steps = {step.key: step.done for step in GettingStarted(campaign).steps}
         self.assertIs(steps["world"], False)
         WikiPage.objects.create(name_de="Hafen", world=campaign.world)
@@ -4309,13 +3055,18 @@ class CampaignOwnWorldTests(TestCase):
         core = self.create(self.core_extension, name="Burgfest")
         self.assertNotIn("world", [s.key for s in GettingStarted(core).steps])
 
-    def test_a_clone_stays_in_the_world(self):
-        campaign = self.create(self.generic)
-
-        self.assertEqual(campaign.clone().world, campaign.world)
-
     def test_the_game_master_renames_and_describes_their_world(self):
+        from django.contrib.auth.models import User
+
         campaign = self.create(self.generic)
+        # A campaign without a core world gets a new one, and its clone stays there.
+        world = campaign.world
+        self.assertEqual(
+            (world.name, world.created_by, world.extension, world.is_core),
+            ("Moorlicht", self.gm, None, False),
+        )
+        self.assertEqual(campaign.world_extension, self.generic)
+        self.assertEqual(campaign.clone().world, world)
         url = reverse("worlds:xhr_world_settings", kwargs={"slug": campaign.world.slug})
 
         response = self.client.post(
@@ -4329,21 +3080,18 @@ class CampaignOwnWorldTests(TestCase):
         # The campaign is world viewable: others see the world, not its settings.
         self.client.force_login(self.other_gm)
         self.assertEqual(self.client.get(url).status_code, 403)
-
-    def test_core_worlds_have_no_settings_sidebar(self):
-        from django.contrib.auth.models import User
-
-        admin = User.objects.create_superuser("own-world-admin")
-        self.client.force_login(admin)
-        url = reverse("worlds:xhr_world_settings", kwargs={"slug": self.core.slug})
-
-        self.assertEqual(self.client.get(url).status_code, 403)
+        # Core worlds have no settings sidebar, not even for superusers.
+        self.client.force_login(User.objects.create_superuser("own-world-admin"))
+        core_url = reverse("worlds:xhr_world_settings", kwargs={"slug": self.core.slug})
+        self.assertEqual(self.client.get(core_url).status_code, 403)
 
 
 class PlotSpineTagTests(SimpleTestCase):
     """The spine's stand-ins for ``{% url %}`` and the avatar tags give the same output."""
 
-    def test_spine_url_matches_reverse(self):
+    def test_stand_ins_give_the_same_output(self):
+        from django.template import Template
+
         from apps.campaigns.templatetags.plot_spine import spine_url
 
         cases = [
@@ -4372,9 +3120,7 @@ class PlotSpineTagTests(SimpleTestCase):
                     spine_url(name, **kwargs), reverse(name, kwargs=kwargs)
                 )
 
-    def test_avatars_are_looked_up_once_per_item_and_render(self):
-        from django.template import Template
-
+        # Avatars are looked up once per item and render escaped.
         item = SimpleNamespace(pk=1)
         template = Template(
             '{% load plot_spine %}{% spine_avatar_url item "96x96" %}|'

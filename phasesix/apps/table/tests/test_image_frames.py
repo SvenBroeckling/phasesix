@@ -36,30 +36,7 @@ class ImageFrameValidationTests(TestCase):
     def setUp(self):
         create_table_world(self)
 
-    def test_every_frame_is_accepted(self):
-        self.assertEqual(len(IMAGE_FRAMES), 25)
-        for name in IMAGE_FRAMES:
-            with self.subTest(name=name):
-                self.assertEqual(clean_image_frame(name), name)
-
-    def test_none_removes_the_frame(self):
-        self.assertIsNone(clean_image_frame(None))
-
-    def test_unknown_and_non_string_frames_are_refused(self):
-        for value in (
-            "",
-            "Wood",
-            "velvet",
-            "classic",
-            1,
-            True,
-            ["wood"],
-            {"name": "wood"},
-        ):
-            with self.subTest(value=value), self.assertRaises(ProtocolError):
-                clean_image_frame(value)
-
-    def test_data_patches_clean_the_frame_and_keep_other_keys(self):
+    def test_frames_are_cleaned_refused_and_kept_by_clones(self):
         cleaned = clean_patch(
             self.table,
             {"data": {"imageFrame": "neon", "effect": None, "grid": {"size": 64}}},
@@ -73,7 +50,30 @@ class ImageFrameValidationTests(TestCase):
         with self.assertRaises(ProtocolError):
             clean_patch(self.table, {"data": {"imageFrame": "velvet"}}, GM_FIELDS)
 
-    def test_cloned_tables_keep_image_frames(self):
+        # Every frame is accepted.
+        self.assertEqual(len(IMAGE_FRAMES), 25)
+        for name in IMAGE_FRAMES:
+            with self.subTest(name=name):
+                self.assertEqual(clean_image_frame(name), name)
+
+        # None removes the frame.
+        self.assertIsNone(clean_image_frame(None))
+
+        # Unknown and non string frames are refused.
+        for value in (
+            "",
+            "Wood",
+            "velvet",
+            "classic",
+            1,
+            True,
+            ["wood"],
+            {"name": "wood"},
+        ):
+            with self.subTest(value=value), self.assertRaises(ProtocolError):
+                clean_image_frame(value)
+
+        # Cloned tables keep image frames.
         TableObject.objects.create(
             table=self.table, kind="map", layer="map", data={"imageFrame": "iron"}
         )
@@ -88,11 +88,17 @@ class ImageFrameValidationTests(TestCase):
 class ImageFrameClientTests(SimpleTestCase):
     """The client's frame names (imageFrames.js) and labels follow ``IMAGE_FRAMES``."""
 
-    def test_the_javascript_names_match_the_server(self):
+    def test_the_javascript_names_and_labels_match_the_server(self):
         source = (OBJECTS_JS / "imageFrames.js").read_text(encoding="utf-8")
         block = re.search(r"IMAGE_FRAME_NAMES = [^\[]*\[(.*?)\]", source, re.DOTALL)
         self.assertIsNotNone(block)
         self.assertEqual(tuple(re.findall(r'"(\w+)"', block.group(1))), IMAGE_FRAMES)
+
+        # Every frame has a label.
+        labels = table_labels()
+        for name in ("title", "none", "hint", *IMAGE_FRAMES):
+            with self.subTest(name=name):
+                self.assertIn(f"imageFrame.{name}", labels)
 
     def test_every_drawn_frame_has_a_known_name(self):
         names = []
@@ -107,12 +113,6 @@ class ImageFrameClientTests(SimpleTestCase):
         self.assertTrue(names)
         self.assertLessEqual(set(names), set(IMAGE_FRAMES))
         self.assertEqual(len(names), len(set(names)))
-
-    def test_every_frame_has_a_label(self):
-        labels = table_labels()
-        for name in ("title", "none", "hint", *IMAGE_FRAMES):
-            with self.subTest(name=name):
-                self.assertIn(f"imageFrame.{name}", labels)
 
 
 @disconnect_sockets

@@ -234,36 +234,13 @@ class PlotHomebrewTests(CanonTestCase):
         self.assertEqual(
             found[Foe], [self.foe, self.held_foe, self.pet_foe, self.token_foe]
         )
-
-    def test_leaves_out_canon_unused_and_player_pet_foes(self):
-        foes = plot_homebrew(self.plot, self.table)[Foe]
-
-        self.assertNotIn(self.canon_foe, foes)
-        self.assertNotIn(self.unused_foe, foes)
-        self.assertNotIn(self.hero_pet_foe, foes)
-
-    def test_the_campaign_table_counts_only_when_it_is_mastered_too(self):
+        # Canon, unused and player pet foes are left out.
+        for foe in (self.canon_foe, self.unused_foe, self.hero_pet_foe):
+            self.assertNotIn(foe, found[Foe])
+        # The campaign table counts only when it is mastered too.
         self.assertNotIn(self.token_foe, plot_homebrew(self.plot)[Foe])
 
-    def test_a_masters_own_table_counts(self):
-        master = Plot.objects.create(
-            name="Master",
-            player_abstract="",
-            gm_description="",
-            epoch_extension=self.epoch,
-            world_extension=self.world,
-            created_by=self.game_master,
-            homebrew_campaign=self.campaign,
-        )
-        TableObject.objects.create(
-            table=Table.objects.create(plot=master, name="Master table"),
-            kind=TableObject.KIND_TOKEN,
-            foe=self.token_foe,
-        )
-
-        self.assertEqual(plot_homebrew(master), {Foe: [self.token_foe]})
-
-    def test_unassigned_npcs_count(self):
+        # Unassigned NPCs count.
         drifter = Character.objects.create(
             name="Drifter",
             plot=self.plot,
@@ -271,27 +248,31 @@ class PlotHomebrewTests(CanonTestCase):
             **self.character_fields,
         )
         drifter.characterfoe_set.create(foe=self.unused_foe)
-
         self.assertIn(self.unused_foe, plot_homebrew(self.plot)[Foe])
 
-    def test_a_masters_lore_is_its_own_and_other_masters_lore_foreign(self):
-        master = Plot.objects.create(
-            name="Master",
-            player_abstract="",
-            gm_description="",
-            epoch_extension=self.epoch,
-            world_extension=self.world,
-            created_by=self.game_master,
-            homebrew_campaign=self.campaign,
+        def create_master(name, **fields):
+            return Plot.objects.create(
+                name=name,
+                player_abstract="",
+                gm_description="",
+                epoch_extension=self.epoch,
+                world_extension=self.world,
+                created_by=self.game_master,
+                **fields,
+            )
+
+        # A master's own table counts.
+        tabled = create_master("Tabled master", homebrew_campaign=self.campaign)
+        TableObject.objects.create(
+            table=Table.objects.create(plot=tabled, name="Master table"),
+            kind=TableObject.KIND_TOKEN,
+            foe=self.token_foe,
         )
-        other_master = Plot.objects.create(
-            name="Other master",
-            player_abstract="",
-            gm_description="",
-            epoch_extension=self.epoch,
-            world_extension=self.world,
-            created_by=self.game_master,
-        )
+        self.assertEqual(plot_homebrew(tabled), {Foe: [self.token_foe]})
+
+        # A master's lore is its own, other masters' lore foreign.
+        master = create_master("Master", homebrew_campaign=self.campaign)
+        other_master = create_master("Other master")
         lore = make_lore(self.brew_foe("Seelenfresser"), master)
         # Lore that still names the source campaign is no orphan or campaign homebrew.
         foreign = make_lore(self.brew_foe("Fremdgeist"), other_master)
@@ -336,14 +317,26 @@ class PlotHomebrewTests(CanonTestCase):
 
 
 class MasteringCanonTests(CanonTestCase):
-    @patch(TRANSLATOR, side_effect=echo_english)
-    def test_mastering_makes_the_homebrew_canon_in_place(self, translator):
+    def test_mastering_makes_the_homebrew_canon_in_place(self):
         self.foe.extensions.add(self.epoch)
         self.foe.keep_as_homebrew = True
+        self.foe.name_en = "Moor ghost"
         self.foe.save()
         slug = self.foe.slug
+        action = self.foe.foeaction_set.get()
+        depth = len(connection.atomic_blocks)
+        calls = []
 
-        master = self.master_as_canon(table=self.table, with_table=True)
+        def translate(payload, timeout=None):
+            calls.append((payload, len(connection.atomic_blocks)))
+            return {
+                **echo_english(payload),
+                f"rules.foe:{self.foe.pk}:name": "AI",
+                f"rules.foe:{self.held_foe.pk}:name": "x" * 500,
+            }
+
+        with patch(TRANSLATOR, side_effect=translate):
+            master = self.master_as_canon(table=self.table, with_table=True)
 
         self.foe.refresh_from_db()
         self.assertFalse(self.foe.is_homebrew)
@@ -387,20 +380,7 @@ class MasteringCanonTests(CanonTestCase):
         self.assertTrue(self.unused_foe.is_homebrew)
         self.assertTrue(self.hero_pet_foe.is_homebrew)
 
-    def test_one_ai_call_fills_only_the_empty_english_texts(self):
-        self.foe.name_en = "Moor ghost"
-        self.foe.save()
-        action = self.foe.foeaction_set.get()
-        depth = len(connection.atomic_blocks)
-        calls = []
-
-        def translate(payload, timeout=None):
-            calls.append((payload, len(connection.atomic_blocks)))
-            return {**echo_english(payload), f"rules.foe:{self.foe.pk}:name": "AI"}
-
-        with patch(TRANSLATOR, side_effect=translate):
-            master = self.master_as_canon()
-
+        # One AI call, inside the transaction, fills only the empty English texts.
         [(payload, translated_at)] = calls
         self.assertEqual(translated_at, depth, "translated inside the transaction")
         self.assertNotIn(f"rules.foe:{self.foe.pk}:name", payload)
@@ -409,56 +389,19 @@ class MasteringCanonTests(CanonTestCase):
             payload[f"rules.foeaction:{action.pk}:effect"], "Erschreckt alle."
         )
         self.assertEqual(payload[f"armory.item:{self.item.pk}:name"], "Moorlaterne")
-        self.foe.refresh_from_db()
         action.refresh_from_db()
         self.item.refresh_from_db()
+        self.held_foe.refresh_from_db()
         self.assertEqual(self.foe.name_en, "Moor ghost")
         self.assertEqual(action.name_en, "EN Heulen")
         self.assertEqual(action.effect_en, "EN Erschreckt alle.")
         self.assertEqual(self.item.name_en, "EN Moorlaterne")
+        self.assertEqual(self.held_foe.name_en, "x" * 120, "cut to the field")
         self.assertEqual(master.canon.translated, len(payload))
         self.assertEqual(master.canon.untranslated, [])
 
-    def test_too_long_english_is_cut_to_the_field(self):
-        with patch(
-            TRANSLATOR, return_value={f"rules.foe:{self.foe.pk}:name": "x" * 500}
-        ):
-            self.master_as_canon()
-
-        self.foe.refresh_from_db()
-        self.assertEqual(self.foe.name_en, "x" * 120)
-
-    def test_without_ai_nothing_is_sent_and_the_report_says_so(self):
-        self.game_master.profile.may_use_ai = False
-        self.game_master.profile.save()
-
-        with patch(TRANSLATOR) as translator:
-            master = self.master_as_canon()
-
-        translator.assert_not_called()
-        self.foe.refresh_from_db()
-        self.assertFalse(self.foe.is_homebrew)
-        self.assertFalse(self.foe.name_en)
-        self.assertIn(self.foe, master.canon.untranslated)
-        with translation.override("en"):
-            self.assertIn("not enabled", str(master.canon.reason))
-
-    def test_an_ai_failure_does_not_fail_mastering(self):
-        with patch(TRANSLATOR, side_effect=RuntimeError("API down")):
-            with self.assertLogs("apps.homebrew.canon", "ERROR"):
-                master = self.master_as_canon()
-
-        self.foe.refresh_from_db()
-        self.assertFalse(self.foe.is_homebrew)
-        self.assertFalse(self.foe.name_en)
-        self.assertIn(self.foe, master.canon.untranslated)
-        with translation.override("en"):
-            self.assertEqual(str(master.canon.reason), "The AI translation failed.")
-
-    @patch(TRANSLATOR, side_effect=echo_english)
-    def test_campaigns_playing_the_master_keep_the_foe(self, translator):
-        """After its campaign is deleted, and after unlinking it from the plot."""
-        master = self.master_as_canon()
+        # Campaigns playing the master keep the foe, after its campaign is
+        # deleted and after unlinking it from the plot.
         other_gm = User.objects.create_user("canon-other-gm")
         other = self.create_campaign("Other campaign", other_gm)
         master.clone(campaign=other, owner=other_gm)
@@ -473,50 +416,22 @@ class MasteringCanonTests(CanonTestCase):
         self.assertIn(self.foe, campaign_foes(other))
         self.assertIn(self.pet_foe, campaign_foes(other))
 
+    def test_an_ai_failure_does_not_fail_mastering(self):
+        with patch(TRANSLATOR, side_effect=RuntimeError("API down")):
+            with self.assertLogs("apps.homebrew.canon", "ERROR"):
+                master = self.master_as_canon()
+
+        self.foe.refresh_from_db()
+        self.assertFalse(self.foe.is_homebrew)
+        self.assertFalse(self.foe.name_en)
+        self.assertIn(self.foe, master.canon.untranslated)
+        with translation.override("en"):
+            self.assertEqual(str(master.canon.reason), "The AI translation failed.")
+
 
 class MasteringDialogTests(CanonTestCase):
     def master_url(self):
         return reverse("plots:master_plot", kwargs={"pk": self.plot.pk})
-
-    def test_the_dialog_lists_the_homebrew_by_type(self):
-        self.client.force_login(self.game_master)
-
-        response = self.client.get(self.master_url(), HTTP_ACCEPT_LANGUAGE="en")
-
-        text = page_text(response)
-        self.assertContains(response, "data-master-canon")
-        self.assertIn("World canon becomes canon content of Moorland", text)
-        self.assertIn(
-            "Foes Moorgeist Plot lore World canon Irrlicht Plot lore World canon "
-            "Rabe Plot lore World canon",
-            text,
-        )
-        self.assertIn("Templates Torfstecher Plot lore World canon Fährmann", text)
-        self.assertIn("Only if the table is mastered too: Foes Golem", text)
-        # One plot lore / world canon choice per object, plot lore checked.
-        self.assertContains(response, 'value="canon"', count=11)
-        self.assertContains(response, 'value="lore"', count=11)
-        self.assertContains(
-            response,
-            f'name="homebrew-rules-foe-{self.foe.pk}" value="lore"',
-        )
-        self.assertNotContains(response, "Ungenutzt")
-        self.assertNotContains(response, "data-master-canon-foreign")
-        self.assertNotContains(response, "data-canon-reviewed")
-        self.assertContains(
-            response,
-            "Missing English texts of what becomes world canon are translated by AI.",
-        )
-
-    def test_the_dialog_flags_what_a_curator_reviewed(self):
-        self.foe.keep_as_homebrew = True
-        self.foe.save()
-        self.client.force_login(self.game_master)
-
-        response = self.client.get(self.master_url(), HTTP_ACCEPT_LANGUAGE="en")
-
-        self.assertContains(response, "data-canon-reviewed", count=1)
-        self.assertIn("Moorgeist (reviewed, stays homebrew)", page_text(response))
 
     def test_the_dialog_says_when_english_stays_empty(self):
         self.game_master.profile.may_use_ai = False
@@ -526,32 +441,26 @@ class MasteringDialogTests(CanonTestCase):
         response = self.client.get(self.master_url(), HTTP_ACCEPT_LANGUAGE="en")
 
         self.assertContains(response, "AI translation is not enabled for your account.")
-
-    def test_mastering_makes_plot_lore_by_default(self):
-        self.client.force_login(self.game_master)
-
+        # Without AI nothing is sent, and the report says so.
         with patch(TRANSLATOR) as translator:
-            response = self.client.post(
-                self.master_url(),
-                {"name": "Moor master", "reset_visibility": "on"},
-                follow=True,
-                HTTP_ACCEPT_LANGUAGE="en",
-            )
-
+            master = self.master_as_canon()
         translator.assert_not_called()
-        self.assertContains(response, "Master created and published")
-        self.assertContains(
-            response, "10 homebrew objects became plot lore of the master."
-        )
-        self.assertNotContains(response, "became canon content")
         self.foe.refresh_from_db()
-        self.assertTrue(self.foe.is_homebrew)
-        self.assertEqual(self.foe.homebrew_campaign, self.campaign)
-        master = Plot.objects.templates().get()
-        self.assertEqual(len([o for q in master.lore().values() for o in q]), 10)
+        self.assertFalse(self.foe.is_homebrew)
+        self.assertFalse(self.foe.name_en)
+        self.assertIn(self.foe, master.canon.untranslated)
+        with translation.override("en"):
+            self.assertIn("not enabled", str(master.canon.reason))
 
     def test_mastering_reports_what_became_canon(self):
         self.client.force_login(self.game_master)
+        # A choice must be plot lore or world canon.
+        response = self.client.post(
+            self.master_url(),
+            {"name": "Moor master", f"homebrew-rules-foe-{self.foe.pk}": "steal"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Plot.objects.templates().exists())
 
         with patch(TRANSLATOR, return_value={}):
             response = self.client.post(
@@ -575,17 +484,8 @@ class MasteringDialogTests(CanonTestCase):
         self.assertFalse(self.foe.is_homebrew)
         self.held_foe.refresh_from_db()
         self.assertTrue(self.held_foe.is_homebrew)
-
-    def test_a_choice_must_be_lore_or_canon(self):
-        self.client.force_login(self.game_master)
-
-        response = self.client.post(
-            self.master_url(),
-            {"name": "Moor master", f"homebrew-rules-foe-{self.foe.pk}": "steal"},
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(Plot.objects.templates().exists())
+        master = Plot.objects.templates().get()
+        self.assertEqual(len([o for q in master.lore().values() for o in q]), 8)
 
     def test_only_the_staff_game_master_may_master(self):
         staff = User.objects.create_user("canon-staff", is_staff=True)
@@ -663,9 +563,8 @@ class ForeignHomebrewTests(CanonTestCase):
         )
         cls.element.foes.add(cls.other_foe, cls.orphan_foe)
 
-    def test_only_the_plots_own_and_orphaned_homebrew_becomes_canon(self):
+    def test_foreign_homebrew_stays_theirs_and_the_dialog_warns_about_it(self):
         found = plot_homebrew(self.plot)
-
         self.assertNotIn(self.other_item, found[Item])
         self.assertNotIn(self.private_quirk, found[Quirk])
         self.assertNotIn(self.other_foe, found[Foe])
@@ -678,26 +577,6 @@ class ForeignHomebrewTests(CanonTestCase):
                 Foe: [self.other_foe],
             },
         )
-
-    @patch(TRANSLATOR, side_effect=echo_english)
-    def test_mastering_leaves_foreign_homebrew_as_it_is(self, translator):
-        master = self.master_as_canon()
-
-        for obj in (self.other_item, self.private_quirk, self.other_foe):
-            with self.subTest(obj=str(obj)):
-                obj.refresh_from_db()
-                self.assertTrue(obj.is_homebrew)
-                self.assertNotIn(obj, master.canon.promoted)
-        self.assertFalse(self.other_item.extensions.exists())
-        self.assertEqual(self.other_foe.homebrew_campaign.name, "Other campaign")
-        self.assertIn(
-            self.other_foe, master.plotelement_set.get(name="Act one").foes.all()
-        )
-        self.orphan_foe.refresh_from_db()
-        self.assertFalse(self.orphan_foe.is_homebrew)
-        self.assertEqual(list(self.orphan_foe.extensions.all()), [self.world])
-
-    def test_the_dialog_warns_about_foreign_homebrew(self):
         self.client.force_login(self.game_master)
 
         response = self.client.get(
@@ -713,6 +592,23 @@ class ForeignHomebrewTests(CanonTestCase):
         self.assertIn(
             "World canon becomes canon content of Moorland", page_text(response)
         )
+
+        # Mastering leaves foreign homebrew as it is; orphans become canon.
+        with patch(TRANSLATOR, side_effect=echo_english):
+            master = self.master_as_canon()
+        for obj in (self.other_item, self.private_quirk, self.other_foe):
+            with self.subTest(obj=str(obj)):
+                obj.refresh_from_db()
+                self.assertTrue(obj.is_homebrew)
+                self.assertNotIn(obj, master.canon.promoted)
+        self.assertFalse(self.other_item.extensions.exists())
+        self.assertEqual(self.other_foe.homebrew_campaign.name, "Other campaign")
+        self.assertIn(
+            self.other_foe, master.plotelement_set.get(name="Act one").foes.all()
+        )
+        self.orphan_foe.refresh_from_db()
+        self.assertFalse(self.orphan_foe.is_homebrew)
+        self.assertEqual(list(self.orphan_foe.extensions.all()), [self.world])
 
 
 class MakeHomebrewCanonAdminTests(CanonTestCase):
@@ -805,10 +701,9 @@ class MasteringLoreTests(CanonTestCase):
         token = TableObject.objects.get(table__plot=master, foe__isnull=False)
         self.assertEqual(token.foe, lore[Foe].get(name_de="Golem"))
 
-    @patch(TRANSLATOR, side_effect=echo_english)
-    def test_chosen_objects_become_canon_and_the_rest_lore(self, translator):
-        master = self.plot.make_master(self.game_master, canon=[self.foe])
-
+        # Chosen objects become canon, the rest plot lore.
+        with patch(TRANSLATOR, side_effect=echo_english):
+            master = self.plot.make_master(self.game_master, canon=[self.foe])
         self.foe.refresh_from_db()
         self.assertFalse(self.foe.is_homebrew)
         self.assertEqual(master.canon.promoted, [self.foe])
@@ -859,21 +754,18 @@ class CanonToLoreTests(CanonTestCase):
             **cls.character_fields,
         ).characteritem_set.create(item=cls.item)
 
-    def test_the_master_lists_canon_from_its_source_campaign(self):
+    def test_turning_canon_into_lore(self):
+        # The master lists canon from its source campaign.
         found = canon_from_plot(self.master)
-
         self.assertIn(self.foe, found[Foe])
         self.assertIn(self.item, found[Item])
         self.assertNotIn(self.canon_foe, found[Foe])
-
-    def test_the_plan_says_what_stays_canon(self):
+        # The plan says what stays canon.
         plan = canon_to_lore_plan(self.master, [self.foe, self.item])
-
         self.assertEqual(plan["adopters"], [self.adopted])
         stays = {entry["object"]: entry["stays_canon"] for entry in plan["objects"]}
         self.assertEqual(stays, {self.foe: False, self.item: True})
 
-    def test_turning_canon_into_lore(self):
         turn_canon_into_lore(self.master, [self.foe, self.item])
 
         lore_foe = self.master.lore()[Foe].get(copied_from=self.foe)
@@ -921,12 +813,24 @@ class CanonToLoreTests(CanonTestCase):
         hermit.characterrecipe_set.create(recipe=recipe)
         CampaignRecipe.objects.create(campaign=self.adopter, recipe=recipe)
         self.adopter.forbidden_templates.add(self.template)
+        # Another campaign's recipe keeps the original canon.
+        shared = Recipe.objects.create(
+            name_de="Sumpftrank",
+            category=recipe.category,
+            difficulty=recipe.difficulty,
+            expected_amount=1,
+            homebrew_campaign=self.campaign,
+        )
+        hermit.characterrecipe_set.create(recipe=shared)
+        CampaignRecipe.objects.create(campaign=self.stranger, recipe=shared)
         plan = canon_to_lore_plan(self.master, [recipe, self.template])
         self.assertFalse(any(entry["stays_canon"] for entry in plan["objects"]))
 
-        turn_canon_into_lore(self.master, [recipe, self.template])
+        turn_canon_into_lore(self.master, [recipe, self.template, shared])
 
-        recipe_copy = Recipe.objects.get(homebrew_campaign=self.adopter)
+        recipe_copy = Recipe.objects.get(
+            homebrew_campaign=self.adopter, name_de="Moortrank"
+        )
         template_copy = Template.objects.get(homebrew_campaign=self.adopter)
         self.assertEqual(
             CampaignRecipe.objects.get(campaign=self.adopter).recipe, recipe_copy
@@ -941,53 +845,30 @@ class CanonToLoreTests(CanonTestCase):
             CampaignRecipe.objects.filter(campaign=self.adopter, recipe=recipe).exists()
         )
         self.assertNotIn(self.template, self.adopter.forbidden_templates.all())
-
-    def test_other_campaigns_recipes_keep_the_original_canon(self):
-        recipe = Recipe.objects.create(
-            name_de="Moortrank",
-            category=RecipeCategory.objects.create(name_de="Tränke"),
-            difficulty=RecipeDifficulty.objects.create(name_de="Leicht"),
-            expected_amount=1,
-            homebrew_campaign=self.campaign,
-        )
-        self.master.plot_npc_set.get(name="Hermit").characterrecipe_set.create(
-            recipe=recipe
-        )
-        CampaignRecipe.objects.create(campaign=self.stranger, recipe=recipe)
-
-        turn_canon_into_lore(self.master, [recipe])
-
-        recipe.refresh_from_db()
-        self.assertFalse(recipe.is_homebrew)
+        shared.refresh_from_db()
+        self.assertFalse(shared.is_homebrew)
         self.assertEqual(
-            CampaignRecipe.objects.get(campaign=self.stranger).recipe, recipe
+            CampaignRecipe.objects.get(campaign=self.stranger).recipe, shared
         )
 
 
 class AdoptionCopiesTests(CanonTestCase):
-    def test_adopted_copies_are_reviewed_and_written_by_the_adopting_gm(self):
+    def test_adopting_a_master_again_reuses_the_campaigns_copies(self):
         master = self.plot.make_master(self.game_master)
         adopter_gm = User.objects.create_user("copy-gm")
         adopter = self.create_campaign("Adopter", adopter_gm)
-
-        master.clone(campaign=adopter, owner=adopter_gm)
-
+        first = master.clone(campaign=adopter, owner=adopter_gm)
         copy = Foe.objects.get(homebrew_campaign=adopter, name_de="Moorgeist")
+        # Adopted copies are reviewed and written by the adopting game master.
         self.assertTrue(copy.keep_as_homebrew)
         self.assertEqual(copy.created_by, adopter_gm)
         self.assertEqual(copy.copied_from, master.lore()[Foe].get(name_de="Moorgeist"))
-
-    def test_adopting_a_master_again_reuses_the_campaigns_copies(self):
-        master = self.plot.make_master(self.game_master)
-        adopter = self.create_campaign("Adopter", self.game_master)
-        first = master.clone(campaign=adopter)
-        copy = Foe.objects.get(homebrew_campaign=adopter, name_de="Moorgeist")
         copy.name_de = "Edited ghost"
         copy.save()
         count = Foe.objects.filter(homebrew_campaign=adopter).count()
 
         first.delete_with_content()
-        second = master.clone(campaign=adopter)
+        second = master.clone(campaign=adopter, owner=adopter_gm)
 
         self.assertEqual(Foe.objects.filter(homebrew_campaign=adopter).count(), count)
         self.assertIn(copy, Foe.objects.filter(plotelement__plot=second))

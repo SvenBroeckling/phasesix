@@ -28,25 +28,7 @@ class ImageEffectValidationTests(TestCase):
     def setUp(self):
         create_table_world(self)
 
-    def test_every_table_effect_is_accepted(self):
-        for kind in EFFECT_KINDS:
-            with self.subTest(kind=kind):
-                self.assertEqual(
-                    clean_object_effect({"kind": kind, "intensity": 0.5}),
-                    {"kind": kind, "intensity": 0.5},
-                )
-
-    def test_missing_keys_are_completed_and_intensity_rounded(self):
-        self.assertEqual(
-            clean_object_effect({"kind": "fog"}), {"kind": "fog", "intensity": 0.6}
-        )
-        self.assertEqual(
-            clean_object_effect({"intensity": 0.333}),
-            {"kind": "none", "intensity": 0.33},
-        )
-        self.assertIsNone(clean_object_effect(None))
-
-    def test_invalid_effects_are_refused(self):
+    def test_effects_are_cleaned_refused_and_kept_by_clones(self):
         for value in (
             "rain",
             ["rain"],
@@ -63,7 +45,25 @@ class ImageEffectValidationTests(TestCase):
             with self.subTest(value=value), self.assertRaises(ProtocolError):
                 clean_object_effect(value)
 
-    def test_data_patches_clean_the_effect_and_keep_other_keys(self):
+        # Every table effect is accepted.
+        for kind in EFFECT_KINDS:
+            with self.subTest(kind=kind):
+                self.assertEqual(
+                    clean_object_effect({"kind": kind, "intensity": 0.5}),
+                    {"kind": kind, "intensity": 0.5},
+                )
+
+        # Missing keys are completed and intensity rounded.
+        self.assertEqual(
+            clean_object_effect({"kind": "fog"}), {"kind": "fog", "intensity": 0.6}
+        )
+        self.assertEqual(
+            clean_object_effect({"intensity": 0.333}),
+            {"kind": "none", "intensity": 0.33},
+        )
+        self.assertIsNone(clean_object_effect(None))
+
+        # Data patches clean the effect and keep other keys.
         cleaned = clean_patch(
             self.table,
             {
@@ -82,7 +82,7 @@ class ImageEffectValidationTests(TestCase):
         with self.assertRaises(ProtocolError):
             clean_patch(self.table, {"data": {"effect": {"kind": "lava"}}}, GM_FIELDS)
 
-    def test_cloned_tables_keep_image_effects(self):
+        # Cloned tables keep image effects.
         effect = {"kind": "snow", "intensity": 0.8}
         TableObject.objects.create(
             table=self.table, kind="map", layer="map", data={"effect": effect}

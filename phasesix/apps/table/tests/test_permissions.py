@@ -62,36 +62,6 @@ class PlayerPermissionSettingTests(TestCase):
     def setUp(self):
         create_table_world(self)
 
-    def test_defaults_are_what_players_could_always_do(self):
-        permissions = player_permissions(self.table)
-
-        self.assertEqual(permissions, DEFAULTS)
-        self.assertEqual(self.table.as_dict()["player_permissions"], DEFAULTS)
-        self.assertTrue(permissions["measure"]["create"])
-        self.assertFalse(permissions["note"]["create"])
-        self.assertFalse(any(permissions["note"].values()))
-        self.assertFalse(permissions["path"]["create"])
-        self.assertTrue(all(permissions["path"][key] for key in PROPERTIES["path"]))
-        self.assertTrue(permissions["ping"])
-        self.assertFalse(permissions["edit_all"])
-
-    def test_partial_patches_merge(self):
-        allow(self.table, {"note": {"create": True, "text": True}})
-        allow(self.table, {"note": {"style": True}, "ping": False})
-
-        self.table.refresh_from_db()
-        permissions = player_permissions(self.table)
-        self.assertEqual(
-            {key for key, value in permissions["note"].items() if value},
-            {"create", "text", "style"},
-        )
-        self.assertFalse(permissions["ping"])
-        self.assertEqual(permissions["measure"], DEFAULTS["measure"])
-
-        allow(self.table, {"edit_all": True})
-        allow(self.table, {"ping": True})
-        self.assertTrue(player_permissions(self.table)["edit_all"])
-
     def test_invalid_permissions_are_refused(self):
         for value in (
             True,
@@ -105,7 +75,7 @@ class PlayerPermissionSettingTests(TestCase):
             with self.subTest(value=value), self.assertRaises(ProtocolError):
                 clean_table_patch(self.table, {"player_permissions": value})
 
-    def test_broken_stored_parts_fall_back(self):
+        # Broken stored parts fall back to their defaults.
         self.table.settings = {
             "player_permissions": {
                 "note": {"create": True, "text": "maybe", "wings": True},
@@ -113,9 +83,7 @@ class PlayerPermissionSettingTests(TestCase):
                 "ping": None,
             }
         }
-
         permissions = player_permissions(self.table)
-
         self.assertTrue(permissions["note"]["create"])
         self.assertFalse(permissions["note"]["text"])
         self.assertNotIn("wings", permissions["note"])
@@ -123,7 +91,31 @@ class PlayerPermissionSettingTests(TestCase):
         self.assertTrue(permissions["ping"])
 
     def test_cloned_tables_keep_the_permissions(self):
-        allow(self.table, {"note": {"create": True}})
+        # The defaults are what players could always do.
+        permissions = player_permissions(self.table)
+        self.assertEqual(permissions, DEFAULTS)
+        self.assertEqual(self.table.as_dict()["player_permissions"], DEFAULTS)
+        self.assertTrue(permissions["measure"]["create"])
+        self.assertFalse(any(permissions["note"].values()))
+        self.assertFalse(permissions["path"]["create"])
+        self.assertTrue(all(permissions["path"][key] for key in PROPERTIES["path"]))
+        self.assertTrue(permissions["ping"])
+        self.assertFalse(permissions["edit_all"])
+
+        # Partial patches merge.
+        allow(self.table, {"note": {"create": True, "text": True}})
+        allow(self.table, {"note": {"style": True}, "ping": False})
+        self.table.refresh_from_db()
+        permissions = player_permissions(self.table)
+        self.assertEqual(
+            {key for key, value in permissions["note"].items() if value},
+            {"create", "text", "style"},
+        )
+        self.assertFalse(permissions["ping"])
+        self.assertEqual(permissions["measure"], DEFAULTS["measure"])
+        allow(self.table, {"edit_all": True})
+        allow(self.table, {"ping": True})
+        self.assertTrue(player_permissions(self.table)["edit_all"])
 
         copy = clone_table(self.table, campaign=self.campaign)
 
@@ -435,22 +427,6 @@ class EditAllTests(SocketTestMixin, TransactionTestCase):
         )
         return messages[-1] if messages[-1]["type"] == "error" else messages
 
-    async def test_players_change_no_gm_object_while_off(self):
-        token = await self.gm_object()
-        note = await self.gm_object("note", data={"text": "GM"})
-        player = await self.join(self.player)
-
-        moved = await self.update(player, token, {"x": 300})
-        renamed = await self.update(player, note, {"data": {"text": "mine"}})
-        deleted = await self.delete(player, token)
-        copied = await self.duplicate(player, token)
-        created = await self.create(player, "token", x=0, y=0)
-
-        for message in (moved, renamed, deleted, copied, created):
-            self.assertEqual(message["type"], "error")
-        self.assertTrue(await self.exists(token))
-        self.assertEqual(await self.object_count(), 2)
-
     async def test_players_move_change_delete_and_copy_every_visible_object(self):
         await self.allow({"edit_all": True})
         token = await self.gm_object()
@@ -567,10 +543,20 @@ class EditAllTests(SocketTestMixin, TransactionTestCase):
         moved = await self.update(player, token, {"x": 300})
 
         await self.allow({"edit_all": False})
-        refused = await self.update(player, token, {"x": 400})
+        note = await self.gm_object("note", data={"text": "GM"})
+        refused = (
+            await self.update(player, token, {"x": 400}),
+            await self.update(player, note, {"data": {"text": "mine"}}),
+            await self.delete(player, token),
+            await self.duplicate(player, token),
+            await self.create(player, "token", x=0, y=0),
+        )
 
         self.assertEqual(moved["type"], "object.upserted")
-        self.assertEqual(refused["type"], "error")
+        for message in refused:
+            self.assertEqual(message["type"], "error")
+        self.assertTrue(await self.exists(token))
+        self.assertEqual(await self.object_count(), 2)
 
 
 @disconnect_sockets

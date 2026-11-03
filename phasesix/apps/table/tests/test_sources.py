@@ -124,7 +124,7 @@ class TokenSourceTests(TestCase):
             ],
         )
 
-    def test_token_sources_entries_follow_contract(self):
+        # The entries follow the contract.
         by_key = {(s["kind"], s["id"]): s for s in token_sources(self.campaign)}
 
         self.assertEqual(
@@ -151,7 +151,20 @@ class TokenSourceTests(TestCase):
             },
         )
 
-    def test_token_sources_query_count_does_not_grow_with_sources(self):
+        # Images come as thumbnails.
+        self.zora.image = png_file()
+        self.zora.save()
+        self.wolf.image = png_file("wolf.png")
+        self.wolf.save()
+
+        by_key = {(s["kind"], s["id"]): s for s in token_sources(self.campaign)}
+
+        for key in (("character", self.zora.id), ("plot_foe", self.wolf.id)):
+            self.assertTrue(
+                by_key[key]["image_url"].startswith(settings.MEDIA_URL), key
+            )
+
+        # The query count does not grow with the sources.
         # PCs, NPCs, pets and plot foes: one query each.
         with self.assertNumQueries(4):
             token_sources(self.campaign)
@@ -169,19 +182,6 @@ class TokenSourceTests(TestCase):
 
         with self.assertNumQueries(4):
             self.assertEqual(len(token_sources(self.campaign)), 14)
-
-    def test_token_sources_returns_thumbnail_url_for_images(self):
-        self.zora.image = png_file()
-        self.zora.save()
-        self.wolf.image = png_file("wolf.png")
-        self.wolf.save()
-
-        by_key = {(s["kind"], s["id"]): s for s in token_sources(self.campaign)}
-
-        for key in (("character", self.zora.id), ("plot_foe", self.wolf.id)):
-            self.assertTrue(
-                by_key[key]["image_url"].startswith(settings.MEDIA_URL), key
-            )
 
     def red_share_of_token_image(self, focal_x=None):
         """Share of red pixels in the token thumbnail of a red|blue image."""
@@ -205,14 +205,7 @@ class TokenSourceTests(TestCase):
         red = sum(1 for r, _g, b in pixels if r > 128 and b < 128)
         return red / len(pixels)
 
-    def test_token_image_is_cropped_around_the_focal_point(self):
-        self.assertGreater(self.red_share_of_token_image(focal_x=10), 0.8)
-        self.assertLess(self.red_share_of_token_image(focal_x=90), 0.2)
-
-    def test_token_image_without_focal_point_is_cropped_centred(self):
-        self.assertAlmostEqual(self.red_share_of_token_image(), 0.5, delta=0.05)
-
-    def test_get_source_finds_campaign_sources(self):
+    def test_get_source_rejects_foreign_wrong_kind_unknown_and_malformed(self):
         self.assertEqual(
             get_source(self.campaign, "character", self.zora.id), self.zora
         )
@@ -220,8 +213,6 @@ class TokenSourceTests(TestCase):
             get_source(self.campaign, "npc", str(self.innkeeper.id)), self.innkeeper
         )
         self.assertEqual(get_source(self.campaign, "plot_foe", self.wolf.id), self.wolf)
-
-    def test_get_source_rejects_foreign_wrong_kind_unknown_and_malformed(self):
         for kind, source_id in (
             ("character", self.stranger.id),
             ("npc", self.stranger_npc.id),
@@ -241,7 +232,7 @@ class TokenSourceTests(TestCase):
             ):
                 get_source(self.campaign, kind, source_id)
 
-    def test_resolve_source_finds_campaign_sources(self):
+    def test_resolve_source_rejects_foreign_unknown_and_malformed_ids(self):
         self.assertEqual(
             resolve_source(self.campaign, character_id=self.zora.id),
             ("character", self.zora),
@@ -254,8 +245,6 @@ class TokenSourceTests(TestCase):
             resolve_source(self.campaign, foe_id=self.wolf.id),
             ("plot_foe", self.wolf),
         )
-
-    def test_resolve_source_rejects_foreign_unknown_and_malformed_ids(self):
         for kwargs in (
             {"character_id": self.stranger.id},
             {"character_id": self.stranger_npc.id},
@@ -269,7 +258,11 @@ class TokenSourceTests(TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaises(LookupError):
                 resolve_source(self.campaign, **kwargs)
 
-    def test_token_defaults_for_player_character(self):
+    def test_token_defaults_rejects_unknown_kind(self):
+        with self.assertRaises(ValueError):
+            token_defaults("dragon", self.zora)
+
+        # A player character's token.
         defaults = token_defaults(
             *resolve_source(self.campaign, character_id=self.zora.id)
         )
@@ -287,13 +280,13 @@ class TokenSourceTests(TestCase):
         self.assertEqual(set(defaults["data"]["border"]), {"color", "width"})
         self.assertNotIn("frame", defaults["data"])
 
-    def test_token_defaults_for_npc_is_not_controlled_by_its_creator(self):
+        # An NPC's token is not controlled by its creator.
         defaults = token_defaults("npc", self.innkeeper)
 
         self.assertEqual(defaults["controlled_by"], [])
         self.assertEqual(defaults["character_id"], self.innkeeper.id)
 
-    def test_token_defaults_for_plot_foe(self):
+        # A plot foe's token.
         self.wolf.image = png_file("wolf.png")
         self.wolf.save()
 
@@ -306,9 +299,11 @@ class TokenSourceTests(TestCase):
         self.assertEqual(defaults["foe_id"], self.wolf.id)
         self.assertEqual(defaults["data"]["health"], {"value": 6, "max": 6})
 
-    def test_token_defaults_rejects_unknown_kind(self):
-        with self.assertRaises(ValueError):
-            token_defaults("dragon", self.zora)
+        # Token images are cropped around the focal point, else centred.
+        self.assertGreater(self.red_share_of_token_image(focal_x=10), 0.8)
+        self.assertLess(self.red_share_of_token_image(focal_x=90), 0.2)
+        self.zora.image_focal_x = 50  # the default
+        self.assertAlmostEqual(self.red_share_of_token_image(), 0.5, delta=0.05)
 
     def test_sources_view_is_gm_only(self):
         for name, user, status in (
@@ -323,9 +318,7 @@ class TokenSourceTests(TestCase):
                     self.client.force_login(user)
                 self.assertEqual(self.client.get(self.sources_url).status_code, status)
 
-    def test_sources_view_returns_campaign_sources_as_json(self):
-        self.client.force_login(self.game_master)
-
+        # The GM gets the campaign's sources as JSON.
         response = self.client.get(self.sources_url)
 
         self.assertEqual(response["Content-Type"], "application/json")
@@ -338,23 +331,12 @@ class TokenSourceTests(TestCase):
             ["anton", "Zora", "Innkeeper", "Bär", "Wolf"],
         )
 
-    def test_sources_view_rejects_post_and_unknown_tables(self):
-        self.client.force_login(self.game_master)
-
         self.assertEqual(self.client.post(self.sources_url).status_code, 405)
         unknown_url = reverse("table:sources", kwargs={"pk": self.table.pk + 1000})
         self.assertEqual(self.client.get(unknown_url).status_code, 404)
 
-    def test_detail_config_contains_sources_url(self):
-        self.client.force_login(self.game_master)
-
+        # The table page names the endpoint.
         response = self.client.get(
             reverse("table:detail", kwargs={"pk": self.table.pk})
         )
-
-        config = json.loads(
-            response.content.decode()
-            .split('<script id="table-config" type="application/json">')[1]
-            .split("</script>")[0]
-        )
-        self.assertEqual(config["sources_url"], self.sources_url)
+        self.assertEqual(response.context["config"]["sources_url"], self.sources_url)

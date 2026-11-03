@@ -246,28 +246,15 @@ class PlotLoreLinksTest(PlotLoreTestCase):
         self.assertIn(f'lore_foes: "{self.master_path("/foes/index.md")}"', concept)
         self.assertIn(f'lore_items: "{self.master_path("/items/index.md")}"', concept)
 
-    def test_a_campaign_plots_index_points_its_gm_at_the_campaigns_homebrew(self):
-        index = f"/plots/{self.plot.pk}/index.md"
-        text = self.as_user(self.gm, "read", path=index)
-        self.assertIn(f"/campaigns/{self.campaign.slug}/foes/index.md", text)
-        self.assertIn(f"/campaigns/{self.campaign.slug}/items/index.md", text)
-        self.assertNotIn("Plot lore", text)
-        self.assertNotIn(
-            "/foes/index.md", self.as_user(self.player, "read", path=index)
-        )
-        concept = self.as_user(self.gm, "read", path=f"/plots/{self.plot.pk}.md")
-        self.assertNotIn("lore_foes", concept)
-
 
 class PlotLorePromptTest(PlotLoreTestCase):
-    def test_the_prompt_of_a_master_creates_foes_and_items_as_lore(self):
+    def test_the_prompt_says_where_foes_and_items_are_created(self):
         text = plot_prompt(self.master, self.staff)
         self.assertIn("This is a master plot", text)
         self.assertIn(self.master_path("/foes/index.md"), text)
         self.assertIn(self.master_path("/items/index.md"), text)
         self.assertNotIn("campaign's homebrew in /campaigns/", text)
 
-    def test_the_prompt_of_a_campaign_plot_creates_campaign_homebrew(self):
         text = plot_prompt(self.plot, self.gm)
         self.assertIn(
             f"campaign's homebrew in /campaigns/{self.campaign.slug}/foes/index.md",

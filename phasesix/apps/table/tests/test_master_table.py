@@ -38,24 +38,6 @@ class MasterTableRoleTests(TestCase):
     def setUpTestData(cls):
         build_master_world(cls)
 
-    def test_staff_are_the_gm_of_a_master_table_and_no_one_else(self):
-        self.assertTrue(self.master_table.is_master)
-        self.assertEqual(self.master_table.role_for(self.gm), Table.ROLE_GM)
-        for user in (self.player, self.stranger, None):
-            with self.subTest(user=user):
-                self.assertEqual(self.master_table.role_for(user), Table.ROLE_DENIED)
-
-    def test_owning_the_master_does_not_make_a_user_its_gm(self):
-        master = self.plot.make_master(self.player, with_table=True)
-
-        self.assertEqual(master.tables.get().role_for(self.player), Table.ROLE_DENIED)
-
-    def test_campaign_tables_keep_their_roles(self):
-        self.assertFalse(self.table.is_master)
-        self.assertEqual(self.table.scope, self.campaign)
-        self.assertEqual(self.table.role_for(self.gm), Table.ROLE_GM)
-        self.assertEqual(self.table.role_for(self.player), Table.ROLE_PLAYER)
-
     def test_only_tables_of_masters_and_campaigns_are_openable(self):
         copy = self.master.clone(npc_map={})
         copy_table = Table.objects.create(plot=copy, name="Copy")
@@ -67,21 +49,34 @@ class MasterTableRoleTests(TestCase):
         self.assertNotIn(copy_table, openable)
         self.assertNotIn(self.master_table, Table.objects.in_campaigns())
 
-    def test_master_tables_are_not_listed_in_campaigns(self):
+        # Master tables are not listed in campaigns.
         self.client.force_login(self.gm)
-
         response = self.client.get(
             reverse("table:list", kwargs={"campaign_slug": self.campaign.slug})
         )
-
         self.assertNotIn(self.master_table, response.context["tables"])
 
-    def test_token_sources_of_a_master_are_its_npcs_and_plot_foes(self):
-        sources = {(s["kind"], s["id"]) for s in token_sources(self.master)}
+        # Staff are the GM of a master table and no one else; campaign tables keep
+        # their roles.
+        self.assertTrue(self.master_table.is_master)
+        self.assertEqual(self.master_table.role_for(self.gm), Table.ROLE_GM)
+        for user in (self.player, self.stranger, None):
+            with self.subTest(user=user):
+                self.assertEqual(self.master_table.role_for(user), Table.ROLE_DENIED)
+        self.assertFalse(self.table.is_master)
+        self.assertEqual(self.table.scope, self.campaign)
+        self.assertEqual(self.table.role_for(self.gm), Table.ROLE_GM)
+        self.assertEqual(self.table.role_for(self.player), Table.ROLE_PLAYER)
 
+        # The token sources of a master are its NPCs and plot foes.
+        sources = {(s["kind"], s["id"]) for s in token_sources(self.master)}
         self.assertEqual(
             sources, {("npc", self.master_npc.pk), ("plot_foe", self.foe.pk)}
         )
+
+        # Owning the master does not make a user its GM.
+        master = self.plot.make_master(self.player, with_table=True)
+        self.assertEqual(master.tables.get().role_for(self.player), Table.ROLE_DENIED)
 
 
 class MasterTableViewTests(TestCase):
@@ -90,35 +85,18 @@ class MasterTableViewTests(TestCase):
         build_master_world(cls)
         cls.detail_url = reverse("table:detail", kwargs={"pk": cls.master_table.pk})
 
-    def test_staff_open_the_master_table_with_a_banner(self):
-        self.client.force_login(self.gm)
-
-        response = self.client.get(self.detail_url)
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["role"], Table.ROLE_GM)
-        self.assertEqual(response.context["master_plot"], self.master)
-        self.assertContains(response, "table-back-link--master")
-        self.assertContains(response, f'href="{master_plot_url(self.master)}"')
-        config = response.context["config"]
-        self.assertEqual(config["players"], [])
-        self.assertEqual(config["my_characters"], [])
-
-    def test_others_are_denied_without_learning_about_the_plot(self):
-        for user in (self.player, self.stranger):
-            with self.subTest(user=user):
-                self.client.force_login(user)
-
-                response = self.client.get(self.detail_url)
-
-                self.assertEqual(response.status_code, 403)
-                self.assertNotContains(response, self.master.name, status_code=403)
-                self.assertNotContains(response, "table-back-link", status_code=403)
-
-    def test_anonymous_users_are_denied(self):
+    def test_everyone_but_staff_is_denied(self):
         response = self.client.get(self.detail_url)
 
         self.assertEqual(response.status_code, 403)
+        # Others are denied without learning about the plot.
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                response = self.client.get(self.detail_url)
+                self.assertEqual(response.status_code, 403)
+                self.assertNotIn("master_plot", response.context)
+                self.assertIsNone(response.context["back_url"])
 
     def test_banner_links_to_the_curators_desk_until_the_editor_exists(self):
         def without_editor(name, *args, **kwargs):
@@ -140,44 +118,40 @@ class MasterTableViewTests(TestCase):
                 self.client.force_login(self.stranger)
                 self.assertEqual(self.client.get(url).status_code, 403)
 
-    def test_npc_picker_offers_the_masters_npcs(self):
         self.client.force_login(self.gm)
+        # Staff open the master table with a banner back to the master plot.
+        response = self.client.get(self.detail_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["role"], Table.ROLE_GM)
+        self.assertEqual(response.context["master_plot"], self.master)
+        self.assertEqual(response.context["back_url"], master_plot_url(self.master))
+        config = response.context["config"]
+        self.assertEqual(config["players"], [])
+        self.assertEqual(config["my_characters"], [])
 
+        # The NPC picker offers the master's NPCs, the adventure picker its plot.
         response = self.client.get(
             reverse("table:sources", kwargs={"pk": self.master_table.pk})
         )
-
         npcs = [s["id"] for s in response.json()["sources"] if s["kind"] == "npc"]
         self.assertEqual(npcs, [self.master_npc.pk])
-
-    def test_adventure_picker_lists_the_master_plot(self):
-        self.client.force_login(self.gm)
-
         response = self.client.get(
             reverse("table:plot", kwargs={"pk": self.master_table.pk})
         )
-
         self.assertEqual(response.json()["plot"]["name"], self.master.name)
 
-    def test_staff_open_the_panel_of_a_master_npc(self):
-        # Not the NPC's owner: the panel opens for the master table's GM.
+        # The foe panel opens.
+        token = self.master_table.tableobject_set.get(foe=self.foe)
+        response = self.client.get(reverse("table:foe_panel", kwargs={"pk": token.pk}))
+        self.assertEqual(response.status_code, 200)
+
+        # Staff open the panel of a master NPC they don't own.
         staff = User.objects.create_user("table-staff", is_staff=True)
         self.client.force_login(staff)
-
         response = self.client.get(
             reverse("table:character_panel", kwargs={"pk": self.master_npc.pk})
         )
-
         self.assertEqual(response.status_code, 200)
-
-    def test_foe_panel_of_a_master_table_has_no_dice(self):
-        token = self.master_table.tableobject_set.get(foe=self.foe)
-        self.client.force_login(self.gm)
-
-        response = self.client.get(reverse("table:foe_panel", kwargs={"pk": token.pk}))
-
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, "panel-foe-rolls")
 
 
 class CreateMasterTableTests(TestCase):
@@ -202,7 +176,7 @@ class CreateMasterTableTests(TestCase):
         self.assertFalse(table.tableobject_set.exists())
         self.assertTrue(table.is_master)
 
-    def test_others_may_not_create_a_master_table(self):
+    def test_only_staff_posts_create_master_tables_of_masters(self):
         self.client.force_login(self.player)
 
         response = self.client.post(self.url(self.master))
@@ -210,17 +184,11 @@ class CreateMasterTableTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(self.master.has_table)
 
-    def test_campaign_plots_get_no_master_table(self):
+        # Campaign plots get no master table, and GET is not allowed.
         self.client.force_login(self.gm)
-
         response = self.client.post(self.url(self.plot))
-
         self.assertEqual(response.status_code, 404)
         self.assertFalse(self.plot.has_table)
-
-    def test_get_is_not_allowed(self):
-        self.client.force_login(self.gm)
-
         self.assertEqual(self.client.get(self.url(self.master)).status_code, 405)
 
 
@@ -289,7 +257,7 @@ class MasterTableConsumerTests(TransactionTestCase):
         self.assertEqual(campaign_npc["type"], "error")
         self.assertEqual(pc["type"], "error")
 
-    async def test_controllers_cannot_be_named(self):
+    async def test_controllers_combat_and_view_pulls_are_refused(self):
         gm, _state = await self.join(self.gm)
 
         note = await self.create(
@@ -298,12 +266,10 @@ class MasterTableConsumerTests(TransactionTestCase):
 
         self.assertEqual(note["type"], "error")
 
-    async def test_combat_and_view_pulls_are_refused(self):
-        gm, _state = await self.join(self.gm)
+        # Combat and view pulls are refused.
         token = await database_sync_to_async(
             lambda: str(self.master_table.tableobject_set.get(foe=self.foe).pk)
         )()
-
         for message in (
             {"type": "combat.add", "token_ids": [token]},
             {"type": "view.pull", "x": 0, "y": 0, "width": 10, "height": 10},

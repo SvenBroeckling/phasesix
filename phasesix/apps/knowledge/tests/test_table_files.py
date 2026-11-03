@@ -83,12 +83,13 @@ class TableUploadTest(TableFixture):
         self.assertEqual(sent(group_send, self.table.players_group), [upserted])
         self.assertEqual(sent(group_send, self.table.gm_group), [upserted])
 
-    def test_a_map_without_grid_fields_has_the_default_grid_off(self, group_send):
+        # Without grid fields the map's grid is off.
         obj = self.created(self.put(self.upload_url({"kind": "map"}), image_bytes()))
         self.assertFalse(obj.data["grid"]["enabled"])
         self.assertEqual(obj.data["grid"]["size"], 50)
 
-    def test_a_hidden_image_reaches_the_game_master_only(self, group_send):
+        # A hidden image reaches the game master only.
+        group_send.reset_mock()
         url = self.upload_url(
             {"kind": "image", "width": 300, "hidden": True, "layer": "map"}
         )
@@ -96,7 +97,6 @@ class TableUploadTest(TableFixture):
         with self.captureOnCommitCallbacks(execute=True):
             response = self.curl.post(url, {"file": file})
         obj = self.created(response)
-
         self.assertEqual(
             response.json()["path"], f"/llm/tables/{self.table.pk}/objects/{obj.pk}.md"
         )
@@ -125,7 +125,16 @@ class TableUploadTest(TableFixture):
         self.assertTrue(video.file.name.endswith(".webm"))
         self.assertFalse(video.data["playback"]["loop"])
 
-    def test_the_position_is_placed_when_the_file_arrives(self, group_send):
+    def test_auto_finds_a_free_spot(self, group_send):
+        first = self.created(
+            self.put(self.upload_url({"kind": "image"}), image_bytes(size=(80, 80)))
+        )
+        second = self.created(
+            self.put(self.upload_url({"kind": "image"}), image_bytes(size=(80, 80)))
+        )
+        self.assertNotEqual((first.x, first.y), (second.x, second.y))
+
+        # The position is placed when the file arrives, not when signing.
         url = self.upload_url(
             {"kind": "image", "position": {"near": str(self.trap.pk)}}
         )
@@ -141,15 +150,6 @@ class TableUploadTest(TableFixture):
         self.map.save()
         obj = self.created(self.put(url, image_bytes(size=(40, 40))))
         self.assertEqual(obj.rotation, 90)
-
-    def test_auto_finds_a_free_spot(self, group_send):
-        first = self.created(
-            self.put(self.upload_url({"kind": "image"}), image_bytes(size=(80, 80)))
-        )
-        second = self.created(
-            self.put(self.upload_url({"kind": "image"}), image_bytes(size=(80, 80)))
-        )
-        self.assertNotEqual((first.x, first.y), (second.x, second.y))
 
     def test_the_tool_checks_the_fields(self, group_send):
         missing = "00000000-0000-0000-0000-000000000000"
@@ -172,6 +172,11 @@ class TableUploadTest(TableFixture):
             ({"kind": "video", "hidden": "yes"}, "hidden: expected true or false"),
             ({"kind": "image", "position": "left"}, "position:"),
             ({"kind": "image", "position": {"near": missing}}, "no object"),
+            # Objects of other tables are no objects of this one.
+            (
+                {"kind": "image", "position": {"near": str(self.other_object.pk)}},
+                "no object",
+            ),
             (
                 {
                     "kind": "image",
@@ -196,16 +201,53 @@ class TableUploadTest(TableFixture):
         )
         self.assertIn("the object list of a table", text)
 
-    def test_the_tool_text_explains_the_upload(self, group_send):
-        text = self.call(
-            "table_upload_url", path=self.objects_path, fields={"kind": "map"}
+    def test_wrong_files_are_refused_and_leave_the_url_usable(self, group_send):
+        before = stored_table_files()
+        url = self.upload_url({"kind": "audio"})
+        self.assertRefused(self.put(url, image_bytes()), 400, "not audio")
+        image_url = self.upload_url({"kind": "image"})
+        self.assertRefused(
+            self.put(image_url, media_bytes("audio/ogg")), 400, "Unsupported image"
         )
-        self.assertIn("Upload URL for a map on the table Ruins", text)
-        self.assertIn("within 15 minutes", text)
-        self.assertIn('curl -T map.jpg "http', text)
-        self.assertIn("at most 50 MB", text)
+        self.assertRefused(self.put(image_url, b""), 400, "request body")
+        self.assertEqual(stored_table_files(), before)
+        group_send.assert_not_called()
+        self.created(self.put(url, media_bytes("audio/ogg")))
+        # The URL works once.
+        self.assertRefused(self.put(url, image_bytes()), 410, "already been used")
+        self.assertIn("table_upload_url", self.put(url, image_bytes()).content.decode())
+        self.assertEqual(self.table.tableobject_set.filter(kind="audio").count(), 1)
 
-    def test_only_the_game_master_gets_and_uses_a_url(self, group_send):
+        # A write that fails after storing a file leaves no file behind.
+        def write(doc, fields):
+            operations.create_file_object(
+                self.table, self.user, image_bytes(), "image/png", 0, 0
+            )
+            raise ValidationError("later")
+
+        before = stored_table_files()
+        with mock.patch.object(ObjectsIndex, "write", write):
+            text = self.call(
+                "write",
+                path=self.objects_path,
+                fields={"kind": "note"},
+                expect_error=True,
+            )
+        self.assertEqual(text, "later")
+        self.assertEqual(stored_table_files(), before)
+        self.assertFalse(self.table.tableobject_set.filter(kind="image").exists())
+
+    @override_settings(TABLE_MAX_UPLOAD_MB=1)
+    def test_files_above_the_size_limit_are_refused(self, group_send):
+        data = image_bytes() + b"\0" * (1024 * 1024)
+        url = self.upload_url({"kind": "image"})
+        self.assertRefused(self.put(url, data), 413, "larger than 1 MB")
+        file = SimpleUploadedFile("big.png", data)
+        self.assertRefused(self.curl.post(url, {"file": file}), 413, "larger than 1 MB")
+        self.assertEqual(self.table.tableobject_set.filter(kind="image").count(), 0)
+
+    def test_expired_tampered_and_revoked_urls_are_refused(self, group_send):
+        # Only the game master gets and uses a URL.
         for token in (self.player_token, self.outsider_token):
             with self.subTest(token=token):
                 text = self.call(
@@ -226,38 +268,7 @@ class TableUploadTest(TableFixture):
         response = self.put(f"/llm/table-upload/{signed}", image_bytes())
         self.assertRefused(response, 403, "Only the game master")
         self.assertEqual(self.table.tableobject_set.filter(kind="map").count(), 1)
-        group_send.assert_not_called()
 
-    def test_wrong_files_are_refused_and_leave_the_url_usable(self, group_send):
-        before = stored_table_files()
-        url = self.upload_url({"kind": "audio"})
-        self.assertRefused(self.put(url, image_bytes()), 400, "not audio")
-        image_url = self.upload_url({"kind": "image"})
-        self.assertRefused(
-            self.put(image_url, media_bytes("audio/ogg")), 400, "Unsupported image"
-        )
-        self.assertRefused(self.put(image_url, b""), 400, "request body")
-        self.assertEqual(stored_table_files(), before)
-        group_send.assert_not_called()
-        self.created(self.put(url, media_bytes("audio/ogg")))
-
-    @override_settings(TABLE_MAX_UPLOAD_MB=1)
-    def test_files_above_the_size_limit_are_refused(self, group_send):
-        data = image_bytes() + b"\0" * (1024 * 1024)
-        url = self.upload_url({"kind": "image"})
-        self.assertRefused(self.put(url, data), 413, "larger than 1 MB")
-        file = SimpleUploadedFile("big.png", data)
-        self.assertRefused(self.curl.post(url, {"file": file}), 413, "larger than 1 MB")
-        self.assertEqual(self.table.tableobject_set.filter(kind="image").count(), 0)
-
-    def test_the_url_works_once(self, group_send):
-        url = self.upload_url({"kind": "image"})
-        self.created(self.put(url, image_bytes()))
-        self.assertRefused(self.put(url, image_bytes()), 410, "already been used")
-        self.assertIn("table_upload_url", self.put(url, image_bytes()).content.decode())
-        self.assertEqual(self.table.tableobject_set.filter(kind="image").count(), 1)
-
-    def test_expired_tampered_and_revoked_urls_are_refused(self, group_send):
         with mock.patch(
             "django.core.signing.time.time", return_value=time.time() - 16 * 60
         ):
@@ -297,25 +308,3 @@ class TableUploadTest(TableFixture):
             expect_error=True,
         )
         self.assertIn("call the table_upload_url tool", text)
-
-
-class FailingWriteTest(TableFixture):
-    def test_a_failing_write_leaves_no_table_file(self):
-        def write(doc, fields):
-            operations.create_file_object(
-                doc_table, self.user, image_bytes(), "image/png", 0, 0
-            )
-            raise ValidationError("later")
-
-        doc_table = self.table
-        before = stored_table_files()
-        with mock.patch.object(ObjectsIndex, "write", write):
-            text = self.call(
-                "write",
-                path=f"/tables/{self.table.pk}/objects/index.md",
-                fields={"kind": "note"},
-                expect_error=True,
-            )
-        self.assertEqual(text, "later")
-        self.assertEqual(stored_table_files(), before)
-        self.assertFalse(self.table.tableobject_set.filter(kind="image").exists())

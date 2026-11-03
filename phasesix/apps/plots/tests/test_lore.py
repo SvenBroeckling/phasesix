@@ -180,7 +180,7 @@ class PlotLoreTestCase(TestCase):
 
 
 class AdoptLoreTests(PlotLoreTestCase):
-    def test_adopting_gives_the_campaign_its_own_copies(self):
+    def test_adopting_gives_every_campaign_its_own_copies(self):
         campaign = self.create_campaign()
 
         plot = self.adopt(campaign)
@@ -199,10 +199,7 @@ class AdoptLoreTests(PlotLoreTestCase):
             [self.foe, self.canon_foe],
         )
 
-    def test_copies_keep_texts_images_links_and_child_rows(self):
-        campaign = self.create_campaign()
-        self.adopt(campaign)
-
+        # The copies keep texts, images, links and child rows.
         foe = Foe.objects.get(homebrew_campaign=campaign)
         self.assertEqual((foe.name_de, foe.name_en), ("Moorgeist", "Bog ghost"))
         self.assertEqual(foe.image.name, "foe_images/bog-ghost.png")
@@ -229,41 +226,30 @@ class AdoptLoreTests(PlotLoreTestCase):
         )
         self.assertEqual(self.foe.foeaction_set.count(), 2)
 
-    def test_every_adopter_gets_its_own_copies(self):
-        first = self.create_campaign("First")
+        # Campaign plots copied further copy no lore.
+        plot.clone(campaign=self.create_campaign("Copy", with_plot=False))
+        self.assertEqual(Foe.objects.filter(is_homebrew=True).count(), 2)
+
+        # Every adopter gets its own copies.
         second = self.create_campaign("Second")
-
-        self.adopt(first)
         self.adopt(second)
-
-        self.assertNotEqual(
-            Foe.objects.get(homebrew_campaign=first),
-            Foe.objects.get(homebrew_campaign=second),
-        )
+        second_foe = Foe.objects.get(homebrew_campaign=second)
+        self.assertNotEqual(foe, second_foe)
         self.assertEqual(Foe.objects.lore(self.master).get(), self.foe)
 
-    def test_changing_the_copies_leaves_the_master_alone(self):
-        campaign = self.create_campaign()
-        self.adopt(campaign)
-        foe = Foe.objects.get(homebrew_campaign=campaign)
-        foe.name_de = "Sumpfgeist"
-        foe.save()
-        foe.foeaction_set.all().delete()
-
-        Lineage.objects.get(homebrew_campaign=campaign).delete()
-
+        # Changing the copies leaves the master alone.
+        second_foe.name_de = "Sumpfgeist"
+        second_foe.save()
+        second_foe.foeaction_set.all().delete()
+        Lineage.objects.get(homebrew_campaign=second).delete()
         self.foe.refresh_from_db()
         self.assertEqual(self.foe.name_de, "Moorgeist")
         self.assertEqual(self.foe.foeaction_set.count(), 2)
         self.assertTrue(Character.objects.filter(pk=self.npc.pk).exists())
 
-    def test_deleting_the_master_keeps_the_adopters_plot(self):
-        campaign = self.create_campaign()
-        plot = self.adopt(campaign)
+        # Deleting the master keeps the adopters' plots.
         npc = plot.plot_npc_set.get()
-
         self.master.delete_with_content()
-
         npc.refresh_from_db()
         self.assertEqual(npc.lineage.homebrew_campaign, campaign)
         self.assertEqual(npc.characteritem_set.count(), 1)
@@ -293,14 +279,6 @@ class AdoptLoreTests(PlotLoreTestCase):
         campaign = Campaign.objects.get(name="From master")
         self.assert_links_only_copies(campaign, campaign.plot)
 
-    def test_campaign_plots_copied_further_copy_no_lore(self):
-        campaign = self.create_campaign()
-        plot = self.adopt(campaign)
-
-        plot.clone(campaign=self.create_campaign("Copy", with_plot=False))
-
-        self.assertEqual(Foe.objects.filter(is_homebrew=True).count(), 2)
-
 
 class CopyHomebrewTests(PlotLoreTestCase):
     def test_copies_go_to_exactly_one_owner(self):
@@ -311,14 +289,14 @@ class CopyHomebrewTests(PlotLoreTestCase):
         with self.assertRaises(ValueError):
             copy_homebrew([self.item], campaign=campaign, plot=self.master)
 
-    def test_lore_copies_need_a_master(self):
+        # Lore copies need a master, not a campaign plot.
         brewed = Item.objects.create(
             name_de="Seil",
             type=self.item.type,
             weight=1,
             price=1,
             is_homebrew=True,
-            homebrew_campaign=self.create_campaign(),
+            homebrew_campaign=campaign,
         )
         other_master = Plot.objects.create(
             name="Other master",
@@ -328,11 +306,9 @@ class CopyHomebrewTests(PlotLoreTestCase):
             world_extension=self.world,
             created_by=self.gm,
         )
-
         with self.assertRaises(ValidationError):
-            copy_homebrew([brewed], plot=brewed.homebrew_campaign.plot)
+            copy_homebrew([brewed], plot=campaign.plot)
         copy = copy_homebrew([brewed], plot=other_master)[brewed]
-
         self.assertEqual(copy.homebrew_plot, other_master)
         self.assertIsNone(copy.homebrew_campaign)
         brewed.refresh_from_db()

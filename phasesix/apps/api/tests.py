@@ -234,23 +234,20 @@ class DumpApiViewWorldScopingTests(TestCase):
             for category in response.json()
         }
 
-    def test_phasesix_dump_contains_foes_of_all_active_extensions(self):
-        expected = {
+    def test_world_dump_contains_world_and_core_foes_only(self):
+        every_active_extension = {
             "Beasts": ["Ghoul", "Rat", "Striped horse"],
             "Robots": ["Drone"],
         }
-        self.assertEqual(self.foe_names(self.dump("phasesix")), expected)
-        self.assertEqual(self.foe_names(self.dump()), expected)
-
-    def test_world_dump_contains_world_and_core_foes_only(self):
-        self.assertEqual(
-            self.foe_names(self.dump("tirakan")),
-            {"Beasts": ["Rat", "Striped horse"]},
-        )
-        self.assertEqual(
-            self.foe_names(self.dump("nexus")),
-            {"Beasts": ["Rat"], "Robots": ["Drone"]},
-        )
+        for world, expected in (
+            ("tirakan", {"Beasts": ["Rat", "Striped horse"]}),
+            ("nexus", {"Beasts": ["Rat"], "Robots": ["Drone"]}),
+            # The PhaseSix dump has the foes of every active extension.
+            ("phasesix", every_active_extension),
+            (None, every_active_extension),
+        ):
+            with self.subTest(world=world):
+                self.assertEqual(self.foe_names(self.dump(world)), expected)
 
     def test_unknown_world_or_model_returns_not_found(self):
         self.assertEqual(self.dump("atlantis").status_code, 404)

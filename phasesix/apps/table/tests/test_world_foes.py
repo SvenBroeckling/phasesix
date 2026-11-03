@@ -100,7 +100,7 @@ class WorldFoeSourceTests(TestCase):
             },
         )
 
-    def test_listing_matches_the_name_in_any_language(self):
+        # The name matches in any language.
         self.assertEqual(
             self.names(world_foe_listing(self.campaign, "SEE")), ["Seeschlange"]
         )
@@ -109,23 +109,23 @@ class WorldFoeSourceTests(TestCase):
         )
         self.assertEqual(self.names(world_foe_listing(self.campaign, "wyvern")), [])
 
-    def test_listing_is_capped(self):
-        for index in range(sources.WORLD_FOE_LIMIT):
-            Foe.objects.create(
-                name_de=f"Hai {index:02}",
-                name_en=f"Shark {index:02}",
-                type=self.serpent.type,
-            ).extensions.set([self.campaign.world_extension])
+        # Another campaign sees its own homebrew, not this one.
+        self.assertEqual(
+            self.names(world_foe_listing(self.other_campaign)),
+            ["Augura", "Ghul", "Kobold", "Seeschlange"],
+        )
 
-        listing = world_foe_listing(self.campaign, "hai")
-        self.assertEqual(len(listing["foes"]), sources.WORLD_FOE_LIMIT)
-        self.assertFalse(listing["truncated"])
+        # The token picker still lists only plot foes.
+        foes = [
+            (source["kind"], source["id"])
+            for source in token_sources(self.campaign)
+            if source["kind"] in sources.FOE_KINDS
+        ]
 
-        listing = world_foe_listing(self.campaign)
-        self.assertEqual(len(listing["foes"]), sources.WORLD_FOE_LIMIT)
-        self.assertTrue(listing["truncated"])
+        self.assertEqual(foes, [("plot_foe", self.augura.id)])
 
-    def test_world_foes_resolve_as_world_foes_and_plot_foes_stay_plot_foes(self):
+        # World foes resolve as world foes, plot foes stay plot foes, foes
+        # outside the scope do not resolve.
         self.assertEqual(
             resolve_source(self.campaign, foe_id=self.serpent.id),
             ("world_foe", self.serpent),
@@ -143,35 +143,34 @@ class WorldFoeSourceTests(TestCase):
         )
         with self.assertRaises(LookupError):
             get_source(self.campaign, "world_foe", self.augura.id)
-
-    def test_foes_outside_the_scope_do_not_resolve(self):
         for foe in (self.wyvern, self.wolf, self.imp):
             with self.subTest(foe=foe.name_en), self.assertRaises(LookupError):
                 resolve_source(self.campaign, foe_id=foe.id)
             with self.subTest(foe=foe.name_en), self.assertRaises(LookupError):
                 get_source(self.campaign, "world_foe", foe.id)
 
-    def test_another_campaign_sees_its_own_homebrew_not_this_one(self):
-        self.assertEqual(
-            self.names(world_foe_listing(self.other_campaign)),
-            ["Augura", "Ghul", "Kobold", "Seeschlange"],
-        )
-
-    def test_the_token_picker_still_lists_only_plot_foes(self):
-        foes = [
-            (source["kind"], source["id"])
-            for source in token_sources(self.campaign)
-            if source["kind"] in sources.FOE_KINDS
-        ]
-
-        self.assertEqual(foes, [("plot_foe", self.augura.id)])
-
-    def test_a_world_foe_token_links_the_foe_at_full_health(self):
+        # A world foe token links the foe at full health, framed as a foe.
         defaults = sources.token_defaults("world_foe", self.serpent)
 
         self.assertEqual(defaults["foe_id"], self.serpent.id)
         self.assertEqual(defaults["data"]["health"], {"value": 12, "max": 12})
         self.assertEqual(defaults["data"]["border"]["color"], "#dc3545")
+
+        # The listing is capped.
+        for index in range(sources.WORLD_FOE_LIMIT):
+            Foe.objects.create(
+                name_de=f"Hai {index:02}",
+                name_en=f"Shark {index:02}",
+                type=self.serpent.type,
+            ).extensions.set([self.campaign.world_extension])
+
+        listing = world_foe_listing(self.campaign, "hai")
+        self.assertEqual(len(listing["foes"]), sources.WORLD_FOE_LIMIT)
+        self.assertFalse(listing["truncated"])
+
+        listing = world_foe_listing(self.campaign)
+        self.assertEqual(len(listing["foes"]), sources.WORLD_FOE_LIMIT)
+        self.assertTrue(listing["truncated"])
 
 
 class WorldFoeViewTests(TestCase):
@@ -182,6 +181,13 @@ class WorldFoeViewTests(TestCase):
         cls.url = reverse("table:world_foes", kwargs={"pk": cls.table.pk})
 
     def test_gm_searches_the_world_foes(self):
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
         self.client.force_login(self.gm)
 
         response = self.client.get(self.url, {"q": "kra"})
@@ -202,14 +208,6 @@ class WorldFoeViewTests(TestCase):
                 "truncated": False,
             },
         )
-
-    def test_only_the_gm_may_search(self):
-        for user in (self.player, self.stranger):
-            with self.subTest(user=user.username):
-                self.client.force_login(user)
-                self.assertEqual(self.client.get(self.url).status_code, 403)
-        self.client.logout()
-        self.assertEqual(self.client.get(self.url).status_code, 403)
 
     def test_foe_panel_and_health_work_for_world_foe_tokens(self):
         token = TableObject.objects.create(

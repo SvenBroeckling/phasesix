@@ -46,7 +46,8 @@ def decoded_bits(wire):
 
 
 class MaskTests(SimpleTestCase):
-    def test_the_long_side_has_256_samples(self):
+    def test_the_mask_samples_reveals_and_stores_in_the_maps_frame(self):
+        # The long side has 256 samples.
         for (width, height), size in (
             ((1000, 500), (256, 128)),
             ((300, 1000), (77, 256)),
@@ -57,60 +58,6 @@ class MaskTests(SimpleTestCase):
                 mask = fog.Mask.for_box(width, height)
                 self.assertEqual((mask.cols, mask.rows), size)
 
-    def test_a_reveal_marks_the_samples_within_the_radius(self):
-        target = battlemap()
-        mask = fog.Mask.for_box(1000, 1000)
-
-        self.assertTrue(mask.reveal(target, (500, 500), (500, 500), 100))
-
-        self.assertTrue(mask.explored_at(target, 500, 500))
-        self.assertTrue(mask.explored_at(target, 590, 500))
-        self.assertTrue(mask.explored_at(target, 560, 560))
-        self.assertFalse(mask.explored_at(target, 610, 500))
-        self.assertFalse(mask.explored_at(target, 580, 580))
-        self.assertFalse(mask.reveal(target, (500, 500), (500, 500), 100))
-
-    def test_a_capsule_reveals_the_corridor_between_its_ends(self):
-        target = battlemap()
-        mask = fog.Mask.for_box(1000, 1000)
-        mask.reveal(target, (100, 100), (900, 700), 50)
-
-        # The middle of the way and its sides within 50 px of the line.
-        self.assertTrue(mask.explored_at(target, 500, 400))
-        self.assertTrue(mask.explored_at(target, 500 + 24, 400 - 32))
-        self.assertTrue(mask.explored_at(target, 60, 100))
-        self.assertTrue(mask.explored_at(target, 940, 700))
-        self.assertFalse(mask.explored_at(target, 500 + 36, 400 - 48))
-        self.assertFalse(mask.explored_at(target, 40, 100))
-        self.assertFalse(mask.explored_at(target, 960, 700))
-
-    def test_a_rotated_map_reveals_in_its_own_frame(self):
-        # Turned by 90° around its centre (500, 250): world (500, -250) is the
-        # middle of its left edge, local (0, 250).
-        target = battlemap(height=500, rotation=90)
-        mask = fog.Mask.for_box(1000, 500)
-        mask.reveal(target, (500, -250), (500, -250), 30)
-
-        self.assertTrue(mask.explored_at(target, 500, -230))
-        self.assertFalse(mask.explored_at(target, 500, -200))
-        # Sample (0, 64) holds local (0, 250); its mirror on the right is unexplored.
-        explored = {
-            (col, row)
-            for row in range(mask.rows)
-            for col in range(mask.cols)
-            if mask.bits >> (row * mask.cols + col) & 1
-        }
-        self.assertIn((0, 64), explored)
-        self.assertNotIn((mask.cols - 1, 64), explored)
-
-    def test_points_off_the_map_are_unexplored(self):
-        target = battlemap()
-        mask = fog.Mask.for_box(1000, 1000)
-        mask.reveal(target, (0, 0), (0, 0), 200)
-        self.assertTrue(mask.explored_at(target, 10, 10))
-        self.assertFalse(mask.explored_at(target, -10, 10))
-
-    def test_the_stored_mask_is_the_wire_format_with_a_header(self):
         target = battlemap(width=1000, height=500)
         mask = fog.Mask.for_box(1000, 500)
         self.assertEqual(mask.encode(), b"")
@@ -127,18 +74,62 @@ class MaskTests(SimpleTestCase):
         loaded = fog.Mask.of(target)
         self.assertEqual((loaded.cols, loaded.rows, loaded.bits), (256, 128, mask.bits))
 
-    def test_a_resized_map_stretches_its_mask(self):
+        # A resized map stretches its mask.
         target = battlemap()
         mask = fog.Mask.for_box(1000, 1000)
         mask.reveal(target, (100, 100), (100, 100), 50)
         target.fog_explored = mask.encode()
         target.width, target.height = 2000, 500
-
         resized = fog.Mask.of(target)
-
         self.assertEqual((resized.cols, resized.rows), (256, 256))
         self.assertTrue(resized.explored_at(target, 200, 50))
         self.assertFalse(resized.explored_at(target, 100, 100))
+
+        # A reveal marks the samples within the radius.
+        target = battlemap()
+        mask = fog.Mask.for_box(1000, 1000)
+        self.assertTrue(mask.reveal(target, (500, 500), (500, 500), 100))
+        self.assertTrue(mask.explored_at(target, 500, 500))
+        self.assertTrue(mask.explored_at(target, 590, 500))
+        self.assertTrue(mask.explored_at(target, 560, 560))
+        self.assertFalse(mask.explored_at(target, 610, 500))
+        self.assertFalse(mask.explored_at(target, 580, 580))
+        self.assertFalse(mask.reveal(target, (500, 500), (500, 500), 100))
+
+        # Points off the map are unexplored.
+        mask = fog.Mask.for_box(1000, 1000)
+        mask.reveal(target, (0, 0), (0, 0), 200)
+        self.assertTrue(mask.explored_at(target, 10, 10))
+        self.assertFalse(mask.explored_at(target, -10, 10))
+
+        # A capsule reveals the corridor between its ends: the middle of the way
+        # and its sides within 50 px of the line.
+        mask = fog.Mask.for_box(1000, 1000)
+        mask.reveal(target, (100, 100), (900, 700), 50)
+        self.assertTrue(mask.explored_at(target, 500, 400))
+        self.assertTrue(mask.explored_at(target, 500 + 24, 400 - 32))
+        self.assertTrue(mask.explored_at(target, 60, 100))
+        self.assertTrue(mask.explored_at(target, 940, 700))
+        self.assertFalse(mask.explored_at(target, 500 + 36, 400 - 48))
+        self.assertFalse(mask.explored_at(target, 40, 100))
+        self.assertFalse(mask.explored_at(target, 960, 700))
+
+        # A map turned by 90° around its centre (500, 250): world (500, -250) is
+        # the middle of its left edge, local (0, 250).
+        target = battlemap(height=500, rotation=90)
+        mask = fog.Mask.for_box(1000, 500)
+        mask.reveal(target, (500, -250), (500, -250), 30)
+        self.assertTrue(mask.explored_at(target, 500, -230))
+        self.assertFalse(mask.explored_at(target, 500, -200))
+        # Sample (0, 64) holds local (0, 250); its mirror on the right is unexplored.
+        explored = {
+            (col, row)
+            for row in range(mask.rows)
+            for col in range(mask.cols)
+            if mask.bits >> (row * mask.cols + col) & 1
+        }
+        self.assertIn((0, 64), explored)
+        self.assertNotIn((mask.cols - 1, 64), explored)
 
 
 class ClientParityTests(SimpleTestCase):
@@ -176,7 +167,8 @@ class ClientParityTests(SimpleTestCase):
 
 
 class FogSettingsTests(SimpleTestCase):
-    def test_missing_settings_read_as_off_six_cells_and_plain(self):
+    def test_fog_settings_are_read_cleaned_and_refused(self):
+        # Missing settings read as off, six cells and plain.
         target = battlemap(data={"grid": {**GRID, "amount": 1.5}})
         self.assertEqual(
             fog.fog_settings(target),
@@ -190,7 +182,7 @@ class FogSettingsTests(SimpleTestCase):
         self.assertIsNone(fog.range_px(target))
         self.assertFalse(fog.is_active(target))
 
-    def test_valid_fog_settings_pass(self):
+        # Valid settings pass.
         self.assertEqual(
             protocol.clean_fog({"enabled": True, "range": 4.567, "style": "static"}),
             {"enabled": True, "range": 4.57, "style": "static"},
@@ -201,7 +193,7 @@ class FogSettingsTests(SimpleTestCase):
                 self.assertEqual(protocol.clean_fog({"style": style}), {"style": style})
         self.assertEqual(len(protocol.FOG_STYLES), 10)
 
-    def test_invalid_fog_settings_are_refused(self):
+        # Invalid ones are refused.
         for value, error in (
             ("on", "fog must be an object"),
             ({"enabled": "yes"}, "enabled must be a boolean"),
@@ -272,7 +264,21 @@ class RevealTests(TestCase):
         self.map.refresh_from_db()
         self.assertEqual(bytes(self.map.fog_explored), b"")
 
-    def test_placing_a_pc_token_reveals_around_it(self, group_send):
+    def clear(self):
+        """Back to the unexplored map at 0, 0 without other objects, revealing nothing."""
+        self.table.tableobject_set.exclude(pk=self.map.pk).delete()
+        TableObject.objects.filter(pk=self.map.pk).update(
+            x=0,
+            y=0,
+            width=1000,
+            height=1000,
+            data={"grid": GRID, "fog": {"enabled": True}},
+            fog_explored=b"",
+        )
+        self.map.refresh_from_db()
+
+    def test_a_pc_token_shown_by_the_gm_reveals_where_it_stands(self, group_send):
+        # Placing a PC token reveals around it and sends players the map's fog.
         with self.captureOnCommitCallbacks(execute=True):
             operations.create_object(
                 self.table,
@@ -280,7 +286,6 @@ class RevealTests(TestCase):
                 TableObject.KIND_TOKEN,
                 {"character_id": self.character.pk, "x": 500, "y": 500},
             )
-
         self.assertTrue(self.explored(500, 500))
         self.assertTrue(self.explored(500 + 315, 500))
         self.assertFalse(self.explored(500 + 340, 500))
@@ -292,17 +297,50 @@ class RevealTests(TestCase):
         self.assertEqual(len(upserted), 1)
         self.assertEqual(upserted[0]["fog"], self.map.as_dict()["fog"])
         self.assertEqual(upserted[0]["fog"]["cols"], 256)
+        self.clear()
 
-    def test_moving_a_pc_token_reveals_the_corridor_it_crossed(self, group_send):
+        # Moving one reveals the corridor it crossed.
         token = self.pc(100, 100)
         self.move(token, 900, 100)
-
         self.assertTrue(self.explored(500, 100))
         self.assertTrue(self.explored(500, 100 + 315))
         self.assertFalse(self.explored(500, 100 + 340))
         self.assertTrue(self.explored(100, 100))
 
-    def test_tokens_of_others_reveal_nothing(self, group_send):
+        # A reset explores afresh around the PCs ...
+        group_send.reset_mock()
+        with self.captureOnCommitCallbacks(execute=True):
+            operations.reset_fog(self.table, self.map)
+        self.assertFalse(self.explored(100, 100))
+        self.assertTrue(self.explored(900, 100))
+        self.assertEqual(
+            sent(group_send, self.table.players_group),
+            [{"type": "object.upserted", "object": self.map.as_dict()}],
+        )
+        # ... and without PCs leaves nothing explored.
+        TableObject.objects.filter(pk=token.pk).delete()
+        with self.captureOnCommitCallbacks(execute=True):
+            operations.reset_fog(self.table, self.map)
+        self.assert_unexplored()
+        self.assertIsNone(self.map.as_dict()["fog"])
+        # Only battlemaps have fog to reset.
+        note = TableObject.objects.create(table=self.table, kind=TableObject.KIND_NOTE)
+        with self.assertRaisesMessage(ProtocolError, "only battlemaps have fog of war"):
+            operations.reset_fog(self.table, note)
+
+        # A PC token coming onto the map reveals only where it lands.
+        token = self.pc(-2000, 500)
+        self.move(token, 500, 500)
+        self.assertTrue(self.explored(500, 500))
+        self.assertFalse(self.explored(100, 500))
+        self.clear()
+
+        token = self.pc(300, 300, hidden=True)
+        self.update(token, hidden=False)
+        self.assertTrue(self.explored(300, 300))
+        self.clear()
+
+        # Tokens of others reveal nothing.
         tokens = {
             "foe": self.token(200, 200, foe=self.wolf),
             "pet": self.token(200, 200, character_foe=self.pet),
@@ -314,165 +352,6 @@ class RevealTests(TestCase):
             with self.subTest(token=name):
                 self.move(token, 700, 700)
                 self.assert_unexplored()
-
-    def test_a_pc_token_coming_onto_the_map_reveals_only_where_it_lands(
-        self, group_send
-    ):
-        token = self.pc(-2000, 500)
-        self.move(token, 500, 500)
-
-        self.assertTrue(self.explored(500, 500))
-        self.assertFalse(self.explored(100, 500))
-
-    def test_a_pc_token_shown_by_the_gm_reveals_where_it_stands(self, group_send):
-        token = self.pc(300, 300, hidden=True)
-        self.update(token, hidden=False)
-
-        self.assertTrue(self.explored(300, 300))
-
-    def test_tokens_off_fog_maps_reveal_nothing(self, group_send):
-        self.update(self.map, data={"fog": {"enabled": False}})
-        token = self.pc(100, 100)
-        self.move(token, 500, 500)
-        self.assert_unexplored()
-
-        other = TableObject.objects.create(
-            table=self.table,
-            kind=TableObject.KIND_MAP,
-            layer=TableObject.LAYER_MAP,
-            x=2000,
-            width=500,
-            height=500,
-            data={"grid": GRID},
-        )
-        self.move(token, 2200, 200)
-        # The token is on the other map, so switching fog on here reveals nothing.
-        self.update(self.map, data={"fog": {"enabled": True}})
-        self.move(token, 2300, 300)
-        self.assert_unexplored()
-        other.refresh_from_db()
-        self.assertEqual(bytes(other.fog_explored), b"")
-
-    def test_switching_fog_on_reveals_around_the_pcs_on_the_map(self, group_send):
-        self.update(self.map, data={"fog": {"enabled": False}})
-        self.pc(300, 300)
-        self.token(700, 700, foe=self.wolf)
-        self.pc(-500, -500)
-
-        self.update(self.map, data={"fog": {"enabled": True}})
-
-        self.assertTrue(self.explored(300, 300))
-        self.assertFalse(self.explored(700, 700))
-        self.assertFalse(self.explored(5, 5))
-
-    def test_a_larger_range_reveals_more(self, group_send):
-        self.update(self.map, data={"fog": {"enabled": False}})
-        self.pc(300, 300)
-        self.update(self.map, data={"fog": {"enabled": True, "range": 2}})
-        self.assertTrue(self.explored(300 + 120, 300))
-        self.assertFalse(self.explored(300 + 200, 300))
-
-        self.update(self.map, data={"fog": {"enabled": True, "range": 5}})
-        self.assertTrue(self.explored(300 + 270, 300))
-
-    def test_other_changes_of_the_map_reveal_nothing(self, group_send):
-        self.pc(300, 300)
-        for patch in (
-            {"data": {"fog": {"enabled": True, "style": "frost"}}},
-            {"data": {"fog": {"enabled": True, "range": 3}}},
-            {"data": {"grid": {**GRID, "color": "#ffffff"}}},
-            {"x": 100, "width": 1200},
-        ):
-            with self.subTest(patch=patch):
-                self.update(self.map, **patch)
-                self.assert_unexplored()
-
-    def test_the_mask_survives_a_map_move_and_resize(self, group_send):
-        token = self.pc(500, 500)
-        self.move(token, 520, 500)
-        self.map.refresh_from_db()
-        stored = bytes(self.map.fog_explored)
-
-        self.update(self.map, x=1000, y=1000, width=2000, height=2000)
-
-        self.map.refresh_from_db()
-        self.assertEqual(bytes(self.map.fog_explored), stored)
-        # The mask stretches with the map: local (520, 500) is now (1040, 1000).
-        self.assertTrue(self.explored(1000 + 1040, 1000 + 1000))
-
-    def test_switching_fog_off_keeps_the_explored_part(self, group_send):
-        token = self.pc(500, 500)
-        self.move(token, 520, 500)
-        self.map.refresh_from_db()
-        stored = bytes(self.map.fog_explored)
-
-        self.update(self.map, data={"fog": {"enabled": False}})
-        self.map.refresh_from_db()
-        self.assertEqual(bytes(self.map.fog_explored), stored)
-        self.update(self.map, data={"fog": {"enabled": True}})
-        self.map.refresh_from_db()
-        self.assertEqual(bytes(self.map.fog_explored), stored)
-
-    def test_reset_explores_afresh_around_the_pcs(self, group_send):
-        token = self.pc(100, 100)
-        self.move(token, 900, 100)
-        self.assertTrue(self.explored(100, 100))
-        group_send.reset_mock()
-
-        with self.captureOnCommitCallbacks(execute=True):
-            operations.reset_fog(self.table, self.map)
-
-        self.assertFalse(self.explored(100, 100))
-        self.assertTrue(self.explored(900, 100))
-        self.assertEqual(
-            sent(group_send, self.table.players_group),
-            [{"type": "object.upserted", "object": self.map.as_dict()}],
-        )
-
-    def test_reset_without_pcs_leaves_nothing_explored(self, group_send):
-        token = self.pc(100, 100)
-        self.move(token, 900, 100)
-        TableObject.objects.filter(pk=token.pk).delete()
-
-        with self.captureOnCommitCallbacks(execute=True):
-            operations.reset_fog(self.table, self.map)
-
-        self.assert_unexplored()
-        self.assertIsNone(self.map.as_dict()["fog"])
-
-    def test_only_map_layer_objects_have_fog_to_reset(self, group_send):
-        note = TableObject.objects.create(table=self.table, kind=TableObject.KIND_NOTE)
-        with self.assertRaisesMessage(ProtocolError, "only battlemaps have fog of war"):
-            operations.reset_fog(self.table, note)
-
-    def test_maps_send_their_fog_and_other_objects_none(self, group_send):
-        self.assertIsNone(self.map.as_dict()["fog"])
-        note = TableObject.objects.create(table=self.table, kind=TableObject.KIND_NOTE)
-        self.assertNotIn("fog", note.as_dict())
-
-        token = self.pc(250, 750)
-        self.move(token, 260, 750)
-        self.map.refresh_from_db()
-        wire = self.map.as_dict()["fog"]
-
-        bits = decoded_bits(wire)
-        mask = fog.Mask.of(self.map)
-        step = 1000 / 256
-        for col, row, expected in ((64, 192, True), (66, 192, True), (200, 192, False)):
-            with self.subTest(col=col, row=row):
-                self.assertEqual(bits[row * wire["cols"] + col], expected)
-                self.assertEqual(
-                    mask.explored_at(self.map, (col + 0.5) * step, (row + 0.5) * step),
-                    expected,
-                )
-
-    def test_invalid_fog_is_refused_and_nothing_changes(self, group_send):
-        with self.assertRaisesMessage(ProtocolError, "unknown fog style"):
-            operations.update_object(
-                self.table, self.map.pk, {"data": {"fog": {"style": "smog"}}}
-            )
-        self.map.refresh_from_db()
-        self.assertEqual(self.map.data["fog"], {"enabled": True})
 
     def test_a_new_map_with_fog_on_reveals_around_the_pcs_under_it(self, group_send):
         self.pc(2300, 300)
@@ -494,19 +373,117 @@ class RevealTests(TestCase):
         mask = fog.Mask.of(new)
         self.assertTrue(mask.explored_at(new, 2300, 300))
         self.assertFalse(mask.explored_at(new, 2300, 300 + 400))
+        self.clear()
 
-    def test_a_cloned_table_keeps_the_fog_settings_but_not_the_explored_part(
-        self, group_send
-    ):
+        # Switching fog on reveals around the PCs on the map.
+        self.update(self.map, data={"fog": {"enabled": False}})
+        self.pc(300, 300)
+        self.token(700, 700, foe=self.wolf)
+        self.pc(-500, -500)
+        self.update(self.map, data={"fog": {"enabled": True}})
+        self.assertTrue(self.explored(300, 300))
+        self.assertFalse(self.explored(700, 700))
+        self.assertFalse(self.explored(5, 5))
+        self.clear()
+
+        # A larger range reveals more.
+        self.update(self.map, data={"fog": {"enabled": False}})
+        self.pc(300, 300)
+        self.update(self.map, data={"fog": {"enabled": True, "range": 2}})
+        self.assertTrue(self.explored(300 + 120, 300))
+        self.assertFalse(self.explored(300 + 200, 300))
+        self.update(self.map, data={"fog": {"enabled": True, "range": 5}})
+        self.assertTrue(self.explored(300 + 270, 300))
+        self.clear()
+
+        # Other changes of the map reveal nothing.
+        self.pc(300, 300)
+        for patch in (
+            {"data": {"fog": {"enabled": True, "style": "frost"}}},
+            {"data": {"fog": {"enabled": True, "range": 3}}},
+            {"data": {"grid": {**GRID, "color": "#ffffff"}}},
+            {"x": 100, "width": 1200},
+        ):
+            with self.subTest(patch=patch):
+                self.update(self.map, **patch)
+                self.assert_unexplored()
+        self.clear()
+
+        # Tokens off fog maps reveal nothing.
+        self.update(self.map, data={"fog": {"enabled": False}})
+        token = self.pc(100, 100)
+        self.move(token, 500, 500)
+        self.assert_unexplored()
+        other = TableObject.objects.create(
+            table=self.table,
+            kind=TableObject.KIND_MAP,
+            layer=TableObject.LAYER_MAP,
+            x=2000,
+            width=500,
+            height=500,
+            data={"grid": GRID},
+        )
+        self.move(token, 2200, 200)
+        # The token is on the other map, so switching fog on here reveals nothing.
+        self.update(self.map, data={"fog": {"enabled": True}})
+        self.move(token, 2300, 300)
+        self.assert_unexplored()
+        other.refresh_from_db()
+        self.assertEqual(bytes(other.fog_explored), b"")
+
+    def test_the_explored_part_is_kept_sent_and_left_behind_by_clones(self, group_send):
+        # Invalid fog is refused and nothing changes.
+        with self.assertRaisesMessage(ProtocolError, "unknown fog style"):
+            operations.update_object(
+                self.table, self.map.pk, {"data": {"fog": {"style": "smog"}}}
+            )
+        self.map.refresh_from_db()
+        self.assertEqual(self.map.data["fog"], {"enabled": True})
+
+        # Maps send their fog, other objects none.
+        self.assertIsNone(self.map.as_dict()["fog"])
+        note = TableObject.objects.create(table=self.table, kind=TableObject.KIND_NOTE)
+        self.assertNotIn("fog", note.as_dict())
+        token = self.pc(250, 750)
+        self.move(token, 260, 750)
+        self.map.refresh_from_db()
+        wire = self.map.as_dict()["fog"]
+        bits = decoded_bits(wire)
+        mask = fog.Mask.of(self.map)
+        step = 1000 / 256
+        for col, row, expected in ((64, 192, True), (66, 192, True), (200, 192, False)):
+            with self.subTest(col=col, row=row):
+                self.assertEqual(bits[row * wire["cols"] + col], expected)
+                self.assertEqual(
+                    mask.explored_at(self.map, (col + 0.5) * step, (row + 0.5) * step),
+                    expected,
+                )
+        self.clear()
+
+        # Switching fog off and on keeps the explored part.
         token = self.pc(500, 500)
         self.move(token, 520, 500)
+        self.map.refresh_from_db()
+        stored = bytes(self.map.fog_explored)
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                self.update(self.map, data={"fog": {"enabled": enabled}})
+                self.map.refresh_from_db()
+                self.assertEqual(bytes(self.map.fog_explored), stored)
 
+        # A cloned table keeps the fog settings but not the explored part.
         clone = cloning.clone_table(self.table, plot=self.campaign.get_or_create_plot())
-
         copy = clone.tableobject_set.get(layer=TableObject.LAYER_MAP)
         self.assertEqual(copy.data["fog"], {"enabled": True})
         self.assertEqual(bytes(copy.fog_explored), b"")
         self.assertIsNone(copy.as_dict()["fog"])
+
+        # The mask survives a map move and resize, stretched with the map: local
+        # (520, 500) is now (1040, 1000).
+        self.update(self.map, x=1000, y=1000, width=2000, height=2000)
+        self.map.refresh_from_db()
+        self.assertEqual(bytes(self.map.fog_explored), stored)
+        self.assertTrue(self.explored(1000 + 1040, 1000 + 1000))
 
 
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
@@ -585,7 +562,7 @@ class FogSocketTests(TransactionTestCase):
             self.assertEqual(upserted["fog"]["cols"], 256)
         self.assertNotEqual(await self.stored(), b"")
 
-    async def test_the_gm_resets_fog_and_players_may_not(self):
+    async def test_the_gm_removes_a_battlemap_and_players_may_not(self):
         def explore():
             target = TableObject.objects.get(pk=self.map.pk)
             mask = fog.Mask.of(target)
@@ -594,9 +571,12 @@ class FogSocketTests(TransactionTestCase):
             target.save()
 
         await database_sync_to_async(explore)()
+        # Not even while the GM lets players edit everything.
+        await database_sync_to_async(allow)(self.table, {"edit_all": True})
         gm = await self.join(self.gm)
         player = await self.join(self.player)
 
+        # The GM resets the fog, players may not.
         await player.send_json_to({"type": "fog.reset", "id": str(self.map.pk)})
         self.assertEqual(
             await player.receive_json_from(),
@@ -606,7 +586,6 @@ class FogSocketTests(TransactionTestCase):
                 "id": str(self.map.pk),
             },
         )
-
         await gm.send_json_to({"type": "fog.reset", "id": str(self.map.pk)})
         upserted = await self.map_upsert(player)
 
@@ -619,13 +598,8 @@ class FogSocketTests(TransactionTestCase):
         self.assertTrue(explored.explored_at(target, 100, 100))
         self.assertEqual(upserted["fog"], fog.wire(target.fog_explored))
 
-    async def test_the_gm_removes_a_battlemap_and_players_may_not(self):
-        # Not even while the GM lets players edit everything.
-        await database_sync_to_async(allow)(self.table, {"edit_all": True})
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
         message = {"type": "battlemap.remove", "id": str(self.map.pk)}
-
+        stored = await self.stored()
         await player.send_json_to(message)
         self.assertEqual(
             await player.receive_json_from(),
@@ -635,7 +609,7 @@ class FogSocketTests(TransactionTestCase):
                 "id": str(self.map.pk),
             },
         )
-        self.assertEqual(await self.stored(), b"")
+        self.assertEqual(await self.stored(), stored)
 
         await gm.send_json_to(message)
         upserted = await self.map_upsert(player)

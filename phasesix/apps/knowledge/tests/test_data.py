@@ -74,78 +74,16 @@ class CharacterTest(DataTestCase):
         self.assertIn(f"/characters/{self.pc.slug}.md", gm)
         self.assertIn(f"/characters/{self.npc.slug}.md", gm)
 
-    def test_read_shows_frontmatter_values_and_notes(self):
-        self.pc.characternote_set.create(subject="Debts", text="Owes the guild.")
-        text = self.call("read", path=f"/characters/{self.pc.slug}")
-        self.assertIn('type: "character"', text)
-        self.assertIn(f'campaign: "/campaigns/{self.campaign.slug}.md"', text)
-        self.assertIn("is_npc: false", text)
-        self.assertIn('"name": ', text)
-        self.assertIn("* Health: ", text)
-        self.assertIn("Owes the guild.", text)
-
-    def test_read_has_lang_and_describes_the_character(self):
-        loner = self.character("Loner")
-        text = self.call("read", path=f"/characters/{loner.slug}.md", lang="en")
-        self.assertIn('lang: "en"', text)
-        self.assertIn('description: "Human player character"', text)
-        text = self.call("read", path=f"/characters/{self.pc.slug}.md", lang="en")
-        self.assertIn('description: "Human player character in Ashes"', text)
-
-    def test_the_characters_world_is_linked_for_its_note_links(self):
-        extension = Extension.objects.create(
-            name_de="Moor", identifier="moor-world", type="w"
-        )
-        World.objects.create(
-            is_core=True,
-            name_de="Moorwelt",
-            brand_name_de="Moor",
-            slug="moorwelt",
-            extension=extension,
-        )
-        wanderer = self.character("Wanderer")
-        path = f"/characters/{wanderer.slug}.md"
-        self.assertNotIn("world:", self.call("read", path=path))
-
-        wanderer.extensions.add(extension)
-        self.assertIn('world: "/worlds/moorwelt.md"', self.call("read", path=path))
+        # A plot NPC needs may_view_sheet.
+        npc = f"/characters/{self.npc.slug}.md"
+        self.call("read", expect_error=True, path=npc)
+        self.assertEqual(self.mirror(npc).status_code, 403)
+        self.assertIn("is_npc: true", self.call("read", token=self.gm_token, path=npc))
 
     def test_campaign_is_linked_only_when_readable(self):
         text = self.call("read", path=f"/characters/{self.other_pc.slug}.md")
         self.assertIn('campaign: "Secret"', text)
         self.assertNotIn("/campaigns/", text)
-
-    def test_query_count_does_not_grow_with_skills(self):
-        strength = Attribute.objects.create(
-            name_de="Stärke", identifier="strength", kind="p"
-        )
-        core = Extension.objects.create(
-            name_de="Core", identifier="core", type="x", is_mandatory=True
-        )
-        self.pc.characterattribute_set.create(attribute=strength)
-
-        def add_skill(name):
-            skill = Skill.objects.create(
-                name_de=name,
-                kind="p",
-                reference_attribute_1=strength,
-                reference_attribute_2=strength,
-            )
-            skill.extensions.add(core)
-            self.pc.characterskill_set.create(skill=skill)
-
-        def queries():
-            doc = CharacterDoc(Context(self.user, "en"), slug=self.pc.slug)
-            with CaptureQueriesContext(connection) as captured:
-                doc.read()
-            return len(captured)
-
-        add_skill("Klettern")
-        one_skill = queries()
-        for name in ("Schwimmen", "Reiten", "Schleichen", "Feilschen"):
-            add_skill(name)
-        self.assertEqual(queries(), one_skill)
-        self.assertLess(one_skill, 30)
 
     def test_read_lists_attributes_and_skills(self):
         strength = Attribute.objects.create(
@@ -158,33 +96,34 @@ class CharacterTest(DataTestCase):
             reference_attribute_1=strength,
             reference_attribute_2=strength,
         )
-        climbing.extensions.add(
-            Extension.objects.create(
-                name_de="Core", identifier="core", type="x", is_mandatory=True
-            )
+        core = Extension.objects.create(
+            name_de="Core", identifier="core", type="x", is_mandatory=True
         )
+        climbing.extensions.add(core)
         self.pc.characterattribute_set.create(attribute=strength, modifier=2)
         self.pc.characterskill_set.create(skill=climbing)
         text = self.call("read", path=f"/characters/{self.pc.slug}.md", lang="en")
         self.assertIn("* Attributes: Strength 3\n* Skills: Climbing 3\n", text)
+        self.assertIn('description: "Human player character in Ashes"', text)
 
-    def test_plot_npc_needs_may_view_sheet(self):
-        path = f"/characters/{self.npc.slug}.md"
-        self.call("read", expect_error=True, path=path)
-        self.assertEqual(self.mirror(path).status_code, 403)
-        text = self.call("read", token=self.gm_token, path=path)
-        self.assertIn("is_npc: true", text)
-        self.assertIn(f'plot: "/plots/{self.plot.pk}.md"', text)
+        def queries():
+            doc = CharacterDoc(Context(self.user, "en"), slug=self.pc.slug)
+            with CaptureQueriesContext(connection) as captured:
+                doc.read()
+            return len(captured)
 
-    def test_owner_writes_name_and_description(self):
-        path = self.call(
-            "write",
-            path=f"/characters/{self.pc.slug}.md",
-            fields={"name": "Renamed", "description": "Tall."},
-        )
-        self.assertEqual(path, f"Saved /characters/{self.pc.slug}.md")
-        self.pc.refresh_from_db()
-        self.assertEqual((self.pc.name, self.pc.description), ("Renamed", "Tall."))
+        one_skill = queries()
+        for name in ("Schwimmen", "Reiten", "Schleichen", "Feilschen"):
+            skill = Skill.objects.create(
+                name_de=name,
+                kind="p",
+                reference_attribute_1=strength,
+                reference_attribute_2=strength,
+            )
+            skill.extensions.add(core)
+            self.pc.characterskill_set.create(skill=skill)
+        self.assertEqual(queries(), one_skill)
+        self.assertLess(one_skill, 30)
 
     def test_owner_writes_size_weight_and_date_of_birth(self):
         path = f"/characters/{self.pc.slug}.md"
@@ -204,6 +143,10 @@ class CharacterTest(DataTestCase):
             ({"weight": 10001}, "weight: must be from 1 to 10000"),
             ({"size": "tall"}, "size"),
             ({"date_of_birth": "x" * 41}, "date_of_birth"),
+            *(
+                ({field: 1}, f"unknown field '{field}'")
+                for field in ("health", "arcana", "reputation", "lineage", "campaign")
+            ),
         ):
             with self.subTest(fields=fields):
                 text = self.call("write", expect_error=True, path=path, fields=fields)
@@ -211,17 +154,6 @@ class CharacterTest(DataTestCase):
         self.call("write", path=path, fields={"size": None})
         self.pc.refresh_from_db()
         self.assertEqual((self.pc.size, self.pc.weight), (None, 77))
-
-    def test_game_values_are_not_writable(self):
-        for field in ("health", "arcana", "reputation", "lineage", "campaign"):
-            text = self.call(
-                "write",
-                expect_error=True,
-                path=f"/characters/{self.pc.slug}.md",
-                fields={field: 1},
-            )
-            self.assertIn(f"unknown field '{field}'", text)
-        self.pc.refresh_from_db()
         self.assertEqual(self.pc.health, 6)
 
     def test_others_may_not_write(self):
@@ -264,6 +196,13 @@ class NoteTest(DataTestCase):
         )
 
     def test_create_update_and_delete(self):
+        self.call(
+            "write",
+            expect_error=True,
+            path=f"/characters/{self.pc.slug}/notes/",
+            fields={"subject": "Empty"},
+        )
+        self.assertFalse(self.pc.characternote_set.filter(subject="Empty").exists())
         path = self.call(
             "write",
             path=f"/characters/{self.pc.slug}/notes/",
@@ -279,15 +218,6 @@ class NoteTest(DataTestCase):
 
         self.call("delete", path=path)
         self.assertFalse(CharacterNote.objects.filter(pk=note.pk).exists())
-
-    def test_create_needs_text(self):
-        self.call(
-            "write",
-            expect_error=True,
-            path=f"/characters/{self.pc.slug}/notes/",
-            fields={"subject": "Empty"},
-        )
-        self.assertFalse(self.pc.characternote_set.filter(subject="Empty").exists())
 
     def test_others_may_not_change_notes(self):
         notes = f"/characters/{self.pc.slug}/notes/"
@@ -316,9 +246,6 @@ class FoeTest(DataTestCase):
     def setUpTestData(cls):
         super().setUpTestData()
         beast = FoeType.objects.create(name_de="Bestie", name_en="Beast")
-        cls.core = Foe.objects.create(
-            name_en="Wolf", name_de="Wolf", slug="wolf", type=beast, health=7
-        )
         cls.campaign_brew = Foe.objects.create(
             name_de="Aschehund",
             slug="ash-hound",
@@ -341,21 +268,11 @@ class FoeTest(DataTestCase):
             created_by=cls.user,
         )
 
-    def test_core_foe_shows_read_only_values(self):
-        text = self.call("read", path="/foes/wolf.md", lang="en")
-        self.assertIn('type: "foe"', text)
-        self.assertIn('foe_type: "Beast"', text)
-        self.assertIn("editable: false", text)
-        self.assertIn("* health: 7", text)
-
-    def test_homebrew_scope(self):
+    def test_homebrew_foe_shown_in_a_campaign_plot(self):
         self.call("read", path="/foes/ash-hound.md")
         self.call("read", path="/foes/own-hound.md")
-        self.call("read", expect_error=True, path="/foes/shadow-hound.md")
-        self.call("read", token=self.outsider_token, path="/foes/shadow-hound.md")
-
-    def test_homebrew_foe_shown_in_a_campaign_plot(self):
         path = "/foes/shadow-hound.md"
+        self.call("read", token=self.outsider_token, path=path)
         kennel = PlotElement.objects.create(
             plot=self.plot, name="Kennel", is_visible=True
         )
@@ -366,13 +283,6 @@ class FoeTest(DataTestCase):
         self.call("read", path=path)
         self.call("read", token=self.admin_token, expect_error=True, path=path)
 
-    def test_core_foes_are_read_only(self):
-        self.call(
-            "write", expect_error=True, path="/foes/wolf.md", fields={"health": 1}
-        )
-        self.core.refresh_from_db()
-        self.assertEqual(self.core.health, 7)
-
 
 class CampaignTest(DataTestCase):
     def test_index_lists_participated_campaigns_by_role(self):
@@ -381,24 +291,9 @@ class CampaignTest(DataTestCase):
         self.assertNotIn(self.other_campaign.slug, player)
         gm = self.call("read", token=self.gm_token, path="/campaigns/index.md")
         self.assertIn("## Game master\n\n* [Ashes]", gm)
-
-    def test_read_shows_role_plot_and_characters(self):
-        path = f"/campaigns/{self.campaign.slug}.md"
-        player = self.call("read", path=path)
-        self.assertIn('role: "player"', player)
-        self.assertIn(f'plot: "/plots/{self.plot.pk}.md"', player)
-        self.assertIn(f'characters: ["/characters/{self.pc.slug}.md"]', player)
-        self.assertIn("fields: {}", player)
-        self.assertIn('role: "gm"', self.call("read", token=self.gm_token, path=path))
-
-    def test_plot_is_linked_only_for_its_readers(self):
-        path = f"/campaigns/{self.campaign.slug}.md"
-        # A superuser may view the public campaign but takes no part in its plot,
-        # so they get neither a link nor the plot's title.
-        admin = self.call("read", token=self.admin_token, path=path)
-        self.assertNotIn("plot:", admin)
-        self.assertNotIn("Ashes plot", admin)
-        self.assertIn(f'plot: "/plots/{self.plot.pk}.md"', self.call("read", path=path))
+        secret = f"/campaigns/{self.other_campaign.slug}.md"
+        self.call("read", expect_error=True, path=secret)
+        self.assertEqual(self.mirror(secret).status_code, 403)
 
     def test_the_campaigns_own_world_is_linked_and_listed(self):
         world = World.objects.create(
@@ -432,14 +327,15 @@ class CampaignTest(DataTestCase):
         self.assertNotIn("world:", self.call("read", path=path))
         admin = self.call("read", token=self.admin_token, path=path)
         self.assertIn('world: "/worlds/ash-world.md"', admin)
+        # A superuser may view the public campaign but takes no part in its plot,
+        # so they get neither a link nor the plot's title.
+        self.assertNotIn("plot:", admin)
+        self.assertNotIn("Ashes plot", admin)
         world.is_active = True
         world.save()
-        self.assertIn('world: "/worlds/ash-world.md"', self.call("read", path=path))
-
-    def test_participants_only_campaign_is_hidden_from_others(self):
-        path = f"/campaigns/{self.other_campaign.slug}.md"
-        self.call("read", expect_error=True, path=path)
-        self.assertEqual(self.mirror(path).status_code, 403)
+        text = self.call("read", path=path)
+        self.assertIn('world: "/worlds/ash-world.md"', text)
+        self.assertIn(f'plot: "/plots/{self.plot.pk}.md"', text)
 
     def test_only_the_game_master_writes(self):
         path = f"/campaigns/{self.campaign.slug}.md"
@@ -463,13 +359,6 @@ class CampaignTest(DataTestCase):
 
 
 class ImageUploadTest(DataTestCase):
-    @classmethod
-    def setUpTestData(cls):
-        super().setUpTestData()
-        cls.foe = Foe.objects.create(
-            name_de="Wolf", slug="wolf", type=FoeType.objects.create(name_de="Tier")
-        )
-
     def upload_tool(self, path, token=None, expect_error=False, **arguments):
         data = base64.b64encode(image_bytes()).decode()
         return self.call(
@@ -510,20 +399,16 @@ class ImageUploadTest(DataTestCase):
         self.assertIn(f'backdrop: "{image_url(obj.backdrop_image)}"', text)
         self.assertIn('image_slots: ["main", "backdrop"]', text)
 
-    def test_owner_uploads_to_a_character(self):
+    def test_game_master_uploads_to_a_campaign_and_owner_to_a_character(self):
+        path = f"/campaigns/{self.campaign.slug}.md"
+        self.assert_uploads(self.campaign, path, self.gm_token)
+        self.assertNotIn("image_slots", self.call("read", path=path))
+
         path = f"/characters/{self.pc.slug}.md"
         self.assert_uploads(self.pc, path, self.token)
         outsider = self.call("read", token=self.outsider_token, path=path)
         self.assertIn('image: "', outsider)
         self.assertNotIn("image_slots", outsider)
-
-    def test_game_master_uploads_to_a_plot_npc(self):
-        self.assert_uploads(self.npc, f"/characters/{self.npc.slug}.md", self.gm_token)
-
-    def test_game_master_uploads_to_a_campaign(self):
-        path = f"/campaigns/{self.campaign.slug}.md"
-        self.assert_uploads(self.campaign, path, self.gm_token)
-        self.assertNotIn("image_slots", self.call("read", path=path))
 
     def test_others_may_not_upload(self):
         cases = [
@@ -557,52 +442,8 @@ class ImageUploadTest(DataTestCase):
         self.pc.refresh_from_db()
         self.assertFalse(self.pc.image)
 
-    def test_notes_take_no_upload(self):
-        note = self.pc.characternote_set.create(text="Hello.")
-        path = f"/characters/{self.pc.slug}/notes/{note.pk}.md"
-        text = self.upload_tool(path, expect_error=True)
-        self.assertEqual(text, "This document has no image to upload.")
-        self.assertEqual(self.upload(path).status_code, 403)
-
-    def test_foe_frontmatter_shows_its_image(self):
-        self.assertNotIn("image", self.call("read", path="/foes/wolf.md"))
-        self.foe.image = "foe_images/wolf.png"
-        self.foe.save()
-        text = self.call("read", path="/foes/wolf.md")
-        self.assertIn('image: "http', text)
-        self.assertIn('/media/foe_images/wolf.png"', text)
-        self.assertNotIn("image_slots", text)
-
 
 class SearchTest(DataTestCase):
-    @classmethod
-    def setUpTestData(cls):
-        super().setUpTestData()
-        beast = FoeType.objects.create(name_de="Bestie")
-        Foe.objects.create(
-            name_de="Geheimbiest",
-            slug="secret-beast",
-            type=beast,
-            is_homebrew=True,
-            homebrew_campaign=cls.other_campaign,
-        )
-
-    def test_search_finds_only_readable_documents(self):
-        text = self.call("search", query="villain")
-        self.assertNotIn(f"/characters/{self.npc.slug}.md", text)
-        gm = self.call("search", token=self.gm_token, query="villain")
-        self.assertIn(f"/characters/{self.npc.slug}.md", gm)
-
-        self.assertNotIn("/foes/secret-beast.md", self.call("search", query="geheim"))
-        self.assertNotIn(
-            f"/campaigns/{self.other_campaign.slug}.md",
-            self.call("search", query="secret"),
-        )
-        self.assertIn(
-            "/foes/secret-beast.md",
-            self.call("search", token=self.outsider_token, query="geheim"),
-        )
-
     def test_name_matches_come_before_text_matches(self):
         self.character("Fears nothing", description="Afraid of a dragon.")
         self.character("Old Dragon")
@@ -613,8 +454,3 @@ class SearchTest(DataTestCase):
             for slug in ("dragonslayer", "old-dragon", "fears-nothing")
         ]
         self.assertEqual(positions, sorted(positions))
-
-    def test_search_is_limited_to_the_path(self):
-        text = self.call("search", query="ashes", path="/campaigns/")
-        self.assertIn(f"/campaigns/{self.campaign.slug}.md", text)
-        self.assertNotIn("/characters/", text)

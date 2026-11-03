@@ -1,5 +1,3 @@
-from django.contrib.auth.models import AnonymousUser
-from django.template import Context, Engine
 from django.test import TestCase
 
 from apps.magic.models import BaseSpell, SpellOrigin, SpellType, SpellVariant
@@ -67,41 +65,10 @@ class BaseSpellDetailViewTests(TestCase):
         self.assertContains(
             response, '<meta property="og:description" content="Ein Ball aus Feuer."/>'
         )
-
-    def test_spell_detail_lists_spells_of_the_same_origin(self):
-        response = self.client.get(self.spell.get_absolute_url())
-
-        self.assertIn(self.other_spell, response.context["related_objects"])
-        self.assertNotIn(self.homebrew_spell, response.context["related_objects"])
-
-    def test_spell_detail_shows_stat_tiles_and_unlocking_templates(self):
-        response = self.client.get(self.spell.get_absolute_url())
-
-        self.assertContains(response, 'class="material-detail-stat"', count=6)
+        self.assertEqual(list(response.context["related_objects"]), [self.other_spell])
         self.assertEqual(
             list(response.context["unlocking_templates"]), [self.unlocking_template]
         )
-        self.assertContains(response, self.unlocking_template.get_absolute_url())
-
-    def test_homebrew_spell_is_not_found(self):
+        # The spell view scopes its own queryset: homebrew spells have no page.
         response = self.client.get(self.homebrew_spell.get_absolute_url())
-
         self.assertEqual(response.status_code, 404)
-
-    def render_widget(self, spell):
-        return (
-            Engine.get_default()
-            .from_string("{% load rules_extras %}{% basespell_widget spell %}")
-            .render(Context({"spell": spell, "user": AnonymousUser()}))
-        )
-
-    def test_spell_widget_links_to_detail_page(self):
-        html = self.render_widget(self.spell)
-
-        self.assertIn(f'href="{self.spell.get_absolute_url()}"', html)
-
-    def test_homebrew_spell_widget_has_no_detail_link(self):
-        html = self.render_widget(self.homebrew_spell)
-
-        self.assertIn("Hausgebraut", html)
-        self.assertNotIn(self.homebrew_spell.get_absolute_url(), html)

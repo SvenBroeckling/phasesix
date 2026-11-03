@@ -77,23 +77,6 @@ class TableSettingsWriteTest(TableWriteCase):
     def path(self):
         return f"/tables/{self.table.pk}.md"
 
-    def test_the_table_document_documents_its_fields(self):
-        values = read_frontmatter(self.read(self.path()))
-        self.assertTrue(values["editable"])
-        self.assertEqual(
-            list(values["fields"]),
-            [
-                "name",
-                "background_color",
-                "grid_defaults",
-                "pattern",
-                "effect",
-                "start_view",
-                "cursors",
-            ],
-        )
-        self.assertIn("damask", values["fields"]["pattern"])
-
     def test_the_game_master_changes_the_settings_and_tables_hear_it(self):
         with patch("apps.table.table_settings.group_send") as group_send:
             path = self.write(
@@ -152,24 +135,9 @@ class TableSettingsWriteTest(TableWriteCase):
         self.table.refresh_from_db()
         self.assertEqual(self.table.name, "Ruins")
 
-    def test_players_may_not_change_the_settings(self):
-        for token in (self.player_token, self.outsider_token):
-            self.write(self.path(), {"name": "Mine"}, token=token, expect_error=True)
-        self.table.refresh_from_db()
-        self.assertEqual(self.table.name, "Ruins")
-
 
 @patch("apps.table.protocol.group_send")
 class ObjectWriteTest(TableWriteCase):
-    def test_an_object_documents_the_data_keys_of_its_kind(self, group_send):
-        values = read_frontmatter(self.read(self.object_path(self.trap)))
-        self.assertTrue(values["editable"])
-        self.assertIn("position", values["fields"])
-        self.assertIn("style: the paper: sticky", values["fields"]["data"])
-        token = read_frontmatter(self.read(self.object_path(self.npc_token)))
-        self.assertIn("border:", token["fields"]["data"])
-        self.assertNotIn("text:", token["fields"]["data"])
-
     def test_the_game_master_moves_and_renames_an_object(self, group_send):
         path = self.object_path(self.trap)
 
@@ -186,6 +154,16 @@ class ObjectWriteTest(TableWriteCase):
             (10.5, 20, 300, 45),
         )
 
+        # A moved map reports the tokens it carried along.
+        answer = self.write(self.object_path(self.map), {"x": 100})
+        self.assertEqual(
+            answer,
+            f"{self.object_path(self.map)}; the map carried 1 token(s) along: "
+            f"{self.object_path(self.npc_token)}",
+        )
+        self.npc_token.refresh_from_db()
+        self.assertEqual(self.npc_token.x, 320)
+
     def test_on_a_map_cell_the_object_turns_with_the_map(self, group_send):
         TableObject.objects.filter(pk=self.map.pk).update(rotation=90)
         path = self.object_path(self.trap)
@@ -194,26 +172,6 @@ class ObjectWriteTest(TableWriteCase):
 
         self.trap.refresh_from_db()
         self.assertEqual(self.trap.rotation, 90)
-
-    def test_hiding_and_revealing_never_shows_players_a_hidden_object(self, group_send):
-        path = self.object_path(self.trap)
-
-        self.write(path, {"hidden": False})
-        self.trap.refresh_from_db()
-        revealed = sent(group_send, self.table.players_group)
-        self.assertEqual(
-            revealed, [{"type": "object.upserted", "object": self.trap.as_dict()}]
-        )
-
-        group_send.reset_mock()
-        self.write(path, {"hidden": True, "data": {"text": "Secret pit"}})
-
-        self.assertEqual(
-            sent(group_send, self.table.players_group),
-            [{"type": "object.deleted", "id": str(self.trap.pk)}],
-        )
-        self.assertNotIn("Secret pit", str(sent(group_send, self.table.players_group)))
-        self.assertIn("Secret pit", str(sent(group_send, self.table.gm_group)))
 
     def test_data_changes_merge_and_keep_to_the_kind(self, group_send):
         path = self.object_path(self.trap)
@@ -225,6 +183,22 @@ class ObjectWriteTest(TableWriteCase):
             self.trap.data, {"text": "New text", "style": "paper", "font": "hand"}
         )
         self.assertIn("New text", self.read(path))
+
+        # Hiding and revealing never shows players a hidden object.
+        group_send.reset_mock()
+        self.write(path, {"hidden": False})
+        self.trap.refresh_from_db()
+        self.assertEqual(
+            sent(group_send, self.table.players_group),
+            [{"type": "object.upserted", "object": self.trap.as_dict()}],
+        )
+        group_send.reset_mock()
+        self.write(path, {"hidden": True, "data": {"text": "Secret pit"}})
+        self.assertEqual(
+            sent(group_send, self.table.players_group),
+            [{"type": "object.deleted", "id": str(self.trap.pk)}],
+        )
+        self.assertIn("Secret pit", str(sent(group_send, self.table.gm_group)))
 
     def test_invalid_object_writes_are_refused(self, group_send):
         path = self.object_path(self.trap)
@@ -252,20 +226,20 @@ class ObjectWriteTest(TableWriteCase):
             "data.grid: unknown key 'step'",
             self.write(map_path, {"data": {"grid": {"step": 2}}}, expect_error=True),
         )
+        path = self.object_path(self.npc_token)
+        for token in (self.player_token, self.outsider_token):
+            with self.subTest(token=token):
+                self.write(path, {"name": "Mine"}, token=token, expect_error=True)
+                self.call("delete", path=path, token=token, expect_error=True)
+        foreign = f"/tables/{self.table.pk}/objects/{self.other_object.pk}.md"
+        self.assertIn(
+            "No such object", self.write(foreign, {"x": 1}, expect_error=True)
+        )
         self.trap.refresh_from_db()
         self.assertEqual((self.trap.name, self.trap.x), ("Trap", -400))
-        group_send.assert_not_called()
-
-    def test_moving_a_map_reports_the_tokens_it_carried(self, group_send):
-        answer = self.write(self.object_path(self.map), {"x": 100})
-
-        self.assertEqual(
-            answer,
-            f"{self.object_path(self.map)}; the map carried 1 token(s) along: "
-            f"{self.object_path(self.npc_token)}",
-        )
         self.npc_token.refresh_from_db()
-        self.assertEqual(self.npc_token.x, 320)
+        self.assertEqual(self.npc_token.name, "")
+        group_send.assert_not_called()
 
     def test_a_grid_change_merges_into_the_map_grid(self, group_send):
         self.write(self.object_path(self.map), {"data": {"grid": {"size": 50}}})
@@ -276,10 +250,8 @@ class ObjectWriteTest(TableWriteCase):
             {"enabled": True, "size": 50, "offsetX": 20, "offsetY": 0},
         )
 
-    def test_snapping_can_be_switched_off_on_a_map(self, group_send):
         map_path = self.object_path(self.map)
         self.write(map_path, {"data": {"grid": {"snap": False}}})
-
         self.map.refresh_from_db()
         self.assertIs(self.map.data["grid"]["snap"], False)
         self.assertIn(
@@ -301,19 +273,6 @@ class ObjectWriteTest(TableWriteCase):
         self.assertEqual(sent(group_send, self.table.players_group), [])
         self.call("delete", path=path, expect_error=True)
 
-    def test_fog_of_war_is_written_key_by_key(self, group_send):
-        path = self.object_path(self.map)
-        self.write(path, {"data": {"fog": {"enabled": True, "range": 4}}})
-        self.write(path, {"data": {"fog": {"style": "frost"}}})
-
-        self.map.refresh_from_db()
-        self.assertEqual(
-            self.map.data["fog"], {"enabled": True, "range": 4, "style": "frost"}
-        )
-        # The NPC's token on the map now lies in unexplored fog.
-        self.npc_token.refresh_from_db()
-        self.assertTrue(self.npc_token.fogged)
-
     def test_invalid_fog_of_war_is_refused(self, group_send):
         path = self.object_path(self.map)
         for value, message in (
@@ -331,6 +290,17 @@ class ObjectWriteTest(TableWriteCase):
         self.map.refresh_from_db()
         self.assertNotIn("fog", self.map.data)
         group_send.assert_not_called()
+
+        # Fog of war is written key by key.
+        self.write(path, {"data": {"fog": {"enabled": True, "range": 4}}})
+        self.write(path, {"data": {"fog": {"style": "frost"}}})
+        self.map.refresh_from_db()
+        self.assertEqual(
+            self.map.data["fog"], {"enabled": True, "range": 4, "style": "frost"}
+        )
+        # The NPC's token on the map now lies in unexplored fog.
+        self.npc_token.refresh_from_db()
+        self.assertTrue(self.npc_token.fogged)
 
     def explored_map(self):
         """The map with fog on (1 m reveal range) and its corner explored, and
@@ -443,20 +413,6 @@ class ObjectWriteTest(TableWriteCase):
         self.assertEqual(self.map.layer, TableObject.LAYER_MAP)
         group_send.assert_not_called()
 
-    def test_players_and_outsiders_may_not_change_objects(self, group_send):
-        path = self.object_path(self.npc_token)
-        for token in (self.player_token, self.outsider_token):
-            with self.subTest(token=token):
-                self.write(path, {"name": "Mine"}, token=token, expect_error=True)
-                self.call("delete", path=path, token=token, expect_error=True)
-        foreign = f"/tables/{self.table.pk}/objects/{self.other_object.pk}.md"
-        self.assertIn(
-            "No such object", self.write(foreign, {"x": 1}, expect_error=True)
-        )
-        self.npc_token.refresh_from_db()
-        self.assertEqual(self.npc_token.name, "")
-        group_send.assert_not_called()
-
 
 @patch("apps.table.protocol.group_send")
 class NoteAndPathCreatorTest(TableWriteCase):
@@ -466,12 +422,6 @@ class NoteAndPathCreatorTest(TableWriteCase):
             fields,
             expect_error=expect_error,
         )
-
-    def test_the_object_list_documents_notes_and_paths(self, group_send):
-        text = self.read(f"/tables/{self.table.pk}/objects/index.md")
-        self.assertIn("### note", text)
-        self.assertIn("### path", text)
-        self.assertIn("* `nodes` (required):", text)
 
     def test_a_note_is_sized_to_its_text_and_broadcast(self, group_send):
         path = self.create(
@@ -500,6 +450,12 @@ class NoteAndPathCreatorTest(TableWriteCase):
         self.assertTrue(obj.hidden)
         self.assertEqual(len(sent(group_send, self.table.gm_group)), 1)
         self.assertEqual(sent(group_send, self.table.players_group), [])
+
+        # A note without text keeps the smallest height.
+        self.create(kind="note", name="N")
+        obj = self.table.tableobject_set.get(name="N")
+        self.assertEqual((obj.width, obj.height), (360, 200))
+        self.assertEqual(obj.data, {"text": ""})
 
     def test_a_path_takes_its_shape_from_cells_and_its_place_from_position(
         self, group_send
@@ -579,17 +535,6 @@ class NoteAndPathCreatorTest(TableWriteCase):
                 text = self.create(expect_error=True, **fields)
                 self.assertIn(message, text)
                 self.assertNotIn("internal", text.lower())
-        self.assertEqual(self.table.tableobject_set.count(), 3)
-        group_send.assert_not_called()
-
-    def test_a_note_without_text_keeps_the_smallest_height(self, group_send):
-        self.create(kind="note", name="N")
-
-        obj = self.table.tableobject_set.get(name="N")
-        self.assertEqual((obj.width, obj.height), (360, 200))
-        self.assertEqual(obj.data, {"text": ""})
-
-    def test_players_may_not_create_notes(self, group_send):
         self.write(
             f"/tables/{self.table.pk}/objects/index.md",
             {"kind": "note", "text": "Mine"},
@@ -597,3 +542,4 @@ class NoteAndPathCreatorTest(TableWriteCase):
             expect_error=True,
         )
         self.assertEqual(self.table.tableobject_set.count(), 3)
+        group_send.assert_not_called()

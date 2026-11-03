@@ -94,9 +94,12 @@ class PlotTableModelTests(TestCase):
                 with self.assertRaises(IntegrityError):
                     Table.objects.create(name="Wrong", **fields)
 
-    def test_clone_copies_table_settings_and_cloth_as_own_file(self):
-        copy = clone_table(self.table, plot=self.plot)
+    def test_clone_keeps_objects_and_copies_their_files(self):
+        npc_copy = self.npc.clone(plot=self.plot, created_by=self.gm)
 
+        copy = clone_table(self.table, plot=self.plot, npc_map={self.npc.pk: npc_copy})
+
+        # Settings and cloth, the cloth as a file of its own.
         self.assertIsNone(copy.campaign)
         self.assertEqual(copy.plot, self.plot)
         self.assertEqual(copy.name, self.table.name)
@@ -107,9 +110,6 @@ class PlotTableModelTests(TestCase):
         self.assertTrue(copy.cloth_image)
         self.assertNotEqual(copy.cloth_image.name, self.table.cloth_image.name)
         self.assertEqual(read(copy.cloth_image), read(self.table.cloth_image))
-
-    def test_clone_keeps_objects_and_copies_their_files(self):
-        copy = clone_table(self.table, plot=self.plot, npc_map={self.npc.pk: self.npc})
 
         map_copy = copy.tableobject_set.get(kind="map")
         self.assertNotEqual(map_copy.pk, self.map.pk)
@@ -123,11 +123,7 @@ class PlotTableModelTests(TestCase):
         self.assertTrue(note.hidden)
         self.assertEqual(note.data, {"text": "Hi"})
 
-    def test_clone_drops_player_tokens_remaps_npcs_and_clears_controllers(self):
-        npc_copy = self.npc.clone(plot=self.plot, created_by=self.gm)
-
-        copy = clone_table(self.table, plot=self.plot, npc_map={self.npc.pk: npc_copy})
-
+        # Player tokens are dropped, NPCs remapped, controllers and combats cleared.
         tokens = copy.tableobject_set.filter(kind="token")
         self.assertEqual(
             sorted(tokens.values_list("name", flat=True)), ["Innkeeper", "Wolf"]
@@ -140,41 +136,36 @@ class PlotTableModelTests(TestCase):
         self.assertEqual(foe_token.data, {"health": {"value": 3}})
         self.assertFalse(Combat.objects.filter(table=copy).exists())
 
-    def test_clone_drops_npc_tokens_without_a_copy(self):
-        copy = clone_table(self.table, plot=self.plot)
+        # Deleting a plot table deletes its files, not the original's.
+        files = {
+            copy.cloth_image.name.removeprefix("table/"),
+            map_copy.file.name.removeprefix("table/"),
+        }
+        self.assertLessEqual(files, stored_table_files())
+        with self.captureOnCommitCallbacks(execute=True):
+            copy.delete()
+        self.assertFalse(files & stored_table_files())
+        self.assertTrue(self.map.file.storage.exists(self.map.file.name))
 
+        # NPC tokens without a copy are dropped.
+        copy = clone_table(self.table, plot=self.plot)
         self.assertEqual(
             list(
                 copy.tableobject_set.filter(kind="token").values_list("name", flat=True)
             ),
             ["Wolf"],
         )
+        copy.delete()
 
-    def test_failed_clone_removes_the_copied_files(self):
+        # A failed clone removes the files it copied.
         before = stored_table_files()
         broken = TableObject(table=self.table, kind="image", z=99, data={})
         broken.file.name = "table/missing.png"
         broken.save()
-
         with self.assertRaises(FileNotFoundError):
             clone_table(self.table, plot=self.plot)
-
         self.assertEqual(stored_table_files(), before)
         self.assertEqual(Table.objects.filter(plot=self.plot).count(), 0)
-
-    def test_deleting_a_plot_table_deletes_its_files(self):
-        copy = clone_table(self.table, plot=self.plot)
-        files = {
-            copy.cloth_image.name.removeprefix("table/"),
-            copy.tableobject_set.get(kind="map").file.name.removeprefix("table/"),
-        }
-        self.assertLessEqual(files, stored_table_files())
-
-        with self.captureOnCommitCallbacks(execute=True):
-            copy.delete()
-
-        self.assertFalse(files & stored_table_files())
-        self.assertTrue(self.map.file.storage.exists(self.map.file.name))
 
 
 class PlotMasterTableTests(TestCase):
@@ -185,14 +176,18 @@ class PlotMasterTableTests(TestCase):
     def master_url(self):
         return reverse("plots:master_plot", kwargs={"pk": self.plot.pk})
 
-    def test_master_without_table_option_has_no_table(self):
-        master = self.plot.make_master(self.gm)
-
-        self.assertFalse(master.has_table)
-
     def test_master_with_table_copies_it_with_the_masters_npcs(self):
-        master = self.plot.make_master(self.gm, with_table=True)
+        self.assertIn("with_table", MasterPlotForm(has_table=True).fields)
+        self.assertNotIn("with_table", MasterPlotForm().fields)
+        self.client.force_login(self.gm)
+        response = self.client.get(self.master_url())
+        self.assertIn("with_table", response.context["form"].fields)
 
+        self.client.post(self.master_url(), {"name": "With table", "with_table": "on"})
+        self.client.post(self.master_url(), {"name": "Without table"})
+
+        self.assertFalse(Plot.objects.get(name="Without table").has_table)
+        master = Plot.objects.get(name="With table")
         self.assertTrue(master.has_table)
         table = master.tables.get()
         master_npc = master.plot_npc_set.get()
@@ -203,39 +198,20 @@ class PlotMasterTableTests(TestCase):
         # The campaign's table is untouched.
         self.assertEqual(self.table.tableobject_set.count(), 6)
 
-    def test_form_offers_the_table_only_when_the_campaign_has_one(self):
-        self.assertIn("with_table", MasterPlotForm(has_table=True).fields)
-        self.assertNotIn("with_table", MasterPlotForm().fields)
-
-        self.client.force_login(self.gm)
-        response = self.client.get(self.master_url())
-        self.assertContains(response, 'name="with_table"')
-        self.table.delete()
-        response = self.client.get(self.master_url())
-        self.assertNotContains(response, 'name="with_table"')
-
-    def test_master_view_passes_the_table_option(self):
-        self.client.force_login(self.gm)
-
-        self.client.post(self.master_url(), {"name": "With table", "with_table": "on"})
-        self.client.post(self.master_url(), {"name": "Without table"})
-
-        self.assertTrue(Plot.objects.get(name="With table").has_table)
-        self.assertFalse(Plot.objects.get(name="Without table").has_table)
-
-    def test_deleting_the_master_deletes_its_table_and_files(self):
-        master = self.plot.make_master(self.gm, with_table=True)
-        table = master.tables.get()
+        # Deleting the master deletes its table and files.
         files = {table.cloth_image.name.removeprefix("table/")}
         files.add(
             table.tableobject_set.get(kind="map").file.name.removeprefix("table/")
         )
-
         with self.captureOnCommitCallbacks(execute=True):
             master.delete_with_content()
-
         self.assertFalse(Table.objects.filter(pk=table.pk).exists())
         self.assertFalse(files & stored_table_files())
+
+        # Without a campaign table the form offers no table.
+        self.table.delete()
+        response = self.client.get(self.master_url())
+        self.assertNotIn("with_table", response.context["form"].fields)
 
 
 class AdoptPlotTableTests(TestCase):
@@ -276,80 +252,32 @@ class AdoptPlotTableTests(TestCase):
         # The master keeps its own table.
         self.assertTrue(self.master.has_table)
 
-    def test_assigning_to_a_campaign_with_table_asks_first(self):
-        own = Table.objects.create(campaign=self.target, name="Own")
-
-        response = self.assign()
-
-        self.assertEqual(response.status_code, 409)
+        # Now that the campaign has a table, adopting again asks first, in a
+        # question for the campaign's GM only ...
+        own = self.target.table_set.get()
+        plot = self.target.plot
+        self.assertEqual(self.assign().status_code, 409)
         self.assertEqual(list(self.target.table_set.all()), [own])
-        self.assertEqual(self.target.plot.cloned_from, None)
-
-    def test_overwrite_replaces_the_campaigns_tables(self):
-        own = Table.objects.create(campaign=self.target, name="Own")
-
-        response = self.assign("overwrite")
-
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(Table.objects.filter(pk=own.pk).exists())
-        self.target.refresh_from_db()
-        self.assertEqual(self.target.plot.cloned_from, self.master)
-        self.assert_adopted_table(self.target.table_set.get())
-
-    def test_keep_adopts_the_plot_without_its_table(self):
-        own = Table.objects.create(campaign=self.target, name="Own")
-
-        response = self.assign("keep")
-
-        self.assertEqual(response.status_code, 200)
-        self.target.refresh_from_db()
-        self.assertEqual(self.target.plot.cloned_from, self.master)
-        self.assertEqual(list(self.target.table_set.all()), [own])
-
-    def test_question_modal_offers_overwrite_and_keep(self):
-        Table.objects.create(campaign=self.target, name="Own")
-        self.client.force_login(self.gm)
-
-        response = self.client.get(
-            reverse(
-                "campaigns:xhr_assign_plot_table",
-                kwargs={"pk": self.target.pk, "plot_pk": self.master.pk},
-            )
-        )
-
-        self.assertContains(response, "?table=overwrite")
-        self.assertContains(response, "?table=keep")
-
-    def test_question_modal_is_for_the_campaigns_gm_only(self):
+        self.assertEqual(Campaign.objects.get(pk=self.target.pk).plot, plot)
         self.client.force_login(self.player)
-
-        response = self.client.get(
-            reverse(
-                "campaigns:xhr_assign_plot_table",
-                kwargs={"pk": self.target.pk, "plot_pk": self.master.pk},
-            )
-        )
-
-        self.assertEqual(response.status_code, 403)
-
-    def test_plot_choice_asks_only_when_both_have_a_table(self):
-        self.target.plot.delete_with_content()
-        self.client.force_login(self.gm)
-        url = reverse(
-            "campaigns:xhr_campaign_fragment",
-            kwargs={"pk": self.target.pk, "fragment_template": "dramaturgy"},
-        )
         question = reverse(
             "campaigns:xhr_assign_plot_table",
             kwargs={"pk": self.target.pk, "plot_pk": self.master.pk},
         )
+        self.assertEqual(self.client.get(question).status_code, 403)
 
-        response = self.client.get(url)
-        self.assertContains(response, "fa-chess-board")
-        self.assertNotContains(response, question)
-        Table.objects.create(campaign=self.target, name="Own")
-        response = self.client.get(url)
-        self.assertContains(response, question)
+        # ... then "keep" adopts the plot without its table ...
+        self.assertEqual(self.assign("keep").status_code, 200)
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.plot.cloned_from, self.master)
+        self.assertEqual(list(self.target.table_set.all()), [own])
+
+        # ... and "overwrite" replaces the campaign's tables.
+        self.assertEqual(self.assign("overwrite").status_code, 200)
+        self.assertFalse(Table.objects.filter(pk=own.pk).exists())
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.plot.cloned_from, self.master)
+        self.assert_adopted_table(self.target.table_set.get())
 
     def test_new_campaign_from_a_plot_gets_its_table(self):
         self.client.force_login(self.gm)

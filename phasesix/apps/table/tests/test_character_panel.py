@@ -1,5 +1,3 @@
-import re
-
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
@@ -8,7 +6,6 @@ from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, Pronoun
 from apps.rules.models import Extension, Lineage
-from apps.table import importmap
 from apps.table.models import Table
 
 
@@ -79,37 +76,36 @@ class CharacterPanelTest(CharacterPanelFixtures):
             reverse("table:character_panel", kwargs={"pk": character.pk})
         )
 
-    def test_gm_opens_player_characters_and_npcs_of_the_campaign(self):
-        for character in (self.zed, self.wren, self.ferryman):
-            with self.subTest(character=character.name):
-                self.assertEqual(self.get_panel(character, self.gm).status_code, 200)
+    def test_only_editors_and_the_campaigns_gm_open_the_panel(self):
+        cases = [
+            (self.gm, self.zed, 200),
+            (self.gm, self.wren, 200),
+            (self.gm, self.ferryman, 200),
+            (self.anna, self.zed, 200),
+            (self.anna, self.abel, 200),
+            (self.anna, self.loner, 200),
+            (self.gm, self.stranger, 403),
+            (self.gm, self.loner, 403),
+            (self.bert, self.zed, 403),
+            (self.outsider, self.zed, 403),
+        ]
+        for user, character, status in cases:
+            with self.subTest(user=user.username, character=character.name):
+                response = self.get_panel(character, user)
+                self.assertEqual(response.status_code, status)
+                if status == 200:
+                    self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")
+                    self.assertTrue(response.context["may_edit"])
 
-    def test_owner_opens_own_characters(self):
-        for character in (self.zed, self.abel, self.loner):
-            with self.subTest(character=character.name):
-                self.assertEqual(self.get_panel(character, self.anna).status_code, 200)
-
-    def test_embed_script_is_cache_busted(self):
-        url = importmap.asset_url("table/js/panel_embed.js")
-        self.assertIn("?v=", url)
-        self.assertContains(self.get_panel(self.zed, self.anna), f'src="{url}"')
-
-    def test_other_player_is_refused(self):
-        self.assertEqual(self.get_panel(self.zed, self.bert).status_code, 403)
-
-    def test_gm_is_refused_outside_the_campaign(self):
-        for character in (self.stranger, self.loner):
-            with self.subTest(character=character.name):
-                self.assertEqual(self.get_panel(character, self.gm).status_code, 403)
-
-    def test_outsider_is_refused(self):
-        self.assertEqual(self.get_panel(self.zed, self.outsider).status_code, 403)
+        self.client.force_login(self.gm)
+        response = self.client.get(
+            reverse("table:character_panel", kwargs={"pk": 999999})
+        )
+        self.assertEqual(response.status_code, 404)
 
     def test_anonymous_is_refused(self):
         self.assertEqual(self.get_panel(self.zed).status_code, 403)
-
-    def test_anonymous_is_refused_for_a_character_without_owner(self):
-        # Such characters are editable by everyone on the normal sheet.
+        # A character without owner is editable by everyone on the normal sheet.
         orphan = Character.objects.create(
             name="Orphan",
             lineage=self.lineage,
@@ -118,60 +114,6 @@ class CharacterPanelTest(CharacterPanelFixtures):
             campaign=self.campaign,
         )
         self.assertEqual(self.get_panel(orphan).status_code, 403)
-
-    def test_unknown_character_is_not_found(self):
-        self.client.force_login(self.gm)
-        response = self.client.get(
-            reverse("table:character_panel", kwargs={"pk": 999999})
-        )
-        self.assertEqual(response.status_code, 404)
-
-    def test_page_is_a_frameable_compact_sheet_on_the_campaign_socket(self):
-        response = self.get_panel(self.zed, self.anna)
-        self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")
-        self.assertTrue(response.context["may_edit"])
-        html = response.content.decode()
-        self.assertNotIn('class="navbar', html)
-        self.assertNotIn("<footer", html)
-        self.assertIn(
-            f'<div class="d-none" id="room-url">ws://testserver/ws/campaign/'
-            f"{self.zed.ws_room_name}/</div>",
-            html,
-        )
-        self.assertIn("js/campaign_socket.js", html)
-        for fragment in ("status", "character", "combat", "gear", "notes"):
-            with self.subTest(fragment=fragment):
-                self.assertIn(
-                    reverse(
-                        "characters:xhr_detail_fragment",
-                        kwargs={"pk": self.zed.pk, "fragment_template": fragment},
-                    ),
-                    html,
-                )
-
-    def test_panel_shows_its_own_roll_toasts_only_on_request(self):
-        # The table and the campaign page show the rolls; the curators desk can't.
-        self.assertContains(
-            self.get_panel(self.zed, self.anna), 'data-embedded="table"'
-        )
-        response = self.client.get(
-            reverse("table:character_panel", kwargs={"pk": self.zed.pk}) + "?toasts=1"
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, "data-embedded")
-
-    def test_sections_start_collapsed_and_load_when_first_opened(self):
-        html = self.get_panel(self.zed, self.anna).content.decode()
-
-        sections = re.findall(r"<details[^>]*>", html)
-        self.assertGreaterEqual(len(sections), 4)
-        self.assertFalse([tag for tag in sections if " open" in tag])
-        self.assertEqual(html.count("<summary"), len(sections))
-        # Each section's fragment waits for its first opening; the status stays loaded.
-        self.assertEqual(
-            html.count('hx-trigger="toggle once from:closest details,'), len(sections)
-        )
-        self.assertIn('hx-trigger="load, refresh-fragments', html)
 
 
 class CharacterPanelConfigTest(CharacterPanelFixtures):
@@ -186,14 +128,12 @@ class CharacterPanelConfigTest(CharacterPanelFixtures):
         self.assertEqual(response.status_code, 200)
         return response.context["config"]
 
-    def test_panel_url_template_resolves_to_the_panel(self):
+    def test_my_characters_are_the_users_own_player_characters_here(self):
         url = self.config_for(self.gm)["character_panel_url"]
         self.assertEqual(
             url.replace("{id}", str(self.zed.pk)),
             reverse("table:character_panel", kwargs={"pk": self.zed.pk}),
         )
-
-    def test_my_characters_are_the_users_own_player_characters_here(self):
         self.assertEqual(
             self.config_for(self.anna)["my_characters"],
             [

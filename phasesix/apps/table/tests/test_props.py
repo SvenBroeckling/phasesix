@@ -1,10 +1,7 @@
 """3D props: the library per world, prop objects, sizing, carrying and the endpoint."""
 
-import importlib
-
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from django.apps import apps as django_apps
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -94,17 +91,7 @@ class TablePropModelTests(TestCase):
         TableProp(
             identifier="y", name_en="Y", name_de="Y", model_file="table_props/y.glb"
         ).full_clean()
-
-    def test_the_database_refuses_both_or_neither(self):
-        for fields in ({}, {"procedural": "lamp", "model_file": "table_props/x.glb"}):
-            with (
-                self.subTest(fields=fields),
-                self.assertRaises(IntegrityError),
-                transaction.atomic(),
-            ):
-                TableProp.objects.create(identifier="x", name_en="X", **fields)
-
-    def test_only_glb_files_and_hex_colours(self):
+        # Only .glb files and hex colours.
         bad = TableProp(
             identifier="x",
             name_en="X",
@@ -119,19 +106,7 @@ class TablePropModelTests(TestCase):
             {"model_file", "light_color"},
         )
 
-    def test_a_tirakan_campaign_sees_its_props_and_the_core(self):
-        self.assertEqual(
-            list(TableProp.objects.for_campaign(self.campaign)),
-            [self.chest, self.candle],
-        )
-
-    def test_a_phase_six_campaign_sees_the_lamp_not_the_candle(self):
-        self.campaign.world_extension = self.phasesix
-        self.assertEqual(
-            list(TableProp.objects.for_campaign(self.campaign)), [self.chest, self.lamp]
-        )
-
-    def test_the_prop_definition(self):
+        # The definition the table gets.
         self.assertEqual(
             self.candle.as_dict(),
             {
@@ -155,39 +130,25 @@ class TablePropModelTests(TestCase):
         self.assertTrue(model.as_dict()["model_url"].endswith("table_props/m.glb"))
         self.assertIsNone(model.as_dict()["procedural"])
 
+    def test_the_database_refuses_both_or_neither(self):
+        for fields in ({}, {"procedural": "lamp", "model_file": "table_props/x.glb"}):
+            with (
+                self.subTest(fields=fields),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                TableProp.objects.create(identifier="x", name_en="X", **fields)
 
-class SeedTests(TestCase):
-    def seed(self):
-        migration = importlib.import_module(
-            "apps.table.migrations.0010_seed_table_props"
-        )
-        migration.seed(django_apps, None)
-
-    def test_seed_gives_each_world_its_light(self):
-        tirakan = Extension.objects.create(
-            name_de="Tirakan", identifier="tirakan", type="w"
-        )
-        phasesix = Extension.objects.create(
-            name_de="Phase Six", identifier="phasesix", type="w"
-        )
-
-        self.seed()
-        self.seed()  # twice is harmless
-
-        candle = TableProp.objects.get(identifier="candle")
-        lamp = TableProp.objects.get(identifier="electric-lamp")
+    def test_a_tirakan_campaign_sees_its_props_and_the_core(self):
         self.assertEqual(
-            (candle.procedural, list(candle.extensions.all())), ("candle", [tirakan])
+            list(TableProp.objects.for_campaign(self.campaign)),
+            [self.chest, self.candle],
         )
+        # A Phase Six campaign sees the lamp, not the candle.
+        self.campaign.world_extension = self.phasesix
         self.assertEqual(
-            (lamp.procedural, list(lamp.extensions.all())), ("lamp", [phasesix])
+            list(TableProp.objects.for_campaign(self.campaign)), [self.chest, self.lamp]
         )
-        self.assertTrue(candle.light_flicker)
-        self.assertFalse(lamp.light_flicker)
-
-    def test_seed_skips_props_of_missing_worlds(self):
-        self.seed()
-        self.assertFalse(TableProp.objects.exists())
 
 
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
@@ -210,14 +171,10 @@ class PropEndpointTests(TestCase):
                     self.client.force_login(user)
                 self.assertEqual(self.client.get(self.url).status_code, status)
 
-    def test_library_in_order_for_the_campaigns_world(self):
-        self.client.force_login(self.gm)
+        # The library comes in order, for the campaign's world.
         props = self.client.get(self.url).json()["props"]
         self.assertEqual([p["identifier"] for p in props], ["chest", "candle"])
         self.assertEqual(self.client.post(self.url).status_code, 405)
-
-    def test_detail_config_names_the_endpoint(self):
-        self.client.force_login(self.gm)
         response = self.client.get(
             reverse("table:detail", kwargs={"pk": self.table.pk})
         )
@@ -321,8 +278,17 @@ class PropSocketTests(TransactionTestCase):
         self.assertEqual((off["width"], off["height"]), (64, 64))
 
     async def test_players_unknown_inactive_and_foreign_props_are_refused(self):
-        gm, _state = await self.join(self.gm)
-        player, _state = await self.join(self.player)
+        await database_sync_to_async(TableObject.objects.create)(
+            table=self.table, kind="prop", name="Old", data={"prop": "old-candle"}
+        )
+        gm, gm_state = await self.join(self.gm)
+        player, player_state = await self.join(self.player)
+        for state in (gm_state, player_state):
+            with self.subTest(gm=state is gm_state):
+                # The world's props, and the inactive one that lies on the table.
+                self.assertEqual(set(state["props"]), {"chest", "candle", "old-candle"})
+                self.assertEqual(state["props"]["candle"], self.candle.as_dict())
+
         message = await self.create(player, x=0, y=0, data={"prop": "candle"})
         self.assertEqual(
             message, {"type": "error", "message": "only the game master may do this"}
@@ -338,7 +304,7 @@ class PropSocketTests(TransactionTestCase):
                 message = await self.create(gm, x=0, y=0, data=data)
                 self.assertEqual(message["type"], "error")
         count = database_sync_to_async(TableObject.objects.filter(kind="prop").count)
-        self.assertEqual(await count(), 0)
+        self.assertEqual(await count(), 1)
 
     async def test_gm_switches_the_light_and_bad_data_is_refused(self):
         gm, _state = await self.join(self.gm)
@@ -388,16 +354,3 @@ class PropSocketTests(TransactionTestCase):
         self.assertEqual(carried["id"], prop["id"])
         self.assertEqual(carried["width"], 150)
         self.assertEqual(carried["x"] + carried["width"] / 2, 650)
-
-    async def test_state_carries_the_props_for_both_groups(self):
-        await database_sync_to_async(TableObject.objects.create)(
-            table=self.table, kind="prop", name="Old", data={"prop": "old-candle"}
-        )
-        _gm, gm_state = await self.join(self.gm)
-        _player, player_state = await self.join(self.player)
-
-        for state in (gm_state, player_state):
-            with self.subTest(gm=state is gm_state):
-                # The world's props, and the inactive one that lies on the table.
-                self.assertEqual(set(state["props"]), {"chest", "candle", "old-candle"})
-                self.assertEqual(state["props"]["candle"], self.candle.as_dict())

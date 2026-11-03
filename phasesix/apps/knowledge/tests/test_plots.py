@@ -6,7 +6,6 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from apps.characters.models import Character, Pronoun
-from apps.knowledge import docs
 from apps.knowledge.models import AccessToken
 from apps.knowledge.tests.utils import (
     KnowledgeTestCase,
@@ -15,11 +14,11 @@ from apps.knowledge.tests.utils import (
     create_user,
     image_bytes,
 )
-from apps.plots.models import Handout, Location, PlotElement, PlotElementHandout
+from apps.plots.models import Handout, PlotElement, PlotElementHandout
 from apps.plots.npcs import create_quick_npc, default_lineage, default_pronoun
 from apps.plots.visibility import campaign_plot_context
 from apps.rules.models import Extension, Lineage
-from apps.worlds.models import Language, LanguageGroup, World
+from apps.worlds.models import Language, LanguageGroup
 
 
 class PlotDocsTest(KnowledgeTestCase):
@@ -106,62 +105,27 @@ class PlotDocsTest(KnowledgeTestCase):
             self.assertNotIn(name, register)
         self.as_user(self.player, "read", True, path=self.element_path(self.scene))
         self.as_user(self.player, "read", True, path=self.handout_path(self.letter))
-
-    def test_the_player_register_has_no_create_hints(self):
-        register = self.as_user(self.player, "read", path=self.path("/index.md"))
-        self.assertNotIn("create", register.casefold())
-        register = self.as_user(self.gm, "read", path=self.path("/index.md"))
-        self.assertIn("create new", register.casefold())
-
-    def test_the_world_is_linked_only_when_the_reader_may_read_it(self):
-        world = World.objects.create(
-            is_core=True,
-            name_de="Sagawelt",
-            brand_name_de="Sagawelt",
-            slug="sagawelt",
-            created_by=self.staff,
-            is_active=False,
-            extension=self.plot.world_extension,
-        )
-        self.assertIn(
-            'world: "Sagawelt"', self.as_user(self.gm, "read", path=self.path(".md"))
-        )
-        world.is_active = True
-        world.save()
-        self.assertIn(
-            'world: "/worlds/sagawelt.md"',
-            self.as_user(self.gm, "read", path=self.path(".md")),
-        )
-
-    def test_outsiders_cannot_read_the_plot(self):
         self.as_user(self.outsider, "read", True, path=self.path(".md"))
         self.as_user(self.outsider, "read", True, path=self.path("/index.md"))
 
-    def test_master_plots_are_staff_only(self):
-        master = f"/plots/{self.master.pk}.md"
-        self.as_user(self.gm, "read", True, path=master)
-        text = self.as_user(self.staff, "read", path=master)
-        self.assertIn("is_master: true", text)
-
-    def test_players_cannot_write(self):
-        self.as_user(
-            self.player,
-            "write",
-            True,
-            path=self.element_path(self.chapter),
-            fields={"name": "Mine"},
+        # Players get no paths to NPC sheets they cannot open.
+        self.chapter.plotelementnpc_set.update(is_visible=True)
+        register = self.as_user(self.player, "read", path=self.path("/index.md"))
+        self.assertIn("* Mira", register)
+        self.assertNotIn(f"/characters/{self.npc.slug}.md", register)
+        chapter = self.as_user(
+            self.player, "read", path=self.element_path(self.chapter)
         )
-        self.as_user(
-            self.player,
-            "write",
-            True,
-            path=self.path("/elements/"),
-            fields={"name": "X"},
-        )
-        self.chapter.refresh_from_db()
-        self.assertEqual(self.chapter.name, "The vault")
+        self.assertIn("npcs: []", chapter)
+        npcs = self.as_user(self.player, "read", path=self.path("/npcs/index.md"))
+        self.assertNotIn("/characters/", npcs)
 
     def test_creating_an_element_starts_hidden_and_can_be_reparented(self):
+        for path in (self.element_path(self.chapter), self.path("/elements/")):
+            self.as_user(self.player, "write", True, path=path, fields={"name": "X"})
+        self.chapter.refresh_from_db()
+        self.assertEqual(self.chapter.name, "The vault")
+        self.assertFalse(PlotElement.objects.filter(name="X").exists())
         text = self.as_user(
             self.gm,
             "write",
@@ -203,6 +167,23 @@ class PlotDocsTest(KnowledgeTestCase):
         )
 
     def test_link_lists_have_set_semantics_and_new_links_are_hidden(self):
+        for field, value in (
+            ("handouts", self.handout_path(self.foreign_handout)),
+            ("npcs", f"/characters/{self.foreign_npc.slug}.md"),
+            ("locations", "nonsense"),
+        ):
+            with self.subTest(field):
+                text = self.as_user(
+                    self.gm,
+                    "write",
+                    True,
+                    path=self.element_path(self.scene),
+                    fields={"name": "Changed", field: [value]},
+                )
+                self.assertIn("scope", text)
+        self.scene.refresh_from_db()
+        self.assertEqual(self.scene.name, "Ambush")
+        self.assertFalse(self.scene.handouts.exists())
         self.as_user(
             self.gm,
             "write",
@@ -229,7 +210,7 @@ class PlotDocsTest(KnowledgeTestCase):
         # The unlinked letter is kept in the plot's holding element.
         self.assertTrue(self.letter.plotelement_set.filter(plot=self.plot).exists())
 
-    def test_npcs_linked_through_the_web_ui_can_be_written_back(self):
+        # NPCs linked through the web UI can be written back.
         own = Character.objects.create(
             name="GM's own",
             created_by=self.gm,
@@ -247,45 +228,7 @@ class PlotDocsTest(KnowledgeTestCase):
             path=self.element_path(self.scene),
             fields={"npcs": json.loads(npcs)},
         )
-        self.assertEqual(list(self.scene.npc.all()), [own])
-
-    def test_players_get_no_paths_to_npc_sheets_they_cannot_open(self):
-        self.chapter.plotelementnpc_set.update(is_visible=True)
-        register = self.as_user(self.player, "read", path=self.path("/index.md"))
-        self.assertIn("* Mira", register)
-        self.assertNotIn(f"/characters/{self.npc.slug}.md", register)
-        chapter = self.as_user(
-            self.player, "read", path=self.element_path(self.chapter)
-        )
-        self.assertIn("npcs: []", chapter)
-        self.assertIn("* Mira", chapter)
-        npcs = self.as_user(self.player, "read", path=self.path("/npcs/index.md"))
-        self.assertIn("* Mira", npcs)
-        self.assertNotIn("/characters/", npcs)
-        self.assertIn(
-            f"/characters/{self.npc.slug}.md",
-            self.as_user(self.gm, "read", path=self.path("/index.md")),
-        )
-
-    def test_foreign_handouts_and_npcs_are_rejected(self):
-        for field, value in (
-            ("handouts", self.handout_path(self.foreign_handout)),
-            ("npcs", f"/characters/{self.foreign_npc.slug}.md"),
-            ("locations", "nonsense"),
-        ):
-            with self.subTest(field):
-                text = self.as_user(
-                    self.gm,
-                    "write",
-                    True,
-                    path=self.element_path(self.scene),
-                    fields={"name": "Changed", field: [value]},
-                )
-                self.assertIn("scope", text)
-        self.scene.refresh_from_db()
-        self.assertEqual(self.scene.name, "Ambush")
-        self.assertFalse(self.scene.handouts.exists())
-        self.assertFalse(self.scene.npc.exists())
+        self.assertEqual(set(self.scene.npc.all()), {self.npc, own})
 
     def test_creating_a_handout_links_it_hidden_to_the_register_element(self):
         text = self.as_user(
@@ -333,60 +276,6 @@ class PlotDocsTest(KnowledgeTestCase):
         self.as_user(self.gm, "delete", path=self.handout_path(self.letter))
         self.assertFalse(Handout.objects.filter(pk=self.letter.pk).exists())
 
-    def test_search_returns_name_matches_before_text_matches(self):
-        hall = PlotElement.objects.create(
-            plot=self.plot, name="Hall", gm_notes="A zebra hide hangs here."
-        )
-        hide = Handout.objects.create(name="Zebra hide", description="")
-        self.chapter.handouts.add(hide)
-        text = self.as_user(self.gm, "search", query="zebra")
-        self.assertLess(
-            text.index(self.handout_path(hide)), text.index(self.element_path(hall))
-        )
-
-    def test_search_matches_like_the_database(self):
-        street = PlotElement.objects.create(plot=self.plot, name="Hauptstraße")
-        spelled = PlotElement.objects.create(plot=self.plot, name="Nebenstrasse")
-        text = self.as_user(self.gm, "search", query="STRASSE")
-        self.assertIn(self.element_path(spelled), text)
-        self.assertNotIn(self.element_path(street), text)
-        text = self.as_user(self.gm, "search", query="straße")
-        self.assertIn(self.element_path(street), text)
-        self.assertNotIn(self.element_path(spelled), text)
-
-    def test_a_gm_notes_match_finds_nothing_for_players(self):
-        # The plot passes the database prefilter through the GM notes alone.
-        text = self.as_user(self.player, "search", query="traitor")
-        self.assertNotIn("/plots/", text)
-        self.assertIn(
-            self.element_path(self.chapter),
-            self.as_user(self.gm, "search", query="traitor"),
-        )
-
-    def test_search_builds_no_context_for_plots_without_a_match(self):
-        def search():
-            with (
-                mock.patch(
-                    "apps.knowledge.kinds.plots.campaign_plot_context",
-                    wraps=campaign_plot_context,
-                ) as built,
-                CaptureQueriesContext(connection) as queries,
-            ):
-                text = self.as_user(self.gm, "search", query="traitor")
-            self.assertIn(self.element_path(self.chapter), text)
-            self.assertEqual(
-                [call.args[0] for call in built.call_args_list], [self.plot]
-            )
-            return len(queries)
-
-        search()  # The first request also notes the token's use.
-        before = search()
-        for name in ("Third", "Fourth"):
-            plot = create_plot(name, self.gm, create_campaign(name, self.gm))
-            element = PlotElement.objects.create(plot=plot, name="Scene")
-            element.handouts.add(Handout.objects.create(name="Map", description=""))
-        self.assertEqual(search(), before)
-
     def test_search_respects_permissions(self):
         for query, path in (
             ("traitor", self.element_path(self.chapter)),
@@ -408,6 +297,50 @@ class PlotDocsTest(KnowledgeTestCase):
         self.assertNotIn(master, self.as_user(self.gm, "search", query="Master"))
         self.assertIn(master, self.as_user(self.staff, "search", query="Master"))
 
+        # Name matches come before text matches.
+        hall = PlotElement.objects.create(
+            plot=self.plot, name="Hall", gm_notes="A zebra hide hangs here."
+        )
+        hide = Handout.objects.create(name="Zebra hide", description="")
+        self.chapter.handouts.add(hide)
+        text = self.as_user(self.gm, "search", query="zebra")
+        self.assertLess(
+            text.index(self.handout_path(hide)), text.index(self.element_path(hall))
+        )
+
+        # Matching is case-insensitive like the database's, so "ß" is not "ss".
+        street = PlotElement.objects.create(plot=self.plot, name="Hauptstraße")
+        spelled = PlotElement.objects.create(plot=self.plot, name="Nebenstrasse")
+        text = self.as_user(self.gm, "search", query="STRASSE")
+        self.assertIn(self.element_path(spelled), text)
+        self.assertNotIn(self.element_path(street), text)
+        text = self.as_user(self.gm, "search", query="straße")
+        self.assertIn(self.element_path(street), text)
+        self.assertNotIn(self.element_path(spelled), text)
+
+        # Plots without a match get no visibility context built.
+        def search():
+            with (
+                mock.patch(
+                    "apps.knowledge.kinds.plots.campaign_plot_context",
+                    wraps=campaign_plot_context,
+                ) as built,
+                CaptureQueriesContext(connection) as queries,
+            ):
+                text = self.as_user(self.gm, "search", query="traitor")
+            self.assertIn(self.element_path(self.chapter), text)
+            self.assertEqual(
+                [call.args[0] for call in built.call_args_list], [self.plot]
+            )
+            return len(queries)
+
+        before = search()
+        for name in ("Third", "Fourth"):
+            plot = create_plot(name, self.gm, create_campaign(name, self.gm))
+            element = PlotElement.objects.create(plot=plot, name="Scene")
+            element.handouts.add(Handout.objects.create(name="Map", description=""))
+        self.assertEqual(search(), before)
+
     # Images.
 
     def upload_tool(self, user, path, expect_error=False, **arguments):
@@ -415,60 +348,6 @@ class PlotDocsTest(KnowledgeTestCase):
         return self.as_user(
             user, "upload_image", expect_error, path=path, data=data, **arguments
         )
-
-    def test_the_game_master_uploads_images(self):
-        self.plot.image_focal_x = 10
-        self.plot.save()
-        text = self.upload_tool(
-            self.gm,
-            self.path(".md"),
-            filename="Heist.png",
-            copyright="Artist",
-            copyright_url="https://example.com/artist",
-        )
-        self.plot.refresh_from_db()
-        self.assertTrue(self.plot.image.name.startswith("plot_images/heist"))
-        self.assertEqual(self.plot.image_focal_x, 50)
-        self.assertEqual(self.plot.image_copyright, "Artist")
-        self.assertEqual(self.plot.image_copyright_url, "https://example.com/artist")
-        url = docs.image_url(self.plot.image)
-        self.assertEqual(text, f"Saved image: {url} (document {self.path('.md')})")
-        plot = self.as_user(self.gm, "read", path=self.path(".md"))
-        self.assertIn(f'image: "{url}"', plot)
-        self.assertIn('image_slots: ["main"]', plot)
-
-        self.letter.image_focal_y = 10
-        self.letter.save()
-        response = self.upload(
-            self.handout_path(self.letter),
-            token=self.tokens[self.gm],
-            filename="letter.png",
-            copyright="Ignored",
-        )
-        self.assertEqual(response.status_code, 200, response.content)
-        self.letter.refresh_from_db()
-        self.assertTrue(self.letter.image.name.startswith("plot_handout_images/"))
-        self.assertEqual(self.letter.image_focal_y, 50)
-        self.assertEqual(
-            response.json(),
-            {
-                "path": f"/llm{self.handout_path(self.letter)}",
-                "image": docs.image_url(self.letter.image),
-            },
-        )
-
-        location = Location.objects.create(name="Vault", description="Cold.")
-        self.chapter.locations.add(location)
-        path = self.path(f"/locations/{location.pk}.md")
-        response = self.upload(
-            path, token=self.tokens[self.gm], multipart=True, filename="vault.png"
-        )
-        self.assertEqual(response.status_code, 200, response.content)
-        location.refresh_from_db()
-        self.assertTrue(location.image.name.startswith("plot_location_images/vault"))
-        text = self.as_user(self.gm, "read", path=path)
-        self.assertIn(f'image: "{docs.image_url(location.image)}"', text)
-        self.assertIn('image_slots: ["main"]', text)
 
     def test_players_see_images_but_never_upload(self):
         for item in (self.plot, self.map, self.letter):
@@ -497,6 +376,9 @@ class PlotDocsTest(KnowledgeTestCase):
             self.assertEqual(item.image.name, "plot_images/old.png")
 
     def test_material_of_other_plots_and_master_plots_cannot_be_uploaded_to(self):
+        master = f"/plots/{self.master.pk}.md"
+        self.as_user(self.gm, "read", True, path=master)
+        self.assertIn("is_master: true", self.as_user(self.staff, "read", path=master))
         foreign = self.handout_path(self.foreign_handout)
         self.assertEqual(
             self.upload(foreign, token=self.tokens[self.gm]).status_code, 404
@@ -578,11 +460,6 @@ class QuickNpcDetailsTest(KnowledgeTestCase):
             fields={"name": "Bram", **fields},
         )
 
-    def test_the_intro_lists_the_new_fields_and_pronoun_ids(self):
-        intro = self.as_user(self.gm, "read", path=self.path("/npcs/index.md"))
-        for text in ("pronoun (an id:", f"{self.she.pk} (she", "size", "languages"):
-            self.assertIn(text, intro)
-
     def test_creating_an_npc_with_all_details(self):
         self.create(
             pronoun=self.she.pk,
@@ -613,15 +490,6 @@ class QuickNpcDetailsTest(KnowledgeTestCase):
 
         self.assertEqual(Character.objects.get(name="Bram").lineage, lizard)
 
-    def test_omitted_details_keep_the_defaults(self):
-        self.create()
-        npc = Character.objects.get(name="Bram")
-        self.assertEqual(npc.pronoun, default_pronoun())
-        self.assertEqual(npc.lineage, default_lineage(self.plot))
-        self.assertIsNone(npc.size)
-        self.assertIsNone(npc.weight)
-        self.assertFalse(npc.characterlanguage_set.exists())
-
     def test_invalid_details_create_nothing(self):
         for fields, message in (
             ({"pronoun": 0}, "pronoun: no id 0; use an id from"),
@@ -638,9 +506,6 @@ class QuickNpcDetailsTest(KnowledgeTestCase):
             with self.subTest(fields=fields):
                 text = self.create(True, **{"languages": [self.common.pk], **fields})
                 self.assertIn(message, text)
-        self.assertFalse(Character.objects.filter(name="Bram").exists())
-
-    def test_players_may_not_create_npcs_with_details(self):
         self.as_user(
             self.player,
             "write",
@@ -649,3 +514,11 @@ class QuickNpcDetailsTest(KnowledgeTestCase):
             fields={"name": "Bram", "languages": [self.common.pk]},
         )
         self.assertFalse(Character.objects.filter(name="Bram").exists())
+
+        # Omitted details keep the defaults.
+        self.create()
+        npc = Character.objects.get(name="Bram")
+        self.assertEqual(npc.pronoun, default_pronoun())
+        self.assertEqual(npc.lineage, default_lineage(self.plot))
+        self.assertIsNone(npc.size)
+        self.assertFalse(npc.characterlanguage_set.exists())

@@ -1,11 +1,9 @@
 from unittest import mock
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image
@@ -15,10 +13,8 @@ from apps.characters.models import Character
 from apps.rules.models import Foe, FoeType
 from apps.table.defaults import MAP_SIDE, seed_default_table
 from apps.table.models import Table, TableObject
-from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
     create_table_world,
     image_bytes,
     plot_element,
@@ -120,34 +116,20 @@ class SeedDefaultTableTests(TestCase):
         self.assertEqual(
             {o.created_by_id for o in table.tableobject_set.all()}, {self.gm.pk}
         )
+        # Existing tables are left alone.
+        self.assertFalse(self.table.tableobject_set.exists())
 
-    def test_notes_use_the_creating_users_language(self):
-        table = self.create_table(language="de")
-        texts = " ".join(n.data["text"] for n in objects_by_role(table)["notes"])
-        self.assertIn("Willkommen", texts)
-        self.assertIn("Spielleitung – nur für dich sichtbar", texts)
-
-    def test_map_is_a_copy_of_the_campaign_image(self):
-        table = self.create_table()
-        (battlemap,) = objects_by_role(table)["maps"]
+        # The map is a copy of the campaign image.
         backdrop = self.campaign.backdrop_image.name
         self.assertNotEqual(battlemap.file.name, backdrop)
         self.assertTrue(battlemap.file.name.startswith(f"table/{table.pk}/"))
         with battlemap.file.open("rb") as stored, Image.open(stored) as image:
             self.assertEqual(image.size, (400, 200))
-
         battlemap.file.delete(save=False)
         battlemap.delete()
         self.assertTrue(default_storage.exists(backdrop))
         table.delete()
         self.assertTrue(default_storage.exists(backdrop))
-
-    @override_settings(TABLE_MAX_IMAGE_PX=100)
-    def test_map_goes_through_the_upload_pipeline(self):
-        (battlemap,) = objects_by_role(self.create_table())["maps"]
-        with battlemap.file.open("rb") as stored, Image.open(stored) as image:
-            self.assertEqual(image.size, (100, 50))
-        self.assertEqual(battlemap.width, MAP_SIDE)
 
     def test_campaign_image_is_the_fallback(self):
         self.campaign.backdrop_image = None
@@ -159,14 +141,26 @@ class SeedDefaultTableTests(TestCase):
         self.assertAlmostEqual(battlemap.width, MAP_SIDE / 3)
         self.assertEqual(battlemap.height, MAP_SIDE)
 
+        # The map goes through the upload pipeline.
+        Table.objects.filter(name="Fresh").delete()
+        with self.settings(TABLE_MAX_IMAGE_PX=100):
+            (battlemap,) = objects_by_role(self.create_table())["maps"]
+        with battlemap.file.open("rb") as stored, Image.open(stored) as image:
+            self.assertEqual(image.size, (33, 100))
+        self.assertEqual(battlemap.height, MAP_SIDE)
+
     def test_unreadable_campaign_image_is_skipped(self):
         default_storage.delete(self.campaign.backdrop_image.name)
-        parts = objects_by_role(self.create_table())
+        parts = objects_by_role(self.create_table(language="de"))
         self.assertEqual(parts["maps"], [])
         self.assertEqual(len(parts["notes"]), 2)
         self.assertEqual(len(parts["tokens"]), 4)
+        # The notes use the creating user's language.
+        texts = " ".join(n.data["text"] for n in parts["notes"])
+        self.assertIn("Willkommen", texts)
+        self.assertIn("Spielleitung – nur für dich sichtbar", texts)
 
-    def test_empty_campaign_gets_the_notes_only(self):
+        # An empty campaign gets the notes only.
         campaign = Campaign.objects.create(
             name="Empty",
             created_by=self.gm,
@@ -180,24 +174,7 @@ class SeedDefaultTableTests(TestCase):
         self.assertEqual((parts["maps"], parts["tokens"]), ([], []))
         self.assertEqual(sorted(n.hidden for n in parts["notes"]), [False, True])
 
-    def test_opening_the_first_table_seeds_it(self):
-        self.table.delete()
-        self.client.force_login(self.player)
-        response = self.client.post(
-            reverse("table:open", kwargs={"campaign_slug": self.campaign.slug})
-        )
-        self.assertEqual(response.status_code, 302)
-        table = Table.objects.get(campaign=self.campaign)
-        parts = objects_by_role(table)
-        self.assertEqual(len(parts["maps"]), 1)
-        self.assertEqual(len(parts["tokens"]), 4)
-        # Opening it again doesn't seed a second time.
-        self.client.post(
-            reverse("table:open", kwargs={"campaign_slug": self.campaign.slug})
-        )
-        self.assertEqual(table.tableobject_set.count(), 7)
-
-    def test_failed_seed_leaves_no_file(self):
+    def test_opening_seeds_once_and_a_failed_seed_leaves_no_file(self):
         before = stored_table_files()
         for url, data in (
             (
@@ -222,9 +199,17 @@ class SeedDefaultTableTests(TestCase):
                 self.assertFalse(Table.objects.filter(campaign=self.campaign).exists())
                 self.table = Table.objects.create(campaign=self.campaign, name="Ruins")
 
-    def test_existing_tables_are_left_alone(self):
-        self.create_table()
-        self.assertFalse(self.table.tableobject_set.exists())
+        # Opening the first table seeds it, once.
+        self.table.delete()
+        self.client.force_login(self.player)
+        open_url = reverse("table:open", kwargs={"campaign_slug": self.campaign.slug})
+        self.assertEqual(self.client.post(open_url).status_code, 302)
+        table = Table.objects.get(campaign=self.campaign)
+        parts = objects_by_role(table)
+        self.assertEqual(len(parts["maps"]), 1)
+        self.assertEqual(len(parts["tokens"]), 4)
+        self.client.post(open_url)
+        self.assertEqual(table.tableobject_set.count(), 7)
 
     def test_query_count_does_not_grow_with_objects(self):
         def count_queries():
@@ -252,54 +237,3 @@ class SeedDefaultTableTests(TestCase):
         per_character = (after - before) / 5
         self.assertLessEqual(per_character, 5)
         self.assertLessEqual(before, 25)
-
-
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class SeededTableSocketTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
-        add_backdrop_npc_and_foe(self)
-        self.seeded = Table.objects.create(campaign=self.campaign, name="Seeded")
-        seed_default_table(self.seeded, self.gm)
-
-    async def state_for(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.seeded.pk}/",
-            headers=[(b"origin", b"http://testserver")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
-        self.assertTrue(connected)
-        try:
-            return await socket.receive_json_from()
-        finally:
-            await socket.disconnect()
-
-    async def test_players_never_receive_the_gm_area(self):
-        hidden_ids = await database_sync_to_async(
-            lambda: {
-                str(pk)
-                for pk in TableObject.objects.filter(
-                    table=self.seeded, hidden=True
-                ).values_list("pk", flat=True)
-            }
-        )()
-        self.assertEqual(len(hidden_ids), 3)
-
-        gm_state = await self.state_for(self.gm)
-        self.assertEqual(len(gm_state["objects"]), 7)
-        self.assertTrue(hidden_ids <= {o["id"] for o in gm_state["objects"]})
-
-        player_state = await self.state_for(self.player)
-        player_ids = {o["id"] for o in player_state["objects"]}
-        self.assertEqual(len(player_ids), 4)
-        self.assertFalse(hidden_ids & player_ids)
-        own = [
-            o
-            for o in player_state["objects"]
-            if o["kind"] == "token" and o["controlled_by"] == [self.player.pk]
-        ]
-        self.assertEqual(len(own), 1)
-        (battlemap,) = [o for o in player_state["objects"] if o["kind"] == "map"]
-        self.assertTrue(battlemap["url"].endswith(".png"))

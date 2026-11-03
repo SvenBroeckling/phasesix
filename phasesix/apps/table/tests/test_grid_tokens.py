@@ -21,26 +21,25 @@ def box(x=0.0, y=0.0, width=100.0, height=100.0, **fields):
 
 
 class ScaledTokenBoxTests(SimpleTestCase):
-    def test_cell_count_is_kept_and_the_centre_stays(self):
+    def test_tokens_keep_their_cell_count_and_centre(self):
         # Two 50 px cells become two 70 px cells, centred on (150, 75).
         token = box(100, 50, 100, 50)
         self.assertEqual(
             protocol.scaled_token_box(token, 50, 70), (80.0, 40.0, 140.0, 70.0)
         )
 
-    def test_without_an_old_grid_a_token_is_one_cell(self):
+        # Without an old grid a token is one cell.
         self.assertEqual(
             protocol.scaled_token_box(box(0, 0, 300, 150), None, 60),
             (120.0, 60.0, 60.0, 30.0),
         )
 
-    def test_cells_are_rounded_half_up_and_at_least_one(self):
         # 125 / 50 = 2.5 rounds up to 3 like Math.round, not to 2 like round().
         self.assertEqual(protocol.scaled_token_box(box(width=125), 50, 10)[2], 30)
         self.assertEqual(protocol.scaled_token_box(box(width=124), 50, 10)[2], 20)
         self.assertEqual(protocol.scaled_token_box(box(width=10), 50, 40)[2], 40)
 
-    def test_values_are_rounded_to_two_decimals(self):
+        # Values are rounded to two decimals.
         x, y, width, height = protocol.scaled_token_box(box(0, 0, 100, 30), 100, 33.333)
         self.assertEqual((x, y, width, height), (33.33, 10.0, 33.33, 10.0))
 
@@ -53,7 +52,7 @@ def map_box(x=0.0, y=0.0, width=1000.0, height=1000.0, rotation=0.0, **grid):
 
 
 class CarriedTokenBoxTests(SimpleTestCase):
-    def test_a_cell_aligned_token_stays_aligned_after_a_size_change(self):
+    def test_a_grid_size_change_keeps_tokens_on_their_cells(self):
         before = map_box(size=50, offsetX=10, offsetY=20)
         after = map_box(size=70, offsetX=10, offsetY=20)
         for cells, (col, row) in ((1, (3, 4)), (2, (6, 1))):
@@ -64,7 +63,6 @@ class CarriedTokenBoxTests(SimpleTestCase):
                     (10 + col * 70, 20 + row * 70, cells * 70, cells * 70, 0.0),
                 )
 
-    def test_a_map_resize_carries_tokens_proportionally(self):
         # The client scales the grid with the map: 1000 -> 1200 makes 50 -> 60.
         before = map_box(size=50)
         after = map_box(width=1200, height=1200, size=60)
@@ -80,7 +78,7 @@ class CarriedTokenBoxTests(SimpleTestCase):
             (410.0, 240.0, 80.0, 80.0, 0.0),
         )
 
-    def test_rotated_maps_count_in_their_own_frame(self):
+        # Rotated maps count in their own frame.
         before = map_box(0, 0, 400, 200, rotation=90, size=50)
         after = map_box(0, 0, 400, 200, rotation=90, size=100)
         cx, cy = protocol._to_world(before, 75, 25)
@@ -92,7 +90,6 @@ class CarriedTokenBoxTests(SimpleTestCase):
         self.assertAlmostEqual(local[1], 50, places=2)
         self.assertEqual((width, height), (100, 100))
 
-    def test_tokens_beyond_the_last_cell_stay_on_the_map(self):
         # Cell 16.5, 10.5 of a 50 px grid doesn't exist on 1000 px with 70 px cells.
         before = map_box(size=50)
         after = map_box(size=70)
@@ -111,7 +108,7 @@ class CarriedTokenBoxTests(SimpleTestCase):
         self.assertAlmostEqual(local[0], 350, places=2)
         self.assertAlmostEqual(local[1], 150, places=2)
 
-    def test_without_an_old_grid_the_place_on_the_map_is_kept(self):
+        # Without an old grid the place on the map is kept.
         before = map_box()
         before.data = {"grid": {"enabled": False, "size": 30}}
         after = map_box(width=2000, size=64, offsetX=7)
@@ -124,7 +121,7 @@ class CarriedTokenBoxTests(SimpleTestCase):
 class CarryAlongTests(SimpleTestCase):
     """Moving, turning or resizing a battlemap without changing its cell size."""
 
-    def test_a_move_translates_tokens_of_any_size(self):
+    def test_moves_and_turns_carry_tokens_without_resizing_them(self):
         before = map_box(size=50)
         after = map_box(300, -200, size=50)
         # 37 px is no whole number of cells: a move must not resize it.
@@ -133,7 +130,7 @@ class CarryAlongTests(SimpleTestCase):
             (400.0, -100.0, 37.0, 37.0, 0.0),
         )
 
-    def test_a_rotation_turns_centres_and_tokens(self):
+        # A rotation turns centres and tokens.
         before = map_box(0, 0, 400, 200, size=50)
         after = map_box(0, 0, 400, 200, rotation=90, size=50)
         token = box(25, 25, 50, 50, rotation=350)
@@ -142,7 +139,7 @@ class CarryAlongTests(SimpleTestCase):
         self.assertEqual((x, y, width, height), (225.0, -75.0, 50.0, 50.0))
         self.assertEqual(rotation, 80.0)
 
-    def test_locked_tokens_keep_their_size(self):
+        # Locked tokens keep their size.
         before = map_box(size=50)
         after = map_box(width=1200, height=1200, size=60)
         self.assertEqual(
@@ -152,7 +149,7 @@ class CarryAlongTests(SimpleTestCase):
             (605.0, 365.0, 50.0, 50.0, 0.0),
         )
 
-    def test_positions_stay_in_the_coordinate_range(self):
+        # Positions stay in the coordinate range.
         edge = protocol.MAX_COORDINATE
         before = map_box(size=50)
         after = map_box(edge - 100, 0, size=50)
@@ -168,24 +165,7 @@ class BattlemapChangedTests(SimpleTestCase):
             x=x, rotation=rotation, layer="map", data={"grid": grid} if grid else {}
         )
 
-    def test_box_changes_and_grid_size_changes_carry(self):
-        on = {"enabled": True, "size": 64}
-        for before, after in (
-            # Grid switched on or resized; like the client, no cell below 8 px.
-            ({}, on),
-            ({"enabled": False, "size": 64}, on),
-            (on, {**on, "size": 80}),
-            (on, {**on, "size": 2}),
-            # The box changed: moved, rotated.
-            ({**on, "x": 0}, {**on, "x": 10}),
-            ({**on, "rotation": 0}, {**on, "rotation": 90}),
-        ):
-            with self.subTest(before=before, after=after):
-                self.assertTrue(
-                    protocol.battlemap_changed(self.grid(**before), self.grid(**after))
-                )
-
-    def test_other_changes_do_not(self):
+    def test_only_box_and_grid_size_changes_of_battlemaps_carry(self):
         on = {"enabled": True, "size": 64}
         for before, after in (
             (on, {**on, "offsetX": 10, "color": "#ffffff", "opacity": 0.2}),
@@ -205,7 +185,24 @@ class BattlemapChangedTests(SimpleTestCase):
                     protocol.battlemap_changed(self.grid(**before), self.grid(**after))
                 )
 
-    def test_only_map_layer_objects_are_battlemaps(self):
+        # Box changes and grid size changes carry.
+        on = {"enabled": True, "size": 64}
+        for before, after in (
+            # Grid switched on or resized; like the client, no cell below 8 px.
+            ({}, on),
+            ({"enabled": False, "size": 64}, on),
+            (on, {**on, "size": 80}),
+            (on, {**on, "size": 2}),
+            # The box changed: moved, rotated.
+            ({**on, "x": 0}, {**on, "x": 10}),
+            ({**on, "rotation": 0}, {**on, "rotation": 90}),
+        ):
+            with self.subTest(before=before, after=after):
+                self.assertTrue(
+                    protocol.battlemap_changed(self.grid(**before), self.grid(**after))
+                )
+
+        # Only map layer objects are battlemaps.
         before = box(layer="objects", data={})
         after = box(layer="objects", x=50, data={"grid": {"enabled": True, "size": 64}})
         self.assertFalse(protocol.battlemap_changed(before, after))

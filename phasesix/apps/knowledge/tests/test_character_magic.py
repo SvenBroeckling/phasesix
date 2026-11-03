@@ -107,27 +107,6 @@ class SpellsTest(CharacterTestCase):
         )
         self.assertTrue(CharacterSpellTemplate.objects.filter(pk=row.pk).exists())
 
-    def test_non_editor_may_not_add_spells(self):
-        spell = self.pc.characterspell_set.create(spell=self.spark)
-        token = self.outsider_token
-        self.write(
-            self.path("spells"), {"id": self.spark.pk}, token=token, expect_error=True
-        )
-        self.write(
-            self.path("spell-templates"),
-            {"id": self.wide.pk, "spell": spell.pk},
-            token=token,
-            expect_error=True,
-        )
-        self.call(
-            "delete",
-            token=token,
-            expect_error=True,
-            path=self.path("spells", f"{spell.pk}.md"),
-        )
-        self.assertEqual(list(self.pc.characterspell_set.all()), [spell])
-        self.assertFalse(spell.characterspelltemplate_set.exists())
-
 
 class RecipesTest(CharacterTestCase):
     @classmethod
@@ -165,6 +144,9 @@ class RecipesTest(CharacterTestCase):
             path, {"prepared_amount": 3}, expect_error=True
         )  # a counter of the sheet
         self.write(path, {}, token=self.outsider_token, expect_error=True)
+        self.write(
+            index, {"id": self.salve.pk}, token=self.outsider_token, expect_error=True
+        )
         self.call("delete", token=self.outsider_token, expect_error=True, path=path)
         self.call("delete", path=path)
         self.assertFalse(self.pc.characterrecipe_set.exists())

@@ -11,7 +11,7 @@ from apps.rules.models import Foe, FoeType
 from apps.table import protocol
 from apps.table.models import TableObject
 from apps.table.routing import websocket_urlpatterns
-from apps.table.sources import get_source, resolve_source, showcase, token_sources
+from apps.table.sources import get_source, token_sources
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
     WebsocketCommunicator,
@@ -91,40 +91,19 @@ class PlotFoeSourceTests(TestCase):
             ],
         )
 
-    def test_plot_foes_stay_with_their_campaign(self):
+        # Only the foes of the campaign's own plot are sources.
+        self.assertEqual(
+            get_source(self.campaign, "plot_foe", self.augura.id), self.augura
+        )
+        for foe in (self.dragon, self.wolf):
+            with self.subTest(foe=foe.name), self.assertRaises(LookupError):
+                get_source(self.campaign, "plot_foe", foe.id)
         self.assertEqual(
             [(s["kind"], s["id"]) for s in token_sources(self.other_campaign)],
             [("plot_foe", self.dragon.id)],
         )
-
         Plot.objects.filter(campaign=self.other_campaign).delete()
         self.assertEqual(token_sources(self.other_campaign), [])
-
-    def test_get_and_resolve_find_only_foes_of_the_campaign_plot(self):
-        self.assertEqual(
-            get_source(self.campaign, "plot_foe", self.augura.id), self.augura
-        )
-        self.assertEqual(
-            resolve_source(self.campaign, foe_id=str(self.elemental.id)),
-            ("plot_foe", self.elemental),
-        )
-        for foe in (self.dragon, self.wolf):
-            with self.subTest(foe=foe.name), self.assertRaises(LookupError):
-                resolve_source(self.campaign, foe_id=foe.id)
-            with self.subTest(foe=foe.name), self.assertRaises(LookupError):
-                get_source(self.campaign, "plot_foe", foe.id)
-        with self.assertRaises(LookupError):
-            resolve_source(
-                self.campaign, foe_id=self.augura.id, character_id=self.character.id
-            )
-
-    def test_showcase_of_a_plot_foe_shows_the_foe(self):
-        card = showcase(*resolve_source(self.campaign, foe_id=self.augura.id))
-
-        self.assertEqual(
-            (card["kind"], card["name"], card["image_url"]),
-            ("plot_foe", "Augura", None),
-        )
 
 
 @disconnect_sockets

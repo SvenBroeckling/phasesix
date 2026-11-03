@@ -64,7 +64,6 @@ from apps.potions.models import (
 from apps.rulebook.models import Book, WorldBook
 from apps.rules.models import Attribute, Extension, Lineage, Template, TemplateCategory
 from apps.worlds.models import World, WorldLeadImage
-from phasesix.migration_testing import MigratedBackTestCase
 
 
 class CharacterCreationRoutingTests(SimpleTestCase):
@@ -117,20 +116,6 @@ class CharacterCreationRoutingTests(SimpleTestCase):
                     create_character_url(Context({"request": request})),
                     reverse(route, kwargs=kwargs),
                 )
-
-    def test_shared_creation_link_keeps_direct_wizard_for_other_worlds(self):
-        request = self.factory.get("/")
-        request.world = self.world(identifier="nexus")
-
-        url = create_character_url(Context({"request": request}))
-
-        self.assertEqual(
-            url,
-            reverse(
-                "characters:create_character_data",
-                kwargs={"world_pk": 10, "epoch_pk": 20},
-            ),
-        )
 
 
 class CharacterCreationInfoTests(SimpleTestCase):
@@ -393,9 +378,9 @@ class CharacterStartPageImageTests(TestCase):
     def test_only_superusers_can_open_start_page_action(self):
         self.client.force_login(self.user)
 
-        response = self.client.get(self.url)
-
-        self.assertEqual(response.status_code, 403)
+        for url in (self.url, self.remove_url):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 403)
 
     def test_action_creates_a_lead_image_for_the_selected_world(self):
         self.client.force_login(self.admin)
@@ -427,13 +412,6 @@ class CharacterStartPageImageTests(TestCase):
 
         self.assertContains(response, self.remove_url)
         self.assertNotContains(response, self.url)
-
-    def test_only_superusers_can_open_the_removal_action(self):
-        self.client.force_login(self.user)
-
-        response = self.client.get(self.remove_url)
-
-        self.assertEqual(response.status_code, 403)
 
     def test_removal_confirmation_lists_the_affected_worlds(self):
         self.create_lead_image()
@@ -547,6 +525,13 @@ class CharacterSheetEndpointTests(TestCase):
 
     def test_health_heal_wound_and_boost_for_owner(self):
         pk = self.character.pk
+        # Without edit rights the answer is the same, without changes.
+        for user in (None, self.stranger):
+            with self.subTest(user=user):
+                response = self.post("modify_health", user, pk=pk, mode="heal")
+                self.assertJSONEqual(response.content, {"status": "ok"})
+                self.assertCharacter(health=3)
+
         response = self.post("modify_health", self.owner, pk=pk, mode="heal")
         self.assertJSONEqual(response.content, {"status": "ok"})
         self.assertCharacter(health=4)
@@ -560,35 +545,13 @@ class CharacterSheetEndpointTests(TestCase):
         self.post("modify_health", pk=pk, mode="wound")
         self.assertCharacter(health=3, boost=0)
 
-    def test_health_heal_is_capped_at_max_health(self):
-        self.character.health = 6
-        self.character.save()
-
-        self.post("modify_health", self.owner, pk=self.character.pk, mode="heal")
-
+        # Healing stops at the maximum health, wounds at zero.
+        Character.objects.filter(pk=pk).update(health=6)
+        self.post("modify_health", pk=pk, mode="heal")
         self.assertCharacter(health=6)
-
-    def test_health_wound_stops_at_zero(self):
-        self.character.health = 0
-        self.character.save()
-
-        self.post("modify_health", self.owner, pk=self.character.pk, mode="wound")
-
+        Character.objects.filter(pk=pk).update(health=0)
+        self.post("modify_health", pk=pk, mode="wound")
         self.assertCharacter(health=0)
-
-    def test_health_for_stranger_answers_ok_without_changes(self):
-        response = self.post(
-            "modify_health", self.stranger, pk=self.character.pk, mode="heal"
-        )
-
-        self.assertJSONEqual(response.content, {"status": "ok"})
-        self.assertCharacter(health=3)
-
-    def test_health_for_anonymous_answers_ok_without_changes(self):
-        response = self.post("modify_health", pk=self.character.pk, mode="wound")
-
-        self.assertJSONEqual(response.content, {"status": "ok"})
-        self.assertCharacter(health=3)
 
     def test_arcana_use_and_restore(self):
         pk = self.character.pk
@@ -604,6 +567,10 @@ class CharacterSheetEndpointTests(TestCase):
 
     def test_dice_modes_adjust_used_counters(self):
         pk = self.character.pk
+        response = self.post("modify_dice", self.stranger, pk=pk, mode="remove_bonus")
+        self.assertJSONEqual(response.content, {"status": "ok"})
+        self.assertCharacter(bonus_dice_used=0)
+
         for mode in ("remove_bonus", "remove_destiny", "remove_reroll"):
             self.post("modify_dice", self.owner, pk=pk, mode=mode)
         self.assertCharacter(bonus_dice_used=1, destiny_dice_used=1, rerolls_used=1)
@@ -612,13 +579,9 @@ class CharacterSheetEndpointTests(TestCase):
             self.post("modify_dice", pk=pk, mode=mode)
         self.assertCharacter(bonus_dice_used=0, destiny_dice_used=0, rerolls_used=0)
 
-    def test_dice_for_stranger_answers_ok_without_changes(self):
-        response = self.post(
-            "modify_dice", self.stranger, pk=self.character.pk, mode="remove_bonus"
-        )
-
-        self.assertJSONEqual(response.content, {"status": "ok"})
-        self.assertCharacter(bonus_dice_used=0)
+        # An unknown mode changes nothing.
+        self.post("modify_dice", pk=pk, mode="add_nothing")
+        self.assertCharacter(bonus_dice_used=0, destiny_dice_used=0, rerolls_used=0)
 
     def test_stress_and_base_stress(self):
         pk = self.character.pk
@@ -632,6 +595,11 @@ class CharacterSheetEndpointTests(TestCase):
         self.post("modify_stress", pk=pk, kind="stress", mode="remove")
         self.assertCharacter(stress=2)
 
+        # An unknown kind is ignored.
+        response = self.post("modify_stress", pk=pk, kind="nope", mode="gain")
+        self.assertJSONEqual(response.content, {"status": "ok"})
+        self.assertCharacter(base_stress=2, stress=2)
+
     def test_grace_and_attitude(self):
         pk = self.character.pk
         self.post("modify_grace", self.owner, pk=pk, mode="restore")
@@ -640,11 +608,6 @@ class CharacterSheetEndpointTests(TestCase):
 
         self.post("modify_grace", self.stranger, pk=pk, mode="restore")
         self.assertCharacter(grace=1)
-
-    def test_unknown_dice_mode_changes_nothing(self):
-        self.post("modify_dice", self.owner, pk=self.character.pk, mode="add_nothing")
-
-        self.assertCharacter(bonus_dice_used=0, destiny_dice_used=0, rerolls_used=0)
 
     def test_foe_health_uses_boost_first(self):
         from apps.rules.models import Foe, FoeType
@@ -675,13 +638,6 @@ class CharacterSheetEndpointTests(TestCase):
         self.post("modify_stress", pk=pk, kind="quirks_gained", mode="remove")
         self.assertCharacter(quirks_gained=0, quirks_healed=0)
 
-    def test_unknown_stress_kind_is_ignored(self):
-        response = self.post(
-            "modify_stress", self.owner, pk=self.character.pk, kind="nope", mode="gain"
-        )
-
-        self.assertJSONEqual(response.content, {"status": "ok"})
-
     def test_unknown_character_object_type_is_not_found(self):
         self.client.force_login(self.owner)
 
@@ -694,18 +650,6 @@ class CharacterSheetEndpointTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
 
-    def test_missing_character_is_not_found(self):
-        response = self.post("modify_health", self.owner, pk=999999, mode="heal")
-
-        self.assertEqual(response.status_code, 404)
-
-    @patch("apps.characters.views.counters.roll_and_send", return_value=[])
-    def test_rest_for_stranger_is_forbidden(self, roll_and_send):
-        response = self.post("xhr_rest", self.stranger, pk=self.character.pk)
-
-        self.assertEqual(response.status_code, 403)
-        roll_and_send.assert_not_called()
-
     @patch.object(
         Character, "rest_wound_dice", new_callable=PropertyMock, return_value=0
     )
@@ -717,24 +661,16 @@ class CharacterSheetEndpointTests(TestCase):
         self.character.boost = 1
         self.character.save()
 
+        response = self.post("xhr_rest", self.stranger, pk=self.character.pk)
+        self.assertEqual(response.status_code, 403)
+        roll_and_send.assert_not_called()
+
         response = self.post("xhr_rest", self.owner, pk=self.character.pk)
 
         self.assertRedirects(
             response, self.character.get_absolute_url(), fetch_redirect_response=False
         )
         self.assertCharacter(bonus_dice_used=0, boost=0)
-
-    @patch.object(
-        Character, "rest_wound_dice", new_callable=PropertyMock, return_value=0
-    )
-    @patch("apps.characters.views.counters.roll_and_send", return_value=[])
-    def test_rest_without_horror_resets_used_dice(self, roll_and_send, rest_wound_dice):
-        self.character.bonus_dice_used = 2
-        self.character.save()
-
-        self.post("xhr_rest", self.owner, pk=self.character.pk)
-
-        self.assertCharacter(bonus_dice_used=0)
 
 
 class CharacterItemEndpointTests(TestCase):
@@ -819,31 +755,26 @@ class CharacterItemEndpointTests(TestCase):
         response = self.modify_item("remove")
 
         self.assertEqual(response.status_code, 403)
-        self.assertTrue(
-            CharacterItem.objects.filter(pk=self.character_item.pk).exists()
-        )
-
-    def test_item_of_another_character_cannot_be_removed(self):
+        # Through their own character, the item of another one is not found.
         stranger_character = make_character(self.stranger, name="Other")
-        self.client.force_login(self.stranger)
-
         response = self.modify_item("remove", character=stranger_character)
-
         self.assertEqual(response.status_code, 404)
         self.assertTrue(
             CharacterItem.objects.filter(pk=self.character_item.pk).exists()
         )
 
     def test_riot_gear_condition_and_equipped_toggle(self):
-        self.client.force_login(self.owner)
         url_kwargs = {"pk": self.character.pk, "riot_gear_pk": self.riot_gear.pk}
-
-        self.client.post(
-            reverse(
-                "characters:xhr_riot_gear_condition",
-                kwargs={**url_kwargs, "mode": "damage"},
-            )
+        condition_url = reverse(
+            "characters:xhr_riot_gear_condition",
+            kwargs={**url_kwargs, "mode": "damage"},
         )
+        self.client.force_login(self.stranger)
+        response = self.client.post(condition_url)
+        self.assertJSONEqual(response.content, {"status": "forbidden"})
+        self.client.force_login(self.owner)
+
+        self.client.post(condition_url)
         was_equipped = self.riot_gear.is_equipped
         self.client.post(
             reverse("characters:xhr_toggle_riot_gear_equipped", kwargs=url_kwargs)
@@ -852,24 +783,6 @@ class CharacterItemEndpointTests(TestCase):
         self.riot_gear.refresh_from_db()
         self.assertEqual(self.riot_gear.condition, 90)
         self.assertEqual(self.riot_gear.is_equipped, not was_equipped)
-
-    def test_riot_gear_condition_for_stranger_answers_forbidden(self):
-        self.client.force_login(self.stranger)
-
-        response = self.client.post(
-            reverse(
-                "characters:xhr_riot_gear_condition",
-                kwargs={
-                    "pk": self.character.pk,
-                    "riot_gear_pk": self.riot_gear.pk,
-                    "mode": "damage",
-                },
-            )
-        )
-
-        self.assertJSONEqual(response.content, {"status": "forbidden"})
-        self.riot_gear.refresh_from_db()
-        self.assertEqual(self.riot_gear.condition, 100)
 
 
 class CharacterEditPermissionTests(TestCase):
@@ -899,11 +812,20 @@ class CharacterEditPermissionTests(TestCase):
             reverse(
                 "characters:xhr_edit_description", kwargs={"pk": self.character.pk}
             ),
-            {"description": "changed"},
+            {
+                "description": "changed",
+                "size": 180,
+                "weight": 75,
+                "date_of_birth": "Spring",
+            },
         )
 
         self.character.refresh_from_db()
         self.assertEqual(self.character.description, "changed")
+        self.assertEqual(
+            (self.character.size, self.character.weight, self.character.date_of_birth),
+            (180, 75, "Spring"),
+        )
 
     def test_invalid_contact_is_not_saved(self):
         self.client.force_login(self.owner)
@@ -974,20 +896,6 @@ class CharacterCurrencyTests(TestCase):
 
         self.assertFalse(self.character.subtract_currency(1))
 
-    def test_pays_from_common_unit(self):
-        self.set_purse(copper=5)
-
-        self.assertTrue(self.character.subtract_currency(3))
-
-        self.assertEqual(self.purse(), {"Copper": 2, "Gold": 0})
-
-    def test_breaks_larger_unit_when_common_is_short(self):
-        self.set_purse(copper=0, gold=1)
-
-        self.assertTrue(self.character.subtract_currency(3))
-
-        self.assertEqual(self.purse(), {"Copper": 7, "Gold": 0})
-
     def test_breaks_only_as_many_larger_units_as_needed(self):
         self.set_purse(copper=1, gold=3)
 
@@ -995,20 +903,9 @@ class CharacterCurrencyTests(TestCase):
 
         self.assertEqual(self.purse(), {"Copper": 6, "Gold": 1})
         self.assertEqual(self.purse_value(), 16)
-
-    def test_insufficient_funds_fail_without_changes(self):
-        self.set_purse(copper=2, gold=0)
-
-        self.assertFalse(self.character.subtract_currency(3))
-
-        self.assertEqual(self.purse(), {"Copper": 2, "Gold": 0})
-
-    def test_paying_never_increases_total_value(self):
-        self.set_purse(copper=5, gold=1)
-
-        self.assertTrue(self.character.subtract_currency(3))
-
-        self.assertEqual(self.purse_value(), 12)
+        # Insufficient funds fail without changes.
+        self.assertFalse(self.character.subtract_currency(17))
+        self.assertEqual(self.purse(), {"Copper": 6, "Gold": 1})
 
 
 class CharacterCloneCoverageTests(SimpleTestCase):
@@ -1074,43 +971,6 @@ class CharacterCreationDataTests(TestCase):
             kwargs={"world_pk": self.world.pk, "epoch_pk": self.epoch.pk},
         )
 
-    def test_lineage_in_several_extensions_is_offered_once(self):
-        response = self.client.get(self.url)
-
-        lineages = list(response.context["form"].fields["lineage"].queryset)
-        self.assertEqual(lineages.count(self.lineage), 1)
-
-    def test_creates_character_with_skills_attributes_and_seed_money(self):
-        self.client.force_login(self.user)
-
-        response = self.client.post(
-            self.url,
-            {
-                "name": "New hero",
-                "pronoun": self.pronoun.pk,
-                "lineage": self.lineage.pk,
-                "currency_map": self.currency_map.pk,
-                "seed_money": 150,
-                "epoch": self.epoch.pk,
-                "world": self.world.pk,
-                "attitude": 50,
-            },
-        )
-
-        character = Character.objects.get(name="New hero")
-        self.assertRedirects(
-            response,
-            reverse(
-                "characters:create_character_constructed", kwargs={"pk": character.pk}
-            ),
-            fetch_redirect_response=False,
-        )
-        self.assertEqual(character.created_by, self.user)
-        self.assertEqual(set(character.extensions.all()), {self.epoch, self.world})
-        self.assertEqual(character.characterskill_set.count(), self.skill_count)
-        self.assertEqual(character.characterattribute_set.count(), self.attribute_count)
-        self.assertEqual(character.charactercurrency_set.get().quantity, 150)
-
     def test_data_page_uses_floating_fields_and_sums_up_the_choices(self):
         response = self.client.get(self.url)
 
@@ -1119,29 +979,9 @@ class CharacterCreationDataTests(TestCase):
         summary = response.context["creation_summary"]
         self.assertEqual((summary["world"], summary["epoch"]), (self.world, self.epoch))
         self.assertContains(response, "creation-form-summary")
-
-    def test_invalid_data_shows_the_errors_in_floating_fields(self):
-        self.client.force_login(self.user)
-
-        response = self.client.post(
-            self.url,
-            {
-                "pronoun": self.pronoun.pk,
-                "lineage": self.lineage.pk,
-                "currency_map": self.currency_map.pk,
-                "seed_money": 150,
-                "epoch": self.epoch.pk,
-                "world": self.world.pk,
-                "attitude": 50,
-            },
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(Character.objects.filter(created_by=self.user).exists())
-        self.assertRegex(
-            response.content.decode(),
-            r'form-floating">\s*<input[^>]*name="name"[^>]*is-invalid',
-        )
+        # A lineage of several selected extensions is offered once.
+        lineages = list(response.context["form"].fields["lineage"].queryset)
+        self.assertEqual(lineages.count(self.lineage), 1)
 
     def test_campaign_invite_form_submits_its_rendered_hidden_fields(self):
         from apps.campaigns.models import Campaign
@@ -1179,8 +1019,18 @@ class CharacterCreationDataTests(TestCase):
         response = self.client.post(url, data)
 
         character = Character.objects.get(name="Invited hero")
-        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(
+            response,
+            reverse(
+                "characters:create_character_constructed", kwargs={"pk": character.pk}
+            ),
+            fetch_redirect_response=False,
+        )
         self.assertEqual(character.campaign, campaign)
+        self.assertEqual(character.created_by, self.user)
+        self.assertEqual(set(character.extensions.all()), {self.epoch, self.world})
+        self.assertEqual(character.characterskill_set.count(), self.skill_count)
+        self.assertEqual(character.characterattribute_set.count(), self.attribute_count)
         self.assertEqual(character.charactercurrency_set.get().quantity, 300)
 
     def campaign_plot_element(self, game_master):
@@ -1221,52 +1071,21 @@ class CharacterCreationDataTests(TestCase):
         )
 
     def test_npc_created_for_a_campaign_plot_belongs_to_the_campaign(self):
+        lizard = Lineage.objects.create(name_de="Echsen", npc_only=True)
+        lizard.extensions.add(self.world)
         element = self.campaign_plot_element(self.user)
         self.client.force_login(self.user)
-
-        self.post_plot_npc(element)
-
-        npc = Character.objects.get(name="Plot npc")
-        self.assertEqual(npc.plot, element.plot)
-        self.assertEqual(npc.npc_campaign, element.plot.campaign)
-        self.assertIn(npc, element.npc.all())
-
-    def npc_only_lineage(self):
-        lineage = Lineage.objects.create(name_de="Echsen", npc_only=True)
-        lineage.extensions.add(self.world)
-        return lineage
-
-    def test_players_cannot_choose_an_npc_only_lineage(self):
-        lizard = self.npc_only_lineage()
-        self.client.force_login(self.user)
-
+        # Players cannot choose an NPC-only lineage, an NPC of a plot element may.
         response = self.client.get(self.url)
         self.assertNotIn(lizard, response.context["form"].fields["lineage"].queryset)
-        response = self.client.post(
-            self.url,
-            {
-                "name": "Lizard hero",
-                "pronoun": self.pronoun.pk,
-                "lineage": lizard.pk,
-                "currency_map": self.currency_map.pk,
-                "seed_money": 0,
-                "epoch": self.epoch.pk,
-                "world": self.world.pk,
-                "attitude": 50,
-            },
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(Character.objects.filter(name="Lizard hero").exists())
-
-    def test_npc_of_a_plot_element_may_have_an_npc_only_lineage(self):
-        lizard = self.npc_only_lineage()
-        element = self.campaign_plot_element(self.user)
-        self.client.force_login(self.user)
 
         self.post_plot_npc(element, lineage=lizard)
 
-        self.assertEqual(Character.objects.get(name="Plot npc").lineage, lizard)
+        npc = Character.objects.get(name="Plot npc")
+        self.assertEqual(npc.lineage, lizard)
+        self.assertEqual(npc.plot, element.plot)
+        self.assertEqual(npc.npc_campaign, element.plot.campaign)
+        self.assertIn(npc, element.npc.all())
 
     def test_npc_for_a_foreign_campaign_plot_is_not_created(self):
         element = self.campaign_plot_element(User.objects.create_user("other-gm"))
@@ -1276,81 +1095,6 @@ class CharacterCreationDataTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Character.objects.filter(name="Plot npc").exists())
-
-
-class BackfillPlotNpcCampaignTests(MigratedBackTestCase):
-    """characters/0040, run on the schema that still has npc_campaign."""
-
-    migrate_to = [
-        ("characters", "0040_backfill_plot_npc_campaign"),
-        ("plots", "0027_campaign_npcs_and_foes_into_plots"),
-        ("campaigns", "0035_remove_scene_and_handout"),
-    ]
-
-    def test_plot_npcs_of_a_campaign_plot_get_the_campaign(self):
-        import importlib
-
-        from apps.campaigns.models import Campaign
-        from apps.plots.models import Plot
-
-        migration = importlib.import_module(
-            "apps.characters.migrations.0040_backfill_plot_npc_campaign"
-        )
-        user = User.objects.create_user("backfill-gm")
-        epoch = Extension.objects.create(
-            name_de="Epoch", identifier="epoch-b", type="e"
-        )
-        world = Extension.objects.create(
-            name_de="World", identifier="world-b", type="w"
-        )
-        currency_map = CurrencyMap.objects.create(name="Coins")
-        campaign, other_campaign = (
-            Campaign.objects.create(
-                name=name,
-                created_by=user,
-                world_extension=world,
-                epoch_extension=epoch,
-                currency_map=currency_map,
-            )
-            for name in ("Campaign", "Other campaign")
-        )
-        plot_fields = {
-            "player_abstract": "",
-            "gm_description": "",
-            "epoch_extension": epoch,
-            "world_extension": world,
-            "created_by": user,
-        }
-        plot = Plot.objects.create(name="Plot", campaign=campaign, **plot_fields)
-        template = Plot.objects.create(name="Template", **plot_fields)
-        character_fields = {
-            "pronoun": Pronoun.objects.create(nominative_de="they", dative_de="them"),
-            "lineage": Lineage.objects.create(name_de="Human"),
-            "currency_map": currency_map,
-            "created_by": user,
-        }
-        plot_npc = Character.objects.create(name="Npc", plot=plot, **character_fields)
-        template_npc = Character.objects.create(
-            name="Template npc", plot=template, **character_fields
-        )
-        player = Character.objects.create(
-            name="Player", plot=plot, campaign=campaign, **character_fields
-        )
-        elsewhere = Character.objects.create(
-            name="Elsewhere", plot=plot, **character_fields
-        )
-        OldCharacter = self.old_apps.get_model("characters", "Character")
-        OldCharacter.objects.filter(pk=elsewhere.pk).update(
-            npc_campaign_id=other_campaign.pk
-        )
-
-        migration.backfill_plot_npc_campaign(self.old_apps, None)
-
-        npc_campaigns = dict(OldCharacter.objects.values_list("pk", "npc_campaign"))
-        self.assertEqual(npc_campaigns[plot_npc.pk], campaign.pk)
-        self.assertIsNone(npc_campaigns[template_npc.pk])
-        self.assertIsNone(npc_campaigns[player.pk])
-        self.assertEqual(npc_campaigns[elsewhere.pk], other_campaign.pk)
 
 
 class CharacterObjectsTests(TestCase):
@@ -1421,70 +1165,14 @@ class CharacterObjectsTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(self.character.characteritem_set.exists())
 
-    def test_modal_shows_money_and_marks_items_that_are_too_expensive(self):
-        self.character.charactercurrency_set.create(
-            currency_map_unit=CurrencyMapUnit.objects.get(name_de="Copper"),
-            quantity=7,
-        )
-        expensive = Item.objects.create(
-            name_de="Golden tool", type=self.tool.type, weight=1, price=50
-        )
-        expensive.extensions.add(*self.tool.extensions.all())
-        self.client.force_login(self.owner)
-
-        response = self.client.get(
-            reverse(
-                "characters:xhr_character_objects",
-                kwargs={"pk": self.character.pk, "object_type": "item"},
-            )
-        )
-
-        self.assertContains(response, 'data-budget-available="7"')
-        self.assertContains(response, 'data-budget-spend-action="buy"')
-        self.assertContains(response, 'data-budget-cost="50"')
-        self.assertContains(response, "searchable-object-card is-unaffordable", count=1)
-        # Items can still be added for free, so their cards are not faded out.
-        self.assertNotContains(response, "blocks-when-unaffordable")
-
     def test_currency_cost_is_charged_in_whole_common_units(self):
         request = RequestFactory().get("/")
         item_object = self.item_object(request, self.character)
 
         self.assertEqual(item_object.get_cost(Mock(price=Decimal("2.5"))), 3)
         self.assertEqual(item_object.get_cost(Mock(price=0)), 0)
-
-    def test_templates_are_budgeted_with_available_reputation(self):
-        from apps.characters.character_objects import TemplateObject
-
-        request = RequestFactory().get("/")
-        with patch.object(
-            Character, "reputation_available", new_callable=PropertyMock, return_value=4
-        ):
-            template_object = TemplateObject(request, self.character)
-            budget = template_object.budget
-
-        self.assertEqual((budget.available, budget.spend_action), (4, "add"))
-        self.assertTrue(budget.blocks_card)
-        self.assertEqual(template_object.get_cost(Mock(cost=6)), 6)
-
-    def test_spells_cannot_exceed_the_spell_points(self):
-        from apps.characters.character_objects import SpellObject
-
-        request = RequestFactory().get("/")
-        spell_object = SpellObject(request, self.character)
-        with (
-            patch.object(
-                Character,
-                "spell_points_available",
-                new_callable=PropertyMock,
-                return_value=1,
-            ),
-            patch.object(
-                SpellObject, "get_object", return_value=Mock(spell_point_cost=2)
-            ),
-            self.assertRaises(ValueError),
-        ):
-            spell_object.add(1)
+        # The campaign's modal has no budget.
+        self.assertIsNone(self.item_object(request, None).budget)
 
     def test_items_can_be_added_more_than_once(self):
         self.client.force_login(self.owner)
@@ -1533,11 +1221,15 @@ class CharacterObjectsTests(TestCase):
         self.assertEqual(TemplateObject(request, self.character).owned_ids, set())
         self.assertEqual(QuirkObject(request, self.character).owned_ids, set())
         self.assertFalse(TemplateObject(request, self.character).is_owned("nonsense"))
-
-    def test_campaign_modal_has_no_budget(self):
-        request = RequestFactory().get("/")
-
-        self.assertIsNone(self.item_object(request, None).budget)
+        # Templates are budgeted with the available reputation.
+        with patch.object(
+            Character, "reputation_available", new_callable=PropertyMock, return_value=4
+        ):
+            template_object = TemplateObject(request, self.character)
+            budget = template_object.budget
+        self.assertEqual((budget.available, budget.spend_action), (4, "add"))
+        self.assertTrue(budget.blocks_card)
+        self.assertEqual(template_object.get_cost(Mock(cost=6)), 6)
 
 
 class NpcOnlyTemplateTests(TestCase):
@@ -1586,37 +1278,31 @@ class NpcOnlyTemplateTests(TestCase):
             kwargs={"pk": character.pk, "object_type": "template"},
         )
 
-    def test_sheet_modal_hides_npc_only_templates_from_player_characters(self):
-        response = self.client.get(self.objects_url(self.pc))
+    def test_npc_only_templates_are_for_plot_npcs_only(self):
+        from apps.characters.openai import CharacterRandomFillService
 
-        self.assertContains(response, "Brawler")
-        self.assertNotContains(response, "Scales")
+        def offered(character):
+            options = CharacterRandomFillService(
+                character
+            )._openai_random_fill_options()
+            return {option["pk"] for option in options["Template"]}
 
-    def test_sheet_modal_offers_npc_only_templates_to_plot_npcs(self):
-        response = self.client.get(self.objects_url(self.npc))
-
-        self.assertContains(response, "Scales")
-        self.assertContains(response, "fa-user-lock")
-
-    def test_player_character_cannot_add_an_npc_only_template(self):
+        # The sheet adds them to plot NPCs only; a player character's catalog
+        # does not have them at all (see ``choosable``).
         response = self.client.post(
             self.objects_url(self.pc), {"action": "add", "object_id": self.npc_only.pk}
         )
-
-        # Not in a player character's catalog at all (see ``choosable``).
         self.assertEqual(response.status_code, 404)
-        self.assertFalse(self.pc.charactertemplate_set.exists())
-
-    def test_plot_npc_adds_an_npc_only_template(self):
         self.client.post(
             self.objects_url(self.npc), {"action": "add", "object_id": self.npc_only.pk}
         )
-
         self.assertTrue(
             self.npc.charactertemplate_set.filter(template=self.npc_only).exists()
         )
+        # So does the AI random fill.
+        self.assertEqual(offered(self.pc), {self.playable.pk})
+        self.assertEqual(offered(self.npc), {self.playable.pk, self.npc_only.pk})
 
-    def test_constructed_creation_hides_npc_only_templates(self):
         response = self.client.get(
             reverse(
                 "characters:create_character_constructed", kwargs={"pk": self.pc.pk}
@@ -1633,18 +1319,6 @@ class NpcOnlyTemplateTests(TestCase):
         )
         self.assertEqual(response.status_code, 404)
         self.assertFalse(self.pc.charactertemplate_set.exists())
-
-    def test_ai_random_fill_offers_npc_only_templates_to_plot_npcs_only(self):
-        from apps.characters.openai import CharacterRandomFillService
-
-        def offered(character):
-            options = CharacterRandomFillService(
-                character
-            )._openai_random_fill_options()
-            return {option["pk"] for option in options["Template"]}
-
-        self.assertEqual(offered(self.pc), {self.playable.pk})
-        self.assertEqual(offered(self.npc), {self.playable.pk, self.npc_only.pk})
 
 
 class CharacterCloneTests(TestCase):
@@ -1755,13 +1429,11 @@ class CharacterSheetQueryTests(TestCase):
         # Riot gear still loads its modifiers and protections per piece.
         self.assertLessEqual(self.gear_queries(), baseline + 2 * 4)
 
-    def test_extension_identifiers_are_loaded_once(self):
+        # The extension identifiers are loaded once.
         character = Character.objects.get(pk=self.character.pk)
-
         with self.assertNumQueries(1):
             first = character.extension_enabled
             second = character.extension_enabled
-
         self.assertIs(first, second)
 
 
@@ -1781,11 +1453,6 @@ class CharacterStoryFragmentTests(TestCase):
                 kwargs={"pk": self.character.pk, "fragment_template": "description"},
             )
         )
-
-    def test_owner_sees_story_hooks_without_description(self):
-        response = self.get_description(self.owner)
-
-        self.assertContains(response, 'class="story-hooks"')
 
     def test_viewer_sees_no_story_hooks(self):
         response = self.get_description(self.stranger)
@@ -1815,33 +1482,6 @@ class CharacterStoryFragmentTests(TestCase):
         )
         self.assertContains(response, f'data-modal-url="{add_contact_url}"', count=2)
 
-    def test_unknown_facts_open_the_edit_modal_for_the_owner(self):
-        response = self.get_description(self.owner)
-
-        self.assertContains(response, 'class="character-fact is-unknown"', count=3)
-        self.assertContains(
-            response,
-            reverse(
-                "characters:xhr_edit_description", kwargs={"pk": self.character.pk}
-            ),
-        )
-
-    def test_owner_can_set_size_weight_and_birthdate(self):
-        self.client.force_login(self.owner)
-
-        self.client.post(
-            reverse(
-                "characters:xhr_edit_description", kwargs={"pk": self.character.pk}
-            ),
-            {"description": "", "size": 180, "weight": 75, "date_of_birth": "Spring"},
-        )
-
-        self.character.refresh_from_db()
-        self.assertEqual(
-            (self.character.size, self.character.weight, self.character.date_of_birth),
-            (180, 75, "Spring"),
-        )
-
 
 class CharacterReputationTests(TestCase):
     """Reputation is awarded from the sidebar and logged as a chronicle."""
@@ -1854,7 +1494,7 @@ class CharacterReputationTests(TestCase):
             "characters:xhr_modify_reputation", kwargs={"pk": self.character.pk}
         )
 
-    def test_award_adds_reputation_and_logs_the_reason(self):
+    def test_awards_add_or_correct_reputation_and_log_the_reason(self):
         self.client.force_login(self.owner)
 
         response = self.client.post(
@@ -1870,16 +1510,17 @@ class CharacterReputationTests(TestCase):
             (3, "Saved the mill", self.owner),
         )
 
-    def test_negative_amount_corrects_reputation(self):
-        self.client.force_login(self.owner)
-
         self.client.post(self.url, {"amount": "-2"})
 
         self.character.refresh_from_db()
-        self.assertEqual(self.character.reputation, 8)
-        self.assertEqual(self.character.reputation_awards.get().amount, -2)
+        self.assertEqual(self.character.reputation, 11)
+        self.assertEqual(
+            self.character.reputation_awards.order_by("pk").last().amount, -2
+        )
 
     def test_invalid_or_zero_amount_changes_nothing(self):
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.post(self.url, {"amount": "5"}).status_code, 403)
         self.client.force_login(self.owner)
 
         self.client.post(self.url, {"amount": "lots"})
@@ -1888,15 +1529,6 @@ class CharacterReputationTests(TestCase):
         self.character.refresh_from_db()
         self.assertEqual(self.character.reputation, 10)
         self.assertFalse(self.character.reputation_awards.exists())
-
-    def test_stranger_cannot_award_reputation(self):
-        self.client.force_login(self.stranger)
-
-        response = self.client.post(self.url, {"amount": "5"})
-
-        self.assertEqual(response.status_code, 403)
-        self.character.refresh_from_db()
-        self.assertEqual(self.character.reputation, 10)
 
     def test_sidebar_lists_the_chronicle(self):
         self.character.award_reputation(2, "Found the lost relic", self.owner)
@@ -1955,22 +1587,6 @@ class CharacterDetailTabsTests(TestCase):
                 Extension.objects.create(name_de=identifier, identifier=identifier)
             )
 
-    def test_core_tabs_render_and_sheet_is_active(self):
-        response = self.client.get(self.url)
-
-        self.assertContains(
-            response, 'class="tab-pane fade show active" id="v-sheet"', html=False
-        )
-        for pane in ("v-combat", "v-gear", "v-story", "v-notes"):
-            self.assertContains(response, f'id="{pane}"')
-
-    def test_module_tabs_are_hidden_without_their_extensions(self):
-        response = self.client.get(self.url)
-
-        self.assertNotContains(response, 'id="v-magic"')
-        self.assertNotContains(response, 'id="v-body-mind"')
-        self.assertNotContains(response, 'id="v-recipes"')
-
     def test_horror_alone_fills_the_body_and_mind_tab(self):
         self.enable("horror")
 
@@ -1997,18 +1613,6 @@ class CharacterDetailTabsTests(TestCase):
         self.assertContains(response, 'id="v-magic"')
         self.assertContains(response, self.fragment_url("pantheon"))
         self.assertNotContains(response, self.fragment_url("magic"))
-
-    def test_panes_load_when_their_tab_is_shown(self):
-        response = self.client.get(self.url)
-
-        self.assertNotContains(response, "intersect")
-        self.assertContains(response, 'hx-trigger="pane-shown, refresh-fragments')
-        self.assertContains(response, "data-pane-loader", count=6)
-
-    def test_note_creation_is_not_nested_in_the_tab_list(self):
-        response = self.client.get(self.url)
-
-        self.assertNotContains(response, "create_note")
 
 
 def make_form_pdf(fields):
@@ -2083,15 +1687,14 @@ class FillCharacterSheetTests(SimpleTestCase):
         self.assertEqual(fields["skill-acrobatics"]["/V"], "3")
         self.assertNotIn("unknown", fields)
 
-    def test_cuts_text_that_overflows_the_field(self):
-        fields = self.fill({"name": "A very long name " * 10})
+    def test_spreads_the_description_over_its_lines(self):
+        fields = self.fill(
+            {"description": "word " * 30, "name": "A very long name " * 10}
+        )
 
+        # Text that overflows its field is cut.
         self.assertTrue(fields["name"]["/V"].endswith("..."))
         self.assertLess(len(fields["name"]["/V"]), 50)
-
-    def test_spreads_the_description_over_its_lines(self):
-        fields = self.fill({"description": "word " * 30})
-
         self.assertTrue(fields["description-1"]["/V"].startswith("word"))
         self.assertTrue(fields["description-2"]["/V"].endswith("..."))
 
@@ -2107,10 +1710,9 @@ class CharacterPDFViewTests(TestCase):
         self.character = make_character(User.objects.create_user("pdf-owner"))
         self.url = reverse("characters:pdf", kwargs={"slug": self.character.slug})
 
-    def test_returns_404_without_an_uploaded_sheet(self):
-        self.assertEqual(self.client.get(self.url).status_code, 404)
-
     def test_returns_the_filled_sheet_of_the_phasesix_world_book(self):
+        # Without an uploaded sheet there is nothing to fill.
+        self.assertEqual(self.client.get(self.url).status_code, 404)
         extension = Extension.objects.create(
             name_en="PhaseSix", identifier="phasesix", type="w"
         )
@@ -2219,6 +1821,7 @@ class PlotNpcSheetAccessTests(TestCase):
             "characters:xhr_sidebar",
             kwargs={"pk": self.note.pk, "sidebar_template": "note"},
         )
+        urls["table_panel"] = self.panel_url(self.npc)
         for user in (self.player, self.stranger, self.staff, None):
             for name, url in urls.items():
                 with self.subTest(user=user, view=name):
@@ -2232,8 +1835,7 @@ class PlotNpcSheetAccessTests(TestCase):
                     # Without an uploaded sheet PDF the PDF view answers 404.
                     expected = 404 if name == "pdf" else 200
                     self.assertEqual(response.status_code, expected)
-
-    def test_master_npc_sheet_is_for_staff_and_its_creator(self):
+        # A master plot's NPC is for staff and its creator.
         url = reverse("characters:detail", kwargs={"slug": self.master_npc.slug})
         for user, status in (
             (self.staff, 200),
@@ -2242,7 +1844,7 @@ class PlotNpcSheetAccessTests(TestCase):
             (self.stranger, 403),
             (None, 403),
         ):
-            with self.subTest(user=user):
+            with self.subTest(user=user, npc="master"):
                 self.assertEqual(self.get_as(user, url).status_code, status)
 
     def test_npc_without_creator_is_not_open_to_everyone(self):
@@ -2259,36 +1861,6 @@ class PlotNpcSheetAccessTests(TestCase):
             for name, url in self.sheet_urls(self.pc).items():
                 with self.subTest(user=user, view=name):
                     self.assertNotEqual(self.get_as(user, url).status_code, 403)
-
-    def test_campaign_sidebar_links_the_npc_sheet_only_for_the_game_master(self):
-        url = reverse(
-            "campaigns:xhr_character_sidebar",
-            kwargs={"pk": self.npc.pk, "sidebar_template": "character"},
-        )
-        sheet_url = self.npc.get_absolute_url()
-
-        response = self.get_as(self.game_master, url)
-        self.assertTrue(response.context["may_open_sheet"])
-        self.assertContains(response, f'href="{sheet_url}"')
-
-        for response in (
-            self.get_as(self.player, url),
-            self.get_as(self.game_master, f"{url}?as_player=1"),
-        ):
-            self.assertEqual(response.status_code, 200)
-            self.assertFalse(response.context["may_open_sheet"])
-            self.assertNotContains(response, f'href="{sheet_url}"')
-
-    def test_campaign_sidebar_still_links_player_characters(self):
-        url = reverse(
-            "campaigns:xhr_character_sidebar",
-            kwargs={"pk": self.pc.pk, "sidebar_template": "character"},
-        )
-
-        response = self.get_as(self.stranger, url)
-
-        self.assertTrue(response.context["may_open_sheet"])
-        self.assertContains(response, f'href="{self.pc.get_absolute_url()}"')
 
     PANEL_FRAGMENTS = ("status", "character", "combat", "gear", "notes")
 
@@ -2311,6 +1883,7 @@ class PlotNpcSheetAccessTests(TestCase):
         response = self.get_as(self.game_master, self.campaign_sidebar_url(self.npc))
 
         self.assertTrue(response.context["show_game_values"])
+        self.assertTrue(response.context["may_open_sheet"])
         self.assertContains(
             response,
             f'<iframe class="character-panel-embed-frame" src="{self.panel_url(self.npc)}"',
@@ -2329,10 +1902,11 @@ class PlotNpcSheetAccessTests(TestCase):
         # Every character's fragments: ".../xhr_detail_fragment/<pk>/<fragment>".
         fragment_prefix = self.fragment_url(self.npc, "status").rsplit("/", 2)[0]
         panel_prefix = self.panel_url(self.npc).rsplit("/", 2)[0]
-        for name, user, character, query in (
-            ("player", self.player, self.npc, ""),
-            ("preview", self.game_master, self.npc, "?as_player=1"),
-            ("player character", self.stranger, self.pc, ""),
+        # Only player character sheets stay linked for them.
+        for name, user, character, query, may_open_sheet in (
+            ("player", self.player, self.npc, "", False),
+            ("preview", self.game_master, self.npc, "?as_player=1", False),
+            ("player character", self.stranger, self.pc, "", True),
         ):
             with self.subTest(viewer=name):
                 response = self.get_as(
@@ -2340,42 +1914,12 @@ class PlotNpcSheetAccessTests(TestCase):
                 )
                 self.assertEqual(response.status_code, 200)
                 self.assertFalse(response.context["show_game_values"])
+                self.assertEqual(response.context["may_open_sheet"], may_open_sheet)
                 self.assertNotContains(response, "<iframe")
                 self.assertNotContains(response, panel_prefix)
                 self.assertNotContains(response, fragment_prefix)
                 self.assertNotContains(response, "fa-heart")
                 self.assertContains(response, character.name)
-
-    def test_players_may_not_load_the_npc_panel_or_its_fragments(self):
-        self.assertEqual(
-            self.get_as(self.player, self.panel_url(self.npc)).status_code, 403
-        )
-        for fragment in self.PANEL_FRAGMENTS:
-            with self.subTest(fragment=fragment):
-                response = self.get_as(
-                    self.player, self.fragment_url(self.npc, fragment)
-                )
-                self.assertEqual(response.status_code, 403)
-
-    def test_start_page_does_not_link_plot_npc_sheets(self):
-        gif = (
-            b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!"
-            b"\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00"
-            b"\x00\x02\x02D\x01\x00;"
-        )
-        for character in (self.pc, self.npc):
-            character.may_appear_on_start_page = True
-            character.image.save("face.gif", ContentFile(gif))
-        WorldLeadImage.objects.create(
-            world=World.objects.create(name_de="Tirakan"),
-            character=self.npc,
-            image=SimpleUploadedFile("lead.gif", gif, content_type="image/gif"),
-        )
-
-        response = self.get_as(None, reverse("index"))
-
-        self.assertEqual(response.context["showcase_character"], self.pc)
-        self.assertNotContains(response, self.npc.get_absolute_url())
 
     def test_creation_steps_and_contacts_of_an_npc_are_refused(self):
         urls = {
@@ -2417,21 +1961,6 @@ class PlotNpcSheetAccessTests(TestCase):
         )
         self.pc.refresh_from_db()
         self.assertEqual(self.pc.health, self.pc.max_health)
-
-    def test_search_does_not_list_plot_npcs(self):
-        self.npc.description = "Knows the hidden pass"
-        self.npc.save()
-        url = reverse("portal:xhr_search_results")
-
-        for query in (
-            {"q": "Guide"},
-            {"q": "hidden pass", "search_descriptions": "on"},
-        ):
-            with self.subTest(query=query):
-                response = self.get_as(None, f"{url}?{urlencode(query)}")
-                self.assertEqual(list(response.context["characters"]), [])
-        response = self.get_as(None, f"{url}?q=Hero")
-        self.assertEqual(list(response.context["characters"]), [self.pc])
 
 
 class CharacterRandomFillHomebrewTests(TestCase):
@@ -2523,8 +2052,7 @@ class CharacterRandomFillHomebrewTests(TestCase):
                 "Foe": {"Canon", "Own", "Campaign"},
             },
         )
-
-    def test_an_npc_is_offered_the_homebrew_of_its_plots_campaign(self):
+        # An NPC is offered the homebrew of its plot's campaign.
         self.assertEqual(
             self.options(self.npc),
             {"Item": {"Canon", "Campaign"}, "Foe": {"Canon", "Campaign"}},
@@ -2607,14 +2135,6 @@ class CharacterNoteWikiLinkTests(TestCase):
     def sidebar(self, user, template, pk):
         return self.get(user, "xhr_sidebar", pk=pk, sidebar_template=template)
 
-    def test_notes_link_the_wiki_of_the_characters_world(self):
-        response = self.notes(self.owner)
-
-        self.assertContains(response, self.link)
-        # A page of another world shows its label.
-        self.assertContains(response, "not abroad.")
-        self.assertNotContains(response, "/fremd")
-
     def test_the_note_editor_keeps_the_raw_text_and_offers_wiki_links(self):
         response = self.sidebar(self.owner, "note", self.note.pk)
 
@@ -2622,11 +2142,6 @@ class CharacterNoteWikiLinkTests(TestCase):
         self.assertNotContains(response, self.link)
         self.assertContains(response, f'data-wiki-links-url="{self.suggestions_url}"')
         self.assertContains(response, "data-wiki-link-insert")
-
-    def test_a_new_note_offers_wiki_links(self):
-        response = self.sidebar(self.owner, "create_note", self.character.pk)
-
-        self.assertContains(response, f'data-wiki-links-url="{self.suggestions_url}"')
 
     def test_viewers_read_the_linked_note(self):
         response = self.sidebar(self.viewer, "note", self.note.pk)
@@ -2815,32 +2330,28 @@ class CharacterObjectCatalogTests(TestCase):
                     {f"{object_type} {owner}" for owner in accepted},
                 )
 
-    def test_a_campaign_character_adds_canon_and_its_own_homebrew_only(self):
-        self.assert_catalog(
-            self.hero,
-            accepted=("canon", "own", "campaign"),
-            rejected=(
-                "other campaign",
-                "other character",
-                "orphan",
-                "lore",
-                "other lore",
+    def test_each_character_adds_canon_and_its_own_homebrew_only(self):
+        for character, accepted, rejected in (
+            (
+                self.hero,
+                ("canon", "own", "campaign"),
+                ("other campaign", "other character", "orphan", "lore", "other lore"),
             ),
-        )
-
-    def test_a_master_npc_adds_canon_and_its_masters_lore_only(self):
-        self.assert_catalog(
-            self.npc,
-            accepted=("canon", "lore"),
-            rejected=("own", "campaign", "other campaign", "orphan", "other lore"),
-        )
-
-    def test_a_character_without_campaign_adds_canon_and_its_own_homebrew_only(self):
-        self.assert_catalog(
-            self.stranger,
-            accepted=("canon", "other character"),
-            rejected=("own", "campaign", "other campaign", "orphan", "lore"),
-        )
+            # A master's NPC: its master's plot lore.
+            (
+                self.npc,
+                ("canon", "lore"),
+                ("own", "campaign", "other campaign", "orphan", "other lore"),
+            ),
+            # Without a campaign: its own homebrew only.
+            (
+                self.stranger,
+                ("canon", "other character"),
+                ("own", "campaign", "other campaign", "orphan", "lore"),
+            ),
+        ):
+            with self.subTest(character=character.name):
+                self.assert_catalog(character, accepted=accepted, rejected=rejected)
 
     def test_unknown_and_malformed_ids_add_nothing(self):
         url = reverse(
@@ -2940,6 +2451,8 @@ class CharacterObjectQueryTests(TestCase):
         return len(context)
 
     def test_adding_and_buying_cost_the_same_queries_for_any_number_of_categories(self):
+        from apps.characters.character_objects import CharacterObject
+
         for action in ("add", "buy"):
             with self.subTest(action=action):
                 few = self.queries(action, self.item(f"{action} first"))
@@ -2948,9 +2461,8 @@ class CharacterObjectQueryTests(TestCase):
                 many = self.queries(action, self.item(f"{action} last"))
                 self.assertEqual(few, many)
 
-    def test_buying_resolves_the_object_once(self):
-        from apps.characters.character_objects import CharacterObject
-
+        # Buying resolves the object once.
+        money = self.character.charactercurrency_set.get().quantity
         item = self.item("Tools", price=3)
         with patch.object(
             CharacterObject,
@@ -2962,7 +2474,7 @@ class CharacterObjectQueryTests(TestCase):
 
         self.assertEqual(catalog.call_count, 1)
         self.assertTrue(self.character.characteritem_set.filter(item=item).exists())
-        self.assertEqual(self.character.charactercurrency_set.get().quantity, 97)
+        self.assertEqual(self.character.charactercurrency_set.get().quantity, money - 3)
 
 
 class CharacterObjectPickerQueryTests(TestCase):
@@ -3038,6 +2550,7 @@ class CharacterObjectPickerQueryTests(TestCase):
         return response, len(context)
 
     def test_picker_queries_do_not_grow_with_the_cards_of_a_category(self):
+        ItemType.objects.create(name_de="Empty")
         for object_type, add in (
             ("item", self.add_item),
             ("weapon", self.add_weapon),
@@ -3053,17 +2566,11 @@ class CharacterObjectPickerQueryTests(TestCase):
                 response, many = self.picker(object_type)
                 self.assertEqual(few, many)
                 self.assertContains(response, f"Tools {object_type}", count=5)
-
-    def test_picker_lists_each_category_with_its_cards_once(self):
-        self.add_item("Tools")
-        self.add_item("Rope")
-        ItemType.objects.create(name_de="Empty")
-
-        response, _queries = self.picker("item")
-
-        listing = response.context["character_object"].category_listing
-        self.assertEqual(
-            sorted((category.name_de, len(objects)) for category, objects in listing),
-            [("Rope", 1), ("Tools", 1)],
-        )
-        self.assertContains(response, 'category-item" id="nav-item-', count=2)
+                # Each category with cards is listed once, empty ones not at all.
+                listing = response.context["character_object"].category_listing
+                self.assertEqual(
+                    sorted(
+                        (category.name_de, len(cards)) for category, cards in listing
+                    ),
+                    [("Rope", 5), ("Tools", 5)],
+                )

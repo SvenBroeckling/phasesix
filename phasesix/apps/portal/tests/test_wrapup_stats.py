@@ -31,7 +31,6 @@ from apps.portal.wrapup.titles import (
     GAME_MASTER,
     RATE_TITLE_MIN_ROLLS,
     TITLE_RULES,
-    Title,
     titles,
 )
 from apps.rules.models import Extension, Lineage
@@ -141,7 +140,7 @@ class ActivityStatsTests(WrapUpFixtureMixin, TestCase):
             created_at__lt=END,
         )
 
-    def test_table_year_counts_rolls_per_local_month_and_weekday(self):
+    def test_table_year_counts_local_months_weekdays_and_shares(self):
         year = table_year(self.rolls(), 2025, TZ)
 
         self.assertEqual(year.months, [4, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0])
@@ -150,23 +149,12 @@ class ActivityStatsTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(year.favourite_weekday, 5)
         self.assertEqual(year.play_days, 6)
         self.assertEqual(year.longest_week_streak, 4)
-
-    def test_table_year_finds_first_last_and_latest_roll(self):
-        year = table_year(self.rolls(), 2025, TZ)
-
         self.assertEqual(year.first_roll, self.first)
         self.assertEqual(year.last_roll, self.last)
         self.assertEqual(year.latest_roll, self.latest)
-
-    def test_table_year_shares_of_night_and_weekend_rolls(self):
-        year = table_year(self.rolls(), 2025, TZ)
-
         self.assertAlmostEqual(year.night_share, 4 / 7)
         self.assertAlmostEqual(year.weekend_share, 3 / 7)
-
-    def test_table_year_bars_are_relative_to_the_maximum(self):
-        year = table_year(self.rolls(), 2025, TZ)
-
+        # The bars are relative to the maximum.
         self.assertEqual(year.month_bars[0], (datetime(2025, 1, 1).date(), 4, 100))
         self.assertEqual(year.month_bars[2][1:], (2, 50))
         self.assertEqual(len(year.weekday_bars), 7)
@@ -174,18 +162,7 @@ class ActivityStatsTests(WrapUpFixtureMixin, TestCase):
         with translation.override("en"):
             self.assertEqual(str(year.favourite_weekday_name), "Saturday")
 
-    def test_table_year_without_rolls_is_empty(self):
-        year = table_year(Roll.objects.none(), 2025, TZ)
-
-        self.assertEqual(year.months, [0] * 12)
-        self.assertEqual(year.play_days, 0)
-        self.assertIsNone(year.busiest_month)
-        self.assertIsNone(year.favourite_weekday)
-        self.assertIsNone(year.latest_roll)
-        self.assertEqual(year.night_share, 0.0)
-        self.assertEqual(year.month_bars[0][2], 0)
-
-    def test_dice_stats_sum_dice_successes_crits_and_exploded(self):
+    def test_dice_stats_sum_dice_and_find_the_cursed_roll(self):
         dice = dice_stats(self.rolls(), [0.1, 0.3, 0.5, 0.7])
 
         self.assertEqual(dice.dice, 15)
@@ -194,49 +171,46 @@ class ActivityStatsTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(dice.luck_percentile, 50)
         self.assertEqual(dice.crits, 1)
         self.assertEqual(dice.exploded, 2)
-
-    def test_dice_stats_top_headers_and_cursed_roll(self):
-        dice = dice_stats(self.rolls(), [])
-
         self.assertEqual(dice.top_headers, [("Shoot", 3), ("Dodge", 2), ("Sneak", 2)])
         self.assertEqual(dice.cursed_roll, self.cursed)
-        self.assertIsNone(dice.luck_percentile)
-
-    def test_dice_stats_without_enough_rolls_has_no_luck_percentile(self):
+        self.assertIsNone(dice_stats(self.rolls(), []).luck_percentile)
+        # Without enough rolls, there is no luck percentile.
         dice = dice_stats(self.rolls().filter(pk=self.first.pk), [0.1, 0.9])
-
         self.assertEqual(dice.dice, 2)
         self.assertIsNone(dice.luck_percentile)
         self.assertIsNone(dice.cursed_roll)
 
-    def test_dice_stats_without_rolls(self):
+    def test_stats_without_rolls_are_empty(self):
         dice = dice_stats(Roll.objects.none(), [0.5])
 
         self.assertEqual(dice.dice, 0)
         self.assertIsNone(dice.success_rate)
         self.assertEqual(dice.top_headers, [])
         self.assertIsNone(dice.cursed_roll)
+        year = table_year(Roll.objects.none(), 2025, TZ)
+        self.assertEqual(year.months, [0] * 12)
+        self.assertEqual(year.play_days, 0)
+        self.assertIsNone(year.busiest_month)
+        self.assertIsNone(year.favourite_weekday)
+        self.assertIsNone(year.latest_roll)
+        self.assertEqual(year.night_share, 0.0)
+        self.assertEqual(year.month_bars[0][2], 0)
 
 
 class LongestWeekStreakTests(SimpleTestCase):
-    def test_counts_consecutive_iso_weeks(self):
-        days = [
+    def test_counts_consecutive_iso_weeks_across_the_year_boundary(self):
+        split = [
             local(1, 6).date(),
             local(1, 12).date(),  # Sunday, same week
             local(1, 13).date(),
             local(2, 3).date(),  # gap of one week
             local(2, 10).date(),
         ]
+        crossing = [local(12, 29, year=2025).date(), local(1, 5, year=2026).date()]
 
-        self.assertEqual(longest_week_streak(days), 2)
-
-    def test_crosses_the_year_boundary(self):
-        days = [local(12, 29, year=2025).date(), local(1, 5, year=2026).date()]
-
-        self.assertEqual(longest_week_streak(days), 2)
-
-    def test_empty(self):
-        self.assertEqual(longest_week_streak([]), 0)
+        for days, streak in ((split, 2), (crossing, 2), ([], 0)):
+            with self.subTest(days=days):
+                self.assertEqual(longest_week_streak(days), streak)
 
 
 class GmTablesTests(WrapUpFixtureMixin, TestCase):
@@ -260,7 +234,7 @@ class GmTablesTests(WrapUpFixtureMixin, TestCase):
             )
             backdate(award, when)
 
-    def test_gm_tables_counts_the_game_masters_campaigns(self):
+    def test_gm_tables_counts_the_game_masters_campaigns_with_rolls(self):
         gm = gm_tables(self.game_master, START, END, TZ)
 
         self.assertEqual(gm.campaigns, 1)
@@ -271,8 +245,6 @@ class GmTablesTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(gm.foe_rolls, 1)
         self.assertEqual(gm.own_rolls, 1)
         self.assertEqual(gm.reputation_awarded, 5)
-
-    def test_gm_tables_is_none_without_own_campaigns_with_rolls(self):
         self.assertIsNone(gm_tables(self.player, START, END, TZ))
         self.assertIsNone(
             gm_tables(self.game_master, END, datetime(2027, 1, 1, tzinfo=TZ), TZ)
@@ -305,7 +277,8 @@ class CreatorTests(WrapUpFixtureMixin, TestCase):
             backdate(obj, local(6, 1))
 
     def test_creator_counts_creations_of_the_year_in_fixed_order(self):
-        result = creator(self.player, START, END)
+        with self.assertNumQueries(2):
+            result = creator(self.player, START, END)
 
         self.assertEqual(
             [(line.key, line.count) for line in result.lines],
@@ -317,6 +290,7 @@ class CreatorTests(WrapUpFixtureMixin, TestCase):
                 ("table_object:token", 2),
             ],
         )
+        self.assertIsNone(creator(self.game_master, START, END))
 
     def test_creator_line_text_has_the_count(self):
         with translation.override("en"):
@@ -325,13 +299,6 @@ class CreatorTests(WrapUpFixtureMixin, TestCase):
                 CreatorLine("table_object:token", 1).text,
                 "1 token placed on the table",
             )
-
-    def test_creator_is_none_without_creations(self):
-        self.assertIsNone(creator(self.game_master, START, END))
-
-    def test_creator_runs_two_queries(self):
-        with self.assertNumQueries(2):
-            creator(self.player, START, END)
 
 
 class CreatorCopiesTests(WrapUpFixtureMixin, TestCase):
@@ -394,10 +361,8 @@ class CreatorCopiesTests(WrapUpFixtureMixin, TestCase):
         self.assertGreater(
             TableObject.objects.filter(created_by=self.player).count(), 3
         )
-
-    def test_creator_counts_only_the_written_plot_and_the_placed_object(self):
+        # Only the written plot and the placed object are creations.
         result = creator(self.player, START, END)
-
         self.assertEqual(
             [(line.key, line.count) for line in result.lines],
             [("plot", 1), ("table_object:token", 1)],
@@ -448,10 +413,14 @@ def title_keys(wrapup):
     return [title.key for title in titles(wrapup, COMMUNITY).titles]
 
 
-class TitleRuleTests(SimpleTestCase):
-    def test_neutral_wrapup_is_an_adventurer(self):
-        self.assertEqual(title_keys(neutral_wrapup()), ["adventurer"])
+def assert_reasons_format(test, title):
+    """The title's reason fills every placeholder, for the owner and visitors."""
+    with translation.override("en"):
+        test.assertNotIn("%", title.reason(True, "Sven").replace(" % ", ""))
+        test.assertIn("Sven", title.reason(False, "Sven"))
 
+
+class TitleRuleTests(SimpleTestCase):
     def test_game_master_without_own_rolls_falls_back_to_game_master(self):
         wrapup = neutral_wrapup(
             hero=SimpleNamespace(rolls=0, characters_played=0),
@@ -466,17 +435,11 @@ class TitleRuleTests(SimpleTestCase):
         result = titles(wrapup, COMMUNITY).titles
 
         self.assertEqual([title.key for title in result], ["game_master"])
+        assert_reasons_format(self, result[0])
         with translation.override("en"):
             self.assertEqual(
                 result[0].reason(True, "Sven"), "Sessions run at your tables: 2."
             )
-
-    def test_player_who_also_runs_tables_falls_back_to_adventurer(self):
-        wrapup = neutral_wrapup(
-            tables=SimpleNamespace(gm=SimpleNamespace(sessions=2, rolls=5, own_rolls=0))
-        )
-
-        self.assertEqual(title_keys(wrapup), ["adventurer"])
 
     def test_each_rule_matches_its_fixture(self):
         dice = {"success_rate": 0.5, "crit_rate": 0.05, "explode_rate": 0.2}
@@ -512,47 +475,68 @@ class TitleRuleTests(SimpleTestCase):
         self.assertEqual(set(fixtures), {rule.key for rule in TITLE_RULES})
         for key, changes in fixtures.items():
             with self.subTest(key):
-                self.assertEqual(title_keys(neutral_wrapup(**changes)), [key])
+                result = titles(neutral_wrapup(**changes), COMMUNITY).titles
+                self.assertEqual([title.key for title in result], [key])
+                assert_reasons_format(self, result[0])
 
-    def test_share_titles_need_enough_rolls(self):
-        wrapup = neutral_wrapup(
-            hero=SimpleNamespace(rolls=10, characters_played=1),
-            table_year=SimpleNamespace(night_share=1.0, weekend_share=1.0),
-            cast=SimpleNamespace(
-                top=[SimpleNamespace(character=SimpleNamespace(name="Ash"), rolls=10)]
-            ),
-        )
-
-        self.assertEqual(title_keys(wrapup), ["adventurer"])
-
-    def test_storyteller_needs_more_gm_rolls_than_player_rolls(self):
-        wrapup = neutral_wrapup(
-            tables=SimpleNamespace(
-                gm=SimpleNamespace(sessions=3, rolls=90, own_rolls=10)
+        title = titles(neutral_wrapup(**fixtures["night_owl"]), COMMUNITY).titles[0]
+        with translation.override("en"):
+            self.assertEqual(str(title.name), "Night Owl")
+            self.assertEqual(
+                title.reason(True, "Sven"),
+                "45 % of your rolls happened between 22:00 and 04:00.",
             )
-        )
-
-        self.assertEqual(title_keys(wrapup), ["adventurer"])
-
-    def test_storyteller_needs_sessions(self):
-        wrapup = neutral_wrapup(
-            tables=SimpleNamespace(
-                gm=SimpleNamespace(sessions=2, rolls=150, own_rolls=0)
+            self.assertEqual(
+                title.reason(False, "Sven"),
+                "45 % of Sven's rolls happened between 22:00 and 04:00.",
             )
-        )
 
-        self.assertEqual(title_keys(wrapup), ["adventurer"])
-
-    def test_rate_titles_need_more_rolls(self):
-        wrapup = neutral_wrapup(
-            hero=SimpleNamespace(rolls=RATE_TITLE_MIN_ROLLS - 1, characters_played=2),
-            dice=SimpleNamespace(success_rate=0.3, crit_rate=0.2, explode_rate=0.5),
-            cast=SimpleNamespace(
-                top=[SimpleNamespace(character=SimpleNamespace(name="Ash"), rolls=25)]
-            ),
-        )
-
-        self.assertEqual(title_keys(wrapup), ["adventurer"])
+    def test_wrapups_short_of_every_rule_are_adventurers(self):
+        cases = {
+            "neutral": {},
+            "player who also runs tables": {
+                "tables": SimpleNamespace(
+                    gm=SimpleNamespace(sessions=2, rolls=5, own_rolls=0)
+                )
+            },
+            "shares need enough rolls": {
+                "hero": SimpleNamespace(rolls=10, characters_played=1),
+                "table_year": SimpleNamespace(night_share=1.0, weekend_share=1.0),
+                "cast": SimpleNamespace(
+                    top=[
+                        SimpleNamespace(character=SimpleNamespace(name="Ash"), rolls=10)
+                    ]
+                ),
+            },
+            "storyteller needs more gm rolls than player rolls": {
+                "tables": SimpleNamespace(
+                    gm=SimpleNamespace(sessions=3, rolls=90, own_rolls=10)
+                )
+            },
+            "storyteller needs sessions": {
+                "tables": SimpleNamespace(
+                    gm=SimpleNamespace(sessions=2, rolls=150, own_rolls=0)
+                )
+            },
+            "rates need more rolls": {
+                "hero": SimpleNamespace(
+                    rolls=RATE_TITLE_MIN_ROLLS - 1, characters_played=2
+                ),
+                "dice": SimpleNamespace(
+                    success_rate=0.3, crit_rate=0.2, explode_rate=0.5
+                ),
+                "cast": SimpleNamespace(
+                    top=[
+                        SimpleNamespace(character=SimpleNamespace(name="Ash"), rolls=25)
+                    ]
+                ),
+            },
+        }
+        for case, changes in cases.items():
+            with self.subTest(case):
+                result = titles(neutral_wrapup(**changes), COMMUNITY).titles
+                self.assertEqual([title.key for title in result], ["adventurer"])
+                assert_reasons_format(self, result[0])
 
     def test_titles_are_sorted_by_priority_and_capped(self):
         wrapup = neutral_wrapup(
@@ -567,48 +551,6 @@ class TitleRuleTests(SimpleTestCase):
         self.assertEqual(
             title_keys(wrapup), ["storyteller", "crit_magnet", "exploder", "night_owl"]
         )
-
-    def test_reason_for_owner_and_visitor(self):
-        title = Title("night_owl", "gi-lorc-owl", {"share": 41})
-
-        with translation.override("en"):
-            self.assertEqual(str(title.name), "Night Owl")
-            self.assertEqual(
-                title.reason(True, "Sven"),
-                "41 % of your rolls happened between 22:00 and 04:00.",
-            )
-            self.assertEqual(
-                title.reason(False, "Sven"),
-                "41 % of Sven's rolls happened between 22:00 and 04:00.",
-            )
-
-    def test_every_reason_formats_with_its_params(self):
-        wrapup = neutral_wrapup(
-            hero=SimpleNamespace(rolls=100, characters_played=6),
-            table_year=SimpleNamespace(night_share=0.5, weekend_share=0.8),
-            dice=SimpleNamespace(success_rate=0.3, crit_rate=0.2, explode_rate=0.5),
-            cast=SimpleNamespace(
-                top=[SimpleNamespace(character=SimpleNamespace(name="Ash"), rolls=95)]
-            ),
-            tables=SimpleNamespace(
-                gm=SimpleNamespace(sessions=3, rolls=150, own_rolls=0)
-            ),
-            creator=SimpleNamespace(count=lambda keys: 7),
-        )
-        matched = [
-            Title(rule.key, rule.icon, params)
-            for rule in TITLE_RULES
-            if (params := rule.match(wrapup, COMMUNITY)) is not None
-        ]
-        matched.append(Title(ADVENTURER.key, ADVENTURER.icon, {}))
-        matched.append(Title(GAME_MASTER.key, GAME_MASTER.icon, {"sessions": 2}))
-
-        self.assertEqual(len(matched), len(TITLE_RULES) + 2)
-        with translation.override("en"):
-            for title in matched:
-                with self.subTest(title.key):
-                    self.assertNotIn("%", title.reason(True, "Sven").replace(" % ", ""))
-                    self.assertIn("Sven", title.reason(False, "Sven"))
 
     def test_title_icons_exist_in_the_bundled_game_icons(self):
         css = (

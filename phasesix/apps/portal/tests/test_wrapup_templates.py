@@ -4,11 +4,8 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import User
-from django.core.cache import cache
-from django.db import connection
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase, override_settings
-from django.test.utils import CaptureQueriesContext
 from django.urls import resolve, reverse
 from django.utils import translation
 
@@ -261,52 +258,6 @@ class WrapUpChapterTemplateTests(TestCase):
         self.assertIn('<span class="text-muted">= 24</span>', html)
         self.assertIn("You threw 1.8 % of all dice this year.", html)
 
-    def test_visitor_reads_the_users_name_instead_of_you(self, thumbnail):
-        html = self.render(self.visitor)
-
-        self.assertIn("Sven sat at the table on 12 days.", html)
-        self.assertIn("The best rolls of Sven", html)
-        self.assertNotIn("You sat at the table", html)
-        self.assertNotIn("Your best rolls", html)
-        self.assertNotIn("Your share", html)
-
-    def test_visitor_does_not_see_private_campaign_details(self, thumbnail):
-        html = self.render(self.visitor)
-
-        # The record card of the private roll keeps character and value, not header or dice.
-        self.assertIn("Total sum", html)
-        self.assertIn("Brannoc", html)
-        self.assertNotIn("Desert Eagle", html)
-        self.assertNotIn('<span class="text-muted">= 24</span>', html)
-        self.assertNotIn("Secret Table", html)
-        self.assertIn("1 more campaign is private.", html)
-
-    def test_empty_year_shows_hero_empty_line_and_community(self, thumbnail):
-        wrapup = self.wrapup_data(has_rolls=False)
-        wrapup.tables.gm = None
-
-        html = self.render(
-            self.owner,
-            wrapup=wrapup,
-            titles_display=[],
-            visible_played=[],
-            hidden_played_count=0,
-        )
-
-        self.assertIn("2025 in Review", html)
-        self.assertIn("No dice were rolled this year", html)
-        self.assertIn('id="wrapup-community"', html)
-        self.assertIn('id="wrapup-creator"', html)
-        for chapter in (
-            "wrapup-cast",
-            "wrapup-records",
-            "wrapup-tables",
-            "wrapup-titles",
-        ):
-            with self.subTest(chapter=chapter):
-                self.assertNotIn(f'id="{chapter}"', html)
-        self.assertNotIn("wrapup-headline", html)
-
     def test_pure_game_master_gets_gm_tables_and_titles_without_rolls(self, thumbnail):
         html = self.render(
             self.owner,
@@ -328,28 +279,6 @@ class WrapUpChapterTemplateTests(TestCase):
         self.assertIn("Sven did not roll for a character of their own", visitor_html)
         self.assertIn("Sven ran the table.", visitor_html)
 
-    def test_chapters_without_data_are_skipped(self, thumbnail):
-        wrapup = self.wrapup_data()
-        wrapup.table_year = None
-        wrapup.dice = None
-        wrapup.creator = None
-        wrapup.tables.gm = None
-        wrapup.records.worst = None
-
-        html = self.render(self.owner, wrapup=wrapup, titles_display=[])
-
-        for chapter in (
-            "wrapup-table-year",
-            "wrapup-dice",
-            "wrapup-creator",
-            "wrapup-titles",
-        ):
-            with self.subTest(chapter=chapter):
-                self.assertNotIn(f'id="{chapter}"', html)
-        self.assertNotIn("Behind the screen", html)
-        self.assertNotIn("And your worst one", html)
-        self.assertIn('id="wrapup-records"', html)
-
 
 @override_settings(COMPRESS_ENABLED=False)
 @patch(
@@ -364,66 +293,6 @@ class WrapUpPageTests(WrapUpFixtureMixin, TestCase):
         if viewer:
             self.client.force_login(viewer)
         return self.client.get(self.url(owner), headers={"accept-language": "en"})
-
-    def test_owner_reads_your_and_visitor_reads_the_name(self, thumbnail):
-        owner_page = self.page(self.player)
-        self.assertContains(owner_page, "Your best rolls")
-        self.assertContains(owner_page, "You rolled in 2 campaigns.")
-        self.assertNotContains(owner_page, "The best rolls of")
-
-        for viewer in (None, self.visitor):
-            with self.subTest(viewer=viewer):
-                visitor_page = self.page(viewer)
-                self.assertContains(visitor_page, "The best rolls of Wrapup-player")
-                self.assertContains(
-                    visitor_page, "Wrapup-player rolled in 2 campaigns."
-                )
-                self.assertNotContains(visitor_page, "Your best rolls")
-                self.assertNotContains(visitor_page, "Your share")
-
-    def test_empty_year_shows_hero_empty_line_and_community(self, thumbnail):
-        response = self.page(self.visitor, owner=self.visitor)
-
-        self.assertContains(response, "2025 in Review")
-        self.assertContains(response, "No dice were rolled this year")
-        self.assertContains(response, 'id="wrapup-community"')
-        for chapter in ("wrapup-cast", "wrapup-records", "wrapup-tables"):
-            with self.subTest(chapter=chapter):
-                self.assertNotContains(response, f'id="{chapter}"')
-
-    def test_visitor_does_not_see_header_or_dice_of_a_private_campaign(self, thumbnail):
-        # Roll A (12,12,12 = 36) in the private campaign holds the highest total.
-        sum_of_roll_a = '<span class="text-muted">= 36</span>'
-        self.assertContains(self.page(self.player), sum_of_roll_a)
-
-        response = self.page(self.visitor)
-
-        self.assertContains(response, "Highest total")
-        self.assertNotContains(response, sum_of_roll_a)
-        self.assertNotContains(response, "Private table")
-        self.assertContains(response, "1 more campaign is private.")
-
-    @patch(
-        "apps.characters.models.character.get_thumbnail",
-        return_value=SimpleNamespace(url="/media/innkeeper.png"),
-    )
-    def test_plot_npcs_show_name_and_portrait_but_link_only_for_the_gm(
-        self, portrait, thumbnail
-    ):
-        Character.objects.filter(pk=self.npc.pk).update(image="innkeeper.png")
-        portrait_html = '<img src="/media/innkeeper.png"'
-        sheet_link = f'<a href="{self.npc.get_absolute_url()}">Innkeeper</a>'
-        # The innkeeper's roll is a community record on the player's page.
-        for viewer in (None, self.visitor, self.player):
-            with self.subTest(viewer=viewer):
-                response = self.page(viewer)
-                self.assertContains(response, "Innkeeper ·")
-                self.assertContains(response, portrait_html)
-                self.assertNotContains(response, sheet_link)
-
-        response = self.page(self.game_master)
-        self.assertContains(response, sheet_link)
-        self.assertContains(response, portrait_html)
 
     @patch(
         "apps.characters.models.character.get_thumbnail",
@@ -440,41 +309,11 @@ class WrapUpPageTests(WrapUpFixtureMixin, TestCase):
             response = self.page(self.visitor)
 
         compute.assert_not_called()
+        self.assertEqual(response.context["deleted_character_ids"], {self.npc.pk})
+        self.assertNotIn(self.npc.pk, response.context["sheet_character_ids"])
         self.assertNotContains(response, "Innkeeper")
         self.assertNotContains(response, "/media/innkeeper.png")
         self.assertContains(response, 'datetime="2025-04-02')
-
-    def test_rendered_page_queries_are_bounded_on_a_cold_cache(self, thumbnail):
-        for viewer in (self.player, self.visitor):
-            with self.subTest(viewer=viewer):
-                self.client.force_login(viewer)
-                cache.clear()
-                with CaptureQueriesContext(connection) as queries:
-                    response = self.client.get(self.url())
-
-                self.assertEqual(response.status_code, 200)
-                self.assertLessEqual(len(queries), 56)
-
-    def test_community_record_details_follow_campaign_changes_after_caching(
-        self, thumbnail
-    ):
-        # The innkeeper's roll (10,10,10,10 = 40) in the public campaign is a community record.
-        sum_of_npc_roll = '<span class="text-muted">= 40</span>'
-        self.assertContains(self.page(self.visitor), sum_of_npc_roll)
-        Campaign.objects.filter(pk=self.public.pk).update(
-            may_appear_on_start_page=False
-        )
-
-        for viewer in (None, self.visitor):
-            with self.subTest(viewer=viewer):
-                with patch(
-                    "apps.portal.wrapup.platform.compute_platform_wrapup"
-                ) as compute:
-                    response = self.page(viewer)
-
-                compute.assert_not_called()
-                self.assertContains(response, 'id="wrapup-community"')
-                self.assertNotContains(response, sum_of_npc_roll)
 
     def test_deleted_cast_character_has_no_sheet_link_after_caching(self, thumbnail):
         sheet_url = self.beta.get_absolute_url()

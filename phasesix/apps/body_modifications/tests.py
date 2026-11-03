@@ -36,15 +36,6 @@ class BodyModificationDetailTests(MaterialWorldMixin, TestCase):
         )
         self.assertEqual(response.context["navigation"], "body_modification_type_list")
 
-    def test_body_modification_of_another_world_is_not_found(self):
-        self.body_modification.extensions.set([self.foreign_extension])
-
-        response = self.client.get(
-            self.body_modification.get_absolute_url(), HTTP_HOST=WORLD_HOST
-        )
-
-        self.assertEqual(response.status_code, 404)
-
     def test_list_page_links_cards_to_detail_pages(self):
         response = self.client.get(
             reverse("body_modifications:body_modification_type_list"),

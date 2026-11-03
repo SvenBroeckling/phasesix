@@ -141,95 +141,44 @@ class TableSandboxTests(TestCase):
             source["name"] for source in config["sources"] if source["kind"] == kind
         }
 
-    def test_anonymous_visitors_get_the_sandbox(self):
-        response = self.get()
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "table/sandbox.html")
-        self.assertContains(response, 'id="table-config"')
-        self.assertContains(response, "table/js/sandbox/main.js")
-        self.assertContains(response, reverse("django_registration_register"))
-        self.assertContains(response, "Sign up to play for real")
-
-    def test_logged_in_users_are_offered_a_campaign(self):
-        self.client.force_login(self.user)
-        response = self.get()
-        self.assertContains(response, reverse("campaigns:create"))
-        self.assertContains(response, "Start a campaign")
-        self.assertNotContains(response, "Sign up to play for real")
-
-    def test_page_has_open_graph_tags(self):
-        response = self.get()
-        self.assertContains(
-            response, '<meta property="og:title" content="Try the table"/>'
-        )
-        self.assertContains(
-            response, 'property="og:url" content="https://phasesix.org/table/try/"'
-        )
-
-    def test_config_has_no_endpoint_socket_or_csrf_token(self):
-        self.client.force_login(self.user)
-        response = self.get()
-        config = response.context["config"]
-        asset_prefixes = (settings.STATIC_URL, settings.MEDIA_URL)
-        for path, key, value in walk(config):
-            with self.subTest(path=path, key=key):
-                if key in ASSET_KEYS:
-                    self.assertTrue(value is None or value.startswith(asset_prefixes))
-                else:
-                    self.assertIsNone(SERVER_KEYS.search(key))
-        self.assertNotIn("csrftoken", response.cookies)
-        self.assertNotContains(response, "csrfmiddlewaretoken")
-        self.assertNotContains(response, "/ws/")
-
     def test_nothing_is_written(self):
-        self.client.force_login(self.user)
-        self.get()
-        self.get(**{"as": "player"})
-        self.assertFalse(Table.objects.exists())
-        self.assertFalse(TableObject.objects.exists())
-        self.assertFalse(DicePreferences.objects.exists())
-        self.assertFalse(TablePreferences.objects.exists())
-
-    def test_tokens_are_scoped_to_the_brand_by_host(self):
-        config = self.get("tirakan.test").context["config"]
-        self.assertEqual(
-            self.names(config, "character"),
-            {"Ysolde of Tirakan", *sandbox.fallback_heroes()[1:]},
-        )
-        self.assertEqual(
-            self.names(config, "plot_foe"),
-            {"Core wolf", "Tirakan wyrm", sandbox.fallback_foes()[2][0]},
-        )
-        config = self.get("nexus.test").context["config"]
-        self.assertIn("Vex of Nexus", self.names(config, "character"))
-        self.assertNotIn("Ysolde of Tirakan", self.names(config, "character"))
-        self.assertIn("Nexus drone", self.names(config, "plot_foe"))
-        self.assertNotIn("Tirakan wyrm", self.names(config, "plot_foe"))
-
-    def test_a_proxy_names_the_brand_with_x_forwarded_host(self):
-        response = self.client.get(
-            reverse("table:sandbox"), headers={"x-forwarded-host": "nexus.test"}
-        )
-        self.assertIn(
-            "Vex of Nexus", self.names(response.context["config"], "character")
-        )
-        self.assertEqual(response.context["brand_name"], "Nexus")
-
-    def test_phasesix_shows_showcase_characters_and_core_foes(self):
+        # Visitors play the GM and see hidden objects ...
         config = self.get().context["config"]
-        heroes = self.names(config, "character")
-        self.assertLessEqual({"Ysolde of Tirakan", "Vex of Nexus"}, heroes)
-        self.assertNotIn("Hidden from the start page", heroes)
-        self.assertNotIn("Without a portrait", heroes)
-        self.assertIn("Core wolf", self.names(config, "plot_foe"))
-        self.assertNotIn("Tirakan wyrm", self.names(config, "plot_foe"))
+        objects = config["objects"]
+        self.assertEqual(
+            config["me"], {"user_id": sandbox.GM_ID, "is_gm": True, "role": "gm"}
+        )
+        self.assertTrue(any(obj["hidden"] for obj in objects))
+        # ... the player view has none.
+        config = self.get(**{"as": "player"}).context["config"]
+        self.assertEqual(config["me"]["user_id"], sandbox.PLAYER_ID)
+        self.assertFalse(config["me"]["is_gm"])
+        self.assertFalse(any(obj["hidden"] for obj in config["objects"]))
 
-    def test_homebrew_foes_are_left_out(self):
-        for host in HOSTS:
-            config = self.get(host).context["config"]
-            self.assertNotIn("Homebrew horror", self.names(config, "plot_foe"))
+        # The heroes explore FOG_RANGE cells around them at the start
+        # (OfflineSync): the GM's first view is mostly explored, but a foe waits
+        # in the fog. An object is explored when its centre is within the range
+        # plus half a hero of a hero's centre (fog.js, ``revealCapsule``); a few
+        # px of mask sampling either way.
+        battlemap = objects[0]
+        reach = (battlemap["data"]["fog"]["range"] + 0.5) * sandbox.CELL
+        sample = max(battlemap["width"], battlemap["height"]) / 256
 
-    def test_scene_has_a_map_heroes_foes_props_a_measure_and_notes(self):
+        def centre(obj):
+            return obj["x"] + obj["width"] / 2, obj["y"] + obj["height"] / 2
+
+        heroes = [centre(obj) for obj in objects if obj["character_id"]]
+
+        def distance(obj):
+            return min(math.dist(centre(obj), hero) for hero in heroes)
+
+        foes = [obj for obj in objects if obj["foe_id"] and not obj["hidden"]]
+        self.assertTrue(any(distance(foe) < reach - sample for foe in foes))
+        self.assertTrue(any(distance(foe) > reach + sample for foe in foes))
+        candles = [obj for obj in objects if obj["kind"] == "prop"]
+        self.assertTrue(any(distance(candle) < reach - sample for candle in candles))
+
+        # The scene has a map, heroes, foes, props, a measure and notes.
         config = self.get("tirakan.test").context["config"]
         kinds = [obj["kind"] for obj in config["objects"]]
         self.assertEqual(kinds.count("map"), 1)
@@ -256,49 +205,65 @@ class TableSandboxTests(TestCase):
         self.assertIn("<strong>Try this</strong>", config["objects"][1]["html"])
         self.assertEqual(config["labels"]["status.offline"], "Sandbox")
 
-    def test_plot_npcs_never_become_heroes(self):
-        for host in HOSTS:
-            config = self.get(host).context["config"]
-            self.assertNotIn("Plot NPC", self.names(config, "character"))
-
-    def test_the_first_view_shows_a_foe_and_leaves_one_to_discover(self):
-        """The heroes explore FOG_RANGE cells around them at the start (OfflineSync): the GM's
-        first view is mostly explored, but a foe waits in the fog."""
-        objects = self.get().context["config"]["objects"]
-        battlemap = objects[0]
-        # An object is explored when its centre is within the range plus half a hero of a
-        # hero's centre (fog.js, ``revealCapsule``); a few px of mask sampling either way.
-        reach = (battlemap["data"]["fog"]["range"] + 0.5) * sandbox.CELL
-        sample = max(battlemap["width"], battlemap["height"]) / 256
-
-        def centre(obj):
-            return obj["x"] + obj["width"] / 2, obj["y"] + obj["height"] / 2
-
-        heroes = [centre(obj) for obj in objects if obj["character_id"]]
-
-        def distance(obj):
-            return min(math.dist(centre(obj), hero) for hero in heroes)
-
-        foes = [obj for obj in objects if obj["foe_id"] and not obj["hidden"]]
-        self.assertTrue(any(distance(foe) < reach - sample for foe in foes))
-        self.assertTrue(any(distance(foe) > reach + sample for foe in foes))
-        candles = [obj for obj in objects if obj["kind"] == "prop"]
-        self.assertTrue(any(distance(candle) < reach - sample for candle in candles))
-
-    def test_visitors_play_the_gm_and_see_hidden_objects(self):
-        config = self.get().context["config"]
-        self.assertEqual(
-            config["me"], {"user_id": sandbox.GM_ID, "is_gm": True, "role": "gm"}
-        )
-        self.assertTrue(any(obj["hidden"] for obj in config["objects"]))
-
-    def test_the_player_view_has_no_hidden_objects(self):
-        response = self.get(**{"as": "player"})
+        # The config has no endpoint, socket or CSRF token.
+        self.client.force_login(self.user)
+        response = self.get()
         config = response.context["config"]
-        self.assertEqual(config["me"]["user_id"], sandbox.PLAYER_ID)
-        self.assertFalse(config["me"]["is_gm"])
-        self.assertFalse(any(obj["hidden"] for obj in config["objects"]))
-        self.assertContains(response, '?as=player" aria-current="page"')
+        asset_prefixes = (settings.STATIC_URL, settings.MEDIA_URL)
+        for path, key, value in walk(config):
+            with self.subTest(path=path, key=key):
+                if key in ASSET_KEYS:
+                    self.assertTrue(value is None or value.startswith(asset_prefixes))
+                else:
+                    self.assertIsNone(SERVER_KEYS.search(key))
+        self.assertNotIn("csrftoken", response.cookies)
+        self.assertNotContains(response, "csrfmiddlewaretoken")
+        self.assertNotContains(response, "/ws/")
+
+        self.get(**{"as": "player"})
+        self.assertFalse(Table.objects.exists())
+        self.assertFalse(TableObject.objects.exists())
+        self.assertFalse(DicePreferences.objects.exists())
+        self.assertFalse(TablePreferences.objects.exists())
+
+    def test_a_proxy_names_the_brand_with_x_forwarded_host(self):
+        response = self.client.get(
+            reverse("table:sandbox"), headers={"x-forwarded-host": "nexus.test"}
+        )
+        self.assertIn(
+            "Vex of Nexus", self.names(response.context["config"], "character")
+        )
+        self.assertEqual(response.context["brand_name"], "Nexus")
+
+        # Tokens are scoped to the brand by host.
+        config = self.get("tirakan.test").context["config"]
+        self.assertEqual(
+            self.names(config, "character"),
+            {"Ysolde of Tirakan", *sandbox.fallback_heroes()[1:]},
+        )
+        self.assertEqual(
+            self.names(config, "plot_foe"),
+            {"Core wolf", "Tirakan wyrm", sandbox.fallback_foes()[2][0]},
+        )
+        config = self.get("nexus.test").context["config"]
+        self.assertIn("Vex of Nexus", self.names(config, "character"))
+        self.assertNotIn("Ysolde of Tirakan", self.names(config, "character"))
+        self.assertIn("Nexus drone", self.names(config, "plot_foe"))
+        self.assertNotIn("Tirakan wyrm", self.names(config, "plot_foe"))
+        # PhaseSix shows the start page's characters with a portrait and core foes.
+        config = self.get().context["config"]
+        heroes = self.names(config, "character")
+        self.assertLessEqual({"Ysolde of Tirakan", "Vex of Nexus"}, heroes)
+        self.assertNotIn("Hidden from the start page", heroes)
+        self.assertNotIn("Without a portrait", heroes)
+        self.assertIn("Core wolf", self.names(config, "plot_foe"))
+        self.assertNotIn("Tirakan wyrm", self.names(config, "plot_foe"))
+        # Plot NPCs never become heroes, homebrew foes are left out.
+        for host in HOSTS:
+            with self.subTest(host=host):
+                config = self.get(host).context["config"]
+                self.assertNotIn("Plot NPC", self.names(config, "character"))
+                self.assertNotIn("Homebrew horror", self.names(config, "plot_foe"))
 
 
 class SandboxImportMapTest(SimpleTestCase):

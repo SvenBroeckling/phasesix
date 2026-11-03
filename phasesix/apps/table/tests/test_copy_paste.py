@@ -126,6 +126,16 @@ class DuplicateTests(TransactionTestCase):
         self.assertTrue(image.file.storage.exists(image.file.name))
         self.assertFalse(copy.file.storage.exists(copy.file.name))
 
+        # A path keeps its data.
+        data = protocol.path_data({}, {"nodes": NODES, "style": "dashed"})
+        path = await database_sync_to_async(self.make)(
+            kind="path", width=200, height=100, data=data
+        )
+        reply = self.reply(await self.duplicate(gm, [path], x=100, y=50))
+        copy = await database_sync_to_async(TableObject.objects.get)(pk=reply["ids"][0])
+        self.assertEqual(copy.data, data)
+        self.assertEqual((copy.x, copy.y), (0.0, 0.0))
+
     async def test_a_token_keeps_its_links_and_health_but_not_combat(self):
         def setup():
             token = self.make(
@@ -152,17 +162,6 @@ class DuplicateTests(TransactionTestCase):
             self.assertFalse(copy.combatants.exists())
 
         await database_sync_to_async(check)()
-
-    async def test_a_path_keeps_its_data(self):
-        data = protocol.path_data({}, {"nodes": NODES, "style": "dashed"})
-        path = await database_sync_to_async(self.make)(
-            kind="path", width=200, height=100, data=data
-        )
-        gm = await self.join(self.gm)
-        reply = self.reply(await self.duplicate(gm, [path], x=100, y=50))
-        copy = await database_sync_to_async(TableObject.objects.get)(pk=reply["ids"][0])
-        self.assertEqual(copy.data, data)
-        self.assertEqual((copy.x, copy.y), (0.0, 0.0))
 
     async def test_a_group_keeps_its_offsets_and_goes_on_top_in_order(self):
         def setup():
@@ -199,18 +198,7 @@ class DuplicateTests(TransactionTestCase):
         )
         self.assertFalse([m for m in messages if m["type"] == "object.duplicated"])
 
-    async def test_players_copy_their_own_measures(self):
-        measure = await database_sync_to_async(self.make_measure)(self.player)
-        player = await self.join(self.player)
-        reply = self.reply(await self.duplicate(player, [measure], x=10, y=10))
-        copies = await database_sync_to_async(self.copies)(reply)
-        copy = copies[uuid.UUID(reply["ids"][0])]
-        self.assertEqual(copy.kind, "measure")
-        self.assertEqual(copy.data, measure.data)
-        self.assertEqual(copy.created_by_id, self.player.pk)
-        self.assertEqual(copy.controller_ids(), [self.player.pk])
-
-    async def test_players_may_not_copy_other_objects(self):
+    async def test_players_copy_only_their_own_measures(self):
         def setup():
             return (
                 self.make_image(),
@@ -232,6 +220,15 @@ class DuplicateTests(TransactionTestCase):
                 messages = await self.duplicate(player, objects)
                 self.assertEqual(messages, [{"type": "error", "message": error}])
         self.assertEqual(await database_sync_to_async(TableObject.objects.count)(), 5)
+
+        # Their own measures they may copy.
+        reply = self.reply(await self.duplicate(player, [own], x=10, y=10))
+        copies = await database_sync_to_async(self.copies)(reply)
+        copy = copies[uuid.UUID(reply["ids"][0])]
+        self.assertEqual(copy.kind, "measure")
+        self.assertEqual(copy.data, own.data)
+        self.assertEqual(copy.created_by_id, self.player.pk)
+        self.assertEqual(copy.controller_ids(), [self.player.pk])
 
     async def test_invalid_requests_create_nothing(self):
         def setup():

@@ -43,7 +43,7 @@ class PresenceListTests(SimpleTestCase):
         self.assertEqual((people[0]["count"], people[0]["rtt"]), (3, 90))
         self.assertNotIn("seen", people[0])
 
-    def test_gm_first_then_players_and_viewers_by_name_then_visitors(self):
+        # The GM first, then players and viewers by name, then visitors.
         people = presence.people(
             {
                 "c1": entry("a1", "viewer", name=None, user_id=None),
@@ -53,7 +53,6 @@ class PresenceListTests(SimpleTestCase):
                 "c5": entry("u1", "gm", name="Zora", user_id=1),
             }
         )
-
         self.assertEqual(
             [person["key"] for person in people], ["u1", "u4", "u2", "u3", "a1"]
         )

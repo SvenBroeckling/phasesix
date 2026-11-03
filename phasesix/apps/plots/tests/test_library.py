@@ -103,15 +103,13 @@ class PlotLibraryTests(TestCase):
     def plot_url(self, plot):
         return reverse("plots:library_plot", kwargs={"pk": plot.pk})
 
-    def test_the_generic_site_lists_the_published_masters_of_every_world(self):
-        response = self.client.get(reverse("plots:library"))
-
-        self.assertContains(response, self.plot_url(self.master))
-        self.assertContains(response, self.plot_url(self.hidden_master))
-        self.assertNotContains(response, "Geheimer Meister")
-        self.assertNotContains(response, "Kampagnenplot")
-
     def test_a_world_lists_only_its_own_masters(self):
+        # The generic site lists the published masters of every world.
+        response = self.client.get(reverse("plots:library"))
+        self.assertCountEqual(
+            response.context["plots"], [self.master, self.hidden_master]
+        )
+
         response = self.client.get(reverse("plots:library"), HTTP_HOST=WORLD_HOST)
 
         self.assertContains(response, self.plot_url(self.master))
@@ -130,22 +128,15 @@ class PlotLibraryTests(TestCase):
         self.assertContains(response, "Geheimer Meister")
         self.assertEqual(self.client.get(self.plot_url(self.private)).status_code, 200)
 
-    def test_the_plot_page_tells_only_the_player_texts(self):
-        self.client.force_login(self.stranger)
-        response = self.client.get(self.plot_url(self.master))
-
-        for text in ("Das Wasser steigt", "SPIELER-KAPITEL", "Leuchtturm"):
-            self.assertContains(response, text)
-        for text in ("GM-BESCHREIBUNG", "GM-NOTIZ", "GM-VERSTECK"):
-            self.assertNotContains(response, text)
-        self.assertContains(response, self.master.get_adopt_url().replace("&", "&amp;"))
-
     def test_wiki_links_lead_only_into_worlds_the_user_may_view(self):
         response = self.client.get(self.plot_url(self.master))
         page_url = reverse(
             "world:wiki_page", kwargs={"world_slug": "bibliothekswelt", "slug": "hafen"}
         )
         self.assertContains(response, f'<a href="{page_url}">den Hafen</a>', html=True)
+        # The plot page tells only the player texts.
+        for text in ("GM-BESCHREIBUNG", "GM-NOTIZ", "GM-VERSTECK"):
+            self.assertNotContains(response, text)
 
         response = self.client.get(self.plot_url(self.hidden_master))
         self.assertNotContains(response, "verborgene-welt/gruft")

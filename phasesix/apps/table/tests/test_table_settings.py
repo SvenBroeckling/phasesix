@@ -35,7 +35,14 @@ class TableDictTests(TestCase):
     def setUp(self):
         create_table_world(self)
 
-    def test_new_tables_have_complete_defaults(self):
+    def test_broken_stored_start_view_reads_as_none(self):
+        for stored in ({"x": 1, "y": 2}, {"x": 1, "y": 2, "scale": 99}, [1, 2, 3]):
+            with self.subTest(stored=stored):
+                self.table.start_view = stored
+                self.assertIsNone(self.table.as_dict()["start_view"])
+
+    def test_broken_stored_defaults_fall_back(self):
+        # New tables have complete defaults.
         self.assertEqual(
             self.table.as_dict(),
             {
@@ -53,13 +60,6 @@ class TableDictTests(TestCase):
             },
         )
 
-    def test_broken_stored_start_view_reads_as_none(self):
-        for stored in ({"x": 1, "y": 2}, {"x": 1, "y": 2, "scale": 99}, [1, 2, 3]):
-            with self.subTest(stored=stored):
-                self.table.start_view = stored
-                self.assertIsNone(self.table.as_dict()["start_view"])
-
-    def test_broken_stored_defaults_fall_back(self):
         self.table.settings = {
             "grid_defaults": {"size": 2, "color": "red", "unit": "ft", "amount": 5}
         }
@@ -68,7 +68,7 @@ class TableDictTests(TestCase):
             {**DEFAULTS, "unit": "ft", "amount": 5},
         )
 
-    def test_seeded_map_takes_the_tables_grid_defaults(self):
+        # A seeded map takes the table's grid defaults.
         self.campaign.backdrop_image = SimpleUploadedFile(
             "backdrop.png", image_bytes((400, 200)), "image/png"
         )
@@ -91,16 +91,6 @@ class TableDictTests(TestCase):
                 "unit": "ft",
                 "amount": 5,
             },
-        )
-
-    def test_detail_config_names_the_cloth_endpoint(self):
-        self.client.force_login(self.gm)
-        response = self.client.get(
-            reverse("table:detail", kwargs={"pk": self.table.pk})
-        )
-        self.assertEqual(
-            response.context["config"]["cloth_url"],
-            reverse("table:cloth", kwargs={"pk": self.table.pk}),
         )
 
 
@@ -137,14 +127,11 @@ class TableClothViewTests(TestCase):
         self.assertFalse(self.table.cloth_image)
         self.assertEqual(stored_table_files(), before)
 
-    def test_only_the_gm_sets_the_cloth(self):
-        for user in (self.player, self.stranger):
-            with self.subTest(user=user):
-                self.client.force_login(user)
-                response = self.client.post(self.url, {"file": self.image()})
-                self.assertEqual(response.status_code, 403)
-        self.table.refresh_from_db()
-        self.assertFalse(self.table.cloth_image)
+        # The table page names the cloth endpoint.
+        response = self.client.get(
+            reverse("table:detail", kwargs={"pk": self.table.pk})
+        )
+        self.assertEqual(response.context["config"]["cloth_url"], self.url)
 
     def test_bad_files_are_refused(self):
         for data in (
@@ -156,6 +143,12 @@ class TableClothViewTests(TestCase):
                 response = self.client.post(self.url, data)
                 self.assertEqual(response.status_code, 400)
                 self.assertIn("error", response.json())
+        # Only the GM sets the cloth.
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                response = self.client.post(self.url, {"file": self.image()})
+                self.assertEqual(response.status_code, 403)
         self.table.refresh_from_db()
         self.assertFalse(self.table.cloth_image)
 
@@ -194,7 +187,7 @@ class TableUpdateTests(TransactionTestCase):
         self.assertEqual(state["table"]["pattern"], PATTERN)
         self.assertIsNone(state["table"]["cloth_image_url"])
 
-    async def test_gm_updates_and_everyone_hears_it(self):
+    async def test_gm_saves_and_clears_the_start_view(self):
         gm, _ = await self.join(self.gm)
         player, _ = await self.join(self.player)
         await gm.send_json_to(
@@ -240,9 +233,7 @@ class TableUpdateTests(TransactionTestCase):
         )
         await player.receive_json_from()
 
-    async def test_gm_saves_and_clears_the_start_view(self):
-        gm, _ = await self.join(self.gm)
-        player, _ = await self.join(self.player)
+        # The start view.
         view = {"x": -120.456, "y": 300.004, "scale": 1.234567}
         await gm.send_json_to({"type": "table.update", "patch": {"start_view": view}})
         saved = {"x": -120.46, "y": 300.0, "scale": 1.2346}
@@ -289,8 +280,7 @@ class TableUpdateTests(TransactionTestCase):
         self.assertTrue(await gm.receive_nothing())
         self.assertEqual((await self.refreshed()).name, self.table.name)
 
-    async def test_invalid_patches_are_refused(self):
-        gm, _ = await self.join(self.gm)
+        # The GM's invalid patches are refused.
         for patch, error in (
             (None, "patch must be a non-empty object"),
             ({}, "patch must be a non-empty object"),

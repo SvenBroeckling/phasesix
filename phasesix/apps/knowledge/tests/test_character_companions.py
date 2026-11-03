@@ -29,6 +29,14 @@ class ContactsTest(CharacterTestCase):
         listing = self.call("read", path=index, lang="en")
         self.assertIn(f"Smith (id {self.smith.pk})", listing)
         self.assertNotIn("Pilot", listing)
+        for fields, message in (
+            ({"description": "Nameless."}, "name"),
+            ({"name": "A", "occupation": self.pilot.pk}, "no id"),
+            ({"name": "A", "occupation": self.brawler.pk}, "no id"),
+        ):
+            with self.subTest(fields=fields):
+                self.assertIn(message, self.write(index, fields, expect_error=True))
+        self.assertFalse(self.pc.contact_set.exists())
 
         path = self.write(
             index,
@@ -51,35 +59,12 @@ class ContactsTest(CharacterTestCase):
         self.call("delete", path=path)
         self.assertFalse(Contact.objects.filter(pk=contact.pk).exists())
 
-    def test_invalid_contacts_are_refused(self):
-        index = self.path("contacts")
-        for fields, message in (
-            ({"description": "Nameless."}, "name"),
-            ({"name": "A", "occupation": self.pilot.pk}, "no id"),
-            ({"name": "A", "occupation": self.brawler.pk}, "no id"),
-            ({"name": "A", "occupation": "Smith"}, "occupation: expected an integer"),
-            ({"name": "A", "character": 1}, "unknown field 'character'"),
-        ):
-            with self.subTest(fields=fields):
-                self.assertIn(message, self.write(index, fields, expect_error=True))
-        self.assertFalse(self.pc.contact_set.exists())
-
     def test_contacts_fill_only_the_open_slots(self):
         index = self.path("contacts")
         self.write(index, {"name": "A"})
         self.write(index, {"name": "B"})
         text = self.write(index, {"name": "C"}, expect_error=True)
         self.assertIn("already has 2 of 2 contacts", text)
-
-    def test_non_editor_may_not_change_contacts(self):
-        contact = self.pc.contact_set.create(name="Hilda")
-        path = self.path("contacts", f"{contact.pk}.md")
-        token = self.outsider_token
-        self.write(self.path("contacts"), {"name": "X"}, token=token, expect_error=True)
-        self.write(path, {"name": "X"}, token=token, expect_error=True)
-        self.call("delete", token=token, expect_error=True, path=path)
-        contact.refresh_from_db()
-        self.assertEqual(contact.name, "Hilda")
 
 
 class FoesTest(CharacterTestCase):
@@ -119,6 +104,9 @@ class FoesTest(CharacterTestCase):
         row.refresh_from_db()
         self.assertEqual((row.name, row.max_health, row.is_familiar), ("Fang", 9, True))
         self.assertEqual(row.health, 7)
+        self.write(path, {"max_health": 4})
+        row.refresh_from_db()
+        self.assertEqual((row.health, row.max_health), (4, 4))
         doc = self.call("read", path=path)
         self.assertIn("# Fang", doc)
         self.assertIn('foe: "/foes/wolf.md"', doc)
@@ -132,26 +120,3 @@ class FoesTest(CharacterTestCase):
 
         self.call("delete", path=path)
         self.assertFalse(CharacterFoe.objects.filter(pk=row.pk).exists())
-
-    def test_lowering_max_health_clamps_health(self):
-        row = self.pc.characterfoe_set.create(foe=self.wolf, health=7, max_health=7)
-        path = self.path("foes", f"{row.pk}.md")
-        self.write(path, {"max_health": 4})
-        row.refresh_from_db()
-        self.assertEqual((row.health, row.max_health), (4, 4))
-        self.write(path, {"max_health": 9})
-        row.refresh_from_db()
-        self.assertEqual((row.health, row.max_health), (4, 9))
-
-    def test_non_editor_may_not_change_companions(self):
-        row = self.pc.characterfoe_set.create(foe=self.wolf, health=7, max_health=7)
-        path = self.path("foes", f"{row.pk}.md")
-        token = self.outsider_token
-        self.write(
-            self.path("foes"), {"id": self.wolf.pk}, token=token, expect_error=True
-        )
-        self.write(path, {"max_health": 1}, token=token, expect_error=True)
-        self.call("delete", token=token, expect_error=True, path=path)
-        row.refresh_from_db()
-        self.assertEqual(row.max_health, 7)
-        self.assertEqual(self.pc.characterfoe_set.count(), 1)

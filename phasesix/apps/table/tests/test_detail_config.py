@@ -64,31 +64,24 @@ class TableDetailConfigPlayersTest(TestCase):
             **campaigns,
         )
 
-    def players_for(self, user):
+    def config_for(self, user):
         self.client.force_login(user)
         response = self.client.get(
             reverse("table:detail", kwargs={"pk": self.table.pk})
         )
         self.assertEqual(response.status_code, 200)
-        return response.context["config"]["players"]
+        return response.context["config"]
 
     def test_players_are_pc_owners_grouped_without_gm_and_npc_owners(self):
+        config = self.config_for(self.gm)
         self.assertEqual(
-            self.players_for(self.gm),
+            config["players"],
             [
                 {"user_id": self.anna.pk, "name": "anna (Abel, Zed)"},
                 {"user_id": self.bert.pk, "name": "bert (Wren)"},
             ],
         )
-
-    def test_players_get_the_same_list(self):
-        self.assertEqual(self.players_for(self.bert), self.players_for(self.gm))
-
-    def test_config_carries_labels_and_debug_flag(self):
-        self.client.force_login(self.gm)
-        response = self.client.get(
-            reverse("table:detail", kwargs={"pk": self.table.pk})
-        )
-        config = response.context["config"]
         self.assertIn("status.open", config["labels"])
         self.assertIs(config["debug"], False)
+        # Players get the same list.
+        self.assertEqual(self.config_for(self.bert)["players"], config["players"])

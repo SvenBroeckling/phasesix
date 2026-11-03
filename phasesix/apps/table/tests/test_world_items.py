@@ -94,11 +94,20 @@ class WorldPickerTests(TestCase):
         )
         self.assertEqual(listing["pages"][0]["id"], self.city.pk)
 
-    def test_search_matches_names_case_insensitively(self):
+        # The search matches names case-insensitively.
         names = [p["name"] for p in self.listing("MARK")["pages"]]
 
         self.assertEqual(names, ["Market"])
         self.assertEqual(self.listing("nothing like it")["pages"], [])
+
+        # The table page names the endpoints.
+        response = self.client.get(
+            reverse("table:detail", kwargs={"pk": self.table.pk})
+        )
+
+        config = response.context["config"]
+        self.assertEqual(config["world_url"], self.list_url)
+        self.assertEqual(config["world_add_url"], self.add_url)
 
     def test_results_are_capped(self):
         for number in range(world_items.MAX_RESULTS + 1):
@@ -116,25 +125,6 @@ class WorldPickerTests(TestCase):
         self.assertEqual(self.listing(), {"world": None, "pages": [], "more": False})
         self.assertEqual(self.add(self.city, "text").status_code, 404)
 
-    def test_players_and_strangers_are_refused(self):
-        for user in (self.player, self.stranger):
-            with self.subTest(user=user):
-                self.client.force_login(user)
-                self.assertEqual(self.client.get(self.list_url).status_code, 403)
-                self.assertEqual(self.add(self.city, "image").status_code, 403)
-        self.assertFalse(TableObject.objects.exists())
-
-    def test_page_image_becomes_an_image_object(self):
-        obj = self.added(self.city, "image", x=100, y=50)
-
-        self.assertEqual((obj.kind, obj.name), ("image", "Harbour city"))
-        self.assertEqual((obj.width, obj.height), (800, 400))
-        self.assertEqual((obj.x, obj.y), (-300, -150))
-        self.assertFalse(obj.hidden)
-        self.assertTrue(obj.file.name.startswith(f"table/{self.table.pk}/"))
-        with obj.file.open("rb") as stored, Image.open(stored) as image:
-            self.assertEqual(image.size, (800, 400))
-
     def test_page_text_becomes_a_visible_note_without_wiki_markup(self):
         self.city.slug = "harbour-city"
         self.city.short_name_en = "the harbour"
@@ -148,6 +138,17 @@ class WorldPickerTests(TestCase):
         self.assertEqual(note.data, {"text": "Next to the harbour and the gate."})
 
     def test_hidden_adds_images_and_texts_hidden(self):
+        # A page image becomes an image object.
+        obj = self.added(self.city, "image", x=100, y=50)
+
+        self.assertEqual((obj.kind, obj.name), ("image", "Harbour city"))
+        self.assertEqual((obj.width, obj.height), (800, 400))
+        self.assertEqual((obj.x, obj.y), (-300, -150))
+        self.assertFalse(obj.hidden)
+        self.assertTrue(obj.file.name.startswith(f"table/{self.table.pk}/"))
+        with obj.file.open("rb") as stored, Image.open(stored) as image:
+            self.assertEqual(image.size, (800, 400))
+
         for what in ("image", "text"):
             with self.subTest(what=what):
                 self.assertTrue(self.added(self.city, what, hidden="1").hidden)
@@ -173,13 +174,9 @@ class WorldPickerTests(TestCase):
         for what, data in (("gm_notes", {}), ("text", {"x": "nan"})):
             with self.subTest(what=what):
                 self.assertEqual(self.add(self.city, what, **data).status_code, 400)
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(self.list_url).status_code, 403)
+                self.assertEqual(self.add(self.city, "image").status_code, 403)
         self.assertFalse(TableObject.objects.exists())
-
-    def test_detail_config_names_the_endpoints(self):
-        response = self.client.get(
-            reverse("table:detail", kwargs={"pk": self.table.pk})
-        )
-
-        config = response.context["config"]
-        self.assertEqual(config["world_url"], self.list_url)
-        self.assertEqual(config["world_add_url"], self.add_url)

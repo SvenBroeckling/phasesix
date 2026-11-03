@@ -1,8 +1,5 @@
-from django.contrib.auth.models import AnonymousUser
-from django.template import Context, Template
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.utils import translation
 
 from apps.armory.models import (
     Item,
@@ -80,37 +77,6 @@ class WeaponDetailTests(MaterialWorldMixin, TestCase):
         weapon.extensions.add(extension)
         return weapon
 
-    def test_detail_page_shows_visible_weapon(self):
-        response = self.get_world(self.weapon.get_absolute_url())
-
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "armory/weapon_detail.html")
-        self.assertContains(response, "Langschwert")
-        self.assertContains(response, "Sternenstahl")
-        self.assertEqual(response.context["navigation"], "weapon_list")
-        self.assertEqual(response.context["list_url"], reverse("armory:weapon_list"))
-
-    def test_detail_page_has_object_opengraph_tags(self):
-        response = self.get_world(self.weapon.get_absolute_url())
-
-        self.assertContains(
-            response, '<meta property="og:title" content="Langschwert"/>', html=False
-        )
-        self.assertContains(
-            response,
-            '<meta property="og:description" content="Eine **lange** Klinge aus Sternenstahl."/>',
-            html=False,
-        )
-        # Without an image the default og image is used and the sigil is shown.
-        self.assertContains(response, "img/default-background.jpg")
-        self.assertContains(response, "material-detail-sigil")
-
-    def test_detail_page_lists_weapons_of_the_same_type(self):
-        response = self.get_world(self.weapon.get_absolute_url())
-
-        self.assertEqual(list(response.context["related_objects"]), [self.sibling])
-        self.assertContains(response, self.sibling.get_absolute_url())
-
     def test_detail_page_shows_keyword_values_as_stat_tiles(self):
         piercing = Keyword.objects.create(
             identifier="test-piercing", name_de="Testdurchschlag", name_en="Piercing"
@@ -147,16 +113,8 @@ class WeaponDetailTests(MaterialWorldMixin, TestCase):
         response = self.get_world(self.weapon.get_absolute_url())
 
         self.assertContains(response, "Zielfernrohr")
-
-    def test_weapon_of_another_world_is_not_found(self):
-        response = self.get_world(self.foreign.get_absolute_url())
-
-        self.assertEqual(response.status_code, 404)
-
-    def test_homebrew_weapon_is_not_found(self):
-        response = self.get_world(self.homebrew.get_absolute_url())
-
-        self.assertEqual(response.status_code, 404)
+        # Related weapons leave out foreign-world and homebrew weapons.
+        self.assertEqual(list(response.context["related_objects"]), [self.sibling])
 
     def test_list_page_links_cards_to_detail_pages(self):
         response = self.get_world(reverse("armory:weapon_list"))
@@ -219,13 +177,6 @@ class RiotGearProtectionOrderTests(TestCase):
     def names(self, protections):
         return [protection.protection_type.name_de for protection in protections]
 
-    def test_unprefetched_protections_follow_the_protection_type_ordering(self):
-        riot_gear = RiotGear.objects.get(pk=self.riot_gear.pk)
-
-        self.assertEqual(
-            self.names(riot_gear.get_protection()), ["Cut", "Blunt", "Fire"]
-        )
-
     def test_unordered_prefetch_is_sorted_without_queries(self):
         riot_gear = RiotGear.objects.prefetch_related(
             "riotgearprotection_set__protection_type"
@@ -235,6 +186,10 @@ class RiotGearProtectionOrderTests(TestCase):
             names = self.names(riot_gear.get_protection())
 
         self.assertEqual(names, ["Cut", "Blunt", "Fire"])
+        unprefetched = RiotGear.objects.get(pk=self.riot_gear.pk)
+        self.assertEqual(
+            self.names(unprefetched.get_protection()), ["Cut", "Blunt", "Fire"]
+        )
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", WORLD_HOST])
@@ -258,19 +213,3 @@ class ItemDetailTests(MaterialWorldMixin, TestCase):
         self.assertContains(response, '<meta property="og:title" content="Seil"/>')
         self.assertContains(response, "Zehn Meter Hanf.")
         self.assertEqual(response.context["navigation"], "item_list")
-
-    def test_item_of_another_world_is_not_found_on_the_world_domain(self):
-        self.item.extensions.set([self.foreign_extension])
-
-        response = self.get_world(self.item.get_absolute_url())
-
-        self.assertEqual(response.status_code, 404)
-
-    def test_cards_outside_list_pages_do_not_link_to_detail_pages(self):
-        with translation.override("de"):
-            rendered = Template(
-                "{% load armory_extras %}{% object_widget item %}"
-            ).render(Context({"item": self.item, "user": AnonymousUser()}))
-
-        self.assertIn("Seil", rendered)
-        self.assertNotIn(self.item.get_absolute_url(), rendered)

@@ -114,13 +114,15 @@ class FoggedObjectTests(TestCase):
         obj.refresh_from_db()
         return obj.fogged
 
-    def test_only_objects_in_unexplored_fog_are_fogged(self, group_send):
+    def test_controllers_take_an_object_out_of_the_fog_and_back(self, group_send):
+        # Only objects in unexplored fog are fogged.
         self.assertTrue(self.fogged(self.wolf_token))
         self.assertTrue(self.wolf_token.hidden_from_players)
         self.assertIs(self.wolf_token.as_dict()["fogged"], True)
         self.assertFalse(self.fogged(self.pc))
         self.assertFalse(self.fogged(self.map))
-        self.assertFalse(self.fogged(self.note(150, 150)))
+        clue = self.note(150, 150)
+        self.assertFalse(self.fogged(clue))
         self.assertEqual(
             list(
                 TableObject.objects.visible_to_players().filter(pk=self.wolf_token.pk)
@@ -128,7 +130,7 @@ class FoggedObjectTests(TestCase):
             [],
         )
 
-    def test_what_players_know_is_never_fogged(self, group_send):
+        # What players know is never fogged.
         hidden_pc = token(self, 900, 100, character=self.character, hidden=True)
         pet = token(self, 900, 200, character_foe=self.pet)
         npc = token(self, 900, 300, character=self.npc_pet.character)
@@ -153,7 +155,6 @@ class FoggedObjectTests(TestCase):
             z=-1,
         )
         fog.refresh_fogged(self.table)
-
         for known in (hidden_pc, other_map, pet, npc_pet, ruler, led_wolf):
             with self.subTest(known=known.kind):
                 self.assertFalse(self.fogged(known))
@@ -161,7 +162,6 @@ class FoggedObjectTests(TestCase):
             with self.subTest(unknown=unknown.kind):
                 self.assertTrue(self.fogged(unknown))
 
-    def test_controllers_take_an_object_out_of_the_fog_and_back(self, group_send):
         self.update(self.wolf_token, controlled_by=[self.player.pk])
 
         self.assertFalse(self.fogged(self.wolf_token))
@@ -177,10 +177,11 @@ class FoggedObjectTests(TestCase):
             deleted_ids(group_send, self.players), [str(self.wolf_token.pk)]
         )
 
-    def test_objects_players_made_stay_in_sight_in_the_fog(self, group_send):
+        # Objects players made stay in sight in the fog.
         def mark(patch):
             patch["controlled_by"] = [self.player.pk]
 
+        group_send.reset_mock()
         with self.captureOnCommitCallbacks(execute=True):
             mark_obj = operations.create_object(
                 self.table,
@@ -189,86 +190,48 @@ class FoggedObjectTests(TestCase):
                 {"x": 850, "y": 500},
                 check=mark,
             )
-
         self.assertFalse(self.fogged(mark_obj))
         self.assertIn(str(mark_obj.pk), upserted_ids(group_send, self.players))
 
-    def test_exploring_its_spot_sends_it_to_players(self, group_send):
-        self.move(self.pc, 700, 700)
-
-        self.assertFalse(self.fogged(self.wolf_token))
-        self.assertIn(str(self.wolf_token.pk), upserted_ids(group_send, self.players))
-        upsert = next(
-            m["object"]
-            for m in sent(group_send, self.players)
-            if m["type"] == "object.upserted"
-            and m["object"]["id"] == str(self.wolf_token.pk)
-        )
-        self.assertIs(upsert["fogged"], False)
-
-    def test_a_hidden_object_coming_out_of_the_fog_stays_hidden(self, group_send):
-        TableObject.objects.filter(pk=self.wolf_token.pk).update(hidden=True)
-        self.move(self.pc, 700, 700)
-
-        self.assertFalse(self.fogged(self.wolf_token))
-        self.assertNotIn(
-            str(self.wolf_token.pk),
-            upserted_ids(group_send, self.players)
-            + deleted_ids(group_send, self.players),
-        )
-        self.assertIn(str(self.wolf_token.pk), upserted_ids(group_send, self.gm_group))
-
-    def test_moving_into_unexplored_fog_deletes_it_for_players(self, group_send):
-        clue = self.note(150, 150)
+        # Moving into unexplored fog deletes an object for players.
+        group_send.reset_mock()
         self.move(clue, 900, 100)
-
         self.assertTrue(self.fogged(clue))
         self.assertEqual(deleted_ids(group_send, self.players), [str(clue.pk)])
         self.assertEqual(upserted_ids(group_send, self.players), [])
         gm_upsert = sent(group_send, self.gm_group)[0]["object"]
         self.assertIs(gm_upsert["fogged"], True)
 
-    def test_moving_out_of_the_fog_sends_it_to_players(self, group_send):
-        self.move(self.wolf_token, 150, 150)
-
-        self.assertFalse(self.fogged(self.wolf_token))
-        self.assertEqual(
-            upserted_ids(group_send, self.players), [str(self.wolf_token.pk)]
-        )
-
-    def test_moving_within_the_fog_tells_players_nothing(self, group_send):
+        # Moving within the fog tells players nothing.
+        group_send.reset_mock()
         self.move(self.wolf_token, 850, 800)
-
         self.assertEqual(sent(group_send, self.players), [])
         self.assertEqual(
             upserted_ids(group_send, self.gm_group), [str(self.wolf_token.pk)]
         )
 
-    def test_switching_fog_off_and_on_sends_and_takes_back(self, group_send):
-        self.update(self.map, data={"fog": {"enabled": False}})
-        self.assertFalse(self.fogged(self.wolf_token))
-        self.assertIn(str(self.wolf_token.pk), upserted_ids(group_send, self.players))
-
+        # Moving out of the fog sends it to players.
         group_send.reset_mock()
-        self.update(self.map, data={"fog": {"enabled": True}})
-        self.assertTrue(self.fogged(self.wolf_token))
+        self.move(self.wolf_token, 150, 150)
+        self.assertFalse(self.fogged(self.wolf_token))
         self.assertEqual(
-            deleted_ids(group_send, self.players), [str(self.wolf_token.pk)]
+            upserted_ids(group_send, self.players), [str(self.wolf_token.pk)]
         )
 
-    def test_reset_puts_explored_objects_back_into_the_fog(self, group_send):
-        self.move(self.pc, 700, 700)
-        self.move(self.pc, 100, 100)
-        self.assertFalse(self.fogged(self.wolf_token))
+        # A PC placed in the fog is seen and reveals.
         group_send.reset_mock()
-
         with self.captureOnCommitCallbacks(execute=True):
-            operations.reset_fog(self.table, self.map)
-
-        self.assertTrue(self.fogged(self.wolf_token))
-        self.assertEqual(
-            deleted_ids(group_send, self.players), [str(self.wolf_token.pk)]
-        )
+            hero = operations.create_object(
+                self.table,
+                self.gm,
+                TableObject.KIND_TOKEN,
+                {"character_id": self.character.pk, "x": 900, "y": 900},
+            )
+        self.assertFalse(self.fogged(hero))
+        self.assertFalse(self.fogged(gm_note))
+        players = upserted_ids(group_send, self.players)
+        self.assertIn(str(hero.pk), players)
+        self.assertIn(str(gm_note.pk), players)
 
     def test_objects_made_in_the_fog_are_fogged(self, group_send):
         with self.captureOnCommitCallbacks(execute=True):
@@ -293,26 +256,20 @@ class FoggedObjectTests(TestCase):
         self.assertNotIn(str(clue.pk), upserted_ids(group_send, self.players))
         self.assertIn(str(clue.pk), upserted_ids(group_send, self.gm_group))
 
-    def test_a_pc_placed_in_the_fog_is_seen_and_reveals(self, group_send):
-        with self.captureOnCommitCallbacks(execute=True):
-            hero = operations.create_object(
-                self.table,
-                self.gm,
-                TableObject.KIND_TOKEN,
-                {"character_id": self.character.pk, "x": 900, "y": 900},
+        # Also when a caller's transaction settles them (settle_new_objects).
+        with self.captureOnCommitCallbacks(execute=True), transaction.atomic():
+            settled = TableObject.objects.create(
+                table=self.table, kind=TableObject.KIND_NOTE, x=750, y=750
             )
+            operations.settle_new_objects(self.table, [settled])
+        self.assertTrue(settled.fogged)
+        self.assertTrue(self.fogged(settled))
 
-        self.assertFalse(self.fogged(hero))
-        self.assertFalse(self.fogged(self.wolf_token))
-        players = upserted_ids(group_send, self.players)
-        self.assertIn(str(hero.pk), players)
-        self.assertIn(str(self.wolf_token.pk), players)
-
-    def test_a_new_fog_map_reveals_around_pcs_and_fogs_the_rest(self, group_send):
+        # A new fog map reveals around PCs and fogs the rest.
+        group_send.reset_mock()
         hero = token(self, 2100, 2100, character=self.character)
-        clue = self.note(2800, 2800)
-        self.assertFalse(clue.fogged)
-
+        far_clue = self.note(2800, 2800)
+        self.assertFalse(far_clue.fogged)
         with self.captureOnCommitCallbacks(execute=True):
             new_map = operations.create_file_object(
                 self.table,
@@ -328,43 +285,69 @@ class FoggedObjectTests(TestCase):
                     "data": {"grid": GRID, "fog": {"enabled": True}},
                 },
             )
-
         self.assertTrue(fog.Mask.of(new_map).explored_at(new_map, 2100, 2100))
         self.assertFalse(self.fogged(hero))
-        self.assertTrue(self.fogged(clue))
-        self.assertEqual(deleted_ids(group_send, self.players), [str(clue.pk)])
+        self.assertTrue(self.fogged(far_clue))
+        self.assertEqual(deleted_ids(group_send, self.players), [str(far_clue.pk)])
 
-    def test_deleting_the_fog_map_releases_what_lay_under_it(self, group_send):
-        with self.captureOnCommitCallbacks(execute=True):
-            operations.delete_object(self.table, self.map)
+    def test_reset_puts_explored_objects_back_into_the_fog(self, group_send):
+        hidden_wolf = token(self, 750, 750, foe=self.wolf, hidden=True)
+        fog.refresh_fogged(self.table)
+        # Dice do not point at fogged tokens.
+        anchors = dice._hidden_anchors([self.table], "pk", self.wolf_token.pk)
+        self.assertEqual(anchors, {self.table.pk})
 
+        # Exploring its spot sends it to players; a hidden one stays hidden.
+        self.move(self.pc, 700, 700)
         self.assertFalse(self.fogged(self.wolf_token))
         self.assertIn(str(self.wolf_token.pk), upserted_ids(group_send, self.players))
+        upsert = next(
+            m["object"]
+            for m in sent(group_send, self.players)
+            if m["type"] == "object.upserted"
+            and m["object"]["id"] == str(self.wolf_token.pk)
+        )
+        self.assertIs(upsert["fogged"], False)
+        self.assertFalse(self.fogged(hidden_wolf))
+        self.assertNotIn(
+            str(hidden_wolf.pk),
+            upserted_ids(group_send, self.players)
+            + deleted_ids(group_send, self.players),
+        )
+        self.assertIn(str(hidden_wolf.pk), upserted_ids(group_send, self.gm_group))
+        self.assertEqual(
+            dice._hidden_anchors([self.table], "pk", self.wolf_token.pk), set()
+        )
 
-    def test_deleting_decides_from_the_state_under_the_lock(self, group_send):
-        # Loaded before the GM put it on the map layer: deleting it still
-        # releases what lies under it.
-        stale = TableObject.objects.get(pk=self.map.pk)
-        stale.layer, stale.x = TableObject.LAYER_OBJECTS, 5000
+        # A cloned table fogs what lies on its unexplored maps.
+        clone = cloning.clone_table(self.table, plot=self.campaign.get_or_create_plot())
+        self.assertTrue(clone.tableobject_set.get(foe=self.wolf, hidden=False).fogged)
+
+        self.move(self.pc, 100, 100)
+        self.assertFalse(self.fogged(self.wolf_token))
+        group_send.reset_mock()
 
         with self.captureOnCommitCallbacks(execute=True):
-            operations.delete_object(self.table, stale)
+            operations.reset_fog(self.table, self.map)
 
-        self.assertFalse(self.fogged(self.wolf_token))
-        self.assertIn(str(self.wolf_token.pk), upserted_ids(group_send, self.players))
-
-    def test_moving_the_fog_map_away_releases_what_it_left(self, group_send):
-        # Notes stay where they are when a map moves; tokens ride along.
-        clue = self.note(900, 900)
-        self.assertTrue(clue.fogged)
-
-        self.update(self.map, x=5000)
-
-        self.assertFalse(self.fogged(clue))
         self.assertTrue(self.fogged(self.wolf_token))
-        self.assertEqual(upserted_ids(group_send, self.players).count(str(clue.pk)), 1)
+        self.assertEqual(
+            deleted_ids(group_send, self.players), [str(self.wolf_token.pk)]
+        )
 
-    def test_a_map_raised_over_the_fog_map_releases_what_it_covers(self, group_send):
+        # Switching fog off and on sends and takes back.
+        group_send.reset_mock()
+        self.update(self.map, data={"fog": {"enabled": False}})
+        self.assertFalse(self.fogged(self.wolf_token))
+        self.assertIn(str(self.wolf_token.pk), upserted_ids(group_send, self.players))
+        group_send.reset_mock()
+        self.update(self.map, data={"fog": {"enabled": True}})
+        self.assertTrue(self.fogged(self.wolf_token))
+        self.assertEqual(
+            deleted_ids(group_send, self.players), [str(self.wolf_token.pk)]
+        )
+
+        # A map raised over the fog map releases what it covers.
         clue = self.note(900, 900)
         cover = TableObject.objects.create(
             table=self.table,
@@ -378,11 +361,31 @@ class FoggedObjectTests(TestCase):
             data={"grid": GRID},
         )
         self.assertTrue(clue.fogged)
-
+        group_send.reset_mock()
         self.update(cover, z=10)
-
         self.assertFalse(self.fogged(clue))
         self.assertIn(str(clue.pk), upserted_ids(group_send, self.players))
+
+        # Moving the fog map away releases what it left: notes stay where they
+        # are when a map moves; tokens ride along.
+        left = self.note(900, 100)
+        self.assertTrue(left.fogged)
+        group_send.reset_mock()
+        self.update(self.map, x=5000)
+        self.assertFalse(self.fogged(left))
+        self.assertTrue(self.fogged(self.wolf_token))
+        self.assertEqual(upserted_ids(group_send, self.players).count(str(left.pk)), 1)
+
+        # Deleting the fog map releases what lay under it, deciding from the
+        # state under the lock: loaded before the GM put it on the objects
+        # layer, deleting it still releases.
+        stale = TableObject.objects.get(pk=self.map.pk)
+        stale.layer, stale.x = TableObject.LAYER_OBJECTS, 9000
+        group_send.reset_mock()
+        with self.captureOnCommitCallbacks(execute=True):
+            operations.delete_object(self.table, stale)
+        self.assertFalse(self.fogged(self.wolf_token))
+        self.assertIn(str(self.wolf_token.pk), upserted_ids(group_send, self.players))
 
     def test_fogged_combatants_are_hidden_from_players(self, group_send):
         fight = Combat.objects.create(
@@ -408,23 +411,6 @@ class FoggedObjectTests(TestCase):
 
         combats = [m for m in sent(group_send, self.players) if m["type"] == "combat"]
         self.assertEqual(len(combats[-1]["combat"]["combatants"]), 2)
-
-    def test_dice_do_not_point_at_fogged_tokens(self, group_send):
-        anchors = dice._hidden_anchors([self.table], "pk", self.wolf_token.pk)
-        self.assertEqual(anchors, {self.table.pk})
-        self.move(self.pc, 700, 700)
-        self.assertEqual(
-            dice._hidden_anchors([self.table], "pk", self.wolf_token.pk), set()
-        )
-
-    def test_a_cloned_table_fogs_what_lies_on_its_unexplored_maps(self, group_send):
-        self.move(self.pc, 700, 700)
-        self.assertFalse(self.fogged(self.wolf_token))
-
-        clone = cloning.clone_table(self.table, plot=self.campaign.get_or_create_plot())
-
-        wolf = clone.tableobject_set.get(foe=self.wolf)
-        self.assertTrue(wolf.fogged)
 
     def test_a_reveal_follows_a_map_moved_before_it_took_the_lock(self, group_send):
         # The player's move committed with the map at 0, 0; the GM's move of
@@ -472,82 +458,6 @@ class RemoveBattlemapTests(TestCase):
             table=self.table, kind=TableObject.KIND_NOTE, x=x, y=y, **fields
         )
 
-    def test_it_becomes_a_plain_image_without_grid_and_fog(self, group_send):
-        self.map.data = {**self.map.data, "imageFrame": "gilded"}
-        self.map.save()
-        self.assertNotEqual(bytes(self.map.fog_explored), b"")
-
-        self.remove(self.map)
-
-        self.map.refresh_from_db()
-        self.assertEqual(self.map.layer, TableObject.LAYER_OBJECTS)
-        self.assertEqual(self.map.data, {"imageFrame": "gilded"})
-        self.assertEqual(bytes(self.map.fog_explored), b"")
-        self.assertFalse(self.map.fogged)
-        # Nothing else lies on the objects layer, so its place in the stack stays.
-        self.assertEqual(self.map.z, 0)
-        upserted = [
-            message["object"]
-            for message in sent(group_send, self.players)
-            if message["type"] == "object.upserted"
-            and message["object"]["id"] == str(self.map.pk)
-        ]
-        self.assertEqual(upserted, [self.map.as_dict()])
-        self.assertNotIn("fog", upserted[0])
-
-    def test_what_its_fog_hid_comes_out(self, group_send):
-        self.assertTrue(self.wolf_token.fogged)
-
-        self.remove(self.map)
-
-        self.wolf_token.refresh_from_db()
-        self.assertFalse(self.wolf_token.fogged)
-        self.assertIn(str(self.wolf_token.pk), upserted_ids(group_send, self.players))
-        self.assertEqual(deleted_ids(group_send, self.players), [])
-
-    def test_the_tokens_on_it_stay_and_are_no_longer_carried(self, group_send):
-        boxes = {obj.pk: protocol._box(obj) for obj in (self.pc, self.wolf_token)}
-
-        self.remove(self.map)
-        with self.captureOnCommitCallbacks(execute=True):
-            _obj, carried = operations.update_object(
-                self.table, self.map.pk, {"x": 300}
-            )
-
-        self.assertEqual(carried, [])
-        for token in (self.pc, self.wolf_token):
-            token.refresh_from_db()
-            self.assertEqual(protocol._box(token), boxes[token.pk])
-
-    def test_it_goes_below_everything_on_the_objects_layer(self, group_send):
-        self.note(2000, 0, z=3)
-        self.note(2400, 0, z=-2)
-
-        self.remove(self.map)
-
-        self.map.refresh_from_db()
-        self.assertEqual(self.map.z, -3)
-
-    def test_an_image_left_in_another_maps_fog_is_fogged(self, group_send):
-        cover = TableObject.objects.create(
-            table=self.table,
-            kind=TableObject.KIND_IMAGE,
-            layer=TableObject.LAYER_MAP,
-            x=850,
-            y=850,
-            width=150,
-            height=150,
-            z=5,
-            data={"grid": GRID},
-        )
-
-        self.remove(cover)
-
-        cover.refresh_from_db()
-        self.assertTrue(cover.fogged)
-        self.assertEqual(deleted_ids(group_send, self.players), [str(cover.pk)])
-        self.assertNotIn(str(cover.pk), upserted_ids(group_send, self.players))
-
     def test_only_battlemaps_can_be_removed(self, group_send):
         image = TableObject.objects.create(
             table=self.table, kind=TableObject.KIND_IMAGE, x=2000
@@ -563,7 +473,66 @@ class RemoveBattlemapTests(TestCase):
         group_send.assert_not_called()
 
     def test_using_it_again_starts_without_fog(self, group_send):
+        # An image left in another map's fog is fogged.
+        cover = TableObject.objects.create(
+            table=self.table,
+            kind=TableObject.KIND_IMAGE,
+            layer=TableObject.LAYER_MAP,
+            x=850,
+            y=850,
+            width=150,
+            height=150,
+            z=5,
+            data={"grid": GRID},
+        )
+        self.remove(cover)
+        cover.refresh_from_db()
+        self.assertTrue(cover.fogged)
+        # Nothing else lies on the objects layer, so its place in the stack stays.
+        self.assertEqual(cover.z, 5)
+        self.assertEqual(deleted_ids(group_send, self.players), [str(cover.pk)])
+        self.assertNotIn(str(cover.pk), upserted_ids(group_send, self.players))
+
+        # The battlemap becomes a plain image without grid and fog, below
+        # everything on the objects layer; what its fog hid comes out.
+        group_send.reset_mock()
+        self.map.data = {**self.map.data, "imageFrame": "gilded"}
+        self.map.save()
+        self.assertNotEqual(bytes(self.map.fog_explored), b"")
+        self.assertTrue(self.wolf_token.fogged)
+        boxes = {obj.pk: protocol._box(obj) for obj in (self.pc, self.wolf_token)}
+        self.note(2400, 0, z=-2)
+
         self.remove(self.map)
+
+        self.map.refresh_from_db()
+        self.assertEqual(self.map.layer, TableObject.LAYER_OBJECTS)
+        self.assertEqual(self.map.data, {"imageFrame": "gilded"})
+        self.assertEqual(bytes(self.map.fog_explored), b"")
+        self.assertFalse(self.map.fogged)
+        self.assertEqual(self.map.z, -3)
+        upserted = [
+            message["object"]
+            for message in sent(group_send, self.players)
+            if message["type"] == "object.upserted"
+            and message["object"]["id"] == str(self.map.pk)
+        ]
+        self.assertEqual(upserted, [self.map.as_dict()])
+        self.assertNotIn("fog", upserted[0])
+        self.wolf_token.refresh_from_db()
+        self.assertFalse(self.wolf_token.fogged)
+        self.assertIn(str(self.wolf_token.pk), upserted_ids(group_send, self.players))
+        self.assertEqual(deleted_ids(group_send, self.players), [])
+
+        # The tokens on it stay and are no longer carried.
+        with self.captureOnCommitCallbacks(execute=True):
+            _obj, carried = operations.update_object(
+                self.table, self.map.pk, {"x": 300}
+            )
+        self.assertEqual(carried, [])
+        for token in (self.pc, self.wolf_token):
+            token.refresh_from_db()
+            self.assertEqual(protocol._box(token), boxes[token.pk])
 
         with self.captureOnCommitCallbacks(execute=True):
             obj, _carried = operations.update_object(
@@ -709,25 +678,6 @@ class FoggedSocketTests(TransactionTestCase):
         self.assertNotIn(hero, [m.get("id") for m in player_messages])
 
 
-class FoggedTransactionTests(TestCase):
-    """``settle_new_objects`` works inside a caller's transaction."""
-
-    @classmethod
-    def setUpTestData(cls):
-        fog_world(cls)
-
-    @mock.patch("apps.table.protocol.group_send")
-    def test_settling_inside_a_transaction(self, group_send):
-        with self.captureOnCommitCallbacks(execute=True), transaction.atomic():
-            clue = TableObject.objects.create(
-                table=self.table, kind=TableObject.KIND_NOTE, x=750, y=750
-            )
-            operations.settle_new_objects(self.table, [clue])
-        self.assertTrue(clue.fogged)
-        clue.refresh_from_db()
-        self.assertTrue(clue.fogged)
-
-
 @mock.patch("apps.table.protocol.group_send")
 class FogLockTests(TestCase):
     """Every transaction that changes or works out ``fogged`` takes the
@@ -745,52 +695,6 @@ class FogLockTests(TestCase):
             action()
         assert_fog_lock_first(self, queries)
 
-    def test_updates(self, group_send):
-        for obj, patch in (
-            (self.wolf_token, {"x": 500}),
-            (self.map, {"data": {"fog": {"enabled": False}}}),
-            (self.map, {"x": 10}),
-        ):
-            with self.subTest(patch=patch):
-                self.assert_locks_first(
-                    lambda obj=obj, patch=patch: operations.update_object(
-                        self.table, obj.pk, patch
-                    )
-                )
-
-    def test_creations(self, group_send):
-        for action in (
-            lambda: operations.create_object(
-                self.table, self.gm, TableObject.KIND_NOTE, {"x": 800, "y": 500}
-            ),
-            lambda: operations.create_file_object(
-                self.table, self.gm, image_bytes(), "image/png", 800, 800
-            ),
-            lambda: plot_items.create_note(self.table, self.gm, "Clue", "?", 0, 0),
-        ):
-            with self.subTest(action=action):
-                self.assert_locks_first(
-                    lambda action=action: transaction.atomic()(action)()
-                )
-
-    def test_reset_reveal_and_deleting_a_map(self, group_send):
-        moved = TableObject.objects.select_related("table", "character").get(
-            pk=self.pc.pk
-        )
-        moved.x = 600
-        for action in (
-            lambda: operations.reset_fog(self.table, self.map),
-            lambda: operations.reveal_for_token(moved, (100, 100)),
-            lambda: operations.delete_object(self.table, self.map),
-        ):
-            with self.subTest(action=action):
-                self.assert_locks_first(action)
-
-    def test_removing_a_battlemap(self, group_send):
-        self.assert_locks_first(
-            lambda: operations.remove_battlemap(self.table, self.map)
-        )
-
     def test_deleting_locks_no_object_row(self, group_send):
         """delete_object reads the object again without a row lock, so it keeps
         combat.add's order: the combat first, then the token (its key share)."""
@@ -803,6 +707,51 @@ class FogLockTests(TestCase):
         locks = [query["sql"] for query in queries if "FOR UPDATE" in query["sql"]]
         self.assertTrue(any('FROM "table_combat"' in sql for sql in locks))
         self.assertFalse(any('FROM "table_tableobject"' in sql for sql in locks))
+
+        # Creations, updates, resets, reveals, removing and deleting a battlemap
+        # take the fog lock first.
+        moved = TableObject.objects.select_related("table", "character").get(
+            pk=self.pc.pk
+        )
+        moved.x = 600
+        spare = TableObject.objects.create(
+            table=self.table,
+            kind=TableObject.KIND_MAP,
+            layer=TableObject.LAYER_MAP,
+            x=3000,
+            width=100,
+            height=100,
+            data={"grid": GRID},
+        )
+        actions = {
+            "note": lambda: operations.create_object(
+                self.table, self.gm, TableObject.KIND_NOTE, {"x": 800, "y": 500}
+            ),
+            "file": lambda: operations.create_file_object(
+                self.table, self.gm, image_bytes(), "image/png", 800, 800
+            ),
+            "plot item": lambda: plot_items.create_note(
+                self.table, self.gm, "Clue", "?", 0, 0
+            ),
+            "reset": lambda: operations.reset_fog(self.table, self.map),
+            "reveal": lambda: operations.reveal_for_token(moved, (100, 100)),
+            "token move": lambda: operations.update_object(
+                self.table, self.pc.pk, {"x": 500}
+            ),
+            "fog off": lambda: operations.update_object(
+                self.table, self.map.pk, {"data": {"fog": {"enabled": False}}}
+            ),
+            "map move": lambda: operations.update_object(
+                self.table, self.map.pk, {"x": 10}
+            ),
+            "remove battlemap": lambda: operations.remove_battlemap(self.table, spare),
+            "delete map": lambda: operations.delete_object(self.table, self.map),
+        }
+        for name, action in actions.items():
+            with self.subTest(action=name):
+                self.assert_locks_first(
+                    lambda action=action: transaction.atomic()(action)()
+                )
 
 
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)

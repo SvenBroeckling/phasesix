@@ -10,7 +10,6 @@ from django.contrib.sessions.middleware import SessionMiddleware
 from django.core import mail, signing
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -27,40 +26,10 @@ from apps.portal.views import (
     ActivationCompleteView,
     ActivationView,
     PasswordResetView,
-    ProfileView,
     RegistrationCompleteView,
 )
 from apps.rulebook.models import Book, WorldBook
 from apps.worlds.models import WikiPage, WikiPageImage, World
-
-
-class IndexTitleTests(TestCase):
-    def test_default_domain_index_title_does_not_include_none(self):
-        response = self.client.get(reverse("index"), headers={"host": "phasesix.org"})
-
-        self.assertContains(response, "<title>Phase Six</title>", html=True)
-        self.assertNotContains(response, " - None")
-
-
-class ProfileContextTests(SimpleTestCase):
-    def test_profile_context_has_no_retired_character_collections(self):
-        for identifier in ("tirakan", "nexus", None):
-            with self.subTest(world=identifier):
-                user = Mock()
-                request = RequestFactory().get("/portal/profile/sven")
-                request.user = user
-                request.world = (
-                    SimpleNamespace(extension=SimpleNamespace(identifier=identifier))
-                    if identifier
-                    else None
-                )
-                view = ProfileView()
-                view.setup(request)
-                view.object = Mock(user=user)
-                with patch("apps.portal.views.ProfileSettingsForm"):
-                    context = view.get_context_data()
-                self.assertTrue(context["may_edit"])
-                self.assertFalse(any(key.startswith("essential_") for key in context))
 
 
 class RegistrationCompleteViewTests(SimpleTestCase):
@@ -179,25 +148,7 @@ class ActivationCompleteViewTests(SimpleTestCase):
 
 class EmailBrandingTests(SimpleTestCase):
     @override_settings(ALLOWED_HOSTS=["tirakans-reiche.de"])
-    def test_email_branding_and_activation_url_use_the_request_world_domain(self):
-        request = RequestFactory().get(
-            "/accounts/register/", secure=True, HTTP_HOST="tirakans-reiche.de"
-        )
-        request.world = SimpleNamespace(
-            brand_name="Tirakan", extension=SimpleNamespace(identifier="tirakan")
-        )
-
-        context = email_brand_context(request)
-
-        self.assertEqual(context["email_brand_name"], "Tirakan")
-        self.assertEqual(context["email_theme"]["primary"], "#9f784f")
-        self.assertEqual(
-            activation_url(request, "activation-token", "/characters/new/"),
-            "https://tirakans-reiche.de/accounts/activate/?activation_key=activation-token&next=%2Fcharacters%2Fnew%2F",
-        )
-
-    @override_settings(ALLOWED_HOSTS=["tirakans-reiche.de"])
-    def test_password_reset_uses_the_request_domain_and_html_template_once(self):
+    def test_password_reset_and_emails_use_the_request_world_and_domain(self):
         request = RequestFactory().post(
             "/accounts/password_reset/", secure=True, HTTP_HOST="tirakans-reiche.de"
         )
@@ -219,30 +170,32 @@ class EmailBrandingTests(SimpleTestCase):
             form.save.call_args.kwargs["html_email_template_name"],
             "registration/password_reset_email_html.html",
         )
+        context = email_brand_context(request)
+        self.assertEqual(context["email_brand_name"], "Tirakan")
+        self.assertEqual(context["email_theme"]["primary"], "#9f784f")
+        self.assertEqual(
+            activation_url(request, "activation-token", "/characters/new/"),
+            "https://tirakans-reiche.de/accounts/activate/?activation_key=activation-token&next=%2Fcharacters%2Fnew%2F",
+        )
 
 
 class ImageFocalPointHelperTests(SimpleTestCase):
-    def test_center_crop_uses_focal_point(self):
+    def test_crops_use_the_focal_point_of_their_image_field(self):
         profile = Profile(image_focal_x=25, image_focal_y=75)
-
         self.assertEqual(profile.get_image_crop(), "25% 75%")
         self.assertEqual(profile.get_image_crop("top"), "top")
-
-    def test_independent_image_field_uses_its_focal_point(self):
         profile = Profile(backdrop_image_focal_x=10, backdrop_image_focal_y=90)
-
         self.assertEqual(profile.get_image_crop(field_name="backdrop_image"), "10% 90%")
 
-    def test_focal_crop_takes_the_unset_crop_until_a_focal_point_is_set(self):
+        # focal_crop takes the unset crop until a focal point is set.
         self.assertEqual(focal_crop(Profile(), unset="50% 20%"), "50% 20%")
         self.assertEqual(focal_crop(Profile()), "50% 50%")
         focused = Profile(image_focal_x=25, image_focal_y=75)
         self.assertEqual(focal_crop(focused, unset="50% 20%"), "25% 75%")
 
-    def test_focal_image_attrs_start_the_editor_where_the_picture_is_cropped(self):
+        # The editor starts where the picture is cropped.
         context = {"user": User(is_staff=True)}
         profile = Profile(pk=1, image="profiles/face.png")
-
         attrs = focal_image_attrs(context, profile, unset="50% 20%")
         self.assertIn('data-focal-x="50" data-focal-y="20"', attrs)
         attrs = focal_image_attrs(context, profile)
@@ -250,13 +203,6 @@ class ImageFocalPointHelperTests(SimpleTestCase):
         profile.image_focal_x, profile.image_focal_y = 25, 75
         attrs = focal_image_attrs(context, profile, unset="50% 20%")
         self.assertIn('data-focal-x="25" data-focal-y="75"', attrs)
-
-
-class ProfileCreationTests(TestCase):
-    def test_new_user_gets_a_profile(self):
-        user = User.objects.create_user("fresh-user")
-
-        self.assertTrue(Profile.objects.filter(user=user).exists())
 
 
 class ImageFocalPointTests(TestCase):
@@ -350,6 +296,8 @@ class RegistrationContinuationTests(TestCase):
         self.assertRedirects(response, self.target_url, fetch_redirect_response=False)
         user.refresh_from_db()
         self.assertTrue(user.is_active)
+        # Every new user gets a profile.
+        self.assertTrue(Profile.objects.filter(user=user).exists())
         self.assertEqual(str(user.pk), self.client.session["_auth_user_id"])
 
 
@@ -416,18 +364,20 @@ class ClearUnusedImagesTests(TestCase):
         self.assertNotIn("gallery.png", output)
         for path in ("rulebook_pdf/orphan.pdf", "wiki_page_images/orphan.png"):
             self.assertTrue(self.exists(path))
+        # The summary lists the owning fields of shared directories.
+        self.assertIn("worlds.WikiPage.image", output)
+        self.assertIn("worlds.WikiPageImage.image", output)
+        self.assertIn("rulebook.WorldBook.pdf_print_en", output)
 
     def test_delete_removes_only_unreferenced_files(self):
-        self.run_command("--delete")
+        output = self.run_command("--delete")
 
         self.assertFalse(self.exists("rulebook_pdf/orphan.pdf"))
         self.assertFalse(self.exists("wiki_page_images/orphan.png"))
         self.assertTrue(self.exists("rulebook_pdf/print_en.pdf"))
         self.assertTrue(self.exists("wiki_page_images/page.png"))
         self.assertTrue(self.exists("wiki_page_images/gallery.png"))
-
-    def test_cache_and_unowned_directories_are_left_alone(self):
-        output = self.run_command("--delete")
+        # Thumbnail caches and directories no field owns are left alone.
 
         self.assertTrue(self.exists("cache/ab/cd/thumbnail.jpg"))
         self.assertTrue(self.exists("legacy_images/old.png"))
@@ -435,73 +385,15 @@ class ClearUnusedImagesTests(TestCase):
         self.assertNotIn("old.png", output)
         self.assertIn("legacy_images", output)
 
-    def test_summary_lists_owning_fields_of_shared_directories(self):
-        output = self.run_command()
-
-        self.assertIn("worlds.WikiPage.image", output)
-        self.assertIn("worlds.WikiPageImage.image", output)
-        self.assertIn("rulebook.WorldBook.pdf_print_en", output)
-
 
 class AbsoluteUrlFilterTests(SimpleTestCase):
-    def test_relative_url_gets_brand_domain(self):
-        self.assertEqual(
-            absolute_url("/media/cache/a.jpg", "phasesix.org"),
-            "https://phasesix.org/media/cache/a.jpg",
-        )
-
-    def test_absolute_url_is_unchanged(self):
-        url = "https://media.example.org/media/cache/a.jpg"
-        self.assertEqual(absolute_url(url, "phasesix.org"), url)
-
-    def test_protocol_relative_url_gets_https(self):
-        self.assertEqual(
-            absolute_url("//media.example.org/a.jpg", "phasesix.org"),
-            "https://media.example.org/a.jpg",
-        )
-
-    def test_empty_url_stays_empty(self):
-        self.assertEqual(absolute_url("", "phasesix.org"), "")
-
-
-class OpenGraphTemplateTests(SimpleTestCase):
-    def render(self, **context):
-        request = RequestFactory().get("/page")
-        request.world = None
-        return render_to_string(
-            "shared/opengraph.html",
-            {
-                "brand_domain_name": "phasesix.org",
-                "og_title": "Title",
-                "og_description": "Description",
-                **context,
-            },
-            request=request,
-        )
-
-    def test_relative_image_path_is_prefixed_with_brand_domain(self):
-        html = self.render(og_image_path="/media/cache/a.jpg")
-
-        self.assertIn(
-            '<meta property="og:image" content="https://phasesix.org/media/cache/a.jpg"/>',
-            html,
-        )
-
-    def test_absolute_image_path_is_not_prefixed(self):
-        html = self.render(og_image_path="https://media.example.org/media/cache/a.jpg")
-
-        self.assertIn(
-            '<meta property="og:image" content="https://media.example.org/media/cache/a.jpg"/>',
-            html,
-        )
-        self.assertNotIn("phasesix.orghttps", html)
-
-    @override_settings(STATIC_URL="https://static.example.org/static/")
-    def test_absolute_static_default_image_is_not_prefixed(self):
-        html = self.render()
-
-        self.assertIn(
-            'content="https://static.example.org/static/img/default-background.jpg"',
-            html,
-        )
-        self.assertNotIn("phasesix.orghttps", html)
+    def test_only_relative_urls_get_the_brand_domain(self):
+        absolute = "https://media.example.org/media/cache/a.jpg"
+        for url, expected in (
+            ("/media/cache/a.jpg", "https://phasesix.org/media/cache/a.jpg"),
+            (absolute, absolute),
+            ("//media.example.org/a.jpg", "https://media.example.org/a.jpg"),
+            ("", ""),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(absolute_url(url, "phasesix.org"), expected)

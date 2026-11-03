@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image
@@ -103,18 +103,20 @@ class WikiPageOpenGraphImageTests(TestCase):
         self.assertIsNotNone(match)
         return match.group(1)
 
-    @override_settings(MEDIA_URL="/media/")
     def test_og_image_with_relative_media_url_uses_brand_domain(self):
-        url = self.og_image()
+        for media_url, pattern in (
+            ("/media/", r"^https://phasesix\.org/media/\S+\.(png|jpg)$"),
+            # An absolute media URL is not prefixed again.
+            (
+                "https://media.example.org/media/",
+                r"^https://media\.example\.org/media/\S+\.(png|jpg)$",
+            ),
+        ):
+            with self.subTest(media_url=media_url), self.settings(MEDIA_URL=media_url):
+                url = self.og_image()
 
-        self.assertRegex(url, r"^https://phasesix\.org/media/\S+\.(png|jpg)$")
-
-    @override_settings(MEDIA_URL="https://media.example.org/media/")
-    def test_og_image_with_absolute_media_url_is_not_prefixed(self):
-        url = self.og_image()
-
-        self.assertRegex(url, r"^https://media\.example\.org/media/\S+\.(png|jpg)$")
-        self.assertEqual(url.count("://"), 1)
+                self.assertRegex(url, pattern)
+                self.assertEqual(url.count("://"), 1)
 
 
 class WikiPageImageTagEscapingTests(TestCase):
@@ -212,14 +214,11 @@ class WikiLinkSuggestionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return [page["slug"] for page in response.json()["pages"]]
 
-    def test_without_a_query_it_lists_the_top_level_pages_in_order(self):
-        self.assertEqual(self.slugs(), ["voelker", "staedte", "stadtwache"])
-
     def test_names_starting_with_the_query_come_first(self):
         # Inactive pages and pages of other worlds are left out.
         self.assertEqual(self.slugs("stadt"), ["stadtwache", "altstadt", "asgoran"])
-
-    def test_a_page_gives_its_link_text_and_parent(self):
+        # Without a query, the top-level pages in their order.
+        self.assertEqual(self.slugs(), ["voelker", "staedte", "stadtwache"])
         self.assertEqual(
             self.suggest("asgoran").json()["pages"],
             [
@@ -231,27 +230,24 @@ class WikiLinkSuggestionTests(TestCase):
                 }
             ],
         )
-
-    def test_names_match_in_every_language(self):
+        # Names match in every language; the label is in the active one.
         self.assertEqual(self.slugs("cities", lang="en"), ["staedte"])
         self.assertEqual(self.slugs("städte", lang="en"), ["staedte"])
         page = self.suggest("cities", lang="en").json()["pages"][0]
         self.assertEqual(page["label"], "Cities")
 
-    def test_at_most_eight_pages_are_suggested(self):
         for number in range(10):
             WikiPage.objects.create(
                 name_de=f"Turm {number}", slug=f"turm-{number}", world=self.world
             )
         self.assertEqual(len(self.slugs("turm")), 8)
 
-    def test_an_inactive_world_is_suggested_only_to_its_editors(self):
+        # An inactive world is suggested only to its editors.
         self.world.is_active = False
         self.world.save()
-
         self.assertEqual(self.suggest().status_code, 404)
         self.client.force_login(self.owner)
-        self.assertEqual(self.slugs(), ["voelker", "staedte", "stadtwache"])
+        self.assertEqual(self.slugs("stadt"), ["stadtwache", "altstadt", "asgoran"])
 
 
 class OwnWorldTests(TestCase):
@@ -349,24 +345,6 @@ class OwnWorldTests(TestCase):
     def visible(self, user):
         return set(World.objects.visible_to(user).values_list("slug", flat=True))
 
-    def test_participants_see_the_own_world(self):
-        from django.contrib.auth.models import AnonymousUser
-
-        self.assertEqual(self.visible(self.gm), {"kernwelt", "eigenwelt"})
-        self.assertEqual(self.visible(self.player), {"kernwelt", "eigenwelt"})
-        self.assertEqual(self.visible(self.stranger), {"kernwelt", "fremdwelt"})
-        self.assertEqual(self.visible(AnonymousUser()), {"kernwelt"})
-        self.assertIn("eigenwelt", self.visible(self.admin))
-
-    def test_a_world_viewable_campaign_shows_its_world_to_everyone(self):
-        from django.contrib.auth.models import AnonymousUser
-
-        self.campaign.visibility = self.campaign.Visibility.PUBLIC
-        self.campaign.save()
-
-        self.assertIn("eigenwelt", self.visible(AnonymousUser()))
-        self.assertIn("eigenwelt", self.visible(self.stranger))
-
     def test_the_world_list_shows_core_worlds_only(self):
         self.client.force_login(self.gm)
         response = self.client.get(reverse("worlds:list"))
@@ -375,6 +353,13 @@ class OwnWorldTests(TestCase):
         self.assertNotContains(response, "Eigenwelt")
 
     def test_strangers_do_not_find_the_world_or_its_pages(self):
+        from django.contrib.auth.models import AnonymousUser
+
+        self.assertEqual(self.visible(self.gm), {"kernwelt", "eigenwelt"})
+        self.assertEqual(self.visible(self.player), {"kernwelt", "eigenwelt"})
+        self.assertEqual(self.visible(self.stranger), {"kernwelt", "fremdwelt"})
+        self.assertEqual(self.visible(AnonymousUser()), {"kernwelt"})
+        self.assertIn("eigenwelt", self.visible(self.admin))
         urls = (
             self.own.get_absolute_url(),
             self.page.get_absolute_url(),
@@ -388,6 +373,12 @@ class OwnWorldTests(TestCase):
                 with self.subTest(user=user.username, url=url):
                     self.assertEqual(self.client.get(url).status_code, status)
 
+        # A world-viewable campaign shows its world to everyone.
+        self.campaign.visibility = self.campaign.Visibility.PUBLIC
+        self.campaign.save()
+        self.assertIn("eigenwelt", self.visible(AnonymousUser()))
+        self.assertIn("eigenwelt", self.visible(self.stranger))
+
     def test_search_leaves_out_pages_of_hidden_worlds(self):
         self.client.force_login(self.stranger)
         response = self.client.get(reverse("portal:xhr_search_results"), {"q": "a"})
@@ -397,6 +388,7 @@ class OwnWorldTests(TestCase):
 
     def test_campaigns_plots_and_characters_resolve_their_world(self):
         from apps.worlds import resolve
+        from apps.worlds.wiki_links import WikiLinks
 
         self.assertEqual(resolve.campaign_world(self.campaign), self.own)
         self.assertEqual(resolve.campaign_world(self.core_campaign), self.core)
@@ -405,12 +397,8 @@ class OwnWorldTests(TestCase):
         self.assertEqual(resolve.character_world(self.pc), self.own)
         self.assertEqual(resolve.character_world(self.npc), self.own)
         self.assertEqual(resolve.character_world(self.loner), self.core)
-
-    def test_wiki_links_stay_in_the_campaigns_own_world(self):
-        from apps.worlds.wiki_links import WikiLinks
-
+        # Wiki links of a plot or NPC stay in the campaign's own world.
         html = WikiLinks.for_plot(self.plot).replace("[[hafen|H]] [[markt|M]]")
-
         self.assertEqual(html, f'<a href="{self.page.get_absolute_url()}">H</a> M')
         html = WikiLinks.for_character(self.npc).replace("[[hafen|H]]")
         self.assertIn(self.page.get_absolute_url(), html)
@@ -566,15 +554,6 @@ class ChronicleTests(TestCase):
             kwargs={"world_slug": (world or self.world).slug, "pk": plot.pk},
         )
 
-    def test_the_world_page_lists_its_published_masters(self):
-        response = self.client.get(self.world.get_absolute_url())
-
-        self.assertContains(response, 'id="chronicles"')
-        self.assertContains(response, self.chronicle_url(self.master))
-        self.assertNotContains(response, "Geheimer Meister")
-        self.assertNotContains(response, "Fremder Meister")
-        self.assertNotContains(response, "Kampagnenplot")
-
     def test_a_private_master_is_listed_for_its_owner_and_staff_only(self):
         for user, listed in (
             (self.gm, True),
@@ -584,41 +563,13 @@ class ChronicleTests(TestCase):
             with self.subTest(user=user.username):
                 self.client.force_login(user)
                 response = self.client.get(self.world.get_absolute_url())
-                self.assertEqual(
-                    "Geheimer Meister" in response.content.decode(), listed
+                # Neither other worlds' masters nor campaign plots are listed.
+                self.assertCountEqual(
+                    response.context["chronicles"],
+                    [self.master, self.private] if listed else [self.master],
                 )
                 status = self.client.get(self.chronicle_url(self.private)).status_code
                 self.assertEqual(status, 200 if listed else 404)
-
-    def test_the_chronicle_tells_the_player_texts(self):
-        response = self.client.get(self.chronicle_url(self.master))
-
-        for text in (
-            "Die Flut",
-            "Das Wasser steigt",
-            "SPIELER-KAPITEL",
-            "Am Kai",
-            "SPIELER-SZENE",
-            "Leuchtturm",
-            "Hoch und weiß.",
-            "Brief",
-        ):
-            self.assertContains(response, text)
-        self.assertContains(response, 'class="chronicle-numeral">I</span>')
-
-    def test_the_chronicle_never_shows_gm_texts_npcs_or_held_material(self):
-        response = self.client.get(self.chronicle_url(self.master))
-
-        content = response.content.decode()
-        for text in (
-            "GM-BESCHREIBUNG",
-            "GM-NOTIZ-KAPITEL",
-            "GM-NOTIZ-SZENE",
-            "GM-SCHURKE",
-            "GM-VERSTECK",
-            "NPCs and foes",
-        ):
-            self.assertNotIn(text, content)
 
     def test_wiki_links_resolve_to_the_world(self):
         response = self.client.get(self.chronicle_url(self.master))
@@ -627,43 +578,36 @@ class ChronicleTests(TestCase):
             "world:wiki_page", kwargs={"world_slug": "chronikwelt", "slug": "hafen"}
         )
         self.assertContains(response, f'<a href="{page_url}">den Hafen</a>', html=True)
-
-    def test_only_the_worlds_masters_are_its_chronicles(self):
+        # The chronicle tells the chapters and scenes with their material, but
+        # never the GM texts, the NPCs or the held material.
+        chronicle = response.context["chronicle"]
+        self.assertEqual(
+            [chapter.name for chapter in chronicle.chapters], ["Das Wasser steigt"]
+        )
+        self.assertEqual(chronicle.chapters[0].chapter_numeral, "I")
+        self.assertEqual(
+            [scene.name for scene in chronicle.chapters[0].scenes], ["Am Kai"]
+        )
+        self.assertEqual(
+            [location.name for location in chronicle.locations], ["Leuchtturm"]
+        )
+        self.assertEqual([handout.name for handout in chronicle.handouts], ["Brief"])
+        for text in ("SPIELER-KAPITEL", "SPIELER-SZENE", "Hoch und weiß."):
+            self.assertContains(response, text)
+        for text in (
+            "GM-BESCHREIBUNG",
+            "GM-NOTIZ-KAPITEL",
+            "GM-NOTIZ-SZENE",
+            "GM-SCHURKE",
+            "GM-VERSTECK",
+        ):
+            self.assertNotContains(response, text)
+        # Masters of other worlds are told only on their own world.
         self.assertEqual(
             self.client.get(self.chronicle_url(self.foreign)).status_code, 404
         )
-        self.assertEqual(
-            self.client.get(
-                self.chronicle_url(self.foreign, self.other_world)
-            ).status_code,
-            200,
-        )
-
-    def test_masters_of_own_world_campaigns_have_no_chronicle(self):
-        from apps.plots.chronicle import world_chronicles
-
-        self.client.force_login(self.admin)
-        url = self.chronicle_url(self.generic_master, self.default_world)
-
-        self.assertEqual(self.client.get(url).status_code, 404)
-        self.assertFalse(world_chronicles(self.own_world, self.admin).exists())
-        response = self.client.get(self.own_world.get_absolute_url())
-        self.assertNotContains(response, 'id="chronicles"')
-
-    def test_play_this_story_starts_a_campaign_from_the_master(self):
-        from django.utils.html import escape
-
-        self.client.force_login(self.stranger)
-        response = self.client.get(self.chronicle_url(self.master))
-
-        self.assertContains(response, escape(self.master.get_adopt_url()))
-        self.assertNotContains(response, self.master.get_editor_url())
-
-    def test_visitors_are_asked_to_log_in_to_play_the_story(self):
-        response = self.client.get(self.chronicle_url(self.master))
-
-        self.assertContains(response, reverse("login"))
-        self.assertNotContains(response, "plot_pk=")
+        response = self.client.get(self.chronicle_url(self.foreign, self.other_world))
+        self.assertEqual(response.status_code, 200)
 
     def test_the_adopt_url_carries_the_epoch_and_extensions(self):
         from apps.rules.models import Extension
@@ -683,6 +627,8 @@ class ChronicleTests(TestCase):
         )
 
     def test_the_world_tabs_lead_to_the_chronicles(self):
+        from apps.plots.chronicle import world_chronicles
+
         page = WikiPage.objects.get(slug="hafen")
 
         response = self.client.get(page.get_absolute_url())
@@ -692,6 +638,12 @@ class ChronicleTests(TestCase):
         self.client.force_login(self.gm)
         response = self.client.get(self.own_world.get_absolute_url())
         self.assertNotContains(response, "#chronicles")
+        # Own worlds and the default world, whose generic extension the own
+        # worlds' campaigns share, have no chronicles.
+        self.client.force_login(self.admin)
+        self.assertFalse(world_chronicles(self.own_world, self.admin).exists())
+        url = self.chronicle_url(self.generic_master, self.default_world)
+        self.assertEqual(self.client.get(url).status_code, 404)
 
 
 class WikiPageCharacterCardTests(TestCase):

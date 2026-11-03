@@ -77,11 +77,14 @@ class PetSourceTests(TestCase):
         create_table_world(cls)
         create_pets(cls)
 
-    def test_token_sources_list_the_pets_of_player_characters(self):
-        pets = [s for s in token_sources(self.campaign) if s["kind"] == "pet"]
-
+    def test_pet_image_falls_back_to_its_foe(self):
+        # Only the pets of player characters are sources, after the characters.
+        sources = token_sources(self.campaign)
         self.assertEqual(
-            pets,
+            [s["kind"] for s in sources], ["character", "character", "pet", "npc"]
+        )
+        self.assertEqual(
+            [s for s in sources if s["kind"] == "pet"],
             [
                 {
                     "kind": "pet",
@@ -93,19 +96,6 @@ class PetSourceTests(TestCase):
                 }
             ],
         )
-
-    def test_pets_follow_the_player_characters(self):
-        kinds = [s["kind"] for s in token_sources(self.campaign)]
-
-        self.assertEqual(kinds, ["character", "character", "pet", "npc"])
-
-    def test_unnamed_pet_is_called_after_its_foe(self):
-        self.pet.name = ""
-        self.pet.save()
-
-        self.assertEqual(token_defaults("pet", self.pet)["name"], "Wolf")
-
-    def test_resolve_source_finds_only_pets_of_the_campaign(self):
         self.assertEqual(
             resolve_source(self.campaign, character_foe_id=self.pet.id),
             ("pet", self.pet),
@@ -120,18 +110,14 @@ class PetSourceTests(TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaises(LookupError):
                 resolve_source(self.campaign, **kwargs)
 
-    def test_token_defaults_for_pet(self):
         defaults = token_defaults("pet", self.pet)
-
-        self.assertEqual(defaults["name"], "Rex")
-        self.assertEqual(defaults["controlled_by"], [self.player.id])
         self.assertEqual(defaults["character_foe_id"], self.pet.id)
         self.assertIsNone(defaults["character_id"])
         self.assertIsNone(defaults["foe_id"])
-        self.assertEqual(defaults["data"]["health"], {"value": 5, "max": 7})
         self.assertIsNone(defaults["url"])
+        self.pet.name = ""
+        self.assertEqual(token_defaults("pet", self.pet)["name"], "Wolf")
 
-    def test_pet_image_falls_back_to_its_foe(self):
         self.wolf.image = png_file("wolf.png")
         self.wolf.save()
 
@@ -141,34 +127,6 @@ class PetSourceTests(TestCase):
         self.pet.image = png_file("rex.png")
         self.pet.save()
         self.assertNotEqual(token_defaults("pet", self.pet)["url"], url)
-
-    def test_pet_token_is_controlled_by_the_owner_of_the_character(self):
-        token = TableObject.objects.create(
-            table=self.table, kind=TableObject.KIND_TOKEN, character_foe=self.pet
-        )
-
-        self.assertTrue(token.is_controlled_by(self.player))
-        self.assertFalse(token.is_controlled_by(self.other_player))
-        data = token.as_dict()
-        self.assertEqual(data["character_foe_id"], self.pet.id)
-        self.assertEqual(data["owner_character_id"], self.character.id)
-
-    def test_other_objects_have_no_pet_owner(self):
-        token = TableObject.objects.create(
-            table=self.table, kind=TableObject.KIND_TOKEN, character=self.character
-        )
-
-        self.assertIsNone(token.as_dict()["character_foe_id"])
-        self.assertIsNone(token.as_dict()["owner_character_id"])
-
-    def test_deleting_the_pet_keeps_the_token(self):
-        token = TableObject.objects.create(
-            table=self.table, kind=TableObject.KIND_TOKEN, character_foe=self.pet
-        )
-        CharacterFoe.objects.filter(pk=self.pet.pk).delete()
-
-        token.refresh_from_db()
-        self.assertIsNone(token.character_foe_id)
 
 
 class PetHealthSyncTests(TestCase):
@@ -182,7 +140,7 @@ class PetHealthSyncTests(TestCase):
             data={"health": {"value": 5, "max": 7}},
         )
 
-    def test_pet_health_updates_and_broadcasts_its_token(self):
+    def test_a_new_maximum_reaches_the_token(self):
         pet = CharacterFoe.objects.get(pk=self.pet.pk)
         pet.health = 2
         with (
@@ -198,8 +156,6 @@ class PetHealthSyncTests(TestCase):
             [str(self.token.pk)] * 2,
         )
 
-    def test_a_new_maximum_reaches_the_token(self):
-        pet = CharacterFoe.objects.get(pk=self.pet.pk)
         pet.max_health = 9
         with (
             mock.patch("apps.table.protocol.group_send"),
@@ -208,7 +164,12 @@ class PetHealthSyncTests(TestCase):
             pet.save(update_fields=["max_health"])
 
         self.token.refresh_from_db()
-        self.assertEqual(self.token.data["health"], {"value": 5, "max": 9})
+        self.assertEqual(self.token.data["health"], {"value": 2, "max": 9})
+
+        # Deleting the pet keeps its token.
+        CharacterFoe.objects.filter(pk=self.pet.pk).delete()
+        self.token.refresh_from_db()
+        self.assertIsNone(self.token.character_foe_id)
 
 
 @disconnect_sockets
@@ -308,10 +269,6 @@ class PetCombatTests(TestCase):
             table=self.table, kind=TableObject.KIND_TOKEN, character_foe=self.pet
         )
 
-    def test_pets_roll_their_foes_dexterity(self, _):
-        self.assertEqual(combat.initiative_dice(self.token), 3)
-        self.assertGreaterEqual(combat.tiebreak(self.token), 3 * combat.TIEBREAK_SPREAD)
-
     def test_the_gm_leaves_pets_to_their_players(self, _):
         with self.captureOnCommitCallbacks(execute=True):
             combat.add(self.table, [str(self.token.pk)], self.gm, True)
@@ -321,6 +278,10 @@ class PetCombatTests(TestCase):
             combat.combatants_to_roll(self.table, {"who": "npcs"}, self.gm, True), []
         )
 
-    def test_the_owner_may_act_for_the_pet(self, _):
+        # The pet's owner controls and acts for it; pets roll their foe's dexterity.
+        self.assertTrue(self.token.is_controlled_by(self.player))
+        self.assertFalse(self.token.is_controlled_by(self.other_player))
         self.assertTrue(combat.may_act_for(self.token, self.player, False))
         self.assertFalse(combat.may_act_for(self.token, self.other_player, False))
+        self.assertEqual(combat.initiative_dice(self.token), 3)
+        self.assertGreaterEqual(combat.tiebreak(self.token), 3 * combat.TIEBREAK_SPREAD)

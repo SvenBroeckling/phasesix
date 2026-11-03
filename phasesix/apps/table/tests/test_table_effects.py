@@ -33,11 +33,25 @@ class TableEffectSettingTests(TestCase):
     def setUp(self):
         create_table_world(self)
 
-    def test_new_tables_have_no_effect(self):
+    def test_invalid_effects_are_refused(self):
+        for value in (
+            "rain",
+            {"kind": "volcano"},
+            {"layer": "middle"},
+            {"intensity": 0},
+            {"intensity": 1.5},
+            {"intensity": True},
+            {"speed": 2},
+        ):
+            with self.subTest(value=value), self.assertRaises(ProtocolError):
+                clean_table_patch(self.table, {"effect": value})
+
+    def test_broken_stored_effect_falls_back(self):
+        # New tables have no effect.
         self.assertEqual(table_effect(self.table), EFFECT_DEFAULTS)
         self.assertEqual(self.table.as_dict()["effect"], EFFECT_DEFAULTS)
 
-    def test_partial_effect_patches_merge_and_save(self):
+        # Partial patches merge and save, next to the grid defaults.
         cleaned = clean_table_patch(self.table, {"effect": {"kind": "fog"}})
         apply_table_patch(self.table, cleaned)
         cleaned = clean_table_patch(
@@ -50,8 +64,6 @@ class TableEffectSettingTests(TestCase):
             self.table.as_dict()["effect"],
             {"kind": "fog", "layer": "above", "intensity": 0.33},
         )
-
-    def test_effect_and_grid_defaults_share_the_settings(self):
         cleaned = clean_table_patch(
             self.table, {"effect": {"kind": "rain"}, "grid_defaults": {"size": 70}}
         )
@@ -61,7 +73,33 @@ class TableEffectSettingTests(TestCase):
         self.assertEqual(self.table.settings["effect"]["kind"], "rain")
         self.assertEqual(self.table.settings["grid_defaults"]["size"], 70)
 
-    def test_every_effect_is_accepted_on_both_layers(self):
+        # Cloned tables keep the effect.
+        apply_table_patch(
+            self.table, clean_table_patch(self.table, {"effect": {"kind": "snow"}})
+        )
+
+        copy = clone_table(self.table, campaign=self.campaign)
+
+        self.assertEqual(table_effect(copy)["kind"], "snow")
+
+        self.table.settings = {
+            "effect": {"kind": "volcano", "layer": "above", "intensity": 9}
+        }
+
+        self.assertEqual(
+            table_effect(self.table), {**EFFECT_DEFAULTS, "layer": "above"}
+        )
+
+    def test_server_kinds_match_the_client(self):
+        source = TABLE_EFFECTS_JS.read_text()
+        kinds = re.search(
+            r"export const EFFECT_KINDS = \[(.*?)\];", source, re.S
+        ).group(1)
+
+        self.assertEqual(tuple(re.findall(r'"(\w+)"', kinds)), EFFECT_KINDS)
+        self.assertEqual(table_settings.EFFECT_LAYERS, ("below", "above"))
+
+        # Every effect is accepted on both layers ...
         for kind in EFFECT_KINDS:
             for layer in ("below", "above"):
                 with self.subTest(kind=kind, layer=layer):
@@ -77,48 +115,7 @@ class TableEffectSettingTests(TestCase):
                         {"kind": kind, "layer": layer, "intensity": 0.8},
                     )
 
-    def test_invalid_effects_are_refused(self):
-        for value in (
-            "rain",
-            {"kind": "volcano"},
-            {"layer": "middle"},
-            {"intensity": 0},
-            {"intensity": 1.5},
-            {"intensity": True},
-            {"speed": 2},
-        ):
-            with self.subTest(value=value), self.assertRaises(ProtocolError):
-                clean_table_patch(self.table, {"effect": value})
-
-    def test_broken_stored_effect_falls_back(self):
-        self.table.settings = {
-            "effect": {"kind": "volcano", "layer": "above", "intensity": 9}
-        }
-
-        self.assertEqual(
-            table_effect(self.table), {**EFFECT_DEFAULTS, "layer": "above"}
-        )
-
-    def test_cloned_tables_keep_the_effect(self):
-        apply_table_patch(
-            self.table, clean_table_patch(self.table, {"effect": {"kind": "snow"}})
-        )
-
-        copy = clone_table(self.table, campaign=self.campaign)
-
-        self.assertEqual(table_effect(copy)["kind"], "snow")
-
-    def test_server_kinds_match_the_client(self):
-        source = TABLE_EFFECTS_JS.read_text()
-        kinds = re.search(
-            r"export const EFFECT_KINDS = \[(.*?)\];", source, re.S
-        ).group(1)
-
-        self.assertEqual(tuple(re.findall(r'"(\w+)"', kinds)), EFFECT_KINDS)
-        self.assertEqual(table_settings.EFFECT_LAYERS, ("below", "above"))
-
-    def test_every_client_effect_has_a_known_group_and_labels(self):
-        source = TABLE_EFFECTS_JS.read_text()
+        # ... and every client effect has a known group and labels.
         groups = re.search(
             r"export const EFFECT_GROUPS = \[(.*?)\];", source, re.S
         ).group(1)

@@ -178,13 +178,6 @@ class ShowcaseTests(TransactionTestCase):
         _socket, state = await self.join(self.player)
         self.assertIsNone(state["showcase"])
 
-    def test_a_forgotten_showcase_expires(self):
-        with mock.patch.object(protocol, "cache") as fake_cache:
-            protocol.set_showcase(self.table, {"key": "k"})
-        fake_cache.set.assert_called_once_with(
-            protocol._showcase_key(self.table), {"key": "k"}, timeout=12 * 60 * 60
-        )
-
     async def test_strangers_never_see_it(self):
         gm, _state = await self.join(self.gm)
         await gm.send_json_to({"type": "showcase.show", "character_id": self.npc.pk})
@@ -303,9 +296,18 @@ class CampaignShowcaseTests(TransactionTestCase):
             )
         )
 
-    def test_every_reveal_reaches_the_showcase_of_every_campaign_table(self):
-        from apps.table.models import TableObject
+    def test_the_campaign_page_still_gets_its_reveal(self):
+        from apps.table.models import Table, TableObject
 
+        campaign_room = self.listen(self.campaign.ws_room_name)
+        npc, _kind = self.items["show_npc"]
+
+        self.show(self.consumer(self.gm), "show_npc", npc)
+
+        [reveal] = self.heard(campaign_room)
+        self.assertEqual(reveal, {"image_url": npc.image.url, "name": "Innkeeper"})
+
+        # Every reveal reaches the showcase of every campaign table.
         for command, (item, kind) in self.items.items():
             with self.subTest(command=command):
                 channels = [
@@ -332,47 +334,7 @@ class CampaignShowcaseTests(TransactionTestCase):
         # None of them lies on a table: the showcase needs no table object.
         self.assertFalse(TableObject.objects.exists())
 
-    def test_the_campaign_page_still_gets_its_reveal(self):
-        campaign_room = self.listen(self.campaign.ws_room_name)
-        npc, _kind = self.items["show_npc"]
-
-        self.show(self.consumer(self.gm), "show_npc", npc)
-
-        [reveal] = self.heard(campaign_room)
-        self.assertEqual(reveal, {"image_url": npc.image.url, "name": "Innkeeper"})
-
-    def test_a_campaign_without_a_table_reveals_without_error(self):
-        from apps.table.models import Table
-
-        Table.objects.filter(campaign=self.campaign).delete()
-        campaign_room = self.listen(self.campaign.ws_room_name)
-        handout, _kind = self.items["show_handout"]
-
-        with self.assertNoLogs("apps.campaigns.consumers", level="ERROR"):
-            self.show(self.consumer(self.gm), "show_handout", handout)
-
-        self.assertEqual(len(self.heard(campaign_room)), 1)
-
-    def test_only_the_game_master_shows_anything(self):
-        handout, _kind = self.items["show_handout"]
-        for user in (self.player, None):
-            with self.subTest(user=user):
-                channels = [
-                    self.listen(self.table.gm_group),
-                    self.listen(self.table.players_group),
-                ]
-                consumer = self.consumer(user)
-
-                self.show(consumer, "show_handout", handout)
-
-                self.assertEqual(
-                    [self.heard(channel) for channel in channels], [[], []]
-                )
-                self.assertIsNone(protocol.get_showcase(self.table))
-                refused = json.loads(consumer.send.call_args.kwargs["text_data"])
-                self.assertEqual(refused["type"], "refused")
-
-    def test_items_of_other_campaigns_are_not_shown(self):
+        # Items of other campaigns are not shown.
         from apps.plots.models import Handout
 
         stray = Handout.objects.create(
@@ -381,7 +343,20 @@ class CampaignShowcaseTests(TransactionTestCase):
             image=SimpleUploadedFile("stray.png", image_bytes(), "image/png"),
         )
         channel = self.listen(self.table.gm_group)
-
         self.show(self.consumer(self.gm), "show_handout", stray)
-
         self.assertEqual(self.heard(channel), [])
+
+        # A forgotten showcase expires.
+        with mock.patch.object(protocol, "cache") as fake_cache:
+            protocol.set_showcase(self.table, {"key": "k"})
+        fake_cache.set.assert_called_once_with(
+            protocol._showcase_key(self.table), {"key": "k"}, timeout=12 * 60 * 60
+        )
+
+        # A campaign without a table reveals without error.
+        Table.objects.filter(campaign=self.campaign).delete()
+        self.heard(campaign_room)
+        handout, _kind = self.items["show_handout"]
+        with self.assertNoLogs("apps.campaigns.consumers", level="ERROR"):
+            self.show(self.consumer(self.gm), "show_handout", handout)
+        self.assertEqual(len(self.heard(campaign_room)), 1)

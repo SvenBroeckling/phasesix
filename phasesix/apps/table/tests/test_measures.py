@@ -21,23 +21,7 @@ from apps.table.tests.utils import (
 
 
 class MeasureDataTests(SimpleTestCase):
-    def test_defaults_fill_a_new_measure(self):
-        self.assertEqual(
-            protocol.measure_data({}, {}), {"shape": "line", "color": "#e8b04a"}
-        )
-        self.assertEqual(
-            protocol.measure_data({}, {"shape": "cone"}),
-            {"shape": "cone", "color": "#e8b04a", "angle": 60},
-        )
-
-    def test_patches_merge_over_the_current_data(self):
-        current = {"shape": "cone", "color": "#112233", "angle": 90}
-        self.assertEqual(
-            protocol.measure_data(current, {"angle": 30}),
-            {"shape": "cone", "color": "#112233", "angle": 30},
-        )
-
-    def test_invalid_data_is_refused(self):
+    def test_measure_data_is_filled_merged_refused_and_carried(self):
         for data, error in (
             ([], "data must be an object"),
             ({"shape": "star"}, "shape must be line, circle, cone or rect"),
@@ -51,7 +35,23 @@ class MeasureDataTests(SimpleTestCase):
                 with self.assertRaisesMessage(protocol.ProtocolError, error):
                     protocol.measure_data({}, data)
 
-    def test_measures_keep_their_distance_on_a_map_resize(self):
+        # Defaults fill a new measure.
+        self.assertEqual(
+            protocol.measure_data({}, {}), {"shape": "line", "color": "#e8b04a"}
+        )
+        self.assertEqual(
+            protocol.measure_data({}, {"shape": "cone"}),
+            {"shape": "cone", "color": "#e8b04a", "angle": 60},
+        )
+
+        # Patches merge over the current data.
+        current = {"shape": "cone", "color": "#112233", "angle": 90}
+        self.assertEqual(
+            protocol.measure_data(current, {"angle": 30}),
+            {"shape": "cone", "color": "#112233", "angle": 30},
+        )
+
+        # Measures keep their distance on a map resize.
         def grid_map(width, size):
             return TableObject(
                 x=0,

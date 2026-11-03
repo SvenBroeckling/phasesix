@@ -52,11 +52,8 @@ class PathStyleSyncTests(SimpleTestCase):
             sorted(path_styles.PATH_MOTIONS),
         )
 
-    def test_the_built_in_line_styles_are_registered(self):
-        for style in ("solid", "dashed", "dotted", "double"):
-            self.assertIn(style, path_styles.PATH_STYLES)
-
-    def test_every_style_has_a_label_and_a_picker_group(self):
+        # Every style has a label and a picker group, every motion and motion
+        # group a label.
         source = (OBJECTS_JS / "pathStyles.js").read_text()
         groups = re.search(r"PATH_STYLE_GROUPS = .*?\(\[(.*?)\]\)", source).group(1)
         groups = set(re.findall(r'"(\w+)"', groups))
@@ -74,29 +71,45 @@ class PathStyleSyncTests(SimpleTestCase):
         for group in groups:
             with self.subTest(group=group):
                 self.assertIn(f"path.group.{group}", labels)
+        for motion in path_styles.PATH_MOTIONS:
+            with self.subTest(motion=motion):
+                self.assertIn(f"path.motion.{motion}", labels)
+        source = (OBJECTS_JS / "pathMotions.js").read_text()
+        groups = re.search(
+            r"export const MOTION_GROUPS = \[(.*?)\];", source, re.S
+        ).group(1)
+        for group in re.findall(r'"(\w+)"', groups):
+            with self.subTest(group=group):
+                self.assertIn(f"path.motionGroup.{group}", labels)
 
-    def test_the_table_content_styles_are_stored(self):
-        for style in (
-            "stitches",
-            "barbed",
-            "wagon",
-            "lava",
-            "ice",
-            "lightning",
-            "constellation",
-            "tentacles",
-            "railway",
-            "torches",
-        ):
+    def test_the_built_in_line_styles_are_registered(self):
+        for style in ("solid", "dashed", "dotted", "double"):
+            self.assertIn(style, path_styles.PATH_STYLES)
+        # Every whitelisted style and motion is stored.
+        for style in path_styles.PATH_STYLES:
             with self.subTest(style=style):
                 data = protocol.path_data({}, {"nodes": NODES, "style": style})
                 self.assertEqual(data["style"], style)
+        for motion in path_styles.PATH_MOTIONS:
+            with self.subTest(motion=motion):
+                data = protocol.path_data(
+                    {}, {"nodes": NODES, "motion": motion, "motion_speed": 2}
+                )
+                self.assertEqual((data["motion"], data["motion_speed"]), (motion, 2))
 
 
 class PathDataTests(SimpleTestCase):
-    def test_defaults_fill_a_new_path(self):
+    def test_the_old_animate_flag_becomes_the_styles_own_motion(self):
+        data = protocol.path_data({}, {"nodes": NODES, "animate": True})
+        self.assertEqual(data["motion"], "own")
+        self.assertNotIn("animate", data)
+        # A chosen motion wins, and switching the flag off changes nothing.
+        data = protocol.path_data(
+            {}, {"nodes": NODES, "animate": True, "motion": "wave"}
+        )
+        self.assertEqual(data["motion"], "wave")
         self.assertEqual(
-            protocol.path_data({}, {"nodes": NODES}),
+            protocol.path_data({}, {"nodes": NODES, "animate": False}),
             {
                 "nodes": NODES,
                 "closed": False,
@@ -111,39 +124,13 @@ class PathDataTests(SimpleTestCase):
             },
         )
 
-    def test_motions_are_checked(self):
-        labels = table_labels()
-        for motion in path_styles.PATH_MOTIONS:
-            with self.subTest(motion=motion):
-                data = protocol.path_data(
-                    {}, {"nodes": NODES, "motion": motion, "motion_speed": 2}
-                )
-                self.assertEqual((data["motion"], data["motion_speed"]), (motion, 2))
-                self.assertIn(f"path.motion.{motion}", labels)
-        source = (OBJECTS_JS / "pathMotions.js").read_text()
-        groups = re.search(
-            r"export const MOTION_GROUPS = \[(.*?)\];", source, re.S
-        ).group(1)
-        for group in re.findall(r'"(\w+)"', groups):
-            with self.subTest(group=group):
-                self.assertIn(f"path.motionGroup.{group}", labels)
-
-    def test_the_old_animate_flag_becomes_the_styles_own_motion(self):
-        data = protocol.path_data({}, {"nodes": NODES, "animate": True})
-        self.assertEqual(data["motion"], "own")
-        self.assertNotIn("animate", data)
-        # A chosen motion wins, and switching the flag off changes nothing.
+        # Nodes are completed and rounded, long labels cut.
         data = protocol.path_data(
-            {}, {"nodes": NODES, "animate": True, "motion": "wave"}
-        )
-        self.assertEqual(data["motion"], "wave")
-        self.assertEqual(
-            protocol.path_data({}, {"nodes": NODES, "animate": False})["motion"], "none"
-        )
-
-    def test_nodes_are_completed_and_rounded(self):
-        data = protocol.path_data(
-            {}, {"nodes": [{"x": 1.23456, "y": 2}, {"x": 3, "y": 4, "out": [1, 2.005]}]}
+            {},
+            {
+                "nodes": [{"x": 1.23456, "y": 2}, {"x": 3, "y": 4, "out": [1, 2.005]}],
+                "label": "x" * 200,
+            },
         )
         self.assertEqual(
             data["nodes"],
@@ -152,8 +139,9 @@ class PathDataTests(SimpleTestCase):
                 {"x": 3.0, "y": 4.0, "in": None, "out": [1.0, 2.0], "type": "corner"},
             ],
         )
+        self.assertEqual(len(data["label"]), 120)
 
-    def test_patches_merge_over_the_current_data(self):
+        # Patches merge over the current data.
         current = protocol.path_data({}, {"nodes": NODES, "style": "dashed"})
         data = protocol.path_data(
             current,
@@ -164,10 +152,6 @@ class PathDataTests(SimpleTestCase):
             ("dashed", "#112233", 12.0, "arrow", "To the crypt"),
         )
         self.assertEqual(data["nodes"], NODES)
-
-    def test_long_labels_are_cut(self):
-        data = protocol.path_data({}, {"nodes": NODES, "label": "x" * 200})
-        self.assertEqual(len(data["label"]), 120)
 
     def test_invalid_data_is_refused(self):
         node = {"x": 0, "y": 0}

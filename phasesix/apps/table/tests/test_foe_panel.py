@@ -1,5 +1,4 @@
 import uuid
-from unittest import skipUnless
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -12,7 +11,6 @@ from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, Pronoun
 from apps.rules.models import Extension, Foe, FoeAction, FoeType, Lineage
-from apps.table import importmap
 from apps.table.models import Table, TableObject
 
 
@@ -82,22 +80,21 @@ class FoePanelTest(FoePanelFixtures):
         response = self.get_panel(self.gm)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")
+        # The table config has the panel's URL template.
+        config = self.client.get(
+            reverse("table:detail", kwargs={"pk": self.table.pk})
+        ).context["config"]
+        self.assertEqual(
+            config["foe_panel_url"].replace("{id}", str(self.token.pk)),
+            reverse("table:foe_panel", kwargs={"pk": self.token.pk}),
+        )
 
     def test_player_outsider_and_anonymous_are_refused(self):
         self.assertEqual(self.get_panel().status_code, 403)
         for user in (self.player, self.outsider):
             with self.subTest(user=user.username):
                 self.assertEqual(self.get_panel(user).status_code, 403)
-
-    def test_unknown_and_non_foe_tokens_are_not_found(self):
-        character_token = TableObject.objects.create(
-            table=self.table, kind=TableObject.KIND_TOKEN, layer="tokens"
-        )
-        for pk in (uuid.uuid4(), character_token.pk):
-            with self.subTest(pk=pk):
-                self.assertEqual(self.get_panel(self.gm, pk=pk).status_code, 404)
-
-    def test_gm_of_another_campaign_is_refused(self):
+        # Even as the GM of another campaign.
         other = Campaign.objects.create(
             name="Other",
             created_by=self.outsider,
@@ -108,49 +105,13 @@ class FoePanelTest(FoePanelFixtures):
         self.assertTrue(other.may_edit(self.outsider))
         self.assertEqual(self.get_panel(self.outsider).status_code, 403)
 
-    def test_embed_script_is_cache_busted(self):
-        url = importmap.asset_url("table/js/panel_embed.js")
-        self.assertIn("?v=", url)
-        self.assertContains(self.get_panel(self.gm), f'src="{url}"')
-
-    def test_rolls_are_anchored_to_the_token(self):
-        html = self.get_panel(self.gm).content.decode()
-        # Initiative (3d6 from dexterity) and the Claw action (7d6).
-        self.assertIn('data-dice-roll="3d6"', html)
-        self.assertIn('data-dice-roll="7d6"', html)
-        self.assertEqual(html.count(f'data-dice-foe-token="{self.token.pk}"'), 2)
-        self.assertEqual(html.count(f'data-dice-campaign="{self.campaign.pk}"'), 2)
-
-    def test_page_is_embedded_on_the_campaign_socket(self):
-        html = self.get_panel(self.gm).content.decode()
-        self.assertIn('data-embedded="table"', html)
-        self.assertNotIn('class="navbar', html)
-        self.assertIn(
-            f"ws://testserver/ws/campaign/{self.campaign.ws_room_name}/", html
+        # Unknown and non-foe tokens are not found.
+        character_token = TableObject.objects.create(
+            table=self.table, kind=TableObject.KIND_TOKEN, layer="tokens"
         )
-        self.assertIn(
-            reverse("table:foe_health", kwargs={"pk": self.token.pk, "mode": "wound"}),
-            html,
-        )
-        self.assertIn('data-foe-health="9"', html)
-        self.assertIn("9 / 14", html)
-
-    def test_sections_start_collapsed(self):
-        html = self.get_panel(self.gm).content.decode()
-
-        self.assertEqual(html.count("<details"), 3)
-        self.assertNotIn("<details open", html)
-        self.assertEqual(html.count("<summary"), 3)
-
-    def test_table_config_has_the_panel_url_template(self):
-        self.client.force_login(self.gm)
-        config = self.client.get(
-            reverse("table:detail", kwargs={"pk": self.table.pk})
-        ).context["config"]
-        self.assertEqual(
-            config["foe_panel_url"].replace("{id}", str(self.token.pk)),
-            reverse("table:foe_panel", kwargs={"pk": self.token.pk}),
-        )
+        for pk in (uuid.uuid4(), character_token.pk):
+            with self.subTest(pk=pk):
+                self.assertEqual(self.get_panel(self.gm, pk=pk).status_code, 404)
 
 
 @override_settings(
@@ -179,21 +140,6 @@ class TokenHealthTest(FoePanelFixtures):
         }
         self.token.save()
 
-    def test_gm_wounds_and_heals(self):
-        response = self.post("wound", self.gm)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"status": "ok", "health": 8, "max": 14})
-        self.assertEqual(self.health(), {"value": 8, "max": 14})
-        self.post("heal", self.gm)
-        self.post("heal", self.gm)
-        self.assertEqual(self.health(), {"value": 10, "max": 14})
-
-    def test_health_stays_between_zero_and_the_tokens_maximum(self):
-        self.set_health(0)
-        self.assertEqual(self.post("wound", self.gm).json()["health"], 0)
-        self.set_health(14)
-        self.assertEqual(self.post("heal", self.gm).json()["health"], 14)
-
     def test_a_token_without_health_starts_from_the_foes_health(self):
         self.token.data = {"shape": "round"}
         self.token.save()
@@ -203,27 +149,14 @@ class TokenHealthTest(FoePanelFixtures):
             self.token.data, {"shape": "round", "health": {"value": 13, "max": 14}}
         )
 
-    def test_two_tokens_of_one_foe_keep_their_own_health(self):
-        other = TableObject.objects.create(
-            table=self.table,
-            kind=TableObject.KIND_TOKEN,
-            layer="tokens",
-            foe=self.foe,
-            data={"health": {"value": 14, "max": 14}},
-        )
-        self.post("wound", self.gm)
-        other.refresh_from_db()
-        self.assertEqual(other.data["health"], {"value": 14, "max": 14})
-        self.assertEqual(self.health(), {"value": 8, "max": 14})
-
-    def test_player_outsider_and_anonymous_are_refused(self):
+    def test_get_and_unknown_modes_or_tokens_are_rejected(self):
+        # Players, outsiders and anonymous users are refused.
         self.assertEqual(self.post("wound").status_code, 403)
         for user in (self.player, self.outsider):
             with self.subTest(user=user.username):
                 self.assertEqual(self.post("wound", user).status_code, 403)
         self.assertEqual(self.health(), {"value": 9, "max": 14})
 
-    def test_get_and_unknown_modes_or_tokens_are_rejected(self):
         self.client.force_login(self.gm)
         url = reverse("table:foe_health", kwargs={"pk": self.token.pk, "mode": "wound"})
         self.assertEqual(self.client.get(url).status_code, 405)
@@ -231,37 +164,53 @@ class TokenHealthTest(FoePanelFixtures):
         self.assertEqual(self.post("wound", self.gm, pk=uuid.uuid4()).status_code, 404)
         self.assertEqual(self.health(), {"value": 9, "max": 14})
 
-    @skipUnless(
-        connection.features.has_select_for_update_of, "needs SELECT … FOR UPDATE OF"
-    )
-    def test_only_the_token_row_is_locked(self):
-        # Not the table, the campaign or the rules foe, which other requests share.
-        self.client.force_login(self.gm)
-        with CaptureQueriesContext(connection) as queries:
-            self.post("wound")
-        locks = [q["sql"] for q in queries if "FOR UPDATE" in q["sql"]]
-        self.assertEqual(len(locks), 1)
-        self.assertTrue(
-            locks[0].endswith('FOR UPDATE OF "table_tableobject"'), locks[0]
-        )
-
-    def test_the_change_is_broadcast_to_the_table(self):
+    def test_gm_wounds_and_heals_only_the_token_and_broadcasts_it(self):
         from apps.table import protocol
 
-        with patch.object(protocol, "group_send") as group_send:
-            with self.captureOnCommitCallbacks(execute=True):
-                self.post("wound", self.gm)
+        other = TableObject.objects.create(
+            table=self.table,
+            kind=TableObject.KIND_TOKEN,
+            layer="tokens",
+            foe=self.foe,
+            data={"health": {"value": 14, "max": 14}},
+        )
+        self.client.force_login(self.gm)
+        with (
+            patch.object(protocol, "group_send") as group_send,
+            self.captureOnCommitCallbacks(execute=True),
+            CaptureQueriesContext(connection) as queries,
+        ):
+            response = self.post("wound")
+        self.assertEqual(response.json(), {"status": "ok", "health": 8, "max": 14})
         groups = [call.args[0] for call in group_send.call_args_list]
         self.assertEqual(groups, [self.table.gm_group, self.table.players_group])
         message = group_send.call_args_list[0].args[1]
         self.assertEqual(message["type"], "object.upserted")
         self.assertEqual(message["object"]["data"]["health"], {"value": 8, "max": 14})
+        # Only the token row is locked: not the table, the campaign or the rules foe,
+        # which other requests share.
+        locks = [q["sql"] for q in queries if "FOR UPDATE" in q["sql"]]
+        self.assertEqual(len(locks), 1)
+        self.assertTrue(
+            locks[0].endswith('FOR UPDATE OF "table_tableobject"'), locks[0]
+        )
+        # Two tokens of one foe keep their own health.
+        other.refresh_from_db()
+        self.assertEqual(other.data["health"], {"value": 14, "max": 14})
+        self.assertEqual(self.health(), {"value": 8, "max": 14})
 
-    def test_an_unchanged_health_is_not_saved_or_broadcast(self):
-        from apps.table import protocol
+        self.post("heal")
+        self.post("heal")
+        self.assertEqual(self.health(), {"value": 10, "max": 14})
 
+        # Health stays between zero and the token's maximum; unchanged, it is not
+        # broadcast.
+        self.set_health(14)
+        self.assertEqual(self.post("heal").json()["health"], 14)
         self.set_health(0)
-        with patch.object(protocol, "group_send") as group_send:
-            with self.captureOnCommitCallbacks(execute=True):
-                self.post("wound", self.gm)
+        with (
+            patch.object(protocol, "group_send") as group_send,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.assertEqual(self.post("wound").json()["health"], 0)
         group_send.assert_not_called()

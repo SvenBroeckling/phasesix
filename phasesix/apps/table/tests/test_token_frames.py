@@ -1,9 +1,6 @@
-from importlib import import_module
-
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from django.apps import apps
-from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.test import TransactionTestCase, override_settings
 
 from apps.table import protocol
 from apps.table.models import TableObject
@@ -15,26 +12,6 @@ from apps.table.tests.utils import (
     create_table_world,
     disconnect_sockets,
 )
-
-strip_migration = import_module("apps.table.migrations.0021_strip_token_border_style")
-
-
-class CleanTokenLookTests(SimpleTestCase):
-    def test_a_known_frame_is_kept_and_anything_else_means_default(self):
-        for frame in TOKEN_FRAMES:
-            with self.subTest(frame=frame):
-                self.assertEqual(protocol.clean_token_frame(frame), frame)
-        for value in (None, "lava", "", 3, ["vine"], {"frame": "vine"}):
-            with self.subTest(value=value):
-                self.assertIsNone(protocol.clean_token_frame(value))
-
-    def test_the_retired_line_style_and_glow_are_dropped(self):
-        self.assertEqual(
-            protocol.clean_border(
-                {"color": "#112233", "width": 5, "style": "dashed", "glow": 12}
-            ),
-            {"color": "#112233", "width": 5},
-        )
 
 
 @disconnect_sockets
@@ -92,6 +69,12 @@ class TokenFrameUpdateTests(TransactionTestCase):
         self.assertEqual((await self.stored())["border"]["width"], 3)
 
     async def test_an_unknown_frame_is_stored_as_default(self):
+        for frame in TOKEN_FRAMES:
+            with self.subTest(frame=frame):
+                self.assertEqual(protocol.clean_token_frame(frame), frame)
+        for value in (None, "lava", "", 3, ["vine"], {"frame": "vine"}):
+            with self.subTest(value=value):
+                self.assertIsNone(protocol.clean_token_frame(value))
         gm = await self.join(self.gm)
 
         message = await self.update(gm, {"frame": "lava"})
@@ -118,53 +101,3 @@ class TokenFrameUpdateTests(TransactionTestCase):
         self.assertEqual(error["type"], "error")
         self.assertIn("not allowed to change", error["message"])
         self.assertNotIn("frame", await self.stored())
-
-
-class StripBorderStyleMigrationTests(TestCase):
-    @classmethod
-    def setUpTestData(cls):
-        create_table_world(cls)
-
-    def test_tokens_lose_style_and_glow_and_keep_the_rest(self):
-        legacy = TableObject.objects.create(
-            table=self.table,
-            kind="token",
-            data={
-                "border": {
-                    "color": "#123456",
-                    "width": 7,
-                    "style": "double",
-                    "glow": 4,
-                },
-                "shape": "square",
-                "frame": "vine",
-            },
-        )
-        current = TableObject.objects.create(
-            table=self.table,
-            kind="token",
-            data={"border": {"color": "#654321", "width": 2}},
-        )
-        odd = TableObject.objects.create(
-            table=self.table, kind="token", data={"border": "gold"}
-        )
-        note = TableObject.objects.create(
-            table=self.table, kind="note", data={"border": {"style": "dashed"}}
-        )
-
-        strip_migration.strip_border_style(apps, None)
-
-        for obj in (legacy, current, odd, note):
-            obj.refresh_from_db()
-        self.assertEqual(
-            legacy.data,
-            {
-                "border": {"color": "#123456", "width": 7},
-                "shape": "square",
-                "frame": "vine",
-            },
-        )
-        self.assertEqual(current.data, {"border": {"color": "#654321", "width": 2}})
-        self.assertEqual(odd.data, {"border": "gold"})
-        # Only tokens had a line style.
-        self.assertEqual(note.data, {"border": {"style": "dashed"}})

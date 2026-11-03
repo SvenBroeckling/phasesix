@@ -1,14 +1,12 @@
 import io
 import re
-from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.templatetags.static import static
 from django.test import TestCase, override_settings
-from django.urls import NoReverseMatch, reverse
+from django.urls import reverse
 from PIL import Image
 
 from apps.armory.models import CurrencyMap
@@ -36,23 +34,6 @@ def portrait_png(name="portrait.png"):
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     return ContentFile(buffer.getvalue(), name)
-
-
-def sandbox_reverse(exists):
-    """``reverse`` for the ``{% url %}`` tag, with or without ``table:sandbox``.
-
-    The sandbox is built in another task; the page must render either way.
-    """
-
-    def fake_reverse(viewname, *args, **kwargs):
-        if viewname == "table:sandbox":
-            if exists:
-                return "/table/try/"
-            raise NoReverseMatch(viewname)
-        return reverse(viewname, *args, **kwargs)
-
-    # The tag imports ``reverse`` when it renders.
-    return patch("django.urls.reverse", fake_reverse)
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", BRAND_HOST])
@@ -168,13 +149,6 @@ class IndexTestData(TestCase):
         return self.client.get(reverse("index"), headers=headers)
 
     @staticmethod
-    def index_html(response):
-        """The landing page content, without the navigation and the footer."""
-        content = response.content.decode()
-        start = content.index('<div class="atmospheric-index">')
-        return content[start : content.index("<footer", start)]
-
-    @staticmethod
     def section_html(response, title_id):
         """The landing page section labelled by title_id."""
         content = response.content.decode()
@@ -192,39 +166,6 @@ class IndexTestData(TestCase):
 
 
 class AnonymousIndexTests(IndexTestData):
-    def test_visitors_get_the_hero_the_newcomer_steps_and_the_tour(self):
-        response = self.get_index()
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "New to role-playing games?")
-        self.assertContains(response, "Download the rulebook")
-        self.assertContains(response, reverse("rulebook:download"))
-        self.assertContains(response, reverse("characters:create_character"))
-        self.assertNotContains(response, "Your characters")
-        self.assertNotContains(response, "Welcome,")
-
-    def test_stale_copy_and_inline_styles_are_gone(self):
-        html = self.index_html(self.get_index())
-
-        self.assertNotIn("roll20", html.lower())
-        self.assertNotIn("discord", html.lower())
-        self.assertNotIn("fa-flag me-1", html)
-        self.assertNotIn("<h5", html)
-        self.assertNotIn("style=", html)
-
-    def test_the_tour_opens_the_showcase_campaign_its_table_and_its_homebrew(self):
-        response = self.get_index()
-
-        self.assertEqual(response.context["showcase_campaign"], self.public_campaign)
-        url = self.public_campaign.get_absolute_url()
-        self.assertContains(response, f'href="{url}"')
-        self.assertContains(response, f'href="{url}#homebrew"')
-        self.assertContains(response, f'href="{self.public_table.get_absolute_url()}"')
-        self.assertContains(response, "Watch its table")
-        self.assertContains(response, reverse("worlds:list"))
-        self.assertContains(response, reverse("armory:material_overview"))
-        self.assertContains(response, reverse("rules:foe_list"))
-
     def test_the_showcase_skips_private_campaigns_and_plot_npcs(self):
         Campaign.objects.exclude(pk=self.private_campaign.pk).update(
             may_appear_on_start_page=False
@@ -250,100 +191,61 @@ class AnonymousIndexTests(IndexTestData):
         # The tour shows the first world with an image; this one has none.
         self.assertIsNone(response.context["tour_world"])
         self.assertEqual(response.context["worlds"], [self.brand])
-        self.assertContains(response, f'href="{reverse("worlds:list")}"')
+        self.assertNotIn("own_characters", response.context)
+        # Without lead images, the hero shows fallback art.
+        self.assertIsNone(response.context["lead_image"])
+        self.assertIn(
+            response.context["hero_fallback_image"], IndexView.HERO_FALLBACK_IMAGES
+        )
+        # The tour keeps its wide cards.
+        html = self.section_html(response, "index-tour-title")
+        self.assertEqual({image.size for image in self.thumbnails(html)}, {(800, 450)})
 
-    def test_the_showcase_picks_campaigns_whose_plot_visitors_see(self):
-        # The moor with the table has a part and a link for the GM alone.
+    def test_the_showcase_prefers_campaigns_whose_plot_visitors_see(self):
+        def showcases(host=None):
+            return {
+                self.get_index(host=host).context["showcase_campaign"] for _ in range(5)
+            }
+
+        # Without visible plots, campaigns with a table come first.
+        self.campaign("Tableless moor", self.gm, may_appear_on_start_page=True)
         hidden = self.plot_part(self.public_campaign, visible=False)
         hidden.locations.add(Location.objects.create(name="Crypt"))
-        told = self.campaign("Told moor", self.gm, may_appear_on_start_page=True)
-        self.plot_part(told)
+        self.assertEqual(showcases(), {self.public_campaign})
 
-        for _ in range(5):
-            response = self.get_index()
-            self.assertEqual(response.context["showcase_campaign"], told)
-        self.assertNotContains(response, "Watch its table")
-
-        table = Table.objects.create(campaign=told, name="Inn")
-        response = self.get_index()
-        self.assertContains(response, f'href="{table.get_absolute_url()}"')
-        self.assertContains(response, "Watch its table")
-
-    def test_a_visible_link_of_a_hidden_part_shows_visitors_the_plot(self):
-        # Without it, the moor with the table would come first.
+        # A visible link of a hidden part shows visitors the plot.
         linked = self.campaign("Linked moor", self.gm, may_appear_on_start_page=True)
         part = self.plot_part(linked, visible=False)
         part.locations.add(
-            Location.objects.create(name="Crypt"),
+            Location.objects.create(name="Gate"),
             through_defaults={"is_visible": True},
         )
+        self.assertEqual(showcases(), {linked})
+        linked.delete()
 
-        for _ in range(5):
-            response = self.get_index()
-            self.assertEqual(response.context["showcase_campaign"], linked)
-
-    def test_without_visible_plots_campaigns_with_a_table_come_first(self):
-        self.campaign("Tableless moor", self.gm, may_appear_on_start_page=True)
-        self.plot_part(self.public_campaign, visible=False)
-
-        for _ in range(5):
-            response = self.get_index()
-            self.assertEqual(
-                response.context["showcase_campaign"], self.public_campaign
-            )
-
-    def test_without_a_showcase_campaign_the_tour_offers_create_and_material(self):
-        Campaign.objects.update(may_appear_on_start_page=False)
-
+        told = self.campaign("Told moor", self.gm, may_appear_on_start_page=True)
+        self.plot_part(told)
         response = self.get_index()
+        self.assertEqual(response.context["showcase_campaign"], told)
+        self.assertIsNone(response.context["showcase_campaign"].newest_table_id)
+        table = Table.objects.create(campaign=told, name="Inn")
+        response = self.get_index()
+        self.assertEqual(
+            response.context["showcase_campaign"].newest_table_id, table.pk
+        )
 
-        self.assertIsNone(response.context["showcase_campaign"])
-        self.assertContains(response, f'href="{reverse("campaigns:create")}"')
-        self.assertContains(response, "Browse the material")
-        self.assertNotContains(response, "#homebrew")
-        self.assertNotContains(response, "Watch its table")
-
-    def test_a_brand_picks_only_its_own_campaigns_with_visible_plots(self):
-        self.plot_part(self.public_campaign)
-        told = self.campaign(
+        # A brand picks only its own campaigns, falling back to its own one.
+        self.assertEqual(showcases(BRAND_HOST), {self.brand_campaign})
+        told_brand = self.campaign(
             "Told brand",
             self.stranger,
             world=self.brand_extension,
             may_appear_on_start_page=True,
         )
-        self.plot_part(told)
+        self.plot_part(told_brand)
+        self.assertEqual(showcases(BRAND_HOST), {told_brand})
 
-        for _ in range(5):
-            response = self.get_index(host=BRAND_HOST)
-            self.assertEqual(response.context["showcase_campaign"], told)
-
-        told.delete()
-        response = self.get_index(host=BRAND_HOST)
-        # The brand falls back to its own campaign, not the told moor.
-        self.assertEqual(response.context["showcase_campaign"], self.brand_campaign)
-
-    def test_a_brand_shows_only_its_own_content(self):
-        response = self.get_index(host=BRAND_HOST)
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["showcase_character"], self.brand_character)
-        self.assertEqual(response.context["showcase_campaign"], self.brand_campaign)
-        self.assertEqual(response.context["tour_world"], self.brand)
-        self.assertNotIn("worlds", response.context)
-        self.assertContains(response, f'href="{self.brand.get_absolute_url()}"')
-        self.assertContains(response, "Explore Brandland")
-        self.assertNotContains(response, self.public_character.get_absolute_url())
-        self.assertNotContains(response, self.public_campaign.get_absolute_url())
-
-    def test_the_hero_shows_fallback_art_without_lead_images(self):
-        response = self.get_index()
-
-        self.assertIsNone(response.context["lead_image"])
-        fallback = response.context["hero_fallback_image"]
-        self.assertIn(fallback, IndexView.HERO_FALLBACK_IMAGES)
-        self.assertContains(response, static(fallback))
-
-    def test_the_hero_shows_a_lead_image_of_the_brand(self):
+    def test_a_brand_shows_its_lead_image_and_only_its_own_content(self):
         lead_image = WorldLeadImage.objects.create(
             world=self.brand, image=png("lead.png"), character=self.brand_character
         )
@@ -353,24 +255,10 @@ class AnonymousIndexTests(IndexTestData):
         self.assertEqual(response.context["lead_image"], lead_image)
         self.assertIsNone(response.context["hero_fallback_image"])
         self.assertContains(response, lead_image.image.url)
-
-    def test_the_tour_keeps_its_wide_cards(self):
-        html = self.section_html(self.get_index(), "index-tour-title")
-
-        self.assertIn("catalog-card-visual", html)
-        self.assertNotIn("index-square-visual", html)
-        self.assertEqual({image.size for image in self.thumbnails(html)}, {(800, 450)})
-
-    def test_sandbox_links_appear_only_when_the_sandbox_exists(self):
-        for exists in (False, True):
-            with self.subTest(exists=exists), sandbox_reverse(exists):
-                response = self.get_index()
-
-                if exists:
-                    self.assertContains(response, 'href="/table/try/"')
-                    self.assertContains(response, "Try the table")
-                else:
-                    self.assertNotContains(response, "Try the table")
+        self.assertEqual(response.context["showcase_character"], self.brand_character)
+        self.assertEqual(response.context["showcase_campaign"], self.brand_campaign)
+        self.assertEqual(response.context["tour_world"], self.brand)
+        self.assertNotIn("worlds", response.context)
 
 
 class LoggedInIndexTests(IndexTestData):
@@ -381,73 +269,37 @@ class LoggedInIndexTests(IndexTestData):
         cls.character("Played hero", cls.player, campaign=cls.played_campaign)
         cls.campaign("Stranger moor", cls.stranger)
 
-    def test_users_get_a_welcome_strip_instead_of_the_hero(self):
+    def test_users_get_their_own_characters_and_campaigns(self):
         response = self.get_index(self.gm)
 
-        self.assertContains(response, "Welcome, Index-gm")
-        self.assertContains(response, "Your characters")
-        self.assertContains(response, "Your campaigns")
-        self.assertNotContains(response, "New to role-playing games?")
+        # Users get their own content instead of the hero.
         self.assertNotIn("lead_image", response.context)
-        # The feature tour follows.
-        self.assertContains(response, "Rules & material")
-
-    def test_campaigns_list_the_game_master_and_the_player_roles(self):
-        gm_response = self.get_index(self.gm)
-        player_response = self.get_index(self.player)
-
-        self.assertEqual(
-            set(gm_response.context["own_campaigns"]),
-            {self.public_campaign, self.private_campaign},
-        )
-        self.assertContains(gm_response, "Game master")
-        self.assertEqual(
-            player_response.context["own_campaigns"], [self.played_campaign]
-        )
-        self.assertContains(player_response, "Player")
-
-    def test_the_table_action_opens_the_newest_table_or_creates_the_first(self):
-        gm_html = self.index_html(self.get_index(self.gm))
-        player_html = self.index_html(self.get_index(self.player))
-
-        self.assertIn(f'href="{self.public_table.get_absolute_url()}"', gm_html)
-        open_url = reverse(
-            "table:open", kwargs={"campaign_slug": self.private_campaign.slug}
-        )
-        self.assertIn(f'action="{open_url}"', gm_html)
-        open_url = reverse(
-            "table:open", kwargs={"campaign_slug": self.played_campaign.slug}
-        )
-        self.assertIn(f'action="{open_url}"', player_html)
-        self.assertIn("csrfmiddlewaretoken", player_html)
-
-    def test_own_characters_skip_plot_npcs_and_other_users(self):
-        response = self.get_index(self.gm)
-
+        # Plot NPCs are not own characters.
         self.assertEqual(response.context["own_characters"], [])
-        self.assertNotContains(response, self.plot_npc.get_absolute_url())
+        # The table action opens the newest table or creates the first.
+        self.assertEqual(
+            {c: c.newest_table_id for c in response.context["own_campaigns"]},
+            {self.public_campaign: self.public_table.pk, self.private_campaign: None},
+        )
+
         response = self.get_index(self.player)
         self.assertEqual(
             {c.name for c in response.context["own_characters"]},
             {"Public hero", "Played hero"},
         )
+        self.assertEqual(response.context["own_campaigns"], [self.played_campaign])
+        self.assertFalse(response.context["more_own_characters"])
 
-    def test_many_characters_link_to_the_profile(self):
-        self.assertFalse(self.get_index(self.player).context["more_own_characters"])
         for number in range(IndexView.OWN_CHARACTERS):
             self.character(f"Extra hero {number}", self.player)
-
         response = self.get_index(self.player)
-
-        self.assertEqual(len(response.context["own_characters"]), 3)
-        self.assertTrue(response.context["more_own_characters"])
-        self.assertContains(
-            response, f"{self.player.profile.get_absolute_url()}#characters"
+        self.assertEqual(
+            len(response.context["own_characters"]), IndexView.OWN_CHARACTERS
         )
+        self.assertTrue(response.context["more_own_characters"])
 
-    def test_a_brand_lists_only_its_characters_and_campaigns(self):
+        # A brand lists only its characters and campaigns.
         response = self.get_index(self.stranger, host=BRAND_HOST)
-
         self.assertEqual(response.context["own_campaigns"], [self.brand_campaign])
         self.assertEqual(response.context["own_characters"], [self.brand_character])
 

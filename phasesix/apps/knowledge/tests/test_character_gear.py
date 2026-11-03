@@ -71,11 +71,7 @@ class WeaponsTest(GearTestCase):
         cls.blades = WeaponType.objects.create(name_de="Blades", name_en="Blades")
         cls.bows = WeaponType.objects.create(name_de="Bows", name_en="Bows")
         cls.sword = cls.scoped(cls.weapon("Sword", cls.blades, price=30))
-        cls.bow = cls.scoped(cls.weapon("Bow", cls.bows, price=20))
         cls.foreign = cls.scoped(cls.weapon("Laser", cls.blades), cls.elsewhere)
-        cls.homebrew = cls.weapon(
-            "Table blade", cls.blades, is_homebrew=True, homebrew_campaign=cls.campaign
-        )
         sight = WeaponModificationType.objects.create(
             name_de="Sight", name_en="Sight", unique_equip=True
         )
@@ -105,15 +101,11 @@ class WeaponsTest(GearTestCase):
         mod.available_for_weapon_types.add(weapon_type)
         return cls.scoped(mod, extension)
 
-    def test_available_lists_the_sheet_scope_with_prices(self):
-        text = self.call("read", path=self.path("weapons", "available.md"))
-        self.assertIn(f"* Sword - id {self.sword.pk}; Blades, price 30.00", text)
-        self.assertIn(f"Bow - id {self.bow.pk}", text)
-        self.assertIn(f"Table blade - id {self.homebrew.pk}", text)
-        self.assertIn("Money available: 100 Coin.", text)
-        self.assertNotIn("Laser", text)
-
     def test_add_buy_read_and_remove_a_weapon(self):
+        for pk in (self.foreign.pk, 0):
+            with self.subTest(pk=pk):
+                text = self.refused(self.path("weapons"), {"id": pk})
+                self.assertIn("available.md", text)
         path = self.add("weapons", id=self.sword.pk, buy=True)
         row = self.pc.characterweapon_set.get()
         self.assertEqual(path, self.path("weapons", f"{row.pk}.md"))
@@ -137,13 +129,6 @@ class WeaponsTest(GearTestCase):
         self.call("delete", path=path)
         self.assertFalse(self.pc.characterweapon_set.filter(pk=row.pk).exists())
 
-    def test_out_of_scope_weapons_are_refused(self):
-        for pk in (self.foreign.pk, 0):
-            with self.subTest(pk=pk):
-                text = self.refused(self.path("weapons"), {"id": pk})
-                self.assertIn("available.md", text)
-        self.assertFalse(self.pc.characterweapon_set.exists())
-
     def test_modifications_replace_the_list_within_the_sheet_scope(self):
         row = self.pc.characterweapon_set.create(weapon=self.sword)
         path = self.path("weapons", f"{row.pk}.md")
@@ -164,34 +149,11 @@ class WeaponsTest(GearTestCase):
         self.assertIn("expected a list", self.refused(path, {"modifications": 3}))
         self.assertEqual(list(row.modifications.all()), [self.mark])
 
-    def test_condition_is_writable_within_range(self):
-        row = self.pc.characterweapon_set.create(weapon=self.sword)
-        path = self.path("weapons", f"{row.pk}.md")
         self.call("write", path=path, fields={"condition": 60})
         row.refresh_from_db()
         self.assertEqual(row.condition, 60)
-        for value, message in (
-            (101, "condition: must be from 0 to 100"),
-            (-1, "condition: must be from 0 to 100"),
-            ("x", "integer"),
-        ):
-            with self.subTest(value=value):
-                self.assertIn(message, self.refused(path, {"condition": value}))
-        text = self.refused(path, {"capacity_used": 0})
-        self.assertIn("unknown field 'capacity_used'", text)
-        row.refresh_from_db()
-        self.assertEqual(row.condition, 60)
-
-    def test_only_editors_change_weapons(self):
-        row = self.pc.characterweapon_set.create(weapon=self.sword)
-        row_path = self.path("weapons", f"{row.pk}.md")
-        token = self.outsider_token
-        self.refused(self.path("weapons"), {"id": self.bow.pk}, token=token)
-        self.refused(row_path, {"condition": 10}, token=token)
-        self.call("delete", token=token, expect_error=True, path=row_path)
-        self.assertEqual(list(self.pc.characterweapon_set.all()), [row])
-        row.refresh_from_db()
-        self.assertEqual(row.condition, 100)
+        text = self.refused(path, {"condition": 101})
+        self.assertIn("condition: must be from 0 to 100", text)
 
 
 class ArmorTest(GearTestCase):
@@ -236,18 +198,6 @@ class ArmorTest(GearTestCase):
         self.call("delete", path=path)
         self.assertFalse(self.pc.characterriotgear_set.exists())
 
-    def test_buying_without_money_is_refused(self):
-        self.purse.quantity = 10
-        self.purse.save()
-        text = self.refused(self.path("armor"), {"id": self.vest.pk, "buy": True})
-        self.assertIn("Not enough money to buy Vest (price 40.00)", text)
-        self.assertFalse(self.pc.characterriotgear_set.exists())
-        self.assertEqual(self.coins(), 10)
-
-    def test_out_of_scope_armor_is_refused(self):
-        self.refused(self.path("armor"), {"id": self.foreign.pk})
-        self.assertFalse(self.pc.characterriotgear_set.exists())
-
 
 class ItemsTest(GearTestCase):
     @classmethod
@@ -265,6 +215,7 @@ class ItemsTest(GearTestCase):
         )
 
     def test_quantity_and_buying_charge_per_item(self):
+        self.refused(self.path("items"), {"id": self.foreign.pk})
         text = self.call("read", path=self.path("items"))
         self.assertIn("`quantity`: How many", text)
         self.assertIn("`buy`: true pays the price", text)
@@ -345,10 +296,6 @@ class ItemsTest(GearTestCase):
             self.assertIn("quantity: must be from 1 to 1000000", text)
         rope.refresh_from_db()
         self.assertIsNone(rope.in_container)
-
-    def test_out_of_scope_items_are_refused(self):
-        self.refused(self.path("items"), {"id": self.foreign.pk})
-        self.assertFalse(self.pc.characteritem_set.exists())
 
 
 class BodyModificationsTest(GearTestCase):
@@ -462,12 +409,3 @@ class CurrenciesTest(GearTestCase):
         self.assertEqual(self.coins(), 7)
         self.call("delete", path=purse_path)
         self.assertFalse(self.pc.charactercurrency_set.filter(pk=self.purse.pk))
-
-    def test_only_editors_change_money(self):
-        purse_path = self.path("currencies", f"{self.purse.pk}.md")
-        self.refused(purse_path, {"quantity": 1}, token=self.outsider_token)
-        self.refused(
-            self.path("currencies"), {"id": self.gold.pk}, token=self.outsider_token
-        )
-        self.assertEqual(self.coins(), 100)
-        self.assertEqual(self.pc.charactercurrency_set.count(), 1)

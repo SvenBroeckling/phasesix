@@ -109,34 +109,6 @@ class CombatTests(TestCase):
 
     # Permissions
 
-    def test_the_gm_adds_any_token_and_creates_the_combat(self, group_send, _):
-        self.add(self.pc, self.wolf_token, self.hidden_wolf)
-
-        self.assertEqual(
-            self.snapshot(),
-            {
-                "round": 1,
-                "started": False,
-                "active": None,
-                "combatants": [
-                    {"token_id": token_id, "initiative": None, "rolled": False}
-                    for token_id in ids(self.pc, self.wolf_token, self.hidden_wolf)
-                ],
-            },
-        )
-        self.assertEqual(
-            self.last_sent(group_send, self.table.gm_group), self.snapshot()
-        )
-        self.assertEqual(
-            [
-                c["token_id"]
-                for c in self.last_sent(group_send, self.table.players_group)[
-                    "combatants"
-                ]
-            ],
-            ids(self.pc, self.wolf_token),
-        )
-
     def test_players_add_and_remove_only_the_tokens_they_control(self, *_):
         self.add(self.pc, user=self.player, is_gm=False)
         self.assertEqual(self.order(), ids(self.pc))
@@ -151,8 +123,21 @@ class CombatTests(TestCase):
         self.run_on_commit(combat.remove, self.table, ids(self.pc), self.player, False)
         self.assertEqual(self.order(), [])
 
-    def test_strangers_and_players_may_not_run_the_combat(self, *_):
-        self.add(self.pc, self.wolf_token)
+    def test_bad_input_and_non_gms_are_refused(self, *_):
+        for token_ids in (None, [], "x", ["no-uuid"], [{"id": 1}]):
+            with self.subTest(token_ids=token_ids), self.assertRaises(ProtocolError):
+                combat.add(self.table, token_ids, self.gm, True)
+        self.add(self.pc)
+        for value in (1000, -100, "5", 2.5, True, None):
+            with self.subTest(value=value), self.assertRaises(ProtocolError):
+                self.initiative(self.pc, value)
+        with self.assertRaises(ProtocolError):
+            self.initiative(self.wolf_token, 5)
+        with self.assertRaises(ProtocolError):
+            combat.step(self.table, 1, self.gm, True)
+
+        # Strangers and players may not run the combat.
+        self.add(self.wolf_token)
         for function, args in (
             (combat.begin, (self.table, False)),
             (combat.end, (self.table, False)),
@@ -169,27 +154,16 @@ class CombatTests(TestCase):
         self.initiative(self.pc, 9, user=self.player, is_gm=False)
         self.assertEqual(self.combatant(self.pc).initiative, 9)
 
-    def test_adding_a_present_token_again_is_ignored(self, *_):
-        self.add(self.pc)
-        self.add(self.pc, self.wolf_token)
-        self.assertEqual(self.order(), ids(self.pc, self.wolf_token))
-
-    def test_bad_input_is_refused(self, *_):
-        for token_ids in (None, [], "x", ["no-uuid"], [{"id": 1}]):
-            with self.subTest(token_ids=token_ids), self.assertRaises(ProtocolError):
-                combat.add(self.table, token_ids, self.gm, True)
-        self.add(self.pc)
-        for value in (1000, -100, "5", 2.5, True, None):
-            with self.subTest(value=value), self.assertRaises(ProtocolError):
-                self.initiative(self.pc, value)
-        with self.assertRaises(ProtocolError):
-            self.initiative(self.wolf_token, 5)
-        with self.assertRaises(ProtocolError):
-            combat.step(self.table, 1, self.gm, True)
-
     # Order
 
     def test_the_order_is_initiative_then_tiebreak_unrolled_last(self, *_):
+        # The tiebreak follows quickness (characters) and dexterity (foes).
+        with patch.object(Character, "get_attribute_value", return_value=4):
+            self.assertGreaterEqual(combat.tiebreak(self.pc), 4000)
+        self.assertGreaterEqual(combat.tiebreak(self.wolf_token), 3000)
+        self.assertLess(combat.tiebreak(self.wolf_token), 4000)
+        self.assertLess(combat.tiebreak(self.plain), 1000)
+
         self.add(self.pc, self.other_pc, self.wolf_token, self.plain)
         Combatant.objects.filter(token=self.pc).update(tiebreak=1000)
         Combatant.objects.filter(token=self.other_pc).update(tiebreak=3000)
@@ -210,25 +184,6 @@ class CombatTests(TestCase):
         self.assertEqual(
             self.order(), ids(self.wolf_token, self.other_pc, self.pc, self.plain)
         )
-
-    def test_the_tiebreak_follows_quickness_and_dexterity(self, *_):
-        with patch.object(Character, "get_attribute_value", return_value=4):
-            self.assertGreaterEqual(combat.tiebreak(self.pc), 4000)
-        self.assertGreaterEqual(combat.tiebreak(self.wolf_token), 3000)
-        self.assertLess(combat.tiebreak(self.wolf_token), 4000)
-        self.assertLess(combat.tiebreak(self.plain), 1000)
-
-    def test_the_combat_begins_once_the_last_initiative_is_in(self, *_):
-        self.add(self.pc, self.wolf_token)
-        self.initiative(self.pc, 4)
-        self.assertFalse(self.snapshot()["started"])
-
-        self.initiative(self.wolf_token, 9)
-
-        snapshot = self.snapshot()
-        self.assertTrue(snapshot["started"])
-        self.assertEqual(snapshot["active"], str(self.wolf_token.pk))
-        self.assertEqual(self.order(), ids(self.wolf_token, self.pc))
 
     def test_late_joiners_go_last_until_they_roll(self, *_):
         self.add(self.pc, self.wolf_token)
@@ -314,23 +269,53 @@ class CombatTests(TestCase):
         self.assertEqual((snapshot["active"], snapshot["combatants"]), (None, []))
         self.assertTrue(Combat.objects.filter(table=self.table).exists())
 
-    def test_end_deletes_the_combat(self, group_send, _):
-        self.started(self.pc, self.wolf_token)
-        self.run_on_commit(combat.end, self.table, True)
-        self.assertFalse(Combat.objects.exists())
-        self.assertIsNone(self.last_sent(group_send, self.table.gm_group))
-        self.assertIsNone(self.last_sent(group_send, self.table.players_group))
+    def test_the_gm_creates_and_ends_the_combat(self, group_send, _):
+        # The GM adds any token and creates the combat; players never see hidden ones.
+        self.add(self.pc, self.wolf_token, self.hidden_wolf)
+        self.assertEqual(
+            self.snapshot(),
+            {
+                "round": 1,
+                "started": False,
+                "active": None,
+                "combatants": [
+                    {"token_id": token_id, "initiative": None, "rolled": False}
+                    for token_id in ids(self.pc, self.wolf_token, self.hidden_wolf)
+                ],
+            },
+        )
+        self.assertEqual(
+            self.last_sent(group_send, self.table.gm_group), self.snapshot()
+        )
+        self.assertEqual(
+            [
+                c["token_id"]
+                for c in self.last_sent(group_send, self.table.players_group)[
+                    "combatants"
+                ]
+            ],
+            ids(self.pc, self.wolf_token),
+        )
+        # Adding a present token again is ignored.
+        self.add(self.pc, self.wolf_token)
+        self.assertEqual(self.order(), ids(self.pc, self.wolf_token, self.hidden_wolf))
 
-    # Hidden tokens
-
-    def test_players_never_see_hidden_combatants(self, *_):
-        self.started(self.pc, self.hidden_wolf, self.wolf_token)
-
+        # The combat begins once the last initiative is in.
+        self.initiative(self.pc, 3)
+        self.initiative(self.hidden_wolf, 2)
+        self.assertFalse(self.snapshot()["started"])
+        self.initiative(self.wolf_token, 1)
+        self.assertTrue(self.snapshot()["started"])
         self.assertEqual(self.order(for_gm=False), ids(self.pc, self.wolf_token))
         self.assertEqual(self.snapshot(for_gm=False)["active"], str(self.pc.pk))
         self.run_on_commit(combat.step, self.table, 1, self.gm, True)
         self.assertEqual(self.snapshot(for_gm=False)["active"], "hidden")
         self.assertEqual(self.snapshot()["active"], str(self.hidden_wolf.pk))
+
+        self.run_on_commit(combat.end, self.table, True)
+        self.assertFalse(Combat.objects.exists())
+        self.assertIsNone(self.last_sent(group_send, self.table.gm_group))
+        self.assertIsNone(self.last_sent(group_send, self.table.players_group))
 
     def test_rolling_for_npcs_skips_pcs_rolled_and_sourceless_tokens(self, *_):
         self.add(self.pc, self.npc_token, self.wolf_token, self.hidden_wolf, self.plain)

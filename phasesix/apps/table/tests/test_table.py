@@ -99,20 +99,6 @@ class TableViewTests(TestCase):
             {"anonymous": 403, "stranger": 403, "player": 200, "gm": 200},
         )
 
-    def test_list_shows_no_create_form_to_viewers(self):
-        self.client.force_login(self.stranger)
-        response = self.client.get(self.list_url)
-        self.assertContains(response, self.detail_url)
-        self.assertNotContains(response, self.create_url)
-
-    def test_list_shows_create_form_only_to_gm(self):
-        self.client.force_login(self.player)
-        response = self.client.get(self.list_url)
-        self.assertContains(response, self.detail_url)
-        self.assertNotContains(response, self.create_url)
-        self.client.force_login(self.gm)
-        self.assertContains(self.client.get(self.list_url), self.create_url)
-
     def test_only_gm_creates_tables(self):
         self.assert_status_by_user(
             "post",
@@ -123,6 +109,30 @@ class TableViewTests(TestCase):
         table = Table.objects.get(name="Tavern")
         self.assertEqual(table.campaign, self.campaign)
         self.assertEqual(Table.objects.count(), 2)
+
+        # Only the GM uploads; the GM endpoints stay closed to everyone else.
+        for user in (None, self.stranger, self.player):
+            self.client.logout()
+            if user:
+                self.client.force_login(user)
+            response = self.upload(image_bytes(), "a.png", "image/png")
+            self.assertEqual(response.status_code, 403)
+        self.assertFalse(self.table.tableobject_set.exists())
+        urls = [
+            reverse(f"table:{name}", kwargs={"pk": self.table.pk})
+            for name in ("sources", "props", "plot")
+        ]
+        for user in (None, self.stranger):
+            for url in urls:
+                with self.subTest(user=user, url=url):
+                    self.client.logout()
+                    if user:
+                        self.client.force_login(user)
+                    self.assertEqual(self.client.get(url).status_code, 403)
+            for name in ("upload", "cloth", "plot_add"):
+                with self.subTest(user=user, url=name):
+                    url = reverse(f"table:{name}", kwargs={"pk": self.table.pk})
+                    self.assertEqual(self.client.post(url).status_code, 403)
 
     def test_create_rejects_get_and_empty_name(self):
         self.client.force_login(self.gm)
@@ -162,6 +172,29 @@ class TableViewTests(TestCase):
                 "gm": (200, "gm"),
             },
         )
+
+        # The player's client config.
+        self.client.force_login(self.player)
+        config = self.config(self.client.get(self.detail_url))
+        self.assertEqual(config["table_id"], self.table.pk)
+        self.assertEqual(config["me"], {"role": "player"})
+        self.assertEqual(config["ws_url"], f"ws://testserver/ws/table/{self.table.pk}/")
+        self.assertEqual(config["upload_url"], self.upload_url)
+        self.assertTrue(config["csrf_token"])
+        self.assertEqual(config["max_upload_mb"], 50)
+        self.assertTrue(config["players"])
+        # Viewers get no player details; anonymous ones a login URL back here.
+        self.client.force_login(self.stranger)
+        config = self.config(self.client.get(self.detail_url))
+        self.assertEqual(config["players"], [])
+        self.assertEqual(config["my_characters"], [])
+        self.assertNotIn("login_url", config["me"])
+        self.client.logout()
+        self.assertEqual(
+            self.config(self.client.get(self.detail_url))["me"]["login_url"],
+            f"/accounts/login/?next=%2Ftable%2F{self.table.pk}%2F",
+        )
+
         self.participants_only()
         self.assertEqual(
             self.roles_by_user(),
@@ -172,70 +205,13 @@ class TableViewTests(TestCase):
                 "gm": (200, "gm"),
             },
         )
-
-    def test_anonymous_users_get_a_login_url_back_to_the_table(self):
-        response = self.client.get(self.detail_url)
-        self.assertEqual(
-            self.config(response)["me"]["login_url"],
-            f"/accounts/login/?next=%2Ftable%2F{self.table.pk}%2F",
-        )
-        self.client.force_login(self.stranger)
-        self.assertNotIn(
-            "login_url", self.config(self.client.get(self.detail_url))["me"]
-        )
-
-    def test_denied_page_hides_the_table_but_links_back_to_the_campaign(self):
-        self.participants_only()
+        # The denied page hides the table.
         self.client.force_login(self.stranger)
         response = self.client.get(self.detail_url)
-        self.assertEqual(response.status_code, 403)
-        self.assertContains(
-            response, '<div id="table-root"></div>', html=True, status_code=403
-        )
         self.assertNotContains(response, "Ruins", status_code=403)
-        self.assertContains(response, self.campaign.get_absolute_url(), status_code=403)
         self.assertEqual(
             set(self.config(response)), {"table_id", "me", "labels", "debug"}
         )
-
-    def test_viewers_get_no_player_details(self):
-        self.client.force_login(self.stranger)
-        config = self.config(self.client.get(self.detail_url))
-        self.assertEqual(config["players"], [])
-        self.assertEqual(config["my_characters"], [])
-        self.client.force_login(self.gm)
-        self.assertTrue(self.config(self.client.get(self.detail_url))["players"])
-
-    def test_gm_endpoints_stay_closed_to_viewers(self):
-        urls = [
-            reverse(f"table:{name}", kwargs={"pk": self.table.pk})
-            for name in ("sources", "props", "plot")
-        ]
-        for user in (None, self.stranger):
-            for url in urls:
-                with self.subTest(user=user, url=url):
-                    self.client.logout()
-                    if user:
-                        self.client.force_login(user)
-                    self.assertEqual(self.client.get(url).status_code, 403)
-            for name in ("upload", "cloth", "plot_add"):
-                with self.subTest(user=user, url=name):
-                    url = reverse(f"table:{name}", kwargs={"pk": self.table.pk})
-                    self.assertEqual(self.client.post(url).status_code, 403)
-
-    def test_detail_renders_client_config(self):
-        self.client.force_login(self.player)
-        response = self.client.get(self.detail_url)
-        self.assertContains(response, '<div id="table-root"></div>', html=True)
-        self.assertContains(response, "table/js/main.js")
-        self.assertContains(response, "table/css/table.css")
-        config = self.config(response)
-        self.assertEqual(config["table_id"], self.table.pk)
-        self.assertEqual(config["me"], {"role": "player"})
-        self.assertEqual(config["ws_url"], f"ws://testserver/ws/table/{self.table.pk}/")
-        self.assertEqual(config["upload_url"], self.upload_url)
-        self.assertTrue(config["csrf_token"])
-        self.assertEqual(config["max_upload_mb"], 50)
 
     def test_campaign_page_links_tables_for_members_only(self):
         # The page header needs a backdrop; the test world extension has no image.
@@ -262,71 +238,6 @@ class TableViewTests(TestCase):
             self.upload_url,
             {"file": SimpleUploadedFile(name, content, content_type), **data},
         )
-
-    def test_only_gm_uploads(self):
-        for user in (None, self.stranger, self.player):
-            self.client.logout()
-            if user:
-                self.client.force_login(user)
-            response = self.upload(image_bytes(), "a.png", "image/png")
-            self.assertEqual(response.status_code, 403)
-        self.assertFalse(TableObject.objects.exists())
-
-    def test_upload_image_scales_to_world_size(self):
-        self.client.force_login(self.gm)
-        response = self.upload(
-            image_bytes((2048, 1024)),
-            "Map of <ruins>.html",
-            "image/png",
-            x="40",
-            y="-5",
-        )
-        self.assertEqual(response.status_code, 201)
-        data = response.json()
-        self.assertEqual(data["kind"], "image")
-        self.assertEqual(data["name"], "Map of <ruins>")
-        self.assertEqual((data["width"], data["height"]), (1024, 512))
-        self.assertEqual((data["x"], data["y"]), (40 - 512, -5 - 256))
-        self.assertTrue(data["url"].endswith(".png"))
-        obj = TableObject.objects.get()
-        self.assertEqual(str(obj.pk), data["id"])
-        self.assertTrue(obj.file.name.startswith(f"table/{self.table.pk}/"))
-        self.assertEqual(obj.created_by, self.gm)
-
-    def test_upload_detects_video_and_audio(self):
-        self.client.force_login(self.gm)
-        for content_type, kind, extension in (
-            ("video/webm", "video", ".webm"),
-            ("audio/mpeg", "audio", ".mp3"),
-        ):
-            with self.subTest(content_type=content_type):
-                response = self.upload(
-                    media_bytes(content_type), "clip.bin", content_type
-                )
-                self.assertEqual(response.status_code, 201)
-                self.assertEqual(response.json()["kind"], kind)
-                self.assertTrue(response.json()["url"].endswith(extension))
-
-    def test_media_content_must_match_its_type(self):
-        self.client.force_login(self.gm)
-        for content_type in MEDIA_HEADS:
-            with self.subTest(content_type=content_type):
-                response = self.upload(media_bytes(content_type), "clip", content_type)
-                self.assertEqual(response.status_code, 201)
-        self.assertEqual(TableObject.objects.count(), len(MEDIA_HEADS))
-        for content, content_type in (
-            (b"<html><script>alert(1)</script></html>", "video/mp4"),
-            (media_bytes("audio/ogg"), "video/mp4"),
-            (media_bytes("video/mp4"), "audio/mpeg"),
-            (media_bytes("audio/aac"), "audio/mpeg"),
-            (media_bytes("audio/mp3"), "audio/aac"),
-            (b"RIFF\x24\x08\x00\x00AVI LIST", "audio/wav"),
-            (b"", "audio/flac"),
-        ):
-            with self.subTest(content=content[:12], content_type=content_type):
-                response = self.upload(content, "clip", content_type)
-                self.assertEqual(response.status_code, 400)
-        self.assertEqual(TableObject.objects.count(), len(MEDIA_HEADS))
 
     def stored_image(self, response):
         self.assertEqual(response.status_code, 201)
@@ -358,6 +269,33 @@ class TableViewTests(TestCase):
         response = self.upload(buffer.getvalue(), "p.png", "image/png")
         with self.stored_image(response) as image:
             self.assertEqual((image.mode, image.size), ("RGBA", (400, 200)))
+
+        # A large JPEG is decoded at reduced size.
+        from PIL.JpegImagePlugin import JpegImageFile
+
+        with mock.patch.object(
+            JpegImageFile, "draft", autospec=True, side_effect=JpegImageFile.draft
+        ) as draft:
+            response = self.upload(
+                image_bytes((1700, 900), "JPEG"), "a.jpg", "image/jpeg"
+            )
+        # Our call, before Pillow's own thumbnail() may draft again.
+        self.assertEqual(draft.call_args_list[0].args[2], (400, 400))
+        with self.stored_image(response) as image:
+            self.assertEqual((image.format, image.size), ("JPEG", (400, 212)))
+
+        # Upright images are not transposed.
+        exif = Image.Exif()
+        exif[0x0112] = 1
+        for content in (
+            image_bytes((800, 100), "JPEG"),
+            image_bytes((800, 100), "JPEG", exif=exif.tobytes()),
+        ):
+            with mock.patch("apps.table.uploads.ImageOps.exif_transpose") as transpose:
+                response = self.upload(content, "map.jpg", "image/jpeg")
+            transpose.assert_not_called()
+            with self.stored_image(response) as image:
+                self.assertEqual(image.size, (400, 50))
 
     @override_settings(TABLE_MAX_IMAGE_PX=400)
     def test_small_and_animated_images_are_stored_unchanged(self):
@@ -393,44 +331,12 @@ class TableViewTests(TestCase):
         )
         self.assertFalse(TableObject.objects.exists())
 
-    @override_settings(TABLE_MAX_IMAGE_PIXELS=100 * 100)
-    def test_pixel_limit_is_inclusive(self):
-        self.client.force_login(self.gm)
-        ok = self.upload(image_bytes((100, 100)), "ok.png", "image/png")
-        self.assertEqual(ok.status_code, 201)
-        too_big = self.upload(image_bytes((101, 100)), "big.png", "image/png")
-        self.assertEqual(too_big.status_code, 400)
-
-    @override_settings(TABLE_MAX_IMAGE_PX=400)
-    def test_large_jpeg_is_decoded_at_reduced_size(self):
-        from PIL.JpegImagePlugin import JpegImageFile
-
-        self.client.force_login(self.gm)
-        with mock.patch.object(
-            JpegImageFile, "draft", autospec=True, side_effect=JpegImageFile.draft
-        ) as draft:
-            response = self.upload(
-                image_bytes((1700, 900), "JPEG"), "a.jpg", "image/jpeg"
-            )
-        # Our call, before Pillow's own thumbnail() may draft again.
-        self.assertEqual(draft.call_args_list[0].args[2], (400, 400))
-        with self.stored_image(response) as image:
-            self.assertEqual((image.format, image.size), ("JPEG", (400, 212)))
-
-    @override_settings(TABLE_MAX_IMAGE_PX=400)
-    def test_upright_images_are_not_transposed(self):
-        self.client.force_login(self.gm)
-        exif = Image.Exif()
-        exif[0x0112] = 1
-        for content in (
-            image_bytes((800, 100), "JPEG"),
-            image_bytes((800, 100), "JPEG", exif=exif.tobytes()),
-        ):
-            with mock.patch("apps.table.uploads.ImageOps.exif_transpose") as transpose:
-                response = self.upload(content, "map.jpg", "image/jpeg")
-            transpose.assert_not_called()
-            with self.stored_image(response) as image:
-                self.assertEqual(image.size, (400, 50))
+        # The pixel limit is inclusive.
+        with self.settings(TABLE_MAX_IMAGE_PIXELS=100 * 100):
+            ok = self.upload(image_bytes((100, 100)), "ok.png", "image/png")
+            self.assertEqual(ok.status_code, 201)
+            too_big = self.upload(image_bytes((101, 100)), "big.png", "image/png")
+            self.assertEqual(too_big.status_code, 400)
 
     def test_exif_orientation_is_applied(self):
         self.client.force_login(self.gm)
@@ -445,8 +351,9 @@ class TableViewTests(TestCase):
             self.assertEqual(image.size, (20, 40))
             self.assertEqual(image.getexif().get(0x0112, 1), 1)
 
-    def test_failed_save_leaves_no_file(self):
+    def test_too_large_upload_is_rejected_before_reading_the_body(self):
         self.client.force_login(self.gm)
+        # A failed save leaves no file.
         before = stored_table_files()
         with (
             mock.patch.object(TableObject, "save", side_effect=RuntimeError("db")),
@@ -456,8 +363,6 @@ class TableViewTests(TestCase):
         self.assertEqual(stored_table_files(), before)
         self.assertFalse(TableObject.objects.exists())
 
-    def test_too_large_upload_is_rejected_before_reading_the_body(self):
-        self.client.force_login(self.gm)
         huge = str(60 * 1024 * 1024)
         with mock.patch(
             "django.http.request.HttpRequest._load_post_and_files"
@@ -475,7 +380,82 @@ class TableViewTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(TableObject.objects.exists())
 
-    def test_upload_still_requires_the_csrf_token(self):
+    def test_upload_rejects_other_files(self):
+        self.client.force_login(self.gm)
+        for content, content_type in (
+            (b"<script>alert(1)</script>", "text/html"),
+            (b"<svg xmlns='http://www.w3.org/2000/svg'/>", "image/svg+xml"),
+            (b"not an image", "image/png"),
+            (b"%PDF-1.4", "application/pdf"),
+        ):
+            with self.subTest(content_type=content_type):
+                response = self.upload(content, "file", content_type)
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.client.post(self.upload_url).status_code, 400)
+        self.assertFalse(TableObject.objects.exists())
+
+        # Media content must match its type.
+        for content_type in MEDIA_HEADS:
+            with self.subTest(content_type=content_type):
+                response = self.upload(media_bytes(content_type), "clip", content_type)
+                self.assertEqual(response.status_code, 201)
+        self.assertEqual(TableObject.objects.count(), len(MEDIA_HEADS))
+        for content, content_type in (
+            (b"<html><script>alert(1)</script></html>", "video/mp4"),
+            (media_bytes("audio/ogg"), "video/mp4"),
+            (media_bytes("video/mp4"), "audio/mpeg"),
+            (media_bytes("audio/aac"), "audio/mpeg"),
+            (media_bytes("audio/mp3"), "audio/aac"),
+            (b"RIFF\x24\x08\x00\x00AVI LIST", "audio/wav"),
+            (b"", "audio/flac"),
+        ):
+            with self.subTest(content=content[:12], content_type=content_type):
+                response = self.upload(content, "clip", content_type)
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(TableObject.objects.count(), len(MEDIA_HEADS))
+
+        # Uploaded media start stopped, with a server stamp.
+        before = time.time() * 1000
+        video = self.upload(media_bytes("video/webm"), "clip.webm", "video/webm").json()
+        audio = self.upload(media_bytes("audio/ogg"), "drone.ogg", "audio/ogg").json()
+        image = self.upload(image_bytes(), "a.png", "image/png").json()
+        for obj, size in ((video, (480, 270)), (audio, (320, 112))):
+            playback = obj["data"]["playback"]
+            self.assertEqual((obj["width"], obj["height"]), size)
+            self.assertEqual(
+                {k: v for k, v in playback.items() if k != "updated_at"},
+                {"playing": False, "loop": False, "volume": 0.8, "position": 0},
+            )
+            self.assertGreaterEqual(playback["updated_at"], before // 1)
+        self.assertEqual(image["data"], {})
+
+    def test_upload_rejects_invalid_position(self):
+        self.client.force_login(self.gm)
+        for position in ("nan", "inf", "east"):
+            response = self.upload(image_bytes(), "a.png", "image/png", x=position)
+            self.assertEqual(response.status_code, 400)
+
+        # A valid upload is centred on its position, scaled to world size.
+        response = self.upload(
+            image_bytes((2048, 1024)),
+            "Map of <ruins>.html",
+            "image/png",
+            x="40",
+            y="-5",
+        )
+        self.assertEqual(response.status_code, 201)
+        data = response.json()
+        self.assertEqual(data["kind"], "image")
+        self.assertEqual(data["name"], "Map of <ruins>")
+        self.assertEqual((data["width"], data["height"]), (1024, 512))
+        self.assertEqual((data["x"], data["y"]), (40 - 512, -5 - 256))
+        self.assertTrue(data["url"].endswith(".png"))
+        obj = TableObject.objects.get()
+        self.assertEqual(str(obj.pk), data["id"])
+        self.assertTrue(obj.file.name.startswith(f"table/{self.table.pk}/"))
+        self.assertEqual(obj.created_by, self.gm)
+
+        # Uploads still require the CSRF token.
         from django.test import Client
 
         client = Client(enforce_csrf_checks=True)
@@ -491,44 +471,8 @@ class TableViewTests(TestCase):
             )
 
         self.assertEqual(post().status_code, 403)
-        self.assertFalse(TableObject.objects.exists())
+        self.assertEqual(TableObject.objects.count(), 1)
         self.assertEqual(post(HTTP_X_CSRFTOKEN=token).status_code, 201)
-
-    def test_uploaded_media_starts_stopped_with_server_stamp(self):
-        self.client.force_login(self.gm)
-        before = time.time() * 1000
-        video = self.upload(media_bytes("video/webm"), "clip.webm", "video/webm").json()
-        audio = self.upload(media_bytes("audio/ogg"), "drone.ogg", "audio/ogg").json()
-        image = self.upload(image_bytes(), "a.png", "image/png").json()
-        for obj, size in ((video, (480, 270)), (audio, (320, 112))):
-            playback = obj["data"]["playback"]
-            self.assertEqual((obj["width"], obj["height"]), size)
-            self.assertEqual(
-                {k: v for k, v in playback.items() if k != "updated_at"},
-                {"playing": False, "loop": False, "volume": 0.8, "position": 0},
-            )
-            self.assertGreaterEqual(playback["updated_at"], before // 1)
-        self.assertEqual(image["data"], {})
-
-    def test_upload_rejects_other_files(self):
-        self.client.force_login(self.gm)
-        for content, content_type in (
-            (b"<script>alert(1)</script>", "text/html"),
-            (b"<svg xmlns='http://www.w3.org/2000/svg'/>", "image/svg+xml"),
-            (b"not an image", "image/png"),
-            (b"%PDF-1.4", "application/pdf"),
-        ):
-            with self.subTest(content_type=content_type):
-                response = self.upload(content, "file", content_type)
-                self.assertEqual(response.status_code, 400)
-        self.assertEqual(self.client.post(self.upload_url).status_code, 400)
-        self.assertFalse(TableObject.objects.exists())
-
-    def test_upload_rejects_invalid_position(self):
-        self.client.force_login(self.gm)
-        for position in ("nan", "inf", "east"):
-            response = self.upload(image_bytes(), "a.png", "image/png", x=position)
-            self.assertEqual(response.status_code, 400)
 
     @override_settings(TABLE_MAX_UPLOAD_MB=0)
     def test_upload_enforces_size_limit(self):

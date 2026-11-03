@@ -110,10 +110,15 @@ class PromoteTests(TestCase):
     def promote(self):
         return promote([self.foe, self.quirk], extensions=[self.world], user=self.user)
 
-    def test_promoting_keeps_the_object_and_adds_the_extensions(self):
+    def test_promoting_keeps_the_object_and_translates_in_one_call(self):
         pk, slug = self.foe.pk, self.foe.slug
 
-        with patch("apps.homebrew.canon.translate_to_english", return_value={}):
+        def translate(payload, timeout=None):
+            return {key: f"EN {german}" for key, german in payload.items()}
+
+        with patch(
+            "apps.homebrew.canon.translate_to_english", side_effect=translate
+        ) as translator:
             report = self.promote()
 
         foe = Foe.objects.get(pk=pk)
@@ -126,15 +131,6 @@ class PromoteTests(TestCase):
         self.quirk.refresh_from_db()
         self.assertFalse(self.quirk.is_homebrew)
         self.assertEqual(report.promoted, [self.foe, self.quirk])
-
-    def test_one_call_translates_the_empty_english_texts_with_child_rows(self):
-        def translate(payload, timeout=None):
-            return {key: f"EN {german}" for key, german in payload.items()}
-
-        with patch(
-            "apps.homebrew.canon.translate_to_english", side_effect=translate
-        ) as translator:
-            report = self.promote()
 
         translator.assert_called_once()
         self.assertEqual(
@@ -174,7 +170,7 @@ class PromoteTests(TestCase):
         )
         client.responses.create.assert_called_once()
 
-    def test_the_curators_desk_keeps_the_client_default(self):
+        # The curator's desk keeps the client default.
         with patch("apps.curators_desk.ai.get_client") as get_client:
             get_client.return_value.responses.create.return_value.output_text = "{}"
             translate_to_english({"name_de": "Fluch"})
@@ -271,29 +267,6 @@ class PlotLoreTests(TestCase):
             name_de=name, type=cls.foe_type, created_by=cls.user, **fields
         )
 
-    def test_make_lore_gives_the_master_sole_ownership(self):
-        foe = self.create_foe(
-            "Sumpfhexe", is_homebrew=False, homebrew_campaign=self.campaign
-        )
-
-        make_lore(foe, self.master)
-
-        foe.refresh_from_db()
-        self.assertTrue(foe.is_homebrew)
-        self.assertTrue(foe.is_lore)
-        self.assertEqual(foe.homebrew_plot, self.master)
-        self.assertIsNone(foe.homebrew_campaign)
-        self.assertIsNone(foe.homebrew_character)
-
-    def test_only_masters_own_lore(self):
-        for plot in (self.campaign_plot, self.adopted_plot):
-            with self.subTest(plot=plot.name):
-                foe = self.create_foe("Sumpfhexe", is_homebrew=True)
-                with self.assertRaises(ValidationError):
-                    make_lore(foe, plot)
-                foe.refresh_from_db()
-                self.assertIsNone(foe.homebrew_plot)
-
     def test_validation_rejects_lore_of_a_campaign_plot(self):
         foe = self.create_foe("Sumpfhexe", is_homebrew=True)
         foe.homebrew_plot = self.campaign_plot
@@ -305,12 +278,56 @@ class PlotLoreTests(TestCase):
         foe.homebrew_plot = self.master
         foe.full_clean()
 
-    def test_campaign_and_character_homebrew_never_include_lore(self):
+        # make_lore refuses campaign and adopted plots ...
+        for plot in (self.campaign_plot, self.adopted_plot):
+            with self.subTest(plot=plot.name):
+                foe = self.create_foe("Sumpfhexe", is_homebrew=True)
+                with self.assertRaises(ValidationError):
+                    make_lore(foe, plot)
+                foe.refresh_from_db()
+                self.assertIsNone(foe.homebrew_plot)
+        # ... and gives a master sole ownership.
+        foe = self.create_foe(
+            "Sumpfhexe", is_homebrew=False, homebrew_campaign=self.campaign
+        )
+        make_lore(foe, self.master)
+        foe.refresh_from_db()
+        self.assertTrue(foe.is_homebrew)
+        self.assertTrue(foe.is_lore)
+        self.assertEqual(foe.homebrew_plot, self.master)
+        self.assertIsNone(foe.homebrew_campaign)
+        self.assertIsNone(foe.homebrew_character)
+
+    def test_the_master_and_its_npcs_own_its_lore(self):
+        self.assertEqual(list(Foe.objects.homebrew(plot=self.master)), [self.lore_foe])
+        self.assertEqual(list(Foe.objects.lore(self.master)), [self.lore_foe])
+        self.assertCountEqual(
+            Foe.objects.homebrew(character=self.npc, plot=lore_plot_of(self.npc)),
+            [self.npc_foe, self.lore_foe],
+        )
+        self.assertCountEqual(Foe.objects.lore(), [self.lore_foe, self.other_lore_foe])
+        self.assertFalse(Foe.objects.homebrew(plot=self.campaign_plot).exists())
+        # Only NPCs of a master use its lore.
+        self.assertEqual(lore_plot_of(self.npc), self.master)
+        self.assertIsNone(lore_plot_of(self.campaign_npc))
+        self.assertIsNone(lore_plot_of(self.hero))
+        self.assertIsNone(lore_plot_of(None))
+        # The master's lore lists every lore model in homebrew tab order.
+        lore = self.master.lore()
+        self.assertEqual(list(lore)[:2], [Item, Weapon])
+        self.assertLess(list(lore).index(Foe), list(lore).index(FoeAction))
+        self.assertNotIn(Plot, lore)
+        self.assertEqual(list(lore[Item]), [self.lore_item])
+        self.assertEqual(list(lore[Foe]), [self.lore_foe])
+        self.assertFalse(lore[Quirk].exists())
+        self.assertFalse(
+            any(queryset.exists() for queryset in self.campaign_plot.lore().values())
+        )
+
         # Even lore that also names a campaign or character stays the master's.
         Foe.objects.filter(pk=self.lore_foe.pk).update(
             homebrew_campaign=self.other_campaign, homebrew_character=self.hero
         )
-
         self.assertEqual(
             list(Foe.objects.homebrew(campaign=self.other_campaign)),
             [self.campaign_foe],
@@ -323,15 +340,12 @@ class PlotLoreTests(TestCase):
             Foe.objects.filter(own_homebrew_q(self.hero, self.other_campaign)),
         )
 
-    def test_the_master_and_its_npcs_own_its_lore(self):
-        self.assertEqual(list(Foe.objects.homebrew(plot=self.master)), [self.lore_foe])
-        self.assertEqual(list(Foe.objects.lore(self.master)), [self.lore_foe])
-        self.assertCountEqual(
-            Foe.objects.homebrew(character=self.npc, plot=lore_plot_of(self.npc)),
-            [self.npc_foe, self.lore_foe],
-        )
-        self.assertCountEqual(Foe.objects.lore(), [self.lore_foe, self.other_lore_foe])
-        self.assertFalse(Foe.objects.homebrew(plot=self.campaign_plot).exists())
+        # Deleting the master deletes its lore, and only its lore.
+        self.master.delete_with_content()
+        self.assertFalse(Foe.objects.filter(pk=self.lore_foe.pk).exists())
+        self.assertFalse(Item.objects.filter(pk=self.lore_item.pk).exists())
+        self.assertTrue(Foe.objects.filter(pk=self.other_lore_foe.pk).exists())
+        self.assertTrue(Foe.objects.filter(pk=self.campaign_foe.pk).exists())
 
     def test_lore_is_foreign_to_everyone_but_its_master(self):
         foes = Foe.objects.all()
@@ -346,8 +360,7 @@ class PlotLoreTests(TestCase):
         )
         self.assertNotIn(self.lore_foe, foes.without_homebrew())
         self.assertNotIn(self.lore_foe, exclude_homebrew(foes))
-
-    def test_models_without_lore_pass_through(self):
+        # Models without lore pass through.
         self.assertIn(
             self.master,
             exclude_foreign_homebrew(Plot.objects.all(), plot=self.master),
@@ -355,37 +368,9 @@ class PlotLoreTests(TestCase):
         self.assertFalse(has_lore(Plot))
         self.assertTrue(has_lore(Foe))
 
-    def test_only_npcs_of_a_master_use_its_lore(self):
-        self.assertEqual(lore_plot_of(self.npc), self.master)
-        self.assertIsNone(lore_plot_of(self.campaign_npc))
-        self.assertIsNone(lore_plot_of(self.hero))
-        self.assertIsNone(lore_plot_of(None))
-
-    def test_plot_lore_lists_every_lore_model_in_homebrew_tab_order(self):
-        lore = self.master.lore()
-
-        self.assertEqual(list(lore)[:2], [Item, Weapon])
-        self.assertLess(list(lore).index(Foe), list(lore).index(FoeAction))
-        self.assertNotIn(Plot, lore)
-        self.assertEqual(list(lore[Item]), [self.lore_item])
-        self.assertEqual(list(lore[Foe]), [self.lore_foe])
-        self.assertFalse(lore[Quirk].exists())
-        self.assertFalse(
-            any(queryset.exists() for queryset in self.campaign_plot.lore().values())
-        )
-
-    def test_deleting_the_master_deletes_its_lore(self):
-        self.master.delete_with_content()
-
-        self.assertFalse(Foe.objects.filter(pk=self.lore_foe.pk).exists())
-        self.assertFalse(Item.objects.filter(pk=self.lore_item.pk).exists())
-        self.assertTrue(Foe.objects.filter(pk=self.other_lore_foe.pk).exists())
-        self.assertTrue(Foe.objects.filter(pk=self.campaign_foe.pk).exists())
-
-    def test_promoting_lore_makes_it_canon(self):
+        # Promoting lore makes it canon.
         with patch("apps.homebrew.canon.translate_to_english", return_value={}):
             promote([self.lore_foe], extensions=[self.world], user=self.user)
-
         self.lore_foe.refresh_from_db()
         self.assertFalse(self.lore_foe.is_homebrew)
         self.assertIsNone(self.lore_foe.homebrew_plot)

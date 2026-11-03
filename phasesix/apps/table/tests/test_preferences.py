@@ -26,53 +26,27 @@ class PreferencesTests(TestCase):
     def setUpTestData(cls):
         create_table_world(cls)
 
-    def test_defaults_without_stored_preferences(self):
+    def test_model_defaults_are_the_registry_defaults(self):
+        defaults = {
+            "token_frame": "classic",
+            "ping_style": "ripple",
+            "color": "",
+            "cursor_style": "arrow",
+        }
         for user in (self.player, AnonymousUser(), None):
             with self.subTest(user=user):
-                self.assertEqual(
-                    preferences.preferences(user),
-                    {
-                        "token_frame": "classic",
-                        "ping_style": "ripple",
-                        "color": "",
-                        "cursor_style": "arrow",
-                    },
-                )
+                self.assertEqual(preferences.preferences(user), defaults)
         self.assertFalse(TablePreferences.objects.exists())
 
-    def test_model_defaults_are_the_registry_defaults(self):
         prefs = TablePreferences.objects.create(user=self.player)
 
         self.assertEqual(prefs.token_frame, preferences.DEFAULT_TOKEN_FRAME)
         self.assertEqual(prefs.ping_style, preferences.DEFAULT_PING_STYLE)
-
-    def test_save_stores_a_known_frame(self):
-        for frame in preferences.TOKEN_FRAMES:
-            with self.subTest(frame=frame):
-                result = preferences.save_preferences(
-                    self.player, {"token_frame": frame}
-                )
-
-                self.assertEqual(result["token_frame"], frame)
-                self.assertEqual(result["ping_style"], "ripple")
-                self.assertEqual(
-                    TablePreferences.objects.get(user=self.player).token_frame, frame
-                )
-
-    def test_save_stores_a_known_ping_style(self):
-        result = preferences.save_preferences(self.player, {"ping_style": "beacon"})
-
-        self.assertEqual(result["ping_style"], "beacon")
-        self.assertEqual(preferences.ping_style(self.player), "beacon")
-
-    def test_every_ping_style_is_stored(self):
-        for style in preferences.PING_STYLES:
-            with self.subTest(style=style):
-                result = preferences.save_preferences(
-                    self.player, {"ping_style": style}
-                )
-                self.assertEqual(result["ping_style"], style)
-                self.assertEqual(preferences.ping_style(self.player), style)
+        self.assertEqual(prefs.cursor_style, "arrow")
+        # A retired stored frame reads as the default.
+        prefs.token_frame = "retired"
+        prefs.save()
+        self.assertEqual(preferences.preferences(self.player)["token_frame"], "classic")
 
     def test_unknown_values_and_fields_are_rejected(self):
         for data in (
@@ -90,10 +64,24 @@ class PreferencesTests(TestCase):
                 preferences.save_preferences(self.player, data)
         self.assertFalse(TablePreferences.objects.exists())
 
-    def test_a_retired_stored_frame_reads_as_the_default(self):
-        TablePreferences.objects.create(user=self.player, token_frame="retired")
-
-        self.assertEqual(preferences.preferences(self.player)["token_frame"], "classic")
+        # Every known frame and ping style is stored.
+        for frame in preferences.TOKEN_FRAMES:
+            with self.subTest(frame=frame):
+                result = preferences.save_preferences(
+                    self.player, {"token_frame": frame}
+                )
+                self.assertEqual(result["token_frame"], frame)
+                self.assertEqual(result["ping_style"], "ripple")
+                self.assertEqual(
+                    TablePreferences.objects.get(user=self.player).token_frame, frame
+                )
+        for style in preferences.PING_STYLES:
+            with self.subTest(style=style):
+                result = preferences.save_preferences(
+                    self.player, {"ping_style": style}
+                )
+                self.assertEqual(result["ping_style"], style)
+                self.assertEqual(preferences.ping_style(self.player), style)
 
     def test_looks_give_players_their_characters_and_the_gm_the_rest(self):
         TablePreferences.objects.create(user=self.gm, token_frame="arcane")
@@ -119,44 +107,22 @@ class PreferencesTests(TestCase):
         # The plot's NPCs are no player's: they take the GM's frame.
         self.assertNotIn(str(npc.pk), looks["characters"])
 
-    @patch("apps.table.protocol.group_send")
-    def test_a_new_frame_is_sent_to_the_tables_of_the_users_campaigns(self, group_send):
-        with self.captureOnCommitCallbacks(execute=True):
-            preferences.save_preferences(self.player, {"token_frame": "ember"})
-
-        sent = {call.args[0]: call.args[1] for call in group_send.call_args_list}
-        self.assertEqual(set(sent), {self.table.gm_group, self.table.players_group})
-        message = sent[self.table.players_group]
-        self.assertEqual(message["type"], "looks")
+        # Looks carry the chosen colours of the members only; a broken stored
+        # colour reads as automatic.
+        TablePreferences.objects.filter(user=self.gm).update(color="#112233")
+        TablePreferences.objects.filter(user=self.player).update(color="blue")
+        TablePreferences.objects.create(user=self.other_player)
+        TablePreferences.objects.create(user=self.stranger, color="#778899")
         self.assertEqual(
-            message["looks"]["characters"][str(self.character.pk)], "ember"
+            preferences.table_looks(self.table)["colors"], {str(self.gm.pk): "#112233"}
         )
-
-    @patch("apps.table.protocol.group_send")
-    def test_an_unchanged_frame_or_a_stranger_sends_nothing(self, group_send):
-        TablePreferences.objects.create(user=self.player, token_frame="ember")
-        with self.captureOnCommitCallbacks(execute=True):
-            preferences.save_preferences(self.player, {"token_frame": "ember"})
-            preferences.save_preferences(self.player, {"ping_style": "ripple"})
-            preferences.save_preferences(self.stranger, {"token_frame": "neon"})
-
-        group_send.assert_not_called()
+        self.assertEqual(preferences.preferences(self.player)["color"], "")
 
 
 class ColorPreferencesTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         create_table_world(cls)
-
-    def test_a_colour_is_stored_in_lower_case_and_blank_is_automatic(self):
-        result = preferences.save_preferences(self.player, {"color": "#AB12Ef"})
-        self.assertEqual(result["color"], "#ab12ef")
-        self.assertEqual(
-            TablePreferences.objects.get(user=self.player).color, "#ab12ef"
-        )
-
-        result = preferences.save_preferences(self.player, {"color": ""})
-        self.assertEqual(result["color"], "")
 
     def test_invalid_colours_and_cursor_styles_are_rejected(self):
         for data in (
@@ -176,9 +142,14 @@ class ColorPreferencesTests(TestCase):
                 preferences.save_preferences(self.player, data)
         self.assertFalse(TablePreferences.objects.exists())
 
-    def test_cursor_style_defaults_to_the_arrow(self):
-        prefs = TablePreferences.objects.create(user=self.player)
-        self.assertEqual(prefs.cursor_style, "arrow")
+        # A colour is stored in lower case, blank is automatic.
+        result = preferences.save_preferences(self.player, {"color": "#AB12Ef"})
+        self.assertEqual(result["color"], "#ab12ef")
+        self.assertEqual(
+            TablePreferences.objects.get(user=self.player).color, "#ab12ef"
+        )
+        result = preferences.save_preferences(self.player, {"color": ""})
+        self.assertEqual(result["color"], "")
         for style in preferences.CURSOR_STYLES:
             with self.subTest(style=style):
                 self.assertEqual(
@@ -187,23 +158,6 @@ class ColorPreferencesTests(TestCase):
                     ],
                     style,
                 )
-
-    def test_a_broken_stored_colour_reads_as_automatic(self):
-        TablePreferences.objects.create(user=self.player, color="blue")
-
-        self.assertEqual(preferences.preferences(self.player)["color"], "")
-        self.assertEqual(preferences.table_looks(self.table)["colors"], {})
-
-    def test_looks_carry_the_chosen_colours_of_the_members_only(self):
-        TablePreferences.objects.create(user=self.gm, color="#112233")
-        TablePreferences.objects.create(user=self.player, color="#445566")
-        TablePreferences.objects.create(user=self.other_player)
-        TablePreferences.objects.create(user=self.stranger, color="#778899")
-
-        self.assertEqual(
-            preferences.table_looks(self.table)["colors"],
-            {str(self.gm.pk): "#112233", str(self.player.pk): "#445566"},
-        )
 
     @patch("apps.table.protocol.group_send")
     def test_a_new_colour_is_sent_to_the_users_tables(self, group_send):
@@ -221,6 +175,9 @@ class ColorPreferencesTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             preferences.save_preferences(self.player, {"color": "#ff6b6b"})
             preferences.save_preferences(self.player, {"cursor_style": "arrow"})
+            preferences.save_preferences(self.player, {"token_frame": "classic"})
+            preferences.save_preferences(self.player, {"ping_style": "ripple"})
+            preferences.save_preferences(self.stranger, {"token_frame": "neon"})
         group_send.assert_not_called()
 
 
@@ -234,11 +191,6 @@ class TablePreferencesViewTests(TestCase):
         return self.client.post(
             self.url, json.dumps(data), content_type="application/json"
         )
-
-    def test_logged_in_users_only(self):
-        self.assertEqual(self.client.get(self.url).status_code, 403)
-        self.assertEqual(self.post({"token_frame": "vine"}).status_code, 403)
-        self.assertFalse(TablePreferences.objects.exists())
 
     def test_get_and_post_the_own_preferences(self):
         TablePreferences.objects.create(user=self.gm, token_frame="gears")
@@ -264,7 +216,16 @@ class TablePreferencesViewTests(TestCase):
         )
         self.assertEqual(TablePreferences.objects.count(), 2)
 
+        # The table page carries the preferences.
+        config = self.client.get(self.table.get_absolute_url()).context["config"]
+        self.assertEqual(config["prefs_url"], self.url)
+        self.assertEqual(config["prefs"]["token_frame"], "coral")
+
     def test_invalid_input_is_a_bad_request(self):
+        # For logged-in users only.
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.post({"token_frame": "vine"}).status_code, 403)
+
         self.client.force_login(self.player)
 
         for body in (
@@ -281,15 +242,6 @@ class TablePreferencesViewTests(TestCase):
                 self.assertEqual(response.status_code, 400)
                 self.assertIn("error", response.json())
         self.assertFalse(TablePreferences.objects.exists())
-
-    def test_page_config_carries_the_preferences(self):
-        TablePreferences.objects.create(user=self.player, token_frame="thorns")
-        self.client.force_login(self.player)
-
-        config = self.client.get(self.table.get_absolute_url()).context["config"]
-
-        self.assertEqual(config["prefs_url"], self.url)
-        self.assertEqual(config["prefs"]["token_frame"], "thorns")
 
 
 @disconnect_sockets
@@ -348,6 +300,20 @@ class PlayerChangeLooksTests(TestCase):
         return {call.args[0] for call in group_send.call_args_list}
 
     def test_a_joining_or_leaving_character_resends_the_looks(self, group_send):
+        # Other saves, and characters without a campaign, send nothing.
+        character = Character.objects.get(pk=self.character.pk)
+        with self.captureOnCommitCallbacks(execute=True):
+            character.name = "Renamed"
+            character.save()
+            Character.objects.create(
+                name="Loner",
+                created_by=self.stranger,
+                lineage=self.character.lineage,
+                pronoun=self.character.pronoun,
+                currency_map=self.character.currency_map,
+            )
+        group_send.assert_not_called()
+
         groups = {self.table.gm_group, self.table.players_group}
         with self.captureOnCommitCallbacks(execute=True):
             Character.objects.create(
@@ -373,26 +339,6 @@ class PlayerChangeLooksTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             Character.objects.get(created_by=self.other_player).delete()
         self.assertEqual(self.sent_tables(group_send), groups)
-
-    def test_other_character_saves_send_nothing(self, group_send):
-        character = Character.objects.get(pk=self.character.pk)
-        with self.captureOnCommitCallbacks(execute=True):
-            character.name = "Renamed"
-            character.save()
-
-        group_send.assert_not_called()
-
-    def test_a_character_without_campaign_sends_nothing(self, group_send):
-        with self.captureOnCommitCallbacks(execute=True):
-            Character.objects.create(
-                name="Loner",
-                created_by=self.stranger,
-                lineage=self.character.lineage,
-                pronoun=self.character.pronoun,
-                currency_map=self.character.currency_map,
-            )
-
-        group_send.assert_not_called()
 
 
 class FrameRegistryTest(SimpleTestCase):

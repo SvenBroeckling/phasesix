@@ -27,7 +27,7 @@ def fixed_roll(*values, modifier=0):
 
 
 class DieChainTests(TestCase):
-    def test_exploded_values_split_into_their_throws(self):
+    def test_exploded_sixes_split_into_their_throws_other_dice_do_not(self):
         for value, chain in (
             (1, [1]),
             (5, [5]),
@@ -38,8 +38,6 @@ class DieChainTests(TestCase):
         ):
             with self.subTest(value=value):
                 self.assertEqual(dice.die_chain(value), chain)
-
-    def test_other_dice_keep_their_value(self):
         self.assertEqual(dice.die_chain(12, sides=20), [12])
         self.assertEqual(dice.die_chain(12), [12])
 
@@ -156,66 +154,29 @@ class RollBridgeTests(TestCase):
         )
         self.assertEqual(sent[self.ruins.players_group], sent[self.ruins.gm_group])
 
-    def test_skin_and_effects_come_from_the_rolling_user(
+        # Without on-site rolling nothing is broadcast.
+        Campaign.objects.filter(pk=self.campaign.pk).update(roll_on_site=False)
+        group_send.reset_mock()
+        self.roll(4)
+        group_send.assert_not_called()
+
+        # A campaign without tables rolls without error.
+        Campaign.objects.filter(pk=self.campaign.pk).update(roll_on_site=True)
+        Table.objects.all().delete()
+        rolls = Roll.objects.count()
+        self.assertEqual(self.roll(11, 2), [11, 2])
+        self.assertEqual(Roll.objects.count(), rolls + 1)
+        group_send.assert_not_called()
+
+    def test_skin_effects_and_colour_come_from_the_rolling_user(
         self, group_send, _send_to_channel
     ):
-        DicePreferences.objects.create(
-            user=self.player, skin="dark", effects={"megacrit": "shake"}
-        )
+        def player_roll():
+            group_send.reset_mock()
+            self.roll(4, character_id=self.character.id, user=self.player)
+            return self.sent(group_send)
 
-        self.roll(4, character_id=self.character.id, user=self.player)
-
-        message = self.sent(group_send)[self.ruins.players_group]
-        self.assertEqual(message["by_user_id"], self.player.pk)
-        self.assertEqual(message["character_id"], self.character.pk)
-        self.assertEqual(message["skin"], "dark")
-        self.assertEqual(message["effects"]["megacrit"], "shake")
-        self.assertEqual(message["effects"]["six"], dice.DEFAULT_EFFECTS["six"])
-        self.assertEqual(message["effect_tint"], "event")
-        self.assertIsNone(message["player_color"])
-
-    def test_the_player_colour_travels_with_the_roll(
-        self, group_send, _send_to_channel
-    ):
-        DicePreferences.objects.create(user=self.player, effect_tint="player")
-        TablePreferences.objects.create(user=self.player, color="#4fb3ff")
-
-        self.roll(4, character_id=self.character.id, user=self.player)
-
-        for group in (self.ruins.gm_group, self.ruins.players_group):
-            with self.subTest(group=group):
-                message = self.sent(group_send)[group]
-                self.assertEqual(message["effect_tint"], "player")
-                self.assertEqual(message["player_color"], "#4fb3ff")
-
-    def test_the_automatic_player_colour_is_left_to_the_clients(
-        self, group_send, _send_to_channel
-    ):
-        # No colour chosen (or an invalid one): clients derive it from by_user_id.
-        DicePreferences.objects.create(user=self.player, effect_tint="player")
-        TablePreferences.objects.create(user=self.player, color="red")
-
-        self.roll(4, character_id=self.character.id, user=self.player)
-
-        message = self.sent(group_send)[self.ruins.players_group]
-        self.assertEqual(message["effect_tint"], "player")
-        self.assertIsNone(message["player_color"])
-        self.assertEqual(message["by_user_id"], self.player.pk)
-
-    def test_a_chosen_colour_stays_home_with_event_colours(
-        self, group_send, _send_to_channel
-    ):
-        TablePreferences.objects.create(user=self.player, color="#4fb3ff")
-
-        self.roll(4, character_id=self.character.id, user=self.player)
-
-        message = self.sent(group_send)[self.ruins.players_group]
-        self.assertEqual(message["effect_tint"], "event")
-        self.assertIsNone(message["player_color"])
-
-    def test_anonymous_or_unknown_roller_gets_the_defaults(
-        self, group_send, _send_to_channel
-    ):
+        # Anonymous or unknown rollers get the defaults.
         for user in (None, AnonymousUser()):
             with self.subTest(user=user):
                 group_send.reset_mock()
@@ -224,16 +185,47 @@ class RollBridgeTests(TestCase):
                 self.assertIsNone(message["by_user_id"])
                 self.assertEqual(message["skin"], dice.DEFAULT_SKIN)
 
-    def test_foe_roll_names_the_foe_token(self, group_send, _send_to_channel):
-        token = self.foe_token()
+        prefs = DicePreferences.objects.create(
+            user=self.player, skin="dark", effects={"megacrit": "shake"}
+        )
+        message = player_roll()[self.ruins.players_group]
+        self.assertEqual(message["by_user_id"], self.player.pk)
+        self.assertEqual(message["character_id"], self.character.pk)
+        self.assertEqual(message["skin"], "dark")
+        self.assertEqual(message["effects"]["megacrit"], "shake")
+        self.assertEqual(message["effects"]["six"], dice.DEFAULT_EFFECTS["six"])
+        self.assertEqual(message["effect_tint"], "event")
+        self.assertIsNone(message["player_color"])
 
-        self.roll(5, user=self.game_master, foe_token_id=str(token.pk))
+        # A chosen colour stays home with event colours ...
+        colour = TablePreferences.objects.create(user=self.player, color="#4fb3ff")
+        message = player_roll()[self.ruins.players_group]
+        self.assertEqual(message["effect_tint"], "event")
+        self.assertIsNone(message["player_color"])
 
-        sent = self.sent(group_send)
-        self.assertEqual(sent[self.ruins.gm_group]["foe_token_id"], str(token.pk))
-        self.assertEqual(sent[self.ruins.players_group]["foe_token_id"], str(token.pk))
-        self.assertEqual(sent[self.tavern.players_group]["foe_token_id"], str(token.pk))
-        self.assertNotIn("campaign_foe_id", sent[self.ruins.gm_group])
+        # ... and travels with the roll with player colours.
+        prefs.effect_tint = "player"
+        prefs.save()
+        sent = player_roll()
+        for group in (self.ruins.gm_group, self.ruins.players_group):
+            with self.subTest(group=group):
+                self.assertEqual(sent[group]["effect_tint"], "player")
+                self.assertEqual(sent[group]["player_color"], "#4fb3ff")
+
+        # No colour chosen (or an invalid one): clients derive it from by_user_id.
+        colour.color = "red"
+        colour.save()
+        message = player_roll()[self.ruins.players_group]
+        self.assertEqual(message["effect_tint"], "player")
+        self.assertIsNone(message["player_color"])
+        self.assertEqual(message["by_user_id"], self.player.pk)
+
+        # The table config carries the user's preferences.
+        DicePreferences.objects.create(user=self.game_master, skin="dark")
+        self.client.force_login(self.game_master)
+        config = self.client.get(self.ruins.get_absolute_url()).context["config"]
+        self.assertEqual(config["dice_prefs_url"], reverse("table:dice_prefs"))
+        self.assertEqual(config["dice_prefs"]["skin"], "dark")
 
     def test_foreign_and_malformed_foe_tokens_are_dropped(
         self, group_send, _send_to_channel
@@ -258,13 +250,25 @@ class RollBridgeTests(TestCase):
                 sent = self.sent(group_send)
                 self.assertIsNone(sent[self.ruins.gm_group]["foe_token_id"])
 
-    def test_hidden_foe_token_is_not_anchored_for_players(
+    def test_hidden_tokens_are_not_anchored_for_players(
         self, group_send, _send_to_channel
     ):
         token = self.foe_token(hidden=True)
         # Another token of the same foe does not reveal the hidden one.
-        self.foe_token()
+        visible = self.foe_token()
 
+        # A visible foe token anchors the roll for everyone.
+        self.roll(5, user=self.game_master, foe_token_id=str(visible.pk))
+        sent = self.sent(group_send)
+        for group in (
+            self.ruins.gm_group,
+            self.ruins.players_group,
+            self.tavern.players_group,
+        ):
+            self.assertEqual(sent[group]["foe_token_id"], str(visible.pk))
+        self.assertNotIn("campaign_foe_id", sent[self.ruins.gm_group])
+
+        group_send.reset_mock()
         self.roll(17, user=self.game_master, foe_token_id=str(token.pk))
 
         sent = self.sent(group_send)
@@ -275,15 +279,12 @@ class RollBridgeTests(TestCase):
         # The token is not on the other table; nothing to hide there.
         self.assertEqual(sent[self.tavern.players_group]["foe_token_id"], str(token.pk))
 
-    def test_hidden_character_token_is_not_anchored_for_players(
-        self, group_send, _send_to_channel
-    ):
+        # Hidden character tokens ...
         TableObject.objects.create(
             table=self.ruins, kind="token", character=self.character, hidden=True
         )
-
+        group_send.reset_mock()
         self.roll(3, character_id=self.character.id, user=self.game_master)
-
         sent = self.sent(group_send)
         self.assertEqual(sent[self.ruins.gm_group]["character_id"], self.character.pk)
         self.assertIsNone(sent[self.ruins.players_group]["character_id"])
@@ -291,14 +292,12 @@ class RollBridgeTests(TestCase):
             sent[self.tavern.players_group]["character_id"], self.character.pk
         )
 
-    def test_hidden_pet_token_is_not_anchored_for_players(
-        self, group_send, _send_to_channel
-    ):
+        # ... and hidden pet tokens neither.
         pet = CharacterFoe.objects.create(character=self.character, foe=self.foe)
         TableObject.objects.create(
             table=self.ruins, kind="token", character_foe=pet, hidden=True
         )
-
+        group_send.reset_mock()
         with fixed_roll(4), self.captureOnCommitCallbacks(execute=True):
             send_roll(
                 self.character.id,
@@ -308,7 +307,6 @@ class RollBridgeTests(TestCase):
                 user=self.player,
                 character_foe_id=pet.pk,
             )
-
         sent = self.sent(group_send)
         self.assertEqual(sent[self.ruins.gm_group]["character_foe_id"], pet.pk)
         self.assertIsNone(sent[self.ruins.players_group]["character_foe_id"])
@@ -351,32 +349,13 @@ class RollBridgeTests(TestCase):
         self.assertIsNone(players["token_id"])
         self.assertIsNone(players["foe_token_id"])
 
-    def test_campaign_without_tables_rolls_without_error(
+    def test_sheet_rest_and_socket_rolls_reach_the_table(
         self, group_send, _send_to_channel
     ):
-        Table.objects.all().delete()
-
-        self.assertEqual(self.roll(11, 2), [11, 2])
-
-        self.assertEqual(Roll.objects.count(), 1)
-        group_send.assert_not_called()
-
-    def test_roll_without_on_site_rolling_is_not_broadcast(
-        self, group_send, _send_to_channel
-    ):
-        Campaign.objects.filter(pk=self.campaign.pk).update(roll_on_site=False)
-
-        self.roll(4)
-
-        group_send.assert_not_called()
-
-    def test_sheet_roll_over_the_campaign_socket_reaches_the_table(
-        self, group_send, _send_to_channel
-    ):
+        # A sheet roll over the campaign socket.
         consumer = DiceConsumer()
         consumer.scope = {"user": self.player}
         consumer.room_name = self.character.ws_room_name
-
         with fixed_roll(11), self.captureOnCommitCallbacks(execute=True):
             consumer.receive(
                 text_data=json.dumps(
@@ -388,18 +367,17 @@ class RollBridgeTests(TestCase):
                     }
                 )
             )
-
         message = self.sent(group_send)[self.ruins.players_group]
         self.assertEqual(message["header"], "Agility")
         self.assertEqual(message["by_user_id"], self.player.pk)
         self.assertEqual(message["dice"], [{"value": 11, "chain": [6, 5]}])
 
-    def test_foe_panel_roll_reaches_the_table(self, group_send, _send_to_channel):
+        # A foe panel roll.
         token = self.foe_token()
         consumer = DiceConsumer()
         consumer.scope = {"user": self.game_master}
         consumer.room_name = self.campaign.ws_room_name
-
+        group_send.reset_mock()
         with fixed_roll(2), self.captureOnCommitCallbacks(execute=True):
             consumer.receive(
                 text_data=json.dumps(
@@ -412,12 +390,12 @@ class RollBridgeTests(TestCase):
                     }
                 )
             )
-
         message = self.sent(group_send)[self.ruins.gm_group]
         self.assertEqual(message["foe_token_id"], str(token.pk))
         self.assertEqual(message["by_user_id"], self.game_master.pk)
 
-    def test_rest_on_the_sheet_reaches_the_table(self, group_send, _send_to_channel):
+        # A rest on the sheet.
+        group_send.reset_mock()
         self.client.force_login(self.player)
 
         with (
@@ -451,11 +429,10 @@ class DicePreferencesViewTests(TestCase):
             content_type="application/json",
         )
 
-    def test_defaults_without_stored_preferences(self):
+    def test_post_stores_skin_and_changed_effects(self):
         self.client.force_login(self.user)
-
+        # Defaults without stored preferences.
         response = self.client.get(self.url)
-
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.json(),
@@ -466,9 +443,6 @@ class DicePreferencesViewTests(TestCase):
             },
         )
         self.assertFalse(DicePreferences.objects.exists())
-
-    def test_post_stores_skin_and_changed_effects(self):
-        self.client.force_login(self.user)
 
         response = self.post({"skin": "dark", "effects": {"one": "shake"}})
         self.assertEqual(response.status_code, 200)
@@ -486,6 +460,22 @@ class DicePreferencesViewTests(TestCase):
         self.assertEqual(prefs.skin, "dark")
         self.assertEqual(prefs.effects, {"one": "shake", "crit": "burst"})
         self.assertEqual(self.client.get(self.url).json(), response.json())
+
+        # Every skin is accepted and stored, every effect for every event.
+        for skin in dice.SKINS:
+            with self.subTest(skin=skin):
+                response = self.post({"skin": skin})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["skin"], skin)
+                self.assertEqual(DicePreferences.objects.get(user=self.user).skin, skin)
+                self.assertEqual(dice.dice_preferences(self.user)["skin"], skin)
+        for effect in dice.EFFECTS:
+            with self.subTest(effect=effect):
+                effects = dict.fromkeys(dice.EVENTS, effect)
+                response = self.post({"effects": effects})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["effects"], effects)
+                self.assertEqual(dice.dice_preferences(self.user)["effects"], effects)
 
     def test_the_effect_colour_is_stored_and_switched_back(self):
         self.client.force_login(self.user)
@@ -505,84 +495,15 @@ class DicePreferencesViewTests(TestCase):
             response.json(), {**response.json(), "skin": "dark", "effect_tint": "event"}
         )
 
-    def test_every_effect_is_accepted_for_every_event(self):
-        self.client.force_login(self.user)
-        for effect in dice.EFFECTS:
-            with self.subTest(effect=effect):
-                effects = dict.fromkeys(dice.EVENTS, effect)
-                response = self.post({"effects": effects})
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.json()["effects"], effects)
-
-    def test_every_skin_is_accepted(self):
-        self.client.force_login(self.user)
-        for skin in dice.SKINS:
-            with self.subTest(skin=skin):
-                response = self.post({"skin": skin})
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.json()["skin"], skin)
-
-    def test_the_newer_skins_and_effects_are_stored(self):
-        self.client.force_login(self.user)
-        for skin, effect in (
-            ("bone", "lightning"),
-            ("clockwork", "frostbloom"),
-            ("ruby", "starfall"),
-            ("neon", "lightning"),
-            ("opal", "vortex"),
-            ("pixel", "confetti"),
-            ("porcelain", "halo"),
-            ("sigil", "tendrils"),
-            ("amber", "petals"),
-        ):
-            with self.subTest(skin=skin, effect=effect):
-                response = self.post({"skin": skin, "effects": {"megacrit": effect}})
-                self.assertEqual(response.status_code, 200)
-                prefs = DicePreferences.objects.get(user=self.user)
-                self.assertEqual(prefs.skin, skin)
-                self.assertEqual(prefs.effects["megacrit"], effect)
-
-    def test_the_looks_and_table_content_skins_are_accepted_and_stored(self):
-        self.client.force_login(self.user)
-        for skin in (
-            "marble",
-            "amethyst",
-            "sapphire",
-            "gold",
-            "stone",
-            "aurora",
-            "carbon",
-            "toxic",
-            "parchment",
-            "bloodmoon",
-            "sakura",
-            "tigerseye",
-            "opal",
-            "malachite",
-            "amber",
-            "meteorite",
-            "titanium",
-            "rust",
-            "ammonite",
-            "honeycomb",
-            "dragonscale",
-            "sigil",
-            "cloisonne",
-            "porcelain",
-            "kintsugi",
-            "circuit",
-            "pixel",
-        ):
-            with self.subTest(skin=skin):
-                response = self.post({"skin": skin})
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.json()["skin"], skin)
-                prefs = DicePreferences.objects.get(user=self.user)
-                self.assertEqual(prefs.skin, skin)
-                self.assertEqual(dice.dice_preferences(self.user)["skin"], skin)
-
     def test_invalid_values_are_refused(self):
+        # Login is required.
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.post({"skin": "dark"}).status_code, 403)
+
         self.client.force_login(self.user)
+        self.client.handler.enforce_csrf_checks = True
+        self.assertEqual(self.post({"skin": "dark"}).status_code, 403)
+        self.client.handler.enforce_csrf_checks = False
 
         for data in (
             {"skin": "plutonium"},
@@ -607,28 +528,26 @@ class DicePreferencesViewTests(TestCase):
         self.assertEqual(self.post(None, raw=deep).status_code, 400)
         self.assertFalse(DicePreferences.objects.exists())
 
-    def test_login_required(self):
-        self.assertEqual(self.client.get(self.url).status_code, 403)
-        self.assertEqual(self.post({"skin": "dark"}).status_code, 403)
-        self.assertFalse(DicePreferences.objects.exists())
+        # Errors are translated.
+        with translation.override("de"):
+            response = self.client.post(
+                self.url,
+                json.dumps({"skin": "plutonium"}),
+                content_type="application/json",
+                headers={"accept-language": "de"},
+            )
+            self.assertEqual(
+                str(DicePreferences._meta.verbose_name), "Würfeleinstellungen"
+            )
+        self.assertEqual(response.json(), {"error": "Unbekanntes Würfeldesign."})
 
-    def test_post_needs_csrf_token(self):
-        self.client.force_login(self.user)
-        self.client.handler.enforce_csrf_checks = True
-
-        response = self.post({"skin": "dark"})
-
-        self.assertEqual(response.status_code, 403)
-        self.assertFalse(DicePreferences.objects.exists())
-
-    def test_invalid_stored_values_fall_back_to_defaults(self):
+        # Invalid stored values fall back to the defaults.
         DicePreferences.objects.create(
             user=self.user,
             skin="plutonium",
             effects={"one": "boom", "x": "glow"},
             effect_tint="rainbow",
         )
-
         self.assertEqual(
             dice.dice_preferences(self.user),
             {
@@ -638,50 +557,9 @@ class DicePreferencesViewTests(TestCase):
             },
         )
 
-    def test_table_config_carries_the_users_preferences(self):
-        game_master = User.objects.create_user("game-master")
-        currency = CurrencyMap.objects.create(name="Coins")
-        campaign = Campaign.objects.create(
-            name="Campaign",
-            created_by=game_master,
-            world_extension=Extension.objects.create(
-                name_de="World", identifier="world", type="w"
-            ),
-            epoch_extension=Extension.objects.create(
-                name_de="Epoch", identifier="epoch", type="e"
-            ),
-            currency_map=currency,
-        )
-        table = Table.objects.create(campaign=campaign, name="Ruins")
-        DicePreferences.objects.create(user=game_master, skin="dark")
-        self.client.force_login(game_master)
-
-        response = self.client.get(table.get_absolute_url())
-
-        config = response.context["config"]
-        self.assertEqual(config["dice_prefs_url"], self.url)
-        self.assertEqual(config["dice_prefs"]["skin"], "dark")
-
-    def test_errors_are_translated(self):
-        self.client.force_login(self.user)
-
-        with translation.override("de"):
-            response = self.client.post(
-                self.url,
-                json.dumps({"skin": "plutonium"}),
-                content_type="application/json",
-                headers={"accept-language": "de"},
-            )
-
-        self.assertEqual(response.json(), {"error": "Unbekanntes Würfeldesign."})
-        with translation.override("de"):
-            self.assertEqual(
-                str(DicePreferences._meta.verbose_name), "Würfeleinstellungen"
-            )
-
 
 class SkinRegistryTest(SimpleTestCase):
-    def test_server_and_client_know_the_same_skins(self):
+    def test_server_and_client_know_the_same_skins_and_effects(self):
         source = (
             Path(dice.__file__).parent / "static" / "table" / "js" / "diceSkins.js"
         ).read_text(encoding="utf-8")
@@ -690,21 +568,11 @@ class SkinRegistryTest(SimpleTestCase):
 
         self.assertEqual(tuple(names), dice.SKINS)
 
-    def test_every_skin_fits_the_model_field(self):
-        max_length = DicePreferences._meta.get_field("skin").max_length
-        for skin in dice.SKINS:
-            with self.subTest(skin=skin):
-                self.assertLessEqual(len(skin), max_length)
-
-    def test_every_skin_has_a_label_and_a_known_family(self):
-        source = (
-            Path(dice.__file__).parent / "static" / "table" / "js" / "diceSkins.js"
-        ).read_text(encoding="utf-8")
+        # Every skin has a label and a known family.
         families = re.search(
             r"DICE_SKIN_FAMILIES = \[(.*?)\];", source, re.DOTALL
         ).group(1)
         families = set(re.findall(r'"(\w+)"', families))
-        block = re.search(r"const SKINS = \{(.*?)\n\};", source, re.DOTALL).group(1)
         # Each entry runs from its name to the next one, on one line or several.
         entries = re.split(r"^  (\w+): \{", block, flags=re.M)[1:]
         skin_families = {
@@ -723,7 +591,7 @@ class SkinRegistryTest(SimpleTestCase):
             with self.subTest(family=family):
                 self.assertIn(f"dice.family.{family}", labels)
 
-    def test_server_and_client_know_the_same_effects(self):
+        # The same effects, grouped, all with labels.
         source = (
             Path(dice.__file__).parent / "static" / "table" / "js" / "DiceEffects.js"
         ).read_text(encoding="utf-8")
@@ -742,10 +610,15 @@ class SkinRegistryTest(SimpleTestCase):
         self.assertCountEqual(
             members, [name for name in dice.EFFECTS if name != "none"]
         )
-        labels = table_labels()
         for group, _body in grouped:
             with self.subTest(group=group):
                 self.assertIn(f"dice.effectGroup.{group}", labels)
         for name in dice.EFFECTS:
             with self.subTest(effect=name):
                 self.assertIn(f"dice.effect.{name}", labels)
+
+    def test_every_skin_fits_the_model_field(self):
+        max_length = DicePreferences._meta.get_field("skin").max_length
+        for skin in dice.SKINS:
+            with self.subTest(skin=skin):
+                self.assertLessEqual(len(skin), max_length)

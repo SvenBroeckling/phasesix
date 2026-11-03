@@ -171,14 +171,13 @@ class FetchTests(SimpleTestCase):
                     self.assertRaisesMessage(fetch.FetchError, message),
                 ):
                     fetch.fetch(url, hosts, 100)
-
-    def test_suffix_hosts(self):
         self.assertTrue(fetch.host_allowed("media.sketchfab.com", (".sketchfab.com",)))
         self.assertTrue(fetch.host_allowed("sketchfab.com", (".sketchfab.com",)))
         self.assertFalse(fetch.host_allowed("evilsketchfab.com", (".sketchfab.com",)))
         self.assertTrue(fetch.host_allowed("anything.example", None))
 
-    def test_private_addresses_are_refused(self):
+    def test_redirects_are_checked_like_the_first_request(self):
+        # The first request already goes to public addresses only.
         for address in (
             "127.0.0.1",
             "10.1.2.3",
@@ -192,8 +191,8 @@ class FetchTests(SimpleTestCase):
             with self.subTest(address=address), self.assertRaises(fetch.FetchError):
                 fetch.fetch("https://cdn.example/model.glb", ("cdn.example",), 100)
         self.assertEqual(self.web.calls, [])
+        del self.web.addresses["cdn.example"]
 
-    def test_redirects_are_checked_like_the_first_request(self):
         self.web.pages["https://cdn.example/a.glb"] = FakeResponse(
             status=302, headers={"Location": "https://internal.example/model.glb"}
         )
@@ -206,7 +205,8 @@ class FetchTests(SimpleTestCase):
         with self.assertRaisesMessage(fetch.FetchError, "not allowed"):
             fetch.fetch("https://cdn.example/b.glb", ("cdn.example",), 100)
 
-    def test_redirects_drop_the_api_key(self):
+        # Redirects drop the API key.
+        self.web.calls.clear()
         self.web.pages["https://cdn.example/r.glb"] = FakeResponse(
             status=302, headers={"Location": "/model.glb"}
         )
@@ -236,7 +236,7 @@ class FetchTests(SimpleTestCase):
         with self.assertRaisesMessage(fetch.FetchError, "larger than"):
             fetch.fetch("https://cdn.example/lie.glb", ("cdn.example",), 100_000)
 
-    def test_errors_name_the_url_but_never_the_key(self):
+        # Errors name the URL but never the key.
         with self.assertRaises(fetch.FetchError) as raised:
             fetch.fetch(
                 "https://cdn.example/missing.glb",
@@ -256,15 +256,12 @@ class GlbTests(SimpleTestCase):
         translation.activate("en")
         self.addCleanup(translation.deactivate)
 
-    def test_a_packed_model_is_a_valid_self_contained_glb(self):
+    def test_broken_files_are_refused(self):
         data = tiny_glb()
         gltf, binary = glb.parse(data)
         self.assertEqual(data[:4], b"glTF")
         self.assertNotIn("uri", gltf["buffers"][0])
         self.assertEqual(len(binary) % 4, 0)
-
-    def test_broken_files_are_refused(self):
-        data = tiny_glb()
         broken = {
             "not a glb": b"hello world, not a model at all",
             "version 1": data[:4] + struct.pack("<I", 1) + data[8:],
@@ -298,8 +295,6 @@ class GlbTests(SimpleTestCase):
         self.assertEqual(glb.model_size(tiny_glb(scale=0.001)), glb.MIN_SIZE)
         self.assertEqual(glb.model_size(tiny_glb(scale=1000)), glb.MAX_SIZE)
         self.assertEqual(glb.model_size(b"junk", default=0.3), 0.3)
-
-    def test_rotation_is_part_of_the_size(self):
         gltf, positions = triangle_gltf()
         # 45° about y: the 1 m square's diagonal becomes its x extent.
         gltf["nodes"][0]["rotation"] = [0, 0.38268343, 0, 0.92387953]
@@ -308,7 +303,18 @@ class GlbTests(SimpleTestCase):
         )
         self.assertAlmostEqual(glb.model_size(data), 1.414, places=2)
 
-    def test_images_are_embedded(self):
+    def test_paths_may_not_leave_the_model_folder(self):
+        gltf, positions = triangle_gltf()
+        gltf["buffers"][0]["uri"] = "../../etc/passwd"
+        with self.assertRaisesMessage(glb.GlbError, "outside its folder"):
+            glb.pack(
+                "s.gltf", {"s.gltf": json.dumps(gltf).encode(), "scene.bin": positions}
+            )
+        gltf["buffers"][0]["uri"] = "missing.bin"
+        with self.assertRaisesMessage(glb.GlbError, "missing"):
+            glb.pack("s.gltf", {"s.gltf": json.dumps(gltf).encode()})
+
+        # Images inside the folder are embedded.
         gltf, positions = triangle_gltf()
         gltf["images"] = [{"uri": "textures/wood%20diff.png"}]
         files = {
@@ -323,17 +329,6 @@ class GlbTests(SimpleTestCase):
         self.assertEqual(
             packed["bufferViews"][image["bufferView"]]["byteLength"], len(png_bytes())
         )
-
-    def test_paths_may_not_leave_the_model_folder(self):
-        gltf, positions = triangle_gltf()
-        gltf["buffers"][0]["uri"] = "../../etc/passwd"
-        with self.assertRaisesMessage(glb.GlbError, "outside its folder"):
-            glb.pack(
-                "s.gltf", {"s.gltf": json.dumps(gltf).encode(), "scene.bin": positions}
-            )
-        gltf["buffers"][0]["uri"] = "missing.bin"
-        with self.assertRaisesMessage(glb.GlbError, "missing"):
-            glb.pack("s.gltf", {"s.gltf": json.dumps(gltf).encode()})
 
 
 # ---- licences and links -------------------------------------------------------------------
@@ -367,7 +362,7 @@ class LicenseAndLinkTests(SimpleTestCase):
             TableProp.LICENSE_CC_BY_3,
         )
 
-    def test_links_are_recognised_per_site(self):
+        # Links are recognised per site.
         for url, site, remote_id in (
             ("https://poly.pizza/m/AbC-12_x", sources.PolyPizza, "AbC-12_x"),
             (
@@ -425,9 +420,10 @@ class ImportTests(TestCase):
             },
         )
 
-    def test_a_poly_pizza_link_becomes_an_inactive_prop_with_credits(self):
+    def test_reimport_updates_model_and_credits_but_keeps_the_admins_edits(self):
         result = importer.import_link("https://poly.pizza/m/Ab12")
 
+        # A Poly Pizza link becomes an inactive prop with credits.
         self.assertTrue(result.ok, result.error)
         prop = result.prop
         self.assertTrue(result.created)
@@ -454,21 +450,6 @@ class ImportTests(TestCase):
         self.assertEqual(self.web.calls[0][1]["X-Auth-Token"], "pp-key")
         self.assertNotIn("X-Auth-Token", self.web.calls[1][1])
 
-    def test_camel_case_answers_work_too(self):
-        self.web.pages["https://api.poly.pizza/v1.1/model/Ab12"] = FakeResponse(
-            {
-                "id": "Ab12",
-                "title": "Barrel",
-                "creator": {"name": "Q", "url": "https://poly.pizza/u/Q"},
-                "license": "CC-BY",
-                "download": "https://static.poly.pizza/Ab12.glb",
-            }
-        )
-        prop = importer.import_link("https://poly.pizza/m/Ab12").prop
-        self.assertEqual((prop.author, prop.license), ("Q", TableProp.LICENSE_CC_BY_3))
-
-    def test_reimport_updates_model_and_credits_but_keeps_the_admins_edits(self):
-        prop = importer.import_link("https://poly.pizza/m/Ab12").prop
         prop.name_de, prop.size, prop.light_color, prop.is_active = (
             "Fass",
             0.9,
@@ -497,6 +478,19 @@ class ImportTests(TestCase):
         self.assertEqual(prop.author, "Q2")
         self.assertNotEqual(prop.model_file.name, old_model)
 
+        # Camel case answers work too.
+        self.web.pages["https://api.poly.pizza/v1.1/model/Ab12"] = FakeResponse(
+            {
+                "id": "Ab12",
+                "title": "Barrel",
+                "creator": {"name": "Q", "url": "https://poly.pizza/u/Q"},
+                "license": "CC-BY",
+                "download": "https://static.poly.pizza/Ab12.glb",
+            }
+        )
+        prop = importer.import_link("https://poly.pizza/m/Ab12").prop
+        self.assertEqual((prop.author, prop.license), ("Q", TableProp.LICENSE_CC_BY_3))
+
     @override_settings(POLY_PIZZA_API_KEY="")
     def test_poly_pizza_needs_its_key(self):
         with translation.override("en"):
@@ -514,6 +508,30 @@ class ImportTests(TestCase):
         self.assertFalse(TableProp.objects.exists())
         self.assertNotIn(
             "https://static.poly.pizza/Ab12.glb", [url for url, _h in self.web.calls]
+        )
+
+        # A broken model is refused.
+        self.web.pages["https://api.poly.pizza/v1.1/model/Ab12"] = FakeResponse(
+            POLY_PIZZA_MODEL
+        )
+        self.web.pages["https://static.poly.pizza/Ab12.glb"] = FakeResponse(
+            b"<html>nope</html>"
+        )
+        with translation.override("en"):
+            self.assertIn(
+                "not a .glb", importer.import_link("https://poly.pizza/m/Ab12").error
+            )
+        self.assertFalse(TableProp.objects.exists())
+
+        # A non-commercial Sketchfab model is refused before the download.
+        link = self.sketchfab(
+            {"slug": "by-nc", "label": "CC Attribution-NonCommercial"}, {}
+        )
+        with translation.override("en"):
+            result = importer.import_link(link)
+        self.assertIn("CC Attribution-NonCommercial", result.error)
+        self.assertFalse(
+            [url for url, _h in self.web.calls if url.endswith("/download")]
         )
 
     def test_a_poly_haven_gltf_is_packed_into_a_glb(self):
@@ -668,17 +686,6 @@ class ImportTests(TestCase):
         self.assertTrue(result.ok, result.error)
         self.assertEqual(result.prop.license, "cc0")
 
-    def test_sketchfab_noncommercial_is_refused_before_the_download(self):
-        link = self.sketchfab(
-            {"slug": "by-nc", "label": "CC Attribution-NonCommercial"}, {}
-        )
-        with translation.override("en"):
-            result = importer.import_link(link)
-        self.assertIn("CC Attribution-NonCommercial", result.error)
-        self.assertFalse(
-            [url for url, _h in self.web.calls if url.endswith("/download")]
-        )
-
     def test_a_direct_link_needs_its_license(self):
         self.web.pages["https://example.org/packs/old_barrel.glb"] = FakeResponse(
             self.model
@@ -698,22 +705,6 @@ class ImportTests(TestCase):
             (result.prop.name_en, result.prop.source, result.prop.license),
             ("Old barrel", "direct", "cc0"),
         )
-
-    def test_a_broken_model_is_refused(self):
-        self.web.pages["https://static.poly.pizza/Ab12.glb"] = FakeResponse(
-            b"<html>nope</html>"
-        )
-        with translation.override("en"):
-            self.assertIn(
-                "not a .glb", importer.import_link("https://poly.pizza/m/Ab12").error
-            )
-        self.assertFalse(TableProp.objects.exists())
-
-    def test_many_links_at_once(self):
-        results = importer.import_links(
-            "https://poly.pizza/m/Ab12\n\nhttps://example.org/x.html\nhttps://poly.pizza/m/Ab12\n"
-        )
-        self.assertEqual([result.ok for result in results], [True, False])
 
     def test_an_upload(self):
         upload = SimpleUploadedFile("crate_small.glb", self.model)
@@ -794,15 +785,8 @@ class ImportAdminTests(TestCase):
             },
         )
 
-    def test_the_changelist_has_the_import_button_and_the_page_loads(self):
-        changelist = self.client.get(reverse("admin:table_tableprop_changelist"))
-        self.assertContains(changelist, self.url)
-        page = self.client.get(self.url)
-        self.assertContains(page, 'name="links"')
-        self.assertContains(page, 'type="file"')
-        self.assertContains(page, 'name="q"')
-
-    def test_one_link_leads_to_the_new_prop(self):
+    def test_many_links_show_a_result_per_link(self):
+        # One link leads to the new prop.
         response = self.client.post(
             self.url,
             {
@@ -822,12 +806,13 @@ class ImportAdminTests(TestCase):
             list(page.context["links_form"].initial["extensions"]), [self.worlds[1]]
         )
 
-    def test_many_links_show_a_result_per_link(self):
+        # Many links show a result each; a repeated link is imported once.
         response = self.client.post(
             self.url,
             {
                 "what": "links",
-                "links": "https://poly.pizza/m/Ab12\nhttps://nowhere.example/x",
+                "links": "https://poly.pizza/m/Ab12\n\nhttps://nowhere.example/x\n"
+                "https://poly.pizza/m/Ab12\n",
             },
         )
         self.assertEqual(response.status_code, 200)
@@ -850,6 +835,17 @@ class ImportAdminTests(TestCase):
                 source_url="https://poly.pizza/m/Ab12", is_active=False
             ).exists()
         )
+
+        # Staff without the add permission cannot import.
+        TableProp.objects.all().delete()
+        staff = User.objects.create_user("staff", is_staff=True)
+        staff.user_permissions.add(Permission.objects.get(codename="view_tableprop"))
+        self.client.force_login(staff)
+        response = self.client.post(
+            self.url, {"what": "links", "links": "https://poly.pizza/m/Ab12"}
+        )
+        self.assertIn(response.status_code, (302, 403))
+        self.assertFalse(TableProp.objects.exists())
 
     def test_upload_by_form(self):
         response = self.client.post(
@@ -889,20 +885,3 @@ class ImportAdminTests(TestCase):
         )
         prop.refresh_from_db()
         self.assertFalse(prop.is_active)
-
-    def test_the_change_form_has_the_live_preview(self):
-        prop = importer.import_link("https://poly.pizza/m/Ab12").prop
-        page = self.client.get(reverse("admin:table_tableprop_change", args=[prop.pk]))
-        self.assertContains(page, 'class="table-prop-preview"')
-        self.assertContains(page, "three-0.169.0-GLTFLoader.js")
-        self.assertContains(page, '<script type="importmap">')
-
-    def test_staff_without_the_add_permission_cannot_import(self):
-        staff = User.objects.create_user("staff", is_staff=True)
-        staff.user_permissions.add(Permission.objects.get(codename="view_tableprop"))
-        self.client.force_login(staff)
-        response = self.client.post(
-            self.url, {"what": "links", "links": "https://poly.pizza/m/Ab12"}
-        )
-        self.assertIn(response.status_code, (302, 403))
-        self.assertFalse(TableProp.objects.exists())

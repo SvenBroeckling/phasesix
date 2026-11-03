@@ -144,6 +144,10 @@ class GhostCursorSocketTests(TransactionTestCase):
         player = await self.join(self.player)
         other = await self.join(self.other_player)
 
+        # Players may not switch them.
+        await player.send_json_to({"type": "table.update", "patch": {"cursors": False}})
+        self.assertEqual((await player.receive_json_from())["type"], "error")
+
         await gm.send_json_to({"type": "table.update", "patch": {"cursors": False}})
         for socket in (gm, player, other):
             updated = await socket.receive_json_from()
@@ -202,14 +206,6 @@ class GhostCursorSocketTests(TransactionTestCase):
                 )
         self.assertTrue(await gm.receive_nothing())
 
-    async def test_players_may_not_switch_cursors(self):
-        player = await self.join(self.player)
-        await player.send_json_to({"type": "table.update", "patch": {"cursors": False}})
-        message = await player.receive_json_from()
-        self.assertEqual(message["type"], "error")
-        table = await database_sync_to_async(Table.objects.get)(pk=self.table.pk)
-        self.assertTrue(table_settings.cursors_enabled(table))
-
 
 class CursorStyleRegistryTest(SimpleTestCase):
     def test_server_and_client_know_the_same_styles(self):
@@ -233,11 +229,13 @@ class CursorSettingTests(TestCase):
     def setUp(self):
         create_table_world(self)
 
-    def test_cursors_are_on_by_default(self):
+    def test_the_switch_is_cleaned_and_stored(self):
         self.assertTrue(table_settings.cursors_enabled(self.table))
         self.assertIs(self.table.as_dict()["cursors"], True)
+        for value in (0, 1, "false", None, {}):
+            with self.subTest(value=value), self.assertRaises(ProtocolError):
+                table_settings.clean_table_patch(self.table, {"cursors": value})
 
-    def test_the_switch_is_cleaned_and_stored(self):
         cleaned = table_settings.clean_table_patch(self.table, {"cursors": False})
         self.assertEqual(cleaned, {"cursors": False})
         table_settings.apply_table_patch(self.table, cleaned)
@@ -245,11 +243,6 @@ class CursorSettingTests(TestCase):
         self.assertIs(self.table.settings["cursors"], False)
         self.assertIs(self.table.as_dict()["cursors"], False)
 
-    def test_only_booleans_are_accepted(self):
-        for value in (0, 1, "false", None, {}):
-            with self.subTest(value=value), self.assertRaises(ProtocolError):
-                table_settings.clean_table_patch(self.table, {"cursors": value})
-
-    def test_a_broken_stored_value_reads_as_on(self):
+        # A broken stored value reads as on.
         self.table.settings = {"cursors": "no"}
         self.assertTrue(table_settings.cursors_enabled(self.table))
