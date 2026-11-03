@@ -3,7 +3,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from functools import cached_property
 
-from django.db.models import Q
+from django.core.exceptions import FieldDoesNotExist
+from django.db.models import Prefetch, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import get_language
@@ -14,12 +15,15 @@ from apps.armory.models import (
     Item,
     ItemType,
     RiotGear,
+    RiotGearModifier,
+    RiotGearProtection,
     RiotGearType,
     Weapon,
     WeaponType,
 )
 from apps.body_modifications.models import (
     BodyModification,
+    BodyModificationModifier,
     BodyModificationSocketLocation,
     BodyModificationType,
 )
@@ -42,10 +46,11 @@ from apps.homebrew.forms import (
     CreateWeaponKeywordFormSet,
 )
 from apps.homebrew.models import exclude_homebrew, lore_plot_of
-from apps.horror.models import Quirk, QuirkCategory
+from apps.horror.models import Quirk, QuirkCategory, QuirkModifier
 from apps.magic.models import BaseSpell, SpellOrigin
-from apps.potions.models import Recipe, RecipeCategory
+from apps.potions.models import Recipe, RecipeCategory, RecipeIngredient
 from apps.rules.models import (
+    MODIFIER_RELATIONS,
     Extension,
     Foe,
     FoeType,
@@ -54,6 +59,13 @@ from apps.rules.models import (
     filter_for_extensions,
 )
 from apps.worlds.models import Language, LanguageGroup
+
+
+def prefetch_modifiers(related_name, model):
+    """Prefetch ``related_name`` modifiers with what ``modifier_widget`` shows."""
+    return Prefetch(
+        related_name, queryset=model.objects.select_related(*MODIFIER_RELATIONS)
+    )
 
 
 @dataclass
@@ -90,6 +102,8 @@ class CharacterObject:
     object_type = None
     homebrew_form_class = None
     homebrew_formset_class = None
+    #: List categories without objects too (``category_listing``).
+    lists_empty_categories = False
 
     def get_price(self, pk):
         """Default price for non-priced objects is 0."""
@@ -135,6 +149,7 @@ class CharacterObject:
         self.request = request
         self.omit_category_qs = omit_category_qs
         self._objects = {}  # get_object's catalog objects by pk
+        self._extension_qs = None
 
     @property
     def character_or_campaign(self):
@@ -159,23 +174,70 @@ class CharacterObject:
         except AttributeError:  # model without extensions
             return self.model.objects.all()
 
+    def order_categories(self, qs):
+        """The order of the picker's category tabs; the model's by default."""
+        return qs
+
     def get_category_qs(self):
         qs = self.get_category_candidates()
-        return qs.filter(
-            id__in=[
-                category.id
-                for category in qs
-                if self.choosable(
-                    filter_for_extensions(
-                        category.child_item_qs(), self.get_extension_qs()
-                    )
-                ).exists()
-            ]
-        ).distinct()
+        return (
+            self.order_categories(qs)
+            .filter(
+                id__in=[
+                    category.id
+                    for category in qs
+                    if self.choosable(
+                        filter_for_extensions(
+                            category.child_item_qs(), self.get_extension_qs()
+                        )
+                    ).exists()
+                ]
+            )
+            .distinct()
+        )
 
     def choosable(self, qs):
         """The objects of ``qs`` the character may add; all of them by default."""
         return qs
+
+    def prefetch_cards(self, qs):
+        """``qs`` with what the picker cards of these objects show.
+
+        The homebrew author ("Made by") by default; subclasses add the
+        relations their widget lists.
+        """
+        try:
+            self.child_model._meta.get_field("created_by")
+        except FieldDoesNotExist:
+            return qs
+        return qs.select_related("created_by__profile")
+
+    def category_objects(self, category):
+        """The canon objects of ``category`` the picker lists, as a queryset."""
+        items = filter_for_extensions(category.child_item_qs(), self.get_extension_qs())
+        return self.prefetch_cards(self.choosable(exclude_homebrew(items)))
+
+    @cached_property
+    def category_listing(self):
+        """``[(category, objects)]`` for the picker's category tabs and panels.
+
+        Each category is fetched once with its cards' relations; categories
+        without objects are left out unless ``lists_empty_categories``.
+        """
+        if self.omit_category_qs:
+            return []
+        listing = []
+        categories = self.order_categories(self.get_category_candidates().distinct())
+        for category in categories:
+            objects = list(self.category_objects(category))
+            if objects or self.lists_empty_categories:
+                listing.append((category, objects))
+        return listing
+
+    @cached_property
+    def homebrew_listing(self):
+        """The picker's homebrew tab: ``get_homebrew_qs`` with the cards' relations."""
+        return list(self.prefetch_cards(self.get_homebrew_qs()))
 
     def get_homebrew_qs(self):
         """The character's or campaign's homebrew, and for an NPC of a master
@@ -221,11 +283,14 @@ class CharacterObject:
         return self._objects[pk]
 
     def get_extension_qs(self):
-        if self.character_or_campaign is None:
-            return Extension.objects.for_world(self.request.world)
-        if not self.character_or_campaign.extensions.exists():
-            return Extension.objects.for_world(self.request.world)
-        return self.character_or_campaign.extensions.all()
+        """The extensions the objects must be in; a lazy queryset, decided once."""
+        if self._extension_qs is None:
+            owner = self.character_or_campaign
+            if owner is None or not owner.extensions.exists():
+                self._extension_qs = Extension.objects.for_world(self.request.world)
+            else:
+                self._extension_qs = owner.extensions.all()
+        return self._extension_qs
 
     def remove(self, pk):
         raise NotImplementedError("Remove method not implemented")
@@ -301,6 +366,13 @@ class WeaponObject(CurrencyBudgetMixin, CharacterObject):
     homebrew_form_class = CreateWeaponForm
     homebrew_formset_class = CreateWeaponKeywordFormSet
 
+    def prefetch_cards(self, qs):
+        return (
+            super()
+            .prefetch_cards(qs)
+            .prefetch_related("weaponkeyword_set__keyword", "attack_modes")
+        )
+
     def get_price(self, pk):
         return self.get_object(pk).price
 
@@ -352,6 +424,22 @@ class RiotGearObject(CurrencyBudgetMixin, CharacterObject):
     homebrew_form_class = CreateRiotGearForm
     homebrew_formset_class = CreateRiotGearProtectionFormSet
 
+    def prefetch_cards(self, qs):
+        return (
+            super()
+            .prefetch_cards(qs)
+            .select_related("type")
+            .prefetch_related(
+                prefetch_modifiers("riotgearmodifier_set", RiotGearModifier),
+                Prefetch(
+                    "riotgearprotection_set",
+                    queryset=RiotGearProtection.objects.select_related(
+                        "protection_type"
+                    ).order_by("protection_type__ordering"),
+                ),
+            )
+        )
+
     def get_price(self, pk):
         return self.get_object(pk).price
 
@@ -388,8 +476,17 @@ class SpellObject(CharacterObject):
             return self.character.unlocked_spell_origins
         return SpellOrigin.objects.all()
 
+    # Unlocked origins are listed even without spells.
+    lists_empty_categories = True
+
+    def prefetch_cards(self, qs):
+        return (
+            super()
+            .prefetch_cards(qs)
+            .select_related("type__reference_attribute", "variant", "shape", "origin")
+        )
+
     def get_category_qs(self):
-        # Unlocked origins are listed even without spells.
         return self.get_category_candidates()
 
     def remove(self, pk):
@@ -411,6 +508,14 @@ class TemplateObject(CharacterObject):
 
     def get_category_candidates(self):
         return super().get_category_candidates().filter(allow_for_reputation=True)
+
+    def prefetch_cards(self, qs):
+        # The category tabs' child_item_qs already fetch for_cards.
+        return qs
+
+    @cached_property
+    def homebrew_listing(self):
+        return list(self.get_homebrew_qs().for_cards())
 
     def choosable(self, qs):
         # The public list shows NPC-only templates too, marked as such.
@@ -456,6 +561,13 @@ class QuirkObject(CharacterObject):
     homebrew_form_class = CreateQuirkForm
     homebrew_formset_class = CreateQuirkModifierFormSet
 
+    def prefetch_cards(self, qs):
+        return (
+            super()
+            .prefetch_cards(qs)
+            .prefetch_related(prefetch_modifiers("quirkmodifier_set", QuirkModifier))
+        )
+
     def get_owned_ids(self):
         return set(self.character.characterquirk_set.values_list("quirk_id", flat=True))
 
@@ -488,8 +600,8 @@ class LanguageObject(CharacterObject):
             qs = qs.filter(language__extensions__type="w")
         return qs
 
-    def get_category_qs(self):
-        return super().get_category_qs().order_by(f"name_{get_language()}")
+    def order_categories(self, qs):
+        return qs.order_by(f"name_{get_language()}")
 
     def remove(self, pk):
         self.character.characterlanguage_set.filter(id=pk).delete()
@@ -505,6 +617,24 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
     child_model = BodyModification
     homebrew_form_class = CreateBodyModificationForm
     homebrew_formset_class = CreateBodyModificationLocationFormSet
+
+    def prefetch_cards(self, qs):
+        return (
+            super()
+            .prefetch_cards(qs)
+            .select_related("type")
+            .prefetch_related(
+                Prefetch(
+                    "bodymodificationsocketlocation_set",
+                    queryset=BodyModificationSocketLocation.objects.select_related(
+                        "socket_location"
+                    ),
+                ),
+                prefetch_modifiers(
+                    "bodymodificationmodifier_set", BodyModificationModifier
+                ),
+            )
+        )
 
     def get_price(self, pk):
         return self.get_object(pk).price
@@ -535,6 +665,14 @@ class FoeObject(CharacterObject):
     homebrew_form_class = CreateFoeForm
     homebrew_formset_class = CreateFoeActionFormSet
 
+    def prefetch_cards(self, qs):
+        return (
+            super()
+            .prefetch_cards(qs)
+            .select_related("type", "wiki_page__world")
+            .prefetch_related("foeaction_set", "resistances", "weaknesses")
+        )
+
     def remove(self, pk):
         self.character.characterfoe_set.filter(id=pk).delete()
 
@@ -550,6 +688,21 @@ class RecipeObject(CharacterObject):
     model = RecipeCategory
     child_model = Recipe
     homebrew_form_class = CreateRecipeForm
+
+    def prefetch_cards(self, qs):
+        return (
+            super()
+            .prefetch_cards(qs)
+            .select_related("difficulty")
+            .prefetch_related(
+                Prefetch(
+                    "recipeingredient_set",
+                    queryset=RecipeIngredient.objects.select_related(
+                        "ingredient", "unit"
+                    ),
+                )
+            )
+        )
 
     def get_owned_ids(self):
         return set(

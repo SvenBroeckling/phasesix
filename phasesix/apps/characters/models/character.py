@@ -698,9 +698,16 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def common_currency_unit(self):
-        return CurrencyMapUnit.objects.filter(
+        """The common unit of the character's currency map; looked up once per
+        instance and currency map (an object picker asks for it on every card)."""
+        cached = self.__dict__.get("_common_currency_unit")
+        if cached is not None and cached[0] == self.currency_map_id:
+            return cached[1]
+        unit = CurrencyMapUnit.objects.filter(
             currency_map__character__id=self.id, is_common=True
         ).latest("id")
+        self._common_currency_unit = (self.currency_map_id, unit)
+        return unit
 
     def subtract_currency(self, amount):
         """

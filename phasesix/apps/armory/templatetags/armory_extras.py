@@ -70,8 +70,31 @@ def riot_gear_widget(context, riot_gear, character=None, link_to_detail=False):
     return context
 
 
+#: Compiled ``object_widget`` templates by model; a picker renders hundreds of cards.
+_OBJECT_WIDGET_TEMPLATES = {}
+
+
 @register.simple_tag(takes_context=True)
 def object_widget(context, obj, character=None, add_button=False, link_to_detail=False):
+    template = _OBJECT_WIDGET_TEMPLATES.get(type(obj))
+    if template is None:
+        template = Template(_object_widget_source(type(obj)))
+        _OBJECT_WIDGET_TEMPLATES[type(obj)] = template
+    return template.render(
+        Context(
+            {
+                "obj": obj,
+                "character": character,
+                "add_button": add_button,
+                "link_to_detail": link_to_detail,
+                "world": context.get("world", None),
+                "user": context["user"],
+            }
+        )
+    )
+
+
+def _object_widget_source(model):
     mapping = {
         Weapon: "{% load armory_extras %}{% weapon_widget obj character=character add_button=add_button link_to_detail=link_to_detail %}",
         RiotGear: "{% load armory_extras %}{% riot_gear_widget obj character=character link_to_detail=link_to_detail %}",
@@ -84,19 +107,7 @@ def object_widget(context, obj, character=None, add_button=False, link_to_detail
         BodyModification: "{% load body_modification_extras %}{% body_modification_widget obj character=character add_button=add_button link_to_detail=link_to_detail %}",
         Recipe: "{% load potions_extras %}{% recipe_widget obj character=character add_button=add_button %}",
     }
-
-    return Template(mapping.get(type(obj), "")).render(
-        Context(
-            {
-                "obj": obj,
-                "character": character,
-                "add_button": add_button,
-                "link_to_detail": link_to_detail,
-                "world": context.get("world", None),
-                "user": context["user"],
-            }
-        )
-    )
+    return mapping.get(model, "")
 
 
 @register.inclusion_tag("portal/_searchable_object_card_list.html", takes_context=True)
@@ -119,12 +130,6 @@ def budget_cost(character_object, obj):
     if character_object.budget is None:
         return 0
     return character_object.get_cost(obj)
-
-
-@register.filter
-def choosable_by(queryset, character_object):
-    """The objects of ``queryset`` the character of the object modal may add."""
-    return character_object.choosable(queryset)
 
 
 @register.filter
