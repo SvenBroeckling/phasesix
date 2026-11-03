@@ -1,4 +1,5 @@
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management.color import no_style
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -42,6 +43,13 @@ class ProfileTestCase(TestCase):
         cls.category, _ = TemplateCategory.objects.update_or_create(
             pk=3, defaults={"name_de": "Herkunft", "name_en": "Background"}
         )
+        # The explicit pk leaves the id sequence behind; later creates would
+        # collide with it.
+        with connection.cursor() as cursor:
+            for sql in connection.ops.sequence_reset_sql(
+                no_style(), [TemplateCategory]
+            ):
+                cursor.execute(sql)
         cls.other_category = TemplateCategory.objects.create(name_de="Andere")
 
     def setUp(self):
