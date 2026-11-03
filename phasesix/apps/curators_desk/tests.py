@@ -11,6 +11,10 @@ from django.urls import reverse
 from django.utils import translation
 from PIL import Image
 
+from apps.armory.models import Item, ItemType
+from apps.characters.models import Character, Pronoun
+from apps.plots.models import Plot, PlotElement
+from apps.rules.models import Extension, Foe, FoeAction, FoeType, Lineage
 from phasesix.ai import parse_json_object
 
 
@@ -1757,12 +1761,10 @@ class HomebrewBadObjectIdTests(TestCase):
 class CreateMasterPlotTests(TestCase):
     """Staff create an empty, private master plot on the curators desk."""
 
+    Plot = Plot
+
     @classmethod
     def setUpTestData(cls):
-        from apps.plots.models import Plot
-        from apps.rules.models import Extension
-
-        cls.Plot = Plot
         cls.curator = User.objects.create_user("new-master-curator", is_staff=True)
         cls.player = User.objects.create_user("new-master-player")
         cls.epoch = Extension.objects.create(
@@ -1893,6 +1895,16 @@ class CreateMasterPlotTests(TestCase):
                 self.assertContains(response, "This field is required.")
         self.assertFalse(self.Plot.objects.exists())
 
+    def test_missing_world_and_epoch_both_show_errors(self):
+        response = self.client.post(
+            self.url, self.data(world_extension="", epoch_extension="")
+        )
+
+        errors = response.context["form"].errors
+        self.assertIn("world_extension", errors)
+        self.assertEqual(len(errors["epoch_extension"]), 1)
+        self.assertFalse(self.Plot.objects.exists())
+
     def test_new_master_works_in_the_editor_and_the_tab(self):
         self.client.post(self.url, self.data())
         master = self.Plot.objects.get()
@@ -1926,3 +1938,340 @@ class CreateMasterPlotTests(TestCase):
         )
 
         self.assertIn(master, self.Plot.objects.available_to(self.player))
+
+
+class MasterPlotLoreTests(TestCase):
+    """Staff manage a master's plot lore on its editor: foes, items and more."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign
+        from apps.homebrew.models import make_lore
+
+        cls.curator = User.objects.create_user("lore-curator", is_staff=True)
+        cls.player = User.objects.create_user("lore-player")
+        cls.epoch = Extension.objects.create(
+            name_de="Epoche", identifier="lore-epoch", type="e"
+        )
+        cls.world = Extension.objects.create(
+            name_de="Welt", identifier="lore-world", type="w"
+        )
+        cls.foe_type = FoeType.objects.create(name_de="Geister", name_en="Spirits")
+        cls.item_type = ItemType.objects.create(name_de="Kram", name_en="Gear")
+        cls.master = Plot.objects.create(
+            name="Haunted mill",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=cls.epoch,
+            world_extension=cls.world,
+            created_by=cls.curator,
+        )
+        cls.other_master = Plot.objects.create(
+            name="Other master",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=cls.epoch,
+            world_extension=cls.world,
+            created_by=cls.curator,
+        )
+        cls.element = PlotElement.objects.create(plot=cls.master, name="Mill pond")
+        cls.canon_foe = Foe.objects.create(name_de="Wolf", type=cls.foe_type)
+        cls.canon_foe.extensions.add(cls.world)
+        cls.lore_foe = make_lore(
+            Foe.objects.create(name_de="Müllergeist", type=cls.foe_type), cls.master
+        )
+        cls.foreign_lore_foe = make_lore(
+            Foe.objects.create(name_de="Fremdgeist", type=cls.foe_type),
+            cls.other_master,
+        )
+        cls.lore_item = make_lore(
+            Item.objects.create(
+                name_de="Mühlstein", type=cls.item_type, weight=1, price=1
+            ),
+            cls.master,
+        )
+        currency = CurrencyMap.objects.create(name="Coins")
+        cls.npc = Character.objects.create(
+            name="Miller",
+            created_by=cls.curator,
+            plot=cls.master,
+            pronoun=Pronoun.objects.create(nominative_de="er", dative_de="ihm"),
+            lineage=Lineage.objects.create(name_de="Mensch"),
+            currency_map=currency,
+        )
+        cls.element.npc.add(cls.npc)
+        cls.campaign = Campaign.objects.create(
+            name="Campaign",
+            created_by=cls.curator,
+            world_extension=cls.world,
+            epoch_extension=cls.epoch,
+            currency_map=currency,
+        )
+        cls.campaign_plot = cls.campaign.get_or_create_plot()
+        cls.campaign_element = PlotElement.objects.create(
+            plot=cls.campaign_plot, name="Camp"
+        )
+
+    def setUp(self):
+        self.client.force_login(self.curator)
+
+    def url(self, name, **kwargs):
+        return reverse(f"curators_desk:{name}", kwargs={"pk": self.master.pk, **kwargs})
+
+    def foe_data(self, **overrides):
+        return {
+            "name_de": "Mühlengeist",
+            "name_en": "Mill ghost",
+            "type": self.foe_type.pk,
+            "short_description_de": "Nass",
+            "short_description_en": "Wet",
+            "health": 9,
+            "movement": 4,
+            "strength": 2,
+            "dexterity": 3,
+            "mind": 4,
+            "actions": 2,
+            "stress_test_succeeded_stress": 1,
+            "stress_test_failed_stress": 2,
+            "actions-TOTAL_FORMS": 1,
+            "actions-INITIAL_FORMS": 0,
+            "actions-0-name_de": "Klammern",
+            "actions-0-name_en": "Cling",
+            "actions-0-skill": 5,
+            "actions-0-effect_de": "Hält fest",
+            "actions-0-effect_en": "Holds on",
+            **overrides,
+        }
+
+    def item_data(self, **overrides):
+        return {
+            "name_de": "Mehlsack",
+            "name_en": "Flour sack",
+            "description_de": "Schwer",
+            "description_en": "Heavy",
+            "rarity": "c",
+            "type": self.item_type.pk,
+            "weight": 2,
+            "price": 3,
+            "concealment": 0,
+            **overrides,
+        }
+
+    def lore_urls(self):
+        foe = {"object_type": "foe", "lore_pk": self.lore_foe.pk}
+        return [
+            self.url("master_plot_lore"),
+            self.url("create_master_plot_lore", object_type="foe"),
+            self.url("update_master_plot_lore", **foe),
+            self.url("delete_master_plot_lore", **foe),
+        ]
+
+    def test_editor_shows_the_masters_lore_and_create_buttons(self):
+        response = self.client.get(
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertContains(response, "Plot lore")
+        self.assertContains(response, "Müllergeist")
+        self.assertContains(response, "Mühlstein")
+        self.assertNotContains(response, "Fremdgeist")
+        for object_type in ("foe", "item"):
+            self.assertContains(
+                response, self.url("create_master_plot_lore", object_type=object_type)
+            )
+        self.assertContains(
+            response,
+            self.url(
+                "update_master_plot_lore", object_type="foe", lore_pk=self.lore_foe.pk
+            ),
+        )
+
+    def test_non_staff_are_turned_away_from_every_lore_url(self):
+        self.client.force_login(self.player)
+
+        for url in self.lore_urls():
+            with self.subTest(url=url):
+                self.assertIn(self.client.get(url).status_code, (302, 403))
+                self.assertIn(
+                    self.client.post(url, self.foe_data()).status_code, (302, 403)
+                )
+        self.assertTrue(Foe.objects.filter(pk=self.lore_foe.pk).exists())
+        self.assertFalse(Foe.objects.filter(name_de="Mühlengeist").exists())
+
+    def test_staff_open_every_lore_url(self):
+        for url in self.lore_urls():
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_create_foe_makes_lore_of_the_master_with_actions(self):
+        response = self.client.post(
+            self.url("create_master_plot_lore", object_type="foe"), self.foe_data()
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
+            fetch_redirect_response=False,
+        )
+        foe = Foe.objects.get(name_de="Mühlengeist")
+        self.assertTrue(foe.is_lore)
+        self.assertEqual(foe.homebrew_plot, self.master)
+        self.assertIsNone(foe.homebrew_campaign)
+        self.assertEqual(foe.created_by, self.curator)
+        self.assertEqual(foe.name_en, "Mill ghost")
+        self.assertEqual(foe.health, 9)
+        self.assertCountEqual(foe.extensions.all(), [self.world, self.epoch])
+        action = foe.foeaction_set.get()
+        self.assertEqual((action.name_en, action.effect_en), ("Cling", "Holds on"))
+        self.assertFalse(foe.plotelement_set.exists())
+
+    def test_create_item_makes_lore_of_the_master(self):
+        self.client.post(
+            self.url("create_master_plot_lore", object_type="item"), self.item_data()
+        )
+
+        item = Item.objects.get(name_de="Mehlsack")
+        self.assertEqual(item.homebrew_plot, self.master)
+        self.assertTrue(item.is_homebrew)
+        self.assertEqual(item.name_en, "Flour sack")
+        self.assertIn(item, Item.objects.lore(self.master))
+        self.assertNotIn(item, Item.objects.homebrew(campaign=self.campaign))
+
+    def test_create_foe_from_an_element_links_it_there(self):
+        url = self.url("create_master_plot_lore", object_type="foe")
+
+        self.client.post(f"{url}?element={self.element.pk}", self.foe_data())
+
+        foe = Foe.objects.get(name_de="Mühlengeist")
+        self.assertIn(foe, self.element.foes.all())
+
+    def test_create_refuses_an_element_of_another_plot(self):
+        url = self.url("create_master_plot_lore", object_type="foe")
+
+        response = self.client.post(
+            f"{url}?element={self.campaign_element.pk}", self.foe_data()
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(Foe.objects.filter(name_de="Mühlengeist").exists())
+
+    def test_invalid_lore_form_shows_errors_and_creates_nothing(self):
+        response = self.client.post(
+            self.url("create_master_plot_lore", object_type="foe"),
+            self.foe_data(name_de="", type=""),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("name_de", response.context["form"].errors)
+        self.assertIn("type", response.context["form"].errors)
+        self.assertEqual(Foe.objects.lore(self.master).count(), 1)
+
+    def test_only_foes_and_items_are_created_here(self):
+        for object_type in ("weapon", "nonsense"):
+            with self.subTest(object_type=object_type):
+                url = self.url("create_master_plot_lore", object_type=object_type)
+                self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_edit_changes_the_lore_object_and_its_actions(self):
+        action = FoeAction.objects.create(
+            foe=self.lore_foe, name_de="Heulen", skill=4, effect_de="Laut"
+        )
+        url = self.url(
+            "update_master_plot_lore", object_type="foe", lore_pk=self.lore_foe.pk
+        )
+
+        response = self.client.post(
+            url,
+            self.foe_data(
+                name_de="Müllergeist",
+                name_en="Miller's ghost",
+                **{
+                    "actions-INITIAL_FORMS": 1,
+                    "actions-0-id": action.pk,
+                    "actions-0-foe": self.lore_foe.pk,
+                    "actions-0-name_de": "Heulen",
+                    "actions-0-DELETE": "on",
+                },
+            ),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.lore_foe.refresh_from_db()
+        self.assertEqual(self.lore_foe.name_en, "Miller's ghost")
+        self.assertTrue(self.lore_foe.is_lore)
+        self.assertFalse(self.lore_foe.foeaction_set.exists())
+
+    def test_edit_and_delete_refuse_objects_that_are_not_this_masters_lore(self):
+        for foe in (self.foreign_lore_foe, self.canon_foe):
+            for name in ("update_master_plot_lore", "delete_master_plot_lore"):
+                with self.subTest(foe=foe.name_de, name=name):
+                    url = self.url(name, object_type="foe", lore_pk=foe.pk)
+
+                    self.assertEqual(self.client.get(url).status_code, 404)
+                    self.assertEqual(self.client.post(url).status_code, 404)
+        self.assertEqual(Foe.objects.filter(pk=self.foreign_lore_foe.pk).count(), 1)
+
+    def test_delete_removes_the_lore_and_its_links(self):
+        self.element.foes.add(self.lore_foe)
+        url = self.url(
+            "delete_master_plot_lore", object_type="foe", lore_pk=self.lore_foe.pk
+        )
+
+        modal = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
+        response = self.client.post(url)
+
+        self.assertContains(modal, "Campaigns that adopted the master keep")
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Foe.objects.filter(pk=self.lore_foe.pk).exists())
+        self.assertFalse(self.element.foes.exists())
+
+    def test_master_element_foe_picker_offers_lore_and_world_foes(self):
+        response = self.client.get(
+            reverse("plots:select_plot_foe", kwargs={"pk": self.element.pk}),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertEqual(response.context["lore_foes"], [self.lore_foe])
+        self.assertIn(self.canon_foe, response.context["foes"])
+        self.assertNotIn(self.foreign_lore_foe, response.context["foes"])
+        url = self.url("create_master_plot_lore", object_type="foe")
+        self.assertContains(response, f"{url}?element={self.element.pk}")
+
+    def test_master_links_its_own_lore_foe_but_not_another_masters(self):
+        def assign(foe):
+            return self.client.post(
+                reverse(
+                    "plots:assign_plot_foe",
+                    kwargs={"pk": self.element.pk, "foe_pk": foe.pk},
+                )
+            )
+
+        assign(self.lore_foe)
+
+        self.assertEqual(assign(self.foreign_lore_foe).status_code, 404)
+        self.assertEqual(list(self.element.foes.all()), [self.lore_foe])
+
+    def test_campaign_plot_offers_no_master_lore(self):
+        foes = Foe.objects.for_plot(self.campaign_plot)
+
+        self.assertIn(self.canon_foe, foes)
+        self.assertNotIn(self.lore_foe, foes)
+        self.assertNotIn(
+            self.lore_foe, Foe.objects.linkable_by_plot(self.campaign_plot)
+        )
+
+    def test_master_npc_pickers_offer_the_masters_lore(self):
+        for object_type, lore in (("foe", self.lore_foe), ("item", self.lore_item)):
+            with self.subTest(object_type=object_type):
+                response = self.client.get(
+                    reverse(
+                        "characters:xhr_character_objects",
+                        kwargs={"pk": self.npc.pk, "object_type": object_type},
+                    )
+                )
+
+                homebrew = response.context["character_object"].get_homebrew_qs()
+                self.assertEqual(list(homebrew), [lore])

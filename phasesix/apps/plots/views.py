@@ -1145,16 +1145,20 @@ class XhrSelectPlotFoeView(PlotElementEditMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         plot = self.object.plot
-        context["foes"] = list(
+        foes = list(
             Foe.objects.for_plot(plot)
             .exclude(id__in=self.object.foes.all())
             .select_related("type")
             .order_by("name_de")
         )
-        # Homebrew foes are made in the campaign's homebrew editor; a master has
-        # none, so its picker has no "Create new" tab.
+        # A master lists its plot lore apart; new lore foes are made in the
+        # curators desk's lore form, campaign homebrew in the homebrew editor.
+        context["lore_foes"] = [foe for foe in foes if foe.is_lore]
+        context["foes"] = [foe for foe in foes if not foe.is_lore]
         context["campaign"] = plot.campaign
-        context["create_first"] = not context["foes"]
+        context["master"] = plot if plot.is_master else None
+        context["choose_count"] = len(foes)
+        context["create_first"] = not foes
         return context
 
 

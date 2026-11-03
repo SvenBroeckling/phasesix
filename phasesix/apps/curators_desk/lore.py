@@ -1,0 +1,165 @@
+"""Plot lore in the master editor: the master's own foes, items, ... by type.
+
+Lore is homebrew of a master plot (``apps.homebrew.models.make_lore``). Staff
+create foes and items here and edit or delete any lore with a German/English
+form built from the homebrew create forms (``get_homebrew_review_form_class``).
+"""
+
+from django import forms
+from django.http import Http404
+from django.utils.translation import gettext_lazy as _
+
+from apps.campaigns.homebrew import HOMEBREW_TYPES
+from apps.characters.character_objects import get_character_object_class
+from apps.curators_desk.forms import get_homebrew_review_form_class
+from apps.homebrew.models import make_lore
+from apps.rules.models import Foe, FoeAction
+
+#: The types staff create as lore here, with their button labels; other lore
+#: (e.g. from mastering) is listed, edited and deleted.
+CREATE_TYPES = {"foe": _("New plot foe"), "item": _("New plot item")}
+
+#: A foe's actions with both languages; deletable once the foe exists.
+LoreFoeActionFormSet = forms.inlineformset_factory(
+    parent_model=Foe,
+    model=FoeAction,
+    fields=["name_de", "name_en", "skill", "effect_de", "effect_en"],
+    extra=2,
+    can_delete=True,
+    widgets={
+        "effect_de": forms.Textarea(attrs={"rows": 2}),
+        "effect_en": forms.Textarea(attrs={"rows": 2}),
+    },
+)
+
+_FORM_CACHE = {}
+
+
+def lore_types():
+    """``{object_type: (model, title, create_label, icon)}`` in homebrew tab order."""
+    return {
+        object_type: (
+            get_character_object_class(object_type).child_model,
+            title,
+            create_label,
+            icon,
+        )
+        for _related_name, object_type, title, create_label, icon in HOMEBREW_TYPES
+    }
+
+
+def lore_type(object_type):
+    """The model, title, create label and icon of ``object_type``, or 404."""
+    try:
+        return lore_types()[object_type]
+    except KeyError:
+        raise Http404("Unknown lore type") from None
+
+
+def lore_form_class(model):
+    """The homebrew create form's fields in German and English, without extensions.
+
+    A lore object's extensions are the master's (``save_lore``).
+    """
+    if model not in _FORM_CACHE:
+        review = get_homebrew_review_form_class(model)
+        if review is None:
+            raise Http404("No form for this lore type")
+        fields = [name for name in review._meta.fields if name != "extensions"]
+        _FORM_CACHE[model] = forms.modelform_factory(model, form=review, fields=fields)
+    return _FORM_CACHE[model]
+
+
+def lore_form(model, *args, **kwargs):
+    """A ``lore_form_class`` form with compact text areas."""
+    form = lore_form_class(model)(*args, **kwargs)
+    for field in form.fields.values():
+        if isinstance(field.widget, forms.Textarea):
+            field.widget.attrs["rows"] = 3
+    return form
+
+
+def field_rows(form):
+    """The form's bound fields as rows: a German field with its English one
+    beside it, up to three numbers side by side, other fields alone."""
+    english = {name for name in form.fields if name.endswith("_en")}
+    rows = []
+    numbers = []
+    for name, field in form.fields.items():
+        if name in english:
+            continue
+        if isinstance(field, (forms.IntegerField, forms.DecimalField)):
+            if len(numbers) == 3:
+                numbers = []
+            if not numbers:
+                rows.append(numbers)
+            numbers.append(form[name])
+            continue
+        numbers = []
+        twin = f"{name[:-3]}_en" if name.endswith("_de") else None
+        rows.append([form[name], form[twin]] if twin in english else [form[name]])
+    return rows
+
+
+def lore_formset(model, *args, **kwargs):
+    """The child rows edited with the object (a foe's actions), or None."""
+    if model is Foe:
+        return LoreFoeActionFormSet(*args, prefix="actions", **kwargs)
+    return None
+
+
+def master_extensions(master):
+    """The extensions new lore carries: the master's world, epoch and extensions."""
+    return [
+        master.world_extension,
+        master.epoch_extension,
+        *master.extensions.all(),
+    ]
+
+
+def save_lore(form, formset, master, user):
+    """Save a lore form (and its formset) as lore of ``master``."""
+    obj = form.save(commit=False)
+    created = obj.pk is None
+    if created and hasattr(obj, "created_by"):
+        obj.created_by = user
+    make_lore(obj, master, save=False)
+    obj.save()
+    form.save_m2m()
+    if created and hasattr(obj, "extensions"):
+        obj.extensions.set(master_extensions(master))
+    if formset is not None:
+        formset.instance = obj
+        formset.save()
+    return obj
+
+
+def lore_sections(master):
+    """Every lore type with the master's objects of that type.
+
+    Types staff can create here are always listed; the others only when the
+    master has lore of them.
+    """
+    lore = master.lore()
+    sections = []
+    for object_type, (model, title, create_label, icon) in lore_types().items():
+        objects = list(lore.get(model, model.objects.none()))
+        create_button = CREATE_TYPES.get(object_type)
+        if objects or create_button:
+            sections.append(
+                {
+                    "key": object_type,
+                    "title": title,
+                    "create_label": create_label,
+                    "icon": icon,
+                    "objects": objects,
+                    "create_button": create_button,
+                }
+            )
+    return sections
+
+
+DELETE_HINT = _(
+    "Deleting it removes it from the parts, NPCs and table tokens of this master "
+    "that use it. Campaigns that adopted the master keep their own copies."
+)

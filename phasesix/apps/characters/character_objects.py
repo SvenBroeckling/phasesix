@@ -40,6 +40,7 @@ from apps.homebrew.forms import (
     CreateWeaponForm,
     CreateWeaponKeywordFormSet,
 )
+from apps.homebrew.models import lore_plot_of
 from apps.horror.models import Quirk, QuirkCategory
 from apps.magic.models import BaseSpell, SpellOrigin
 from apps.potions.models import Recipe, RecipeCategory
@@ -168,8 +169,12 @@ class CharacterObject:
         return qs
 
     def get_homebrew_qs(self):
+        """The character's or campaign's homebrew, and for an NPC of a master
+        plot that master's plot lore (``lore_plot_of``)."""
         return self.child_model.objects.homebrew(
-            character=self.character, campaign=self.campaign
+            character=self.character,
+            campaign=self.campaign,
+            plot=lore_plot_of(self.character),
         )
 
     def get_extension_qs(self):

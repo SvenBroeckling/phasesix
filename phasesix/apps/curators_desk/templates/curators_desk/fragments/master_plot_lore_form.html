@@ -1,0 +1,61 @@
+{% load django_bootstrap5 i18n %}
+{# Create or edit one lore object of a master, in German and English. #}
+{% if lore_object %}
+  {% url 'curators_desk:update_master_plot_lore' pk=plot.id object_type=object_type lore_pk=lore_object.pk as action_url %}
+{% else %}
+  {% url 'curators_desk:create_master_plot_lore' pk=plot.id object_type=object_type as action_url %}
+{% endif %}
+<form method="post"
+      enctype="multipart/form-data"
+      action="{{ action_url }}{% if element %}?element={{ element.pk }}{% endif %}"
+      data-fetch-form="true"
+      data-fetch-form-close="modal"
+      data-fetch-form-event-after="refresh-curators-desk-master-plot-lore,refresh-campaign-plot">
+  {% csrf_token %}
+  <p class="text-body-secondary small">
+    {% if element %}
+      {% blocktrans trimmed with name=element.name %}
+        The new foe is plot lore of this master and is added to “{{ name }}”.
+      {% endblocktrans %}
+    {% else %}
+      {% trans "Plot lore of this master: not world canon, copied into every campaign that adopts it." %}
+    {% endif %}
+  </p>
+  {% bootstrap_form_errors form type="non_fields" %}
+  {% for row in field_rows %}
+    <div class="row g-md-3">
+      {% for field in row %}
+        <div class="col-md">{% bootstrap_field field %}</div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+  {% if formset %}
+    <fieldset class="mb-3">
+      <legend class="h6">{% trans "Actions" %}</legend>
+      {{ formset.management_form }}
+      {% bootstrap_formset_errors formset %}
+      {% for action_form in formset %}
+        <div class="border rounded p-2 mb-2">
+          {% for hidden in action_form.hidden_fields %}{{ hidden }}{% endfor %}
+          <div class="row g-2">
+            <div class="col-md-5">{% bootstrap_field action_form.name_de %}</div>
+            <div class="col-md-5">{% bootstrap_field action_form.name_en %}</div>
+            <div class="col-md-2">{% bootstrap_field action_form.skill %}</div>
+            <div class="col-md-6">{% bootstrap_field action_form.effect_de %}</div>
+            <div class="col-md-6">{% bootstrap_field action_form.effect_en %}</div>
+            {% if action_form.instance.pk %}
+              <div class="col-12">{% bootstrap_field action_form.DELETE %}</div>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </fieldset>
+  {% endif %}
+  <div class="d-flex align-items-center gap-2">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+    <button type="submit" class="btn btn-primary">
+      <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+      {% if lore_object %}{% trans "Save" %}{% else %}{% trans "Create" %}{% endif %}
+    </button>
+  </div>
+</form>

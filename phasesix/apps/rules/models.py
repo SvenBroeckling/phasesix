@@ -816,8 +816,8 @@ class FoeQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
     """Foes for a plot, or the campaign of a plot: canon foes, the campaign's
     own homebrew, whatever extensions it carries, and the foes the plot
     already links (a copy of a master plot links the homebrew of the campaign
-    it was made from). Other homebrew stays out; a master plot has none of
-    its own.
+    it was made from). A master plot offers its own plot lore instead of
+    campaign homebrew. Other homebrew and other masters' lore stay out.
     """
 
     def for_plot(self, plot):
@@ -847,7 +847,10 @@ class FoeQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
                 | Q(pk__in=plot.extensions.all())
             )
         return self._scoped(
-            extensions, plot.campaign, self.filter(plotelement__plot=plot)
+            extensions,
+            plot.campaign,
+            self.filter(plotelement__plot=plot),
+            master=plot if plot.is_master else None,
         )
 
     def _of_campaign(self, campaign, in_scope):
@@ -857,16 +860,18 @@ class FoeQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
             self.filter(plotelement__plot__campaign=campaign),
         )
 
-    def _scoped(self, extensions, campaign, linked):
+    def _scoped(self, extensions, campaign, linked, master=None):
         """Canon foes of ``extensions`` (any canon foe for None), the homebrew
-        of ``campaign`` and the ``linked`` foes."""
+        of ``campaign``, the plot lore of ``master`` and the ``linked`` foes."""
         canon = Q(is_homebrew=False)
         if extensions is not None:
             canon = Q(
                 pk__in=self.for_extensions(extensions).without_homebrew().values("pk")
             )
         return self.filter(
-            canon | own_homebrew_q(campaign=campaign) | Q(pk__in=linked.values("pk"))
+            canon
+            | own_homebrew_q(campaign=campaign, plot=master)
+            | Q(pk__in=linked.values("pk"))
         )
 
 

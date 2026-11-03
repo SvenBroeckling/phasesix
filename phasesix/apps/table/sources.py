@@ -137,7 +137,7 @@ def plot_foes(campaign):
 def campaign_foes(campaign):
     """Every foe a token of this campaign may link: its plot foes, the foes of
     its rule extensions (and the core) and its own homebrew foes. A master
-    plot has no homebrew foes of its own."""
+    plot offers its plot lore foes instead."""
     if is_master(campaign):
         return Foe.objects.for_plot(campaign)
     return Foe.objects.for_campaign(campaign)

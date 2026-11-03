@@ -113,15 +113,15 @@ class MasterPlotCreateForm(forms.ModelForm):
     def clean(self):
         cleaned_data = super().clean()
         world = cleaned_data.get("world_extension")
-        if world is None:
-            return cleaned_data
-        if world.fixed_epoch_id:
+        if world is not None and world.fixed_epoch_id:
             cleaned_data["epoch_extension"] = world.fixed_epoch
-        elif not cleaned_data.get("epoch_extension"):
+        elif "epoch_extension" not in self.errors and not cleaned_data.get(
+            "epoch_extension"
+        ):
             self.add_error(
                 "epoch_extension", forms.Field.default_error_messages["required"]
             )
-        if world.fixed_extensions.exists():
+        if world is not None and world.fixed_extensions.exists():
             cleaned_data["extensions"] = world.fixed_extensions.all()
         return cleaned_data
 

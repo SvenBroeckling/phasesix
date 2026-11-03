@@ -4,8 +4,14 @@ from django import forms
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.db.models import Count
-from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
+from django.http import (
+    Http404,
+    HttpResponse,
+    HttpResponseBadRequest,
+    HttpResponseRedirect,
+)
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.text import capfirst
@@ -18,6 +24,16 @@ from apps.armory.models import Item, RiotGear, Weapon, WeaponModification
 from apps.campaigns.models import Roll
 from apps.curators_desk.ai import generate_square_image, translate_to_english
 from apps.curators_desk.forms import get_homebrew_review_form_class
+from apps.curators_desk.lore import (
+    CREATE_TYPES,
+    DELETE_HINT,
+    field_rows,
+    lore_form,
+    lore_formset,
+    lore_sections,
+    lore_type,
+    save_lore,
+)
 from apps.curators_desk.utils import (
     SHORT_EN_PERCENT,
     get_homebrew_model,
@@ -976,6 +992,7 @@ class MasterPlotView(TemplateView):
         context["header_form"] = MasterPlotHeaderForm(
             instance=plot, auto_id="master-plot-%s"
         )
+        context["lore_sections"] = lore_sections(plot)
         return context
 
 
@@ -1003,6 +1020,119 @@ class CreateMasterPlotView(FormView):
         if self.request.htmx:
             return HttpResponseClientRedirect(url)
         return HttpResponseRedirect(url)
+
+
+class MasterPlotLoreView(TemplateView):
+    """The plot lore section of a master's editor, by type."""
+
+    template_name = "curators_desk/fragments/master_plot_lore.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        plot = get_object_or_404(Plot.objects.templates(), pk=self.kwargs["pk"])
+        context["plot"] = plot
+        context["lore_sections"] = lore_sections(plot)
+        return context
+
+
+class MasterPlotLoreMixin:
+    """A master and one lore type from the URL; ``lore_pk`` picks one object."""
+
+    def dispatch(self, request, *args, **kwargs):
+        self.master = get_object_or_404(Plot.objects.templates(), pk=kwargs["pk"])
+        self.object_type = kwargs["object_type"]
+        self.model, self.title, self.create_label, self.icon = lore_type(
+            self.object_type
+        )
+        self.object = None
+        if "lore_pk" in kwargs:
+            self.object = get_object_or_404(
+                self.model.objects.lore(self.master), pk=kwargs["lore_pk"]
+            )
+        return super().dispatch(request, *args, **kwargs)
+
+    def context(self, **extra):
+        return {
+            "plot": self.master,
+            "object_type": self.object_type,
+            "lore_object": self.object,
+            "create_label": self.create_label,
+            "icon": self.icon,
+            **extra,
+        }
+
+
+class MasterPlotLoreFormView(MasterPlotLoreMixin, View):
+    """Create (no ``lore_pk``) or edit one lore object of a master (modal form).
+
+    A new foe made from an element's foe picker (``?element=<pk>``) is linked
+    to that element of the master.
+    """
+
+    template_name = "curators_desk/fragments/master_plot_lore_form.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        if "lore_pk" not in kwargs and kwargs["object_type"] not in CREATE_TYPES:
+            raise Http404("Lore of this type is not created here")
+        return super().dispatch(request, *args, **kwargs)
+
+    def element(self):
+        element_pk = self.request.GET.get("element", "")
+        if self.model is not Foe or not element_pk.isdigit():
+            return None
+        return get_object_or_404(self.master.plotelement_set, pk=element_pk)
+
+    def render_form(self, form, formset, status=200):
+        return render(
+            self.request,
+            self.template_name,
+            self.context(
+                form=form,
+                field_rows=field_rows(form),
+                formset=formset,
+                element=self.element(),
+            ),
+            status=status,
+        )
+
+    def get(self, request, *args, **kwargs):
+        return self.render_form(
+            lore_form(self.model, instance=self.object),
+            lore_formset(self.model, instance=self.object),
+        )
+
+    def post(self, request, *args, **kwargs):
+        element = self.element()
+        form = lore_form(self.model, request.POST, request.FILES, instance=self.object)
+        formset = lore_formset(
+            self.model, request.POST, instance=self.object or self.model()
+        )
+        if not form.is_valid() or (formset is not None and not formset.is_valid()):
+            return self.render_form(form, formset)
+        with transaction.atomic():
+            obj = save_lore(form, formset, self.master, request.user)
+            if element is not None:
+                element.foes.add(obj)
+        return HttpResponseRedirect(
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk})
+        )
+
+
+class DeleteMasterPlotLoreView(MasterPlotLoreMixin, View):
+    """Ask before deleting a lore object (GET), delete it (POST)."""
+
+    def get(self, request, *args, **kwargs):
+        return render(
+            request,
+            "curators_desk/fragments/delete_master_plot_lore.html",
+            self.context(hint=DELETE_HINT),
+        )
+
+    def post(self, request, *args, **kwargs):
+        self.object.delete()
+        return HttpResponseRedirect(
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk})
+        )
 
 
 class DeleteMasterPlotView(View):
