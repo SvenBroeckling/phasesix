@@ -17,7 +17,14 @@ from apps.characters.models import Character, Pronoun
 from apps.plots.canon import flatten, plot_homebrew
 from apps.plots.models import Plot, PlotElement
 from apps.plots.tests.test_canon import TRANSLATOR, CanonTestCase, echo_english
-from apps.rules.models import Extension, Foe, FoeAction, FoeType, Lineage
+from apps.rules.models import (
+    Extension,
+    Foe,
+    FoeAction,
+    FoeResistanceOrWeakness,
+    FoeType,
+    Lineage,
+)
 from phasesix.ai import parse_json_object
 
 
@@ -1438,16 +1445,18 @@ class TranslationStatusViewTests(TestCase):
 
 
 class MasterPlotHeaderTests(TestCase):
-    """The master's metadata are inline controls in the curators desk header."""
+    """The master editor's header, actions menu, "Edit details" modal and tabs."""
 
     @classmethod
     def setUpTestData(cls):
-        from apps.plots.models import Plot
-        from apps.rules.models import Extension
+        from apps.armory.models import CurrencyMap
 
         cls.curator = User.objects.create_user("header-curator", is_staff=True)
         cls.epoch = Extension.objects.create(
             name_de="Header epoch", identifier="header-epoch", type="e"
+        )
+        cls.other_epoch = Extension.objects.create(
+            name_de="Header other epoch", identifier="header-other-epoch", type="e"
         )
         cls.world = Extension.objects.create(
             name_de="Header world", identifier="header-world", type="w"
@@ -1458,92 +1467,291 @@ class MasterPlotHeaderTests(TestCase):
         cls.extension = Extension.objects.create(
             name_de="Header magic", identifier="header-magic", type="x"
         )
+        cls.other_extension = Extension.objects.create(
+            name_de="Header tech", identifier="header-tech", type="x"
+        )
         cls.master = Plot.objects.create(
             name="Header master",
             player_abstract="",
             gm_description="",
             epoch_extension=cls.epoch,
             world_extension=cls.world,
+            language="en",
             created_by=cls.curator,
         )
         cls.master.extensions.add(cls.extension)
+        cls.foe_type = FoeType.objects.create(name_de="Geister", name_en="Spirits")
+        cls.currency = CurrencyMap.objects.create(name="Coins")
+        cls.pronoun = Pronoun.objects.create(nominative_de="er", dative_de="ihm")
+        cls.lineage = Lineage.objects.create(name_de="Mensch")
 
     def setUp(self):
         self.client.force_login(self.curator)
 
-    def get_page(self):
-        return self.client.get(
-            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
-            HTTP_ACCEPT_LANGUAGE="en",
-        )
+    def url(self, name):
+        return reverse(f"curators_desk:{name}", kwargs={"pk": self.master.pk})
 
-    def test_metadata_save_themselves_through_the_field_endpoint(self):
-        response = self.get_page()
+    def get(self, name="master_plot"):
+        return self.client.get(self.url(name), HTTP_ACCEPT_LANGUAGE="en")
 
-        field_url = reverse("plots:inline_plot_field", kwargs={"pk": self.master.pk})
-        # Five header controls and the plot's name, abstract and GM description.
-        self.assertContains(response, f'data-inline-edit-url="{field_url}"', count=8)
+    def details_data(self, **changes):
+        data = {
+            "world_extension": self.world.pk,
+            "epoch_extension": self.epoch.pk,
+            "extensions": [self.extension.pk],
+            "language": "en",
+        }
+        data.update(changes)
+        return data
+
+    def add_parts(self, count):
+        """Parts that each link an NPC, a foe, a location and a handout."""
+        from apps.plots.models import Handout, Location
+
+        for number in range(count):
+            element = PlotElement.objects.create(
+                plot=self.master,
+                name=f"Part {number}",
+                gm_notes=f"Notes **{number}**",
+                player_summary=f"Summary {number}",
+            )
+            element.npc.add(
+                Character.objects.create(
+                    name=f"NPC {number}",
+                    created_by=self.curator,
+                    plot=self.master,
+                    pronoun=self.pronoun,
+                    lineage=self.lineage,
+                    currency_map=self.currency,
+                )
+            )
+            element.foes.add(
+                Foe.objects.create(name_de=f"Foe {number}", type=self.foe_type)
+            )
+            element.locations.add(
+                Location.objects.create(name=f"Place {number}", description=".")
+            )
+            element.handouts.add(
+                Handout.objects.create(name=f"Letter {number}", description=".")
+            )
+
+    def add_lore_foes(self, count):
+        from apps.homebrew.models import make_lore
+
+        resistance = FoeResistanceOrWeakness.objects.create(name_de="Feuer")
+        for number in range(count):
+            foe = make_lore(
+                Foe.objects.create(name_de=f"Lore foe {number}", type=self.foe_type),
+                self.master,
+            )
+            foe.created_by = self.curator
+            foe.save()
+            foe.resistances.add(resistance)
+            foe.weaknesses.add(resistance)
+            FoeAction.objects.create(foe=foe, name_de="Biss", skill=6)
+
+    def test_header_summarizes_status_and_setting_without_controls(self):
+        response = self.get()
+
+        self.assertContains(response, 'id="master-plot-header"')
+        self.assertContains(response, "Published")
+        self.assertContains(response, "Adopted 0 times")
+        for name in ("Header world", "Header epoch", "English", "Header magic"):
+            with self.subTest(name=name):
+                self.assertContains(response, name)
+        self.assertNotContains(response, "Header other world")
+        self.assertNotContains(response, 'data-inline-edit-field="world_extension"')
+        self.assertNotContains(response, 'data-inline-edit-field="image"')
+        self.assertContains(response, "plot-thumbnail-sigil")
+
+    def test_every_action_is_in_the_actions_menu(self):
+        response = self.get()
+
+        menu = response.content.decode().split('id="master-plot-actions"')[1]
+        menu = menu.split("</ul>")[0]
+        for url in (
+            self.url("master_plot_details"),
+            reverse("plots:toggle_master_published", kwargs={"pk": self.master.pk}),
+            reverse("table:create_master_table", kwargs={"pk": self.master.pk}),
+            self.url("delete_master_plot"),
+        ):
+            with self.subTest(url=url):
+                self.assertIn(url, menu)
+        self.assertIn("Make private", menu)
+        self.assertIn("dropdown-divider", menu)
+
+    def test_tabs_keep_their_state_in_the_hash_and_lore_loads_with_its_tab(self):
+        self.add_lore_foes(2)
+
+        response = self.get()
+
+        self.assertContains(response, "data-tab-hash")
+        self.assertContains(response, 'data-hash="plot"')
+        self.assertContains(response, 'data-hash="lore"')
+        self.assertContains(response, "data-master-plot-lore-count>2</span>")
+        # Without a source campaign there is no canon to show.
+        self.assertNotContains(response, 'data-hash="canon"')
+        self.assertContains(response, "data-pane-loader")
+        self.assertContains(response, self.url("master_plot_lore"))
+        self.assertNotContains(response, "Lore foe 0")
+        self.assertContains(response, "Visibility marks set here")
+
+    def test_header_refresh_updates_title_menu_and_lore_count_out_of_band(self):
+        self.add_lore_foes(1)
+
+        response = self.get("master_plot_header")
+
+        self.assertContains(response, 'id="master-plot-header"')
         self.assertContains(
             response,
-            'data-inline-edit-event-after="refresh-curators-desk-master-plot">',
-        )
-        for field in ("world_extension", "epoch_extension", "language", "extensions"):
-            with self.subTest(field=field):
-                self.assertContains(response, f'data-inline-edit-field="{field}"')
-                self.assertContains(response, f'id="master-plot-{field}"')
-        self.assertContains(
-            response,
-            f'<option value="{self.world.pk}" selected>Header world</option>',
-            html=True,
+            '<span id="master-plot-title" hx-swap-oob="true">Header master</span>',
         )
         self.assertContains(
             response,
-            f'<option value="{self.other_world.pk}">Header other world</option>',
-            html=True,
+            '<span hx-swap-oob="innerHTML:[data-master-plot-lore-count]">1</span>',
         )
         self.assertContains(
-            response,
-            f'<option value="{self.extension.pk}" selected>Header magic</option>',
-            html=True,
+            response, 'id="master-plot-actions" class="dropdown" hx-swap-oob="true"'
         )
-        self.assertContains(response, "multiple")
-        # A master always has a world and an epoch.
+        self.assertContains(
+            response, "refresh-curators-desk-master-plot-lore from:document"
+        )
+        self.assertNotContains(response, "dramaturgy-spine")
+
+    def test_details_modal_groups_the_settings_with_extension_checkboxes(self):
+        response = self.get("master_plot_details")
+
+        self.assertContains(response, 'data-fetch-form="true"')
+        for legend in ("Setting", "Language", "Image"):
+            with self.subTest(legend=legend):
+                self.assertContains(response, f"<legend>{legend}</legend>", html=True)
+        self.assertContains(response, 'type="checkbox"', count=2)
+        self.assertContains(response, 'type="file"')
         self.assertNotContains(response, '<option value="">---------</option>')
 
-    def test_image_is_a_picker_with_a_sigil_and_no_remove_action_without_one(self):
-        response = self.get_page()
+    def test_details_save_together(self):
+        response = self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(
+                world_extension=self.other_world.pk,
+                epoch_extension=self.other_epoch.pk,
+                extensions=[self.other_extension.pk],
+                language="de",
+            ),
+        )
 
-        self.assertContains(response, 'data-inline-edit-field="image"')
-        self.assertContains(response, 'type="file"')
-        self.assertContains(response, "plot-thumbnail-sigil")
-        self.assertNotContains(response, "data-inline-edit-clear")
+        self.assertRedirects(response, self.url("master_plot"))
+        self.master.refresh_from_db()
+        self.assertEqual(self.master.world_extension, self.other_world)
+        self.assertEqual(self.master.epoch_extension, self.other_epoch)
+        self.assertEqual(self.master.language, "de")
+        self.assertEqual(list(self.master.extensions.all()), [self.other_extension])
 
-    def test_image_can_be_removed(self):
+    def test_details_apply_the_worlds_fixed_epoch_and_extensions(self):
+        self.other_world.fixed_epoch = self.other_epoch
+        self.other_world.save()
+        self.other_world.fixed_extensions.add(self.other_extension)
+
+        self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(world_extension=self.other_world.pk),
+        )
+
+        self.master.refresh_from_db()
+        self.assertEqual(self.master.epoch_extension, self.other_epoch)
+        self.assertEqual(list(self.master.extensions.all()), [self.other_extension])
+
+    def test_invalid_details_show_the_form_again(self):
+        response = self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(world_extension=self.extension.pk),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "is-invalid")
+        self.master.refresh_from_db()
+        self.assertEqual(self.master.world_extension, self.world)
+
+    def test_inactive_current_setting_stays_choosable(self):
+        Extension.objects.filter(pk__in=[self.world.pk, self.extension.pk]).update(
+            is_active=False
+        )
+
+        response = self.client.post(
+            self.url("master_plot_details"), self.details_data(language="de")
+        )
+
+        self.assertRedirects(response, self.url("master_plot"))
+        self.master.refresh_from_db()
+        self.assertEqual(self.master.language, "de")
+        self.assertEqual(list(self.master.extensions.all()), [self.extension])
+
+    def test_details_change_and_remove_the_image(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         from apps.table.tests.utils import image_bytes
 
-        self.master.image = SimpleUploadedFile(
-            "cover.png", image_bytes((64, 36)), "image/png"
+        self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(
+                image=SimpleUploadedFile(
+                    "cover.png", image_bytes((64, 36)), "image/png"
+                )
+            ),
         )
-        self.master.save()
+        self.master.refresh_from_db()
+        self.assertTrue(self.master.image)
+        self.assertContains(self.get(), 'class="plot-thumbnail"')
 
-        response = self.get_page()
-
-        self.assertContains(response, "data-inline-edit-clear")
-        self.assertContains(response, 'class="plot-thumbnail"')
-        self.assertNotContains(response, "plot-thumbnail-sigil")
-
-    def test_refresh_also_updates_the_page_title(self):
-        response = self.get_page()
-
-        self.assertContains(
-            response, '<span id="master-plot-title">Header master</span>'
+        self.client.post(
+            self.url("master_plot_details"), self.details_data(**{"image-clear": "on"})
         )
-        self.assertContains(response, 'hx-select-oob="#master-plot-title"')
-        self.assertContains(
-            response, 'hx-trigger="refresh-curators-desk-master-plot from:document"'
+        self.master.refresh_from_db()
+        self.assertFalse(self.master.image)
+
+    def test_only_staff_open_the_new_views(self):
+        self.client.force_login(User.objects.create_user("header-player"))
+
+        for name in ("master_plot_header", "master_plot_details"):
+            with self.subTest(name=name):
+                self.assertEqual(self.get(name).status_code, 302)
+        response = self.client.post(
+            self.url("master_plot_details"), self.details_data(language="de")
         )
+        self.assertEqual(response.status_code, 302)
+        self.master.refresh_from_db()
+        self.assertEqual(self.master.language, "en")
+
+    def test_editor_queries_do_not_grow_with_parts_and_links(self):
+        self.add_parts(1)
+        with CaptureQueriesContext(connection) as one:
+            self.get()
+        self.add_parts(4)
+
+        with CaptureQueriesContext(connection) as five:
+            self.get()
+
+        self.assertEqual(len(five), len(one))
+
+    def test_lore_tab_queries_do_not_grow_with_lore_objects(self):
+        self.add_lore_foes(1)
+        with CaptureQueriesContext(connection) as one:
+            self.get("master_plot_lore")
+        self.add_lore_foes(3)
+
+        with CaptureQueriesContext(connection) as four:
+            response = self.get("master_plot_lore")
+
+        self.assertContains(response, "data-lore-object", count=4)
+        self.assertEqual(len(four), len(one))
+
+    def test_lore_count_is_one_query(self):
+        from apps.curators_desk.lore import lore_count
+
+        self.add_lore_foes(2)
+
+        with self.assertNumQueries(1):
+            self.assertEqual(lore_count(self.master), 2)
 
 
 class ExtensionGridTests(TestCase):
@@ -2071,12 +2279,22 @@ class MasterPlotLoreTests(TestCase):
         ]
 
     def test_editor_shows_the_masters_lore_and_create_buttons(self):
-        response = self.client.get(
+        editor = self.client.get(
             reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
             HTTP_ACCEPT_LANGUAGE="en",
         )
+        # The lore tab loads its section when it is opened.
+        self.assertContains(editor, "Plot lore")
+        self.assertContains(
+            editor,
+            reverse("curators_desk:master_plot_lore", kwargs={"pk": self.master.pk}),
+        )
 
-        self.assertContains(response, "Plot lore")
+        response = self.client.get(
+            reverse("curators_desk:master_plot_lore", kwargs={"pk": self.master.pk}),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
         self.assertContains(response, "Müllergeist")
         self.assertContains(response, "Mühlstein")
         self.assertNotContains(response, "Fremdgeist")
@@ -2345,6 +2563,7 @@ class MasterPlotCanonPanelTests(CanonTestCase):
 
         self.assertContains(response, "data-master-canon-panel")
         self.assertContains(response, "Canon from this plot")
+        self.assertContains(response, 'data-hash="canon"')
         self.assertContains(response, f'value="rules.foe:{self.foe.pk}"')
         self.assertContains(response, "curators_desk/js/canon_to_lore.js")
 

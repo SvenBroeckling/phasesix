@@ -39,35 +39,6 @@ class MasterPlotDetailsForm(PlotForm):
         }
 
 
-class MasterPlotHeaderForm(MasterPlotDetailsForm):
-    """A master's metadata as compact controls in the curators desk header.
-
-    Only renders the controls: each one saves itself through
-    ``plots:inline_plot_field``, which validates with ``MasterPlotDetailsForm``.
-    """
-
-    class Meta(MasterPlotDetailsForm.Meta):
-        fields = ("world_extension", "epoch_extension", "language", "extensions")
-        widgets = {
-            "world_extension": forms.Select(
-                attrs={"class": "form-select form-select-sm"}
-            ),
-            "epoch_extension": forms.Select(
-                attrs={"class": "form-select form-select-sm"}
-            ),
-            "language": forms.Select(attrs={"class": "form-select form-select-sm"}),
-            "extensions": forms.SelectMultiple(
-                attrs={"class": "form-select form-select-sm", "size": 3}
-            ),
-        }
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # A master always has a world and an epoch: no empty choice to pick.
-        self.fields["world_extension"].empty_label = None
-        self.fields["epoch_extension"].empty_label = None
-
-
 class MasterPlotCreateForm(forms.ModelForm):
     """A new, empty master plot on the curators desk.
 
@@ -124,6 +95,40 @@ class MasterPlotCreateForm(forms.ModelForm):
         if world is not None and world.fixed_extensions.exists():
             cleaned_data["extensions"] = world.fixed_extensions.all()
         return cleaned_data
+
+
+class MasterPlotSettingsForm(MasterPlotCreateForm):
+    """A master's setting, language and image: the "Edit details" modal of
+    its editor on the curators desk.
+
+    As on creation, a world's fixed epoch and extensions win. The master's
+    current world, epoch and extensions stay choosable even if they are no
+    longer offered to new masters.
+    """
+
+    class Meta(MasterPlotCreateForm.Meta):
+        fields = (
+            "world_extension",
+            "epoch_extension",
+            "extensions",
+            "language",
+            "image",
+        )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        plot = self.instance
+        for name in ("world_extension", "epoch_extension"):
+            field = self.fields[name]
+            current = getattr(plot, f"{name}_id")
+            if current:
+                field.queryset = (
+                    field.queryset | Extension.objects.filter(pk=current)
+                ).distinct()
+            field.empty_label = None
+        if plot.pk:
+            field = self.fields["extensions"]
+            field.queryset = (field.queryset | plot.extensions.all()).distinct()
 
 
 class PlotElementForm(forms.ModelForm):

@@ -1,18 +1,18 @@
-{% load i18n %}
+{% load i18n plot_spine %}
 {% if kind == "npc" %}
-  {% url 'plots:select_plot_npc' pk=element.id as add_url %}
+  {% spine_url 'plots:select_plot_npc' pk=element.id as add_url %}
   {% trans "Add NPC" as add_label %}
   {% trans "NPC" as kind_label %}
 {% elif kind == "foe" %}
-  {% url 'plots:select_plot_foe' pk=element.id as add_url %}
+  {% spine_url 'plots:select_plot_foe' pk=element.id as add_url %}
   {% trans "Add foe" as add_label %}
   {% trans "Foe" as kind_label %}
 {% elif kind == "location" %}
-  {% url 'plots:create_location' plot_element_pk=element.id as add_url %}
+  {% spine_url 'plots:create_location' plot_element_pk=element.id as add_url %}
   {% trans "Add location" as add_label %}
   {% trans "Location" as kind_label %}
 {% else %}
-  {% url 'plots:create_handout' plot_element_pk=element.id as add_url %}
+  {% spine_url 'plots:create_handout' plot_element_pk=element.id as add_url %}
   {% trans "Add handout" as add_label %}
   {% trans "Handout" as kind_label %}
 {% endif %}

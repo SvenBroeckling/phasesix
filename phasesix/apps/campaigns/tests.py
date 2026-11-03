@@ -4338,3 +4338,55 @@ class CampaignOwnWorldTests(TestCase):
         url = reverse("worlds:xhr_world_settings", kwargs={"slug": self.core.slug})
 
         self.assertEqual(self.client.get(url).status_code, 403)
+
+
+class PlotSpineTagTests(SimpleTestCase):
+    """The spine's stand-ins for ``{% url %}`` and the avatar tags give the same output."""
+
+    def test_spine_url_matches_reverse(self):
+        from apps.campaigns.templatetags.plot_spine import spine_url
+
+        cases = [
+            (
+                "plots:plot_element_link_visibility",
+                {"pk": 5, "kind": "npc", "object_pk": 12},
+            ),
+            (
+                "plots:plot_element_link_visibility",
+                {"pk": 70, "kind": "foe", "object_pk": 3},
+            ),
+            (
+                "plots:xhr_master_plot_sidebar",
+                {"plot_pk": 36, "kind": "npc", "pk": 2766},
+            ),
+            ("plots:plot_element_visibility", {"pk": 511, "action": "toggle"}),
+            (
+                "campaigns:xhr_character_sidebar",
+                {"pk": 9, "sidebar_template": "character"},
+            ),
+            ("plots:quick_create_plot_child", {"plot_pk": 1, "parent_pk": 1}),
+        ]
+        for name, kwargs in cases:
+            with self.subTest(name=name, kwargs=kwargs):
+                self.assertEqual(
+                    spine_url(name, **kwargs), reverse(name, kwargs=kwargs)
+                )
+
+    def test_avatars_are_looked_up_once_per_item_and_render(self):
+        from django.template import Template
+
+        item = SimpleNamespace(pk=1)
+        template = Template(
+            '{% load plot_spine %}{% spine_avatar_url item "96x96" %}|'
+            '{% spine_avatar_url item "96x96" %}|{% spine_avatar_url other "96x96" %}'
+        )
+        with patch(
+            "apps.campaigns.templatetags.plot_spine.image_url",
+            side_effect=lambda obj, *args, **kwargs: f"/img/{obj.pk}?a&b",
+        ) as image_url:
+            html = template.render(
+                Context({"item": item, "other": SimpleNamespace(pk=2)})
+            )
+
+        self.assertEqual(html, "/img/1?a&amp;b|/img/1?a&amp;b|/img/2?a&amp;b")
+        self.assertEqual(image_url.call_count, 2)
