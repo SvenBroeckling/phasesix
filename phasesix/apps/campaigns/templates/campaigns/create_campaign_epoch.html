@@ -17,7 +17,7 @@
     <div class="character-creation-grid">
     {% for extension in extensions %}
         <a class="creation-choice-card"
-           href="{% url 'campaigns:create_extensions' world_pk=world_pk epoch_pk=extension.id %}">
+           href="{% url 'campaigns:create_extensions' world_pk=world_pk epoch_pk=extension.id %}{% if own_world_pk %}?own_world={{ own_world_pk }}{% endif %}">
           <span class="creation-choice-card-visual">
             {% if extension.image %}
               {% thumbnail extension.image "1024" as im %}

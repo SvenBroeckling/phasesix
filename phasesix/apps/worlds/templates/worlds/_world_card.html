@@ -1,0 +1,65 @@
+{% load i18n portal_extras %}
+{# One world of the world list or a profile; ``show_authors`` names its creator. #}
+<article class="world-card h-100">
+  <a class="world-card-visual"
+     href="{% url "worlds:detail" slug=world.slug %}"
+     aria-label="{{ world }}">
+    {% if world.get_image %}
+      {% focal_position world as image_position %}
+      <img src="{{ world.get_image.image.url }}" alt="{{ world }}"
+           style="object-position: {{ image_position }}" {% focal_image_attrs world %}>
+    {% else %}
+      <span class="world-card-sigil" aria-hidden="true">
+        <i class="gi gi-delapouite-book-cover"></i>
+      </span>
+    {% endif %}
+    <span class="world-card-shade"></span>
+    <h2>{{ world }}</h2>
+  </a>
+  <div class="world-card-body">
+    {% if not world.is_core %}
+      <p class="small text-body-secondary mb-2">
+        {% if world.visibility == "private" %}
+          <span class="badge text-bg-secondary"><i class="fas fa-lock" aria-hidden="true"></i> {% trans "Private" %}</span>
+        {% endif %}
+        {% if show_authors and world.created_by %}
+          {% blocktrans with creator=world.created_by %}by {{ creator }}{% endblocktrans %}
+        {% endif %}
+      </p>
+    {% endif %}
+    {% if world.description_1 %}
+      <div class="world-card-description">
+        {{ world.description_1|truncatewords_html:45 }}
+      </div>
+    {% endif %}
+    {% if world.listed_campaigns or world.page_count %}
+      <ul class="list-unstyled small mb-3">
+        {% for campaign in world.listed_campaigns %}
+          <li>
+            <i class="fas fa-dungeon fa-fw text-body-secondary" aria-hidden="true"></i>
+            <span class="visually-hidden">{% trans "Campaign" %}:</span>
+            <a href="{{ campaign.get_absolute_url }}">{{ campaign }}</a>
+            {% if campaign.plot %}
+              <span class="text-body-secondary">·
+                <i class="gi gi-delapouite-scroll-quill" aria-hidden="true"></i>
+                {% if campaign.plot.name == campaign.name %}{% trans "Plot" %}{% else %}<span class="visually-hidden">{% trans "Plot" %}:</span> {{ campaign.plot }}{% endif %}</span>
+            {% endif %}
+          </li>
+        {% endfor %}
+        {% if world.page_count %}
+          <li class="text-body-secondary">
+            <i class="fas fa-book-open fa-fw" aria-hidden="true"></i>
+            {% blocktrans count counter=world.page_count %}{{ counter }} wiki page{% plural %}{{ counter }} wiki pages{% endblocktrans %}
+          </li>
+        {% endif %}
+      </ul>
+    {% elif not world.description_1 %}
+      <p class="small text-body-secondary">{% trans "No description or pages yet." %}</p>
+    {% endif %}
+    <a href="{% url "worlds:detail" slug=world.slug %}"
+       class="world-card-link">
+      <span>{% trans "Discover" %}</span>
+      <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
+    </a>
+  </div>
+</article>

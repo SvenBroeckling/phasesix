@@ -12,37 +12,17 @@
 {% endblock %}
 
 
+{% block page_actions %}
+  {% if user.is_authenticated %}
+    {% include "shared/page_toolbar.html" with actions_template="worlds/_list_actions.html" %}
+  {% endif %}
+{% endblock %}
+
 {% block content %}
   <div data-app="worlds" class="row g-4 world-catalog">
     {% for world in object_list %}
       <div class="col-12 col-md-6 col-xl-4">
-        <article class="world-card h-100">
-          <a class="world-card-visual"
-             href="{% url "worlds:detail" slug=world.slug %}"
-             aria-label="{{ world }}">
-            {% if world.get_image %}
-              {% focal_position world as image_position %}
-              <img src="{{ world.get_image.image.url }}" alt="{{ world }}"
-                   style="object-position: {{ image_position }}" {% focal_image_attrs world %}>
-            {% else %}
-              <span class="world-card-sigil" aria-hidden="true">
-                <i class="gi gi-delapouite-book-cover"></i>
-              </span>
-            {% endif %}
-            <span class="world-card-shade"></span>
-            <h2>{{ world }}</h2>
-          </a>
-          <div class="world-card-body">
-            <div class="world-card-description">
-              {{ world.description_1|truncatewords_html:45 }}
-            </div>
-            <a href="{% url "worlds:detail" slug=world.slug %}"
-               class="world-card-link">
-              <span>{% trans "Discover" %}</span>
-              <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
-            </a>
-          </div>
-        </article>
+        {% include "worlds/_world_card.html" %}
       </div>
     {% empty %}
       <div class="col-12">
@@ -53,4 +33,17 @@
       </div>
     {% endfor %}
   </div>
+
+  {% if community_worlds %}
+    <section class="mt-5" aria-labelledby="community-worlds-title">
+      <h2 class="h4 mb-3" id="community-worlds-title">{% trans "Worlds of the community" %}</h2>
+      <div class="row g-4 world-catalog">
+        {% for world in community_worlds %}
+          <div class="col-12 col-md-6 col-xl-4">
+            {% include "worlds/_world_card.html" with show_authors=True %}
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
 {% endblock %}

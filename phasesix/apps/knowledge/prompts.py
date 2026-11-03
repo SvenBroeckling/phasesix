@@ -323,6 +323,37 @@ def homebrew_note(plot, user):
     )
 
 
+def mcp_setup_note(user):
+    """Which MCP server the prompt needs and where ``user`` gets a token."""
+    mcp_url = absolute_url(reverse("knowledge:mcp"))
+    settings_url = absolute_url(user.profile.get_absolute_url()) + "#settings"
+    return (
+        f"This needs the PhaseSix MCP server at {mcp_url}. If it is not "
+        "connected, ask the user to connect it with a token from their LLM "
+        f"access settings at {settings_url}."
+    )
+
+
+def world_prompt(world, user, lang="en"):
+    """The ``world`` prompt for ``world``, ready to paste into a client chat.
+
+    For an author of the world: its wiki in ``lang``, and for a world that is
+    still empty a first step of asking the user what it is about. It never
+    contains the token.
+    """
+    parts = [mcp_setup_note(user), PROMPTS["world"].render(world=world.slug, lang=lang)]
+    if world.needs_kickoff:
+        parts.append(
+            "The world is still empty. Before you write, ask the user what it is "
+            "about: its premise and mood, a few places, factions and people. Then "
+            f'write its description ("description_1") to /worlds/{world.slug}.md '
+            "and create a page "
+            "for each of them, grouped under pages such as Places, Factions and "
+            "People."
+        )
+    return "\n\n".join(parts)
+
+
 def plot_prompt(plot, user):
     """The ``plot`` prompt for ``plot``, ready to paste into a client chat.
 
@@ -332,14 +363,7 @@ def plot_prompt(plot, user):
     world, it adds the world prompt's notes on its wiki. It never contains
     the token.
     """
-    mcp_url = absolute_url(reverse("knowledge:mcp"))
-    settings_url = absolute_url(user.profile.get_absolute_url()) + "#settings"
-    parts = [
-        f"This needs the PhaseSix MCP server at {mcp_url}. If it is not "
-        "connected, ask the user to connect it with a token from their LLM "
-        f"access settings at {settings_url}.",
-        PROMPTS["plot"].render(plot=plot.pk),
-    ]
+    parts = [mcp_setup_note(user), PROMPTS["plot"].render(plot=plot.pk)]
     if plot.campaign_id:
         campaign = link("campaign", slug=plot.campaign.slug)
         parts.append(

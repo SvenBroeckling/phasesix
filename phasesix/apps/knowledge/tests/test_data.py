@@ -310,7 +310,9 @@ class CampaignTest(DataTestCase):
         text = self.call("read", path=f"/characters/{self.pc.slug}.md")
         self.assertIn('world: "/worlds/ash-own.md"', text)
         index = self.call("read", path="/worlds/index.md")
-        self.assertIn("## Worlds of your campaigns\n\n* [Aschewelt]", index)
+        self.assertIn(
+            "## Your worlds and the worlds of your campaigns\n\n* [Aschewelt]", index
+        )
         outsider = self.call("read", token=self.outsider_token, path="/worlds/index.md")
         self.assertNotIn("ash-own", outsider)
 

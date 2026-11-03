@@ -1,0 +1,68 @@
+{% load i18n django_bootstrap5 %}
+{# The steps are one htmx form (errors replace it, success reloads the world); plot_kickoff.js moves between them. #}
+<form action="{% url 'worlds:kickoff' slug=world.slug %}"
+      method="post"
+      class="plot-kickoff-form creation-form-flow"
+      hx-post="{% url 'worlds:kickoff' slug=world.slug %}"
+      hx-target="this"
+      hx-swap="outerHTML"
+      hx-disabled-elt="find button[type='submit']"
+      data-plot-kickoff
+      data-step="{{ kickoff_step }}"
+      data-last-step="{{ kickoff_last_step }}">
+  {% csrf_token %}
+  {% with form=kickoff_form %}
+    <ol class="plot-kickoff-progress">
+      {% for number, label in kickoff_steps %}
+        <li>
+          <button type="button"
+                  class="plot-kickoff-progress-step"
+                  data-plot-kickoff-goto="{{ number }}"
+                  {% if number == kickoff_step %}aria-current="step"{% endif %}>
+            <span class="plot-kickoff-progress-number" aria-hidden="true">{{ number }}</span>
+            <span class="plot-kickoff-progress-label">{{ label }}</span>
+          </button>
+        </li>
+      {% endfor %}
+    </ol>
+
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger small">{{ form.non_field_errors|join:" " }}</div>
+    {% endif %}
+
+    <fieldset class="plot-kickoff-step" data-kickoff-step="1">
+      <legend class="plot-kickoff-step-title" tabindex="-1">{% trans "Premise" %}</legend>
+      <p class="plot-kickoff-step-help">{% trans "What kind of world is it, and what makes it different?" %}</p>
+      {% bootstrap_field form.name layout="floating" %}
+      {% bootstrap_field form.description layout="floating" %}
+    </fieldset>
+
+    {% for section, rows in form.sections %}
+      <fieldset class="plot-kickoff-step" data-kickoff-step="{{ section.step }}">
+        <legend class="plot-kickoff-step-title" tabindex="-1">{{ section.label }}</legend>
+        <p class="plot-kickoff-step-help">{{ section.help }}</p>
+        {% for name, text in rows %}
+          <div class="plot-kickoff-npc plot-kickoff-npc-pair">
+            <span class="plot-kickoff-npc-number" aria-hidden="true">{{ forloop.counter }}</span>
+            <div class="plot-kickoff-npc-field">{% bootstrap_field name layout="floating" %}</div>
+            <div class="plot-kickoff-npc-field">{% bootstrap_field text layout="floating" %}</div>
+          </div>
+        {% endfor %}
+      </fieldset>
+    {% endfor %}
+  {% endwith %}
+
+  <div class="plot-kickoff-nav">
+    <button type="button" class="btn btn-link btn-sm plot-kickoff-back" data-plot-kickoff-back>
+      <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>{% trans "Back" %}
+    </button>
+    <span class="plot-kickoff-nav-spacer"></span>
+    <button type="button" class="btn btn-link btn-sm plot-kickoff-skip" data-plot-kickoff-skip>{% trans "Skip this step" %}</button>
+    <button type="button" class="btn btn-primary btn-sm plot-kickoff-next" data-plot-kickoff-next>
+      {% trans "Next" %}<i class="fas fa-arrow-right ms-1" aria-hidden="true"></i>
+    </button>
+    <button type="submit" class="btn btn-primary btn-sm plot-kickoff-submit">
+      {% trans "Create world" %}
+    </button>
+  </div>
+</form>

@@ -251,7 +251,8 @@ class WikiLinkSuggestionTests(TestCase):
 
 
 class OwnWorldTests(TestCase):
-    """A game master's own world: seen through its campaigns, never listed."""
+    """A user's world: seen by its authors and through its campaigns, listed
+    once published."""
 
     @classmethod
     def setUpTestData(cls):
@@ -345,7 +346,7 @@ class OwnWorldTests(TestCase):
     def visible(self, user):
         return set(World.objects.visible_to(user).values_list("slug", flat=True))
 
-    def test_the_world_list_shows_core_worlds_only(self):
+    def test_the_world_list_shows_core_worlds_and_published_ones_only(self):
         self.client.force_login(self.gm)
         response = self.client.get(reverse("worlds:list"))
 
@@ -378,6 +379,154 @@ class OwnWorldTests(TestCase):
         self.campaign.save()
         self.assertIn("eigenwelt", self.visible(AnonymousUser()))
         self.assertIn("eigenwelt", self.visible(self.stranger))
+
+    def test_authors_edit_the_world_and_only_its_creator_manages_it(self):
+        from django.contrib.auth.models import AnonymousUser
+
+        from apps.campaigns.own_worlds import own_worlds
+
+        staff = User.objects.create_user("own-staff", is_staff=True)
+        self.own.members.add(self.player)
+        cases = (
+            (self.gm, True, True),
+            (self.player, True, False),
+            (self.stranger, False, False),
+            (staff, False, False),
+            (AnonymousUser(), False, False),
+            (self.admin, True, True),
+        )
+        for user, edit, manage in cases:
+            with self.subTest(user=str(user)):
+                self.assertEqual(self.own.may_edit(user), edit)
+                self.assertEqual(self.page.may_edit(user), edit)
+                self.assertEqual(self.own.may_manage(user), manage)
+        # Core worlds are edited by staff, and managed by nobody.
+        self.assertTrue(self.core.may_edit(staff))
+        self.assertFalse(self.core.may_edit(self.gm))
+        self.assertFalse(self.core.may_manage(self.admin))
+        # Members see the world and set their campaigns in it.
+        self.assertIn("eigenwelt", self.visible(self.player))
+        self.assertEqual(list(own_worlds(self.player)), [self.own])
+
+    def test_a_published_world_is_listed_for_everyone(self):
+        from django.contrib.auth.models import AnonymousUser
+
+        list_url = reverse("worlds:list")
+        self.assertNotIn(
+            self.own, self.client.get(list_url).context["community_worlds"]
+        )
+        # The cards name the campaigns (with their plots) the viewer may see.
+        card = World.objects.for_cards(self.gm).get(pk=self.own.pk)
+        self.assertEqual((card.listed_campaigns, card.page_count), ([self.campaign], 1))
+        self.client.force_login(self.stranger)
+        profile = self.client.get(self.gm.profile.get_absolute_url())
+        self.assertEqual(list(profile.context["worlds"]), [])
+
+        self.own.visibility = World.Visibility.PUBLIC
+        self.own.save()
+
+        self.assertIn("eigenwelt", self.visible(AnonymousUser()))
+        self.assertEqual(
+            list(self.client.get(list_url).context["community_worlds"]), [self.own]
+        )
+        profile = self.client.get(self.gm.profile.get_absolute_url())
+        self.assertEqual(list(profile.context["worlds"]), [self.own])
+        # The participants-only campaign stays hidden from the stranger.
+        self.assertEqual(profile.context["worlds"][0].listed_campaigns, [])
+        # Its creator sets the visibility; a member's settings form has none.
+        self.own.members.add(self.player)
+        self.client.force_login(self.player)
+        settings_url = reverse(
+            "worlds:xhr_world_settings", kwargs={"slug": "eigenwelt"}
+        )
+        response = self.client.get(settings_url)
+        self.assertNotIn("visibility", response.context["form"].fields)
+        self.client.post(settings_url, {"name": "Eigenwelt", "visibility": "private"})
+        self.own.refresh_from_db()
+        self.assertEqual(self.own.visibility, World.Visibility.PUBLIC)
+
+    def test_the_invite_link_makes_authors_and_the_creator_removes_them(self):
+        url = self.own.get_invite_url()
+        self.assertEqual(self.client.get(url).status_code, 302)  # to the login
+        self.client.force_login(self.stranger)
+        wrong = reverse("worlds:join", kwargs={"slug": "eigenwelt", "token": "x"})
+        self.assertEqual(self.client.get(wrong).status_code, 404)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.post(url)
+        self.assertTrue(self.own.is_member(self.stranger))
+        self.assertTrue(self.own.may_edit(self.stranger))
+
+        remove = reverse("worlds:xhr_remove_member", kwargs={"slug": "eigenwelt"})
+        self.own.members.add(self.player)
+        # A member may not remove another one, but may leave.
+        response = self.client.post(remove, {"user": self.player.pk})
+        self.assertEqual(response.status_code, 403)
+        self.client.post(remove, {"user": self.stranger.pk})
+        self.assertFalse(self.own.is_member(self.stranger))
+        self.client.force_login(self.gm)
+        self.client.post(remove, {"user": self.player.pk})
+        self.assertFalse(self.own.is_member(self.player))
+
+        # A new link revokes the old one; only the creator renews it.
+        renew = reverse("worlds:xhr_renew_invite", kwargs={"slug": "eigenwelt"})
+        self.client.post(renew)
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.force_login(self.player)
+        self.assertEqual(self.client.post(renew).status_code, 403)
+
+    def test_a_new_world_starts_with_the_kickoff_wizard(self):
+        from django.utils import translation
+
+        self.client.force_login(self.stranger)
+        response = self.client.post(
+            reverse("worlds:create"), {"name": "Nebelreich"}, HTTP_HX_REQUEST="true"
+        )
+        world = World.objects.get(name_de="Nebelreich")
+        self.assertEqual(response["HX-Redirect"], world.get_absolute_url())
+        self.assertEqual(
+            (world.created_by, world.visibility, world.is_core),
+            (self.stranger, World.Visibility.PRIVATE, False),
+        )
+        self.assertTrue(world.needs_kickoff)
+        self.assertIn("kickoff_form", self.client.get(world.get_absolute_url()).context)
+        kickoff = reverse("worlds:kickoff", kwargs={"slug": world.slug})
+        response = self.client.post(kickoff, {"name": "Nebelreich"})
+        self.assertTrue(response.context["kickoff_form"].non_field_errors())
+
+        world.visibility = World.Visibility.PUBLIC
+        world.save()
+        self.client.force_login(self.player)
+        self.assertNotIn(
+            "kickoff_form", self.client.get(world.get_absolute_url()).context
+        )
+        self.assertEqual(self.client.post(kickoff, {"name": "X"}).status_code, 403)
+
+        self.client.force_login(self.stranger)
+        with translation.override("en"):
+            self.client.post(
+                kickoff,
+                {
+                    "name": "Nebelreich",
+                    "description": "Fog hides everything.",
+                    "place_0_name": "Graufurt",
+                    "place_0_text": "A ford in the fog.",
+                    "person_0_name": "Die Nebelkönigin",
+                },
+                HTTP_ACCEPT_LANGUAGE="en",
+            )
+        world.refresh_from_db()
+        self.assertEqual(world.description_1_en, "Fog hides everything.")
+        pages = {page.name_de: page for page in world.wikipage_set.all()}
+        self.assertEqual(
+            set(pages), {"Orte", "Graufurt", "Personen", "Die Nebelkönigin"}
+        )
+        self.assertEqual(pages["Graufurt"].parent, pages["Orte"])
+        self.assertEqual(pages["Graufurt"].text_en, "A ford in the fog.")
+        self.assertEqual(pages["Orte"].name_en, "Places")
+        self.assertTrue(pages["Die Nebelkönigin"].text_de)
+        self.assertFalse(world.needs_kickoff)
+        self.assertEqual(self.client.post(kickoff, {"name": "X"}).status_code, 409)
 
     def test_search_leaves_out_pages_of_hidden_worlds(self):
         self.client.force_login(self.stranger)

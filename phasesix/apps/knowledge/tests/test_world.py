@@ -13,12 +13,12 @@ from apps.worlds.models import WikiPage, WikiPageImage, World
 
 
 class WorldTestCase(KnowledgeTestCase):
-    """``owner`` runs the world; ``self.user`` only reads it."""
+    """``owner`` runs the world (a core world, so staff); ``self.user`` only reads it."""
 
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        cls.owner = create_user("owner")
+        cls.owner = create_user("owner", is_staff=True)
         cls.owner_token = AccessToken.issue(cls.owner)
         cls.world = World.objects.create(
             is_core=True,
@@ -161,6 +161,37 @@ class WorldReadTest(WorldTestCase):
 
 
 class WikiWriteTest(WorldTestCase):
+    def test_authors_write_the_name_and_description_of_their_own_world(self):
+        from apps.knowledge.prompts import world_prompt
+
+        own = World.objects.create(
+            name_de="Eigen", brand_name_de="Eigen", slug="eigen", created_by=self.owner
+        )
+        own.members.add(self.user)
+        prompt = world_prompt(own, self.user, "en")
+        self.assertIn("/worlds/eigen.md", prompt)
+        self.assertIn("The world is still empty.", prompt)
+
+        self.call(
+            "write",
+            path="/worlds/eigen.md",
+            lang="en",
+            fields={"name": "Nebel", "description_1": "Fog."},
+        )
+        own.refresh_from_db()
+        self.assertEqual(
+            (own.name_de, own.name_en, own.description_1_en), ("Nebel", "Nebel", "Fog.")
+        )
+        self.assertNotIn("still empty", world_prompt(own, self.user, "en"))
+        # Core worlds are edited in the admin.
+        self.call(
+            "write",
+            token=self.owner_token,
+            path="/worlds/welt.md",
+            fields={"description_1": "Mine"},
+            expect_error=True,
+        )
+
     def test_reader_cannot_update_a_page(self):
         self.call(
             "write",

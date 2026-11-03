@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{{ world }} - {{ block.super }}{% endblock %}
+{% block in_page_title %}{{ world }}{% endblock %}
+{% block in_page_subtitle %}{% trans "Invitation" %}{% endblock %}
+
+{% block content %}
+  <div class="world-sheet">
+    <div class="wiki-page atmospheric-world-content text-center">
+      <p class="lead">
+        {% blocktrans trimmed with creator=world.created_by %}
+          {{ creator }} invites you to write the world {{ world }} together.
+        {% endblocktrans %}
+      </p>
+      <p class="text-body-secondary">
+        {% trans "As an author you edit its description and every page of its wiki, and you can set your campaigns in it." %}
+      </p>
+      <form method="post" class="d-flex justify-content-center gap-2">
+        {% csrf_token %}
+        <a class="btn btn-outline-secondary" href="{% url 'index' %}">{% trans "Not now" %}</a>
+        <button type="submit" class="btn btn-primary">
+          <i class="fas fa-feather-alt me-1" aria-hidden="true"></i>{% trans "Join as author" %}
+        </button>
+      </form>
+    </div>
+  </div>
+{% endblock %}

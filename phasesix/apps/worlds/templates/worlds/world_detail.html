@@ -4,7 +4,21 @@
 
 {% block title %}{{ world }} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{{ world }}{% endblock %}
-{% block in_page_subtitle %}{% endblock %}
+{% block in_page_subtitle %}
+  {% if not world.is_core %}
+    {% if world.visibility == "private" %}
+      <span class="badge text-bg-secondary"><i class="fas fa-lock" aria-hidden="true"></i> {% trans "Private" %}</span>
+    {% endif %}
+    {% if world.created_by %}
+      {% trans "Authors" %}:
+      <a href="{{ world.created_by.profile.get_absolute_url }}">{{ world.created_by }}</a>{% for member in world.members.all %}, <a href="{{ member.profile.get_absolute_url }}">{{ member }}</a>{% endfor %}
+    {% endif %}
+  {% endif %}
+{% endblock %}
+
+{% block javascript %}
+  {% if kickoff_form %}<script src="{% static 'plots/js/plot_kickoff.js' %}"></script>{% endif %}
+{% endblock %}
 
 {% block page_actions %}
   {% trans "World sections" as toolbar_label %}
@@ -23,6 +37,7 @@
 {% block content %}
   <div data-app="worlds" class="world-sheet">
     <div class="wiki-page atmospheric-world-content">
+      {% if kickoff_form %}{% include "worlds/kickoff/_kickoff.html" %}{% endif %}
       {{ world.description_1|phasesix_markup|replace_wiki_tags:world }}
       {{ world.description_2|phasesix_markup|replace_wiki_tags:world }}
       {{ world.description_3|phasesix_markup|replace_wiki_tags:world }}

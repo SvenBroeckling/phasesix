@@ -12,7 +12,6 @@ from django.db.models import Q
 from apps.rules.models import Extension
 from apps.worlds import resolve
 from apps.worlds.models import World
-from apps.worlds.unique_slugify import unique_slugify
 
 
 def generic_world_extension():
@@ -56,21 +55,21 @@ def fixed_own_world(extension, user):
 
 
 def own_worlds(user):
-    """The worlds ``user`` made for their campaigns, to set a new one in."""
-    return World.objects.filter(
-        created_by=user, is_core=False, is_default=False, extension=None
-    ).order_by("name_de", "pk")
+    """The worlds ``user`` made or was invited to, to set a new campaign in."""
+    return (
+        World.objects.of_user(user)
+        .filter(is_default=False, extension=None)
+        .order_by("name_de", "pk")
+    )
+
+
+def standalone_worlds(user):
+    """The worlds of ``user`` (own or shared) that were not made for a
+    campaign, offered as tiles on the wizard's world step."""
+    return own_worlds(user).filter(created_for_campaign=False)
 
 
 def create_own_world(name, user):
-    """A new world of ``user``, named ``name``, without an extension."""
-    world = World(
-        name_de=name,
-        name_en=name,
-        brand_name_de=name[:80],
-        brand_name_en=name[:80],
-        created_by=user,
-    )
-    unique_slugify(world, name)
-    world.save()
-    return world
+    """A new world of ``user`` for a new campaign, named ``name``, without an
+    extension."""
+    return World.objects.create_own(name, user, for_campaign=True)

@@ -6,6 +6,19 @@ app_name = "worlds"
 
 urlpatterns = [
     path("", views.WorldListView.as_view(), name="list"),
+    path("new/", views.CreateWorldView.as_view(), name="create"),
+    path("<slug:slug>/kickoff/", views.WorldKickoffView.as_view(), name="kickoff"),
+    path("<slug:slug>/join/<str:token>/", views.WorldJoinView.as_view(), name="join"),
+    path(
+        "<slug:slug>/members/remove/",
+        views.XhrRemoveWorldMemberView.as_view(),
+        name="xhr_remove_member",
+    ),
+    path(
+        "<slug:slug>/invite/renew/",
+        views.XhrRenewWorldInviteView.as_view(),
+        name="xhr_renew_invite",
+    ),
     path("<slug:slug>", views.WorldDetailView.as_view(), name="detail"),
     path(
         "<slug:world_slug>/chronicles/<int:pk>",

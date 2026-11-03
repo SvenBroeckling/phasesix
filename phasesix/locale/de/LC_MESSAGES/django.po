@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-03 20:14+0000\n"
+"POT-Creation-Date: 2026-11-03 21:35+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -27,7 +27,7 @@ msgstr ""
 #: apps/portal/templates/portal/index/_tour.html:148
 #: apps/portal/templates/portal/index/_tour.html:161 apps/potions/admin.py:74
 #: apps/rulebook/admin.py:45 apps/rules/admin.py:165 apps/rules/admin.py:313
-#: apps/rules/admin.py:425 apps/vehicles/admin.py:18 apps/worlds/admin.py:274
+#: apps/rules/admin.py:425 apps/vehicles/admin.py:18 apps/worlds/admin.py:279
 msgid "Homebrew"
 msgstr "Homebrew"
 
@@ -209,9 +209,10 @@ msgstr "Legendär"
 #: apps/vehicles/models.py:25 apps/vehicles/models.py:53
 #: apps/vehicles/models.py:113 apps/vehicles/models.py:180
 #: apps/vehicles/models.py:222 apps/vehicles/models.py:430
-#: apps/worlds/models.py:83 apps/worlds/models.py:276 apps/worlds/models.py:440
-#: apps/worlds/models.py:452 apps/worlds/models.py:535
-#: apps/worlds/models.py:570 apps/worlds/models.py:591
+#: apps/worlds/models.py:170 apps/worlds/models.py:409
+#: apps/worlds/models.py:574 apps/worlds/models.py:586
+#: apps/worlds/models.py:669 apps/worlds/models.py:704
+#: apps/worlds/models.py:725
 msgid "name"
 msgstr "Name"
 
@@ -238,8 +239,8 @@ msgstr "Beschreibung"
 #: apps/armory/models.py:676 apps/characters/models/notes.py:18
 #: apps/pantheon/models.py:14 apps/pantheon/models.py:55
 #: apps/plots/models.py:564 apps/potions/models.py:40 apps/rules/models.py:343
-#: apps/rules/models.py:800 apps/table/models.py:606 apps/worlds/models.py:141
-#: apps/worlds/models.py:309
+#: apps/rules/models.py:800 apps/table/models.py:606 apps/worlds/models.py:228
+#: apps/worlds/models.py:442
 msgid "ordering"
 msgstr "Sortierung"
 
@@ -262,7 +263,7 @@ msgstr "Gegenstandsbraueffekte"
 #: apps/armory/models.py:104 apps/armory/models.py:283
 #: apps/armory/models.py:564 apps/body_modifications/models.py:80
 #: apps/magic/models.py:151 apps/rules/models.py:324 apps/rules/models.py:932
-#: apps/worlds/models.py:473
+#: apps/worlds/models.py:607
 msgid "type"
 msgstr "Typ"
 
@@ -298,8 +299,8 @@ msgstr "Verborgenheit"
 #: apps/magic/models.py:129 apps/pantheon/models.py:34
 #: apps/pantheon/models.py:77 apps/plots/models.py:137
 #: apps/potions/models.py:87 apps/rules/models.py:419 apps/rules/models.py:656
-#: apps/rules/models.py:923 apps/table/models.py:292 apps/worlds/models.py:67
-#: apps/worlds/models.py:273 apps/worlds/models.py:408
+#: apps/rules/models.py:923 apps/table/models.py:292 apps/worlds/models.py:129
+#: apps/worlds/models.py:406 apps/worlds/models.py:542
 msgid "created by"
 msgstr "Erzeugt von"
 
@@ -985,8 +986,8 @@ msgstr "Alle möglichen nützlichen Dinge"
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_details.html:33
 #: apps/forum/views.py:109 apps/magic/admin.py:126 apps/magic/admin.py:152
 #: apps/pantheon/admin.py:36 apps/plots/admin.py:106 apps/rulebook/admin.py:34
-#: apps/rules/admin.py:414 apps/vehicles/admin.py:29 apps/worlds/admin.py:78
-#: apps/worlds/admin.py:165 apps/worlds/forms.py:18
+#: apps/rules/admin.py:414 apps/vehicles/admin.py:29 apps/worlds/admin.py:80
+#: apps/worlds/admin.py:170 apps/worlds/forms.py:25
 msgid "Image"
 msgstr "Bild"
 
@@ -1165,7 +1166,7 @@ msgid "Presentation"
 msgstr "Darstellung"
 
 #: apps/campaigns/admin.py:129 apps/characters/admin.py:117
-#: apps/worlds/admin.py:88 apps/worlds/admin.py:175
+#: apps/worlds/admin.py:91 apps/worlds/admin.py:180
 msgid "Ownership"
 msgstr "Besitz"
 
@@ -1284,13 +1285,13 @@ msgstr "Nur Beteiligte"
 #: apps/campaigns/models.py:89 apps/characters/models/foes.py:20
 #: apps/forum/models.py:33 apps/plots/models.py:98 apps/plots/models.py:516
 #: apps/plots/models.py:531 apps/portal/models.py:30 apps/table/models.py:209
-#: apps/worlds/models.py:232 apps/worlds/models.py:390 phasesix/models.py:50
+#: apps/worlds/models.py:365 apps/worlds/models.py:524 phasesix/models.py:50
 msgid "image"
 msgstr "Bild"
 
 #: apps/campaigns/models.py:96 apps/characters/models/character.py:176
-#: apps/portal/models.py:21 apps/rules/models.py:930 apps/worlds/models.py:84
-#: apps/worlds/models.py:284 apps/worlds/models.py:412
+#: apps/portal/models.py:21 apps/rules/models.py:930 apps/worlds/models.py:171
+#: apps/worlds/models.py:417 apps/worlds/models.py:546
 msgid "slug"
 msgstr "Slug"
 
@@ -1365,7 +1366,7 @@ msgstr "Epoche"
 #: apps/campaigns/templates/campaigns/create_campaign.html:41
 #: apps/campaigns/templates/campaigns/create_campaign.html:45
 #: apps/campaigns/templates/campaigns/fragments/settings.html:31
-#: apps/campaigns/views.py:203 apps/characters/forms.py:17
+#: apps/campaigns/views.py:222 apps/characters/forms.py:17
 #: apps/characters/templates/_main_nav.html:24
 #: apps/characters/templates/characters/create_character.html:39
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:37
@@ -1434,7 +1435,7 @@ msgstr ""
 msgid "seed money"
 msgstr "Startkapital"
 
-#: apps/campaigns/models.py:209
+#: apps/campaigns/models.py:209 apps/worlds/models.py:139
 msgid "visibility"
 msgstr "Sichtbarkeit"
 
@@ -1461,6 +1462,7 @@ msgstr "Einstiegs-Checkliste ausgeblendet"
 #: apps/portal/templates/portal/index/_own_characters.html:25
 #: apps/portal/templates/portal/sidebar/search_results.html:30
 #: apps/worlds/templates/worlds/_add_to_campaign.html:7
+#: apps/worlds/templates/worlds/_world_card.html:40
 #: templates/shared/creation_summary.html:26
 msgid "Campaign"
 msgstr "Kampagne"
@@ -1492,7 +1494,7 @@ msgid "modifier"
 msgstr "Modifikator"
 
 #: apps/campaigns/models.py:538 apps/rules/models.py:33
-#: apps/worlds/models.py:485
+#: apps/worlds/models.py:619
 msgid "minimum roll"
 msgstr "Mindestwurf"
 
@@ -1609,6 +1611,7 @@ msgstr "Spieler einladen"
 #: apps/campaigns/templates/campaigns/_actions.html:49
 #: apps/campaigns/templates/campaigns/plot/_getting_started.html:54
 #: apps/campaigns/templates/campaigns/plot/_register_group.html:65
+#: apps/worlds/templates/worlds/sidebar/world_settings.html:53
 msgid "Invite link copied"
 msgstr "Einladungslink kopiert"
 
@@ -1648,7 +1651,7 @@ msgstr "Statistiken"
 
 #: apps/campaigns/templates/campaigns/_tabs.html:33
 #: apps/campaigns/templates/campaigns/fragments/settings.html:6
-#: apps/portal/templates/portal/_tabs.html:44
+#: apps/portal/templates/portal/_tabs.html:53
 msgid "Settings"
 msgstr "Einstellungen"
 
@@ -1745,7 +1748,7 @@ msgid "Choose a world to play in."
 msgstr "Wähle eine Welt, um darin zu spielen."
 
 #: apps/campaigns/templates/campaigns/create_campaign.html:42
-#: apps/campaigns/tests.py:1350 apps/campaigns/views.py:217
+#: apps/campaigns/tests.py:1350 apps/campaigns/views.py:236
 msgid "Your own world"
 msgstr "Deine eigene Welt"
 
@@ -1754,10 +1757,12 @@ msgid "An empty world of your own: you write its wiki as you play."
 msgstr "Eine leere eigene Welt: Ihr Wiki schreibst du beim Spielen."
 
 #: apps/campaigns/templates/campaigns/create_campaign.html:45
+#: apps/campaigns/templates/campaigns/create_campaign.html:83
 msgid "Your world"
 msgstr "Deine Welt"
 
 #: apps/campaigns/templates/campaigns/create_campaign.html:53
+#: apps/campaigns/templates/campaigns/create_campaign.html:89
 #: apps/characters/templates/characters/create_character.html:46
 msgctxt "character creation card CTA"
 msgid "Choose world"
@@ -1801,28 +1806,28 @@ msgstr ""
 "Wähle eine beliebige Anzahl weiterer Erweiterungen, um sie Deinem Charakter "
 "hinzuzufügen."
 
-#: apps/campaigns/templates/campaigns/create_campaign_extensions.html:39
+#: apps/campaigns/templates/campaigns/create_campaign_extensions.html:40
 #: apps/characters/templates/characters/create_character_extensions.html:39
 msgid "Optional extension"
 msgstr "Optionale Erweiterung"
 
-#: apps/campaigns/templates/campaigns/create_campaign_extensions.html:46
+#: apps/campaigns/templates/campaigns/create_campaign_extensions.html:47
 #: apps/characters/templates/characters/create_character_constructed.html:74
 msgid "Selected"
 msgstr "Ausgewählt"
 
-#: apps/campaigns/templates/campaigns/create_campaign_extensions.html:46
+#: apps/campaigns/templates/campaigns/create_campaign_extensions.html:47
 #: apps/characters/templates/characters/create_character_extensions.html:46
 msgid "Select"
 msgstr "Auswählen"
 
-#: apps/campaigns/templates/campaigns/create_campaign_extensions.html:53
+#: apps/campaigns/templates/campaigns/create_campaign_extensions.html:54
 msgid "Choose the optional books and rules you want to use in your campaign."
 msgstr ""
 "Wähle die optionalen Bücher und Regeln, die du in deiner Kampagne verwenden "
 "möchtest."
 
-#: apps/campaigns/templates/campaigns/create_campaign_extensions.html:54
+#: apps/campaigns/templates/campaigns/create_campaign_extensions.html:55
 msgid "Continue to campaign details"
 msgstr "Weiter zu den Kampagnendetails"
 
@@ -1992,7 +1997,6 @@ msgid "World settings"
 msgstr "Welteinstellungen"
 
 #: apps/campaigns/templates/campaigns/fragments/settings.html:47
-#: apps/worlds/templates/worlds/_actions.html:48
 msgid "Edit world"
 msgstr "Welt bearbeiten"
 
@@ -2297,6 +2301,7 @@ msgstr ""
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore_form.html:55
 #: apps/plots/templates/plots/xhr_delete_unassigned_npc_modal.html:22
 #: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:66
+#: apps/worlds/templates/worlds/modals/create_world.html:19
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -2497,6 +2502,7 @@ msgstr "%(name)s entfernen"
 #: apps/characters/templates/characters/sidebar/weapon.html:63
 #: apps/characters/templates/characters/sidebar/weapon.html:143
 #: apps/plots/templates/plots/xhr_plot_foe_modal.html:15
+#: apps/worlds/templates/worlds/sidebar/world_settings.html:38
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -2522,6 +2528,7 @@ msgid "done"
 msgstr "erledigt"
 
 #: apps/campaigns/templates/campaigns/plot/_getting_started.html:56
+#: apps/worlds/templates/worlds/sidebar/world_settings.html:55
 msgid "Copy invite link"
 msgstr "Einladungslink kopieren"
 
@@ -2537,7 +2544,8 @@ msgstr "Kapitel hinzufügen"
 
 #: apps/campaigns/templates/campaigns/plot/_getting_started.html:86
 #: apps/worlds/templates/worlds/_actions.html:9
-#: apps/worlds/templates/worlds/_actions.html:56
+#: apps/worlds/templates/worlds/_actions.html:70
+#: apps/worlds/templates/worlds/kickoff/_kickoff.html:34
 msgid "Create Wiki Page"
 msgstr "Wikiseite erstellen"
 
@@ -2577,10 +2585,14 @@ msgstr ""
 "PhaseSix verbunden ist"
 
 #: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:50
+#: apps/worlds/templates/worlds/_actions.html:59
+#: apps/worlds/templates/worlds/kickoff/_kickoff.html:24
 msgid "LLM prompt copied"
 msgstr "LLM-Prompt kopiert"
 
 #: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:51
+#: apps/worlds/templates/worlds/_actions.html:60
+#: apps/worlds/templates/worlds/kickoff/_kickoff.html:25
 msgid ""
 "Paste it into your LLM client. It needs the PhaseSix MCP server from your "
 "profile settings."
@@ -2589,6 +2601,7 @@ msgstr ""
 "deinen Profileinstellungen."
 
 #: apps/campaigns/templates/campaigns/plot/_gm_toolbar.html:52
+#: apps/worlds/templates/worlds/_actions.html:62
 msgid "Copy LLM prompt"
 msgstr "LLM-Prompt kopieren"
 
@@ -3027,15 +3040,15 @@ msgstr "W6"
 msgid "Custom Roll"
 msgstr "Individueller Wurf"
 
-#: apps/campaigns/tests.py:1841 apps/campaigns/views.py:622
+#: apps/campaigns/tests.py:1841 apps/campaigns/views.py:641
 msgid "currency"
 msgstr "Währung"
 
-#: apps/campaigns/views.py:204
+#: apps/campaigns/views.py:223
 msgid "A new world, named after the campaign"
 msgstr "Eine neue Welt mit dem Namen der Kampagne"
 
-#: apps/campaigns/views.py:206
+#: apps/campaigns/views.py:225
 msgid ""
 "Set the campaign in one of your worlds to share its wiki with your other "
 "campaigns there."
@@ -3043,11 +3056,11 @@ msgstr ""
 "Setze die Kampagne in eine deiner Welten, um ihr Wiki mit deinen anderen "
 "Kampagnen dort zu teilen."
 
-#: apps/campaigns/views.py:245
+#: apps/campaigns/views.py:264
 msgid "Selected plot does not match the chosen world or epoch."
 msgstr "Das ausgewählte Abenteuer passt nicht zur gewählten Welt oder Epoche."
 
-#: apps/campaigns/views.py:338
+#: apps/campaigns/views.py:357
 msgid ""
 "Campaign cloned. You are now viewing the duplicate. Everything but player "
 "characters is copied."
@@ -3055,23 +3068,23 @@ msgstr ""
 "Kampagne geklont. Du siehst jetzt den Klon. Alles bis auf Spielercharaktere "
 "wurde kopiert."
 
-#: apps/campaigns/views.py:620
+#: apps/campaigns/views.py:639
 msgid "epoch"
 msgstr "Epoche"
 
-#: apps/campaigns/views.py:621 apps/rules/models.py:372
+#: apps/campaigns/views.py:640 apps/rules/models.py:372
 #: apps/table/models.py:567 apps/vehicles/models.py:35
 #: apps/vehicles/models.py:95 apps/vehicles/models.py:152
 #: apps/vehicles/models.py:191 apps/vehicles/models.py:311
-#: apps/worlds/models.py:605
+#: apps/worlds/models.py:739
 msgid "extensions"
 msgstr "Erweiterungen"
 
-#: apps/campaigns/views.py:629
+#: apps/campaigns/views.py:648
 msgid "and"
 msgstr "und"
 
-#: apps/campaigns/views.py:763
+#: apps/campaigns/views.py:782
 msgid "Added to player contacts"
 msgstr "Zu Spielerkontakten hinzugefügt"
 
@@ -3157,6 +3170,7 @@ msgstr "Phase Six letzte Aktualisierungen"
 #: apps/curators_desk/views.py:319 apps/forum/forms.py:6
 #: apps/plots/forms.py:180 apps/plots/forms.py:266 apps/plots/kickoff.py:215
 #: apps/table/prop_import/views.py:95 apps/worlds/forms.py:11
+#: apps/worlds/forms.py:18 apps/worlds/kickoff.py:67 apps/worlds/kickoff.py:80
 msgid "Name"
 msgstr "Name"
 
@@ -3275,7 +3289,8 @@ msgstr "Währungstabelle"
 
 #: apps/characters/models/character.py:268
 #: apps/curators_desk/templates/curators_desk/_master_plot_tabs.html:8
-#: apps/plots/models.py:543 templates/shared/creation_summary.html:20
+#: apps/plots/models.py:543 apps/worlds/templates/worlds/_world_card.html:45
+#: templates/shared/creation_summary.html:20
 msgid "Plot"
 msgstr "Abenteuer"
 
@@ -3284,7 +3299,7 @@ msgid "reputation"
 msgstr "Reputation"
 
 #: apps/characters/models/character.py:277 apps/characters/models/foes.py:14
-#: apps/rules/models.py:938 apps/worlds/models.py:476
+#: apps/rules/models.py:938 apps/worlds/models.py:610
 msgid "health"
 msgstr "Lebenspunkte"
 
@@ -3292,7 +3307,7 @@ msgstr "Lebenspunkte"
 msgid "boost"
 msgstr "Boost"
 
-#: apps/characters/models/character.py:279 apps/worlds/models.py:477
+#: apps/characters/models/character.py:279 apps/worlds/models.py:611
 msgid "arcana"
 msgstr "Arkana"
 
@@ -3365,8 +3380,8 @@ msgid "character foes"
 msgstr "Charakter Gegner"
 
 #: apps/characters/models/gear.py:42 apps/rules/models.py:322
-#: apps/rules/models.py:788 apps/table/models.py:607 apps/worlds/models.py:97
-#: apps/worlds/models.py:308
+#: apps/rules/models.py:788 apps/table/models.py:607 apps/worlds/models.py:184
+#: apps/worlds/models.py:441
 msgid "is active"
 msgstr "Ist aktiv"
 
@@ -3415,7 +3430,7 @@ msgid "subject"
 msgstr "Thema"
 
 #: apps/characters/models/notes.py:17 apps/forum/models.py:124
-#: apps/worlds/models.py:302
+#: apps/worlds/models.py:435
 msgid "text"
 msgstr "Text"
 
@@ -3469,6 +3484,7 @@ msgid "Home"
 msgstr "Home"
 
 #: apps/characters/templates/_main_nav.html:33 apps/curators_desk/views.py:512
+#: apps/portal/templates/portal/_tabs.html:34
 #: apps/worlds/templates/worlds/world_list.html:4
 #: apps/worlds/templates/worlds/world_list.html:5
 #: apps/worlds/templates/worlds/world_list.html:9
@@ -3526,7 +3542,7 @@ msgid "Adjust image focus"
 msgstr "Bildfokus ausrichten"
 
 #: apps/characters/templates/_main_nav.html:223
-#: apps/worlds/templates/worlds/_actions.html:72
+#: apps/worlds/templates/worlds/_actions.html:86
 msgid "Admin"
 msgstr "Admin"
 
@@ -4314,7 +4330,7 @@ msgstr "Diese Geschichte wurde noch nicht erzählt."
 
 #: apps/characters/templates/characters/fragments/description.html:211
 #: apps/characters/templates/characters/sidebar/item.html:25
-#: apps/portal/templates/portal/_tabs.html:34
+#: apps/portal/templates/portal/_tabs.html:43
 #: templates/shared/page_toolbar.html:34
 msgid "More"
 msgstr "Mehr"
@@ -4999,7 +5015,7 @@ msgid "Evasion"
 msgstr "Ausweichen"
 
 #: apps/characters/templates/characters/pdf/cards/story/story.html:4
-#: apps/worlds/forms.py:13
+#: apps/worlds/forms.py:20
 msgid "Description"
 msgstr "Beschreibung"
 
@@ -6870,7 +6886,7 @@ msgstr "Deutsch"
 msgid "English"
 msgstr "Englisch"
 
-#: apps/forum/models.py:40 apps/plots/models.py:92 apps/worlds/models.py:611
+#: apps/forum/models.py:40 apps/plots/models.py:92 apps/worlds/models.py:745
 msgid "language"
 msgstr "Sprache"
 
@@ -7326,7 +7342,7 @@ msgid "spell origins"
 msgstr "Zauberursprünge"
 
 #: apps/magic/models.py:112 apps/magic/models.py:136 apps/rules/models.py:32
-#: apps/rules/models.py:947 apps/worlds/models.py:482
+#: apps/rules/models.py:947 apps/worlds/models.py:616
 msgid "actions"
 msgstr "Aktionen"
 
@@ -7522,7 +7538,7 @@ msgstr "Götterkategorie"
 msgid "entity categories"
 msgstr "Götterkategorie"
 
-#: apps/pantheon/models.py:47 apps/worlds/models.py:278
+#: apps/pantheon/models.py:47 apps/worlds/models.py:411
 msgid "short name"
 msgstr "Kurzname"
 
@@ -7534,11 +7550,11 @@ msgstr "Ein optionaler Kurzname für den Standard Linktext."
 msgid "entities"
 msgstr "Gottheiten"
 
-#: apps/pantheon/models.py:68 apps/worlds/models.py:524
+#: apps/pantheon/models.py:68 apps/worlds/models.py:658
 msgid "Lesser"
 msgstr "Nieder"
 
-#: apps/pantheon/models.py:69 apps/worlds/models.py:525
+#: apps/pantheon/models.py:69 apps/worlds/models.py:659
 msgid "Higher"
 msgstr "Höher"
 
@@ -7591,7 +7607,7 @@ msgstr "Private Vorlage"
 msgid "Campaign plot"
 msgstr "Kampagnenabenteuer"
 
-#: apps/plots/admin.py:104 apps/worlds/admin.py:163
+#: apps/plots/admin.py:104 apps/worlds/admin.py:168
 msgid "Content"
 msgstr "Inhalt"
 
@@ -8062,6 +8078,8 @@ msgstr ""
 "Diese Vorlage sehen nur ihre Besitzerin oder ihr Besitzer und das Team."
 
 #: apps/plots/templates/plots/includes/_private_badge.html:4
+#: apps/worlds/models.py:121 apps/worlds/templates/worlds/_world_card.html:23
+#: apps/worlds/templates/worlds/world_detail.html:10
 msgid "Private"
 msgstr "Privat"
 
@@ -8104,14 +8122,17 @@ msgstr ""
 "was hineingehört."
 
 #: apps/plots/templates/plots/kickoff/_form.html:88
+#: apps/worlds/templates/worlds/kickoff/_form.html:57
 msgid "Back"
 msgstr "Zurück"
 
 #: apps/plots/templates/plots/kickoff/_form.html:91
+#: apps/worlds/templates/worlds/kickoff/_form.html:60
 msgid "Skip this step"
 msgstr "Schritt überspringen"
 
 #: apps/plots/templates/plots/kickoff/_form.html:93
+#: apps/worlds/templates/worlds/kickoff/_form.html:62
 msgid "Next"
 msgstr "Weiter"
 
@@ -8139,6 +8160,7 @@ msgstr ""
 "brauchst; du kannst später alles ändern."
 
 #: apps/plots/templates/plots/kickoff/_kickoff.html:19
+#: apps/worlds/templates/worlds/kickoff/_kickoff.html:17
 msgid "Or"
 msgstr "Oder"
 
@@ -8596,7 +8618,7 @@ msgstr ""
 #: apps/portal/templates/portal/index/_discovery.html:59
 #: apps/worlds/templates/worlds/_wiki_page_index.html:7
 #: apps/worlds/templates/worlds/_wiki_page_index.html:37
-#: apps/worlds/templates/worlds/world_list.html:41
+#: apps/worlds/templates/worlds/_world_card.html:61
 msgid "Discover"
 msgstr "Entdecken"
 
@@ -8919,15 +8941,29 @@ msgstr "Mitglied seit"
 msgid "Profile sections"
 msgstr "Profilbereiche"
 
-#: apps/portal/templates/portal/profile.html:103
+#: apps/portal/templates/portal/profile.html:104
+#: apps/worlds/templates/worlds/_list_actions.html:5
+#: apps/worlds/templates/worlds/_list_actions.html:7
+msgid "New world"
+msgstr "Neue Welt"
+
+#: apps/portal/templates/portal/profile.html:106
+msgid "Create World"
+msgstr "Welt erstellen"
+
+#: apps/portal/templates/portal/profile.html:116
+msgid "No public worlds yet."
+msgstr "Noch keine öffentlichen Welten."
+
+#: apps/portal/templates/portal/profile.html:128
 msgid "Profile Settings"
 msgstr "Profileinstellungen"
 
-#: apps/portal/templates/portal/profile.html:110
+#: apps/portal/templates/portal/profile.html:135
 msgid "Save Settings"
 msgstr "Einstellungen speichern"
 
-#: apps/portal/templates/portal/profile.html:132
+#: apps/portal/templates/portal/profile.html:157
 #, python-format
 msgid "%(t_year)s WrapUp"
 msgstr "Jahresrückblick %(t_year)s"
@@ -9056,6 +9092,7 @@ msgid "Top rolls"
 msgstr "Toppwürfe"
 
 #: apps/portal/templates/portal/wrapup/_creator.html:6
+#: apps/worlds/templates/worlds/sidebar/world_settings.html:27
 msgid "Creator"
 msgstr "Erschaffenes"
 
@@ -9855,7 +9892,7 @@ msgstr "Optionaler Prompt-Text, der der KI-Bildgenerierung vorangestellt wird."
 msgid "image prompt prefix"
 msgstr "Bild-Prompt-Präfix"
 
-#: apps/rules/models.py:27 apps/rules/models.py:430 apps/worlds/models.py:612
+#: apps/rules/models.py:27 apps/rules/models.py:430 apps/worlds/models.py:746
 msgid "languages"
 msgstr "Sprachen"
 
@@ -9875,7 +9912,7 @@ msgstr "Zauberpunkte"
 msgid "rest minimum roll"
 msgstr "Rast Mindestwurf"
 
-#: apps/rules/models.py:35 apps/worlds/models.py:478
+#: apps/rules/models.py:35 apps/worlds/models.py:612
 msgid "protection"
 msgstr "Schutz"
 
@@ -9908,7 +9945,7 @@ msgid "aspect modifier"
 msgstr "Aspekt Modifikator"
 
 #: apps/rules/models.py:209 apps/rules/models.py:522 apps/rules/models.py:1022
-#: apps/worlds/models.py:536
+#: apps/worlds/models.py:670
 msgid "skill"
 msgstr "Fertigkeit"
 
@@ -9955,7 +9992,7 @@ msgstr ""
 msgid "Don't allow epoch languages if this is set."
 msgstr "Epochensprachen nicht erlauben, wenn dies gesetzt ist."
 
-#: apps/rules/models.py:371 apps/worlds/models.py:109
+#: apps/rules/models.py:371 apps/worlds/models.py:196
 msgid "extension"
 msgstr "Erweiterung"
 
@@ -10181,19 +10218,19 @@ msgstr "Kraft"
 msgid "dexterity"
 msgstr "Gewandtheit"
 
-#: apps/rules/models.py:950 apps/worlds/models.py:488
+#: apps/rules/models.py:950 apps/worlds/models.py:622
 msgid "stress test succeeded stress"
 msgstr "Stresstest erfolgreich Stress"
 
-#: apps/rules/models.py:953 apps/worlds/models.py:491
+#: apps/rules/models.py:953 apps/worlds/models.py:625
 msgid "stress test failed stress"
 msgstr "Stresstest fehlgeschlagen Stress"
 
-#: apps/rules/models.py:960 apps/worlds/models.py:498
+#: apps/rules/models.py:960 apps/worlds/models.py:632
 msgid "resistances"
 msgstr "Widerstände"
 
-#: apps/rules/models.py:966 apps/worlds/models.py:504
+#: apps/rules/models.py:966 apps/worlds/models.py:638
 msgid "weaknesses"
 msgstr "Schwächen"
 
@@ -10205,7 +10242,7 @@ msgstr "Gegner"
 msgid "foes"
 msgstr "Gegner"
 
-#: apps/rules/models.py:1023 apps/worlds/models.py:537
+#: apps/rules/models.py:1023 apps/worlds/models.py:671
 msgid "effect"
 msgstr "Effekt"
 
@@ -13839,7 +13876,7 @@ msgstr "Datei"
 msgid "controlled by"
 msgstr "gesteuert von"
 
-#: apps/table/models.py:258 apps/worlds/models.py:238
+#: apps/table/models.py:258 apps/worlds/models.py:371
 msgid "character"
 msgstr "Charakter"
 
@@ -15437,15 +15474,15 @@ msgstr "Aktiver Fahrzeugstatuseffekt"
 msgid "active vehicle status effects"
 msgstr "Aktive Fahrzeugstatuseffekte"
 
-#: apps/worlds/admin.py:45
+#: apps/worlds/admin.py:47
 msgid "Brand"
 msgstr "Marke"
 
-#: apps/worlds/admin.py:57
+#: apps/worlds/admin.py:59
 msgid "Descriptions"
 msgstr "Beschreibungen"
 
-#: apps/worlds/admin.py:67
+#: apps/worlds/admin.py:69
 msgid "Domains and units"
 msgstr "Domains und Einheiten"
 
@@ -15462,57 +15499,158 @@ msgstr ""
 "etwas Papier. Du kannst damit beginnen, die Regeln zu erforschen oder deinen "
 "eigenen Charakter zu erschaffen."
 
-#: apps/worlds/forms.py:16
+#: apps/worlds/forms.py:23
 msgid "Markdown. Shown at the top of the world page."
 msgstr "Markdown. Steht oben auf der Weltseite."
 
-#: apps/worlds/models.py:71
+#: apps/worlds/forms.py:27
+msgid "Visibility"
+msgstr "Sichtbarkeit"
+
+#: apps/worlds/kickoff.py:36
+msgid "Places"
+msgstr "Orte"
+
+#: apps/worlds/kickoff.py:37
+msgid "Up to three places that matter: a city, a region, a ruin."
+msgstr ""
+"Bis zu drei Orte, auf die es ankommt: eine Stadt, eine Region, eine Ruine."
+
+#: apps/worlds/kickoff.py:38
+msgid "The places of the world."
+msgstr "Die Orte dieser Welt."
+
+#: apps/worlds/kickoff.py:39
+msgid "What makes this place special? Who lives here?"
+msgstr "Was macht diesen Ort besonders? Wer lebt hier?"
+
+#: apps/worlds/kickoff.py:44
+msgid "Factions"
+msgstr "Fraktionen"
+
+#: apps/worlds/kickoff.py:46
+msgid "Up to three powers that pursue their own goals: guilds, cults, houses."
+msgstr "Bis zu drei Mächte mit eigenen Zielen: Gilden, Kulte, Häuser."
+
+#: apps/worlds/kickoff.py:48
+msgid "The factions of the world and what they want."
+msgstr "Die Fraktionen dieser Welt und was sie wollen."
+
+#: apps/worlds/kickoff.py:49
+msgid "What does this faction want, and what will it do to get it?"
+msgstr "Was will diese Fraktion, und was tut sie dafür?"
+
+#: apps/worlds/kickoff.py:54
+msgid "People"
+msgstr "Personen"
+
+#: apps/worlds/kickoff.py:55
+msgid "Up to three people everyone in the world has heard of."
+msgstr "Bis zu drei Personen, von denen jeder in dieser Welt schon gehört hat."
+
+#: apps/worlds/kickoff.py:56
+msgid "Important people of the world."
+msgstr "Wichtige Personen dieser Welt."
+
+#: apps/worlds/kickoff.py:57
+msgid "Who is this person, and why do people talk about them?"
+msgstr "Wer ist diese Person, und warum redet man über sie?"
+
+#: apps/worlds/kickoff.py:61 apps/worlds/templates/worlds/kickoff/_form.html:34
+msgid "Premise"
+msgstr "Ausgangslage"
+
+#: apps/worlds/kickoff.py:69
+msgid "What is your world about?"
+msgstr "Worum geht es in deiner Welt?"
+
+#: apps/worlds/kickoff.py:70
+msgid "Its premise, mood and what makes it different. Markdown."
+msgstr "Ausgangslage, Stimmung und was sie besonders macht. Markdown."
+
+#: apps/worlds/kickoff.py:83
+msgid "In one sentence"
+msgstr "In einem Satz"
+
+#: apps/worlds/kickoff.py:127
+msgid "Give it a name, or clear its row."
+msgstr "Gib ihm einen Namen oder leere die Zeile."
+
+#: apps/worlds/kickoff.py:136
+msgid "Describe your world, or add at least one place, faction or person."
+msgstr ""
+"Beschreibe deine Welt oder füge mindestens einen Ort, eine Fraktion oder "
+"eine Person hinzu."
+
+#: apps/worlds/models.py:122
+msgid "Public"
+msgstr "Öffentlich"
+
+#: apps/worlds/models.py:136
+msgid "members"
+msgstr "Mitglieder"
+
+#: apps/worlds/models.py:144
+msgid ""
+"Public: anyone reads the world and it is listed on the world page and on the "
+"profiles of its authors. Private: only its authors and the players of its "
+"campaigns."
+msgstr ""
+"Öffentlich: Alle können die Welt lesen, und sie steht auf der Weltenseite "
+"und in den Profilen ihrer Autoren. Privat: nur ihre Autoren und die Spieler "
+"ihrer Kampagnen."
+
+#: apps/worlds/models.py:154
+msgid "created for a campaign"
+msgstr "für eine Kampagne erstellt"
+
+#: apps/worlds/models.py:158
 msgid "dns domain name"
 msgstr "DNS Domainname"
 
-#: apps/worlds/models.py:76
+#: apps/worlds/models.py:163
 msgid "This world is set as default if the given dns domain name is requested"
 msgstr ""
 "Diese Welt ist als Standard eingestellt, wenn der angegebene Domainname "
 "aufgerufen wird"
 
-#: apps/worlds/models.py:80
+#: apps/worlds/models.py:167
 msgid "session cookie domain"
 msgstr "Sessioncookie Domain"
 
-#: apps/worlds/models.py:85
+#: apps/worlds/models.py:172
 msgid "Brand name"
 msgstr "Markenname"
 
-#: apps/worlds/models.py:87
+#: apps/worlds/models.py:174
 msgid "Brand claim"
 msgstr "Markenslogan"
 
-#: apps/worlds/models.py:90
+#: apps/worlds/models.py:177
 msgid "Brand Logo"
 msgstr "Markenlogo"
 
-#: apps/worlds/models.py:93
+#: apps/worlds/models.py:180
 msgid "description 1"
 msgstr "Beschreibung 1"
 
-#: apps/worlds/models.py:94
+#: apps/worlds/models.py:181
 msgid "description 2"
 msgstr "Beschreibung 2"
 
-#: apps/worlds/models.py:95
+#: apps/worlds/models.py:182
 msgid "description 3"
 msgstr "Beschreibung 3"
 
-#: apps/worlds/models.py:98
+#: apps/worlds/models.py:185
 msgid "is default"
 msgstr "Ist Standard"
 
-#: apps/worlds/models.py:100
+#: apps/worlds/models.py:187
 msgid "is core world"
 msgstr "ist Kernwelt"
 
-#: apps/worlds/models.py:103
+#: apps/worlds/models.py:190
 msgid ""
 "One of the platform's worlds, listed for everyone. Other worlds belong to "
 "game masters and are seen through their campaigns."
@@ -15520,170 +15658,170 @@ msgstr ""
 "Eine Welt der Plattform, für alle aufgeführt. Andere Welten gehören "
 "Spielleitungen und sind über ihre Kampagnen sichtbar."
 
-#: apps/worlds/models.py:111
+#: apps/worlds/models.py:198
 msgid "The corresponding world extension, which is added to the characters."
 msgstr ""
 "Die zugehörige Welterweiterung, welche zu den Charakteren hinzugefügt wird."
 
-#: apps/worlds/models.py:120
+#: apps/worlds/models.py:207
 msgid "show in worlds overview"
 msgstr "In der Weltübersicht anzeigen"
 
-#: apps/worlds/models.py:124
+#: apps/worlds/models.py:211
 msgid "Name for centimeter"
 msgstr "Name für Zentimeter"
 
-#: apps/worlds/models.py:126
+#: apps/worlds/models.py:213
 msgid "Name for kilogram"
 msgstr "Name für Kilogramm"
 
-#: apps/worlds/models.py:129
+#: apps/worlds/models.py:216
 msgid "SCSS File"
 msgstr "SCSS Datei"
 
-#: apps/worlds/models.py:135
+#: apps/worlds/models.py:222
 msgid "PDF background"
 msgstr "PDF-Hintergrund"
 
-#: apps/worlds/models.py:155 apps/worlds/models.py:287
+#: apps/worlds/models.py:242 apps/worlds/models.py:420
 msgid "world"
 msgstr "Welt"
 
-#: apps/worlds/models.py:156
+#: apps/worlds/models.py:243
 msgid "worlds"
 msgstr "Welten"
 
-#: apps/worlds/models.py:242
+#: apps/worlds/models.py:375
 msgid "world lead image"
 msgstr "Weltseitenbild"
 
-#: apps/worlds/models.py:243
+#: apps/worlds/models.py:376
 msgid "world lead images"
 msgstr "Weltseitenbilder"
 
-#: apps/worlds/models.py:279
+#: apps/worlds/models.py:412
 msgid "An optional short name for the default link text."
 msgstr "Ein optionaler Kurzname für den Standard Linktext."
 
-#: apps/worlds/models.py:288
+#: apps/worlds/models.py:421
 msgid "The world this page belongs to."
 msgstr "Die Welt, zu der diese Seite gehört."
 
-#: apps/worlds/models.py:294
+#: apps/worlds/models.py:427
 msgid "parent"
 msgstr "Übergeordnete Seite"
 
-#: apps/worlds/models.py:295
+#: apps/worlds/models.py:428
 msgid "The parent wiki page."
 msgstr "Die übergeordnete Wiki Seite."
 
-#: apps/worlds/models.py:303
+#: apps/worlds/models.py:436
 msgid "The wiki page text. This may contain Wiki links."
 msgstr "Der Wikiseitentext. Dieser darf Wiki Links enthalten."
 
-#: apps/worlds/models.py:314 apps/worlds/models.py:398
-#: apps/worlds/models.py:467 apps/worlds/models.py:530
-#: apps/worlds/models.py:556
+#: apps/worlds/models.py:447 apps/worlds/models.py:532
+#: apps/worlds/models.py:601 apps/worlds/models.py:664
+#: apps/worlds/models.py:690
 msgid "wiki page"
 msgstr "Wikiseite"
 
-#: apps/worlds/models.py:315
+#: apps/worlds/models.py:448
 msgid "wiki pages"
 msgstr "Wikiseiten"
 
-#: apps/worlds/models.py:399
+#: apps/worlds/models.py:533
 msgid "The wiki page the image belongs to."
 msgstr "Die Wikiseite, zu der das Bild gehört."
 
-#: apps/worlds/models.py:411
+#: apps/worlds/models.py:545
 msgid "caption"
 msgstr "Bezeichnung"
 
-#: apps/worlds/models.py:415
+#: apps/worlds/models.py:549
 msgid "wiki page image"
 msgstr "Wikiseitenbild"
 
-#: apps/worlds/models.py:416
+#: apps/worlds/models.py:550
 msgid "wiki page images"
 msgstr "Wikiseitenbilder"
 
-#: apps/worlds/models.py:444
+#: apps/worlds/models.py:578
 msgid "wiki page foe type"
 msgstr "Wikiseiten Gegnertyp"
 
-#: apps/worlds/models.py:445
+#: apps/worlds/models.py:579
 msgid "wiki page foe types"
 msgstr "Wikiseiten Gegnertypen"
 
-#: apps/worlds/models.py:456
+#: apps/worlds/models.py:590
 msgid "wiki page foe resistance or weakness"
 msgstr "Wikiseiten Gegner Widerstand oder Schwäche"
 
-#: apps/worlds/models.py:457
+#: apps/worlds/models.py:591
 msgid "wiki page foe resistances or weaknesses"
 msgstr "Wikiseiten Gegner Widerstände oder Schwächen"
 
-#: apps/worlds/models.py:468
+#: apps/worlds/models.py:602
 msgid "The wiki page the values belong to."
 msgstr "Die Wikiseite, zu der die Spielwerte gehört."
 
-#: apps/worlds/models.py:480
+#: apps/worlds/models.py:614
 msgid "perception"
 msgstr "Wahrnehmung"
 
-#: apps/worlds/models.py:483
+#: apps/worlds/models.py:617
 msgid "quickness"
 msgstr "Schnelligkeit"
 
-#: apps/worlds/models.py:484
+#: apps/worlds/models.py:618
 msgid "walking range"
 msgstr "Bewegungsreichweite"
 
-#: apps/worlds/models.py:508 apps/worlds/models.py:509
+#: apps/worlds/models.py:642 apps/worlds/models.py:643
 msgid "wiki page game values"
 msgstr "Wikiseiten Spielwerte"
 
-#: apps/worlds/models.py:531
+#: apps/worlds/models.py:665
 msgid "The wiki page the values belongs to."
 msgstr "Die Wikiseite, zu der die Spielwerte gehört."
 
-#: apps/worlds/models.py:539
+#: apps/worlds/models.py:673
 msgid "entity work type"
 msgstr "Entitätswirkenstyp"
 
-#: apps/worlds/models.py:540
+#: apps/worlds/models.py:674
 msgid "Leave this empty if the Wikipage doesn't describe an entity."
 msgstr "Lass dieses leer wenn die Wikiseite kein Wesen beschreibt."
 
-#: apps/worlds/models.py:549
+#: apps/worlds/models.py:683
 msgid "wiki page game action"
 msgstr "Wikiseiten Spielaktion"
 
-#: apps/worlds/models.py:550
+#: apps/worlds/models.py:684
 msgid "wiki page game actions"
 msgstr "Wikiseiten Spieaktionen"
 
-#: apps/worlds/models.py:557
+#: apps/worlds/models.py:691
 msgid "The wiki page the embedding belongs to."
 msgstr "Die Wikiseite, zu der das Bild gehört."
 
-#: apps/worlds/models.py:574
+#: apps/worlds/models.py:708
 msgid "language group"
 msgstr "Sprachgruppe"
 
-#: apps/worlds/models.py:575
+#: apps/worlds/models.py:709
 msgid "language groups"
 msgstr "Sprachgruppen"
 
-#: apps/worlds/models.py:592
+#: apps/worlds/models.py:726
 msgid "country name"
 msgstr "Landesname"
 
-#: apps/worlds/models.py:593
+#: apps/worlds/models.py:727
 msgid "amount of people speaking"
 msgstr "Anzahl Sprechende"
 
-#: apps/worlds/models.py:599
+#: apps/worlds/models.py:733
 msgid "group"
 msgstr "Gruppe"
 
@@ -15694,12 +15832,25 @@ msgstr "Seite erstellen"
 
 #: apps/worlds/templates/worlds/_actions.html:37
 #: apps/worlds/templates/worlds/_actions.html:39
-#: apps/worlds/templates/worlds/_actions.html:65
-#: apps/worlds/templates/worlds/_actions.html:67
+#: apps/worlds/templates/worlds/_actions.html:79
+#: apps/worlds/templates/worlds/_actions.html:81
 msgid "Sort Subpages"
 msgstr "Unterseiten sortieren"
 
-#: apps/worlds/templates/worlds/_actions.html:59
+#: apps/worlds/templates/worlds/_actions.html:48
+msgid "Edit world and authors"
+msgstr "Welt und Autoren bearbeiten"
+
+#: apps/worlds/templates/worlds/_actions.html:57
+#: apps/worlds/templates/worlds/kickoff/_kickoff.html:22
+msgid ""
+"Copy a prompt for this world into an LLM client connected to PhaseSix over "
+"MCP"
+msgstr ""
+"Einen Prompt für diese Welt kopieren, für einen LLM-Client, der per MCP mit "
+"PhaseSix verbunden ist"
+
+#: apps/worlds/templates/worlds/_actions.html:73
 msgid "Create Subpage"
 msgstr "Unterseite erstellen"
 
@@ -15776,6 +15927,22 @@ msgstr ""
 "        Ursprung: %(t_country)s\n"
 "      "
 
+#: apps/worlds/templates/worlds/_world_card.html:26
+#, python-format
+msgid "by %(creator)s"
+msgstr "von %(creator)s"
+
+#: apps/worlds/templates/worlds/_world_card.html:52
+#, python-format
+msgid "%(counter)s wiki page"
+msgid_plural "%(counter)s wiki pages"
+msgstr[0] "%(counter)s Wikiseite"
+msgstr[1] "%(counter)s Wikiseiten"
+
+#: apps/worlds/templates/worlds/_world_card.html:57
+msgid "No description or pages yet."
+msgstr "Noch keine Beschreibung und keine Seiten."
+
 #: apps/worlds/templates/worlds/chronicle_detail.html:6
 #, python-format
 msgid "A chronicle of %(world)s"
@@ -15783,9 +15950,76 @@ msgstr "Eine Chronik aus %(world)s"
 
 #: apps/worlds/templates/worlds/chronicle_detail.html:9
 #: apps/worlds/templates/worlds/wiki_page_detail.html:10
-#: apps/worlds/templates/worlds/world_detail.html:10
+#: apps/worlds/templates/worlds/world_detail.html:24
 msgid "World sections"
 msgstr "Weltbereiche"
+
+#: apps/worlds/templates/worlds/join.html:6
+msgid "Invitation"
+msgstr "Einladung"
+
+#: apps/worlds/templates/worlds/join.html:12
+#, python-format
+msgid "%(creator)s invites you to write the world %(world)s together."
+msgstr "%(creator)s lädt dich ein, die Welt %(world)s gemeinsam zu schreiben."
+
+#: apps/worlds/templates/worlds/join.html:17
+msgid ""
+"As an author you edit its description and every page of its wiki, and you "
+"can set your campaigns in it."
+msgstr ""
+"Als Autor bearbeitest du ihre Beschreibung und jede Seite ihres Wikis und "
+"kannst deine Kampagnen in ihr spielen lassen."
+
+#: apps/worlds/templates/worlds/join.html:21
+msgid "Not now"
+msgstr "Jetzt nicht"
+
+#: apps/worlds/templates/worlds/join.html:23
+msgid "Join as author"
+msgstr "Als Autor beitreten"
+
+#: apps/worlds/templates/worlds/kickoff/_form.html:35
+msgid "What kind of world is it, and what makes it different?"
+msgstr "Was für eine Welt ist es, und was macht sie besonders?"
+
+#: apps/worlds/templates/worlds/kickoff/_form.html:65
+#: apps/worlds/templates/worlds/modals/create_world.html:21
+msgid "Create world"
+msgstr "Welt erstellen"
+
+#: apps/worlds/templates/worlds/kickoff/_kickoff.html:7
+msgid "Set up your world"
+msgstr "Welt einrichten"
+
+#: apps/worlds/templates/worlds/kickoff/_kickoff.html:9
+msgid ""
+"Four short steps give your world a premise and its first places, factions "
+"and people, each with a wiki page to grow. Skip whatever you don't need yet; "
+"you can change everything later."
+msgstr ""
+"In vier kurzen Schritten bekommt deine Welt eine Ausgangslage und ihre "
+"ersten Orte, Fraktionen und Personen, jeweils mit einer Wikiseite zum "
+"Weiterschreiben. Überspring, was du noch nicht brauchst; du kannst später "
+"alles ändern."
+
+#: apps/worlds/templates/worlds/kickoff/_kickoff.html:26
+msgid "Build it with your LLM"
+msgstr "Mit deinem LLM aufbauen"
+
+#: apps/worlds/templates/worlds/kickoff/_kickoff.html:35
+msgid "Write the first page yourself"
+msgstr "Die erste Seite selbst schreiben"
+
+#: apps/worlds/templates/worlds/modals/create_world.html:11
+msgid ""
+"A world of your own for your campaigns: its wiki holds the places, factions "
+"and people of your setting. It stays private until you publish it, and you "
+"can invite others to write it with you."
+msgstr ""
+"Eine eigene Welt für deine Kampagnen: Ihr Wiki hält die Orte, Fraktionen und "
+"Personen deines Settings fest. Sie bleibt privat, bis du sie "
+"veröffentlichst, und du kannst andere einladen, sie mit dir zu schreiben."
 
 #: apps/worlds/templates/worlds/sidebar/_search_links.html:7
 #: apps/worlds/templates/worlds/sidebar/images.html:99
@@ -15836,15 +16070,44 @@ msgstr ""
 
 #: apps/worlds/templates/worlds/sidebar/world_settings.html:4
 msgid ""
-"Your world belongs to you and the campaigns set in it. Its wiki is read by "
-"everyone who may view one of those campaigns."
+"A world belongs to its authors. Its wiki is read by its authors, by the "
+"players of the campaigns set in it and, once it is public, by everyone."
 msgstr ""
-"Deine Welt gehört dir und den Kampagnen, die in ihr spielen. Ihr Wiki liest "
-"jeder, der eine dieser Kampagnen sehen darf."
+"Eine Welt gehört ihren Autoren. Ihr Wiki lesen ihre Autoren, die Spieler der "
+"Kampagnen in dieser Welt und, sobald sie öffentlich ist, alle."
 
-#: apps/worlds/templates/worlds/sidebar/world_settings.html:16
+#: apps/worlds/templates/worlds/sidebar/world_settings.html:17
 msgid "Save world"
 msgstr "Welt speichern"
+
+#: apps/worlds/templates/worlds/sidebar/world_settings.html:22
+#: apps/worlds/templates/worlds/world_detail.html:13
+msgid "Authors"
+msgstr "Autoren"
+
+#: apps/worlds/templates/worlds/sidebar/world_settings.html:38
+msgid "Leave"
+msgstr "Verlassen"
+
+#: apps/worlds/templates/worlds/sidebar/world_settings.html:47
+msgid "Invite link"
+msgstr "Einladungslink"
+
+#: apps/worlds/templates/worlds/sidebar/world_settings.html:54
+msgid "Whoever opens it while logged in can join as an author."
+msgstr "Wer ihn angemeldet öffnet, kann als Autor beitreten."
+
+#: apps/worlds/templates/worlds/sidebar/world_settings.html:59
+msgid ""
+"Whoever opens the link while logged in can join as an author. A new link "
+"revokes the old one."
+msgstr ""
+"Wer den Link angemeldet öffnet, kann als Autor beitreten. Ein neuer Link "
+"macht den alten ungültig."
+
+#: apps/worlds/templates/worlds/sidebar/world_settings.html:63
+msgid "New invite link"
+msgstr "Neuer Einladungslink"
 
 #: apps/worlds/templates/worlds/wiki_page_detail.html:56
 msgid "Game Values"
@@ -15862,11 +16125,35 @@ msgstr "Seite bearbeiten"
 msgid "Browse worlds and discover their lore and wiki pages."
 msgstr "Durchsuche Welten und entdecke ihre Hintergründe und Wiki-Seiten."
 
-#: apps/worlds/templates/worlds/world_list.html:51
+#: apps/worlds/templates/worlds/world_list.html:31
 msgid "No worlds are available."
 msgstr "Keine Welten verfügbar."
 
-#: apps/worlds/views.py:142
+#: apps/worlds/templates/worlds/world_list.html:39
+msgid "Worlds of the community"
+msgstr "Welten der Community"
+
+#: apps/worlds/views.py:132
+#, python-format
+msgid "You are now an author of %(world)s."
+msgstr "Du bist jetzt Autor von %(world)s."
+
+#: apps/worlds/views.py:154
+#, python-format
+msgid "You left %(world)s."
+msgstr "Du hast %(world)s verlassen."
+
+#: apps/worlds/views.py:161
+#, python-format
+msgid "%(user)s is no longer an author of this world."
+msgstr "%(user)s ist kein Autor dieser Welt mehr."
+
+#: apps/worlds/views.py:174
+msgid "The world has a new invite link; the old one no longer works."
+msgstr ""
+"Die Welt hat einen neuen Einladungslink; der alte funktioniert nicht mehr."
+
+#: apps/worlds/views.py:291
 msgid "You do not have permission to edit this world."
 msgstr "Du hast nicht die Berechtigung, diese Welt zu editieren."
 
@@ -16397,6 +16684,13 @@ msgstr "Bereiche"
 #: templates/shared/page_toolbar.html:41
 msgid "Page actions"
 msgstr "Seitenaktionen"
+
+#~ msgid ""
+#~ "Your world belongs to you and the campaigns set in it. Its wiki is read "
+#~ "by everyone who may view one of those campaigns."
+#~ msgstr ""
+#~ "Deine Welt gehört dir und den Kampagnen, die in ihr spielen. Ihr Wiki "
+#~ "liest jeder, der eine dieser Kampagnen sehen darf."
 
 #~ msgid "Edit plot details"
 #~ msgstr "Abenteuer bearbeiten"

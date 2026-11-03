@@ -28,6 +28,7 @@ class WorldAdmin(ModelAdmin):
     list_filter = ("is_active",)
     search_fields = ("name_de", "name_en")
     inlines = [WorldLeadImageInline]
+    autocomplete_fields = ("members",)
     list_editable = ("is_active", "ordering")
     fieldsets = [
         (
@@ -38,6 +39,7 @@ class WorldAdmin(ModelAdmin):
                     "slug",
                     ("is_active", "is_default", "ordering"),
                     ("extension", "show_in_worlds_overview"),
+                    ("is_core", "visibility"),
                 )
             },
         ),
@@ -85,7 +87,10 @@ class WorldAdmin(ModelAdmin):
                 "classes": ("collapse",),
             },
         ),
-        (_("Ownership"), {"fields": ("created_by",), "classes": ("collapse",)}),
+        (
+            _("Ownership"),
+            {"fields": ("created_by", "members"), "classes": ("collapse",)},
+        ),
     ]
 
 

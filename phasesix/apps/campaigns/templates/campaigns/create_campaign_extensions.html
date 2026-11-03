@@ -20,6 +20,7 @@
       <div class="visually-hidden">
         {% bootstrap_field form.extensions %}
       </div>
+      {% if own_world_pk %}<input type="hidden" name="own_world" value="{{ own_world_pk }}">{% endif %}
       <div class="character-creation-grid">
         {% for extension in extensions %}
           <button type="button"

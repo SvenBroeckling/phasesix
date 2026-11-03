@@ -1,0 +1,24 @@
+{% load django_bootstrap5 i18n %}
+{# The "New world" modal: an htmx form, as success opens the world (HX-Redirect, see modals_sidebars.md). #}
+<form action="{% url 'worlds:create' %}"
+      method="post"
+      hx-post="{% url 'worlds:create' %}"
+      hx-target="this"
+      hx-swap="outerHTML"
+      hx-disabled-elt="find button[type='submit']">
+  {% csrf_token %}
+  <p class="text-body-secondary small">
+    {% blocktrans trimmed %}
+      A world of your own for your campaigns: its wiki holds the places, factions and people of your setting.
+      It stays private until you publish it, and you can invite others to write it with you.
+    {% endblocktrans %}
+  </p>
+  {% bootstrap_form_errors form type="non_fields" %}
+  {% bootstrap_field form.name layout="floating" %}
+  <div class="d-flex justify-content-end gap-2">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+    <button type="submit" class="btn btn-primary">
+      <i class="fas fa-globe-europe me-1" aria-hidden="true"></i>{% trans "Create world" %}
+    </button>
+  </div>
+</form>

@@ -495,6 +495,15 @@ class ProfileView(DetailView):
             .select_related("epoch_extension", "world_extension")
             .prefetch_related("character_set")
         )
+        # The user's own and shared worlds the viewer may see (the owner: all).
+        context["worlds"] = (
+            World.objects.of_user(self.object.user)
+            .filter(pk__in=World.objects.visible_to(viewer).values("pk"))
+            .exclude(slug=None)
+            .select_related("created_by")
+            .for_cards(viewer)
+            .order_by("name_de", "pk")
+        )
         context["wrapups"] = [
             (year, static(wrapup_cta_art(year))) for year in wrapup_years()
         ]

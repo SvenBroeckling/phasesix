@@ -1,32 +1,179 @@
 import re
+import secrets
 
 import reversion
 from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db.models import Case, F, Q, Value, When
 from django.db.models.functions import Coalesce, Lower, NullIf
-from django.http import HttpResponseRedirect, JsonResponse
-from django.shortcuts import get_object_or_404
+from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse_lazy
 from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 from django.views import View
-from django.views.generic import CreateView, DetailView, ListView, TemplateView
+from django.views.generic import (
+    CreateView,
+    DetailView,
+    FormView,
+    ListView,
+    TemplateView,
+)
+from django_htmx.http import HttpResponseClientRedirect
 from transmeta import fallback_language, get_real_fieldname_in_each_language
 
 from apps.characters.models import Character
 from apps.plots.chronicle import Chronicle, world_chronicles
-from apps.worlds.forms import OwnWorldForm, WikiPageForm, WikiPageTextForm
+from apps.worlds import kickoff
+from apps.worlds.forms import (
+    CreateWorldForm,
+    OwnWorldForm,
+    WikiPageForm,
+    WikiPageTextForm,
+)
 from apps.worlds.models import WikiPage, World
 from apps.worlds.wiki_links import WikiLinks
 
 
 class WorldListView(ListView):
+    """The core worlds and, on the PhaseSix brand, the worlds users published."""
+
     model = World
     template_name = "worlds/world_list.html"
 
     def get_queryset(self):
         return World.objects.core()
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["community_worlds"] = (
+            World.objects.community()
+            .exclude(slug=None)
+            .select_related("created_by")
+            .for_cards(self.request.user)
+            .order_by("-modified_at")
+            if self.request.world is None
+            else World.objects.none()
+        )
+        return context
+
+
+class CreateWorldView(LoginRequiredMixin, FormView):
+    """A new, private world of the user (modal form); its page then offers the
+    kickoff wizard. Success opens it by ``HX-Redirect``."""
+
+    template_name = "worlds/modals/create_world.html"
+    form_class = CreateWorldForm
+
+    def form_valid(self, form):
+        world = World.objects.create_own(form.cleaned_data["name"], self.request.user)
+        url = world.get_absolute_url()
+        if self.request.htmx:
+            return HttpResponseClientRedirect(url)
+        return HttpResponseRedirect(url)
+
+
+def world_kickoff_context(world, form=None, step=1):
+    return {
+        "kickoff_form": form or kickoff.WorldKickoffForm(initial={"name": world.name}),
+        "kickoff_steps": kickoff.STEPS,
+        "kickoff_step": step,
+        "kickoff_last_step": kickoff.STEPS[-1][0],
+    }
+
+
+class WorldKickoffView(View):
+    """The kickoff wizard's answers become the description and the first pages."""
+
+    def post(self, request, slug):
+        world = get_object_or_404(World.objects.visible_to(request.user), slug=slug)
+        if not world.may_edit(request.user):
+            raise PermissionDenied
+        if not world.needs_kickoff:
+            return HttpResponse(status=409)
+        form = kickoff.WorldKickoffForm(request.POST)
+        if not form.is_valid():
+            context = {"world": world} | world_kickoff_context(
+                world, form, form.first_error_step()
+            )
+            return render(request, "worlds/kickoff/_form.html", context)
+        kickoff.kick_off_world(world, form, request.user, get_language()[:2])
+        url = world.get_absolute_url()
+        if request.htmx:
+            return HttpResponseClientRedirect(url)
+        return HttpResponseRedirect(url)
+
+
+class WorldJoinView(LoginRequiredMixin, TemplateView):
+    """The invite link: a confirmation page, joining on POST."""
+
+    template_name = "worlds/join.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        self.world = get_object_or_404(
+            World.objects.filter(is_core=False, is_active=True), slug=kwargs["slug"]
+        )
+        token = self.world.invite_token
+        if not token or not secrets.compare_digest(token, kwargs["token"]):
+            raise Http404
+        if self.world.may_edit(request.user):
+            return HttpResponseRedirect(self.world.get_absolute_url())
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(**kwargs) | {"world": self.world}
+
+    def post(self, request, *args, **kwargs):
+        self.world.members.add(request.user)
+        messages.success(
+            request, _("You are now an author of %(world)s.") % {"world": self.world}
+        )
+        return HttpResponseRedirect(self.world.get_absolute_url())
+
+
+class WorldMemberMixin:
+    def dispatch(self, request, *args, **kwargs):
+        self.world = get_object_or_404(
+            World.objects.visible_to(request.user), slug=kwargs["slug"]
+        )
+        return super().dispatch(request, *args, **kwargs)
+
+
+class XhrRemoveWorldMemberView(WorldMemberMixin, View):
+    """The creator removes a member; a member leaves the world."""
+
+    def post(self, request, *args, **kwargs):
+        member = get_object_or_404(
+            self.world.members.all(), pk=request.POST.get("user")
+        )
+        if member == request.user:
+            self.world.members.remove(member)
+            messages.success(request, _("You left %(world)s.") % {"world": self.world})
+            return HttpResponseRedirect(request.user.profile.get_absolute_url())
+        if not self.world.may_manage(request.user):
+            raise PermissionDenied
+        self.world.members.remove(member)
+        messages.success(
+            request,
+            _("%(user)s is no longer an author of this world.") % {"user": member},
+        )
+        return HttpResponseRedirect(self.world.get_absolute_url())
+
+
+class XhrRenewWorldInviteView(WorldMemberMixin, View):
+    """A new invite link; the old one stops working."""
+
+    def post(self, request, *args, **kwargs):
+        if not self.world.may_manage(request.user):
+            raise PermissionDenied
+        self.world.renew_invite_token()
+        messages.success(
+            request, _("The world has a new invite link; the old one no longer works.")
+        )
+        return HttpResponseRedirect(self.world.get_absolute_url())
 
 
 class VisibleMixin:
@@ -45,6 +192,8 @@ class WorldDetailView(VisibleMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context["may_edit"] = self.object.may_edit(self.request.user)
         context["chronicles"] = world_chronicles(self.object, self.request.user)
+        if context["may_edit"] and self.object.needs_kickoff:
+            context.update(world_kickoff_context(self.object))
         return context
 
 
@@ -235,7 +384,8 @@ class XhrSearchLinksView(TemplateView):
 
 
 class XhrWorldSettingsView(VisibleMixin, DetailView):
-    """The game master renames, describes and illustrates their own world.
+    """The authors rename, describe and illustrate a user's world; its creator
+    also sets its visibility and manages its members and invite link.
 
     The name goes to both languages, as an own world has one name; the
     description to the page's language, and to German while that is empty.
@@ -251,24 +401,39 @@ class XhrWorldSettingsView(VisibleMixin, DetailView):
             raise PermissionDenied
         return world
 
+    def get_form(self, *args):
+        form = OwnWorldForm(
+            *args,
+            initial={
+                "name": self.object.name,
+                "description": self.object.description_1,
+                "visibility": self.object.visibility,
+            },
+        )
+        if not self.object.may_manage(self.request.user):
+            del form.fields["visibility"]
+        return form
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context.setdefault(
-            "form",
-            OwnWorldForm(
-                initial={
-                    "name": self.object.name,
-                    "description": self.object.description_1,
-                }
-            ),
-        )
+        world = self.object
+        context.setdefault("form", self.get_form())
+        context["may_manage"] = may_manage = world.may_manage(self.request.user)
+        context["members"] = world.members.order_by("username")
+        context["is_member"] = world.is_member(self.request.user)
+        if may_manage:
+            context["invite_url"] = self.request.build_absolute_uri(
+                world.get_invite_url()
+            )
         return context
 
     def post(self, request, *args, **kwargs):
         self.object = world = self.get_object()
-        form = OwnWorldForm(request.POST, request.FILES)
+        form = self.get_form(request.POST, request.FILES)
         if not form.is_valid():
             return self.render_to_response(self.get_context_data(form=form))
+        if form.cleaned_data.get("visibility"):
+            world.visibility = form.cleaned_data["visibility"]
         name = form.cleaned_data["name"]
         for lang in ("de", "en"):
             setattr(world, f"name_{lang}", name)

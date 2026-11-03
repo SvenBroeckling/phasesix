@@ -39,6 +39,9 @@ from apps.worlds.unique_slugify import unique_slugify
 from phasesix.utils import WIKI_LINK_RE, strip_wiki_tags
 
 PROMPT_NOTES = """\
+The world: the authors of a user's world write its "name" and its description \
+("description_1") to /worlds/<world>.md; core worlds are edited by staff only.
+
 Wiki pages:
 - Create a page with write("/worlds/<world>/wiki/", {"name": ..., "text": ...}); \
 pass "parent" (the parent page's path) to nest it. The result is the new page's \
@@ -62,6 +65,11 @@ WIKI_FIELDS = {
     "parent": "Path of the parent page in this world, or null for a top-level page.",
 }
 TRANSLATED = ("name", "short_name", "text")
+# A user's world (core worlds are edited in the admin).
+WORLD_FIELDS = {
+    "name": "The world's name, in both languages.",
+    "description_1": "Markdown. The world's description at the top of its page.",
+}
 WORLD_SLOTS = ["main"]
 WIKI_SLOTS = ["main", "additional"]
 WORLD_TRANSLATED = ("name", "brand_claim", *(f"description_{n}" for n in (1, 2, 3)))
@@ -205,7 +213,8 @@ class WorldsIndex(Doc):
     def read(self):
         worlds = readable_worlds(self.user).exclude(slug=None)
         own = worlds.filter(is_core=False).filter(
-            Q(created_by=self.user) | Q(campaigns__in=participated_campaigns(self.user))
+            Q(pk__in=World.objects.of_user(self.user).values("pk"))
+            | Q(campaigns__in=participated_campaigns(self.user))
         )
 
         def entries(worlds):
@@ -218,7 +227,7 @@ class WorldsIndex(Doc):
             "Worlds",
             {
                 "Worlds": entries(worlds.filter(is_core=True)),
-                "Worlds of your campaigns": entries(own),
+                "Your worlds and the worlds of your campaigns": entries(own),
             },
         )
 
@@ -234,14 +243,15 @@ class WorldConcept(WorldDoc):
         ]
         body = "\n\n".join(text.strip() for text in descriptions if text)
         body += "\n\n## Contents\n\n" + "\n".join(map(bullet, contents))
+        editable = self.text_editable(world)
         return document(
             "world",
             world.name,
             body,
             description=world.brand_claim,
             resource=world.get_absolute_url(),
-            editable=False,
-            fields={},
+            editable=editable,
+            fields=WORLD_FIELDS if editable else {},
             lang=get_language(),
             untranslated=untranslated(world, WORLD_TRANSLATED),
             slug=world.slug,
@@ -249,6 +259,26 @@ class WorldConcept(WorldDoc):
             image_slots=WORLD_SLOTS if world.may_edit(self.user) else None,
             links=linked_pages(self.pages(), *descriptions),
         )
+
+    def text_editable(self, world):
+        return not world.is_core and world.may_edit(self.user)
+
+    def write(self, fields):
+        world = self.world_object
+        if not self.text_editable(world):
+            raise PermissionDenied("You may not edit this world.")
+        fields = dict(fields)
+        name = fields.pop("name", None)
+        if name is not None:
+            if not isinstance(name, str) or not name.strip():
+                raise ValidationError({"name": "The name must be a non-empty string."})
+            name = " ".join(name.split())[:80]
+            for lang in ("de", "en"):
+                setattr(world, f"name_{lang}", name)
+                setattr(world, f"brand_name_{lang}", name)
+        assign(world, fields, WORLD_FIELDS, ("description_1",))
+        save_revision(world, self.user)
+        return link("world", world=world.slug)
 
     def upload_image(
         self, image, *, slot="main", caption="", copyright="", copyright_url=""

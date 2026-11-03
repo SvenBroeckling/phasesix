@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n knowledge_prompts %}
 
 {% if may_edit %}
   {% if object.is_world %}
@@ -45,10 +45,24 @@
                   data-sidebar-right-refresh-after="true"
                   data-sidebar-right-title="{% trans 'World settings' %}">
             <i class="fas fa-pencil-alt" aria-hidden="true"></i>
-            {% trans 'Edit world' %}
+            {% trans 'Edit world and authors' %}
           </button>
         {% endif %}
-      {% else %}
+      {% endif %}
+      {% if request.user.profile.may_use_ai %}
+        {# For a local LLM client with the PhaseSix MCP server; the prompt holds no token. #}
+        {% world_llm_prompt object.world as llm_prompt %}
+        <button type="button"
+                class="dropdown-item"
+                title="{% trans 'Copy a prompt for this world into an LLM client connected to PhaseSix over MCP' %}"
+                data-clipboard-value="{{ llm_prompt }}"
+                data-clipboard-title="{% trans 'LLM prompt copied' %}"
+                data-clipboard-message="{% trans 'Paste it into your LLM client. It needs the PhaseSix MCP server from your profile settings.' %}">
+          <i class="fas fa-robot" aria-hidden="true"></i>
+          {% trans "Copy LLM prompt" %}
+        </button>
+      {% endif %}
+      {% if not object.is_world %}
         <a class="dropdown-item"
            data-modal-url="{% url 'world:xhr_create_wiki_page' world_pk=object.world.id parent_pk=object.id %}"
            data-modal-size-class="modal-xl"

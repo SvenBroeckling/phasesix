@@ -1,7 +1,7 @@
 {% load i18n django_bootstrap5 %}
-{# A game master's own world: name, description and image. Core worlds are edited in the admin. #}
+{# A user's world: name, description and image for its authors; visibility, members and the invite link for its creator. Core worlds are edited in the admin. #}
 <div class="world-sidebar">
-  <p class="text-body-secondary">{% trans "Your world belongs to you and the campaigns set in it. Its wiki is read by everyone who may view one of those campaigns." %}</p>
+  <p class="text-body-secondary">{% trans "A world belongs to its authors. Its wiki is read by its authors, by the players of the campaigns set in it and, once it is public, by everyone." %}</p>
   <form action="{% url 'worlds:xhr_world_settings' slug=object.slug %}"
         method="post"
         enctype="multipart/form-data"
@@ -12,8 +12,57 @@
     {% bootstrap_field form.name %}
     {% bootstrap_field form.description %}
     {% bootstrap_field form.image %}
+    {% if may_manage %}{% bootstrap_field form.visibility %}{% endif %}
     <button type="submit" class="btn btn-primary w-100">
       <i class="fas fa-save" aria-hidden="true"></i> {% trans "Save world" %}
     </button>
   </form>
+
+  <section class="mt-4" aria-labelledby="world-authors-title">
+    <h3 class="h6" id="world-authors-title">{% trans "Authors" %}</h3>
+    <ul class="list-group mb-3">
+      {% if object.created_by %}
+        <li class="list-group-item d-flex align-items-center justify-content-between">
+          <span><i class="fas fa-crown me-2 text-body-secondary" aria-hidden="true"></i>{{ object.created_by }}</span>
+          <span class="badge text-bg-secondary">{% trans "Creator" %}</span>
+        </li>
+      {% endif %}
+      {% for member in members %}
+        <li class="list-group-item d-flex align-items-center justify-content-between">
+          <span><i class="fas fa-feather-alt me-2 text-body-secondary" aria-hidden="true"></i>{{ member }}</span>
+          {% if may_manage or member == request.user %}
+            <form method="post" action="{% url 'worlds:xhr_remove_member' slug=object.slug %}">
+              {% csrf_token %}
+              <input type="hidden" name="user" value="{{ member.pk }}">
+              <button type="submit" class="btn btn-outline-danger btn-sm">
+                {% if member == request.user %}{% trans "Leave" %}{% else %}{% trans "Remove" %}{% endif %}
+              </button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+
+    {% if may_manage %}
+      <label class="form-label" for="world-invite-url">{% trans "Invite link" %}</label>
+      <div class="input-group mb-2">
+        <input type="text" class="form-control" id="world-invite-url" value="{{ invite_url }}" readonly>
+        <button type="button"
+                class="btn btn-outline-primary"
+                data-clipboard-value="{{ invite_url }}"
+                data-clipboard-title="{% trans 'Invite link copied' %}"
+                data-clipboard-message="{% trans 'Whoever opens it while logged in can join as an author.' %}"
+                aria-label="{% trans 'Copy invite link' %}">
+          <i class="fas fa-copy" aria-hidden="true"></i>
+        </button>
+      </div>
+      <p class="form-text">{% trans "Whoever opens the link while logged in can join as an author. A new link revokes the old one." %}</p>
+      <form method="post" action="{% url 'worlds:xhr_renew_invite' slug=object.slug %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-secondary btn-sm">
+          <i class="fas fa-sync-alt me-1" aria-hidden="true"></i>{% trans "New invite link" %}
+        </button>
+      </form>
+    {% endif %}
+  </section>
 </div>

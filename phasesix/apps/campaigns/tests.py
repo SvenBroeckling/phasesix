@@ -2979,10 +2979,13 @@ class CampaignOwnWorldTests(TestCase):
         self.client.force_login(self.gm)
         self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"
 
-    def create(self, world_extension, **data):
-        url = reverse(
-            "campaigns:create_data",
-            kwargs={"world_pk": world_extension.pk, "epoch_pk": self.epoch.pk},
+    def create(self, world_extension, query="", **data):
+        url = (
+            reverse(
+                "campaigns:create_data",
+                kwargs={"world_pk": world_extension.pk, "epoch_pk": self.epoch.pk},
+            )
+            + query
         )
         payload = {
             "name": "Moorlicht",
@@ -3004,6 +3007,37 @@ class CampaignOwnWorldTests(TestCase):
         self.client.force_login(self.other_gm)
         response = self.client.get(reverse("campaigns:create_world"))
         self.assertNotContains(response, "Froe")
+
+    def test_the_world_step_offers_the_worlds_made_on_their_own(self):
+        own = World.objects.create_own("Nebelreich", self.gm)
+        shared = World.objects.create_own("Gemeinsam", self.other_gm)
+        shared.members.add(self.gm)
+        World.objects.create_own("Kampagnenwelt", self.gm, for_campaign=True)
+        foreign = World.objects.create_own("Fremd", self.other_gm)
+
+        response = self.client.get(reverse("campaigns:create_world"))
+        self.assertEqual(set(response.context["standalone_worlds"]), {own, shared})
+        # The tile's world goes through the epoch and extension steps.
+        epoch_url = reverse(
+            "campaigns:create_epoch", kwargs={"world_pk": self.generic.pk}
+        )
+        response = self.client.get(epoch_url, {"own_world": own.pk})
+        self.assertEqual(response.context["own_world_pk"], own.pk)
+
+        campaign = self.create(self.generic, query=f"?own_world={own.pk}")
+        self.assertEqual(campaign.world, own)
+        # Someone else's world is never used: the campaign gets a new one.
+        campaign = self.create(
+            self.generic, query=f"?own_world={foreign.pk}", name="Zweite"
+        )
+        self.assertNotIn(campaign.world, (own, foreign))
+        self.assertTrue(campaign.world.created_for_campaign)
+
+        from django.contrib.auth.models import User
+
+        self.client.force_login(User.objects.create_user("own-world-nobody"))
+        response = self.client.get(reverse("campaigns:create_world"))
+        self.assertEqual(list(response.context["standalone_worlds"]), [])
 
     def test_the_game_master_may_set_it_in_one_of_their_worlds(self):
         from apps.campaigns.own_worlds import create_own_world

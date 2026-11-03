@@ -1,0 +1,8 @@
+{% load i18n %}
+<button type="button"
+        class="btn btn-primary btn-sm"
+        data-modal-url="{% url 'worlds:create' %}"
+        data-modal-title="{% trans 'New world' %}">
+  <i class="fas fa-plus" aria-hidden="true"></i>
+  <span class="page-action-label">{% trans "New world" %}</span>
+</button>

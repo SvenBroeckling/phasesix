@@ -121,7 +121,19 @@ class CreateCampaignWorldView(TemplateView):
                 "extension", flat=True
             )
         )
+        # The user's worlds made on their own, to set the campaign in one;
+        # they play on the generic world extension.
+        if context["generic_extension"]:
+            context["standalone_worlds"] = own_worlds.standalone_worlds(
+                self.request.user
+            )
         return context
+
+
+def chosen_own_world_pk(request):
+    """The ``?own_world=`` a campaign is set in from the world step, or None."""
+    value = request.GET.get("own_world", "")
+    return int(value) if value.isdigit() else None
 
 
 class CreateCampaignEpochView(TemplateView):
@@ -131,6 +143,7 @@ class CreateCampaignEpochView(TemplateView):
         context = super().get_context_data(**kwargs)
         context["world_pk"] = self.kwargs["world_pk"]
         context["extensions"] = Extension.objects.selectable(Extension.TYPE_EPOCH)
+        context["own_world_pk"] = chosen_own_world_pk(self.request)
         return context
 
 
@@ -143,6 +156,7 @@ class CreateCampaignExtensionsView(FormView):
         context["world_pk"] = self.kwargs["world_pk"]
         context["epoch_pk"] = self.kwargs["epoch_pk"]
         context["extensions"] = Extension.objects.selectable(Extension.TYPE_EXTENSION)
+        context["own_world_pk"] = chosen_own_world_pk(self.request)
         return context
 
 
@@ -177,8 +191,13 @@ class CreateCampaignDataView(CreateView):
 
     @cached_property
     def fixed_world(self):
-        """The game master's world that brings the chosen world extension."""
-        return own_worlds.fixed_own_world(self.world, self.request.user)
+        """The game master's world that brings the chosen world extension, or
+        the world of theirs chosen on the world step (``?own_world=``)."""
+        fixed = own_worlds.fixed_own_world(self.world, self.request.user)
+        pk = chosen_own_world_pk(self.request)
+        if fixed is None and pk and self.gets_own_world:
+            fixed = own_worlds.own_worlds(self.request.user).filter(pk=pk).first()
+        return fixed
 
     def selected_extensions(self):
         """The extensions the campaign gets: the world's fixed ones, the master's,

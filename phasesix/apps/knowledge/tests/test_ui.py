@@ -162,8 +162,9 @@ class PlotPromptTest(KnowledgeTestCase):
         self.assertNotIn("You may also edit this wiki.", text)
         self.assertNotIn(notes, text)
 
-        world.created_by = self.user
-        world.save()
+        # Core worlds are edited by staff.
+        self.user.is_staff = True
+        self.user.save()
         text = plot_prompt(self.plot, self.user)
         self.assertIn("You may also edit this wiki.", text)
         self.assertIn(notes, text)

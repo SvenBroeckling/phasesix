@@ -141,6 +141,11 @@
   }
 }
 
+// Rows of two fields (name and sentence), as in the world kickoff wizard.
+.plot-kickoff-npc-pair {
+  grid-template-columns: 2rem minmax(0, 1fr) minmax(0, 2fr);
+}
+
 .plot-kickoff-npc-number {
   display: grid;
   height: 3.5rem;

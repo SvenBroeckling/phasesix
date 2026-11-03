@@ -1,8 +1,10 @@
+import secrets
+
 import reversion
 from django.apps import apps
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
+from django.db.models import Count, Prefetch, Q
 from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
@@ -25,18 +27,74 @@ class WorldQuerySet(models.QuerySet):
         """The platform's worlds, listed on the start page and the world list."""
         return self.filter(is_core=True, is_active=True)
 
+    def community(self):
+        """The users' worlds they published, listed below the core worlds."""
+        return self.filter(
+            is_core=False,
+            is_default=False,
+            is_active=True,
+            visibility=World.Visibility.PUBLIC,
+        )
+
+    def of_user(self, user):
+        """The worlds ``user`` created or was invited to (never core worlds or
+        the default brand's world)."""
+        if not user.is_authenticated:
+            return self.none()
+        return self.filter(is_core=False, is_default=False).filter(
+            Q(created_by=user)
+            | Q(pk__in=World.members.through.objects.filter(user=user).values("world"))
+        )
+
+    def for_cards(self, viewer):
+        """With what a world card shows: the number of active pages and the
+        campaigns set in the world that ``viewer`` may see, with their plots
+        (``listed_campaigns``)."""
+        Campaign = apps.get_model("campaigns", "Campaign")
+        campaigns = (
+            Campaign.objects.viewable_by(viewer).select_related("plot").order_by("name")
+        )
+        return self.annotate(
+            page_count=Count(
+                "wikipage", filter=Q(wikipage__is_active=True), distinct=True
+            )
+        ).prefetch_related(
+            Prefetch("campaigns", queryset=campaigns, to_attr="listed_campaigns")
+        )
+
+    def create_own(self, name, user, for_campaign=False):
+        """A new private world of ``user``, named ``name``, without an extension."""
+        world = self.model(
+            name_de=name,
+            name_en=name,
+            brand_name_de=name[:80],
+            brand_name_en=name[:80],
+            created_by=user,
+            created_for_campaign=for_campaign,
+        )
+        unique_slugify(world, name)
+        world.save()
+        return world
+
     def visible_to(self, user):
-        """Active core worlds, the user's own worlds and the worlds of the
-        campaigns the user may view; every world for a superuser."""
+        """Active core and published worlds, the user's own and shared worlds
+        and the worlds of the campaigns the user may view; for staff every
+        core world, for a superuser every world."""
         if user.is_superuser:
             return self.all()
         Campaign = apps.get_model("campaigns", "Campaign")
         campaigns = Campaign.objects.viewable_by(user).filter(world__isnull=False)
-        visible = Q(is_core=True, is_active=True) | Q(
-            is_active=True, pk__in=campaigns.values("world")
+        visible = (
+            Q(is_core=True, is_active=True)
+            | Q(is_active=True, visibility=World.Visibility.PUBLIC)
+            | Q(is_active=True, pk__in=campaigns.values("world"))
         )
         if user.is_authenticated:
-            visible |= Q(created_by=user)
+            visible |= Q(created_by=user) | Q(
+                pk__in=self.model.objects.of_user(user).values("pk")
+            )
+        if user.is_staff:
+            visible |= Q(is_core=True)
         return self.filter(visible)
 
 
@@ -59,12 +117,41 @@ class World(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     image_upload_to = "world_images"
     objects = WorldQuerySet.as_manager()
 
+    class Visibility(models.TextChoices):
+        PRIVATE = "private", _("Private")
+        PUBLIC = "public", _("Public")
+
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         verbose_name=_("created by"),
+    )
+    # A user's world: its creator invites members, who edit it with them.
+    members = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="member_worlds",
+        verbose_name=_("members"),
+    )
+    visibility = models.CharField(
+        _("visibility"),
+        max_length=20,
+        choices=Visibility.choices,
+        default=Visibility.PRIVATE,
+        help_text=_(
+            "Public: anyone reads the world and it is listed on the world page and "
+            "on the profiles of its authors. Private: only its authors and the "
+            "players of its campaigns."
+        ),
+    )
+    # The secret of the invite link; renewing it revokes the old link.
+    invite_token = models.CharField(max_length=32, blank=True, default="")
+    # Made by the campaign wizard for one campaign, not created as a world of
+    # its own; such worlds are not offered as tiles when creating a campaign.
+    created_for_campaign = models.BooleanField(
+        _("created for a campaign"), default=False
     )
 
     dns_domain_name = models.CharField(
@@ -159,10 +246,56 @@ class World(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         return self.name
 
     def may_edit(self, user):
-        return user.is_superuser or user == self.created_by
+        """Core worlds are edited by staff, a user's world by its creator and
+        its members."""
+        if not user.is_authenticated:
+            return False
+        if user.is_superuser:
+            return True
+        if self.is_core:
+            return user.is_staff
+        return user.pk == self.created_by_id or self.is_member(user)
+
+    def may_manage(self, user):
+        """Whether ``user`` invites and removes members and sets the visibility."""
+        if not user.is_authenticated or self.is_core:
+            return False
+        return user.is_superuser or user.pk == self.created_by_id
+
+    def is_member(self, user):
+        return user.is_authenticated and self.members.filter(pk=user.pk).exists()
 
     def may_view(self, user):
         return World.objects.visible_to(user).filter(pk=self.pk).exists()
+
+    def get_invite_token(self):
+        """The invite link's secret, created on first use."""
+        if not self.invite_token:
+            self.renew_invite_token()
+        return self.invite_token
+
+    def renew_invite_token(self):
+        self.invite_token = secrets.token_urlsafe(16)
+        self.save(update_fields=["invite_token"])
+
+    def get_invite_url(self):
+        return reverse(
+            "worlds:join", kwargs={"slug": self.slug, "token": self.get_invite_token()}
+        )
+
+    @property
+    def needs_kickoff(self):
+        """A user's world without a description and without pages."""
+        if self.is_core or self.is_default:
+            return False
+        descriptions = (
+            getattr(self, f"description_{n}_{lang}")
+            for n in (1, 2, 3)
+            for lang in ("de", "en")
+        )
+        if any((text or "").strip() for text in descriptions):
+            return False
+        return not self.wikipage_set.exists()
 
     def get_absolute_url(self):
         return reverse("worlds:detail", args=[self.slug])
@@ -329,7 +462,8 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         super().save(**kwargs)
 
     def may_edit(self, user):
-        return user.is_superuser or user == self.created_by
+        """Who may edit the world edits its pages."""
+        return self.world.may_edit(user)
 
     def get_wiki_link_text(self):
         if self.short_name:
@@ -427,7 +561,7 @@ class WikiPageImage(ModelWithImage, PhaseSixModel):
         return f"{{{{{self.slug}|image-end}}}}"
 
     def may_edit(self, user):
-        return user.is_superuser or user == self.wiki_page.created_by
+        return self.wiki_page.may_edit(user)
 
     def get_image(self):
         return {

@@ -1,0 +1,38 @@
+{% load i18n knowledge_prompts %}
+{# An empty user world, for its authors: the wizard instead of an empty page (WorldDetailView). Reuses the plot kickoff styles and plot_kickoff.js. #}
+<section class="plot-kickoff" id="world-kickoff" aria-labelledby="world-kickoff-title">
+  <header class="plot-kickoff-header">
+    <span class="plot-kickoff-sigil" aria-hidden="true"><i class="gi gi-delapouite-book-cover"></i></span>
+    <div>
+      <h3 class="plot-kickoff-title" id="world-kickoff-title">{% trans "Set up your world" %}</h3>
+      <p class="plot-kickoff-lead">
+        {% trans "Four short steps give your world a premise and its first places, factions and people, each with a wiki page to grow. Skip whatever you don't need yet; you can change everything later." %}
+      </p>
+    </div>
+  </header>
+
+  {% include 'worlds/kickoff/_form.html' %}
+
+  <div class="plot-kickoff-alternatives">
+    <span class="plot-kickoff-alternatives-label">{% trans "Or" %}</span>
+    {% if request.user.profile.may_use_ai %}
+      {% world_llm_prompt world as llm_prompt %}
+      <button type="button"
+              class="btn btn-outline-primary btn-sm"
+              title="{% trans 'Copy a prompt for this world into an LLM client connected to PhaseSix over MCP' %}"
+              data-clipboard-value="{{ llm_prompt }}"
+              data-clipboard-title="{% trans 'LLM prompt copied' %}"
+              data-clipboard-message="{% trans 'Paste it into your LLM client. It needs the PhaseSix MCP server from your profile settings.' %}">
+        <i class="fas fa-robot me-1" aria-hidden="true"></i>{% trans "Build it with your LLM" %}
+      </button>
+    {% endif %}
+    <button type="button"
+            class="btn btn-outline-secondary btn-sm"
+            data-modal-url="{% url 'world:xhr_create_wiki_page' world_pk=world.id %}"
+            data-modal-size-class="modal-xl"
+            data-modal-refresh-after="true"
+            data-modal-title="{% trans 'Create Wiki Page' %}">
+      <i class="fas fa-plus me-1" aria-hidden="true"></i>{% trans "Write the first page yourself" %}
+    </button>
+  </div>
+</section>

@@ -50,6 +50,47 @@
             {% endif %}
             <span class="creation-choice-card-footer">
               {% if extension.year_range %}<span>{{ extension.year_range }}</span>{% endif %}
+              {# The own world card starts a new world: its next step is the epoch, not a world choice. #}
+              {% if extension == generic_extension and not extension.fixed_epoch %}
+                <span>{% translate "Choose epoch" context "character creation card CTA" %}<i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+              {% else %}
+                <span>{% translate "Choose world" context "character creation card CTA" %}<i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+              {% endif %}
+            </span>
+          </span>
+        </a>
+    {% endfor %}
+    {% for world in standalone_worlds %}
+      {# One of the user's worlds: played on the generic world extension, set in this world. #}
+      {% with extension=generic_extension %}
+        {% if extension.fixed_epoch %}
+          {% if extension.fixed_extensions.exists %}
+            <a class="creation-choice-card"
+               href="{% url 'campaigns:create_data' world_pk=extension.id epoch_pk=extension.fixed_epoch.id %}?own_world={{ world.pk }}">
+          {% else %}
+            <a class="creation-choice-card"
+               href="{% url 'campaigns:create_extensions' world_pk=extension.id epoch_pk=extension.fixed_epoch.id %}?own_world={{ world.pk }}">
+          {% endif %}
+        {% else %}
+          <a class="creation-choice-card" href="{% url 'campaigns:create_epoch' world_pk=extension.id %}?own_world={{ world.pk }}">
+        {% endif %}
+      {% endwith %}
+          <span class="creation-choice-card-visual">
+            {% if world.image %}
+              {% thumbnail world.image "1024" as im %}
+                <img src="{{ im.url }}" alt="" style="object-position: {% focal_position world %}" {% focal_image_attrs world %}>
+              {% endthumbnail %}
+            {% else %}
+              <i class="gi gi-delapouite-book-cover creation-choice-card-sigil" aria-hidden="true"></i>
+            {% endif %}
+          </span>
+          <span class="creation-choice-card-body">
+            <span class="creation-choice-card-type">{% trans "Your world" %}</span>
+            <span class="creation-choice-card-title">{{ world }}</span>
+            {% if world.description_1 %}
+              <span class="creation-choice-card-description">{{ world.description_1|striptags|truncatewords:18 }}</span>
+            {% endif %}
+            <span class="creation-choice-card-footer">
               <span>{% translate "Choose world" context "character creation card CTA" %}<i class="fas fa-arrow-right" aria-hidden="true"></i></span>
             </span>
           </span>
