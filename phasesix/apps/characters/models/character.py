@@ -96,6 +96,43 @@ class CharacterQuerySet(models.QuerySet):
     def with_templates(self):
         return self.filter(charactertemplate__id__isnull=False).distinct()
 
+    def for_list_widget(self, template_category=3):
+        """What ``characters/_character_list_widget.html`` shows, loaded in bulk:
+        the extensions (for ``get_epoch``) and the templates of one category,
+        cheapest first, as ``templates_of_category_<id>`` (read by the
+        ``template_category_string`` tag)."""
+        from apps.characters.models import CharacterTemplate
+
+        return self.select_related("campaign").prefetch_related(
+            "extensions",
+            models.Prefetch(
+                "charactertemplate_set",
+                queryset=CharacterTemplate.objects.filter(
+                    template__category_id=template_category
+                )
+                .select_related("template")
+                .order_by("template__cost", "template_id"),
+                to_attr=f"templates_of_category_{template_category}",
+            ),
+        )
+
+    def viewable_campaign_ids(self, user):
+        """Ids of the campaigns of these characters (PCs' and plot NPCs') that
+        ``user`` may view (``CampaignQuerySet.viewable_by``), in one query.
+        ``characters/_character_list_widget.html`` names a participants-only
+        campaign only when it is in this set, passed as
+        ``viewable_campaign_ids``."""
+        from apps.campaigns.models import Campaign
+
+        return set(
+            Campaign.objects.viewable_by(user)
+            .filter(
+                models.Q(pk__in=self.values("campaign"))
+                | models.Q(pk__in=self.values("plot__campaign"))
+            )
+            .values_list("pk", flat=True)
+        )
+
     def npc(self):
         """NPCs of a campaign: characters of a campaign plot, not its PCs."""
         return self.filter(
@@ -323,11 +360,10 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
                 crop=self.get_image_crop(crop, "backdrop_image"),
                 quality=99,
             ).url
-        if self.get_epoch().image:
-            crop = self.get_epoch().get_image_crop(crop)
-            return get_thumbnail(
-                self.get_epoch().image, geometry, crop=crop, quality=99
-            ).url
+        epoch = self.get_epoch()
+        if epoch.image:
+            crop = epoch.get_image_crop(crop)
+            return get_thumbnail(epoch.image, geometry, crop=crop, quality=99).url
         return None
 
     def clone(self, new_campaign=None, plot=None, created_by=None):
@@ -679,9 +715,16 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def common_currency_unit(self):
-        return CurrencyMapUnit.objects.filter(
+        """The common unit of the character's currency map; looked up once per
+        instance and currency map (an object picker asks for it on every card)."""
+        cached = self.__dict__.get("_common_currency_unit")
+        if cached is not None and cached[0] == self.currency_map_id:
+            return cached[1]
+        unit = CurrencyMapUnit.objects.filter(
             currency_map__character__id=self.id, is_common=True
         ).latest("id")
+        self._common_currency_unit = (self.currency_map_id, unit)
+        return unit
 
     def subtract_currency(self, amount):
         """
@@ -883,13 +926,28 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
         elif mode == "remove" and self.quirks_healed > 0:
             self.quirks_healed -= 1
 
+    def _first_extension(self, extension_type) -> Extension:
+        """The earliest non-mandatory extension of a type; reads prefetched
+        ``extensions`` instead of querying when they are loaded."""
+        prefetched = getattr(self, "_prefetched_objects_cache", {}).get("extensions")
+        if prefetched is None:
+            return self.extensions.filter(
+                is_mandatory=False, type=extension_type
+            ).earliest("id")
+        matching = [
+            e for e in prefetched if not e.is_mandatory and e.type == extension_type
+        ]
+        if not matching:
+            raise Extension.DoesNotExist("Extension matching query does not exist.")
+        return min(matching, key=lambda e: e.id)
+
     def get_epoch(self) -> Extension:
-        return self.extensions.filter(is_mandatory=False, type="e").earliest("id")
+        return self._first_extension("e")
 
     @property
     def world(self):
         try:
-            return self.extensions.filter(is_mandatory=False, type="w").earliest("id")
+            return self._first_extension("w")
         except Extension.DoesNotExist:
             return None
 

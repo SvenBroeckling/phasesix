@@ -452,6 +452,7 @@ class XhrSearchResultsView(TemplateView):
                 campaigns = campaigns.filter(
                     world_extension=self.request.world.extension
                 )
+            campaigns = campaigns.viewable_by(self.request.user)
 
             context["wiki_pages"] = wiki_pages
             context["characters"] = characters
@@ -466,8 +467,34 @@ class ProfileView(DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["may_edit"] = self.request.user == self.object.user
-        context["form"] = ProfileSettingsForm(instance=self.object)
+        viewer = self.request.user
+        context["may_edit"] = viewer == self.object.user
+        if context["may_edit"]:
+            context.setdefault("form", ProfileSettingsForm(instance=self.object))
+        world = self.request.world
+        listed = self.object.user.character_set.for_world(world)
+        characters = listed.for_list_widget()
+        context["pcs"] = characters.pc()
+        # The list widgets name a participants-only campaign only to who may
+        # view it.
+        context["viewable_campaign_ids"] = listed.viewable_campaign_ids(viewer)
+        # Plot NPCs and participants-only campaigns only for those who may
+        # open them (Character.may_view_sheet, Campaign.may_view); the owner
+        # created every NPC listed here and so sees them all.
+        npcs = characters.npc()
+        if not context["may_edit"]:
+            npcs = [
+                npc
+                for npc in npcs.select_related("plot__campaign__created_by")
+                if npc.may_view_sheet(viewer)
+            ]
+        context["npcs"] = npcs
+        context["campaigns"] = (
+            self.object.user.campaign_set.for_world(world)
+            .viewable_by(viewer)
+            .select_related("epoch_extension", "world_extension")
+            .prefetch_related("character_set")
+        )
         context["wrapups"] = [
             (year, static(wrapup_cta_art(year))) for year in wrapup_years()
         ]

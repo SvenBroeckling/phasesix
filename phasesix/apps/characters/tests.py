@@ -30,12 +30,16 @@ from pypdf.generic import (
 )
 
 from apps.armory.models import (
+    AttackMode,
     CurrencyMap,
     CurrencyMapUnit,
     Item,
     ItemType,
+    Keyword,
     RiotGear,
     RiotGearType,
+    Weapon,
+    WeaponType,
 )
 from apps.characters.forms import AddCharacterToStartPageForm
 from apps.characters.models import (
@@ -58,7 +62,7 @@ from apps.potions.models import (
     RecipeIngredientUnit,
 )
 from apps.rulebook.models import Book, WorldBook
-from apps.rules.models import Extension, Lineage
+from apps.rules.models import Attribute, Extension, Lineage, Template, TemplateCategory
 from apps.worlds.models import World, WorldLeadImage
 from phasesix.migration_testing import MigratedBackTestCase
 
@@ -2959,3 +2963,107 @@ class CharacterObjectQueryTests(TestCase):
         self.assertEqual(catalog.call_count, 1)
         self.assertTrue(self.character.characteritem_set.filter(item=item).exists())
         self.assertEqual(self.character.charactercurrency_set.get().quantity, 97)
+
+
+class CharacterObjectPickerQueryTests(TestCase):
+    """The add picker's queries grow with its categories, not with its cards."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user("picker-owner")
+        cls.character = make_character(cls.owner)
+        cls.extension = Extension.objects.create(
+            name_de="Picker world", identifier="picker-world", type="w"
+        )
+        cls.character.extensions.add(cls.extension)
+        CurrencyMapUnit.objects.create(
+            currency_map=cls.character.currency_map, name_de="Copper", is_common=True
+        )
+        cls.keyword = Keyword.objects.create(
+            identifier="picker-sharp", name_de="Scharf"
+        )
+        cls.attack_mode = AttackMode.objects.create(name_de="Hieb")
+        cls.attribute = Attribute.objects.create(
+            name_de="Picker strength", identifier="picker-strength", kind="phy"
+        )
+
+    def setUp(self):
+        self.client.force_login(self.owner)
+
+    def add_item(self, category):
+        item_type, _ = ItemType.objects.get_or_create(name_de=category)
+        item = Item.objects.create(
+            name_de=f"{category} item",
+            type=item_type,
+            weight=1,
+            price=1,
+            created_by=self.owner,
+        )
+        item.extensions.add(self.extension)
+
+    def add_weapon(self, category):
+        weapon_type, _ = WeaponType.objects.get_or_create(name_de=category)
+        weapon = Weapon.objects.create(
+            name_de=f"{category} weapon",
+            type=weapon_type,
+            weight=1,
+            price=1,
+            created_by=self.owner,
+        )
+        weapon.extensions.add(self.extension)
+        weapon.weaponkeyword_set.create(keyword=self.keyword, value=1)
+        weapon.attack_modes.add(self.attack_mode)
+
+    def add_template(self, category):
+        template_category, _ = TemplateCategory.objects.get_or_create(name_de=category)
+        template = Template.objects.create(
+            name_de=f"{category} template",
+            category=template_category,
+            cost=1,
+            created_by=self.owner,
+        )
+        template.extensions.add(self.extension)
+        template.templatemodifier_set.create(
+            attribute=self.attribute, attribute_modifier=1, allows_priest_actions=True
+        )
+
+    def picker(self, object_type):
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": object_type},
+        )
+        with CaptureQueriesContext(connection) as context:
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        return response, len(context)
+
+    def test_picker_queries_do_not_grow_with_the_cards_of_a_category(self):
+        for object_type, add in (
+            ("item", self.add_item),
+            ("weapon", self.add_weapon),
+            ("template", self.add_template),
+        ):
+            with self.subTest(object_type=object_type):
+                for category in ("Tools", "Rope"):
+                    add(category)
+                response, few = self.picker(object_type)
+                for _number in range(4):
+                    for category in ("Tools", "Rope"):
+                        add(category)
+                response, many = self.picker(object_type)
+                self.assertEqual(few, many)
+                self.assertContains(response, f"Tools {object_type}", count=5)
+
+    def test_picker_lists_each_category_with_its_cards_once(self):
+        self.add_item("Tools")
+        self.add_item("Rope")
+        ItemType.objects.create(name_de="Empty")
+
+        response, _queries = self.picker("item")
+
+        listing = response.context["character_object"].category_listing
+        self.assertEqual(
+            sorted((category.name_de, len(objects)) for category, objects in listing),
+            [("Rope", 1), ("Tools", 1)],
+        )
+        self.assertContains(response, 'category-item" id="nav-item-', count=2)

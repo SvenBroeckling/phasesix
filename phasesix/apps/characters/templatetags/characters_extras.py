@@ -1,4 +1,5 @@
 from django.template import Library
+from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
 from apps.armory.models import WeaponModificationType
@@ -164,14 +165,23 @@ def has_valid_weaponmodifications(weapon, character):
 
 @register.simple_tag
 def template_category_string(character, template_category, end="<br>"):
-    tc = character.charactertemplate_set.filter(
-        template__category__id=template_category
-    ).order_by("template__cost")[:3]
-    if tc.exists():
-        return mark_safe(
-            "<small><span>{}</span></small>{}".format(
-                ", ".join([str(t.template) for t in tc]), end
+    """The character's three cheapest templates of a category. Reads them from
+    ``Character.objects.for_list_widget(template_category)`` when loaded."""
+    tc = getattr(character, f"templates_of_category_{template_category}", None)
+    if tc is None:
+        tc = (
+            character.charactertemplate_set.filter(
+                template__category__id=template_category
             )
+            .select_related("template")
+            .order_by("template__cost", "template_id")
+        )
+    tc = list(tc[:3])
+    if tc:
+        return format_html(
+            "<small><span>{}</span></small>{}",
+            ", ".join(str(t.template) for t in tc),
+            mark_safe(end),
         )
     return ""
 

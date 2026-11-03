@@ -6,10 +6,12 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.template import Context, Engine
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.safestring import mark_safe
 from PIL import Image
 
+from apps.magic.models import SpellOrigin
 from apps.rules.models import (
     Attribute,
     Extension,
@@ -462,6 +464,112 @@ class RulesDetailViewTests(TestCase):
         )
 
         self.assertNotIn(self.foe.get_absolute_url(), html)
+
+
+class TemplateListQueryTests(TestCase):
+    """The template list fetches its cards' data per category, not per card."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        Extension.objects.all().delete()
+        cls.core = Extension.objects.create(
+            name_de="Core", identifier="core", is_mandatory=True
+        )
+        cls.author = User.objects.create_user("template-author")
+        cls.strength = Attribute.objects.create(
+            name_de="Stärke", identifier="strength", kind="phy"
+        )
+        cls.magic_skill = Skill.objects.create(
+            name_de="Zaubern",
+            kind="p",
+            is_magical=True,
+            reference_attribute_1=cls.strength,
+            reference_attribute_2=cls.strength,
+        )
+        cls.origin = SpellOrigin.objects.create(name_de="Quelle")
+        cls.combat = TemplateCategory.objects.create(name_de="Kampf", sort_order=1)
+        cls.magic = TemplateCategory.objects.create(name_de="Magie", sort_order=2)
+        cls.add_templates(1)
+
+    @classmethod
+    def add_templates(cls, count):
+        """``count`` templates per category, each with modifiers and a creator."""
+        for category in (cls.combat, cls.magic):
+            start = category.template_set.count()
+            for number in range(start, start + count):
+                template = Template.objects.create(
+                    name_de=f"{category.name_de} {number}",
+                    rules_de="Regeln",
+                    category=category,
+                    created_by=cls.author,
+                )
+                template.extensions.add(cls.core)
+                TemplateModifier.objects.create(
+                    template=template, attribute=cls.strength, attribute_modifier=1
+                )
+                TemplateModifier.objects.create(
+                    template=template,
+                    skill=cls.magic_skill,
+                    skill_modifier=2,
+                    allows_priest_actions=True,
+                )
+                TemplateModifier.objects.create(
+                    template=template, unlocks_spell_origin=cls.origin
+                )
+
+    def count_list_queries(self):
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(reverse("rules:template_list"))
+        self.assertEqual(response.status_code, 200)
+        return len(queries), response
+
+    def test_query_count_does_not_grow_with_the_templates(self):
+        few, _ = self.count_list_queries()
+        self.add_templates(5)
+
+        many, response = self.count_list_queries()
+
+        self.assertEqual(many, few)
+        self.assertContains(response, "Kampf 5")
+        self.assertContains(response, "Magie 5")
+
+    def test_cards_show_modifiers_flags_creator_and_extensions(self):
+        _, response = self.count_list_queries()
+
+        self.assertContains(response, "Stärke")
+        self.assertContains(response, "Zaubern")
+        self.assertContains(response, "Quelle")
+        self.assertContains(response, "border-warning")
+        self.assertContains(response, "border-success")
+        self.assertContains(response, "template-author")
+        self.assertContains(response, self.core.fa_icon_class)
+
+    def test_prefetched_flags_match_the_queried_ones(self):
+        plain = Template.objects.create(name_de="Schlicht", category=self.combat)
+        TemplateModifier.objects.create(
+            template=plain, attribute=self.strength, attribute_modifier=1
+        )
+        aspect = Template.objects.create(name_de="Arkan", category=self.combat)
+        TemplateModifier.objects.create(
+            template=aspect, aspect="base_max_arcana", aspect_modifier=1
+        )
+
+        for template in Template.objects.for_cards():
+            fresh = Template.objects.get(pk=template.pk)
+            with self.assertNumQueries(0):
+                is_magic = template.is_magic_template
+                allows_priest = template.has_allows_priest_action
+                modifiers = modifiers_for_qs(template.templatemodifier_set.all())
+            self.assertEqual(is_magic, fresh.is_magic_template, template)
+            self.assertEqual(allows_priest, fresh.has_allows_priest_action, template)
+            self.assertEqual(
+                modifiers, modifiers_for_qs(fresh.templatemodifier_set.all())
+            )
+
+        self.assertFalse(plain.is_magic_template)
+        self.assertTrue(aspect.is_magic_template)
 
 
 class LizardFolkMigrationTests(MigratedBackTestCase):
