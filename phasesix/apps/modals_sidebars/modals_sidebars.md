@@ -41,6 +41,15 @@ the submit button is enabled again and `fetch-form:error` is dispatched.
 After the response arrives, the `form` itself dispatches a bubbling `fetch-form:success` (redirect) or
 `fetch-form:error` (any other response) event, so components can react to the result of one specific form.
 
+### htmx forms that lead to another page
+
+A fetch form never sends the browser elsewhere: a followed redirect is rendered into the container. When a modal
+form's success should open a new page (e.g. "New master plot" on the curators desk opens the new master's editor),
+make it an htmx form instead: `hx-post` to the view, `hx-target="this"`, `hx-swap="outerHTML"`. Fetched modal content
+is processed by htmx, and `<body>` carries the CSRF header for htmx requests. The view re-renders the form (200) on
+errors and answers success with `django_htmx.http.HttpResponseClientRedirect(url)` (`HX-Redirect`), so htmx loads
+`url` as a full page; requests without htmx get a normal redirect.
+
 ### Budgets in the object modal
 
 The searchable object modal (`portal/_searchable_object_card_list.html`) shows what the character can spend when the

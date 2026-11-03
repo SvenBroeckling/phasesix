@@ -1,5 +1,5 @@
 {% load django_bootstrap5 i18n %}
-{# The "New master plot" modal. Success sends the browser to the editor (HX-Redirect). #}
+{# The "New master plot" modal: an htmx form, as success opens the editor (HX-Redirect, see modals_sidebars.md). #}
 <form id="create-master-plot-form"
       action="{% url 'curators_desk:create_master_plot' %}"
       method="post"

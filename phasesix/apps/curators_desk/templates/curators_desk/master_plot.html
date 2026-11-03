@@ -86,5 +86,13 @@
     <div class="campaign-dramaturgy">
       {% include 'plots/fragments/campaign_plot_view.html' %}
     </div>
+
+    <section id="master-plot-lore"
+             class="mt-5"
+             hx-get="{% url 'curators_desk:master_plot_lore' pk=plot.id %}"
+             hx-trigger="refresh-curators-desk-master-plot-lore from:document"
+             hx-swap="innerHTML">
+      {% include 'curators_desk/fragments/master_plot_lore.html' %}
+    </section>
   </div>
 {% endblock %}

@@ -3745,15 +3745,20 @@ class PlotPickerTabTests(OwnPlotTestCase):
         self.element.foes.add(world_foe, homebrew)
         self.assertEqual(active_picker_tab(self.foe_picker()), "create")
 
-    def test_master_foe_picker_has_no_tabs(self):
+    def test_master_foe_picker_creates_plot_lore_not_campaign_homebrew(self):
         master = self.plot.make_master(self.game_master)
+        element = master.plotelement_set.first()
         self.client.force_login(self.staff)
 
-        response = self.foe_picker(master.plotelement_set.first())
+        response = self.foe_picker(element)
 
         self.assertEqual(response.status_code, 200)
-        self.assertIsNone(active_picker_tab(response))
-        self.assertNotContains(response, 'role="tablist"')
+        self.assertContains(response, 'role="tablist"')
+        create_url = reverse(
+            "curators_desk:create_master_plot_lore",
+            kwargs={"pk": master.pk, "object_type": "foe"},
+        )
+        self.assertContains(response, f"{create_url}?element={element.pk}")
         self.assertNotContains(
             response,
             reverse("characters:xhr_character_objects", kwargs={"object_type": "foe"}),

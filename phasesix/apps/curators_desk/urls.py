@@ -23,6 +23,26 @@ urlpatterns = [
         name="master_plot",
     ),
     path(
+        "plots/<int:pk>/lore/",
+        staff_member_required(views.MasterPlotLoreView.as_view()),
+        name="master_plot_lore",
+    ),
+    path(
+        "plots/<int:pk>/lore/<str:object_type>/new/",
+        staff_member_required(views.MasterPlotLoreFormView.as_view()),
+        name="create_master_plot_lore",
+    ),
+    path(
+        "plots/<int:pk>/lore/<str:object_type>/<int:lore_pk>/",
+        staff_member_required(views.MasterPlotLoreFormView.as_view()),
+        name="update_master_plot_lore",
+    ),
+    path(
+        "plots/<int:pk>/lore/<str:object_type>/<int:lore_pk>/delete/",
+        staff_member_required(views.DeleteMasterPlotLoreView.as_view()),
+        name="delete_master_plot_lore",
+    ),
+    path(
         "plots/<int:pk>/delete/",
         staff_member_required(views.DeleteMasterPlotView.as_view()),
         name="delete_master_plot",

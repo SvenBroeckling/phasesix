@@ -1,0 +1,63 @@
+{% load armory_extras i18n %}
+{# The master's plot lore: its own foes, items, ... Campaigns that adopt it get copies. #}
+<div class="campaign-homebrew">
+  <header class="campaign-tab-header">
+    <div>
+      <h2 class="campaign-tab-title">{% trans "Plot lore" %}</h2>
+      <p class="campaign-tab-lead">
+        {% trans "Foes, items and more that belong to this master alone. They are not world canon; every campaign that adopts the master gets its own copy." %}
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      {% for section in lore_sections %}
+        {% if section.create_button %}
+          <button type="button"
+                  class="btn btn-outline-primary btn-sm"
+                  data-modal-url="{% url 'curators_desk:create_master_plot_lore' pk=plot.id object_type=section.key %}"
+                  data-modal-size-class="modal-lg"
+                  data-modal-title="{{ section.create_button }}">
+            <i class="gi {{ section.icon }} me-1" aria-hidden="true"></i>{{ section.create_button }}
+          </button>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </header>
+
+  {% for section in lore_sections %}
+    <section class="campaign-homebrew-section" aria-labelledby="lore-{{ section.key }}" data-lore-section="{{ section.key }}">
+      <header class="campaign-homebrew-heading">
+        <h3 class="campaign-tab-section-title" id="lore-{{ section.key }}">
+          <i class="gi {{ section.icon }}" aria-hidden="true"></i>
+          {{ section.title }}
+          <span class="campaign-tab-count">{{ section.objects|length }}</span>
+        </h3>
+      </header>
+      {% if section.objects %}
+        <div class="column-container column-layout-3">
+          {% for obj in section.objects %}
+            <div class="campaign-homebrew-entry" data-lore-object="{{ obj.pk }}">
+              {% object_widget obj %}
+              <div class="d-flex flex-wrap gap-2 mt-2">
+                <button type="button"
+                        class="btn btn-sm btn-outline-primary"
+                        data-modal-url="{% url 'curators_desk:update_master_plot_lore' pk=plot.id object_type=section.key lore_pk=obj.pk %}"
+                        data-modal-size-class="modal-lg"
+                        data-modal-title="{% blocktrans with name=obj %}Edit {{ name }}{% endblocktrans %}">
+                  <i class="fas fa-pen me-1" aria-hidden="true"></i>{% trans "Edit" %}
+                </button>
+                <button type="button"
+                        class="btn btn-sm btn-outline-danger ms-auto"
+                        data-modal-url="{% url 'curators_desk:delete_master_plot_lore' pk=plot.id object_type=section.key lore_pk=obj.pk %}"
+                        data-modal-title="{% blocktrans with name=obj %}Delete {{ name }}{% endblocktrans %}">
+                  <i class="fas fa-trash me-1" aria-hidden="true"></i>{% trans "Delete" %}
+                </button>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-body-secondary small mb-0">{% trans "None yet." %}</p>
+      {% endif %}
+    </section>
+  {% endfor %}
+</div>

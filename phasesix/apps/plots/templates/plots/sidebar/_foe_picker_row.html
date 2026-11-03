@@ -1,0 +1,15 @@
+{% load i18n %}
+<li class="plot-picker-row" data-picker-name="{{ foe.name }}" x-show="matches($el.dataset.pickerName)">
+  {% include "plots/sidebar/_picker_avatar.html" with item=foe kind="foe" %}
+  <span class="plot-picker-text">
+    <span class="plot-picker-name">{{ foe.name }}</span>
+    {% if foe.type %}<span class="plot-picker-meta">{{ foe.type }}</span>{% endif %}
+  </span>
+  <button type="button"
+          class="btn btn-sm btn-outline-primary plot-picker-action"
+          data-action-trigger-url="{% url 'plots:assign_plot_foe' pk=object.id foe_pk=foe.id %}"
+          data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
+          aria-label="{% blocktrans with name=foe.name %}Add {{ name }}{% endblocktrans %}">
+    <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
+  </button>
+</li>
