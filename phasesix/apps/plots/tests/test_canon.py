@@ -367,7 +367,11 @@ class MasteringCanonTests(CanonTestCase):
             with self.subTest(model=model.__name__):
                 self.assertFalse(
                     model.objects.filter(
-                        pk__in=[obj.pk for obj in master.canon.promoted],
+                        pk__in=[
+                            obj.pk
+                            for obj in master.canon.promoted
+                            if isinstance(obj, model)
+                        ],
                         is_homebrew=True,
                     ).exists()
                 )

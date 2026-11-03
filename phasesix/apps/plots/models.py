@@ -220,14 +220,21 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         reset_visibility=False,
         master=False,
         name=None,
+        lore_map=None,
     ):
         """Copy the plot with its elements, handouts, locations and NPCs.
 
         ``owner`` owns the copy and its NPCs (default: this plot's author).
         ``reset_visibility`` hides every element and link from players again.
         ``master`` makes a published template (see ``make_master``).
+        A master copied into ``campaign`` gives the campaign its own copies
+        of the master's plot lore, and the copy and its NPCs link them
+        (``apps.plots.lore.adopt_lore``); ``lore_map`` receives
+        ``{original: copy}`` for the table copied after it
+        (``apps.table.cloning.clone_plot_table``).
         """
         npc_map = {} if npc_map is None else npc_map
+        lore_map = {} if lore_map is None else lore_map
         owner = owner or self.created_by
         with transaction.atomic():
             clone = Plot.objects.create(
@@ -338,6 +345,13 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
             if master:
                 clone.plot_npc_set.update(may_appear_on_start_page=False)
+
+            if campaign is not None and self.is_master:
+                from apps.plots.lore import adopt_lore
+
+                lore_map.update(
+                    adopt_lore(self, clone, campaign, npcs=clone.plot_npc_set.all())
+                )
 
             return clone
 

@@ -257,10 +257,21 @@ class CreateCampaignDataView(CreateView):
 
         obj.extensions.set(self.selected_extensions())
         if plot:
-            npc_map = {}
+            npc_map, lore_map = {}, {}
             with remove_files_on_error(), transaction.atomic():
-                plot.clone(campaign=obj, npc_map=npc_map, owner=self.request.user)
-                clone_plot_table(plot, obj, npc_map, created_by=self.request.user)
+                plot.clone(
+                    campaign=obj,
+                    npc_map=npc_map,
+                    owner=self.request.user,
+                    lore_map=lore_map,
+                )
+                clone_plot_table(
+                    plot,
+                    obj,
+                    npc_map,
+                    created_by=self.request.user,
+                    lore_map=lore_map,
+                )
         else:
             create_own_plot(obj, self.request.user, self.request.LANGUAGE_CODE)
         return super().form_valid(form)
@@ -440,19 +451,30 @@ class XhrAssignCampaignPlotView(AssignCampaignPlotMixin, View):
             if choice not in ("overwrite", "keep"):
                 return JsonResponse({"status": "table_exists"}, status=409)
             with_table = choice == "overwrite"
-        npc_map = {}
+        npc_map, lore_map = {}, {}
         with remove_files_on_error(), transaction.atomic():
             existing_plot = Plot.objects.filter(campaign=campaign).first()
             if existing_plot:
                 existing_plot.delete_with_content()
-            plot.clone(campaign=campaign, npc_map=npc_map, owner=request.user)
+            plot.clone(
+                campaign=campaign,
+                npc_map=npc_map,
+                owner=request.user,
+                lore_map=lore_map,
+            )
             if scope_change:
                 campaign.adopt_plot_scope(plot)
                 campaign.sync_plot_scope()
             if with_table:
                 # Deleting the tables also deletes their files (apps.table.signals).
                 campaign.table_set.all().delete()
-                clone_plot_table(plot, campaign, npc_map, created_by=request.user)
+                clone_plot_table(
+                    plot,
+                    campaign,
+                    npc_map,
+                    created_by=request.user,
+                    lore_map=lore_map,
+                )
         return JsonResponse({"status": "ok"})
 
 
