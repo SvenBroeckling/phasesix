@@ -4,7 +4,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.core.exceptions import FieldError
 from django.db import models
-from django.db.models import Q, Sum
+from django.db.models import Prefetch, Q, QuerySet, Sum
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
@@ -97,6 +97,9 @@ class ModifierBaseQuerySet(models.QuerySet):
         )
 
 
+MODIFIER_RELATIONS = ("attribute", "skill", "knowledge", "unlocks_spell_origin")
+
+
 def modifiers_for_qs(qs):
     """
     Returns a dictionary with the modifiers for an object with modifiers (Template,
@@ -112,12 +115,11 @@ def modifiers_for_qs(qs):
     spell_origin_names = set()
 
     aspect_label_map = dict(CHARACTER_ASPECT_CHOICES)
-    iter_qs = qs.select_related(
-        "attribute",
-        "skill",
-        "knowledge",
-        "unlocks_spell_origin",
-    )
+    iter_qs = qs
+    if not isinstance(qs, QuerySet) or qs._result_cache is None:
+        # Rows already fetched (a prefetched ``..._set.all()``) are used as
+        # they are; a fresh queryset joins what the totals read.
+        iter_qs = qs.select_related(*MODIFIER_RELATIONS)
 
     for row in iter_qs:
         if row.aspect is not None and row.aspect_modifier is not None:
@@ -589,9 +591,10 @@ class TemplateCategory(SearchableCardListMixin, models.Model, metaclass=TransMet
         return self.name
 
     def child_item_qs(self, extension_qs=None):
+        templates = self.template_set.for_cards()
         if extension_qs is not None:
-            return self.template_set.for_extensions(extension_qs).distinct()
-        return self.template_set.distinct()
+            return templates.for_extensions(extension_qs).distinct()
+        return templates.distinct()
 
     def as_dict(self, extension_qs=None):
         return {
@@ -616,8 +619,24 @@ class TemplateCategory(SearchableCardListMixin, models.Model, metaclass=TransMet
         return ""
 
 
+MAGIC_ASPECTS = ("base_max_arcana", "base_spell_points")
+
+
 class TemplateQuerySet(NpcOnlyQuerySet, HomebrewQuerySet, ExtensionSelectQuerySet):
-    pass
+    def for_cards(self):
+        """Fetch what a template card shows along with the templates.
+
+        Its category, creator, modifiers (with what they modify) and
+        extensions, so a list of cards costs the same few queries however
+        many templates it shows.
+        """
+        return self.select_related("category", "created_by__profile").prefetch_related(
+            Prefetch(
+                "templatemodifier_set",
+                queryset=TemplateModifier.objects.select_related(*MODIFIER_RELATIONS),
+            ),
+            "extensions",
+        )
 
 
 class Template(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=TransMeta):
@@ -693,16 +712,34 @@ class Template(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tran
             return True
         return False
 
+    def _prefetched_modifiers(self):
+        """The modifiers ``for_cards`` fetched, or None without a prefetch."""
+        cache = getattr(self, "_prefetched_objects_cache", {})
+        if "templatemodifier_set" in cache:
+            return list(cache["templatemodifier_set"])
+        return None
+
     @property
     def has_allows_priest_action(self):
+        modifiers = self._prefetched_modifiers()
+        if modifiers is not None:
+            return any(modifier.allows_priest_actions for modifier in modifiers)
         return self.templatemodifier_set.filter(allows_priest_actions=True).exists()
 
     @property
     def is_magic_template(self):
+        modifiers = self._prefetched_modifiers()
+        if modifiers is not None:
+            return any(
+                (modifier.skill_id is not None and modifier.skill.is_magical)
+                or modifier.unlocks_spell_origin_id is not None
+                or modifier.aspect in MAGIC_ASPECTS
+                for modifier in modifiers
+            )
         return self.templatemodifier_set.filter(
             Q(skill__is_magical=True)
             | Q(unlocks_spell_origin__isnull=False)
-            | Q(aspect__in=["base_max_arcana", "base_spell_points"])
+            | Q(aspect__in=MAGIC_ASPECTS)
         ).exists()
 
     def as_dict(self):
