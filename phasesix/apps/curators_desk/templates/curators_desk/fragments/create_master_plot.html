@@ -1,0 +1,31 @@
+{% load django_bootstrap5 i18n %}
+{# The "New master plot" modal. Success sends the browser to the editor (HX-Redirect). #}
+<form id="create-master-plot-form"
+      action="{% url 'curators_desk:create_master_plot' %}"
+      method="post"
+      hx-post="{% url 'curators_desk:create_master_plot' %}"
+      hx-target="this"
+      hx-swap="outerHTML"
+      hx-disabled-elt="find button[type='submit']">
+  {% csrf_token %}
+  <p class="text-body-secondary small">
+    {% blocktrans trimmed %}
+      Creates an empty master without a campaign. It stays private until you publish it; descriptions, scenes,
+      NPCs and the table are added in its editor.
+    {% endblocktrans %}
+  </p>
+  {% bootstrap_form_errors form type="non_fields" %}
+  {% bootstrap_field form.name layout="floating" %}
+  <div class="row g-md-3">
+    <div class="col-md-6">{% bootstrap_field form.world_extension layout="floating" %}</div>
+    <div class="col-md-6">{% bootstrap_field form.epoch_extension layout="floating" %}</div>
+  </div>
+  {% bootstrap_field form.language layout="floating" %}
+  {% bootstrap_field form.extensions %}
+  <div class="d-flex align-items-center gap-2">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+    <button type="submit" class="btn btn-primary">
+      <i class="fas fa-plus me-1" aria-hidden="true"></i>{% trans "Create master plot" %}
+    </button>
+  </div>
+</form>

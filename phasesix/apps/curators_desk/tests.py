@@ -1725,3 +1725,177 @@ class HomebrewBadObjectIdTests(TestCase):
         self.assertEqual(response.status_code, 204)
         self.item.refresh_from_db()
         self.assertTrue(self.item.keep_as_homebrew)
+
+
+class CreateMasterPlotTests(TestCase):
+    """Staff create an empty, private master plot on the curators desk."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.plots.models import Plot
+        from apps.rules.models import Extension
+
+        cls.Plot = Plot
+        cls.curator = User.objects.create_user("new-master-curator", is_staff=True)
+        cls.player = User.objects.create_user("new-master-player")
+        cls.epoch = Extension.objects.create(
+            name_de="Epoch", identifier="new-epoch", type="e"
+        )
+        cls.other_epoch = Extension.objects.create(
+            name_de="Other epoch", identifier="new-other-epoch", type="e"
+        )
+        cls.world = Extension.objects.create(
+            name_de="World", identifier="new-world", type="w"
+        )
+        cls.extension = Extension.objects.create(
+            name_de="Magic", identifier="new-magic", type="x"
+        )
+        cls.fixed_extension = Extension.objects.create(
+            name_de="Fixed", identifier="new-fixed", type="x"
+        )
+        cls.fixed_world = Extension.objects.create(
+            name_de="Fixed world",
+            identifier="new-fixed-world",
+            type="w",
+            fixed_epoch=cls.epoch,
+        )
+        cls.fixed_world.fixed_extensions.add(cls.fixed_extension)
+        cls.url = reverse("curators_desk:create_master_plot")
+
+    def setUp(self):
+        self.client.force_login(self.curator)
+
+    def data(self, **overrides):
+        return {
+            "name": "Sunken temple",
+            "world_extension": self.world.pk,
+            "epoch_extension": self.epoch.pk,
+            "extensions": [self.extension.pk],
+            "language": "en",
+            **overrides,
+        }
+
+    def test_tab_offers_the_new_master_button(self):
+        response = self.client.get(
+            reverse("curators_desk:master_plots"), HTTP_ACCEPT_LANGUAGE="en"
+        )
+
+        self.assertContains(response, f'data-modal-url="{self.url}"')
+        self.assertContains(response, "New master plot")
+        self.assertContains(response, "Create one with “New master plot”")
+
+    def test_modal_shows_the_form(self):
+        response = self.client.get(self.url, HTTP_ACCEPT_LANGUAGE="en")
+
+        self.assertContains(response, f'hx-post="{self.url}"')
+        for field in ("name", "world_extension", "epoch_extension", "extensions"):
+            self.assertContains(response, f'name="{field}"')
+
+    def test_non_staff_cannot_open_or_post(self):
+        self.client.force_login(self.player)
+
+        self.assertIn(self.client.get(self.url).status_code, (302, 403))
+        self.assertIn(self.client.post(self.url, self.data()).status_code, (302, 403))
+        self.client.logout()
+        self.assertIn(self.client.post(self.url, self.data()).status_code, (302, 403))
+        self.assertFalse(self.Plot.objects.exists())
+
+    def test_create_makes_an_empty_private_master_and_opens_its_editor(self):
+        response = self.client.post(self.url, self.data(), HTTP_HX_REQUEST="true")
+
+        master = self.Plot.objects.get()
+        editor = reverse("curators_desk:master_plot", kwargs={"pk": master.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["HX-Redirect"], editor)
+        self.assertTrue(master.is_master)
+        self.assertTrue(master.is_homebrew)
+        self.assertIsNone(master.homebrew_campaign)
+        self.assertEqual(master.created_by, self.curator)
+        self.assertEqual(master.name, "Sunken temple")
+        self.assertEqual(master.world_extension, self.world)
+        self.assertEqual(master.epoch_extension, self.epoch)
+        self.assertEqual(master.language, "en")
+        self.assertEqual(master.player_abstract, "")
+        self.assertEqual(master.gm_description, "")
+        self.assertQuerySetEqual(master.extensions.all(), [self.extension])
+        self.assertFalse(master.plotelement_set.exists())
+
+    def test_create_without_htmx_redirects_to_the_editor(self):
+        response = self.client.post(self.url, self.data())
+
+        master = self.Plot.objects.get()
+        self.assertRedirects(
+            response,
+            reverse("curators_desk:master_plot", kwargs={"pk": master.pk}),
+            fetch_redirect_response=False,
+        )
+
+    def test_world_with_fixed_epoch_and_extensions_overrides_the_choice(self):
+        self.client.post(
+            self.url,
+            self.data(
+                world_extension=self.fixed_world.pk,
+                epoch_extension=self.other_epoch.pk,
+            ),
+        )
+
+        master = self.Plot.objects.get()
+        self.assertEqual(master.epoch_extension, self.epoch)
+        self.assertQuerySetEqual(master.extensions.all(), [self.fixed_extension])
+
+    def test_world_with_fixed_epoch_needs_no_epoch(self):
+        self.client.post(
+            self.url, self.data(world_extension=self.fixed_world.pk, epoch_extension="")
+        )
+
+        self.assertEqual(self.Plot.objects.get().epoch_extension, self.epoch)
+
+    def test_invalid_input_shows_errors_and_creates_nothing(self):
+        for field in ("name", "world_extension", "epoch_extension"):
+            with self.subTest(field=field):
+                response = self.client.post(
+                    self.url,
+                    self.data(**{field: ""}),
+                    HTTP_HX_REQUEST="true",
+                    HTTP_ACCEPT_LANGUAGE="en",
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn("HX-Redirect", response)
+                self.assertIn(field, response.context["form"].errors)
+                self.assertContains(response, "This field is required.")
+        self.assertFalse(self.Plot.objects.exists())
+
+    def test_new_master_works_in_the_editor_and_the_tab(self):
+        self.client.post(self.url, self.data())
+        master = self.Plot.objects.get()
+
+        editor = self.client.get(
+            reverse("curators_desk:master_plot", kwargs={"pk": master.pk})
+        )
+        tab = self.client.get(
+            reverse("curators_desk:master_plots"), HTTP_ACCEPT_LANGUAGE="en"
+        )
+
+        self.assertEqual(editor.status_code, 200)
+        self.assertContains(
+            editor, reverse("table:create_master_table", kwargs={"pk": master.pk})
+        )
+        for name in ("plots:xhr_master_plot_view", "plots:xhr_master_plot_register"):
+            with self.subTest(name=name):
+                url = reverse(name, kwargs={"plot_pk": master.pk})
+                self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertContains(tab, "Sunken temple")
+        self.assertContains(tab, "Private")
+        self.assertEqual(tab.context["masters"][0].adoption_count, 0)
+
+    def test_published_new_master_is_available_to_players(self):
+        self.client.post(self.url, self.data())
+        master = self.Plot.objects.get()
+        self.assertNotIn(master, self.Plot.objects.available_to(self.player))
+
+        self.client.post(
+            reverse("plots:toggle_master_published", kwargs={"pk": master.pk})
+        )
+
+        self.assertIn(master, self.Plot.objects.available_to(self.player))

@@ -7,7 +7,7 @@ from apps.characters.models import Character
 from apps.plots.models import Handout, Location, Plot, PlotElement
 from apps.plots.npcs import default_lineage, plot_lineages
 from apps.portal.widgets import BootstrapTextarea
-from apps.rules.models import Lineage
+from apps.rules.models import Extension, Lineage
 
 
 class PlotForm(forms.ModelForm):
@@ -66,6 +66,64 @@ class MasterPlotHeaderForm(MasterPlotDetailsForm):
         # A master always has a world and an epoch: no empty choice to pick.
         self.fields["world_extension"].empty_label = None
         self.fields["epoch_extension"].empty_label = None
+
+
+class MasterPlotCreateForm(forms.ModelForm):
+    """A new, empty master plot on the curators desk.
+
+    A world with a fixed epoch or fixed extensions overrides the chosen ones on
+    save, as campaign creation does, so the epoch is only required for worlds
+    without one.
+    """
+
+    class Meta:
+        model = Plot
+        fields = (
+            "name",
+            "world_extension",
+            "epoch_extension",
+            "extensions",
+            "language",
+        )
+        widgets = {"extensions": forms.CheckboxSelectMultiple}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["world_extension"].queryset = Extension.objects.selectable(
+            Extension.TYPE_WORLD
+        )
+        self.fields["epoch_extension"].queryset = Extension.objects.selectable(
+            Extension.TYPE_EPOCH
+        )
+        self.fields["epoch_extension"].required = False
+        self.fields["epoch_extension"].help_text = _(
+            "Worlds with a fixed epoch use their own."
+        )
+        self.fields["extensions"].queryset = Extension.objects.selectable(
+            Extension.TYPE_EXTENSION
+        )
+        self.fields["extensions"].help_text = _(
+            "Worlds with fixed extensions use their own."
+        )
+        if not self.is_bound and get_language() in dict(
+            self.fields["language"].choices
+        ):
+            self.initial.setdefault("language", get_language())
+
+    def clean(self):
+        cleaned_data = super().clean()
+        world = cleaned_data.get("world_extension")
+        if world is None:
+            return cleaned_data
+        if world.fixed_epoch_id:
+            cleaned_data["epoch_extension"] = world.fixed_epoch
+        elif not cleaned_data.get("epoch_extension"):
+            self.add_error(
+                "epoch_extension", forms.Field.default_error_messages["required"]
+            )
+        if world.fixed_extensions.exists():
+            cleaned_data["extensions"] = world.fixed_extensions.all()
+        return cleaned_data
 
 
 class PlotElementForm(forms.ModelForm):

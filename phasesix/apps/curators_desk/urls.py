@@ -13,6 +13,11 @@ urlpatterns = [
         name="master_plots",
     ),
     path(
+        "master_plots/create/",
+        staff_member_required(views.CreateMasterPlotView.as_view()),
+        name="create_master_plot",
+    ),
+    path(
         "plots/<int:pk>/",
         staff_member_required(views.MasterPlotView.as_view()),
         name="master_plot",

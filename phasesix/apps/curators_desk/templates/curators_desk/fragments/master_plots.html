@@ -1,10 +1,16 @@
 {% load i18n thumbnail portal_extras %}
-<div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <h2 class="h4 mb-0">{% trans "Master plots" %}</h2>
-  <p class="text-body-secondary small mb-0">
-    {% trans "Masters are created from a campaign plot with “Master this plot”. Published masters can be adopted by every game master." %}
-  </p>
+  <button type="button"
+          class="btn btn-sm btn-primary"
+          data-modal-url="{% url 'curators_desk:create_master_plot' %}"
+          data-modal-title="{% trans 'New master plot' %}">
+    <i class="fas fa-plus me-1" aria-hidden="true"></i>{% trans "New master plot" %}
+  </button>
 </div>
+<p class="text-body-secondary small mb-3">
+  {% trans "Create a new master here, or master a campaign plot with “Master this plot”. Published masters can be adopted by every game master." %}
+</p>
 
 <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
   {% for master in masters %}
@@ -64,7 +70,7 @@
     </div>
   {% empty %}
     <div class="col-12">
-      <p class="text-body-secondary">{% trans "No master plots yet. Open a campaign plot and choose “Master this plot” in its menu." %}</p>
+      <p class="text-body-secondary">{% trans "No master plots yet. Create one with “New master plot”, or open a campaign plot and choose “Master this plot” in its menu." %}</p>
     </div>
   {% endfor %}
 </div>
