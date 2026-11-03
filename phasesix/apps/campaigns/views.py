@@ -247,6 +247,10 @@ class CreateCampaignDataView(CreateView):
                 return self.form_invalid(form)
             if plot.image:
                 obj.image = _copy_field_file(plot.image)
+            if plot.backdrop_image:
+                obj.backdrop_image = _copy_field_file(plot.backdrop_image)
+                obj.backdrop_image_focal_x = plot.backdrop_image_focal_x
+                obj.backdrop_image_focal_y = plot.backdrop_image_focal_y
         if self.gets_own_world:
             obj.world = (
                 self.fixed_world

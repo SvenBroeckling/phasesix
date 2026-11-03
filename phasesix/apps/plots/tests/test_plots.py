@@ -715,17 +715,21 @@ class PlotMasterTests(TestCase):
         self.assertFalse(Handout.objects.filter(pk=self.handout.pk).exists())
         self.assertTrue(Location.objects.filter(pk=self.location.pk).exists())
 
-    def set_image(self, obj, name, focal=(50, 50)):
+    def set_image(self, obj, name, focal=(50, 50), field="image"):
         from django.core.files.base import ContentFile
 
         from apps.table.tests.utils import image_bytes
 
-        obj.image.save(name, ContentFile(image_bytes((16, 9))), save=False)
-        obj.image_focal_x, obj.image_focal_y = focal
+        getattr(obj, field).save(name, ContentFile(image_bytes((16, 9))), save=False)
+        setattr(obj, f"{field}_focal_x", focal[0])
+        setattr(obj, f"{field}_focal_y", focal[1])
         obj.save()
 
-    def test_master_of_a_plot_without_image_copies_the_campaign_image(self):
+    def test_master_of_a_plot_without_images_copies_the_campaign_images(self):
         self.set_image(self.campaign, "campaign.png", focal=(20, 80))
+        self.set_image(
+            self.campaign, "wide.png", focal=(10, 90), field="backdrop_image"
+        )
 
         master = self.plot.make_master(self.game_master)
 
@@ -735,13 +739,26 @@ class PlotMasterTests(TestCase):
         with master.image.open("rb") as copy, self.campaign.image.open("rb") as source:
             self.assertEqual(copy.read(), source.read())
         self.assertEqual((master.image_focal_x, master.image_focal_y), (20, 80))
+        self.assertNotEqual(
+            master.backdrop_image.name, self.campaign.backdrop_image.name
+        )
+        self.assertEqual(
+            (master.backdrop_image_focal_x, master.backdrop_image_focal_y), (10, 90)
+        )
 
-        # The plot's own image wins over the campaign image.
+        # The plot's own images win over the campaign's.
         self.set_image(self.plot, "plot.png", focal=(70, 30))
+        self.set_image(
+            self.plot, "plotwide.png", focal=(60, 40), field="backdrop_image"
+        )
         master = self.plot.make_master(self.game_master)
         master.refresh_from_db()
         self.assertIn("plot", master.image.name)
         self.assertEqual((master.image_focal_x, master.image_focal_y), (70, 30))
+        self.assertIn("plotwide", master.backdrop_image.name)
+        self.assertEqual(
+            (master.backdrop_image_focal_x, master.backdrop_image_focal_y), (60, 40)
+        )
 
 
 class PlotAdminTests(TestCase):

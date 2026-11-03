@@ -1013,6 +1013,8 @@ class MasterPlotView(TemplateView):
         plot = get_object_or_404(master_plot_queryset(), pk=self.kwargs["pk"])
         context.update(master_plot_context(plot, self.request.user))
         context.update(master_header_context(plot))
+        # base.html draws the page header backdrop of ``object``.
+        context["object"] = plot
         context["canon_groups"] = canon_groups = master_canon_groups(plot)
         context["canon_count"] = sum(len(group["objects"]) for group in canon_groups)
         return context
@@ -1032,7 +1034,7 @@ class MasterPlotHeaderView(TemplateView):
 
 
 class MasterPlotDetailsView(View):
-    """The "Edit details" modal: a master's setting, language and image."""
+    """The "Edit details" modal: a master's setting, language, image and backdrop."""
 
     template_name = "curators_desk/fragments/master_plot_details.html"
 

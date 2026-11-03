@@ -1391,12 +1391,20 @@ class CampaignDataPageTests(TestCase):
         self.assertFalse(Campaign.objects.filter(name="Mismatch").exists())
         self.assertContains(response, 'class="list-unstyled text-danger"')
 
-    def test_campaign_from_a_master_takes_its_extensions_not_the_query(self):
+    def test_campaign_from_a_master_takes_its_extensions_and_backdrop(self):
+        from django.core.files.base import ContentFile
+
         from apps.rules.models import Extension
+        from apps.table.tests.utils import image_bytes
 
         other = Extension.objects.create(
             name_de="Steam", identifier="data-steam", type="x"
         )
+        self.master.backdrop_image.save(
+            "mill.png", ContentFile(image_bytes((32, 9))), save=False
+        )
+        self.master.backdrop_image_focal_x = 30
+        self.master.save()
 
         response = self.client.post(
             f"{self.url}?extensions={other.pk}&plot_pk={self.master.pk}",
@@ -1414,6 +1422,14 @@ class CampaignDataPageTests(TestCase):
         self.assertEqual(campaign.plot.cloned_from, self.master)
         self.assertEqual(campaign.epoch_extension, self.epoch)
         self.assertEqual(list(campaign.extensions.all()), [self.extension])
+        # Campaign and campaign plot get their own copies of the backdrop.
+        for copy in (campaign, campaign.plot):
+            with self.subTest(copy=copy):
+                self.assertTrue(copy.backdrop_image)
+                self.assertNotEqual(
+                    copy.backdrop_image.name, self.master.backdrop_image.name
+                )
+                self.assertEqual(copy.backdrop_image_focal_x, 30)
 
 
 class CampaignPlotContentEntryPointTests(TestCase):

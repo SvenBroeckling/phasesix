@@ -1277,11 +1277,11 @@ class MasterPlotHeaderTests(TestCase):
         response = self.get("master_plot_details")
 
         self.assertContains(response, 'data-fetch-form="true"')
-        for legend in ("Setting", "Language", "Image"):
+        for legend in ("Setting", "Language", "Image", "Backdrop image"):
             with self.subTest(legend=legend):
                 self.assertContains(response, f"<legend>{legend}</legend>", html=True)
         self.assertContains(response, 'type="checkbox"', count=2)
-        self.assertContains(response, 'type="file"')
+        self.assertContains(response, 'type="file"', count=2)
         self.assertNotContains(response, '<option value="">---------</option>')
 
     def test_details_apply_the_worlds_fixed_epoch_and_extensions(self):
@@ -1298,7 +1298,7 @@ class MasterPlotHeaderTests(TestCase):
         self.assertEqual(self.master.epoch_extension, self.other_epoch)
         self.assertEqual(list(self.master.extensions.all()), [self.other_extension])
 
-        # The image is changed and removed with the details.
+        # The image and the backdrop are changed and removed with the details.
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         from apps.table.tests.utils import image_bytes
@@ -1308,10 +1308,25 @@ class MasterPlotHeaderTests(TestCase):
             self.details_data(
                 image=SimpleUploadedFile(
                     "cover.png", image_bytes((64, 36)), "image/png"
-                )
+                ),
+                backdrop_image=SimpleUploadedFile(
+                    "banner.png", image_bytes((128, 36)), "image/png"
+                ),
             ),
         )
         self.master.refresh_from_db()
+        self.assertTrue(self.master.image)
+        self.assertTrue(self.master.backdrop_image)
+        # The editor draws the backdrop behind its page header (base.html).
+        page = self.client.get(self.url("master_plot"))
+        self.assertEqual(page.context["object"], self.master)
+        self.assertContains(page, "in-page-header has-backdrop")
+        self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(**{"backdrop_image-clear": "on"}),
+        )
+        self.master.refresh_from_db()
+        self.assertFalse(self.master.backdrop_image)
         self.assertTrue(self.master.image)
         self.client.post(
             self.url("master_plot_details"), self.details_data(**{"image-clear": "on"})

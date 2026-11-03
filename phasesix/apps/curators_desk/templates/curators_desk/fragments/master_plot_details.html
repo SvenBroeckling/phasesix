@@ -1,5 +1,5 @@
-{% load django_bootstrap5 i18n %}
-{# "Edit details" of a master (MasterPlotDetailsView): its setting, language and image, saved together. #}
+{% load django_bootstrap5 i18n portal_extras %}
+{# "Edit details" of a master (MasterPlotDetailsView): its setting, language, image and backdrop, saved together. #}
 <form method="post"
       enctype="multipart/form-data"
       action="{% url 'curators_desk:master_plot_details' pk=plot.id %}"
@@ -34,6 +34,19 @@
     <div class="master-plot-details-image">
       {% include 'plots/includes/_plot_thumbnail.html' %}
       <div class="flex-grow-1">{% bootstrap_field form.image show_label=False %}</div>
+    </div>
+  </fieldset>
+
+  <fieldset class="master-plot-details-group">
+    <legend>{% trans "Backdrop image" %}</legend>
+    <p class="text-body-secondary small">
+      {% trans "A wide banner behind the page header. Campaigns that adopt this master get a copy." %}
+    </p>
+    <div class="master-plot-details-image">
+      {% if plot.backdrop_image %}
+        <img src="{% backdrop_image_url plot "320x90" %}" alt="" width="160" height="45" class="rounded object-fit-cover">
+      {% endif %}
+      <div class="flex-grow-1">{% bootstrap_field form.backdrop_image show_label=False %}</div>
     </div>
   </fieldset>
 

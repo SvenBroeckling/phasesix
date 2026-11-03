@@ -10,6 +10,7 @@ from django.db import models, transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
+from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
 
 from apps.homebrew.models import HomebrewModel, has_lore
@@ -96,6 +97,16 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     image = models.ImageField(
         _("image"), upload_to="plot_images", blank=True, null=True, max_length=256
     )
+    # The wide banner behind the page header of the plot (as on campaigns).
+    backdrop_image = models.ImageField(
+        _("backdrop image"),
+        upload_to="plot_backdrop_images",
+        max_length=256,
+        blank=True,
+        null=True,
+    )
+    backdrop_image_focal_x = models.PositiveSmallIntegerField(default=50)
+    backdrop_image_focal_y = models.PositiveSmallIntegerField(default=50)
     epoch_extension = models.ForeignKey(
         "rules.Extension",
         limit_choices_to={"type": "e", "is_mandatory": False},
@@ -145,6 +156,13 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         if self.campaign_id:
             return self.campaign.may_edit(user)
         return user.is_staff
+
+    def get_backdrop_image_url(self, geometry="600x160", crop="center"):
+        """The page header banner (``backdrop_image_url`` tag), none without a backdrop."""
+        if not self.backdrop_image:
+            return None
+        crop = self.get_image_crop(crop, "backdrop_image")
+        return get_thumbnail(self.backdrop_image, geometry, crop=crop, quality=99).url
 
     @property
     def is_master(self):
@@ -247,6 +265,9 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 image=_copy_field_file(self.image),
                 image_focal_x=self.image_focal_x,
                 image_focal_y=self.image_focal_y,
+                backdrop_image=_copy_field_file(self.backdrop_image),
+                backdrop_image_focal_x=self.backdrop_image_focal_x,
+                backdrop_image_focal_y=self.backdrop_image_focal_y,
                 epoch_extension=self.epoch_extension,
                 world_extension=self.world_extension,
                 cloned_from=None if master else self,
@@ -368,7 +389,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         staff see it. ``homebrew_campaign`` records the source.
         ``with_table`` also copies the campaign's newest table onto the master,
         with the master's NPCs on its tokens (see ``apps.table.cloning``).
-        A plot without an image passes the campaign's image on to the master.
+        A plot without an image or backdrop passes the campaign's on to the master.
 
         The homebrew the plot may give away (``apps.plots.canon.plot_homebrew``)
         becomes the master's plot lore by default: the master gets copies and
@@ -406,6 +427,21 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 master.image_focal_x = self.campaign.image_focal_x
                 master.image_focal_y = self.campaign.image_focal_y
                 master.save(update_fields=["image", "image_focal_x", "image_focal_y"])
+            if (
+                not self.backdrop_image
+                and self.campaign
+                and self.campaign.backdrop_image
+            ):
+                master.backdrop_image = _copy_field_file(self.campaign.backdrop_image)
+                master.backdrop_image_focal_x = self.campaign.backdrop_image_focal_x
+                master.backdrop_image_focal_y = self.campaign.backdrop_image_focal_y
+                master.save(
+                    update_fields=[
+                        "backdrop_image",
+                        "backdrop_image_focal_x",
+                        "backdrop_image_focal_y",
+                    ]
+                )
             if table is not None:
                 clone_table(table, plot=master, npc_map=npc_map, created_by=user)
             master.lore_copies = copy_homebrew(to_lore, plot=master)

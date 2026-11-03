@@ -10,6 +10,7 @@
       <button type="button"
               class="dropdown-item"
               data-modal-url="{% url 'curators_desk:master_plot_details' pk=plot.id %}"
+              data-modal-refresh-after="true"
               data-modal-title="{% trans 'Edit details' %}"
               data-modal-size-class="modal-lg">
         <i class="fas fa-sliders-h fa-fw me-2" aria-hidden="true"></i>{% trans "Edit details" %}

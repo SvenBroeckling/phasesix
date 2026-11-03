@@ -109,6 +109,8 @@ class PlotAdmin(ModelAdmin):
                     "image",
                     ("image_copyright", "image_copyright_url"),
                     ("image_focal_x", "image_focal_y"),
+                    "backdrop_image",
+                    ("backdrop_image_focal_x", "backdrop_image_focal_y"),
                 ),
                 "classes": ("collapse",),
             },

@@ -98,7 +98,7 @@ class MasterPlotCreateForm(forms.ModelForm):
 
 
 class MasterPlotSettingsForm(MasterPlotCreateForm):
-    """A master's setting, language and image: the "Edit details" modal of
+    """A master's setting, language, image and backdrop: the "Edit details" modal of
     its editor on the curators desk.
 
     As on creation, a world's fixed epoch and extensions win. The master's
@@ -113,6 +113,7 @@ class MasterPlotSettingsForm(MasterPlotCreateForm):
             "extensions",
             "language",
             "image",
+            "backdrop_image",
         )
 
     def __init__(self, *args, **kwargs):
