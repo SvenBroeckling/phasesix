@@ -468,6 +468,15 @@ class ProfileView(DetailView):
         context = super().get_context_data(**kwargs)
         context["may_edit"] = self.request.user == self.object.user
         context["form"] = ProfileSettingsForm(instance=self.object)
+        world = self.request.world
+        characters = self.object.user.character_set.for_world(world).for_list_widget()
+        context["pcs"] = characters.pc()
+        context["npcs"] = characters.npc()
+        context["campaigns"] = (
+            self.object.user.campaign_set.for_world(world)
+            .select_related("epoch_extension", "world_extension")
+            .prefetch_related("character_set")
+        )
         context["wrapups"] = [
             (year, static(wrapup_cta_art(year))) for year in wrapup_years()
         ]
