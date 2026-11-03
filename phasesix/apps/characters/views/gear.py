@@ -2,7 +2,7 @@
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import HttpResponseRedirect, JsonResponse
+from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -227,12 +227,18 @@ class XhrCharacterObjectsView(TemplateView):
         except KeyError:
             self.character = None
 
-        if self.request.GET.get("campaign_pk", "") != "":
+        # A character's campaign is always its own: another campaign's
+        # ``campaign_pk`` would offer that campaign's homebrew and create
+        # homebrew in it. Only the campaign homebrew page (no character)
+        # names a campaign.
+        if self.character is not None:
+            self.campaign = self.character.pc_or_npc_campaign
+        elif self.request.GET.get("campaign_pk", "") != "":
             self.campaign = get_object_or_404(
                 Campaign, id=self.request.GET.get("campaign_pk")
             )
         else:
-            self.campaign = self.character.pc_or_npc_campaign
+            raise Http404()
 
         if self.character:
             if not self.character.may_edit(request.user):
@@ -260,6 +266,8 @@ class XhrCharacterObjectsView(TemplateView):
         if request.POST.get("action", "") == "create_homebrew":
             return self.create_homebrew()
 
+        if self.character is None:
+            raise Http404()
         object_id = request.POST.get("object_id")
         action = request.POST.get("action", "add")
 
@@ -284,7 +292,8 @@ class XhrCharacterObjectsView(TemplateView):
             return HttpResponseRedirect(self.character.get_absolute_url())
 
         try:
-            self.character_object.add(object_id)
+            with transaction.atomic():
+                self.character_object.add(object_id)
         except ValueError:
             self.error_message = _("Not possible.")
             return self.render_to_response(self.get_context_data(), status=400)
