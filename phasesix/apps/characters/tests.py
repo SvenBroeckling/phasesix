@@ -2893,3 +2893,69 @@ class CharacterObjectCatalogTests(TestCase):
                 source = inspect.getsource(cls.add)
                 self.assertIn("self.get_object(pk)", source)
                 self.assertNotIn(".objects.get(", source)
+
+
+class CharacterObjectQueryTests(TestCase):
+    """Adding or buying resolves the object with one catalog query, however
+    many categories the character has."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user("query-owner")
+        cls.character = make_character(cls.owner)
+        cls.extension = Extension.objects.create(
+            name_de="Query world", identifier="query-world", type="w"
+        )
+        cls.character.extensions.add(cls.extension)
+        cls.unit = CurrencyMapUnit.objects.create(
+            currency_map=cls.character.currency_map, name_de="Copper", is_common=True
+        )
+        cls.character.charactercurrency_set.create(
+            currency_map_unit=cls.unit, quantity=100
+        )
+
+    def setUp(self):
+        self.client.force_login(self.owner)
+
+    def item(self, category_name, price=1):
+        item_type, _ = ItemType.objects.get_or_create(name_de=category_name)
+        item = Item.objects.create(
+            name_de=f"{category_name} item", type=item_type, weight=1, price=price
+        )
+        item.extensions.add(self.extension)
+        return item
+
+    def queries(self, action, item):
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": "item"},
+        )
+        with CaptureQueriesContext(connection) as context:
+            response = self.client.post(url, {"action": action, "object_id": item.pk})
+        self.assertEqual(response.status_code, 302)
+        return len(context)
+
+    def test_adding_and_buying_cost_the_same_queries_for_any_number_of_categories(self):
+        for action in ("add", "buy"):
+            with self.subTest(action=action):
+                few = self.queries(action, self.item(f"{action} first"))
+                for number in range(5):
+                    self.item(f"{action} more {number}")
+                many = self.queries(action, self.item(f"{action} last"))
+                self.assertEqual(few, many)
+
+    def test_buying_resolves_the_object_once(self):
+        from apps.characters.character_objects import CharacterObject
+
+        item = self.item("Tools", price=3)
+        with patch.object(
+            CharacterObject,
+            "catalog",
+            autospec=True,
+            side_effect=CharacterObject.catalog,
+        ) as catalog:
+            self.queries("buy", item)
+
+        self.assertEqual(catalog.call_count, 1)
+        self.assertTrue(self.character.characteritem_set.filter(item=item).exists())
+        self.assertEqual(self.character.charactercurrency_set.get().quantity, 97)
