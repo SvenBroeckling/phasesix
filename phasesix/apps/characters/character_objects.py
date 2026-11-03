@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from functools import cached_property
 
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import get_language
@@ -133,6 +134,7 @@ class CharacterObject:
         self.campaign = campaign
         self.request = request
         self.omit_category_qs = omit_category_qs
+        self._objects = {}  # get_object's catalog objects by pk
 
     @property
     def character_or_campaign(self):
@@ -144,14 +146,21 @@ class CharacterObject:
             return self.model.objects.none()
         return self.get_category_qs()
 
-    def get_category_qs(self):
+    def get_category_candidates(self):
+        """The categories the character may draw from, empty ones included.
+
+        Subclasses narrow them here; ``get_category_qs`` drops the empty
+        ones for the picker, ``catalog`` needs no such check.
+        """
         try:
-            qs = self.model.objects.for_extensions(
+            return self.model.objects.for_extensions(
                 self.character_or_campaign.extensions
             )
         except AttributeError:  # model without extensions
-            qs = self.model.objects.all()
+            return self.model.objects.all()
 
+    def get_category_qs(self):
+        qs = self.get_category_candidates()
         return qs.filter(
             id__in=[
                 category.id
@@ -180,28 +189,36 @@ class CharacterObject:
     def catalog(self):
         """Every object the character may add: what the picker shows.
 
-        The canon objects of its categories (``get_category_qs``, even when
-        the modal omits the category list) within its extensions that it
-        may choose, plus ``get_homebrew_qs``. Other characters' and
+        The canon objects of its categories (``get_category_candidates``,
+        even when the modal omits the category list) within its extensions
+        that it may choose, plus ``get_homebrew_qs``. Other characters' and
         campaigns' homebrew and other masters' plot lore are never in it.
         Owned objects stay in; ``is_owned`` refuses them.
+
+        A lazy queryset: listing the categories is its only query until it
+        is evaluated, with one subquery per category.
         """
         extensions = self.get_extension_qs()
-        ids = set()
-        for category in self.get_category_qs():
+        scope = Q(pk__in=self.get_homebrew_qs().values("pk"))
+        for category in self.get_category_candidates().distinct():
             items = filter_for_extensions(category.child_item_qs(), extensions)
             items = self.choosable(exclude_homebrew(items))
-            ids.update(items.values_list("pk", flat=True))
-        ids.update(self.get_homebrew_qs().values_list("pk", flat=True))
-        return self.child_model.objects.filter(pk__in=ids)
+            scope |= Q(pk__in=items.values("pk"))
+        return self.child_model.objects.filter(scope)
 
     def get_object(self, pk):
-        """The catalog object ``pk``; ``Http404`` for any id outside it."""
+        """The catalog object ``pk``; ``Http404`` for any id outside it.
+
+        Looked up once per instance, so a buy (``get_price``, then ``add``)
+        resolves it a single time.
+        """
         try:
             pk = int(pk)
         except (TypeError, ValueError):
             raise Http404("No such object.") from None
-        return get_object_or_404(self.catalog(), pk=pk)
+        if pk not in self._objects:
+            self._objects[pk] = get_object_or_404(self.catalog(), pk=pk)
+        return self._objects[pk]
 
     def get_extension_qs(self):
         if self.character_or_campaign is None:
@@ -366,10 +383,14 @@ class SpellObject(CharacterObject):
     def get_cost(self, obj):
         return obj.spell_point_cost
 
-    def get_category_qs(self):
+    def get_category_candidates(self):
         if self.character:
             return self.character.unlocked_spell_origins
         return SpellOrigin.objects.all()
+
+    def get_category_qs(self):
+        # Unlocked origins are listed even without spells.
+        return self.get_category_candidates()
 
     def remove(self, pk):
         self.character.characterspell_set.filter(id=pk).delete()
@@ -388,8 +409,8 @@ class TemplateObject(CharacterObject):
     homebrew_form_class = CreateTemplateForm
     homebrew_formset_class = CreateTemplateModifierFormSet
 
-    def get_category_qs(self):
-        return super().get_category_qs().filter(allow_for_reputation=True)
+    def get_category_candidates(self):
+        return super().get_category_candidates().filter(allow_for_reputation=True)
 
     def choosable(self, qs):
         # The public list shows NPC-only templates too, marked as such.
@@ -459,13 +480,16 @@ class LanguageObject(CharacterObject):
             self.character.characterlanguage_set.values_list("language_id", flat=True)
         )
 
-    def get_category_qs(self):
+    def get_category_candidates(self):
         """The world extension overides the epoch extensions, if present."""
-        qs = super().get_category_qs()
+        qs = super().get_category_candidates()
         world_extension = self.character_or_campaign.extensions.filter(type="w").first()
         if world_extension and world_extension.exclusive_languages:
             qs = qs.filter(language__extensions__type="w")
-        return qs.order_by(f"name_{get_language()}")
+        return qs
+
+    def get_category_qs(self):
+        return super().get_category_qs().order_by(f"name_{get_language()}")
 
     def remove(self, pk):
         self.character.characterlanguage_set.filter(id=pk).delete()
