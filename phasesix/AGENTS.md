@@ -35,13 +35,12 @@ directory; collected static files and uploads are stored in `static_files/` and
   again, which takes about a minute. Parallel agents or worktrees set their
   own `DATABASE_NAME` (e.g. `DATABASE_NAME=phasesix_<agent>`) so their test
   databases don't collide; pass `--noinput` in non-interactive runs.
-- `uv run manage.py test --keepdb --parallel 12 --noinput --exclude-tag slow`:
-  the fast suite for the edit-test loop of a task, skipping the migration
-  round trips (about 50 s instead of 2.5 min). Run the full suite
-  (without `--exclude-tag slow`) once before handing the work in. When
-  several agents test at once, cap `--parallel` (e.g. 12) instead of `auto`:
-  each worker holds a PostgreSQL connection (`max_connections` is 100) and
-  a CPU core.
+- `uv run manage.py test --keepdb --parallel 12 --noinput apps.<app> ...`:
+  the tests of the apps a task touches, for the edit-test loop and for
+  worker and review steps. The full suite runs once per session (see
+  Testing Guidelines). When several agents test at once, cap `--parallel`
+  (e.g. 12) instead of `auto`: each worker holds a PostgreSQL connection
+  (`max_connections` is 100) and a CPU core.
 - `uv run manage.py makemigrations --check --dry-run`: verify model changes have
   matching migrations.
 - `uv run ruff check --fix . && uv run ruff format .`: lint and format Python
@@ -164,9 +163,36 @@ Tests use Django's test runner. An app with one test module keeps it in
 helpers in `tests/utils.py`, as in `apps/table/tests/`) instead of `test_*.py`
 files next to the app code.
 Name test methods `test_<expected_behavior>` and use Django `TestCase` or the
-closest existing local pattern. Add focused regression tests for changed views,
-models, permissions, and campaign/world scoping. Run the affected app tests,
-then the full suite before opening a pull request.
+closest existing local pattern.
+
+Keep the suite small. Every task touches tests, so it grows with each feature
+unless tests are extended and removed as often as they are added:
+
+- Before writing a test, find the closest existing one. Extend it, or add the
+  new variant to it with `subTest`, instead of adding a test per variant.
+- Add a new test only for behaviour no existing test covers: a permission, a
+  campaign/world scoping rule, model or queryset logic, a consumer message, or
+  the bug a fix addresses. Test permissions and scoping where they are
+  implemented (querysets, `may_edit`, model methods), not again through every
+  view that uses them.
+- Do not write tests that render a view and only check that a word or a markup
+  snippet appears in the response. One render test per page is enough (one per
+  brand where the page differs); assert on `response.context`, the database or
+  the JSON payload instead of HTML fragments.
+- Delete or rewrite the tests your change makes obsolete in the same change.
+- Do not write tests for migrations: no `MigrationExecutor`, no importing
+  migration modules, no schema round trips. Validate a new or changed
+  migration on the local development database instead: run
+  `uv run manage.py migrate`, check the data it changed (`uv run manage.py
+  shell` or the running app), and for a reversible data migration migrate back
+  to the previous migration and forward again. An agent with its own
+  `DATABASE_NAME` works on a copy of the development database
+  (`createdb -T phasesix phasesix_<agent>`, which needs no open connections
+  to `phasesix`) instead of migrating the shared one.
+
+During a task, run the tests of the apps you touched. Workers and reviewers do
+not run the full suite; it runs once per session, at the end (by the
+orchestrator, or by you before committing when working alone).
 
 Tests run only against PostgreSQL (the configured `DATABASE_*`), with all
 migrations applied, and the test runner swaps in the MD5 password hasher.
@@ -174,9 +200,6 @@ Tests must still not rely on data created by data migrations; create what
 they need in `setUpTestData`. CI does not run tests, ruff or the migration
 check: run the full suite, `ruff check`/`ruff format` and
 `makemigrations --check --dry-run` locally before committing.
-Mark tests that take several seconds, such as
-migration round trips, with `@tag("slow")` so `--exclude-tag slow` can skip
-them.
 
 ## Commit & Pull Request Guidelines
 
