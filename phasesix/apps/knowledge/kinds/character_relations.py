@@ -76,10 +76,8 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.urls import path
 
-from apps.homebrew.models import exclude_homebrew
 from apps.knowledge.docs import Doc, Entry, assign, document, index, link
 from apps.knowledge.kinds.data import readable_character
-from apps.rules.models import filter_for_extensions
 from apps.worlds.models import World
 
 RELATIONS = []
@@ -269,16 +267,9 @@ class SheetObjectRelation(Relation):
         return hints
 
     def catalog(self, character):
+        """The sheet's catalog (``CharacterObject.catalog``) without owned objects."""
         sheet = self.sheet_object(character)
-        extensions = sheet.get_extension_qs()
-        ids = set()
-        for category in sheet.get_category_qs():
-            items = filter_for_extensions(category.child_item_qs(), extensions)
-            items = sheet.choosable(exclude_homebrew(items))
-            ids.update(items.values_list("pk", flat=True))
-        ids.update(sheet.get_homebrew_qs().values_list("pk", flat=True))
-        ids -= sheet.owned_ids or set()
-        return sheet.child_model.objects.filter(pk__in=ids)
+        return sheet.catalog().exclude(pk__in=sheet.owned_ids or ())
 
     def is_owned(self, character, pk):
         return self.sheet_object(character).is_owned(pk)

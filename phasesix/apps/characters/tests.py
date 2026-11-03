@@ -1475,9 +1475,8 @@ class CharacterObjectsTests(TestCase):
                 new_callable=PropertyMock,
                 return_value=1,
             ),
-            patch(
-                "apps.characters.character_objects.BaseSpell.objects.get",
-                return_value=Mock(spell_point_cost=2),
+            patch.object(
+                SpellObject, "get_object", return_value=Mock(spell_point_cost=2)
             ),
             self.assertRaises(ValueError),
         ):
@@ -1600,7 +1599,8 @@ class NpcOnlyTemplateTests(TestCase):
             self.objects_url(self.pc), {"action": "add", "object_id": self.npc_only.pk}
         )
 
-        self.assertEqual(response.status_code, 400)
+        # Not in a player character's catalog at all (see ``choosable``).
+        self.assertEqual(response.status_code, 404)
         self.assertFalse(self.pc.charactertemplate_set.exists())
 
     def test_plot_npc_adds_an_npc_only_template(self):
@@ -2638,3 +2638,258 @@ class CharacterNoteWikiLinkTests(TestCase):
         response = self.sidebar(self.owner, "create_note", loner.pk)
         self.assertNotContains(response, "data-wiki-links-url")
         self.assertNotContains(response, "data-wiki-link-insert")
+
+
+class CharacterObjectCatalogTests(TestCase):
+    """The sheet's add accepts only objects of the character's own catalog:
+    canon in its extensions and its own homebrew, never other campaigns' or
+    characters' homebrew or another master's plot lore."""
+
+    TYPES = (
+        "item",
+        "weapon",
+        "riot_gear",
+        "foe",
+        "template",
+        "quirk",
+        "language",
+        "recipe",
+    )
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import Weapon, WeaponType
+        from apps.campaigns.models import Campaign
+        from apps.homebrew.models import make_lore
+        from apps.horror.models import Quirk, QuirkCategory
+        from apps.plots.models import Plot
+        from apps.rules.models import Foe, FoeType, Template, TemplateCategory
+        from apps.worlds.models import Language, LanguageGroup
+
+        cls.owner = User.objects.create_user("catalog-owner", is_staff=True)
+        world = Extension.objects.create(
+            name_de="World", identifier="catalog-world", type="w"
+        )
+        epoch = Extension.objects.create(
+            name_de="Epoch", identifier="catalog-epoch", type="e"
+        )
+
+        def campaign(name):
+            return Campaign.objects.create(
+                name=name,
+                created_by=cls.owner,
+                world_extension=world,
+                epoch_extension=epoch,
+                currency_map=CurrencyMap.objects.create(name="Coins"),
+            )
+
+        def master(name):
+            return Plot.objects.create(
+                name=name,
+                player_abstract="",
+                gm_description="",
+                epoch_extension=epoch,
+                world_extension=world,
+                created_by=cls.owner,
+            )
+
+        cls.campaign = campaign("Moor")
+        cls.other_campaign = campaign("Fen")
+        cls.master = master("Master")
+        other_master = master("Other master")
+        cls.hero = make_character(cls.owner, name="Hero", campaign=cls.campaign)
+        cls.npc = make_character(cls.owner, name="Warden", plot=cls.master)
+        cls.stranger = stranger = make_character(cls.owner, name="Stranger")
+        for character in (cls.hero, cls.npc, stranger):
+            character.extensions.set([world, epoch])
+
+        difficulty = RecipeDifficulty.objects.create(name_de="Easy")
+        factories = {
+            "item": (ItemType, lambda c, **f: Item(type=c, weight=1, price=0, **f)),
+            "weapon": (
+                WeaponType,
+                lambda c, **f: Weapon(type=c, weight=1, price=0, **f),
+            ),
+            "riot_gear": (
+                RiotGearType,
+                lambda c, **f: RiotGear(type=c, weight=1, price=0, **f),
+            ),
+            "foe": (FoeType, lambda c, **f: Foe(type=c, **f)),
+            "template": (
+                TemplateCategory,
+                lambda c, **f: Template(category=c, cost=0, **f),
+            ),
+            "quirk": (QuirkCategory, lambda c, **f: Quirk(category=c, **f)),
+            "language": (
+                LanguageGroup,
+                lambda c, **f: Language(
+                    group=c, country_name_de="Land", amount_of_people_speaking=1, **f
+                ),
+            ),
+            "recipe": (
+                RecipeCategory,
+                lambda c, **f: Recipe(category=c, difficulty=difficulty, **f),
+            ),
+        }
+        owners = {
+            "canon": {},
+            # As the sheet's homebrew form makes it: the character's and its
+            # campaign's.
+            "own": {
+                "is_homebrew": True,
+                "homebrew_character": cls.hero,
+                "homebrew_campaign": cls.campaign,
+            },
+            "campaign": {"is_homebrew": True, "homebrew_campaign": cls.campaign},
+            "other campaign": {
+                "is_homebrew": True,
+                "homebrew_campaign": cls.other_campaign,
+            },
+            "other character": {"is_homebrew": True, "homebrew_character": stranger},
+            "orphan": {"is_homebrew": True},
+            "lore": {},
+            "other lore": {},
+        }
+        cls.objects = {}
+        for object_type, (category_model, build) in factories.items():
+            category = category_model.objects.create(name_de=f"{object_type} kind")
+            for owner, fields in owners.items():
+                obj = build(category, name_de=f"{object_type} {owner}", **fields)
+                obj.save()
+                if hasattr(obj, "extensions"):
+                    obj.extensions.add(world)
+                if owner == "lore":
+                    make_lore(obj, cls.master)
+                elif owner == "other lore":
+                    make_lore(obj, other_master)
+                cls.objects[object_type, owner] = obj
+
+    def setUp(self):
+        self.client.force_login(self.owner)
+
+    def add(self, character, object_type, owner, **query):
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": character.pk, "object_type": object_type},
+        )
+        if query:
+            url += "?" + urlencode(query)
+        return self.client.post(
+            url,
+            {"action": "add", "object_id": self.objects[object_type, owner].pk},
+        )
+
+    def owned(self, character, object_type):
+        """Names of the objects of ``object_type`` the character has."""
+        relation, field = {
+            "item": ("characteritem_set", "item"),
+            "weapon": ("characterweapon_set", "weapon"),
+            "riot_gear": ("characterriotgear_set", "riot_gear"),
+            "foe": ("characterfoe_set", "foe"),
+            "template": ("charactertemplate_set", "template"),
+            "quirk": ("characterquirk_set", "quirk"),
+            "language": ("characterlanguage_set", "language"),
+            "recipe": ("characterrecipe_set", "recipe"),
+        }[object_type]
+        return set(
+            getattr(character, relation).values_list(f"{field}__name_de", flat=True)
+        )
+
+    def assert_catalog(self, character, accepted, rejected):
+        for object_type in self.TYPES:
+            for owner in rejected:
+                with self.subTest(object_type=object_type, owner=owner):
+                    response = self.add(character, object_type, owner)
+                    self.assertEqual(response.status_code, 404)
+            for owner in accepted:
+                with self.subTest(object_type=object_type, owner=owner):
+                    response = self.add(character, object_type, owner)
+                    self.assertEqual(response.status_code, 302)
+            with self.subTest(object_type=object_type):
+                self.assertEqual(
+                    self.owned(character, object_type),
+                    {f"{object_type} {owner}" for owner in accepted},
+                )
+
+    def test_a_campaign_character_adds_canon_and_its_own_homebrew_only(self):
+        self.assert_catalog(
+            self.hero,
+            accepted=("canon", "own", "campaign"),
+            rejected=(
+                "other campaign",
+                "other character",
+                "orphan",
+                "lore",
+                "other lore",
+            ),
+        )
+
+    def test_a_master_npc_adds_canon_and_its_masters_lore_only(self):
+        self.assert_catalog(
+            self.npc,
+            accepted=("canon", "lore"),
+            rejected=("own", "campaign", "other campaign", "orphan", "other lore"),
+        )
+
+    def test_a_character_without_campaign_adds_canon_and_its_own_homebrew_only(self):
+        self.assert_catalog(
+            self.stranger,
+            accepted=("canon", "other character"),
+            rejected=("own", "campaign", "other campaign", "orphan", "lore"),
+        )
+
+    def test_unknown_and_malformed_ids_add_nothing(self):
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.hero.pk, "object_type": "item"},
+        )
+        for object_id in ("0", "nonsense", ""):
+            with self.subTest(object_id=object_id):
+                response = self.client.post(
+                    url, {"action": "buy", "object_id": object_id}
+                )
+                self.assertEqual(response.status_code, 404)
+        self.assertFalse(self.hero.characteritem_set.exists())
+
+    def test_another_campaign_pk_does_not_change_a_characters_campaign(self):
+        other = {"campaign_pk": self.other_campaign.pk}
+        self.assertEqual(
+            self.add(self.hero, "item", "other campaign", **other).status_code, 404
+        )
+        self.assertEqual(self.owned(self.hero, "item"), set())
+
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.hero.pk, "object_type": "item"},
+        )
+        page = self.client.get(url, other)
+        self.assertContains(page, "item campaign")
+        self.assertNotContains(page, "item other campaign")
+        self.assertNotContains(page, f"campaign_pk={self.other_campaign.pk}")
+
+        self.client.post(
+            f"{url}?{urlencode(other)}",
+            {
+                "action": "create_homebrew",
+                "name_de": "Smuggled",
+                "rarity": Item._meta.get_field("rarity").default,
+                "type": self.objects["item", "canon"].type_id,
+                "weight": 1,
+                "price": 0,
+                "concealment": 0,
+            },
+        )
+        smuggled = Item.objects.get(name_de="Smuggled")
+        self.assertEqual(
+            (smuggled.homebrew_character, smuggled.homebrew_campaign),
+            (self.hero, self.campaign),
+        )
+
+    def test_every_sheet_object_type_adds_only_through_its_catalog(self):
+        from apps.characters.character_objects import CharacterObject
+
+        for cls in CharacterObject.__subclasses__():
+            with self.subTest(object_type=cls.object_type):
+                source = inspect.getsource(cls.add)
+                self.assertIn("self.get_object(pk)", source)
+                self.assertNotIn(".objects.get(", source)

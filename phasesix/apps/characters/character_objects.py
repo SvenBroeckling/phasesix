@@ -4,6 +4,7 @@ from decimal import Decimal
 from functools import cached_property
 
 from django.http import Http404
+from django.shortcuts import get_object_or_404
 from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 
@@ -20,7 +21,6 @@ from apps.body_modifications.models import (
     BodyModification,
     BodyModificationSocketLocation,
     BodyModificationType,
-    SocketLocation,
 )
 from apps.homebrew.forms import (
     CreateBaseSpellForm,
@@ -40,7 +40,7 @@ from apps.homebrew.forms import (
     CreateWeaponForm,
     CreateWeaponKeywordFormSet,
 )
-from apps.homebrew.models import lore_plot_of
+from apps.homebrew.models import exclude_homebrew, lore_plot_of
 from apps.horror.models import Quirk, QuirkCategory
 from apps.magic.models import BaseSpell, SpellOrigin
 from apps.potions.models import Recipe, RecipeCategory
@@ -177,6 +177,32 @@ class CharacterObject:
             plot=lore_plot_of(self.character),
         )
 
+    def catalog(self):
+        """Every object the character may add: what the picker shows.
+
+        The canon objects of its categories (``get_category_qs``, even when
+        the modal omits the category list) within its extensions that it
+        may choose, plus ``get_homebrew_qs``. Other characters' and
+        campaigns' homebrew and other masters' plot lore are never in it.
+        Owned objects stay in; ``is_owned`` refuses them.
+        """
+        extensions = self.get_extension_qs()
+        ids = set()
+        for category in self.get_category_qs():
+            items = filter_for_extensions(category.child_item_qs(), extensions)
+            items = self.choosable(exclude_homebrew(items))
+            ids.update(items.values_list("pk", flat=True))
+        ids.update(self.get_homebrew_qs().values_list("pk", flat=True))
+        return self.child_model.objects.filter(pk__in=ids)
+
+    def get_object(self, pk):
+        """The catalog object ``pk``; ``Http404`` for any id outside it."""
+        try:
+            pk = int(pk)
+        except (TypeError, ValueError):
+            raise Http404("No such object.") from None
+        return get_object_or_404(self.catalog(), pk=pk)
+
     def get_extension_qs(self):
         if self.character_or_campaign is None:
             return Extension.objects.for_world(self.request.world)
@@ -259,13 +285,13 @@ class WeaponObject(CurrencyBudgetMixin, CharacterObject):
     homebrew_formset_class = CreateWeaponKeywordFormSet
 
     def get_price(self, pk):
-        return Weapon.objects.get(id=pk).price
+        return self.get_object(pk).price
 
     def remove(self, pk):
         self.character.characterweapon_set.filter(id=pk).delete()
 
     def add(self, pk):
-        obj = Weapon.objects.get(id=pk)
+        obj = self.get_object(pk)
         self.character.characterweapon_set.create(weapon=obj)
 
 
@@ -277,7 +303,7 @@ class ItemObject(CurrencyBudgetMixin, CharacterObject):
     homebrew_formset_class = None
 
     def get_price(self, pk):
-        return Item.objects.get(id=pk).price
+        return self.get_object(pk).price
 
     def remove(self, pk):
         item = Item.objects.get(id=pk)
@@ -290,7 +316,7 @@ class ItemObject(CurrencyBudgetMixin, CharacterObject):
                 ci.delete()
 
     def add(self, pk):
-        item = Item.objects.get(id=pk)
+        item = self.get_object(pk)
         if (
             self.character.characteritem_set.filter(item=item).exists()
             and not item.is_container
@@ -310,13 +336,13 @@ class RiotGearObject(CurrencyBudgetMixin, CharacterObject):
     homebrew_formset_class = CreateRiotGearProtectionFormSet
 
     def get_price(self, pk):
-        return RiotGear.objects.get(id=pk).price
+        return self.get_object(pk).price
 
     def remove(self, pk):
         self.character.characterriotgear_set.filter(id=pk).delete()
 
     def add(self, pk):
-        obj = RiotGear.objects.get(id=pk)
+        obj = self.get_object(pk)
         self.character.characterriotgear_set.create(riot_gear=obj)
 
 
@@ -349,7 +375,7 @@ class SpellObject(CharacterObject):
         self.character.characterspell_set.filter(id=pk).delete()
 
     def add(self, pk):
-        obj = BaseSpell.objects.get(id=pk)
+        obj = self.get_object(pk)
         if obj.spell_point_cost > self.character.spell_points_available:
             raise ValueError()
         self.character.characterspell_set.create(spell=obj)
@@ -393,7 +419,7 @@ class TemplateObject(CharacterObject):
         self.character.charactertemplate_set.filter(id=pk).delete()
 
     def add(self, pk):
-        template = Template.objects.get(id=pk)
+        template = self.get_object(pk)
         if template.npc_only and not self.character.is_plot_npc:
             raise ValueError()
         if template.cost <= self.character.reputation_available:
@@ -417,7 +443,7 @@ class QuirkObject(CharacterObject):
         self.character.characterquirk_set.filter(id=pk).delete()
 
     def add(self, pk):
-        obj = Quirk.objects.get(id=pk)
+        obj = self.get_object(pk)
         self.character.add_quirk(obj)
 
 
@@ -445,7 +471,7 @@ class LanguageObject(CharacterObject):
         self.character.characterlanguage_set.filter(id=pk).delete()
 
     def add(self, pk):
-        language = Language.objects.get(id=pk)
+        language = self.get_object(pk)
         self.character.characterlanguage_set.get_or_create(language=language)
 
 
@@ -457,19 +483,19 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
     homebrew_formset_class = CreateBodyModificationLocationFormSet
 
     def get_price(self, pk):
-        return BodyModification.objects.get(id=pk).price
+        return self.get_object(pk).price
 
     def remove(self, pk):
         self.character.characterbodymodification_set.filter(id=pk).delete()
 
     def add(self, pk):
-        obj = BodyModification.objects.get(id=pk)
-        socket_location = SocketLocation.objects.get(
-            id=self.request.POST.get("socket_location_pk")
+        obj = self.get_object(pk)
+        bm_socket_location = get_object_or_404(
+            BodyModificationSocketLocation.objects.select_related("socket_location"),
+            body_modification=obj,
+            socket_location_id=self.request.POST.get("socket_location_pk") or None,
         )
-        bm_socket_location = BodyModificationSocketLocation.objects.get(
-            body_modification=obj, socket_location=socket_location
-        )
+        socket_location = bm_socket_location.socket_location
 
         self.character.characterbodymodification_set.create(
             body_modification=obj,
@@ -489,7 +515,7 @@ class FoeObject(CharacterObject):
         self.character.characterfoe_set.filter(id=pk).delete()
 
     def add(self, pk):
-        foe = Foe.objects.get(id=pk)
+        foe = self.get_object(pk)
         self.character.characterfoe_set.create(
             foe=foe, health=foe.health, max_health=foe.health
         )
@@ -513,5 +539,5 @@ class RecipeObject(CharacterObject):
         self.character.characterrecipe_set.filter(id=pk).delete()
 
     def add(self, pk):
-        obj = Recipe.objects.get(id=pk)
+        obj = self.get_object(pk)
         self.character.characterrecipe_set.get_or_create(recipe=obj)
