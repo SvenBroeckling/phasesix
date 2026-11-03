@@ -52,3 +52,6 @@
     <p class="text-body-secondary small mb-0" data-master-canon-empty>{% trans "None." %}</p>
   {% endif %}
 </div>
+{% if oob %}
+  <span hx-swap-oob="innerHTML:[data-master-plot-canon-count]">{{ canon_count }}</span>
+{% endif %}

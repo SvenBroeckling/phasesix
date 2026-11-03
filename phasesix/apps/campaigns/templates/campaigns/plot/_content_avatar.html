@@ -1,17 +1,17 @@
-{% load portal_extras thumbnail %}
+{% load plot_spine %}
 <span class="dramaturgy-avatar" aria-hidden="true">
   {% if kind == "location" or kind == "handout" %}
     {% if item.image %}
-      {% focal_crop item as image_crop %}
-      {% thumbnail item.image "96x96" crop=image_crop as im %}
-        <img src="{{ im.url }}" alt="" loading="lazy">
-      {% endthumbnail %}
+      {% spine_thumbnail_url item "96x96" as thumbnail_url %}
+      {% if thumbnail_url %}
+        <img src="{{ thumbnail_url }}" alt="" loading="lazy">
+      {% endif %}
     {% elif kind == "location" %}
       <i class="gi gi-delapouite-position-marker"></i>
     {% else %}
       <i class="gi gi-delapouite-scroll-quill"></i>
     {% endif %}
   {% else %}
-    <img src="{% image_url item "96x96" crop="center" %}" alt="" loading="lazy">
+    <img src="{% spine_avatar_url item "96x96" %}" alt="" loading="lazy">
   {% endif %}
 </span>

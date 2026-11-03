@@ -1,0 +1,30 @@
+{% load i18n %}
+{# The master editor's sections; the counts refresh out of band (master_plot_header.html, master_plot_canon.html). #}
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link active" id="tab-master-plot" data-hash="plot"
+          data-bs-toggle="tab" data-bs-target="#v-master-plot" role="tab"
+          aria-controls="v-master-plot" aria-selected="true">
+    <i class="fas fa-stream" aria-hidden="true"></i>
+    <span>{% trans "Plot" %}</span>
+  </button>
+</li>
+<li class="nav-item" role="presentation">
+  <button type="button" class="nav-link" id="tab-master-plot-lore" data-hash="lore"
+          data-bs-toggle="tab" data-bs-target="#v-master-plot-lore" role="tab"
+          aria-controls="v-master-plot-lore" aria-selected="false">
+    <i class="fas fa-book-open" aria-hidden="true"></i>
+    <span>{% trans "Plot lore" %}</span>
+    <span class="badge" title="{% trans 'Lore objects' %}" data-master-plot-lore-count>{{ lore_count }}</span>
+  </button>
+</li>
+{% if canon_count %}
+  <li class="nav-item" role="presentation">
+    <button type="button" class="nav-link" id="tab-master-plot-canon" data-hash="canon"
+            data-bs-toggle="tab" data-bs-target="#v-master-plot-canon" role="tab"
+            aria-controls="v-master-plot-canon" aria-selected="false">
+      <i class="fas fa-landmark" aria-hidden="true"></i>
+      <span>{% trans "Canon from this plot" %}</span>
+      <span class="badge" title="{% trans 'Canon objects' %}" data-master-plot-canon-count>{{ canon_count }}</span>
+    </button>
+  </li>
+{% endif %}

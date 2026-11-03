@@ -1,34 +1,119 @@
-// The master plot header on the curators desk: image thumbnail and inline metadata controls.
-.master-plot-meta {
+// The master plot editor on the curators desk (curators_desk/master_plot.html): the summary below the title,
+// the "Edit details" modal and the plot thumbnail shared with the master plot list.
+.master-plot-header {
+  font-size: 0.95rem;
+}
+
+.master-plot-back {
+  display: inline-block;
+  margin-bottom: 0.6rem;
+  font-size: 0.875rem;
+}
+
+.master-plot-summary {
   display: flex;
-  flex-wrap: wrap;
   gap: 1rem;
-  align-items: flex-start;
+  align-items: center;
 }
 
-.master-plot-meta-body {
-  flex: 1 1 20rem;
-  min-width: 0;
-}
-
-.master-plot-image {
-  display: flex;
+.master-plot-summary-image {
   flex: none;
-  flex-direction: column;
-  gap: 0.25rem;
-  align-items: flex-start;
-}
-
-.master-plot-image-pick {
-  display: block;
-  cursor: pointer;
+  padding: 0;
+  background: none;
+  border: 0;
   border-radius: var(--bs-border-radius);
 
+  .plot-thumbnail {
+    width: 7.5rem;
+  }
+
   &:hover .plot-thumbnail,
-  &:focus-within .plot-thumbnail {
+  &:focus-visible .plot-thumbnail {
     border-color: var(--bs-primary);
     box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.25);
   }
+}
+
+.master-plot-summary-body {
+  min-width: 0;
+}
+
+.master-plot-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  align-items: center;
+}
+
+.master-plot-meta-line {
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+}
+
+// World, epoch, language and extensions as quiet chips.
+.master-plot-setting {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+    padding: 0.15rem 0.55rem;
+    color: var(--bs-body-color);
+    font-size: 0.8rem;
+    background: rgba(var(--bs-primary-rgb), 0.08);
+    border: 1px solid rgba(var(--bs-primary-rgb), 0.2);
+    border-radius: var(--bs-border-radius-pill);
+  }
+
+  i {
+    color: var(--bs-primary);
+  }
+}
+
+.master-plot-visibility-hint {
+  margin-bottom: 1rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+
+  i {
+    margin-right: 0.25rem;
+    color: var(--bs-primary);
+  }
+}
+
+.master-plot-details-group {
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.15);
+
+  legend {
+    margin-bottom: 0.5rem;
+    color: var(--bs-primary);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}
+
+// The extensions as a grid of checkboxes instead of one long list.
+.master-plot-details-extensions [id$="-extensions"],
+.master-plot-details-extensions #id_extensions {
+  display: grid;
+  gap: 0.15rem 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+}
+
+.master-plot-details-image {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
 }
 
 .plot-thumbnail {
@@ -50,24 +135,16 @@
   place-items: center;
 }
 
-.master-plot-fields {
-  display: grid;
-  gap: 0.5rem 0.75rem;
-  margin-top: 0.75rem;
-  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-}
-
-.master-plot-field-wide {
-  grid-column: span 2;
-}
-
 @include media-breakpoint-down(sm) {
-  .master-plot-image,
-  .master-plot-meta-body {
-    flex-basis: 100%;
+  .master-plot-summary {
+    align-items: flex-start;
   }
 
-  .master-plot-field-wide {
-    grid-column: auto;
+  .master-plot-summary-image .plot-thumbnail {
+    width: 4.5rem;
+  }
+
+  .master-plot-details-image {
+    flex-direction: column;
   }
 }

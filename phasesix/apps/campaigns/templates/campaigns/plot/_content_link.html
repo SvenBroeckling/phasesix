@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n plot_spine %}
 {% if read_only %}
   <span class="dramaturgy-{{ variant }}{% if may_edit and not visible %} is-veiled{% endif %}">
   {% include 'campaigns/plot/_content_avatar.html' %}
@@ -8,15 +8,15 @@
 {% else %}
 {% if not campaign %}
   {# A master plot: read-only sidebars without campaign actions. #}
-  {% url 'plots:xhr_master_plot_sidebar' plot_pk=plot.id kind=kind pk=item.id as sidebar_url %}
+  {% spine_url 'plots:xhr_master_plot_sidebar' plot_pk=plot.id kind=kind pk=item.id as sidebar_url %}
 {% elif kind == "pc" or kind == "npc" %}
-  {% url 'campaigns:xhr_character_sidebar' pk=item.id sidebar_template="character" as sidebar_url %}
+  {% spine_url 'campaigns:xhr_character_sidebar' pk=item.id sidebar_template="character" as sidebar_url %}
 {% elif kind == "foe" %}
-  {% url 'campaigns:xhr_plot_foe_sidebar' campaign_pk=campaign.id pk=item.id as sidebar_url %}
+  {% spine_url 'campaigns:xhr_plot_foe_sidebar' campaign_pk=campaign.id pk=item.id as sidebar_url %}
 {% elif kind == "location" %}
-  {% url 'campaigns:xhr_location_sidebar' campaign_pk=campaign.id pk=item.id as sidebar_url %}
+  {% spine_url 'campaigns:xhr_location_sidebar' campaign_pk=campaign.id pk=item.id as sidebar_url %}
 {% else %}
-  {% url 'campaigns:xhr_handout_sidebar' campaign_pk=campaign.id pk=item.id as sidebar_url %}
+  {% spine_url 'campaigns:xhr_handout_sidebar' campaign_pk=campaign.id pk=item.id as sidebar_url %}
 {% endif %}
 {% if variant == "chip" and can_edit %}
   {# The game master's chip: open it, or show/hide, edit or remove this link. #}
@@ -43,17 +43,17 @@
 </button>
 {% if variant == "chip" and can_edit %}
   {% if kind == "npc" %}
-    {% url 'plots:update_plot_npc' plot_element_pk=element.id pk=item.id as edit_url %}
+    {% spine_url 'plots:update_plot_npc' plot_element_pk=element.id pk=item.id as edit_url %}
   {% elif kind == "foe" %}
-    {% url 'plots:update_plot_foe' plot_element_pk=element.id pk=item.id as edit_url %}
+    {% spine_url 'plots:update_plot_foe' plot_element_pk=element.id pk=item.id as edit_url %}
   {% elif kind == "location" %}
-    {% url 'plots:update_location' plot_element_pk=element.id pk=item.id as edit_url %}
+    {% spine_url 'plots:update_location' plot_element_pk=element.id pk=item.id as edit_url %}
   {% else %}
-    {% url 'plots:update_handout' plot_element_pk=element.id pk=item.id as edit_url %}
+    {% spine_url 'plots:update_handout' plot_element_pk=element.id pk=item.id as edit_url %}
   {% endif %}
   <button type="button"
           class="dramaturgy-chip-tool is-eye"
-          data-action-trigger-url="{% url 'plots:plot_element_link_visibility' pk=element.id kind=kind object_pk=item.id %}"
+          data-action-trigger-url="{% spine_url 'plots:plot_element_link_visibility' pk=element.id kind=kind object_pk=item.id %}"
           data-action-trigger-response-event="plot-visibility-toggled"
           data-title-visible="{% trans 'Visible to players: click to hide' %}"
           data-title-hidden="{% trans 'Hidden from players: click to show' %}"
@@ -80,7 +80,7 @@
     </button>
     <button type="button"
             class="dramaturgy-chip-tool is-remove"
-            data-modal-url="{% url 'plots:remove_plot_element_link_modal' pk=element.id kind=kind object_pk=item.id %}"
+            data-modal-url="{% spine_url 'plots:remove_plot_element_link_modal' pk=element.id kind=kind object_pk=item.id %}"
             data-modal-title="{% blocktrans with name=item %}Remove {{ name }}{% endblocktrans %}"
             title="{% trans 'Remove' %}">
       <i class="fas fa-times" aria-hidden="true"></i>

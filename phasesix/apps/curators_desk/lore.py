@@ -167,16 +167,42 @@ def save_lore(form, formset, master, user):
     return obj
 
 
+#: What a type's lore card (``object_widget``) reads beyond its creator, so a
+#: section loads it in a few queries however many objects it lists.
+LORE_CARD_RELATED = {
+    Foe: (("type",), ("resistances", "weaknesses", "foeaction_set")),
+}
+
+
+def _with_card_relations(model, queryset):
+    select, prefetch = LORE_CARD_RELATED.get(model, ((), ()))
+    try:
+        model._meta.get_field("created_by")
+        select = (*select, "created_by__profile")
+    except FieldDoesNotExist:
+        pass
+    return queryset.select_related(*select).prefetch_related(*prefetch)
+
+
+def _lore_querysets(master):
+    """``{object_type: (model, queryset)}`` of the lore types the editor lists."""
+    lore = master.lore()
+    return {
+        object_type: (model, lore.get(model, model.objects.none()))
+        for object_type, (model, *_rest) in lore_types().items()
+    }
+
+
 def lore_sections(master):
     """Every lore type with the master's objects of that type.
 
     Types staff can create here are always listed; the others only when the
     master has lore of them.
     """
-    lore = master.lore()
+    querysets = _lore_querysets(master)
     sections = []
     for object_type, (model, title, create_label, icon) in lore_types().items():
-        objects = list(lore.get(model, model.objects.none()))
+        objects = list(_with_card_relations(model, querysets[object_type][1]))
         create_button = CREATE_TYPES.get(object_type)
         if objects or create_button:
             sections.append(
@@ -190,6 +216,15 @@ def lore_sections(master):
                 }
             )
     return sections
+
+
+def lore_count(master):
+    """How many lore objects ``lore_sections`` lists, in one query."""
+    counted = [
+        queryset.order_by().values_list("pk")
+        for _model, queryset in _lore_querysets(master).values()
+    ]
+    return counted[0].union(*counted[1:], all=True).count() if counted else 0
 
 
 def master_canon_groups(master):

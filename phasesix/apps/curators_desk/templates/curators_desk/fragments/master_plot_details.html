@@ -1,0 +1,46 @@
+{% load django_bootstrap5 i18n %}
+{# "Edit details" of a master (MasterPlotDetailsView): its setting, language and image, saved together. #}
+<form method="post"
+      enctype="multipart/form-data"
+      action="{% url 'curators_desk:master_plot_details' pk=plot.id %}"
+      class="master-plot-details"
+      data-fetch-form="true"
+      data-fetch-form-close="modal"
+      data-fetch-form-event-after="refresh-curators-desk-master-plot,refresh-campaign-plot">
+  {% csrf_token %}
+  {% bootstrap_form_errors form type="non_fields" %}
+
+  <fieldset class="master-plot-details-group">
+    <legend>{% trans "Setting" %}</legend>
+    <p class="text-body-secondary small">
+      {% trans "The world, epoch and extensions this master is played in. Campaigns that already adopted it keep theirs." %}
+    </p>
+    <div class="row g-md-3">
+      <div class="col-md-6">{% bootstrap_field form.world_extension layout="floating" %}</div>
+      <div class="col-md-6">{% bootstrap_field form.epoch_extension layout="floating" %}</div>
+    </div>
+    <div class="master-plot-details-extensions">
+      {% bootstrap_field form.extensions %}
+    </div>
+  </fieldset>
+
+  <fieldset class="master-plot-details-group">
+    <legend>{% trans "Language" %}</legend>
+    {% bootstrap_field form.language show_label=False %}
+  </fieldset>
+
+  <fieldset class="master-plot-details-group">
+    <legend>{% trans "Image" %}</legend>
+    <div class="master-plot-details-image">
+      {% include 'plots/includes/_plot_thumbnail.html' %}
+      <div class="flex-grow-1">{% bootstrap_field form.image show_label=False %}</div>
+    </div>
+  </fieldset>
+
+  <div class="d-flex align-items-center gap-2">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+    <button type="submit" class="btn btn-primary">
+      <i class="fas fa-save me-1" aria-hidden="true"></i>{% trans "Save details" %}
+    </button>
+  </div>
+</form>

@@ -2,6 +2,8 @@
 
 import os
 import re
+import threading
+from functools import lru_cache
 
 import bleach
 import markdown
@@ -60,6 +62,70 @@ MARKUP_TAGS = frozenset(
 MARKUP_ATTRIBUTES = {"a": ["href", "title"], "img": ["src", "alt"]}
 
 
+#: Texts up to this length are cached by ``markup_html``; longer ones (whole
+#: rulebook chapters) are rare and would crowd out the many short ones.
+MARKUP_CACHED_CHARACTERS = 20_000
+MARKUP_CACHED_TEXTS = 4096
+
+# Markdown and bleach parsers are not thread-safe but costly to build: one per
+# thread and configuration.
+_markup_tools = threading.local()
+
+
+def _markdown(extensions):
+    parsers = _markup_tools.__dict__.setdefault("markdown", {})
+    if extensions not in parsers:
+        parsers[extensions] = markdown.Markdown(extensions=list(extensions))
+    return parsers[extensions].reset()
+
+
+def _cleaner_key(tags, attributes, strip):
+    """The configuration as a hashable value, or None for one that isn't."""
+    try:
+        if isinstance(attributes, dict):
+            attributes = tuple(
+                sorted(
+                    (name, value if callable(value) else tuple(value))
+                    for name, value in attributes.items()
+                )
+            )
+        elif not callable(attributes):
+            attributes = tuple(attributes)
+        key = (frozenset(tags), attributes, strip)
+        hash(key)
+    except TypeError:
+        return None
+    return key
+
+
+def _clean(html, tags, attributes, strip):
+    key = _cleaner_key(tags, attributes, strip)
+    if key is None:
+        return bleach.clean(html, tags=tags, attributes=attributes, strip=strip)
+    cleaners = _markup_tools.__dict__.setdefault("cleaners", {})
+    if key not in cleaners:
+        cleaners[key] = bleach.Cleaner(tags=tags, attributes=attributes, strip=strip)
+    return cleaners[key].clean(html)
+
+
+def _markup_html(value, sanitize, tags, attributes, strip, extensions):
+    # Insert two line breaks after a line that starts with a > and is followed by a line that doesn't start with a >
+    # Markdown doesn't handle this case well, so we need to add the line breaks manually
+    value = re.sub(r"(^>.*)(\n)([^>\n])", r"\1\n\n\3", value, flags=re.MULTILINE)
+
+    html = _markdown(tuple(extensions)).convert(value)
+    if sanitize:
+        html = _clean(html, tags, attributes, strip)
+    return html
+
+
+@lru_cache(maxsize=MARKUP_CACHED_TEXTS)
+def _cached_markup_html(value, sanitize, strip, extensions):
+    return _markup_html(
+        value, sanitize, MARKUP_TAGS, MARKUP_ATTRIBUTES, strip, extensions
+    )
+
+
 def markup_html(
     value,
     sanitize=True,
@@ -71,15 +137,18 @@ def markup_html(
     """Markdown ``value`` as HTML, reduced to ``tags`` and ``attributes`` when sanitized.
 
     Without ``strip``, other tags stay visible as escaped text; with it, they go.
+    With the default tags and attributes, the HTML of texts up to
+    ``MARKUP_CACHED_CHARACTERS`` is cached: a page shows the same texts on
+    every render (a plot's spine renders about a hundred).
     """
-    # Insert two line breaks after a line that starts with a > and is followed by a line that doesn't start with a >
-    # Markdown doesn't handle this case well, so we need to add the line breaks manually
-    value = re.sub(r"(^>.*)(\n)([^>\n])", r"\1\n\n\3", value, flags=re.MULTILINE)
-
-    html = markdown.markdown(value, extensions=list(extensions))
-    if sanitize:
-        html = bleach.clean(html, tags=tags, attributes=attributes, strip=strip)
-    return html
+    if (
+        tags is MARKUP_TAGS
+        and attributes is MARKUP_ATTRIBUTES
+        and isinstance(extensions, tuple)
+        and len(value) <= MARKUP_CACHED_CHARACTERS
+    ):
+        return _cached_markup_html(value, sanitize, strip, extensions)
+    return _markup_html(value, sanitize, tags, attributes, strip, extensions)
 
 
 WIKI_LINK_RE = re.compile(r"\[\[([^\[\]|]+)(?:\|([^\[\]]*))?\]\]")

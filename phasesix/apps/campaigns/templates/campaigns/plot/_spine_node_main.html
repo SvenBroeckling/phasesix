@@ -1,7 +1,7 @@
-{% load i18n rules_extras %}
+{% load i18n plot_spine rules_extras %}
 <div class="spine-node-main{% if may_edit and not element.shown_to_players %} is-veiled{% endif %}"
      {% if can_edit %}
-       hx-get="{% if campaign %}{% url 'plots:xhr_campaign_plot_element' campaign_pk=campaign.id pk=element.id %}{% if as_player %}?as_player=1{% endif %}{% else %}{% url 'plots:xhr_master_plot_element' plot_pk=plot.id pk=element.id %}{% endif %}"
+       hx-get="{% if campaign %}{% spine_url 'plots:xhr_campaign_plot_element' campaign_pk=campaign.id pk=element.id %}{% if as_player %}?as_player=1{% endif %}{% else %}{% spine_url 'plots:xhr_master_plot_element' plot_pk=plot.id pk=element.id %}{% endif %}"
        hx-trigger="refresh-campaign-plot-element-{{ element.id }} from:document"
        hx-swap="outerHTML"
      {% endif %}>
@@ -9,7 +9,7 @@
   <div class="spine-node-body">
     <div class="spine-node-head">
       {% if can_edit %}
-        {% url 'plots:inline_plot_element_field' pk=element.id as element_field_url %}
+        {% spine_url 'plots:inline_plot_element_field' pk=element.id as element_field_url %}
       {% endif %}
       {# The title is the node's tab stop; editors press Enter or F2 on it to rename the part. #}
       {% if element.chapter_numeral %}
@@ -51,7 +51,7 @@
       {% if can_edit %}
         <button type="button"
                 class="spine-part-eye{% if element.is_visible %} is-visible{% elif element.is_title_only %} is-title-only{% endif %}"
-                data-action-trigger-url="{% url 'plots:plot_element_visibility' pk=element.id action='toggle' %}"
+                data-action-trigger-url="{% spine_url 'plots:plot_element_visibility' pk=element.id action='toggle' %}"
                 data-action-trigger-response-event="plot-visibility-toggled"
                 data-part-eye="{{ element.id }}"
                 data-title-visible="{% trans 'Visible to players' %}"
@@ -72,7 +72,7 @@
         <div class="spine-node-controls">
           <button type="button"
                   class="spine-control"
-                  data-action-trigger-url="{% url 'plots:quick_create_plot_child' plot_pk=plot.id parent_pk=element.id %}"
+                  data-action-trigger-url="{% spine_url 'plots:quick_create_plot_child' plot_pk=plot.id parent_pk=element.id %}"
                   data-action-trigger-response-event="spine-element-created"
                   title="{% trans 'Add a part below' %}">
             <i class="fas fa-plus" aria-hidden="true"></i>
@@ -120,7 +120,7 @@
               <li>
                 <button type="button"
                         class="dropdown-item text-danger"
-                        data-action-trigger-url="{% url 'plots:delete_plot_element' pk=element.id %}"
+                        data-action-trigger-url="{% spine_url 'plots:delete_plot_element' pk=element.id %}"
                         data-action-trigger-confirm="{% blocktrans with name=element.name %}Delete “{{ name }}”? Its parts move up one level.{% endblocktrans %}"
                         data-action-trigger-event-after="refresh-campaign-plot">
                   <i class="fas fa-trash fa-fw me-2" aria-hidden="true"></i>{% trans "Delete" %}

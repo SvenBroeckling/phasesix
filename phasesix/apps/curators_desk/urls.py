@@ -23,6 +23,16 @@ urlpatterns = [
         name="master_plot",
     ),
     path(
+        "plots/<int:pk>/header/",
+        staff_member_required(views.MasterPlotHeaderView.as_view()),
+        name="master_plot_header",
+    ),
+    path(
+        "plots/<int:pk>/details/",
+        staff_member_required(views.MasterPlotDetailsView.as_view()),
+        name="master_plot_details",
+    ),
+    path(
         "plots/<int:pk>/lore/",
         staff_member_required(views.MasterPlotLoreView.as_view()),
         name="master_plot_lore",

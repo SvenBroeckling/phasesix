@@ -4,7 +4,7 @@ from django.contrib.admin import SimpleListFilter
 from django.contrib.auth.models import Group, User
 from django.http import QueryDict
 from django.templatetags.static import static
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import resolve, reverse
 from django.utils import translation
 from django.utils.text import capfirst
@@ -207,3 +207,46 @@ class AdminDashboardTests(TestCase):
             response.context["site_icon"]["light"],
             static("img/phasesix_logo_admin.png"),
         )
+
+
+class MarkupHtmlTests(SimpleTestCase):
+    """``markup_html`` caches the HTML of short texts and stays sanitized."""
+
+    def setUp(self):
+        from phasesix import utils
+
+        self.utils = utils
+        utils._cached_markup_html.cache_clear()
+
+    def test_cached_html_is_the_same_and_rendered_once(self):
+        text = "Hello **world**\n\n> quote\nafter"
+
+        first = self.utils.markup_html(text)
+        second = self.utils.markup_html(text)
+
+        self.assertEqual(first, second)
+        self.assertIn("<strong>world</strong>", first)
+        self.assertEqual(self.utils._cached_markup_html.cache_info().hits, 1)
+
+    def test_cached_html_stays_sanitized(self):
+        for _ in range(2):
+            html = self.utils.markup_html(
+                "<script>alert(1)</script> [x](javascript:alert(1)) <img src=x onerror=alert(1)>"
+            )
+            self.assertNotIn("<script>", html)
+            self.assertNotIn("javascript:", html)
+            self.assertNotIn("onerror", html)
+
+    def test_other_tags_long_texts_and_unsanitized_html_are_kept_apart(self):
+        text = "<span>bold</span> *em*"
+
+        sanitized = self.utils.markup_html(text)
+        unsanitized = self.utils.markup_html(text, sanitize=False)
+        stripped = self.utils.markup_html(text, tags={"em"}, attributes={}, strip=True)
+        self.utils.markup_html("x" * (self.utils.MARKUP_CACHED_CHARACTERS + 1))
+
+        self.assertIn("&lt;span&gt;", sanitized)
+        self.assertIn("<span>bold</span>", unsanitized)
+        self.assertEqual(stripped, "bold <em>em</em>")
+        # Only the two texts with the default tags were cached.
+        self.assertEqual(self.utils._cached_markup_html.cache_info().currsize, 2)

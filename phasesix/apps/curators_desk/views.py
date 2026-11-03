@@ -28,6 +28,7 @@ from apps.curators_desk.lore import (
     CREATE_TYPES,
     DELETE_HINT,
     field_rows,
+    lore_count,
     lore_form,
     lore_formset,
     lore_sections,
@@ -47,7 +48,7 @@ from apps.curators_desk.utils import (
 )
 from apps.homebrew.models import has_lore
 from apps.magic.models import BaseSpell
-from apps.plots.forms import MasterPlotCreateForm, MasterPlotHeaderForm
+from apps.plots.forms import MasterPlotCreateForm, MasterPlotSettingsForm
 from apps.plots.lore import (
     canon_to_lore_plan,
     object_key,
@@ -982,26 +983,84 @@ class MasterPlotsView(TemplateView):
         return context
 
 
+def master_plot_queryset():
+    """Masters with what their editor's header shows."""
+    return (
+        Plot.objects.templates()
+        .select_related("homebrew_campaign", "world_extension", "epoch_extension")
+        .prefetch_related("extensions", "tables")
+    )
+
+
+def master_header_context(plot):
+    """The editor header's summary and menu, and the lore tab's count."""
+    plot.table_url, plot.create_table_url = master_table_urls(plot)
+    plot.adoption_count = Plot.objects.filter(cloned_from=plot).count()
+    return {"plot": plot, "lore_count": lore_count(plot)}
+
+
 class MasterPlotView(TemplateView):
-    """The editor of one master plot, outside any campaign."""
+    """The editor of one master plot, outside any campaign.
+
+    Tabs: the plot itself, its lore (loaded when the tab opens) and, for a
+    master with a source campaign, the canon that came from it.
+    """
 
     template_name = "curators_desk/master_plot.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        plot = get_object_or_404(
-            Plot.objects.templates().select_related("homebrew_campaign"),
-            pk=self.kwargs["pk"],
-        )
-        plot.table_url, plot.create_table_url = master_table_urls(plot)
-        plot.adoption_count = Plot.objects.filter(cloned_from=plot).count()
+        plot = get_object_or_404(master_plot_queryset(), pk=self.kwargs["pk"])
         context.update(master_plot_context(plot, self.request.user))
-        context["header_form"] = MasterPlotHeaderForm(
-            instance=plot, auto_id="master-plot-%s"
-        )
-        context["lore_sections"] = lore_sections(plot)
-        context["canon_groups"] = master_canon_groups(plot)
+        context.update(master_header_context(plot))
+        context["canon_groups"] = canon_groups = master_canon_groups(plot)
+        context["canon_count"] = sum(len(group["objects"]) for group in canon_groups)
         return context
+
+
+class MasterPlotHeaderView(TemplateView):
+    """The editor header again after an edit, with the page title, the
+    actions menu and the lore count out of band."""
+
+    template_name = "curators_desk/fragments/master_plot_header.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        plot = get_object_or_404(master_plot_queryset(), pk=self.kwargs["pk"])
+        context.update(master_header_context(plot), oob=True)
+        return context
+
+
+class MasterPlotDetailsView(View):
+    """The "Edit details" modal: a master's setting, language and image."""
+
+    template_name = "curators_desk/fragments/master_plot_details.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.master = get_object_or_404(
+            Plot.objects.templates().select_related(
+                "world_extension", "epoch_extension"
+            ),
+            pk=kwargs["pk"],
+        )
+        return super().dispatch(request, *args, **kwargs)
+
+    def render_form(self, form):
+        return render(
+            self.request, self.template_name, {"plot": self.master, "form": form}
+        )
+
+    def get(self, request, *args, **kwargs):
+        return self.render_form(MasterPlotSettingsForm(instance=self.master))
+
+    def post(self, request, *args, **kwargs):
+        form = MasterPlotSettingsForm(request.POST, request.FILES, instance=self.master)
+        if not form.is_valid():
+            return self.render_form(form)
+        form.save()
+        return HttpResponseRedirect(
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk})
+        )
 
 
 class CreateMasterPlotView(FormView):
@@ -1159,7 +1218,13 @@ class MasterPlotCanonView(TemplateView):
             Plot.objects.templates().select_related("homebrew_campaign"),
             pk=self.kwargs["pk"],
         )
-        context.update(plot=plot, canon_groups=master_canon_groups(plot))
+        canon_groups = master_canon_groups(plot)
+        context.update(
+            plot=plot,
+            canon_groups=canon_groups,
+            canon_count=sum(len(group["objects"]) for group in canon_groups),
+            oob=True,
+        )
         return context
 
 
