@@ -11,7 +11,8 @@ from django.urls import reverse
 from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 from django.views import View
-from django.views.generic import TemplateView
+from django.views.generic import FormView, TemplateView
+from django_htmx.http import HttpResponseClientRedirect
 
 from apps.armory.models import Item, RiotGear, Weapon, WeaponModification
 from apps.campaigns.models import Roll
@@ -28,7 +29,7 @@ from apps.curators_desk.utils import (
     with_translation_status,
 )
 from apps.magic.models import BaseSpell
-from apps.plots.forms import MasterPlotHeaderForm
+from apps.plots.forms import MasterPlotCreateForm, MasterPlotHeaderForm
 from apps.plots.models import Plot
 from apps.plots.views import master_plot_context
 from apps.portal.models import user_may_use_ai
@@ -973,6 +974,32 @@ class MasterPlotView(TemplateView):
             instance=plot, auto_id="master-plot-%s"
         )
         return context
+
+
+class CreateMasterPlotView(FormView):
+    """A new, empty and private master plot without a campaign (modal form).
+
+    Success sends the browser to the master's editor: by ``HX-Redirect`` for
+    the htmx form in the modal, by a plain redirect otherwise.
+    """
+
+    template_name = "curators_desk/fragments/create_master_plot.html"
+    form_class = MasterPlotCreateForm
+
+    def form_valid(self, form):
+        plot = form.save(commit=False)
+        plot.campaign = None
+        plot.cloned_from = None
+        plot.is_homebrew = True
+        plot.created_by = self.request.user
+        plot.player_abstract = ""
+        plot.gm_description = ""
+        plot.save()
+        form.save_m2m()
+        url = plot.get_editor_url()
+        if self.request.htmx:
+            return HttpResponseClientRedirect(url)
+        return HttpResponseRedirect(url)
 
 
 class DeleteMasterPlotView(View):
