@@ -25,25 +25,21 @@
   {% endif %}
   {% if canon.groups or canon.table_groups or canon.foreign %}
     <section class="mb-3" aria-labelledby="master-canon-title" data-master-canon>
-      <h3 class="h6" id="master-canon-title">{% trans "Homebrew becomes canon" %}</h3>
-      {% if canon.groups %}
+      <h3 class="h6" id="master-canon-title">{% trans "Homebrew of the plot" %}</h3>
+      {% if canon.groups or canon.table_groups %}
         <p class="text-muted small mb-2">
-          {% blocktrans trimmed with scope=canon.scope count counter=canon.count %}
-            This homebrew object becomes canon content of {{ scope }}, so the master keeps it even if the campaign
-            is deleted:
-          {% plural %}
-            These {{ counter }} homebrew objects become canon content of {{ scope }}, so the master keeps them even if
-            the campaign is deleted:
+          {% blocktrans trimmed with scope=canon.scope %}
+            Plot lore belongs to the master alone: it gets its own copy, your campaign keeps the original, and every
+            campaign that adopts the master gets a copy of its own. World canon becomes canon content of {{ scope }}
+            for every campaign, in place.
           {% endblocktrans %}
         </p>
+      {% endif %}
+      {% if canon.groups %}
         {% include "plots/includes/_canon_groups.html" with groups=canon.groups %}
       {% endif %}
       {% if canon.table_groups %}
-        <p class="text-muted small mb-2">
-          {% blocktrans trimmed with scope=canon.scope %}
-            With the table, these become canon content of {{ scope }} as well:
-          {% endblocktrans %}
-        </p>
+        <p class="text-muted small mb-2">{% trans "Only if the table is mastered too:" %}</p>
         {% include "plots/includes/_canon_groups.html" with groups=canon.table_groups %}
       {% endif %}
       {% if canon.foreign %}
@@ -60,7 +56,7 @@
       {% if canon.missing_english %}
         <p class="text-muted small mb-0">
           {% if canon.may_translate %}
-            {% trans "Missing English texts are translated by AI." %}
+            {% trans "Missing English texts of what becomes world canon are translated by AI." %}
           {% else %}
             {% trans "Some have no English text. It stays empty: AI translation is not enabled for your account." %}
           {% endif %}

@@ -13,6 +13,8 @@ from apps.campaigns.homebrew import HOMEBREW_TYPES
 from apps.characters.character_objects import get_character_object_class
 from apps.curators_desk.forms import get_homebrew_review_form_class
 from apps.homebrew.models import make_lore
+from apps.plots.canon import homebrew_groups
+from apps.plots.lore import canon_from_plot, object_key
 from apps.rules.models import Foe, FoeAction
 
 #: The types staff create as lore here, with their button labels; other lore
@@ -157,6 +159,18 @@ def lore_sections(master):
                 }
             )
     return sections
+
+
+def master_canon_groups(master):
+    """The "Canon from this plot" panel: ``canon_from_plot`` as sections by type.
+
+    Each object carries the ``canon_key`` the panel's checkboxes send.
+    """
+    found = canon_from_plot(master)
+    for objects in found.values():
+        for obj in objects:
+            obj.canon_key = object_key(obj)
+    return homebrew_groups(found)
 
 
 DELETE_HINT = _(

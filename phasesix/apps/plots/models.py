@@ -81,8 +81,10 @@ class PlotQuerySet(models.QuerySet):
 class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     objects = PlotQuerySet.as_manager()
 
-    # A plot owns plot lore (see ``lore``), it is never lore itself.
+    # A plot owns plot lore (see ``lore``), it is never lore itself, and
+    # records its source in ``cloned_from``.
     homebrew_plot = None
+    copied_from = None
 
     name = models.CharField(_("name"), max_length=128)
     language = models.CharField(
@@ -355,7 +357,9 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
             return clone
 
-    def make_master(self, user, name=None, reset_visibility=True, with_table=False):
+    def make_master(
+        self, user, name=None, reset_visibility=True, with_table=False, canon=()
+    ):
         """Copy this plot into a published template owned by ``user``.
 
         The master has no campaign and no ``cloned_from``, so it is offered
@@ -366,13 +370,17 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         with the master's NPCs on its tokens (see ``apps.table.cloning``).
         A plot without an image passes the campaign's image on to the master.
 
-        Every homebrew object the master uses becomes canon content of its
-        world, in place (``apps.plots.canon``). AI fills its empty English
-        texts first, outside the transaction; ``master.canon`` is the
-        ``CanonReport``.
+        The homebrew the plot may give away (``apps.plots.canon.plot_homebrew``)
+        becomes the master's plot lore by default: the master gets copies and
+        links them, the campaign keeps its originals
+        (``apps.plots.lore.copy_homebrew``). The objects in ``canon`` become
+        canon content of the world instead, in place; AI fills their empty
+        English texts first, outside the transaction. ``master.canon`` is the
+        ``CanonReport``, ``master.lore_copies`` maps originals to lore.
         """
         from apps.homebrew.canon import english_translations, promote
         from apps.plots.canon import canon_extensions, flatten, plot_homebrew
+        from apps.plots.lore import copy_homebrew, repoint
         from apps.table.cloning import clone_table
         from apps.table.uploads import remove_files_on_error
 
@@ -380,7 +388,10 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         if with_table and self.campaign:
             table = self.campaign.table_set.newest()
         homebrew = flatten(plot_homebrew(self, table))
-        translations = english_translations(homebrew, user)
+        canon = set(canon)
+        to_canon = [obj for obj in homebrew if obj in canon]
+        to_lore = [obj for obj in homebrew if obj not in canon]
+        translations = english_translations(to_canon, user)
         npc_map = {}
         with remove_files_on_error(), transaction.atomic():
             master = self.clone(
@@ -397,8 +408,15 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 master.save(update_fields=["image", "image_focal_x", "image_focal_y"])
             if table is not None:
                 clone_table(table, plot=master, npc_map=npc_map, created_by=user)
+            master.lore_copies = copy_homebrew(to_lore, plot=master)
+            repoint(
+                master.lore_copies,
+                plot=master,
+                npcs=master.plot_npc_set.all(),
+                tables=list(master.tables.all()),
+            )
             master.canon = promote(
-                homebrew,
+                to_canon,
                 extensions=canon_extensions(master),
                 user=user,
                 translations=translations,

@@ -32,6 +32,7 @@ from apps.curators_desk.lore import (
     lore_formset,
     lore_sections,
     lore_type,
+    master_canon_groups,
     save_lore,
 )
 from apps.curators_desk.utils import (
@@ -47,6 +48,12 @@ from apps.curators_desk.utils import (
 from apps.homebrew.models import has_lore
 from apps.magic.models import BaseSpell
 from apps.plots.forms import MasterPlotCreateForm, MasterPlotHeaderForm
+from apps.plots.lore import (
+    canon_to_lore_plan,
+    object_key,
+    objects_by_key,
+    turn_canon_into_lore,
+)
 from apps.plots.models import Plot
 from apps.plots.views import master_plot_context
 from apps.portal.models import user_may_use_ai
@@ -993,6 +1000,7 @@ class MasterPlotView(TemplateView):
             instance=plot, auto_id="master-plot-%s"
         )
         context["lore_sections"] = lore_sections(plot)
+        context["canon_groups"] = master_canon_groups(plot)
         return context
 
 
@@ -1112,7 +1120,8 @@ class MasterPlotLoreFormView(MasterPlotLoreMixin, View):
         with transaction.atomic():
             obj = save_lore(form, formset, self.master, request.user)
             if element is not None:
-                element.foes.add(obj)
+                # Hidden from players, as every new link; adopted copies keep it.
+                element.foes.add(obj, through_defaults={"is_visible": False})
         return HttpResponseRedirect(
             reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk})
         )
@@ -1130,6 +1139,63 @@ class DeleteMasterPlotLoreView(MasterPlotLoreMixin, View):
 
     def post(self, request, *args, **kwargs):
         self.object.delete()
+        return HttpResponseRedirect(
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk})
+        )
+
+
+class MasterPlotCanonView(TemplateView):
+    """The "Canon from this plot" panel of a master's editor.
+
+    Canon content the master took from its source campaign, which staff can
+    turn into plot lore (``apps.plots.lore.turn_canon_into_lore``).
+    """
+
+    template_name = "curators_desk/fragments/master_plot_canon.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        plot = get_object_or_404(
+            Plot.objects.templates().select_related("homebrew_campaign"),
+            pk=self.kwargs["pk"],
+        )
+        context.update(plot=plot, canon_groups=master_canon_groups(plot))
+        return context
+
+
+class MasterPlotCanonToLoreView(View):
+    """Ask what turning the chosen canon into plot lore does (GET), do it (POST).
+
+    The objects come as ``object=<app.model:pk>`` from the panel; only canon
+    of ``canon_from_plot`` counts, anything else is ignored.
+    """
+
+    template_name = "curators_desk/fragments/master_plot_canon_to_lore.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.master = get_object_or_404(
+            Plot.objects.templates().select_related("homebrew_campaign"),
+            pk=kwargs["pk"],
+        )
+        return super().dispatch(request, *args, **kwargs)
+
+    def objects(self, data):
+        return objects_by_key(self.master, data.getlist("object"))
+
+    def get(self, request, *args, **kwargs):
+        objects = self.objects(request.GET)
+        plan = canon_to_lore_plan(self.master, objects) if objects else None
+        return render(
+            request,
+            self.template_name,
+            {"plot": self.master, "plan": plan, "keys": map(object_key, objects)},
+        )
+
+    def post(self, request, *args, **kwargs):
+        objects = self.objects(request.POST)
+        if not objects:
+            return HttpResponseBadRequest("No canon of this master chosen")
+        turn_canon_into_lore(self.master, objects)
         return HttpResponseRedirect(
             reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk})
         )

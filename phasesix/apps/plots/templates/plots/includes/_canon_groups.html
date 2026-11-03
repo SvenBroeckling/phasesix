@@ -1,12 +1,27 @@
 {% load i18n %}
-<ul class="list-unstyled small mb-2">
+{# Homebrew by type, each with its plot lore / world canon choice (MasterPlotForm). #}
+<div class="mb-2">
   {% for group in groups %}
-    <li>
-      <i class="gi {{ group.icon }} me-1" aria-hidden="true"></i>
-      <span class="fw-semibold">{{ group.title }}:</span>
-      {% for obj in group.objects %}
-        {{ obj }}{% if obj.keep_as_homebrew %} <span class="text-warning" data-canon-rejected>({% trans "rejected by a curator earlier" %})</span>{% endif %}{% if not forloop.last %},{% endif %}
-      {% endfor %}
-    </li>
+    <fieldset class="mb-2">
+      <legend class="small fw-semibold mb-1">
+        <i class="gi {{ group.icon }} me-1" aria-hidden="true"></i>{{ group.title }}
+      </legend>
+      <ul class="list-unstyled small mb-0">
+        {% for obj, choice in group.choices %}
+          <li class="d-flex flex-wrap align-items-center justify-content-between gap-2 py-1 border-bottom"
+              data-master-canon-object="{{ choice.name }}">
+            <span>
+              {{ obj }}{% if obj.keep_as_homebrew %} <span class="text-body-secondary" data-canon-reviewed>({% trans "reviewed, stays homebrew" %})</span>{% endif %}
+            </span>
+            <span class="btn-group btn-group-sm" role="radiogroup" aria-label="{{ obj }}">
+              {% for radio in choice %}
+                {{ radio.tag }}
+                <label class="btn btn-outline-primary" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+              {% endfor %}
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+    </fieldset>
   {% endfor %}
-</ul>
+</div>

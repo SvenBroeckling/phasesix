@@ -1,0 +1,56 @@
+{% load i18n %}
+{% if plan %}
+  <form action="{% url 'curators_desk:master_plot_canon_to_lore' pk=plot.id %}"
+        method="post"
+        data-fetch-form="true"
+        data-fetch-form-close="modal"
+        data-fetch-form-event-after="refresh-curators-desk-master-plot-lore"
+        data-canon-to-lore-confirm>
+    {% csrf_token %}
+    {% for key in keys %}
+      <input type="hidden" name="object" value="{{ key }}">
+    {% endfor %}
+    <p>
+      {% blocktrans trimmed count counter=plan.adopters|length %}
+        Each object becomes plot lore of this master, which links its new copy. The campaign that adopted the master
+        gets a copy of its own as well.
+      {% plural %}
+        Each object becomes plot lore of this master, which links its new copy. The {{ counter }} campaigns that
+        adopted the master get a copy of their own as well.
+      {% endblocktrans %}
+      {% if not plan.adopters %}{% trans "No campaign adopted it yet." %}{% endif %}
+    </p>
+    <ul class="list-unstyled mb-3">
+      {% for entry in plan.objects %}
+        <li class="py-1 border-bottom" data-canon-to-lore-object>
+          <span class="fw-semibold">{{ entry.object }}</span>
+          {% if entry.stays_canon %}
+            <span class="text-warning small d-block" data-canon-stays>
+              <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
+              {% trans "Stays world canon as well: others outside these campaigns use it." %}
+            </span>
+          {% else %}
+            <span class="text-body-secondary small d-block" data-canon-returns>
+              {% blocktrans trimmed with campaign=plan.source %}
+                The original becomes homebrew of {{ campaign }} again.
+              {% endblocktrans %}
+            </span>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    {% if plan.adopters %}
+      <p class="text-body-secondary small">
+        {% trans "Adopting campaigns:" %}
+        {% for adopted in plan.adopters %}{{ adopted.campaign }}{% if not forloop.last %}, {% endif %}{% endfor %}
+      </p>
+    {% endif %}
+    <p class="text-body-secondary small">{% trans "Nothing is deleted." %}</p>
+    <button type="submit" class="btn btn-primary">
+      <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+      {% trans "Turn into plot lore" %}
+    </button>
+  </form>
+{% else %}
+  <p class="mb-0">{% trans "Choose the canon to turn into plot lore first." %}</p>
+{% endif %}

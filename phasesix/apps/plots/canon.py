@@ -1,12 +1,13 @@
-"""The homebrew a plot uses, which becomes canon content when it is mastered.
+"""The homebrew a plot uses, which a master takes as plot lore or world canon.
 
-A master, and every campaign that adopts it, links the rules content of the
-campaign it came from: the foes of its elements and table tokens, and
-whatever its NPCs carry. ``plot_homebrew`` finds the homebrew among it that is
-the plot's to give away; ``Plot.make_master`` and the "Make homebrew canon"
-admin action make it canon of the master's world with
-``apps.homebrew.canon.promote``, in place, so it outlives the campaign that
-brewed it. Other campaigns' and characters' homebrew, and other masters'
+A master links the rules content of the campaign it came from: the foes of
+its elements and table tokens, and whatever its NPCs carry.
+``plot_homebrew`` finds the homebrew among it that is the plot's to give
+away. ``Plot.make_master`` copies it into the master's plot lore by default
+(``apps.plots.lore``); what the game master picks, and the "Make homebrew
+canon" admin action, becomes canon of the master's world with
+``apps.homebrew.canon.promote`` instead, in place, so it outlives the
+campaign that brewed it. Other campaigns' and characters' homebrew, and other masters'
 plot lore, stays theirs (``foreign_homebrew``); a master's own lore is its to
 make canon.
 """
@@ -193,10 +194,12 @@ def homebrew_groups(found):
 
 
 def mastering_preview(plot, user):
-    """What the mastering dialog says about the plot's homebrew becoming canon.
+    """What the mastering dialog offers for the plot's homebrew.
 
-    ``groups`` are made canon in any case, ``table_groups`` only when the
-    campaign's table is mastered too; ``foreign`` stays homebrew.
+    ``groups`` come with the master in any case, ``table_groups`` only when
+    the campaign's table is mastered too; each object becomes plot lore or
+    world canon (``objects``: all of them). ``foreign`` stays homebrew of its
+    owner.
     """
     found = plot_homebrew(plot)
     table = plot.campaign.table_set.newest() if plot.campaign_id else None
@@ -210,6 +213,7 @@ def mastering_preview(plot, user):
         "groups": homebrew_groups(found),
         "table_groups": homebrew_groups(table_only),
         "count": len(flatten(found)),
+        "objects": flatten(with_table),
         "foreign": flatten(foreign_homebrew(plot, table)),
         "scope": plot.world_extension,
         "missing_english": bool(missing_english(flatten(with_table))),
@@ -217,14 +221,28 @@ def mastering_preview(plot, user):
     }
 
 
-def report_messages(reports):
-    """``(level, text)`` pairs telling what mastering made canon and left untranslated."""
+def report_messages(reports, lore=0):
+    """``(level, text)`` pairs telling what mastering made canon, ``lore``
+    (a count) plot lore, and what it left untranslated."""
     promoted = sum(len(report.promoted) for report in reports)
     untranslated = [obj for report in reports for obj in report.untranslated]
     reasons = {str(report.reason) for report in reports if report.reason}
+    result = []
+    if lore:
+        result.append(
+            (
+                messages.SUCCESS,
+                ngettext(
+                    "%(count)d homebrew object became plot lore of the master.",
+                    "%(count)d homebrew objects became plot lore of the master.",
+                    lore,
+                )
+                % {"count": lore},
+            )
+        )
     if not promoted:
-        return []
-    result = [
+        return result
+    result.append(
         (
             messages.SUCCESS,
             ngettext(
@@ -234,7 +252,7 @@ def report_messages(reports):
             )
             % {"count": promoted},
         )
-    ]
+    )
     if untranslated:
         text = _("Still without English: %(names)s.") % {
             "names": ", ".join(str(obj) for obj in untranslated)

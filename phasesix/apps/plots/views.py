@@ -768,20 +768,34 @@ class XhrMasterPlotView(CampaignPlotMasterMixin, FormView):
 
     def dispatch(self, request, *args, **kwargs):
         self.plot = self.get_campaign_plot()
+        self.preview = None
         return super().dispatch(request, *args, **kwargs)
 
     def get_initial(self):
         return {**super().get_initial(), "name": self.plot.name}
 
+    def get_preview(self):
+        if self.preview is None:
+            self.preview = mastering_preview(self.plot, self.request.user)
+        return self.preview
+
     def get_form_kwargs(self):
         has_table = self.plot.campaign.table_set.exists()
-        return {**super().get_form_kwargs(), "has_table": has_table}
+        return {
+            **super().get_form_kwargs(),
+            "has_table": has_table,
+            "homebrew": self.get_preview()["objects"],
+        }
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        form = context["form"]
+        preview = self.get_preview()
+        for group in (*preview["groups"], *preview["table_groups"]):
+            group["choices"] = [(obj, form.choice(obj)) for obj in group["objects"]]
         context["plot"] = self.plot
         context["masters"] = campaign_masters(self.plot)
-        context["canon"] = mastering_preview(self.plot, self.request.user)
+        context["canon"] = preview
         return context
 
     def form_valid(self, form):
@@ -790,9 +804,12 @@ class XhrMasterPlotView(CampaignPlotMasterMixin, FormView):
             name=form.cleaned_data["name"],
             reset_visibility=form.cleaned_data["reset_visibility"],
             with_table=form.cleaned_data.get("with_table", False),
+            canon=form.canon_objects(),
         )
         # Shown by the masters list the success page loads.
-        for level, text in report_messages([self.master.canon]):
+        for level, text in report_messages(
+            [self.master.canon], lore=len(self.master.lore_copies)
+        ):
             messages.add_message(self.request, level, text)
         return super().form_valid(form)
 

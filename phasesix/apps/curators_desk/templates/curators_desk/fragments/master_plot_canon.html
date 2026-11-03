@@ -1,0 +1,54 @@
+{% load i18n %}
+{# "Canon from this plot": canon the master took from its source campaign, which can become plot lore. #}
+<div class="campaign-homebrew" data-master-canon-panel>
+  <header class="campaign-tab-header">
+    <div>
+      <h2 class="campaign-tab-title">{% trans "Canon from this plot" %}</h2>
+      <p class="campaign-tab-lead">
+        {% if plot.homebrew_campaign %}
+          {% blocktrans trimmed with campaign=plot.homebrew_campaign %}
+            World canon that came from the campaign {{ campaign }} and that this master uses. Turn it into plot lore to
+            give the master, and every campaign that adopted it, its own copy.
+          {% endblocktrans %}
+        {% else %}
+          {% trans "This master has no source campaign, so none of its canon came from one." %}
+        {% endif %}
+      </p>
+    </div>
+  </header>
+
+  {% if canon_groups %}
+    <form data-canon-to-lore-form>
+      {% for group in canon_groups %}
+        <fieldset class="campaign-homebrew-section">
+          <legend class="campaign-tab-section-title">
+            <i class="gi {{ group.icon }}" aria-hidden="true"></i>
+            {{ group.title }}
+            <span class="campaign-tab-count">{{ group.objects|length }}</span>
+          </legend>
+          <div class="d-flex flex-wrap gap-3">
+            {% for obj in group.objects %}
+              <div class="form-check">
+                <input class="form-check-input"
+                       type="checkbox"
+                       name="object"
+                       value="{{ obj.canon_key }}"
+                       id="canon-{{ obj.canon_key|slugify }}">
+                <label class="form-check-label" for="canon-{{ obj.canon_key|slugify }}">{{ obj }}</label>
+              </div>
+            {% endfor %}
+          </div>
+        </fieldset>
+      {% endfor %}
+      <button type="button"
+              class="btn btn-outline-primary btn-sm mt-3"
+              disabled
+              data-canon-to-lore-url="{% url 'curators_desk:master_plot_canon_to_lore' pk=plot.id %}"
+              data-canon-to-lore-title="{% trans 'Turn into plot lore' %}">
+        <i class="fas fa-book-open me-1" aria-hidden="true"></i>{% trans "Turn into plot lore" %}
+      </button>
+    </form>
+  {% else %}
+    <p class="text-body-secondary small mb-0" data-master-canon-empty>{% trans "None." %}</p>
+  {% endif %}
+</div>
