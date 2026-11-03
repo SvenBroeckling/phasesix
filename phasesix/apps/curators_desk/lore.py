@@ -6,7 +6,9 @@ form built from the homebrew create forms (``get_homebrew_review_form_class``).
 """
 
 from django import forms
+from django.core.exceptions import FieldDoesNotExist
 from django.http import Http404
+from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 
 from apps.campaigns.homebrew import HOMEBREW_TYPES
@@ -21,10 +23,38 @@ from apps.rules.models import Foe, FoeAction
 #: (e.g. from mastering) is listed, edited and deleted.
 CREATE_TYPES = {"foe": _("New plot foe"), "item": _("New plot item")}
 
+
+def localize_translated_labels(form):
+    """Label the form's translated fields (``name_de``, ...) in the active language.
+
+    transmeta's verbose names (``Name (German)``) are not lazy, so a form class
+    keeps the labels of the language it was built in. Explicit ``Meta.labels``
+    stay as they are.
+    """
+    model = form._meta.model
+    explicit = form._meta.labels or {}
+    for name, field in form.fields.items():
+        if name in explicit:
+            continue
+        try:
+            model_field = model._meta.get_field(name)
+        except FieldDoesNotExist:
+            continue
+        if hasattr(model_field, "original_fieldname"):
+            field.label = capfirst(str(model_field.verbose_name))
+
+
+class LoreFoeActionBaseFormSet(forms.BaseInlineFormSet):
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        localize_translated_labels(form)
+
+
 #: A foe's actions with both languages; deletable once the foe exists.
 LoreFoeActionFormSet = forms.inlineformset_factory(
     parent_model=Foe,
     model=FoeAction,
+    formset=LoreFoeActionBaseFormSet,
     fields=["name_de", "name_en", "skill", "effect_de", "effect_en"],
     extra=2,
     can_delete=True,
@@ -73,8 +103,9 @@ def lore_form_class(model):
 
 
 def lore_form(model, *args, **kwargs):
-    """A ``lore_form_class`` form with compact text areas."""
+    """A ``lore_form_class`` form with compact text areas and labels in the active language."""
     form = lore_form_class(model)(*args, **kwargs)
+    localize_translated_labels(form)
     for field in form.fields.values():
         if isinstance(field.widget, forms.Textarea):
             field.widget.attrs["rows"] = 3
