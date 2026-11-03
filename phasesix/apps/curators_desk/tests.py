@@ -2281,6 +2281,43 @@ class MasterPlotLoreTests(TestCase):
                 self.assertEqual(list(homebrew), [lore])
 
 
+class LoreFormLabelTests(TestCase):
+    """The lore foe form and its action formset label both languages alike."""
+
+    def labels(self, language):
+        from apps.curators_desk.lore import lore_form, lore_formset
+
+        with translation.override(language):
+            form = lore_form(Foe)
+            actions = lore_formset(Foe)
+            return (
+                [str(form.fields[name].label) for name in ("name_de", "name_en")],
+                [
+                    str(actions.forms[0].fields[name].label)
+                    for name in ("name_de", "name_en")
+                ],
+                str(actions.empty_form.fields["effect_en"].label),
+            )
+
+    def test_labels_follow_the_active_language_of_each_request(self):
+        self.assertEqual(
+            self.labels("en"),
+            (
+                ["Name (German)", "Name (English)"],
+                ["Name (German)", "Name (English)"],
+                "Effect (English)",
+            ),
+        )
+        self.assertEqual(
+            self.labels("de"),
+            (
+                ["Name (Deutsch)", "Name (Englisch)"],
+                ["Name (Deutsch)", "Name (Englisch)"],
+                "Effekt (Englisch)",
+            ),
+        )
+
+
 class MasterPlotCanonPanelTests(CanonTestCase):
     """The "Canon from this plot" panel of the master editor and its confirm modal."""
 
