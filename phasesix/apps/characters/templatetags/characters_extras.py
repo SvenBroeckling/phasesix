@@ -174,7 +174,7 @@ def template_category_string(character, template_category, end="<br>"):
                 template__category__id=template_category
             )
             .select_related("template")
-            .order_by("template__cost")
+            .order_by("template__cost", "template_id")
         )
     tc = list(tc[:3])
     if tc:

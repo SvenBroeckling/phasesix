@@ -111,7 +111,7 @@ class CharacterQuerySet(models.QuerySet):
                     template__category_id=template_category
                 )
                 .select_related("template")
-                .order_by("template__cost"),
+                .order_by("template__cost", "template_id"),
                 to_attr=f"templates_of_category_{template_category}",
             ),
         )

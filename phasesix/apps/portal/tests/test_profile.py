@@ -4,6 +4,7 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from apps.campaigns.models import Campaign
 from apps.characters.models import Character, CharacterTemplate, Pronoun
 from apps.characters.templatetags.characters_extras import template_category_string
 from apps.knowledge.tests.utils import (
@@ -14,10 +15,11 @@ from apps.knowledge.tests.utils import (
 )
 from apps.rules.models import Extension, Lineage, Template, TemplateCategory
 
+ANONYMOUS = object()
 
-class ProfilePageQueryTests(TestCase):
-    """The profile lists every character and campaign of its user, so its
-    query count must not grow with them."""
+
+class ProfileTestCase(TestCase):
+    """A profile owner with a campaign, its plot and template categories."""
 
     @classmethod
     def setUpTestData(cls):
@@ -75,13 +77,23 @@ class ProfilePageQueryTests(TestCase):
         campaign.save()
         self.add_character(campaign=campaign)
 
-    def profile_queries(self):
-        self.client.force_login(self.user)
+    def profile_queries(self, viewer=None):
+        """The owner's profile as ``viewer`` (default: the owner) sees it;
+        ``ANONYMOUS`` views it logged out."""
+        viewer = viewer or self.user
+        self.client.logout()
+        if viewer is not ANONYMOUS:
+            self.client.force_login(viewer)
         url = reverse("portal:profile", kwargs={"slug": self.user.profile.slug})
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         return response, len(queries)
+
+
+class ProfilePageQueryTests(ProfileTestCase):
+    """The profile lists every character and campaign of its user, so its
+    query count must not grow with them."""
 
     def test_query_count_does_not_grow_with_characters_and_campaigns(self):
         self.add_content()
@@ -93,6 +105,23 @@ class ProfilePageQueryTests(TestCase):
 
         self.assertEqual(few, many)
         self.assertEqual(len(response.context["pcs"]), 8)
+        self.assertEqual(len(response.context["npcs"]), 4)
+
+    def test_query_count_for_other_viewers_does_not_grow_either(self):
+        gm = create_user("other-gm")
+        foreign_plot = create_plot(
+            "Foreign plot", gm, campaign=create_campaign("Foreign", gm=gm)
+        )
+        self.add_content()
+        self.add_character(plot=foreign_plot)
+        self.profile_queries(gm)  # renders the thumbnails
+        _response, few = self.profile_queries(gm)
+        for _ in range(3):
+            self.add_content()
+            self.add_character(plot=foreign_plot)
+        response, many = self.profile_queries(gm)
+
+        self.assertEqual(few, many)
         self.assertEqual(len(response.context["npcs"]), 4)
 
     def test_widgets_show_the_cheapest_templates_of_the_category(self):
@@ -110,6 +139,81 @@ class ProfilePageQueryTests(TestCase):
         )
         self.assertNotContains(response, "Costs 5")
         self.assertNotContains(response, f"Template {self.counter}-1")
+
+
+class ProfileVisibilityTests(ProfileTestCase):
+    """Visitors see the profile's plot NPCs and participants-only campaigns
+    only where they may open them (``Character.may_view_sheet``,
+    ``Campaign.may_view``), and never the owner's settings."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.member = create_user("member")
+        cls.other = create_user("other")
+        cls.staff = create_user("staff", is_staff=True, is_superuser=True)
+        cls.other_gm = create_user("other-gm")
+        cls.secret = create_campaign("Secret", gm=cls.user, players=[cls.member])
+        cls.secret.visibility = Campaign.Visibility.PARTICIPANTS
+        cls.secret.epoch_extension = cls.campaign.epoch_extension
+        cls.secret.save()
+        foreign = create_campaign("Foreign", gm=cls.other_gm, players=[cls.member])
+        cls.foreign_plot = create_plot("Foreign plot", cls.other_gm, campaign=foreign)
+
+    def setUp(self):
+        super().setUp()
+        self.own_npc = self.add_character(plot=self.plot)
+        self.own_npc.name = "Own plot NPC"
+        self.own_npc.save()
+        self.foreign_npc = self.add_character(plot=self.foreign_plot)
+        self.foreign_npc.name = "Foreign plot NPC"
+        self.foreign_npc.save()
+
+    def seen(self, viewer):
+        response, _count = self.profile_queries(viewer)
+        return {
+            "settings": 'id="settings-tab-pane"' in response.content.decode(),
+            "form": "form" in response.context,
+            "npcs": {npc.name for npc in response.context["npcs"]},
+            "campaigns": {c.name for c in response.context["campaigns"]},
+        }
+
+    def test_each_viewer_sees_what_the_existing_rules_allow(self):
+        everyone = {"Saga"}
+        expected = {
+            "owner": (
+                self.user,
+                True,
+                {"Own plot NPC", "Foreign plot NPC"},
+                everyone | {"Secret"},
+            ),
+            "other user": (self.other, False, set(), everyone),
+            "anonymous": (ANONYMOUS, False, set(), everyone),
+            "staff": (self.staff, False, set(), everyone),
+            "campaign member": (self.member, False, set(), everyone | {"Secret"}),
+            "gm of the npc's campaign": (
+                self.other_gm,
+                False,
+                {"Foreign plot NPC"},
+                everyone,
+            ),
+        }
+        for label, (viewer, settings, npcs, campaigns) in expected.items():
+            with self.subTest(viewer=label):
+                seen = self.seen(viewer)
+                self.assertEqual(seen["settings"], settings)
+                self.assertEqual(seen["form"], settings)
+                self.assertEqual(seen["npcs"], npcs)
+                self.assertEqual(seen["campaigns"], campaigns)
+
+    def test_hidden_npcs_and_campaigns_are_not_rendered(self):
+        response, _count = self.profile_queries(self.other)
+
+        self.assertContains(response, "Saga")
+        self.assertNotContains(response, "Secret")
+        self.assertNotContains(response, "Own plot NPC")
+        self.assertNotContains(response, "Foreign plot NPC")
+        self.assertNotContains(response, "Profile Settings")
 
 
 class CharacterListWidgetHelperTests(TestCase):
@@ -161,4 +265,21 @@ class CharacterListWidgetHelperTests(TestCase):
 
         self.assertEqual(
             html, "<small><span>&lt;b&gt;Bold&lt;/b&gt;</span></small><br>"
+        )
+
+    def test_template_category_string_breaks_cost_ties_by_template(self):
+        category = TemplateCategory.objects.create(name_de="Kategorie")
+        for name in ("Zeta", "Ypsilon", "Xi", "Omega"):
+            template = Template.objects.create(name_de=name, category=category, cost=10)
+            CharacterTemplate.objects.create(
+                character=self.character, template=template
+            )
+        expected = "<small><span>Zeta, Ypsilon, Xi</span></small><br>"
+
+        prefetched = Character.objects.for_list_widget(category.pk).get(
+            pk=self.character.pk
+        )
+        self.assertEqual(template_category_string(prefetched, category.pk), expected)
+        self.assertEqual(
+            template_category_string(self.character, category.pk), expected
         )
