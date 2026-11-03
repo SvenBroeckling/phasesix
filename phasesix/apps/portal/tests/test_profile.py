@@ -158,6 +158,8 @@ class ProfileVisibilityTests(ProfileTestCase):
         cls.secret.epoch_extension = cls.campaign.epoch_extension
         cls.secret.save()
         foreign = create_campaign("Foreign", gm=cls.other_gm, players=[cls.member])
+        foreign.visibility = Campaign.Visibility.PARTICIPANTS
+        foreign.save()
         cls.foreign_plot = create_plot("Foreign plot", cls.other_gm, campaign=foreign)
 
     def setUp(self):
@@ -168,6 +170,10 @@ class ProfileVisibilityTests(ProfileTestCase):
         self.foreign_npc = self.add_character(plot=self.foreign_plot)
         self.foreign_npc.name = "Foreign plot NPC"
         self.foreign_npc.save()
+        for name, campaign in (("Spy", self.secret), ("Bard", self.campaign)):
+            pc = self.add_character(campaign=campaign)
+            pc.name = name
+            pc.save()
 
     def seen(self, viewer):
         response, _count = self.profile_queries(viewer)
@@ -214,6 +220,66 @@ class ProfileVisibilityTests(ProfileTestCase):
         self.assertNotContains(response, "Own plot NPC")
         self.assertNotContains(response, "Foreign plot NPC")
         self.assertNotContains(response, "Profile Settings")
+
+    def test_cards_name_participants_only_campaigns_only_to_who_may_view_them(self):
+        # The owner created the foreign NPC but takes no part in its campaign.
+        expected = {
+            "owner": (self.user, True, False),
+            "other user": (self.other, False, False),
+            "anonymous": (ANONYMOUS, False, False),
+            "staff": (self.staff, False, False),
+            "campaign member": (self.member, True, False),
+            "gm of the npc's campaign": (self.other_gm, False, True),
+        }
+        for label, (viewer, secret, foreign) in expected.items():
+            with self.subTest(viewer=label):
+                response, _count = self.profile_queries(viewer)
+                self.assertContains(response, "Spy")
+                self.assertContains(response, "<small>Saga</small>", html=True)
+                self.assertContains(
+                    response, "<small>Secret</small>", count=int(secret), html=True
+                )
+                # "NPC" is translated, so match the campaign part.
+                self.assertContains(response, ": Foreign</small>", count=int(foreign))
+
+    def search(self, viewer, query):
+        self.client.logout()
+        if viewer is not ANONYMOUS:
+            self.client.force_login(viewer)
+        response = self.client.get(
+            reverse("portal:xhr_search_results"),
+            {"q": query, "search_descriptions": "on"},
+        )
+        self.assertEqual(response.status_code, 200)
+        return (
+            {c.name for c in response.context["characters"]},
+            {c.name for c in response.context["campaigns"]},
+        )
+
+    def test_search_lists_what_the_viewer_may_open(self):
+        expected = {
+            "owner": (self.user, True),
+            "other user": (self.other, False),
+            "anonymous": (ANONYMOUS, False),
+            "staff": (self.staff, False),
+            "campaign member": (self.member, True),
+            "gm of the npc's campaign": (self.other_gm, False),
+        }
+        for label, (viewer, secret) in expected.items():
+            with self.subTest(viewer=label):
+                self.assertEqual(
+                    self.search(viewer, "Secret")[1], {"Secret"} if secret else set()
+                )
+                self.assertEqual(self.search(viewer, "Saga")[1], {"Saga"})
+                # PC sheets are public, plot NPC sheets never searchable.
+                self.assertEqual(self.search(viewer, "Spy")[0], {"Spy"})
+                self.assertEqual(self.search(viewer, "plot NPC")[0], set())
+                self.assertEqual(
+                    self.search(viewer, "Foreign")[1],
+                    {"Foreign"}
+                    if label in ("campaign member", "gm of the npc's campaign")
+                    else set(),
+                )
 
 
 class CharacterListWidgetHelperTests(TestCase):

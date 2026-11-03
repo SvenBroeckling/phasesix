@@ -452,6 +452,7 @@ class XhrSearchResultsView(TemplateView):
                 campaigns = campaigns.filter(
                     world_extension=self.request.world.extension
                 )
+            campaigns = campaigns.viewable_by(self.request.user)
 
             context["wiki_pages"] = wiki_pages
             context["characters"] = characters
@@ -471,8 +472,12 @@ class ProfileView(DetailView):
         if context["may_edit"]:
             context.setdefault("form", ProfileSettingsForm(instance=self.object))
         world = self.request.world
-        characters = self.object.user.character_set.for_world(world).for_list_widget()
+        listed = self.object.user.character_set.for_world(world)
+        characters = listed.for_list_widget()
         context["pcs"] = characters.pc()
+        # The list widgets name a participants-only campaign only to who may
+        # view it.
+        context["viewable_campaign_ids"] = listed.viewable_campaign_ids(viewer)
         # Plot NPCs and participants-only campaigns only for those who may
         # open them (Character.may_view_sheet, Campaign.may_view); the owner
         # created every NPC listed here and so sees them all.
