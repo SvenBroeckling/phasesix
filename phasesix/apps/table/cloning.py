@@ -37,14 +37,17 @@ def _npc_id(npc_map, character_id):
     return getattr(npc, "pk", npc)
 
 
-def clone_table(table, *, campaign=None, plot=None, npc_map=None, created_by=None):
+def clone_table(
+    table, *, campaign=None, plot=None, npc_map=None, created_by=None, lore_map=None
+):
     """Copy ``table`` with its objects to ``campaign`` or ``plot``; return the copy.
 
     ``npc_map`` maps NPC ids of the source plot to their copies (or ids), as
     ``Plot.clone`` fills it. A character token whose NPC has no copy (a
     player character, an NPC outside the plot) and pet tokens are dropped;
-    rules foes stay linked. Files are copied and removed again if the copy
-    fails.
+    rules foes stay linked, except foes ``lore_map`` (``{original: copy}``,
+    as ``Plot.clone`` fills it) has copies of: their tokens show the copies.
+    Files are copied and removed again if the copy fails.
     """
     npc_map = npc_map or {}
     with remove_files_on_error(), transaction.atomic():
@@ -89,13 +92,26 @@ def clone_table(table, *, campaign=None, plot=None, npc_map=None, created_by=Non
             if source.file:
                 _copy_file(source.file, obj.file)
             obj.save()
+        if lore_map:
+            from apps.plots.lore import repoint
+
+            repoint(lore_map, tables=[clone])
         fog.refresh_fogged(clone)
         return clone
 
 
-def clone_plot_table(plot, campaign, npc_map=None, created_by=None):
-    """Copy the table ``plot`` carries into ``campaign``; None if it has none."""
+def clone_plot_table(plot, campaign, npc_map=None, created_by=None, lore_map=None):
+    """Copy the table ``plot`` carries into ``campaign``; None if it has none.
+
+    Pass the ``npc_map`` and ``lore_map`` that ``Plot.clone`` filled.
+    """
     table = plot.tables.newest()
     if table is None:
         return None
-    return clone_table(table, campaign=campaign, npc_map=npc_map, created_by=created_by)
+    return clone_table(
+        table,
+        campaign=campaign,
+        npc_map=npc_map,
+        created_by=created_by,
+        lore_map=lore_map,
+    )

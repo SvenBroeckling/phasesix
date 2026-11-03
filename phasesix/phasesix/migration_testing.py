@@ -41,7 +41,7 @@ ADDED_COLUMNS = (
     ("campaigns_campaign", "world_id", "integer NULL"),
     ("worlds_world", "is_core", "boolean NOT NULL DEFAULT false"),
     *(
-        (table, "homebrew_plot_id", "integer NULL")
+        (table, "homebrew_plot_id", "bigint NULL")
         for table in (
             "armory_item",
             "armory_riotgear",
