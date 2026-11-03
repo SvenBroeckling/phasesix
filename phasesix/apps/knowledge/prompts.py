@@ -37,12 +37,14 @@ and scenes that link NPCs, foes, handouts and locations. Its frontmatter \
 names its campaign and world. NPCs belong to the plot: create them in its \
 npcs list, not as loose characters.
 - Characters (/characters/<slug>.md) are player characters and plot NPCs. \
-Foes are listed per world (/worlds/<slug>/foes/) and per campaign \
-(/campaigns/<slug>/foes/, the campaign's homebrew).
+Foes are listed per world (/worlds/<slug>/foes/), per campaign \
+(/campaigns/<slug>/foes/, the campaign's homebrew) and per master plot \
+(/plots/<id>/foes/, its plot lore).
 - Items (/items/<id>.md) are what characters carry. A character's items \
 list offers them; homebrew items are listed per campaign \
-(/campaigns/<slug>/items/) and per character \
-(/characters/<slug>/homebrew-items/).
+(/campaigns/<slug>/items/), per character \
+(/characters/<slug>/homebrew-items/) and per master plot \
+(/plots/<id>/items/, its plot lore).
 - A virtual table (/tables/<id>.md) is where the group plays: maps, tokens \
 and notes on a grid; a battlemap's fog of war can hide what the party hasn't \
 explored yet. Only the game master reads and builds it; the frontmatter \
@@ -293,6 +295,34 @@ PROMPTS = {
 }
 
 
+def homebrew_note(plot, user):
+    """Where ``user`` creates ``plot``'s own foes and items, or None.
+
+    A master plot keeps them as its plot lore, a campaign plot as the
+    campaign's homebrew; only who may edit the plot creates them.
+    """
+    if not plot.may_edit(user):
+        return None
+    if plot.is_master:
+        foes = link("plot-foes", plot=plot.pk)
+        items = link("plot-items", plot=plot.pk)
+        return (
+            "This is a master plot: it has no campaign, campaigns adopt copies "
+            "of it. Create the foes it needs that the world does not have in "
+            f"{foes} and its items in {items}, as plot lore; never as a "
+            "campaign's homebrew. Every adopting campaign gets its own copies. "
+            "Its elements link the world's foes and these lore foes."
+        )
+    if not plot.campaign_id:
+        return None
+    foes = link("campaign-foes", campaign=plot.campaign.slug)
+    items = link("campaign-items", campaign=plot.campaign.slug)
+    return (
+        "Create the foes the plot needs that the world does not have as the "
+        f"campaign's homebrew in {foes}, and its items in {items}."
+    )
+
+
 def plot_prompt(plot, user):
     """The ``plot`` prompt for ``plot``, ready to paste into a client chat.
 
@@ -316,6 +346,9 @@ def plot_prompt(plot, user):
             f"The plot belongs to the campaign at {campaign}. Read it to learn "
             "the players and their characters."
         )
+    homebrew = homebrew_note(plot, user)
+    if homebrew:
+        parts.append(homebrew)
     world = plot_world(plot, user)
     if world and world.startswith("/worlds/"):
         slug = world.removeprefix("/worlds/").removesuffix(".md")

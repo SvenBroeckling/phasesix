@@ -1,12 +1,16 @@
-"""Items: their values, their image and homebrew items of campaigns and characters.
+"""Items: their values, their image and homebrew items of campaigns,
+characters and master plots.
 
 Whoever may change an item (:func:`may_write`: the creator of a homebrew
-item or a superuser) writes its values, its German and English text and its
-image. Homebrew items are created like in the homebrew dialogs of the site:
-the game master creates them for the campaign in ``/campaigns/<slug>/items/``,
-whoever may edit a character creates them for the character in
+item or a superuser, for plot lore also the master's editors) writes its
+values, its German and English text and its image. Homebrew items are
+created like in the homebrew dialogs of the site: the game master creates
+them for the campaign in ``/campaigns/<slug>/items/``, whoever may edit a
+character creates them for the character in
 ``/characters/<slug>/homebrew-items/``. A character's homebrew item also
-belongs to its campaign, as on the sheet, so its sheet offers it to add.
+belongs to its campaign, as on the sheet, so its sheet offers it to add. The
+editors of a master plot create its plot lore items in
+``/plots/<id>/items/``.
 """
 
 import math
@@ -21,6 +25,7 @@ from django.utils import translation
 
 from apps.armory.models import RARITY_CHOICES, Item, ItemType
 from apps.campaigns.models import Campaign
+from apps.homebrew.models import make_lore
 from apps.knowledge.docs import (
     LANGUAGES,
     Doc,
@@ -39,10 +44,12 @@ from apps.knowledge.kinds.data import (
     _campaign_ref,
     _short,
     _world_ref,
+    editable_plots,
     listed_characters,
     readable_character,
 )
 from apps.knowledge.kinds.foes import _choice, _choice_hint, _fill_fallback, _names
+from apps.knowledge.kinds.plots import LoreList, lore_extensions
 from apps.knowledge.kinds.world import matching, untranslated
 
 PROMPT_NOTES = """\
@@ -51,7 +58,9 @@ German and English, game values and an image in slot `main`. Create a \
 homebrew item as game master for your campaign by writing to \
 /campaigns/<slug>/items/, or for a character you may edit by writing to \
 /characters/<slug>/homebrew-items/ (it also belongs to the character's \
-campaign). Search for an existing item before you create one. Write the \
+campaign). A master plot's own items are its plot lore: create them by \
+writing to /plots/<id>/items/. Search for an existing item before you create \
+one. Write the \
 name and description with lang="de", then write the item's path again \
 with lang="en", and upload its image. A new item is not given to anyone: \
 add it to a character by writing {"id": <item id>} to the character's \
@@ -81,20 +90,26 @@ def may_write(item, user):
     """Whether ``user`` may change ``item`` and its image.
 
     A curator who accepts a homebrew item keeps its ``created_by``; only a
-    superuser changes core items, so they stay as reviewed.
+    superuser changes core items, so they stay as reviewed. Plot lore belongs
+    to its master plot, so whoever may edit the master changes it too.
     """
     if user.is_superuser:
+        return True
+    if item.is_lore and item.homebrew_plot.may_edit(user):
         return True
     return item.is_homebrew and item.created_by_id == user.pk
 
 
 def visible_items(user):
-    """Core items, homebrew of participated campaigns and listed characters, own."""
+    """Core items, homebrew of participated campaigns and listed characters,
+    the plot lore of the master plots ``user`` may edit, own."""
+    lore = Item.objects.lore().filter(homebrew_plot__in=editable_plots(user))
     return (
         Item.objects.filter(
             Q(is_homebrew=False)
             | Q(is_homebrew=True, homebrew_campaign__in=participated_campaigns(user))
             | Q(is_homebrew=True, homebrew_character__in=listed_characters(user))
+            | Q(pk__in=lore.values("pk"))
             | Q(created_by=user)
         )
         .select_related("type")
@@ -192,8 +207,9 @@ def _assign_item(item, fields):
     check_ranges(item, fields, ITEM_RANGES)
 
 
-def _create_item(user, fields, extensions, campaign=None, character=None):
-    """A new homebrew item of ``campaign`` and/or ``character``; returns its path."""
+def _create_item(user, fields, extensions, campaign=None, character=None, plot=None):
+    """A new homebrew item of ``campaign`` and/or ``character``, or lore of the
+    master ``plot``; returns its path."""
     if "type" not in fields:
         raise ValidationError(
             f"type: required; use a name or id of: {_names(ItemType.objects.all())}"
@@ -206,6 +222,8 @@ def _create_item(user, fields, extensions, campaign=None, character=None):
         weight=1,
         price=10,
     )
+    if plot is not None:
+        make_lore(item, plot, save=False)
     _assign_item(item, fields)
     _fill_fallback(item, ("name",))
     item.save()
@@ -214,7 +232,9 @@ def _create_item(user, fields, extensions, campaign=None, character=None):
 
 
 def _homebrew_owner(item, user):
-    """The frontmatter ``campaign`` and ``character`` of a homebrew item."""
+    """The frontmatter ``campaign`` and ``character``, or ``plot``, of a homebrew item."""
+    if item.is_lore:
+        return {"plot": link("plot", plot=item.homebrew_plot_id)}
     character = item.homebrew_character
     if character is not None and not character.may_view_sheet(user):
         character = None
@@ -228,6 +248,8 @@ def _resource(item):
     """The site page of ``item``: the material page, or its owner's for homebrew."""
     if not item.is_homebrew:
         return item.get_absolute_url()
+    if item.is_lore:
+        return item.homebrew_plot.get_editor_url()
     owner = item.homebrew_campaign or item.homebrew_character
     return owner.get_absolute_url() if owner else None
 
@@ -369,6 +391,28 @@ class CharacterItemsIndex(Doc):
         )
 
 
+class PlotItemsIndex(LoreList):
+    """``/plots/<id>/items/index.md``: the master's lore items; writing creates one."""
+
+    campaign_list = "campaign-items"
+
+    def read(self):
+        plot = self.master()
+        items = Item.objects.lore(plot).select_related("type")
+        entries = sorted(map(item_entry, items), key=lambda e: e.title.lower())
+        intro = (
+            f"Plot lore items of [{plot.name}]({link('plot', plot=plot.pk)}): "
+            "the master plot's own items. Campaigns that adopt the plot get "
+            "their own copies. Elements cannot link items; name them in the "
+            "element's text."
+        ) + _create_hint("as plot lore")
+        return index(f"{plot.name}: plot items", {"Items": entries}, intro=intro)
+
+    def write(self, fields):
+        plot = self.master()
+        return _create_item(self.user, fields, lore_extensions(plot), plot=plot)
+
+
 @searcher
 def search_items(ctx, query):
     """Items ``ctx.user`` may read: name matches first, then description matches."""
@@ -392,4 +436,5 @@ patterns = [
         CharacterItemsIndex,
         name="character-homebrew-items",
     ),
+    path("plots/<int:plot>/items/index.md", PlotItemsIndex, name="plot-items"),
 ]

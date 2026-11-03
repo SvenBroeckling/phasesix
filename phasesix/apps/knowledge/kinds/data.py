@@ -444,10 +444,12 @@ class NoteDoc(Doc):
 
 
 def visible_foes(user):
-    """Core foes, homebrew of participated campaigns, and the user's own."""
+    """Core foes, homebrew of participated campaigns, the plot lore of the
+    master plots ``user`` may edit, and the user's own."""
     return Foe.objects.filter(
         Q(is_homebrew=False)
         | Q(is_homebrew=True, homebrew_campaign__in=participated_campaigns(user))
+        | Q(pk__in=Foe.objects.lore().filter(homebrew_plot__in=editable_plots(user)))
         | Q(created_by=user)
     ).distinct()
 

@@ -1,14 +1,19 @@
-"""Foes: their values, their actions and a campaign's homebrew foes.
+"""Foes: their values, their actions, a campaign's homebrew foes and a
+master plot's lore foes.
 
 Whoever may edit a homebrew foe (``Foe.may_edit``: its creator or a
-superuser; core foes only a superuser, see :func:`may_write`) writes its values, its actions (``/foes/<slug>/actions/``, like a character's notes)
-and its image. A campaign's game master creates homebrew foes in
-``/campaigns/<slug>/foes/``, scoped like the homebrew dialog of the campaign
-page: homebrew of the campaign, with the campaign's extensions, kept in the
-campaign plot's holding element.
+superuser; core foes only a superuser, see :func:`may_write`; plot lore also
+the master's editors) writes its values, its actions
+(``/foes/<slug>/actions/``, like a character's notes) and its image. A
+campaign's game master creates homebrew foes in ``/campaigns/<slug>/foes/``,
+scoped like the homebrew dialog of the campaign page: homebrew of the
+campaign, with the campaign's extensions, kept in the campaign plot's
+holding element. The editors of a master plot create its plot lore foes in
+``/plots/<id>/foes/``, with the master's world, epoch and extensions.
 """
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.urls import path
@@ -16,6 +21,7 @@ from django.utils.translation import get_language
 from transmeta import fallback_language, get_real_fieldname_in_each_language
 
 from apps.campaigns.models import Campaign
+from apps.homebrew.models import make_lore
 from apps.knowledge.docs import (
     Doc,
     Entry,
@@ -34,6 +40,7 @@ from apps.knowledge.kinds.data import (
     readable_foe,
     visible_foes,
 )
+from apps.knowledge.kinds.plots import LoreList, lore_extensions
 from apps.knowledge.kinds.world import untranslated
 from apps.rules.models import Foe, FoeAction, FoeResistanceOrWeakness, FoeType
 
@@ -45,7 +52,8 @@ name or id from the choices in `fields`, and an image in slot `main`. Its \
 actions are documents in /foes/<slug>/actions/: write to its index to add \
 one, write or delete an action's document to change or remove it. As game \
 master, create a homebrew foe for your campaign by writing to \
-/campaigns/<slug>/foes/; plot elements can then link it."""
+/campaigns/<slug>/foes/; plot elements can then link it. A master plot's own \
+foes are its plot lore: create them by writing to /plots/<id>/foes/."""
 
 FOE_FIELDS = {
     "name": "The foe's name.",
@@ -90,8 +98,11 @@ def may_write(foe, user):
     """Whether ``user`` may change ``foe``, its actions and its image.
 
     A curator who accepts a homebrew foe keeps its ``created_by``; only a
-    superuser changes core foes, so they stay as reviewed.
+    superuser changes core foes, so they stay as reviewed. Plot lore belongs
+    to its master plot, so whoever may edit the master changes it too.
     """
+    if foe.is_lore and foe.homebrew_plot.may_edit(user):
+        return True
     return foe.may_edit(user) and (foe.is_homebrew or user.is_superuser)
 
 
@@ -238,6 +249,7 @@ class FoeDoc(Doc):
             foe_type=foe.type.name,
             world=_world_ref(foe.extensions.all(), self.user),
             is_homebrew=foe.is_homebrew,
+            plot=link("plot", plot=foe.homebrew_plot_id) if foe.is_lore else None,
             action_list=link("foe-actions", foe=foe.slug),
         )
 
@@ -392,6 +404,51 @@ class CampaignFoesIndex(Doc):
         return link("foe", slug=foe.slug)
 
 
+# A master plot's lore foes
+
+
+class PlotFoesIndex(LoreList):
+    """``/plots/<id>/foes/index.md``: the master's lore foes; writing creates one."""
+
+    campaign_list = "campaign-foes"
+
+    def read(self):
+        plot = self.master()
+        foes = Foe.objects.lore(plot)
+        entries = sorted(map(foe_entry, foes), key=lambda e: e.title.lower())
+        intro = (
+            f"Plot lore foes of [{plot.name}]({link('plot', plot=plot.pk)}): the "
+            "master plot's own foes. Campaigns that adopt the plot get their "
+            "own copies. Write here to create one with the fields of a foe "
+            "document (name and type required; "
+            f"types: {_names(FoeType.objects.all())}) and optionally element "
+            "(the path of an element to link it to, hidden from players). "
+            "Elements of this plot can link it. Add its actions afterwards in "
+            "its actions list."
+        )
+        return index(f"{plot.name}: plot foes", {"Foes": entries}, intro=intro)
+
+    def write(self, fields):
+        plot = self.master()
+        fields = dict(fields)
+        value = fields.pop("element", None)
+        element = None if value is None else self.view.resolve_element(value, "element")
+        if "type" not in fields:
+            raise ValidationError(
+                f"type: required; use a name or id of: {_names(FoeType.objects.all())}"
+            )
+        foe = make_lore(Foe(created_by=self.user), plot, save=False)
+        relations = _assign_foe(foe, fields)
+        _fill_fallback(foe, ("name",))
+        with transaction.atomic():
+            foe.save()
+            foe.extensions.set(lore_extensions(plot))
+            _set_relations(foe, relations)
+            if element is not None:
+                element.foes.add(foe, through_defaults={"is_visible": False})
+        return link("foe", slug=foe.slug)
+
+
 patterns = [
     path("foes/<slug:slug>.md", FoeDoc, name="foe"),
     path("foes/<slug:foe>/actions/index.md", FoeActionsIndex, name="foe-actions"),
@@ -401,4 +458,5 @@ patterns = [
         CampaignFoesIndex,
         name="campaign-foes",
     ),
+    path("plots/<int:plot>/foes/index.md", PlotFoesIndex, name="plot-foes"),
 ]

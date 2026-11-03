@@ -8,6 +8,11 @@ a player of the campaign the revealed part without GM notes. Writes need
 revealing stays a game master action in the web UI. The plot, its
 handouts and its locations take an image upload (slot ``main``) from the
 game master as well.
+
+A master plot's own foes and items are its plot lore, listed for its
+editors in ``/plots/<id>/foes/`` and ``/plots/<id>/items/`` (``LoreList``;
+the lists live in the foes and items kinds). Its elements link the world's
+foes and its lore foes; a campaign plot's link the campaign's foes.
 """
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -19,6 +24,7 @@ from django.urls import path
 from django.utils.functional import cached_property
 from django.utils.text import Truncator
 
+from apps.armory.models import Item
 from apps.characters.models import Character
 from apps.knowledge.docs import (
     Doc,
@@ -52,6 +58,7 @@ from apps.plots.npcs import (
     plot_lineages,
 )
 from apps.plots.visibility import campaign_plot_context, register_add_target
+from apps.rules.models import Extension, Foe
 from apps.table.sources import campaign_foes
 from apps.worlds import resolve
 
@@ -62,14 +69,19 @@ link lists as complete lists of paths: what you leave out is unlinked. \
 Anything you create or link is hidden from players until the game master \
 reveals it in PhaseSix. Create NPCs through /plots/<id>/npcs/index.md, \
 with the pronoun, size, weight and languages that fit them (its intro lists \
-the pronoun ids), then link them to elements. Link foes from the campaign's \
-foes; as game master, create a missing one as campaign homebrew in \
-/campaigns/<slug>/foes/. Items the party can find, such as treasure, keys or \
-artefacts, are campaign homebrew in /campaigns/<slug>/items/ (with a German \
-and English text and an image); elements cannot link them, so name them in \
-the element's text. Keep names, places and history consistent with \
-the world's wiki and the campaign's characters. Plot texts may link the \
-plot world's wiki pages with [[slug|Label]]."""
+the pronoun ids), then link them to elements. Where a plot's own foes and \
+items go depends on the plot. A campaign plot links the campaign's foes; as \
+game master, create a missing foe as campaign homebrew in \
+/campaigns/<slug>/foes/, and items the party can find, such as treasure, keys \
+or artefacts, as campaign homebrew in /campaigns/<slug>/items/. A master plot \
+(frontmatter `is_master: true`) has no campaign: campaigns adopt copies of \
+it. Its elements link the world's foes and its plot lore: create its unique \
+foes in /plots/<id>/foes/ and its items in /plots/<id>/items/, never as a \
+campaign's homebrew; every adopting campaign gets its own copies. Give foes \
+and items a German and English text and an image. Elements cannot link \
+items, so name them in the element's text. Keep names, places and history \
+consistent with the world's wiki and the campaign's characters. Plot texts \
+may link the plot world's wiki pages with [[slug|Label]]."""
 
 PLOT_FIELDS = {
     "name": "The plot's title.",
@@ -83,7 +95,8 @@ ELEMENT_FIELDS = {
     "parent": "Path of the parent element, or null for a chapter.",
     "ordering": "Position among its siblings (integer).",
     "npcs": "All linked NPCs: paths from /plots/<id>/npcs/index.md.",
-    "foes": "All linked foes: paths (/foes/<slug>.md) of the campaign's foes.",
+    "foes": "All linked foes: paths (/foes/<slug>.md) of the campaign's foes; "
+    "on a master plot of the world's foes and its plot lore.",
     "handouts": "All linked handouts: paths of this plot's handouts.",
     "locations": "All linked locations: paths of this plot's locations.",
 }
@@ -195,6 +208,50 @@ class PlotView:
     def fields(self, hints):
         return hints if self.is_gm else {}
 
+    def lore_lists(self):
+        """The frontmatter ``lore_foes`` and ``lore_items`` of a master's editors."""
+        if not (self.is_gm and self.plot.is_master):
+            return {}
+        return {
+            "lore_foes": link("plot-foes", plot=self.plot.pk),
+            "lore_items": link("plot-items", plot=self.plot.pk),
+        }
+
+    def homebrew_entries(self):
+        """Where the game master creates the plot's own foes and items.
+
+        A master's are its plot lore lists, a campaign plot's the campaign's
+        homebrew lists; players get none.
+        """
+        plot = self.plot
+        if not self.is_gm or not (plot.is_master or plot.campaign_id):
+            return []
+        if plot.is_master:
+            return [
+                Entry(
+                    link("plot-foes", plot=plot.pk),
+                    "Plot foes",
+                    "The plot's own foes (plot lore); create new ones.",
+                ),
+                Entry(
+                    link("plot-items", plot=plot.pk),
+                    "Plot items",
+                    "The plot's own items (plot lore); create new ones.",
+                ),
+            ]
+        return [
+            Entry(
+                link("campaign-foes", campaign=plot.campaign.slug),
+                "Campaign foes",
+                "The campaign's homebrew foes; create new ones.",
+            ),
+            Entry(
+                link("campaign-items", campaign=plot.campaign.slug),
+                "Campaign items",
+                "The campaign's homebrew items; create new ones.",
+            ),
+        ]
+
     def image(self, item):
         """The frontmatter ``image`` of ``item`` and, for the GM, ``image_slots``."""
         if self.is_gm:
@@ -304,6 +361,8 @@ class PlotView:
             scope |= Q(plotelement__plot=plot)
             return Character.objects.filter(scope).distinct(), "slug"
         if kind == "foe":
+            if plot.is_master:
+                return campaign_foes(plot) | Foe.objects.lore(plot), "slug"
             return campaign_foes(plot.campaign or plot), "slug"
         model = Handout if kind == "handout" else Location
         return model.objects.filter(plotelement__plot=plot).distinct(), "pk"
@@ -414,6 +473,7 @@ class PlotConcept(PlotDoc):
             world=world,
             is_master=plot.is_master,
             tables=plot_tables_path(plot) if view.is_gm else None,
+            **view.lore_lists(),
             **view.image(plot),
         )
 
@@ -440,7 +500,7 @@ class PlotIndex(PlotDoc):
                 ("locations", "Locations", "Create new locations."),
                 ("npcs", "NPCs", "Create new NPCs."),
             )
-        ]
+        ] + view.homebrew_entries()
         content = view.content
         sections = {
             "Plot": [Entry(view.plot_path(), plot.name, "The plot itself.")],
@@ -457,7 +517,55 @@ class PlotIndex(PlotDoc):
                 Entry(character_path(pc), pc.name, "") for pc in content.pcs
             ],
         }
+        if view.is_gm and plot.is_master:
+            sections["Plot lore"] = lore_entries(plot)
         return index(plot.name, sections)
+
+
+def lore_entries(plot):
+    """The foes and items of ``plot``'s lore, by name."""
+    foes = [
+        Entry(foe_path(foe), foe.name, "foe")
+        for foe in Foe.objects.lore(plot).select_related("type")
+    ]
+    items = [
+        Entry(link("item", id=item.pk), item.name, f"item, {item.type}")
+        for item in Item.objects.lore(plot).select_related("type")
+    ]
+    return sorted(foes, key=lambda e: e.title.lower()) + sorted(
+        items, key=lambda e: e.title.lower()
+    )
+
+
+def lore_extensions(plot):
+    """The extensions plot lore of ``plot`` gets: its world, epoch and extensions."""
+    return Extension.objects.filter(
+        Q(pk__in=[plot.world_extension_id, plot.epoch_extension_id])
+        | Q(pk__in=plot.extensions.all())
+    )
+
+
+class LoreList(PlotDoc):
+    """Base of ``/plots/<id>/{foes,items}/index.md``: a master's plot lore.
+
+    Only the master's editors read and write it; a campaign plot has none,
+    its game master creates the campaign's homebrew instead.
+    """
+
+    #: The campaign homebrew list a campaign plot points at instead.
+    campaign_list = None
+
+    def master(self):
+        view = self.view
+        plot = view.plot
+        if not plot.is_master:
+            where = ""
+            if view.is_gm and plot.campaign_id:
+                path = link(self.campaign_list, campaign=plot.campaign.slug)
+                where = f" Create the campaign's homebrew in {path} instead."
+            raise Http404("Only a master plot has plot lore." + where)
+        view.require_edit()
+        return plot
 
 
 class ElementList(PlotDoc):
