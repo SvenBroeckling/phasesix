@@ -12,7 +12,7 @@ $font-family-sans-serif:
 $headings-font-family: $font-family-sans-serif;
 $headings-font-weight: 650;
 
-// Theme build marker: 2026-11-03 world kickoff wizard rows
+// Theme build marker: 2026-11-04 noble blue on three PhaseSix pages
 
 $primary: #4f8fdb;
 $secondary: #74859a;
@@ -41,6 +41,7 @@ $border-radius-lg: 0.65rem;
 
 @import "../vendor/bootstrap/scss/bootstrap.scss";
 @import "generic";
+@import "phasesix_noble";
 
 /* PhaseSix is the clean, system-neutral toolkit brand. */
 

@@ -2,6 +2,8 @@
 {% load portal_extras %}
 {% load static i18n characters_extras rules_extras thumbnail %}
 
+{% block brand_html_attributes %} class="phasesix-noble"{% endblock %}
+
 {% block title %}{{ world }} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{{ world }}{% endblock %}
 {% block in_page_subtitle %}
