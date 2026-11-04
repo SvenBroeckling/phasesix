@@ -1,8 +1,7 @@
 {% load modals_sidebars %}
 {% load static i18n django_bootstrap5 compress portal_extras %}
 <!doctype html>
-{# brand_html_attributes: extra <html> attributes for the PhaseSix brand only (world brands get none), e.g. the noble-blue trial class. #}
-<html lang="en" prefix="og: https://ogp.me/ns#" data-bs-theme="dark"{% if not request.world %}{% block brand_html_attributes %}{% endblock %}{% endif %}>
+<html lang="en" prefix="og: https://ogp.me/ns#" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">

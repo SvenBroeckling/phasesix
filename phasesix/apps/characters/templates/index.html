@@ -1,8 +1,6 @@
 {% extends 'base.html' %}
 {% load campaign_extras portal_extras thumbnail %}
 
-{% block brand_html_attributes %} class="phasesix-noble"{% endblock %}
-
 {% block extraheader %}
   {% if lead_image %}
     <link rel="preload" as="image" href="{{ lead_image.image.url }}" fetchpriority="high">

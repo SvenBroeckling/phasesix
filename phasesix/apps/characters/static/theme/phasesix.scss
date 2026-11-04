@@ -12,12 +12,18 @@ $font-family-sans-serif:
 $headings-font-family: $font-family-sans-serif;
 $headings-font-weight: 650;
 
-// Theme build marker: 2026-11-04 noble blue on three PhaseSix pages
+// Theme build marker: 2026-11-04 noble blue as the PhaseSix palette
 
-$primary: #4f8fdb;
+// Noble blue: a deep, desaturated primary. As text it keeps WCAG AA (4.5:1) on
+// every dark surface; filled surfaces that carry white text (buttons, active
+// pills, dropdown and list items, checked inputs, primary badges) use the
+// darker $primary-fill so their white text keeps AA as well.
+$primary: #5e86ba;
+$primary-fill: #4671aa;
+$component-active-bg: $primary-fill;
 $secondary: #74859a;
 
-$blue: #4f8fdb;
+$blue: #5e86ba;
 $red: #c76572;
 $orange: #d99055;
 $yellow: #d0a94b;
@@ -25,15 +31,15 @@ $cyan: #55a9c6;
 $green: #62a978;
 
 $body-color-dark: #d8e1eb;
-$body-bg-dark: #0c1118;
-$body-secondary-bg-dark: #141c26;
-$body-tertiary-bg-dark: #111923;
+$body-bg-dark: #0a0d12;
+$body-secondary-bg-dark: #151a21;
+$body-tertiary-bg-dark: #10151b;
 $body-emphasis-color-dark: #f2f7fc;
-$border-color-dark: #2b3949;
-$border-color-translucent-dark: rgba(#b9d6f5, 0.14);
+$border-color-dark: #2c343f;
+$border-color-translucent-dark: rgba(#c3d2e4, 0.13);
 $headings-color-dark: #edf5fc;
-$link-color-dark: #80b8f2;
-$link-hover-color-dark: #acd4fb;
+$link-color-dark: #82a4ce;
+$link-hover-color-dark: #b1c9e7;
 
 $border-radius: 0.45rem;
 $border-radius-sm: 0.3rem;
@@ -41,9 +47,32 @@ $border-radius-lg: 0.65rem;
 
 @import "../vendor/bootstrap/scss/bootstrap.scss";
 @import "generic";
-@import "phasesix_noble";
 
 /* PhaseSix is the clean, system-neutral toolkit brand. */
+
+// _overrides.scss colours links with $primary; PhaseSix links use the lighter link colour.
+a {
+    color: var(--#{$prefix}link-color);
+}
+
+// Bootstrap builds these from $primary; PhaseSix fills them with $primary-fill (see the palette).
+.btn-primary {
+    @include button-variant($primary-fill, $primary-fill);
+}
+
+.btn-outline-primary {
+    @include button-outline-variant(
+        $primary,
+        $color-hover: color-contrast($primary-fill),
+        $active-background: $primary-fill,
+        $active-border: $primary-fill
+    );
+}
+
+.text-bg-primary {
+    color: color-contrast($primary-fill) !important;
+    background-color: RGBA(to-rgb($primary-fill), var(--#{$prefix}bg-opacity, 1)) !important;
+}
 
 .lightbox {
     --lightbox-frame-radius: #{$border-radius-lg};
