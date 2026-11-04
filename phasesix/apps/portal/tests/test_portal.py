@@ -13,6 +13,8 @@ from django.core.management import call_command
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from django_registration.backends.activation import REGISTRATION_SALT
 
 from apps.portal.email import activation_url, email_brand_context
@@ -253,6 +255,22 @@ class ImageFocalPointTests(TestCase):
         response = self.client.post(self.url, self.payload)
 
         self.assertEqual(response.status_code, 400)
+
+
+class PasswordResetConfirmTests(TestCase):
+    def test_invalid_or_used_link_renders_without_a_form(self):
+        user = User.objects.create_user("forgetful", "forgetful@example.com")
+        uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
+
+        for token in ("invalid-token", "set-password"):
+            with self.subTest(token=token):
+                response = self.client.get(
+                    reverse("password_reset_confirm", args=[uidb64, token]),
+                    headers={"host": "phasesix.org"},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertFalse(response.context["validlink"])
 
 
 class RegistrationContinuationTests(TestCase):
