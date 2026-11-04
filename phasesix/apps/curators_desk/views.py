@@ -2,6 +2,7 @@ import logging
 
 from django import forms
 from django.conf import settings
+from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -33,6 +34,7 @@ from apps.curators_desk.lore import (
     lore_formset,
     lore_sections,
     lore_type,
+    make_lore_canon,
     master_canon_groups,
     save_lore,
 )
@@ -46,8 +48,10 @@ from apps.curators_desk.utils import (
     translation_issues,
     with_translation_status,
 )
+from apps.homebrew.canon import missing_english
 from apps.homebrew.models import has_lore
 from apps.magic.models import BaseSpell
+from apps.plots.canon import report_messages
 from apps.plots.forms import MasterPlotCreateForm, MasterPlotSettingsForm
 from apps.plots.lore import (
     canon_to_lore_plan,
@@ -1200,6 +1204,36 @@ class DeleteMasterPlotLoreView(MasterPlotLoreMixin, View):
 
     def post(self, request, *args, **kwargs):
         self.object.delete()
+        return HttpResponseRedirect(
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk})
+        )
+
+
+class ConfirmMasterPlotLoreCanonView(MasterPlotLoreMixin, View):
+    """Ask before making a lore object world canon (modal)."""
+
+    def get(self, request, *args, **kwargs):
+        return render(
+            request,
+            "curators_desk/fragments/make_master_plot_lore_canon.html",
+            self.context(
+                lacks_english=bool(missing_english([self.object])),
+                may_use_ai=user_may_use_ai(request.user),
+            ),
+        )
+
+
+class MakeMasterPlotLoreCanonView(MasterPlotLoreMixin, View):
+    """Make one lore object of a master canon content of its world (POST only).
+
+    ``ConfirmMasterPlotLoreCanonView`` asks first; the lore tab shows the
+    outcome as messages when it loads again, as mastering does.
+    """
+
+    def post(self, request, *args, **kwargs):
+        report = make_lore_canon(self.master, self.object, request.user)
+        for level, text in report_messages([report]):
+            messages.add_message(request, level, text)
         return HttpResponseRedirect(
             reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk})
         )

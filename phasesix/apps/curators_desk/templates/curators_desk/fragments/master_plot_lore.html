@@ -23,6 +23,11 @@
     </div>
   </header>
 
+  {# What "Make world canon" did (MakeMasterPlotLoreCanonView), shown when the tab loads again. #}
+  {% for message in messages %}
+    <div class="alert alert-{{ message.level_tag }} small" role="status" data-lore-message>{{ message }}</div>
+  {% endfor %}
+
   {% for section in lore_sections %}
     <section class="campaign-homebrew-section" aria-labelledby="lore-{{ section.key }}" data-lore-section="{{ section.key }}">
       <header class="campaign-homebrew-heading">
@@ -44,6 +49,12 @@
                         data-modal-size-class="modal-lg"
                         data-modal-title="{% blocktrans with name=obj %}Edit {{ name }}{% endblocktrans %}">
                   <i class="fas fa-pen me-1" aria-hidden="true"></i>{% trans "Edit" %}
+                </button>
+                <button type="button"
+                        class="btn btn-sm btn-outline-primary"
+                        data-modal-url="{% url 'curators_desk:confirm_master_plot_lore_canon' pk=plot.id object_type=section.key lore_pk=obj.pk %}"
+                        data-modal-title="{% blocktrans with name=obj %}Make {{ name }} world canon{% endblocktrans %}">
+                  <i class="fas fa-landmark me-1" aria-hidden="true"></i>{% trans "Make world canon" %}
                 </button>
                 <button type="button"
                         class="btn btn-sm btn-outline-danger ms-auto"

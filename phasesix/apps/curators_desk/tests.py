@@ -1984,6 +1984,145 @@ class MasterPlotLoreTests(TestCase):
         self.assertFalse(Foe.objects.filter(pk=self.lore_foe.pk).exists())
         self.assertFalse(self.element.foes.exists())
 
+    def canon_url(self, obj, object_type="foe"):
+        return self.url(
+            "make_master_plot_lore_canon", object_type=object_type, lore_pk=obj.pk
+        )
+
+    def confirm_url(self, obj, object_type="foe"):
+        return self.url(
+            "confirm_master_plot_lore_canon", object_type=object_type, lore_pk=obj.pk
+        )
+
+    def test_lore_tab_offers_make_world_canon_with_a_confirmation(self):
+        tab = self.client.get(self.url("master_plot_lore"), HTTP_ACCEPT_LANGUAGE="en")
+
+        self.assertContains(tab, "Make world canon")
+        self.assertContains(tab, self.confirm_url(self.lore_foe))
+        self.assertContains(tab, self.confirm_url(self.lore_item, "item"))
+
+        modal = self.client.get(
+            self.confirm_url(self.lore_foe), HTTP_ACCEPT_LANGUAGE="en"
+        )
+
+        self.assertContains(modal, self.canon_url(self.lore_foe))
+        self.assertContains(modal, "canon content of the world Welt")
+        self.assertContains(modal, "keep their own copies")
+        # The lore foe lacks English and the curator may not use AI.
+        self.assertContains(modal, "AI translation is not enabled")
+
+        self.curator.profile.may_use_ai = True
+        self.curator.profile.save()
+        modal = self.client.get(
+            self.confirm_url(self.lore_foe), HTTP_ACCEPT_LANGUAGE="en"
+        )
+        self.assertContains(modal, "translated by AI first")
+        self.lore_foe.name_en = "Miller's ghost"
+        self.lore_foe.save()
+        modal = self.client.get(
+            self.confirm_url(self.lore_foe), HTTP_ACCEPT_LANGUAGE="en"
+        )
+        self.assertNotContains(modal, "data-lore-canon-english")
+
+    def test_make_world_canon_promotes_the_lore_in_place(self):
+        self.curator.profile.may_use_ai = True
+        self.curator.profile.save()
+        FoeAction.objects.create(
+            foe=self.lore_foe, name_de="Heulen", skill=4, effect_de="Laut"
+        )
+        self.lore_foe.extensions.set([self.world, self.epoch])
+        self.element.foes.add(self.lore_foe)
+
+        with patch(TRANSLATOR, side_effect=echo_english) as translator:
+            response = self.client.post(
+                self.canon_url(self.lore_foe), HTTP_ACCEPT_LANGUAGE="en"
+            )
+
+        self.assertEqual(response.status_code, 302)
+        translator.assert_called_once()
+        self.lore_foe.refresh_from_db()
+        self.assertFalse(self.lore_foe.is_homebrew)
+        self.assertFalse(self.lore_foe.is_lore)
+        self.assertIsNone(self.lore_foe.homebrew_plot)
+        # Canon of the master's world alone, not of its epoch.
+        self.assertEqual(list(self.lore_foe.extensions.all()), [self.world])
+        self.assertEqual(self.lore_foe.name_en, "EN Müllergeist")
+        self.assertEqual(self.lore_foe.foeaction_set.get().name_en, "EN Heulen")
+        self.assertIn(self.lore_foe, self.element.foes.all())
+        self.assertNotIn(self.lore_foe, Foe.objects.lore(self.master))
+        # The lore tab loads again without it and tells what happened.
+        tab = self.client.get(self.url("master_plot_lore"), HTTP_ACCEPT_LANGUAGE="en")
+        self.assertNotContains(tab, "Müllergeist")
+        self.assertContains(tab, "1 homebrew object became canon content.")
+        self.assertNotContains(tab, "Still without English")
+
+    def test_make_world_canon_without_ai_leaves_english_empty(self):
+        with patch(TRANSLATOR) as translator:
+            self.client.post(
+                self.canon_url(self.lore_item, "item"), HTTP_ACCEPT_LANGUAGE="en"
+            )
+
+        translator.assert_not_called()
+        self.lore_item.refresh_from_db()
+        self.assertFalse(self.lore_item.is_homebrew)
+        self.assertEqual(list(self.lore_item.extensions.all()), [self.world])
+        self.assertFalse(self.lore_item.name_en)
+        tab = self.client.get(self.url("master_plot_lore"), HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(tab, "Still without English: Mühlstein.")
+        self.assertContains(tab, "AI translation is not enabled for your account.")
+
+    def test_make_world_canon_refuses_what_is_not_this_masters_lore(self):
+        campaign_foe = Foe.objects.create(
+            name_de="Lagergeist",
+            type=self.foe_type,
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+        )
+        urls = [
+            self.canon_url(self.foreign_lore_foe),
+            self.canon_url(self.canon_foe),
+            self.canon_url(campaign_foe),
+            # The pk of a lore foe, but as an item.
+            self.canon_url(self.lore_foe, "item"),
+            self.canon_url(self.lore_foe, "nonsense"),
+            reverse(
+                "curators_desk:make_master_plot_lore_canon",
+                kwargs={
+                    "pk": self.campaign_plot.pk,
+                    "object_type": "foe",
+                    "lore_pk": self.lore_foe.pk,
+                },
+            ),
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.post(url).status_code, 404)
+                confirm = url.replace("/canon/", "/canon/confirm/")
+                self.assertEqual(self.client.get(confirm).status_code, 404)
+        for foe in (self.foreign_lore_foe, campaign_foe, self.lore_foe):
+            foe.refresh_from_db()
+            self.assertTrue(foe.is_homebrew)
+
+    def test_make_world_canon_is_post_only(self):
+        response = self.client.get(self.canon_url(self.lore_foe))
+
+        self.assertEqual(response.status_code, 405)
+        self.lore_foe.refresh_from_db()
+        self.assertTrue(self.lore_foe.is_lore)
+
+    def test_make_world_canon_is_for_staff_only(self):
+        player = User.objects.create_user("lore-player")
+        self.client.force_login(player)
+
+        for response in (
+            self.client.get(self.confirm_url(self.lore_foe)),
+            self.client.post(self.canon_url(self.lore_foe)),
+        ):
+            self.assertEqual(response.status_code, 302)
+            self.assertIn(reverse("admin:login"), response["Location"])
+        self.lore_foe.refresh_from_db()
+        self.assertTrue(self.lore_foe.is_lore)
+
     def test_master_element_foe_picker_offers_lore_and_world_foes(self):
         response = self.client.get(
             reverse("plots:select_plot_foe", kwargs={"pk": self.element.pk}),
