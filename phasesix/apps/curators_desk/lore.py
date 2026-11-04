@@ -7,6 +7,7 @@ form built from the homebrew create forms (``get_homebrew_review_form_class``).
 
 from django import forms
 from django.core.exceptions import FieldDoesNotExist
+from django.db import transaction
 from django.http import Http404
 from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
@@ -14,8 +15,9 @@ from django.utils.translation import gettext_lazy as _
 from apps.campaigns.homebrew import HOMEBREW_TYPES
 from apps.characters.character_objects import get_character_object_class
 from apps.curators_desk.forms import get_homebrew_review_form_class
+from apps.homebrew.canon import english_translations, promote
 from apps.homebrew.models import make_lore
-from apps.plots.canon import homebrew_groups
+from apps.plots.canon import canon_extensions, homebrew_groups
 from apps.plots.lore import canon_from_plot, object_key
 from apps.rules.models import Foe, FoeAction
 
@@ -225,6 +227,26 @@ def lore_count(master):
         for _model, queryset in _lore_querysets(master).values()
     ]
     return counted[0].union(*counted[1:], all=True).count() if counted else 0
+
+
+def make_lore_canon(master, obj, user):
+    """Make the lore object ``obj`` of ``master`` canon content of its world.
+
+    As mastering does (``Plot.make_master``): AI fills its empty English texts
+    first, outside the transaction, then ``promote`` makes it canon in place,
+    so the master keeps linking it and adopters keep their own copies. Its
+    extensions become the master's world alone (``canon_extensions``), not the
+    epoch and extensions it carried as lore. Returns the ``CanonReport``.
+    """
+    translations = english_translations([obj], user)
+    extensions = canon_extensions(master)
+    with transaction.atomic():
+        report = promote(
+            [obj], extensions=extensions, user=user, translations=translations
+        )
+        if hasattr(obj, "extensions"):
+            obj.extensions.set(extensions)
+    return report
 
 
 def master_canon_groups(master):
