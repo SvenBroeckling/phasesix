@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-03 21:35+0000\n"
+"POT-Creation-Date: 2026-11-04 12:42+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -701,7 +701,7 @@ msgstr "Material"
 #: apps/armory/templates/armory/material_overview.html:30
 #: apps/campaigns/homebrew.py:44
 #: apps/campaigns/templates/campaigns/plot/_register.html:23
-#: apps/characters/templates/base.html:165 apps/curators_desk/views.py:505
+#: apps/characters/templates/base.html:165 apps/curators_desk/views.py:509
 #: apps/portal/templates/portal/index/_tour.html:137
 #: apps/rulebook/appendixes.py:125
 #: apps/rules/templates/rules/foetype_list.html:7
@@ -714,7 +714,7 @@ msgstr "Gegner"
 #: apps/armory/templates/armory/_tabs.html:21
 #: apps/armory/templates/armory/material_overview.html:45
 #: apps/campaigns/homebrew.py:32 apps/characters/templates/base.html:173
-#: apps/curators_desk/views.py:498
+#: apps/curators_desk/views.py:502
 #: apps/rules/templates/rules/templatecategory_list.html:8
 msgid "Templates"
 msgstr "Schablonen"
@@ -735,7 +735,7 @@ msgstr "Abenteuer"
 #: apps/armory/views.py:40 apps/armory/views.py:80 apps/campaigns/homebrew.py:7
 #: apps/characters/templates/base.html:175
 #: apps/characters/templates/characters/fragments/gear.html:36
-#: apps/curators_desk/views.py:501 apps/rulebook/appendixes.py:80
+#: apps/curators_desk/views.py:505 apps/rulebook/appendixes.py:80
 #: phasesix/admin_dashboard.py:21 phasesix/settings.py:381
 msgid "Items"
 msgstr "Gegenstände"
@@ -745,7 +745,7 @@ msgstr "Gegenstände"
 #: apps/armory/views.py:16 apps/armory/views.py:54
 #: apps/campaigns/homebrew.py:11 apps/characters/templates/base.html:174
 #: apps/characters/templates/characters/fragments/gear.html:20
-#: apps/curators_desk/views.py:246 apps/curators_desk/views.py:502
+#: apps/curators_desk/views.py:250 apps/curators_desk/views.py:506
 #: apps/rulebook/appendixes.py:51 phasesix/admin_dashboard.py:22
 #: phasesix/settings.py:382
 msgid "Weapons"
@@ -761,7 +761,7 @@ msgstr "Rüstung"
 #: apps/armory/templates/armory/_tabs.html:63
 #: apps/armory/templates/armory/material_overview.html:121
 #: apps/campaigns/homebrew.py:25 apps/characters/templates/base.html:176
-#: apps/curators_desk/views.py:247 apps/rulebook/appendixes.py:89
+#: apps/curators_desk/views.py:251 apps/rulebook/appendixes.py:89
 #: apps/worlds/templates/worlds/wiki_page_detail.html:83
 msgid "Spells"
 msgstr "Zauber"
@@ -926,7 +926,7 @@ msgstr "Augmentation"
 
 #: apps/armory/templates/armory/riotgear_detail.html:30
 #: apps/body_modifications/templates/body_modifications/bodymodification_detail.html:65
-#: apps/curators_desk/views.py:320 apps/vehicles/admin.py:320
+#: apps/curators_desk/views.py:324 apps/vehicles/admin.py:320
 msgid "Modifiers"
 msgstr "Modifikatoren"
 
@@ -1186,7 +1186,7 @@ msgstr "Nur die Spielleitung darf das den Spielern zeigen."
 #: apps/campaigns/templates/campaigns/fragments/settings.html:64
 #: apps/characters/forms.py:67 apps/characters/forms.py:102
 #: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:49
-#: apps/curators_desk/views.py:513 phasesix/admin_dashboard.py:27
+#: apps/curators_desk/views.py:517 phasesix/admin_dashboard.py:27
 #: phasesix/settings.py:365 templates/shared/creation_summary.html:14
 msgid "Extensions"
 msgstr "Erweiterungen"
@@ -1757,12 +1757,19 @@ msgid "An empty world of your own: you write its wiki as you play."
 msgstr "Eine leere eigene Welt: Ihr Wiki schreibst du beim Spielen."
 
 #: apps/campaigns/templates/campaigns/create_campaign.html:45
-#: apps/campaigns/templates/campaigns/create_campaign.html:83
+#: apps/campaigns/templates/campaigns/create_campaign.html:88
 msgid "Your world"
 msgstr "Deine Welt"
 
-#: apps/campaigns/templates/campaigns/create_campaign.html:53
-#: apps/campaigns/templates/campaigns/create_campaign.html:89
+#: apps/campaigns/templates/campaigns/create_campaign.html:55
+#: apps/campaigns/templates/campaigns/create_campaign_epoch.html:38
+#: apps/characters/templates/characters/create_character_epoch.html:38
+msgctxt "character creation card CTA"
+msgid "Choose epoch"
+msgstr "Wähle Epoche"
+
+#: apps/campaigns/templates/campaigns/create_campaign.html:57
+#: apps/campaigns/templates/campaigns/create_campaign.html:94
 #: apps/characters/templates/characters/create_character.html:46
 msgctxt "character creation card CTA"
 msgid "Choose world"
@@ -1785,12 +1792,6 @@ msgid ""
 msgstr ""
 "Wähle eine Epoche, um darin zu spielen. Die gewählte Epoche gibt vor, welche "
 "Waffen, Rüstung und Gegenstände es gibt."
-
-#: apps/campaigns/templates/campaigns/create_campaign_epoch.html:38
-#: apps/characters/templates/characters/create_character_epoch.html:38
-msgctxt "character creation card CTA"
-msgid "Choose epoch"
-msgstr "Wähle Epoche"
 
 #: apps/campaigns/templates/campaigns/create_campaign_extensions.html:5
 #: apps/campaigns/templates/campaigns/create_campaign_extensions.html:10
@@ -2297,6 +2298,7 @@ msgstr ""
 #: apps/curators_desk/templates/curators_desk/fragments/create_master_plot.html:26
 #: apps/curators_desk/templates/curators_desk/fragments/delete_master_plot.html:22
 #: apps/curators_desk/templates/curators_desk/fragments/delete_master_plot_lore.html:16
+#: apps/curators_desk/templates/curators_desk/fragments/make_master_plot_lore_canon.html:31
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_details.html:54
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore_form.html:55
 #: apps/plots/templates/plots/xhr_delete_unassigned_npc_modal.html:22
@@ -2476,13 +2478,13 @@ msgstr "%(name)s den Spielern zeigen"
 
 #: apps/campaigns/templates/campaigns/plot/_content_link.html:77
 #: apps/curators_desk/templates/curators_desk/fragments/_master_plot_actions.html:5
-#: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore.html:46
+#: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore.html:51
 #: apps/worlds/templates/worlds/_actions.html:18
 msgid "Edit"
 msgstr "Editieren"
 
 #: apps/campaigns/templates/campaigns/plot/_content_link.html:79
-#: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore.html:45
+#: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore.html:50
 #, python-format
 msgid "Edit %(name)s"
 msgstr "%(name)s bearbeiten"
@@ -2704,7 +2706,7 @@ msgstr "%(group)s nach Namen filtern"
 
 #: apps/campaigns/templates/campaigns/plot/_register_group.html:35
 #: apps/campaigns/templates/campaigns/plot/_register_group.html:38
-#: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore.html:51
+#: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore.html:62
 #, python-format
 msgid "Delete %(name)s"
 msgstr "%(name)s löschen"
@@ -2714,7 +2716,7 @@ msgstr "%(name)s löschen"
 #: apps/curators_desk/templates/curators_desk/fragments/_master_plot_actions.html:34
 #: apps/curators_desk/templates/curators_desk/fragments/_master_plot_menu.html:51
 #: apps/curators_desk/templates/curators_desk/fragments/delete_master_plot_lore.html:19
-#: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore.html:52
+#: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore.html:63
 #: apps/plots/templates/plots/xhr_plot_npc_modal.html:35
 msgid "Delete"
 msgstr "Löschen"
@@ -3167,7 +3169,7 @@ msgstr "Phase Six letzte Aktualisierungen"
 
 #: apps/characters/forms.py:74 apps/characters/views/creation.py:275
 #: apps/curators_desk/templates/curators_desk/fragments/extension_grid.html:49
-#: apps/curators_desk/views.py:319 apps/forum/forms.py:6
+#: apps/curators_desk/views.py:323 apps/forum/forms.py:6
 #: apps/plots/forms.py:180 apps/plots/forms.py:266 apps/plots/kickoff.py:215
 #: apps/table/prop_import/views.py:95 apps/worlds/forms.py:11
 #: apps/worlds/forms.py:18 apps/worlds/kickoff.py:67 apps/worlds/kickoff.py:80
@@ -3483,7 +3485,7 @@ msgstr "Basiswert"
 msgid "Home"
 msgstr "Home"
 
-#: apps/characters/templates/_main_nav.html:33 apps/curators_desk/views.py:512
+#: apps/characters/templates/_main_nav.html:33 apps/curators_desk/views.py:516
 #: apps/portal/templates/portal/_tabs.html:34
 #: apps/worlds/templates/worlds/world_list.html:4
 #: apps/worlds/templates/worlds/world_list.html:5
@@ -4743,8 +4745,8 @@ msgstr "Klicke, um eine Waffe hinzuzufügen"
 #: apps/characters/templates/characters/includes/practical_skill_table.html:6
 #: apps/characters/templates/characters/pdf/cards/overview/mind_skills.html:5
 #: apps/characters/templates/characters/pdf/cards/overview/practical_skills.html:5
-#: apps/curators_desk/views.py:245 apps/curators_desk/views.py:315
-#: apps/curators_desk/views.py:500 phasesix/settings.py:370
+#: apps/curators_desk/views.py:249 apps/curators_desk/views.py:319
+#: apps/curators_desk/views.py:504 phasesix/settings.py:370
 msgid "Skills"
 msgstr "Fertigkeiten"
 
@@ -6067,16 +6069,16 @@ msgstr "Keine Deckung"
 msgid "Attack value"
 msgstr "Angriffswert"
 
-#: apps/curators_desk/lore.py:24
+#: apps/curators_desk/lore.py:26
 #: apps/plots/templates/plots/sidebar/select_foe.html:80
 msgid "New plot foe"
 msgstr "Neuer Abenteuergegner"
 
-#: apps/curators_desk/lore.py:24
+#: apps/curators_desk/lore.py:26
 msgid "New plot item"
 msgstr "Neuer Abenteuergegenstand"
 
-#: apps/curators_desk/lore.py:243
+#: apps/curators_desk/lore.py:265
 msgid ""
 "Deleting it removes it from the parts, NPCs and table tokens of this master "
 "that use it. Campaigns that adopted the master keep their own copies."
@@ -6360,6 +6362,45 @@ msgstr "inaktiv"
 msgid "Nothing to show for this type."
 msgstr "Für diesen Typ gibt es nichts anzuzeigen."
 
+#: apps/curators_desk/templates/curators_desk/fragments/make_master_plot_lore_canon.html:10
+#, python-format
+msgid "Make the plot lore “%(name)s” world canon?"
+msgstr "Den Abenteuerinhalt „%(name)s“ zum Weltkanon machen?"
+
+#: apps/curators_desk/templates/curators_desk/fragments/make_master_plot_lore_canon.html:12
+#, python-format
+msgid ""
+"It becomes canon content of the world %(world)s and leaves this master's "
+"plot lore. The master keeps using it in its parts, NPCs and table tokens."
+msgstr ""
+"Er wird Kanon der Welt %(world)s und verlässt den Abenteuerinhalt dieser "
+"Vorlage. Die Vorlage verwendet ihn weiter in ihren Teilen, NSCs und "
+"Spielfiguren am Tisch."
+
+#: apps/curators_desk/templates/curators_desk/fragments/make_master_plot_lore_canon.html:18
+msgid ""
+"Campaigns that adopted the master keep their own copies; they stay theirs."
+msgstr ""
+"Kampagnen, die die Vorlage übernommen haben, behalten ihre eigenen Kopien; "
+"diese bleiben ihre."
+
+#: apps/curators_desk/templates/curators_desk/fragments/make_master_plot_lore_canon.html:24
+msgid "Its missing English texts are translated by AI first."
+msgstr "Fehlende englische Texte übersetzt vorher die KI."
+
+#: apps/curators_desk/templates/curators_desk/fragments/make_master_plot_lore_canon.html:26
+msgid ""
+"Some of its English texts are missing, and AI translation is not enabled for "
+"your account: they stay empty."
+msgstr ""
+"Einige englische Texte fehlen, und KI-Übersetzung ist für dein Konto nicht "
+"freigeschaltet: Sie bleiben leer."
+
+#: apps/curators_desk/templates/curators_desk/fragments/make_master_plot_lore_canon.html:34
+#: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore.html:57
+msgid "Make world canon"
+msgstr "Zum Weltkanon machen"
+
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_canon.html:9
 #, python-format
 msgid ""
@@ -6507,7 +6548,12 @@ msgstr ""
 "kein Weltkanon; jede Kampagne, die die Vorlage übernimmt, bekommt eine "
 "eigene Kopie."
 
-#: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore.html:59
+#: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore.html:56
+#, python-format
+msgid "Make %(name)s world canon"
+msgstr "%(name)s zum Weltkanon machen"
+
+#: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore.html:70
 msgid "None yet."
 msgstr "Noch keine."
 
@@ -6693,17 +6739,17 @@ msgid "Template modifiers: %(section)s"
 msgstr "Vorlagenmodifikatoren: %(section)s"
 
 #: apps/curators_desk/templates/curators_desk/fragments/template_statistics.html:88
-#: apps/curators_desk/views.py:322
+#: apps/curators_desk/views.py:326
 msgid "Positive sum"
 msgstr "Positive Summe"
 
 #: apps/curators_desk/templates/curators_desk/fragments/template_statistics.html:92
-#: apps/curators_desk/views.py:323
+#: apps/curators_desk/views.py:327
 msgid "Min"
 msgstr "Min"
 
 #: apps/curators_desk/templates/curators_desk/fragments/template_statistics.html:96
-#: apps/curators_desk/views.py:324
+#: apps/curators_desk/views.py:328
 msgid "Max"
 msgstr "Max"
 
@@ -6827,48 +6873,48 @@ msgstr ""
 "Die hier gesetzten Sichtbarkeiten bestimmen, was Spieler in Kampagnen, die "
 "diese Vorlage übernehmen, zuerst sehen."
 
-#: apps/curators_desk/views.py:244 apps/curators_desk/views.py:314
+#: apps/curators_desk/views.py:248 apps/curators_desk/views.py:318
 msgid "Attributes"
 msgstr "Attribute"
 
-#: apps/curators_desk/views.py:313
+#: apps/curators_desk/views.py:317
 msgid "Aspects"
 msgstr "Aspekte"
 
-#: apps/curators_desk/views.py:321
+#: apps/curators_desk/views.py:325
 msgid "Sum"
 msgstr "Summe"
 
-#: apps/curators_desk/views.py:499 phasesix/admin_dashboard.py:24
+#: apps/curators_desk/views.py:503 phasesix/admin_dashboard.py:24
 #: phasesix/settings.py:366
 msgid "Lineages"
 msgstr "Abstammungen"
 
-#: apps/curators_desk/views.py:503
+#: apps/curators_desk/views.py:507
 msgid "Weapon mods"
 msgstr "Waffenmods"
 
-#: apps/curators_desk/views.py:504 phasesix/settings.py:386
+#: apps/curators_desk/views.py:508 phasesix/settings.py:386
 msgid "Riot gear"
 msgstr "Rüstung"
 
-#: apps/curators_desk/views.py:510
+#: apps/curators_desk/views.py:514
 msgid "Core"
 msgstr "Kern"
 
-#: apps/curators_desk/views.py:511
+#: apps/curators_desk/views.py:515
 msgid "Epochs"
 msgstr "Epochen"
 
-#: apps/curators_desk/views.py:850 apps/curators_desk/views.py:935
+#: apps/curators_desk/views.py:854 apps/curators_desk/views.py:939
 msgid "OpenAI API key is not configured."
 msgstr "OpenAI-API-Schlüssel ist nicht konfiguriert."
 
-#: apps/curators_desk/views.py:863
+#: apps/curators_desk/views.py:867
 msgid "Translation failed. Please try again."
 msgstr "Übersetzung fehlgeschlagen. Bitte versuche es erneut."
 
-#: apps/curators_desk/views.py:948
+#: apps/curators_desk/views.py:952
 msgid "Image generation failed. Please try again."
 msgstr "Bildgenerierung fehlgeschlagen. Bitte versuche es erneut."
 
