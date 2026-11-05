@@ -84,8 +84,9 @@ def load_image(data, filename=""):
 def sign_upload(access_token, path, options, salt=UPLOAD_URL_SALT):
     """The signed part of an upload URL for ``options`` at the doc at ``path``.
 
-    It is bound to the access token, so revoking or replacing the token
-    makes the URL useless. A random nonce makes every URL distinct, so each
+    It is bound to the access token the request authenticated with, so
+    revoking that token makes the URL useless; the user's other tokens
+    don't matter. A random nonce makes every URL distinct, so each
     can be used once.
     """
     return signing.dumps(

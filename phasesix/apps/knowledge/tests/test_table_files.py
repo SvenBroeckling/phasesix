@@ -291,7 +291,7 @@ class TableUploadTest(TableFixture):
         response = self.curl.put(f"/llm/upload/{signed}", image_bytes(), "image/png")
         self.assertRefused(response, 400, "not a valid upload URL")
 
-        AccessToken.issue(self.user)
+        self.user.access_tokens.all().delete()
         self.assertRefused(self.put(url, image_bytes()), 403, "has been revoked")
         self.assertEqual(self.table.tableobject_set.filter(kind="image").count(), 0)
         group_send.assert_not_called()

@@ -428,7 +428,7 @@ def tool_image_upload_url(ctx, args):
         raise ValidationError(
             f"Unknown image slot '{options['slot']}'; image_slots: {', '.join(slots)}."
         )
-    signed = sign_upload(ctx.user.accesstoken, doc.path, options)
+    signed = sign_upload(ctx.access_token, doc.path, options)
     url = absolute_url(reverse("knowledge:upload", args=[signed]))
     return (
         f"Upload URL for slot {options['slot']} of {doc.path}, for one upload "
@@ -444,9 +444,7 @@ def tool_table_upload_url(ctx, args):
     doc = open_doc(ctx, _string(args, "path"))
     fields = args.get("fields")
     table = table_files.check_upload(doc, fields)
-    signed = sign_upload(
-        ctx.user.accesstoken, doc.path, fields, salt=TABLE_UPLOAD_URL_SALT
-    )
+    signed = sign_upload(ctx.access_token, doc.path, fields, salt=TABLE_UPLOAD_URL_SALT)
     url = absolute_url(reverse("knowledge:table-upload", args=[signed]))
     return (
         f"Upload URL for a {fields['kind']} on the table {table.name}, for one "
@@ -509,6 +507,17 @@ def accepted_languages(request):
     return [lang.split("-")[0].lower() for lang, _ in parse_accept_lang_header(header)]
 
 
+def user_ratelimited(request, user):
+    """Count the request against ``user``'s ``RATE``, whichever token it used."""
+    return is_ratelimited(
+        request,
+        group="knowledge",
+        key=lambda group, request: f"user:{user.pk}",
+        rate=RATE,
+        increment=True,
+    )
+
+
 class TokenAuthMixin:
     """Bearer token, ``may_use_ai`` and the rate limit, before any handler."""
 
@@ -524,12 +533,18 @@ class TokenAuthMixin:
             increment=True,
         ):
             return HttpResponse("Too many requests.", status=429)
-        user = AccessToken.authenticate(token.strip())
-        if user is None:
+        access_token = AccessToken.authenticate(token.strip())
+        if access_token is None:
             return self.unauthorized()
+        user = access_token.user
         if not user_may_use_ai(user):
             return HttpResponse("LLM access is not enabled for you.", status=403)
+        # The header limit above counts per token; this one keeps several
+        # tokens from multiplying the user's quota.
+        if user_ratelimited(request, user):
+            return HttpResponse("Too many requests.", status=429)
         self.user = user
+        self.access_token = access_token
         return super().dispatch(request, *args, **kwargs)
 
     def unauthorized(self):
@@ -607,7 +622,9 @@ class McpView(TokenAuthMixin, View):
             lang = args.get("lang")
             if lang is not None and lang not in LANGUAGES:
                 raise ToolError(f"lang must be one of {', '.join(LANGUAGES)}.")
-            ctx = Context(self.user, preferred_language(self.user, lang))
+            ctx = Context(
+                self.user, preferred_language(self.user, lang), self.access_token
+            )
             text, is_error = run_tool(ctx, name, args), False
         except ToolError as error:
             text, is_error = str(error), True
@@ -694,7 +711,7 @@ class MirrorView(TokenAuthMixin, View):
         lang = preferred_language(
             self.user, request.GET.get("lang"), *accepted_languages(request)
         )
-        return Context(self.user, lang)
+        return Context(self.user, lang, self.access_token)
 
     def get(self, request, path=""):
         try:
@@ -760,13 +777,7 @@ class UploadUrlView(View):
         user = access_token.user
         if not user_may_use_ai(user):
             return upload_url_error("LLM access is not enabled for you.", 403)
-        if is_ratelimited(
-            request,
-            group="knowledge",
-            key=lambda group, request: f"user:{user.pk}",
-            rate=RATE,
-            increment=True,
-        ):
+        if user_ratelimited(request, user):
             return upload_url_error("Too many requests.", 429)
         used = "knowledge:upload-url:" + hashlib.sha256(signed.encode()).hexdigest()
         if not cache.add(used, True, UPLOAD_URL_MAX_AGE + 60):
@@ -779,7 +790,9 @@ class UploadUrlView(View):
             user, request.GET.get("lang"), *accepted_languages(request)
         )
         try:
-            answer = run(Context(user, lang), self.upload, request, payload)
+            answer = run(
+                Context(user, lang, access_token), self.upload, request, payload
+            )
         except ToolError as error:
             # Only a successful upload uses the URL up.
             cache.delete(used)
