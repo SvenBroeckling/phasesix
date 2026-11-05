@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-04 12:42+0000\n"
+"POT-Creation-Date: 2026-11-05 15:30+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -194,25 +194,25 @@ msgstr "Legendär"
 #: apps/campaigns/models.py:97 apps/characters/models/character.py:74
 #: apps/characters/models/character.py:177 apps/characters/models/foes.py:17
 #: apps/forum/models.py:38 apps/forum/models.py:60 apps/horror/models.py:16
-#: apps/horror/models.py:46 apps/magic/models.py:23 apps/magic/models.py:36
-#: apps/magic/models.py:49 apps/magic/models.py:72 apps/magic/models.py:171
-#: apps/magic/models.py:230 apps/magic/models.py:257 apps/pantheon/models.py:12
-#: apps/pantheon/models.py:45 apps/pantheon/models.py:84
-#: apps/plots/models.py:90 apps/plots/models.py:513 apps/plots/models.py:528
-#: apps/plots/models.py:548 apps/potions/models.py:17 apps/potions/models.py:38
-#: apps/potions/models.py:79 apps/potions/models.py:119
-#: apps/rules/models.py:327 apps/rules/models.py:407 apps/rules/models.py:481
-#: apps/rules/models.py:501 apps/rules/models.py:532 apps/rules/models.py:562
-#: apps/rules/models.py:650 apps/rules/models.py:798 apps/rules/models.py:813
-#: apps/rules/models.py:841 apps/rules/models.py:928 apps/rules/models.py:1021
-#: apps/table/models.py:72 apps/table/models.py:232 apps/table/models.py:564
-#: apps/vehicles/models.py:25 apps/vehicles/models.py:53
-#: apps/vehicles/models.py:113 apps/vehicles/models.py:180
-#: apps/vehicles/models.py:222 apps/vehicles/models.py:430
-#: apps/worlds/models.py:170 apps/worlds/models.py:409
-#: apps/worlds/models.py:574 apps/worlds/models.py:586
-#: apps/worlds/models.py:669 apps/worlds/models.py:704
-#: apps/worlds/models.py:725
+#: apps/horror/models.py:46 apps/knowledge/models.py:38 apps/magic/models.py:23
+#: apps/magic/models.py:36 apps/magic/models.py:49 apps/magic/models.py:72
+#: apps/magic/models.py:171 apps/magic/models.py:230 apps/magic/models.py:257
+#: apps/pantheon/models.py:12 apps/pantheon/models.py:45
+#: apps/pantheon/models.py:84 apps/plots/models.py:90 apps/plots/models.py:513
+#: apps/plots/models.py:528 apps/plots/models.py:548 apps/potions/models.py:17
+#: apps/potions/models.py:38 apps/potions/models.py:79
+#: apps/potions/models.py:119 apps/rules/models.py:327 apps/rules/models.py:407
+#: apps/rules/models.py:481 apps/rules/models.py:501 apps/rules/models.py:532
+#: apps/rules/models.py:562 apps/rules/models.py:650 apps/rules/models.py:798
+#: apps/rules/models.py:813 apps/rules/models.py:841 apps/rules/models.py:928
+#: apps/rules/models.py:1021 apps/table/models.py:72 apps/table/models.py:232
+#: apps/table/models.py:564 apps/vehicles/models.py:25
+#: apps/vehicles/models.py:53 apps/vehicles/models.py:113
+#: apps/vehicles/models.py:180 apps/vehicles/models.py:222
+#: apps/vehicles/models.py:430 apps/worlds/models.py:170
+#: apps/worlds/models.py:409 apps/worlds/models.py:574
+#: apps/worlds/models.py:586 apps/worlds/models.py:669
+#: apps/worlds/models.py:704 apps/worlds/models.py:725
 msgid "name"
 msgstr "Name"
 
@@ -721,7 +721,7 @@ msgstr "Schablonen"
 
 #: apps/armory/templates/armory/_tabs.html:29
 #: apps/armory/templates/armory/material_overview.html:60
-#: apps/knowledge/tests/test_mcp.py:891
+#: apps/knowledge/tests/test_mcp.py:912
 #: apps/plots/templates/plots/library.html:4
 #: apps/plots/templates/plots/library.html:5
 #: apps/plots/templates/plots/library.html:9
@@ -1335,7 +1335,7 @@ msgstr "Zusammenfassung"
 #: apps/characters/models/reputation.py:22 apps/characters/models/traits.py:52
 #: apps/characters/models/traits.py:228 apps/forum/models.py:21
 #: apps/forum/models.py:27 apps/forum/models.py:31 apps/forum/models.py:37
-#: apps/forum/models.py:55 apps/forum/models.py:119 apps/knowledge/models.py:31
+#: apps/forum/models.py:55 apps/forum/models.py:119 apps/knowledge/models.py:45
 #: apps/portal/models.py:23 phasesix/models.py:32
 msgid "created at"
 msgstr "Erzeugt am"
@@ -7121,30 +7121,40 @@ msgstr "Eigenarten"
 msgid "Add Quirk"
 msgstr "Eigenart hinzufügen"
 
-#: apps/knowledge/models.py:27 apps/table/models.py:396
+#: apps/knowledge/models.py:33 apps/table/models.py:396
 #: apps/table/models.py:422
 msgid "user"
 msgstr "Benutzer"
 
-#: apps/knowledge/models.py:29
+#: apps/knowledge/models.py:41
+msgid "The LLM client the token is for."
+msgstr "Der LLM-Client, für den der Token gilt."
+
+#: apps/knowledge/models.py:43
 msgid "digest"
 msgstr "Prüfsumme"
 
-#: apps/knowledge/models.py:30
+#: apps/knowledge/models.py:44
 msgid "prefix"
 msgstr "Präfix"
 
-#: apps/knowledge/models.py:32
+#: apps/knowledge/models.py:46
 msgid "last used at"
 msgstr "Zuletzt benutzt am"
 
-#: apps/knowledge/models.py:35
+#: apps/knowledge/models.py:49
 msgid "access token"
 msgstr "Zugangstoken"
 
-#: apps/knowledge/models.py:36
+#: apps/knowledge/models.py:50
 msgid "access tokens"
 msgstr "Zugangstokens"
+
+#: apps/knowledge/models.py:69
+#, python-format
+msgid ""
+"You already have %(max)d tokens. Revoke one before you generate another."
+msgstr "Du hast schon %(max)d Tokens. Widerrufe einen, bevor du einen neuen erzeugst."
 
 #: apps/knowledge/prompts.py:238
 msgid "Work on a plot"
@@ -7186,7 +7196,7 @@ msgid "Copied"
 msgstr "Kopiert"
 
 #: apps/knowledge/templates/knowledge/_copy_snippet.html:13
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:31
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:37
 msgctxt "clipboard"
 msgid "Copy"
 msgstr "Kopieren"
@@ -7222,11 +7232,16 @@ msgstr ""
 "Alles, was es ändert, wird unter deinem Namen gespeichert. Gib den Token nur "
 "an Software weiter, der du vertraust."
 
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:21
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:23
+#, python-format
+msgid "Your new token for %(name)s"
+msgstr "Dein neuer Token für %(name)s"
+
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:25
 msgid "Your new token"
 msgstr "Dein neuer Token"
 
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:22
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:28
 msgid ""
 "It is shown only now. Copy it into your client; the snippets below already "
 "contain it."
@@ -7234,45 +7249,76 @@ msgstr ""
 "Er wird nur jetzt angezeigt. Kopiere ihn in deinen Client; die Vorlagen "
 "unten enthalten ihn bereits."
 
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:28
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:34
 msgid "Token copied"
 msgstr "Token kopiert"
 
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:29
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:35
 msgid "Paste it into your LLM client."
 msgstr "Füge ihn in deinen LLM-Client ein."
 
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:38
-#, python-format
-msgid "Token %(prefix)s… created on %(created)s."
-msgstr "Token %(prefix)s… erstellt am %(created)s."
-
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:42
-#, python-format
-msgid "Last used %(used)s."
-msgstr "Zuletzt benutzt %(used)s."
-
 #: apps/knowledge/templates/knowledge/_profile_card_body.html:44
-msgid "Not used yet."
-msgstr "Noch nicht benutzt."
+msgid "Your tokens"
+msgstr "Deine Tokens"
 
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:48
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:50
+msgid "Unnamed token"
+msgstr "Unbenannter Token"
+
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:54
+#, python-format
+msgid "created on %(created)s"
+msgstr "erstellt am %(created)s"
+
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:57
+#, python-format
+msgid "last used %(used)s"
+msgstr "zuletzt benutzt %(used)s"
+
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:59
+msgid "not used yet"
+msgstr "noch nicht benutzt"
+
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:70
+#, python-format
+msgid "Revoke token %(name)s"
+msgstr "Token %(name)s widerrufen"
+
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:73
+msgid "Revoke"
+msgstr "Widerrufen"
+
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:80
 msgid "You have no token yet."
 msgstr "Du hast noch keinen Token."
 
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:61
-msgid "Generate new token"
-msgstr "Neuen Token erzeugen"
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:97
+msgid "Client name"
+msgstr "Name des Clients"
 
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:61
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:106
+msgid "e.g. Claude Desktop"
+msgstr "z. B. Claude Desktop"
+
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:112
 msgid "Generate token"
 msgstr "Token erzeugen"
 
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:74
-msgid "Revoke token"
-msgstr "Token widerrufen"
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:121
+#, python-format
+msgid ""
+"One token per LLM client, up to %(max)s. Revoking one leaves the others "
+"working."
+msgstr "Ein Token pro LLM-Client, höchstens %(max)s. Wenn du einen widerrufst, funktionieren die anderen weiter."
 
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:83
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:129
+#, python-format
+msgid ""
+"You have the maximum of %(max)s tokens. Revoke one you no longer use to "
+"generate another."
+msgstr "Du hast schon %(max)s Tokens, mehr gehen nicht. Widerrufe einen, den du nicht mehr nutzt, um einen neuen zu erzeugen."
+
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:138
 #, python-format
 msgid ""
 "Replace %(placeholder)s with your token. Generate a new one if you no longer "
@@ -7281,15 +7327,15 @@ msgstr ""
 "Ersetze %(placeholder)s durch deinen Token. Erzeuge einen neuen, wenn du ihn "
 "nicht mehr hast."
 
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:88
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:143
 msgid "Connect a client"
 msgstr "Client verbinden"
 
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:93
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:148
 msgid "Prompts"
 msgstr "Prompts"
 
-#: apps/knowledge/templates/knowledge/_profile_card_body.html:95
+#: apps/knowledge/templates/knowledge/_profile_card_body.html:150
 msgid ""
 "Clients with MCP prompt support offer these directly; otherwise paste one "
 "into the chat and fill in the placeholders."
@@ -7297,15 +7343,15 @@ msgstr ""
 "Clients mit Unterstützung für MCP-Prompts bieten sie direkt an; sonst füge "
 "einen in den Chat ein und fülle die Platzhalter aus."
 
-#: apps/knowledge/views.py:39
+#: apps/knowledge/views.py:44
 msgid "Run this in a terminal."
 msgstr "Im Terminal ausführen."
 
-#: apps/knowledge/views.py:45
+#: apps/knowledge/views.py:50
 msgid "Add this to the client's mcp.json."
 msgstr "In die mcp.json des Clients eintragen."
 
-#: apps/knowledge/views.py:51
+#: apps/knowledge/views.py:56
 msgid ""
 "Add this to ~/.codex/config.toml and set the environment variable "
 "PHASESIX_TOKEN to your token. Older Codex versions also need "
@@ -7315,7 +7361,7 @@ msgstr ""
 "auf deinen Token setzen. Ältere Codex-Versionen brauchen außerdem "
 "experimental_use_rmcp_client = true am Anfang der Datei."
 
-#: apps/knowledge/views.py:62
+#: apps/knowledge/views.py:67
 msgid ""
 "Add an MCP server (Streamable HTTP) with bearer authentication under "
 "external tools."
@@ -7323,19 +7369,19 @@ msgstr ""
 "Unter den externen Werkzeugen einen MCP-Server (Streamable HTTP) mit Bearer-"
 "Authentifizierung hinzufügen."
 
-#: apps/knowledge/views.py:68
+#: apps/knowledge/views.py:73
 msgid "Markdown mirror"
 msgstr "Markdown-Spiegel"
 
-#: apps/knowledge/views.py:69
+#: apps/knowledge/views.py:74
 msgid "Read the same documents without MCP, e.g. with curl."
 msgstr "Dieselben Dokumente ohne MCP lesen, z. B. mit curl."
 
-#: apps/knowledge/views.py:73
+#: apps/knowledge/views.py:78
 msgid "Image upload"
 msgstr "Bild hochladen"
 
-#: apps/knowledge/views.py:75
+#: apps/knowledge/views.py:80
 msgid ""
 "Upload an image to a document you may edit, here a character portrait. Use "
 "slot=backdrop for the backdrop image."
@@ -7343,7 +7389,7 @@ msgstr ""
 "Ein Bild in ein Dokument hochladen, das du bearbeiten darfst, hier ein "
 "Charakterporträt. Mit slot=backdrop wird das Hintergrundbild ersetzt."
 
-#: apps/knowledge/views.py:128
+#: apps/knowledge/views.py:136
 msgid "<your token>"
 msgstr "<dein Token>"
 
@@ -16731,6 +16777,9 @@ msgstr "Bereiche"
 msgid "Page actions"
 msgstr "Seitenaktionen"
 
+#~ msgid "Generate new token"
+#~ msgstr "Neuen Token erzeugen"
+
 #~ msgid ""
 #~ "Your world belongs to you and the campaigns set in it. Its wiki is read "
 #~ "by everyone who may view one of those campaigns."
@@ -18354,9 +18403,6 @@ msgstr "Seitenaktionen"
 #~ msgid "It's not possible to create a spell with zero or negative cost."
 #~ msgstr ""
 #~ "Es ist nicht möglich einen Zauber mit 0 oder weniger Kosten zu erstellen."
-
-#~ msgid "Unnamed Spell"
-#~ msgstr "Unbenannter Zauber"
 
 #~ msgid "Spell created."
 #~ msgstr "Zauber erschaffen."
