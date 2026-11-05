@@ -13,7 +13,7 @@ urlpatterns = [
     path("mcp", McpView.as_view(), name="mcp"),
     path("access/", AccessCardView.as_view(), name="access_card"),
     path("access/token/", TokenCreateView.as_view(), name="token_create"),
-    path("access/revoke/", TokenRevokeView.as_view(), name="token_revoke"),
+    path("access/revoke/<int:pk>/", TokenRevokeView.as_view(), name="token_revoke"),
     path("upload/<str:signed>", UploadUrlView.as_view(), name="upload"),
     path(
         "table-upload/<str:signed>",

@@ -337,18 +337,32 @@ class AuthTest(KnowledgeTestCase):
         stored = [str(value) for value in vars(access_token).values()]
         self.assertNotIn(self.token, stored)
 
-        new_token = AccessToken.issue(self.user)
-        self.assertEqual(AccessToken.objects.filter(user=self.user).count(), 1)
-        self.assertUnauthorized(self.mirror("index.md"))
-        self.assertEqual(self.mirror("index.md", token=new_token).status_code, 200)
+    def test_a_user_holds_up_to_ten_tokens_that_all_work(self):
+        tokens = [AccessToken.issue(self.user, f"LLM {n}") for n in range(2, 11)]
+        self.assertEqual(self.user.access_tokens.count(), AccessToken.MAX_PER_USER)
+        for token in (self.token, *tokens):
+            with self.subTest(token=token[:8]):
+                self.assertEqual(self.mirror("index.md", token=token).status_code, 200)
+        with self.assertRaises(ValidationError) as raised:
+            AccessToken.issue(self.user, "LLM 11")
+        self.assertEqual(raised.exception.code, "too_many_tokens")
+        self.assertEqual(self.user.access_tokens.count(), AccessToken.MAX_PER_USER)
+
+        self.user.access_tokens.get(name="LLM 2").delete()
+        self.assertUnauthorized(self.mirror("index.md", token=tokens[0]))
+        self.assertEqual(self.mirror("index.md").status_code, 200)
+        AccessToken.issue(self.user, "LLM 11")
 
     def test_too_many_requests_are_rate_limited(self):
+        second = AccessToken.issue(self.user, "Codex")
         with mock.patch("apps.knowledge.mcp.RATE", "2/m"):
             self.assertEqual(self.mirror("index.md").status_code, 200)
             self.assertEqual(self.mirror("index.md").status_code, 200)
             self.assertEqual(self.mirror("index.md").status_code, 429)
             self.assertEqual(self.rpc_status(), 429)
-        self.assertIsNotNone(AccessToken.objects.get(user=self.user).last_used_at)
+            # The user's other tokens share the quota.
+            self.assertEqual(self.mirror("index.md", token=second).status_code, 429)
+        self.assertIsNotNone(self.user.access_tokens.get(name="").last_used_at)
 
     def rpc_status(self):
         return self.post_rpc({"jsonrpc": "2.0", "id": 1, "method": "ping"}).status_code
@@ -728,15 +742,22 @@ class UploadUrlTest(KnowledgeTestCase):
         no_ai = self.signed_url(AccessToken.objects.get(user=user))
         self.assertRefused(self.put(no_ai), 403, "not enabled")
 
-        # A replaced or revoked token kills the URL, so does deactivating the user.
-        AccessToken.issue(self.user)
+        # The URL is signed with the token the tool was called with.
+        codex_url = self.upload_url(token=AccessToken.issue(self.user, "Codex"))
+        codex = self.user.access_tokens.get(name="Codex")
+        payload = signing.loads(
+            codex_url.removeprefix("/llm/upload/"), salt=UPLOAD_URL_SALT
+        )
+        self.assertEqual(payload["token"], codex.pk)
+        # Revoking a token kills only its own URLs; deactivating the user all.
+        self.user.access_tokens.exclude(pk=codex.pk).delete()
         self.assertRefused(self.put(url), 403, "has been revoked")
-        url = self.signed_url(AccessToken.objects.get(user=self.user))
         self.user.is_active = False
         self.user.save()
-        self.assertRefused(self.put(url), 403, "has been revoked")
-        AccessToken.objects.filter(user=self.user).delete()
-        self.assertRefused(self.put(url), 403, "has been revoked")
+        self.assertRefused(self.put(codex_url), 403, "has been revoked")
+        self.user.is_active = True
+        self.user.save()
+        self.assertEqual(self.put(codex_url).status_code, 200)
 
     def test_the_tool_checks_document_and_slot(self):
         for path, slot, message in (
