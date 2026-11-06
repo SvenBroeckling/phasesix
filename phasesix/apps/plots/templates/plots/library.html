@@ -33,7 +33,9 @@
             {% endif %}
             <span class="catalog-card-shade"></span>
             <div class="catalog-card-heading">
-              <span class="catalog-card-type">{{ plot.world_extension }} · {{ plot.epoch_extension }}</span>
+              {% if not request.world %}
+                <span class="catalog-card-type">{{ plot.world_extension }} · {{ plot.epoch_extension }}</span>
+              {% endif %}
               <h3><a class="catalog-card-title-link" href="{{ plot_url }}">{{ plot.name }}</a></h3>
             </div>
           </div>

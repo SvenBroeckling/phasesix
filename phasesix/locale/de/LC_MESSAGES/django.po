@@ -2235,7 +2235,7 @@ msgid ""
 "Delete the campaign with its plot, homebrew, tables and dice log. Player "
 "characters stay and only leave the campaign."
 msgstr ""
-"Löscht die Kampagne mit ihrem Abenteuer, Homebrew, Spieltischen und "
+"Löscht die Kampagne samt Abenteuer, Homebrew, Spieltischen und "
 "Würfelprotokoll. Die Spielercharaktere bleiben erhalten und verlassen nur "
 "die Kampagne."
 
