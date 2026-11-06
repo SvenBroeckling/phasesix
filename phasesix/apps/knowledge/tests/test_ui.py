@@ -236,13 +236,17 @@ class PlotPromptTest(KnowledgeTestCase):
         self.assertIn("dramaturgy-gm-menu", page)
         self.assertNotIn("Copy LLM prompt", page)
 
-        # A master plot's menu offers it to staff with AI access.
+        # A master's editor offers it to staff with AI access in its page
+        # menu; the plot itself has no menu of its own there.
         self.client.force_login(self.staff)
         response = self.client.get(
-            reverse("plots:xhr_master_plot_view", kwargs={"plot_pk": self.master.pk})
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk})
         )
         self.assertEqual(response.status_code, 200)
-        text = self.copied_prompt(response.content.decode())
+        page = response.content.decode()
+        self.assertNotIn("dramaturgy-gm-menu", page)
+        menu = page[page.index('id="master-plot-actions"') :]
+        text = self.copied_prompt(menu)
         self.assertEqual(text, plot_prompt(self.master, self.staff))
         self.assertNotIn("The plot belongs to the campaign", text)
         self.assertIn(f"/plots/{self.master.pk}/tables/index.md", text)

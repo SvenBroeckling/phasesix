@@ -18,7 +18,7 @@ from django.test import (
 from django.urls import Resolver404, resolve, reverse
 from django.utils.translation import gettext, ngettext
 
-from apps.campaigns.models import Campaign
+from apps.campaigns.models import Campaign, Roll
 from apps.campaigns.views import CreateCampaignDataView
 from apps.characters.models import Character
 from apps.worlds.models import World
@@ -1305,6 +1305,286 @@ class CampaignPlotTemplateTests(TestCase):
         self.assertContains(response, self.campaign_plot.name)
 
 
+class CampaignDeletionTests(TestCase):
+    """The game master deletes a campaign with what is only the campaign's."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap, ItemType
+        from apps.characters.models import Pronoun
+        from apps.plots.models import Handout, Location, Plot, PlotElement
+        from apps.rules.models import (
+            Extension,
+            Foe,
+            FoeAction,
+            FoeType,
+            Lineage,
+            Template,
+            TemplateCategory,
+        )
+        from apps.table.models import Table
+
+        cls.game_master = User.objects.create_user("delete-gm")
+        cls.player = User.objects.create_user("delete-player")
+        cls.stranger = User.objects.create_user("delete-stranger")
+        cls.currency = CurrencyMap.objects.create(name="Coins")
+        cls.epoch = Extension.objects.create(
+            name_de="Epoch", identifier="delete-epoch", type="e"
+        )
+        cls.world = Extension.objects.create(
+            name_de="World", identifier="delete-world", type="w"
+        )
+        cls.campaign = cls.create_campaign("Doomed campaign")
+        cls.other_campaign = cls.create_campaign("Other campaign")
+        cls.item_type = ItemType.objects.create(name_de="Tools")
+        cls.foe_type = FoeType.objects.create(name_de="Beasts")
+        campaign_brew = {"is_homebrew": True, "homebrew_campaign": cls.campaign}
+
+        # The campaign's homebrew: a lineage and an item its player character
+        # uses, a reviewed template and a foe with its action nobody uses.
+        cls.lineage = Lineage.objects.create(name_de="Brewed folk", **campaign_brew)
+        cls.used_item = cls.item("Used tool", **campaign_brew)
+        cls.unused_item = cls.item("Unused tool", **campaign_brew)
+        cls.template = Template.objects.create(
+            name_de="Reviewed craft",
+            category=TemplateCategory.objects.create(name_de="Crafts"),
+            keep_as_homebrew=True,
+            **campaign_brew,
+        )
+        cls.foe = Foe.objects.create(
+            name_de="Brewed wolf", type=cls.foe_type, **campaign_brew
+        )
+        cls.foe_action = FoeAction.objects.create(
+            foe=cls.foe, name_de="Bite", effect_de="Hurts.", **campaign_brew
+        )
+        cls.canon_item = cls.item(
+            "Promoted tool", is_homebrew=False, homebrew_campaign=cls.campaign
+        )
+        cls.other_brew = cls.item(
+            "Other tool", is_homebrew=True, homebrew_campaign=cls.other_campaign
+        )
+
+        pronoun = Pronoun.objects.create(nominative_de="they", dative_de="them")
+        cls.pc = Character.objects.create(
+            name="Survivor",
+            created_by=cls.player,
+            campaign=cls.campaign,
+            pronoun=pronoun,
+            lineage=cls.lineage,
+            currency_map=cls.currency,
+        )
+        cls.pc.characteritem_set.create(item=cls.used_item, quantity=1)
+        cls.pc_brew = cls.item(
+            "Survivor's tool",
+            is_homebrew=True,
+            homebrew_campaign=cls.campaign,
+            homebrew_character=cls.pc,
+        )
+
+        # The plot copy with a scene, an NPC, a handout and a location.
+        cls.plot = Plot.objects.create(
+            name="Doomed plot",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=cls.epoch,
+            world_extension=cls.world,
+            created_by=cls.game_master,
+            campaign=cls.campaign,
+        )
+        chapter = PlotElement.objects.create(plot=cls.plot, name="Chapter")
+        cls.scene = PlotElement.objects.create(
+            plot=cls.plot, parent=chapter, name="Scene"
+        )
+        cls.handout = Handout.objects.create(name="Letter", description="")
+        cls.location = Location.objects.create(name="Tower", description="")
+        cls.scene.handouts.add(cls.handout)
+        cls.scene.locations.add(cls.location)
+        cls.npc = Character.objects.create(
+            name="Plot NPC",
+            created_by=cls.game_master,
+            plot=cls.plot,
+            pronoun=pronoun,
+            lineage=Lineage.objects.create(name_de="Human"),
+            currency_map=cls.currency,
+        )
+        cls.scene.npc.add(cls.npc)
+        cls.npc.characteritem_set.create(item=cls.unused_item, quantity=1)
+
+        # Masters published from the campaign record it in homebrew_campaign.
+        cls.master = cls.create_master("Published master", is_homebrew=False)
+        cls.private_master = cls.create_master("Private master", is_homebrew=True)
+        cls.lore = Foe.objects.create(
+            name_de="Lore wolf",
+            type=cls.foe_type,
+            is_homebrew=True,
+            homebrew_plot=cls.master,
+            copied_from=cls.foe,
+        )
+        master_element = PlotElement.objects.create(plot=cls.master, name="Den")
+        master_element.foes.add(cls.lore)
+        # A foe of the campaign a master still links is kept for the master.
+        cls.linked_foe = Foe.objects.create(
+            name_de="Linked wolf", type=cls.foe_type, **campaign_brew
+        )
+        master_element.foes.add(cls.linked_foe)
+
+        cls.table = Table.objects.create(campaign=cls.campaign, name="Ruins")
+        Roll.objects.create(campaign=cls.campaign, character=cls.pc, results_csv="6")
+        cls.url = reverse(
+            "campaigns:xhr_delete_campaign", kwargs={"pk": cls.campaign.pk}
+        )
+
+    @classmethod
+    def create_campaign(cls, name):
+        return Campaign.objects.create(
+            name=name,
+            created_by=cls.game_master,
+            world_extension=cls.world,
+            epoch_extension=cls.epoch,
+            currency_map=cls.currency,
+        )
+
+    @classmethod
+    def create_master(cls, name, is_homebrew):
+        from apps.plots.models import Plot
+
+        return Plot.objects.create(
+            name=name,
+            player_abstract="",
+            gm_description="",
+            epoch_extension=cls.epoch,
+            world_extension=cls.world,
+            created_by=cls.game_master,
+            is_homebrew=is_homebrew,
+            homebrew_campaign=cls.campaign,
+        )
+
+    @classmethod
+    def item(cls, name, **fields):
+        from apps.armory.models import Item
+
+        return Item.objects.create(
+            name_de=name, type=cls.item_type, weight=1, price=1, **fields
+        )
+
+    def test_only_the_game_master_may_delete_the_campaign(self):
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(self.url).status_code, 403)
+                response = self.client.post(self.url, {"name": self.campaign.name})
+                self.assertEqual(response.status_code, 403)
+        self.client.logout()
+        response = self.client.post(self.url, {"name": self.campaign.name})
+        self.assertEqual(response.status_code, 302)  # to the login page
+
+        # The game master has to type the campaign's name.
+        self.client.force_login(self.game_master)
+        response = self.client.post(self.url, {"name": "Doomed"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors)
+        self.assertTrue(Campaign.objects.filter(pk=self.campaign.pk).exists())
+
+    def test_deleting_removes_what_only_the_campaign_has(self):
+        from apps.armory.models import Item
+        from apps.plots.models import Handout, Location, Plot, PlotElement
+        from apps.rules.models import Foe, FoeAction, Lineage, Template
+        from apps.table.models import Table
+
+        self.client.force_login(self.game_master)
+        modal = self.client.get(self.url)
+        self.assertEqual(
+            (
+                modal.context["plot"],
+                modal.context["element_count"],
+                modal.context["npc_count"],
+                modal.context["homebrew_count"],
+                modal.context["table_count"],
+                modal.context["roll_count"],
+                modal.context["player_characters"],
+            ),
+            # Unused item, template and foe; the PC's lineage and item stay.
+            (self.plot, 2, 1, 3, 1, 1, [self.pc]),
+        )
+        # The modal counts in a rolled-back run of the deletion.
+        self.assertTrue(Item.objects.filter(pk=self.unused_item.pk).exists())
+        self.assertTrue(Character.objects.filter(pk=self.npc.pk).exists())
+
+        response = self.client.post(
+            self.url, {"name": f" {self.campaign.name} "}, HTTP_HX_REQUEST="true"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response["HX-Redirect"], self.game_master.profile.get_absolute_url()
+        )
+        self.assertFalse(Campaign.objects.filter(pk=self.campaign.pk).exists())
+        self.assertFalse(Plot.objects.filter(pk=self.plot.pk).exists())
+        self.assertFalse(PlotElement.objects.filter(pk=self.scene.pk).exists())
+        self.assertFalse(Character.objects.filter(pk=self.npc.pk).exists())
+        self.assertFalse(Handout.objects.filter(pk=self.handout.pk).exists())
+        self.assertFalse(Location.objects.filter(pk=self.location.pk).exists())
+        self.assertFalse(Table.objects.filter(pk=self.table.pk).exists())
+        self.assertFalse(Roll.objects.exists())
+        self.assertFalse(Item.objects.filter(pk=self.unused_item.pk).exists())
+        self.assertFalse(Template.objects.filter(pk=self.template.pk).exists())
+        self.assertFalse(Foe.objects.filter(pk=self.foe.pk).exists())
+        self.assertFalse(FoeAction.objects.filter(pk=self.foe_action.pk).exists())
+
+        # The player character only leaves the campaign and keeps its sheet:
+        # homebrew it uses becomes its own, homebrew it made stays its own.
+        self.pc.refresh_from_db()
+        self.assertIsNone(self.pc.campaign)
+        self.assertEqual(self.pc.lineage, self.lineage)
+        self.assertEqual(
+            list(self.pc.characteritem_set.values_list("item", flat=True)),
+            [self.used_item.pk],
+        )
+        for obj in (
+            Lineage.objects.get(pk=self.lineage.pk),
+            self.used_item,
+            self.pc_brew,
+        ):
+            with self.subTest(homebrew=str(obj)):
+                obj.refresh_from_db()
+                self.assertEqual(
+                    (obj.is_homebrew, obj.homebrew_campaign, obj.homebrew_character),
+                    (True, None, self.pc),
+                )
+        # Canon that came from the campaign and other campaigns' homebrew stay.
+        self.assertTrue(Item.objects.filter(pk=self.canon_item.pk).exists())
+        self.other_brew.refresh_from_db()
+        self.assertEqual(self.other_brew.homebrew_campaign, self.other_campaign)
+
+    def test_master_plots_from_the_campaign_survive_with_their_lore(self):
+        from apps.plots.models import Plot
+        from apps.rules.models import Foe
+
+        self.client.force_login(self.game_master)
+        self.client.post(self.url, {"name": self.campaign.name})
+
+        self.assertFalse(Campaign.objects.filter(pk=self.campaign.pk).exists())
+        for master in (self.master, self.private_master):
+            with self.subTest(master=master.name):
+                master.refresh_from_db()
+                self.assertIsNone(master.homebrew_campaign)
+                self.assertTrue(master.is_master)
+        self.lore.refresh_from_db()
+        self.assertEqual(self.lore.homebrew_plot, self.master)
+        self.assertIsNone(self.lore.copied_from)
+        # The campaign's foe the master links stays linked, without an owner.
+        self.linked_foe.refresh_from_db()
+        self.assertIsNone(self.linked_foe.homebrew_campaign)
+        self.assertEqual(
+            set(Plot.objects.get(pk=self.master.pk).plotelement_set.get().foes.all()),
+            {self.lore, self.linked_foe},
+        )
+        self.assertEqual(Foe.objects.filter(homebrew_plot=self.master).count(), 1)
+
+
 class CampaignDataPageTests(TestCase):
     """The last creation step: floating fields, a summary, plot_pk passthrough."""
 
@@ -2476,6 +2756,8 @@ class CampaignHomebrewTabTests(TestCase):
         self.assertContains(
             response, 'class="btn btn-link btn-sm campaign-homebrew-add"', count=8
         )
+        # Edit and delete for every object, the player characters' brews too.
+        self.assertContains(response, "data-homebrew-actions", count=16)
         self.assertNotContains(response, "campaign-homebrew-empty")
 
         # The queries do not grow per card.
@@ -2496,6 +2778,210 @@ class CampaignHomebrewTabTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, 'class="campaign-homebrew-empty"')
         self.assertNotContains(response, "campaign_pk=")
+
+    HOMEBREW_TYPES = (
+        "item",
+        "weapon",
+        "riot_gear",
+        "spell",
+        "template",
+        "quirk",
+        "language",
+        "foe",
+    )
+
+    def homebrew_url(self, name, obj, object_type, campaign=None):
+        return reverse(
+            f"campaigns:{name}",
+            kwargs={
+                "pk": (campaign or self.campaign).pk,
+                "object_type": object_type,
+                "homebrew_pk": obj.pk,
+            },
+        )
+
+    @staticmethod
+    def form_data(form):
+        """What submitting ``form`` unchanged sends, without its file fields."""
+        from django import forms
+
+        data = {}
+        for name, field in form.fields.items():
+            value = form[name].value()
+            if isinstance(field, forms.FileField) or value is None:
+                continue
+            if isinstance(field, forms.BooleanField):
+                if value:
+                    data[name] = "on"
+            elif isinstance(value, (list, tuple)):
+                data[name] = [getattr(v, "pk", v) for v in value]
+            else:
+                data[name] = value
+        return data
+
+    def test_game_master_edits_every_type_in_german_and_english(self):
+        from apps.campaigns.homebrew import campaign_homebrew
+        from apps.curators_desk.lore import lore_form
+        from apps.rules.models import FoeAction
+
+        self.brew(1, character=self.character, created_by=self.player)
+        self.client.force_login(self.game_master)
+        for object_type in self.HOMEBREW_TYPES:
+            with self.subTest(object_type=object_type):
+                obj = campaign_homebrew(self.campaign, object_type).get()
+                url = self.homebrew_url("xhr_update_homebrew", obj, object_type)
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+                data = self.form_data(lore_form(type(obj), instance=obj))
+                data.update(name_de="Neuer Name", name_en="New name")
+                if object_type == "foe":
+                    action = FoeAction.objects.create(
+                        foe=obj, name_de="Biss", effect_de="Schaden"
+                    )
+                    data.update(
+                        {
+                            "actions-TOTAL_FORMS": 1,
+                            "actions-INITIAL_FORMS": 1,
+                            "actions-0-id": action.pk,
+                            "actions-0-foe": obj.pk,
+                            "actions-0-skill": action.skill,
+                            "actions-0-name_de": "Biss",
+                            "actions-0-name_en": "Bite",
+                            "actions-0-effect_de": "Schaden",
+                            "actions-0-effect_en": "Damage",
+                        }
+                    )
+                response = self.client.post(url, data)
+
+                self.assertEqual(response.status_code, 302, response.content)
+                obj.refresh_from_db()
+                self.assertEqual((obj.name_de, obj.name_en), ("Neuer Name", "New name"))
+                # Still the campaign's homebrew, brewed by the same character.
+                self.assertTrue(obj.is_homebrew)
+                self.assertEqual(obj.homebrew_campaign, self.campaign)
+                self.assertEqual(obj.homebrew_character, self.character)
+                if object_type == "foe":
+                    action.refresh_from_db()
+                    self.assertEqual(
+                        (action.name_en, action.effect_en), ("Bite", "Damage")
+                    )
+
+    def test_only_the_campaigns_game_master_reaches_its_homebrew(self):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import Item
+
+        self.brew(1)
+        item = Item.objects.get(homebrew_campaign=self.campaign)
+        other_gm = User.objects.create_user("brew-other-gm")
+        other_campaign = Campaign.objects.create(
+            name="Other brew campaign",
+            created_by=other_gm,
+            world_extension=self.campaign.world_extension,
+            epoch_extension=self.campaign.epoch_extension,
+            currency_map=self.campaign.currency_map,
+        )
+        canon = Item.objects.create(
+            name_de="Canon now",
+            type=self.types["item"],
+            weight=1,
+            price=1,
+            homebrew_campaign=self.campaign,
+        )
+        cases = (
+            ("player", self.player, item, self.campaign, "item", 403),
+            ("other game master", other_gm, item, self.campaign, "item", 403),
+            ("through own campaign", other_gm, item, other_campaign, "item", 404),
+            ("canon content", self.game_master, canon, self.campaign, "item", 404),
+            ("wrong type", self.game_master, item, self.campaign, "weapon", 404),
+            ("unknown type", self.game_master, item, self.campaign, "vehicle", 404),
+        )
+        for label, user, obj, campaign, object_type, status in cases:
+            self.client.force_login(user)
+            for name in ("xhr_update_homebrew", "xhr_delete_homebrew"):
+                url = self.homebrew_url(name, obj, object_type, campaign=campaign)
+                with self.subTest(label, view=name):
+                    self.assertEqual(self.client.get(url).status_code, status)
+                    self.assertEqual(
+                        self.client.post(url, {"name_de": "Taken"}).status_code,
+                        status,
+                    )
+        item.refresh_from_db()
+        self.assertEqual(item.name_de, "Brew 0 gm")
+        self.assertTrue(Item.objects.filter(pk=canon.pk).exists())
+
+    def test_delete_is_refused_while_a_character_holds_the_object(self):
+        from apps.armory.models import Item, Weapon
+
+        self.brew(1)
+        item = Item.objects.get(homebrew_campaign=self.campaign)
+        other = Item.objects.create(
+            name_de="Other campaign's brew",
+            type=self.types["item"],
+            weight=1,
+            price=1,
+            is_homebrew=True,
+        )
+        held = self.character.characteritem_set.create(item=item)
+        url = self.homebrew_url("xhr_delete_homebrew", item, "item")
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(url)
+        self.assertEqual(response.context["characters"], [self.character])
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.context["characters"], [self.character])
+        self.assertTrue(Item.objects.filter(pk=item.pk).exists())
+
+        held.delete()
+        self.assertEqual(self.client.get(url).context["characters"], [])
+        response = self.client.post(url)
+        self.assertRedirects(
+            response,
+            self.campaign.get_absolute_url() + "#homebrew",
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(Item.objects.filter(pk=item.pk).exists())
+        # Other homebrew, the campaign's and elsewhere, stays.
+        self.assertTrue(Item.objects.filter(pk=other.pk).exists())
+        self.assertTrue(Weapon.objects.filter(homebrew_campaign=self.campaign).exists())
+
+    def test_delete_names_what_else_it_changes(self):
+        from apps.armory.models import Item
+        from apps.rules.models import Lineage, Template, TemplateRequirement
+
+        self.brew(1)
+        template = Template.objects.get(homebrew_campaign=self.campaign)
+        advanced = Template.objects.create(
+            name_de="Advanced", category=self.types["template"]
+        )
+        TemplateRequirement.objects.create(
+            template=advanced, required_template=template
+        )
+        # Its own requirements go with it unmentioned.
+        TemplateRequirement.objects.create(
+            template=template, required_template=advanced
+        )
+        Lineage.objects.create(name_de="Brewed folk", template=template)
+        Lineage.objects.create(name_de="Brewed kin", template=template)
+        item = Item.objects.get(homebrew_campaign=self.campaign)
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(
+            self.homebrew_url("xhr_delete_homebrew", template, "template"),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+        self.assertEqual(
+            response.context["effects"],
+            [
+                "2 lineages lose it as their template.",
+                "1 other template no longer requires it.",
+            ],
+        )
+        response = self.client.get(
+            self.homebrew_url("xhr_delete_homebrew", item, "item")
+        )
+        self.assertEqual(response.context["effects"], [])
 
 
 class CampaignVisibilityTests(TestCase):

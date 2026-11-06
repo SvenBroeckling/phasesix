@@ -65,6 +65,16 @@ urlpatterns = [
         name="xhr_campaign_fragment",
     ),
     path(
+        "homebrew/<int:pk>/<str:object_type>/<int:homebrew_pk>/",
+        views.XhrCampaignHomebrewFormView.as_view(),
+        name="xhr_update_homebrew",
+    ),
+    path(
+        "homebrew/<int:pk>/<str:object_type>/<int:homebrew_pk>/delete/",
+        views.XhrDeleteCampaignHomebrewView.as_view(),
+        name="xhr_delete_homebrew",
+    ),
+    path(
         "plot_preview/<int:pk>/<int:plot_pk>",
         views.XhrCampaignPlotPreviewView.as_view(),
         name="xhr_plot_preview",
@@ -83,6 +93,11 @@ urlpatterns = [
         "remove_plot/<int:pk>",
         views.XhrRemoveCampaignPlotView.as_view(),
         name="xhr_remove_plot",
+    ),
+    path(
+        "delete/<int:pk>",
+        login_required(views.XhrDeleteCampaignView.as_view()),
+        name="xhr_delete_campaign",
     ),
     path(
         "remove_plot_modal/<int:pk>",

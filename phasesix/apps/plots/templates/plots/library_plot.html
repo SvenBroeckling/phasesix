@@ -3,7 +3,7 @@
 
 {% block title %}{{ plot }} - {% trans "Plots" %} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{{ plot }}{% endblock %}
-{% block in_page_subtitle %}{{ plot.world_extension }} · {{ plot.epoch_extension }}{% endblock %}
+{% block in_page_subtitle %}{% if not request.world %}{{ plot.world_extension }} · {{ plot.epoch_extension }}{% endif %}{% endblock %}
 
 {% block page_actions %}
   {% trans "Material" as toolbar_label %}

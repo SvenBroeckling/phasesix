@@ -1,0 +1,24 @@
+{% load i18n knowledge_prompts %}
+{# The plot's AI entries for a plot menu: the GM toolbar of a campaign plot and a master's page menu. #}
+<li>
+  <button type="button"
+          class="dropdown-item"
+          data-modal-url="{% url 'plots:create_plot_from_description' pk=plot.id %}"
+          data-modal-event-after="refresh-campaign-plot"
+          data-modal-size-class="modal-xl"
+          data-modal-title="{% trans 'Create from description' %}">
+    <i class="fas fa-magic fa-fw{% if icon_class %} {{ icon_class }}{% endif %}" aria-hidden="true"></i>{% trans "Create from description" %}
+  </button>
+</li>
+{# For a local LLM client with the PhaseSix MCP server; the prompt holds no token. #}
+{% plot_llm_prompt plot as llm_prompt %}
+<li>
+  <button type="button"
+          class="dropdown-item"
+          title="{% trans 'Copy a prompt for this plot into an LLM client connected to PhaseSix over MCP' %}"
+          data-clipboard-value="{{ llm_prompt }}"
+          data-clipboard-title="{% trans 'LLM prompt copied' %}"
+          data-clipboard-message="{% trans 'Paste it into your LLM client. It needs the PhaseSix MCP server from your profile settings.' %}">
+    <i class="fas fa-robot fa-fw{% if icon_class %} {{ icon_class }}{% endif %}" aria-hidden="true"></i>{% trans "Copy LLM prompt" %}
+  </button>
+</li>

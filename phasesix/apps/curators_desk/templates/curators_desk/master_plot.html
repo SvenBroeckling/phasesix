@@ -20,9 +20,10 @@
   <div data-app="curators_desk">
     <div class="tab-content">
       <div class="tab-pane fade show active" id="v-master-plot" role="tabpanel" aria-labelledby="tab-master-plot" tabindex="0">
-        <p class="master-plot-visibility-hint">
+        {% trans "Visibility marks set here become what players see at first in campaigns that adopt this master." as visibility_details %}
+        <p class="master-plot-visibility-hint" title="{{ visibility_details }}">
           <i class="fas fa-eye-slash" aria-hidden="true"></i>
-          {% trans "Visibility marks set here become what players see at first in campaigns that adopt this master." %}
+          {% trans "Visibility marks carry over to adopting campaigns." %}
         </p>
         <div class="campaign-dramaturgy">
           {% include 'plots/fragments/campaign_plot_view.html' %}

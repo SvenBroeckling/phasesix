@@ -1,4 +1,5 @@
 from django import forms
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
 from apps.campaigns.models import Campaign
@@ -103,3 +104,26 @@ class ApplyCampaignSettingsForm(forms.Form):
         if "currency_map" in changed_fields:
             groups.append(cls.CURRENCY)
         return groups
+
+
+class DeleteCampaignForm(forms.Form):
+    """Typing the campaign's name confirms deleting it."""
+
+    name = forms.CharField(label=_("Campaign name"), max_length=256)
+
+    def __init__(self, *args, campaign, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.campaign = campaign
+        field = self.fields["name"]
+        field.help_text = format_html(
+            _("Type “{name}” to confirm."), name=campaign.name
+        )
+        field.widget.attrs["autocomplete"] = "off"
+
+    def clean_name(self):
+        name = self.cleaned_data["name"].strip()
+        if name != self.campaign.name.strip():
+            raise forms.ValidationError(
+                _("Type the campaign name exactly as shown to delete it.")
+            )
+        return name

@@ -9,7 +9,7 @@
      hx-swap="outerHTML">
   {# The plot comes first for keyboards and screen readers; on phones the register strip is shown above it. #}
   <div class="col-12 col-lg-8 order-2 order-lg-1">
-    {% if is_game_master %}
+    {% if campaign and is_game_master %}
       {% include 'campaigns/plot/_gm_toolbar.html' %}
     {% endif %}
 

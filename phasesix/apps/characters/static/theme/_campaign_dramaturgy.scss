@@ -650,10 +650,36 @@ article.dramaturgy-choice:hover {
   }
 }
 
-.dramaturgy-chooser-nav {
+// How many masters there are, above the cards: the expander below hides some.
+.dramaturgy-chooser-count {
   display: flex;
-  justify-content: space-between;
-  margin-top: 0.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.85rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+
+  .gi {
+    color: var(--bs-primary);
+  }
+}
+
+// "Show N more plots": a wide, centred button below the grid; its label flips when open.
+.dramaturgy-chooser-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(var(--bs-primary-rgb), 0.16);
+
+  .btn {
+    min-width: unquote("min(100%, 18rem)");
+  }
+
+  [aria-expanded="true"] .dramaturgy-chooser-more-closed,
+  [aria-expanded="false"] .dramaturgy-chooser-more-open {
+    display: none;
+  }
 }
 
 .campaign-dramaturgy > .dramaturgy-register-wrap > .dramaturgy-register {

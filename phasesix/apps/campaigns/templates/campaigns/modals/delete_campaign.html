@@ -1,0 +1,80 @@
+{% load django_bootstrap5 i18n %}
+{# The "Delete campaign" modal: an htmx form, as success opens the profile (HX-Redirect, see modals_sidebars.md). #}
+<form id="delete-campaign-form"
+      action="{% url 'campaigns:xhr_delete_campaign' pk=campaign.id %}"
+      method="post"
+      hx-post="{% url 'campaigns:xhr_delete_campaign' pk=campaign.id %}"
+      hx-target="this"
+      hx-swap="outerHTML"
+      hx-disabled-elt="find button[type='submit']">
+  {% csrf_token %}
+  <div class="mb-3">
+    <div class="fw-semibold">{% blocktrans trimmed with name=campaign.name %}Delete the campaign “{{ name }}”?{% endblocktrans %}</div>
+    <div class="alert alert-danger small mt-2 mb-0" role="alert">
+      <p class="mb-2">
+        <i class="fas fa-exclamation-triangle fa-fw" aria-hidden="true"></i>
+        {% trans "This deletes the campaign for everyone. It cannot be undone. Gone with it are:" %}
+      </p>
+      <ul class="mb-0">
+        {% if plot %}
+          <li>{% blocktrans trimmed with name=plot.name %}the plot “{{ name }}”{% endblocktrans %}</li>
+          <li>
+            {% blocktrans trimmed count counter=element_count %}
+              {{ counter }} chapter or scene of the plot
+            {% plural %}
+              {{ counter }} chapters and scenes of the plot
+            {% endblocktrans %}
+          </li>
+          <li>
+            {% blocktrans trimmed count counter=npc_count %}
+              {{ counter }} NPC of the plot, and the handouts and locations only the plot uses
+            {% plural %}
+              {{ counter }} NPCs of the plot, and the handouts and locations only the plot uses
+            {% endblocktrans %}
+          </li>
+        {% endif %}
+        <li>
+          {% blocktrans trimmed count counter=homebrew_count %}
+            {{ counter }} homebrew object of the campaign
+          {% plural %}
+            {{ counter }} homebrew objects of the campaign
+          {% endblocktrans %}
+        </li>
+        <li>
+          {% blocktrans trimmed count counter=table_count %}
+            {{ counter }} virtual table with its maps, tokens and files
+          {% plural %}
+            {{ counter }} virtual tables with their maps, tokens and files
+          {% endblocktrans %}
+        </li>
+        <li>
+          {% blocktrans trimmed count counter=roll_count %}
+            the dice and game log ({{ counter }} entry)
+          {% plural %}
+            the dice and game log ({{ counter }} entries)
+          {% endblocktrans %}
+        </li>
+      </ul>
+    </div>
+    <p class="text-body-secondary small mt-2 mb-0">
+      {% if player_characters %}
+        {% blocktrans trimmed with names=player_characters|join:", " %}
+          The player characters stay and only leave the campaign: {{ names }}. Homebrew that a character still
+          uses stays with that character. Master plots in the library are not affected.
+        {% endblocktrans %}
+      {% else %}
+        {% trans "Homebrew that a character still uses stays with that character. Master plots in the library are not affected." %}
+      {% endif %}
+    </p>
+  </div>
+
+  {% bootstrap_form_errors form type="non_fields" %}
+  {% bootstrap_field form.name layout="floating" %}
+
+  <div class="d-flex align-items-center gap-2">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+    <button type="submit" class="btn btn-danger">
+      <i class="fas fa-trash me-1" aria-hidden="true"></i>{% trans "Delete campaign" %}
+    </button>
+  </div>
+</form>
