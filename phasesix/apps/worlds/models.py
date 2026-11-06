@@ -25,8 +25,11 @@ from phasesix.utils import static_thumbnail
 class WorldQuerySet(models.QuerySet):
     def showcase(self):
         """The platform's signature worlds, listed on the start page and at the
-        top of the world list."""
-        return self.filter(is_showcase=True, is_active=True)
+        top of the world list. A user's world only while it is public; core
+        worlds whatever their visibility."""
+        return self.filter(is_showcase=True, is_active=True).filter(
+            Q(is_core=True) | Q(visibility=World.Visibility.PUBLIC)
+        )
 
     def master(self):
         """The worlds master plots can be set in, each with its own world

@@ -2,6 +2,7 @@ from urllib.parse import urlencode
 
 from django import forms
 from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import (
@@ -164,7 +165,14 @@ class CreateCampaignExtensionsView(FormView):
         return context
 
 
-class CreateCampaignDataView(CreateView):
+class CreateCampaignDataView(LoginRequiredMixin, CreateView):
+    """The last wizard step: the campaign's data, then the campaign.
+
+    Only for logged-in users, and only on a world extension the wizard offers
+    them (``own_worlds.world_extensions``): not on another user's private or
+    inactive master world or on another user's world with its own rules.
+    """
+
     model = Campaign
     fields = (
         "name",
@@ -175,8 +183,10 @@ class CreateCampaignDataView(CreateView):
     )
 
     def dispatch(self, request, *args, **kwargs):
-        # Another user's private or inactive master world is not shared.
-        if not own_worlds.may_start_campaign_in(self.world, request.user):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        offered = own_worlds.world_extensions(request.user)
+        if not offered.filter(pk=self.world.pk).exists():
             raise PermissionDenied
         return super().dispatch(request, *args, **kwargs)
 
