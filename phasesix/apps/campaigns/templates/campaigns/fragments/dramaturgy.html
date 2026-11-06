@@ -90,6 +90,9 @@
           {% include 'campaigns/plot/_getting_started.html' with campaign=object %}
         {% endif %}
         {% include 'campaigns/plot/_register.html' with campaign=object can_edit=may_edit %}
+        {% if may_edit %}
+          <div class="mt-3 text-end">{% include "campaigns/_delete_campaign_button.html" with campaign=object %}</div>
+        {% endif %}
       </div>
     </div>
   {% endif %}

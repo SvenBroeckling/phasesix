@@ -23,12 +23,15 @@ from django.views.generic import (
     TemplateView,
     UpdateView,
 )
+from django_htmx.http import HttpResponseClientRedirect
 
 from apps.campaigns import own_worlds
+from apps.campaigns.deletion import delete_campaign, deleted_homebrew_count
 from apps.campaigns.forms import (
     ApplyCampaignSettingsForm,
     CampaignSettingsGameForm,
     CampaignSettingsIntegrationForm,
+    DeleteCampaignForm,
 )
 from apps.campaigns.homebrew import (
     campaign_homebrew,
@@ -43,7 +46,13 @@ from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
 from apps.curators_desk.lore import field_rows, lore_form, lore_formset
 from apps.plots.kickoff import create_own_plot
-from apps.plots.models import Handout, Location, Plot, _copy_field_file
+from apps.plots.models import (
+    HOLDING_ELEMENT_NAME,
+    Handout,
+    Location,
+    Plot,
+    _copy_field_file,
+)
 from apps.plots.visibility import (
     PlotContent,
     campaign_plot_context,
@@ -1010,3 +1019,56 @@ class HideGettingStartedView(GameMasterCampaignMixin, View):
         self.campaign.getting_started_hidden = True
         self.campaign.save(update_fields=["getting_started_hidden"])
         return HttpResponse(status=204)
+
+
+def delete_campaign_summary(campaign):
+    """What deleting ``campaign`` removes, and the player characters it keeps."""
+    plot = Plot.objects.filter(campaign=campaign).first()
+    summary = {
+        "plot": plot,
+        "homebrew_count": deleted_homebrew_count(campaign),
+        "table_count": campaign.table_set.count(),
+        "roll_count": campaign.roll_set.count(),
+        "player_characters": list(campaign.character_set.order_by("name")),
+    }
+    if plot is not None:
+        summary.update(
+            element_count=plot.plotelement_set.exclude(
+                parent=None, name=HOLDING_ELEMENT_NAME
+            ).count(),
+            npc_count=plot.plot_npc_set.filter(campaign__isnull=True).count(),
+        )
+    return summary
+
+
+class XhrDeleteCampaignView(GameMasterCampaignMixin, View):
+    """The game master deletes the campaign (modal with an htmx form).
+
+    The form asks for the campaign's name. Success sends the browser to the
+    game master's profile, which lists their campaigns: by ``HX-Redirect``
+    for the htmx form, by a plain redirect otherwise.
+    """
+
+    template_name = "campaigns/modals/delete_campaign.html"
+
+    def render_form(self, form):
+        context = {"campaign": self.campaign, "form": form}
+        context.update(delete_campaign_summary(self.campaign))
+        return render(self.request, self.template_name, context)
+
+    def get(self, request, *args, **kwargs):
+        return self.render_form(DeleteCampaignForm(campaign=self.campaign))
+
+    def post(self, request, *args, **kwargs):
+        form = DeleteCampaignForm(request.POST, campaign=self.campaign)
+        if not form.is_valid():
+            return self.render_form(form)
+        name = self.campaign.name
+        delete_campaign(self.campaign)
+        messages.success(
+            request, _("The campaign “%(name)s” was deleted.") % {"name": name}
+        )
+        url = request.user.profile.get_absolute_url()
+        if request.htmx:
+            return HttpResponseClientRedirect(url)
+        return HttpResponseRedirect(url)
