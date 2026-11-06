@@ -42,6 +42,10 @@
         </form>
       {% endif %}
     </li>
+    {% if request.user.profile.may_use_ai %}
+      <li><hr class="dropdown-divider"></li>
+      {% include "plots/includes/_plot_ai_menu_items.html" with icon_class="me-2" %}
+    {% endif %}
     <li><hr class="dropdown-divider"></li>
     <li>
       <button type="button"
