@@ -2652,6 +2652,7 @@ class PlotInlineFieldTests(TestCase):
         from apps.campaigns.models import Campaign
         from apps.characters.models import Character, Pronoun
         from apps.rules.models import Extension, Lineage
+        from apps.worlds.models import World
 
         cls.game_master = User.objects.create_user("field-gm")
         cls.player = User.objects.create_user("field-player")
@@ -2667,6 +2668,14 @@ class PlotInlineFieldTests(TestCase):
         )
         cls.other_world = Extension.objects.create(
             name_de="Other world", identifier="field-other-world", type="w"
+        )
+        # Masters may only move into a master world's extension.
+        World.objects.create(
+            name_de="Other world",
+            brand_name_de="Other world",
+            slug="field-other-world",
+            extension=cls.other_world,
+            is_master_world=True,
         )
         cls.extension = Extension.objects.create(
             name_de="Magic", identifier="field-magic", type="x"

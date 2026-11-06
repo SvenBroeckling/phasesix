@@ -41,6 +41,17 @@
           <li><i class="fas fa-puzzle-piece" aria-hidden="true"></i><span class="visually-hidden">{% trans "Extension" %}:</span> {{ extension }}</li>
         {% endfor %}
       </ul>
+      {% if unshared_world %}
+        {# Its masters' adopt links are closed to who may not use the world (own_worlds). #}
+        <p class="alert alert-warning small mb-0" role="status" data-master-world-notice>
+          <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+          {% if not unshared_world.is_active %}
+            {% blocktrans with world=unshared_world %}The world {{ world }} is inactive and no longer offered to new campaigns.{% endblocktrans %}
+          {% else %}
+            {% blocktrans with world=unshared_world %}The world {{ world }} is private: only its creator and members can start a campaign from this master.{% endblocktrans %}
+          {% endif %}
+        </p>
+      {% endif %}
     </div>
   </div>
 </div>

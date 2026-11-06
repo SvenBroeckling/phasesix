@@ -31,7 +31,9 @@
         {% if own_world %}
           <section class="character-details-section">
             <h2>{% trans "World" %}</h2>
-            {% if fixed_world %}
+            {% if fixed_world_is_shared %}
+              <p>{% blocktrans with world=fixed_world %}The campaign is set in the master world {{ world }}. Its creator and members write its wiki; you and your players read it.{% endblocktrans %}</p>
+            {% elif fixed_world %}
               <p>{% blocktrans with world=fixed_world %}The campaign is set in your world {{ world }}.{% endblocktrans %}</p>
             {% else %}
               <p>{% trans "The campaign plays in a world of its own. You write its wiki while you play; your players read it with the campaign." %}</p>

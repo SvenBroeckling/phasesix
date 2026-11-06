@@ -25,7 +25,22 @@ from apps.rules.models import (
     FoeType,
     Lineage,
 )
+from apps.worlds.models import World
 from phasesix.ai import parse_json_object
+
+
+def master_world(extension, **fields):
+    """A public community master world bringing ``extension``, for the master
+    plot world choices (``apps.plots.forms.master_world_extensions``)."""
+    fields.setdefault("visibility", World.Visibility.PUBLIC)
+    return World.objects.create(
+        name_de=extension.name_de,
+        brand_name_de=extension.name_de,
+        slug=extension.identifier,
+        extension=extension,
+        is_master_world=True,
+        **fields,
+    )
 
 
 class CuratorsDeskAccessTests(TestCase):
@@ -742,6 +757,7 @@ class MasterPlotCuratorsDeskTests(TestCase):
         cls.other_world = Extension.objects.create(
             name_de="Other world", identifier="master-other-world", type="w"
         )
+        master_world(cls.other_world)
         currency = CurrencyMap.objects.create(name="Coins")
         cls.campaign_fields = {
             "world_extension": cls.world,
@@ -1165,6 +1181,7 @@ class MasterPlotHeaderTests(TestCase):
         cls.other_world = Extension.objects.create(
             name_de="Header other world", identifier="header-other-world", type="w"
         )
+        master_world(cls.other_world)
         cls.extension = Extension.objects.create(
             name_de="Header magic", identifier="header-magic", type="x"
         )
@@ -1272,6 +1289,22 @@ class MasterPlotHeaderTests(TestCase):
             response, "refresh-curators-desk-master-plot-lore from:document"
         )
         self.assertNotContains(response, "dramaturgy-spine")
+        self.assertIsNone(response.context["unshared_world"])
+
+        # A private or inactive master world is pointed out; the generic one
+        # (the default world, inactive) is not.
+        world = master_world(self.world, visibility=World.Visibility.PRIVATE)
+        for fields, unshared in (
+            ({}, world),
+            ({"visibility": World.Visibility.PUBLIC, "is_active": False}, world),
+            ({"is_active": True}, None),
+            ({"is_default": True, "is_active": False}, None),
+        ):
+            World.objects.filter(pk=world.pk).update(**fields)
+            with self.subTest(**fields):
+                response = self.get("master_plot_header")
+
+                self.assertEqual(response.context["unshared_world"], unshared)
 
     def test_details_modal_groups_the_settings_with_extension_checkboxes(self):
         response = self.get("master_plot_details")
@@ -1297,6 +1330,8 @@ class MasterPlotHeaderTests(TestCase):
         self.master.refresh_from_db()
         self.assertEqual(self.master.epoch_extension, self.other_epoch)
         self.assertEqual(list(self.master.extensions.all()), [self.other_extension])
+        # Back in its first world, no master world but still the current one.
+        Plot.objects.filter(pk=self.master.pk).update(world_extension=self.world)
 
         # The image and the backdrop are changed and removed with the details.
         from django.core.files.uploadedfile import SimpleUploadedFile
@@ -1344,6 +1379,19 @@ class MasterPlotHeaderTests(TestCase):
         self.assertContains(response, "is-invalid")
         self.master.refresh_from_db()
         self.assertEqual(self.master.world_extension, self.world)
+        # Only master worlds are offered, but the current world stays valid.
+        stray = Extension.objects.create(
+            name_de="Stray world", identifier="header-stray-world", type="w"
+        )
+        form = self.get("master_plot_details").context["form"]
+        self.assertEqual(
+            set(form.fields["world_extension"].queryset), {self.world, self.other_world}
+        )
+        response = self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(world_extension=stray.pk),
+        )
+        self.assertEqual(response.status_code, 200)
 
         # An inactive current setting stays choosable.
         Extension.objects.filter(pk__in=[self.world.pk, self.extension.pk]).update(
@@ -1577,6 +1625,7 @@ class CreateMasterPlotTests(TestCase):
         cls.world = Extension.objects.create(
             name_de="World", identifier="new-world", type="w"
         )
+        master_world(cls.world)
         cls.extension = Extension.objects.create(
             name_de="Magic", identifier="new-magic", type="x"
         )
@@ -1590,6 +1639,7 @@ class CreateMasterPlotTests(TestCase):
             fixed_epoch=cls.epoch,
         )
         cls.fixed_world.fixed_extensions.add(cls.fixed_extension)
+        master_world(cls.fixed_world)
         cls.url = reverse("curators_desk:create_master_plot")
 
     def setUp(self):
