@@ -103,10 +103,15 @@ SEARCHERS = []
 
 @dataclass
 class Context:
-    """Who reads or writes, and in which language ("de" or "en")."""
+    """Who reads or writes, and in which language ("de" or "en").
+
+    ``access_token`` is the ``AccessToken`` the request authenticated with;
+    upload URLs are signed with it.
+    """
 
     user: object
     lang: str
+    access_token: object = None
 
 
 class Doc:

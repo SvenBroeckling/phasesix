@@ -18,7 +18,10 @@ from apps.worlds.models import World
 
 CARD_URL = reverse("knowledge:access_card")
 CREATE_URL = reverse("knowledge:token_create")
-REVOKE_URL = reverse("knowledge:token_revoke")
+
+
+def revoke_url(access_token):
+    return reverse("knowledge:token_revoke", args=[access_token.pk])
 
 
 class ProfileCardTest(KnowledgeTestCase):
@@ -65,38 +68,76 @@ class ProfileCardTest(KnowledgeTestCase):
 
     def test_generating_shows_the_new_token_once_in_the_snippets(self):
         self.client.force_login(self.other)
-        self.assertIn(
-            "You have no token yet.", self.client.get(CARD_URL).content.decode()
-        )
+        response = self.client.get(CARD_URL)
+        self.assertEqual(response.context["access_tokens"], [])
+        self.assertNotIn("snippets", response.context)
 
-        response = self.client.post(CREATE_URL)
+        response = self.client.post(CREATE_URL, {"name": "  Claude Desktop "})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Cache-Control"].count("no-store"), 1)
-        html = response.content.decode()
-        token = html.split('data-clipboard-value="', 1)[1].split('"', 1)[0]
+        token = response.context["token"]
         self.assertTrue(token.startswith("p6_"))
+        access_token = AccessToken.objects.get(user=self.other)
+        self.assertEqual(response.context["new_token"], access_token)
+        self.assertEqual(access_token.name, "Claude Desktop")
         self.assertEqual(
-            AccessToken.objects.get(user=self.other).digest,
-            hashlib.sha256(token.encode()).hexdigest(),
+            access_token.digest, hashlib.sha256(token.encode()).hexdigest()
         )
+        html = response.content.decode()
+        self.assertIn(f'data-clipboard-value="{token}"', html)
         self.assertIn(f"--header &quot;Authorization: Bearer {token}&quot;", html)
         self.assertIn(f"Bearer: {token}", html)
         self.assertIn("/plots/&lt;id&gt;.md", html)
 
-        card = self.client.get(CARD_URL).content.decode()
+        response = self.client.get(CARD_URL)
+        self.assertIsNone(response.context["token"])
+        self.assertEqual(response.context["access_tokens"], [access_token])
+        card = response.content.decode()
         self.assertNotIn(token, card)
-        self.assertIn(AccessToken.objects.get(user=self.other).prefix, card)
+        self.assertIn(access_token.prefix, card)
+        self.assertIn("Bearer: &lt;your token&gt;", card)
 
-    def test_revoking_deletes_the_token(self):
+    def test_a_user_holds_up_to_ten_named_tokens(self):
+        self.client.force_login(self.other)
+        for name in ("", " ", "x" * 61):
+            with self.subTest(name=name):
+                response = self.client.post(CREATE_URL, {"name": name})
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.context["form"].errors)
+        self.assertFalse(AccessToken.objects.filter(user=self.other).exists())
+
+        first = self.client.post(CREATE_URL, {"name": "Claude"}).context["token"]
+        for number in range(2, 11):
+            response = self.client.post(CREATE_URL, {"name": f"LLM {number}"})
+            self.assertIsNotNone(response.context["token"])
+        self.assertFalse(response.context["may_add"])
+        self.assertEqual(self.mirror("index.md", token=first).status_code, 200)
+
+        response = self.client.post(CREATE_URL, {"name": "LLM 11"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.context["token"])
+        self.assertIn("You already have 10 tokens.", response.content.decode())
+        self.assertEqual(AccessToken.objects.filter(user=self.other).count(), 10)
+
+    def test_revoking_deletes_only_that_token(self):
+        second = AccessToken.issue(self.user, "Codex")
+        access_token = AccessToken.objects.get(user=self.user, name="")
+        self.client.force_login(self.other)
+        AccessToken.issue(self.other)
+        # Another user's token is not found.
+        self.assertEqual(self.client.post(revoke_url(access_token)).status_code, 404)
+
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(CREATE_URL).status_code, 405)
-        self.assertEqual(self.client.get(REVOKE_URL).status_code, 405)
-        response = self.client.post(REVOKE_URL)
+        self.assertEqual(self.client.get(revoke_url(access_token)).status_code, 405)
+        response = self.client.post(revoke_url(access_token))
         self.assertEqual(response.status_code, 200)
-        self.assertIn("You have no token yet.", response.content.decode())
-        self.assertFalse(AccessToken.objects.filter(user=self.user).exists())
+        self.assertEqual([t.name for t in response.context["access_tokens"]], ["Codex"])
+        self.assertEqual(self.client.post(revoke_url(access_token)).status_code, 404)
+        self.assertEqual(AccessToken.objects.filter(user=self.other).count(), 1)
         self.client.logout()
         self.assertEqual(self.mirror("index.md").status_code, 401)
+        self.assertEqual(self.mirror("index.md", token=second).status_code, 200)
 
 
 class PlotPromptTest(KnowledgeTestCase):

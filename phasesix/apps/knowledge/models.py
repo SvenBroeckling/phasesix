@@ -2,6 +2,8 @@ import hashlib
 import secrets
 from datetime import timedelta
 
+from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -16,15 +18,27 @@ def token_digest(token):
 
 
 class AccessToken(models.Model):
-    """The bearer token a user's own LLM sends to the MCP endpoint.
+    """A bearer token a user's own LLM sends to the MCP endpoint.
 
-    Only the digest is stored; the token itself is shown once when issued.
+    A user holds up to ``MAX_PER_USER`` of them, one per client, each named
+    and revoked on its own. Only the digest is stored; the token itself is
+    shown once when issued.
     """
 
     PREFIX = "p6_"
+    MAX_PER_USER = 10
 
-    user = models.OneToOneField(
-        "auth.User", verbose_name=_("user"), on_delete=models.CASCADE
+    user = models.ForeignKey(
+        "auth.User",
+        verbose_name=_("user"),
+        on_delete=models.CASCADE,
+        related_name="access_tokens",
+    )
+    name = models.CharField(
+        _("name"),
+        max_length=60,
+        blank=True,
+        help_text=_("The LLM client the token is for."),
     )
     digest = models.CharField(_("digest"), max_length=64, unique=True)
     prefix = models.CharField(_("prefix"), max_length=12)
@@ -39,17 +53,33 @@ class AccessToken(models.Model):
         return f"{self.prefix}… ({self.user})"
 
     @classmethod
-    def issue(cls, user):
-        """A new token for ``user``; it replaces the old one."""
+    def issue(cls, user, name=""):
+        """A new token for ``user``, in addition to the ones they have.
+
+        Raises a ``ValidationError`` (code ``too_many_tokens``) when the user
+        already holds ``MAX_PER_USER`` tokens.
+        """
         token = cls.PREFIX + secrets.token_urlsafe(32)
         with transaction.atomic():
-            cls.objects.filter(user=user).delete()
-            cls.objects.create(user=user, digest=token_digest(token), prefix=token[:8])
+            # Two requests at once must not get past the limit together.
+            User.objects.select_for_update().get(pk=user.pk)
+            if cls.objects.filter(user=user).count() >= cls.MAX_PER_USER:
+                raise ValidationError(
+                    _(
+                        "You already have %(max)d tokens. Revoke one before "
+                        "you generate another."
+                    ),
+                    code="too_many_tokens",
+                    params={"max": cls.MAX_PER_USER},
+                )
+            cls.objects.create(
+                user=user, name=name, digest=token_digest(token), prefix=token[:8]
+            )
         return token
 
     @classmethod
     def authenticate(cls, token):
-        """The active user owning ``token``, or ``None``."""
+        """The ``AccessToken`` of ``token`` with its active user, or ``None``."""
         if not token:
             return None
         access_token = (
@@ -63,4 +93,4 @@ class AccessToken(models.Model):
         last_used_at = access_token.last_used_at
         if last_used_at is None or now - last_used_at > LAST_USED_RESOLUTION:
             cls.objects.filter(pk=access_token.pk).update(last_used_at=now)
-        return access_token.user
+        return access_token

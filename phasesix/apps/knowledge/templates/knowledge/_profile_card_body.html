@@ -18,7 +18,13 @@
 {% if token %}
   <div class="alert alert-success" role="status">
     <p class="mb-2">
-      <strong>{% trans "Your new token" %}</strong>
+      <strong>
+        {% if new_token.name %}
+          {% blocktrans trimmed with name=new_token.name %}Your new token for {{ name }}{% endblocktrans %}
+        {% else %}
+          {% trans "Your new token" %}
+        {% endif %}
+      </strong>
       {% trans "It is shown only now. Copy it into your client; the snippets below already contain it." %}
     </p>
     <div class="d-flex gap-2 align-items-center">
@@ -32,53 +38,102 @@
       </button>
     </div>
   </div>
-{% elif access_token %}
-  <p class="text-body-secondary">
-    <i class="fas fa-key" aria-hidden="true"></i>
-    {% blocktrans trimmed with prefix=access_token.prefix created=access_token.created_at|date:"SHORT_DATE_FORMAT" %}
-      Token {{ prefix }}… created on {{ created }}.
-    {% endblocktrans %}
-    {% if access_token.last_used_at %}
-      {% blocktrans trimmed with used=access_token.last_used_at|naturaltime %}Last used {{ used }}.{% endblocktrans %}
-    {% else %}
-      {% trans "Not used yet." %}
-    {% endif %}
-  </p>
+{% endif %}
+
+{% if access_tokens %}
+  <h4 class="h5">{% trans "Your tokens" %}</h4>
+  <ul class="list-group mb-3">
+    {% for access_token in access_tokens %}
+      <li class="list-group-item d-flex flex-wrap align-items-center gap-2{% if access_token == new_token %} list-group-item-success{% endif %}">
+        <i class="fas fa-key text-primary" aria-hidden="true"></i>
+        <div class="flex-grow-1 text-break">
+          <div class="fw-semibold">{{ access_token.name|default:_("Unnamed token") }}</div>
+          <div class="small text-body-secondary">
+            <code>{{ access_token.prefix }}…</code>
+            ·
+            {% blocktrans trimmed with created=access_token.created_at|date:"SHORT_DATE_FORMAT" %}created on {{ created }}{% endblocktrans %}
+            ·
+            {% if access_token.last_used_at %}
+              {% blocktrans trimmed with used=access_token.last_used_at|naturaltime %}last used {{ used }}{% endblocktrans %}
+            {% else %}
+              {% trans "not used yet" %}
+            {% endif %}
+          </div>
+        </div>
+        <form method="post"
+              hx-post="{% url 'knowledge:token_revoke' access_token.pk %}"
+              hx-target="#llm-access-body"
+              hx-swap="innerHTML"
+              hx-disabled-elt="find button">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-danger"
+                  aria-label="{% blocktrans trimmed with name=access_token.name|default:access_token.prefix %}Revoke token {{ name }}{% endblocktrans %}">
+            <span class="htmx-indicator spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+            <i class="fas fa-trash-alt" aria-hidden="true"></i>
+            {% trans "Revoke" %}
+          </button>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
 {% else %}
   <p class="text-body-secondary">{% trans "You have no token yet." %}</p>
 {% endif %}
 
-<div class="d-flex flex-wrap gap-2 mb-4">
+{% if form.non_field_errors %}
+  <div class="alert alert-warning" role="alert">
+    {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+  </div>
+{% endif %}
+
+{% if may_add %}
   <form method="post"
-          hx-post="{% url 'knowledge:token_create' %}"
-          hx-target="#llm-access-body"
-          hx-swap="innerHTML"
-          hx-disabled-elt="find button">
+        class="mb-4"
+        hx-post="{% url 'knowledge:token_create' %}"
+        hx-target="#llm-access-body"
+        hx-swap="innerHTML"
+        hx-disabled-elt="find button">
     {% csrf_token %}
-    <button type="submit" class="btn btn-primary">
-      <span class="htmx-indicator spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-      <i class="fas fa-plug" aria-hidden="true"></i>
-      {% if access_token %}{% trans "Generate new token" %}{% else %}{% trans "Generate token" %}{% endif %}
-    </button>
-  </form>
-  {% if access_token %}
-    <form method="post"
-          hx-post="{% url 'knowledge:token_revoke' %}"
-          hx-target="#llm-access-body"
-          hx-swap="innerHTML"
-          hx-disabled-elt="find button">
-      {% csrf_token %}
-      <button type="submit" class="btn btn-outline-danger">
+    <label class="form-label" for="llm-token-name">{% trans "Client name" %}</label>
+    <div class="input-group has-validation">
+      <input type="text"
+             name="name"
+             id="llm-token-name"
+             class="form-control{% if form.name.errors %} is-invalid{% endif %}"
+             maxlength="{{ form.name.field.max_length }}"
+             required
+             autocomplete="off"
+             placeholder="{% trans 'e.g. Claude Desktop' %}"
+             value="{{ form.name.value|default:'' }}"
+             aria-describedby="llm-token-name-help{% if form.name.errors %} llm-token-name-error{% endif %}">
+      <button type="submit" class="btn btn-primary">
         <span class="htmx-indicator spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-        <i class="fas fa-trash-alt" aria-hidden="true"></i>
-        {% trans "Revoke token" %}
+        <i class="fas fa-plug" aria-hidden="true"></i>
+        {% trans "Generate token" %}
       </button>
-    </form>
-  {% endif %}
-</div>
+      {% if form.name.errors %}
+        <div class="invalid-feedback" id="llm-token-name-error">
+          {% for error in form.name.errors %}{{ error }}{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+    <div class="form-text" id="llm-token-name-help">
+      {% blocktrans trimmed with max=max_tokens %}
+        One token per LLM client, up to {{ max }}. Revoking one leaves the others working.
+      {% endblocktrans %}
+    </div>
+  </form>
+{% else %}
+  <p class="small text-body-secondary mb-4">
+    <i class="fas fa-info-circle" aria-hidden="true"></i>
+    {% blocktrans trimmed with max=max_tokens %}
+      You have the maximum of {{ max }} tokens. Revoke one you no longer use to generate another.
+    {% endblocktrans %}
+  </p>
+{% endif %}
 
 {% if snippets %}
-  {% if access_token and not token %}
+  {% if not token %}
     <p class="small text-body-secondary">
       {% blocktrans trimmed %}
         Replace {{ placeholder }} with your token. Generate a new one if you no longer have it.

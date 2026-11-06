@@ -1,11 +1,10 @@
 import json
 
+from django import forms
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.contrib.auth.models import User
 from django.contrib.auth.views import redirect_to_login
-from django.core.exceptions import PermissionDenied
-from django.db import transaction
-from django.shortcuts import render
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
@@ -15,9 +14,15 @@ from django_htmx.http import HttpResponseClientRedirect
 
 from apps.knowledge.docs import absolute_url
 from apps.knowledge.mcp import preferred_language
-from apps.knowledge.models import AccessToken
+from apps.knowledge.models import AccessToken, token_digest
 from apps.knowledge.prompts import PROMPTS
 from apps.portal.models import user_may_use_ai
+
+
+class TokenForm(forms.Form):
+    """The name of a new token; the card renders the field itself."""
+
+    name = forms.CharField(max_length=AccessToken._meta.get_field("name").max_length)
 
 
 def snippets(token):
@@ -122,37 +127,50 @@ class AccessCardView(LoginRequiredMixin, View):
     def get(self, request):
         return self.render_card()
 
-    def render_card(self, token=None):
+    def render_card(self, token=None, form=None):
+        """The card; ``token`` is a just issued token, shown this once."""
         user = self.request.user
-        access_token = AccessToken.objects.filter(user=user).first()
+        access_tokens = list(user.access_tokens.order_by("-created_at", "-pk"))
+        digest = token_digest(token) if token else None
+        new_token = next((t for t in access_tokens if t.digest == digest), None)
         placeholder = _("<your token>")
         context = {
-            "access_token": access_token,
+            "access_tokens": access_tokens,
             "token": token,
+            "new_token": new_token,
+            "form": form or TokenForm(),
+            "max_tokens": AccessToken.MAX_PER_USER,
+            "may_add": len(access_tokens) < AccessToken.MAX_PER_USER,
             "placeholder": placeholder,
         }
-        if access_token:
+        if access_tokens:
             context["snippets"] = snippets(token or placeholder)
             context["prompts"] = prompts(user)
         return render(self.request, "knowledge/_profile_card_body.html", context)
 
 
 class TokenCreateView(AccessCardView):
-    """Issue a new token; the response shows it once."""
+    """Issue another named token; the response shows it once."""
 
     http_method_names = ["post"]
 
     def post(self, request):
-        with transaction.atomic():
-            # Two requests at once would race on the one token per user.
-            User.objects.select_for_update().get(pk=request.user.pk)
-            token = AccessToken.issue(request.user)
+        form = TokenForm(request.POST)
+        if not form.is_valid():
+            return self.render_card(form=form)
+        try:
+            token = AccessToken.issue(request.user, form.cleaned_data["name"])
+        except ValidationError as error:
+            form.add_error(None, error)
+            return self.render_card(form=form)
         return self.render_card(token)
 
 
 class TokenRevokeView(AccessCardView):
+    """Revoke one of the user's tokens; the others keep working."""
+
     http_method_names = ["post"]
 
-    def post(self, request):
-        AccessToken.objects.filter(user=request.user).delete()
+    def post(self, request, pk):
+        get_object_or_404(request.user.access_tokens, pk=pk).delete()
         return self.render_card()
