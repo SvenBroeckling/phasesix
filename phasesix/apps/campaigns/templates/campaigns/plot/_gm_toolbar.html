@@ -1,7 +1,6 @@
-{% load i18n knowledge_prompts %}
+{% load i18n %}
 <div class="dramaturgy-gm-bar">
-  {# A master plot has no players to preview and is managed on the curators desk. #}
-  {% if campaign %}
+  {# Campaign plots only: a master's plot actions are in its editor's page menu (curators_desk). #}
   <div class="form-check form-switch">
     <input class="form-check-input"
            type="checkbox"
@@ -14,11 +13,9 @@
            hx-swap="outerHTML">
     <label class="form-check-label" for="dramaturgy-as-player-{{ plot.id }}">{% trans "Player preview" %}</label>
   </div>
-  {% endif %}
   {% if not as_player %}
     {# Texts are edited in place; the rare plot actions sit in one menu. #}
     <div class="dramaturgy-gm-actions">
-      {% if campaign or request.user.profile.may_use_ai %}
       <div class="dropdown">
         <button type="button"
                 class="dramaturgy-gm-action"
@@ -30,30 +27,8 @@
         </button>
         <ul class="dropdown-menu dropdown-menu-end dramaturgy-gm-menu">
           {% if request.user.profile.may_use_ai %}
-            <li>
-              <button type="button"
-                      class="dropdown-item"
-                      data-modal-url="{% url 'plots:create_plot_from_description' pk=plot.id %}"
-                      data-modal-event-after="refresh-campaign-plot"
-                      data-modal-size-class="modal-xl"
-                      data-modal-title="{% trans 'Create from description' %}">
-                <i class="fas fa-magic fa-fw" aria-hidden="true"></i>{% trans "Create from description" %}
-              </button>
-            </li>
-            {# For a local LLM client with the PhaseSix MCP server; the prompt holds no token. #}
-            {% plot_llm_prompt plot as llm_prompt %}
-            <li>
-              <button type="button"
-                      class="dropdown-item"
-                      title="{% trans 'Copy a prompt for this plot into an LLM client connected to PhaseSix over MCP' %}"
-                      data-clipboard-value="{{ llm_prompt }}"
-                      data-clipboard-title="{% trans 'LLM prompt copied' %}"
-                      data-clipboard-message="{% trans 'Paste it into your LLM client. It needs the PhaseSix MCP server from your profile settings.' %}">
-                <i class="fas fa-robot fa-fw" aria-hidden="true"></i>{% trans "Copy LLM prompt" %}
-              </button>
-            </li>
+            {% include "plots/includes/_plot_ai_menu_items.html" %}
           {% endif %}
-          {% if campaign %}
           {% if request.user.is_staff %}
             <li>
               <button type="button"
@@ -83,10 +58,8 @@
               <i class="fas fa-trash-alt fa-fw" aria-hidden="true"></i>{% trans "Delete campaign" %}
             </button>
           </li>
-          {% endif %}
         </ul>
       </div>
-      {% endif %}
     </div>
   {% endif %}
 </div>
