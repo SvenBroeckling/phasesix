@@ -463,6 +463,86 @@ class OwnWorldTests(TestCase):
         self.own.refresh_from_db()
         self.assertEqual(self.own.visibility, World.Visibility.PUBLIC)
 
+    def test_staff_promote_a_world_to_a_master_world_with_its_campaigns(self):
+        staff = User.objects.create_user("own-curator", is_staff=True)
+        promote = reverse(
+            "worlds:xhr_promote_master_world", kwargs={"slug": "eigenwelt"}
+        )
+        showcase = reverse("worlds:xhr_toggle_showcase", kwargs={"slug": "eigenwelt"})
+        generic = self.campaign.world_extension
+        self.npc.extensions.set([generic, self.campaign.epoch_extension])
+        self.client.force_login(self.gm)
+        self.assertEqual(self.client.post(promote).status_code, 403)
+        self.assertEqual(self.client.post(showcase).status_code, 403)
+        # Staff find a private world of others as anyone does: not at all.
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(promote).status_code, 404)
+
+        World.objects.filter(pk=self.own.pk).update(
+            visibility=World.Visibility.PUBLIC, created_for_campaign=True
+        )
+        response = self.client.get(promote)
+        self.assertEqual(list(response.context["campaigns"]), [self.campaign])
+        self.client.post(promote)
+        self.own.refresh_from_db()
+        extension = self.own.extension
+        self.assertEqual(
+            (extension.type, extension.is_active, extension.name_de),
+            ("w", True, "Eigenwelt"),
+        )
+        self.assertEqual(
+            (self.own.is_master_world, self.own.created_for_campaign), (True, False)
+        )
+        self.assertIn(self.own, World.objects.master())
+        self.campaign.refresh_from_db()
+        self.plot.refresh_from_db()
+        self.assertEqual(self.campaign.world_extension, extension)
+        self.assertEqual(self.plot.world_extension, extension)
+        for character in (self.pc, self.npc):
+            with self.subTest(character=character.name):
+                extensions = set(character.extensions.all())
+                self.assertIn(extension, extensions)
+                self.assertNotIn(generic, extensions)
+        self.assertIn(self.campaign.epoch_extension, self.npc.extensions.all())
+        # A master world is promoted once.
+        self.assertEqual(self.client.post(promote).status_code, 404)
+
+        self.client.post(showcase)
+        self.assertIn(self.own, World.objects.showcase())
+        self.client.post(showcase)
+        self.assertNotIn(self.own, World.objects.showcase())
+
+    def test_making_a_used_world_private_asks_first(self):
+        from apps.campaigns.models import Campaign
+
+        World.objects.filter(pk=self.own.pk).update(visibility=World.Visibility.PUBLIC)
+        guest = Campaign.objects.create(
+            name="Gast",
+            created_by=self.stranger,
+            world_extension=self.campaign.world_extension,
+            epoch_extension=self.campaign.epoch_extension,
+            currency_map=self.campaign.currency_map,
+            world=self.own,
+        )
+        settings_url = reverse(
+            "worlds:xhr_world_settings", kwargs={"slug": "eigenwelt"}
+        )
+        data = {"name": "Eigenwelt", "visibility": "private"}
+        self.client.force_login(self.gm)
+        response = self.client.post(settings_url, data)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["private_warning"],
+            {"master_plots": [], "campaigns": [guest]},
+        )
+        self.own.refresh_from_db()
+        self.assertEqual(self.own.visibility, World.Visibility.PUBLIC)
+
+        response = self.client.post(settings_url, data | {"confirm_private": "1"})
+        self.assertEqual(response.status_code, 302)
+        self.own.refresh_from_db()
+        self.assertEqual(self.own.visibility, World.Visibility.PRIVATE)
+
     def test_the_invite_link_makes_authors_and_the_creator_removes_them(self):
         url = self.own.get_invite_url()
         self.assertEqual(self.client.get(url).status_code, 302)  # to the login

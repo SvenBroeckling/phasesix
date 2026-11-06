@@ -1,0 +1,37 @@
+{% load i18n %}
+{# Staff confirm making a user's world a master world; a plain POST, as success reloads the world page. #}
+<form action="{% url 'worlds:xhr_promote_master_world' slug=world.slug %}" method="post">
+  {% csrf_token %}
+  <p>
+    {% blocktrans trimmed with world=world %}
+      Master plots can then be set in {{ world }}. The world keeps its authors and its visibility,
+      and only its authors edit it.
+    {% endblocktrans %}
+  </p>
+  <p class="text-body-secondary small">
+    {% if world.extension %}
+      {% blocktrans trimmed with extension=world.extension %}
+        Its rules stay on its world extension {{ extension }}.
+      {% endblocktrans %}
+    {% else %}
+      {% trans "It gets a world extension of its own, named after the world." %}
+    {% endif %}
+  </p>
+  {% if campaigns %}
+    <p class="mb-2">{% trans "These campaigns move onto the world's extension, with their characters and plots:" %}</p>
+    <ul class="list-group mb-3">
+      {% for campaign in campaigns %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <span>{{ campaign }}</span>
+          <span class="small text-body-secondary">{{ campaign.created_by }} · {{ campaign.world_extension }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  <div class="d-flex justify-content-end gap-2">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+    <button type="submit" class="btn btn-primary">
+      <i class="fas fa-crown me-1" aria-hidden="true"></i>{% trans "Make master world" %}
+    </button>
+  </div>
+</form>
