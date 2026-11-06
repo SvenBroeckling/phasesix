@@ -1497,8 +1497,12 @@ class CampaignDeletionTests(TestCase):
                 modal.context["roll_count"],
                 modal.context["player_characters"],
             ),
-            (self.plot, 2, 1, 6, 1, 1, [self.pc]),
+            # Unused item, template and foe; the PC's lineage and item stay.
+            (self.plot, 2, 1, 3, 1, 1, [self.pc]),
         )
+        # The modal counts in a rolled-back run of the deletion.
+        self.assertTrue(Item.objects.filter(pk=self.unused_item.pk).exists())
+        self.assertTrue(Character.objects.filter(pk=self.npc.pk).exists())
 
         response = self.client.post(
             self.url, {"name": f" {self.campaign.name} "}, HTTP_HX_REQUEST="true"

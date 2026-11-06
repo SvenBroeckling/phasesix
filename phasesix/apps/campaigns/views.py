@@ -26,7 +26,7 @@ from django.views.generic import (
 from django_htmx.http import HttpResponseClientRedirect
 
 from apps.campaigns import own_worlds
-from apps.campaigns.deletion import campaign_homebrew, delete_campaign, homebrew_models
+from apps.campaigns.deletion import delete_campaign, deleted_homebrew_count
 from apps.campaigns.forms import (
     ApplyCampaignSettingsForm,
     CampaignSettingsGameForm,
@@ -1024,9 +1024,7 @@ def delete_campaign_summary(campaign):
     plot = Plot.objects.filter(campaign=campaign).first()
     summary = {
         "plot": plot,
-        "homebrew_count": sum(
-            campaign_homebrew(campaign, model).count() for model in homebrew_models()
-        ),
+        "homebrew_count": deleted_homebrew_count(campaign),
         "table_count": campaign.table_set.count(),
         "roll_count": campaign.roll_set.count(),
         "player_characters": list(campaign.character_set.order_by("name")),

@@ -29,17 +29,45 @@ from apps.plots.lore import CHILD_ROWS, child_models
 
 
 def delete_campaign(campaign):
-    """Delete ``campaign`` and what only it uses (see the module docstring)."""
+    """Delete ``campaign`` and what only it uses (see the module docstring).
+
+    Returns how many homebrew objects went with it. The campaign row is
+    locked first, so a second request for the same campaign waits and then
+    finds nothing left to delete.
+    """
+    from apps.campaigns.models import Campaign
     from apps.plots.models import Plot
 
     with transaction.atomic():
+        campaign = Campaign.objects.select_for_update().filter(pk=campaign.pk).first()
+        if campaign is None:
+            return 0
         plot = Plot.objects.filter(campaign=campaign).first()
         if plot is not None:
             plot.delete_with_content()
         # Before the homebrew: tokens on these tables do not keep a foe.
         campaign.table_set.all().delete()
-        _release_homebrew(campaign)
+        deleted = _release_homebrew(campaign)
         campaign.delete()
+    return deleted
+
+
+class _RolledBack(Exception):
+    def __init__(self, count):
+        self.count = count
+
+
+def deleted_homebrew_count(campaign):
+    """How many homebrew objects ``delete_campaign`` would delete.
+
+    Runs it and rolls it back. Its side effects (files, broadcasts) wait for
+    the commit, so nothing of it is left.
+    """
+    try:
+        with transaction.atomic():
+            raise _RolledBack(delete_campaign(campaign))
+    except _RolledBack as rolled_back:
+        return rolled_back.count
 
 
 def homebrew_models():
@@ -60,7 +88,7 @@ def homebrew_models():
     ]
 
 
-def campaign_homebrew(campaign, model):
+def deletable_homebrew(campaign, model):
     """The campaign's own homebrew of ``model``: not a character's, not lore."""
     queryset = model.objects.filter(
         is_homebrew=True, homebrew_campaign=campaign, homebrew_character__isnull=True
@@ -81,9 +109,12 @@ def _child_relations(model):
 
 
 def _release_homebrew(campaign):
-    """Delete the campaign's unused homebrew, hand used homebrew to its users."""
+    """Delete the campaign's unused homebrew, hand used homebrew to its users.
+
+    Returns how many objects were deleted, child rows not counted.
+    """
     candidates = {
-        model: set(campaign_homebrew(campaign, model).values_list("pk", flat=True))
+        model: set(deletable_homebrew(campaign, model).values_list("pk", flat=True))
         for model in homebrew_models()
     }
     children = {}
@@ -102,11 +133,12 @@ def _release_homebrew(campaign):
                 changed = True
 
     for model, ids in candidates.items():
-        own = campaign_homebrew(campaign, model)
+        own = deletable_homebrew(campaign, model)
         _give_to_users(
             model, set(own.exclude(pk__in=ids).values_list("pk", flat=True)), campaign
         )
         own.filter(pk__in=ids).delete()
+    return sum(len(ids) for ids in candidates.values())
 
 
 def _used_from_outside(model, ids, candidates, children, campaign):
