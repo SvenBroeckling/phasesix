@@ -37,13 +37,13 @@ from apps.worlds.wiki_links import WikiLinks
 
 
 class WorldListView(ListView):
-    """The core worlds and, on the PhaseSix brand, the worlds users published."""
+    """The showcase worlds and, on the PhaseSix brand, the worlds users published."""
 
     model = World
     template_name = "worlds/world_list.html"
 
     def get_queryset(self):
-        return World.objects.core()
+        return World.objects.showcase()
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

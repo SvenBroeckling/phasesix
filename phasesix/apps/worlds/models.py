@@ -23,15 +23,24 @@ from phasesix.utils import static_thumbnail
 
 
 class WorldQuerySet(models.QuerySet):
-    def core(self):
-        """The platform's worlds, listed on the start page and the world list."""
-        return self.filter(is_core=True, is_active=True)
+    def showcase(self):
+        """The platform's signature worlds, listed on the start page and at the
+        top of the world list."""
+        return self.filter(is_showcase=True, is_active=True)
+
+    def master(self):
+        """The worlds master plots can be set in, each with its own world
+        extension."""
+        return self.filter(
+            is_master_world=True, is_active=True, extension__isnull=False
+        )
 
     def community(self):
-        """The users' worlds they published, listed below the core worlds."""
+        """The users' worlds they published, listed below the showcase worlds."""
         return self.filter(
             is_core=False,
             is_default=False,
+            is_showcase=False,
             is_active=True,
             visibility=World.Visibility.PUBLIC,
         )
@@ -203,8 +212,20 @@ class World(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         on_delete=models.SET_NULL,
     )
 
-    show_in_worlds_overview = models.BooleanField(
-        _("show in worlds overview"), default=False
+    is_showcase = models.BooleanField(
+        _("showcase world"),
+        default=False,
+        help_text=_(
+            "Listed as one of the platform's signature worlds on the start page and "
+            "at the top of the world list."
+        ),
+    )
+    is_master_world = models.BooleanField(
+        _("master world"),
+        default=False,
+        help_text=_(
+            "Master plots can be set in this world. It has its own world extension."
+        ),
     )
 
     info_name_cm = models.CharField(

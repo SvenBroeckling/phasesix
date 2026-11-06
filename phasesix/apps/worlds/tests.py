@@ -277,6 +277,7 @@ class OwnWorldTests(TestCase):
         )
         cls.core = World.objects.create(
             is_core=True,
+            is_showcase=True,
             name_de="Kernwelt",
             brand_name_de="Kern",
             slug="kernwelt",
@@ -346,12 +347,29 @@ class OwnWorldTests(TestCase):
     def visible(self, user):
         return set(World.objects.visible_to(user).values_list("slug", flat=True))
 
-    def test_the_world_list_shows_core_worlds_and_published_ones_only(self):
+    def test_the_world_list_shows_showcase_worlds_and_published_ones_only(self):
         self.client.force_login(self.gm)
-        response = self.client.get(reverse("worlds:list"))
+        list_url = reverse("worlds:list")
+        response = self.client.get(list_url)
+        self.assertEqual(list(response.context["object_list"]), [self.core])
+        self.assertEqual(list(response.context["community_worlds"]), [])
 
-        self.assertContains(response, "Kernwelt")
-        self.assertNotContains(response, "Eigenwelt")
+        # A published showcase world is listed once, among the showcase worlds.
+        self.own.visibility = World.Visibility.PUBLIC
+        self.own.is_showcase = True
+        self.own.save()
+        response = self.client.get(list_url)
+        self.assertCountEqual(response.context["object_list"], [self.core, self.own])
+        self.assertEqual(list(response.context["community_worlds"]), [])
+
+        # Master worlds are active and have their own world extension.
+        World.objects.filter(pk__in=[self.core.pk, self.own.pk]).update(
+            is_master_world=True
+        )
+        self.assertEqual(list(World.objects.master()), [self.core])
+        World.objects.filter(pk=self.core.pk).update(is_active=False)
+        self.assertEqual(list(World.objects.master()), [])
+        self.assertEqual(list(World.objects.showcase()), [self.own])
 
     def test_strangers_do_not_find_the_world_or_its_pages(self):
         from django.contrib.auth.models import AnonymousUser
