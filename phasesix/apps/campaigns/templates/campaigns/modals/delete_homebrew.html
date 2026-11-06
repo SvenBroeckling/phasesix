@@ -1,0 +1,40 @@
+{% load i18n %}
+{# Delete one homebrew object of the campaign; refused while characters hold it. #}
+<form method="post"
+      action="{% url 'campaigns:xhr_delete_homebrew' pk=campaign.pk object_type=object_type homebrew_pk=homebrew_object.pk %}"
+      data-fetch-form="true"
+      data-fetch-form-close="modal"
+      data-fetch-form-event-after="refresh-campaign-homebrew">
+  {% csrf_token %}
+  {% if characters %}
+    <div class="alert alert-warning small mb-3" role="alert" data-homebrew-in-use>
+      <i class="fas fa-exclamation-triangle fa-fw" aria-hidden="true"></i>
+      {% blocktrans with name=homebrew_object %}“{{ name }}” cannot be deleted: it is on the sheet of these characters. Remove it there first.{% endblocktrans %}
+      <ul class="mb-0 mt-2">
+        {% for character in characters %}
+          <li>
+            <a href="{{ character.get_absolute_url }}">{{ character.name }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Close" %}</button>
+    </div>
+  {% else %}
+    <div class="mb-3">
+      <div class="fw-semibold">{% blocktrans with name=homebrew_object %}Delete the homebrew “{{ name }}”?{% endblocktrans %}</div>
+      <div class="alert alert-danger small mt-2 mb-0" role="alert">
+        <i class="fas fa-exclamation-triangle fa-fw" aria-hidden="true"></i>
+        {% trans "It is removed from this campaign, including the plot parts and table tokens that use it. This cannot be undone." %}
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+      <button type="submit" class="btn btn-danger">
+        <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+        {% trans "Delete" %}
+      </button>
+    </div>
+  {% endif %}
+</form>

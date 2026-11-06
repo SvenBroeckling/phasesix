@@ -2458,6 +2458,8 @@ class CampaignHomebrewTabTests(TestCase):
         self.assertContains(
             response, 'class="btn btn-link btn-sm campaign-homebrew-add"', count=8
         )
+        # Edit and delete for every object, the player characters' brews too.
+        self.assertContains(response, "data-homebrew-actions", count=16)
         self.assertNotContains(response, "campaign-homebrew-empty")
 
         # The queries do not grow per card.
@@ -2478,6 +2480,173 @@ class CampaignHomebrewTabTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, 'class="campaign-homebrew-empty"')
         self.assertNotContains(response, "campaign_pk=")
+
+    HOMEBREW_TYPES = (
+        "item",
+        "weapon",
+        "riot_gear",
+        "spell",
+        "template",
+        "quirk",
+        "language",
+        "foe",
+    )
+
+    def homebrew_url(self, name, obj, object_type, campaign=None):
+        return reverse(
+            f"campaigns:{name}",
+            kwargs={
+                "pk": (campaign or self.campaign).pk,
+                "object_type": object_type,
+                "homebrew_pk": obj.pk,
+            },
+        )
+
+    @staticmethod
+    def form_data(form):
+        """What submitting ``form`` unchanged sends, without its file fields."""
+        from django import forms
+
+        data = {}
+        for name, field in form.fields.items():
+            value = form[name].value()
+            if isinstance(field, forms.FileField) or value is None:
+                continue
+            if isinstance(field, forms.BooleanField):
+                if value:
+                    data[name] = "on"
+            elif isinstance(value, (list, tuple)):
+                data[name] = [getattr(v, "pk", v) for v in value]
+            else:
+                data[name] = value
+        return data
+
+    def test_game_master_edits_every_type_in_german_and_english(self):
+        from apps.campaigns.homebrew import campaign_homebrew
+        from apps.curators_desk.lore import lore_form
+        from apps.rules.models import FoeAction
+
+        self.brew(1, character=self.character, created_by=self.player)
+        self.client.force_login(self.game_master)
+        for object_type in self.HOMEBREW_TYPES:
+            with self.subTest(object_type=object_type):
+                obj = campaign_homebrew(self.campaign, object_type).get()
+                url = self.homebrew_url("xhr_update_homebrew", obj, object_type)
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+                data = self.form_data(lore_form(type(obj), instance=obj))
+                data.update(name_de="Neuer Name", name_en="New name")
+                if object_type == "foe":
+                    action = FoeAction.objects.create(
+                        foe=obj, name_de="Biss", effect_de="Schaden"
+                    )
+                    data.update(
+                        {
+                            "actions-TOTAL_FORMS": 1,
+                            "actions-INITIAL_FORMS": 1,
+                            "actions-0-id": action.pk,
+                            "actions-0-foe": obj.pk,
+                            "actions-0-skill": action.skill,
+                            "actions-0-name_de": "Biss",
+                            "actions-0-name_en": "Bite",
+                            "actions-0-effect_de": "Schaden",
+                            "actions-0-effect_en": "Damage",
+                        }
+                    )
+                response = self.client.post(url, data)
+
+                self.assertEqual(response.status_code, 302, response.content)
+                obj.refresh_from_db()
+                self.assertEqual((obj.name_de, obj.name_en), ("Neuer Name", "New name"))
+                # Still the campaign's homebrew, brewed by the same character.
+                self.assertTrue(obj.is_homebrew)
+                self.assertEqual(obj.homebrew_campaign, self.campaign)
+                self.assertEqual(obj.homebrew_character, self.character)
+                if object_type == "foe":
+                    action.refresh_from_db()
+                    self.assertEqual(
+                        (action.name_en, action.effect_en), ("Bite", "Damage")
+                    )
+
+    def test_only_the_campaigns_game_master_reaches_its_homebrew(self):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import Item
+
+        self.brew(1)
+        item = Item.objects.get(homebrew_campaign=self.campaign)
+        other_gm = User.objects.create_user("brew-other-gm")
+        other_campaign = Campaign.objects.create(
+            name="Other brew campaign",
+            created_by=other_gm,
+            world_extension=self.campaign.world_extension,
+            epoch_extension=self.campaign.epoch_extension,
+            currency_map=self.campaign.currency_map,
+        )
+        canon = Item.objects.create(
+            name_de="Canon now",
+            type=self.types["item"],
+            weight=1,
+            price=1,
+            homebrew_campaign=self.campaign,
+        )
+        cases = (
+            ("player", self.player, item, self.campaign, "item", 403),
+            ("other game master", other_gm, item, self.campaign, "item", 403),
+            ("through own campaign", other_gm, item, other_campaign, "item", 404),
+            ("canon content", self.game_master, canon, self.campaign, "item", 404),
+            ("wrong type", self.game_master, item, self.campaign, "weapon", 404),
+            ("unknown type", self.game_master, item, self.campaign, "vehicle", 404),
+        )
+        for label, user, obj, campaign, object_type, status in cases:
+            self.client.force_login(user)
+            for name in ("xhr_update_homebrew", "xhr_delete_homebrew"):
+                url = self.homebrew_url(name, obj, object_type, campaign=campaign)
+                with self.subTest(label, view=name):
+                    self.assertEqual(self.client.get(url).status_code, status)
+                    self.assertEqual(
+                        self.client.post(url, {"name_de": "Taken"}).status_code,
+                        status,
+                    )
+        item.refresh_from_db()
+        self.assertEqual(item.name_de, "Brew 0 gm")
+        self.assertTrue(Item.objects.filter(pk=canon.pk).exists())
+
+    def test_delete_is_refused_while_a_character_holds_the_object(self):
+        from apps.armory.models import Item, Weapon
+
+        self.brew(1)
+        item = Item.objects.get(homebrew_campaign=self.campaign)
+        other = Item.objects.create(
+            name_de="Other campaign's brew",
+            type=self.types["item"],
+            weight=1,
+            price=1,
+            is_homebrew=True,
+        )
+        held = self.character.characteritem_set.create(item=item)
+        url = self.homebrew_url("xhr_delete_homebrew", item, "item")
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(url)
+        self.assertEqual(response.context["characters"], [self.character])
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.context["characters"], [self.character])
+        self.assertTrue(Item.objects.filter(pk=item.pk).exists())
+
+        held.delete()
+        self.assertEqual(self.client.get(url).context["characters"], [])
+        response = self.client.post(url)
+        self.assertRedirects(
+            response,
+            self.campaign.get_absolute_url() + "#homebrew",
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(Item.objects.filter(pk=item.pk).exists())
+        # Other homebrew, the campaign's and elsewhere, stays.
+        self.assertTrue(Item.objects.filter(pk=other.pk).exists())
+        self.assertTrue(Weapon.objects.filter(homebrew_campaign=self.campaign).exists())
 
 
 class CampaignVisibilityTests(TestCase):
