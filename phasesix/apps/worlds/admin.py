@@ -24,8 +24,15 @@ class WorldLeadImageInline(TabularInline):
 
 @admin.register(World)
 class WorldAdmin(ModelAdmin):
-    list_display = ("name_de", "name_en", "is_active", "ordering")
-    list_filter = ("is_active",)
+    list_display = (
+        "name_de",
+        "name_en",
+        "is_active",
+        "is_showcase",
+        "is_master_world",
+        "ordering",
+    )
+    list_filter = ("is_active", "is_showcase", "is_master_world", "is_core")
     search_fields = ("name_de", "name_en")
     inlines = [WorldLeadImageInline]
     autocomplete_fields = ("members",)
@@ -38,8 +45,9 @@ class WorldAdmin(ModelAdmin):
                     ("name_de", "name_en"),
                     "slug",
                     ("is_active", "is_default", "ordering"),
-                    ("extension", "show_in_worlds_overview"),
+                    "extension",
                     ("is_core", "visibility"),
+                    ("is_showcase", "is_master_world"),
                 )
             },
         ),

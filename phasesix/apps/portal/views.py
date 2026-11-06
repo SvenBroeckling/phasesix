@@ -367,7 +367,7 @@ class IndexView(TemplateView):
         """The worlds to discover on PhaseSix, and the world the tour shows."""
         if self.request.world is not None:
             return {"tour_world": self.request.world}
-        worlds = list(World.objects.core())
+        worlds = list(World.objects.showcase())
         return {
             "worlds": worlds,
             "tour_world": next((world for world in worlds if world.image), None),
