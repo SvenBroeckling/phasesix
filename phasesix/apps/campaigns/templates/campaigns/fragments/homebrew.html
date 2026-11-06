@@ -71,6 +71,23 @@
                         data-canon-badge>{% trans "Canon" %}</span>
                 {% endif %}
               </p>
+              {% if may_edit and obj.is_homebrew %}
+                <div class="d-flex flex-wrap gap-2" data-homebrew-actions>
+                  <button type="button"
+                          class="btn btn-sm btn-outline-primary"
+                          data-modal-url="{% url 'campaigns:xhr_update_homebrew' pk=object.pk object_type=section.key homebrew_pk=obj.pk %}"
+                          data-modal-size-class="modal-lg"
+                          data-modal-title="{% blocktrans with name=obj %}Edit {{ name }}{% endblocktrans %}">
+                    <i class="fas fa-pen me-1" aria-hidden="true"></i>{% trans "Edit" %}
+                  </button>
+                  <button type="button"
+                          class="btn btn-sm btn-outline-danger ms-auto"
+                          data-modal-url="{% url 'campaigns:xhr_delete_homebrew' pk=object.pk object_type=section.key homebrew_pk=obj.pk %}"
+                          data-modal-title="{% blocktrans with name=obj %}Delete {{ name }}{% endblocktrans %}">
+                    <i class="fas fa-trash me-1" aria-hidden="true"></i>{% trans "Delete" %}
+                  </button>
+                </div>
+              {% endif %}
             </div>
           {% endfor %}
         </div>

@@ -1,0 +1,47 @@
+{% load django_bootstrap5 i18n %}
+{# Edit one homebrew object of the campaign, in German and English. #}
+<form method="post"
+      enctype="multipart/form-data"
+      action="{% url 'campaigns:xhr_update_homebrew' pk=campaign.pk object_type=object_type homebrew_pk=homebrew_object.pk %}"
+      data-fetch-form="true"
+      data-fetch-form-close="modal"
+      data-fetch-form-event-after="refresh-campaign-homebrew">
+  {% csrf_token %}
+  {% bootstrap_form_errors form type="non_fields" %}
+  {% for row in field_rows %}
+    <div class="row g-md-3">
+      {% for field in row %}
+        <div class="col-md">{% bootstrap_field field %}</div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+  {% if formset %}
+    <fieldset class="mb-3">
+      <legend class="h6">{% trans "Actions" %}</legend>
+      {{ formset.management_form }}
+      {% bootstrap_formset_errors formset %}
+      {% for action_form in formset %}
+        <div class="border rounded p-2 mb-2">
+          {% for hidden in action_form.hidden_fields %}{{ hidden }}{% endfor %}
+          <div class="row g-2">
+            <div class="col-md-5">{% bootstrap_field action_form.name_de %}</div>
+            <div class="col-md-5">{% bootstrap_field action_form.name_en %}</div>
+            <div class="col-md-2">{% bootstrap_field action_form.skill %}</div>
+            <div class="col-md-6">{% bootstrap_field action_form.effect_de %}</div>
+            <div class="col-md-6">{% bootstrap_field action_form.effect_en %}</div>
+            {% if action_form.instance.pk %}
+              <div class="col-12">{% bootstrap_field action_form.DELETE %}</div>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </fieldset>
+  {% endif %}
+  <div class="d-flex align-items-center gap-2">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+    <button type="submit" class="btn btn-primary">
+      <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+      {% trans "Save" %}
+    </button>
+  </div>
+</form>

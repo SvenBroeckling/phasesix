@@ -1,5 +1,7 @@
 """The campaign's homebrew, grouped by object type for the homebrew tab."""
 
+from django.core.exceptions import FieldDoesNotExist
+from django.http import Http404
 from django.utils.translation import gettext_lazy as _
 
 #: (related name on Campaign, character object type, section title, create label, Game Icon)
@@ -99,3 +101,47 @@ def homebrew_sections(campaign):
             }
         )
     return sections
+
+
+def homebrew_model(object_type):
+    """The model of the homebrew tab's ``object_type``, or 404."""
+    from apps.characters.character_objects import get_character_object_class
+
+    if object_type not in {t[1] for t in HOMEBREW_TYPES}:
+        raise Http404("Unknown homebrew type")
+    return get_character_object_class(object_type).child_model
+
+
+def campaign_homebrew(campaign, object_type):
+    """The objects of ``object_type`` the game master may edit and delete.
+
+    The campaign's own homebrew, whoever brewed it; canon content that came
+    from the campaign and other campaigns' homebrew are not in it.
+    """
+    return homebrew_model(object_type).objects.homebrew(campaign=campaign)
+
+
+def characters_using(obj):
+    """The characters whose sheet holds ``obj``, by name.
+
+    Every row of the characters app that points at ``obj`` (a carried item,
+    a learned spell, a contact's occupation, ...) belongs to a character;
+    deleting ``obj`` would delete or empty that row.
+    """
+    from apps.characters.models import Character
+
+    ids = set()
+    for relation in obj._meta.related_objects:
+        model = relation.related_model
+        if relation.many_to_many or model._meta.app_label != "characters":
+            continue
+        rows = model.objects.filter(**{relation.field.name: obj})
+        if model is Character:
+            ids.update(rows.values_list("pk", flat=True))
+            continue
+        try:
+            model._meta.get_field("character")
+        except FieldDoesNotExist:
+            continue
+        ids.update(rows.values_list("character_id", flat=True))
+    return Character.objects.filter(pk__in=ids).order_by("name")

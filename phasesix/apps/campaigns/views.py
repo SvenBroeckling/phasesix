@@ -30,12 +30,17 @@ from apps.campaigns.forms import (
     CampaignSettingsGameForm,
     CampaignSettingsIntegrationForm,
 )
-from apps.campaigns.homebrew import homebrew_sections
+from apps.campaigns.homebrew import (
+    campaign_homebrew,
+    characters_using,
+    homebrew_sections,
+)
 from apps.campaigns.models import Campaign, Roll
 from apps.campaigns.statistics import campaign_statistics
 from apps.characters.forms import CreateCharacterExtensionsForm
 from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
+from apps.curators_desk.lore import field_rows, lore_form, lore_formset
 from apps.plots.kickoff import create_own_plot
 from apps.plots.models import Handout, Location, Plot, _copy_field_file
 from apps.plots.visibility import (
@@ -414,6 +419,101 @@ class XhrCampaignFragmentView(DetailView):
 
     def get_template_names(self):
         return ["campaigns/fragments/" + self.kwargs["fragment_template"] + ".html"]
+
+
+class CampaignHomebrewMixin:
+    """One homebrew object of a campaign, for its game master alone.
+
+    Anyone else gets 403; an object outside the campaign's homebrew (canon
+    content, another campaign's homebrew, plot lore) 404.
+    """
+
+    def dispatch(self, request, *args, **kwargs):
+        self.campaign = get_object_or_404(Campaign, pk=kwargs["pk"])
+        if not self.campaign.may_edit(request.user):
+            raise PermissionDenied()
+        self.object_type = kwargs["object_type"]
+        queryset = campaign_homebrew(self.campaign, self.object_type)
+        self.model = queryset.model
+        self.object = get_object_or_404(queryset, pk=kwargs["homebrew_pk"])
+        return super().dispatch(request, *args, **kwargs)
+
+    def render_modal(self, template_name, status=200, **extra):
+        context = {
+            "campaign": self.campaign,
+            "object_type": self.object_type,
+            "homebrew_object": self.object,
+            **extra,
+        }
+        return render(self.request, template_name, context, status=status)
+
+    def done(self):
+        return HttpResponseRedirect(self.campaign.get_absolute_url() + "#homebrew")
+
+
+class XhrCampaignHomebrewFormView(CampaignHomebrewMixin, View):
+    """Edit one homebrew object of a campaign in German and English (modal form).
+
+    The form is the one the master editor edits plot lore with; owner,
+    extensions and the other homebrew fields stay as they are.
+    """
+
+    template_name = "campaigns/modals/homebrew_form.html"
+
+    def render_form(self, form, formset):
+        return self.render_modal(
+            self.template_name, form=form, field_rows=field_rows(form), formset=formset
+        )
+
+    def get(self, request, *args, **kwargs):
+        return self.render_form(
+            lore_form(self.model, instance=self.object),
+            lore_formset(self.model, instance=self.object),
+        )
+
+    def post(self, request, *args, **kwargs):
+        form = lore_form(self.model, request.POST, request.FILES, instance=self.object)
+        formset = lore_formset(self.model, request.POST, instance=self.object)
+        if not form.is_valid() or (formset is not None and not formset.is_valid()):
+            return self.render_form(form, formset)
+        with transaction.atomic():
+            form.save()
+            if formset is not None:
+                formset.save()
+        return self.done()
+
+
+class XhrDeleteCampaignHomebrewView(CampaignHomebrewMixin, View):
+    """Ask before deleting a homebrew object (GET), delete it (POST).
+
+    An object a character still holds is not deleted: that would take it off
+    the character's sheet unseen. The modal names the characters instead.
+    """
+
+    template_name = "campaigns/modals/delete_homebrew.html"
+
+    def render_confirmation(self, status=200):
+        return self.render_modal(
+            self.template_name,
+            status=status,
+            characters=list(characters_using(self.object)),
+        )
+
+    def get(self, request, *args, **kwargs):
+        return self.render_confirmation()
+
+    def post(self, request, *args, **kwargs):
+        with transaction.atomic():
+            # Locked, so no character takes it up between the check and the delete.
+            locked = (
+                self.model.objects.select_for_update().filter(pk=self.object.pk).first()
+            )
+            if locked is None:
+                return self.done()
+            if characters_using(locked).exists():
+                return self.render_confirmation(status=409)
+            locked.delete()
+        return self.done()
 
 
 class XhrCampaignPlotPreviewView(View):
