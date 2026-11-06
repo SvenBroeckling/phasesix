@@ -164,5 +164,15 @@
         </button>
       </div>
     </section>
+
+    <section class="campaign-settings-section" aria-labelledby="campaign-settings-delete">
+      <header class="campaign-settings-intro">
+        <h3 class="campaign-tab-section-title" id="campaign-settings-delete">{% trans "Delete" %}</h3>
+        <p>{% trans "Delete the campaign with its plot, homebrew, tables and dice log. Player characters stay and only leave the campaign." %}</p>
+      </header>
+      <div class="campaign-settings-list">
+        {% include "campaigns/_delete_campaign_button.html" with campaign=object %}
+      </div>
+    </section>
   {% endif %}
 </div>

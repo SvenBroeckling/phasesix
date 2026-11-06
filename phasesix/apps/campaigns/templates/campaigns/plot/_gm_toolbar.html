@@ -75,6 +75,14 @@
               <i class="fas fa-trash fa-fw" aria-hidden="true"></i>{% trans "Remove plot" %}
             </button>
           </li>
+          <li>
+            <button type="button"
+                    class="dropdown-item text-danger"
+                    data-modal-url="{% url 'campaigns:xhr_delete_campaign' pk=campaign.id %}"
+                    data-modal-title="{% trans 'Delete campaign' %}">
+              <i class="fas fa-trash-alt fa-fw" aria-hidden="true"></i>{% trans "Delete campaign" %}
+            </button>
+          </li>
           {% endif %}
         </ul>
       </div>

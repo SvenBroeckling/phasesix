@@ -85,6 +85,11 @@ urlpatterns = [
         name="xhr_remove_plot",
     ),
     path(
+        "delete/<int:pk>",
+        login_required(views.XhrDeleteCampaignView.as_view()),
+        name="xhr_delete_campaign",
+    ),
+    path(
         "remove_plot_modal/<int:pk>",
         views.XhrRemoveCampaignPlotModalView.as_view(),
         name="xhr_remove_plot_modal",

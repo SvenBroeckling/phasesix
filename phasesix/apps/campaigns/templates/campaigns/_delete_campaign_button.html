@@ -1,0 +1,8 @@
+{% load i18n %}
+{# Opens the "Delete campaign" modal; only for the campaign's game master. #}
+<button type="button"
+        class="btn btn-outline-danger btn-sm"
+        data-modal-url="{% url 'campaigns:xhr_delete_campaign' pk=campaign.id %}"
+        data-modal-title="{% trans 'Delete campaign' %}">
+  <i class="fas fa-trash me-2" aria-hidden="true"></i>{% trans "Delete campaign" %}
+</button>
