@@ -97,11 +97,13 @@ def community_master_worlds():
 def unusable_master_extension_ids(user):
     """The world extensions of the master worlds ``user`` may not set a new
     campaign in: other users' private or inactive ones."""
-    worlds = community_master_worlds().exclude(extension=None)
+    worlds = (
+        community_master_worlds()
+        .exclude(extension=None)
+        .exclude(pk__in=master_worlds(user).values("pk"))
+    )
     if user.is_authenticated:
-        worlds = worlds.exclude(created_by=user).exclude(
-            pk__in=master_worlds(user).values("pk")
-        )
+        worlds = worlds.exclude(created_by=user)
     return set(worlds.values_list("extension", flat=True))
 
 

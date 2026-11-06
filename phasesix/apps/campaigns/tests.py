@@ -1139,6 +1139,15 @@ class CampaignPlotTemplateTests(TestCase):
         cls.world = Extension.objects.create(
             name_de="World", identifier="template-world", type="w"
         )
+        # The generic world, which create_data offers everyone.
+        World.objects.create(
+            name_de="Generic",
+            brand_name_de="Generic",
+            slug="template-generic",
+            extension=cls.world,
+            is_default=True,
+            is_active=False,
+        )
         cls.campaign = Campaign.objects.create(
             name="Adopting campaign",
             created_by=cls.game_master,
@@ -1314,6 +1323,15 @@ class CampaignDataPageTests(TestCase):
         )
         cls.world = Extension.objects.create(
             name_de="World", identifier="data-world", type="w"
+        )
+        # The generic world, which create_data offers everyone.
+        World.objects.create(
+            name_de="Generic",
+            brand_name_de="Generic",
+            slug="data-generic",
+            extension=cls.world,
+            is_default=True,
+            is_active=False,
         )
         cls.extension = Extension.objects.create(
             name_de="Magic", identifier="data-magic", type="x"
@@ -3064,13 +3082,23 @@ class CampaignOwnWorldTests(TestCase):
         self.assertNotContains(self.client.get(url), "plays in a world of its own")
 
         self.assertIsNone(self.create(self.core_extension).world)
-        # A world with its own rules is used as it is.
+        # A world with its own rules is used as it is, by its creator only.
         self.assertEqual(
             self.create(self.rules, name="Froefahrt").world, self.rules_world
         )
+        url = reverse(
+            "campaigns:create_data",
+            kwargs={"world_pk": self.rules.pk, "epoch_pk": self.epoch.pk},
+        )
+        self.client.force_login(self.other_gm)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.logout()
+        self.assertRedirects(
+            self.client.get(url), f"{reverse('login')}?next={url}", 302, 200
+        )
 
     def test_a_master_world_is_shared_with_who_may_use_it(self):
-        from django.contrib.auth.models import User
+        from django.contrib.auth.models import AnonymousUser, User
 
         from apps.campaigns import own_worlds
         from apps.plots.models import Plot
@@ -3103,6 +3131,8 @@ class CampaignOwnWorldTests(TestCase):
 
         # A public one is offered to everyone, and every campaign there is set
         # in it, from the wizard or from one of its masters.
+        anonymous = AnonymousUser()
+        self.assertTrue(own_worlds.may_start_campaign_in(extension, anonymous))
         self.assertIn(extension, self.client.get(world_step_url).context["extensions"])
         self.assertIn(master, self.client.get(start_url).context["plots"])
         response = self.client.get(master.get_adopt_url())
@@ -3119,6 +3149,7 @@ class CampaignOwnWorldTests(TestCase):
             ({"is_active": False}, {self.other_gm}),
         ):
             World.objects.filter(pk=master_world.pk).update(**fields)
+            self.assertFalse(own_worlds.may_start_campaign_in(extension, anonymous))
             for user in (self.gm, self.other_gm, member):
                 with self.subTest(**fields, user=user.username):
                     self.client.force_login(user)

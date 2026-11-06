@@ -22,6 +22,7 @@ from apps.rules.models import (
     TemplateCategory,
 )
 from apps.table.models import Table, TableObject
+from apps.worlds.models import World
 
 
 class PlotLoreTestCase(TestCase):
@@ -36,6 +37,15 @@ class PlotLoreTestCase(TestCase):
         )
         cls.world = Extension.objects.create(
             name_de="Moorland", identifier="lore-world", type="w"
+        )
+        # The generic world, which create_data offers everyone.
+        World.objects.create(
+            name_de="Generic",
+            brand_name_de="Generic",
+            slug="lore-generic",
+            extension=cls.world,
+            is_default=True,
+            is_active=False,
         )
         cls.master = Plot.objects.create(
             name="Master",

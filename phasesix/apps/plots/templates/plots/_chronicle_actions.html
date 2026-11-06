@@ -12,8 +12,13 @@
       <i class="gi gi-delapouite-scroll-quill" aria-hidden="true"></i>
       {% trans "Play this story" %}
     </button>
+    {% master_plot_world plot as master_world %}
     <span id="plot-adopt-notice" class="small text-body-secondary">
-      {% trans "Only the creator and members of its world can start a campaign from this story." %}
+      {% if master_world.is_active %}
+        {% trans "Its world is private: only its authors can start a campaign from this story." %}
+      {% else %}
+        {% trans "Its world is inactive: no campaign can be started from this story for now." %}
+      {% endif %}
     </span>
   {% endif %}
 {% else %}

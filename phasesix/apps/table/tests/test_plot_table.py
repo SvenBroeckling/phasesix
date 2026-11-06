@@ -15,6 +15,7 @@ from apps.table.tests.utils import (
     image_bytes,
     stored_table_files,
 )
+from apps.worlds.models import World
 
 
 def read(field_file):
@@ -218,6 +219,15 @@ class AdoptPlotTableTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         build_plot_table_world(cls)
+        # The generic world, which create_data offers everyone.
+        World.objects.create(
+            name_de="Generic",
+            brand_name_de="Generic",
+            slug="table-generic",
+            extension=cls.campaign.world_extension,
+            is_default=True,
+            is_active=False,
+        )
         cls.master = cls.plot.make_master(cls.gm, with_table=True)
         cls.target = Campaign.objects.create(
             name="Target",

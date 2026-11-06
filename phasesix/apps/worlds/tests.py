@@ -361,6 +361,12 @@ class OwnWorldTests(TestCase):
         response = self.client.get(list_url)
         self.assertCountEqual(response.context["object_list"], [self.core, self.own])
         self.assertEqual(list(response.context["community_worlds"]), [])
+        # Made private, a user's world leaves the showcase; a core world stays
+        # whatever its visibility.
+        World.objects.filter(pk=self.own.pk).update(visibility=World.Visibility.PRIVATE)
+        self.assertEqual(self.core.visibility, World.Visibility.PRIVATE)
+        self.assertEqual(list(World.objects.showcase()), [self.core])
+        World.objects.filter(pk=self.own.pk).update(visibility=World.Visibility.PUBLIC)
 
         # Master worlds are active and have their own world extension.
         World.objects.filter(pk__in=[self.core.pk, self.own.pk]).update(
