@@ -2648,6 +2648,43 @@ class CampaignHomebrewTabTests(TestCase):
         self.assertTrue(Item.objects.filter(pk=other.pk).exists())
         self.assertTrue(Weapon.objects.filter(homebrew_campaign=self.campaign).exists())
 
+    def test_delete_names_what_else_it_changes(self):
+        from apps.armory.models import Item
+        from apps.rules.models import Lineage, Template, TemplateRequirement
+
+        self.brew(1)
+        template = Template.objects.get(homebrew_campaign=self.campaign)
+        advanced = Template.objects.create(
+            name_de="Advanced", category=self.types["template"]
+        )
+        TemplateRequirement.objects.create(
+            template=advanced, required_template=template
+        )
+        # Its own requirements go with it unmentioned.
+        TemplateRequirement.objects.create(
+            template=template, required_template=advanced
+        )
+        Lineage.objects.create(name_de="Brewed folk", template=template)
+        Lineage.objects.create(name_de="Brewed kin", template=template)
+        item = Item.objects.get(homebrew_campaign=self.campaign)
+        self.client.force_login(self.game_master)
+
+        response = self.client.get(
+            self.homebrew_url("xhr_delete_homebrew", template, "template"),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+        self.assertEqual(
+            response.context["effects"],
+            [
+                "2 lineages lose it as their template.",
+                "1 other template no longer requires it.",
+            ],
+        )
+        response = self.client.get(
+            self.homebrew_url("xhr_delete_homebrew", item, "item")
+        )
+        self.assertEqual(response.context["effects"], [])
+
 
 class CampaignVisibilityTests(TestCase):
     """A world viewable campaign's page is open to everyone, a participants-only

@@ -13,67 +13,72 @@
               <h2 class="dramaturgy-title" id="dramaturgy-chooser-title">{% trans "Choose a plot" %}</h2>
               <p class="dramaturgy-abstract">{% trans "Start from a prepared plot or write your own. You can change everything afterwards." %}</p>
             </header>
-            <div id="campaign-plot-carousel-{{ object.id }}"
-                 class="carousel slide"
-                 data-bs-ride="false"
-                 data-bs-interval="false"
-                 data-bs-wrap="false">
-              <div class="carousel-inner">
-                <div class="carousel-item active">
-                  <div class="row g-3">
-                    {% for plot in available_plots|slice:":2" %}
-                      <div class="col-12 col-md-4">{% include 'campaigns/plot/_plot_choice.html' %}</div>
-                    {% endfor %}
-                    <div class="col-12 col-md-4">
-                      <button type="button"
-                              class="creation-choice-card plot-choice-card-own dramaturgy-choice"
-                              data-action-trigger-url="{% url 'plots:create_own_plot' campaign_pk=object.id %}"
-                              data-action-trigger-event-after="refresh-campaign-dramaturgy">
-                        <span class="creation-choice-card-visual">
-                          <i class="fas fa-feather-alt creation-choice-card-sigil" aria-hidden="true"></i>
-                        </span>
-                        <span class="creation-choice-card-body">
-                          <span class="creation-choice-card-type">{% trans "Own plot" %}</span>
-                          <span class="creation-choice-card-title">{% trans "Write your own plot" %}</span>
-                          <span class="creation-choice-card-description">{% trans "Start with an empty plot and add chapters, NPCs and handouts as you go." %}</span>
-                          <span class="creation-choice-card-footer">
-                            <span></span>
-                            <span>{% translate "Start from scratch" context "campaign creation card CTA" %}<i class="fas fa-arrow-right" aria-hidden="true"></i></span>
-                          </span>
-                        </span>
-                      </button>
-                    </div>
-                  </div>
+            {# Own plot first, then the first five masters; the rest behind "Show N more plots". #}
+            {% with plot_count=available_plots|length hidden_count=available_plots|slice:"5:"|length %}
+              {% if plot_count %}
+                <p class="dramaturgy-chooser-count">
+                  <i class="gi gi-delapouite-scroll-quill" aria-hidden="true"></i>
+                  {% blocktrans count counter=plot_count trimmed %}
+                    {{ counter }} prepared plot for this world
+                  {% plural %}
+                    {{ counter }} prepared plots for this world
+                  {% endblocktrans %}
+                </p>
+              {% endif %}
+              <div class="row g-3">
+                <div class="col-12 col-sm-6 col-md-4">
+                  <button type="button"
+                          class="creation-choice-card plot-choice-card-own dramaturgy-choice"
+                          data-action-trigger-url="{% url 'plots:create_own_plot' campaign_pk=object.id %}"
+                          data-action-trigger-event-after="refresh-campaign-dramaturgy">
+                    <span class="creation-choice-card-visual">
+                      <i class="fas fa-feather-alt creation-choice-card-sigil" aria-hidden="true"></i>
+                    </span>
+                    <span class="creation-choice-card-body">
+                      <span class="creation-choice-card-type">{% trans "Own plot" %}</span>
+                      <span class="creation-choice-card-title">{% trans "Write your own plot" %}</span>
+                      <span class="creation-choice-card-description">{% trans "Start with an empty plot and add chapters, NPCs and handouts as you go." %}</span>
+                      <span class="creation-choice-card-footer">
+                        <span></span>
+                        <span>{% translate "Start from scratch" context "campaign creation card CTA" %}<i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+                      </span>
+                    </span>
+                  </button>
                 </div>
-                {% for plot in available_plots|slice:"2:" %}
-                  {% if forloop.counter0|divisibleby:3 %}
-                    <div class="carousel-item">
-                    <div class="row g-3">
-                  {% endif %}
-                  <div class="col-12 col-md-4">{% include 'campaigns/plot/_plot_choice.html' %}</div>
-                  {% if forloop.counter|divisibleby:3 or forloop.last %}
-                    </div>
-                    </div>
-                  {% endif %}
+                {% for plot in available_plots|slice:":5" %}
+                  <div class="col-12 col-sm-6 col-md-4">{% include 'campaigns/plot/_plot_choice.html' %}</div>
                 {% endfor %}
               </div>
-              {% if available_plots|length > 2 %}
-                <div class="dramaturgy-chooser-nav">
-                  <button class="btn btn-outline-secondary btn-sm" type="button"
-                          data-bs-target="#campaign-plot-carousel-{{ object.id }}"
-                          data-bs-slide="prev">
-                    <i class="fas fa-chevron-left" aria-hidden="true"></i>
-                    <span class="visually-hidden">{% trans "Previous plots" %}</span>
-                  </button>
-                  <button class="btn btn-outline-secondary btn-sm" type="button"
-                          data-bs-target="#campaign-plot-carousel-{{ object.id }}"
-                          data-bs-slide="next">
-                    <i class="fas fa-chevron-right" aria-hidden="true"></i>
-                    <span class="visually-hidden">{% trans "More plots" %}</span>
+              {% if hidden_count %}
+                <div class="collapse" id="campaign-plot-more-{{ object.id }}">
+                  <div class="row g-3 pt-3">
+                    {% for plot in available_plots|slice:"5:" %}
+                      <div class="col-12 col-sm-6 col-md-4">{% include 'campaigns/plot/_plot_choice.html' %}</div>
+                    {% endfor %}
+                  </div>
+                </div>
+                <div class="dramaturgy-chooser-more">
+                  <button class="btn btn-outline-primary"
+                          type="button"
+                          data-bs-toggle="collapse"
+                          data-bs-target="#campaign-plot-more-{{ object.id }}"
+                          aria-expanded="false"
+                          aria-controls="campaign-plot-more-{{ object.id }}">
+                    <span class="dramaturgy-chooser-more-closed">
+                      <i class="fas fa-chevron-down me-1" aria-hidden="true"></i>
+                      {% blocktrans count counter=hidden_count trimmed %}
+                        Show {{ counter }} more plot
+                      {% plural %}
+                        Show {{ counter }} more plots
+                      {% endblocktrans %}
+                    </span>
+                    <span class="dramaturgy-chooser-more-open">
+                      <i class="fas fa-chevron-up me-1" aria-hidden="true"></i>{% trans "Show fewer plots" %}
+                    </span>
                   </button>
                 </div>
               {% endif %}
-            </div>
+            {% endwith %}
           </section>
         {% else %}
           <p class="dramaturgy-empty">{% trans "The game master has not chosen a plot yet." %}</p>
