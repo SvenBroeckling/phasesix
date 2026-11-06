@@ -3,11 +3,13 @@ from django.db.models import Q
 from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 
+from apps.campaigns.own_worlds import generic_world_extension
 from apps.characters.models import Character
 from apps.plots.models import Handout, Location, Plot, PlotElement
 from apps.plots.npcs import default_lineage, plot_lineages
 from apps.portal.widgets import BootstrapTextarea
 from apps.rules.models import Extension, Lineage
+from apps.worlds.models import World
 
 
 class PlotForm(forms.ModelForm):
@@ -29,6 +31,20 @@ class PlotForm(forms.ModelForm):
         }
 
 
+def master_world_extensions(plot=None):
+    """The world extensions a master plot may be set in: those of the master
+    worlds and the generic one, plus ``plot``'s current one so existing
+    masters stay valid."""
+    choices = Q(world__in=World.objects.master())
+    generic = generic_world_extension()
+    if generic is not None:
+        choices |= Q(pk=generic.pk)
+    extensions = Extension.objects.selectable(Extension.TYPE_WORLD).filter(choices)
+    if plot is not None and plot.world_extension_id:
+        extensions |= Extension.objects.filter(pk=plot.world_extension_id)
+    return extensions.distinct().order_by("ordering", "pk")
+
+
 class MasterPlotDetailsForm(PlotForm):
     """A master's details, inline above its spine on the curators desk."""
 
@@ -38,10 +54,18 @@ class MasterPlotDetailsForm(PlotForm):
             "player_abstract": BootstrapTextarea({"rows": 4}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if "world_extension" in self.fields:
+            self.fields["world_extension"].queryset = master_world_extensions(
+                self.instance
+            )
+
 
 class MasterPlotCreateForm(forms.ModelForm):
     """A new, empty master plot on the curators desk.
 
+    Its world is a master world or the generic one (``master_world_extensions``).
     A world with a fixed epoch or fixed extensions overrides the chosen ones on
     save, as campaign creation does, so the epoch is only required for worlds
     without one.
@@ -60,9 +84,7 @@ class MasterPlotCreateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["world_extension"].queryset = Extension.objects.selectable(
-            Extension.TYPE_WORLD
-        )
+        self.fields["world_extension"].queryset = master_world_extensions(self.instance)
         self.fields["epoch_extension"].queryset = Extension.objects.selectable(
             Extension.TYPE_EPOCH
         )
@@ -119,14 +141,14 @@ class MasterPlotSettingsForm(MasterPlotCreateForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         plot = self.instance
+        # The world's choices already keep the current one.
+        field = self.fields["epoch_extension"]
+        if plot.epoch_extension_id:
+            field.queryset = (
+                field.queryset | Extension.objects.filter(pk=plot.epoch_extension_id)
+            ).distinct()
         for name in ("world_extension", "epoch_extension"):
-            field = self.fields[name]
-            current = getattr(plot, f"{name}_id")
-            if current:
-                field.queryset = (
-                    field.queryset | Extension.objects.filter(pk=current)
-                ).distinct()
-            field.empty_label = None
+            self.fields[name].empty_label = None
         if plot.pk:
             field = self.fields["extensions"]
             field.queryset = (field.queryset | plot.extensions.all()).distinct()

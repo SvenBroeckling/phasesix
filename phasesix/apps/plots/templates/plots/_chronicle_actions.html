@@ -1,9 +1,21 @@
-{% load i18n %}
+{% load i18n plots_adoption %}
 {% if user.is_authenticated %}
-  <a class="btn btn-primary btn-sm" href="{{ plot.get_adopt_url }}">
-    <i class="gi gi-delapouite-scroll-quill" aria-hidden="true"></i>
-    {% trans "Play this story" %}
-  </a>
+  {% may_adopt_plot plot as may_adopt %}
+  {% if may_adopt %}
+    <a class="btn btn-primary btn-sm" href="{{ plot.get_adopt_url }}">
+      <i class="gi gi-delapouite-scroll-quill" aria-hidden="true"></i>
+      {% trans "Play this story" %}
+    </a>
+  {% else %}
+    {# Set in another user's private or inactive master world (own_worlds). #}
+    <button type="button" class="btn btn-primary btn-sm" disabled aria-describedby="plot-adopt-notice">
+      <i class="gi gi-delapouite-scroll-quill" aria-hidden="true"></i>
+      {% trans "Play this story" %}
+    </button>
+    <span id="plot-adopt-notice" class="small text-body-secondary">
+      {% trans "Only the creator and members of its world can start a campaign from this story." %}
+    </span>
+  {% endif %}
 {% else %}
   <a class="btn btn-primary btn-sm" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">
     <i class="fas fa-sign-in-alt" aria-hidden="true"></i>

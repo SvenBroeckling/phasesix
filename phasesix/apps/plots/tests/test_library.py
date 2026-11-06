@@ -128,6 +128,17 @@ class PlotLibraryTests(TestCase):
         self.assertContains(response, "Geheimer Meister")
         self.assertEqual(self.client.get(self.plot_url(self.private)).status_code, 200)
 
+        # The masters of a private master world are adopted only by its
+        # creator and members; others see the button disabled.
+        World.objects.filter(slug="verborgene-welt").update(is_master_world=True)
+        adopt_url = self.hidden_master.get_adopt_url()
+        for user, may_adopt in ((self.stranger, False), (self.gm, True)):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.get(self.plot_url(self.hidden_master))
+
+                self.assertEqual(adopt_url in response.content.decode(), may_adopt)
+
     def test_wiki_links_lead_only_into_worlds_the_user_may_view(self):
         response = self.client.get(self.plot_url(self.master))
         page_url = reverse(
