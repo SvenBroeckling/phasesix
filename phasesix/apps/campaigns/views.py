@@ -33,6 +33,7 @@ from apps.campaigns.forms import (
 from apps.campaigns.homebrew import (
     campaign_homebrew,
     characters_using,
+    delete_effects,
     homebrew_sections,
 )
 from apps.campaigns.models import Campaign, Roll
@@ -497,6 +498,7 @@ class XhrDeleteCampaignHomebrewView(CampaignHomebrewMixin, View):
             self.template_name,
             status=status,
             characters=list(characters_using(self.object)),
+            effects=delete_effects(self.object),
         )
 
     def get(self, request, *args, **kwargs):

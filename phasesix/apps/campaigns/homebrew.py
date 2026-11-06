@@ -3,6 +3,7 @@
 from django.core.exceptions import FieldDoesNotExist
 from django.http import Http404
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext_lazy
 
 #: (related name on Campaign, character object type, section title, create label, Game Icon)
 HOMEBREW_TYPES = (
@@ -145,3 +146,69 @@ def characters_using(obj):
             continue
         ids.update(rows.values_list("character_id", flat=True))
     return Character.objects.filter(pk__in=ids).order_by("name")
+
+
+#: Rows outside the characters app that deleting a homebrew object deletes or
+#: empties, by ``(model label, field pointing at it)``, with what the delete
+#: modal says about them. The object's own parts (a foe's actions, a weapon's
+#: keywords, a template's own requirements, ...) go with it unmentioned.
+DELETE_EFFECTS = {
+    ("plots.PlotElementFoe", "foe"): ngettext_lazy(
+        "It is taken out of %(count)s plot part.",
+        "It is taken out of %(count)s plot parts.",
+        "count",
+    ),
+    ("table.TableObject", "foe"): ngettext_lazy(
+        "%(count)s table token is no longer linked to it.",
+        "%(count)s table tokens are no longer linked to it.",
+        "count",
+    ),
+    ("potions.RecipeIngredient", "ingredient"): ngettext_lazy(
+        "%(count)s recipe loses it as an ingredient.",
+        "%(count)s recipes lose it as an ingredient.",
+        "count",
+    ),
+    ("vehicles.VehicleMachinery", "item"): ngettext_lazy(
+        "%(count)s piece of vehicle machinery loses it.",
+        "%(count)s pieces of vehicle machinery lose it.",
+        "count",
+    ),
+    ("vehicles.VehicleMachinery", "weapon"): ngettext_lazy(
+        "%(count)s piece of vehicle machinery loses it as its weapon.",
+        "%(count)s pieces of vehicle machinery lose it as their weapon.",
+        "count",
+    ),
+    ("rules.TemplateRequirement", "required_template"): ngettext_lazy(
+        "%(count)s other template no longer requires it.",
+        "%(count)s other templates no longer require it.",
+        "count",
+    ),
+    ("rules.Lineage", "template"): ngettext_lazy(
+        "%(count)s lineage loses it as its template.",
+        "%(count)s lineages lose it as their template.",
+        "count",
+    ),
+    ("campaigns.Campaign", "forbidden_templates"): ngettext_lazy(
+        "It leaves the forbidden templates of %(count)s campaign.",
+        "It leaves the forbidden templates of %(count)s campaigns.",
+        "count",
+    ),
+}
+
+
+def delete_effects(obj):
+    """What deleting ``obj`` changes elsewhere, as sentences for the modal.
+
+    Only the ``DELETE_EFFECTS`` that apply: each counts the rows that point
+    at ``obj`` and is left out without any.
+    """
+    effects = []
+    for relation in obj._meta.related_objects:
+        model = relation.related_model
+        text = DELETE_EFFECTS.get((model._meta.label, relation.field.name))
+        if text is None:
+            continue
+        count = model.objects.filter(**{relation.field.name: obj}).count()
+        if count:
+            effects.append(text % {"count": count})
+    return effects
