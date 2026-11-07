@@ -44,7 +44,7 @@
             {% endblocktrans %}
           </p>
           <div class="chronicle-gm-notice-actions">
-            {% include "plots/_chronicle_play_button.html" %}
+            {% include "plots/_chronicle_play_button.html" with notice_id="plot-adopt-notice-gm-view" %}
             <button type="button" class="btn btn-outline-primary btn-sm d-none"
                     data-chronicle-spoilers-toggle
                     data-label-open="{% trans 'Show all spoilers' %}"

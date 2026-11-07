@@ -1139,6 +1139,15 @@ class CampaignPlotTemplateTests(TestCase):
         cls.world = Extension.objects.create(
             name_de="World", identifier="template-world", type="w"
         )
+        # The generic world, which create_data offers everyone.
+        World.objects.create(
+            name_de="Generic",
+            brand_name_de="Generic",
+            slug="template-generic",
+            extension=cls.world,
+            is_default=True,
+            is_active=False,
+        )
         cls.campaign = Campaign.objects.create(
             name="Adopting campaign",
             created_by=cls.game_master,
@@ -1594,6 +1603,15 @@ class CampaignDataPageTests(TestCase):
         )
         cls.world = Extension.objects.create(
             name_de="World", identifier="data-world", type="w"
+        )
+        # The generic world, which create_data offers everyone.
+        World.objects.create(
+            name_de="Generic",
+            brand_name_de="Generic",
+            slug="data-generic",
+            extension=cls.world,
+            is_default=True,
+            is_active=False,
         )
         cls.extension = Extension.objects.create(
             name_de="Magic", identifier="data-magic", type="x"
@@ -3550,10 +3568,100 @@ class CampaignOwnWorldTests(TestCase):
         self.assertNotContains(self.client.get(url), "plays in a world of its own")
 
         self.assertIsNone(self.create(self.core_extension).world)
-        # A world with its own rules is used as it is.
+        # A world with its own rules is used as it is, by its creator only.
         self.assertEqual(
             self.create(self.rules, name="Froefahrt").world, self.rules_world
         )
+        url = reverse(
+            "campaigns:create_data",
+            kwargs={"world_pk": self.rules.pk, "epoch_pk": self.epoch.pk},
+        )
+        self.client.force_login(self.other_gm)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.logout()
+        self.assertRedirects(
+            self.client.get(url), f"{reverse('login')}?next={url}", 302, 200
+        )
+
+    def test_a_master_world_is_shared_with_who_may_use_it(self):
+        from django.contrib.auth.models import AnonymousUser, User
+
+        from apps.campaigns import own_worlds
+        from apps.plots.models import Plot
+        from apps.rules.models import Extension
+
+        member = User.objects.create_user("own-world-member")
+        extension = Extension.objects.create(
+            name_de="Valken", identifier="ow-valken", type="w"
+        )
+        master_world = World.objects.create(
+            name_de="Valken",
+            brand_name_de="Valken",
+            slug="ow-valken",
+            extension=extension,
+            created_by=self.other_gm,
+            is_master_world=True,
+            visibility=World.Visibility.PUBLIC,
+        )
+        master_world.members.add(member)
+        master = Plot.objects.create(
+            name="Valkenfahrt",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=self.epoch,
+            world_extension=extension,
+            created_by=self.other_gm,
+        )
+        start_url = reverse("campaigns:create")
+        world_step_url = reverse("campaigns:create_world")
+
+        # A public one is offered to everyone, and every campaign there is set
+        # in it, from the wizard or from one of its masters.
+        anonymous = AnonymousUser()
+        self.assertTrue(own_worlds.may_start_campaign_in(extension, anonymous))
+        self.assertIn(extension, self.client.get(world_step_url).context["extensions"])
+        self.assertIn(master, self.client.get(start_url).context["plots"])
+        response = self.client.get(master.get_adopt_url())
+        self.assertNotIn("own_world", response.context["form"].fields)
+        self.assertTrue(response.context["fixed_world_is_shared"])
+        campaign = self.create(extension, query=f"?plot_pk={master.pk}")
+        self.assertEqual(campaign.world, master_world)
+        self.assertEqual(campaign.plot.cloned_from, master)
+
+        # A private or inactive one only to its creator (and, while active, its
+        # members); others neither see it nor its masters, nor start there.
+        for fields, users in (
+            ({"visibility": World.Visibility.PRIVATE}, {self.other_gm, member}),
+            ({"is_active": False}, {self.other_gm}),
+        ):
+            World.objects.filter(pk=master_world.pk).update(**fields)
+            self.assertFalse(own_worlds.may_start_campaign_in(extension, anonymous))
+            for user in (self.gm, self.other_gm, member):
+                with self.subTest(**fields, user=user.username):
+                    self.client.force_login(user)
+                    may_use = user in users
+                    self.assertEqual(
+                        own_worlds.may_start_campaign_in(extension, user), may_use
+                    )
+                    self.assertEqual(
+                        own_worlds.fixed_own_world(extension, user),
+                        master_world if may_use else None,
+                    )
+                    offered = self.client.get(world_step_url).context["extensions"]
+                    self.assertEqual(extension in offered, may_use)
+                    plots = self.client.get(start_url).context["plots"]
+                    self.assertEqual(master in plots, may_use)
+                    response = self.client.get(master.get_adopt_url())
+                    self.assertEqual(response.status_code, 200 if may_use else 403)
+            World.objects.filter(pk=master_world.pk).update(
+                visibility=World.Visibility.PUBLIC, is_active=True
+            )
+        self.client.force_login(member)
+        World.objects.filter(pk=master_world.pk).update(
+            visibility=World.Visibility.PRIVATE
+        )
+        campaign = self.create(extension, name="Mitgliederfahrt")
+        self.assertEqual(campaign.world, master_world)
 
     def test_the_campaign_page_links_the_world_and_the_gm_may_edit_it(self):
         campaign = self.create(self.generic)

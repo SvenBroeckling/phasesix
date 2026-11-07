@@ -19,6 +19,16 @@ urlpatterns = [
         views.XhrRenewWorldInviteView.as_view(),
         name="xhr_renew_invite",
     ),
+    path(
+        "<slug:slug>/master/promote/",
+        views.XhrPromoteMasterWorldView.as_view(),
+        name="xhr_promote_master_world",
+    ),
+    path(
+        "<slug:slug>/showcase/toggle/",
+        views.XhrToggleShowcaseWorldView.as_view(),
+        name="xhr_toggle_showcase",
+    ),
     path("<slug:slug>", views.WorldDetailView.as_view(), name="detail"),
     path(
         "<slug:world_slug>/chronicles/<int:pk>",

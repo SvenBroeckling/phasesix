@@ -55,6 +55,7 @@ class IndexTestData(TestCase):
         )
         cls.brand = World.objects.create(
             is_core=True,
+            is_showcase=True,
             name_de="Brandland",
             name_en="Brandland",
             slug="brandland",

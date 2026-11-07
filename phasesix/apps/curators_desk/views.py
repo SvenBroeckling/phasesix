@@ -72,6 +72,8 @@ from apps.rules.models import (
     Template,
     TemplateModifier,
 )
+from apps.worlds import resolve
+from apps.worlds.models import World
 
 logger = logging.getLogger(__name__)
 
@@ -996,11 +998,29 @@ def master_plot_queryset():
     )
 
 
+def unshared_master_world(plot):
+    """The master's world if it is inactive or (a community world) private, so
+    that not every game master may start a campaign there; else None."""
+    world = resolve.extension_world(plot.world_extension_id)
+    if world is None or world.is_default:
+        return None
+    if not world.is_active:
+        return world
+    if not world.is_core and world.visibility == World.Visibility.PRIVATE:
+        return world
+    return None
+
+
 def master_header_context(plot):
-    """The editor header's summary and menu, and the lore tab's count."""
+    """The editor header's summary and menu, the lore tab's count and the
+    master's world if it is not shared with every game master."""
     plot.table_url, plot.create_table_url = master_table_urls(plot)
     plot.adoption_count = Plot.objects.filter(cloned_from=plot).count()
-    return {"plot": plot, "lore_count": lore_count(plot)}
+    return {
+        "plot": plot,
+        "lore_count": lore_count(plot),
+        "unshared_world": unshared_master_world(plot),
+    }
 
 
 class MasterPlotView(TemplateView):

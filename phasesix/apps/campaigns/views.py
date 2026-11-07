@@ -2,6 +2,7 @@ from urllib.parse import urlencode
 
 from django import forms
 from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import (
@@ -86,7 +87,12 @@ class CreateCampaignView(TemplateView):
             world_extension = self.request.world.extension
         except AttributeError:
             world_extension = None
-        plots = Plot.objects.available_to(self.request.user)
+        # Masters in a master world the user may not use are not offered.
+        plots = Plot.objects.available_to(self.request.user).exclude(
+            world_extension__in=own_worlds.unusable_master_extension_ids(
+                self.request.user
+            )
+        )
         if world_extension:
             plots = plots.filter(world_extension=world_extension)
             if world_extension.fixed_epoch:
@@ -122,8 +128,9 @@ class CreateCampaignView(TemplateView):
 
 
 class CreateCampaignWorldView(TemplateView):
-    """The core worlds, "Your own world" (the generic world extension) and the
-    game master's own worlds that bring their own rules."""
+    """The core worlds, "Your own world" (the generic world extension), the
+    master worlds the game master may use and their own worlds that bring
+    their own rules."""
 
     template_name = "campaigns/create_campaign.html"
 
@@ -131,10 +138,8 @@ class CreateCampaignWorldView(TemplateView):
         context = super().get_context_data(**kwargs)
         context["extensions"] = own_worlds.world_extensions(self.request.user)
         context["generic_extension"] = own_worlds.generic_world_extension()
-        context["own_extension_ids"] = set(
-            own_worlds.own_rule_worlds(self.request.user).values_list(
-                "extension", flat=True
-            )
+        context["own_extension_ids"] = own_worlds.your_world_extension_ids(
+            self.request.user
         )
         # The user's worlds made on their own, to set the campaign in one;
         # they play on the generic world extension.
@@ -175,7 +180,14 @@ class CreateCampaignExtensionsView(FormView):
         return context
 
 
-class CreateCampaignDataView(CreateView):
+class CreateCampaignDataView(LoginRequiredMixin, CreateView):
+    """The last wizard step: the campaign's data, then the campaign.
+
+    Only for logged-in users, and only on a world extension the wizard offers
+    them (``own_worlds.world_extensions``): not on another user's private or
+    inactive master world or on another user's world with its own rules.
+    """
+
     model = Campaign
     fields = (
         "name",
@@ -184,6 +196,14 @@ class CreateCampaignDataView(CreateView):
         "currency_map",
         "starting_template_points",
     )
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        offered = own_worlds.world_extensions(request.user)
+        if not offered.filter(pk=self.world.pk).exists():
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
 
     @cached_property
     def plot(self):
@@ -206,8 +226,9 @@ class CreateCampaignDataView(CreateView):
 
     @cached_property
     def fixed_world(self):
-        """The game master's world that brings the chosen world extension, or
-        the world of theirs chosen on the world step (``?own_world=``)."""
+        """The world that brings the chosen world extension (a master world or
+        one of the game master's worlds), or the world of theirs chosen on the
+        world step (``?own_world=``)."""
         fixed = own_worlds.fixed_own_world(self.world, self.request.user)
         pk = chosen_own_world_pk(self.request)
         if fixed is None and pk and self.gets_own_world:
@@ -253,6 +274,10 @@ class CreateCampaignDataView(CreateView):
             world = self.world
         context["own_world"] = self.gets_own_world
         context["fixed_world"] = self.fixed_world
+        # A master world of others: its creator and members write the wiki.
+        context["fixed_world_is_shared"] = bool(
+            self.fixed_world and not self.fixed_world.may_edit(self.request.user)
+        )
         context["creation_summary"] = {
             "world": world,
             "epoch": get_object_or_404(Extension, pk=self.kwargs["epoch_pk"]),

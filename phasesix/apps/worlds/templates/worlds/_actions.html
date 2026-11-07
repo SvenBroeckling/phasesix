@@ -18,7 +18,9 @@
       {% trans 'Edit' %}
     </a>
   {% endif %}
+{% endif %}
 
+{% if may_edit or object.is_world and user.is_staff %}
   <div class="dropdown">
     <button class="btn btn-outline-primary btn-sm dropdown-toggle"
             type="button"
@@ -29,63 +31,91 @@
       <span class="page-action-label">{% trans 'Actions' %}</span>
     </button>
     <div class="dropdown-menu dropdown-menu-end">
-      {% if object.is_world %}
-        <button type="button"
-                class="dropdown-item"
-                data-sidebar-right-url="{% url 'worlds:xhr_world_sort_sidebar' slug=world.slug sidebar_template="sort_sub_pages" %}"
-                data-sidebar-right-event-show="attach-sortables"
-                data-sidebar-right-title="{% trans 'Sort Subpages' %}">
-          <i class="fas fa-sort" aria-hidden="true"></i>
-          {% trans 'Sort Subpages' %}
-        </button>
-        {% if not world.is_core %}
+      {% if may_edit %}
+        {% if object.is_world %}
           <button type="button"
                   class="dropdown-item"
-                  data-sidebar-right-url="{% url 'worlds:xhr_world_settings' slug=world.slug %}"
-                  data-sidebar-right-refresh-after="true"
-                  data-sidebar-right-title="{% trans 'World settings' %}">
-            <i class="fas fa-pencil-alt" aria-hidden="true"></i>
-            {% trans 'Edit world and authors' %}
+                  data-sidebar-right-url="{% url 'worlds:xhr_world_sort_sidebar' slug=world.slug sidebar_template="sort_sub_pages" %}"
+                  data-sidebar-right-event-show="attach-sortables"
+                  data-sidebar-right-title="{% trans 'Sort Subpages' %}">
+            <i class="fas fa-sort" aria-hidden="true"></i>
+            {% trans 'Sort Subpages' %}
+          </button>
+          {% if not world.is_core %}
+            <button type="button"
+                    class="dropdown-item"
+                    data-sidebar-right-url="{% url 'worlds:xhr_world_settings' slug=world.slug %}"
+                    data-sidebar-right-refresh-after="true"
+                    data-sidebar-right-title="{% trans 'World settings' %}">
+              <i class="fas fa-pencil-alt" aria-hidden="true"></i>
+              {% trans 'Edit world and authors' %}
+            </button>
+          {% endif %}
+        {% endif %}
+        {% if request.user.profile.may_use_ai %}
+          {# For a local LLM client with the PhaseSix MCP server; the prompt holds no token. #}
+          {% world_llm_prompt object.world as llm_prompt %}
+          <button type="button"
+                  class="dropdown-item"
+                  title="{% trans 'Copy a prompt for this world into an LLM client connected to PhaseSix over MCP' %}"
+                  data-clipboard-value="{{ llm_prompt }}"
+                  data-clipboard-title="{% trans 'LLM prompt copied' %}"
+                  data-clipboard-message="{% trans 'Paste it into your LLM client. It needs the PhaseSix MCP server from your profile settings.' %}">
+            <i class="fas fa-robot" aria-hidden="true"></i>
+            {% trans "Copy LLM prompt" %}
           </button>
         {% endif %}
-      {% endif %}
-      {% if request.user.profile.may_use_ai %}
-        {# For a local LLM client with the PhaseSix MCP server; the prompt holds no token. #}
-        {% world_llm_prompt object.world as llm_prompt %}
-        <button type="button"
-                class="dropdown-item"
-                title="{% trans 'Copy a prompt for this world into an LLM client connected to PhaseSix over MCP' %}"
-                data-clipboard-value="{{ llm_prompt }}"
-                data-clipboard-title="{% trans 'LLM prompt copied' %}"
-                data-clipboard-message="{% trans 'Paste it into your LLM client. It needs the PhaseSix MCP server from your profile settings.' %}">
-          <i class="fas fa-robot" aria-hidden="true"></i>
-          {% trans "Copy LLM prompt" %}
-        </button>
-      {% endif %}
-      {% if not object.is_world %}
-        <a class="dropdown-item"
-           data-modal-url="{% url 'world:xhr_create_wiki_page' world_pk=object.world.id parent_pk=object.id %}"
-           data-modal-size-class="modal-xl"
-           data-modal-refresh-after="true"
-           data-modal-title="{% trans 'Create Wiki Page' %}"
-           href="">
-          <i class="fas fa-plus" aria-hidden="true"></i>
-          {% trans 'Create Subpage' %}
-        </a>
-        <button type="button"
-                class="dropdown-item"
-                data-sidebar-right-url="{% url 'worlds:xhr_wiki_page_sort_sidebar' slug=object.slug sidebar_template="sort_sub_pages" %}"
-                data-sidebar-right-event-show="attach-sortables"
-                data-sidebar-right-title="{% trans 'Sort Subpages' %}">
-          <i class="fas fa-sort" aria-hidden="true"></i>
-          {% trans 'Sort Subpages' %}
-        </button>
-        {% if user.is_superuser %}
-          <a class="dropdown-item" href="{% url 'admin:worlds_wikipage_change' object.id %}">
-            <i class="fas fa-lock" aria-hidden="true"></i>
-            {% trans 'Admin' %}
+        {% if not object.is_world %}
+          <a class="dropdown-item"
+             data-modal-url="{% url 'world:xhr_create_wiki_page' world_pk=object.world.id parent_pk=object.id %}"
+             data-modal-size-class="modal-xl"
+             data-modal-refresh-after="true"
+             data-modal-title="{% trans 'Create Wiki Page' %}"
+             href="">
+            <i class="fas fa-plus" aria-hidden="true"></i>
+            {% trans 'Create Subpage' %}
           </a>
+          <button type="button"
+                  class="dropdown-item"
+                  data-sidebar-right-url="{% url 'worlds:xhr_wiki_page_sort_sidebar' slug=object.slug sidebar_template="sort_sub_pages" %}"
+                  data-sidebar-right-event-show="attach-sortables"
+                  data-sidebar-right-title="{% trans 'Sort Subpages' %}">
+            <i class="fas fa-sort" aria-hidden="true"></i>
+            {% trans 'Sort Subpages' %}
+          </button>
+          {% if user.is_superuser %}
+            <a class="dropdown-item" href="{% url 'admin:worlds_wikipage_change' object.id %}">
+              <i class="fas fa-lock" aria-hidden="true"></i>
+              {% trans 'Admin' %}
+            </a>
+          {% endif %}
         {% endif %}
+      {% endif %}
+      {% if object.is_world and user.is_staff %}
+        {# Staff only: master world and showcase world (see apps.worlds.master). #}
+        {% if may_edit %}<div class="dropdown-divider"></div>{% endif %}
+        <h6 class="dropdown-header">{% trans 'Staff' %}</h6>
+        {% if world.is_master_world %}
+          <span class="dropdown-item-text small text-body-secondary">
+            <i class="fas fa-crown" aria-hidden="true"></i>
+            {% trans 'Master world' %}
+          </span>
+        {% elif world.is_active and not world.is_core and not world.is_default %}
+          <button type="button"
+                  class="dropdown-item"
+                  data-modal-url="{% url 'worlds:xhr_promote_master_world' slug=world.slug %}"
+                  data-modal-title="{% trans 'Make master world' %}">
+            <i class="fas fa-crown" aria-hidden="true"></i>
+            {% trans 'Make master world' %}
+          </button>
+        {% endif %}
+        <form method="post" action="{% url 'worlds:xhr_toggle_showcase' slug=world.slug %}">
+          {% csrf_token %}
+          <button type="submit" class="dropdown-item">
+            <i class="{% if world.is_showcase %}far{% else %}fas{% endif %} fa-star" aria-hidden="true"></i>
+            {% if world.is_showcase %}{% trans 'Remove from showcase worlds' %}{% else %}{% trans 'Make showcase world' %}{% endif %}
+          </button>
+        </form>
       {% endif %}
     </div>
   </div>

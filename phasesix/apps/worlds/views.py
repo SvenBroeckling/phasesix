@@ -10,7 +10,7 @@ from django.db.models.functions import Coalesce, Lower, NullIf
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse_lazy
-from django.utils.translation import get_language
+from django.utils.translation import get_language, ngettext
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import (
@@ -25,7 +25,7 @@ from transmeta import fallback_language, get_real_fieldname_in_each_language
 
 from apps.characters.models import Character
 from apps.plots.chronicle import Chronicle, world_chronicles
-from apps.worlds import kickoff
+from apps.worlds import kickoff, master
 from apps.worlds.forms import (
     CreateWorldForm,
     OwnWorldForm,
@@ -37,13 +37,13 @@ from apps.worlds.wiki_links import WikiLinks
 
 
 class WorldListView(ListView):
-    """The core worlds and, on the PhaseSix brand, the worlds users published."""
+    """The showcase worlds and, on the PhaseSix brand, the worlds users published."""
 
     model = World
     template_name = "worlds/world_list.html"
 
     def get_queryset(self):
-        return World.objects.core()
+        return World.objects.showcase()
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -174,6 +174,65 @@ class XhrRenewWorldInviteView(WorldMemberMixin, View):
             request, _("The world has a new invite link; the old one no longer works.")
         )
         return HttpResponseRedirect(self.world.get_absolute_url())
+
+
+class StaffWorldMixin(WorldMemberMixin):
+    """A world the staff user may view, for the staff's world actions."""
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_staff:
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+
+class XhrPromoteMasterWorldView(StaffWorldMixin, TemplateView):
+    """Staff make a user's world a master world (confirmed in a modal): it gets
+    a world extension of its own, and its campaigns move onto it."""
+
+    template_name = "worlds/modals/promote_master_world.html"
+
+    def get(self, request, *args, **kwargs):
+        if not master.may_promote(self.world):
+            raise Http404
+        return super().get(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(**kwargs) | {
+            "world": self.world,
+            "campaigns": master.campaigns_to_move(self.world).select_related(
+                "created_by", "world_extension"
+            ),
+        }
+
+    def post(self, request, *args, **kwargs):
+        if not master.may_promote(self.world):
+            raise Http404
+        campaigns = master.promote_to_master_world(self.world)
+        count = len(campaigns)
+        message = ngettext(
+            "%(world)s is now a master world; %(count)d campaign moved onto its "
+            "world extension.",
+            "%(world)s is now a master world; %(count)d campaigns moved onto its "
+            "world extension.",
+            count,
+        )
+        messages.success(request, message % {"world": self.world, "count": count})
+        return HttpResponseRedirect(self.world.get_absolute_url())
+
+
+class XhrToggleShowcaseWorldView(StaffWorldMixin, View):
+    """Staff list a world among the platform's signature worlds, or no longer."""
+
+    def post(self, request, *args, **kwargs):
+        world = self.world
+        world.is_showcase = not world.is_showcase
+        world.save(update_fields=["is_showcase"])
+        if world.is_showcase:
+            message = _("%(world)s is now a showcase world.")
+        else:
+            message = _("%(world)s is no longer a showcase world.")
+        messages.success(request, message % {"world": world})
+        return HttpResponseRedirect(world.get_absolute_url())
 
 
 class VisibleMixin:
@@ -389,7 +448,9 @@ class XhrWorldSettingsView(VisibleMixin, DetailView):
 
     The name goes to both languages, as an own world has one name; the
     description to the page's language, and to German while that is empty.
-    Core worlds are edited in the admin.
+    Core worlds are edited in the admin. Making a public world private that
+    master plots or other game masters' campaigns use shows them first; the
+    form sent again with ``confirm_private`` saves it.
     """
 
     model = World
@@ -432,8 +493,20 @@ class XhrWorldSettingsView(VisibleMixin, DetailView):
         form = self.get_form(request.POST, request.FILES)
         if not form.is_valid():
             return self.render_to_response(self.get_context_data(form=form))
-        if form.cleaned_data.get("visibility"):
-            world.visibility = form.cleaned_data["visibility"]
+        visibility = form.cleaned_data.get("visibility")
+        if (
+            visibility == World.Visibility.PRIVATE
+            and world.visibility == World.Visibility.PUBLIC
+            and not request.POST.get("confirm_private")
+        ):
+            # Asked once: what uses the world loses it for new campaigns.
+            dependents = master.world_dependents(world)
+            if dependents["master_plots"] or dependents["campaigns"]:
+                return self.render_to_response(
+                    self.get_context_data(form=form, private_warning=dependents)
+                )
+        if visibility:
+            world.visibility = visibility
         name = form.cleaned_data["name"]
         for lang in ("de", "en"):
             setattr(world, f"name_{lang}", name)

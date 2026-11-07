@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -136,6 +138,23 @@ class PlotLibraryTests(TestCase):
         response = self.client.get(reverse("plots:library"))
         self.assertContains(response, "Geheimer Meister")
         self.assertEqual(self.client.get(self.plot_url(self.private)).status_code, 200)
+
+        # The masters of a private master world are adopted only by its
+        # creator and members; others see the button disabled.
+        World.objects.filter(slug="verborgene-welt").update(is_master_world=True)
+        adopt_url = self.hidden_master.get_adopt_url()
+        for user, may_adopt in ((self.stranger, False), (self.gm, True)):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.get(self.plot_url(self.hidden_master))
+
+                content = response.content.decode()
+                self.assertEqual(adopt_url in content, may_adopt)
+                # The button shows in the toolbar and in the GM notice, each
+                # disabled one described by its own notice.
+                notices = re.findall(r'id="(plot-adopt-notice[^"]*)"', content)
+                self.assertEqual(len(notices), 0 if may_adopt else 2)
+                self.assertEqual(len(set(notices)), len(notices))
 
     def test_wiki_links_lead_only_into_worlds_the_user_may_view(self):
         response = self.client.get(self.plot_url(self.master))

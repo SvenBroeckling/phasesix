@@ -13,8 +13,31 @@
     {% bootstrap_field form.description %}
     {% bootstrap_field form.image %}
     {% if may_manage %}{% bootstrap_field form.visibility %}{% endif %}
+    {% if private_warning %}
+      {# Asked once: the form sent again with confirm_private saves the world as private. #}
+      <input type="hidden" name="confirm_private" value="1">
+      <div class="alert alert-warning" role="alert">
+        <p class="mb-2">
+          {% trans "Other game masters use this world. Once it is private, their existing campaigns keep reading its wiki, but no new campaigns or adopted master plots can be set in it." %}
+        </p>
+        {% if private_warning.master_plots %}
+          <p class="mb-1 fw-semibold">{% trans "Master plots" %}</p>
+          <ul class="mb-2">
+            {% for plot in private_warning.master_plots %}<li>{{ plot }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+        {% if private_warning.campaigns %}
+          <p class="mb-1 fw-semibold">{% trans "Campaigns of other game masters" %}</p>
+          <ul class="mb-2">
+            {% for campaign in private_warning.campaigns %}<li>{{ campaign }} ({{ campaign.created_by }})</li>{% endfor %}
+          </ul>
+        {% endif %}
+        <p class="mb-0 small">{% trans "Save again to make the world private anyway. Choose the image again if you picked one." %}</p>
+      </div>
+    {% endif %}
     <button type="submit" class="btn btn-primary w-100">
-      <i class="fas fa-save" aria-hidden="true"></i> {% trans "Save world" %}
+      <i class="fas fa-save" aria-hidden="true"></i>
+      {% if private_warning %}{% trans "Make private anyway" %}{% else %}{% trans "Save world" %}{% endif %}
     </button>
   </form>
 
