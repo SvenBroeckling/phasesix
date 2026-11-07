@@ -623,7 +623,7 @@
 
 /* Narrow cards: justified text leaves wide gaps. */
 .chronicle-npc .chronicle-text :is(p, li),
-.chronicle-handout .chronicle-text :is(p, li) {
+.chronicle-material .chronicle-text :is(p, li) {
   text-align: start;
 }
 

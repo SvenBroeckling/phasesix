@@ -8,9 +8,10 @@ flags are ignored, as a master hides everything from players again (see
 holds.
 
 The library page (``PlotLibraryDetailView``) tells the same chronicle with
-``gm_view``: the GM description and the chapters' and scenes' GM notes
-follow in collapsed spoiler blocks, for every visitor. The world's chronicle
-page stays safe for players.
+``gm_view``, for every visitor: the GM description and the chapters' and
+scenes' GM notes follow in collapsed spoiler blocks, and a gallery shows the
+NPCs (``Chronicle.npcs``) with their private notes in such a spoiler. The
+world's chronicle page stays safe for players.
 """
 
 from collections import defaultdict

@@ -1,15 +1,5 @@
 {% load i18n %}
-{% if user.is_authenticated %}
-  <a class="btn btn-primary btn-sm" href="{{ plot.get_adopt_url }}">
-    <i class="gi gi-delapouite-scroll-quill" aria-hidden="true"></i>
-    {% trans "Play this story" %}
-  </a>
-{% else %}
-  <a class="btn btn-primary btn-sm" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">
-    <i class="fas fa-sign-in-alt" aria-hidden="true"></i>
-    {% trans "Log in to play this story" %}
-  </a>
-{% endif %}
+{% include "plots/_chronicle_play_button.html" %}
 {% if may_edit_plot %}
   <a class="btn btn-outline-primary btn-sm" href="{{ plot.get_editor_url }}">
     <i class="fas fa-pen" aria-hidden="true"></i>
