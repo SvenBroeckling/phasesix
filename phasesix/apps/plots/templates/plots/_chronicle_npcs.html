@@ -1,0 +1,52 @@
+{% load i18n portal_extras rules_extras thumbnail %}
+{# The NPCs of a chronicle, on the library page only (``gm_view``): portrait, name, description and notes, the private notes behind a spoiler. #}
+{% if gm_view and chronicle.npcs %}
+  <h2 class="mt-5 world-section-heading">{% trans "NPCs" %}</h2>
+  <div class="row row-cols-1 row-cols-lg-2 g-4 mt-1">
+    {% for npc in chronicle.npcs %}
+      <div class="col">
+        <article class="card world-lore-panel h-100 chronicle-npc">
+          <div class="chronicle-npc-header">
+            {% if npc.image %}
+              {% focal_crop npc as image_crop %}
+              {% thumbnail npc.image "320x400" crop=image_crop as im %}
+                <a class="chronicle-npc-portrait toggle-lightbox" href="{{ npc.image.url }}" data-gallery="chronicle-npcs" data-caption="{{ npc.name }}">
+                  <img src="{{ im.url }}" alt="{{ npc.name }}" {% focal_image_attrs npc %}>
+                </a>
+              {% endthumbnail %}
+            {% else %}
+              <span class="chronicle-npc-portrait chronicle-npc-sigil" aria-hidden="true"><i class="gi gi-delapouite-person"></i></span>
+            {% endif %}
+            <h3 class="h5 card-title chronicle-npc-name">{{ npc.name }}</h3>
+          </div>
+          <div class="card-body">
+            {% if npc.description %}
+              <div class="chronicle-text">{{ npc.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+            {% endif %}
+            {% for note in npc.public_notes %}
+              <div class="chronicle-npc-note">
+                {% if note.subject %}<h4 class="h6">{{ note.subject }}</h4>{% endif %}
+                <div class="chronicle-text">{{ note.text|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+              </div>
+            {% endfor %}
+            {% if npc.gm_notes %}
+              <details class="chronicle-spoiler chronicle-npc-spoiler" data-chronicle-spoiler>
+                <summary class="chronicle-spoiler-summary">
+                  <i class="fas fa-user-secret" aria-hidden="true"></i>
+                  <span class="chronicle-spoiler-label">{% trans "GM notes" %}</span>
+                  <span class="chronicle-spoiler-tag">{% trans "Spoiler" %}</span>
+                </summary>
+                <div class="chronicle-text chronicle-spoiler-body">
+                  {% for note in npc.gm_notes %}
+                    {% if note.subject and npc.gm_notes|length > 1 %}<h4 class="h6">{{ note.subject }}</h4>{% endif %}
+                    {{ note.text|phasesix_markup|resolve_wiki_links:wiki_links }}
+                  {% endfor %}
+                </div>
+              </details>
+            {% endif %}
+          </div>
+        </article>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
