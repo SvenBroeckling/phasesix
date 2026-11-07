@@ -12,6 +12,7 @@ from collections import defaultdict
 
 from django.utils.functional import cached_property
 
+from apps.characters.models import Character
 from apps.plots.models import HOLDING_ELEMENT_NAME, Handout, Location, Plot
 from apps.plots.visibility import roman_numeral
 
@@ -90,3 +91,19 @@ class Chronicle:
     @cached_property
     def handouts(self):
         return list(self._linked(Handout))
+
+    @cached_property
+    def npcs(self):
+        """The plot's own NPCs that the shown elements link, for the library
+        page only (``gm_view``). Each carries its notes split into
+        ``public_notes`` and ``gm_notes`` (the private ones, GM-only)."""
+        npcs = list(
+            self._linked(Character)
+            .filter(plot=self.plot, campaign__isnull=True)
+            .prefetch_related("characternote_set")
+        )
+        for npc in npcs:
+            notes = npc.characternote_set.all()
+            npc.public_notes = [note for note in notes if not note.is_private]
+            npc.gm_notes = [note for note in notes if note.is_private]
+        return npcs

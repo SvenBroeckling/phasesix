@@ -1319,4 +1319,5 @@ class PlotLibraryDetailView(DetailView):
         context["chronicle"] = Chronicle(self.object)
         context["wiki_links"] = WikiLinks(world)
         context["may_edit_plot"] = self.object.may_edit(self.request.user)
+        context["gm_view"] = True
         return context

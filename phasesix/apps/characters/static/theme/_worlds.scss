@@ -465,6 +465,106 @@
   }
 }
 
+/* Chronicle NPCs and handouts (library page) */
+
+.chronicle-npc-header {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-end;
+  padding: 1rem 1rem 0;
+}
+
+.chronicle-npc-portrait {
+  display: flex;
+  flex: 0 0 7.5rem;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-body-bg);
+  box-shadow: 0 0.35rem 1rem rgba(var(--bs-black-rgb), 0.25);
+}
+
+.chronicle-npc-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chronicle-npc-sigil {
+  color: rgba(var(--bs-primary-rgb), 0.7);
+  font-size: 3rem;
+}
+
+.chronicle-npc-name {
+  margin-bottom: 0.25rem;
+}
+
+.chronicle-npc-note {
+  margin-top: 0.75rem;
+}
+
+.chronicle-npc-spoiler {
+  margin-top: 1rem;
+}
+
+/* Narrow cards: justified text leaves wide gaps. */
+.chronicle-npc .chronicle-text :is(p, li),
+.chronicle-handout .chronicle-text :is(p, li) {
+  text-align: start;
+}
+
+.chronicle-handout-sheet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.2);
+  background:
+    radial-gradient(circle at 50% 40%, rgba(var(--bs-primary-rgb), 0.08), transparent 70%),
+    rgba(var(--bs-black-rgb), 0.12);
+}
+
+.chronicle-handout-sheet img {
+  max-width: 100%;
+  max-height: 22rem;
+  border: 1px solid rgba(var(--bs-white-rgb), 0.15);
+  border-radius: 2px;
+  box-shadow: 0 0.5rem 1.25rem rgba(var(--bs-black-rgb), 0.35);
+  transition: transform 0.2s ease;
+}
+
+.chronicle-handout-sheet:hover img,
+.chronicle-handout-sheet:focus-visible img {
+  transform: scale(1.02);
+}
+
+.chronicle-handout-type {
+  margin-bottom: 0.35rem;
+  color: rgba(var(--bs-primary-rgb), 0.85);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 575px) {
+  .chronicle-npc-portrait {
+    flex-basis: 5.5rem;
+  }
+
+  .chronicle-handout-sheet {
+    padding: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chronicle-handout-sheet img {
+    transition: none;
+  }
+}
+
 /* Article indexes */
 
 .wiki-page-index-heading {

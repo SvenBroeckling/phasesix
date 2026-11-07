@@ -1,22 +1,39 @@
-{% load portal_extras rules_extras thumbnail %}
-{# Locations or handouts of a chronicle: image, name and description. #}
+{% load i18n portal_extras rules_extras thumbnail %}
+{# Locations or handouts of a chronicle: image, name and description. Handouts (gallery "handouts") show their whole picture, like a sheet handed to the players. #}
 <div class="row row-cols-1 row-cols-md-2 g-4 mt-1">
   {% for item in items %}
     <div class="col">
-      <article class="card world-lore-panel h-100 chronicle-material">
-        {% if item.image %}
-          {% focal_crop item as image_crop %}
-          {% thumbnail item.image "800x450" crop=image_crop as im %}
-            <a class="toggle-lightbox" href="{{ item.image.url }}" data-gallery="chronicle-{{ gallery }}" data-caption="{{ item.name }}">
-              <img class="card-img-top chronicle-material-image" src="{{ im.url }}" alt="{{ item.name }}" {% focal_image_attrs item %}>
-            </a>
-          {% endthumbnail %}
-        {% endif %}
-        <div class="card-body">
-          <h3 class="h5 card-title">{{ item.name }}</h3>
-          <div class="chronicle-text">{{ item.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
-        </div>
-      </article>
+      {% if gallery == "handouts" %}
+        <article class="card world-lore-panel h-100 chronicle-material chronicle-handout">
+          {% if item.image %}
+            {% thumbnail item.image "800x800" as im %}
+              <a class="chronicle-handout-sheet toggle-lightbox" href="{{ item.image.url }}" data-gallery="chronicle-{{ gallery }}" data-caption="{{ item.name }}">
+                <img src="{{ im.url }}" alt="{{ item.name }}">
+              </a>
+            {% endthumbnail %}
+          {% endif %}
+          <div class="card-body">
+            <p class="chronicle-handout-type"><i class="fas fa-scroll" aria-hidden="true"></i> {% trans "Handout" %}</p>
+            <h3 class="h5 card-title">{{ item.name }}</h3>
+            <div class="chronicle-text">{{ item.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+          </div>
+        </article>
+      {% else %}
+        <article class="card world-lore-panel h-100 chronicle-material">
+          {% if item.image %}
+            {% focal_crop item as image_crop %}
+            {% thumbnail item.image "800x450" crop=image_crop as im %}
+              <a class="toggle-lightbox" href="{{ item.image.url }}" data-gallery="chronicle-{{ gallery }}" data-caption="{{ item.name }}">
+                <img class="card-img-top chronicle-material-image" src="{{ im.url }}" alt="{{ item.name }}" {% focal_image_attrs item %}>
+              </a>
+            {% endthumbnail %}
+          {% endif %}
+          <div class="card-body">
+            <h3 class="h5 card-title">{{ item.name }}</h3>
+            <div class="chronicle-text">{{ item.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+          </div>
+        </article>
+      {% endif %}
     </div>
   {% endfor %}
 </div>
