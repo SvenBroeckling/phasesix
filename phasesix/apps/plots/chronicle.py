@@ -6,6 +6,11 @@ handouts; never GM notes, the GM description, NPCs or foes. The visibility
 flags are ignored, as a master hides everything from players again (see
 ``Plot.make_master``). The GM-only holding element is left out with what it
 holds.
+
+The library page (``PlotLibraryDetailView``) tells the same chronicle with
+``gm_view``: the GM description and the chapters' and scenes' GM notes
+follow in collapsed spoiler blocks, for every visitor. The world's chronicle
+page stays safe for players.
 """
 
 from collections import defaultdict

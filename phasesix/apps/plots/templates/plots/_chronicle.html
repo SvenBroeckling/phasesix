@@ -1,5 +1,6 @@
 {% load i18n rules_extras thumbnail %}
 {# A master plot told safe for players: needs ``plot``, ``chronicle`` (apps.plots.chronicle.Chronicle) and ``wiki_links``. #}
+{# With ``gm_view`` (the library page) the GM texts follow in collapsed spoiler blocks. #}
 {% if plot.image %}
   {% thumbnail plot.image '1024' as im %}
     <a class="d-none d-lg-block toggle-lightbox" href="{{ plot.image.url }}" data-gallery="chronicle" data-caption="{{ plot }}">
@@ -12,6 +13,8 @@
 <div class="clearfix chronicle-text">
   {{ plot.player_abstract|phasesix_markup|resolve_wiki_links:wiki_links }}
 </div>
+{% trans "GM description" as gm_description_label %}
+{% include "plots/_chronicle_spoiler.html" with text=plot.gm_description label=gm_description_label %}
 
 {% with chapters=chronicle.chapters %}
   {% if chapters %}
@@ -26,6 +29,7 @@
           {% if chapter.player_summary %}
             <div class="chronicle-text">{{ chapter.player_summary|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
           {% endif %}
+          {% include "plots/_chronicle_spoiler.html" with text=chapter.gm_notes %}
           {% include "plots/_chronicle_scenes.html" with scenes=chapter.scenes %}
         </li>
       {% endfor %}

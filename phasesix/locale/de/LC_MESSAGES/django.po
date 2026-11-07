@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-06 04:11+0000\n"
+"POT-Creation-Date: 2026-11-07 12:17+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -689,7 +689,7 @@ msgstr "Deckung"
 #: apps/characters/templates/characters/character_object_list.html:15
 #: apps/plots/templates/plots/library.html:15
 #: apps/plots/templates/plots/library_plot.html:9
-#: apps/plots/templates/plots/library_plot.html:27
+#: apps/plots/templates/plots/library_plot.html:31
 #: apps/portal/templates/portal/index/_tour.html:134
 #: apps/rules/templates/rules/foetype_list.html:18
 #: apps/rules/templates/rules/templatecategory_list.html:18
@@ -726,7 +726,7 @@ msgstr "Schablonen"
 #: apps/plots/templates/plots/library.html:5
 #: apps/plots/templates/plots/library.html:9
 #: apps/plots/templates/plots/library_plot.html:4
-#: apps/plots/templates/plots/library_plot.html:28 phasesix/settings.py:347
+#: apps/plots/templates/plots/library_plot.html:32 phasesix/settings.py:347
 msgid "Plots"
 msgstr "Abenteuer"
 
@@ -2591,6 +2591,7 @@ msgid "Save"
 msgstr "Speichern"
 
 #: apps/campaigns/templates/campaigns/modals/plot_preview.html:25
+#: apps/plots/templates/plots/_chronicle.html:16
 #: apps/plots/templates/plots/fragments/campaign_plot_view.html:42
 #: apps/plots/templates/plots/fragments/campaign_plot_view.html:50
 #: apps/plots/templates/plots/fragments/campaign_plot_view.html:63
@@ -2899,7 +2900,7 @@ msgstr ""
 "hinzu."
 
 #: apps/campaigns/templates/campaigns/plot/_register.html:25
-#: apps/plots/templates/plots/_chronicle.html:37
+#: apps/plots/templates/plots/_chronicle.html:41
 msgid "Locations"
 msgstr "Orte"
 
@@ -2908,7 +2909,7 @@ msgid "No locations in this plot yet."
 msgstr "Dieses Abenteuer hat noch keine Orte."
 
 #: apps/campaigns/templates/campaigns/plot/_register.html:28
-#: apps/plots/templates/plots/_chronicle.html:42
+#: apps/plots/templates/plots/_chronicle.html:46
 msgid "Handouts"
 msgstr "Handouts"
 
@@ -3098,6 +3099,7 @@ msgstr "Spielerzusammenfassung"
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:203
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:220
 #: apps/plots/models.py:550
+#: apps/plots/templates/plots/_chronicle_spoiler.html:7
 msgid "GM notes"
 msgstr "SL Notizen"
 
@@ -8274,7 +8276,7 @@ msgstr "Informant"
 msgid "Mentor"
 msgstr "Mentor"
 
-#: apps/plots/templates/plots/_chronicle.html:18
+#: apps/plots/templates/plots/_chronicle.html:21
 #: apps/rulebook/templates/rulebook/chapter_detail.html:15
 #: apps/rulebook/templates/rulebook/chapter_detail.html:22
 #: phasesix/admin_dashboard.py:28 phasesix/settings.py:418
@@ -8282,16 +8284,22 @@ msgid "Chapters"
 msgstr "Kapitel"
 
 #: apps/plots/templates/plots/_chronicle_actions.html:5
+#: apps/plots/templates/plots/library_plot.html:50
 msgid "Play this story"
 msgstr "Dieses Abenteuer spielen"
 
 #: apps/plots/templates/plots/_chronicle_actions.html:10
+#: apps/plots/templates/plots/library_plot.html:55
 msgid "Log in to play this story"
 msgstr "Anmelden, um dieses Abenteuer zu spielen"
 
 #: apps/plots/templates/plots/_chronicle_actions.html:16
 msgid "Edit master"
 msgstr "Abenteuervorlage bearbeiten"
+
+#: apps/plots/templates/plots/_chronicle_spoiler.html:8
+msgid "Spoiler"
+msgstr "Spoiler"
 
 #: apps/plots/templates/plots/fragments/campaign_plot_view.html:34
 msgid "Add a summary for the players…"
@@ -8499,14 +8507,38 @@ msgstr ""
 "Abenteuer, die andere Gruppen gespielt haben. Mit jedem kannst du eine "
 "eigene Kampagne beginnen."
 
-#: apps/plots/templates/plots/library.html:52
+#: apps/plots/templates/plots/library.html:54
 msgid "Read the story"
 msgstr "Abenteuer lesen"
 
-#: apps/plots/templates/plots/library.html:60
+#: apps/plots/templates/plots/library.html:62
 msgid "No plots yet. Game masters publish them from their campaigns."
 msgstr ""
 "Noch keine Abenteuer. Spielleitungen veröffentlichen sie aus ihren Kampagnen."
+
+#: apps/plots/templates/plots/library_plot.html:37
+msgid "About this page"
+msgstr "Zu dieser Seite"
+
+#: apps/plots/templates/plots/library_plot.html:41
+msgid ""
+"This page tells the story as the players may hear it. The game master's "
+"information is hidden in spoiler blocks. Foes, virtual tables and the editor "
+"come with adopting the plot into a campaign."
+msgstr ""
+"Diese Seite erzählt das Abenteuer so, wie es die Spieler erleben dürfen. Was "
+"nur die Spielleitung wissen soll, steht in zugeklappten Spoiler-Blöcken. "
+"Gegner, virtuelle Spieltische und den Editor bekommst du, wenn du den Plot "
+"in eine Kampagne übernimmst."
+
+#: apps/plots/templates/plots/library_plot.html:60
+#: apps/plots/templates/plots/library_plot.html:64
+msgid "Show all spoilers"
+msgstr "Alle Spoiler zeigen"
+
+#: apps/plots/templates/plots/library_plot.html:61
+msgid "Hide all spoilers"
+msgstr "Alle Spoiler verbergen"
 
 #: apps/plots/templates/plots/sidebar/_foe_picker_row.html:12
 #: apps/plots/templates/plots/sidebar/select_material.html:39

@@ -8,6 +8,7 @@
         {% if scene.player_summary %}
           <div class="chronicle-text">{{ scene.player_summary|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
         {% endif %}
+        {% include "plots/_chronicle_spoiler.html" with text=scene.gm_notes %}
         {% include "plots/_chronicle_scenes.html" with scenes=scene.scenes %}
       </li>
     {% endfor %}

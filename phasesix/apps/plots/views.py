@@ -1301,8 +1301,9 @@ class PlotLibraryView(TemplateView):
 
 
 class PlotLibraryDetailView(DetailView):
-    """A master plot of the material page, told safe for players (see
-    ``Chronicle``); its wiki links only lead into a world the user may view."""
+    """A master plot of the material page, told for players (see
+    ``Chronicle``) with the GM texts in collapsed spoiler blocks
+    (``gm_view``); its wiki links only lead into a world the user may view."""
 
     context_object_name = "plot"
     template_name = "plots/library_plot.html"
@@ -1317,6 +1318,7 @@ class PlotLibraryDetailView(DetailView):
             world = None
         context["navigation"] = "plot_library"
         context["chronicle"] = Chronicle(self.object)
+        context["gm_view"] = True
         context["wiki_links"] = WikiLinks(world)
         context["may_edit_plot"] = self.object.may_edit(self.request.user)
         return context

@@ -64,6 +64,15 @@ class PlotLibraryTests(TestCase):
         chapter.locations.add(
             Location.objects.create(name="Leuchtturm", description="Hoch und weiß.")
         )
+        # A scene told only to the GM, and one without any GM notes.
+        cls.master.plotelement_set.create(
+            name="Was wirklich geschah",
+            parent=chapter,
+            gm_notes="Der Wärter öffnete [[hafen|das Hafentor]].",
+        )
+        cls.master.plotelement_set.create(
+            name="Am Kai", parent=chapter, player_summary="SPIELER-SZENE"
+        )
         cls.master.plotelement_set.create(
             name=HOLDING_ELEMENT_NAME, ordering=1
         ).locations.add(
@@ -134,9 +143,17 @@ class PlotLibraryTests(TestCase):
             "world:wiki_page", kwargs={"world_slug": "bibliothekswelt", "slug": "hafen"}
         )
         self.assertContains(response, f'<a href="{page_url}">den Hafen</a>', html=True)
-        # The plot page tells only the player texts.
-        for text in ("GM-BESCHREIBUNG", "GM-NOTIZ", "GM-VERSTECK"):
-            self.assertNotContains(response, text)
+        # The GM texts follow in collapsed spoilers, for anonymous visitors
+        # too, with their wiki links resolved; empty ones get none. The held
+        # material stays hidden.
+        self.assertContains(response, "data-chronicle-spoiler>", count=3)
+        self.assertNotContains(response, "<details open")
+        for text in ("GM-BESCHREIBUNG", "GM-NOTIZ"):
+            self.assertContains(response, text)
+        self.assertContains(
+            response, f'<a href="{page_url}">das Hafentor</a>', html=True
+        )
+        self.assertNotContains(response, "GM-VERSTECK")
 
         response = self.client.get(self.plot_url(self.hidden_master))
         self.assertNotContains(response, "verborgene-welt/gruft")
