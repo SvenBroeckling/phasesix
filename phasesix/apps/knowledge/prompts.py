@@ -351,6 +351,11 @@ def world_prompt(world, user, lang="en"):
             "for each of them, grouped under pages such as Places, Factions and "
             "People."
         )
+    if user.is_superuser and world.extension:
+        parts.append(
+            "As superuser you create the world's canon foes by writing to "
+            f"/worlds/{world.slug}/foes/ (name and type required)."
+        )
     return "\n\n".join(parts)
 
 
