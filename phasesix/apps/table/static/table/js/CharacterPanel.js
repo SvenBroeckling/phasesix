@@ -7,12 +7,21 @@ import { t } from "./i18n.js";
 const COVERS_TABLE = 0.6;
 /** Message type the embedded panel pages post for keys meant for the table (panel_embed.js). */
 const KEY_MESSAGE = "table-panel-key";
+/** A page that loads faster than this shows no loading hint at all. */
+const HINT_DELAY_MS = 300;
+/** Longest wait for the page's fonts after its load event before it is shown anyway. */
+const FONTS_TIMEOUT_MS = 1500;
 
 /**
  * The character fly-in: a panel sliding in from the right that embeds the compact character
  * sheet (`table:character_panel`) or the GM's foe panel (`table:foe_panel`) in an iframe. Rolls
  * and edits inside it go through the pages' own requests and the campaign socket. Who may open
  * what is decided by the table; the server checks again when the iframe loads.
+ *
+ * A new page loads in a hidden iframe of its own and is shown once it has loaded with its fonts,
+ * so the panel never shows a half-built page: on the first open the panel stays empty (with a
+ * quiet hint after `HINT_DELAY_MS`), when switching it keeps the previous page until the new
+ * one is ready.
  */
 export class CharacterPanel {
   /**
@@ -29,8 +38,15 @@ export class CharacterPanel {
     this.characterId = null;
     /** The page shown in the open panel ("character:5", "foe:3"), or "" while it is closed. */
     this._openKey = "";
-    /** The page the iframe holds; it stays loaded while the panel is closed. */
+    /** The page the shown iframe holds; it stays loaded while the panel is closed. */
     this._loadedKey = "";
+    /** The page loading in the hidden iframe (`_pending`), or "" when none loads. */
+    this._pendingKey = "";
+    /** @type {HTMLIFrameElement | null} */
+    this._pending = null;
+    /** The title shown with the pending page once it is ready. */
+    this._pendingTitle = { name: "", frameLabel: /** @type {"character.frame" | "foe.frame"} */ ("character.frame") };
+    this._hintTimer = 0;
     /** Rolls of the shown character or foe the panel currently steps aside for. */
     this._asideFor = 0;
 
@@ -52,8 +68,16 @@ export class CharacterPanel {
     close.addEventListener("click", () => this.close());
     header.append(this.title, close);
 
-    this.frame = document.createElement("iframe");
-    this.frame.className = "table-character-panel__frame";
+    /** The shown page; empty (no src) until the first one is ready. */
+    this.frame = frameElement();
+    /** A thin line under the header while a slow page loads. */
+    this.hint = document.createElement("div");
+    this.hint.className = "table-character-panel__loading";
+    this.hint.setAttribute("aria-hidden", "true");
+    /** Holds the shown iframe and, on top of it, the one that is loading. */
+    this.body = document.createElement("div");
+    this.body.className = "table-character-panel__body";
+    this.body.append(this.frame, this.hint);
     /** While the panel steps aside, the strip left on screen brings it back early. */
     this.handle = document.createElement("button");
     this.handle.type = "button";
@@ -62,7 +86,7 @@ export class CharacterPanel {
     this.handle.title = t("character.open");
     this.handle.setAttribute("aria-label", t("character.open"));
     this.handle.addEventListener("click", () => this._comeBack());
-    this.element.append(header, this.frame, this.handle);
+    this.element.append(header, this.body, this.handle);
     root.append(this.element);
 
     // Keys pressed inside the panel page never reach this window: the page forwards Escape
@@ -121,18 +145,93 @@ export class CharacterPanel {
    * @param {"character.frame" | "foe.frame"} frameLabel  the iframe's accessible title
    */
   _show(key, url, name, frameLabel) {
-    if (key !== this._loadedKey) {
-      this.frame.src = url;
-      this._loadedKey = key;
-    }
     this._openKey = key;
-    this.title.textContent = name;
-    this.frame.title = t(frameLabel, { name });
-    this.element.setAttribute("aria-label", name);
+    if (key === this._loadedKey) {
+      this._cancelPending();
+      this._setTitle(name, frameLabel);
+    } else {
+      this._pendingTitle = { name, frameLabel };
+      if (key !== this._pendingKey) this._load(key, url);
+      // Without a page on show yet the title says what is coming; otherwise it changes with the page.
+      if (!this._loadedKey) this._setTitle(name, frameLabel);
+    }
     this.element.removeAttribute("aria-hidden");
     this.element.inert = false;
     this.element.classList.add("is-open");
     this.root.classList.add("has-character-panel");
+  }
+
+  /**
+   * @param {string} name
+   * @param {"character.frame" | "foe.frame"} frameLabel
+   */
+  _setTitle(name, frameLabel) {
+    this.title.textContent = name;
+    this.frame.title = t(frameLabel, { name });
+    this.element.setAttribute("aria-label", name);
+  }
+
+  /**
+   * Load a page in a hidden iframe beside the shown one; it takes the shown one's place when it
+   * is ready (`_ready`).
+   * @param {string} key
+   * @param {string} url
+   */
+  _load(key, url) {
+    this._cancelPending();
+    const frame = frameElement();
+    // Transparent, not hidden: the page lays out and loads its fonts as if it were shown.
+    frame.classList.add("is-pending");
+    frame.inert = true;
+    this._pending = frame;
+    this._pendingKey = key;
+    frame.addEventListener("load", () => {
+      if (this._pending === frame) void this._ready(frame);
+    }, { once: true });
+    frame.src = url;
+    this.frame.after(frame);
+    window.clearTimeout(this._hintTimer);
+    this._hintTimer = window.setTimeout(() => this.element.classList.add("is-loading"), HINT_DELAY_MS);
+  }
+
+  /**
+   * The pending page has loaded: wait for its fonts (icons drawn with them would pop in), then
+   * show it in place of the old one.
+   * @param {HTMLIFrameElement} frame
+   */
+  async _ready(frame) {
+    let fonts = null;
+    try {
+      fonts = frame.contentDocument?.fonts?.ready ?? null;
+    } catch {
+      fonts = null; // another origin (a login redirect elsewhere): show it as it is
+    }
+    if (fonts) await Promise.race([fonts, new Promise((resolve) => window.setTimeout(resolve, FONTS_TIMEOUT_MS))]);
+    if (this._pending !== frame) return;
+    const old = this.frame;
+    this.frame = frame;
+    this._pending = null;
+    this._loadedKey = this._pendingKey;
+    this._pendingKey = "";
+    window.clearTimeout(this._hintTimer);
+    this.element.classList.remove("is-loading");
+    frame.classList.remove("is-pending");
+    frame.inert = false;
+    // Focus inside the old page moves to the panel instead of getting lost with it.
+    const hadFocus = old.contains(document.activeElement) || document.activeElement === old;
+    old.remove();
+    const { name, frameLabel } = this._pendingTitle;
+    this._setTitle(name, frameLabel);
+    if (hadFocus) frame.focus({ preventScroll: true });
+  }
+
+  /** Stop loading a page that is no longer wanted. */
+  _cancelPending() {
+    window.clearTimeout(this._hintTimer);
+    this.element.classList.remove("is-loading");
+    this._pending?.remove();
+    this._pending = null;
+    this._pendingKey = "";
   }
 
   /**
@@ -185,4 +284,11 @@ export class CharacterPanel {
     this.root.classList.remove("has-character-panel");
     this.onClose?.();
   }
+}
+
+/** An iframe for a panel page. */
+function frameElement() {
+  const frame = document.createElement("iframe");
+  frame.className = "table-character-panel__frame";
+  return frame;
 }
