@@ -1,16 +1,107 @@
-.image-focus-mode-toggle {
-  &.active {
-    color: var(--bs-dropdown-link-active-color);
-    background-color: var(--bs-dropdown-link-active-bg);
+.has-focal-trigger {
+  position: relative !important;
+}
+
+.image-focus-wrapper {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+}
+
+.image-focus-trigger {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  background: rgba(var(--bs-dark-rgb, 12, 17, 24), 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.72rem;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  touch-action: manipulation;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
+    border-radius: inherit;
+  }
+
+  i,
+  svg {
+    pointer-events: none;
+  }
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1 !important;
+    transform: scale(1.12);
+    background: rgba(var(--bs-primary-rgb, 79, 143, 219), 0.92);
+    border-color: rgba(255, 255, 255, 0.6);
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+    outline: none;
+  }
+
+  &:active {
+    transform: scale(0.94);
   }
 }
 
-.image-focus-mode [data-focal-editor="true"] {
-  z-index: 10 !important;
-  cursor: crosshair !important;
-  outline: 2px dashed var(--bs-warning);
-  outline-offset: -2px;
-  pointer-events: auto !important;
+.image-focus-trigger-sm {
+  width: 1.25rem;
+  height: 1.25rem;
+  top: 0.15rem;
+  right: 0.15rem;
+  font-size: 0.55rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+
+  &::before {
+    inset: -4px;
+  }
+}
+
+@media (hover: hover) {
+  .image-focus-trigger {
+    opacity: 0.35;
+  }
+
+  .has-focal-trigger:hover > .image-focus-trigger,
+  .wiki-page-index-card:hover .image-focus-trigger,
+  .world-card:hover .image-focus-trigger,
+  .catalog-card:hover .image-focus-trigger,
+  .foe-card:hover .image-focus-trigger,
+  .card:hover .image-focus-trigger,
+  .creation-choice-card:hover .image-focus-trigger,
+  .in-page-header:hover > .image-focus-trigger,
+  .in-page-header-image:hover .image-focus-trigger {
+    opacity: 0.85;
+  }
+}
+
+@media (hover: none) {
+  .image-focus-trigger {
+    opacity: 0.65;
+  }
 }
 
 .image-focus-editor {
