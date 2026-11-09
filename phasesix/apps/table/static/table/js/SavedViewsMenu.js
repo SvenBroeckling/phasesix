@@ -151,6 +151,12 @@ export class SavedViewsMenu {
    * @param {{views: SavedView[], startView: StartView | null, canSetStart: boolean}} state
    */
   setState({ views, startView, canSetStart }) {
+    // The server's echo of a change shown already: nothing to redraw under the pointer.
+    const same =
+      canSetStart === this.canSetStart &&
+      JSON.stringify(startView) === JSON.stringify(this.startView) &&
+      JSON.stringify(views) === JSON.stringify(this.views);
+    if (same) return;
     this.views = views;
     this.startView = startView;
     this.canSetStart = canSetStart;
