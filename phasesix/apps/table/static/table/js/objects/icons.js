@@ -31,11 +31,19 @@ const PATHS = {
   cube: "M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5zM6 8.3v7.3l5 2.8v-7.3zm12 0l-5 2.8v7.3l5-2.8zM7.1 6.6L12 9.3l4.9-2.7L12 3.9z",
   // A game piece (pawn): campaign tokens.
   pawn: "M12 2.5a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2zM9.1 10.8h5.8l1.8 6.7H7.3zM5.5 18.5h13v3h-13z",
-  // A camera: saving the current view as the table's start view.
+  // A camera: saving the current view.
   camera:
     "M9 4h6l1.5 2H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3.5zM12 8.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 10.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4z",
-  // A viewfinder: going to the start view.
+  // A viewfinder: the saved views and the start view.
   viewfinder: "M4 4h5v2H6v3H4zM15 4h5v5h-2V6h-3zM4 15h2v3h3v2H4zM18 15h2v5h-5v-2h3zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z",
+  // Stars: the start view among the saved views (filled) and "make this the start view" (outline).
+  star: "M12 3l2.41 6.28 6.72.35-5.23 4.24 1.74 6.5L12 16.7l-5.64 3.67 1.74-6.5-5.23-4.24 6.72-.35z",
+  starOutline:
+    "M12 3l2.41 6.28 6.72.35-5.23 4.24 1.74 6.5L12 16.7l-5.64 3.67 1.74-6.5-5.23-4.24 6.72-.35zM12 7.5l-1.24 3.24-3.46.18 2.69 2.18-.9 3.35L12 14.56l2.91 1.89-.9-3.35 2.69-2.18-3.46-.18z",
+  // A pencil: rename.
+  pencil: "M15.6 3.6l4.8 4.8L9.2 19.6 3.5 20.5l.9-5.7zM14.2 7.8L6.2 15.8l-.4 2.4 2.4-.4 8-8z",
+  // A cross: remove (smaller than a trash can, for list rows).
+  cross: "M6.3 5l5.7 5.7L17.7 5 19 6.3 13.3 12l5.7 5.7-1.3 1.3-5.7-5.7L6.3 19 5 17.7l5.7-5.7L5 6.3z",
   book: "M3 4h6.5A2.5 2.5 0 0 1 12 6a2.5 2.5 0 0 1 2.5-2H21v15h-6.5a2.5 2.5 0 0 0-2.5 2 2.5 2.5 0 0 0-2.5-2H3zM11.25 7v12h1.5V7z",
   // A curve between two anchors: path objects.
   path: "M3 16h4v4H3zM17 4h4v4h-4zM6.4 15.2C8 8.6 12.3 12.6 13.7 9.3 14.6 7.2 15.7 6 17 5.7l.4 1.5c-.9.2-1.7 1.1-2.3 2.6-2 4.8-6.4.7-7.3 5.8z",
@@ -60,7 +68,7 @@ const PATHS = {
 };
 
 /** Icons whose inner shapes are holes. */
-const EVEN_ODD = new Set(["ruler", "dice", "camera"]);
+const EVEN_ODD = new Set(["ruler", "dice", "camera", "starOutline", "pencil"]);
 
 /** @typedef {keyof typeof PATHS} IconName */
 

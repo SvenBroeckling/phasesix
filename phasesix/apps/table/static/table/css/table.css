@@ -6305,6 +6305,268 @@ body:has(.table-root) {
   min-width: 210px;
 }
 
+/* ---- Saved views (SavedViewsMenu): a popup above the viewfinder ---------------------------- */
+
+.table-views {
+  gap: 2px;
+  width: 264px;
+  padding: 6px;
+}
+
+.table-views__head {
+  padding: 4px 8px 2px;
+  color: var(--table-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.table-views__start,
+.table-views__row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 6px;
+  transition: background-color 0.12s ease;
+}
+
+.table-views__row:hover,
+.table-views__row:has(:focus-visible),
+.table-views__start:hover,
+.table-views__start:has(:focus-visible) {
+  background: rgba(var(--table-white-rgb), 0.05);
+}
+
+/* The start view row sits apart from the user's own views by a hairline. */
+.table-views__start {
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(var(--table-white-rgb), 0.08);
+  border-radius: 6px 6px 0 0;
+}
+
+.table-views__list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.table-views__list[hidden],
+.table-views__empty[hidden],
+.table-views__save[hidden] {
+  display: none;
+}
+
+.table-views__go {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  color: var(--table-text);
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.table-views__go:hover,
+.table-views__go:focus-visible {
+  color: var(--table-accent);
+  outline: none;
+}
+
+.table-views__go:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.16);
+}
+
+.table-views__go .table-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--table-accent);
+}
+
+.table-views__go--start {
+  font-weight: 600;
+}
+
+.table-views__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Row tools (star, rename, delete): quiet until the row is pointed at or focused by keyboard. */
+.table-views__tool {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--table-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.12s ease,
+    color 0.12s ease,
+    background-color 0.12s ease;
+}
+
+.table-views__tool .table-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.table-views__row:hover .table-views__tool,
+.table-views__row:has(:focus-visible) .table-views__tool,
+.table-views__start:hover .table-views__tool,
+.table-views__start:has(:focus-visible) .table-views__tool {
+  opacity: 1;
+}
+
+.table-views__tool:hover,
+.table-views__tool:focus-visible {
+  color: var(--table-text);
+  background: rgba(var(--table-white-rgb), 0.08);
+  outline: none;
+}
+
+/* The star of the view the table opens at stays lit. */
+.table-views__row.is-start .table-views__star {
+  color: var(--table-accent);
+  opacity: 1;
+}
+
+.table-views__delete:hover,
+.table-views__delete:focus-visible {
+  color: var(--table-danger);
+}
+
+/* A first press on ×: the row asks for a second one. */
+.table-views__row.is-armed,
+.table-views__start.is-armed {
+  background: rgba(var(--bs-danger-rgb, 220, 53, 69), 0.12);
+}
+
+.table-views__row.is-armed .table-views__delete,
+.table-views__start.is-armed .table-views__delete {
+  color: var(--bs-white, #fff);
+  background: var(--table-danger);
+  opacity: 1;
+}
+
+.table-views__empty {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--table-muted);
+  font-size: 12px;
+}
+
+.table-views__save {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(var(--table-white-rgb), 0.08);
+}
+
+.table-views__input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  color: var(--table-text);
+  font: inherit;
+  background: rgba(var(--table-white-rgb), 0.05);
+  border: 1px solid rgba(var(--table-white-rgb), 0.1);
+  border-radius: 6px;
+  user-select: text;
+}
+
+.table-views__input:focus {
+  border-color: rgba(var(--table-accent-rgb), 0.7);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--table-accent-rgb), 0.2);
+}
+
+/* Renaming: the field takes the name's place in the row. */
+.table-views__rename {
+  height: 28px;
+  margin: 1px 0;
+}
+
+.table-views__save-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  color: var(--table-accent);
+  background: rgba(var(--table-accent-rgb), 0.14);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.table-views__save-button .table-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.table-views__save-button:hover,
+.table-views__save-button:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.28);
+  outline: none;
+}
+
+/* Fingers: no hover, so the tools always show, and every control is big enough to hit. */
+@media (pointer: coarse) {
+  .table-views {
+    width: min(300px, calc(100% - 16px));
+  }
+
+  .table-views__go,
+  .table-views__input,
+  .table-views__save-button {
+    height: 44px;
+  }
+
+  .table-views__tool {
+    width: 40px;
+    height: 44px;
+    opacity: 0.75;
+  }
+
+  .table-views__save-button {
+    width: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-views__start,
+  .table-views__row,
+  .table-views__tool {
+    transition: none;
+  }
+}
+
 .table-hud__ruler {
   display: inline-flex;
   align-items: center;
@@ -6316,7 +6578,7 @@ body:has(.table-root) {
   height: 16px;
 }
 
-/* Icon-only HUD buttons: the GM's camera (save the start view) and "go to the start view". */
+/* Icon-only HUD buttons: the viewfinder (saved views, or "go to the start view" for viewers). */
 .table-hud__icon {
   display: inline-flex;
   align-items: center;
@@ -6338,8 +6600,13 @@ body:has(.table-root) {
   color: var(--table-text) !important;
 }
 
-/* A shutter: the camera button flashes once when the view was saved. */
-.table-hud__save-view.is-flashing {
+.table-hud__views.is-active {
+  color: var(--table-accent) !important;
+  background: rgba(var(--table-accent-rgb), 0.2) !important;
+}
+
+/* A shutter: the viewfinder flashes once when a view was saved. */
+.table-hud__views.is-flashing {
   animation: table-shutter 0.45s ease-out;
 }
 
@@ -6355,7 +6622,7 @@ body:has(.table-root) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .table-hud__save-view.is-flashing {
+  .table-hud__views.is-flashing {
     animation: none;
   }
 }
@@ -7734,8 +8001,7 @@ body:has(.table-root) {
 /* A viewer keeps the camera controls; every tool that changes something is gone. */
 .table-root.is-viewer .table-hud__add,
 .table-root.is-viewer .table-character-badge,
-.table-root.is-viewer .table-hud__ruler,
-.table-root.is-viewer .table-hud__save-view {
+.table-root.is-viewer .table-hud__ruler {
   display: none !important;
 }
 

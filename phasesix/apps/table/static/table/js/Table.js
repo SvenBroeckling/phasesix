@@ -37,6 +37,7 @@ import { RememberedLooks } from "./rememberedLooks.js";
 import { showCredits } from "./props/credits.js";
 import { hasCredit, propLibrary } from "./props/library.js";
 import { Rulers, RulerTool } from "./Ruler.js";
+import { SavedViewsMenu } from "./SavedViewsMenu.js";
 import { Selection } from "./Selection.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 import { Showcase } from "./Showcase.js";
@@ -257,11 +258,19 @@ export class Table {
       onEnableSound: () => soundGate.unlock(),
       onToggleCharacter: () => this.toggleMyCharacter(),
       onToggleRuler: () => this.setRulerMode(!this.rulerTool.active),
-      onSaveView: () => this.saveStartView(),
-      onStartView: () => this.goToStartView(),
+      onViews: () => (this.savedViewsMenu.enabled ? this.savedViewsMenu.toggle() : this.goToStartView()),
     });
     /** @type {import("./types.js").StartView | null} where the camera starts, see `goToStartView` */
     this.startView = null;
+    /** @type {import("./types.js").SavedView[]} the user's own named views (`state.saved_views`) */
+    this.savedViews = [];
+    this.savedViewsMenu = new SavedViewsMenu(root, this.hud.views, {
+      go: (view) => this.goToView(view),
+      save: (name) => this.saveView(name),
+      rename: (id, name) => this._setSavedViews(this.savedViews.map((view) => (view.id === id ? { ...view, name } : view))),
+      remove: (id) => this._setSavedViews(this.savedViews.filter((view) => view.id !== id)),
+      setStart: (view) => this.setStartView(view),
+    });
     /** What players may create and change (`table.player_permissions`). */
     this.permissions = readPermissions(null);
     this.transformer = new Transformer({
@@ -614,6 +623,11 @@ export class Table {
         this.combat.set(message.combat);
         return;
       }
+      // Only the user's own views, to all of the user's tabs.
+      if (message.type === "saved_views.updated") {
+        this._showSavedViews(message.saved_views);
+        return;
+      }
       if (message.type === "looks") {
         setUserColors(message.looks?.colors);
         tokenLooks.set(message.looks);
@@ -636,6 +650,7 @@ export class Table {
         this.showcase.set(message.showcase || null);
         this.combat.set(message.combat || null);
         this.hud.presence.set(message.presence, message.me.presence_key);
+        this._showSavedViews(message.saved_views);
       }
     });
     /** Whether the user was told that changes wait for the connection (once per outage). */
@@ -865,23 +880,67 @@ export class Table {
    * @param {number} [duration]  of the flight in ms; 0 jumps
    */
   goToStartView(duration) {
-    const view = this.startView;
+    if (this.startView) this.goToView(this.startView, duration);
+  }
+
+  /**
+   * Show a view (the start view or a saved one): its world point in the middle of the viewport
+   * at its zoom.
+   * @param {import("./types.js").StartView} view
+   * @param {number} [duration]  of the flight in ms; 0 jumps
+   */
+  goToView(view, duration) {
     const rect = this.camera.rect;
-    if (!view || !rect.width || !rect.height) return;
+    if (!rect.width || !rect.height) return;
     const width = rect.width / view.scale;
     const height = rect.height / view.scale;
     this.camera.flyTo({ x: view.x - width / 2, y: view.y - height / 2, width, height }, duration);
   }
 
-  /** GM: take the current view as the table's start view, like a photo. */
-  saveStartView() {
-    if (!this.store.me.is_gm) return;
+  /** The current view as the server stores it (x/y to 0.01, the scale to 0.0001). */
+  currentView() {
     const { x, y } = this.camera.center();
-    this.sync.updateTable({
-      start_view: { x: round2(x), y: round2(y), scale: Math.round(this.camera.scale * 1e4) / 1e4 },
+    return { x: round2(x), y: round2(y), scale: Math.round(this.camera.scale * 1e4) / 1e4 };
+  }
+
+  /**
+   * Take the current view as one of the user's saved views, like a photo.
+   * @param {string} name
+   */
+  saveView(name) {
+    if (this.isViewer) return;
+    this._setSavedViews([...this.savedViews, { id: newViewId(this.savedViews), name, ...this.currentView() }]);
+    this.hud.flashViews();
+    this.hud.notify(t("views.saved", { name }));
+  }
+
+  /**
+   * GM: make a view the table's start view (where everyone opens the table), or clear it.
+   * @param {import("./types.js").StartView | null} view
+   */
+  setStartView(view) {
+    if (!this.store.me.is_gm) return;
+    this.sync.updateTable({ start_view: view && { x: view.x, y: view.y, scale: view.scale } });
+    if (view) this.hud.notify(t("startView.saved"));
+  }
+
+  /**
+   * Replace the user's saved views; shown at once, the server answers with `saved_views.updated`.
+   * @param {import("./types.js").SavedView[]} views
+   */
+  _setSavedViews(views) {
+    this._showSavedViews(views);
+    this.sync.setSavedViews(views);
+  }
+
+  /** @param {import("./types.js").SavedView[] | undefined} views */
+  _showSavedViews(views) {
+    this.savedViews = Array.isArray(views) ? views : [];
+    this.savedViewsMenu.setState({
+      views: this.savedViews,
+      startView: this.startView,
+      canSetStart: !!this.store.me?.is_gm,
     });
-    this.hud.flashSaveView();
-    this.hud.notify(t("startView.saved"));
   }
 
   /**
@@ -1045,7 +1104,10 @@ export class Table {
     }
     // Saving a new start view never moves anyone's camera; "pull players" does that.
     this.startView = table.start_view || null;
-    this.hud.setStartView(!!this.store.me?.is_gm, !!this.startView);
+    const hasMenu = !!this.store.me && !this.isViewer;
+    this.savedViewsMenu.setEnabled(hasMenu);
+    this.hud.setViews(hasMenu, !!this.startView);
+    this._showSavedViews(this.savedViews);
   }
 
   /** The ring under the token whose turn it is (none while it is hidden from the user). */
@@ -2174,6 +2236,17 @@ export class Table {
 /** A short buzz for a touch gesture that fired, where the device can vibrate. */
 function vibrate() {
   if (typeof navigator.vibrate === "function") navigator.vibrate(PING_VIBRATE_MS);
+}
+
+/**
+ * A short id for a new saved view, unique among the user's views.
+ * @param {import("./types.js").SavedView[]} views
+ */
+function newViewId(views) {
+  const taken = new Set(views.map((view) => view.id));
+  let id = "";
+  while (!id || taken.has(id)) id = Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+  return id;
 }
 
 /** @param {number} value */

@@ -111,8 +111,6 @@ export class SettingsDialog {
     this.opacityInput = input("range", { min: "0", max: "100", step: "1" });
     this.amountInput = input("number", { min: "0.01", max: "1000", step: "0.5" });
     this.unitSelect = select(UNITS.map((unit) => [unit, t(`unit.${unit}`)]));
-    this.startViewStatus = element("p", "table-panel__muted table-settings__hint");
-    this.startViewClear = button(t("startView.clear"), () => this._update({ start_view: null }), "table-panel__button");
     // The animated effect's controls (wired in `_buildEffect`).
     this.effectSelect = select([]);
     appendEffectOptions(this.effectSelect, (key) => t(/** @type {any} */ (key)));
@@ -316,13 +314,9 @@ export class SettingsDialog {
       element("p", "table-panel__muted table-settings__hint", t("cursors.hint")),
     );
 
-    // The start view is saved with the HUD's camera button; here it can only be removed.
-    const startView = group(t("startView.title"), this.startViewStatus, this.startViewClear);
-
-    // What the table is and where it opens, then its look, then the defaults for new maps.
+    // What the table is, then its look, then the defaults for new maps.
     this.tablePane.append(
       field(t("settings.name"), this.nameInput, "is-wide"),
-      startView,
       cloth,
       this.patternControls.element,
       this._buildEffect(),
@@ -347,8 +341,6 @@ export class SettingsDialog {
     setValue(this.opacityInput, Math.round(defaults.opacity * 100));
     setValue(this.amountInput, defaults.amount);
     setValue(this.unitSelect, defaults.unit);
-    this.startViewStatus.textContent = t(table.start_view ? "startView.set" : "startView.none");
-    this.startViewClear.hidden = !table.start_view;
     this._showEffect(table);
     if (document.activeElement !== this.cursorsInput) this.cursorsInput.checked = table.cursors !== false;
   }
