@@ -113,7 +113,8 @@ export class MediaObject extends TableObject {
       loop: sync.playback.loop,
       position: sync.media.readyState ? sync.media.currentTime : sync.expectedPosition(),
       duration: sync.duration,
-      volume: this.viewer.isGm ? sync.playback.volume : sync.localVolume,
+      volume: this.kind === "audio" ? sync.localVolume : this.viewer.isGm ? sync.playback.volume : sync.localVolume,
+      syncVolume: this.kind === "audio",
       muted: sync.muted,
       isGm: this.viewer.isGm,
     });
