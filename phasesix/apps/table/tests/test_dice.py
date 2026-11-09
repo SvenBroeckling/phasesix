@@ -342,9 +342,11 @@ class RollBridgeTests(TestCase):
         post.assert_called_once()
         sent = self.sent(group_send)
         self.assertEqual(sent[self.ruins.gm_group]["token_id"], str(hidden.pk))
+        self.assertTrue(sent[self.ruins.gm_group]["initiative"])
         players = sent[self.ruins.players_group]
         self.assertEqual(players["total"], 4)
         self.assertEqual(players["batch"], "b1")
+        self.assertTrue(players["initiative"])
         # ... but the dice don't fly to the hidden token for players.
         self.assertIsNone(players["token_id"])
         self.assertIsNone(players["foe_token_id"])
