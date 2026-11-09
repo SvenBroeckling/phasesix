@@ -396,6 +396,7 @@ def table_labels() -> dict[str, str]:
         "character.mine": pgettext("table", "My character"),
         "character.mineTitle": pgettext("table", "Open your character sheet"),
         "character.close": pgettext("table", "Close character sheet"),
+        "character.viewPortrait": pgettext("table", "View portrait of {name}"),
         "character.frame": pgettext("table", "Character sheet of {name}"),
         "foe.open": pgettext("table", "Open foe panel"),
         "pet.open": pgettext("table", "Open companion"),

@@ -24,6 +24,7 @@
  * @property {boolean} hidden
  * @property {boolean} locked
  * @property {string | null} url
+ * @property {string | null} [full_image_url]  whole character portrait when this token may be seen
  * @property {number[]} controlled_by
  * @property {number | null} character_id
  * @property {number | null} foe_id  a foe (rules.Foe) of the campaign plot; the token keeps its own health
@@ -44,7 +45,7 @@
 
 /**
  * A partial object change as sent in `object.update` / `object.preview`.
- * @typedef {Partial<Omit<ObjectData, "id" | "kind" | "url">>} ObjectPatch
+ * @typedef {Partial<Omit<ObjectData, "id" | "kind" | "url" | "full_image_url">>} ObjectPatch
  */
 
 /**
@@ -347,7 +348,8 @@
  * @typedef {Object} OwnCharacter
  * @property {number} id
  * @property {string} name
- * @property {string | null} [image_url]  the character's portrait, for the "my character" badge
+ * @property {string | null} [image_url]  cropped portrait for the "my character" badge
+ * @property {string | null} [full_image_url]  whole portrait for the private viewer
  */
 
 /**

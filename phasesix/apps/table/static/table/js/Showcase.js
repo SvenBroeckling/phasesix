@@ -7,8 +7,9 @@ import { t } from "./i18n.js";
 const FADE_MS = 600;
 
 /**
- * The GM's image showcase: a character's, NPC's, foe's, handout's or location's whole image, large
- * and centred above the table for everyone; any `kind` renders the same way. It fades in; a new one crossfades over the old one. Players close it for
+ * The GM's image showcase or a private portrait, large and centred above the table. The same
+ * frame and size limits serve both; only shared showcases have a "hide for everyone" action.
+ * It fades in; a new one crossfades over the old one. Players close a shared showcase for
  * themselves (button, Escape or a click beside the image) until the GM shows another one; the GM
  * can also hide it for everyone.
  */
@@ -20,6 +21,13 @@ export class Showcase {
     this.isGm = isGm;
     /** @type {ShowcaseData | null} */
     this.current = null;
+    /** @type {ShowcaseData | null} */
+    this.privatePortrait = null;
+    /** @type {ShowcaseData | null} */
+    this.shown = null;
+    this.privateNumber = 0;
+    /** @type {HTMLElement | null} */
+    this.returnFocus = null;
     /** Key of the showcase this viewer closed; the same one stays closed after a reconnect. */
     this.dismissedKey = "";
     this._hideTimer = 0;
@@ -46,6 +54,10 @@ export class Showcase {
     root.append(this.element);
 
     window.addEventListener("keydown", (event) => {
+      if (event.key === "Tab" && this.privatePortrait && this.isOpen) {
+        event.preventDefault();
+        this.closeButton.focus({ preventScroll: true });
+      }
       if (event.key === "Escape" && this.isOpen) {
         // Handled: layers below (the character panel) stay open.
         event.preventDefault();
@@ -67,20 +79,50 @@ export class Showcase {
     const previous = this.current;
     this.current = showcase;
     if (!showcase) {
-      this._hide();
+      if (!this.privatePortrait) this._hide();
       return;
     }
     if (showcase.key === this.dismissedKey) return;
-    if (previous && previous.key === showcase.key && this.isOpen) return;
+    this.privatePortrait = null;
+    if (previous && previous.key === showcase.key && this.isOpen && this.shown?.key === showcase.key) return;
     this.dismissedKey = "";
+    this.returnFocus = null;
     this.hideAllButton.hidden = !this.isGm();
+    this.element.removeAttribute("aria-modal");
     this.element.setAttribute("aria-label", showcase.name);
     this._open();
     this._addCard(showcase);
   }
 
+  /** Open one authorized character portrait locally, without sending a table message.
+   * @param {{name: string, image_url: string | null}} portrait
+   */
+  openPrivate(portrait) {
+    this.returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const showcase = {
+      key: `private-${++this.privateNumber}`,
+      kind: /** @type {const} */ ("character"),
+      ...portrait,
+    };
+    this.privatePortrait = showcase;
+    this.hideAllButton.hidden = true;
+    this.element.setAttribute("aria-modal", "true");
+    this.element.setAttribute("aria-label", t("character.viewPortrait", { name: portrait.name }));
+    this._open();
+    this._addCard(showcase);
+    this.closeButton.focus({ preventScroll: true });
+  }
+
   /** Close it for this viewer only. */
   close() {
+    if (this.privatePortrait) {
+      this.privatePortrait = null;
+      if (this.current) this.dismissedKey = this.current.key;
+      this._hide();
+      this.returnFocus?.focus({ preventScroll: true });
+      this.returnFocus = null;
+      return;
+    }
     if (this.current) this.dismissedKey = this.current.key;
     this._hide();
   }
@@ -95,6 +137,7 @@ export class Showcase {
   }
 
   _hide() {
+    this.shown = null;
     this.element.classList.remove("is-open");
     for (const card of this.stage.children) card.classList.remove("is-visible");
     window.clearTimeout(this._hideTimer);
@@ -110,6 +153,7 @@ export class Showcase {
    * @param {ShowcaseData} showcase
    */
   async _addCard(showcase) {
+    this.shown = showcase;
     const card = document.createElement("figure");
     card.className = "table-showcase__card";
     card.dataset.key = showcase.key;
@@ -136,7 +180,7 @@ export class Showcase {
     // Fade in once the image is decoded, so it never pops in half loaded.
     const img = card.querySelector("img");
     if (img) await img.decode().catch(() => {});
-    if (this.current?.key !== showcase.key || !card.isConnected) return;
+    if (this.shown?.key !== showcase.key || !card.isConnected) return;
     void card.offsetWidth;
     card.classList.add("is-visible");
     for (const old of [...this.stage.children]) {
