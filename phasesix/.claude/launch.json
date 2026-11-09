@@ -1,0 +1,30 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "phasesix",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": [
+        "run",
+        "manage.py",
+        "runserver",
+        "8000"
+      ],
+      "port": 8000
+    },
+    {
+      "name": "phasesix-scratch",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "PYTHONPATH=/tmp/claude-1000/-home-sven-projects-programming-python-phasesix-phasesix/a45c08b5-e5f5-4333-b672-80124ccd0e0d/scratchpad",
+        "DJANGO_SETTINGS_MODULE=cw_settings",
+        "uv",
+        "run",
+        "manage.py",
+        "runserver",
+        "8001"
+      ],
+      "port": 8001
+    }
+  ]
+}
