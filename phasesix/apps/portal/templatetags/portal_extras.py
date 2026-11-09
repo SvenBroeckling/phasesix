@@ -77,6 +77,21 @@ def image_url(obj, geometry="100x100", crop="center"):
 
 
 @register.filter
+def image_size_attrs(image):
+    """``width`` and ``height`` attributes of an image file, so the browser
+    reserves its space before it loads; empty if the file can't be read."""
+    if not image:
+        return ""
+    try:
+        width, height = image.width, image.height
+    except (OSError, ValueError, TypeError):
+        return ""
+    if not width or not height:
+        return ""
+    return format_html(' width="{}" height="{}"', width, height)
+
+
+@register.filter
 def absolute_url(url, domain_name):
     """Prefix relative URLs with the brand domain, keep absolute URLs as they are.
 

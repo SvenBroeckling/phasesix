@@ -169,8 +169,19 @@ element, but there is currently only a `SidebarRight` known. A sidebar on the le
   A fetched sidebar may also contain its own `iframe` (the GM's character sidebar embeds the table's character
   panel). A page in such an iframe that posts `{type: "table-panel-key", key: "Escape"}` (`table/js/panel_embed.js`)
   closes the sidebar.
+* `data-sidebar-right-size-class`: A class for the sidebar element that sets its width (e.g.
+  `sidebar-right-character`, the width of the character panel). It is set before the content arrives, so the
+  sidebar keeps its width while it loads; the next trigger replaces it.
 * `data-sidebar-right-event-show`:  A comma separated list of event names to be dispatched from `document` after the sidebar is shown.
 * `data-sidebar-right-event-after`: A comma separated list of event names to be dispatched from `document` after the sidebar is closed.
+
+### Loading
+
+A trigger empties the sidebar at once, so the previous sidebar's content never shows under the new title, and
+only the answer to the latest trigger fills it. While a fetch runs, the body has `aria-busy` and the class
+`sidebar-right-loading`: a spinner fades in, and on `sidebar-right-refresh` the old content dims, both only after
+150 ms, so a fast answer shows neither. Iframes in the new content stay invisible (`sidebar-right-frame-pending`,
+with the spinner) until their page has loaded and its fonts are ready, at most 8 seconds.
 
 ### Events
 
@@ -178,6 +189,7 @@ The following events can be dispatched in Javascript to influence the sidebar:
 
 * `sidebar-right-hide`: The sidebar is hidden and cleared.
 * `sidebar-right-show`: The sidebar is shown with the current content.
+* `sidebar-right-refresh`: The most recent URL is fetched again; the current content stays until the answer is there.
 * `sidebar-right-fetch-and-show`:  A URL is fetched via GET and shown in the sidebar. The event must be a `CustomEvent` with the same `detail` object as the data set in the HTML (data-sidebar-right-url is mapped to sidebarRightUrl).
 
 ### Examples
