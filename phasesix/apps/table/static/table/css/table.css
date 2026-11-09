@@ -2993,6 +2993,26 @@ body.is-transforming .table-step-arrows {
   box-shadow: none;
 }
 
+.table-token-transform-toggle {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  pointer-events: auto;
+  touch-action: manipulation;
+  color: var(--table-accent);
+  background: rgb(var(--table-panel-rgb));
+  border: 1px solid var(--table-accent);
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(var(--table-black-rgb), 0.6);
+  cursor: pointer;
+}
+
+.table-token-transform-toggle[hidden] { display: none; }
+.table-token-transform-toggle::before { content: "⤢"; font-size: 24px; line-height: 1; }
+.table-token-transform-toggle[aria-pressed="true"] { background: var(--table-accent); color: rgb(var(--table-panel-rgb)); }
+.table-token-transform-toggle:focus-visible { outline: 3px solid var(--table-accent); outline-offset: 3px; }
+
 .table-handle {
   position: absolute;
   display: none;
@@ -3008,8 +3028,8 @@ body.is-transforming .table-step-arrows {
   touch-action: none;
 }
 
-/* A larger invisible hit area around each handle. */
-.table-handle::before {
+/* Only visible handles extend their hit area. */
+.table-selection.has-handles .table-handle::before {
   content: "";
   position: absolute;
   inset: -6px;
@@ -3034,6 +3054,16 @@ body.is-transforming .table-step-arrows {
 .table-handle--s { top: 100%; left: 50%; }
 .table-handle--sw { top: 100%; left: 0; }
 .table-handle--w { top: 50%; left: 0; }
+
+/* Token handles sit beyond the token's own hit area, leaving its whole face draggable. */
+.table-selection.is-token .table-handle--nw { top: -12px; left: -12px; }
+.table-selection.is-token .table-handle--n { top: -12px; }
+.table-selection.is-token .table-handle--ne { top: -12px; left: calc(100% + 12px); }
+.table-selection.is-token .table-handle--e { left: calc(100% + 12px); }
+.table-selection.is-token .table-handle--se { top: calc(100% + 12px); left: calc(100% + 12px); }
+.table-selection.is-token .table-handle--s { top: calc(100% + 12px); }
+.table-selection.is-token .table-handle--sw { top: calc(100% + 12px); left: -12px; }
+.table-selection.is-token .table-handle--w { left: -12px; }
 
 .table-handle--rotate {
   top: -28px;

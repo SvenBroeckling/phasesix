@@ -50,6 +50,12 @@ def table_labels() -> dict[str, str]:
             "table", "Not connected – the copies could not be pasted"
         ),
         "transform.rotate": pgettext("table", "Rotate (Shift: 15° steps)"),
+        "transform.showHandles": pgettext(
+            "table", "Show token resize and rotation handles"
+        ),
+        "transform.hideHandles": pgettext(
+            "table", "Hide token resize and rotation handles"
+        ),
         "sound.enable": pgettext("table", "Click to enable sound"),
         "media.play": pgettext("table", "Play"),
         "media.pause": pgettext("table", "Pause"),
