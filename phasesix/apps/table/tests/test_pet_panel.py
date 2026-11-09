@@ -106,7 +106,12 @@ class PetPanelTest(FoePanelFixtures):
     @patch("apps.campaigns.consumers._send_to_channel")
     @patch("apps.table.protocol.group_send")
     def test_owner_and_gm_roll_fixed_action_into_pet_log(self, group_send, _channel):
-        url = self.url("table:pet_action_roll", action_pk=self.action.pk)
+        second = TableObject.objects.create(
+            table=self.table,
+            kind=TableObject.KIND_TOKEN,
+            character_foe=self.pet,
+        )
+        url = self.url("table:pet_action_roll", pk=second.pk, action_pk=self.action.pk)
         for user in (self.player, self.gm):
             with (
                 self.subTest(user=user.username),
@@ -133,7 +138,33 @@ class PetPanelTest(FoePanelFixtures):
             ]
             self.assertEqual(messages[-1]["character_foe_id"], self.pet.pk)
             self.assertEqual(messages[-1]["character_id"], self.character.pk)
+            self.assertEqual(messages[-1]["token_id"], str(second.pk))
             self.assertNotIn("initiative", messages[-1])
+
+    @patch("apps.campaigns.consumers._send_to_channel")
+    @patch("apps.table.protocol.group_send")
+    def test_hidden_pet_action_redacts_its_token_id_for_players(
+        self, group_send, _channel
+    ):
+        hidden = TableObject.objects.create(
+            table=self.table,
+            kind=TableObject.KIND_TOKEN,
+            character_foe=self.pet,
+            hidden=True,
+        )
+        self.client.force_login(self.gm)
+        with fixed_roll(4), self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                self.url(
+                    "table:pet_action_roll", pk=hidden.pk, action_pk=self.action.pk
+                )
+            )
+        self.assertEqual(response.status_code, 200)
+        sent = {call.args[0]: call.args[1] for call in group_send.call_args_list}
+        self.assertEqual(sent[self.table.gm_group]["token_id"], str(hidden.pk))
+        self.assertIsNone(sent[self.table.players_group]["token_id"])
+        self.assertNotIn("initiative", sent[self.table.gm_group])
+        self.assertNotIn("initiative", sent[self.table.players_group])
 
     @patch("apps.campaigns.consumers._send_to_channel")
     @patch("apps.table.protocol.group_send")

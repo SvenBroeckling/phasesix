@@ -266,6 +266,7 @@ def broadcast_roll(
     token=None,
     character_foe_id=None,
     batch=None,
+    initiative=True,
 ):
     """Send a saved roll to both groups of every table of its campaign.
 
@@ -277,11 +278,10 @@ def broadcast_roll(
     ``foe_token_id`` is the foe token a roll of the GM's foe panel is for (see
     ``foe_token_of``).
 
-    An initiative roll for ``token`` (a combatant) carries
-    ``"initiative": true`` and, on the token's table, its ``token_id``;
-    players don't get the id of a hidden token, so the dice never fly to
-    its secret position. ``batch`` is the id shared by the initiative rolls
-    of one request.
+    A roll for ``token`` carries its ``token_id`` on that token's table. The
+    ``initiative`` flag distinguishes initiative from an action roll; existing
+    token callers default to initiative. Players never get the id of a hidden
+    token. ``batch`` groups initiative rolls from one request.
     """
     if roll_obj.campaign_id is None:
         return
@@ -290,7 +290,8 @@ def broadcast_roll(
         return
     message = roll_message(roll_obj, user, foe_token_id, character_foe_id)
     if token is not None:
-        message["initiative"] = True
+        if initiative:
+            message["initiative"] = True
         message["token_id"] = None
     if batch is not None:
         message["batch"] = batch
@@ -365,6 +366,7 @@ def roll_pet(token, user, action=None):
         header,
         description,
         user=user,
-        token=token if action is None else None,
+        token=token,
         character_foe_id=pet.pk,
+        initiative=action is None,
     )
