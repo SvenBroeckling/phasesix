@@ -35,6 +35,8 @@ const ENGLISH = {
   "upload.tooLarge": "{name} is too large ({size} MB); the limit is {limit} MB",
   "paste.offline": "Not connected – the copies could not be pasted",
   "transform.rotate": "Rotate (Shift: 15° steps)",
+  "transform.showHandles": "Show token resize and rotation handles",
+  "transform.hideHandles": "Hide token resize and rotation handles",
   "sound.enable": "Click to enable sound",
   "media.play": "Play",
   "media.pause": "Pause",

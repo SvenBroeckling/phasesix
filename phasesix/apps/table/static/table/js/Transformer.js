@@ -31,6 +31,8 @@ const RESIZE_CURSORS = ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"];
 const ROTATE_SNAP_DEG = 15;
 /** Pointer travel in screen px before a press counts as a drag. */
 const DRAG_THRESHOLD = 3;
+const TOKEN_TOGGLE_SIZE = 36;
+const TOKEN_TOGGLE_GAP = 28;
 
 /**
  * @typedef {Object} Gesture
@@ -80,13 +82,34 @@ export class Transformer {
     /** @type {Gesture | null} */
     this._gesture = null;
     this._frame = 0;
+    /** The token whose resize/rotation handles are open for this selection only. */
+    /** @type {string | null} */
+    this._tokenHandlesFor = null;
+    this._selectionKey = "";
+    this.tokenToggle = document.createElement("button");
+    this.tokenToggle.type = "button";
+    this.tokenToggle.className = "table-token-transform-toggle";
+    this.tokenToggle.hidden = true;
+    this.tokenToggle.addEventListener("click", () => {
+      const id = this.tokenToggle.dataset.selectionFor;
+      const object = id && this.store.get(id);
+      if (!object || object.kind !== "token" || this.selection.size !== 1 || !this.selection.has(id) || !this.canEdit(object)) return;
+      this._tokenHandlesFor = this._tokenHandlesFor === id ? null : id;
+      this.update();
+    });
+    this.overlay.append(this.tokenToggle);
 
     this._onMove = this._onMove.bind(this);
     this._onUp = this._onUp.bind(this);
 
     const schedule = () => this.scheduleUpdate();
     camera.on("change", schedule);
-    selection.on("change", schedule);
+    selection.on("change", () => {
+      const key = [...selection.ids].sort().join("\0");
+      if (key !== this._selectionKey) this._tokenHandlesFor = null;
+      this._selectionKey = key;
+      schedule();
+    });
     store.on("moved", schedule);
     store.on("changed", schedule);
     store.on("removed", (object) => selection.remove(object.id));
@@ -114,7 +137,8 @@ export class Transformer {
         this._frames.delete(id);
       }
     }
-    const single = ids.length === 1;
+    const single = this.selection.size === 1;
+    this.tokenToggle.hidden = true;
     for (const id of ids) {
       const object = /** @type {TableObject} */ (this.store.get(id));
       let frame = this._frames.get(id);
@@ -124,9 +148,13 @@ export class Transformer {
         this.overlay.append(frame);
       }
       const editable = this.canEdit(object);
-      frame.classList.toggle("has-handles", single && editable);
+      if (!editable && this._tokenHandlesFor === id) this._tokenHandlesFor = null;
+      const token = object.kind === "token" && single && editable;
+      frame.classList.toggle("is-token", object.kind === "token");
+      frame.classList.toggle("has-handles", single && editable && (!token || this._tokenHandlesFor === id));
       frame.classList.toggle("is-readonly", !editable);
       this._placeFrame(frame, object);
+      if (token) this._placeTokenToggle(object);
     }
   }
 
@@ -149,7 +177,7 @@ export class Transformer {
     }
     const frame = /** @type {HTMLElement | null} */ (handle.closest("[data-selection-for]"));
     const id = frame?.dataset.selectionFor;
-    if (!id) return;
+    if (!id || !this.selection.has(id) || this.selection.size !== 1 || !frame?.classList.contains("has-handles")) return;
     if (handle.dataset.handle === "rotate") {
       this._startRotate(event, id);
       return;
@@ -581,6 +609,37 @@ export class Transformer {
     rotate.title = t("transform.rotate");
     frame.append(rotate);
     return frame;
+  }
+
+  /** Place the control outside the rotated token's visible bounds, at a reachable viewport edge. */
+  _placeTokenToggle(object) {
+    const { x, y, width, height, rotation } = object.serializeTransform();
+    const center = this.camera.worldToScreen(x + width / 2, y + height / 2);
+    const angle = (rotation * Math.PI) / 180;
+    const w = width * this.camera.scale;
+    const h = height * this.camera.scale;
+    const halfW = (Math.abs(Math.cos(angle)) * w + Math.abs(Math.sin(angle)) * h) / 2;
+    const halfH = (Math.abs(Math.sin(angle)) * w + Math.abs(Math.cos(angle)) * h) / 2;
+    const { width: viewportW, height: viewportH } = this.camera.rect;
+    const size = TOKEN_TOGGLE_SIZE;
+    const clamp = (value, limit) => Math.max(4, Math.min(value, limit - size - 4));
+    const positions = [
+      [center.x + halfW + TOKEN_TOGGLE_GAP, clamp(center.y - size / 2, viewportH)],
+      [center.x - halfW - TOKEN_TOGGLE_GAP - size, clamp(center.y - size / 2, viewportH)],
+      [clamp(center.x - size / 2, viewportW), center.y - halfH - TOKEN_TOGGLE_GAP - size - 16],
+      [clamp(center.x - size / 2, viewportW), center.y + halfH + TOKEN_TOGGLE_GAP],
+    ];
+    const position = positions.find(([left, top]) => left >= 4 && top >= 4 && left + size <= viewportW - 4 && top + size <= viewportH - 4);
+    if (!position) return;
+    this.tokenToggle.dataset.selectionFor = object.id;
+    this.tokenToggle.style.left = `${position[0]}px`;
+    this.tokenToggle.style.top = `${position[1]}px`;
+    const open = this._tokenHandlesFor === object.id;
+    const label = t(open ? "transform.hideHandles" : "transform.showHandles");
+    this.tokenToggle.setAttribute("aria-label", label);
+    this.tokenToggle.setAttribute("aria-pressed", String(open));
+    this.tokenToggle.title = label;
+    this.tokenToggle.hidden = false;
   }
 
   /**
