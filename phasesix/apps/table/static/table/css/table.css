@@ -7771,10 +7771,69 @@ body:has(.table-root) {
   outline: none;
 }
 
-.table-character-panel__frame {
+/* The shown page and, while another one loads, that one on top of it, transparent until it is
+   ready with its fonts (CharacterPanel._ready): the panel never shows a half-built page. */
+.table-character-panel__body {
+  position: relative;
   flex: 1;
+  min-height: 0;
+}
+
+.table-character-panel__frame {
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
   border: 0;
+  animation: table-panel-page-in 0.12s ease-out;
+}
+
+.table-character-panel__frame.is-pending {
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
+}
+
+@keyframes table-panel-page-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A page that takes longer than a moment: a thin line under the header sweeps across. */
+.table-character-panel__loading {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.table-character-panel__loading::before {
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(var(--table-accent-rgb), 0.8), transparent);
+  animation: table-panel-loading 1.1s ease-in-out infinite;
+  content: "";
+}
+
+.table-character-panel.is-loading .table-character-panel__loading {
+  opacity: 1;
+}
+
+@keyframes table-panel-loading {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(250%);
+  }
 }
 
 /* A roll of the shown character or foe on a phone: the panel slides aside to a handle at the
@@ -8755,6 +8814,11 @@ button.table-adventure-picker__thumb:focus-visible {
   .table-character-panel,
   .table-character-panel.is-open {
     transition: none;
+  }
+
+  .table-character-panel__frame,
+  .table-character-panel__loading::before {
+    animation: none;
   }
 }
 

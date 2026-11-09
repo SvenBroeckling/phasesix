@@ -2,10 +2,13 @@
 {# The compact sheet's sections of the table's character panel, which the campaign and master plot sidebars embed. #}
 {# Needs ``object`` and the ``show_*`` flags of ``sheet_section_context``. The caller wraps it in #}
 {# ``<div data-app="characters" class="character-sheet character-sheet-content character-panel">``. #}
-{# Sections start collapsed; each loads its fragment when first opened. #}
+{# The vitals come with the page (a second request would push the sections down when it lands); #}
+{# they reload themselves after a change. Needs ``may_edit``. Sections start collapsed; each #}
+{# loads its fragment when first opened. #}
 <div
-  hx-trigger="load, refresh-fragments from:document, refresh-character-status from:document"
+  hx-trigger="refresh-fragments from:document, refresh-character-status from:document"
   hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="status" %}">
+  {% include "characters/fragments/status.html" %}
 </div>
 
 <details class="character-sheet-module character-panel-section">
