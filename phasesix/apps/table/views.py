@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.http import Http404, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect, resolve_url
@@ -21,10 +21,12 @@ from django.views.generic import TemplateView, View
 
 from apps.campaigns.models import Campaign
 from apps.campaigns.ws_rooms import room_url
-from apps.characters.models import Character
+from apps.characters.models import Character, CharacterFoe
 from apps.characters.views import CharacterDetailView
 from apps.plots.models import Plot
+from apps.rules.models import FoeAction
 from apps.table import (
+    combat,
     dice,
     operations,
     plot_items,
@@ -210,6 +212,9 @@ class TableDetailView(TemplateView):
             "foe_panel_url": reverse(
                 "table:foe_panel", kwargs={"pk": uuid.UUID(int=0)}
             ).replace("/00000000-0000-0000-0000-000000000000/", "/{id}/"),
+            "pet_panel_url": reverse(
+                "table:pet_panel", kwargs={"pk": uuid.UUID(int=0)}
+            ).replace("/00000000-0000-0000-0000-000000000000/", "/{id}/"),
             "my_characters": self.my_characters() if participant else [],
             "dice_prefs_url": reverse("table:dice_prefs"),
             "dice_prefs": dice.dice_preferences(self.request.user),
@@ -387,6 +392,95 @@ class FoePanelView(TemplateView):
             room_url(self.request, campaign.ws_room_name) if campaign else None
         )
         return context
+
+
+def pet_token_for_user(user, pk):
+    """A campaign pet token on its owner's or the table GM's accessible table."""
+    token = get_object_or_404(
+        TableObject.objects.filter(
+            pk=pk,
+            kind=TableObject.KIND_TOKEN,
+            character_foe__isnull=False,
+            table__campaign__isnull=False,
+            character_foe__character__campaign_id=F("table__campaign_id"),
+        ).select_related(
+            "table__campaign", "character_foe__character", "character_foe__foe"
+        )
+    )
+    if not user.is_authenticated or not (
+        token.table.is_gm(user)
+        or (
+            token.character_foe.character.created_by_id == user.pk
+            and not token.hidden_from_players
+        )
+    ):
+        raise PermissionDenied
+    return token
+
+
+@method_decorator(xframe_options_sameorigin, name="dispatch")
+class PetPanelView(TemplateView):
+    """The pet's own panel, scoped to the table token and its owner or GM."""
+
+    template_name = "table/pet_panel.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.token = pet_token_for_user(request.user, kwargs["pk"])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        pet = self.token.character_foe
+        context.update(
+            token=self.token,
+            pet=pet,
+            foe=pet.foe,
+            actions=pet.foe.foeaction_set.all(),
+            room_url=room_url(self.request, pet.character.ws_room_name),
+        )
+        return context
+
+
+class PetRollView(View):
+    """Roll a pet's fixed foe action or initiative; client dice fields are ignored."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk, mode, action_pk=None):
+        token = pet_token_for_user(request.user, pk)
+        pet = token.character_foe
+        if mode == "action" and action_pk is not None:
+            action = get_object_or_404(FoeAction, pk=action_pk, foe_id=pet.foe_id)
+        elif mode == "initiative" and action_pk is None:
+            action = None
+        else:
+            raise Http404
+        with transaction.atomic():
+            roll = dice.roll_pet(token, request.user, action=action)
+            if action is None and roll and combat.is_combatant(token):
+                combat.store_initiative(token.table, token.pk, roll.get_sum())
+        return JsonResponse(
+            {"status": "ok" if roll else "manual", "roll_id": roll.pk if roll else None}
+        )
+
+
+class PetHealthView(View):
+    """Change the CharacterFoe's health so every linked table token stays in sync."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk, mode):
+        if mode not in ("wound", "heal"):
+            raise Http404
+        token = pet_token_for_user(request.user, pk)
+        with transaction.atomic():
+            pet = get_object_or_404(
+                CharacterFoe.objects.select_for_update(), pk=token.character_foe_id
+            )
+            pet.modify_health(mode)
+        return JsonResponse(
+            {"status": "ok", "health": pet.health, "max": pet.max_health}
+        )
 
 
 class TokenHealthView(View):

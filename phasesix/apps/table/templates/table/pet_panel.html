@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% load i18n static table_assets compress %}
+
+{% block title %}{{ pet }} - {{ block.super }}{% endblock %}
+{% block body_attributes %} class="character-panel-page" data-embedded="table"{% endblock %}
+{% block opengraph %}{% endblock %}
+{% block main_nav %}{% endblock %}
+{% block header %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block javascript %}
+  {% compress js %}
+    <script src="{% static 'js/campaign_socket.js' %}"></script>
+  {% endcompress %}
+  <script src="{% table_asset_url 'table/js/panel_embed.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+  <div class="d-none" id="room-url">{{ room_url }}</div>
+  <audio class="d-none" id="room-audio" src="{% static 'roll.mp3' %}"></audio>
+
+  <div class="character-panel foe-panel">
+    <header class="character-panel-header">
+      <img class="character-panel-portrait" src="{{ pet.get_image_url }}" alt="" aria-hidden="true">
+      <div class="character-panel-heading">
+        <h1 class="h5 mb-0">{{ pet }}</h1>
+        <div class="small text-body-secondary">{{ foe.type|default:"" }}</div>
+      </div>
+    </header>
+
+    <details class="character-panel-section">
+      <summary class="character-panel-title" id="panel-pet-health">
+        <i class="gi gi-skoll-hearts" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Wounds" %}</span>
+      </summary>
+      <div id="pet-health" class="d-flex align-items-center gap-2"
+           hx-get="{{ request.path }}" hx-select="#pet-health" hx-swap="outerHTML"
+           hx-trigger="refresh-pet-health from:document">
+        <button class="btn btn-danger btn-sm"
+                data-action-trigger-event-after="refresh-pet-health"
+                data-action-trigger-url="{% url 'table:pet_health' pk=token.pk mode='wound' %}"
+                {% if pet.health <= 0 %}disabled{% endif %}>
+          <i class="far fa-heart fa-fw" aria-hidden="true"></i> {% trans 'Damage' %}
+        </button>
+        <span class="fs-5 flex-fill text-center">{{ pet.health }} / {{ pet.max_health }}</span>
+        <button class="btn btn-primary btn-sm"
+                data-action-trigger-event-after="refresh-pet-health"
+                data-action-trigger-url="{% url 'table:pet_health' pk=token.pk mode='heal' %}"
+                {% if pet.health >= pet.max_health %}disabled{% endif %}>
+          <i class="fas fa-heart fa-fw" aria-hidden="true"></i> {% trans 'Heal' %}
+        </button>
+      </div>
+    </details>
+
+    <details class="character-panel-section">
+      <summary class="character-panel-title" id="panel-pet-rolls">
+        <i class="fas fa-dice-five" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Dice" %}</span>
+      </summary>
+      <button class="btn btn-primary btn-sm w-100 mb-2"
+              data-action-trigger-url="{% url 'table:pet_roll' pk=token.pk mode='initiative' %}">
+        {% trans "Roll Initiative" %} ({{ foe.dexterity }}{% trans 'd6' %})
+      </button>
+      {% for action in actions %}
+        <div class="card mb-2">
+          <div class="card-header d-flex align-items-center gap-2">
+            <span class="flex-fill">{{ action.name }}</span>
+            <button class="btn btn-primary btn-sm"
+                    data-action-trigger-url="{% url 'table:pet_action_roll' pk=token.pk action_pk=action.pk %}">
+              {% trans "Roll" %} ({{ action.skill }}{% trans "d6" %})
+            </button>
+          </div>
+          <div class="card-body small">{{ action.effect }}</div>
+        </div>
+      {% endfor %}
+    </details>
+
+    <details class="character-panel-section">
+      <summary class="character-panel-title" id="panel-pet-stats">
+        <i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i> <span class="character-panel-label">{% trans "Combat" %}</span>
+      </summary>
+      {% include "rules/_foe_stat_block.html" with foe=foe show_description=True %}
+    </details>
+  </div>
+{% endblock %}

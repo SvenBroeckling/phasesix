@@ -341,3 +341,30 @@ def foe_token_of(campaign, token_id):
         table__campaign=campaign,
     ).exists()
     return str(token_id) if exists else None
+
+
+def roll_pet(token, user, action=None):
+    """Roll the server's pet action or initiative through the campaign log and tables.
+
+    The caller validates the token, pet, action and user before reaching this helper.
+    """
+    from apps.campaigns.consumers import send_roll
+
+    pet = token.character_foe
+    if action is None:
+        roll_string = f"{max(pet.foe.dexterity, 1)}d6"
+        header = f"{pet}: {_('Initiative')}"
+        description = _("Initiative (*Dexterity*d6)")
+    else:
+        roll_string = f"{max(action.skill, 1)}d6"
+        header = f"{pet}: {action.name}"
+        description = action.effect
+    return send_roll(
+        pet.character_id,
+        roll_string,
+        header,
+        description,
+        user=user,
+        token=token if action is None else None,
+        character_foe_id=pet.pk,
+    )
