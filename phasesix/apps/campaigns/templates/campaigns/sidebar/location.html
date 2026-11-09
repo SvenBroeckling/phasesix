@@ -1,9 +1,9 @@
-{% load i18n rules_extras %}
+{% load i18n portal_extras rules_extras %}
 
 <div class="row g-3">
   <div class="col-12">
     {% if object.image %}
-      <img src="{{ object.image.url }}"
+      <img src="{{ object.image.url }}"{{ object.image|image_size_attrs }}
            alt="{{ object.name }}"
            class="img-fluid rounded border w-100">
     {% else %}

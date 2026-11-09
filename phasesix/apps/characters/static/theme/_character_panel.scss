@@ -143,6 +143,12 @@
 // The character sidebar embeds the panel page in an iframe, as the table's fly-in does: the
 // page's viewport is the panel's width, so the sheet fragments get their narrow layout. The
 // sidebar takes the fly-in's width and the frame fills it; the GM's actions sit below.
+// Character sidebar triggers set `sidebar-right-character` (data-sidebar-right-size-class), so
+// the sidebar has this width already while the panel loads.
+.offcanvas.sidebar-right-character {
+  --bs-offcanvas-width: 420px;
+}
+
 .offcanvas:has(.character-panel-embed) {
   --bs-offcanvas-width: 420px;
 

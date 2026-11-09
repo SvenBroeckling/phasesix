@@ -433,6 +433,50 @@
   }
 }
 
+// Sidebar content on its way (sidebar_right.js): the old content (a refresh) dims and a quiet
+// spinner fades in, both only after a moment, so a fast answer shows neither. Iframes in the
+// content stay invisible, with the spinner, until their page is ready.
+.offcanvas-body.sidebar-right-loading,
+.offcanvas-body.sidebar-right-frames-loading {
+  position: relative;
+
+  &::after {
+    position: absolute;
+    top: 3rem;
+    left: 50%;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-left: -0.75rem;
+    border: 2px solid rgba(var(--bs-primary-rgb), 0.55);
+    border-right-color: transparent;
+    border-radius: 50%;
+    content: "";
+    pointer-events: none;
+    animation:
+      sidebar-right-wait 0.2s ease 0.15s both,
+      spinner-border 0.75s linear infinite;
+  }
+}
+
+.offcanvas-body.sidebar-right-loading > * {
+  opacity: 0.55;
+  transition: opacity 0.2s ease 0.15s;
+}
+
+.sidebar-right-frame-pending {
+  visibility: hidden;
+}
+
+@keyframes sidebar-right-wait {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 .offcanvas.atmospheric-modal {
   border-left-color: rgba(var(--bs-primary-rgb), 0.38);
   background:

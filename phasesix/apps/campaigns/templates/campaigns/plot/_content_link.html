@@ -25,6 +25,7 @@
 <button type="button"
         class="dramaturgy-{{ variant }}{% if may_edit and not visible %} is-veiled{% endif %}"
         data-sidebar-right-title="{{ item }}"
+        {% if kind == "pc" or kind == "npc" %}data-sidebar-right-size-class="sidebar-right-character"{% endif %}
         data-sidebar-right-url="{{ sidebar_url }}{% if as_player %}?as_player=1{% endif %}"
         {% if variant == "entry" %}
           data-plot-register-entry
