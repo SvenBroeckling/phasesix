@@ -1,6 +1,7 @@
 """The GM's image showcase: a campaign source's whole image, shown to everyone."""
 
 import json
+import time
 from unittest import mock
 
 from channels.db import database_sync_to_async
@@ -15,7 +16,7 @@ from PIL import Image
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
 from apps.rules.models import Foe, FoeType
-from apps.table import protocol
+from apps.table import presence, protocol
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
@@ -210,6 +211,8 @@ class CampaignShowcaseTests(TransactionTestCase):
         cache.delete(protocol._showcase_key(self.table))
         self.second_table = Table.objects.create(campaign=self.campaign, name="Cellar")
         cache.delete(protocol._showcase_key(self.second_table))
+        cache.delete(presence._key(self.table.pk))
+        cache.delete(presence._key(self.second_table.pk))
 
         def upload(name):
             return SimpleUploadedFile(name, image_bytes((300, 100)), "image/png")
@@ -270,7 +273,7 @@ class CampaignShowcaseTests(TransactionTestCase):
         async_to_sync(layer.group_add)(group, channel)
         return channel
 
-    def heard(self, channel):
+    def heard(self, channel, *, messages_only=True):
         import asyncio
 
         from asgiref.sync import async_to_sync
@@ -285,7 +288,7 @@ class CampaignShowcaseTests(TransactionTestCase):
                     event = await asyncio.wait_for(layer.receive(channel), 0.05)
                 except TimeoutError:
                     return messages
-                messages.append(event["message"])
+                messages.append(event["message"] if messages_only else event)
 
         return async_to_sync(drain)()
 
@@ -360,3 +363,72 @@ class CampaignShowcaseTests(TransactionTestCase):
         with self.assertNoLogs("apps.campaigns.consumers", level="ERROR"):
             self.show(self.consumer(self.gm), "show_handout", handout)
         self.assertEqual(len(self.heard(campaign_room)), 1)
+
+    def test_table_presence_suppresses_only_that_users_page_overlays(self):
+        from apps.table.models import Table
+
+        other = Campaign.objects.create(
+            name="Other",
+            created_by=self.gm,
+            world_extension=self.campaign.world_extension,
+            epoch_extension=self.campaign.epoch_extension,
+            currency_map=self.campaign.currency_map,
+        )
+        foreign_table = Table.objects.create(campaign=other, name="Foreign")
+        cache.delete(presence._key(foreign_table.pk))
+        presence.join(
+            foreign_table, "foreign-device", presence.entry_for(self.player, "player")
+        )
+        campaign_room = self.listen(self.campaign.ws_room_name)
+        table_room = self.listen(self.table.players_group)
+        npc, _kind = self.items["show_npc"]
+        self.show(self.consumer(self.gm), "show_npc", npc)
+        [event] = self.heard(campaign_room, messages_only=False)
+
+        self.assertEqual(event["campaign_id"], self.campaign.pk)
+        self.assertCountEqual(event["table_ids"], [self.table.pk, self.second_table.pk])
+        self.assertEqual(self.heard(table_room)[0]["type"], "showcase")
+
+        first_page = self.consumer(self.player)
+        second_device_page = self.consumer(self.player)
+        other_user_page = self.consumer(self.stranger)
+        anonymous_page = self.consumer(None)
+        first_page.plot_item_reveal(event)
+        self.assertEqual(first_page.send.call_count, 1)
+
+        presence.join(
+            self.table, "first-device", presence.entry_for(self.player, "player")
+        )
+        presence.join(
+            self.second_table,
+            "second-device",
+            presence.entry_for(self.player, "player"),
+        )
+        with self.assertNumQueries(0):
+            for page in (
+                first_page,
+                second_device_page,
+                other_user_page,
+                anonymous_page,
+            ):
+                page.plot_item_reveal(event)
+        self.assertEqual(first_page.send.call_count, 1)
+        second_device_page.send.assert_not_called()
+        other_user_page.send.assert_called_once()
+        anonymous_page.send.assert_called_once()
+
+        presence.leave(self.table, "first-device")
+        second_device_page.plot_item_reveal(event)
+        second_device_page.send.assert_not_called()
+        presence.leave(self.second_table, "second-device")
+        second_device_page.plot_item_reveal(event)
+        self.assertEqual(second_device_page.send.call_count, 1)
+
+        presence.join(
+            self.table, "stale-device", presence.entry_for(self.player, "player")
+        )
+        entries = cache.get(presence._key(self.table.pk))
+        entries["stale-device"]["seen"] = time.time() - presence.STALE_SECONDS - 1
+        cache.set(presence._key(self.table.pk), entries)
+        second_device_page.plot_item_reveal(event)
+        self.assertEqual(second_device_page.send.call_count, 2)

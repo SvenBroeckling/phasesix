@@ -17,8 +17,9 @@ from apps.characters.dice import roll
 from apps.characters.models import Character
 from apps.plots.models import Handout, Location
 from apps.rules.models import Foe
-from apps.table import sources
+from apps.table import presence, sources
 from apps.table.dice import broadcast_roll, foe_token_of
+from apps.table.models import Table
 from apps.table.protocol import show_on_campaign_tables
 
 logger = logging.getLogger(__name__)
@@ -351,6 +352,12 @@ class DiceConsumer(WebsocketConsumer):
             self.room_name,
             {
                 "type": "plot_item_reveal",
+                "campaign_id": campaign.pk,
+                "table_ids": list(
+                    Table.objects.filter(campaign_id=campaign.pk).values_list(
+                        "pk", flat=True
+                    )
+                ),
                 "message": {"image_url": item.image.url, "name": item.name},
             },
         )
@@ -372,4 +379,13 @@ class DiceConsumer(WebsocketConsumer):
         self.send(text_data=json.dumps(event))
 
     def plot_item_reveal(self, event):
-        self.send(text_data=json.dumps({"type": "plot_item_reveal", **event}))
+        user = self.user
+        if user.is_authenticated and presence.user_at_any_table(
+            user.pk, event["table_ids"]
+        ):
+            return
+        self.send(
+            text_data=json.dumps(
+                {"type": "plot_item_reveal", "message": event["message"]}
+            )
+        )
