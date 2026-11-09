@@ -39,6 +39,23 @@ urlpatterns = [
         name="character_panel",
     ),
     path("foe/<uuid:pk>/", views.FoePanelView.as_view(), name="foe_panel"),
+    path("pet/<uuid:pk>/", views.PetPanelView.as_view(), name="pet_panel"),
+    path(
+        "pet/<uuid:pk>/roll/<str:mode>/",
+        views.PetRollView.as_view(),
+        name="pet_roll",
+    ),
+    path(
+        "pet/<uuid:pk>/roll/action/<int:action_pk>/",
+        views.PetRollView.as_view(),
+        {"mode": "action"},
+        name="pet_action_roll",
+    ),
+    path(
+        "pet/<uuid:pk>/health/<str:mode>/",
+        views.PetHealthView.as_view(),
+        name="pet_health",
+    ),
     path(
         "foe/<uuid:pk>/health/<str:mode>/",
         views.TokenHealthView.as_view(),
