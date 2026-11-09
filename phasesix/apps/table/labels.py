@@ -608,21 +608,35 @@ def table_labels() -> dict[str, str]:
             "table",
             "Off: the fog of war on battlemaps stands still. It hides just as much.",
         ),
-        "startView.save": pgettext("table", "Save this view as the start view"),
         "startView.saved": pgettext(
-            "table", "Start view saved: players open the table here"
+            "table", "Start view set: everyone opens the table here"
         ),
         "startView.go": pgettext("table", "Go to the start view"),
-        "startView.title": pgettext("table", "Start view"),
-        "startView.none": pgettext(
-            "table",
-            "None yet: the table opens showing everything. Save one with the camera button next to the zoom.",
+        "views.title": pgettext("table", "Saved views"),
+        "views.mine": pgettext("table", "Your views"),
+        "views.start": pgettext("table", "Start view"),
+        "views.startGo": pgettext(
+            "table", "Go to the start view: everyone opens the table here"
         ),
-        "startView.set": pgettext(
-            "table",
-            "The table opens at the saved view. The camera button next to the zoom saves a new one.",
+        "views.startNone": pgettext(
+            "table", "No start view: the table opens showing everything."
         ),
-        "startView.clear": pgettext("table", "Remove start view"),
+        "views.startClear": pgettext("table", "Remove the start view"),
+        "views.empty": pgettext("table", "No saved views yet."),
+        "views.go": pgettext("table", "Go to {name}"),
+        "views.makeStart": pgettext("table", "Make this the start view"),
+        "views.isStart": pgettext("table", "The start view (click to remove)"),
+        "views.rename": pgettext("table", "Rename"),
+        "views.delete": pgettext("table", "Delete"),
+        "views.confirmDelete": pgettext("table", "Click again to delete"),
+        "views.defaultName": pgettext("table", "View {number}"),
+        "views.nameLabel": pgettext("table", "Name of the new view"),
+        "views.save": pgettext("table", "Save the current view"),
+        "views.saved": pgettext("table", "View saved: {name}"),
+        "views.full": pgettext(
+            "table",
+            "{max} views saved, the most there can be. Delete one to save another.",
+        ),
         "path.spacing": pgettext("table", "Spacing"),
         "path.motion": pgettext("table", "Motion"),
         "path.motionSpeed": pgettext("table", "Motion speed"),

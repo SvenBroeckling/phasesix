@@ -25,7 +25,7 @@ export class Hud {
    * @param {HTMLElement} root
    * @param {{onZoomIn: () => void, onZoomOut: () => void, onFit: () => void,
    *   onEnableSound: () => void, onToggleCharacter: () => void,
-   *   onToggleRuler: () => void, onSaveView: () => void, onStartView: () => void}} actions
+   *   onToggleRuler: () => void, onViews: () => void}} actions
    */
   constructor(root, actions) {
     this.element = document.createElement("div");
@@ -52,14 +52,13 @@ export class Hud {
     this.ruler.setAttribute("aria-pressed", "false");
     this.ruler.append(icon("ruler"));
     this.ruler.addEventListener("click", actions.onToggleRuler);
-    /** The GM's camera: saves the current view as the table's start view. */
-    this.saveView = iconButton("camera", t("startView.save"), actions.onSaveView);
-    this.saveView.classList.add("table-hud__save-view");
-    this.saveView.hidden = true;
-    /** Back to the start view, shown while the table has one. */
-    this.startView = iconButton("viewfinder", t("startView.go"), actions.onStartView);
-    this.startView.classList.add("table-hud__start-view");
-    this.startView.hidden = true;
+    /**
+     * The viewfinder: opens the user's saved views (SavedViewsMenu); a viewer, who has none,
+     * jumps straight to the start view with it.
+     */
+    this.views = iconButton("viewfinder", t("views.title"), actions.onViews);
+    this.views.classList.add("table-hud__views");
+    this.views.hidden = true;
     /**
      * A player's "my character" badge, like a game's player frame: portrait with a health ring,
      * name and health; it opens their sheet in the character panel.
@@ -126,8 +125,7 @@ export class Hud {
       this.add,
       this.settings,
       this.ruler,
-      this.saveView,
-      this.startView,
+      this.views,
       button("−", t("zoom.out"), actions.onZoomOut),
       this.zoom,
       button("+", t("zoom.in"), actions.onZoomIn),
@@ -205,20 +203,22 @@ export class Hud {
   }
 
   /**
-   * @param {boolean} canSave  the GM may save the view as the start view
+   * @param {boolean} hasMenu  the user keeps saved views (everyone but viewers)
    * @param {boolean} hasStart  the table has a start view to go to
    */
-  setStartView(canSave, hasStart) {
-    this.saveView.hidden = !canSave;
-    this.startView.hidden = !hasStart;
+  setViews(hasMenu, hasStart) {
+    this.views.hidden = !hasMenu && !hasStart;
+    const title = t(hasMenu ? "views.title" : "startView.go");
+    this.views.title = title;
+    this.views.setAttribute("aria-label", title);
   }
 
-  /** A short shutter flash on the camera button: the view was saved. */
-  flashSaveView() {
-    this.saveView.classList.remove("is-flashing");
+  /** A short shutter flash on the viewfinder: a view was saved. */
+  flashViews() {
+    this.views.classList.remove("is-flashing");
     // Restart the animation when saving twice in a row.
-    void this.saveView.offsetWidth;
-    this.saveView.classList.add("is-flashing");
+    void this.views.offsetWidth;
+    this.views.classList.add("is-flashing");
   }
 
   /** @param {boolean} visible */
