@@ -33,6 +33,27 @@ const WORLD_FOE_RESULTS = 50;
  */
 
 /**
+ * A user's saved views cleaned like `saved_views.clean_saved_views`, or null if they are invalid.
+ * @param {any} list
+ * @returns {import("./types.js").SavedView[] | null}
+ */
+function readSavedViews(list) {
+  if (!Array.isArray(list) || list.length > 24) return null;
+  const round = (/** @type {number} */ value, /** @type {number} */ digits) => Number(value.toFixed(digits));
+  const views = [];
+  for (const view of list) {
+    if (!view || typeof view !== "object") return null;
+    const { id, x, y, scale } = view;
+    const name = typeof view.name === "string" ? view.name.trim() : "";
+    if (typeof id !== "string" || !/^[0-9A-Za-z_-]{1,32}$/.test(id) || !name || name.length > 60) return null;
+    if (![x, y, scale].every(Number.isFinite) || Math.abs(x) > 1e6 || Math.abs(y) > 1e6) return null;
+    if (scale < 0.1 || scale > 6) return null;
+    views.push({ id, name, x: round(x, 2), y: round(y, 2), scale: round(scale, 4) });
+  }
+  return new Set(views.map((view) => view.id)).size === views.length ? views : null;
+}
+
+/**
  * In-memory stand-in for the server with the same interface as SyncClient. It answers like the
  * consumer would (asynchronously), so the dev harness exercises the real message flow.
  *
@@ -112,6 +133,8 @@ export class OfflineSync extends Emitter {
     /** @type {import("./types.js").ShowcaseData | null} */
     this.currentShowcase = null;
     this.combatRules = new OfflineCombat({ me, objects: this.objects, sources, rollOnSite, seed: combat });
+    /** This user's own saved views, kept in memory only. @type {import("./types.js").SavedView[]} */
+    this.savedViews = [];
     /** Counters for the dev harness and checks. */
     this.stats = { previews: 0, updates: 0 };
   }
@@ -129,6 +152,7 @@ export class OfflineSync extends Emitter {
       combat: this.combatRules.snapshot(),
       props: Object.fromEntries(this.props.map((def) => [def.identifier, structuredClone(def)])),
       looks: structuredClone(this.looks),
+      saved_views: structuredClone(this.savedViews),
     });
   }
 
@@ -348,6 +372,21 @@ export class OfflineSync extends Emitter {
     const object = this._complete({ ...props, ...extra, kind });
     this._insert(object);
     return object.id;
+  }
+
+  /**
+   * Like the consumer (`saved_views.replace_saved_views`): the whole list, cleaned, back as
+   * `saved_views.updated`.
+   * @param {import("./types.js").SavedView[]} views
+   */
+  setSavedViews(views) {
+    const cleaned = readSavedViews(views);
+    if (!cleaned) {
+      this._reply({ type: "error", message: "invalid saved views" });
+      return;
+    }
+    this.savedViews = cleaned;
+    this._reply({ type: "saved_views.updated", saved_views: structuredClone(cleaned) });
   }
 
   /**

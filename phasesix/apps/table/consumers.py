@@ -25,6 +25,7 @@ from apps.table import (
     presence,
     props,
     protocol,
+    saved_views,
     sources,
     table_settings,
     uploads,
@@ -147,6 +148,12 @@ class TableConsumer(WebsocketConsumer):
         # Viewers see exactly what players see.
         self.group = table.gm_group if self.is_gm else table.players_group
         async_to_sync(self.channel_layer.group_add)(self.group, self.channel_name)
+        # The user's own saved views reach all their sockets here; viewers have none.
+        self.views_group = None if self.is_viewer else table.user_group(user.pk)
+        if self.views_group:
+            async_to_sync(self.channel_layer.group_add)(
+                self.views_group, self.channel_name
+            )
         # Who is at the table: this socket joins the list everyone else hears.
         self.presence = presence.entry_for(user, role)
         self.presence_at = None
@@ -170,6 +177,10 @@ class TableConsumer(WebsocketConsumer):
         if self.table is not None:
             async_to_sync(self.channel_layer.group_discard)(
                 self.group, self.channel_name
+            )
+        if self.table is not None and self.views_group:
+            async_to_sync(self.channel_layer.group_discard)(
+                self.views_group, self.channel_name
             )
 
     def send_json(self, content):
@@ -201,6 +212,9 @@ class TableConsumer(WebsocketConsumer):
                 "props": props.state_props(self.table),
                 "looks": preferences.table_looks(self.table),
                 "presence": people,
+                "saved_views": []
+                if self.is_viewer
+                else saved_views.saved_views(self.table, self.user),
             }
         )
 
@@ -224,6 +238,7 @@ class TableConsumer(WebsocketConsumer):
         "showcase.show": "show_showcase",
         "showcase.hide": "hide_showcase",
         "table.update": "update_table",
+        "saved_views.set": "set_saved_views",
         "fog.reset": "reset_fog",
         "battlemap.remove": "remove_battlemap",
         "ruler": "ruler",
@@ -801,6 +816,12 @@ class TableConsumer(WebsocketConsumer):
         self.require_gm()
         self.table = operations.update_table(self.table, content.get("patch"))
         self.cursors = table_settings.cursors_enabled(self.table)
+
+    def set_saved_views(self, content):
+        """Replace this user's own saved views; their sockets get them back."""
+        saved_views.replace_saved_views(
+            self.table, self.user, content.get("saved_views")
+        )
 
     def reset_fog(self, content):
         """GM: explore a battlemap's fog of war afresh (see ``fog.py``)."""
