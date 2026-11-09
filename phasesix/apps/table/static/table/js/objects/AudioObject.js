@@ -1,5 +1,6 @@
 // @ts-check
 import { t } from "../i18n.js";
+import { audioMasterVolume } from "./AudioMasterVolume.js";
 import { icon } from "./icons.js";
 import { MediaObject } from "./MediaObject.js";
 
@@ -24,6 +25,32 @@ export class AudioObject extends MediaObject {
     this.titleElement.className = "table-audio__title";
     header.append(symbol, this.titleElement);
     this.content.append(media, header, controls);
+    this.controls.volume.setAttribute("aria-label", t("media.masterVolume"));
+    this.controls.volume.title = t("media.masterVolume");
+    this.unsubscribeMaster = audioMasterVolume.subscribe((volume) => {
+      this.sync.setLocalVolume(volume);
+      this._updateControls();
+    });
+  }
+
+  /** The MP3 slider changes only this user's master, for every MP3 on this page. */
+  _changeVolume(volume) {
+    audioMasterVolume.set(volume);
+  }
+
+  /** @param {number} volume
+   *  @param {boolean} final
+   */
+  setSharedVolume(volume, final) {
+    if (!this.viewer.isGm) return;
+    this.media.volume = Math.min(1, volume * this.sync.localVolume);
+    if (final) this._share({ volume });
+  }
+
+  /** @param {boolean} [fade] */
+  destroy(fade = false) {
+    this.unsubscribeMaster?.();
+    super.destroy(fade);
   }
 
   renderContent() {

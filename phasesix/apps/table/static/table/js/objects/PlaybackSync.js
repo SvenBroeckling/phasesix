@@ -36,7 +36,8 @@ export function readPlayback(raw) {
 
 /**
  * Keeps one media element in line with the shared playback state, plus this client's own
- * volume and mute.
+ * volume and mute. For MP3s, localVolume is the user's master and effective
+ * volume is shared playback.volume times that master; videos keep their own local value.
  */
 export class PlaybackSync {
   /**

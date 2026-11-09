@@ -24,6 +24,7 @@ import { MapPanel } from "./MapPanel.js";
 import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, snapDrop, snapMove } from "./objects/grid.js";
+import { audioMasterVolume } from "./objects/AudioMasterVolume.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { OffscreenObjects } from "./OffscreenObjects.js";
@@ -641,6 +642,8 @@ export class Table {
       }
       // Prop definitions first, so the prop objects of the state find theirs.
       if (message.type === "state") {
+        // Load the saved master before constructing any playing audio objects.
+        audioMasterVolume.setUser(message.me.user_id);
         propLibrary.set(message.props);
         setUserColors(message.looks?.colors);
         tokenLooks.set(message.looks);
