@@ -30,6 +30,30 @@ def entry(key, role="player", rtt=None, name="x", user_id=1):
 
 
 class PresenceListTests(SimpleTestCase):
+    def test_campaign_lookup_batches_tables_and_ignores_stale_or_other_users(self):
+        now = time.time()
+        with mock.patch.object(presence, "cache") as cached:
+            cached.get_many.return_value = {
+                "table-presence-2": {
+                    "old": entry("u7", user_id=7)
+                    | {"seen": now - presence.STALE_SECONDS - 1},
+                    "other": entry("u8", user_id=8),
+                },
+                "table-presence-3": {"current": entry("u7", user_id=7)},
+            }
+
+            self.assertTrue(presence.user_at_any_table(7, [1, 2, 3]))
+            cached.get_many.assert_called_once_with(
+                ["table-presence-1", "table-presence-2", "table-presence-3"]
+            )
+            cached.get_many.reset_mock()
+            self.assertFalse(presence.user_at_any_table(None, [1, 2, 3]))
+            self.assertFalse(presence.user_at_any_table(7, []))
+            cached.get_many.assert_not_called()
+
+            cached.get_many.return_value.pop("table-presence-3")
+            self.assertFalse(presence.user_at_any_table(7, [1, 2]))
+
     def test_sockets_of_one_user_are_one_person_with_the_best_latency(self):
         people = presence.people(
             {

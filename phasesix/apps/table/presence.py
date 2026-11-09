@@ -112,6 +112,23 @@ def current(table):
     return people(_fresh(cache.get(_key(table.pk)) or {}, time.time()))
 
 
+def user_at_any_table(user_id, table_ids):
+    """Whether a user has a fresh socket at any of these tables.
+
+    The caller supplies the campaign's table IDs so one group delivery needs
+    only a batched cache read, never a database query per recipient.
+    """
+    if user_id is None or not table_ids:
+        return False
+    entries_by_table = cache.get_many([_key(table_id) for table_id in table_ids])
+    now = time.time()
+    return any(
+        entry["user_id"] == user_id
+        for entries in entries_by_table.values()
+        for entry in _fresh(entries, now).values()
+    )
+
+
 def heartbeat(table, channel, entry, rtt):
     """Refresh a socket's entry with its latest round trip time (or None).
 
