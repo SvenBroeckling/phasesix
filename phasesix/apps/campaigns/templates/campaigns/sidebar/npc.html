@@ -7,6 +7,7 @@
       <a href=""
          class="card text-decoration-none"
          data-sidebar-right-title="{{ character }}"
+         data-sidebar-right-size-class="sidebar-right-character"
          data-sidebar-right-url="{% url 'campaigns:xhr_character_sidebar' pk=character.id sidebar_template="character" %}">
         <div class="d-flex">
           <img src="{% image_url character "80x80" crop="center" %}"

@@ -1,12 +1,22 @@
 import { dispatch } from "./common.js";
 
+// How long an iframe in the sidebar may take (load and fonts) before it is shown anyway.
+const FRAME_REVEAL_TIMEOUT = 8000;
+
 class SidebarRight {
     constructor() {
         this.sidebarElement = document.getElementById("sidebar-right");
         this.offcanvas = new bootstrap.Offcanvas(this.sidebarElement);
         this.mostRecentUrl = undefined;
         this.iframe = undefined;
+        // Counts the fetches, so only the answer to the latest one fills the sidebar.
+        this.request = 0;
+        this.sizeClass = undefined;
         this.setupGlobalListeners();
+    }
+
+    get bodyElement() {
+        return this.sidebarElement.querySelector(".offcanvas-body");
     }
 
     get title() {
@@ -22,15 +32,65 @@ class SidebarRight {
     }
 
     set body(body) {
-        this.sidebarElement.querySelector(".offcanvas-body").innerHTML = body;
-        htmx.process(this.sidebarElement.querySelector(".offcanvas-body"));
+        const element = this.bodyElement;
+        element.innerHTML = body;
+        htmx.process(element);
+        this.#setLoading(false);
+        this.#revealFramesWhenReady(element);
         dispatch(this.eventShow);
     }
 
-    set dialog_class(value) {
-        this.sidebarElement
-            .querySelector("#sidebar-right")
-            .classList.add(value);
+    /* A width class for the sidebar (`data-sidebar-right-size-class`), set before the content
+       arrives so the sidebar keeps its width while it loads; the previous one is removed. */
+    set sizeClassName(value) {
+        if (this.sizeClass) this.sidebarElement.classList.remove(this.sizeClass);
+        this.sizeClass = value || undefined;
+        if (this.sizeClass) this.sidebarElement.classList.add(this.sizeClass);
+    }
+
+    /* While loading, the body is busy: CSS dims old content and fades in a spinner only after a
+       moment, so a fast answer never flashes it. */
+    #setLoading(loading) {
+        const element = this.bodyElement;
+        element.classList.toggle("sidebar-right-loading", loading);
+        if (loading) element.setAttribute("aria-busy", "true");
+        else if (!element.classList.contains("sidebar-right-frames-loading")) element.removeAttribute("aria-busy");
+    }
+
+    /* Iframes in the new content (the GM's character sidebar embeds the character panel page)
+       stay invisible until their page has loaded and its fonts are ready, so the page appears
+       complete instead of blank first, then without its icons. */
+    #revealFramesWhenReady(element) {
+        const frames = [...element.querySelectorAll("iframe")];
+        if (!frames.length) return;
+        element.classList.add("sidebar-right-frames-loading");
+        element.setAttribute("aria-busy", "true");
+        let waiting = frames.length;
+        for (const frame of frames) {
+            frame.classList.add("sidebar-right-frame-pending");
+            let done = false;
+            const reveal = () => {
+                if (done) return;
+                done = true;
+                frame.classList.remove("sidebar-right-frame-pending");
+                waiting -= 1;
+                if (waiting === 0 && element.contains(frame)) {
+                    element.classList.remove("sidebar-right-frames-loading");
+                    element.removeAttribute("aria-busy");
+                }
+            };
+            frame.addEventListener("load", () => {
+                let fonts;
+                try {
+                    fonts = frame.contentDocument?.fonts?.ready;
+                } catch {
+                    fonts = undefined; // another origin: its fonts can't be awaited
+                }
+                Promise.resolve(fonts).then(reveal, reveal);
+            });
+            frame.addEventListener("error", reveal);
+            setTimeout(reveal, FRAME_REVEAL_TIMEOUT);
+        }
     }
 
     setupGlobalListeners() {
@@ -53,7 +113,8 @@ class SidebarRight {
         });
 
         document.addEventListener("sidebar-right-refresh", (event) => {
-            this.#fetch();
+            // The current content stays (dimmed if it takes a moment) until the new one is there.
+            this.#fetch({ keepContent: true });
         });
 
         document.addEventListener("sidebar-right-fetch-and-show", (event) => {
@@ -82,15 +143,15 @@ class SidebarRight {
     }
 
     fillSidebarFromDataSet(dataset) {
+        // New content: an answer still on its way for the previous trigger is dropped.
+        this.request += 1;
         if (dataset.sidebarRightTitle !== undefined) {
             this.title = dataset.sidebarRightTitle;
         }
         if (dataset.sidebarRightBody) {
             this.body = dataset.sidebarRightBody;
         }
-        if (dataset.sidebarSizeClass) {
-            this.dialog_class = dataset.sidebarRightSizeClass;
-        }
+        this.sizeClassName = dataset.sidebarRightSizeClass;
         if (dataset.sidebarRightBodyFromId) {
             this.body = document.querySelector(
                 dataset.sidebarRightBodyFromId,
@@ -106,15 +167,28 @@ class SidebarRight {
         this.eventShow = dataset.sidebarRightEventShow;
     }
 
-    /* fetches the most recent url. */
-    #fetch() {
+    /* Fetches the most recent url. The previous sidebar's content is removed at once, so it
+       never shows under the new title, unless `keepContent` (a refresh of the same content). */
+    #fetch({ keepContent = false } = {}) {
+        const request = ++this.request;
         if (this.iframe !== undefined && this.iframe === "true") {
             this.body = `<iframe style="width: 100%; height: 100%" src="${this.mostRecentUrl}"></iframe>`;
-        } else {
-            fetch(this.mostRecentUrl)
-                .then((response) => response.text())
-                .then((text) => (this.body = text));
+            return;
         }
+        const element = this.bodyElement;
+        if (!keepContent) {
+            element.replaceChildren();
+            element.classList.remove("sidebar-right-frames-loading");
+        }
+        this.#setLoading(true);
+        fetch(this.mostRecentUrl)
+            .then((response) => response.text())
+            .then((text) => {
+                if (request === this.request) this.body = text;
+            })
+            .catch(() => {
+                if (request === this.request) this.#setLoading(false);
+            });
     }
 }
 

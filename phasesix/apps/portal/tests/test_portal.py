@@ -23,6 +23,7 @@ from apps.portal.templatetags.portal_extras import (
     absolute_url,
     focal_crop,
     focal_image_attrs,
+    image_size_attrs,
 )
 from apps.portal.views import (
     ActivationCompleteView,
@@ -231,6 +232,13 @@ class ImageFocalPointTests(TestCase):
             "x": 25,
             "y": 75,
         }
+
+    def test_image_size_attrs_reserve_the_space_of_readable_images(self):
+        self.assertEqual(image_size_attrs(self.profile.image), ' width="1" height="1"')
+        # A missing file or none at all gives no attributes instead of an error.
+        for image in (Profile(image="profiles/missing.png").image, Profile().image):
+            with self.subTest(image=image.name):
+                self.assertEqual(image_size_attrs(image), "")
 
     def test_staff_can_update_image_focal_point(self):
         self.client.force_login(self.staff)
