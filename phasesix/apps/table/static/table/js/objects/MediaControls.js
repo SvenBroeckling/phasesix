@@ -9,6 +9,7 @@ import { icon } from "./icons.js";
  * @property {number} position  seconds
  * @property {number} duration  seconds, 0 while unknown
  * @property {number} volume  value of the volume slider, 0..1
+ * @property {boolean} [syncVolume]  keep the MP3 master slider current even while focused
  * @property {boolean} muted
  * @property {boolean} isGm  only the GM changes shared playback
  */
@@ -73,7 +74,7 @@ export class MediaControls {
     if (!this._seeking) this.progress.value = String(duration ? Math.round((position / duration) * 1000) : 0);
     this.progress.style.setProperty("--progress", `${duration ? (position / duration) * 100 : 0}%`);
     this.time.textContent = duration ? `${formatTime(position)} / ${formatTime(duration)}` : formatTime(position);
-    if (document.activeElement !== this.volume) this.volume.value = String(Math.round(volume * 100));
+    if (state.syncVolume || document.activeElement !== this.volume) this.volume.value = String(Math.round(volume * 100));
     setIcon(this.muteButton, muted ? "mute" : "volume", t(muted ? "media.unmute" : "media.mute"));
     this.muteButton.classList.toggle("is-active", muted);
   }

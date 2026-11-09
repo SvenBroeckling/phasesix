@@ -62,6 +62,7 @@ def table_labels() -> dict[str, str]:
         "media.stop": pgettext("table", "Stop"),
         "media.loop": pgettext("table", "Loop"),
         "media.volume": pgettext("table", "Volume"),
+        "media.masterVolume": pgettext("table", "My audio volume"),
         "media.mute": pgettext("table", "Mute for me"),
         "media.unmute": pgettext("table", "Unmute"),
         "media.seek": pgettext("table", "Position"),
@@ -92,6 +93,7 @@ def table_labels() -> dict[str, str]:
         "inspector.back": pgettext("table", "Send to back"),
         "inspector.expand": pgettext("table", "Show details"),
         "inspector.collapse": pgettext("table", "Hide details"),
+        "inspector.audioMix": pgettext("table", "Track volume for everyone"),
         "viewer.badge": pgettext("table", "View only"),
         "viewer.badgeTitle": pgettext(
             "table",

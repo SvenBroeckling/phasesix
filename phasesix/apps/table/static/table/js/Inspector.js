@@ -3,7 +3,9 @@ import { IMAGE_KINDS } from "./GmActions.js";
 import { t } from "./i18n.js";
 import { readImageEffect } from "./ImageEffects.js";
 import { icon } from "./objects/icons.js";
+import { AudioObject } from "./objects/AudioObject.js";
 import { IMAGE_FRAME_NAMES, readImageFrame } from "./objects/imageFrames.js";
+import { readPlayback } from "./objects/PlaybackSync.js";
 import { NOTE_ALIGNS, NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
 import { MAX_BORDER_WIDTH, readBorder, readShape, SHAPES } from "./objects/token.js";
 import { previewToken, readTokenFrame, setPreview, TOKEN_FRAMES, tokenLooks } from "./objects/tokenFrames.js";
@@ -246,6 +248,18 @@ export class Inspector {
     });
     this.imageFrameGroup.append(imageFrameLegend, field(t("imageFrame.title"), this.imageFrameSelect), imageFrameHint);
 
+    this.audioMixInput = input("range", { min: "0", max: "100", step: "1" });
+    this.audioMixField = field(t("inspector.audioMix"), this.audioMixInput);
+    this.audioMixField.classList.add("table-inspector__gm");
+    const changeAudioMix = (final) => {
+      const audio = this.objects.length === 1 ? this.objects[0] : null;
+      if (audio instanceof AudioObject && this.store.me.is_gm) {
+        audio.setSharedVolume(Number(this.audioMixInput.value) / 100, final);
+      }
+    };
+    this.audioMixInput.addEventListener("input", () => changeAudioMix(false));
+    this.audioMixInput.addEventListener("change", () => changeAudioMix(true));
+
     // Visibility, lock, layer and controllers stay the GM's (`is-editor` hides them).
     const hiddenField = field(t("inspector.hidden"), this.hiddenInput, "is-check");
     const lockedField = field(t("inspector.locked"), this.lockedInput, "is-check");
@@ -262,6 +276,7 @@ export class Inspector {
       this.noteGroup,
       this.effectGroup,
       this.imageFrameGroup,
+      this.audioMixField,
     );
     root.append(this.element);
 
@@ -379,6 +394,9 @@ export class Inspector {
     this.title.textContent = single ? objects[0].data.name || t("inspector.title") : t("inspector.titleMany", { count: objects.length });
     this.nameField.hidden = !single;
     if (single) setValue(this.nameInput, objects[0].data.name);
+    const audio = single && objects[0] instanceof AudioObject ? objects[0] : null;
+    this.audioMixField.hidden = !gm || !audio;
+    if (audio) setValue(this.audioMixInput, String(Math.round(readPlayback(audio.data.data.playback).volume * 100)));
     setCheck(this.hiddenInput, objects.map((object) => object.data.hidden));
     setCheck(this.lockedInput, objects.map((object) => object.data.locked));
     const layers = new Set(objects.map((object) => object.data.layer));
