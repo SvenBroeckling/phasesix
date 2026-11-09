@@ -9,7 +9,9 @@ campaign's game master creates homebrew foes in ``/campaigns/<slug>/foes/``,
 scoped like the homebrew dialog of the campaign page: homebrew of the
 campaign, with the campaign's extensions, kept in the campaign plot's
 holding element. The editors of a master plot create its plot lore foes in
-``/plots/<id>/foes/``, with the master's world, epoch and extensions.
+``/plots/<id>/foes/``, with the master's world, epoch and extensions. A
+superuser creates a world's canon foes in ``/worlds/<slug>/foes/``
+(:func:`create_world_foe`).
 """
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -53,7 +55,8 @@ actions are documents in /foes/<slug>/actions/: write to its index to add \
 one, write or delete an action's document to change or remove it. As game \
 master, create a homebrew foe for your campaign by writing to \
 /campaigns/<slug>/foes/; plot elements can then link it. A master plot's own \
-foes are its plot lore: create them by writing to /plots/<id>/foes/."""
+foes are its plot lore: create them by writing to /plots/<id>/foes/. As \
+superuser, create a world's canon foe by writing to /worlds/<slug>/foes/."""
 
 FOE_FIELDS = {
     "name": "The foe's name.",
@@ -447,6 +450,43 @@ class PlotFoesIndex(LoreList):
             if element is not None:
                 element.foes.add(foe, through_defaults={"is_visible": False})
         return link("foe", slug=foe.slug)
+
+
+# A world's canon foes
+
+
+def world_foes_intro():
+    """What the superuser writes to ``/worlds/<slug>/foes/index.md``."""
+    return (
+        "Write here to create a canon foe of this world with the fields of a "
+        "foe document (name and type required; "
+        f"types: {_names(FoeType.objects.all())}). It is core rules content, "
+        "not homebrew, in the world's extension. The text is saved in the "
+        'language of the call; write the foe again with lang="en" (or "de") '
+        "for the other one. Add its actions afterwards in its actions list."
+    )
+
+
+def create_world_foe(world, user, fields):
+    """A new canon foe of ``world`` from ``fields``; only for superusers."""
+    if not user.is_superuser:
+        raise PermissionDenied("Only a superuser may create a world's foes.")
+    if world.extension is None:
+        raise ValidationError(
+            f"The world '{world.slug}' has no extension, so it cannot have foes."
+        )
+    if "type" not in fields:
+        raise ValidationError(
+            f"type: required; use a name or id of: {_names(FoeType.objects.all())}"
+        )
+    foe = Foe(created_by=user, is_homebrew=False)
+    relations = _assign_foe(foe, fields)
+    _fill_fallback(foe, ("name",))
+    with transaction.atomic():
+        foe.save()
+        foe.extensions.set([world.extension])
+        _set_relations(foe, relations)
+    return link("foe", slug=foe.slug)
 
 
 patterns = [

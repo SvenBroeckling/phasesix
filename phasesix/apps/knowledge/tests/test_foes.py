@@ -1,6 +1,7 @@
 import base64
 
 from apps.knowledge.docs import image_url
+from apps.knowledge.prompts import world_prompt
 from apps.knowledge.tests.test_data import DataTestCase
 from apps.knowledge.tests.utils import image_bytes
 from apps.rules.models import (
@@ -10,6 +11,7 @@ from apps.rules.models import (
     FoeResistanceOrWeakness,
     FoeType,
 )
+from apps.worlds.models import World
 
 
 class FoeEditTestCase(DataTestCase):
@@ -289,4 +291,73 @@ class CampaignFoesTest(FoeEditTestCase):
 
     def test_players_may_not_create_foes(self):
         self.write(self.foes, {"name": "Rat", "type": "Beast"}, expect_error=True)
+        self.assertFalse(Foe.objects.filter(name_en="Rat").exists())
+
+
+class WorldFoesTest(FoeEditTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.world = World.objects.create(
+            is_core=True,
+            is_active=True,
+            name_de="Aschewelt",
+            brand_name_de="Asche",
+            slug="ash-world",
+            extension=cls.campaign.world_extension,
+        )
+        cls.foes = "/worlds/ash-world/foes/"
+
+    def test_superuser_creates_a_canon_foe(self):
+        admin = self.call("read", token=self.admin_token, path=self.foes, lang="en")
+        self.assertIn("Write here to create a canon foe", admin)
+        self.assertIn("types: Beast, Undead", admin)
+        self.assertIn("canon foes", world_prompt(self.world, self.admin))
+        path = self.write(
+            self.foes,
+            {"name": "Cinder drake", "type": "Beast", "resistances": ["Fire"]},
+            token=self.admin_token,
+        ).removeprefix("Saved ")
+        foe = Foe.objects.get(name_en="Cinder drake")
+        self.assertEqual(path, f"/foes/{foe.slug}.md")
+        self.assertEqual((foe.name_de, foe.type), ("Cinder drake", self.beast))
+        self.assertFalse(foe.is_homebrew)
+        self.assertEqual(foe.created_by, self.admin)
+        self.assertEqual(list(foe.extensions.all()), [self.world.extension])
+        self.assertEqual([r.name_en for r in foe.resistances.all()], ["Fire"])
+
+        listed = self.call("read", path=self.foes, lang="en")
+        self.assertIn(f"* [Cinder drake]({path})", listed)
+        self.assertNotIn("Write here", listed)
+        self.assertNotIn("canon foes", world_prompt(self.world, self.user))
+        self.assertIn(
+            "editable: true", self.call("read", token=self.admin_token, path=path)
+        )
+        self.write(path, {"name": "Aschedrache"}, token=self.admin_token, lang="de")
+        foe.refresh_from_db()
+        self.assertEqual((foe.name_de, foe.name_en), ("Aschedrache", "Cinder drake"))
+
+    def test_only_superusers_create_them_with_a_type(self):
+        for token in (self.token, self.gm_token):
+            with self.subTest(token=token):
+                text = self.write(
+                    self.foes,
+                    {"name": "Rat", "type": "Beast"},
+                    token=token,
+                    expect_error=True,
+                )
+                self.assertIn("Only a superuser may create a world's foes.", text)
+        text = self.write(
+            self.foes, {"name": "Rat"}, token=self.admin_token, expect_error=True
+        )
+        self.assertIn("type: required; use a name or id of: Beast, Undead", text)
+        self.world.extension = None
+        self.world.save()
+        text = self.write(
+            self.foes,
+            {"name": "Rat", "type": "Beast"},
+            token=self.admin_token,
+            expect_error=True,
+        )
+        self.assertIn("has no extension", text)
         self.assertFalse(Foe.objects.filter(name_en="Rat").exists())

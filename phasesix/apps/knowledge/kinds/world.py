@@ -409,6 +409,8 @@ class WikiConcept(WorldDoc):
 
 
 class WorldFoes(WorldDoc):
+    """The world's canon foes; a superuser creates one by writing here."""
+
     def read(self):
         world = self.world_object
         foes = Foe.objects.none()
@@ -423,7 +425,18 @@ class WorldFoes(WorldDoc):
             ),
             key=lambda e: e.title.lower(),
         )
-        return index(f"{world.name}: foes", {"Foes": entries})
+        intro = ""
+        if self.user.is_superuser and world.extension:
+            from apps.knowledge.kinds.foes import world_foes_intro
+
+            intro = world_foes_intro()
+        return index(f"{world.name}: foes", {"Foes": entries}, intro=intro)
+
+    def write(self, fields):
+        # foes imports this module, so import it here.
+        from apps.knowledge.kinds.foes import create_world_foe
+
+        return create_world_foe(self.world_object, self.user, fields)
 
 
 def matching(field, query):
