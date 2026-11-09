@@ -160,6 +160,10 @@ class Table(PhaseSixModel):
     def players_group(self):
         return f"table-{self.pk}-players"
 
+    def user_group(self, user_id):
+        """The sockets of one user at this table (their tabs): their saved views."""
+        return f"table-{self.pk}-user-{user_id}"
+
     def as_dict(self):
         from apps.table.permissions import player_permissions
         from apps.table.table_settings import (
@@ -433,6 +437,54 @@ class TablePreferences(PhaseSixModel):
 
     def __str__(self):
         return str(self.user)
+
+
+class SavedView(PhaseSixModel):
+    """A named view a user saved on a table, only for themselves: the world
+    point in the middle of the screen and the zoom, like ``Table.start_view``.
+    ``key`` is the client's id of the view; see ``apps.table.saved_views``.
+    """
+
+    table = models.ForeignKey(
+        Table,
+        on_delete=models.CASCADE,
+        related_name="saved_views",
+        verbose_name=_("table"),
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="saved_table_views",
+        verbose_name=_("user"),
+    )
+    key = models.CharField(_("key"), max_length=32)
+    name = models.CharField(_("name"), max_length=60)
+    x = models.FloatField("x")
+    y = models.FloatField("y")
+    scale = models.FloatField(_("scale"))
+    position = models.PositiveSmallIntegerField(_("position"), default=0)
+
+    class Meta:
+        ordering = ("position", "pk")
+        verbose_name = _("saved view")
+        verbose_name_plural = _("saved views")
+        constraints = (
+            models.UniqueConstraint(
+                fields=("table", "user", "key"), name="table_savedview_unique_key"
+            ),
+        )
+
+    def __str__(self):
+        return self.name
+
+    def as_dict(self):
+        return {
+            "id": self.key,
+            "name": self.name,
+            "x": self.x,
+            "y": self.y,
+            "scale": self.scale,
+        }
 
 
 class Combat(PhaseSixModel):

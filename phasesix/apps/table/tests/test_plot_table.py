@@ -96,6 +96,9 @@ class PlotTableModelTests(TestCase):
                     Table.objects.create(name="Wrong", **fields)
 
     def test_clone_keeps_objects_and_copies_their_files(self):
+        self.table.saved_views.create(
+            user=self.gm, key="v1", name="Gate", x=1, y=2, scale=1
+        )
         npc_copy = self.npc.clone(plot=self.plot, created_by=self.gm)
 
         copy = clone_table(self.table, plot=self.plot, npc_map={self.npc.pk: npc_copy})
@@ -108,6 +111,8 @@ class PlotTableModelTests(TestCase):
         self.assertEqual(copy.settings, self.table.settings)
         self.assertEqual(copy.as_dict()["pattern"]["key"], "damask")
         self.assertEqual(copy.start_view, self.table.start_view)
+        # Saved views are their users', not the table's.
+        self.assertFalse(copy.saved_views.exists())
         self.assertTrue(copy.cloth_image)
         self.assertNotEqual(copy.cloth_image.name, self.table.cloth_image.name)
         self.assertEqual(read(copy.cloth_image), read(self.table.cloth_image))

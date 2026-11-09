@@ -231,6 +231,15 @@ export class SyncClient extends Emitter {
   }
 
   /**
+   * Replace this user's own saved views (live only); all their sockets at the table get
+   * `saved_views.updated`.
+   * @param {import("./types.js").SavedView[]} views
+   */
+  setSavedViews(views) {
+    this._send({ type: "saved_views.set", saved_views: views });
+  }
+
+  /**
    * Set the table cloth's image over HTTP, or remove it with `null`; everyone gets
    * `table.updated`.
    * @param {File | null} file

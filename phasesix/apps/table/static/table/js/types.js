@@ -114,6 +114,13 @@
  */
 
 /**
+ * A view a user saved for themselves (`state.saved_views`, `saved_views.updated`): a start view
+ * with the client's id (1–32 of [0-9A-Za-z_-], unique in the user's list) and a name (1–60
+ * characters). Each user has up to 24 per table; viewers have none.
+ * @typedef {{id: string, name: string, x: number, y: number, scale: number}} SavedView
+ */
+
+/**
  * A change of the table's settings (`table.update`, GM only).
  * @typedef {Partial<{name: string, background_color: string,
  *   pattern: Partial<import("./clothPatterns.js").PatternSettings>,
@@ -126,7 +133,7 @@
  * Messages the server sends to the client.
  * @typedef {{type: "state", me: Me, table: TableInfo, objects: ObjectData[], server_time?: number,
  *     showcase?: ShowcaseData | null, combat?: Combat | null, props?: Record<string, PropDef>,
- *     looks?: TableLooks, presence?: Person[]}
+ *     looks?: TableLooks, presence?: Person[], saved_views?: SavedView[]}
  *   | {type: "presence", people: Person[]}
  *   | {type: "presence.pong", t: number}
  *   | {type: "showcase", showcase: ShowcaseData | null}
@@ -145,6 +152,7 @@
  *   | {type: "cursor.leave", by: number}
  *   | {type: "view.pull", rect: Rect, by: number}
  *   | {type: "table.updated", table: TableInfo}
+ *   | {type: "saved_views.updated", saved_views: SavedView[]}
  *   | DiceRoll} ServerMessage
  */
 
@@ -435,6 +443,8 @@
  *   that are no plot foes, whose name contains the query (GM only)
  * @property {(patch: TablePatch) => void} updateTable  change the table's settings (GM only);
  *   everyone gets `table.updated`
+ * @property {(views: SavedView[]) => void} setSavedViews  replace this user's own saved views
+ *   (not viewers); all of this user's sockets get `saved_views.updated` (dropped while offline)
  * @property {(file: File | null) => Promise<TableInfo>} setCloth  set or (null) remove the table
  *   cloth's image (GM only)
  * @property {(source: SourceLink | null) => void} showcase
