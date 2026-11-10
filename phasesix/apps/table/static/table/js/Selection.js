@@ -4,13 +4,33 @@ import { Emitter } from "./Emitter.js";
 /**
  * The set of selected object ids. Emits `change` with the current ids after every change.
  *
- * @extends {Emitter<{change: string[]}>}
+ * @extends {Emitter<{change: string[], mode: "tokens" | "all"}>}
  */
 export class Selection extends Emitter {
-  constructor() {
+  /** @param {string | null} [storageKey]  session storage key for this table */
+  constructor(storageKey = null) {
     super();
     /** @type {Set<string>} */
     this.ids = new Set();
+    this.storageKey = storageKey;
+    let saved = null;
+    try { saved = storageKey ? sessionStorage.getItem(storageKey) : null; } catch { /* storage can be disabled */ }
+    /** @type {"tokens" | "all"} */
+    this.mode = saved === "all" ? "all" : "tokens";
+  }
+
+  /** @param {"tokens" | "all"} mode */
+  setMode(mode) {
+    if (mode !== "tokens" && mode !== "all") return;
+    if (this.mode === mode) return;
+    this.mode = mode;
+    try { if (this.storageKey) sessionStorage.setItem(this.storageKey, mode); } catch { /* storage can be disabled */ }
+    this.emit("mode", mode);
+  }
+
+  /** Alt temporarily selects the other kind while a marquee is dragged. */
+  modeFor(alt = false) {
+    return alt ? (this.mode === "tokens" ? "all" : "tokens") : this.mode;
   }
 
   get size() {

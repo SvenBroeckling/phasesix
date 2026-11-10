@@ -127,6 +127,20 @@ export class Inspector {
       button(t("inspector.back"), () => this.actions.sendToBack(this._ids())),
     );
 
+    this.arrangeGroup = document.createElement("div");
+    this.arrangeGroup.className = "table-panel__row table-inspector__arrange table-inspector__gm";
+    const arrangeOptions = /** @type {const} */ ([
+      "left", "right", "top", "bottom", "centerX", "centerY", "distributeX", "distributeY",
+      "lineX", "lineY", "circle", "rectangle",
+    ]);
+    this.arrangeSelect = select(arrangeOptions.map((action) => [action, t(`arrange.${action}`)]));
+    this.arrangeSelect.value = "left";
+    this.arrangeGroup.append(
+      field(t("arrange.title"), this.arrangeSelect, "is-wide"),
+      button(t("arrange.apply"), () => this.actions.arrange(this._ids(),
+        /** @type {Parameters<GmActions["arrange"]>[1]} */ (this.arrangeSelect.value))),
+    );
+
     this.controllers = document.createElement("fieldset");
     this.controllers.className = "table-panel__group table-inspector__gm";
     const legend = document.createElement("legend");
@@ -271,6 +285,7 @@ export class Inspector {
       lockedField,
       this.layerField,
       stack,
+      this.arrangeGroup,
       this.controllers,
       this.borderGroup,
       this.noteGroup,
@@ -403,6 +418,12 @@ export class Inspector {
     // Measures always lie on the objects layer.
     this.layerField.hidden = objects.some((object) => object.kind === "measure");
     setValue(this.layerSelect, layers.size === 1 ? [...layers][0] : "");
+    const arrangeCount = this.actions.arrangementObjects(this._ids()).length;
+    this.arrangeGroup.hidden = !gm || arrangeCount < 2;
+    for (const option of this.arrangeSelect.options) {
+      if (option.value.startsWith("distribute")) option.disabled = arrangeCount < 3;
+    }
+    if (arrangeCount < 3 && this.arrangeSelect.value.startsWith("distribute")) this.arrangeSelect.value = "left";
     for (const [userId, box] of this.playerInputs) {
       setCheck(box, objects.map((object) => object.data.controlled_by.includes(userId)));
     }
