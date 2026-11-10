@@ -25,6 +25,7 @@ import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, snapDrop, snapMove } from "./objects/grid.js";
 import { audioMasterVolume } from "./objects/AudioMasterVolume.js";
+import { icon } from "./objects/icons.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { OffscreenObjects } from "./OffscreenObjects.js";
@@ -258,6 +259,10 @@ export class Table {
       onFit: () => this.fitAll(),
       onEnableSound: () => soundGate.unlock(),
       onToggleCharacter: () => this.toggleMyCharacter(),
+      onPortrait: () => {
+        const [character] = this.myCharacters;
+        if (character) this.showPrivatePortrait(character.id);
+      },
       onToggleRuler: () => this.setRulerMode(!this.rulerTool.active),
       onViews: () => (this.savedViewsMenu.enabled ? this.savedViewsMenu.toggle() : this.goToStartView()),
     });
@@ -406,6 +411,7 @@ export class Table {
           urlTemplate: characterPanelUrl,
           foeUrlTemplate: foePanelUrl,
           onClose: () => this._syncCharacterButton(),
+          onPortrait: (characterId) => this.showPrivatePortrait(characterId),
         })
       : null;
     this.hud.setCharacter(!!this.characterPanel && myCharacters.length > 0, false);
@@ -815,6 +821,23 @@ export class Table {
     this._syncCharacterButton();
   }
 
+  /** Show an already visible character image locally, without a showcase socket message.
+   * @param {number} characterId
+   */
+  showPrivatePortrait(characterId) {
+    const own = this.myCharacters.find((character) => character.id === characterId);
+    const token = this.store.all().find((object) =>
+      object.kind === "token" && object.data.character_id === characterId &&
+      (this.store.me.is_gm || (!object.data.hidden && !object.data.fogged))
+    );
+    if (!own && !token) return;
+    this.showcase.openPrivate({
+      name: token?.data.name || own?.name || "",
+      image_url: token?.data.full_image_url || own?.full_image_url ||
+        token?.data.url || own?.image_url || null,
+    });
+  }
+
   /**
    * A character's name from its own token or the user's characters (a pet's token knows only
    * its owner's id).
@@ -1214,6 +1237,33 @@ export class Table {
       canEdit: this.canEdit(object),
       canEditContent: this.canEditContent(object),
     });
+    this._syncPortraitAction(object);
+  }
+
+  /** Keep a keyboard-accessible portrait action on visible character tokens only.
+   * @param {TableObject} object
+   */
+  _syncPortraitAction(object) {
+    if (object.kind !== "token") return;
+    const allowed = object.data.character_id != null &&
+      (this.store.me.is_gm || (!object.data.hidden && !object.data.fogged));
+    /** @type {HTMLButtonElement | null} */
+    let action = object.content.querySelector(".table-token__portrait-action");
+    if (!action && !allowed) return;
+    if (!action) {
+      action = document.createElement("button");
+      action.type = "button";
+      action.className = "table-token__portrait-action";
+      action.append(icon("image"));
+      action.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (object.data.character_id != null) this.showPrivatePortrait(object.data.character_id);
+      });
+      object.content.append(action);
+    }
+    action.hidden = !allowed;
+    action.title = t("character.viewPortrait", { name: object.data.name });
+    action.setAttribute("aria-label", action.title);
   }
 
   /**
