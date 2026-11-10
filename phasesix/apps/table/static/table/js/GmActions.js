@@ -62,6 +62,14 @@ export class GmActions {
     });
   }
 
+  /** Ask the server to gather existing character and companion tokens atomically.
+   * @param {{x: number, y: number}} point  the clicked world position, without grid snapping
+   * @returns {boolean} whether the live request was sent
+   */
+  gatherTokens(point) {
+    return this.sync.gatherTokens?.(point) ?? false;
+  }
+
   /**
    * @param {Iterable<string>} ids
    * @param {ObjectPatch | ((object: TableObject) => ObjectPatch | null)} patch  a patch, or a
