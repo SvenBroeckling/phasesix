@@ -117,8 +117,16 @@ export class Showcase {
   close() {
     if (this.privatePortrait) {
       this.privatePortrait = null;
-      if (this.current) this.dismissedKey = this.current.key;
-      this._hide();
+      const shared = this.current;
+      if (shared && shared.key !== this.dismissedKey) {
+        this.hideAllButton.hidden = !this.isGm();
+        this.element.removeAttribute("aria-modal");
+        this.element.setAttribute("aria-label", shared.name);
+        this._open();
+        this._addCard(shared);
+      } else {
+        this._hide();
+      }
       this.returnFocus?.focus({ preventScroll: true });
       this.returnFocus = null;
       return;

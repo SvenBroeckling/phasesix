@@ -15,7 +15,8 @@ const FONTS_TIMEOUT_MS = 1500;
 
 /**
  * The character fly-in: a panel sliding in from the right that embeds the compact character
- * sheet (`table:character_panel`) or the GM's foe panel (`table:foe_panel`) in an iframe. Rolls
+ * sheet (`table:character_panel`), a companion (`table:pet_panel`), or the GM's foe panel
+ * (`table:foe_panel`) in an iframe. Rolls
  * and edits inside it go through the pages' own requests and the campaign socket. Who may open
  * what is decided by the table; the server checks again when the iframe loads.
  *
@@ -26,20 +27,24 @@ const FONTS_TIMEOUT_MS = 1500;
  */
 export class CharacterPanel {
   /**
-   * @param {{root: HTMLElement, urlTemplate: string, foeUrlTemplate?: string,
+   * @param {{root: HTMLElement, urlTemplate: string, foeUrlTemplate?: string, petUrlTemplate?: string,
    *   onClose?: () => void, onPortrait?: (characterId: number) => void}} options
-   *   the templates contain `{id}` for the character id or the foe token uuid
+   *   the templates contain `{id}` for the character id or the foe/pet token uuid
    */
-  constructor({ root, urlTemplate, foeUrlTemplate, onClose, onPortrait }) {
+  constructor({ root, urlTemplate, foeUrlTemplate, petUrlTemplate, onClose, onPortrait }) {
     this.root = root;
     this.urlTemplate = urlTemplate;
     this.foeUrlTemplate = foeUrlTemplate;
+    this.petUrlTemplate = petUrlTemplate;
     this.onClose = onClose;
     this.onPortrait = onPortrait;
-    /** The character shown in the open panel, or null while it is closed or shows a foe. */
+    /** The character shown in the open panel, or null while it is closed or shows a foe/pet. */
     /** @type {number | null} */
     this.characterId = null;
-    /** The page shown in the open panel ("character:5", "foe:3"), or "" while it is closed. */
+    /** The companion shown in the open panel, or null for a character or foe. */
+    /** @type {number | null} */
+    this.petId = null;
+    /** The page shown in the open panel ("character:5", "foe:3", "pet:4"), or "" while closed. */
     this._openKey = "";
     /** The page the shown iframe holds; it stays loaded while the panel is closed. */
     this._loadedKey = "";
@@ -48,9 +53,9 @@ export class CharacterPanel {
     /** @type {HTMLIFrameElement | null} */
     this._pending = null;
     /** The title shown with the pending page once it is ready. */
-    this._pendingTitle = { name: "", frameLabel: /** @type {"character.frame" | "foe.frame"} */ ("character.frame") };
+    this._pendingTitle = { name: "", frameLabel: /** @type {"character.frame" | "foe.frame" | "pet.frame"} */ ("character.frame") };
     this._hintTimer = 0;
-    /** Rolls of the shown character or foe the panel currently steps aside for. */
+    /** Rolls of the shown character, foe or pet the panel currently steps aside for. */
     this._asideFor = 0;
 
     this.element = document.createElement("aside");
@@ -131,6 +136,7 @@ export class CharacterPanel {
   open(characterId, name) {
     this._show(`character:${characterId}`, this.urlTemplate.replace("{id}", String(characterId)), name, "character.frame");
     this.characterId = characterId;
+    this.petId = null;
     this.portraitButton.hidden = !this.onPortrait;
     this.portraitButton.title = t("character.viewPortrait", { name });
     this.portraitButton.setAttribute("aria-label", this.portraitButton.title);
@@ -139,6 +145,24 @@ export class CharacterPanel {
   /** Whether foes can be shown (the GM's foe panel URL is known). */
   get hasFoes() {
     return !!this.foeUrlTemplate;
+  }
+
+  /** Whether a companion panel URL is known. */
+  get hasPets() {
+    return !!this.petUrlTemplate;
+  }
+
+  /** Show the panel of this companion token, including its actions and health.
+   * @param {string} tokenId
+   * @param {number} petId
+   * @param {string} name
+   */
+  openPet(tokenId, petId, name) {
+    if (!this.petUrlTemplate) return;
+    this._show(`pet:${tokenId}`, this.petUrlTemplate.replace("{id}", tokenId), name, "pet.frame");
+    this.characterId = null;
+    this.petId = petId;
+    this.portraitButton.hidden = true;
   }
 
   /**
@@ -150,6 +174,7 @@ export class CharacterPanel {
     if (!this.foeUrlTemplate) return;
     this._show(`foe:${tokenId}`, this.foeUrlTemplate.replace("{id}", tokenId), name, "foe.frame");
     this.characterId = null;
+    this.petId = null;
     this.portraitButton.hidden = true;
   }
 
@@ -157,7 +182,7 @@ export class CharacterPanel {
    * @param {string} key
    * @param {string} url
    * @param {string} name
-   * @param {"character.frame" | "foe.frame"} frameLabel  the iframe's accessible title
+   * @param {"character.frame" | "foe.frame" | "pet.frame"} frameLabel  the iframe's accessible title
    */
   _show(key, url, name, frameLabel) {
     this._openKey = key;
@@ -178,7 +203,7 @@ export class CharacterPanel {
 
   /**
    * @param {string} name
-   * @param {"character.frame" | "foe.frame"} frameLabel
+   * @param {"character.frame" | "foe.frame" | "pet.frame"} frameLabel
    */
   _setTitle(name, frameLabel) {
     this.title.textContent = name;
@@ -277,6 +302,10 @@ export class CharacterPanel {
 
   /** @param {DiceRoll} roll */
   _shows(roll) {
+    if (roll.character_foe_id != null) {
+      return this.petId === roll.character_foe_id &&
+        (roll.token_id == null || this._openKey === `pet:${roll.token_id}`);
+    }
     if (roll.character_id != null) return this._openKey === `character:${roll.character_id}`;
     if (roll.foe_token_id != null) return this._openKey === `foe:${roll.foe_token_id}`;
     return false;
@@ -293,6 +322,7 @@ export class CharacterPanel {
     this._comeBack();
     this._openKey = "";
     this.characterId = null;
+    this.petId = null;
     this.element.classList.remove("is-open");
     this.element.setAttribute("aria-hidden", "true");
     this.element.inert = true;

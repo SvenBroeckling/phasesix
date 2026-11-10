@@ -136,7 +136,7 @@ const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable
 export class Table {
   /**
    * @param {HTMLElement} root
-   * @param {{sync: Sync, players?: Player[], maxUploadMb?: number, characterPanelUrl?: string, foePanelUrl?: string,
+   * @param {{sync: Sync, players?: Player[], maxUploadMb?: number, characterPanelUrl?: string, foePanelUrl?: string, petPanelUrl?: string,
    *   myCharacters?: OwnCharacter[], dicePrefs?: DicePrefsConfig | null,
    *   tablePrefs?: import("./types.js").TablePrefsConfig | null,
    *   role?: import("./types.js").ConfigMe["role"], loginUrl?: string | null, backUrl?: string | null}} options
@@ -147,6 +147,7 @@ export class Table {
     maxUploadMb,
     characterPanelUrl,
     foePanelUrl,
+    petPanelUrl,
     myCharacters = [],
     dicePrefs = null,
     tablePrefs = null,
@@ -163,7 +164,7 @@ export class Table {
     this._access = { loginUrl, backUrl };
     if (this.role === "viewer") {
       // Nothing to roll, no sheets to open, no dice preferences to save.
-      characterPanelUrl = foePanelUrl = undefined;
+      characterPanelUrl = foePanelUrl = petPanelUrl = undefined;
       myCharacters = [];
       dicePrefs = null;
       tablePrefs = null;
@@ -410,6 +411,7 @@ export class Table {
           root,
           urlTemplate: characterPanelUrl,
           foeUrlTemplate: foePanelUrl,
+          petUrlTemplate: petPanelUrl,
           onClose: () => this._syncCharacterButton(),
           onPortrait: (characterId) => this.showPrivatePortrait(characterId),
         })
@@ -796,15 +798,20 @@ export class Table {
   }
 
   /**
-   * Whether the local user may open the object's character or foe in the character panel: the
-   * GM any character or foe token, a player only their own character. A pet opens its owner's
-   * sheet. The server checks again.
+   * Whether the local user may open this token's character, foe or companion panel. The GM can
+   * open any; players can open their own character and visible companion tokens. The server
+   * checks again.
    * @param {TableObject | null | undefined} object
    * @returns {object is TableObject}
    */
   canOpenCharacter(object) {
-    if (!this.characterPanel || !object || this.isViewer) return false;
-    const characterId = sheetOf(object);
+    if (!this.characterPanel || !object || object.kind !== "token" || this.isViewer) return false;
+    if (object.data.character_foe_id != null) {
+      return this.characterPanel.hasPets && (this.store.me.is_gm ||
+        (!object.data.hidden && !object.data.fogged &&
+          this.myCharacters.some((character) => character.id === object.data.owner_character_id)));
+    }
+    const characterId = object.data.character_id;
     if (characterId === null || characterId === undefined) {
       return this.store.me.is_gm && this.characterPanel.hasFoes && object.data.foe_id != null;
     }
@@ -814,9 +821,9 @@ export class Table {
   /** @param {TableObject} object  a character, foe or pet token */
   openCharacter(object) {
     if (!this.canOpenCharacter(object)) return;
-    const { foe_id: foeId, name } = object.data;
-    const characterId = sheetOf(object);
-    if (characterId != null) this.characterPanel?.open(characterId, this._characterName(characterId) || name);
+    const { character_foe_id: petId, character_id: characterId, foe_id: foeId, name } = object.data;
+    if (petId != null) this.characterPanel?.openPet(object.id, petId, name);
+    else if (characterId != null) this.characterPanel?.open(characterId, this._characterName(characterId) || name);
     else if (foeId != null) this.characterPanel?.openFoe(object.id, name);
     this._syncCharacterButton();
   }
@@ -2345,18 +2352,6 @@ function boundsCenter(objects) {
  * @param {TableObject} object
  * @returns {{kind: string, id: number} | null}
  */
-/**
- * The character whose sheet a token opens: its own, or a pet's owner's.
- * @param {TableObject} object
- * @returns {number | null}
- */
-function sheetOf(object) {
-  const { character_id: characterId, character_foe_id: petId, owner_character_id: ownerId } = object.data;
-  if (petId != null) return ownerId ?? null;
-  return characterId ?? null;
-}
-
-/** @param {TableObject} object */
 function showcaseSourceOf(object) {
   if (object.kind !== "token") return null;
   if (object.data.foe_id != null) return { kind: "plot_foe", id: object.data.foe_id };
