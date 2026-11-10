@@ -9,6 +9,7 @@
   <title>{% if role == "denied" %}{% translate "Table" context "table" %}{% else %}{{ table }} - {{ table.scope }}{% endif %}</title>
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicon/favicon-32x32.png' %}">
   <link rel="stylesheet" href="{% table_asset_url 'table/css/table.css' %}">
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/markers.css' %}">
 </head>
 <body>
   {% if master_plot %}
