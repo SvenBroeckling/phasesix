@@ -522,7 +522,15 @@ class TokenHealthView(View):
 
 
 class TableDiceLogView(View):
-    """Read-only, cursor-paginated dice history for a campaign table."""
+    """Read-only dice history for a campaign table.
+
+    GET ?before=<roll_id> returns {rolls: [...], next_before: id|null}, with
+    newest first and 20 records per page. Each entry has roll_id, roller,
+    character, pet, label, description, roll_string, modifier, minimum_roll,
+    dice, total and at (Unix milliseconds). The roller is the saved character
+    name or a localized GM label, never an inferred user. Character and pet
+    are nullable; pet is present only for one current name/header match.
+    """
 
     http_method_names = ["get"]
 

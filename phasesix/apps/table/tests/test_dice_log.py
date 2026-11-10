@@ -162,3 +162,27 @@ class TableDiceLogTests(TestCase):
         self.assertEqual(
             entries[pet_roll.pk]["at"], int(pet_roll.created_at.timestamp() * 1000)
         )
+
+    def test_ambiguous_or_deleted_pets_have_no_inferred_identity(self):
+        foe = Foe.objects.create(
+            name_en="Wolf", type=FoeType.objects.create(name_en="Beast")
+        )
+        first = CharacterFoe.objects.create(
+            character=self.character, foe=foe, name="Hound"
+        )
+        second = CharacterFoe.objects.create(
+            character=self.character, foe=foe, name="Hound"
+        )
+        roll = self.add_roll(character=self.character, header="Hound: Bite")
+        self.client.force_login(self.player)
+        entry = self.client.get(self.url).json()["rolls"][0]
+        self.assertEqual(entry["roll_id"], roll.pk)
+        self.assertIsNone(entry["pet"])
+        self.assertEqual(entry["label"], "Hound: Bite")
+        self.assertNotIn("by_user_id", entry)
+
+        first.delete()
+        second.delete()
+        entry = self.client.get(self.url).json()["rolls"][0]
+        self.assertIsNone(entry["pet"])
+        self.assertEqual(entry["roller"], self.character.name)
