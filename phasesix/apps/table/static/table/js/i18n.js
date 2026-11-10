@@ -356,6 +356,8 @@ const ENGLISH = {
   "ping.you": "You",
   "ping.gm": "{name} (GM)",
   "pull.done": "The players now see your view",
+  "gather.here": "Bring character tokens here",
+  "gather.done": "Tokens moved: {moved}. Locked left in place: {locked}.",
   "menu.pull": "Bring players here",
   "character.open": "Open character sheet",
   "character.mine": "My character",

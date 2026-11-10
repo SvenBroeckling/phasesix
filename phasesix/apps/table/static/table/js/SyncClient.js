@@ -206,6 +206,14 @@ export class SyncClient extends Emitter {
     this._send(request);
   }
 
+  /** Send one live, server-authorized gather request at a world point (GM only).
+   * @param {{x: number, y: number}} point
+   * @returns {boolean} whether it was sent
+   */
+  gatherTokens(point) {
+    return !this.readOnly && this._send({ type: "tokens.gather", x: point.x, y: point.y });
+  }
+
   /**
    * Reset a battlemap's fog of war (GM only); live only, like a showcase.
    * @param {string} id
