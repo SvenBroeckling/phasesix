@@ -1,12 +1,17 @@
+from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.files.storage import default_storage
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
+from PIL import Image
 
 from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, Pronoun
 from apps.rules.models import Extension, Lineage
 from apps.table.models import Table
+from apps.table.tests.utils import image_bytes
 
 
 class CharacterPanelFixtures(TestCase):
@@ -137,13 +142,53 @@ class CharacterPanelConfigTest(CharacterPanelFixtures):
         self.assertEqual(
             self.config_for(self.anna)["my_characters"],
             [
-                {"id": self.abel.pk, "name": "Abel", "image_url": None},
-                {"id": self.zed.pk, "name": "Zed", "image_url": None},
+                {
+                    "id": self.abel.pk,
+                    "name": "Abel",
+                    "image_url": None,
+                    "full_image_url": None,
+                },
+                {
+                    "id": self.zed.pk,
+                    "name": "Zed",
+                    "image_url": None,
+                    "full_image_url": None,
+                },
             ],
         )
         # Only player characters: an NPC the player created gets no "my character" button.
         self.assertEqual(
             self.config_for(self.bert)["my_characters"],
-            [{"id": self.wren.pk, "name": "Wren", "image_url": None}],
+            [
+                {
+                    "id": self.wren.pk,
+                    "name": "Wren",
+                    "image_url": None,
+                    "full_image_url": None,
+                }
+            ],
         )
         self.assertEqual(self.config_for(self.gm)["my_characters"], [])
+
+    def test_own_character_gets_whole_portrait_but_other_characters_do_not(self):
+        self.zed.image.save(
+            "zed.png",
+            SimpleUploadedFile("zed.png", image_bytes((300, 100)), "image/png"),
+        )
+        self.wren.image.save(
+            "wren.png",
+            SimpleUploadedFile("wren.png", image_bytes((300, 100)), "image/png"),
+        )
+
+        mine = self.config_for(self.anna)["my_characters"]
+        zed = next(character for character in mine if character["id"] == self.zed.pk)
+        self.assertNotEqual(zed["full_image_url"], zed["image_url"])
+        path = zed["full_image_url"].removeprefix(settings.MEDIA_URL)
+        with default_storage.open(path) as stored, Image.open(stored) as image:
+            self.assertEqual(image.size, (300, 100))
+        self.assertNotIn(self.wren.pk, [character["id"] for character in mine])
+        bert_characters = self.config_for(self.bert)["my_characters"]
+        self.assertEqual(
+            [character["id"] for character in bert_characters], [self.wren.pk]
+        )
+        self.assertTrue(bert_characters[0]["full_image_url"])

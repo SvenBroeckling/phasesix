@@ -833,7 +833,7 @@ export class Table {
     if (!own && !token) return;
     this.showcase.openPrivate({
       name: token?.data.name || own?.name || "",
-      image_url: token?.data.full_image_url || token?.data.data?.full_image_url || own?.full_image_url ||
+      image_url: token?.data.full_image_url || own?.full_image_url ||
         token?.data.url || own?.image_url || null,
     });
   }

@@ -188,7 +188,7 @@
  *   missing) or in the roller's colour
  * @property {string | null} [player_color]  the roller's chosen colour (#rrggbb) for a "player"
  *   tint; null: their automatic colour, from `by_user_id`
- * @property {string} [token_id]  the token an initiative roll belongs to (never a hidden one for players)
+ * @property {string} [token_id]  the token an initiative or pet roll belongs to (never a hidden one for players)
  * @property {boolean} [initiative]  an initiative roll of the combat tracker
  * @property {string} [batch]  shared by the rolls of one request; the tray sums them up in one card
  */

@@ -110,7 +110,7 @@ const table = {
     all: () => [
       { kind: "token", data: { character_id: 2, name: "Wren", url: "/media/wren-thumb.png", full_image_url: "/media/wren-full.png" } },
       { kind: "token", data: { character_id: 3, name: "Secret", hidden: true, full_image_url: "/media/secret-full.png" } },
-      { kind: "token", data: { character_id: 4, name: "Blank", url: null } },
+      { kind: "token", data: { character_id: 4, name: "Blank", url: null, data: { full_image_url: "/media/forged.png" } } },
     ],
   },
   showcase: { openPrivate: (portrait) => portraits.push(portrait) },

@@ -17,6 +17,7 @@ from apps.campaigns.models import Campaign
 from apps.characters.models import Character
 from apps.rules.models import Foe, FoeType
 from apps.table import presence, protocol
+from apps.table.models import TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
@@ -84,6 +85,69 @@ class ShowcaseTests(TransactionTestCase):
         state = await socket.receive_json_from()
         self.assertEqual(state["type"], "state")
         return socket, state
+
+    async def test_new_visible_character_token_sends_full_portrait(self):
+        gm, _state = await self.join(self.gm)
+        player, _state = await self.join(self.player)
+        await gm.send_json_to(
+            {"type": "object.create", "kind": "token", "character_id": self.npc.pk}
+        )
+        created = await gm.receive_json_from()
+        self.assertEqual(created, await player.receive_json_from())
+        token = created["object"]
+        full_url = token["full_image_url"]
+        self.assertTrue(full_url)
+        self.assertNotEqual(full_url, token["url"])
+        with default_storage.open(full_url.removeprefix(settings.MEDIA_URL)) as stored:
+            with Image.open(stored) as image:
+                self.assertEqual(image.size, (300, 100))
+
+        await gm.send_json_to(
+            {
+                "type": "object.create",
+                "kind": "token",
+                "character_id": self.npc.pk,
+                "hidden": True,
+            }
+        )
+        hidden = await gm.receive_json_from()
+        self.assertEqual(hidden["object"]["full_image_url"], full_url)
+        self.assertTrue(await player.receive_nothing())
+
+    async def test_full_character_portraits_only_follow_visible_tokens(self):
+        def make_tokens():
+            visible = TableObject.objects.create(
+                table=self.table, kind="token", name="Innkeeper", character=self.npc
+            )
+            hidden = TableObject.objects.create(
+                table=self.table,
+                kind="token",
+                name="Hidden innkeeper",
+                character=self.npc,
+                hidden=True,
+            )
+            foe = TableObject.objects.create(
+                table=self.table, kind="token", name="Wolf", foe=self.foe
+            )
+            return str(visible.pk), str(hidden.pk), str(foe.pk)
+
+        visible_id, hidden_id, foe_id = await database_sync_to_async(make_tokens)()
+        _gm, gm_state = await self.join(self.gm)
+        _player, player_state = await self.join(self.player)
+        gm_objects = {obj["id"]: obj for obj in gm_state["objects"]}
+        player_objects = {obj["id"]: obj for obj in player_state["objects"]}
+
+        self.assertIn(hidden_id, gm_objects)
+        self.assertNotIn(hidden_id, player_objects)
+        full_url = player_objects[visible_id]["full_image_url"]
+        self.assertEqual(gm_objects[visible_id]["full_image_url"], full_url)
+        self.assertEqual(gm_objects[hidden_id]["full_image_url"], full_url)
+        self.assertTrue(full_url)
+        self.assertNotEqual(full_url, player_objects[visible_id]["url"])
+        path = full_url.removeprefix(settings.MEDIA_URL)
+        with default_storage.open(path) as stored, Image.open(stored) as image:
+            self.assertEqual(image.size, (300, 100))
+        self.assertNotIn("full_image_url", player_objects[foe_id])
 
     async def leave(self, socket):
         self.sockets.remove(socket)
