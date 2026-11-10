@@ -2,6 +2,7 @@
 import { AudioObject } from "./AudioObject.js";
 import { FallbackObject } from "./FallbackObject.js";
 import { ImageObject } from "./ImageObject.js";
+import { MarkerObject } from "./MarkerObject.js";
 import { MeasureObject } from "./MeasureObject.js";
 import { NoteObject } from "./NoteObject.js";
 import { PathObject } from "./PathObject.js";
@@ -23,6 +24,7 @@ const classes = new Map(/** @type {[string, ObjectClass][]} */ ([
   ["measure", MeasureObject],
   ["prop", PropObject],
   ["path", PathObject],
+  ["marker", MarkerObject],
 ]));
 
 /**
