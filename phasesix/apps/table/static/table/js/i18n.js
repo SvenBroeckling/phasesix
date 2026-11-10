@@ -344,6 +344,7 @@ const ENGLISH = {
   "character.mine": "My character",
   "character.mineTitle": "Open your character sheet",
   "character.close": "Close character sheet",
+  "character.viewPortrait": "View portrait of {name}",
   "character.frame": "Character sheet of {name}",
   "foe.open": "Open foe panel",
   "pet.open": "Open companion",

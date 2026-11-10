@@ -24,7 +24,7 @@ export class Hud {
   /**
    * @param {HTMLElement} root
    * @param {{onZoomIn: () => void, onZoomOut: () => void, onFit: () => void,
-   *   onEnableSound: () => void, onToggleCharacter: () => void,
+   *   onEnableSound: () => void, onToggleCharacter: () => void, onPortrait?: () => void,
    *   onToggleRuler: () => void, onViews: () => void}} actions
    */
   constructor(root, actions) {
@@ -95,6 +95,12 @@ export class Hud {
     this.characterHealth.className = "table-character-badge__health";
     text.append(this.characterName, this.characterHealth);
     this.character.append(portrait, text);
+    this.characterFrame = document.createElement("div");
+    this.characterFrame.className = "table-character-badge-wrap";
+    this.characterFrame.hidden = true;
+    this.characterPortraitButton = iconButton("image", t("character.viewPortrait", { name: t("character.mine") }), () => actions.onPortrait?.());
+    this.characterPortraitButton.classList.add("table-character-badge__view");
+    this.characterFrame.append(this.character, this.characterPortraitButton);
     this.setCharacterLook({ name: t("character.mine"), image: null, health: null });
     /** Opens the settings dialog (wired by SettingsDialog): dice for everyone, the table for the GM. */
     this.settings = document.createElement("button");
@@ -142,7 +148,7 @@ export class Hud {
     this.toasts.className = "table-hud__toasts";
     this.toasts.setAttribute("aria-live", "polite");
 
-    this.element.append(this.character, this.soundHint, bar, this.toasts);
+    this.element.append(this.characterFrame, this.soundHint, bar, this.toasts);
     root.append(this.element);
   }
 
@@ -168,6 +174,7 @@ export class Hud {
    * @param {boolean} active  the character panel shows that character
    */
   setCharacter(visible, active) {
+    this.characterFrame.hidden = !visible;
     this.character.hidden = !visible;
     this.character.classList.toggle("is-active", active);
     this.character.setAttribute("aria-pressed", String(active));
@@ -176,6 +183,8 @@ export class Hud {
   /** @param {CharacterLook} look */
   setCharacterLook({ name, image, health }) {
     this.character.setAttribute("aria-label", `${t("character.mine")}: ${name}`);
+    this.characterPortraitButton.title = t("character.viewPortrait", { name });
+    this.characterPortraitButton.setAttribute("aria-label", this.characterPortraitButton.title);
     this.characterName.textContent = name;
     if (image) {
       if (this.characterImage.getAttribute("src") !== image) this.characterImage.src = image;

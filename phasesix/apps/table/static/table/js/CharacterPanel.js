@@ -1,5 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { icon } from "./objects/icons.js";
 
 /** @typedef {import("./types.js").DiceRoll} DiceRoll */
 
@@ -25,14 +26,16 @@ const FONTS_TIMEOUT_MS = 1500;
  */
 export class CharacterPanel {
   /**
-   * @param {{root: HTMLElement, urlTemplate: string, foeUrlTemplate?: string, onClose?: () => void}} options
+   * @param {{root: HTMLElement, urlTemplate: string, foeUrlTemplate?: string,
+   *   onClose?: () => void, onPortrait?: (characterId: number) => void}} options
    *   the templates contain `{id}` for the character id or the foe token uuid
    */
-  constructor({ root, urlTemplate, foeUrlTemplate, onClose }) {
+  constructor({ root, urlTemplate, foeUrlTemplate, onClose, onPortrait }) {
     this.root = root;
     this.urlTemplate = urlTemplate;
     this.foeUrlTemplate = foeUrlTemplate;
     this.onClose = onClose;
+    this.onPortrait = onPortrait;
     /** The character shown in the open panel, or null while it is closed or shows a foe. */
     /** @type {number | null} */
     this.characterId = null;
@@ -59,6 +62,14 @@ export class CharacterPanel {
     header.className = "table-character-panel__header";
     this.title = document.createElement("span");
     this.title.className = "table-character-panel__title";
+    this.portraitButton = document.createElement("button");
+    this.portraitButton.type = "button";
+    this.portraitButton.className = "table-character-panel__portrait-action";
+    this.portraitButton.hidden = true;
+    this.portraitButton.append(icon("image"));
+    this.portraitButton.addEventListener("click", () => {
+      if (this.characterId != null) this.onPortrait?.(this.characterId);
+    });
     const close = document.createElement("button");
     close.type = "button";
     close.className = "table-character-panel__close";
@@ -66,7 +77,7 @@ export class CharacterPanel {
     close.title = t("character.close");
     close.setAttribute("aria-label", t("character.close"));
     close.addEventListener("click", () => this.close());
-    header.append(this.title, close);
+    header.append(this.title, this.portraitButton, close);
 
     /** The shown page; empty (no src) until the first one is ready. */
     this.frame = frameElement();
@@ -120,6 +131,9 @@ export class CharacterPanel {
   open(characterId, name) {
     this._show(`character:${characterId}`, this.urlTemplate.replace("{id}", String(characterId)), name, "character.frame");
     this.characterId = characterId;
+    this.portraitButton.hidden = !this.onPortrait;
+    this.portraitButton.title = t("character.viewPortrait", { name });
+    this.portraitButton.setAttribute("aria-label", this.portraitButton.title);
   }
 
   /** Whether foes can be shown (the GM's foe panel URL is known). */
@@ -136,6 +150,7 @@ export class CharacterPanel {
     if (!this.foeUrlTemplate) return;
     this._show(`foe:${tokenId}`, this.foeUrlTemplate.replace("{id}", tokenId), name, "foe.frame");
     this.characterId = null;
+    this.portraitButton.hidden = true;
   }
 
   /**

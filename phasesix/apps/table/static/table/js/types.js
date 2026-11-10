@@ -24,6 +24,7 @@
  * @property {boolean} hidden
  * @property {boolean} locked
  * @property {string | null} url
+ * @property {string | null} [full_image_url]  whole character portrait when this token may be seen
  * @property {number[]} controlled_by
  * @property {number | null} character_id
  * @property {number | null} foe_id  a foe (rules.Foe) of the campaign plot; the token keeps its own health
@@ -44,7 +45,7 @@
 
 /**
  * A partial object change as sent in `object.update` / `object.preview`.
- * @typedef {Partial<Omit<ObjectData, "id" | "kind" | "url">>} ObjectPatch
+ * @typedef {Partial<Omit<ObjectData, "id" | "kind" | "url" | "full_image_url">>} ObjectPatch
  */
 
 /**
@@ -187,7 +188,7 @@
  *   missing) or in the roller's colour
  * @property {string | null} [player_color]  the roller's chosen colour (#rrggbb) for a "player"
  *   tint; null: their automatic colour, from `by_user_id`
- * @property {string} [token_id]  the token an initiative roll belongs to (never a hidden one for players)
+ * @property {string} [token_id]  the token an initiative or pet roll belongs to (never a hidden one for players)
  * @property {boolean} [initiative]  an initiative roll of the combat tracker
  * @property {string} [batch]  shared by the rolls of one request; the tray sums them up in one card
  */
@@ -347,7 +348,8 @@
  * @typedef {Object} OwnCharacter
  * @property {number} id
  * @property {string} name
- * @property {string | null} [image_url]  the character's portrait, for the "my character" badge
+ * @property {string | null} [image_url]  cropped portrait for the "my character" badge
+ * @property {string | null} [full_image_url]  whole portrait for the private viewer
  */
 
 /**

@@ -1621,6 +1621,39 @@ body.is-transforming .table-step-arrows {
   letter-spacing: 0.04em;
 }
 
+.table-token__portrait-action {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 5px;
+  color: var(--table-text);
+  background: rgba(var(--table-panel-rgb), 0.95);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.6);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.table-token__portrait-action[hidden] {
+  display: none;
+}
+
+.table-token__portrait-action .table-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.table-token__portrait-action:hover,
+.table-token__portrait-action:focus-visible {
+  color: var(--table-accent);
+  outline: 2px solid var(--table-accent);
+  outline-offset: 2px;
+}
+
 .table-token__name {
   position: absolute;
   top: calc(100% + 4px * var(--token-scale, 1));
@@ -6664,14 +6697,27 @@ body:has(.table-root) {
 
 /* A player's own character: a portrait badge in the top left corner, below the link back to
    the campaign, like a game's player frame. On phones only the round portrait. */
-.table-character-badge {
+.table-character-badge-wrap {
   position: absolute;
   top: 52px;
   left: 16px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   max-width: min(260px, calc(50% - 32px));
+  pointer-events: auto;
+}
+
+.table-character-badge-wrap[hidden] {
+  display: none;
+}
+
+.table-character-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: calc(100% - 42px);
   padding: 4px 16px 4px 4px;
   color: var(--table-text);
   font: inherit;
@@ -6683,6 +6729,25 @@ body:has(.table-root) {
   border-radius: 999px;
   box-shadow: 0 6px 20px rgba(var(--table-black-rgb), 0.4);
   backdrop-filter: blur(6px);
+}
+
+.table-character-badge__view {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  color: var(--table-text) !important;
+  background: rgba(var(--table-panel-rgb), 0.9);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.4);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.table-character-badge__view:focus-visible {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 2px;
 }
 
 .table-character-badge[hidden] {
@@ -6803,8 +6868,11 @@ body:has(.table-root) {
 }
 
 @media (max-width: 576px) {
-  .table-character-badge {
+  .table-character-badge-wrap {
     left: 12px;
+  }
+
+  .table-character-badge {
     padding: 2px;
   }
 
@@ -7781,7 +7849,8 @@ body:has(.table-root) {
   text-overflow: ellipsis;
 }
 
-.table-character-panel__close {
+.table-character-panel__close,
+.table-character-panel__portrait-action {
   width: 30px;
   height: 30px;
   padding: 0;
@@ -7796,9 +7865,20 @@ body:has(.table-root) {
 }
 
 .table-character-panel__close:hover,
-.table-character-panel__close:focus-visible {
+.table-character-panel__close:focus-visible,
+.table-character-panel__portrait-action:hover,
+.table-character-panel__portrait-action:focus-visible {
   background: rgba(var(--table-accent-rgb), 0.2);
   outline: none;
+}
+
+.table-character-panel__portrait-action[hidden] {
+  display: none;
+}
+
+.table-character-panel__portrait-action .table-icon {
+  width: 18px;
+  height: 18px;
 }
 
 /* The shown page and, while another one loads, that one on top of it, transparent until it is
