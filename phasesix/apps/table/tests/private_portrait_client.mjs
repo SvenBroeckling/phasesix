@@ -101,6 +101,20 @@ showcase.close();
 showcase.set({ key: "shared", kind: "npc", name: "Innkeeper", image_url: null });
 assert.equal(showcase.hideAllButton.hidden, false);
 assert.equal(showcase.element.attributes["aria-modal"], undefined);
+showcase.openPrivate({ name: "Zora", image_url: "/media/zora-full.png" });
+keys[0]({ key: "Escape", preventDefault() {}, stopPropagation() {} });
+await Promise.resolve();
+assert.equal(showcase.isOpen, true);
+assert.equal(showcase.shown.key, "shared");
+assert.equal(showcase.hideAllButton.hidden, false);
+assert.equal(showcase.element.attributes["aria-modal"], undefined);
+assert.equal(showcase.dismissedKey, "");
+showcase.close();
+showcase.openPrivate({ name: "Zora", image_url: "/media/zora-full.png" });
+showcase.close();
+assert.equal(showcase.isOpen, false);
+assert.equal(showcase.dismissedKey, "shared");
+assert.equal(broadcasts, 0);
 
 const portraits = [];
 const table = {
@@ -157,6 +171,56 @@ keys[1](escape);
 assert.equal(panel.isOpen, true);
 panel.close();
 assert.equal(broadcasts, 0);
+
+const petPanel = new CharacterPanel({
+  root, urlTemplate: "/character/{id}/", foeUrlTemplate: "/foe/{id}/", petUrlTemplate: "/pet/{id}/",
+});
+petPanel.openPet("token-a", 9, "Ash");
+assert.equal(petPanel._pending.src, "/pet/token-a/");
+assert.equal(petPanel.frame.title, "Companion panel of Ash");
+assert.equal(petPanel.portraitButton.hidden, true);
+assert.equal(petPanel._shows({ character_id: 1, character_foe_id: 9, token_id: "token-a" }), true);
+assert.equal(petPanel._shows({ character_id: 1, character_foe_id: 9, token_id: "token-b" }), false);
+assert.equal(petPanel._shows({ character_id: 1, character_foe_id: 9, token_id: null }), true);
+root.getBoundingClientRect = () => ({ width: 400 });
+petPanel.element.getBoundingClientRect = () => ({ width: 300 });
+const restorePetPanel = petPanel.stepAsideFor({ character_id: 1, character_foe_id: 9, token_id: "token-a" });
+assert.equal(petPanel.isAside, true);
+restorePetPanel();
+assert.equal(petPanel.isAside, false);
+petPanel.open(1, "Zora");
+assert.equal(petPanel._shows({ character_id: 1, character_foe_id: 9, token_id: "token-a" }), false);
+assert.equal(petPanel._shows({ character_id: 1, character_foe_id: null }), true);
+
+const opened = [];
+const routing = {
+  characterPanel: {
+    hasFoes: true, hasPets: true,
+    open: (...args) => opened.push(["character", ...args]),
+    openPet: (...args) => opened.push(["pet", ...args]),
+    openFoe: (...args) => opened.push(["foe", ...args]),
+  },
+  store: { me: { is_gm: false } },
+  myCharacters: [{ id: 1, name: "Zora" }],
+  isViewer: false,
+  _characterName: () => "Zora",
+  _syncCharacterButton() {},
+  canOpenCharacter: Table.prototype.canOpenCharacter,
+};
+const ownPet = { kind: "token", id: "token-a", data: { character_foe_id: 9, owner_character_id: 1, name: "Ash", hidden: false, fogged: false } };
+assert.equal(Table.prototype.canOpenCharacter.call(routing, ownPet), true);
+Table.prototype.openCharacter.call(routing, ownPet);
+assert.deepEqual(opened, [["pet", "token-a", 9, "Ash"]]);
+const ownCharacter = { kind: "token", id: "character-token", data: { character_id: 1, name: "Zora" } };
+Table.prototype.openCharacter.call(routing, ownCharacter);
+assert.deepEqual(opened.at(-1), ["character", 1, "Zora"]);
+assert.equal(Table.prototype.canOpenCharacter.call(routing, { ...ownPet, data: { ...ownPet.data, owner_character_id: 2 } }), false);
+assert.equal(Table.prototype.canOpenCharacter.call(routing, { ...ownPet, data: { ...ownPet.data, hidden: true } }), false);
+assert.equal(Table.prototype.canOpenCharacter.call(routing, { ...ownPet, data: { ...ownPet.data, fogged: true } }), false);
+routing.store.me.is_gm = true;
+assert.equal(Table.prototype.canOpenCharacter.call(routing, { ...ownPet, data: { ...ownPet.data, hidden: true } }), true);
+routing.isViewer = true;
+assert.equal(Table.prototype.canOpenCharacter.call(routing, ownPet), false);
 
 let badgeOpens = 0;
 let badgePortraits = 0;

@@ -1,4 +1,4 @@
-"""Private character portraits use the client overlay without a showcase message."""
+"""Client checks for private portraits and character, foe, and pet panels."""
 
 import shutil
 import subprocess
