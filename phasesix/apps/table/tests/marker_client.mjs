@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+
+let svgPartsCreated = 0;
+class Element {
+  constructor(tag = "div") {
+    this.tag = tag;
+    this.children = [];
+    this.attributes = {};
+    this.dataset = {};
+    this.classes = new Set();
+    this.properties = {};
+    this.style = { setProperty: (key, value) => { this.properties[key] = value; } };
+    this.classList = {
+      add: (name) => this.classes.add(name),
+      contains: (name) => this.classes.has(name),
+      toggle: (name, on) => (on ? this.classes.add(name) : this.classes.delete(name)),
+    };
+  }
+  set className(value) { this.classes = new Set(value.split(" ")); }
+  append(...children) { this.children.push(...children); }
+  replaceChildren(...children) { this.children = [...children]; }
+  setAttribute(key, value) { this.attributes[key] = value; }
+  querySelector() { return null; }
+  cloneNode(deep) {
+    const clone = new Element(this.tag);
+    clone.attributes = { ...this.attributes };
+    clone.classes = new Set(this.classes);
+    if (deep) clone.children = this.children.map((child) => child.cloneNode(true));
+    return clone;
+  }
+}
+globalThis.document = {
+  createElement: (tag) => new Element(tag),
+  createElementNS: (_ns, tag) => { svgPartsCreated++; return new Element(tag); },
+};
+
+const { createObject } = await import("../static/table/js/objects/registry.js");
+const { MARKER_STYLES } = await import("../static/table/js/objects/markerStyles.js");
+const { MarkerObject } = await import("../static/table/js/objects/MarkerObject.js");
+
+const wire = (id, group, style, color = "#a1b2c3") => ({
+  id, kind: "marker", name: "", layer: "objects", x: 10, y: 20,
+  width: 64, height: 64, rotation: 0, z: 1, hidden: false, locked: false,
+  data: { group, style, color },
+});
+
+const paths = new Set();
+for (const [group, styles] of Object.entries(MARKER_STYLES)) {
+  assert.equal(styles.length, 10);
+  for (const style of styles) {
+    const marker = createObject(wire(`${group}:${style}`, group, style));
+    assert.ok(marker instanceof MarkerObject);
+    assert.equal(marker.content.dataset.group, group);
+    assert.equal(marker.content.dataset.style, style);
+    assert.equal(marker.content.properties["--marker-color"], "#a1b2c3");
+    const glyph = marker.content.children[0];
+    assert.equal(glyph.tag, "svg");
+    assert.equal(glyph.attributes["aria-hidden"], "true");
+    paths.add(glyph.children[0].attributes.d);
+  }
+}
+assert.equal(paths.size, 20, "all marker IDs need a distinct static silhouette");
+
+const marker = createObject(wire("saved", "effect", "fire", "#123456"));
+const originalGlyph = marker.content.children[0];
+marker.applyPatch({ x: 70 });
+assert.equal(marker.content.children[0], originalGlyph, "movement does not redraw artwork");
+marker.applyPatch({ data: { color: "#fedcba" } });
+assert.equal(marker.content.children[0], originalGlyph, "colour changes do not redraw artwork");
+assert.equal(marker.content.properties["--marker-color"], "#fedcba");
+marker.setData(wire("saved", "position", "banner", "#123456"));
+assert.equal(marker.content.dataset.style, "banner", "reloaded state selects saved style");
+assert.notEqual(marker.content.children[0], originalGlyph);
+marker.applyPatch({ data: { color: "url(evil)" } });
+assert.equal(marker.content.properties["--marker-color"], "var(--table-accent)");
+const malformed = createObject(wire("bad", "__proto__", "<script>"));
+assert.equal(malformed.content.dataset.group, "position");
+assert.equal(malformed.content.dataset.style, "pin");
+
+const before = svgPartsCreated;
+for (let i = 0; i < 250; i++) createObject(wire(`bulk-${i}`, "position", "pin"));
+assert.equal(svgPartsCreated, before, "bulk markers clone cached SVG instead of rebuilding it");
+console.log(JSON.stringify(MARKER_STYLES));
