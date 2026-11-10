@@ -277,6 +277,7 @@ class CampaignShowcaseTests(TransactionTestCase):
         cache.delete(protocol._showcase_key(self.second_table))
         cache.delete(presence._key(self.table.pk))
         cache.delete(presence._key(self.second_table.pk))
+        cache.delete(presence._campaign_key(self.campaign.pk))
 
         def upload(name):
             return SimpleUploadedFile(name, image_bytes((300, 100)), "image/png")
@@ -496,3 +497,29 @@ class CampaignShowcaseTests(TransactionTestCase):
         cache.set(presence._key(self.table.pk), entries)
         second_device_page.plot_item_reveal(event)
         self.assertEqual(second_device_page.send.call_count, 2)
+
+    def test_new_table_joined_after_reveal_send_suppresses_overlay_at_delivery(self):
+        from apps.table.models import Table
+
+        npc, _kind = self.items["show_npc"]
+        campaign_room = self.listen(self.campaign.ws_room_name)
+        table_room = self.listen(self.table.players_group)
+        self.show(self.consumer(self.gm), "show_npc", npc)
+        [event] = self.heard(campaign_room, messages_only=False)
+        self.assertEqual(self.heard(table_room)[0]["type"], "showcase")
+
+        new_table = Table.objects.create(campaign=self.campaign, name="New table")
+        self.assertNotIn(new_table.pk, event["table_ids"])
+        presence.join(
+            new_table, "later-device", presence.entry_for(self.player, "player")
+        )
+        player_page = self.consumer(self.player)
+        anonymous_page = self.consumer(None)
+        other_user_page = self.consumer(self.stranger)
+        with self.assertNumQueries(0):
+            player_page.plot_item_reveal(event)
+            anonymous_page.plot_item_reveal(event)
+            other_user_page.plot_item_reveal(event)
+        player_page.send.assert_not_called()
+        anonymous_page.send.assert_called_once()
+        other_user_page.send.assert_called_once()

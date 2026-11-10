@@ -222,6 +222,7 @@ class TableDetailView(TemplateView):
             ).replace("/00000000-0000-0000-0000-000000000000/", "/{id}/"),
             "my_characters": self.my_characters() if participant else [],
             "dice_prefs_url": reverse("table:dice_prefs"),
+            "dice_log_url": reverse("table:dice_log", kwargs={"pk": self.table.pk}),
             "dice_prefs": dice.dice_preferences(self.request.user),
             "prefs_url": reverse("table:prefs"),
             "prefs": preferences.preferences(self.request.user),
@@ -518,6 +519,39 @@ class TokenHealthView(View):
                     robust=True,
                 )
         return JsonResponse({"status": "ok", "health": health, "max": maximum})
+
+
+class TableDiceLogView(View):
+    """Read-only dice history for a campaign table.
+
+    GET ?before=<roll_id> returns {rolls: [...], next_before: id|null}, with
+    newest first and 20 records per page. Each entry has roll_id, roller,
+    character, pet, label, description, roll_string, modifier, minimum_roll,
+    dice, total and at (Unix milliseconds). The roller is the saved character
+    name or a localized GM label, never an inferred user. Character and pet
+    are nullable; pet is present only for one current name/header match.
+    """
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk):
+        table = get_object_or_404(
+            Table.objects.in_campaigns().select_related("campaign"), pk=pk
+        )
+        if not request.user.is_authenticated or not table.campaign.may_view_rolls(
+            request.user
+        ):
+            raise PermissionDenied
+        before = request.GET.get("before")
+        if before is not None:
+            if (
+                not before.isdecimal()
+                or len(before) > 19
+                or not 0 < int(before) < 2**63
+            ):
+                return JsonResponse({"error": _("Invalid roll cursor.")}, status=400)
+            before = int(before)
+        return JsonResponse(dice.roll_history(table.campaign, before=before))
 
 
 class TableSourcesView(View):

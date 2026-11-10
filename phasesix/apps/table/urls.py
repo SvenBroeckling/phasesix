@@ -27,6 +27,7 @@ urlpatterns = [
         name="create_master_table",
     ),
     path("<int:pk>/", views.TableDetailView.as_view(), name="detail"),
+    path("<int:pk>/dice-log/", views.TableDiceLogView.as_view(), name="dice_log"),
     path("<int:pk>/upload/", views.TableUploadView.as_view(), name="upload"),
     path("<int:pk>/plot/", views.TablePlotView.as_view(), name="plot"),
     path("<int:pk>/cloth/", views.TableClothView.as_view(), name="cloth"),
