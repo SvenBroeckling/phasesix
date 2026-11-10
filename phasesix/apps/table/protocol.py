@@ -1213,6 +1213,107 @@ def centre_rect(rect, x, y):
     }
 
 
+def gather_token_positions(tokens, point, locked=(), gap=24):
+    """Free-form rings for PC/pet tokens, clear of each other and locked tokens.
+
+    A token's half-diagonal encloses even a rotated box. Ring spacing uses the
+    largest such radius on each ring, so no grid or pairwise placement search
+    is needed. Larger tokens take the inner rings. The formation's bounding
+    centre is the requested point unless a locked token blocks that space.
+    """
+    if not tokens:
+        return {}
+
+    def radius(token):
+        return math.hypot(token.width, token.height) / 2
+
+    ordered = sorted(tokens, key=lambda token: (-radius(token), str(token.pk)))
+    fixed = [
+        (token.x + token.width / 2, token.y + token.height / 2, radius(token))
+        for token in locked
+    ]
+    placed = []
+    previous_radius = previous_token_radius = 0
+    offset = 0
+    ring_number = 1
+    while offset < len(ordered):
+        count = min(6 * ring_number, len(ordered) - offset)
+        ring = ordered[offset : offset + count]
+        largest = max(radius(token) for token in ring)
+        spacing = 2 * largest + gap
+        own_radius = spacing / (2 * math.sin(math.pi / count)) if count > 1 else 0
+        ring_radius = max(
+            own_radius,
+            previous_radius + previous_token_radius + largest + gap if offset else 0,
+        )
+        while True:
+            positions = [
+                (
+                    point["x"]
+                    + ring_radius
+                    * math.cos(-math.pi / 2 + 2 * math.pi * index / count),
+                    point["y"]
+                    + ring_radius
+                    * math.sin(-math.pi / 2 + 2 * math.pi * index / count),
+                )
+                for index in range(count)
+            ]
+            blocked = [
+                math.hypot(fx - point["x"], fy - point["y"]) + fr + largest + gap
+                for (cx, cy), token in zip(positions, ring, strict=True)
+                for fx, fy, fr in fixed
+                if math.hypot(cx - fx, cy - fy) < radius(token) + fr + gap
+            ]
+            if not blocked:
+                break
+            ring_radius = max(ring_radius + gap, *blocked)
+            if ring_radius > 2 * MAX_COORDINATE:
+                raise ProtocolError(_("formation is too large"))
+        placed.extend(zip(ring, positions, strict=True))
+        previous_radius, previous_token_radius = ring_radius, largest
+        offset += count
+        ring_number += 1
+
+    if fixed:
+        shift_x = shift_y = 0
+    else:
+        left = min(cx - radius(token) for token, (cx, _cy) in placed)
+        right = max(cx + radius(token) for token, (cx, _cy) in placed)
+        top = min(cy - radius(token) for token, (_cx, cy) in placed)
+        bottom = max(cy + radius(token) for token, (_cx, cy) in placed)
+        shift_x = point["x"] - (left + right) / 2
+        shift_y = point["y"] - (top + bottom) / 2
+    boxes = {
+        token.pk: {
+            "x": cx + shift_x - token.width / 2,
+            "y": cy + shift_y - token.height / 2,
+        }
+        for token, (cx, cy) in placed
+    }
+    for axis in ("x", "y"):
+        low = -MAX_COORDINATE - min(box[axis] for box in boxes.values())
+        dimension = "width" if axis == "x" else "height"
+        high = MAX_COORDINATE - max(
+            boxes[token.pk][axis] + getattr(token, dimension) for token in tokens
+        )
+        if low > high:
+            raise ProtocolError(_("formation is too large"))
+        shift = max(low, min(0, high))
+        for box in boxes.values():
+            box[axis] += shift
+    if fixed and any(
+        math.hypot(
+            boxes[token.pk]["x"] + token.width / 2 - fx,
+            boxes[token.pk]["y"] + token.height / 2 - fy,
+        )
+        < radius(token) + fr + gap
+        for token in tokens
+        for fx, fy, fr in fixed
+    ):
+        raise ProtocolError(_("formation is too large"))
+    return boxes
+
+
 def broadcast_ping(table, ping, exclude):
     """Send a ping to everyone at the table except the pinging socket.
 
