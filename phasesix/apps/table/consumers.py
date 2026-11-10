@@ -232,6 +232,7 @@ class TableConsumer(WebsocketConsumer):
         "object.create": "create_object",
         "object.delete": "delete_object",
         "object.duplicate": "duplicate_objects",
+        "tokens.gather": "gather_character_tokens",
         "ping": "ping",
         "presence.ping": "presence_ping",
         "view.pull": "pull_view",
@@ -638,6 +639,33 @@ class TableConsumer(WebsocketConsumer):
                 "request": request,
                 "ids": [str(obj.pk) for obj in copies],
             }
+        )
+
+    def gather_character_tokens(self, content):
+        """GM: place the existing PC and pet tokens around a world point atomically."""
+        self.require_gm()
+        point = protocol.clean_point(content)
+        with transaction.atomic():
+            # Keep the same lock order as every table object update: fog, then rows.
+            fog.lock(self.table)
+            tokens = list(
+                permissions.gatherable_character_tokens(self.table)
+                .select_for_update(of=("self",))
+                .order_by("pk")
+            )
+            locked = [token for token in tokens if token.locked]
+            movable = [token for token in tokens if not token.locked]
+            positions = protocol.gather_token_positions(movable, point, locked)
+            for token in movable:
+                operations.update_object(
+                    self.table,
+                    token.pk,
+                    positions[token.pk],
+                    fields=("x", "y"),
+                    include_hidden=True,
+                )
+        self.reply_after_broadcasts(
+            {"type": "tokens.gathered", "moved": len(movable), "locked": len(locked)}
         )
 
     @staticmethod
