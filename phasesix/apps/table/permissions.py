@@ -4,8 +4,9 @@ The GM sets it in the settings dialog (``table.update``); the table dict
 carries it complete as ``player_permissions``. Per configurable kind there is
 a ``create`` switch and one switch per property; a property guards some data
 keys (and, for ``label``/``text``, the object's name). The defaults are what
-players could always do: create and change measures, change the paths they
-control, nothing on notes, and ping.
+players could always do: create and change measures and their own markers,
+change the paths they control, nothing on notes, and ping. Marker ownership
+is fixed regardless of ``edit_all``.
 
 A property switch applies to objects the player controls; moving, resizing
 and rotating them is always allowed. On create, a guarded value must be the
@@ -29,6 +30,7 @@ from apps.table.protocol import MEASURE_DEFAULTS, PATH_DEFAULTS, ProtocolError
 MEASURE = TableObject.KIND_MEASURE
 NOTE = TableObject.KIND_NOTE
 PATH = TableObject.KIND_PATH
+MARKER = TableObject.KIND_MARKER
 KINDS = (MEASURE, NOTE, PATH)
 NAME = "name"
 
@@ -241,7 +243,17 @@ def edits_all(permissions):
 
 
 def may_create(permissions, kind):
-    return kind in KINDS and permissions[kind]["create"]
+    return kind == MARKER or (kind in KINDS and permissions[kind]["create"])
+
+
+def may_edit_marker(obj, user, is_gm):
+    """Players may change their own unlocked markers, regardless of edit_all."""
+    return is_gm or (
+        user is not None
+        and user.is_authenticated
+        and not obj.locked
+        and obj.created_by_id == user.pk
+    )
 
 
 def check_create(permissions, kind, name, data):

@@ -209,6 +209,7 @@ class TableObject(PhaseSixModel):
     KIND_MEASURE = "measure"
     KIND_PROP = "prop"
     KIND_PATH = "path"
+    KIND_MARKER = "marker"
     KIND_CHOICES = (
         (KIND_IMAGE, _("image")),
         (KIND_MAP, _("map")),
@@ -219,6 +220,7 @@ class TableObject(PhaseSixModel):
         (KIND_MEASURE, _("measure")),
         (KIND_PROP, _("prop")),
         (KIND_PATH, _("path")),
+        (KIND_MARKER, _("marker")),
     )
 
     LAYER_MAP = "map"
@@ -378,6 +380,8 @@ class TableObject(PhaseSixModel):
         if self.kind == self.KIND_NOTE:
             text = self.data.get("text") if isinstance(self.data, dict) else None
             shape["html"] = note_html(text)
+        if self.kind == self.KIND_MARKER:
+            shape["created_by_id"] = self.created_by_id
         if self.layer == self.LAYER_MAP or self.fog_explored:
             from apps.table.fog import wire
 

@@ -38,6 +38,7 @@ CREATE_KINDS = (
     TableObject.KIND_MEASURE,
     TableObject.KIND_PROP,
     TableObject.KIND_PATH,
+    TableObject.KIND_MARKER,
 )
 # Players create measures, notes and paths as the table's ``permissions``
 # allow, and may change the content of those they control; hidden, locked,
@@ -51,6 +52,7 @@ MEASURE_CONE_ANGLE = 60
 # they control, as far as the table's ``permissions`` allow.
 PLAYER_PATH_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 PLAYER_NOTE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
+PLAYER_MARKER_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 # While the GM lets players edit everything (``permissions.edits_all``) they
 # change and create any object like the GM, but for the GM's fields and the
 # campaign sources a new token links (which would reveal hidden NPCs and foes).
@@ -119,6 +121,32 @@ NOTE_FONTS = (
 )
 NOTE_SIZES = ("s", "m", "l", "xl")
 NOTE_ALIGNS = ("left", "center", "right", "justify")
+MARKER_STYLES = {
+    "position": (
+        "pin",
+        "bone",
+        "ground-arrow",
+        "banner",
+        "footprint",
+        "target",
+        "exclamation",
+        "treasure",
+        "waypoint",
+        "warning",
+    ),
+    "effect": (
+        "fire",
+        "light",
+        "smoke",
+        "sparks",
+        "magic-circle",
+        "mist",
+        "poison",
+        "frost",
+        "lightning",
+        "portal",
+    ),
+}
 
 CREATE_DEFAULTS = {
     TableObject.KIND_NOTE: {
@@ -149,6 +177,11 @@ CREATE_DEFAULTS = {
     TableObject.KIND_PATH: {
         "width": 200,
         "height": 100,
+        "layer": TableObject.LAYER_OBJECTS,
+    },
+    TableObject.KIND_MARKER: {
+        "width": 64,
+        "height": 64,
         "layer": TableObject.LAYER_OBJECTS,
     },
 }
@@ -498,6 +531,39 @@ def note_data(patch):
         if field in patch:
             _choice(field, patch[field], choices)
     return patch
+
+
+def marker_color(user):
+    """Snapshot the user's chosen colour, or the same automatic hue as userColors.js."""
+    from apps.table.preferences import preferences
+
+    chosen = preferences(user)["color"]
+    if chosen:
+        return chosen
+    hue = math.floor(((user.pk or 0) * 137.508) % 360 + 0.5)
+    return f"hsl({hue} 85% 62%)"
+
+
+def marker_data(current, patch, *, color=None):
+    """Validate a marker's group/style; only the server supplies its saved colour."""
+    if not isinstance(patch, dict):
+        raise ProtocolError(_("data must be an object"))
+    unknown = set(patch) - {"group", "style"}
+    if unknown:
+        raise ProtocolError(
+            _("unknown marker field %(field)s") % {"field": sorted(unknown)[0]}
+        )
+    group = patch.get("group", current.get("group", "position"))
+    if not isinstance(group, str) or group not in MARKER_STYLES:
+        raise ProtocolError(_("unknown marker group"))
+    default_style = current.get("style") if group == current.get("group") else None
+    style = patch.get("style", default_style or MARKER_STYLES[group][0])
+    if not isinstance(style, str) or style not in MARKER_STYLES[group]:
+        raise ProtocolError(_("unknown marker style"))
+    data = {"group": group, "style": style}
+    if color is not None:
+        data["color"] = color
+    return data
 
 
 def _database_id(field, value):
