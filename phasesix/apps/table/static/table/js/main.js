@@ -20,6 +20,7 @@ const table = new Table(root, {
   maxUploadMb: config.max_upload_mb,
   characterPanelUrl: config.character_panel_url,
   foePanelUrl: config.foe_panel_url,
+  petPanelUrl: config.pet_panel_url,
   myCharacters: config.my_characters || [],
   dicePrefs: config.dice_prefs_url
     ? { url: config.dice_prefs_url, csrfToken: config.csrf_token, initial: config.dice_prefs || null }

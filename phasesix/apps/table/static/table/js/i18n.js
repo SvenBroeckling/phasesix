@@ -348,6 +348,7 @@ const ENGLISH = {
   "character.frame": "Character sheet of {name}",
   "foe.open": "Open foe panel",
   "pet.open": "Open companion",
+  "pet.frame": "Companion panel of {name}",
   "foe.frame": "Foe panel of {name}",
   "tokens.showcase": "Show the image of {name} to everyone",
   "menu.showcase": "Show image to everyone",
