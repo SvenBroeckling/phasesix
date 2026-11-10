@@ -5,6 +5,7 @@ import { battlemapAt, carriedPatch, carryChange, readGrid, scaledTokenBox, scale
 import { cleanNodes } from "./objects/pathData.js";
 import { cloneNode, fitBox, roundNodes, scaleNodes } from "./objects/pathGeometry.js";
 import { PATH_KIND } from "./objects/PathObject.js";
+import { guideSnap } from "./selectionGeometry.js";
 import { isTouch, TOUCH_SLOP } from "./TouchGestures.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
@@ -31,6 +32,8 @@ const RESIZE_CURSORS = ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"];
 const ROTATE_SNAP_DEG = 15;
 /** Pointer travel in screen px before a press counts as a drag. */
 const DRAG_THRESHOLD = 3;
+/** Distance in screen pixels at which a free drag meets an edge or centre. */
+const GUIDE_SNAP_PX = 7;
 const TOKEN_TOGGLE_SIZE = 36;
 const TOKEN_TOGGLE_GAP = 28;
 
@@ -98,6 +101,13 @@ export class Transformer {
       this.update();
     });
     this.overlay.append(this.tokenToggle);
+    this.guideX = document.createElement("div");
+    this.guideX.className = "table-alignment-guide table-alignment-guide--vertical";
+    this.guideX.hidden = true;
+    this.guideY = document.createElement("div");
+    this.guideY.className = "table-alignment-guide table-alignment-guide--horizontal";
+    this.guideY.hidden = true;
+    this.overlay.append(this.guideX, this.guideY);
 
     this._onMove = this._onMove.bind(this);
     this._onUp = this._onUp.bind(this);
@@ -199,6 +209,9 @@ export class Transformer {
     if (!objects.length) return;
     const primary = objects.find((object) => object.id === primaryId) || objects[0];
     const primaryStart = primary.serializeTransform();
+    const selected = new Set(this.selection.ids);
+    const references = this.store.all().filter((other) => !selected.has(other.id) &&
+      (this.store.me.is_gm || (!other.data.hidden && !other.data.fogged))).map((other) => other.serializeTransform());
     const origin = this.camera.screenToWorld(event.clientX, event.clientY);
     /** The battlemap each moved token starts on (null: none). */
     const startMaps = new Map(
@@ -229,7 +242,10 @@ export class Transformer {
       let dx = point.x - origin.x;
       let dy = point.y - origin.y;
       const moved = landing(primary.id, primaryStart, dx, dy);
-      const snapped = this.snap(primary, moved, move.altKey);
+      const grid = this.snap(primary, moved, move.altKey);
+      const guided = !grid && !move.altKey ? guideSnap(moved, references, GUIDE_SNAP_PX / this.camera.scale) : null;
+      const snapped = grid || guided;
+      this._showGuides(guided);
       if (snapped) {
         dx += snapped.x - moved.x;
         dy += snapped.y - moved.y;
@@ -532,12 +548,21 @@ export class Transformer {
   _teardown(gesture) {
     this._gesture = null;
     this.trail(null);
+    this._showGuides(null);
     const target = this.camera.viewport;
     target.removeEventListener("pointermove", this._onMove);
     target.removeEventListener("pointerup", this._onUp);
     target.removeEventListener("pointercancel", this._onUp);
     this.overlay.ownerDocument.body.classList.remove("is-transforming");
     this.store.endInteraction([...gesture.start.keys(), ...gesture.carried.keys()]);
+  }
+
+  /** @param {{guideX?: number, guideY?: number} | null} guide */
+  _showGuides(guide) {
+    this.guideX.hidden = guide?.guideX == null;
+    this.guideY.hidden = guide?.guideY == null;
+    if (guide?.guideX != null) this.guideX.style.transform = `translateX(${this.camera.worldToScreen(guide.guideX, 0).x}px)`;
+    if (guide?.guideY != null) this.guideY.style.transform = `translateY(${this.camera.worldToScreen(0, guide.guideY).y}px)`;
   }
 
   /** @param {PointerEvent} event */

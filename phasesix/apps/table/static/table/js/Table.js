@@ -41,6 +41,7 @@ import { hasCredit, propLibrary } from "./props/library.js";
 import { Rulers, RulerTool } from "./Ruler.js";
 import { SavedViewsMenu } from "./SavedViewsMenu.js";
 import { Selection } from "./Selection.js";
+import { rotatedBounds } from "./selectionGeometry.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 import { Showcase } from "./Showcase.js";
 import { StepArrows } from "./StepArrows.js";
@@ -120,7 +121,7 @@ const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable
  * @property {number} startX  client coordinates
  * @property {number} startY
  * @property {boolean} additive  shift was held: add to the selection
- * @property {TableObject | null} clickTarget  locked object under the press, selected on a click
+ * @property {TableObject | null} clickTarget  object under the press, selected on a click if eligible
  * @property {boolean} dragged
  */
 
@@ -190,6 +191,8 @@ export class Table {
     this.overlay = div("table-overlay");
     this.marqueeElement = div("table-marquee");
     this.marqueeElement.hidden = true;
+    this.marqueeModeLabel = div("table-marquee__mode");
+    this.marqueeElement.append(this.marqueeModeLabel);
     this.overlay.append(this.marqueeElement);
     /** @type {Pings | null} set right after the camera exists */
     this.pings = null;
@@ -253,7 +256,7 @@ export class Table {
       keep: (from, to) => this.addMeasureLine(from, to),
     });
 
-    this.selection = new Selection();
+    this.selection = new Selection(`table-selection-mode:${window.location.pathname}`);
     this.hud = new Hud(root, {
       onZoomIn: () => this._zoomStep(ZOOM_STEP),
       onZoomOut: () => this._zoomStep(1 / ZOOM_STEP),
@@ -267,6 +270,25 @@ export class Table {
       onToggleRuler: () => this.setRulerMode(!this.rulerTool.active),
       onViews: () => (this.savedViewsMenu.enabled ? this.savedViewsMenu.toggle() : this.goToStartView()),
     });
+    this.selectionModeField = document.createElement("label");
+    this.selectionModeField.className = "table-selection-mode";
+    const modeCaption = document.createElement("span");
+    modeCaption.textContent = t("selection.mode");
+    this.selectionModeSelect = document.createElement("select");
+    for (const mode of /** @type {const} */ (["tokens", "all"])) {
+      const option = document.createElement("option");
+      option.value = mode;
+      option.textContent = t(`selection.${mode}`);
+      this.selectionModeSelect.append(option);
+    }
+    this.selectionModeSelect.value = this.selection.mode;
+    this.selectionModeSelect.addEventListener("change", () => this.selection.setMode(
+      /** @type {"tokens" | "all"} */ (this.selectionModeSelect.value),
+    ));
+    this.selection.on("mode", (mode) => { this.selectionModeSelect.value = mode; });
+    this.selectionModeField.append(modeCaption, this.selectionModeSelect);
+    this.hud.element.append(this.selectionModeField);
+    this.selectionModeField.hidden = this.role === "viewer" || this.role === "denied";
     /** @type {import("./types.js").StartView | null} where the camera starts, see `goToStartView` */
     this.startView = null;
     /** @type {import("./types.js").SavedView[]} the user's own named views (`state.saved_views`) */
@@ -383,6 +405,7 @@ export class Table {
     this.camera.on("change", (camera) => setPathCameraScale(camera.scale));
     this.actions = new GmActions(this.store, sync, (object, change) => this.looks.remember(object.kind, change.data), {
       noteLook: (change) => this._allowedLook("note", change),
+      canArrange: (object) => this.canEdit(object),
     });
     this.inspector = new Inspector({
       root,
@@ -713,6 +736,7 @@ export class Table {
     this.hud.setStatus("denied");
     this.root.classList.add("is-denied");
     this.selection.clear();
+    this.selectionModeField.hidden = true;
     if (!this.accessDialog) this.accessDialog = new AccessDialog(this.root, this._access);
     this.accessDialog.open();
   }
@@ -726,6 +750,7 @@ export class Table {
     this.hud.settings.hidden = false;
     this.setRulerMode(false);
     this.selection.clear();
+    this.selectionModeField.hidden = true;
     this.menu.close();
   }
 
@@ -737,10 +762,10 @@ export class Table {
    */
   canEdit(object) {
     const { me } = this.store;
-    const { locked, hidden, controlled_by: controlledBy } = object.data;
+    const { locked, hidden, fogged, controlled_by: controlledBy } = object.data;
     if (locked || this.isViewer) return false;
     if (me.is_gm) return true;
-    return !hidden && me.user_id !== null && (this.permissions.edit_all || controlledBy.includes(me.user_id));
+    return !hidden && !fogged && me.user_id !== null && (this.permissions.edit_all || controlledBy.includes(me.user_id));
   }
 
   /**
@@ -1298,6 +1323,12 @@ export class Table {
 
   _bindInput() {
     const viewport = this.viewport;
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Alt" && this._marquee) this._showMarqueeMode(true);
+    });
+    window.addEventListener("keyup", (event) => {
+      if (event.key === "Alt" && this._marquee) this._showMarqueeMode(false);
+    });
     viewport.addEventListener("pointerdown", (event) => this._onPointerDown(event));
     viewport.addEventListener("pointermove", (event) => {
       this._onLongPressMove(event);
@@ -1425,7 +1456,7 @@ export class Table {
       this._onTouchDown(event, object || null);
       return;
     }
-    if (object && !object.data.locked) {
+    if (object && !object.data.locked && (this.store.me.is_gm || (!object.data.hidden && !object.data.fogged))) {
       if (event.shiftKey) {
         this.selection.toggle(object.id);
         return;
@@ -1597,9 +1628,9 @@ export class Table {
     if (!pan || event.pointerId !== pan.pointerId) return;
     this._touchPan = null;
     if (cancelled || pan.moved || this._pressFired) return;
-    // A tap selects like a click: unlocked objects for everyone, locked ones for the GM.
+    // A tap selects an unlocked object the viewer can see.
     const target = pan.object;
-    if (target && (!target.data.locked || this.store.me.is_gm)) this.selection.set([target.id]);
+    if (target && !target.data.locked && (this.store.me.is_gm || (!target.data.hidden && !target.data.fogged))) this.selection.set([target.id]);
     else this.selection.clear();
   }
 
@@ -1923,6 +1954,20 @@ export class Table {
         separator: index === 0,
       }),
     );
+    const movable = actions.arrangementObjects(ids);
+    if (movable.length >= 2) {
+      const options = /** @type {const} */ (["left", "right", "top", "bottom", "centerX", "centerY"]);
+      options.forEach((action, index) => items.push({
+        label: t(`arrange.${action}`), action: () => actions.arrange(ids, action),
+        separator: index === 0,
+      }));
+    }
+    if (movable.length >= 3) for (const action of /** @type {const} */ (["distributeX", "distributeY"])) {
+      items.push({ label: t(`arrange.${action}`), action: () => actions.arrange(ids, action), separator: action === "distributeX" });
+    }
+    if (movable.length >= 2) for (const action of /** @type {const} */ (["lineX", "lineY", "circle", "rectangle"])) {
+      items.push({ label: t(`arrange.${action}`), action: () => actions.arrange(ids, action), separator: action === "lineX" });
+    }
     if (!this.isMaster) items.push({ label: t("menu.pull"), action: () => this.pullPlayers(boundsCenter(objects)), separator: true });
     items.push(...this._combatItems(objects), ...this._lightItems(objects), ...this._creditItems(object, at));
     const source = objects.length === 1 ? showcaseSourceOf(objects[0]) : null;
@@ -1972,12 +2017,21 @@ export class Table {
       clickTarget,
       dragged: false,
     };
+    this._showMarqueeMode(event.altKey);
+  }
+
+  /** @param {boolean} alt */
+  _showMarqueeMode(alt) {
+    const mode = this.selection.modeFor(alt);
+    this.marqueeElement.dataset.mode = mode;
+    this.marqueeModeLabel.textContent = t(`selection.${mode}`);
   }
 
   /** @param {PointerEvent} event */
   _onMarqueeMove(event) {
     const marquee = this._marquee;
     if (!marquee || event.pointerId !== marquee.pointerId) return;
+    this._showMarqueeMode(event.altKey);
     const dx = event.clientX - marquee.startX;
     const dy = event.clientY - marquee.startY;
     if (!marquee.dragged && Math.hypot(dx, dy) < CLICK_TOLERANCE) return;
@@ -2005,7 +2059,7 @@ export class Table {
     if (cancelled) return;
     if (!marquee.dragged) {
       const target = marquee.clickTarget;
-      if (target && this.store.me.is_gm) {
+      if (target && !target.data.locked && (this.store.me.is_gm || (!target.data.hidden && !target.data.fogged))) {
         if (marquee.additive) this.selection.toggle(target.id);
         else this.selection.set([target.id]);
       } else if (!marquee.additive) {
@@ -2020,14 +2074,11 @@ export class Table {
     const minY = Math.min(a.y, b.y);
     const maxY = Math.max(a.y, b.y);
     let hits = this.store.all().filter((object) => {
-      if (object.data.locked) return false;
+      if (object.data.locked || (!this.store.me.is_gm && (object.data.hidden || object.data.fogged))) return false;
       const box = worldBounds(object);
       return box.minX < maxX && box.maxX > minX && box.minY < maxY && box.maxY > minY;
     });
-    // Tokens first: a box around tokens leaves the map and props under them. Alt takes every kind.
-    if (!event.altKey && hits.some((object) => object.kind === "token")) {
-      hits = hits.filter((object) => object.kind === "token");
-    }
+    if (this.selection.modeFor(event.altKey) === "tokens") hits = hits.filter((object) => object.kind === "token");
     const ids = hits.map((object) => object.id);
     if (marquee.additive) this.selection.add(ids);
     else this.selection.set(ids);
@@ -2326,13 +2377,7 @@ function div(className) {
  * @param {TableObject} object
  */
 function worldBounds(object) {
-  const { x, y, width, height, rotation } = object.data;
-  const angle = (rotation * Math.PI) / 180;
-  const halfW = (Math.abs(Math.cos(angle)) * width + Math.abs(Math.sin(angle)) * height) / 2;
-  const halfH = (Math.abs(Math.sin(angle)) * width + Math.abs(Math.cos(angle)) * height) / 2;
-  const cx = x + width / 2;
-  const cy = y + height / 2;
-  return { minX: cx - halfW, maxX: cx + halfW, minY: cy - halfH, maxY: cy + halfH };
+  return rotatedBounds(object.data);
 }
 
 /**
