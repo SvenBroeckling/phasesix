@@ -21,6 +21,7 @@ afresh for each message, except that a drag preview may still be refused (or
 allowed) for up to ``consumers.PREVIEW_CACHE_SECONDS`` after the GM changed it.
 """
 
+from django.db.models import Q
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext_lazy
 
@@ -253,6 +254,18 @@ def may_edit_marker(obj, user, is_gm):
         and user.is_authenticated
         and not obj.locked
         and obj.created_by_id == user.pk
+    )
+
+
+def gatherable_character_tokens(table):
+    """Existing PC and pet tokens of this campaign; exclude plot NPCs and foes."""
+    if table.campaign_id is None:
+        return TableObject.objects.none()
+    return table.tableobject_set.filter(
+        kind=TableObject.KIND_TOKEN, foe__isnull=True
+    ).filter(
+        Q(character__campaign_id=table.campaign_id)
+        | Q(character_foe__character__campaign_id=table.campaign_id)
     )
 
 
