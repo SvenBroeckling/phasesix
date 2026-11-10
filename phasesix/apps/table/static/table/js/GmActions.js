@@ -1,6 +1,8 @@
 // @ts-check
 import { readImageEffect } from "./ImageEffects.js";
+import { readGrid } from "./objects/grid.js";
 import { readBorder } from "./objects/token.js";
+import { arrangePositions } from "./selectionGeometry.js";
 
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
 /** @typedef {import("./types.js").Sync} Sync */
@@ -23,15 +25,41 @@ export class GmActions {
    * @param {Sync} sync
    * @param {(object: TableObject, change: ObjectPatch) => void} [onChange]  after every change
    *   that is sent (not after previews)
-   * @param {{noteLook?: (change: Record<string, any>) => Record<string, any>}} [options]
+   * @param {{noteLook?: (change: Record<string, any>) => Record<string, any>,
+   *   canArrange?: (object: TableObject) => boolean}} [options]
    *   `noteLook`: the part of a note look change the user may make
    */
-  constructor(store, sync, onChange = () => {}, { noteLook = (change) => change } = {}) {
+  constructor(store, sync, onChange = () => {}, { noteLook = (change) => change, canArrange = () => true } = {}) {
     this.store = store;
     this.sync = sync;
     this.onChange = onChange;
     /** The part of a note look change the user may make (all for the GM, see permissions.js). */
     this.noteLook = noteLook;
+    this.canArrange = canArrange;
+  }
+
+  /** Objects the GM may arrange. A gridded map stays put with its tokens.
+   * @param {Iterable<string>} ids
+   */
+  arrangementObjects(ids) {
+    return [...ids].map((id) => this.store.get(id)).filter(
+      /** @returns {object is TableObject} */
+      (object) => !!object && !object.data.locked && this.canArrange(object) &&
+        !(object.kind === "map" && readGrid(object.data.data)),
+    );
+  }
+
+  /** Align, distribute or form the eligible objects through the validated update path.
+   * @param {Iterable<string>} ids
+   * @param {Parameters<typeof arrangePositions>[1]} action
+   */
+  arrange(ids, action) {
+    const objects = this.arrangementObjects(ids);
+    const positions = arrangePositions(objects, action);
+    this.apply(positions.keys(), (object) => {
+      const point = positions.get(object.id);
+      return point && (point.x !== object.data.x || point.y !== object.data.y) ? point : null;
+    });
   }
 
   /**
