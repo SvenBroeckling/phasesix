@@ -11,6 +11,8 @@ import uuid
 from django.db import transaction
 from django.utils.translation import gettext as _
 
+from apps.campaigns.models import Roll
+from apps.characters.models import CharacterFoe
 from apps.table import protocol
 from apps.table.models import DicePreferences, Table, TableObject, TablePreferences
 from apps.table.preferences import COLOR_RE
@@ -94,6 +96,7 @@ DEFAULT_EFFECTS = {
     "crit": "glow",
     "megacrit": "flash",
 }
+ROLL_HISTORY_PAGE_SIZE = 20
 
 
 class PreferencesError(ValueError):
@@ -180,6 +183,64 @@ def die_chain(value, sides=6):
     if sides != 6 or value < 1 or value % 6 == 0:
         return [value]
     return [6] * (value // 6) + [value % 6]
+
+
+def roll_history(campaign, before=None):
+    """A newest-first page of persisted campaign rolls for a table dice log.
+
+    The Roll model stores neither the user nor the pet. A pet can only be
+    identified when its current name uniquely matches the saved roll header.
+    A stable id cursor keeps new rolls from shifting older pages.
+    """
+    rolls = Roll.objects.filter(campaign=campaign).select_related("character")
+    if before is not None:
+        rolls = rolls.filter(pk__lt=before)
+    page = list(rolls.order_by("-pk")[: ROLL_HISTORY_PAGE_SIZE + 1])
+    has_more = len(page) > ROLL_HISTORY_PAGE_SIZE
+    page = page[:ROLL_HISTORY_PAGE_SIZE]
+
+    pets_by_character = {}
+    character_ids = {roll.character_id for roll in page if roll.character_id}
+    if character_ids:
+        pets = CharacterFoe.objects.filter(
+            character_id__in=character_ids
+        ).select_related("foe")
+        for pet in pets:
+            pets_by_character.setdefault(pet.character_id, []).append(pet)
+
+    entries = []
+    for roll in page:
+        pet_matches = [
+            pet
+            for pet in pets_by_character.get(roll.character_id, ())
+            if (roll.header or "").startswith(f"{pet}: ")
+        ]
+        pet = pet_matches[0] if len(pet_matches) == 1 else None
+        sides = _sides(roll.roll_string)
+        entries.append(
+            {
+                "roll_id": roll.pk,
+                "roller": str(roll.character) if roll.character else _("GM"),
+                "character": (
+                    {"id": roll.character_id, "name": str(roll.character)}
+                    if roll.character
+                    else None
+                ),
+                "pet": {"id": str(pet.pk), "name": str(pet)} if pet else None,
+                "label": roll.header or "",
+                "description": roll.description or "",
+                "roll_string": roll.roll_string or "",
+                "modifier": roll.modifier,
+                "minimum_roll": roll.minimum_roll,
+                "dice": [
+                    {"value": value, "chain": die_chain(value, sides)}
+                    for value in roll.get_dice_list()
+                ],
+                "total": roll.get_sum(),
+                "at": int(roll.created_at.timestamp() * 1000),
+            }
+        )
+    return {"rolls": entries, "next_before": page[-1].pk if has_more else None}
 
 
 def _sides(roll_string):
