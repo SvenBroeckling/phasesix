@@ -1070,6 +1070,10 @@ export class Table {
       if (!this.store.me.is_gm) this.camera.flyTo(message.rect);
       return true;
     }
+    if (message.type === "tokens.gathered") {
+      this.hud.notify(t("gather.done", { moved: message.moved, locked: message.locked }), "info");
+      return true;
+    }
     return false;
   }
 
@@ -1659,7 +1663,7 @@ export class Table {
   }
 
   /**
-   * The GM's menu of the empty table: add a note at the clicked spot or bring the players there.
+   * The GM's menu of the empty table: add a note or gather tokens at the clicked world point.
    * @param {number} clientX
    * @param {number} clientY
    * @returns {import("./ContextMenu.js").MenuItem[]}
@@ -1668,6 +1672,11 @@ export class Table {
     const at = this.camera.screenToWorld(clientX, clientY);
     /** @type {import("./ContextMenu.js").MenuItem[]} */
     const items = [{ label: t("menu.addNote"), action: () => this.addNote(at) }];
+    if (this.store.me.is_gm && !this.isMaster) items.push({
+      label: t("gather.here"),
+      action: () => { if (!this.actions.gatherTokens(at)) this.hud.notify(t("status.offline"), "error"); },
+      separator: true,
+    });
     if (!this.isMaster) items.push({ label: t("menu.pull"), action: () => this.pullPlayers(at), separator: true });
     return items;
   }

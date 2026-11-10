@@ -145,6 +145,7 @@
  *   | {type: "object.deleted", id: string}
  *   | {type: "object.duplicated", request: string, ids: string[]}
  *   | {type: "object.created", request: string, id: string}
+ *   | {type: "tokens.gathered", moved: number, locked: number}
  *   | {type: "error", message: string, id?: string, code?: string}
  *   | {type: "ping", x: number, y: number, by: number, name: string, gm: boolean, style?: string}
  *   | {type: "ruler", by: number, name: string, gm: boolean, from?: {x: number, y: number},
@@ -454,6 +455,8 @@
  *   show a source's image to everyone, or hide it with null (GM only; dropped while offline)
  * @property {(request: CombatRequest) => void} combat  change the combat; everyone gets the new
  *   snapshot (dropped while offline)
+ * @property {(point: {x: number, y: number}) => boolean} [gatherTokens]  live GM request to
+ *   place existing character and companion tokens at a world point; absent in offline demos
  * @property {(id: string) => void} fogReset  cover a battlemap's explored area with fog again; the
  *   character tokens on it explore around them anew (GM only; dropped while offline)
  * @property {(id: string) => void} removeBattlemap  make a battlemap a plain image again: the

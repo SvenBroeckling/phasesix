@@ -409,6 +409,10 @@ def table_labels() -> dict[str, str]:
         "ping.you": pgettext("table", "You"),
         "ping.gm": pgettext("table", "{name} (GM)"),
         "pull.done": pgettext("table", "The players now see your view"),
+        "gather.here": pgettext("table", "Bring character tokens here"),
+        "gather.done": pgettext(
+            "table", "Tokens moved: {moved}. Locked left in place: {locked}."
+        ),
         "character.open": pgettext("table", "Open character sheet"),
         "character.mine": pgettext("table", "My character"),
         "character.mineTitle": pgettext("table", "Open your character sheet"),
