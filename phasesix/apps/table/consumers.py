@@ -343,6 +343,10 @@ class TableConsumer(WebsocketConsumer):
         """
         if self.is_gm:
             return
+        if obj.kind == TableObject.KIND_MARKER:
+            if permissions.may_edit_marker(obj, self.user, False):
+                return
+            raise ProtocolError(_("not allowed to move this object"))
         if not obj.locked and obj.is_controlled_by(self.user):
             return
         if obj.locked or not permissions.edits_all(
@@ -360,6 +364,8 @@ class TableConsumer(WebsocketConsumer):
                 return protocol.GM_FIELDS
             allowed = permissions.current_permissions(self.table)
             self.check_player_may_move(obj, allowed)
+            if obj.kind == TableObject.KIND_MARKER:
+                return protocol.PLAYER_MARKER_FIELDS
             if permissions.edits_all(allowed):
                 return protocol.PLAYER_EDIT_FIELDS
             return {
@@ -369,6 +375,10 @@ class TableConsumer(WebsocketConsumer):
             }.get(obj.kind, protocol.PLAYER_FIELDS)
 
         def check(obj, patch):
+            if obj.kind == TableObject.KIND_MARKER:
+                if "data" in patch:
+                    patch["data"] = protocol.marker_data(obj.data, patch["data"])
+                return
             if allowed is not None and not permissions.edits_all(allowed):
                 permissions.check_update(
                     allowed,
@@ -461,9 +471,9 @@ class TableConsumer(WebsocketConsumer):
         """Create an object; with a ``request`` tag the sender alone also hears
         ``object.created`` with the new id, after the upsert."""
         kind = content.get("kind")
-        # Players may create measures (and, if the GM allows, notes and paths,
-        # or every kind), which they then control; ``permissions.check_create``
-        # checks below.
+        # Players may create measures and markers (and, if the GM allows, notes
+        # and paths, or every kind). The marker's creator owns it; the other
+        # kinds use controllers and ``permissions.check_create`` below.
         allowed = None if self.is_gm else permissions.current_permissions(self.table)
         edits_all = allowed is not None and permissions.edits_all(allowed)
         if allowed is not None and not (
@@ -488,9 +498,15 @@ class TableConsumer(WebsocketConsumer):
             fields = protocol.PLAYER_CREATE_FIELDS
 
         def check(patch):
+            if kind == TableObject.KIND_MARKER:
+                if any(patch.get(link) is not None for link in protocol.SOURCE_LINKS):
+                    raise ProtocolError(_("markers cannot link to token sources"))
+                patch["data"] = protocol.marker_data(
+                    {}, patch.get("data", {}), color=protocol.marker_color(self.user)
+                )
             if self.is_gm:
                 return
-            if not edits_all:
+            if not edits_all and kind != TableObject.KIND_MARKER:
                 permissions.check_create(
                     allowed, kind, patch.get("name", ""), patch.get("data", {})
                 )
@@ -573,6 +589,13 @@ class TableConsumer(WebsocketConsumer):
             z = {obj.pk: (top or 0) + 1 + index for index, obj in enumerate(stacked)}
             for object_id in ids:
                 source = originals[object_id]
+                data = copy.deepcopy(source.data)
+                if source.kind == TableObject.KIND_MARKER:
+                    data = protocol.marker_data(
+                        {},
+                        {key: data[key] for key in ("group", "style") if key in data},
+                        color=protocol.marker_color(self.user),
+                    )
                 obj = TableObject(
                     table=self.table,
                     kind=source.kind,
@@ -589,7 +612,7 @@ class TableConsumer(WebsocketConsumer):
                     character=source.character,
                     foe=source.foe,
                     character_foe=source.character_foe,
-                    data=copy.deepcopy(source.data),
+                    data=data,
                     created_by=self.user,
                 )
                 if source.file:
