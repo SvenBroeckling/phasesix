@@ -385,7 +385,7 @@ class DiceConsumer(WebsocketConsumer):
     def plot_item_reveal(self, event):
         user = self.user
         if user.is_authenticated and presence.user_at_any_table(
-            user.pk, event["table_ids"]
+            user.pk, event["table_ids"], campaign_id=event["campaign_id"]
         ):
             return
         self.send(
