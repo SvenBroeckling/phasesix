@@ -18,6 +18,8 @@
 
 export const REDUCE_EFFECTS_KEY = "table.reduceEffects";
 export const EFFECTS_OFF_KEY = "table.effectsOff";
+export const TOKEN_TRAIL_STYLE_KEY = "table.tokenTrailStyle";
+export const TOKEN_TRAIL_STYLES = Object.freeze(["none", "steps", "stars", "sparks", "rainbow"]);
 /** Dispatched on `window` when "reduce effects" or any effect switch changes on this page. */
 export const EFFECTS_EVENT = "table-reduce-effects";
 
@@ -112,6 +114,37 @@ export function effectEnabled(key) {
   return !switchedOff().has(key) && !(REDUCED.has(key) && effectsReduced());
 }
 
+/** The local token trail choice; missing or obsolete values mean no trail. */
+export function tokenTrailStyle() {
+  if (trailStyleCache === null) {
+    try {
+      const saved = window.localStorage.getItem(TOKEN_TRAIL_STYLE_KEY);
+      trailStyleCache = typeof saved === "string" && TOKEN_TRAIL_STYLES.includes(saved) ? saved : "none";
+    } catch {
+      trailStyleCache = "none";
+    }
+  }
+  return trailStyleCache;
+}
+
+/** Image-effects is the existing performance switch for moving token artwork. */
+export function activeTokenTrailStyle() {
+  return effectEnabled("image-effects") ? tokenTrailStyle() : "none";
+}
+
+/** @param {string} style */
+export function setTokenTrailStyle(style) {
+  if (!TOKEN_TRAIL_STYLES.includes(style)) throw new RangeError("unknown token trail style");
+  trailStyleCache = style;
+  try {
+    if (style === "none") window.localStorage.removeItem(TOKEN_TRAIL_STYLE_KEY);
+    else window.localStorage.setItem(TOKEN_TRAIL_STYLE_KEY, style);
+  } catch {
+    // Storage blocked: the choice lasts for this page only.
+  }
+  changed();
+}
+
 /**
  * The effect's own switch, regardless of "reduce effects".
  * @param {string} key
@@ -158,6 +191,8 @@ export function applyEffectClasses(element) {
  * @type {boolean | null}
  */
 let reduceCache = null;
+/** @type {string | null} */
+let trailStyleCache = null;
 /** @type {Set<string> | null} */
 let offCache = null;
 
@@ -193,6 +228,7 @@ if (typeof window !== "undefined") {
     "storage",
     () => {
       offCache = reduceCache = null;
+      trailStyleCache = null;
     },
     true,
   );
