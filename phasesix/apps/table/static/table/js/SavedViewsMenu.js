@@ -1,6 +1,7 @@
 // @ts-check
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
+import { effectArt } from "./objects/effectArt.js";
 import { markerArt } from "./objects/markerStyles.js";
 
 /** @typedef {import("./types.js").StartView} StartView */
@@ -306,7 +307,7 @@ export class SavedViewsMenu {
     const art = document.createElement("span");
     art.className = "table-views__marker-icon";
     art.style.setProperty("--marker-color", marker.color);
-    art.append(markerArt(marker.group, marker.style));
+    art.append(markerIcon(marker.group, marker.style));
     const name = document.createElement("span");
     name.className = "table-views__name";
     name.textContent = marker.label;
@@ -598,6 +599,16 @@ export class SavedViewsMenu {
     top = Math.max(margin, Math.min(top, rootRect.height - height - margin));
     this.element.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   }
+}
+
+/**
+ * A marker's art for its row: an effect's area art (it fills the row's fixed-size icon box) or a
+ * position marker's glyph, as the style picker shows them.
+ * @param {string} group
+ * @param {string} style
+ */
+export function markerIcon(group, style) {
+  return group === "effect" ? effectArt(style) : markerArt(group, style);
 }
 
 /**

@@ -6575,12 +6575,17 @@ body:has(.table-root) {
   content: "";
 }
 
+/* A fixed box: effect art (marker-effects.css) fills whatever box it gets. */
 .table-views__marker-icon {
+  position: relative;
   display: inline-flex;
   flex: none;
   width: 18px;
   height: 18px;
+  overflow: hidden;
+  border-radius: 4px;
 }
+
 
 .table-views__marker-icon .table-marker__glyph {
   width: 100%;

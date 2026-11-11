@@ -2,7 +2,29 @@ import assert from "node:assert/strict";
 
 import { fakeStore, fakeTable } from "./js/fakes.mjs";
 
-const { markerGroups } = await import("../static/table/js/SavedViewsMenu.js");
+class Element {
+  constructor(tag) {
+    this.tag = tag;
+    this.children = [];
+    this.attributes = {};
+    this.dataset = {};
+    this.classes = new Set();
+    this.classList = { add: (...names) => names.forEach((name) => this.classes.add(name)) };
+    this.style = { setProperty() {} };
+  }
+  set className(value) { this.classes = new Set(value.split(" ")); }
+  get className() { return [...this.classes].join(" "); }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  append(...children) { this.children.push(...children); }
+  cloneNode() { return this; }
+}
+globalThis.document = { createElement: (tag) => new Element(tag), createElementNS: (_ns, tag) => new Element(tag) };
+
+const { markerGroups, markerIcon } = await import("../static/table/js/SavedViewsMenu.js");
+
+// A row shows an effect's area art and a position marker's glyph, as the style picker does.
+assert.equal(markerIcon("effect", "fire").className, "table-effect table-effect--fire");
+assert.equal(markerIcon("position", "pin").tag, "svg");
 
 // The GM's markers first (whatever no player placed), then each player's, alphabetically by name,
 // rows by label; an owner without markers gets no group.
