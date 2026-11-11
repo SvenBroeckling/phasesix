@@ -170,7 +170,7 @@ element, but there is currently only a `SidebarRight` known. A sidebar on the le
   panel). A page in such an iframe that posts `{type: "table-panel-key", key: "Escape"}` (`table/js/panel_embed.js`)
   closes the sidebar. One that posts `{type: "table-panel-portrait", modal: {modalUrl, modalTitle, modalSizeClass}}`
   (the panel's portrait button) opens that URL in the site modal of the page, as `modal-fetch-and-show` would; only a
-  path on this site is accepted.
+  URL on this site (same origin) is accepted.
 * `data-sidebar-right-size-class`: A class for the sidebar element that sets its width (e.g.
   `sidebar-right-character`, the width of the character panel). It is set before the content arrives, so the
   sidebar keeps its width while it loads; the next trigger replaces it.

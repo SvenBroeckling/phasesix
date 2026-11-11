@@ -11,3 +11,15 @@ export function dispatch(eventString) {
         }
     }
 }
+
+/* url if it leads to this site (same origin, relative or absolute), else null. */
+export function sameOriginUrl(url) {
+    if (typeof url !== "string" || !url) {
+        return null;
+    }
+    try {
+        return new URL(url, window.location.href).origin === window.location.origin ? url : null;
+    } catch {
+        return null;
+    }
+}

@@ -65,14 +65,14 @@ globalThis.document = {
   addEventListener: (type, listener) => { if (type === "keydown") keys.push(listener); },
 };
 globalThis.window = {
-  location: { origin: "http://table.test" },
+  location: { origin: "http://table.test", href: "http://table.test/table/7/" },
   addEventListener: (type, listener) => { if (type === "keydown") keys.push(listener); },
   setTimeout: () => 1,
   clearTimeout() {},
 };
 
 const { Showcase } = await import("../static/table/js/Showcase.js");
-const { CharacterPanel } = await import("../static/table/js/CharacterPanel.js");
+const { CharacterPanel, webImageUrl } = await import("../static/table/js/CharacterPanel.js");
 const { Hud } = await import("../static/table/js/Hud.js");
 const { Table } = await import("../static/table/js/Table.js");
 const { TouchTaps } = await import("../static/table/js/TouchTaps.js");
@@ -238,6 +238,15 @@ key("Backspace", overlayButton);
 key("Delete", overlayButton);
 assert.equal(deletes, 3, "an overlay control keeps Delete and Backspace");
 delete globalThis.Node;
+
+// The panel's portrait message names sorl's URL, absolute where MEDIA_URL is: any http(s) URL is
+// an image; other schemes are not.
+for (const url of ["http://localhost:8000/media/cache/a.jpg", "https://cdn.example/media/a.jpg", "/media/a.jpg", "media/a.jpg"]) {
+  assert.equal(webImageUrl(url), url, url);
+}
+for (const url of ["javascript:alert(1)", "data:image/png;base64,AAAA", "", null, 7]) {
+  assert.equal(webImageUrl(url), null, String(url));
+}
 
 const selected = [];
 const panel = new CharacterPanel({

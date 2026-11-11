@@ -10,6 +10,22 @@ const COVERS_TABLE = 0.6;
 const KEY_MESSAGE = "table-panel-key";
 const NOTICE_MESSAGE = "table-panel-notice";
 const PORTRAIT_MESSAGE = "table-panel-portrait";
+
+/**
+ * `value` if it is an http(s) URL, absolute or relative to this page (the panel sends sorl's URL,
+ * absolute where MEDIA_URL is), else null: no `javascript:` or `data:` into an image.
+ * @param {unknown} value
+ * @returns {string | null}
+ */
+export function webImageUrl(value) {
+  if (typeof value !== "string" || !value) return null;
+  try {
+    const { protocol } = new URL(value, window.location.href);
+    return protocol === "http:" || protocol === "https:" ? value : null;
+  } catch {
+    return null;
+  }
+}
 /** A page that loads faster than this shows no loading hint at all. */
 const HINT_DELAY_MS = 300;
 /** Longest wait for the page's fonts after its load event before it is shown anyway. */
@@ -123,8 +139,7 @@ export class CharacterPanel {
       // The panel's portrait button (panel_embed.js): the page was served to this user, so its
       // portrait is theirs to see.
       if (data?.type === PORTRAIT_MESSAGE && Number.isInteger(data.characterId)) {
-        const imageUrl = typeof data.imageUrl === "string" && /^\/(?!\/)/.test(data.imageUrl) ? data.imageUrl : null;
-        this.onPortrait?.(data.characterId, { name: String(data.name || "").slice(0, 200), image_url: imageUrl });
+        this.onPortrait?.(data.characterId, { name: String(data.name || "").slice(0, 200), image_url: webImageUrl(data.imageUrl) });
         return;
       }
       if (!data || data.type !== KEY_MESSAGE || data.key !== "Escape") return;

@@ -1,4 +1,4 @@
-import { dispatch } from "./common.js";
+import { dispatch, sameOriginUrl } from "./common.js";
 
 // How long an iframe in the sidebar may take (load and fonts) before it is shown anyway.
 const FRAME_REVEAL_TIMEOUT = 8000;
@@ -131,12 +131,13 @@ class SidebarRight {
             if (event.data?.type === "table-panel-key" && event.data.key === "Escape") {
                 this.offcanvas.hide();
             }
-            // Its portrait opens large in this page's site modal (a same-site path only).
+            // Its portrait opens large in this page's site modal (a URL on this site only).
             const modal = event.data?.type === "table-panel-portrait" ? event.data.modal : null;
-            if (modal && typeof modal.modalUrl === "string" && /^\/(?!\/)/.test(modal.modalUrl)) {
+            const modalUrl = modal ? sameOriginUrl(modal.modalUrl) : null;
+            if (modalUrl) {
                 document.dispatchEvent(new CustomEvent("modal-fetch-and-show", {
                     detail: {
-                        modalUrl: modal.modalUrl,
+                        modalUrl,
                         modalTitle: String(modal.modalTitle || ""),
                         modalSizeClass: modal.modalSizeClass === "modal-xl" ? "modal-xl" : "modal-lg",
                     },
