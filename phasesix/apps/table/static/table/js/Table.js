@@ -2183,7 +2183,7 @@ export class Table {
   _clickSelectable(target) {
     if (!target) return false;
     if (this.store.me.is_gm) return true;
-    return !target.data.locked && !target.data.hidden && !target.data.fogged;
+    return !target.data.locked && visibleTo(target, this.store.me);
   }
 
   /**
@@ -2265,7 +2265,7 @@ export class Table {
     const minY = Math.min(a.y, b.y);
     const maxY = Math.max(a.y, b.y);
     let hits = this.store.all().filter((object) => {
-      if (object.data.locked || (!this.store.me.is_gm && (object.data.hidden || object.data.fogged))) return false;
+      if (object.data.locked || !visibleTo(object, this.store.me)) return false;
       const box = worldBounds(object);
       return box.minX < maxX && box.maxX > minX && box.minY < maxY && box.maxY > minY;
     });
@@ -2430,12 +2430,15 @@ export class Table {
   }
 
   /**
-   * Whether a key went to the table: nothing focused, or the viewport and what lies on it.
+   * Whether a key went to the table: nothing focused, or the viewport and what lies on it. The
+   * overlay's controls (path and measure bars, the token toggle, portrait button and step
+   * arrows) keep their keys, like the panels' controls.
    * @param {EventTarget | null} target
    */
   _keyOnTable(target) {
     if (typeof Node === "undefined" || !(target instanceof Node)) return true;
-    return target === document.body || target === this.root || this.viewport.contains(target);
+    if (target === document.body || target === this.root) return true;
+    return this.viewport.contains(target) && !this.overlay.contains(target);
   }
 
   /**
