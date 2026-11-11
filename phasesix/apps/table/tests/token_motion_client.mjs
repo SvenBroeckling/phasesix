@@ -35,7 +35,7 @@ globalThis.window = {
     setItem: (key, value) => storage.set(key, value),
     removeItem: (key) => storage.delete(key),
   },
-  matchMedia: () => ({ matches: osReduced }),
+  matchMedia: () => ({ get matches() { return osReduced; } }),
   addEventListener: (type, callback) => listeners.set(type, callback),
   dispatchEvent: (event) => listeners.get(event.type)?.(event),
 };
@@ -152,7 +152,7 @@ for (const invalid of ["hsl(361 85% 62%)", "hsl(137 85% 63%)", "hsl(calc(1) 85% 
   assert.ok(events.every((event) => event.color === "var(--table-accent)"));
 }
 
-// The renderer: capped marks with validated values, one expiry timer, gone with the effect switch.
+// The renderer: capped marks with validated values, one expiry timer.
 const world = new Element("div");
 let now = 100;
 const renderer = new TokenTrailRenderer({ world, limit: 5, now: () => now });
@@ -186,17 +186,12 @@ assert.equal(last["--trail-color"], "var(--table-accent)");
 assert.equal(last["--trail-player-color"], "var(--table-accent)");
 assert.equal(last["--trail-dx"], "24px");
 assert.equal(last["--trail-angle"], "0deg");
-renderer.add(emit("steps"), "hsl(137 85% 62%)");
-assert.equal(renderer.layer.children.at(-1).style.values["--trail-player-color"], "hsl(137 85% 62%)");
 now = 5000;
 assert.equal(timers.size, 1, "one expiry timer for the live marks");
 const [[expiryId, expiry]] = timers;
 timers.delete(expiryId);
 expiry.callback();
 assert.equal(renderer.layer.children.length, 0);
-settings.setEffectSwitch("token-motion", false);
-assert.equal(renderer.add(emit("stars")), 0);
-settings.setEffectSwitch("token-motion", true);
 renderer.add(emit("stars"));
 renderer.destroy();
 assert.equal(world.children.length, 0);

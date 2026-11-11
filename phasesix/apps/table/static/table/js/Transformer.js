@@ -6,6 +6,7 @@ import { battlemapAt, carriedPatch, carryChange, readGrid, scaledTokenBox, scale
 import { cleanNodes } from "./objects/pathData.js";
 import { cloneNode, fitBox, roundNodes, scaleNodes } from "./objects/pathGeometry.js";
 import { PATH_KIND } from "./objects/PathObject.js";
+import { visibleTo } from "./permissions.js";
 import { controlSlots, guideSnap, rotatedBounds } from "./selectionGeometry.js";
 import { isTouch, TOUCH_SLOP } from "./TouchGestures.js";
 
@@ -41,6 +42,8 @@ const GUIDE_BAND_PX = 360;
 const GUIDE_NEAREST = 4;
 /** Screen px between a token's rotated bounds and its controls (transform toggle, portrait). */
 const CONTROL_GAP = 10;
+/** How often a drag held still repeats its last previews. */
+const PREVIEW_KEEPALIVE_MS = 2000;
 /** How long a hovered token keeps its portrait button after the pointer left it, so it can be reached. */
 const HOVER_GRACE_MS = 400;
 
@@ -56,6 +59,8 @@ const HOVER_GRACE_MS = 400;
  *   locally only, the server carries them along with the map
  * @property {Map<string, string>} startGrids  JSON of each object's grid at the start
  * @property {Map<string, string>} startNodes  JSON of each path's nodes at the start
+ * @property {Map<string, ObjectPatch>} sent  the last preview sent per object
+ * @property {ReturnType<typeof setInterval>} keepAlive  repeats `sent` while the drag is held still
  * @property {(event: PointerEvent) => void} move  computes and applies the new transforms
  * @property {boolean} [drag]  a move of the selection (not a resize or rotation), see `onDrag`
  */
@@ -72,12 +77,15 @@ export class Transformer {
    *   snap?: (object: TableObject, box: Transform, free?: boolean) => {x: number, y: number} | null,
    *   trail?: (from: {x: number, y: number} | null, to?: {x: number, y: number}, radius?: number) => void,
    *   onPathNode?: (id: string, index: number) => void,
-   *   onDrag?: {started: (ids: string[]) => void, ended: (cancelled: boolean) => void},
-   *   portrait?: {allowed: (object: TableObject) => boolean, open: (object: TableObject) => void}}} options
+   *   onDrag?: {started: (ids: string[], carried: string[]) => void, ended: (cancelled: boolean) => void},
+   *   portrait?: {allowed: (object: TableObject) => boolean, open: (object: TableObject) => void},
+   *   stepArrows?: (object: TableObject) => number}} options
    *   `onDrag`: a move of the selection starts and ends (the token ghosts, TokenMotionController);
-   *   `portrait`: whose character portrait the user may open from a selected or hovered token
+   *   `portrait`: whose character portrait the user may open from a selected or hovered token;
+   *   `stepArrows`: half the width of the touch step arrows around an object (0: none), which its
+   *   controls keep clear of
    */
-  constructor({ overlay, camera, store, selection, sync, canEdit, canEditContent, snap, trail, onPathNode, onDrag, portrait }) {
+  constructor({ overlay, camera, store, selection, sync, canEdit, canEditContent, snap, trail, onPathNode, onDrag, portrait, stepArrows }) {
     this.overlay = overlay;
     this.camera = camera;
     this.store = store;
@@ -94,6 +102,7 @@ export class Transformer {
     /** A node handle of a path in edit mode was pressed: it becomes the selected node. */
     this.onPathNode = onPathNode || (() => {});
     this.portrait = portrait || { allowed: () => false, open: () => {} };
+    this.stepArrows = stepArrows || (() => 0);
     /** @type {Map<string, HTMLElement>} */
     this._frames = new Map();
     /** @type {Gesture | null} */
@@ -148,7 +157,11 @@ export class Transformer {
     this._onUp = this._onUp.bind(this);
 
     const schedule = () => this.scheduleUpdate();
-    camera.on("change", schedule);
+    camera.on("change", () => {
+      schedule();
+      // A zoom during a drag: the guides are in screen space, so they follow the camera.
+      if (this._guide) this._showGuides(this._guide);
+    });
     selection.on("change", () => {
       const key = [...selection.ids].sort().join("\0");
       if (key !== this._selectionKey) this._tokenHandlesFor = null;
@@ -157,7 +170,22 @@ export class Transformer {
     });
     store.on("moved", schedule);
     store.on("changed", schedule);
-    store.on("removed", (object) => selection.remove(object.id));
+    store.on("removed", (object) => {
+      if (this._hovered === object.id) this._hovered = null;
+      if (this._pinned === object.id) this._pinned = null;
+      selection.remove(object.id);
+      // Its portrait button goes too, selected or not.
+      schedule();
+    });
+  }
+
+  /**
+   * Whether the object has a frame or controls here (selected, hovered or pinned), so they
+   * follow it while it glides.
+   * @param {string} id
+   */
+  showsControlsFor(id) {
+    return this.selection.has(id) || this._hovered === id || this._pinned === id;
   }
 
   get isActive() {
@@ -365,7 +393,7 @@ export class Transformer {
     if (gesture) {
       gesture.drag = true;
       references = this._guideReferences(new Set([...selected, ...gesture.carried.keys()]));
-      this.onDrag.started([...gesture.start.keys()]);
+      this.onDrag.started([...gesture.start.keys()], [...gesture.carried.keys()]);
     }
   }
 
@@ -377,10 +405,10 @@ export class Transformer {
    */
   _guideReferences(moving) {
     const view = this.camera.viewRect();
-    const isGm = this.store.me.is_gm;
+    const { me } = this.store;
     return this.store.all()
       .filter((other) => !moving.has(other.id) && other.data.layer !== "map" && other.kind !== PATH_KIND &&
-        other.kind !== MEASURE_KIND && (isGm || (!other.data.hidden && !other.data.fogged)))
+        other.kind !== MEASURE_KIND && visibleTo(other, me))
       .map((other) => rotatedBounds(other.serializeTransform()))
       .filter((box) => box.maxX >= view.x && box.minX <= view.x + view.width &&
         box.maxY >= view.y && box.minY <= view.y + view.height);
@@ -598,6 +626,12 @@ export class Transformer {
       started: false,
       start,
       carried: new Map(carriedTokens.map((token) => [token.id, token.start])),
+      sent: new Map(),
+      // A drag held still sends its last previews again, so the others don't take it for a
+      // broken connection (TokenMotionController drops a silent remote drag after 5 s).
+      keepAlive: setInterval(() => {
+        for (const [id, sent] of this._gesture?.sent || []) this.sync.preview(id, sent);
+      }, PREVIEW_KEEPALIVE_MS),
       startGrids: new Map(objects.map((object) => [object.id, JSON.stringify(object.data.data.grid)])),
       startNodes: new Map(
         objects.filter((object) => object.kind === PATH_KIND).map((object) => [object.id, JSON.stringify(object.data.data.nodes)]),
@@ -611,7 +645,10 @@ export class Transformer {
           const { data, ...preview } = patch;
           /** @type {ObjectPatch} */
           const sent = data?.nodes ? { ...preview, data: { nodes: data.nodes } } : preview;
-          if (Object.keys(sent).length) this.sync.preview(id, sent);
+          if (Object.keys(sent).length) {
+            this.sync.preview(id, sent);
+            this._gesture?.sent.set(id, sent);
+          }
         }
         // Other clients carry the tokens along with the map's preview themselves.
         for (const token of carriedTokens) {
@@ -676,6 +713,7 @@ export class Transformer {
 
   /** @param {Gesture} gesture */
   _teardown(gesture) {
+    clearInterval(gesture.keepAlive);
     this._gesture = null;
     this.trail(null);
     this._showGuides(null);
@@ -692,6 +730,7 @@ export class Transformer {
    * @param {{guideX?: import("./selectionGeometry.js").GuideSegment, guideY?: import("./selectionGeometry.js").GuideSegment} | null} guide
    */
   _showGuides(guide) {
+    this._guide = guide;
     const vertical = guide?.guideX;
     const horizontal = guide?.guideY;
     this.guideX.hidden = !vertical;
@@ -734,8 +773,10 @@ export class Transformer {
       if (!object) continue;
       if (cancelled) {
         this.store.revert(id);
-        // The others saw the previews: show them the object back where it was.
-        this.sync.preview(id, before);
+        // The others saw the previews: show them the object back where it was, a path with
+        // its old nodes (a pending preview of the dragged curve would keep them otherwise).
+        const nodes = gesture.startNodes.get(id);
+        this.sync.preview(id, nodes === undefined ? before : { ...before, data: { nodes: JSON.parse(nodes) } });
         continue;
       }
       // A reshaped path: the box re-fits the curve, which stays where it is.
@@ -806,16 +847,10 @@ export class Transformer {
   _placeControls(object, controls) {
     const { x, y, width, height, rotation } = shownTransform(object);
     const center = this.camera.worldToScreen(x + width / 2, y + height / 2);
-    const angle = (rotation * Math.PI) / 180;
-    const w = width * this.camera.scale;
-    const h = height * this.camera.scale;
-    const bounds = {
-      cx: center.x,
-      cy: center.y,
-      halfW: (Math.abs(Math.cos(angle)) * w + Math.abs(Math.sin(angle)) * h) / 2,
-      halfH: (Math.abs(Math.sin(angle)) * w + Math.abs(Math.cos(angle)) * h) / 2,
-    };
-    const slots = controlSlots(bounds, this.camera.rect, controls.length, { gap: CONTROL_GAP });
+    const { scale } = this.camera;
+    const world = rotatedBounds({ x, y, width, height, rotation });
+    const bounds = { cx: center.x, cy: center.y, halfW: (world.width * scale) / 2, halfH: (world.height * scale) / 2 };
+    const slots = controlSlots(bounds, this.camera.rect, controls.length, { gap: CONTROL_GAP, cross: this.stepArrows(object) });
     controls.forEach((control, index) => {
       control.style.left = `${slots[index].left}px`;
       control.style.top = `${slots[index].top}px`;

@@ -30,6 +30,9 @@ const TRAIL_JUMP = 2500;
 /** @typedef {{x: number, y: number}} Point */
 /** @typedef {keyof typeof TRAIL_STYLES} TrailStyle */
 
+/** The trail styles that draw marks, in the order the settings offer them (after "none"). */
+export const TRAIL_STYLE_NAMES = /** @type {readonly TrailStyle[]} */ (Object.freeze(Object.keys(TRAIL_STYLES)));
+
 /** @param {Point} a @param {Point} b */
 function distance(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -109,8 +112,6 @@ export class TokenMotion {
 
   /** @param {string} id */
   clear(id) { this.states.delete(id); }
-
-  clearAll() { this.states.clear(); }
 }
 
 /**

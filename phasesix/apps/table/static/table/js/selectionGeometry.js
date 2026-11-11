@@ -218,23 +218,37 @@ export function guideSnap(moved, references, threshold, { band = Infinity, neare
  * from the bounds. When no side fits (zoomed in, a large token on a phone), the side that
  * overflows least is clamped into the viewport, so the controls stay reachable even if they
  * cover the object then.
+ *
+ * `cross` (the half width of touch step arrows centred on each side, 0: none) moves the controls
+ * into the corners instead, as a row outside the arrows: right of the upper and lower arrow, and
+ * above or below the side arrows.
  * @param {{cx: number, cy: number, halfW: number, halfH: number}} bounds  screen px
  * @param {{width: number, height: number}} viewport
  * @param {number} count
- * @param {{size?: number, gap?: number, spacing?: number, margin?: number}} [options]
+ * @param {{size?: number, gap?: number, spacing?: number, margin?: number, cross?: number}} [options]
  * @returns {{left: number, top: number}[]}
  */
-export function controlSlots(bounds, viewport, count, { size = 36, gap = 10, spacing = 6, margin = 4 } = {}) {
+export function controlSlots(bounds, viewport, count, { size = 36, gap = 10, spacing = 6, margin = 4, cross = 0 } = {}) {
   const run = count * size + (count - 1) * spacing;
   /** @param {number} centre @param {number} limit */
   const centred = (centre, limit) => Math.max(margin, Math.min(centre - run / 2, limit - run - margin));
   const { cx, cy, halfW, halfH } = bounds;
-  const sides = [
-    { left: cx + halfW + gap, top: centred(cy, viewport.height), column: true },
-    { left: cx - halfW - gap - size, top: centred(cy, viewport.height), column: true },
-    { left: centred(cx, viewport.width), top: cy - halfH - gap - size, column: false },
-    { left: centred(cx, viewport.width), top: cy + halfH + gap, column: false },
-  ].map((side) => {
+  const right = Math.max(halfW, cross) + gap;
+  const below = Math.max(halfH, cross) + gap;
+  const candidates = cross > 0
+    ? [
+      { left: cx + right, top: cy - below - size, column: false },
+      { left: cx + right, top: cy + below, column: false },
+      { left: cx - right - run, top: cy - below - size, column: false },
+      { left: cx - right - run, top: cy + below, column: false },
+    ]
+    : [
+      { left: cx + halfW + gap, top: centred(cy, viewport.height), column: true },
+      { left: cx - halfW - gap - size, top: centred(cy, viewport.height), column: true },
+      { left: centred(cx, viewport.width), top: cy - halfH - gap - size, column: false },
+      { left: centred(cx, viewport.width), top: cy + halfH + gap, column: false },
+    ];
+  const sides = candidates.map((side) => {
     const width = side.column ? size : run;
     const height = side.column ? run : size;
     const overflow = Math.max(0, margin - side.left) + Math.max(0, side.left + width - viewport.width + margin) +

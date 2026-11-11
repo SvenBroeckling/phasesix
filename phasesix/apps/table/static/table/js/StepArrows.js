@@ -20,6 +20,8 @@ const DIRECTIONS = /** @type {const} */ ({
 });
 /** Gap between the token (or its name below it) and an arrow, screen px. */
 const GAP = 8;
+/** The arrows' size in `table.css`, until they are laid out. */
+const ARROW_SIZE = 44;
 /** Distance kept from the viewport's edges, screen px. */
 const MARGIN = 8;
 /** Press and hold: the first repeat after this delay, then one step per interval. */
@@ -124,14 +126,30 @@ export class StepArrows {
     this.update();
   }
 
-  /** Show the arrows for one selected token the user may move, on a touch device. */
-  update() {
+  /** The token the arrows are for: one selected token the user may move, on a touch device. */
+  _target() {
     const ids = [...this.selection.ids];
     const object = ids.length === 1 ? this.store.get(ids[0]) : undefined;
-    const target =
-      this.touch && !this.suspended && object && object.kind === "token" && !object.data.hidden && this.canEdit(object)
-        ? object
-        : null;
+    return this.touch && !this.suspended && object && object.kind === "token" && !object.data.hidden && this.canEdit(object)
+      ? object
+      : null;
+  }
+
+  /**
+   * Half the width of the arrows around this object (0: it has none), so the token's own
+   * controls can stay clear of them (`controlSlots`). Read from the selection, not from the last
+   * `update`, which may not have run yet.
+   * @param {TableObject} object
+   */
+  crossFor(object) {
+    if (this._target()?.id !== object.id) return 0;
+    const width = this.buttons.values().next().value?.offsetWidth || ARROW_SIZE;
+    return width / 2;
+  }
+
+  /** Show the arrows for one selected token the user may move, on a touch device. */
+  update() {
+    const target = this._target();
     if (this._hold && target?.id !== this._hold.id) this._release(true);
     this.target = target;
     this.element.hidden = !target;

@@ -59,7 +59,7 @@ import { Transformer } from "./Transformer.js";
 import { Uploader } from "./Uploader.js";
 import { setUserColor, setUserColors, userColor } from "./userColors.js";
 import { WorldPicker } from "./WorldPicker.js";
-import { allowedLook, playerMay, readPermissions } from "./permissions.js";
+import { allowedLook, playerMay, readPermissions, visibleTo } from "./permissions.js";
 
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").Layer} Layer */
@@ -237,8 +237,8 @@ export class Table {
       store: this.store,
       world: this.world,
       scale: () => this.camera.scale,
-      // A selected token's frame and handles follow its shown position.
-      onFrame: (ids) => { if (ids.some((id) => this.selection?.has(id))) this.transformer?.scheduleUpdate(); },
+      // A selected, hovered or pinned token's frame and controls follow its shown position.
+      onFrame: (ids) => { if (ids.some((id) => this.transformer?.showsControlsFor(id))) this.transformer.scheduleUpdate(); },
     });
     window.addEventListener("pagehide", (event) => {
       if (event.persisted) this.tokenMotion.clear();
@@ -321,9 +321,11 @@ export class Table {
           if (object.data.character_id != null) this.showPrivatePortrait(object.data.character_id, object);
         },
       },
+      // On touch, the step arrows sit beside a selected token; its controls go to the corners.
+      stepArrows: (object) => this.stepArrows?.crossFor(object) ?? 0,
       // Dragged tokens stay put under a ghost and glide to the drop (TokenMotionController).
       onDrag: {
-        started: (ids) => this.tokenMotion.dragStarted(ids),
+        started: (ids, carried) => this.tokenMotion.dragStarted(ids, carried),
         ended: (cancelled) => this.tokenMotion.dragEnded(cancelled),
       },
       trail: (from, to, radius = 0) => {
@@ -803,11 +805,11 @@ export class Table {
    */
   canEdit(object) {
     const { me } = this.store;
-    const { locked, hidden, fogged, controlled_by: controlledBy } = object.data;
+    const { locked, controlled_by: controlledBy } = object.data;
     if (object.kind === "marker") return !locked && !this.isViewer && (me.is_gm || (me.user_id != null && object.data.created_by_id === me.user_id));
     if (locked || this.isViewer) return false;
     if (me.is_gm) return true;
-    return !hidden && !fogged && me.user_id !== null && (this.permissions.edit_all || controlledBy.includes(me.user_id));
+    return visibleTo(object, me) && me.user_id !== null && (this.permissions.edit_all || controlledBy.includes(me.user_id));
   }
 
   /**
@@ -876,9 +878,8 @@ export class Table {
   canOpenCharacter(object) {
     if (!this.characterPanel || !object || object.kind !== "token" || this.isViewer) return false;
     if (object.data.character_foe_id != null) {
-      return this.characterPanel.hasPets && (this.store.me.is_gm ||
-        (!object.data.hidden && !object.data.fogged &&
-          this.myCharacters.some((character) => character.id === object.data.owner_character_id)));
+      return this.characterPanel.hasPets && (this.store.me.is_gm || (visibleTo(object, this.store.me) &&
+        this.myCharacters.some((character) => character.id === object.data.owner_character_id)));
     }
     const characterId = object.data.character_id;
     if (characterId === null || characterId === undefined) {
@@ -902,8 +903,7 @@ export class Table {
    * @param {TableObject} object
    */
   _portraitAllowed(object) {
-    return object.kind === "token" && object.data.character_id != null &&
-      (this.store.me.is_gm || (!object.data.hidden && !object.data.fogged));
+    return object.kind === "token" && object.data.character_id != null && visibleTo(object, this.store.me);
   }
 
   /** Show an already visible character image locally, without a showcase socket message. The
@@ -916,6 +916,8 @@ export class Table {
     const own = this.myCharacters.find((character) => character.id === characterId);
     token ??= this.store.all().find((object) => object.data.character_id === characterId && this._portraitAllowed(object));
     if (!own && !token) return;
+    // Only the latest request opens: a slower earlier answer would show the wrong portrait.
+    const request = (this._portraitRequest = (this._portraitRequest || 0) + 1);
     let image = own?.full_image_url || null;
     if (!own && token && this.sync.fetchPortrait) {
       try {
@@ -923,6 +925,7 @@ export class Table {
       } catch (error) {
         console.warn("table: portrait", error);
       }
+      if (request !== this._portraitRequest) return;
       // Hidden or removed meanwhile: the portrait is no longer the user's to see.
       const current = this.store.get(token.id);
       if (!current || !this._portraitAllowed(current)) return;
@@ -1342,7 +1345,10 @@ export class Table {
    */
   _place(object) {
     const layer = this.layers[object.data.layer] || this.layers.objects;
-    if (object.element.parentElement !== layer) layer.append(object.element);
+    if (object.element.parentElement === layer) return;
+    layer.append(object.element);
+    // A dragged token's ghost moves to the new layer with it.
+    if (object instanceof TokenObject && object.ghostElement) object.element.after(object.ghostElement);
   }
 
   /** @param {TableObject} object */
@@ -1533,7 +1539,7 @@ export class Table {
       this._onTouchDown(event, object || null);
       return;
     }
-    if (object && !object.data.locked && (this.store.me.is_gm || (!object.data.hidden && !object.data.fogged))) {
+    if (object && !object.data.locked && visibleTo(object, this.store.me)) {
       if (event.shiftKey) {
         this.selection.toggle(object.id);
         return;
@@ -2359,9 +2365,9 @@ export class Table {
 
   /** @param {KeyboardEvent} event */
   _onKeyDown(event) {
-    // The marker dialog owns its keys, including Backspace and Escape; neither may
-    // delete the current selection or run a table shortcut behind the dialog.
-    if (this.markerPicker?.pending) return;
+    // A modal layer owns its keys, including Backspace and Escape; none may delete the
+    // selection or run a table shortcut behind it.
+    if (this._modalOpen()) return;
     if (event.key === "Shift") this._setKeyPanFast(true);
     if (isEditable(event.target)) return;
     if (this._onPathKey(event)) return;
@@ -2377,7 +2383,9 @@ export class Table {
     switch (event.key) {
       case "Delete":
       case "Backspace":
-        if (this.selection.size) {
+        // Only on the table itself: with a panel's control focused (Inspector, settings,
+        // HUD) the key belongs to that control, not to the selection.
+        if (this.selection.size && this._keyOnTable(event.target)) {
           event.preventDefault();
           this.deleteSelection();
         }
@@ -2413,6 +2421,21 @@ export class Table {
           this._setSpace(true);
         }
     }
+  }
+
+  /** Whether a modal layer is open: the marker picker, a private portrait, a dialog. */
+  _modalOpen() {
+    return [this.markerPicker?.pending, this.showcase?.isModal, this.settings?.isOpen, this.accessDialog?.isOpen,
+      this.adventurePicker?.isOpen, this.worldPicker?.isOpen].some((open) => open === true || open instanceof Promise);
+  }
+
+  /**
+   * Whether a key went to the table: nothing focused, or the viewport and what lies on it.
+   * @param {EventTarget | null} target
+   */
+  _keyOnTable(target) {
+    if (typeof Node === "undefined" || !(target instanceof Node)) return true;
+    return target === document.body || target === this.root || this.viewport.contains(target);
   }
 
   /**

@@ -16,10 +16,12 @@
  * stop animations without per-object code. Nothing here reaches the server or other clients.
  */
 
+import { TRAIL_STYLE_NAMES } from "./tokenMotion.js";
+
 export const REDUCE_EFFECTS_KEY = "table.reduceEffects";
 export const EFFECTS_OFF_KEY = "table.effectsOff";
 export const TOKEN_TRAIL_STYLE_KEY = "table.tokenTrailStyle";
-export const TOKEN_TRAIL_STYLES = Object.freeze(["none", "steps", "stars", "sparks", "rainbow"]);
+export const TOKEN_TRAIL_STYLES = Object.freeze(["none", ...TRAIL_STYLE_NAMES]);
 /** Footsteps in the mover's colour: quiet, and the "token-motion" switch or "reduce effects" still hide them. */
 export const DEFAULT_TOKEN_TRAIL_STYLE = "steps";
 /** Dispatched on `window` when "reduce effects" or any effect switch changes on this page. */
@@ -60,7 +62,8 @@ export const PERFORMANCE_EFFECTS = [
   { key: "cursors", cost: { blink: "low", gecko: "high" }, reduced: false },
   { key: "pings", cost: { blink: "low", gecko: "medium" }, reduced: true },
   { key: "dice", cost: { blink: "low", gecko: "low" }, reduced: true },
-  // Others' tokens gliding to their new place, with the trail chosen under "Appearance".
+  // Token ghosts while dragging (the own and others'), drops and others' moves gliding to their
+  // new place, and the trail chosen under "Appearance".
   { key: "token-motion", cost: { blink: "low", gecko: "medium" }, reduced: true },
   // A still picture, so "reduce effects" leaves it; its switch hides it.
   { key: "cloth-pattern", cost: { blink: "low", gecko: "low" }, reduced: false },
@@ -95,8 +98,13 @@ export function effectsReduced() {
 
 /** The system asks for less motion: dice appear where they land instead of tumbling. */
 export function motionReduced() {
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  // One MediaQueryList, read on every call (effects ask every frame); its `matches` is live.
+  reducedMotionQuery ??= window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
+  return reducedMotionQuery?.matches ?? false;
 }
+
+/** @type {MediaQueryList | null | undefined} */
+let reducedMotionQuery;
 
 /** @param {boolean} reduce  the local "reduce effects" setting */
 export function setReduceEffects(reduce) {

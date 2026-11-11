@@ -198,6 +198,10 @@ body.table-effect-off--token-motion .table-token-trail-layer,
   to { transform: translateX(0); }
 }
 
+/* The preview rests like the trails do: with the system's reduced motion or "reduce effects". */
+.is-effects-reduced .table-looks__trail.is-playing .table-looks__trail-token,
+.is-effects-reduced .table-looks__trail.is-playing .table-token-trail { animation: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .table-looks__trail.is-playing .table-looks__trail-token,
   .table-looks__trail.is-playing .table-token-trail { animation: none; }
