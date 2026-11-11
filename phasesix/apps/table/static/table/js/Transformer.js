@@ -132,6 +132,8 @@ export class Transformer {
     this.overlay.append(this.portraitAction);
     /** The token under the mouse, see `hover`. @type {string | null} */
     this._hovered = null;
+    /** The token a viewer tapped, see `pinPortrait`. @type {string | null} */
+    this._pinned = null;
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     this._hoverTimer = undefined;
     this.guideX = document.createElement("div");
@@ -164,6 +166,17 @@ export class Transformer {
 
   scheduleUpdate() {
     if (!this._frame) this._frame = requestAnimationFrame(() => this.update());
+  }
+
+  /**
+   * Show the portrait button of this token until another tap (null hides it): a viewer on a touch
+   * screen neither selects nor hovers.
+   * @param {string | null} id
+   */
+  pinPortrait(id) {
+    if (this._pinned === id) return;
+    this._pinned = id;
+    this.scheduleUpdate();
   }
 
   /**
@@ -240,13 +253,13 @@ export class Transformer {
   }
 
   /**
-   * The token whose portrait button shows: the single selected one, else the hovered one, if the
-   * user may see its character's portrait.
+   * The token whose portrait button shows: the single selected one, else the hovered one, else
+   * the one a viewer tapped, if the user may see its character's portrait.
    * @param {string | null} selectedId
    * @returns {TableObject | null}
    */
   _portraitToken(selectedId) {
-    for (const id of [selectedId, this._gesture ? null : this._hovered]) {
+    for (const id of [selectedId, this._gesture ? null : this._hovered, this._pinned]) {
       const object = id ? this.store.get(id) : undefined;
       if (object?.kind === "token" && this.portrait.allowed(object)) return object;
     }

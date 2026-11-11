@@ -1468,9 +1468,10 @@ export class Table {
       this.camera.startPan(event);
       return;
     }
-    // A finger may tap (and tap twice): on the table and its objects, not on its controls.
+    // A finger may tap (and tap twice): on the table and its objects, not on its controls. A
+    // viewer's tap only shows a character token's portrait button (`_onViewerTap`).
     if (isTouch(event)) {
-      const tappable = event.isPrimary && !this.isViewer && !this.rulerTool.active && !target.closest(INTERACTIVE);
+      const tappable = event.isPrimary && !this.rulerTool.active && !target.closest(INTERACTIVE);
       this._touchTap = tappable ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false } : null;
     }
     // While drawing a path, presses add its nodes (Space still pans).
@@ -1612,6 +1613,10 @@ export class Table {
       this._lastTap = null;
       return;
     }
+    if (this.isViewer) {
+      this._onViewerTap(tap.x, tap.y);
+      return;
+    }
     const now = performance.now();
     this._lastTapAt = now;
     const last = this._lastTap;
@@ -1621,6 +1626,20 @@ export class Table {
       return;
     }
     this._lastTap = { x: tap.x, y: tap.y, at: now };
+  }
+
+  /**
+   * A viewer can't select, and a finger doesn't hover: a tap on a character token they see shows
+   * its portrait button (Transformer), a tap elsewhere hides it again.
+   * @param {number} clientX
+   * @param {number} clientY
+   */
+  _onViewerTap(clientX, clientY) {
+    const target = document.elementFromPoint(clientX, clientY) || this.viewport;
+    const element = /** @type {HTMLElement | null} */ (target.closest("[data-object-id]"));
+    const hit = element ? this.store.get(element.dataset.objectId || "") : undefined;
+    const object = touchTarget(this.store.all(), this.camera, clientX, clientY, hit);
+    this.transformer.pinPortrait(object && this._portraitAllowed(object) ? object.id : null);
   }
 
   /**
