@@ -9,11 +9,11 @@
 
 /**
  * The palette of the Appearance settings: bright enough on the dark table, apart from each other.
- * Among them the seafaring coral red, weathered brass and deep sea teal.
+ * Among them the seafaring crimson, weathered brass and deep sea teal.
  */
 export const PALETTE = /** @type {const} */ ([
   "#ff6b6b",
-  "#d6453d",
+  "#b3203a",
   "#ff9f43",
   "#feca57",
   "#b8923a",
