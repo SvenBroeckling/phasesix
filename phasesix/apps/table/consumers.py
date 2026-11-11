@@ -377,9 +377,9 @@ class TableConsumer(WebsocketConsumer):
             }.get(obj.kind, protocol.PLAYER_FIELDS)
 
         def check(obj, patch):
+            # A marker's data is checked by ``operations``; its owner may
+            # change it whatever the table's permissions.
             if obj.kind == TableObject.KIND_MARKER:
-                if "data" in patch:
-                    patch["data"] = protocol.marker_data(obj.data, patch["data"])
                 return
             if allowed is not None and not permissions.edits_all(allowed):
                 permissions.check_update(
@@ -501,11 +501,8 @@ class TableConsumer(WebsocketConsumer):
 
         def check(patch):
             if kind == TableObject.KIND_MARKER:
-                if any(patch.get(link) is not None for link in protocol.SOURCE_LINKS):
-                    raise ProtocolError(_("markers cannot link to token sources"))
-                patch["data"] = protocol.marker_data(
-                    {}, patch.get("data", {}), color=protocol.marker_color(self.user)
-                )
+                # ``operations`` checked the data; the colour is the creator's.
+                patch["data"]["color"] = protocol.marker_color(self.user)
             if self.is_gm:
                 return
             if not edits_all and kind != TableObject.KIND_MARKER:
@@ -593,11 +590,12 @@ class TableConsumer(WebsocketConsumer):
                 source = originals[object_id]
                 data = copy.deepcopy(source.data)
                 if source.kind == TableObject.KIND_MARKER:
+                    # A copy is the copier's marker, in their colour.
                     data = protocol.marker_data(
                         {},
                         {key: data[key] for key in ("group", "style") if key in data},
-                        color=protocol.marker_color(self.user),
                     )
+                    data["color"] = protocol.marker_color(self.user)
                 obj = TableObject(
                     table=self.table,
                     kind=source.kind,

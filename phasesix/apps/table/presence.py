@@ -43,10 +43,6 @@ def _key(table_id):
     return f"table-presence-{table_id}"
 
 
-def _campaign_key(campaign_id):
-    return f"table-presence-campaign-{campaign_id}"
-
-
 def _locked(key, change):
     """Apply ``change(value)`` to a presence cache key under a short lock."""
     lock = f"{key}-lock"
@@ -88,31 +84,6 @@ def entry_for(user, role):
     }
 
 
-def _register_campaign_table(table):
-    """Keep joined Tables discoverable after a reveal event has been sent.
-
-    Old IDs expire individually. Each lookup still checks the table's fresh
-    socket entries, so a disconnect never suppresses a reveal.
-    """
-    if table.campaign_id:
-        now = time.time()
-
-        def change(table_ids):
-            return {
-                **{
-                    table_id: seen
-                    for table_id, seen in table_ids.items()
-                    if now - seen <= STALE_SECONDS
-                },
-                table.pk: now,
-            }
-
-        _locked(
-            _campaign_key(table.campaign_id),
-            change,
-        )
-
-
 def join(table, channel, entry):
     """Add a socket's entry; the people now at the table."""
 
@@ -121,9 +92,7 @@ def join(table, channel, entry):
         entries[channel] = entry
         return entries
 
-    joined = people(_locked(_key(table.pk), change))
-    _register_campaign_table(table)
-    return joined
+    return people(_locked(_key(table.pk), change))
 
 
 def leave(table, channel):
@@ -142,27 +111,12 @@ def current(table):
     return people(_fresh(cache.get(_key(table.pk)) or {}, time.time()))
 
 
-def user_at_any_table(user_id, table_ids, campaign_id=None):
+def user_at_any_table(user_id, table_ids):
     """Whether a user has a fresh socket at any of these tables.
 
-    The sender's table IDs cover existing tables; the campaign cache adds any
-    table joined since send. Delivery needs cache reads, never a database query.
+    Delivery needs one cache read, never a database query.
     """
-    if user_id is None:
-        return False
-    table_ids = dict.fromkeys(table_ids)
-    if campaign_id is not None:
-        now = time.time()
-        table_ids.update(
-            {
-                table_id: None
-                for table_id, seen in (
-                    cache.get(_campaign_key(campaign_id)) or {}
-                ).items()
-                if now - seen <= STALE_SECONDS
-            }
-        )
-    if not table_ids:
+    if user_id is None or not table_ids:
         return False
     entries_by_table = cache.get_many([_key(table_id) for table_id in table_ids])
     now = time.time()
@@ -198,7 +152,6 @@ def heartbeat(table, channel, entry, rtt):
         return fresh
 
     entries = _locked(_key(table.pk), change)
-    _register_campaign_table(table)
     return people(entries) if changed else None
 
 

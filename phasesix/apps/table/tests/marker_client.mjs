@@ -37,7 +37,7 @@ globalThis.document = {
 const { createObject } = await import("../static/table/js/objects/registry.js");
 const { MARKER_STYLES } = await import("../static/table/js/objects/markerStyles.js");
 const { markerColor } = await import("../static/table/js/objects/markerStyles.js");
-const { automaticColor } = await import("../static/table/js/userColors.js");
+const { automaticColor, setUserColors } = await import("../static/table/js/userColors.js");
 const { MarkerObject } = await import("../static/table/js/objects/MarkerObject.js");
 
 const wire = (id, group, style, color = "#a1b2c3") => ({
@@ -82,6 +82,14 @@ assert.equal(markerColor("hsl(0 85% 62%)"), "hsl(0 85% 62%)");
 for (const unsafe of ["hsl(361 85% 62%)", "hsl(1 100% 50%)", "hsl(1 85% 62%);color:red", "url(evil)", "#aabbcc;foo"]) {
   assert.equal(markerColor(unsafe), "var(--table-accent)");
 }
+// No colour of its own (its creator had none): the creator's colour now, like the dice tint.
+const automatic = createObject({ ...wire("auto", "position", "pin", null), created_by_id: 610 });
+assert.equal(automatic.content.properties["--marker-color"], autoHue360);
+setUserColors({ 610: "#112233" });
+automatic.applyPatch({ data: { style: "banner" } });
+assert.equal(automatic.content.properties["--marker-color"], "#112233");
+setUserColors({});
+assert.equal(markerColor(null), "var(--table-accent)", "no colour and no creator");
 marker.setData(wire("saved", "position", "banner", "#123456"));
 assert.equal(marker.content.dataset.style, "banner", "reloaded state selects saved style");
 assert.notEqual(marker.content.children[0], originalGlyph);

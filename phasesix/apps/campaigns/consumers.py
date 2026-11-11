@@ -357,7 +357,6 @@ class DiceConsumer(WebsocketConsumer):
             self.room_name,
             {
                 "type": "plot_item_reveal",
-                "campaign_id": campaign.pk,
                 "table_ids": list(
                     Table.objects.filter(campaign_id=campaign.pk).values_list(
                         "pk", flat=True
@@ -386,7 +385,7 @@ class DiceConsumer(WebsocketConsumer):
     def plot_item_reveal(self, event):
         user = self.user
         if user.is_authenticated and presence.user_at_any_table(
-            user.pk, event["table_ids"], campaign_id=event["campaign_id"]
+            user.pk, event["table_ids"]
         ):
             return
         self.send(
