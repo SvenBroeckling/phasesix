@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-11 20:32+0000\n"
+"POT-Creation-Date: 2026-11-11 21:12+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -689,7 +689,6 @@ msgstr "Deckung"
 #: apps/characters/templates/characters/character_object_list.html:15
 #: apps/plots/templates/plots/library.html:15
 #: apps/plots/templates/plots/library_plot.html:9
-#: apps/plots/templates/plots/library_plot.html:31
 #: apps/portal/templates/portal/index/_tour.html:134
 #: apps/rules/templates/rules/foetype_list.html:18
 #: apps/rules/templates/rules/templatecategory_list.html:18
@@ -702,6 +701,8 @@ msgstr "Material"
 #: apps/campaigns/homebrew.py:47
 #: apps/campaigns/templates/campaigns/plot/_register.html:23
 #: apps/characters/templates/base.html:162 apps/curators_desk/views.py:511
+#: apps/plots/templates/plots/_chronicle_npcs.html:58
+#: apps/plots/templates/plots/_chronicle_npcs.html:61
 #: apps/portal/templates/portal/index/_tour.html:137
 #: apps/rulebook/appendixes.py:125
 #: apps/rules/templates/rules/foetype_list.html:7
@@ -725,8 +726,7 @@ msgstr "Schablonen"
 #: apps/plots/templates/plots/library.html:4
 #: apps/plots/templates/plots/library.html:5
 #: apps/plots/templates/plots/library.html:9
-#: apps/plots/templates/plots/library_plot.html:4
-#: apps/plots/templates/plots/library_plot.html:32 phasesix/settings.py:347
+#: apps/plots/templates/plots/library_plot.html:4 phasesix/settings.py:347
 msgid "Plots"
 msgstr "Abenteuer"
 
@@ -2606,7 +2606,7 @@ msgid "Save"
 msgstr "Speichern"
 
 #: apps/campaigns/templates/campaigns/modals/plot_preview.html:28
-#: apps/plots/templates/plots/_chronicle.html:16
+#: apps/plots/templates/plots/_chronicle.html:19
 #: apps/plots/templates/plots/fragments/campaign_plot_view.html:42
 #: apps/plots/templates/plots/fragments/campaign_plot_view.html:50
 #: apps/plots/templates/plots/fragments/campaign_plot_view.html:63
@@ -2897,7 +2897,6 @@ msgid "No player has joined yet."
 msgstr "Noch ist kein Spieler beigetreten."
 
 #: apps/campaigns/templates/campaigns/plot/_register.html:16
-#: apps/plots/templates/plots/_chronicle_npcs.html:4
 msgid "NPCs"
 msgstr "NSCs"
 
@@ -2926,7 +2925,7 @@ msgid "No locations in this plot yet."
 msgstr "Dieses Abenteuer hat noch keine Orte."
 
 #: apps/campaigns/templates/campaigns/plot/_register.html:28
-#: apps/plots/templates/plots/_chronicle.html:48
+#: apps/plots/templates/plots/_chronicle.html:50
 msgid "Handouts"
 msgstr "Handouts"
 
@@ -3116,7 +3115,9 @@ msgstr "Spielerzusammenfassung"
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:203
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:220
 #: apps/plots/models.py:703 apps/plots/templates/plots/_chronicle_npcs.html:36
-#: apps/plots/templates/plots/_chronicle_spoiler.html:7
+#: apps/plots/templates/plots/_chronicle_npcs.html:39
+#: apps/plots/templates/plots/_chronicle_spoiler.html:8
+#: apps/plots/templates/plots/_chronicle_spoiler.html:11
 msgid "GM notes"
 msgstr "SL Notizen"
 
@@ -8296,21 +8297,45 @@ msgstr "Informant"
 msgid "Mentor"
 msgstr "Mentor"
 
-#: apps/plots/templates/plots/_chronicle.html:21
-#: apps/rulebook/templates/rulebook/chapter_detail.html:15
-#: apps/rulebook/templates/rulebook/chapter_detail.html:22
-#: phasesix/admin_dashboard.py:28 phasesix/settings.py:418
-msgid "Chapters"
-msgstr "Kapitel"
-
 #: apps/plots/templates/plots/_chronicle_actions.html:6
 msgid "Edit master"
 msgstr "Abenteuervorlage bearbeiten"
 
-#: apps/plots/templates/plots/_chronicle_npcs.html:37
-#: apps/plots/templates/plots/_chronicle_spoiler.html:8
+#: apps/plots/templates/plots/_chronicle_npcs.html:9
+msgid "Dramatis Personae"
+msgstr "Dramatis Personae"
+
+#: apps/plots/templates/plots/_chronicle_npcs.html:40
+#: apps/plots/templates/plots/_chronicle_npcs.html:62
+#: apps/plots/templates/plots/_chronicle_spoiler.html:12
 msgid "Spoiler"
 msgstr "Spoiler"
+
+#: apps/plots/templates/plots/_chronicle_page.html:8
+msgid "About this page"
+msgstr "Zu dieser Seite"
+
+#: apps/plots/templates/plots/_chronicle_page.html:12
+msgid ""
+"This page tells the story as the players may hear it. The game master's "
+"material is sealed in spoilers: open one with a click, or all of them at "
+"once. Virtual tables and the editor come with adopting the plot into a "
+"campaign."
+msgstr ""
+"Diese Seite erzählt das Abenteuer so, wie es die Spieler erleben dürfen. Was "
+"nur die Spielleitung wissen soll, ist als Spoiler versiegelt. Ein Klick "
+"öffnet einen davon, \"Alle Spoiler zeigen\" öffnet alle auf einmal. Virtuelle"
+" Spieltische und den Editor bekommst du, wenn du das Abenteuer in eine "
+"Kampagne übernimmst."
+
+#: apps/plots/templates/plots/_chronicle_page.html:22
+#: apps/plots/templates/plots/_chronicle_page.html:26
+msgid "Show all spoilers"
+msgstr "Alle Spoiler zeigen"
+
+#: apps/plots/templates/plots/_chronicle_page.html:23
+msgid "Hide all spoilers"
+msgstr "Alle Spoiler verbergen"
 
 #: apps/plots/templates/plots/_chronicle_play_button.html:8
 #: apps/plots/templates/plots/_chronicle_play_button.html:15
@@ -8575,30 +8600,6 @@ msgstr "Alle Abenteuer zeigen"
 msgid "No plots yet. Game masters publish them from their campaigns."
 msgstr ""
 "Noch keine Abenteuer. Spielleitungen veröffentlichen sie aus ihren Kampagnen."
-
-#: apps/plots/templates/plots/library_plot.html:37
-msgid "About this page"
-msgstr "Zu dieser Seite"
-
-#: apps/plots/templates/plots/library_plot.html:41
-msgid ""
-"This page tells the story as the players may hear it. The game master's "
-"information is hidden in spoiler blocks. Foes, virtual tables and the editor "
-"come with adopting the plot into a campaign."
-msgstr ""
-"Diese Seite erzählt das Abenteuer so, wie es die Spieler erleben dürfen. Was "
-"nur die Spielleitung wissen soll, steht in zugeklappten Spoiler-Blöcken. "
-"Gegner, virtuelle Spieltische und den Editor bekommst du, wenn du das "
-"Abenteuer in eine Kampagne übernimmst."
-
-#: apps/plots/templates/plots/library_plot.html:50
-#: apps/plots/templates/plots/library_plot.html:54
-msgid "Show all spoilers"
-msgstr "Alle Spoiler zeigen"
-
-#: apps/plots/templates/plots/library_plot.html:51
-msgid "Hide all spoilers"
-msgstr "Alle Spoiler verbergen"
 
 #: apps/plots/templates/plots/sidebar/_foe_picker_row.html:12
 #: apps/plots/templates/plots/sidebar/select_material.html:39
@@ -10245,6 +10246,12 @@ msgstr "Zauberschablonen"
 #: phasesix/settings.py:413
 msgid "Rulebook"
 msgstr "Regelbuch"
+
+#: apps/rulebook/templates/rulebook/chapter_detail.html:15
+#: apps/rulebook/templates/rulebook/chapter_detail.html:22
+#: phasesix/admin_dashboard.py:28 phasesix/settings.py:418
+msgid "Chapters"
+msgstr "Kapitel"
 
 #: apps/rulebook/templates/rulebook/download.html:5
 #: apps/rulebook/templates/rulebook/download.html:6
@@ -17093,7 +17100,6 @@ msgstr "Menü anzeigen"
 
 #: apps/worlds/templates/worlds/_chronicle_index.html:7
 #: apps/worlds/templates/worlds/_tabs.html:16
-#: apps/worlds/templates/worlds/chronicle_detail.html:28
 msgid "Chronicles"
 msgstr "Chroniken"
 
@@ -17419,27 +17425,27 @@ msgstr "Keine Welten verfügbar."
 msgid "Worlds of the community"
 msgstr "Welten der Community"
 
-#: apps/worlds/views.py:132
+#: apps/worlds/views.py:131
 #, python-format
 msgid "You are now an author of %(world)s."
 msgstr "Du bist jetzt Autor von %(world)s."
 
-#: apps/worlds/views.py:154
+#: apps/worlds/views.py:153
 #, python-format
 msgid "You left %(world)s."
 msgstr "Du hast %(world)s verlassen."
 
-#: apps/worlds/views.py:161
+#: apps/worlds/views.py:160
 #, python-format
 msgid "%(user)s is no longer an author of this world."
 msgstr "%(user)s ist kein Autor dieser Welt mehr."
 
-#: apps/worlds/views.py:174
+#: apps/worlds/views.py:173
 msgid "The world has a new invite link; the old one no longer works."
 msgstr ""
 "Die Welt hat einen neuen Einladungslink; der alte funktioniert nicht mehr."
 
-#: apps/worlds/views.py:213
+#: apps/worlds/views.py:212
 #, python-format
 msgid ""
 "%(world)s is now a master world; %(count)d campaign moved onto its world "
@@ -17454,17 +17460,17 @@ msgstr[1] ""
 "%(world)s ist jetzt eine Meisterwelt, und %(count)d Kampagnen nutzen ab "
 "sofort ihre Welterweiterung."
 
-#: apps/worlds/views.py:231
+#: apps/worlds/views.py:230
 #, python-format
 msgid "%(world)s is now a showcase world."
 msgstr "%(world)s ist jetzt eine Vorzeigewelt."
 
-#: apps/worlds/views.py:233
+#: apps/worlds/views.py:232
 #, python-format
 msgid "%(world)s is no longer a showcase world."
 msgstr "%(world)s ist keine Vorzeigewelt mehr."
 
-#: apps/worlds/views.py:350
+#: apps/worlds/views.py:347
 msgid "You do not have permission to edit this world."
 msgstr "Du hast nicht die Berechtigung, diese Welt zu editieren."
 
@@ -18629,9 +18635,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Faith"
 #~ msgstr "Glaube"
-
-#~ msgid "Dramatis Personae"
-#~ msgstr "Dramatis Personae"
 
 #~ msgid "Abstract"
 #~ msgstr "Zusammenfassung"

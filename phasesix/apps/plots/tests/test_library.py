@@ -215,8 +215,8 @@ class PlotLibraryTests(TestCase):
         # The GM texts follow in collapsed spoilers, for anonymous visitors
         # too, with their wiki links resolved; empty ones get none. The held
         # material stays hidden.
-        self.assertContains(response, "data-chronicle-spoiler>", count=3)
-        self.assertNotContains(response, "<details open")
+        self.assertContains(response, "data-chronicle-spoiler-body hidden", count=3)
+        self.assertNotContains(response, 'aria-expanded="true"')
         for text in ("GM-BESCHREIBUNG", "GM-NOTIZ"):
             self.assertContains(response, text)
         self.assertContains(
