@@ -51,7 +51,7 @@ class ImageFrameValidationTests(TestCase):
             clean_patch(self.table, {"data": {"imageFrame": "velvet"}}, GM_FIELDS)
 
         # Every frame is accepted.
-        self.assertEqual(len(IMAGE_FRAMES), 25)
+        self.assertEqual(len(IMAGE_FRAMES), 30)
         for name in IMAGE_FRAMES:
             with self.subTest(name=name):
                 self.assertEqual(clean_image_frame(name), name)
@@ -107,6 +107,7 @@ class ImageFrameClientTests(SimpleTestCase):
             "imageFramesSet2.js",
             "imageFramesSet3.js",
             "imageFramesSet4.js",
+            "imageFramesSet5.js",
         ):
             source = (OBJECTS_JS / module).read_text(encoding="utf-8")
             names += re.findall(r'^\s*name: "(\w+)",$', source, re.MULTILINE)

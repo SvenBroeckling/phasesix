@@ -2,6 +2,7 @@
 import { IMAGE_FRAMES_SET2 } from "./imageFramesSet2.js";
 import { IMAGE_FRAMES_SET3 } from "./imageFramesSet3.js";
 import { IMAGE_FRAMES_SET4 } from "./imageFramesSet4.js";
+import { IMAGE_FRAMES_SET5 } from "./imageFramesSet5.js";
 
 /**
  * Image frames: a decoration the GM puts around an image or battlemap (`data.imageFrame`, set in
@@ -26,7 +27,8 @@ import { IMAGE_FRAMES_SET4 } from "./imageFramesSet4.js";
  *   right at any point of its animation.
  *
  * Set 1 (wood, gilded, iron, neon, polaroid) lives here, set 2 (6–15) in `imageFramesSet2.js`,
- * set 3 (16–20) in `imageFramesSet3.js` and set 4 (21–25) in `imageFramesSet4.js`.
+ * set 3 (16–20) in `imageFramesSet3.js`, set 4 (21–25) in `imageFramesSet4.js` and set 5 (26–30)
+ * in `imageFramesSet5.js`.
  */
 
 /** @typedef {"inner" | "outer"} FramePlacement */
@@ -67,6 +69,11 @@ export const IMAGE_FRAME_NAMES = /** @type {const} */ ([
   "mist",
   "crt",
   "tape",
+  "porthole",
+  "wanted",
+  "netrope",
+  "hull",
+  "treasuremap",
 ]);
 
 /**
@@ -120,7 +127,7 @@ let registry = null;
  */
 function frames() {
   if (!registry) {
-    const defined = new Map([...SET1, ...IMAGE_FRAMES_SET2, ...IMAGE_FRAMES_SET3, ...IMAGE_FRAMES_SET4].map((frame) => [frame.name, frame]));
+    const defined = new Map([...SET1, ...IMAGE_FRAMES_SET2, ...IMAGE_FRAMES_SET3, ...IMAGE_FRAMES_SET4, ...IMAGE_FRAMES_SET5].map((frame) => [frame.name, frame]));
     registry = new Map();
     for (const name of IMAGE_FRAME_NAMES) {
       const frame = defined.get(name);
