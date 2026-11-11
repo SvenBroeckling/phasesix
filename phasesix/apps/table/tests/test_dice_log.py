@@ -2,12 +2,12 @@
 
 from django.test import TestCase
 from django.urls import reverse
-from django.utils.translation import gettext as _
 
 from apps.campaigns.models import Campaign, Roll
 from apps.characters.models import CharacterFoe
 from apps.plots.models import Plot
 from apps.rules.models import Foe, FoeType
+from apps.table import dice
 from apps.table.models import Table
 from apps.table.tests.utils import create_table_world
 
@@ -134,7 +134,7 @@ class TableDiceLogTests(TestCase):
             self.client.get(self.url).json(), {"rolls": [], "next_before": None}
         )
 
-    def test_serializes_roller_character_pet_dice_total_and_time(self):
+    def test_history_and_live_rolls_share_one_entry_with_the_saved_pet(self):
         foe = Foe.objects.create(
             name_en="Wolf", type=FoeType.objects.create(name_en="Beast")
         )
@@ -143,6 +143,7 @@ class TableDiceLogTests(TestCase):
         )
         pet_roll = self.add_roll(
             character=self.character,
+            character_foe=pet,
             header="Hound: Bite",
             description="A quick attack",
             roll_string="2d6",
@@ -156,51 +157,40 @@ class TableDiceLogTests(TestCase):
             entry["roll_id"]: entry
             for entry in self.client.get(self.url).json()["rolls"]
         }
-        self.assertEqual(entries[gm_roll.pk]["roller"], _("GM"))
-        self.assertIsNone(entries[gm_roll.pk]["character"])
-        self.assertIsNone(entries[gm_roll.pk]["pet"])
-        self.assertEqual(entries[character_roll.pk]["roller"], self.character.name)
-        self.assertIsNone(entries[character_roll.pk]["pet"])
         self.assertEqual(
-            entries[pet_roll.pk]["character"],
-            {"id": self.character.pk, "name": self.character.name},
+            entries[pet_roll.pk],
+            {
+                "roll_id": pet_roll.pk,
+                "at": int(pet_roll.created_at.timestamp() * 1000),
+                "roller": self.character.name,
+                "pet": "Hound",
+                "header": "Hound: Bite",
+                "description": "A quick attack",
+                "roll_string": "2d6",
+                "modifier": -1,
+                "minimum_roll": 5,
+                "total": 12,
+                "dice": [
+                    {"value": 11, "chain": [6, 5]},
+                    {"value": 2, "chain": [2]},
+                ],
+            },
         )
         self.assertEqual(
-            entries[pet_roll.pk]["pet"], {"id": str(pet.pk), "name": "Hound"}
+            (entries[character_roll.pk]["roller"], entries[character_roll.pk]["pet"]),
+            (self.character.name, None),
         )
-        self.assertEqual(entries[pet_roll.pk]["label"], "Hound: Bite")
         self.assertEqual(
-            entries[pet_roll.pk]["dice"],
-            [
-                {"value": 11, "chain": [6, 5]},
-                {"value": 2, "chain": [2]},
-            ],
+            (entries[gm_roll.pk]["roller"], entries[gm_roll.pk]["pet"]), (None, None)
         )
-        self.assertEqual(entries[pet_roll.pk]["total"], 12)
+        # The live message is the same entry plus what the dice tray needs.
+        message = dice.roll_message(pet_roll, self.player)
         self.assertEqual(
-            entries[pet_roll.pk]["at"], int(pet_roll.created_at.timestamp() * 1000)
+            {key: message[key] for key in entries[pet_roll.pk]}, entries[pet_roll.pk]
         )
+        self.assertEqual(message["character_foe_id"], pet.pk)
 
-    def test_ambiguous_or_deleted_pets_have_no_inferred_identity(self):
-        foe = Foe.objects.create(
-            name_en="Wolf", type=FoeType.objects.create(name_en="Beast")
-        )
-        first = CharacterFoe.objects.create(
-            character=self.character, foe=foe, name="Hound"
-        )
-        second = CharacterFoe.objects.create(
-            character=self.character, foe=foe, name="Hound"
-        )
-        roll = self.add_roll(character=self.character, header="Hound: Bite")
-        self.client.force_login(self.player)
-        entry = self.client.get(self.url).json()["rolls"][0]
-        self.assertEqual(entry["roll_id"], roll.pk)
-        self.assertIsNone(entry["pet"])
-        self.assertEqual(entry["label"], "Hound: Bite")
-        self.assertNotIn("by_user_id", entry)
-
-        first.delete()
-        second.delete()
-        entry = self.client.get(self.url).json()["rolls"][0]
-        self.assertIsNone(entry["pet"])
-        self.assertEqual(entry["roller"], self.character.name)
+        # A deleted pet leaves its rolls, without a name.
+        pet.delete()
+        pet_roll.refresh_from_db()
+        self.assertIsNone(dice.roll_entry(pet_roll)["pet"])

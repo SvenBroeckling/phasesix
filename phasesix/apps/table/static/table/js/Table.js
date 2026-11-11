@@ -310,6 +310,7 @@ export class Table {
       },
       onToggleRuler: () => this.setRulerMode(!this.rulerTool.active),
       onViews: () => (this.savedViewsMenu.enabled ? this.savedViewsMenu.toggle() : this.goToStartView()),
+      onToggleDiceLog: () => this.diceLog?.toggle(),
     });
     this.selectionModeField = document.createElement("label");
     this.selectionModeField.className = "table-selection-mode";
@@ -570,7 +571,9 @@ export class Table {
     this.dice = new DiceTray({ root, viewport: this.viewport, camera: this.camera, store: this.store, players });
     // The server supplies this URL only to users allowed to read campaign rolls.
     // Without it there is no panel or live-roll cache, but DiceTray still animates.
-    this.diceLog = diceLogUrl ? new DiceLog({ root, url: diceLogUrl, players, store: this.store, myCharacters }) : null;
+    this.diceLog = diceLogUrl
+      ? new DiceLog({ root, url: diceLogUrl, onChange: (state) => this.hud.setDiceLog(state) })
+      : null;
     /** The user's dice preferences (settings dialog), when the page has the endpoint. */
     this.dicePanel = dicePrefs
       ? new DicePanel({

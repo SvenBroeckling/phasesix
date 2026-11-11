@@ -25,7 +25,7 @@ export class Hud {
    * @param {HTMLElement} root
    * @param {{onZoomIn: () => void, onZoomOut: () => void, onFit: () => void,
    *   onEnableSound: () => void, onToggleCharacter: () => void, onPortrait?: () => void,
-   *   onToggleRuler: () => void, onViews: () => void}} actions
+   *   onToggleRuler: () => void, onViews: () => void, onToggleDiceLog?: () => void}} actions
    */
   constructor(root, actions) {
     this.element = document.createElement("div");
@@ -102,6 +102,16 @@ export class Hud {
     this.characterPortraitButton.classList.add("table-character-badge__view");
     this.characterFrame.append(this.character, this.characterPortraitButton);
     this.setCharacterLook({ name: t("character.mine"), image: null, health: null });
+    /** Opens and closes the dice log (DiceLog), with a dot for rolls that came in while closed. */
+    this.diceLog = iconButton("dice", t("diceLog.title"), () => actions.onToggleDiceLog?.());
+    this.diceLog.classList.add("table-hud__dice-log");
+    this.diceLog.setAttribute("aria-pressed", "false");
+    this.diceLog.hidden = true;
+    this.diceLogBadge = document.createElement("span");
+    this.diceLogBadge.className = "table-hud__badge";
+    this.diceLogBadge.setAttribute("aria-hidden", "true");
+    this.diceLogBadge.hidden = true;
+    this.diceLog.append(this.diceLogBadge);
     /** Opens the settings dialog (wired by SettingsDialog): dice for everyone, the table for the GM. */
     this.settings = document.createElement("button");
     this.settings.type = "button";
@@ -130,6 +140,7 @@ export class Hud {
       this.presence.button,
       this.add,
       this.settings,
+      this.diceLog,
       this.ruler,
       this.views,
       button("−", t("zoom.out"), actions.onZoomOut),
@@ -167,6 +178,21 @@ export class Hud {
   setRuler(active) {
     this.ruler.setAttribute("aria-pressed", String(active));
     this.ruler.classList.toggle("is-active", active);
+  }
+
+  /**
+   * The dice log button: shown while the user may read the log, pressed while it is open.
+   * @param {{available: boolean, open: boolean, unread: number}} state
+   */
+  setDiceLog({ available, open, unread }) {
+    this.diceLog.hidden = !available;
+    this.diceLog.classList.toggle("is-active", open);
+    this.diceLog.setAttribute("aria-pressed", String(open));
+    const label = unread ? t("diceLog.unread", { count: unread }) : t("diceLog.title");
+    this.diceLog.title = label;
+    this.diceLog.setAttribute("aria-label", label);
+    this.diceLogBadge.hidden = !unread;
+    this.diceLogBadge.textContent = unread > 9 ? "9+" : String(unread);
   }
 
   /**

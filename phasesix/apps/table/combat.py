@@ -325,18 +325,25 @@ def combatants_to_roll(table, content, user, is_gm):
     return result
 
 
-def store_initiative(table, token_id, value):
-    """Save a rolled or entered initiative; begin once everyone has one."""
+def store_initiative(table, token_id, value, keep_rolled=False):
+    """Save a rolled or entered initiative; begin once everyone has one.
+
+    With ``keep_rolled`` an initiative the combatant already has stays, as
+    ``combat.roll`` skips those; returns whether ``value`` was stored.
+    """
     with transaction.atomic():
         combat = lock(table)
         combatant = combat.combatants.filter(token_id=token_id).first()
         if combatant is None:
             raise ProtocolError(_("this token is not in the combat"))
+        if keep_rolled and combatant.initiative is not None:
+            return False
         combatant.initiative = value
         combatant.save(update_fields=["initiative", "modified_at"])
         _begin_when_all_rolled(combat)
         combat.save()
     broadcast(table)
+    return True
 
 
 def clean_initiative(value):
