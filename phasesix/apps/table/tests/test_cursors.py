@@ -8,6 +8,7 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_
 
 from apps.campaigns.models import Campaign
 from apps.table import consumers, preferences, table_settings
+from apps.table.labels import table_labels
 from apps.table.models import Table, TablePreferences
 from apps.table.protocol import ProtocolError
 from apps.table.routing import websocket_urlpatterns
@@ -222,7 +223,11 @@ class CursorStyleRegistryTest(SimpleTestCase):
             tuple(re.findall(r'"(\w+)"', block)), preferences.CURSOR_STYLES
         )
         self.assertEqual(preferences.DEFAULT_CURSOR_STYLE, "arrow")
-        self.assertEqual(len(set(preferences.CURSOR_STYLES)), 15)
+        self.assertEqual(len(set(preferences.CURSOR_STYLES)), 18)
+        labels = table_labels()
+        for style in preferences.CURSOR_STYLES:
+            with self.subTest(style=style):
+                self.assertIn(f"cursor.style.{style}", labels)
 
 
 class CursorSettingTests(TestCase):

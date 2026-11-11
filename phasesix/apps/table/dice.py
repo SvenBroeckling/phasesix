@@ -65,7 +65,7 @@ SKINS = (
     "seaglass",
     "driftwood",
     "doubloon",
-    "scrimshaw",
+    "whalebone",
     "krakenink",
     "coralreef",
     "barnacle",

@@ -324,11 +324,13 @@ Robustness and language:
   (`Ping.pingColor`, golden-angle hues), so it is the same on every screen. While the spot is
   out of view, an arrow at the viewport edge points to it. Both last 2.6 s and follow the camera.
 - **Ping styles** (`preferences.PING_STYLES`, `Ping.js` `PING_STYLES`; the lists must match):
-  each user picks one in Settings → Appearance and everyone sees the pinger's. There are 15:
+  each user picks one in Settings → Appearance and everyone sees the pinger's. There are 18:
   ripple, beacon, starburst, crosshair, heart, rune circle, splash, lightning, arrow drop, flame,
   compass rose (spins in and settles north), portal (opens, swirls, draws motes in, closes), bell
   (swings, sound waves to both sides), opening eye (opens, looks left and right, blinks once) and
-  falling feather (drifts down, tips over, raises a puff). They are DOM and inline SVG parts
+  falling feather (drifts down, tips over, raises a puff), dropped anchor (drops on its chain,
+  splashes, rocks and settles), cannon shot (an iron ball arcs in, strikes with a flash and a spray,
+  rolls on) and spyglass glint (slides in, its lens glints twice). They are DOM and inline SVG parts
   around the spot in the pinger's colour, with a dark drop shadow so they read on light maps;
   animations use transform and opacity only, nothing flashes more than twice a second, and with
   reduced motion (or the pings' Performance switch) every style shows the same still ring and dot.
@@ -471,10 +473,11 @@ date:
 
 Each user picks a frame for the tokens they play in the settings' "Appearance" tab
 (`TablePreferences.token_frame`, `preferences.TOKEN_FRAMES`); the GM's frame goes on every other
-token, and the GM can give a single token its own (`data.frame`, inspector). There are 26: classic,
+token, and the GM can give a single token its own (`data.frame`, inspector). There are 31: classic,
 vine, wood, circuit, rune stone, gilded filigree, iron rivets, crystal, ember, arcane ring, bone,
 coral, celestial, thorns, gears, neon, stained glass, rope, feathers, dragon scales, hex shield,
-tentacles, chains, lightning, radiant and spider web. The server and `objects/tokenFrames.js` keep
+tentacles, chains, lightning, radiant, spider web, ship's wheel, porthole, lifebuoy, compass rose
+and rolling waves. The server and `objects/tokenFrames.js` keep
 the same list (`test_preferences`).
 
 `tokenFrames.js` builds each frame once per shape (round or the rounded square) as inline SVG in two
@@ -502,11 +505,12 @@ pointers (`cursor` messages, relayed at most every 50 ms per socket; `cursor.lea
 user can stop sharing their own in the "Appearance" tab. Each pointer is drawn in its user's colour
 in the style they chose (`TablePreferences.cursor_style`, `preferences.CURSOR_STYLES`, re-read every
 five seconds): arrow, pointing hand, crosshair, glowing orb, quill, magic wand, comet, rune ring,
-compass needle, pixel arrow, sword, magnifier, lantern, ghost wisp and watchful eye.
+compass needle, pixel arrow, sword, magnifier, lantern, ghost wisp, watchful eye, cutlass, spyglass
+and captain's hook.
 `cursorStyles.js` holds each style as inline SVG on a 32-unit grid with its hotspot; GhostCursors.js
 draws them in screen space (the same size at every zoom), translucent with a name chip, and lays
 the wand's sparkles and the comet's tail. Small motions (the orb's and lantern's glow, the
-lantern's flame, the rune ring, the wisp's bob, the eye's blink) and the trails stop with reduced
+lantern's flame, the rune ring, the wisp's bob, the eye's blink, the spyglass's glint) and the trails stop with reduced
 motion or "reduce effects". The Performance tab's switch hides the others' pointers on this device.
 The server and the client keep the same list (`test_cursors`).
 

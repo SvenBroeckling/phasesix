@@ -11,6 +11,7 @@ from django.urls import reverse
 
 from apps.characters.models import Character
 from apps.table import preferences
+from apps.table.labels import table_labels
 from apps.table.models import TablePreferences
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
@@ -358,7 +359,7 @@ class FrameRegistryTest(SimpleTestCase):
         ).group(1)
 
         self.assertEqual(tuple(re.findall(r'"(\w+)"', block)), preferences.TOKEN_FRAMES)
-        self.assertEqual(len(set(preferences.TOKEN_FRAMES)), 26)
+        self.assertEqual(len(set(preferences.TOKEN_FRAMES)), 31)
 
     def test_server_and_client_know_the_same_ping_styles(self):
         source = (
@@ -371,6 +372,10 @@ class FrameRegistryTest(SimpleTestCase):
         ).group(1)
 
         self.assertEqual(tuple(re.findall(r'"(\w+)"', block)), preferences.PING_STYLES)
+        labels = table_labels()
+        for style in preferences.PING_STYLES:
+            with self.subTest(style=style):
+                self.assertIn(f"ping.style.{style}", labels)
 
     def test_every_frame_but_classic_has_a_builder_and_colours(self):
         root = Path(preferences.__file__).parent / "static" / "table"
@@ -382,3 +387,4 @@ class FrameRegistryTest(SimpleTestCase):
             with self.subTest(frame=frame):
                 self.assertRegex(script, rf"\n  {frame}\(o\) \{{")
                 self.assertIn(f'.table-token[data-frame="{frame}"] {{', css)
+                self.assertIn(f"frame.{frame}", table_labels())
