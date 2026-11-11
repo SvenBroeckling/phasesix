@@ -77,8 +77,8 @@ assert.deepEqual([...table.selection.ids], ["own"], "another's marker is shown, 
 const updates = [];
 table.sync = { update: (id, patch) => updates.push([id, patch]) };
 const own = table.store.get("off");
-const item = table._markerItems(own, 0, 0).find((entry) => entry.label === "Show in navigation");
+const item = table.tableMenu.markerItems(own, 0, 0).find((entry) => entry.label === "Show in navigation");
 assert.equal(item.checked, false);
 item.action();
 assert.deepEqual(updates, [["off", { data: { navigation: true } }]]);
-assert.equal(table._markerItems(table.store.get("gm"), 0, 0).some((entry) => entry.label === "Show in navigation"), false);
+assert.equal(table.tableMenu.markerItems(table.store.get("gm"), 0, 0).some((entry) => entry.label === "Show in navigation"), false);

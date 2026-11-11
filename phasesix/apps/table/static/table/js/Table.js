@@ -6,7 +6,7 @@ import { Camera, insideScrollable } from "./Camera.js";
 import { CharacterPanel } from "./CharacterPanel.js";
 import { Cloth } from "./Cloth.js";
 import { ClothPattern } from "./ClothPattern.js";
-import { CombatTracker, mayControl } from "./CombatTracker.js";
+import { CombatTracker } from "./CombatTracker.js";
 import { ContextMenu } from "./ContextMenu.js";
 import { DiceLog } from "./DiceLog.js";
 import { DicePanel } from "./DicePanel.js";
@@ -23,10 +23,10 @@ import { Inspector } from "./Inspector.js";
 import { LooksPanel } from "./LooksPanel.js";
 import { MapPanel } from "./MapPanel.js";
 import { MarkerStylePicker } from "./MarkerStylePicker.js";
+import { MarkerTool } from "./MarkerTool.js";
 import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, snapDrop, snapMove } from "./objects/grid.js";
-import { MARKER_SIZE } from "./objects/MarkerObject.js";
 import { audioMasterVolume } from "./objects/AudioMasterVolume.js";
 import { MARKER_STYLES, objectMarkerColor } from "./objects/markerStyles.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
@@ -39,12 +39,12 @@ import { Pings, readPingStyle } from "./Ping.js";
 import { PropLayer } from "./PropLayer.js";
 import { PropPicker } from "./PropPicker.js";
 import { RememberedLooks } from "./rememberedLooks.js";
-import { showCredits } from "./props/credits.js";
-import { hasCredit, propLibrary } from "./props/library.js";
+import { propLibrary } from "./props/library.js";
 import { Rulers, RulerTool } from "./Ruler.js";
 import { markerGroups, SavedViewsMenu } from "./SavedViewsMenu.js";
+import { TableMenu } from "./TableMenu.js";
 import { Selection } from "./Selection.js";
-import { ARRANGE_GROUPS, minCount, rotatedBounds } from "./selectionGeometry.js";
+import { rotatedBounds } from "./selectionGeometry.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 import { Showcase } from "./Showcase.js";
 import { StepArrows } from "./StepArrows.js";
@@ -116,9 +116,6 @@ const MAX_COPY = 50;
 const OBJECTS_MIME = "application/x-phasesix-table-objects";
 /** World size of a new note, as the server's default. */
 const NOTE_SIZE = { width: 240, height: 180 };
-/** A new effect marker covers this many cells of the battlemap under it, else `EFFECT_SIZE` px. */
-const EFFECT_CELLS = 3;
-const EFFECT_SIZE = 200;
 /** Elements inside the table that handle their own pointer input. */
 const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable='true'], [contenteditable='plaintext-only']";
 
@@ -444,6 +441,10 @@ export class Table {
       editsAll: () => this.permissions.edit_all,
     });
     this.menu = new ContextMenu(root);
+    /** The context menu's entries (opened by `_openMenu`). */
+    this.tableMenu = new TableMenu(this);
+    /** Placing and restyling markers. */
+    this.markerTool = new MarkerTool(this);
     this.markerPicker = new MarkerStylePicker({
       root,
       labels: {
@@ -1318,69 +1319,6 @@ export class Table {
   }
 
   /**
-   * The GM's light switch for the lit props among `objects`: off while any is lit.
-   * @param {TableObject[]} objects
-   * @returns {import("./ContextMenu.js").MenuItem[]}
-   */
-  _lightItems(objects) {
-    const lit = objects.filter((object) => object.kind === "prop" && propLibrary.get(object.data.data.prop)?.light);
-    if (!lit.length) return [];
-    const anyOn = lit.some((object) => object.data.data.light !== false);
-    return [
-      {
-        label: t(anyOn ? "props.lightOff" : "props.lightOn"),
-        separator: true,
-        action: () => {
-          for (const object of lit) {
-            const patch = { data: { light: !anyOn } };
-            this.store.patchLocal(object.id, patch);
-            this.sync.update(object.id, patch);
-          }
-        },
-      },
-    ];
-  }
-
-  /**
-   * "Credits" of a prop's model, for everyone.
-   * @param {TableObject | null | undefined} object
-   * @param {{clientX: number, clientY: number}} at  where the menu opened
-   * @returns {import("./ContextMenu.js").MenuItem[]}
-   */
-  _creditItems(object, at) {
-    const def = object?.kind === "prop" ? propLibrary.get(object.data.data.prop) : undefined;
-    if (!def || !hasCredit(def)) return [];
-    return [{ label: t("props.credits"), separator: true, action: () => showCredits(this.root, def, at.clientX, at.clientY) }];
-  }
-
-  /**
-   * Context menu entries for the combat: add or remove the clicked tokens (the selection, when
-   * the token is part of it) and roll or enter their initiative. Only tokens the user controls.
-   * @param {TableObject[]} objects
-   * @returns {import("./ContextMenu.js").MenuItem[]}
-   */
-  _combatItems(objects) {
-    if (this.isMaster) return [];
-    const me = this.store.me;
-    const tokens = objects.filter((object) => object.kind === "token" && mayControl(me, object.data)).map((object) => object.id);
-    if (!tokens.length) return [];
-    const tracker = this.combat;
-    const inCombat = tokens.filter((id) => tracker.combatant(id));
-    const outside = tokens.filter((id) => !tracker.combatant(id));
-    const unrolled = inCombat.filter((id) => tracker.combatant(id)?.rolled === false);
-    /** @type {import("./ContextMenu.js").MenuItem[]} */
-    const items = [];
-    if (outside.length) items.push({ label: t("combat.add"), action: () => this.sync.combat({ type: "combat.add", token_ids: outside }) });
-    if (unrolled.length) items.push({ label: t("combat.roll"), action: () => tracker.roll(unrolled) });
-    if (inCombat.length === 1) items.push({ label: t("combat.enterInitiative"), action: () => tracker.openEntry(inCombat[0]) });
-    if (inCombat.length) {
-      items.push({ label: t("combat.remove"), action: () => this.sync.combat({ type: "combat.remove", token_ids: inCombat }) });
-    }
-    if (items.length) items[0].separator = true;
-    return items;
-  }
-
-  /**
    * Put the element into its layer's container.
    * @param {TableObject} object
    */
@@ -1399,18 +1337,7 @@ export class Table {
       canEdit: this.canEdit(object),
       canEditContent: this.canEditContent(object),
     });
-    if (object.kind === "marker") this._labelMarker(object);
-  }
-
-  /** Give stored markers a localized, nonvisual name even after a reload or copy. */
-  _labelMarker(object) {
-    const { group, style } = object.data.data || {};
-    const valid = Object.hasOwn(MARKER_STYLES, group) && MARKER_STYLES[group].includes(style);
-    const name = valid ? t(`marker.style.${style}`) : t("marker.title");
-    const label = t("marker.accessible", { name });
-    object.element.setAttribute("role", "img");
-    object.element.setAttribute("aria-label", label);
-    object.element.title = label;
+    if (object.kind === "marker") this.markerTool.label(object);
   }
 
   /**
@@ -1609,7 +1536,7 @@ export class Table {
     this._pressFired = false;
     const touch = isTouch(event);
     // A finger without a menu here holds for nothing: no ring.
-    if (touch && !this._menuAt(object, event.clientX, event.clientY)) return;
+    if (touch && !this.tableMenu.menuAt(object, event.clientX, event.clientY)) return;
     const press = {
       pointerId: event.pointerId,
       x: event.clientX,
@@ -1801,89 +1728,6 @@ export class Table {
     this.pressRing.hidden = true;
   }
 
-  /**
-   * The menu of the empty table at the clicked world point: everyone places a marker there, the
-   * GM also adds a note, gathers the characters or pulls the players' views there.
-   * @param {number} clientX
-   * @param {number} clientY
-   * @returns {import("./ContextMenu.js").MenuItem[]}
-   */
-  _tableMenuItems(clientX, clientY) {
-    const at = this.camera.screenToWorld(clientX, clientY);
-    /** @type {import("./ContextMenu.js").MenuItem[]} */
-    const items = [{ label: t("marker.addHere"), action: () => this.addMarker(at) }];
-    if (this.store.me.is_gm) items.push({ label: t("menu.addNote"), action: () => this.addNote(at) });
-    if (this.store.me.is_gm && !this.isMaster) items.push(this._gatherItem(at));
-    if (this.store.me.is_gm && !this.isMaster) items.push({ label: t("menu.pull"), action: () => this.pullPlayers(at) });
-    return items;
-  }
-
-  /**
-   * A new marker's size: a position marker's fixed one; an effect covers three cells of the
-   * battlemap under it, else `EFFECT_SIZE`.
-   * @param {string} group
-   * @param {{x: number, y: number}} at
-   */
-  _markerSize(group, at) {
-    if (group !== "effect") return MARKER_SIZE;
-    const found = battlemapAt(this.store.all().map((object) => object.data), at.x, at.y);
-    return found ? Math.round(EFFECT_CELLS * found.grid.size) : EFFECT_SIZE;
-  }
-
-  /**
-   * The GM's "gather here" entry: the server places the characters and companions around `at`,
-   * on a battlemap that snaps in its cells (`protocol.gather_boxes`).
-   * @param {{x: number, y: number}} at
-   * @returns {import("./ContextMenu.js").MenuItem}
-   */
-  _gatherItem(at) {
-    return {
-      label: t("gather.here"),
-      action: () => { if (!this.actions.gatherTokens(at)) this.hud.notify(t("status.offline"), "error"); },
-      separator: true,
-    };
-  }
-
-  /** Open the style picker at a world point and persist its choice. */
-  async addMarker(at) {
-    if (this.isViewer || this.store.me.user_id == null || this.markerPicker.pending) return;
-    if (this.menu?.element?.contains(document.activeElement)) this.viewport.focus({ preventScroll: true });
-    this.markerPicker.color = userColor(this.store.me.user_id);
-    const choice = await this.markerPicker.open();
-    if (!choice) return;
-    const name = t(`marker.style.${choice.style}`);
-    const size = this._markerSize(choice.group, at);
-    // No stored name: every client labels it by its style in its own language (`_labelMarker`).
-    const id = await this.sync.create("marker", {
-      x: Math.round(at.x - size / 2),
-      y: Math.round(at.y - size / 2),
-      width: size,
-      height: size,
-      data: choice,
-    });
-    if (id) {
-      this._selectWhenAdded([id]);
-      this.hud.notify(t("marker.placed", { name }));
-    }
-  }
-
-  /** Restyle one marker the local user may edit; its saved colour stays server-owned. */
-  async restyleMarker(object) {
-    if (object.kind !== "marker" || !this.canEdit(object) || this.markerPicker.pending) return;
-    if (this.menu?.element?.contains(document.activeElement)) this.viewport.focus({ preventScroll: true });
-    this.markerPicker.color = objectMarkerColor(object.data);
-    const choice = await this.markerPicker.open();
-    // The marker may have changed or gone while the picker was open.
-    const current = this.store.get(object.id);
-    if (!choice || !current || !this.canEdit(current)) return;
-    /** @type {import("./types.js").ObjectPatch} */
-    const patch = { data: choice };
-    // A name a marker got automatically before is dropped, so the new style labels it; a name
-    // someone gave it stays.
-    if (current.data.name && current.data.name === t(`marker.style.${current.data.data.style}`)) patch.name = "";
-    this.sync.update(current.id, patch);
-  }
-
   /** A master plot's table: staff prepare it for adopting campaigns, without players or combat. */
   get isMaster() {
     return !!this.store.table?.master;
@@ -1917,7 +1761,7 @@ export class Table {
       { id: "media", label: "add.media", icon: "image", group: "table", when: gm, run: () => this.addMenu.chooseFiles() },
       { id: "note", label: "add.note", icon: "note", group: "table", when: () => this.may("note", "create"), run: () => this.addNote(this.camera.center()) },
       { id: "measure", label: "add.measure", icon: "measureLine", group: "table", when: () => this.may("measure", "create"), run: () => this.addMeasure(this.camera.center()) },
-      { id: "marker", label: "marker.add", group: "table", when: () => !this.isViewer && this.store.me.user_id != null, run: () => this.addMarker(this.camera.center()) },
+      { id: "marker", label: "marker.add", group: "table", when: () => !this.isViewer && this.store.me.user_id != null, run: () => this.markerTool.add(this.camera.center()) },
       {
         id: "path",
         label: "add.path",
@@ -2062,7 +1906,7 @@ export class Table {
   }
 
   /**
-   * Right click: the context menu of the object or the empty table (see `_menuAt`).
+   * Right click: the context menu of the object or the empty table (see `TableMenu.menuAt`).
    * @param {MouseEvent} event
    */
   _onContextMenu(event) {
@@ -2087,153 +1931,11 @@ export class Table {
    * @returns {boolean} whether there was a menu to open
    */
   _openMenu(object, clientX, clientY, options) {
-    const menu = this._menuAt(object, clientX, clientY);
+    const menu = this.tableMenu.menuAt(object, clientX, clientY);
     if (!menu) return false;
     if (menu.select) this.selection.set(menu.select);
     this.menu.open(clientX, clientY, menu.items, options);
     return true;
-  }
-
-  /**
-   * The marker entries of an object's menu: a marker placed here (not on tokens) and, on a marker
-   * the user may edit, its restyle.
-   * @param {TableObject} object
-   * @param {number} clientX
-   * @param {number} clientY
-   * @returns {import("./ContextMenu.js").MenuItem[]}
-   */
-  _markerItems(object, clientX, clientY) {
-    /** @type {import("./ContextMenu.js").MenuItem[]} */
-    const items = [];
-    if (object.kind !== "token") {
-      const at = this.camera.screenToWorld(clientX, clientY);
-      items.push({ label: t("marker.addHere"), action: () => this.addMarker(at) });
-    }
-    if (object.kind === "marker" && this.canEdit(object)) {
-      const name = t(`marker.style.${object.data.data.style}`);
-      items.push({ label: t("marker.changeStyle", { name }), action: () => this.restyleMarker(object) });
-      // Listed in the saved views menu or not; the table shows it either way.
-      const navigation = object.data.data?.navigation === true;
-      items.push({
-        label: t("marker.navigation"),
-        checked: navigation,
-        action: () => this.sync.update(object.id, { data: { navigation: !navigation } }),
-      });
-    }
-    return items;
-  }
-
-  /**
-   * The context menu of `object` or the empty table, without opening it: the GM's quick actions
-   * for the object, or for the selection it belongs to (`select` then names the object to select
-   * first); a player's entries for the tokens they control. Null when there is none.
-   * @param {TableObject | null | undefined} object
-   * @param {number} clientX
-   * @param {number} clientY
-   * @returns {{items: import("./ContextMenu.js").MenuItem[], select: string[] | null} | null}
-   */
-  _menuAt(object, clientX, clientY) {
-    const at = { clientX, clientY };
-    const path = object && object.kind === PATH_KIND && this.canEdit(object) ? object : null;
-    /** @type {import("./ContextMenu.js").MenuItem | null} */
-    const openCharacter = this.canOpenCharacter(object)
-      ? {
-          label: t(
-            object.data.character_foe_id != null ? "pet.open" : object.data.character_id != null ? "character.open" : "foe.open",
-          ),
-          action: () => this.openCharacter(object),
-        }
-      : path
-        ? { label: t("menu.editPath"), action: () => this.pathTool.edit(path.id) }
-        : null;
-    if (!this.store.me.is_gm) {
-      // Players get a menu only on the tokens they control: their character, the combat. While
-      // they edit everything, also the light switch and delete.
-      const own = object && this.selection.has(object.id) ? this._selectedObjects() : object ? [object] : [];
-      const items = [...(openCharacter ? [openCharacter] : []), ...this._combatItems(own)];
-      if (!object) return { items: this._tableMenuItems(clientX, clientY), select: null };
-      items.push(...this._markerItems(object, clientX, clientY));
-      if (this.permissions.edit_all && own.length && own.every((o) => this.canCopyOrDelete(o))) {
-        items.push(...this._lightItems(own), {
-          label: t("menu.delete"),
-          danger: true,
-          separator: true,
-          action: () => {
-            this.actions.delete(own.map((o) => o.id));
-            this.selection.clear();
-          },
-        });
-      }
-      if (object.kind === "marker" && this.canCopyOrDelete(object) && !this.permissions.edit_all) {
-        items.push({
-          label: t("menu.delete"), danger: true, separator: true,
-          action: () => { this.actions.delete([object.id]); this.selection.remove(object.id); },
-        });
-      }
-      items.push(...this._creditItems(object, at));
-      if (!items.length) return null;
-      items[0].separator = false;
-      return { items, select: object.kind === "marker" && this.canEdit(object) && !this.selection.has(object.id) ? [object.id] : null };
-    }
-    if (!object) return { items: this._tableMenuItems(clientX, clientY), select: null };
-    const selected = this.selection.has(object.id);
-    const objects = selected ? this._selectedObjects() : [object];
-    const ids = objects.map((o) => o.id);
-    const allHidden = objects.every((o) => o.data.hidden);
-    const allLocked = objects.every((o) => o.data.locked);
-    const layers = new Set(objects.map((o) => o.data.layer));
-    const actions = this.actions;
-    // The marker entries form their own group, between the sheet and the visibility entries.
-    const markerItems = this._markerItems(object, clientX, clientY);
-    if (openCharacter && markerItems.length) markerItems[0].separator = true;
-    /** @type {import("./ContextMenu.js").MenuItem[]} */
-    const items = [
-      ...(openCharacter ? [openCharacter] : []),
-      ...markerItems,
-      {
-        label: t(allHidden ? "menu.show" : "menu.hide"),
-        action: () => actions.setHidden(ids, !allHidden),
-        separator: !!openCharacter || markerItems.length > 0,
-      },
-      { label: t(allLocked ? "menu.unlock" : "menu.lock"), action: () => actions.setLocked(ids, !allLocked) },
-      { label: t("menu.front"), action: () => actions.bringToFront(ids), separator: true },
-      { label: t("menu.back"), action: () => actions.sendToBack(ids) },
-    ];
-    // Measures always lie on the objects layer.
-    const hasMeasure = objects.some((o) => o.kind === MEASURE_KIND);
-    LAYERS.filter((layer) => !hasMeasure && !(layers.size === 1 && layers.has(layer))).forEach((layer, index) =>
-      items.push({
-        label: t("menu.toLayer", { layer: t(`layer.${layer}`) }),
-        action: () => actions.setLayer(ids, layer),
-        separator: index === 0,
-      }),
-    );
-    const movable = actions.arrangementObjects(ids).length;
-    for (const group of ARRANGE_GROUPS) {
-      group.filter((action) => movable >= minCount(action)).forEach((action, index) => items.push({
-        label: t(`arrange.${action}`), action: () => actions.arrange(ids, action), separator: index === 0,
-      }));
-    }
-    if (!this.isMaster) items.push({ label: t("menu.pull"), action: () => this.pullPlayers(boundsCenter(objects)), separator: true });
-    // On a map or image the characters can be gathered right there, and the map then carries them.
-    if (!this.isMaster && object.data.layer === "map") {
-      items.push({ ...this._gatherItem(this.camera.screenToWorld(clientX, clientY)), separator: false });
-    }
-    items.push(...this._combatItems(objects), ...this._lightItems(objects), ...this._creditItems(object, at));
-    const source = objects.length === 1 ? showcaseSourceOf(objects[0]) : null;
-    if (source && !this.isMaster) {
-      items.push({ label: t("menu.showcase"), action: () => this.showcaseSource(source), separator: true });
-    }
-    items.push({
-      label: t("menu.delete"),
-      danger: true,
-      separator: true,
-      action: () => {
-        actions.delete(ids);
-        this.selection.clear();
-      },
-    });
-    return { items, select: selected ? null : [object.id] };
   }
 
   /** @returns {TableObject[]} */
@@ -2673,31 +2375,6 @@ function div(className) {
  */
 function worldBounds(object) {
   return rotatedBounds(object.data);
-}
-
-/**
- * The centre of the objects' world bounding box.
- * @param {TableObject[]} objects
- */
-function boundsCenter(objects) {
-  const boxes = objects.map(worldBounds);
-  return {
-    x: (Math.min(...boxes.map((box) => box.minX)) + Math.max(...boxes.map((box) => box.maxX))) / 2,
-    y: (Math.min(...boxes.map((box) => box.minY)) + Math.max(...boxes.map((box) => box.maxY))) / 2,
-  };
-}
-
-/**
- * The campaign source a token was made from, for the showcase, or null.
- * @param {TableObject} object
- * @returns {{kind: string, id: number} | null}
- */
-function showcaseSourceOf(object) {
-  if (object.kind !== "token") return null;
-  if (object.data.foe_id != null) return { kind: "plot_foe", id: object.data.foe_id };
-  if (object.data.character_foe_id != null) return { kind: "pet", id: object.data.character_foe_id };
-  if (object.data.character_id != null) return { kind: "character", id: object.data.character_id };
-  return null;
 }
 
 /** @param {EventTarget | null} target */
