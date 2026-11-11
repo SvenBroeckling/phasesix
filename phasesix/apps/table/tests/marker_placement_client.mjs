@@ -41,7 +41,7 @@ table.role = "viewer";
 assert.equal(table.canEdit(marker(7)), false);
 table.role = null;
 
-const empty = table._menuAt(null, 20, 30);
+const empty = table.tableMenu.menuAt(null, 20, 30);
 assert.equal(empty.items.length, 1);
 assert.equal(empty.items[0].label, "Place a marker here…");
 empty.items[0].action();
@@ -58,22 +58,22 @@ const addEntry = table._addEntries().find((entry) => entry.id === "marker");
 assert.equal(addEntry.label, "marker.add");
 assert.equal(addEntry.when(), true);
 
-const atopNote = table._menuAt({ kind: "note", id: "note-1", data: { controlled_by: [], hidden: false, fogged: false } }, 10, 10);
+const atopNote = table.tableMenu.menuAt({ kind: "note", id: "note-1", data: { controlled_by: [], hidden: false, fogged: false } }, 10, 10);
 assert.equal(atopNote.items[0].label, "Place a marker here…");
-const atopToken = table._menuAt({ kind: "token", id: "token-1", data: { controlled_by: [], hidden: false, fogged: false } }, 10, 10);
+const atopToken = table.tableMenu.menuAt({ kind: "token", id: "token-1", data: { controlled_by: [], hidden: false, fogged: false } }, 10, 10);
 assert.equal(atopToken, null, "the objects-layer marker would be obscured by a token");
 
-const own = table._menuAt(marker(7), 10, 10);
+const own = table.tableMenu.menuAt(marker(7), 10, 10);
 assert.deepEqual(own.select, ["marker-7"], "right-click selection enables ordinary copy/paste");
 assert.ok(own.items.some((item) => item.label === "Change marker style: Pin…"));
 table.selection.set(["marker-7"]);
 own.items.find((item) => item.label === "Delete").action();
 assert.deepEqual(calls.splice(0), [["delete", "marker-7"]]);
 assert.equal(table.selection.has("marker-7"), false);
-const other = table._menuAt(marker(8), 10, 10);
+const other = table.tableMenu.menuAt(marker(8), 10, 10);
 assert.equal(other.items.some((item) => item.label === "Delete" || item.label.startsWith("Change marker style")), false);
 table.store.me.is_gm = true;
-const gmMenu = table._menuAt(marker(8), 10, 10);
+const gmMenu = table.tableMenu.menuAt(marker(8), 10, 10);
 assert.ok(gmMenu.items.some((item) => item.label === "Place a marker here…"));
 assert.ok(gmMenu.items.some((item) => item.label === "Change marker style: Pin…"));
 assert.ok(gmMenu.items.some((item) => item.label === "Delete"));
@@ -81,35 +81,35 @@ table.store.me.is_gm = false;
 table.store.objects.set("marker-7", marker(7)).set("marker-8", marker(8));
 assert.deepEqual(table._copyableIds(["marker-7", "marker-8"]), ["marker-7"]);
 
-await table.restyleMarker(marker(7));
+await table.markerTool.restyle(marker(7));
 assert.deepEqual(calls.shift(), ["update", "marker-7", { data: { group: "effect", style: "magic-circle" } }]);
 // An automatic name from before is dropped, so the new style labels it.
 const automatic = marker(7);
 automatic.data.name = "Pin";
 table.store.objects.set("marker-7", automatic);
-await table.restyleMarker(automatic);
+await table.markerTool.restyle(automatic);
 assert.deepEqual(calls.shift(), ["update", "marker-7", { name: "", data: { group: "effect", style: "magic-circle" } }]);
 const named = marker(7);
 named.data.name = "Mystery gate";
 table.store.objects.set("marker-7", named);
-await table.restyleMarker(named);
+await table.markerTool.restyle(named);
 assert.deepEqual(calls.shift(), ["update", "marker-7", { data: { group: "effect", style: "magic-circle" } }], "custom names survive restyling");
-await table.restyleMarker(marker(8));
+await table.markerTool.restyle(marker(8));
 assert.equal(calls.length, 0);
 // Deleted while the picker was open: nothing is sent for the stale object.
 table.store.objects.clear();
-await table.restyleMarker(marker(7));
+await table.markerTool.restyle(marker(7));
 assert.equal(calls.length, 0);
 
 table.markerPicker.open = async () => null;
-await table.addMarker({ x: 20, y: 30 });
+await table.markerTool.add({ x: 20, y: 30 });
 assert.equal(calls.length, 0, "cancel does not create an object");
 table.role = "viewer";
-await table.addMarker({ x: 20, y: 30 });
+await table.markerTool.add({ x: 20, y: 30 });
 assert.equal(calls.length, 0);
 
 const rendered = { kind: "marker", data: { data: { group: "effect", style: "magic-circle" } }, element: { attributes: {}, setAttribute(key, value) { this.attributes[key] = value; } } };
-table._labelMarker(rendered);
+table.markerTool.label(rendered);
 assert.equal(rendered.element.attributes["aria-label"], "Marker: Magic circle");
 assert.equal(rendered.element.title, "Marker: Magic circle");
 assert.equal(Object.values(MARKER_STYLES).flat().length, 21);
@@ -127,9 +127,9 @@ const battlemap = { id: "bm", kind: "image", data: { id: "bm", kind: "image", la
   height: 1000, rotation: 0, z: 0, locked: false, hidden: false, fogged: false, controlled_by: [], data: { grid: { enabled: true, size: 50 } } } };
 table.store.objects.clear();
 table.store.objects.set("bm", battlemap);
-assert.equal(table._markerSize("effect", { x: 500, y: 500 }), 150);
-assert.equal(table._markerSize("effect", { x: 5000, y: 500 }), 200);
-assert.equal(table._markerSize("position", { x: 500, y: 500 }), 64);
+assert.equal(table.markerTool.size("effect", { x: 500, y: 500 }), 150);
+assert.equal(table.markerTool.size("effect", { x: 5000, y: 500 }), 200);
+assert.equal(table.markerTool.size("position", { x: 500, y: 500 }), 64);
 // Effects never snap; position markers keep their snap.
 const box = { x: 510, y: 510, width: 64, height: 64, rotation: 0 };
 assert.equal(table._snap({ kind: "marker", data: { id: "fx", layer: "objects", data: { group: "effect" } } }, box), null);
@@ -138,6 +138,6 @@ assert.notEqual(table._snap({ kind: "marker", data: { id: "pin", layer: "objects
 table.store.me.is_gm = true;
 const gathered = [];
 table.actions.gatherTokens = (at) => { gathered.push(at); return true; };
-table._menuAt(battlemap, 10, 10).items.find((item) => item.label === "Bring character tokens here").action();
+table.tableMenu.menuAt(battlemap, 10, 10).items.find((item) => item.label === "Bring character tokens here").action();
 assert.deepEqual(gathered, [{ x: 110, y: -40 }]);
 table.store.me.is_gm = false;
