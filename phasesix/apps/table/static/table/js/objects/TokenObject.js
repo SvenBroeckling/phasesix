@@ -103,6 +103,16 @@ export class TokenObject extends TableObject {
     const size = Math.min(this.data.width, this.data.height);
     const scale = Math.min(Math.max(Math.sqrt(size / LABEL_BASE_SIZE), 1), LABEL_MAX_SCALE);
     this.element.style.setProperty("--token-scale", scale.toFixed(3));
+    if (this.visualPoint) this.setVisualPosition(this.visualPoint);
+  }
+
+  /** Only the rendered position eases; data and `serializeTransform()` stay authoritative. */
+  /** @param {{x: number, y: number} | null} point */
+  setVisualPosition(point) {
+    /** @type {{x: number, y: number} | null} */
+    this.visualPoint = point ? { x: point.x, y: point.y } : null;
+    const { x, y } = this.visualPoint || this.data;
+    this.element.style.transform = `translate(${x}px, ${y}px) rotate(${this.data.rotation}deg)`;
   }
 
   get minSize() {

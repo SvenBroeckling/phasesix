@@ -613,6 +613,17 @@ def table_labels() -> dict[str, str]:
         "perm.props": pgettext("table", "3D props"),
         "settings.saveError": pgettext("table", "Could not save: {message}"),
         "perf.title": pgettext("table", "Performance"),
+        "trail.title": pgettext("table", "Token trails"),
+        "trail.style": pgettext("table", "Trail style"),
+        "trail.hint": pgettext(
+            "table",
+            "Only on this device; reduced motion or disabled image effects hide trails.",
+        ),
+        "trail.none": pgettext("table", "None"),
+        "trail.steps": pgettext("table", "Footsteps"),
+        "trail.stars": pgettext("table", "Stars"),
+        "trail.sparks": pgettext("table", "Sparks"),
+        "trail.rainbow": pgettext("table", "Rainbow"),
         "perf.intro": pgettext(
             "table",
             "Effects cost computing power. Switch off what slows this device down: it changes only here, everyone else at the table sees the same as before.",
