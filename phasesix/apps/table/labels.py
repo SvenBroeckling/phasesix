@@ -616,7 +616,8 @@ def table_labels() -> dict[str, str]:
         "trail.title": pgettext("table", "Token trails"),
         "trail.style": pgettext("table", "Trail style"),
         "trail.hint": pgettext(
-            "table", "Only on this device; reduced motion or disabled image effects hide trails."
+            "table",
+            "Only on this device; reduced motion or disabled image effects hide trails.",
         ),
         "trail.none": pgettext("table", "None"),
         "trail.steps": pgettext("table", "Footsteps"),
