@@ -1,5 +1,5 @@
 // @ts-check
-import { MARKER_STYLES, markerArt, markerColor } from "./markerStyles.js";
+import { MARKER_STYLES, markerArt, objectMarkerColor } from "./markerStyles.js";
 import { TableObject } from "./TableObject.js";
 
 /** A server-owned marker in its creator's colour. The SVG changes only when its style does. */
@@ -12,7 +12,7 @@ export class MarkerObject extends TableObject {
     this.content.classList.add("table-marker");
     this.content.dataset.group = group;
     this.content.dataset.style = style;
-    this.content.style.setProperty("--marker-color", markerColor(data.color, this.data.created_by_id));
+    this.content.style.setProperty("--marker-color", objectMarkerColor(this.data));
     if (this.renderedStyle !== key) {
       this.content.replaceChildren(markerArt(group, style));
       this.renderedStyle = key;

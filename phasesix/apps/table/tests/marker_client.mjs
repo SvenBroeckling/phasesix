@@ -90,6 +90,12 @@ automatic.applyPatch({ data: { style: "banner" } });
 assert.equal(automatic.content.properties["--marker-color"], "#112233");
 setUserColors({});
 assert.equal(markerColor(null), "var(--table-accent)", "no colour and no creator");
+// A table copy is the copier's but shows its creator's colour (data.color_user_id).
+const copied = createObject({ ...wire("copy", "position", "pin", null), created_by_id: 1 });
+copied.applyPatch({ data: { color_user_id: 610 } });
+assert.equal(copied.content.properties["--marker-color"], autoHue360);
+copied.applyPatch({ data: { color_user_id: null } });
+assert.equal(copied.content.properties["--marker-color"], "var(--table-accent)", "its creator is gone");
 marker.setData(wire("saved", "position", "banner", "#123456"));
 assert.equal(marker.content.dataset.style, "banner", "reloaded state selects saved style");
 assert.notEqual(marker.content.children[0], originalGlyph);

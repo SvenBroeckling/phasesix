@@ -49,13 +49,11 @@ const { isTrailPlayerColor } = await import("../static/table/js/trailColors.js")
 // The trail is a device choice with a quiet default; "token-motion" and reduce effects hide it.
 assert.deepEqual(settings.TOKEN_TRAIL_STYLES, ["none", "steps", "stars", "sparks", "rainbow"]);
 assert.equal(settings.tokenTrailStyle(), "steps");
-for (const style of ["none", "stars", "sparks", "rainbow"]) {
+for (const style of ["none", "stars", "sparks", "rainbow", "steps"]) {
   settings.setTokenTrailStyle(style);
   assert.equal(settings.tokenTrailStyle(), style);
-  assert.equal(storage.get(settings.TOKEN_TRAIL_STYLE_KEY), style, "a choice other than the default is stored");
+  assert.equal(storage.get(settings.TOKEN_TRAIL_STYLE_KEY), style, "every choice is stored, the default too");
 }
-settings.setTokenTrailStyle("steps");
-assert.equal(storage.has(settings.TOKEN_TRAIL_STYLE_KEY), false);
 assert.throws(() => settings.setTokenTrailStyle("invalid"), RangeError);
 assert.equal(settings.activeTokenTrailStyle(), "steps");
 for (const [off, on] of [

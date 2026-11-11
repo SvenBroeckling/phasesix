@@ -141,8 +141,8 @@ export function setTokenTrailStyle(style) {
   if (!TOKEN_TRAIL_STYLES.includes(style)) throw new RangeError("unknown token trail style");
   trailStyleCache = style;
   try {
-    if (style === DEFAULT_TOKEN_TRAIL_STYLE) window.localStorage.removeItem(TOKEN_TRAIL_STYLE_KEY);
-    else window.localStorage.setItem(TOKEN_TRAIL_STYLE_KEY, style);
+    // Stored even when it is the default, so a later change of the default keeps every choice.
+    window.localStorage.setItem(TOKEN_TRAIL_STYLE_KEY, style);
   } catch {
     // Storage blocked: the choice lasts for this page only.
   }
