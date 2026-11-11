@@ -42,6 +42,10 @@ PROMPT_NOTES = """\
 The world: the authors of a user's world write its "name" and its description \
 ("description_1") to /worlds/<world>.md; core worlds are edited by staff only.
 
+Images: before you generate any image for this world (a page image, the world's \
+image), read /worlds/<world>/image-prompt.md and follow it. Its authors write \
+the world's own prompt there ("image_prompt").
+
 Wiki pages:
 - Create a page with write("/worlds/<world>/wiki/", {"name": ..., "text": ...}); \
 pass "parent" (the parent page's path) to nest it. The result is the new page's \
@@ -71,6 +75,12 @@ WORLD_FIELDS = {
     "description_1": "Markdown. The world's description at the top of its page.",
 }
 WORLD_SLOTS = ["main"]
+IMAGE_PROMPT_FIELDS = {
+    "image_prompt": (
+        "Plain text, usually English: how images for this world should look "
+        "(style, palette, mood, recurring motifs). Empty removes it."
+    ),
+}
 WIKI_SLOTS = ["main", "additional"]
 WORLD_TRANSLATED = ("name", "brand_claim", *(f"description_{n}" for n in (1, 2, 3)))
 REVISION_COMMENT = "Edited via LLM access"
@@ -133,6 +143,20 @@ def untranslated(obj, fields):
         if not getattr(obj, f"{field}_{lang}") and getattr(obj, f"{field}_{fallback}")
     ]
     return missing or None
+
+
+def image_prompt_path(world_path):
+    """The image prompt of the world at ``world_path`` (``/worlds/<slug>.md``),
+    for the documents set in it; None without a readable world."""
+    if not world_path or not world_path.startswith("/worlds/"):
+        return None
+    return world_path.removesuffix(".md") + "/image-prompt.md"
+
+
+def text_editable(world, user):
+    """Who writes a world's texts here: the authors of a user's world (core
+    worlds are edited by staff in the admin)."""
+    return not world.is_core and world.may_edit(user)
 
 
 def save_revision(obj, user):
@@ -240,10 +264,15 @@ class WorldConcept(WorldDoc):
             Entry(link("world-index", world=world.slug), "Wiki", "Top-level pages."),
             Entry(link("wiki-index", world=world.slug), "All wiki pages", None),
             Entry(link("world-foes", world=world.slug), "Foes", None),
+            Entry(
+                link("world-image-prompt", world=world.slug),
+                "Image prompt",
+                "Read it before you generate any image for this world.",
+            ),
         ]
         body = "\n\n".join(text.strip() for text in descriptions if text)
         body += "\n\n## Contents\n\n" + "\n".join(map(bullet, contents))
-        editable = self.text_editable(world)
+        editable = text_editable(world, self.user)
         return document(
             "world",
             world.name,
@@ -260,12 +289,9 @@ class WorldConcept(WorldDoc):
             links=linked_pages(self.pages(), *descriptions),
         )
 
-    def text_editable(self, world):
-        return not world.is_core and world.may_edit(self.user)
-
     def write(self, fields):
         world = self.world_object
-        if not self.text_editable(world):
+        if not text_editable(world, self.user):
             raise PermissionDenied("You may not edit this world.")
         fields = dict(fields)
         name = fields.pop("name", None)
@@ -289,6 +315,57 @@ class WorldConcept(WorldDoc):
         check_slot(slot, WORLD_SLOTS)
         save_image(world, image, copyright=copyright, copyright_url=copyright_url)
         return image_url(world.image)
+
+
+class WorldImagePrompt(WorldDoc):
+    """How images for the world should look, for the LLM that generates them.
+
+    Everyone who reads the world reads it; its authors write it, like the
+    world's texts. Without a prompt of its own a world shows its extension's
+    ``image_prompt_prefix`` (read-only), else says that there is none.
+    """
+
+    def read(self):
+        world = self.world_object
+        editable = text_editable(world, self.user)
+        prompt = world.image_prompt.strip()
+        fallback = (
+            (world.extension.image_prompt_prefix or "").strip()
+            if world.extension
+            else ""
+        )
+        if prompt:
+            source, body, description = "world", prompt, None
+        elif fallback:
+            source, body = "extension", fallback
+            description = (
+                "The world has no image prompt of its own. This is the prompt "
+                "prefix of its extension (read-only); follow it."
+            )
+        else:
+            source, body = None, ""
+            description = "The world has no image prompt yet. Match the style of its existing images."
+        return document(
+            "world-image-prompt",
+            f"{world.name}: image prompt",
+            body,
+            description=description,
+            editable=editable,
+            fields=IMAGE_PROMPT_FIELDS if editable else {},
+            world=link("world", world=world.slug),
+            source=source,
+        )
+
+    def write(self, fields):
+        world = self.world_object
+        if not text_editable(world, self.user):
+            raise PermissionDenied("You may not edit this world.")
+        fields = dict(fields)
+        if isinstance(fields.get("image_prompt"), str):
+            fields["image_prompt"] = fields["image_prompt"].strip()
+        assign(world, fields, IMAGE_PROMPT_FIELDS)
+        save_revision(world, self.user)
+        return link("world-image-prompt", world=world.slug)
 
 
 class WorldIndex(WorldDoc):
@@ -482,4 +559,9 @@ patterns = [
     path("worlds/<slug:world>/wiki/index.md", WikiIndex, name="wiki-index"),
     path("worlds/<slug:world>/wiki/<slug:slug>.md", WikiConcept, name="wiki"),
     path("worlds/<slug:world>/foes/index.md", WorldFoes, name="world-foes"),
+    path(
+        "worlds/<slug:world>/image-prompt.md",
+        WorldImagePrompt,
+        name="world-image-prompt",
+    ),
 ]

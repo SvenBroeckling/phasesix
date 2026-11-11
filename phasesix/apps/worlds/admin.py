@@ -74,6 +74,10 @@ class WorldAdmin(ModelAdmin):
             },
         ),
         (
+            _("AI images"),
+            {"fields": ("image_prompt",), "classes": ("collapse",)},
+        ),
+        (
             _("Domains and units"),
             {
                 "fields": (

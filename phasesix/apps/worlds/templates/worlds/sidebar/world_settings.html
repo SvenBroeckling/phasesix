@@ -12,6 +12,7 @@
     {% bootstrap_field form.name %}
     {% bootstrap_field form.description %}
     {% bootstrap_field form.image %}
+    {% bootstrap_field form.image_prompt %}
     {% if may_manage %}{% bootstrap_field form.visibility %}{% endif %}
     {% if private_warning %}
       {# Asked once: the form sent again with confirm_private saves the world as private. #}

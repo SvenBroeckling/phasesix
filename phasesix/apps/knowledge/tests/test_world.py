@@ -192,6 +192,47 @@ class WikiWriteTest(WorldTestCase):
             expect_error=True,
         )
 
+    def test_the_image_prompt_is_read_by_readers_and_written_by_authors(self):
+        own = World.objects.create(
+            name_de="Eigen", brand_name_de="Eigen", slug="eigen", created_by=self.owner
+        )
+        own.members.add(self.user)
+        path = "/worlds/eigen/image-prompt.md"
+        self.assertIn(path, self.call("read", path="/worlds/eigen.md"))
+        empty = self.call("read", path=path)
+        self.assertIn("no image prompt yet", empty)
+        self.assertIn("editable: true", empty)
+        # Long Markdown with headings, code blocks and HTML-like text comes back
+        # exactly as written (only surrounding blank space is dropped).
+        prompt = (
+            "# Image style\n\nOne look for <every> image & plot:\n\n"
+            "```\nA heavy oil painting, about YEAR.\n```\n\n"
+            + '- Upload with image_upload_url(path, slot="main").\n'
+            * 40
+        ).strip()
+        self.call("write", path=path, fields={"image_prompt": f"  {prompt}\n\n"})
+        own.refresh_from_db()
+        self.assertEqual(own.image_prompt, prompt)
+        self.assertTrue(self.call("read", path=path).endswith(f"\n\n{prompt}\n"))
+        for fields in ({"image_prompt": 3}, {"style": "x"}):
+            with self.subTest(fields=fields):
+                self.call("write", path=path, fields=fields, expect_error=True)
+        # A core world is edited in the admin; without its own prompt it shows
+        # its extension's prefix, read-only, to every reader.
+        self.world.extension.image_prompt_prefix = "Oil painting, warm light."
+        self.world.extension.save()
+        core = self.call("read", path="/worlds/welt/image-prompt.md")
+        self.assertIn("Oil painting, warm light.", core)
+        self.assertIn('source: "extension"', core)
+        self.assertIn("editable: false", core)
+        self.call(
+            "write",
+            token=self.owner_token,
+            path="/worlds/welt/image-prompt.md",
+            fields={"image_prompt": "Mine"},
+            expect_error=True,
+        )
+
     def test_reader_cannot_update_a_page(self):
         self.call(
             "write",

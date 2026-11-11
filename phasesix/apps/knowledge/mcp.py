@@ -183,7 +183,8 @@ TOOLS = [
             "frontmatter lists image_slots; it replaces the image in that slot. "
             "Meant for small images: if you can run shell commands, get an "
             "upload URL with image_upload_url and upload the file with curl "
-            "instead. Returns the image URL."
+            "instead. Returns the image URL. Generate images for a world's "
+            "content as /worlds/<slug>/image-prompt.md describes."
         ),
         "inputSchema": {
             "type": "object",
@@ -211,7 +212,8 @@ TOOLS = [
             'curl -T portrait.png "<url>" or curl -F file=@portrait.png '
             '"<url>" uploads it without an Authorization header and replaces '
             "the image in that slot. The URL works for one upload and expires "
-            f"after {UPLOAD_URL_MAX_AGE // 60} minutes."
+            f"after {UPLOAD_URL_MAX_AGE // 60} minutes. Generate images for a "
+            "world's content as /worlds/<slug>/image-prompt.md describes."
         ),
         "inputSchema": {
             "type": "object",
@@ -231,7 +233,9 @@ TOOLS = [
             'file=@map.jpg "<url>" uploads the file without an Authorization '
             "header and creates the object; the answer is JSON with its path. "
             "The URL works for one upload and expires after "
-            f"{UPLOAD_URL_MAX_AGE // 60} minutes."
+            f"{UPLOAD_URL_MAX_AGE // 60} minutes. Generate maps and images as "
+            "the image prompt of the campaign's world "
+            "(/worlds/<slug>/image-prompt.md) describes."
         ),
         "inputSchema": {
             "type": "object",
