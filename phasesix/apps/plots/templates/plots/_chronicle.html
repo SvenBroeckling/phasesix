@@ -19,7 +19,7 @@
     {% trans "GM description" as gm_description_label %}
     <div class="story-beat{% if gm_view and plot.gm_description %} has-seal{% endif %}">
       {% if plot.player_abstract %}
-        <div class="story-prose story-abstract">{{ plot.player_abstract|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+        <div class="story-prose story-abstract{% if chronicle.opening_drop_cap %} has-drop-cap{% endif %}">{{ plot.player_abstract|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
       {% endif %}
       {% include "plots/_chronicle_spoiler.html" with text=plot.gm_description label=gm_description_label %}
     </div>
