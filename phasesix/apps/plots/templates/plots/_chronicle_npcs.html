@@ -1,5 +1,5 @@
 {% load i18n portal_extras rules_extras thumbnail %}
-{# The NPCs of a chronicle, on the library page only (``gm_view``): portrait, name, description and notes, the private notes behind a spoiler. #}
+{# The NPCs of a chronicle, only with ``gm_view`` (chronicle.may_see_spoilers): portrait, name, description and notes, the private notes behind a spoiler. #}
 {% if gm_view and chronicle.npcs %}
   <h2 class="mt-5 world-section-heading">{% trans "NPCs" %}</h2>
   <div class="row row-cols-1 row-cols-lg-2 g-4 mt-1">

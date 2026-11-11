@@ -844,8 +844,9 @@ class ChronicleTests(TestCase):
             "world:wiki_page", kwargs={"world_slug": "chronikwelt", "slug": "hafen"}
         )
         self.assertContains(response, f'<a href="{page_url}">den Hafen</a>', html=True)
-        # The chronicle tells the chapters and scenes with their material, but
-        # never the GM texts, the NPCs or the held material.
+        # The chronicle tells the chapters and scenes with their material; the
+        # GM texts and NPCs wait behind spoilers (chronicle.may_see_spoilers),
+        # the held material is never shown.
         chronicle = response.context["chronicle"]
         self.assertEqual(
             [chapter.name for chapter in chronicle.chapters], ["Das Wasser steigt"]
@@ -860,14 +861,9 @@ class ChronicleTests(TestCase):
         self.assertEqual([handout.name for handout in chronicle.handouts], ["Brief"])
         for text in ("SPIELER-KAPITEL", "SPIELER-SZENE", "Hoch und weiß."):
             self.assertContains(response, text)
-        for text in (
-            "GM-BESCHREIBUNG",
-            "GM-NOTIZ-KAPITEL",
-            "GM-NOTIZ-SZENE",
-            "GM-SCHURKE",
-            "GM-VERSTECK",
-        ):
-            self.assertNotContains(response, text)
+        self.assertContains(response, "data-chronicle-spoiler>", count=3)
+        self.assertNotContains(response, "<details open")
+        self.assertNotContains(response, "GM-VERSTECK")
         # Masters of other worlds are told only on their own world.
         self.assertEqual(
             self.client.get(self.chronicle_url(self.foreign)).status_code, 404

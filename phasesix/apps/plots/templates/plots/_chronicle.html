@@ -1,6 +1,6 @@
 {% load i18n rules_extras thumbnail %}
 {# A master plot told safe for players: needs ``plot``, ``chronicle`` (apps.plots.chronicle.Chronicle) and ``wiki_links``. #}
-{# With ``gm_view`` (the library page) the GM texts follow in collapsed spoiler blocks. #}
+{# With ``gm_view`` (see chronicle.may_see_spoilers) the GM texts follow in collapsed spoiler blocks. #}
 {% if plot.image %}
   {% thumbnail plot.image '1024' as im %}
     <a class="d-none d-lg-block toggle-lightbox" href="{{ plot.image.url }}" data-gallery="chronicle" data-caption="{{ plot }}">

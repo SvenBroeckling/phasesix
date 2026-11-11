@@ -1,8 +1,7 @@
 from django.contrib.auth.models import User
 from django.test import TestCase
-from django.urls import reverse
 
-from apps.plots.chronicle import Chronicle
+from apps.plots.chronicle import Chronicle, chronicle_context
 from apps.plots.models import HOLDING_ELEMENT_NAME, Handout, Plot
 from apps.rules.models import Extension
 from apps.worlds.models import World
@@ -95,28 +94,24 @@ class ChronicleNpcTests(TestCase):
         self.assertEqual([n.text for n in innkeeper.public_notes], ["Kennt jeden."])
         self.assertEqual([n.text for n in innkeeper.gm_notes], ["HELLA-GEHEIMNIS"])
 
-    def test_npcs_are_shown_on_the_library_page_only(self):
-        response = self.client.get(
-            reverse("plots:library_plot", kwargs={"pk": self.master.pk})
-        )
-        self.assertTrue(response.context["gm_view"])
-        self.assertContains(response, "Wirtin Hella")
-        # The private note waits, collapsed, in the spoiler of the NPC card.
-        self.assertRegex(
-            response.content.decode(),
-            r'(?s)<details class="chronicle-spoiler[^"]*"[^>]*>(?:(?!</details>).)*'
-            r"HELLA-GEHEIMNIS",
-        )
-        self.assertNotContains(response, "<details open")
+    def test_every_visitor_may_open_the_spoilers_on_both_pages(self):
+        # One rule for the world's chronicle page and the library page
+        # (``chronicle_context``): the GM content, NPCs included, is there for
+        # anonymous visitors, players and staff alike, behind spoilers.
+        from django.contrib.auth.models import AnonymousUser
 
-        response = self.client.get(
-            reverse(
-                "world:chronicle",
-                kwargs={"world_slug": self.world.slug, "pk": self.master.pk},
-            )
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(response.context.get("gm_view"))
-        self.assertContains(response, "Speisekarte")
-        for text in ("Wirtin Hella", "HELLA-GEHEIMNIS"):
-            self.assertNotContains(response, text)
+        player = User.objects.create_user("npc-player")
+        staff = User.objects.get(username="npc-staff")
+        for user in (AnonymousUser(), player, staff):
+            with self.subTest(user=user):
+                context = chronicle_context(self.master, user, self.world)
+                self.assertTrue(context["gm_view"])
+                self.assertEqual(context["may_edit_plot"], user.is_staff)
+                self.assertIn(
+                    "HELLA-GEHEIMNIS",
+                    [
+                        note.text
+                        for npc in context["chronicle"].npcs
+                        for note in npc.gm_notes
+                    ],
+                )

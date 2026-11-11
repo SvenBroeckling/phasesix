@@ -24,7 +24,7 @@ from django_htmx.http import HttpResponseClientRedirect
 from transmeta import fallback_language, get_real_fieldname_in_each_language
 
 from apps.characters.models import Character
-from apps.plots.chronicle import Chronicle, world_chronicles
+from apps.plots.chronicle import chronicle_context, world_chronicles
 from apps.worlds import kickoff, master
 from apps.worlds.forms import (
     CreateWorldForm,
@@ -33,7 +33,6 @@ from apps.worlds.forms import (
     WikiPageTextForm,
 )
 from apps.worlds.models import WikiPage, World
-from apps.worlds.wiki_links import WikiLinks
 
 
 class WorldListView(ListView):
@@ -257,7 +256,7 @@ class WorldDetailView(VisibleMixin, DetailView):
 
 
 class ChronicleDetailView(DetailView):
-    """A master plot of the world, told safe for players (see ``Chronicle``)."""
+    """A master plot of the world, told like the library page (``chronicle_context``)."""
 
     context_object_name = "plot"
     template_name = "worlds/chronicle_detail.html"
@@ -273,9 +272,7 @@ class ChronicleDetailView(DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["world"] = self.world
-        context["chronicle"] = Chronicle(self.object)
-        context["wiki_links"] = WikiLinks(self.world)
-        context["may_edit_plot"] = self.object.may_edit(self.request.user)
+        context.update(chronicle_context(self.object, self.request.user, self.world))
         return context
 
 

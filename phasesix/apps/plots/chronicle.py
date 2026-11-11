@@ -1,17 +1,17 @@
-"""Chronicles: master plots told on their world's page, safe for players.
+"""Chronicles: master plots told on public pages, safe for players.
 
 A master is canon of its world. Its chronicle shows the abstract, the
 chapters and scenes with their player summaries, and the locations and
-handouts; never GM notes, the GM description, NPCs or foes. The visibility
-flags are ignored, as a master hides everything from players again (see
-``Plot.make_master``). The GM-only holding element is left out with what it
-holds.
+handouts. The visibility flags are ignored, as a master hides everything from
+players again (see ``Plot.make_master``). The GM-only holding element is left
+out with what it holds.
 
-The library page (``PlotLibraryDetailView``) tells the same chronicle with
-``gm_view``, for every visitor: the GM description and the chapters' and
-scenes' GM notes follow in collapsed spoiler blocks, and a gallery shows the
-NPCs (``Chronicle.npcs``) with their private notes in such a spoiler. The
-world's chronicle page stays safe for players.
+Two pages tell a chronicle, the world's chronicle page
+(``ChronicleDetailView``) and the library page (``PlotLibraryDetailView``),
+both through ``chronicle_context`` and ``plots/_chronicle_page.html``. Its GM
+content (the GM description, the chapters' and scenes' GM notes and the NPCs
+with their notes) follows in collapsed spoiler blocks for who
+``may_see_spoilers``: every visitor.
 """
 
 from collections import defaultdict
@@ -21,6 +21,7 @@ from django.utils.functional import cached_property
 from apps.characters.models import Character
 from apps.plots.models import HOLDING_ELEMENT_NAME, Handout, Location, Plot
 from apps.plots.visibility import roman_numeral
+from apps.worlds.wiki_links import WikiLinks
 
 
 def world_chronicles(world, user):
@@ -45,6 +46,28 @@ def library_plots(user, world=None):
         .select_related("world_extension", "epoch_extension")
         .order_by("-created_at", "-pk")
     )
+
+
+def may_see_spoilers(plot, user):
+    """Whether ``user`` may open a chronicle's GM content, the single switch
+    for both pages.
+
+    Everyone may (user decision, 2026-11-11): the GM content waits collapsed
+    behind spoiler toggles, so a game master can judge a plot before adopting
+    it, and anyone who opens a spoiler, anonymous visitors included, reads it.
+    """
+    return True
+
+
+def chronicle_context(plot, user, world):
+    """The context of ``plots/_chronicle_page.html`` for ``plot`` and ``user``;
+    ``world`` resolves its wiki links (None: they stay plain text)."""
+    return {
+        "chronicle": Chronicle(plot),
+        "gm_view": may_see_spoilers(plot, user),
+        "wiki_links": WikiLinks(world),
+        "may_edit_plot": plot.may_edit(user),
+    }
 
 
 class Chronicle:
@@ -100,8 +123,8 @@ class Chronicle:
 
     @cached_property
     def npcs(self):
-        """The plot's own NPCs that the shown elements link, for the library
-        page only (``gm_view``). Each carries its notes split into
+        """The plot's own NPCs that the shown elements link, shown with
+        ``gm_view``. Each carries its notes split into
         ``public_notes`` and ``gm_notes`` (the private ones, GM-only)."""
         npcs = list(
             self._linked(Character)
