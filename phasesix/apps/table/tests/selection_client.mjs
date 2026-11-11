@@ -3,8 +3,7 @@ import { Selection } from "../static/table/js/Selection.js";
 import { arrangePositions, rotatedBounds } from "../static/table/js/selectionGeometry.js";
 import { GmActions } from "../static/table/js/GmActions.js";
 
-globalThis.document = { documentElement: { lang: "en" } };
-const { Table } = await import("../static/table/js/Table.js");
+import { fakeStore, fakeTable } from "./js/fakes.mjs";
 
 const saved = new Map();
 globalThis.sessionStorage = { getItem: (key) => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) };
@@ -75,13 +74,11 @@ assert.deepEqual(updates.map(([id]) => id), ["b"]);
 assert.deepEqual(Object.keys(updates[0][1]).sort(), ["x", "y"]);
 
 function marquee(objects, mode, alt, gm = true) {
-  const chosen = new Selection();
-  chosen.setMode(mode);
-  const table = { _marquee: { pointerId: 1, startX: 0, startY: 0, additive: false, dragged: true },
-    marqueeElement: { hidden: false }, camera: { screenToWorld: (x, y) => ({ x, y }) },
-    store: { all: () => objects, me: { is_gm: gm } }, selection: chosen };
-  Table.prototype._onMarqueeEnd.call(table, { pointerId: 1, clientX: 400, clientY: 400, altKey: alt });
-  return [...chosen.ids];
+  const table = fakeTable({ store: fakeStore({ me: { is_gm: gm }, objects }),
+    _marquee: { pointerId: 1, startX: 0, startY: 0, additive: false, dragged: true } });
+  table.selection.setMode(mode);
+  table._onMarqueeEnd({ pointerId: 1, clientX: 400, clientY: 400, altKey: alt });
+  return [...table.selection.ids];
 }
 const tokens = [obj("token", 10, 10, 20, 20), obj("note", 20, 20, 20, 20),
   obj("hidden", 30, 30, 20, 20, 0, { hidden: true }), obj("locked", 40, 40, 20, 20, 0, { locked: true })];
@@ -92,37 +89,31 @@ assert.deepEqual(marquee(tokens, "all", true, false), ["token"]);
 assert.deepEqual(marquee(tokens, "all", false, true), ["token", "note", "hidden"]);
 // A click (no drag) selects a locked object for the GM, for its Inspector; never for a player.
 function click(target, gm) {
-  const chosen = new Selection();
-  const table = { _marquee: { pointerId: 1, startX: 0, startY: 0, additive: false, dragged: false, clickTarget: target },
-    marqueeElement: { hidden: false }, store: { me: { is_gm: gm } }, selection: chosen,
-    _clickSelectable: Table.prototype._clickSelectable };
-  Table.prototype._onMarqueeEnd.call(table, { pointerId: 1, clientX: 0, clientY: 0, altKey: false });
-  return [...chosen.ids];
+  const table = fakeTable({ store: fakeStore({ me: { is_gm: gm } }),
+    _marquee: { pointerId: 1, startX: 0, startY: 0, additive: false, dragged: false, clickTarget: target } });
+  table._onMarqueeEnd({ pointerId: 1, clientX: 0, clientY: 0, altKey: false });
+  return [...table.selection.ids];
 }
 assert.deepEqual(click(tokens[3], true), ["locked"]);
 assert.deepEqual(click(tokens[3], false), []);
 assert.deepEqual(click(tokens[2], false), []);
 assert.deepEqual(click(tokens[1], false), ["note"]);
-assert.equal(Table.prototype.canEdit.call({ store: { me: { is_gm: false, user_id: 1 } }, isViewer: false,
-  permissions: { edit_all: true } }, obj("fogged", 0, 0, 10, 10, 0, { fogged: true })), false);
-const preview = { selection, marqueeElement: { dataset: {} }, marqueeModeLabel: { textContent: "" } };
-Table.prototype._showMarqueeMode.call(preview, true);
+const player = fakeTable({ store: fakeStore({ me: { is_gm: false, user_id: 1 } }) });
+player.permissions.edit_all = true;
+assert.equal(player.canEdit(obj("fogged", 0, 0, 10, 10, 0, { fogged: true })), false);
+const preview = fakeTable({ selection, marqueeElement: { dataset: {} }, marqueeModeLabel: { textContent: "" } });
+preview._showMarqueeMode(true);
 assert.equal(preview.marqueeElement.dataset.mode, "tokens");
 assert.equal(preview.marqueeModeLabel.textContent, "Tokens");
-const menuTable = { store: { me: { is_gm: true } }, selection: { has: () => true },
-  camera: { screenToWorld: (x, y) => ({ x, y }) },
-  canOpenCharacter: () => false, canEdit: () => true, isMaster: true,
-  _selectedObjects: () => [a, b], _combatItems: () => [], _lightItems: () => [], _creditItems: () => [] };
-menuTable._markerItems = (object, x, y) => Table.prototype._markerItems.call(menuTable, object, x, y);
-menuTable.actions = { arrangementObjects: () => menuTable._selectedObjects(), arrange() {} };
-let labels = Table.prototype._menuAt.call(menuTable, a, 0, 0).items.map((item) => item.label);
+// The GM's arrange entries follow the selection: two objects align, three distribute.
+const menuTable = fakeTable({ store: fakeStore({ me: { is_gm: true }, table: { master: true }, objects: [a, b, c] }) });
+const labelsFor = (selected) => {
+  menuTable.selection.set(selected.map((object) => object.id));
+  return menuTable._menuAt(a, 0, 0).items.map((item) => item.label);
+};
+let labels = labelsFor([a, b]);
 assert.ok(labels.includes("Align left edges"));
 assert.ok(labels.includes("Arrange in a circle"));
 assert.equal(labels.includes("Distribute horizontally"), false);
-menuTable._selectedObjects = () => [a, b, c];
-labels = Table.prototype._menuAt.call(menuTable, a, 0, 0).items.map((item) => item.label);
-assert.ok(labels.includes("Distribute horizontally"));
-menuTable._selectedObjects = () => [a];
-labels = Table.prototype._menuAt.call(menuTable, a, 0, 0).items.map((item) => item.label);
-assert.equal(labels.includes("Align left edges"), false);
-
+assert.ok(labelsFor([a, b, c]).includes("Distribute horizontally"));
+assert.equal(labelsFor([a]).includes("Align left edges"), false);

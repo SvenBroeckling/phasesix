@@ -64,7 +64,7 @@ const entry = (id, extra = {}) => ({
 const labels = (log) => log.list.children.map((row) => row.children[1].textContent);
 
 const { DiceLog } = await import("../static/table/js/DiceLog.js");
-const { Table } = await import("../static/table/js/Table.js");
+const { fakeStore, fakeTable } = await import("./js/fakes.mjs");
 const root = new Element("div");
 const states = [];
 const log = new DiceLog({ root, url: "/table/1/dice-log/", onChange: (state) => states.push(state) });
@@ -164,27 +164,18 @@ assert.equal(log.status.textContent, "No rolls yet");
 
 // Table state gates the panel before any request; live rolls still feed the existing DiceTray.
 const gates = [];
-const fake = {
+const fake = fakeTable({
   diceLog: { setEnabled: (enabled) => gates.push(enabled), addLive: (roll) => gates.push(roll.roll_id) },
-  cloth: { apply() {} }, clothPattern: { apply() {} }, effects: { apply() {} },
-  ghostCursors: { setEnabled() {} }, settings: { setTable() {} },
-  store: { me: { user_id: 1, is_gm: false }, all: () => [] },
-  measureBar: { update() {} }, pathBar: { update() {} }, inspector: { update() {} },
-  addMenu: { hasEntries: false, close() {} }, hud: { setAdd() {}, setViews() {} },
-  savedViewsMenu: { setEnabled() {} }, _showSavedViews() {},
-  characterPanel: null, dice: { roll: () => Promise.resolve() },
-};
-Table.prototype._applyTable.call(fake, { master: true });
-Table.prototype._applyTable.call(fake, { master: false });
+  store: fakeStore({ me: { user_id: 1, is_gm: false } }),
+  dice: { roll: () => Promise.resolve() },
+});
+fake._applyTable({ master: true });
+fake._applyTable({ master: false });
 fake.store.me.user_id = null;
-Table.prototype._applyTable.call(fake, { master: false });
-Table.prototype._onDiceRolled.call(fake, live);
+fake._applyTable({ master: false });
+fake._onDiceRolled(live);
 assert.deepEqual(gates, [false, true, false, 4]);
 
 let animations = 0;
-Table.prototype._onDiceRolled.call({
-  diceLog: null,
-  characterPanel: null,
-  dice: { roll: () => { animations++; return Promise.resolve(); } },
-}, live);
+fakeTable({ dice: { roll: () => { animations++; return Promise.resolve(); } } })._onDiceRolled(live);
 assert.equal(animations, 1, "without an entitled log, only DiceTray handles the live roll");
