@@ -1,0 +1,2 @@
+{# Three pips, filled up to the plot's complexity (decorative; the word next to them says it). #}
+<span class="plot-scope-pips" aria-hidden="true">{% for pip in "123" %}<span class="plot-scope-pip{% if forloop.counter <= plot.complexity %} is-filled{% endif %}"></span>{% endfor %}</span>

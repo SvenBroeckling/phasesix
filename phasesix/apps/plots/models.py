@@ -4,12 +4,15 @@ from urllib.parse import urlencode
 
 from django.apps import apps as django_apps
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
 
@@ -43,6 +46,37 @@ HOLDING_ELEMENT_NAME = "NPCs and foes"
 STUB_PLOT_MARKER = "Created automatically from the campaign's NPCs and foes."
 
 
+# The most sessions a plot may name (``Plot.sessions_min``/``sessions_max``).
+MAX_SESSIONS = 99
+# Length bands for labels and filters, by the middle of a plot's session range:
+# band -> (lowest, highest) sum of ``sessions_min + sessions_max``, so that
+# 1 session is a one-shot, 2–3 short, 4–8 medium and 9 or more long, and a
+# range counts by its middle (3–5 sessions is medium).
+LENGTH_BANDS = {
+    "oneshot": (2, 2),
+    "short": (3, 6),
+    "medium": (7, 16),
+    "long": (17, None),
+}
+LENGTH_BAND_LABELS = {
+    "oneshot": _("One-shot"),
+    "short": _("Short"),
+    "medium": _("Medium"),
+    "long": _("Long"),
+}
+
+
+def length_band(sessions_min, sessions_max):
+    """The ``LENGTH_BANDS`` key of a session range, or None without one."""
+    if sessions_min is None or sessions_max is None:
+        return None
+    total = sessions_min + sessions_max
+    for band, (lowest, highest) in LENGTH_BANDS.items():
+        if total >= lowest and (highest is None or total <= highest):
+            return band
+    return None
+
+
 class PlotQuerySet(models.QuerySet):
     def templates(self):
         """Plots other campaigns can adopt: not in a campaign, not a campaign copy."""
@@ -56,6 +90,21 @@ class PlotQuerySet(models.QuerySet):
         if not user.is_authenticated:
             return templates.filter(is_homebrew=False)
         return templates.filter(Q(is_homebrew=False) | Q(created_by=user))
+
+    def of_length(self, band):
+        """Plots in a ``LENGTH_BANDS`` band; plots without a session range drop out."""
+        lowest, highest = LENGTH_BANDS[band]
+        plots = self.filter(
+            sessions_min__isnull=False, sessions_max__isnull=False
+        ).alias(sessions_total=F("sessions_min") + F("sessions_max"))
+        plots = plots.filter(sessions_total__gte=lowest)
+        if highest is not None:
+            plots = plots.filter(sessions_total__lte=highest)
+        return plots
+
+    def of_complexity(self, complexity):
+        """Plots of a ``Plot.Complexity``; plots without one drop out."""
+        return self.filter(complexity=complexity)
 
     def for_campaign(self, campaign):
         return self.filter(
@@ -81,6 +130,14 @@ class PlotQuerySet(models.QuerySet):
 
 class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     objects = PlotQuerySet.as_manager()
+
+    class Complexity(models.IntegerChoices):
+        # Linear, a clear goal, few NPCs: good for new groups and new GMs.
+        STRAIGHTFORWARD = 1, _("Straightforward")
+        # Several threads, investigation or choices that matter, some preparation.
+        INVOLVED = 2, _("Involved")
+        # Branching, intrigue, many factions and NPCs: needs a prepared GM.
+        INTRICATE = 3, _("Intricate")
 
     # A plot owns plot lore (see ``lore``), it is never lore itself, and
     # records its source in ``cloned_from``.
@@ -133,6 +190,31 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         blank=True,
         null=True,
     )
+    complexity = models.PositiveSmallIntegerField(
+        _("complexity"),
+        choices=Complexity.choices,
+        blank=True,
+        null=True,
+        help_text=_(
+            "Straightforward: linear, a clear goal, few NPCs. Involved: several "
+            "threads, investigation or choices that matter. Intricate: branching, "
+            "intrigue, many factions and NPCs, needs a prepared game master."
+        ),
+    )
+    sessions_min = models.PositiveSmallIntegerField(
+        _("sessions from"),
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_SESSIONS)],
+        help_text=_("How many sessions the plot takes, at least."),
+    )
+    sessions_max = models.PositiveSmallIntegerField(
+        _("sessions to"),
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_SESSIONS)],
+        help_text=_("At most; leave empty for a single number."),
+    )
     created_by = models.ForeignKey(
         "auth.User", verbose_name=_("created by"), on_delete=models.CASCADE
     )
@@ -150,6 +232,74 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     class Meta:
         verbose_name = _("plot")
         verbose_name_plural = _("plots")
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(complexity__isnull=True)
+                | Q(complexity__gte=1, complexity__lte=3),
+                name="plot_complexity_range",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(sessions_min__isnull=True, sessions_max__isnull=True)
+                    | Q(
+                        sessions_min__gte=1,
+                        sessions_max__gte=F("sessions_min"),
+                        sessions_max__lte=MAX_SESSIONS,
+                    )
+                ),
+                name="plot_sessions_range",
+            ),
+        ]
+
+    def clean(self):
+        """A single session count is a range from and to it; "to" needs a "from"."""
+        super().clean()
+        if self.sessions_max is not None and self.sessions_min is None:
+            raise ValidationError(
+                {"sessions_min": _("Give the lowest number of sessions too.")}
+            )
+        if self.sessions_min is not None and self.sessions_max is None:
+            self.sessions_max = self.sessions_min
+        if (
+            self.sessions_min is not None
+            and self.sessions_max is not None
+            and self.sessions_max < self.sessions_min
+        ):
+            raise ValidationError(
+                {"sessions_max": _("Must not be lower than the sessions from.")}
+            )
+
+    @property
+    def length_band(self):
+        """The plot's ``LENGTH_BANDS`` key, or None without a session range."""
+        return length_band(self.sessions_min, self.sessions_max)
+
+    def get_length_band_display(self):
+        """The plot's length band as a word ("Short"), blank without one."""
+        band = self.length_band
+        return LENGTH_BAND_LABELS[band] if band else ""
+
+    @property
+    def sessions_label(self):
+        """ "1 session (one-shot)", "about 4 sessions" or "3–5 sessions"; blank without."""
+        low, high = self.sessions_min, self.sessions_max
+        if low is None or high is None:
+            return ""
+        if low == high == 1:
+            return _("1 session (one-shot)")
+        if low == high:
+            return ngettext(
+                "about %(count)d session", "about %(count)d sessions", low
+            ) % {"count": low}
+        return _("%(low)d–%(high)d sessions") % {"low": low, "high": high}
+
+    def chapter_count(self):
+        """The plot's chapters: its top-level elements without the holding element."""
+        return (
+            self.plotelement_set.filter(parent__isnull=True)
+            .exclude(name=HOLDING_ELEMENT_NAME)
+            .count()
+        )
 
     def may_edit(self, user):
         """A campaign plot belongs to the campaign's game master, a template to staff."""
@@ -270,6 +420,9 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 backdrop_image_focal_y=self.backdrop_image_focal_y,
                 epoch_extension=self.epoch_extension,
                 world_extension=self.world_extension,
+                complexity=self.complexity,
+                sessions_min=self.sessions_min,
+                sessions_max=self.sessions_max,
                 cloned_from=None if master else self,
                 created_by=owner,
                 campaign=campaign,

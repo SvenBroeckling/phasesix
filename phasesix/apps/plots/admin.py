@@ -83,7 +83,13 @@ class PlotElementInline(StackedInline):
 class PlotAdmin(ModelAdmin):
     list_display = ["name", "kind", "world_extension", "cloned_from", "campaign"]
     list_editable = ("world_extension",)
-    list_filter = (PlotKindListFilter, "language", "world_extension", "epoch_extension")
+    list_filter = (
+        PlotKindListFilter,
+        "language",
+        "complexity",
+        "world_extension",
+        "epoch_extension",
+    )
     actions = ("publish_masters", "make_private", "make_masters", "make_homebrew_canon")
     search_fields = ("name", "player_abstract", "gm_description")
     inlines = [PlotElementInline]
@@ -102,6 +108,7 @@ class PlotAdmin(ModelAdmin):
             },
         ),
         (_("Content"), {"fields": ("player_abstract", "gm_description")}),
+        (_("Scope"), {"fields": ("complexity", ("sessions_min", "sessions_max"))}),
         (
             _("Image"),
             {

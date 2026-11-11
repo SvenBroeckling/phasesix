@@ -1,0 +1,32 @@
+{% load i18n %}
+{% comment %}
+  A plot's complexity and length (Plot.complexity, sessions_min/sessions_max); nothing for what is not set.
+  variant="chips" (default): small items for a .catalog-card-meta band or a list; item_tag sets their tag
+  (default span, li inside a <ul>). variant="tiles": two shared/_material_stat.html tiles for a detail page.
+  The complexity shows as three pips (filled up to its level) and its word, the length as a calendar icon and
+  the session range ("3–5 sessions"); the length band is the tooltip.
+{% endcomment %}
+{% with tag=item_tag|default:"span" level=plot.complexity sessions=plot.sessions_label %}
+  {% if variant == "tiles" %}
+    {% if level %}
+      <div class="material-detail-stat plot-scope-tile" title="{{ plot.get_complexity_display }}">
+        <span class="material-detail-stat-label"><i class="fas fa-chess-knight" aria-hidden="true"></i>{% trans "Complexity" %}</span>
+        <span class="material-detail-stat-value">{% include 'plots/includes/_plot_scope_pips.html' %} {{ plot.get_complexity_display }}</span>
+      </div>
+    {% endif %}
+    {% if sessions %}
+      {% include 'shared/_material_stat.html' with label=_("Length") value=sessions icon="fas fa-calendar-alt" hint=plot.get_length_band_display %}
+    {% endif %}
+  {% else %}
+    {% if level %}
+      <{{ tag }} class="plot-scope plot-scope-complexity" title="{% trans 'Complexity' %}: {{ plot.get_complexity_display }}">
+        {% include 'plots/includes/_plot_scope_pips.html' %}<span class="visually-hidden">{% trans "Complexity" %}:</span> {{ plot.get_complexity_display }}
+      </{{ tag }}>
+    {% endif %}
+    {% if sessions %}
+      <{{ tag }} class="plot-scope plot-scope-length" title="{% trans 'Length' %}: {{ plot.get_length_band_display }}">
+        <i class="fas fa-calendar-alt" aria-hidden="true"></i><span class="visually-hidden">{% trans "Length" %}:</span> {{ sessions }}
+      </{{ tag }}>
+    {% endif %}
+  {% endif %}
+{% endwith %}

@@ -5,7 +5,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.campaigns.own_worlds import generic_world_extension
 from apps.characters.models import Character
-from apps.plots.models import Handout, Location, Plot, PlotElement
+from apps.plots.models import MAX_SESSIONS, Handout, Location, Plot, PlotElement
 from apps.plots.npcs import default_lineage, plot_lineages
 from apps.portal.widgets import BootstrapTextarea
 from apps.rules.models import Extension, Lineage
@@ -79,8 +79,15 @@ class MasterPlotCreateForm(forms.ModelForm):
             "epoch_extension",
             "extensions",
             "language",
+            "complexity",
+            "sessions_min",
+            "sessions_max",
         )
-        widgets = {"extensions": forms.CheckboxSelectMultiple}
+        widgets = {
+            "extensions": forms.CheckboxSelectMultiple,
+            "sessions_min": forms.NumberInput({"min": 1, "max": MAX_SESSIONS}),
+            "sessions_max": forms.NumberInput({"min": 1, "max": MAX_SESSIONS}),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -102,6 +109,13 @@ class MasterPlotCreateForm(forms.ModelForm):
             self.fields["language"].choices
         ):
             self.initial.setdefault("language", get_language())
+        self.fields["complexity"].choices = [
+            ("", _("Not set")),
+            *Plot.Complexity.choices,
+        ]
+        # The scope fieldset explains the session range once for both inputs.
+        for name in ("sessions_min", "sessions_max"):
+            self.fields[name].help_text = ""
 
     def clean(self):
         cleaned_data = super().clean()
@@ -136,6 +150,9 @@ class MasterPlotSettingsForm(MasterPlotCreateForm):
             "language",
             "image",
             "backdrop_image",
+            "complexity",
+            "sessions_min",
+            "sessions_max",
         )
 
     def __init__(self, *args, **kwargs):

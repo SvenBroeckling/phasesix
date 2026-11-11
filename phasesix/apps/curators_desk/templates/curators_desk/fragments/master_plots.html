@@ -63,6 +63,7 @@
             <span title="{% trans 'Owner' %}"><i class="fas fa-user" aria-hidden="true"></i><span class="visually-hidden">{% trans "Owner" %}:</span> {{ master.created_by }}</span>
             {% blocktrans count counter=master.adoption_count asvar adoptions %}Adopted once{% plural %}Adopted {{ counter }} times{% endblocktrans %}
             <span title="{{ adoptions }}"><i class="fas fa-users" aria-hidden="true"></i>{{ master.adoption_count }}<span class="visually-hidden"> {{ adoptions }}</span></span>
+            {% include 'plots/includes/_plot_scope.html' with plot=master %}
           </div>
           {% include 'curators_desk/fragments/_master_plot_actions.html' with event_after="refresh-curators-desk-master-plots" %}
         </div>
