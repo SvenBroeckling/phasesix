@@ -505,7 +505,10 @@ class TableConsumer(WebsocketConsumer):
                 patch["data"]["color"] = protocol.marker_color(self.user)
             if self.is_gm:
                 return
-            if not edits_all and kind != TableObject.KIND_MARKER:
+            if kind == TableObject.KIND_MARKER:
+                # Its creator owns it (``may_edit_marker``), no controllers.
+                return
+            if not edits_all:
                 permissions.check_create(
                     allowed, kind, patch.get("name", ""), patch.get("data", {})
                 )

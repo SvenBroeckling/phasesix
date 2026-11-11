@@ -235,13 +235,9 @@ class TableDetailView(TemplateView):
             "players": self.players() if participant else [],
             "debug": settings.DEBUG,
         }
-        # A world-viewable table need not have a public dice log. The client
-        # creates no panel (and keeps no live rolls) without this entitlement.
-        if (
-            self.table.campaign_id
-            and self.request.user.is_authenticated
-            and self.table.campaign.may_view_rolls(self.request.user)
-        ):
+        # Everyone at the table reads the dice log, viewers too
+        # (``Table.may_view_rolls``); a master plot's table has none.
+        if self.table.campaign_id:
             context["config"]["dice_log_url"] = reverse(
                 "table:dice_log", kwargs={"pk": self.table.pk}
             )
@@ -553,14 +549,11 @@ class TokenHealthView(View):
 
 
 class TableDiceLogView(View):
-    """Read-only dice history for a campaign table.
+    """Read-only dice history for a campaign table, for whoever may open it
+    (``Table.may_view_rolls``).
 
-    GET ?before=<roll_id> returns {rolls: [...], next_before: id|null}, with
-    newest first and 20 records per page. Each entry has roll_id, roller,
-    character, pet, label, description, roll_string, modifier, minimum_roll,
-    dice, total and at (Unix milliseconds). The roller is the saved character
-    name or a localized GM label, never an inferred user. Character and pet
-    are nullable; pet is present only for one current name/header match.
+    GET ?before=<roll_id> returns ``dice.roll_history``: a newest-first page
+    of ``dice.roll_entry`` dicts and the cursor of the next page, or null.
     """
 
     http_method_names = ["get"]
@@ -569,9 +562,7 @@ class TableDiceLogView(View):
         table = get_object_or_404(
             Table.objects.in_campaigns().select_related("campaign"), pk=pk
         )
-        if not request.user.is_authenticated or not table.campaign.may_view_rolls(
-            request.user
-        ):
+        if not table.may_view_rolls(request.user):
             raise PermissionDenied
         before = request.GET.get("before")
         if before is not None:

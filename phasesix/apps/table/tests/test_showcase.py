@@ -18,7 +18,7 @@ from apps.campaigns.models import Campaign
 from apps.characters.models import Character
 from apps.rules.models import Foe, FoeType
 from apps.table import presence, protocol
-from apps.table.models import TableObject
+from apps.table.models import Table, TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
@@ -121,9 +121,17 @@ class ShowcaseTests(TransactionTestCase):
             with Image.open(stored) as image:
                 self.assertEqual(image.size, (300, 100))
         self.assertEqual(portrait(self.gm, hidden).json()["image_url"], full_url)
+        # A token of another table is unknown here.
+        other = TableObject.objects.create(
+            table=Table.objects.create(campaign=self.campaign, name="Other"),
+            kind="token",
+            name="Innkeeper elsewhere",
+            character=self.npc,
+        )
         # On a world-viewable campaign the stranger is a viewer and sees what
         # players see; on a private one, nothing.
         for user, token, status in (
+            (self.gm, other, 404),
             (self.player, hidden, 404),
             (self.player, foe, 404),
             (self.stranger, visible, 200),

@@ -140,6 +140,16 @@ class PetPanelTest(FoePanelFixtures):
             self.assertEqual(messages[-1]["character_id"], self.character.pk)
             self.assertEqual(messages[-1]["token_id"], str(second.pk))
             self.assertNotIn("initiative", messages[-1])
+        # A long action name is cut to what Roll.header holds, not a 500.
+        self.action.name_de = self.action.name_en = "K" * 200
+        self.action.save()
+        with self.subTest(name="long"), fixed_roll(4, 2):
+            response = self.client.post(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                Roll.objects.get(pk=response.json()["roll_id"]).header,
+                ("Ash: " + "K" * 200)[:120],
+            )
 
     @patch("apps.campaigns.consumers._send_to_channel")
     @patch("apps.table.protocol.group_send")

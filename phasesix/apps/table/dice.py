@@ -241,9 +241,9 @@ def roll_message(roll_obj, user=None, foe_token_id=None):
     """The ``dice.rolled`` message as the GM gets it: the ``roll_entry`` plus
     what the dice tray needs.
 
-    A pet rolls as its owner's character; ``character_foe_id`` names the pet,
-    so the dice land on its token. A foe rolls as the campaign;
-    ``foe_token_id`` names the foe token the roll is for.
+    A pet rolls as its owner's character and the roll keeps the pet
+    (``Roll.character_foe``), so the dice land on its token. A foe rolls as
+    the campaign; ``foe_token_id`` names the foe token the roll is for.
     """
     prefs = dice_preferences(user)
     return {

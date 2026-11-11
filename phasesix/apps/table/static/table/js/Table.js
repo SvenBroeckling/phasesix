@@ -542,8 +542,8 @@ export class Table {
     /** @type {{text: string, at: {x: number, y: number}, count: number} | null} */
     this._lastPaste = null;
     this.dice = new DiceTray({ root, viewport: this.viewport, camera: this.camera, store: this.store, players });
-    // The server supplies this URL only to users allowed to read campaign rolls.
-    // Without it there is no panel or live-roll cache, but DiceTray still animates.
+    // The server supplies this URL on every campaign table, to everyone who may open it
+    // (viewers too). A master plot's table has none: no panel, but DiceTray still animates.
     this.diceLog = diceLogUrl
       ? new DiceLog({ root, url: diceLogUrl, onChange: (state) => this.hud.setDiceLog(state) })
       : null;
@@ -1208,7 +1208,7 @@ export class Table {
    * @param {import("./types.js").TableInfo} table
    */
   _applyTable(table) {
-    this.diceLog?.setEnabled(!table.master && this.store.me.user_id != null);
+    this.diceLog?.setEnabled(!table.master);
     this.cloth.apply(table);
     this.clothPattern.apply(table);
     this.effects.apply(table.effect);

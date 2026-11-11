@@ -182,7 +182,10 @@ def send_roll(
         roll_obj = Roll.objects.create(
             campaign=ctx["campaign"],
             character=ctx["character"],
-            header=header,
+            # A long foe or action name must not break the roll.
+            header=header[: Roll._meta.get_field("header").max_length]
+            if header
+            else header,
             description=description,
             roll_string=roll_string,
             results_csv=",".join(str(i) for i in result["list"]),

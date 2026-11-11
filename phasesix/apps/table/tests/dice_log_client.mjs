@@ -171,10 +171,11 @@ const fake = fakeTable({
 });
 fake._applyTable({ master: true });
 fake._applyTable({ master: false });
+// An anonymous viewer reads the log too.
 fake.store.me.user_id = null;
 fake._applyTable({ master: false });
 fake._onDiceRolled(live);
-assert.deepEqual(gates, [false, true, false, 4]);
+assert.deepEqual(gates, [false, true, true, 4]);
 
 let animations = 0;
 fakeTable({ dice: { roll: () => { animations++; return Promise.resolve(); } } })._onDiceRolled(live);

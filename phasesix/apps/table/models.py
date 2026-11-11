@@ -148,6 +148,12 @@ class Table(PhaseSixModel):
             return self.ROLE_VIEWER
         return self.ROLE_DENIED
 
+    def may_view_rolls(self, user):
+        """Whether ``user`` reads the campaign's dice log at this table: whoever
+        may open it, so the GM, players and viewers (spectators see every roll
+        live anyway). A master plot's table has no campaign and no log."""
+        return bool(self.campaign_id) and self.role_for(user) != self.ROLE_DENIED
+
     def may_view(self, user):
         """Whether ``user`` takes part: the GM or a player. Viewers do not."""
         return self.role_for(user) in (self.ROLE_GM, self.ROLE_PLAYER)
