@@ -22,10 +22,12 @@ import { InitiativePrompt } from "./InitiativePrompt.js";
 import { Inspector } from "./Inspector.js";
 import { LooksPanel } from "./LooksPanel.js";
 import { MapPanel } from "./MapPanel.js";
+import { MarkerStylePicker } from "./MarkerStylePicker.js";
 import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, snapDrop, snapMove } from "./objects/grid.js";
 import { audioMasterVolume } from "./objects/AudioMasterVolume.js";
+import { MARKER_STYLES } from "./objects/markerStyles.js";
 import { icon } from "./objects/icons.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
 import { ObjectStore } from "./ObjectStore.js";
@@ -113,6 +115,7 @@ const MAX_COPY = 50;
 const OBJECTS_MIME = "application/x-phasesix-table-objects";
 /** World size of a new note, as the server's default. */
 const NOTE_SIZE = { width: 240, height: 180 };
+const MARKER_SIZE = 64;
 /** Elements inside the table that handle their own pointer input. */
 const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable='true'], [contenteditable='plaintext-only']";
 
@@ -421,6 +424,17 @@ export class Table {
       editsAll: () => this.permissions.edit_all,
     });
     this.menu = new ContextMenu(root);
+    this.markerPicker = new MarkerStylePicker({
+      root,
+      labels: {
+        title: t("marker.title"), chooseGroup: t("marker.chooseGroup"), chooseStyle: t("marker.chooseStyle"),
+        back: t("marker.back"), cancel: t("marker.cancel"),
+        groups: { position: t("marker.group.position"), effect: t("marker.group.effect") },
+        styles: Object.fromEntries(Object.entries(MARKER_STYLES).map(([group, styles]) => [
+          group, Object.fromEntries(styles.map((style) => [style, t(`marker.style.${style}`)])),
+        ])),
+      },
+    });
     /** The turn order at the top centre while a combat runs. */
     this.combat = new CombatTracker({
       root,
@@ -768,6 +782,7 @@ export class Table {
   canEdit(object) {
     const { me } = this.store;
     const { locked, hidden, fogged, controlled_by: controlledBy } = object.data;
+    if (object.kind === "marker") return !locked && !this.isViewer && (me.is_gm || (me.user_id != null && object.data.created_by_id === me.user_id));
     if (locked || this.isViewer) return false;
     if (me.is_gm) return true;
     return !hidden && !fogged && me.user_id !== null && (this.permissions.edit_all || controlledBy.includes(me.user_id));
@@ -782,6 +797,7 @@ export class Table {
   canEditContent(object) {
     if (this.store.me.is_gm) return true;
     if (!object || !this.canEdit(object)) return false;
+    if (object.kind === "marker") return true;
     return this.permissions.edit_all || (object.kind === "note" && this.may("note", "text"));
   }
 
@@ -793,6 +809,7 @@ export class Table {
    */
   canCopyOrDelete(object) {
     if (this.store.me.is_gm) return true;
+    if (object.kind === "marker") return this.canEdit(object);
     return this.canEdit(object) && (object.kind === MEASURE_KIND || this.may(object.kind, "create"));
   }
 
@@ -1279,7 +1296,19 @@ export class Table {
       canEdit: this.canEdit(object),
       canEditContent: this.canEditContent(object),
     });
+    if (object.kind === "marker") this._labelMarker(object);
     this._syncPortraitAction(object);
+  }
+
+  /** Give stored markers a localized, nonvisual name even after a reload or copy. */
+  _labelMarker(object) {
+    const { group, style } = object.data.data || {};
+    const valid = Object.hasOwn(MARKER_STYLES, group) && MARKER_STYLES[group].includes(style);
+    const name = valid ? t(`marker.style.${style}`) : t("marker.title");
+    const label = t("marker.accessible", { name });
+    object.element.setAttribute("role", "img");
+    object.element.setAttribute("aria-label", label);
+    object.element.title = label;
   }
 
   /** Keep a keyboard-accessible portrait action on visible character tokens only.
@@ -1677,14 +1706,49 @@ export class Table {
   _tableMenuItems(clientX, clientY) {
     const at = this.camera.screenToWorld(clientX, clientY);
     /** @type {import("./ContextMenu.js").MenuItem[]} */
-    const items = [{ label: t("menu.addNote"), action: () => this.addNote(at) }];
+    const items = [{ label: t("marker.addHere"), action: () => this.addMarker(at) }];
+    if (this.store.me.is_gm) items.push({ label: t("menu.addNote"), action: () => this.addNote(at) });
     if (this.store.me.is_gm && !this.isMaster) items.push({
       label: t("gather.here"),
       action: () => { if (!this.actions.gatherTokens(at)) this.hud.notify(t("status.offline"), "error"); },
       separator: true,
     });
-    if (!this.isMaster) items.push({ label: t("menu.pull"), action: () => this.pullPlayers(at), separator: true });
+    if (this.store.me.is_gm && !this.isMaster) items.push({ label: t("menu.pull"), action: () => this.pullPlayers(at), separator: true });
     return items;
+  }
+
+  /** Open the style picker at a world point and persist its choice. */
+  async addMarker(at) {
+    if (this.isViewer || this.store.me.user_id == null || this.markerPicker.pending) return;
+    if (this.menu?.element?.contains(document.activeElement)) this.viewport.focus({ preventScroll: true });
+    this.markerPicker.color = userColor(this.store.me.user_id);
+    const choice = await this.markerPicker.open();
+    if (!choice) return;
+    const name = t(`marker.style.${choice.style}`);
+    const id = await this.sync.create("marker", {
+      name,
+      x: Math.round(at.x - MARKER_SIZE / 2),
+      y: Math.round(at.y - MARKER_SIZE / 2),
+      data: choice,
+    });
+    if (id) {
+      this._selectWhenAdded([id]);
+      this.hud.notify(t("marker.placed", { name }));
+    }
+  }
+
+  /** Restyle one marker the local user may edit; its saved colour stays server-owned. */
+  async restyleMarker(object) {
+    if (object.kind !== "marker" || !this.canEdit(object) || this.markerPicker.pending) return;
+    if (this.menu?.element?.contains(document.activeElement)) this.viewport.focus({ preventScroll: true });
+    this.markerPicker.color = object.data.data?.color || userColor(this.store.me.user_id);
+    const choice = await this.markerPicker.open();
+    if (!choice || !this.canEdit(object)) return;
+    const oldName = t(`marker.style.${object.data.data.style}`);
+    /** @type {import("./types.js").ObjectPatch} */
+    const patch = { data: choice };
+    if (!object.data.name || object.data.name === oldName) patch.name = t(`marker.style.${choice.style}`);
+    this.sync.update(object.id, patch);
   }
 
   /** A master plot's table: staff prepare it for adopting campaigns, without players or combat. */
@@ -1720,6 +1784,7 @@ export class Table {
       { id: "media", label: "add.media", icon: "image", group: "table", when: gm, run: () => this.addMenu.chooseFiles() },
       { id: "note", label: "add.note", icon: "note", group: "table", when: () => this.may("note", "create"), run: () => this.addNote(this.camera.center()) },
       { id: "measure", label: "add.measure", icon: "measureLine", group: "table", when: () => this.may("measure", "create"), run: () => this.addMeasure(this.camera.center()) },
+      { id: "marker", label: "marker.add", group: "table", when: () => !this.isViewer && this.store.me.user_id != null, run: () => this.addMarker(this.camera.center()) },
       {
         id: "path",
         label: "add.path",
@@ -1907,6 +1972,8 @@ export class Table {
    */
   _menuAt(object, clientX, clientY) {
     const at = { clientX, clientY };
+    const markerAt = this.camera.screenToWorld(clientX, clientY);
+    const addMarker = { label: t("marker.addHere"), action: () => this.addMarker(markerAt) };
     const path = object && object.kind === PATH_KIND && this.canEdit(object) ? object : null;
     /** @type {import("./ContextMenu.js").MenuItem | null} */
     const openCharacter = this.canOpenCharacter(object)
@@ -1924,6 +1991,11 @@ export class Table {
       // they edit everything, also the light switch and delete.
       const own = object && this.selection.has(object.id) ? this._selectedObjects() : object ? [object] : [];
       const items = [...(openCharacter ? [openCharacter] : []), ...this._combatItems(own)];
+      if (!object) return { items: this._tableMenuItems(clientX, clientY), select: null };
+      if (object.kind !== "token") items.push(addMarker);
+      if (object.kind === "marker" && this.canEdit(object)) {
+        items.push({ label: t("marker.changeStyle", { name: t(`marker.style.${object.data.data.style}`) }), action: () => this.restyleMarker(object) });
+      }
       if (this.permissions.edit_all && own.length && own.every((o) => this.canCopyOrDelete(o))) {
         items.push(...this._lightItems(own), {
           label: t("menu.delete"),
@@ -1935,10 +2007,16 @@ export class Table {
           },
         });
       }
+      if (object.kind === "marker" && this.canCopyOrDelete(object) && !this.permissions.edit_all) {
+        items.push({
+          label: t("menu.delete"), danger: true, separator: true,
+          action: () => { this.actions.delete([object.id]); this.selection.remove(object.id); },
+        });
+      }
       items.push(...this._creditItems(object, at));
       if (!items.length) return null;
       items[0].separator = false;
-      return { items, select: null };
+      return { items, select: object.kind === "marker" && this.canEdit(object) && !this.selection.has(object.id) ? [object.id] : null };
     }
     if (!object) return { items: this._tableMenuItems(clientX, clientY), select: null };
     const selected = this.selection.has(object.id);
@@ -1951,6 +2029,8 @@ export class Table {
     /** @type {import("./ContextMenu.js").MenuItem[]} */
     const items = [
       ...(openCharacter ? [openCharacter] : []),
+      ...(object.kind !== "token" ? [addMarker] : []),
+      ...(object.kind === "marker" ? [{ label: t("marker.changeStyle", { name: t(`marker.style.${object.data.data.style}`) }), action: () => this.restyleMarker(object) }] : []),
       {
         label: t(allHidden ? "menu.show" : "menu.hide"),
         action: () => actions.setHidden(ids, !allHidden),
@@ -2189,6 +2269,9 @@ export class Table {
 
   /** @param {KeyboardEvent} event */
   _onKeyDown(event) {
+    // The marker dialog owns its keys, including Backspace and Escape; neither may
+    // delete the current selection or run a table shortcut behind the dialog.
+    if (this.markerPicker?.pending) return;
     if (event.key === "Shift") this._setKeyPanFast(true);
     if (isEditable(event.target)) return;
     if (this._onPathKey(event)) return;

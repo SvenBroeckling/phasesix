@@ -36,6 +36,7 @@ globalThis.document = {
 
 const { createObject } = await import("../static/table/js/objects/registry.js");
 const { MARKER_STYLES } = await import("../static/table/js/objects/markerStyles.js");
+const { markerColor } = await import("../static/table/js/objects/markerStyles.js");
 const { MarkerObject } = await import("../static/table/js/objects/MarkerObject.js");
 
 const wire = (id, group, style, color = "#a1b2c3") => ({
@@ -68,6 +69,14 @@ assert.equal(marker.content.children[0], originalGlyph, "movement does not redra
 marker.applyPatch({ data: { color: "#fedcba" } });
 assert.equal(marker.content.children[0], originalGlyph, "colour changes do not redraw artwork");
 assert.equal(marker.content.properties["--marker-color"], "#fedcba");
+marker.applyPatch({ data: { color: "hsl(359 85% 62%)" } });
+assert.equal(marker.content.properties["--marker-color"], "hsl(359 85% 62%)");
+marker.setData(wire("saved", "effect", "fire", "hsl(359 85% 62%)"));
+assert.equal(marker.content.properties["--marker-color"], "hsl(359 85% 62%)", "automatic saved colour survives reload");
+assert.equal(markerColor("hsl(0 85% 62%)"), "hsl(0 85% 62%)");
+for (const unsafe of ["hsl(360 85% 62%)", "hsl(1 100% 50%)", "hsl(1 85% 62%);color:red", "url(evil)", "#aabbcc;foo"]) {
+  assert.equal(markerColor(unsafe), "var(--table-accent)");
+}
 marker.setData(wire("saved", "position", "banner", "#123456"));
 assert.equal(marker.content.dataset.style, "banner", "reloaded state selects saved style");
 assert.notEqual(marker.content.children[0], originalGlyph);

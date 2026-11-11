@@ -5,6 +5,15 @@ export const MARKER_STYLES = Object.freeze({
   effect: Object.freeze(["fire", "light", "smoke", "sparks", "magic-circle", "mist", "poison", "frost", "lightning", "portal"]),
 });
 
+/** Server marker colours are chosen hex values or the automatic 0–359° user hue. */
+export function markerColor(value) {
+  if (typeof value !== "string") return "var(--table-accent)";
+  if (/^#[0-9a-fA-F]{6}$/.test(value) || /^hsl\((?:[0-9]|[1-9][0-9]|[12][0-9]{2}|3[0-5][0-9]) 85% 62%\)$/.test(value)) {
+    return value;
+  }
+  return "var(--table-accent)";
+}
+
 const SVG = "http://www.w3.org/2000/svg";
 /** Every glyph is a small, visible outline even when animations are disabled. */
 const GLYPHS = {
