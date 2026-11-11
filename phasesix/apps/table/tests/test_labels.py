@@ -103,5 +103,9 @@ class TableLabelsTest(SimpleTestCase):
                 "imageFrame.vignette",
                 "presence.ms",
                 "fog.style.frost",
+                "marker.group.position",
+                "marker.style.banner",
+                "marker.style.frost",
+                "marker.style.portal",
             },
         )
