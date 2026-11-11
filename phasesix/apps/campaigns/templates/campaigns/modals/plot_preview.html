@@ -8,6 +8,9 @@
 {% if plot.has_table %}
   <div class="mb-2">{% include 'plots/includes/_table_badge.html' %}</div>
 {% endif %}
+{% if plot.complexity or plot.sessions_min %}
+  <div class="plot-scope-chips mb-3">{% include 'plots/includes/_plot_scope.html' %}</div>
+{% endif %}
 <div class="campaign-dramaturgy dramaturgy-preview">
   <div class="dramaturgy-preview-intro">
     {% if plot.image %}

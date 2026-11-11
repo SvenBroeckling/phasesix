@@ -130,6 +130,56 @@ class PlotLibraryTests(TestCase):
         ).status_code
         self.assertEqual(status, 404)
 
+    def test_filters_narrow_the_library_and_keep_each_other(self):
+        # The master is medium (3–5 sessions) and involved; the hidden one a
+        # straightforward one-shot. Unset values drop out under a filter.
+        Plot.objects.filter(pk=self.master.pk).update(
+            complexity=Plot.Complexity.INVOLVED, sessions_min=3, sessions_max=5
+        )
+        Plot.objects.filter(pk=self.hidden_master.pk).update(
+            complexity=Plot.Complexity.STRAIGHTFORWARD, sessions_min=1, sessions_max=1
+        )
+        library_url = reverse("plots:library")
+        for params, expected in (
+            ({}, [self.master, self.hidden_master]),
+            ({"length": "medium"}, [self.master]),
+            ({"length": "oneshot"}, [self.hidden_master]),
+            ({"length": "long"}, []),
+            ({"complexity": "1"}, [self.hidden_master]),
+            ({"length": "medium", "complexity": "2"}, [self.master]),
+            ({"length": "medium", "complexity": "1"}, []),
+            # Unknown values are ignored.
+            ({"length": "epic", "complexity": "9"}, [self.master, self.hidden_master]),
+        ):
+            with self.subTest(params=params):
+                response = self.client.get(library_url, params)
+                self.assertCountEqual(response.context["plots"], expected)
+
+        # The brand world's library filters its own masters.
+        response = self.client.get(
+            library_url, {"complexity": "1"}, HTTP_HOST=WORLD_HOST
+        )
+        self.assertCountEqual(response.context["plots"], [])
+
+        # Each chip keeps the other filter; "all" drops only its own.
+        response = self.client.get(library_url, {"length": "short", "complexity": "3"})
+        self.assertEqual(
+            response.context["selected_filters"], {"length": "short", "complexity": "3"}
+        )
+        length, complexity = response.context["filters"]
+        chips = {chip["value"]: chip for chip in length["chips"]}
+        self.assertEqual(chips[None]["url"], "?complexity=3")
+        self.assertEqual(chips["long"]["url"], "?length=long&complexity=3")
+        self.assertTrue(chips["short"]["active"])
+        chips = {chip["value"]: chip for chip in complexity["chips"]}
+        self.assertEqual(chips[None]["url"], "?length=short")
+        self.assertEqual(chips["2"]["url"], "?length=short&complexity=2")
+        self.assertTrue(chips["3"]["active"])
+        # Without a filter the "all" chips are the active ones and lead back to the page.
+        length, complexity = self.client.get(library_url).context["filters"]
+        self.assertTrue(length["chips"][0]["active"])
+        self.assertEqual(length["chips"][0]["url"], library_url)
+
     def test_a_private_master_is_shown_to_its_owner_only(self):
         self.client.force_login(self.stranger)
         self.assertEqual(self.client.get(self.plot_url(self.private)).status_code, 404)

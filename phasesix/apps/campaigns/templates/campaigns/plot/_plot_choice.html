@@ -37,6 +37,9 @@
         {% endif %}
       </div>
     {% endif %}
+    {% if plot.complexity or plot.sessions_min %}
+      <div class="plot-scope-chips">{% include 'plots/includes/_plot_scope.html' %}</div>
+    {% endif %}
     {% if plot.player_abstract %}
       <p class="creation-choice-card-description mb-0">{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:24 }}</p>
     {% endif %}

@@ -3498,7 +3498,8 @@ class PlotScopeTests(TestCase):
         plot.sessions_min = 4
         plot.full_clean()
         self.assertEqual(plot.sessions_max, 4)
-        self.assertEqual(plot.sessions_label, "about 4 sessions")
+        with translation.override("en"):
+            self.assertEqual(plot.sessions_label, "about 4 sessions")
 
         for fields, error_field in (
             ({"sessions_min": None, "sessions_max": 3}, "sessions_min"),
@@ -3534,7 +3535,8 @@ class PlotScopeTests(TestCase):
         self.assertEqual(
             (plot.complexity, plot.sessions_min, plot.sessions_max), (3, 1, 1)
         )
-        self.assertEqual(plot.sessions_label, "1 session (one-shot)")
+        with translation.override("en"):
+            self.assertEqual(plot.sessions_label, "1 session (one-shot)")
         form = MasterPlotSettingsForm(
             {**data, "sessions_min": "6", "sessions_max": "2"}, instance=plot
         )
@@ -3568,7 +3570,9 @@ class PlotScopeTests(TestCase):
                 )
                 for name in names:
                     self.assertEqual(plots[name].length_band, band)
-        self.assertEqual(plots["three-five"].sessions_label, "3–5 sessions")
+        # The labels are translated since PS2: compare the English ones.
+        with translation.override("en"):
+            self.assertEqual(plots["three-five"].sessions_label, "3–5 sessions")
         self.assertEqual(Plot.objects.of_complexity(2).count(), len(ranges))
         self.assertFalse(Plot.objects.of_complexity(1).exists())
 
