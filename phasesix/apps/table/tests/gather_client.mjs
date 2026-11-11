@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
-globalThis.document = { documentElement: { lang: "en" } };
-const { Table } = await import("../static/table/js/Table.js");
+import { fakeCamera, fakeStore, fakeTable } from "./js/fakes.mjs";
+
 const { GmActions } = await import("../static/table/js/GmActions.js");
 const { SyncClient } = await import("../static/table/js/SyncClient.js");
 
@@ -21,39 +21,31 @@ assert.deepEqual(sent, [{ x: 125.25, y: -90.5 }]);
 sent.length = 0;
 
 const notices = [];
-const table = {
-  store: { me: { is_gm: true, user_id: 7 } },
-  isMaster: false,
-  camera: { screenToWorld: (x, y) => ({ x: x / 2 + 100, y: y / 2 - 100 }) },
+const table = fakeTable({
+  store: fakeStore({ me: { is_gm: true, user_id: 7 } }),
+  camera: fakeCamera({ screenToWorld: (x, y) => ({ x: x / 2 + 100, y: y / 2 - 100 }) }),
   actions,
   hud: { notify: (...parts) => notices.push(parts) },
-  addNote() {}, pullPlayers() {},
-};
-const items = Table.prototype._tableMenuItems.call(table, 50, 20);
-const gather = items.find((item) => item.label === "Bring character tokens here");
-assert.ok(gather);
+});
+const gatherItem = () => table._tableMenuItems(50, 20).find((item) => item.label === "Bring character tokens here");
+const gather = gatherItem();
 assert.equal(gather.separator, true);
-assert.deepEqual(items.filter((item) => item.separator).length, 1, "one separator before the GM's gather and pull");
+assert.equal(table._tableMenuItems(50, 20).filter((item) => item.separator).length, 1, "one separator before the GM's gather and pull");
 gather.action();
 assert.deepEqual(sent, [{ x: 125, y: -90 }]);
 assert.equal(notices.length, 0);
 
 table.store.me.is_gm = false;
-assert.equal(Table.prototype._tableMenuItems.call(table, 50, 20).some((item) => item.label === "Bring character tokens here"), false);
-table._creditItems = () => [];
-table._combatItems = () => [];
-table.permissions = { edit_all: false };
-table.canOpenCharacter = () => false;
-table._tableMenuItems = (x, y) => Table.prototype._tableMenuItems.call(table, x, y);
-assert.equal(Table.prototype._menuAt.call(table, null, 50, 20).items[0].label, "Place a marker here…");
+assert.equal(gatherItem(), undefined);
+assert.equal(table._menuAt(null, 50, 20).items[0].label, "Place a marker here…");
 table.store.me.is_gm = true;
-table.isMaster = true;
-assert.equal(Table.prototype._tableMenuItems.call(table, 50, 20).some((item) => item.label === "Bring character tokens here"), false);
+table.store.table = { master: true };
+assert.equal(gatherItem(), undefined, "a master table has no players to gather");
 
-table.isMaster = false;
+table.store.table = { master: false };
 table.actions = { gatherTokens: () => false };
-Table.prototype._tableMenuItems.call(table, 50, 20).find((item) => item.label === "Bring character tokens here").action();
+gatherItem().action();
 assert.equal(notices.at(-1)[0], "Offline");
 notices.length = 0;
-assert.equal(Table.prototype._onLiveMessage.call(table, { type: "tokens.gathered", moved: 4, locked: 2 }), true);
+assert.equal(table._onLiveMessage({ type: "tokens.gathered", moved: 4, locked: 2 }), true);
 assert.deepEqual(notices, [["Tokens moved: 4. Locked left in place: 2.", "info"]]);

@@ -1,8 +1,9 @@
 """Every ``.mjs`` client test below this directory, run with node.
 
-New scripts are picked up automatically. ``test_*.mjs`` files use ``node:test`` and run
-under ``node --test``; the other scripts assert on their own and exit non-zero on failure.
-A failure shows node's stderr. Without node the tests are skipped.
+New scripts are picked up automatically: ``test_*.mjs`` files use ``node:test`` and run
+under ``node --test``, ``*_client.mjs`` scripts assert on their own and exit non-zero on
+failure. Every other ``.mjs`` must be a known helper module (``HELPERS``). A failure shows
+node's stderr. Without node the tests are skipped.
 """
 
 import json
@@ -17,7 +18,16 @@ from apps.table.protocol import MARKER_STYLES
 
 NODE = shutil.which("node")
 TESTS = Path(__file__).parent
-SCRIPTS = sorted(TESTS.rglob("*.mjs"))
+MODULES = sorted(TESTS.rglob("*.mjs"))
+# Imported by the scripts, never run on their own.
+HELPERS = {"js/fakes.mjs"}
+
+
+def is_script(path):
+    return path.name.startswith("test_") or path.name.endswith("_client.mjs")
+
+
+SCRIPTS = [path for path in MODULES if is_script(path)]
 # Scripts whose stdout must match a server constant: name -> expected JSON value.
 EXPECTED_STDOUT = {
     "marker_client.mjs": lambda: {
@@ -47,6 +57,12 @@ class JsClientTests(SimpleTestCase):
                 if expected := EXPECTED_STDOUT.get(name):
                     self.assertEqual(json.loads(result.stdout), expected())
 
-    def test_every_expected_output_has_a_script(self):
+    def test_every_module_is_a_script_or_a_known_helper(self):
+        helpers = {
+            str(path.relative_to(TESTS)) for path in MODULES if not is_script(path)
+        }
+        self.assertEqual(
+            helpers, HELPERS, "name client tests *_client.mjs or test_*.mjs"
+        )
         names = {str(script.relative_to(TESTS)) for script in SCRIPTS}
         self.assertLessEqual(set(EXPECTED_STDOUT), names)

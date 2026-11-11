@@ -133,62 +133,34 @@ class CharacterPanelConfigTest(CharacterPanelFixtures):
         self.assertEqual(response.status_code, 200)
         return response.context["config"]
 
-    def test_my_characters_are_the_users_own_player_characters_here(self):
+    def test_my_characters_are_the_users_own_player_characters_with_whole_portraits(
+        self,
+    ):
         url = self.config_for(self.gm)["character_panel_url"]
         self.assertEqual(
             url.replace("{id}", str(self.zed.pk)),
             reverse("table:character_panel", kwargs={"pk": self.zed.pk}),
         )
-        self.assertEqual(
-            self.config_for(self.anna)["my_characters"],
-            [
-                {
-                    "id": self.abel.pk,
-                    "name": "Abel",
-                    "image_url": None,
-                    "full_image_url": None,
-                },
-                {
-                    "id": self.zed.pk,
-                    "name": "Zed",
-                    "image_url": None,
-                    "full_image_url": None,
-                },
-            ],
-        )
-        # Only player characters: an NPC the player created gets no "my character" button.
-        self.assertEqual(
-            self.config_for(self.bert)["my_characters"],
-            [
-                {
-                    "id": self.wren.pk,
-                    "name": "Wren",
-                    "image_url": None,
-                    "full_image_url": None,
-                }
-            ],
-        )
-        self.assertEqual(self.config_for(self.gm)["my_characters"], [])
-
-    def test_own_character_gets_whole_portrait_but_other_characters_do_not(self):
         self.zed.image.save(
             "zed.png",
             SimpleUploadedFile("zed.png", image_bytes((300, 100)), "image/png"),
         )
-        self.wren.image.save(
-            "wren.png",
-            SimpleUploadedFile("wren.png", image_bytes((300, 100)), "image/png"),
-        )
-
-        mine = self.config_for(self.anna)["my_characters"]
-        zed = next(character for character in mine if character["id"] == self.zed.pk)
+        # Only player characters: an NPC the player created gets no "my character" button.
+        for user, expected in (
+            (self.anna, [(self.abel.pk, "Abel"), (self.zed.pk, "Zed")]),
+            (self.bert, [(self.wren.pk, "Wren")]),
+            (self.gm, []),
+        ):
+            with self.subTest(user=user.username):
+                mine = self.config_for(user)["my_characters"]
+                self.assertEqual(
+                    [(character["id"], character["name"]) for character in mine],
+                    expected,
+                )
+        abel, zed = self.config_for(self.anna)["my_characters"]
+        self.assertEqual((abel["image_url"], abel["full_image_url"]), (None, None))
+        # The own character's portrait is the whole image, not the token crop.
         self.assertNotEqual(zed["full_image_url"], zed["image_url"])
         path = zed["full_image_url"].removeprefix(settings.MEDIA_URL)
         with default_storage.open(path) as stored, Image.open(stored) as image:
             self.assertEqual(image.size, (300, 100))
-        self.assertNotIn(self.wren.pk, [character["id"] for character in mine])
-        bert_characters = self.config_for(self.bert)["my_characters"]
-        self.assertEqual(
-            [character["id"] for character in bert_characters], [self.wren.pk]
-        )
-        self.assertTrue(bert_characters[0]["full_image_url"])
