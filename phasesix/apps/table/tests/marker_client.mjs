@@ -48,7 +48,7 @@ const wire = (id, group, style, color = "#a1b2c3") => ({
 
 const paths = new Set();
 for (const [group, styles] of Object.entries(MARKER_STYLES)) {
-  assert.equal(styles.length, 10);
+  assert.equal(styles.length, group === "effect" ? 11 : 10);
   for (const style of styles) {
     const marker = createObject(wire(`${group}:${style}`, group, style));
     assert.ok(marker instanceof MarkerObject);
@@ -61,7 +61,7 @@ for (const [group, styles] of Object.entries(MARKER_STYLES)) {
     paths.add(glyph.children[0].attributes.d);
   }
 }
-assert.equal(paths.size, 20, "all marker IDs need a distinct static silhouette");
+assert.equal(paths.size, 21, "all marker IDs need a distinct static silhouette");
 
 const marker = createObject(wire("saved", "effect", "fire", "#123456"));
 const originalGlyph = marker.content.children[0];

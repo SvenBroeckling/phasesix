@@ -145,6 +145,7 @@ MARKER_STYLES = {
         "frost",
         "lightning",
         "portal",
+        "clouds",
     ),
 }
 

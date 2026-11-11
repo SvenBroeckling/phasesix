@@ -5,7 +5,7 @@ import { userColor } from "../userColors.js";
 /** Marker IDs mirror protocol.MARKER_STYLES; the server owns validation. */
 export const MARKER_STYLES = Object.freeze({
   position: Object.freeze(["pin", "bone", "ground-arrow", "banner", "footprint", "target", "exclamation", "treasure", "waypoint", "warning"]),
-  effect: Object.freeze(["fire", "light", "smoke", "sparks", "magic-circle", "mist", "poison", "frost", "lightning", "portal"]),
+  effect: Object.freeze(["fire", "light", "smoke", "sparks", "magic-circle", "mist", "poison", "frost", "lightning", "portal", "clouds"]),
 });
 
 /**
@@ -53,6 +53,7 @@ const GLYPHS = {
   poison: "M23 6h18v5l-4 4v10l16 22c4 6 0 11-7 11H18c-7 0-11-5-7-11l16-22V15l-4-4V6Zm5 31-9 14h26l-9-14H28Z",
   frost: "M29 3h6v23l17-17 4 4-17 17h22v6H39l17 17-4 4-17-17v21h-6V40L12 57l-4-4 17-17H3v-6h22L8 13l4-4 17 17V3Z",
   lightning: "M36 3 12 34h17l-5 27 28-35H35l1-23Z",
+  clouds: "M18 46a10 10 0 0 1 1-20 14 14 0 0 1 26-4 11 11 0 0 1 3 24H18Zm-6 10h40v4H12z",
   portal: "M32 4c18 0 27 12 27 28S50 60 32 60 5 48 5 32 14 4 32 4Zm0 8c-12 0-19 9-19 20s7 20 19 20 19-9 19-20-7-20-19-20Zm0 9c7 0 11 4 11 11s-4 11-11 11-11-4-11-11 4-11 11-11Z",
 };
 
