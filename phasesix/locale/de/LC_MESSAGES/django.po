@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-11 09:42+0000\n"
+"POT-Creation-Date: 2026-11-11 09:47+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -11243,10 +11243,10 @@ msgctxt "table"
 msgid "GM"
 msgstr "SL"
 
-#: apps/table/labels.py:77 apps/table/labels.py:924
-msgctxt "table"
+#: apps/table/labels.py:77
+msgctxt "table dice log"
 msgid "Roll"
-msgstr "Würfeln"
+msgstr "Wurf"
 
 #: apps/table/labels.py:78
 msgctxt "table"
@@ -12236,10 +12236,10 @@ msgctxt "table"
 msgid "Fire"
 msgstr "Feuer"
 
-#: apps/table/labels.py:303 apps/table/labels.py:328
-msgctxt "table"
+#: apps/table/labels.py:303
+msgctxt "table marker"
 msgid "Light"
-msgstr "Hell"
+msgstr "Licht"
 
 #: apps/table/labels.py:304
 msgctxt "table"
@@ -12336,6 +12336,11 @@ msgstr "Alle sehen deine Würfe mit diesen Würfeln und Effekten."
 msgctxt "table"
 msgid "Dice skin"
 msgstr "Würfeloptik"
+
+#: apps/table/labels.py:328
+msgctxt "table"
+msgid "Light"
+msgstr "Hell"
 
 #: apps/table/labels.py:329
 msgctxt "table"
@@ -12870,7 +12875,8 @@ msgstr "Charaktere und Begleiter hierher holen"
 #, python-brace-format
 msgctxt "table"
 msgid "Tokens moved: {moved}. Locked left in place: {locked}."
-msgstr "Figuren verschoben: {moved}. Gesperrte Figuren blieben stehen: {locked}."
+msgstr ""
+"Figuren verschoben: {moved}. Gesperrte Figuren blieben stehen: {locked}."
 
 #: apps/table/labels.py:456
 msgctxt "table"
@@ -13475,7 +13481,9 @@ msgstr "Spurenstil"
 msgctxt "table"
 msgid ""
 "Only on this device; reduced motion or disabled image effects hide trails."
-msgstr "Nur auf diesem Gerät. Bei reduzierter Bewegung oder ausgeschalteten Bildeffekten werden Spuren ausgeblendet."
+msgstr ""
+"Nur auf diesem Gerät. Bei reduzierter Bewegung oder ausgeschalteten "
+"Bildeffekten werden Spuren ausgeblendet."
 
 #: apps/table/labels.py:623
 msgctxt "table"
@@ -14531,6 +14539,11 @@ msgstr "Du bist dran"
 msgctxt "table"
 msgid "Roll for initiative"
 msgstr "Initiative würfeln"
+
+#: apps/table/labels.py:924
+msgctxt "table"
+msgid "Roll"
+msgstr "Würfeln"
 
 #: apps/table/labels.py:925
 msgctxt "table"
