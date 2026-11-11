@@ -17,6 +17,19 @@
 {% endblock %}
 
 {% block content %}
+  {# Filter chips: plain links with GET parameters, each keeping the other filter. #}
+  <nav class="plot-library-filters" aria-label="{% trans 'Filter plots' %}">
+    {% for group in filters %}
+      <div class="plot-library-filter" role="group" aria-labelledby="plot-filter-{{ group.name }}">
+        <span class="plot-library-filter-label" id="plot-filter-{{ group.name }}">{{ group.label }}</span>
+        {% for chip in group.chips %}
+          <a class="btn btn-sm {% if chip.active %}btn-primary{% else %}btn-outline-primary{% endif %}"
+             href="{{ chip.url }}"{% if chip.active %} aria-current="true"{% endif %}>{{ chip.label }}</a>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </nav>
+
   <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
     {% for plot in plots %}
       {% url 'plots:library_plot' pk=plot.id as plot_url %}
@@ -49,6 +62,9 @@
                 <p>{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:40 }}</p>
               </div>
             {% endif %}
+            {% if plot.complexity or plot.sessions_min %}
+              <div class="catalog-card-meta">{% include 'plots/includes/_plot_scope.html' %}</div>
+            {% endif %}
             <div class="catalog-card-action">
               <a class="btn btn-outline-primary btn-sm" href="{{ plot_url }}">
                 {% trans "Read the story" %} <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
@@ -59,7 +75,14 @@
       </div>
     {% empty %}
       <div class="col-12">
-        <p class="text-body-secondary">{% trans "No plots yet. Game masters publish them from their campaigns." %}</p>
+        {% if selected_filters %}
+          <p class="text-body-secondary">
+            {% trans "No plots match these filters." %}
+            <a href="{{ request.path }}">{% trans "Show all plots" %}</a>
+          </p>
+        {% else %}
+          <p class="text-body-secondary">{% trans "No plots yet. Game masters publish them from their campaigns." %}</p>
+        {% endif %}
       </div>
     {% endfor %}
   </div>

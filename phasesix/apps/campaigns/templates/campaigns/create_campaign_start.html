@@ -51,6 +51,9 @@
               {% if plot.has_table %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
             </span>
           {% endif %}
+          {% if plot.complexity or plot.sessions_min %}
+            <span class="plot-scope-chips">{% include 'plots/includes/_plot_scope.html' %}</span>
+          {% endif %}
           {% if plot.player_abstract %}
             <span class="creation-choice-card-description">{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:24 }}</span>
           {% endif %}

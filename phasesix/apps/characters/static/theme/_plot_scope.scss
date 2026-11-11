@@ -31,3 +31,64 @@
     height: 0.65rem;
   }
 }
+
+// Scope chips outside a .catalog-card-meta band: the campaign plot choice cards and the plot
+// preview. The same chip as in the band, without the band's rules and spacing.
+.plot-scope-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+
+  > .plot-scope {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    padding: 0.25rem 0.5rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.75rem;
+    background: rgba(var(--bs-primary-rgb), 0.08);
+    border: 1px solid rgba(var(--bs-primary-rgb), 0.14);
+
+    i {
+      color: rgba(var(--bs-primary-rgb), 0.82);
+    }
+  }
+}
+
+// The plot library's filter chips: one row per filter, a small caps label, then the chips. On a
+// phone the label takes its own line so the chips keep their full width.
+.plot-library-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 1.5rem;
+  padding: 0.85rem 1rem;
+  background:
+    linear-gradient(160deg, rgba(var(--bs-primary-rgb), 0.07), transparent 60%),
+    var(--bs-tertiary-bg);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.18);
+}
+
+.plot-library-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.plot-library-filter-label {
+  flex: 0 0 100%;
+  color: var(--bs-secondary-color);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+
+  @media (min-width: 768px) {
+    flex-basis: 7.5rem;
+  }
+}
+
+// The detail page's tiles: only as wide as two tiles need.
+.plot-scope-stats {
+  max-width: 24rem;
+}

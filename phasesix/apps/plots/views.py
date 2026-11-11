@@ -1,4 +1,5 @@
 import logging
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -52,6 +53,8 @@ from apps.plots.kickoff import (
 )
 from apps.plots.models import (
     HOLDING_ELEMENT_NAME,
+    LENGTH_BAND_LABELS,
+    LENGTH_BANDS,
     PLOT_ELEMENT_LINKS,
     Handout,
     Location,
@@ -1289,14 +1292,78 @@ class XhrUpdatePlotFoeView(PlotElementEditMixin, DetailView):
 
 class PlotLibraryView(TemplateView):
     """The master plots on the material page: the brand world's, or every
-    world's on the generic site."""
+    world's on the generic site.
+
+    Two optional GET filters narrow them, alone or together: ``length``, a
+    ``LENGTH_BANDS`` key, and ``complexity``, a ``Plot.Complexity`` value.
+    Plots without that value drop out; an unknown value is ignored. The page
+    offers them as chip links (``filters``), each keeping the other filter.
+    """
 
     template_name = "plots/library.html"
+
+    def selected_filters(self):
+        """The valid filters of the request: ``{"length": ..., "complexity": ...}``."""
+        selected = {}
+        length = self.request.GET.get("length")
+        if length in LENGTH_BANDS:
+            selected["length"] = length
+        complexity = self.request.GET.get("complexity")
+        if complexity in {str(value) for value in Plot.Complexity.values}:
+            selected["complexity"] = complexity
+        return selected
+
+    def filter_groups(self, selected):
+        """The chip rows: for each filter an "all" chip and one per value, each
+        a link that keeps the other filter."""
+
+        def link(name, value):
+            params = {**selected, name: value}
+            if value is None:
+                params.pop(name)
+            return f"?{urlencode(params)}" if params else self.request.path
+
+        groups = []
+        for name, label, choices in (
+            ("length", _("Length"), list(LENGTH_BAND_LABELS.items())),
+            (
+                "complexity",
+                _("Complexity"),
+                [(str(value), text) for value, text in Plot.Complexity.choices],
+            ),
+        ):
+            chips = [
+                {
+                    "value": None,
+                    "label": _("All"),
+                    "url": link(name, None),
+                    "active": name not in selected,
+                }
+            ]
+            chips += [
+                {
+                    "value": value,
+                    "label": text,
+                    "url": link(name, value),
+                    "active": selected.get(name) == value,
+                }
+                for value, text in choices
+            ]
+            groups.append({"name": name, "label": label, "chips": chips})
+        return groups
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["navigation"] = "plot_library"
-        context["plots"] = library_plots(self.request.user, self.request.world)
+        plots = library_plots(self.request.user, self.request.world)
+        selected = self.selected_filters()
+        if "length" in selected:
+            plots = plots.of_length(selected["length"])
+        if "complexity" in selected:
+            plots = plots.of_complexity(int(selected["complexity"]))
+        context["plots"] = plots
+        context["selected_filters"] = selected
+        context["filters"] = self.filter_groups(selected)
         return context
 
 
