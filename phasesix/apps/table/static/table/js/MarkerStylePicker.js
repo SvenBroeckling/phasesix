@@ -149,6 +149,7 @@ export class MarkerStylePicker {
       swatch.classList.add("table-marker-picker__swatch--effect");
       swatch.append(effectArt(style));
     } else {
+      swatch.classList.add("table-marker-picker__swatch--position");
       swatch.append(markerArt(group, style));
     }
     const text = document.createElement("span");
