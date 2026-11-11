@@ -414,52 +414,70 @@
   opacity: 0.6;
 }
 
-/* Sea spray: surf crashing on rocks, a band of foam surging up, droplets bursting from it and a
-   drifting veil of spray. */
+/* Sea spray: a wave curling over and breaking against a low rock, spray and foam bursting up
+   where it strikes, a drifting veil of spray. */
 .table-effect--seaspray .table-effect__surge {
   inset: 30% 0 0;
   background:
-    radial-gradient(ellipse 56% 34% at 50% 64%, color-mix(in srgb, rgba(40, 110, 128, 0.62) 85%, var(--fx)), transparent),
-    radial-gradient(ellipse 70% 18% at 50% 76%, rgba(16, 52, 64, 0.5), transparent);
+    radial-gradient(ellipse 56% 34% at 50% 64%, color-mix(in srgb, rgba(40, 110, 128, 0.5) 85%, var(--fx)), transparent),
+    radial-gradient(ellipse 70% 18% at 50% 76%, rgba(16, 52, 64, 0.4), transparent);
+}
+
+/* The burst: foam clouds and droplets thrown up where the wave meets the rock, in front of the
+   wave and the rock (the drawing comes after the layers). */
+.table-effect--seaspray .table-effect__foam,
+.table-effect--seaspray .table-effect__drop,
+.table-effect--seaspray .table-effect__mist {
+  z-index: 1;
 }
 
 .table-effect--seaspray .table-effect__foam {
-  bottom: 12%;
-  left: calc(4% + var(--i) * 28%);
-  width: 40%;
-  height: 64%;
+  bottom: calc(18% + var(--i) * 6%);
+  left: calc(56% + var(--i) * 9%);
+  width: calc(30% - var(--i) * 4%);
+  height: calc(40% + var(--i) * 6%);
   background:
-    radial-gradient(ellipse 50% 40% at 50% 80%, rgba(252, 254, 255, 0.92), rgba(232, 244, 248, 0.5) 55%, transparent 75%),
-    radial-gradient(ellipse 30% 30% at 42% 46%, rgba(248, 252, 255, 0.75), transparent 70%),
-    radial-gradient(ellipse 26% 24% at 62% 30%, color-mix(in srgb, rgba(240, 250, 252, 0.6) 85%, var(--fx)), transparent 70%);
+    radial-gradient(ellipse 50% 40% at 50% 78%, rgba(252, 254, 255, 0.95), rgba(232, 244, 248, 0.55) 55%, transparent 75%),
+    radial-gradient(ellipse 34% 30% at 40% 44%, rgba(248, 252, 255, 0.8), transparent 70%),
+    radial-gradient(ellipse 26% 24% at 62% 24%, color-mix(in srgb, rgba(240, 250, 252, 0.6) 85%, var(--fx)), transparent 70%);
   transform-origin: 50% 100%;
-  animation: table-fx-surge calc(3.2s + var(--i) * 0.5s) ease-in-out infinite;
+  animation: table-fx-surge calc(3s + var(--i) * 0.5s) ease-in-out infinite;
   animation-delay: calc(var(--i) * -1.1s);
 }
 
 .table-effect--seaspray .table-effect__drop {
-  bottom: 36%;
-  left: calc(14% + var(--i) * 8%);
-  width: 6cqmin;
-  height: 6cqmin;
+  bottom: 40%;
+  left: calc(62% + var(--i) * 3%);
+  width: 5.5cqmin;
+  height: 5.5cqmin;
   background: radial-gradient(circle at 40% 35%, #fff, rgba(220, 242, 248, 0.85) 45%, rgba(200, 232, 240, 0) 72%);
   border-radius: 50%;
-  /* At rest: a burst of droplets above the foam. */
-  transform: translate(calc((var(--i) - 4) * 1.2cqw), calc(-14cqh - (4 - var(--i)) * (4 - var(--i)) * -0.8cqh));
+  /* At rest: a fan of droplets thrown up and back over the crest. */
+  transform: translate(calc((var(--i) - 5) * 1.6cqw), calc(-12cqh - (4 - var(--i)) * (4 - var(--i)) * -0.7cqh));
   animation: table-fx-spray calc(2.2s + var(--i) * 0.13s) ease-out infinite;
   animation-delay: calc(var(--i) * -0.37s);
 }
 
 .table-effect--seaspray .table-effect__mist {
-  inset: 6% 0 30%;
+  inset: 4% 0 34% 30%;
   background:
-    radial-gradient(ellipse 40% 38% at 35% 60%, rgba(240, 248, 252, 0.4), transparent 70%),
-    radial-gradient(ellipse 34% 30% at 66% 46%, rgba(236, 246, 250, 0.32), transparent 70%);
+    radial-gradient(ellipse 40% 38% at 50% 64%, rgba(240, 248, 252, 0.42), transparent 70%),
+    radial-gradient(ellipse 34% 30% at 72% 44%, rgba(236, 246, 250, 0.32), transparent 70%);
   animation: table-fx-drift 7s ease-in-out infinite alternate;
 }
 
+.table-effect--seaspray .table-effect__wave { fill: color-mix(in srgb, #1d6074 82%, var(--fx)); }
+.table-effect--seaspray .table-effect__wave-face { fill: color-mix(in srgb, rgba(84, 168, 178, 0.75) 85%, var(--fx)); }
+
+.table-effect--seaspray .table-effect__lip {
+  fill: none;
+  stroke: rgba(248, 253, 255, 0.95);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+
 .table-effect--seaspray .table-effect__rock { fill: #3b4046; }
-.table-effect--seaspray .table-effect__rock-edge { fill: none; stroke: rgba(150, 160, 170, 0.75); stroke-width: 1.2; stroke-linejoin: round; }
+.table-effect--seaspray .table-effect__rock-edge { fill: none; stroke: rgba(150, 160, 170, 0.75); stroke-width: 1.2; stroke-linecap: round; }
 
 .table-effect--seaspray .table-effect__lace {
   fill: none;

@@ -156,6 +156,42 @@ function kelpFrond() {
   return ribbon(left, right) + circles([9.6, 19.8, 1.5], [14.3, 16.4, 1.3]);
 }
 
+/**
+ * A square sail on mast `x` from `top` to `bottom`, `width` across, bellied to the right, with a
+ * crease cut out of it so it reads as cloth.
+ * @param {number} x @param {number} top @param {number} bottom @param {number} width
+ */
+function sail(x, top, bottom, width) {
+  const half = width / 2;
+  const mid = (top + bottom) / 2;
+  return (
+    `M${round(x - half)} ${top}H${round(x + half)}Q${round(x + half + 1.7)} ${round(mid)} ${round(x + half)} ${bottom}` +
+    `H${round(x - half)}Q${round(x - half + 1.1)} ${round(mid)} ${round(x - half)} ${top}z` +
+    `M${round(x - half * 0.15)} ${round(top + 1)}Q${round(x + half * 0.75)} ${round(mid)} ${round(x - half * 0.15)} ${round(bottom - 1)}` +
+    `Q${round(x + half * 0.35)} ${round(mid)} ${round(x - half * 0.15)} ${round(top + 1)}z`
+  );
+}
+
+/** A galleon from the side, bow to the right. The parts only touch, so even-odd cuts only the creases. */
+function galleon() {
+  return (
+    // Hull: a curved sheer, a raised stern castle on the left, the bow rising to the right.
+    "M.8 14.6h4.6v1.2h15.4l2.4-1.6-.9 2.8c-.9 2.6-3 4-5.6 4.1H6.6C3.6 21 1.6 18.6.8 14.6z" +
+    // Bowsprit.
+    "M22 14.5l1.9-2.9.5.3-1.8 2.8z" +
+    // Masts, between the sails.
+    "M6.2 4.4h.6v1h-.6zM6.2 13.2h.6v1.4h-.6zM11.7 1.4h.6v1.2h-.6zM11.7 7.6h.6v.6h-.6zM11.7 13.6h.6v2.2h-.6zM16.9 3.4h.6v1.4h-.6zM16.9 8.8h.6v.6h-.6zM16.9 13.6h.6v2.2h-.6z" +
+    // A lateen sail aft, two square sails each on main and fore mast.
+    "M6.8 5.4 3 13.2h3.8z" +
+    sail(12, 2.6, 7.6, 7.4) +
+    sail(12, 8.2, 13.6, 8.4) +
+    sail(17.2, 4.8, 8.8, 5.6) +
+    sail(17.2, 9.4, 13.6, 6.6) +
+    // A pennant at the main top.
+    "M12.3 .2l3.8.8-3.8.8z"
+  );
+}
+
 /** @param {number} value */
 function round(value) {
   return Math.round(value * 100) / 100;
@@ -347,21 +383,15 @@ export const STAMPS = {
     d: "M6.5 2.5h1.7v19.5H6.5zM8.2 3.2h11L16.4 7.4l2.8 4.2h-11z",
   },
   // A peg leg's print: a round ring with its tip pressed in the middle.
-  peg: { d: circles([12, 12, 3.6], [12, 12, 2.3], [12, 12, 1.2]), evenOdd: true },
+  // A peg leg's print: a deep round dent with the rim it pushed up around it.
+  peg: { d: circles([12, 12, 4.8], [12, 12, 3.9], [12, 12, 3]), evenOdd: true },
   // A drifting current: a wavy arrow.
   currentArrow: { d: currentArrow() },
   kelp: { d: kelpFrond() },
-  // A galleon from the side, bow to the right, standing upright (drawn with angle 0): hull,
-  // bowsprit, three masts with bellied sails and a pennant.
-  ship: {
-    d:
-      "M1.6 15.4h20.8l-2.9 5.3H5.1zM22 15.4l1.9-2.9.6.4-1.6 2.5z" +
-      "M7.2 5.6h.8v9.8h-.8zM12.1 2.4h.8v13h-.8zM16.8 4.8h.8v10.6h-.8z" +
-      "M7.6 6.2 4.6 14h3.2z" +
-      "M9.7 4.1h5.6c.7 1.5.7 3 0 4.4H9.7c.7-1.4.7-2.9 0-4.4zM9.4 9.1h6.2c.8 1.6.8 3.2 0 4.8H9.4c.8-1.6.8-3.2 0-4.8z" +
-      "M15 6.1h4.4c.6 1.2.6 2.3 0 3.5H15c.6-1.2.6-2.3 0-3.5zM14.8 10.2h5c.7 1.3.7 2.6 0 3.8h-5c.7-1.2.7-2.5 0-3.8z" +
-      "M12.9 2.4h3.4l-1.2.8 1.2.8h-3.4z",
-  },
+  // A galleon from the side, bow to the right, standing upright (drawn with angle 0): a curved
+  // hull with a raised stern, three masts, sails bellied by the wind (a crease cut into each), a
+  // bowsprit and a pennant.
+  ship: { d: galleon(), evenOdd: true },
   // An upright anchor: ring, stock, shank and curved arms with flukes.
   anchor: {
     d:

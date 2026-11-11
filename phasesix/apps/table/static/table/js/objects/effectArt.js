@@ -80,18 +80,19 @@ const DRAWINGS = {
     return svg;
   },
   seaspray: () => {
-    // Rocks in front, the surf bursting up behind them, foam lacing their feet.
+    // A wave curling over and breaking against a low rock: the wave's body, its lighter face, the
+    // foam lip along the crest and whitewater at the foot; the burst of spray is the layers.
     const svg = svgRoot("table-effect__drawing", "xMidYMax meet");
-    for (const [d, top] of [
-      ["M4 100 10 81 21 72 31 75 38 87 42 100Z", "M10 81 21 72 31 75"],
-      ["M33 100 41 78 53 64 66 69 74 83 79 100Z", "M41 78 53 64 66 69"],
-      ["M70 100 75 87 85 81 94 89 97 100Z", "M75 87 85 81 94 89"],
-    ]) {
-      svg.append(path(d, "table-effect__rock"), path(top, "table-effect__rock-edge"));
-    }
-    svg.append(path("M2 99c6-4 10 1 16-2s9-3 15 0 10 2 16-1 11-2 17 1 10 1 16-2 9-2 16 1", "table-effect__lace"));
+    svg.append(
+      path("M0 92C16 90 28 84 37 73C45 63 50 47 60 40C68 34 79 37 80 46C80 52 74 55 70 51C65 47 61 53 63 61C65 70 72 77 82 82L86 92Z", "table-effect__wave"),
+      path("M30 84C40 76 46 64 51 52C54 46 57 42 61 40C55 50 54 62 58 72C61 78 66 82 72 85Z", "table-effect__wave-face"),
+      path("M40 70C47 58 52 46 60 40C68 34 79 37 80 46C80 52 74 55 70 51", "table-effect__lip"),
+      path("M70 94C70 87 74 82 81 80C88 78 95 81 97 87C98 90 98 92 98 94Z", "table-effect__rock"),
+      path("M73 86C76 82 80 81 84 81", "table-effect__rock-edge"),
+      path("M2 93c6-3 11 0 17-2s10-2 16 0 11 1 17-1 10-2 16 0 9 1 14-1 8-2 14 1", "table-effect__lace"),
+    );
     // Lifted off the bottom edge, so the scene ends in water, not in a cut.
-    for (const part of svg.children) part.setAttribute("transform", "translate(0 -9)");
+    for (const part of svg.children) part.setAttribute("transform", "translate(0 -4)");
     return svg;
   },
   portal: () => {
