@@ -352,19 +352,27 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
             crop=crop,
         )
 
-    def get_backdrop_image_url(self, geometry="1800x500", crop="center"):
+    def get_backdrop_image_source(self):
+        """The (object, image field) the backdrop shows: the character's own
+        backdrop, else its epoch's image; None without either."""
         if self.backdrop_image:
-            return get_thumbnail(
-                self.backdrop_image,
-                geometry,
-                crop=self.get_image_crop(crop, "backdrop_image"),
-                quality=99,
-            ).url
+            return self, "backdrop_image"
         epoch = self.get_epoch()
         if epoch.image:
-            crop = epoch.get_image_crop(crop)
-            return get_thumbnail(epoch.image, geometry, crop=crop, quality=99).url
+            return epoch, "image"
         return None
+
+    def get_backdrop_image_url(self, geometry="1800x500", crop="center"):
+        source = self.get_backdrop_image_source()
+        if source is None:
+            return None
+        obj, field_name = source
+        return get_thumbnail(
+            getattr(obj, field_name),
+            geometry,
+            crop=obj.get_image_crop(crop, field_name),
+            quality=99,
+        ).url
 
     def clone(self, new_campaign=None, plot=None, created_by=None):
         with transaction.atomic():

@@ -420,20 +420,22 @@ class Campaign(ModelWithImage):
             crop=crop,
         )
 
-    def get_backdrop_image_url(self, geometry="600x160", crop="center"):
-        source = self.epoch_extension
-        image = self.epoch_extension.image
-        if self.world_extension.image:
-            source = self.world_extension
-            image = self.world_extension.image
+    def get_backdrop_image_source(self):
+        """The (object, image field) the backdrop shows: the campaign's own
+        backdrop, else its world's image, else its epoch's."""
         if self.backdrop_image:
-            source = self
-            image = self.backdrop_image
+            return self, "backdrop_image"
+        if self.world_extension.image:
+            return self.world_extension, "image"
+        return self.epoch_extension, "image"
 
+    def get_backdrop_image_url(self, geometry="600x160", crop="center"):
+        source, field_name = self.get_backdrop_image_source()
         if crop == "center" and hasattr(source, "get_image_crop"):
-            field_name = "backdrop_image" if source is self else "image"
             crop = source.get_image_crop(crop, field_name)
-        return get_thumbnail(image, geometry, crop=crop, quality=99).url
+        return get_thumbnail(
+            getattr(source, field_name), geometry, crop=crop, quality=99
+        ).url
 
     def copy_name(self):
         """The name of a clone, so it differs from this campaign at a glance."""

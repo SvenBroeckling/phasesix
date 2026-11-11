@@ -184,6 +184,22 @@ def backdrop_image_url(obj, geometry="100x100", crop="center"):
         return obj.get_backdrop_image_url(geometry, crop)
 
 
+@register.simple_tag
+def backdrop_image_source(obj):
+    """The (object, image field) whose picture ``backdrop_image_url`` shows
+    for obj, or None for a stock picture.
+
+    A model whose backdrop falls back to another object's picture says so
+    with ``get_backdrop_image_source``; any other shows its own backdrop
+    image, else its own image (worlds, wiki pages).
+    """
+    if hasattr(obj, "get_backdrop_image_source"):
+        return obj.get_backdrop_image_source()
+    if getattr(obj, "backdrop_image", None):
+        return obj, "backdrop_image"
+    return obj, "image"
+
+
 @register.filter
 def genitive_ending(value):
     if not isinstance(value, str):

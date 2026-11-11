@@ -5,7 +5,7 @@
     {% if object.image %}
       {% focal_crop object as image_crop %}
       {% thumbnail object.image "600x600" crop=image_crop as im %}
-        <img src="{{ MEDIA_URL }}{{ im.url }}" alt="{{ object.name }}" {% focal_image_attrs object thumbnail="600x600" %}>
+        <img src="{{ im.url }}" alt="{{ object.name }}" {% focal_image_attrs object thumbnail="600x600" %}>
       {% endthumbnail %}
     {% else %}
       <img width="600" height="600" src="{% static 'img/silhuette.png' %}" alt="{{ object.name }}">
