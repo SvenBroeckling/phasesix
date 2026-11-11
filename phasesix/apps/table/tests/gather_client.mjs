@@ -33,6 +33,7 @@ const items = Table.prototype._tableMenuItems.call(table, 50, 20);
 const gather = items.find((item) => item.label === "Bring character tokens here");
 assert.ok(gather);
 assert.equal(gather.separator, true);
+assert.deepEqual(items.filter((item) => item.separator).length, 1, "one separator before the GM's gather and pull");
 gather.action();
 assert.deepEqual(sent, [{ x: 125, y: -90 }]);
 assert.equal(notices.length, 0);

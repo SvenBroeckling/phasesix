@@ -311,26 +311,10 @@ export class Table {
       onToggleRuler: () => this.setRulerMode(!this.rulerTool.active),
       onViews: () => (this.savedViewsMenu.enabled ? this.savedViewsMenu.toggle() : this.goToStartView()),
       onToggleDiceLog: () => this.diceLog?.toggle(),
+      onToggleSelectionMode: () => this.selection.setMode(this.selection.mode === "tokens" ? "all" : "tokens"),
     });
-    this.selectionModeField = document.createElement("label");
-    this.selectionModeField.className = "table-selection-mode";
-    const modeCaption = document.createElement("span");
-    modeCaption.textContent = t("selection.mode");
-    this.selectionModeSelect = document.createElement("select");
-    for (const mode of /** @type {const} */ (["tokens", "all"])) {
-      const option = document.createElement("option");
-      option.value = mode;
-      option.textContent = t(`selection.${mode}`);
-      this.selectionModeSelect.append(option);
-    }
-    this.selectionModeSelect.value = this.selection.mode;
-    this.selectionModeSelect.addEventListener("change", () => this.selection.setMode(
-      /** @type {"tokens" | "all"} */ (this.selectionModeSelect.value),
-    ));
-    this.selection.on("mode", (mode) => { this.selectionModeSelect.value = mode; });
-    this.selectionModeField.append(modeCaption, this.selectionModeSelect);
-    this.hud.element.append(this.selectionModeField);
-    this.selectionModeField.hidden = this.role === "viewer" || this.role === "denied";
+    this.selection.on("mode", () => this._showSelectionMode());
+    this._showSelectionMode();
     /** @type {import("./types.js").StartView | null} where the camera starts, see `goToStartView` */
     this.startView = null;
     /** @type {import("./types.js").SavedView[]} the user's own named views (`state.saved_views`) */
@@ -490,6 +474,7 @@ export class Table {
           petUrlTemplate: petPanelUrl,
           onClose: () => this._syncCharacterButton(),
           onPortrait: (characterId) => this.showPrivatePortrait(characterId),
+          onNotice: (message) => this.hud.notify(message, "error"),
         })
       : null;
     this.hud.setCharacter(!!this.characterPanel && myCharacters.length > 0, false);
@@ -797,7 +782,7 @@ export class Table {
     this.hud.setStatus("denied");
     this.root.classList.add("is-denied");
     this.selection.clear();
-    this.selectionModeField.hidden = true;
+    this._showSelectionMode();
     if (!this.accessDialog) this.accessDialog = new AccessDialog(this.root, this._access);
     this.accessDialog.open();
   }
@@ -811,7 +796,7 @@ export class Table {
     this.hud.settings.hidden = false;
     this.setRulerMode(false);
     this.selection.clear();
-    this.selectionModeField.hidden = true;
+    this._showSelectionMode();
     this.menu.close();
   }
 
@@ -1878,9 +1863,8 @@ export class Table {
     if (!pan || event.pointerId !== pan.pointerId) return;
     this._touchPan = null;
     if (cancelled || pan.moved || this._pressFired) return;
-    // A tap selects an unlocked object the viewer can see.
     const target = pan.object;
-    if (target && !target.data.locked && (this.store.me.is_gm || (!target.data.hidden && !target.data.fogged))) this.selection.set([target.id]);
+    if (this._clickSelectable(target)) this.selection.set([target.id]);
     else this.selection.clear();
   }
 
@@ -1924,7 +1908,7 @@ export class Table {
       action: () => { if (!this.actions.gatherTokens(at)) this.hud.notify(t("status.offline"), "error"); },
       separator: true,
     });
-    if (this.store.me.is_gm && !this.isMaster) items.push({ label: t("menu.pull"), action: () => this.pullPlayers(at), separator: true });
+    if (this.store.me.is_gm && !this.isMaster) items.push({ label: t("menu.pull"), action: () => this.pullPlayers(at) });
     return items;
   }
 
@@ -1954,12 +1938,14 @@ export class Table {
     if (this.menu?.element?.contains(document.activeElement)) this.viewport.focus({ preventScroll: true });
     this.markerPicker.color = object.data.data?.color || userColor(this.store.me.user_id);
     const choice = await this.markerPicker.open();
-    if (!choice || !this.canEdit(object)) return;
-    const oldName = t(`marker.style.${object.data.data.style}`);
+    // The marker may have changed or gone while the picker was open.
+    const current = this.store.get(object.id);
+    if (!choice || !current || !this.canEdit(current)) return;
+    const oldName = t(`marker.style.${current.data.data.style}`);
     /** @type {import("./types.js").ObjectPatch} */
     const patch = { data: choice };
-    if (!object.data.name || object.data.name === oldName) patch.name = t(`marker.style.${choice.style}`);
-    this.sync.update(object.id, patch);
+    if (!current.data.name || current.data.name === oldName) patch.name = t(`marker.style.${choice.style}`);
+    this.sync.update(current.id, patch);
   }
 
   /** A master plot's table: staff prepare it for adopting campaigns, without players or combat. */
@@ -2173,6 +2159,28 @@ export class Table {
   }
 
   /**
+   * The marker entries of an object's menu: a marker placed here (not on tokens) and, on a marker
+   * the user may edit, its restyle.
+   * @param {TableObject} object
+   * @param {number} clientX
+   * @param {number} clientY
+   * @returns {import("./ContextMenu.js").MenuItem[]}
+   */
+  _markerItems(object, clientX, clientY) {
+    /** @type {import("./ContextMenu.js").MenuItem[]} */
+    const items = [];
+    if (object.kind !== "token") {
+      const at = this.camera.screenToWorld(clientX, clientY);
+      items.push({ label: t("marker.addHere"), action: () => this.addMarker(at) });
+    }
+    if (object.kind === "marker" && this.canEdit(object)) {
+      const name = t(`marker.style.${object.data.data.style}`);
+      items.push({ label: t("marker.changeStyle", { name }), action: () => this.restyleMarker(object) });
+    }
+    return items;
+  }
+
+  /**
    * The context menu of `object` or the empty table, without opening it: the GM's quick actions
    * for the object, or for the selection it belongs to (`select` then names the object to select
    * first); a player's entries for the tokens they control. Null when there is none.
@@ -2183,8 +2191,6 @@ export class Table {
    */
   _menuAt(object, clientX, clientY) {
     const at = { clientX, clientY };
-    const markerAt = this.camera.screenToWorld(clientX, clientY);
-    const addMarker = { label: t("marker.addHere"), action: () => this.addMarker(markerAt) };
     const path = object && object.kind === PATH_KIND && this.canEdit(object) ? object : null;
     /** @type {import("./ContextMenu.js").MenuItem | null} */
     const openCharacter = this.canOpenCharacter(object)
@@ -2203,10 +2209,7 @@ export class Table {
       const own = object && this.selection.has(object.id) ? this._selectedObjects() : object ? [object] : [];
       const items = [...(openCharacter ? [openCharacter] : []), ...this._combatItems(own)];
       if (!object) return { items: this._tableMenuItems(clientX, clientY), select: null };
-      if (object.kind !== "token") items.push(addMarker);
-      if (object.kind === "marker" && this.canEdit(object)) {
-        items.push({ label: t("marker.changeStyle", { name: t(`marker.style.${object.data.data.style}`) }), action: () => this.restyleMarker(object) });
-      }
+      items.push(...this._markerItems(object, clientX, clientY));
       if (this.permissions.edit_all && own.length && own.every((o) => this.canCopyOrDelete(o))) {
         items.push(...this._lightItems(own), {
           label: t("menu.delete"),
@@ -2240,8 +2243,7 @@ export class Table {
     /** @type {import("./ContextMenu.js").MenuItem[]} */
     const items = [
       ...(openCharacter ? [openCharacter] : []),
-      ...(object.kind !== "token" ? [addMarker] : []),
-      ...(object.kind === "marker" ? [{ label: t("marker.changeStyle", { name: t(`marker.style.${object.data.data.style}`) }), action: () => this.restyleMarker(object) }] : []),
+      ...this._markerItems(object, clientX, clientY),
       {
         label: t(allHidden ? "menu.show" : "menu.hide"),
         action: () => actions.setHidden(ids, !allHidden),
@@ -2310,6 +2312,18 @@ export class Table {
   }
 
   /**
+   * Whether a click or tap selects `target`: the GM any object, locked ones too (for their
+   * Inspector); a player an unlocked one they can see. The marquee never takes locked objects.
+   * @param {TableObject | null} target
+   * @returns {target is TableObject}
+   */
+  _clickSelectable(target) {
+    if (!target) return false;
+    if (this.store.me.is_gm) return true;
+    return !target.data.locked && !target.data.hidden && !target.data.fogged;
+  }
+
+  /**
    * @param {PointerEvent} event
    * @param {TableObject | null} clickTarget
    */
@@ -2324,6 +2338,12 @@ export class Table {
       dragged: false,
     };
     this._showMarqueeMode(event.altKey);
+  }
+
+  /** The HUD's box selection switch; viewers and denied users select nothing. */
+  _showSelectionMode() {
+    this.hud.setSelectionMode(this.selection.mode, !this.isViewer && this.role !== "denied" &&
+      !this.root.classList.contains("is-denied"));
   }
 
   /** @param {boolean} alt */
@@ -2365,7 +2385,7 @@ export class Table {
     if (cancelled) return;
     if (!marquee.dragged) {
       const target = marquee.clickTarget;
-      if (target && !target.data.locked && (this.store.me.is_gm || (!target.data.hidden && !target.data.fogged))) {
+      if (this._clickSelectable(target)) {
         if (marquee.additive) this.selection.toggle(target.id);
         else this.selection.set([target.id]);
       } else if (!marquee.additive) {

@@ -1258,7 +1258,9 @@
   box-shadow: 0 0 0 4px rgba(var(--table-accent-rgb), 0.3), 0 1px 4px rgba(var(--table-black-rgb), 0.5);
 }
 
-/* The pen tool's draft, in world space with screen-size lines. */
+/* The pen tool's draft, in world space with screen-size lines. It lies in the world's stacking
+   context, above the layers (map 1, objects 2, tokens 3) and table effects (up to 4), so its nodes
+   and segment preview stay visible over maps and images while drawing. */
 .table-viewport.is-path-drawing,
 .table-viewport.is-path-drawing .table-object {
   cursor: crosshair;
@@ -1268,6 +1270,7 @@
   position: absolute;
   top: 0;
   left: 0;
+  z-index: 5;
   width: 1px;
   height: 1px;
   overflow: visible;
@@ -3056,7 +3059,8 @@ body.is-transforming .table-step-arrows {
 }
 
 .table-token-transform-toggle[hidden] { display: none; }
-.table-token-transform-toggle::before { content: "⤢"; font-size: 24px; line-height: 1; }
+.table-token-transform-toggle { display: inline-flex; align-items: center; justify-content: center; }
+.table-token-transform-toggle .table-icon { width: 20px; height: 20px; }
 .table-token-transform-toggle[aria-pressed="true"] { background: var(--table-accent); color: rgb(var(--table-panel-rgb)); }
 .table-token-transform-toggle:focus-visible { outline: 3px solid var(--table-accent); outline-offset: 3px; }
 
@@ -3156,31 +3160,6 @@ body.is-transforming .table-step-arrows {
   font-size: 11px;
   white-space: nowrap;
 }
-
-.table-selection-mode {
-  position: absolute;
-  bottom: 16px;
-  left: 16px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 8px;
-  pointer-events: auto;
-  color: var(--table-text);
-  background: rgba(var(--table-panel-rgb), 0.86);
-  border: 1px solid rgba(var(--table-accent-rgb), 0.3);
-  border-radius: 8px;
-}
-
-.table-selection-mode[hidden] { display: none; }
-.table-selection-mode select {
-  color: inherit;
-  background: rgb(var(--table-panel-rgb));
-  border: 1px solid rgba(var(--table-accent-rgb), 0.45);
-  border-radius: 4px;
-  padding: 3px 6px;
-}
-.table-selection-mode select:focus-visible { outline: 2px solid var(--table-accent); outline-offset: 2px; }
 
 /* ---- Pings (Ping.js) -------------------------------------------------------------------- */
 

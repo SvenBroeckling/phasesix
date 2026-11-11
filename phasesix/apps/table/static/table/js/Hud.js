@@ -25,7 +25,8 @@ export class Hud {
    * @param {HTMLElement} root
    * @param {{onZoomIn: () => void, onZoomOut: () => void, onFit: () => void,
    *   onEnableSound: () => void, onToggleCharacter: () => void, onPortrait?: () => void,
-   *   onToggleRuler: () => void, onViews: () => void, onToggleDiceLog?: () => void}} actions
+   *   onToggleRuler: () => void, onViews: () => void, onToggleDiceLog?: () => void,
+   *   onToggleSelectionMode?: () => void}} actions
    */
   constructor(root, actions) {
     this.element = document.createElement("div");
@@ -112,6 +113,10 @@ export class Hud {
     this.diceLogBadge.setAttribute("aria-hidden", "true");
     this.diceLogBadge.hidden = true;
     this.diceLog.append(this.diceLogBadge);
+    /** What a box selection takes: tokens only or every object (Selection); a click switches. */
+    this.selectionMode = iconButton("pawn", t("selection.tokens"), () => actions.onToggleSelectionMode?.());
+    this.selectionMode.classList.add("table-hud__selection-mode");
+    this.selectionMode.hidden = true;
     /** Opens the settings dialog (wired by SettingsDialog): dice for everyone, the table for the GM. */
     this.settings = document.createElement("button");
     this.settings.type = "button";
@@ -141,6 +146,7 @@ export class Hud {
       this.add,
       this.settings,
       this.diceLog,
+      this.selectionMode,
       this.ruler,
       this.views,
       button("−", t("zoom.out"), actions.onZoomOut),
@@ -188,11 +194,26 @@ export class Hud {
     this.diceLog.hidden = !available;
     this.diceLog.classList.toggle("is-active", open);
     this.diceLog.setAttribute("aria-pressed", String(open));
-    const label = unread ? t("diceLog.unread", { count: unread }) : t("diceLog.title");
+    const label = unread === 1 ? t("diceLog.unreadOne")
+      : unread ? t("diceLog.unread", { count: unread }) : t("diceLog.title");
     this.diceLog.title = label;
     this.diceLog.setAttribute("aria-label", label);
     this.diceLogBadge.hidden = !unread;
     this.diceLogBadge.textContent = unread > 9 ? "9+" : String(unread);
+  }
+
+  /**
+   * The box selection switch: its icon and label name the current mode.
+   * @param {"tokens" | "all"} mode
+   * @param {boolean} visible  everyone who may select (not viewers)
+   */
+  setSelectionMode(mode, visible) {
+    this.selectionMode.hidden = !visible;
+    this.selectionMode.dataset.mode = mode;
+    this.selectionMode.replaceChildren(icon(mode === "all" ? "objects" : "pawn"));
+    const label = t("selection.switch", { mode: t(`selection.${mode}`) });
+    this.selectionMode.setAttribute("aria-label", label);
+    this.selectionMode.title = `${label}\n${t("selection.altHint")}`;
   }
 
   /**

@@ -1,5 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { icon } from "./objects/icons.js";
 import { boxForEnd, MEASURE_KIND, readMeasure } from "./objects/measure.js";
 import { battlemapAt, carriedPatch, carryChange, readGrid, scaledTokenBox, scaleGrid, tokensOn } from "./objects/grid.js";
 import { cleanNodes } from "./objects/pathData.js";
@@ -92,6 +93,7 @@ export class Transformer {
     this.tokenToggle = document.createElement("button");
     this.tokenToggle.type = "button";
     this.tokenToggle.className = "table-token-transform-toggle";
+    this.tokenToggle.append(icon("resize"));
     this.tokenToggle.hidden = true;
     this.tokenToggle.addEventListener("click", () => {
       const id = this.tokenToggle.dataset.selectionFor;
