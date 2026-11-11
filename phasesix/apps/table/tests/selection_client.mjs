@@ -4,6 +4,17 @@ import { arrangePositions, rotatedBounds } from "../static/table/js/selectionGeo
 import { GmActions } from "../static/table/js/GmActions.js";
 
 import { fakeStore, fakeTable } from "./js/fakes.mjs";
+import { Marquee } from "../static/table/js/Marquee.js";
+
+// Just enough DOM for the marquee's box.
+const element = () => ({ className: "", hidden: false, dataset: {}, style: {}, textContent: "",
+  children: [], append(...nodes) { this.children.push(...nodes); } });
+globalThis.document.createElement = element;
+globalThis.window = { addEventListener() {} };
+/** A box selection on a fake table; `press` makes its pointer events. */
+const newMarquee = (overrides) => new Marquee(fakeTable({ overlay: element(), ...overrides }));
+const press = (x, y, extra = {}) => ({ pointerId: 1, clientX: x, clientY: y, shiftKey: false, altKey: false,
+  preventDefault() {}, ...extra });
 
 const saved = new Map();
 globalThis.sessionStorage = { getItem: (key) => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) };
@@ -92,11 +103,14 @@ snapping.arrange(["a", "b"], "top");
 assert.deepEqual(updates, [["b", { x: 150, y: 0 }]]);
 
 function marquee(objects, mode, alt, gm = true) {
-  const table = fakeTable({ store: fakeStore({ me: { is_gm: gm }, objects }),
-    _marquee: { pointerId: 1, startX: 0, startY: 0, additive: false, dragged: true } });
-  table.selection.setMode(mode);
-  table._onMarqueeEnd({ pointerId: 1, clientX: 400, clientY: 400, altKey: alt });
-  return [...table.selection.ids];
+  const box = newMarquee({ store: fakeStore({ me: { is_gm: gm }, objects }) });
+  box.table.selection.setMode(mode);
+  box.start(press(0, 0), null);
+  box.move(press(400, 400, { altKey: alt }));
+  assert.equal(box.element.hidden, false, "a drag shows the box");
+  box.end(press(400, 400, { altKey: alt }));
+  assert.equal(box.element.hidden, true);
+  return [...box.table.selection.ids];
 }
 const tokens = [obj("token", 10, 10, 20, 20), obj("note", 20, 20, 20, 20),
   obj("hidden", 30, 30, 20, 20, 0, { hidden: true }), obj("locked", 40, 40, 20, 20, 0, { locked: true })];
@@ -107,10 +121,11 @@ assert.deepEqual(marquee(tokens, "all", true, false), ["token"]);
 assert.deepEqual(marquee(tokens, "all", false, true), ["token", "note", "hidden"]);
 // A click (no drag) selects a locked object for the GM, for its Inspector; never for a player.
 function click(target, gm) {
-  const table = fakeTable({ store: fakeStore({ me: { is_gm: gm } }),
-    _marquee: { pointerId: 1, startX: 0, startY: 0, additive: false, dragged: false, clickTarget: target } });
-  table._onMarqueeEnd({ pointerId: 1, clientX: 0, clientY: 0, altKey: false });
-  return [...table.selection.ids];
+  const box = newMarquee({ store: fakeStore({ me: { is_gm: gm } }) });
+  box.start(press(0, 0), target);
+  box.move(press(2, 1));
+  box.end(press(2, 1));
+  return [...box.table.selection.ids];
 }
 assert.deepEqual(click(tokens[3], true), ["locked"]);
 assert.deepEqual(click(tokens[3], false), []);
@@ -119,10 +134,10 @@ assert.deepEqual(click(tokens[1], false), ["note"]);
 const player = fakeTable({ store: fakeStore({ me: { is_gm: false, user_id: 1 } }) });
 player.permissions.edit_all = true;
 assert.equal(player.canEdit(obj("fogged", 0, 0, 10, 10, 0, { fogged: true })), false);
-const preview = fakeTable({ selection, marqueeElement: { dataset: {} }, marqueeModeLabel: { textContent: "" } });
-preview._showMarqueeMode(true);
-assert.equal(preview.marqueeElement.dataset.mode, "tokens");
-assert.equal(preview.marqueeModeLabel.textContent, "Tokens");
+const preview = newMarquee({ selection });
+preview.showMode(true);
+assert.equal(preview.element.dataset.mode, "tokens");
+assert.equal(preview.modeLabel.textContent, "Tokens");
 // The GM's arrange entries follow the selection: two objects align, three distribute.
 const menuTable = fakeTable({ store: fakeStore({ me: { is_gm: true }, table: { master: true }, objects: [a, b, c] }) });
 const labelsFor = (selected) => {

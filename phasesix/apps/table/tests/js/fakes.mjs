@@ -65,7 +65,7 @@ export function fakeStore({ me = {}, table = null, objects = [] } = {}) {
 /** Every field `Table`'s constructor sets, in its order. */
 export const TABLE_FIELDS = Object.freeze([
   "root", "sync", "role", "accessDialog", "_access", "playerNames", "myCharacters", "viewport", "dots",
-  "world", "layers", "overlay", "marqueeElement", "marqueeModeLabel", "pings", "_glideTarget", "camera",
+  "world", "layers", "overlay", "marquee", "pings", "_glideTarget", "camera",
   "cloth", "clothPattern", "effects", "ghostCursors", "cursorsOn", "_online", "cursorShare", "store",
   "tokenMotion", "imageEffects", "offscreen", "propLayer", "rulers", "measureLabels", "selection",
   "transformer", "stepArrows", "menu", "uploader", "looks", "actions", "inspector", "measureBar",
@@ -73,15 +73,13 @@ export const TABLE_FIELDS = Object.freeze([
   "combat", "initiativePrompt", "characterPanel", "showcase", "hud", "addMenu", "savedViewsMenu",
   "tokenPicker", "propPicker", "markerPicker", "adventurePicker", "worldPicker", "mapPanel",
   "permissions", "savedViews", "startView", "pingStyle", "cursorSection", "_busyToast",
-  "_queuedNotice", "touch", "pressRing", "_longPress", "_longPressAt", "_pressFired", "_lastTap",
-  "_lastTapAt", "_touchTap", "_touchPan", "_marquee", "_spaceHeld", "_keyPanFast", "_panKeysHeld",
+  "_queuedNotice", "touch", "_spaceHeld", "_panKeysHeld", "_keyPanFast", "taps",
   "_lastPaste",
 ]);
 
 /** Fields that stay null until their feature exists (no URL, no preferences, a viewer, ...). */
 const OPTIONAL = new Set(["accessDialog", "pings", "_glideTarget", "dicePanel", "diceLog", "looksPanel",
-  "characterPanel", "startView", "cursorSection", "_busyToast", "_longPress", "_lastTap", "_touchTap",
-  "_touchPan", "_marquee", "_lastPaste"]);
+  "characterPanel", "startView", "cursorSection", "_busyToast", "_lastPaste"]);
 
 /**
  * A `Table` for one test. `overrides` replace fields (getters too: `isMaster: true` shadows the
@@ -110,9 +108,6 @@ export function fakeTable(overrides = {}) {
     savedViews: [],
     pingStyle: readPingStyle(undefined),
     _queuedNotice: false,
-    _longPressAt: 0,
-    _pressFired: false,
-    _lastTapAt: -Infinity,
     _spaceHeld: false,
     _keyPanFast: false,
     _panKeysHeld: new Set(),

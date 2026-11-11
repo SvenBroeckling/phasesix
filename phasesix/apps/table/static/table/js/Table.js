@@ -22,6 +22,7 @@ import { InitiativePrompt } from "./InitiativePrompt.js";
 import { Inspector } from "./Inspector.js";
 import { LooksPanel } from "./LooksPanel.js";
 import { MapPanel } from "./MapPanel.js";
+import { Marquee } from "./Marquee.js";
 import { MarkerStylePicker } from "./MarkerStylePicker.js";
 import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
@@ -55,7 +56,8 @@ import { TokenObject } from "./objects/TokenObject.js";
 import { TokenMotionController } from "./TokenMotionController.js";
 import { tokenLooks } from "./objects/tokenFrames.js";
 import { sourceLink, TokenPicker } from "./TokenPicker.js";
-import { isTouch, TOUCH_SLOP, TouchGestures, touchTarget } from "./TouchGestures.js";
+import { isTouch, TouchGestures, touchTarget } from "./TouchGestures.js";
+import { TouchTaps } from "./TouchTaps.js";
 import { Transformer } from "./Transformer.js";
 import { Uploader } from "./Uploader.js";
 import { setUserColor, setUserColors, userColor } from "./userColors.js";
@@ -72,19 +74,6 @@ import { allowedLook, playerMay, readPermissions, visibleTo } from "./permission
 
 /** Layers from bottom to top. */
 const LAYERS = /** @type {Layer[]} */ (["map", "objects", "tokens"]);
-const CLICK_TOLERANCE = 3;
-/** A left press or touch held this long without moving pings its spot. */
-const LONG_PRESS_MS = 500;
-/** Two taps at most this far apart in time (ms) and space (CSS px) are a double-tap. */
-const DOUBLE_TAP_MS = 300;
-const DOUBLE_TAP_DISTANCE = 30;
-/** A touch ping or long-press menu buzzes this long (ms) where the device can vibrate. */
-const PING_VIBRATE_MS = 15;
-/**
- * Moving this far (px) cancels a long press: the drag and marquee threshold, so a press either
- * drags or pings, never both. A finger may move TOUCH_SLOP.
- */
-const LONG_PRESS_TOLERANCE = CLICK_TOLERANCE;
 const ZOOM_STEP = 1.25;
 /** Arrow keys, WASD and hjkl pan this fast (screen px/s), with Shift `KEY_PAN_FAST`. */
 const KEY_PAN_SPEED = 600;
@@ -121,16 +110,6 @@ const EFFECT_CELLS = 3;
 const EFFECT_SIZE = 200;
 /** Elements inside the table that handle their own pointer input. */
 const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable='true'], [contenteditable='plaintext-only']";
-
-/**
- * @typedef {Object} Marquee
- * @property {number} pointerId
- * @property {number} startX  client coordinates
- * @property {number} startY
- * @property {boolean} additive  shift was held: add to the selection
- * @property {TableObject | null} clickTarget  object under the press, selected on a click if eligible
- * @property {boolean} dragged
- */
 
 /**
  * The virtual table: builds the DOM inside the root element and wires camera, store, sync,
@@ -198,11 +177,8 @@ export class Table {
       this.world.append(this.layers[layer]);
     }
     this.overlay = div("table-overlay");
-    this.marqueeElement = div("table-marquee");
-    this.marqueeElement.hidden = true;
-    this.marqueeModeLabel = div("table-marquee__mode");
-    this.marqueeElement.append(this.marqueeModeLabel);
-    this.overlay.append(this.marqueeElement);
+    /** The box selection with the mouse; its box is the overlay's first child. */
+    this.marquee = new Marquee(this);
     /** @type {Pings | null} set right after the camera exists */
     this.pings = null;
     /** The world rectangle a running `glideTo` ends on, or null. */
@@ -620,43 +596,12 @@ export class Table {
       onFiles: (files) => this.uploader.uploadFiles(files, this.camera.center()),
     });
 
-    /** @type {Marquee | null} */
-    this._marquee = null;
     this._spaceHeld = false;
     /** Codes of the keys held for a keyboard pan (`_setPanKey`). @type {Set<string>} */
     this._panKeysHeld = new Set();
     this._keyPanFast = false;
-    /** A press that pings its spot when held, or opens the context menu by touch (see `_startLongPress`). */
-    /** @type {{pointerId: number, x: number, y: number, tolerance: number, touch: boolean, timer: number,
-     *   selection: string[], object: TableObject | null} | null} */
-    this._longPress = null;
-    /**
-     * The finger on the table that may become a tap, and the last tap: two of them make a
-     * double-tap (see `_onTouchTapEnd`).
-     * @type {{pointerId: number, x: number, y: number, moved: boolean} | null}
-     */
-    this._touchTap = null;
-    /** @type {{x: number, y: number, at: number} | null} */
-    this._lastTap = null;
-    /** When the last tap ended: the browser's dblclick that follows two taps is ignored. */
-    this._lastTapAt = -Infinity;
-    /**
-     * A finger that pans the table from empty space or an object it may not move: released
-     * within TOUCH_SLOP, it taps (selects that object or clears the selection).
-     * @type {{pointerId: number, x: number, y: number, object: TableObject | null, moved: boolean} | null}
-     */
-    this._touchPan = null;
-    /** The ring under the cursor that fills while a press is held. */
-    this.pressRing = div("table-press-ring");
-    this.pressRing.hidden = true;
-    this.pressRing.innerHTML =
-      '<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="table-press-ring__track" cx="18" cy="18" r="15"/>' +
-      '<circle class="table-press-ring__fill" cx="18" cy="18" r="15" pathLength="100"/></svg>';
-    this.overlay.append(this.pressRing);
-    /** When the last long press fired: the browser's touch context menu that follows is ignored. */
-    this._longPressAt = 0;
-    /** Whether the current (or last) press turned into a ping or opened the menu. */
-    this._pressFired = false;
+    /** Held presses, taps, double-taps and finger pans (its press ring sits in the overlay). */
+    this.taps = new TouchTaps(this);
 
     this._bindStore();
     // Before the table's own pointerdown (`_bindInput`): a second finger becomes a pinch, nothing else.
@@ -1440,30 +1385,25 @@ export class Table {
 
   _bindInput() {
     const viewport = this.viewport;
-    window.addEventListener("keydown", (event) => {
-      if (event.key === "Alt" && this._marquee) this._showMarqueeMode(true);
-    });
-    window.addEventListener("keyup", (event) => {
-      if (event.key === "Alt" && this._marquee) this._showMarqueeMode(false);
-    });
+    const { taps, marquee } = this;
     viewport.addEventListener("pointerdown", (event) => this._onPointerDown(event));
     viewport.addEventListener("pointermove", (event) => {
-      this._onLongPressMove(event);
-      this._onTouchTapMove(event);
-      this._onMarqueeMove(event);
-      this._onTouchPanMove(event);
+      taps.longPressMove(event);
+      taps.tapMove(event);
+      marquee.move(event);
+      taps.panMove(event);
     });
     viewport.addEventListener("pointerup", (event) => {
-      this._cancelLongPress(event.pointerId);
-      this._onMarqueeEnd(event);
-      this._onTouchPanEnd(event);
-      this._onTouchTapEnd(event);
+      taps.cancelLongPress(event.pointerId);
+      marquee.end(event);
+      taps.panEnd(event);
+      taps.tapEnd(event);
     });
     viewport.addEventListener("pointercancel", (event) => {
-      this._cancelLongPress(event.pointerId);
-      this._touchTap = null;
-      this._onMarqueeEnd(event, true);
-      this._onTouchPanEnd(event, true);
+      taps.cancelLongPress(event.pointerId);
+      taps.cancelTap();
+      marquee.end(event, true);
+      taps.panEnd(event, true);
     });
     viewport.addEventListener("contextmenu", (event) => this._onContextMenu(event));
     // A hovered token shows its portrait button (Transformer), for the mouse only.
@@ -1481,14 +1421,14 @@ export class Table {
       });
     }
     viewport.addEventListener("dblclick", (event) => {
-      // Two taps are handled as a double-tap already (`_onDoubleTap`).
-      if (performance.now() - this._lastTapAt < 1000) return;
+      // Two taps are handled as a double-tap already (`TouchTaps.doubleTap`).
+      if (performance.now() - this.taps.lastTapAt < 1000) return;
       if (this.pathTool.drawing) {
         this.pathTool.finishDraw();
         return;
       }
       // A double click whose second press was held into a ping opens nothing.
-      if (this._pressFired) return;
+      if (this.taps.pressFired) return;
       const object = this._objectAt(event);
       if (object?.kind === PATH_KIND && this._onPathDoubleClick(event, object)) return;
       if (this.canOpenCharacter(object)) this.openCharacter(object);
@@ -1515,7 +1455,7 @@ export class Table {
   /** @param {PointerEvent} event */
   _onPointerDown(event) {
     // A second finger (pinch, two-finger pan) is no long press.
-    if (this._longPress && event.pointerId !== this._longPress.pointerId) this._cancelLongPress();
+    if (this.taps.press && event.pointerId !== this.taps.press.pointerId) this.taps.cancelLongPress();
     if (this.rulerTool.isMeasuring) {
       // A right click (or another finger) during a measurement cancels it.
       if (event.button === 2 || !event.isPrimary) {
@@ -1524,7 +1464,7 @@ export class Table {
       }
       return;
     }
-    if (this.transformer.isActive || this.camera.isPanning || this._marquee) return;
+    if (this.transformer.isActive || this.camera.isPanning || this.marquee.active) return;
     const target = /** @type {Element} */ (event.target);
     // The middle button pans anywhere on the table: over objects, handles and their controls too.
     if (event.button === 1) {
@@ -1534,11 +1474,8 @@ export class Table {
       return;
     }
     // A finger may tap (and tap twice): on the table and its objects, not on its controls. A
-    // viewer's tap only shows a character token's portrait button (`_onViewerTap`).
-    if (isTouch(event)) {
-      const tappable = event.isPrimary && !this.rulerTool.active && !target.closest(INTERACTIVE);
-      this._touchTap = tappable ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false } : null;
-    }
+    // viewer's tap only shows a character token's portrait button (`TouchTaps.viewerTap`).
+    if (isTouch(event)) this.taps.trackTap(event, event.isPrimary && !this.rulerTool.active && !target.closest(INTERACTIVE));
     // While drawing a path, presses add its nodes (Space still pans).
     if (this.pathTool.drawing && !this._spaceHeld && this.pathTool.handlePointerDown(event)) return;
     if (target.closest(INTERACTIVE)) return;
@@ -1571,7 +1508,7 @@ export class Table {
     }
     if (event.button !== 0) return;
     // Held still, a left press pings and a finger opens the context menu: on the table, objects and handles.
-    if (event.isPrimary) this._startLongPress(event, object || null);
+    if (event.isPrimary) this.taps.startLongPress(event, object || null);
 
     const handle = /** @type {HTMLElement | null} */ (target.closest("[data-handle]"));
     if (handle) {
@@ -1579,7 +1516,7 @@ export class Table {
       return;
     }
     if (isTouch(event)) {
-      this._onTouchDown(event, object || null);
+      this.taps.touchDown(event, object || null);
       return;
     }
     if (object && !object.data.locked && visibleTo(object, this.store.me)) {
@@ -1591,214 +1528,16 @@ export class Table {
       this.transformer.startMove(event, object.id);
       return;
     }
-    this._startMarquee(event, object || null);
-  }
-
-  /**
-   * Hold a left press still for LONG_PRESS_MS to ping its spot, as in Foundry; a finger held
-   * TOUCH_SLOP still opens the context menu there instead, if there is one for the spot and
-   * user. A ring under the cursor fills meanwhile. The normal gesture (select, drag, marquee,
-   * pan) starts as usual and takes over once the pointer moves the tolerance. When the press
-   * fires, that gesture is dropped: the press drags nothing, and a ping puts the selection back
-   * to what it was before the press, so the release neither selects nor deselects.
-   * @param {PointerEvent} event
-   * @param {TableObject | null} object  the object under the press
-   */
-  _startLongPress(event, object) {
-    this._cancelLongPress();
-    this._pressFired = false;
-    const touch = isTouch(event);
-    // A finger without a menu here holds for nothing: no ring.
-    if (touch && !this._menuAt(object, event.clientX, event.clientY)) return;
-    const press = {
-      pointerId: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      tolerance: touch ? TOUCH_SLOP : LONG_PRESS_TOLERANCE,
-      touch,
-      selection: [...this.selection.ids],
-      object,
-      timer: window.setTimeout(() => this._firePress(press), LONG_PRESS_MS),
-    };
-    this._longPress = press;
-    const rect = this.camera.rect;
-    const ring = this.pressRing;
-    ring.style.transform = `translate(${press.x - rect.left}px, ${press.y - rect.top}px)`;
-    ring.style.setProperty("--ping-color", userColor(this.store.me.user_id));
-    // Restart the fill animation for this press.
-    ring.hidden = true;
-    void ring.offsetWidth;
-    ring.hidden = false;
-  }
-
-  /** @param {NonNullable<Table["_longPress"]>} press */
-  _firePress(press) {
-    if (this._longPress !== press) return;
-    this._cancelLongPress();
-    this._longPressAt = performance.now();
-    this._pressFired = true;
-    this.transformer.abandon(press.pointerId);
-    if (press.touch) {
-      // The finger opens the menu instead of panning: it stops moving the table, and it taps nothing.
-      if (this._touchPan?.pointerId === press.pointerId) {
-        this._touchPan = null;
-        this.camera.endPan();
-      }
-      this._touchTap = null;
-      this._lastTap = null;
-      // Its lift must not choose the item that opened under it.
-      if (this._openMenu(press.object, press.x, press.y, { pointerId: press.pointerId })) vibrate();
-      return;
-    }
-    if (this._marquee && this._marquee.pointerId === press.pointerId) {
-      this._marquee = null;
-      this.marqueeElement.hidden = true;
-    }
-    this.selection.set(press.selection);
-    this.ping(this.camera.screenToWorld(press.x, press.y));
-  }
-
-  /** @param {PointerEvent} event */
-  _onTouchTapMove(event) {
-    const tap = this._touchTap;
-    if (!tap || tap.moved || event.pointerId !== tap.pointerId) return;
-    if (Math.hypot(event.clientX - tap.x, event.clientY - tap.y) >= TOUCH_SLOP) tap.moved = true;
-  }
-
-  /**
-   * A finger lifted within TOUCH_SLOP is a tap (its selecting happened already); a second tap
-   * within DOUBLE_TAP_MS and DOUBLE_TAP_DISTANCE of the first is a double-tap.
-   * @param {PointerEvent} event
-   */
-  _onTouchTapEnd(event) {
-    const tap = this._touchTap;
-    if (!tap || event.pointerId !== tap.pointerId) return;
-    this._touchTap = null;
-    if (tap.moved || this._pressFired) {
-      this._lastTap = null;
-      return;
-    }
-    if (this.isViewer) {
-      this._onViewerTap(tap.x, tap.y);
-      return;
-    }
-    const now = performance.now();
-    this._lastTapAt = now;
-    const last = this._lastTap;
-    if (last && now - last.at <= DOUBLE_TAP_MS && Math.hypot(tap.x - last.x, tap.y - last.y) <= DOUBLE_TAP_DISTANCE) {
-      this._lastTap = null;
-      this._onDoubleTap(tap.x, tap.y);
-      return;
-    }
-    this._lastTap = { x: tap.x, y: tap.y, at: now };
-  }
-
-  /**
-   * A viewer can't select, and a finger doesn't hover: a tap on a character token they see shows
-   * its portrait button (Transformer), a tap elsewhere hides it again.
-   * @param {number} clientX
-   * @param {number} clientY
-   */
-  _onViewerTap(clientX, clientY) {
-    const target = document.elementFromPoint(clientX, clientY) || this.viewport;
-    const element = /** @type {HTMLElement | null} */ (target.closest("[data-object-id]"));
-    const hit = element ? this.store.get(element.dataset.objectId || "") : undefined;
-    const object = touchTarget(this.store.all(), this.camera, clientX, clientY, hit);
-    this.transformer.pinPortrait(object && this._portraitAllowed(object) ? object.id : null);
-  }
-
-  /**
-   * A double-tap does what a double click does (finish the drawn path, edit a path, open a
-   * character); anywhere else it pings.
-   * @param {number} clientX
-   * @param {number} clientY
-   */
-  _onDoubleTap(clientX, clientY) {
-    if (this.isViewer) return;
-    if (this.pathTool.drawing) {
-      this.pathTool.finishDraw();
-      return;
-    }
-    const target = document.elementFromPoint(clientX, clientY) || this.viewport;
-    const element = /** @type {HTMLElement | null} */ (target.closest("[data-object-id]"));
-    const hit = element ? this.store.get(element.dataset.objectId || "") : undefined;
-    const object = touchTarget(this.store.all(), this.camera, clientX, clientY, hit);
-    if (object?.kind === PATH_KIND && this._onPathDoubleClick({ target, clientX, clientY }, object)) return;
-    if (this.canOpenCharacter(object)) {
-      this.openCharacter(object);
-      return;
-    }
-    vibrate();
-    this.ping(this.camera.screenToWorld(clientX, clientY));
-  }
-
-  /** @param {PointerEvent} event */
-  _onLongPressMove(event) {
-    const press = this._longPress;
-    if (!press || event.pointerId !== press.pointerId) return;
-    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) >= press.tolerance) this._cancelLongPress();
-  }
-
-  /**
-   * One finger on the table: on an object the user may move, it selects it and drags it past
-   * TOUCH_SLOP (Transformer); anywhere else it pans, and taps when it barely moved. No marquee.
-   * @param {PointerEvent} event
-   * @param {TableObject | null} object
-   */
-  _onTouchDown(event, object) {
-    if (object && this.canEdit(object)) {
-      if (!this.selection.has(object.id)) this.selection.set([object.id]);
-      this.transformer.startMove(event, object.id);
-      return;
-    }
-    event.preventDefault();
-    this._touchPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, object, moved: false };
-    this.camera.startPan(event);
-  }
-
-  /** @param {PointerEvent} event */
-  _onTouchPanMove(event) {
-    const pan = this._touchPan;
-    if (!pan || pan.moved || event.pointerId !== pan.pointerId) return;
-    if (Math.hypot(event.clientX - pan.x, event.clientY - pan.y) >= TOUCH_SLOP) pan.moved = true;
-  }
-
-  /**
-   * @param {PointerEvent} event
-   * @param {boolean} [cancelled]
-   */
-  _onTouchPanEnd(event, cancelled = false) {
-    const pan = this._touchPan;
-    if (!pan || event.pointerId !== pan.pointerId) return;
-    this._touchPan = null;
-    if (cancelled || pan.moved || this._pressFired) return;
-    const target = pan.object;
-    if (this._clickSelectable(target)) this.selection.set([target.id]);
-    else this.selection.clear();
+    this.marquee.start(event, object || null);
   }
 
   /** A second finger came down: whatever the first one started ends, the pinch takes over. */
   _onPinchStart() {
     this.stepArrows.suspend(true);
-    this._cancelLongPress();
-    this._touchTap = null;
-    this._lastTap = null;
+    this.taps.pinchStarted();
     if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
-    this._touchPan = null;
-    if (this._marquee) {
-      this._marquee = null;
-      this.marqueeElement.hidden = true;
-    }
+    this.marquee.drop();
     this.transformer.finish();
-  }
-
-  /** @param {number} [pointerId]  only this pointer's press; any press when omitted */
-  _cancelLongPress(pointerId) {
-    const press = this._longPress;
-    if (!press || (pointerId !== undefined && pointerId !== press.pointerId)) return;
-    window.clearTimeout(press.timer);
-    this._longPress = null;
-    this.pressRing.hidden = true;
   }
 
   /**
@@ -2068,13 +1807,13 @@ export class Table {
   _onContextMenu(event) {
     event.preventDefault();
     if (this.isViewer) return;
-    // A finger held on the table opens the menu itself (`_firePress`); the browser's never opens.
+    // A finger held on the table opens the menu itself (`TouchTaps`); the browser's never opens.
     if (/** @type {PointerEvent} */ (event).pointerType === "touch" || this.touch.touching) return;
     // A right click while measuring cancels the measurement instead of opening a menu.
     if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
     if (performance.now() - this.rulerTool.cancelledAt < 1000) return;
     // Touch browsers send a contextmenu after a long press, which opened the menu already.
-    if (performance.now() - this._longPressAt < 1500) return;
+    if (performance.now() - this.taps.longPressAt < 1500) return;
     this._openMenu(this._objectAt(event), event.clientX, event.clientY);
   }
 
@@ -2265,93 +2004,10 @@ export class Table {
     return !target.data.locked && visibleTo(target, this.store.me);
   }
 
-  /**
-   * @param {PointerEvent} event
-   * @param {TableObject | null} clickTarget
-   */
-  _startMarquee(event, clickTarget) {
-    event.preventDefault();
-    this._marquee = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      additive: event.shiftKey,
-      clickTarget,
-      dragged: false,
-    };
-    this._showMarqueeMode(event.altKey);
-  }
-
   /** The HUD's box selection switch; viewers and denied users select nothing. */
   _showSelectionMode() {
     this.hud.setSelectionMode(this.selection.mode, !this.isViewer && this.role !== "denied" &&
       !this.root.classList.contains("is-denied"));
-  }
-
-  /** @param {boolean} alt */
-  _showMarqueeMode(alt) {
-    const mode = this.selection.modeFor(alt);
-    // Called on every pointermove: touch the DOM only when the mode changes.
-    if (this.marqueeElement.dataset.mode === mode) return;
-    this.marqueeElement.dataset.mode = mode;
-    this.marqueeModeLabel.textContent = t(`selection.${mode}`);
-  }
-
-  /** @param {PointerEvent} event */
-  _onMarqueeMove(event) {
-    const marquee = this._marquee;
-    if (!marquee || event.pointerId !== marquee.pointerId) return;
-    this._showMarqueeMode(event.altKey);
-    const dx = event.clientX - marquee.startX;
-    const dy = event.clientY - marquee.startY;
-    if (!marquee.dragged && Math.hypot(dx, dy) < CLICK_TOLERANCE) return;
-    if (!marquee.dragged) this.viewport.setPointerCapture(event.pointerId);
-    marquee.dragged = true;
-    const rect = this.camera.rect;
-    const element = this.marqueeElement;
-    element.hidden = false;
-    element.style.transform = `translate(${Math.min(marquee.startX, event.clientX) - rect.left}px, ${
-      Math.min(marquee.startY, event.clientY) - rect.top
-    }px)`;
-    element.style.width = `${Math.abs(dx)}px`;
-    element.style.height = `${Math.abs(dy)}px`;
-  }
-
-  /**
-   * @param {PointerEvent} event
-   * @param {boolean} [cancelled]
-   */
-  _onMarqueeEnd(event, cancelled = false) {
-    const marquee = this._marquee;
-    if (!marquee || event.pointerId !== marquee.pointerId) return;
-    this._marquee = null;
-    this.marqueeElement.hidden = true;
-    if (cancelled) return;
-    if (!marquee.dragged) {
-      const target = marquee.clickTarget;
-      if (this._clickSelectable(target)) {
-        if (marquee.additive) this.selection.toggle(target.id);
-        else this.selection.set([target.id]);
-      } else if (!marquee.additive) {
-        this.selection.clear();
-      }
-      return;
-    }
-    const a = this.camera.screenToWorld(marquee.startX, marquee.startY);
-    const b = this.camera.screenToWorld(event.clientX, event.clientY);
-    const minX = Math.min(a.x, b.x);
-    const maxX = Math.max(a.x, b.x);
-    const minY = Math.min(a.y, b.y);
-    const maxY = Math.max(a.y, b.y);
-    let hits = this.store.all().filter((object) => {
-      if (object.data.locked || !visibleTo(object, this.store.me)) return false;
-      const box = worldBounds(object);
-      return box.minX < maxX && box.maxX > minX && box.minY < maxY && box.maxY > minY;
-    });
-    if (this.selection.modeFor(event.altKey) === "tokens") hits = hits.filter((object) => object.kind === "token");
-    const ids = hits.map((object) => object.id);
-    if (marquee.additive) this.selection.add(ids);
-    else this.selection.set(ids);
   }
 
   /** @param {import("./types.js").DiceRoll} roll */
@@ -2637,11 +2293,6 @@ export class Table {
     const rect = this.camera.rect;
     this.camera.zoomAt(factor, rect.width / 2, rect.height / 2);
   }
-}
-
-/** A short buzz for a touch gesture that fired, where the device can vibrate. */
-function vibrate() {
-  if (typeof navigator.vibrate === "function") navigator.vibrate(PING_VIBRATE_MS);
 }
 
 /**
