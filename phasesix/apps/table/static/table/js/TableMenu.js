@@ -6,13 +6,13 @@ import { PATH_KIND } from "./objects/PathObject.js";
 import { showCredits } from "./props/credits.js";
 import { hasCredit, propLibrary } from "./props/library.js";
 import { ARRANGE_GROUPS, minCount, rotatedBounds } from "./selectionGeometry.js";
+import { LAYERS } from "./types.js";
 
 /** @typedef {import("./Table.js").Table} Table */
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
 /** @typedef {import("./types.js").Layer} Layer */
-/** @typedef {MenuItem} MenuItem */
+/** @typedef {import("./ContextMenu.js").MenuItem} MenuItem */
 
-const LAYERS = /** @type {Layer[]} */ (["map", "objects", "tokens"]);
 
 /**
  * The table's context menu entries: what a right click (or a long touch press) offers on an

@@ -11,6 +11,7 @@ import { MAX_BORDER_WIDTH, readBorder, readShape, SHAPES } from "./objects/token
 import { previewToken, readTokenFrame, setPreview, TOKEN_FRAMES, tokenLooks } from "./objects/tokenFrames.js";
 import { appendEffectOptions, EFFECT_KINDS } from "./TableEffects.js";
 import { ARRANGE_ACTIONS, minCount } from "./selectionGeometry.js";
+import { LAYERS } from "./types.js";
 
 /** @typedef {import("./selectionGeometry.js").ArrangeAction} ArrangeAction */
 
@@ -26,7 +27,6 @@ import { ARRANGE_ACTIONS, minCount } from "./selectionGeometry.js";
 /** @typedef {import("./objects/noteStyles.js").NoteSize} NoteSize */
 /** @typedef {import("./objects/noteStyles.js").NoteAlign} NoteAlign */
 
-const LAYERS = /** @type {const} */ (["map", "objects", "tokens"]);
 /** Phones: the panel is a bottom sheet (see table.css), collapsed to its title by default. */
 const SHEET_QUERY = "(max-width: 576px)";
 const SHEET_STORAGE_KEY = "table.inspectorExpanded";

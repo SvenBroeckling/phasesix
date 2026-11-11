@@ -58,6 +58,7 @@ import { tokenLooks } from "./objects/tokenFrames.js";
 import { sourceLink, TokenPicker } from "./TokenPicker.js";
 import { isTouch, TouchGestures, touchTarget } from "./TouchGestures.js";
 import { TouchTaps } from "./TouchTaps.js";
+import { LAYERS } from "./types.js";
 import { Transformer } from "./Transformer.js";
 import { Uploader } from "./Uploader.js";
 import { setUserColor, setUserColors, userColor } from "./userColors.js";
@@ -73,7 +74,6 @@ import { allowedLook, playerMay, readPermissions, visibleTo } from "./permission
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
 
 /** Layers from bottom to top. */
-const LAYERS = /** @type {Layer[]} */ (["map", "objects", "tokens"]);
 const ZOOM_STEP = 1.25;
 /** Arrow keys, WASD and hjkl pan this fast (screen px/s), with Shift `KEY_PAN_FAST`. */
 const KEY_PAN_SPEED = 600;

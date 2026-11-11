@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Shared JSDoc types of the table client. This module exports nothing at runtime.
+ * Shared JSDoc types of the table client, plus the one runtime constant they describe (`LAYERS`).
  */
 
 /**
@@ -497,4 +497,5 @@
  *   `queued`: number of changes waiting for the connection after one was queued
  */
 
-export {};
+/** The three drawing layers, bottom to top. */
+export const LAYERS = /** @type {Layer[]} */ (["map", "objects", "tokens"]);
