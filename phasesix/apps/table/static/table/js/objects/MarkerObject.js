@@ -1,8 +1,6 @@
 // @ts-check
-import { MARKER_STYLES, markerArt } from "./markerStyles.js";
+import { MARKER_STYLES, markerArt, markerColor } from "./markerStyles.js";
 import { TableObject } from "./TableObject.js";
-
-const COLOR = /^#[0-9a-fA-F]{6}$/;
 
 /** A server-owned coloured marker. The SVG changes only when its style does. */
 export class MarkerObject extends TableObject {
@@ -14,7 +12,7 @@ export class MarkerObject extends TableObject {
     this.content.classList.add("table-marker");
     this.content.dataset.group = group;
     this.content.dataset.style = style;
-    this.content.style.setProperty("--marker-color", COLOR.test(data.color || "") ? data.color : "var(--table-accent)");
+    this.content.style.setProperty("--marker-color", markerColor(data.color));
     if (this.renderedStyle !== key) {
       this.content.replaceChildren(markerArt(group, style));
       this.renderedStyle = key;

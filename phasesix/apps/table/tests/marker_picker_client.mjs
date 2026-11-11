@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { MARKER_STYLES } from "../static/table/js/objects/markerStyles.js";
+import { automaticColor } from "../static/table/js/userColors.js";
 
 class Element {
   constructor(tag = "div") {
@@ -51,7 +52,12 @@ globalThis.window = {
   removeEventListener: (type, callback) => { if (type === "keydown") keyListeners.delete(callback); },
 };
 function key(name, extra = {}) {
-  const event = { key: name, shiftKey: false, prevented: false, preventDefault() { this.prevented = true; }, ...extra };
+  const event = {
+    key: name, shiftKey: false, prevented: false, stopped: false,
+    preventDefault() { this.prevented = true; },
+    stopImmediatePropagation() { this.stopped = true; },
+    ...extra,
+  };
   for (const listener of keyListeners) listener(event);
   return event;
 }
@@ -84,6 +90,15 @@ assert.equal(document.activeElement, picker.grid.children[0]);
 assert.equal(picker.grid.children[0].children[1].textContent, "Map position");
 assert.equal(picker.grid.children[0].children[0].children[0].tag, "svg");
 assert.equal(picker.grid.children[0].children[0].properties["--marker-color"], "#aabbcc");
+picker.color = automaticColor(610);
+picker.chooseGroup("position");
+assert.equal(picker.grid.children[0].children[0].properties["--marker-color"], "hsl(360 85% 62%)");
+picker.back();
+picker.color = "hsl(137 85% 62%);url(evil)";
+picker.chooseGroup("position");
+assert.equal(picker.grid.children[0].children[0].properties["--marker-color"], "var(--table-accent)");
+picker.back();
+picker.color = "#aabbcc";
 assert.equal(picker.chooseGroup("toString"), false);
 picker.grid.children[1].click();
 assert.equal(picker.stage, "style");
@@ -104,7 +119,9 @@ assert.equal(key("Tab", { shiftKey: true }).prevented, true);
 assert.equal(document.activeElement, picker.actions.children.at(-1));
 assert.equal(key("Backspace").prevented, true);
 assert.equal(picker.stage, "group");
-assert.equal(key("Escape").prevented, true);
+const escape = key("Escape");
+assert.equal(escape.prevented, true);
+assert.equal(escape.stopped, true, "cancel must not propagate to table selection shortcuts");
 assert.equal(await choice, null);
 assert.equal(picker.element.hidden, true);
 assert.equal(document.activeElement, trigger);

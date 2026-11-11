@@ -22,7 +22,7 @@ sent.length = 0;
 
 const notices = [];
 const table = {
-  store: { me: { is_gm: true } },
+  store: { me: { is_gm: true, user_id: 7 } },
   isMaster: false,
   camera: { screenToWorld: (x, y) => ({ x: x / 2 + 100, y: y / 2 - 100 }) },
   actions,
@@ -43,7 +43,8 @@ table._creditItems = () => [];
 table._combatItems = () => [];
 table.permissions = { edit_all: false };
 table.canOpenCharacter = () => false;
-assert.equal(Table.prototype._menuAt.call(table, null, 50, 20), null);
+table._tableMenuItems = (x, y) => Table.prototype._tableMenuItems.call(table, x, y);
+assert.equal(Table.prototype._menuAt.call(table, null, 50, 20).items[0].label, "Place a marker here…");
 table.store.me.is_gm = true;
 table.isMaster = true;
 assert.equal(Table.prototype._tableMenuItems.call(table, 50, 20).some((item) => item.label === "Bring character tokens here"), false);

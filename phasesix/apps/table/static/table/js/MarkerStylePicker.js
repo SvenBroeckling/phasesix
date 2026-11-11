@@ -1,9 +1,7 @@
 // @ts-check
-import { MARKER_STYLES, markerArt } from "./objects/markerStyles.js";
+import { MARKER_STYLES, markerArt, markerColor } from "./objects/markerStyles.js";
 
 let nextDialogId = 0;
-const COLOR = /^#[0-9a-fA-F]{6}$/;
-
 /**
  * @typedef {Object} MarkerPickerLabels
  * @property {string} title
@@ -41,7 +39,7 @@ export class MarkerStylePicker {
   constructor({ root, labels, color = "" }) {
     checkLabels(labels);
     this.labels = labels;
-    this.color = COLOR.test(color) ? color : "var(--table-accent)";
+    this.color = markerColor(color);
     this.element = document.createElement("div");
     this.element.className = "table-marker-picker";
     this.element.hidden = true;
@@ -144,7 +142,7 @@ export class MarkerStylePicker {
     button.dataset.style = style;
     const swatch = document.createElement("span");
     swatch.className = "table-marker-picker__swatch";
-    swatch.style.setProperty("--marker-color", this.color);
+    swatch.style.setProperty("--marker-color", markerColor(this.color));
     swatch.append(markerArt(group, style));
     const text = document.createElement("span");
     text.className = "table-marker-picker__name";
@@ -177,6 +175,7 @@ export class MarkerStylePicker {
     if (!this.pending) return;
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopImmediatePropagation();
       this.cancel();
       return;
     }
