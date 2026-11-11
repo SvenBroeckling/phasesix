@@ -8,6 +8,7 @@ import { icon } from "./objects/icons.js";
 const COVERS_TABLE = 0.6;
 /** Message type the embedded panel pages post for keys meant for the table (panel_embed.js). */
 const KEY_MESSAGE = "table-panel-key";
+const NOTICE_MESSAGE = "table-panel-notice";
 /** A page that loads faster than this shows no loading hint at all. */
 const HINT_DELAY_MS = 300;
 /** Longest wait for the page's fonts after its load event before it is shown anyway. */
@@ -28,16 +29,18 @@ const FONTS_TIMEOUT_MS = 1500;
 export class CharacterPanel {
   /**
    * @param {{root: HTMLElement, urlTemplate: string, foeUrlTemplate?: string, petUrlTemplate?: string,
-   *   onClose?: () => void, onPortrait?: (characterId: number) => void}} options
+   *   onClose?: () => void, onPortrait?: (characterId: number) => void,
+   *   onNotice?: (message: string) => void}} options
    *   the templates contain `{id}` for the character id or the foe/pet token uuid
    */
-  constructor({ root, urlTemplate, foeUrlTemplate, petUrlTemplate, onClose, onPortrait }) {
+  constructor({ root, urlTemplate, foeUrlTemplate, petUrlTemplate, onClose, onPortrait, onNotice }) {
     this.root = root;
     this.urlTemplate = urlTemplate;
     this.foeUrlTemplate = foeUrlTemplate;
     this.petUrlTemplate = petUrlTemplate;
     this.onClose = onClose;
     this.onPortrait = onPortrait;
+    this.onNotice = onNotice;
     /** The character shown in the open panel, or null while it is closed or shows a foe/pet. */
     /** @type {number | null} */
     this.characterId = null;
@@ -111,6 +114,10 @@ export class CharacterPanel {
     window.addEventListener("message", (event) => {
       if (event.origin !== window.location.origin || event.source !== this.frame.contentWindow) return;
       const data = event.data;
+      if (data?.type === NOTICE_MESSAGE && typeof data.message === "string") {
+        this.onNotice?.(data.message.slice(0, 300));
+        return;
+      }
       if (!data || data.type !== KEY_MESSAGE || data.key !== "Escape") return;
       // Dispatched on the iframe element, like a real key: window listeners then run capture
       // first (dispatched on window itself, they would run in registration order).

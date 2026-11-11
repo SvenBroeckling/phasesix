@@ -486,8 +486,11 @@ class PetRollView(View):
                     token.table, token.pk, roll.get_sum(), keep_rolled=True
                 )
             except protocol.ProtocolError as error:
+                message = _(
+                    "The roll counts, but its initiative was not stored: %(reason)s"
+                ) % {"reason": error}
                 return JsonResponse(
-                    {"status": "error", "error": str(error), "roll_id": roll.pk},
+                    {"status": "error", "error": message, "roll_id": roll.pk},
                     status=409,
                 )
         return JsonResponse(

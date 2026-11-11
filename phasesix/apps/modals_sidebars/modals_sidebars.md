@@ -235,6 +235,9 @@ The default event of the element is disabled in this case.
 * `data-action-trigger-event-type`: When to trigger, defaults to `click`. Can be set to `change`.
 * `data-action-trigger-event-after`: If set to a name, a CustomEvent with the given name from `document` is dispatched, once the post request is sent. If set to a comma separated list of event names, each event is dispatched after the modal is closed.
 
+When the request fails with an error response, `action-trigger:error` is dispatched on `document` with
+`detail: {trigger, status, data}`; `data` is the parsed JSON body (for example `{"error": "<message>"}`) or null.
+
 ### Events
 
 Action Triggers have no event listeners.

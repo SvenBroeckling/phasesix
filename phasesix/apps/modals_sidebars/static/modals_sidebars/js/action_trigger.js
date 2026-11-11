@@ -39,11 +39,22 @@ const actionTriggerListener = (event) => {
                         document.querySelector("body").dataset.csrfToken,
                 },
             })
-                .then((response) => {
+                .then(async (response) => {
                     // Many action views answer with a redirect to the sheet; with
                     // redirect: "manual" that is an opaque response, not a failure.
                     const redirected = response.type === "opaqueredirect";
                     if (!response.ok && !redirected) {
+                        // A view may explain the refusal as {"error": "..."}.
+                        const data = await response.json().catch(() => null);
+                        document.dispatchEvent(
+                            new CustomEvent("action-trigger:error", {
+                                detail: {
+                                    trigger: actionTrigger,
+                                    status: response.status,
+                                    data: data,
+                                },
+                            }),
+                        );
                         throw new Error("Action request failed");
                     }
                     const responseEvent =
