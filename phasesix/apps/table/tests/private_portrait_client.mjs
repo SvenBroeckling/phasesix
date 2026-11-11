@@ -205,6 +205,20 @@ assert.equal(deletes, 1);
 globalThis.Node = Element;
 key("Backspace", new Element("button"));
 assert.equal(deletes, 1, "a focused Inspector or settings control keeps its Backspace");
+// In the viewport, the focused table deletes; a focused overlay control (a path or measure bar
+// button, the token toggle, the portrait button, a step arrow) keeps its key.
+keyed.viewport = new Element("div");
+keyed.overlay = new Element("div");
+const onTable = new Element("div");
+const overlayButton = new Element("button");
+keyed.overlay.append(overlayButton);
+keyed.viewport.append(onTable, keyed.overlay);
+key("Delete", keyed.viewport);
+key("Delete", onTable);
+assert.equal(deletes, 3);
+key("Backspace", overlayButton);
+key("Delete", overlayButton);
+assert.equal(deletes, 3, "an overlay control keeps Delete and Backspace");
 delete globalThis.Node;
 
 const selected = [];

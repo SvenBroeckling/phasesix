@@ -249,7 +249,7 @@ An example for a post trigger from the cart. The `POST` view deletes a position 
 
 ```html
     <a data-action-trigger-url="{% url 'shop:cart_delete_position' cart_position_pk=position.id %}"
-       data-action-trigger-event-typ="change"
+       data-action-trigger-event-type="change"
        data-action-trigger-method="DELETE"
        data-action-trigger-event-after="refresh-cart"
        class="btn btn-outline-danger btn-sm d-inline-flex align-items-center">
