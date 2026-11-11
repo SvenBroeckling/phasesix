@@ -19,3 +19,15 @@ a[data-toggle="popover"] {
 table.table-sortable thead {
   cursor: pointer;
 }
+
+// django-bootstrap5's ClearableFileInput puts "Currently: <path>" in a .col-auto next to the file input. A
+// long upload path (no spaces) would push it past its card or modal: let the column shrink and the path break
+// anywhere, so it wraps inside the form. The widget itself is unchanged.
+input[type="file"].form-control + .row > .col-auto {
+  min-width: 0;
+  max-width: 100%;
+
+  a {
+    overflow-wrap: anywhere;
+  }
+}
