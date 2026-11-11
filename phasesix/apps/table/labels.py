@@ -75,6 +75,8 @@ def table_labels() -> dict[str, str]:
         "diceLog.retry": pgettext("table", "Retry"),
         "diceLog.gm": pgettext("table", "GM"),
         "diceLog.roll": pgettext("table dice log", "Roll"),
+        "diceLog.close": pgettext("table", "Close dice log"),
+        "diceLog.unread": pgettext("table", "Dice log: {count} new rolls"),
         "map.title": pgettext("table", "Battlemap"),
         "map.use": pgettext("table", "Use as battlemap"),
         "map.grid": pgettext("table", "Show grid"),

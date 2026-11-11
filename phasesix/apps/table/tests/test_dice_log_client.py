@@ -13,7 +13,7 @@ SCRIPT = Path(__file__).with_name("dice_log_client.mjs")
 
 @skipUnless(NODE, "node is not installed")
 class DiceLogClientTest(SimpleTestCase):
-    def test_history_live_pagination_and_mobile_sheet(self):
+    def test_live_rows_history_pages_and_reconnect_gaps(self):
         subprocess.run(
             [NODE, str(SCRIPT)],
             capture_output=True,

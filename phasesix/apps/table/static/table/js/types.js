@@ -166,12 +166,32 @@
  */
 
 /**
- * A roll of the campaign roller, broadcast to every table of the campaign (`apps.table`, D1).
- * Skin and effects are the roller's dice preferences.
+ * One saved roll as the dice log shows it (`dice.roll_entry`): a history page entry, and the
+ * same fields of a live `dice.rolled`.
+ * @typedef {Object} DiceLogEntry
+ * @property {number | string} roll_id
+ * @property {number} at  server time, ms
+ * @property {string | null} roller  the rolling character's name; null for the campaign (GM, foes)
+ * @property {string | null} pet  the name of the pet the roll is for
+ * @property {string} header
+ * @property {string} description
+ * @property {string} roll_string
+ * @property {number} modifier
+ * @property {number} minimum_roll
+ * @property {number} total
+ * @property {RolledDie[]} dice
+ */
+
+/**
+ * A roll of the campaign roller, broadcast to every table of the campaign (`apps.table`, D1):
+ * its `DiceLogEntry` plus what the dice tray needs. Skin and effects are the roller's dice
+ * preferences.
  * @typedef {Object} DiceRoll
  * @property {"dice.rolled"} type
  * @property {number | string} roll_id
  * @property {number} at  server time, ms
+ * @property {string | null} roller
+ * @property {string | null} pet
  * @property {number | null} by_user_id
  * @property {number | null} character_id
  * @property {string | null} [foe_token_id]  the foe token a foe's roll is for (rolled as the campaign)

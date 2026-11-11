@@ -12,7 +12,6 @@ from django.db import transaction
 from django.utils.translation import gettext as _
 
 from apps.campaigns.models import Roll
-from apps.characters.models import CharacterFoe
 from apps.table import protocol
 from apps.table.models import DicePreferences, Table, TableObject, TablePreferences
 from apps.table.preferences import COLOR_RE
@@ -186,61 +185,48 @@ def die_chain(value, sides=6):
 
 
 def roll_history(campaign, before=None):
-    """A newest-first page of persisted campaign rolls for a table dice log.
+    """A newest-first page of the campaign's saved rolls for a table's dice log.
 
-    The Roll model stores neither the user nor the pet. A pet can only be
-    identified when its current name uniquely matches the saved roll header.
-    A stable id cursor keeps new rolls from shifting older pages.
+    ``{"rolls": [roll_entry, ...], "next_before": id | None}``; the id cursor
+    keeps new rolls from shifting older pages.
     """
-    rolls = Roll.objects.filter(campaign=campaign).select_related("character")
+    rolls = Roll.objects.filter(campaign=campaign).select_related(
+        "character", "character_foe__foe"
+    )
     if before is not None:
         rolls = rolls.filter(pk__lt=before)
     page = list(rolls.order_by("-pk")[: ROLL_HISTORY_PAGE_SIZE + 1])
     has_more = len(page) > ROLL_HISTORY_PAGE_SIZE
     page = page[:ROLL_HISTORY_PAGE_SIZE]
+    return {
+        "rolls": [roll_entry(roll) for roll in page],
+        "next_before": page[-1].pk if has_more else None,
+    }
 
-    pets_by_character = {}
-    character_ids = {roll.character_id for roll in page if roll.character_id}
-    if character_ids:
-        pets = CharacterFoe.objects.filter(
-            character_id__in=character_ids
-        ).select_related("foe")
-        for pet in pets:
-            pets_by_character.setdefault(pet.character_id, []).append(pet)
 
-    entries = []
-    for roll in page:
-        pet_matches = [
-            pet
-            for pet in pets_by_character.get(roll.character_id, ())
-            if (roll.header or "").startswith(f"{pet}: ")
-        ]
-        pet = pet_matches[0] if len(pet_matches) == 1 else None
-        sides = _sides(roll.roll_string)
-        entries.append(
-            {
-                "roll_id": roll.pk,
-                "roller": str(roll.character) if roll.character else _("GM"),
-                "character": (
-                    {"id": roll.character_id, "name": str(roll.character)}
-                    if roll.character
-                    else None
-                ),
-                "pet": {"id": str(pet.pk), "name": str(pet)} if pet else None,
-                "label": roll.header or "",
-                "description": roll.description or "",
-                "roll_string": roll.roll_string or "",
-                "modifier": roll.modifier,
-                "minimum_roll": roll.minimum_roll,
-                "dice": [
-                    {"value": value, "chain": die_chain(value, sides)}
-                    for value in roll.get_dice_list()
-                ],
-                "total": roll.get_sum(),
-                "at": int(roll.created_at.timestamp() * 1000),
-            }
-        )
-    return {"rolls": entries, "next_before": page[-1].pk if has_more else None}
+def roll_entry(roll_obj):
+    """A saved roll as the table's dice log shows it, live and in its history.
+
+    ``roller`` is the rolling character's name, None for a roll of the
+    campaign (the GM, its foes); ``pet`` the name of the pet a roll is for.
+    """
+    sides = _sides(roll_obj.roll_string)
+    return {
+        "roll_id": roll_obj.pk,
+        "at": int(roll_obj.created_at.timestamp() * 1000),
+        "roller": str(roll_obj.character) if roll_obj.character_id else None,
+        "pet": str(roll_obj.character_foe) if roll_obj.character_foe_id else None,
+        "header": roll_obj.header or "",
+        "description": roll_obj.description or "",
+        "roll_string": roll_obj.roll_string or "",
+        "modifier": roll_obj.modifier,
+        "minimum_roll": roll_obj.minimum_roll,
+        "total": roll_obj.get_sum(),
+        "dice": [
+            {"value": value, "chain": die_chain(value, sides)}
+            for value in roll_obj.get_dice_list()
+        ],
+    }
 
 
 def _sides(roll_string):
@@ -251,33 +237,22 @@ def _sides(roll_string):
         return None
 
 
-def roll_message(roll_obj, user=None, foe_token_id=None, character_foe_id=None):
-    """The ``dice.rolled`` message as the GM gets it.
+def roll_message(roll_obj, user=None, foe_token_id=None):
+    """The ``dice.rolled`` message as the GM gets it: the ``roll_entry`` plus
+    what the dice tray needs.
 
     A pet rolls as its owner's character; ``character_foe_id`` names the pet,
     so the dice land on its token. A foe rolls as the campaign;
     ``foe_token_id`` names the foe token the roll is for.
     """
-    sides = _sides(roll_obj.roll_string)
     prefs = dice_preferences(user)
     return {
         "type": "dice.rolled",
-        "roll_id": roll_obj.pk,
-        "at": int(roll_obj.created_at.timestamp() * 1000),
+        **roll_entry(roll_obj),
         "by_user_id": user.pk if user is not None and user.is_authenticated else None,
         "character_id": roll_obj.character_id,
         "foe_token_id": foe_token_id,
-        "character_foe_id": character_foe_id,
-        "header": roll_obj.header,
-        "description": roll_obj.description,
-        "roll_string": roll_obj.roll_string,
-        "modifier": roll_obj.modifier,
-        "minimum_roll": roll_obj.minimum_roll,
-        "total": roll_obj.get_sum(),
-        "dice": [
-            {"value": value, "chain": die_chain(value, sides)}
-            for value in roll_obj.get_dice_list()
-        ],
+        "character_foe_id": roll_obj.character_foe_id,
         "skin": prefs["skin"],
         "effects": prefs["effects"],
         "effect_tint": prefs["effect_tint"],
@@ -325,7 +300,6 @@ def broadcast_roll(
     user=None,
     foe_token_id=None,
     token=None,
-    character_foe_id=None,
     batch=None,
     initiative=True,
 ):
@@ -349,7 +323,7 @@ def broadcast_roll(
     tables = list(Table.objects.filter(campaign_id=roll_obj.campaign_id))
     if not tables:
         return
-    message = roll_message(roll_obj, user, foe_token_id, character_foe_id)
+    message = roll_message(roll_obj, user, foe_token_id)
     if token is not None:
         if initiative:
             message["initiative"] = True
@@ -358,7 +332,7 @@ def broadcast_roll(
         message["batch"] = batch
     hidden_character = _hidden_anchors(tables, "character_id", roll_obj.character_id)
     hidden_foe = _hidden_anchors(tables, "pk", foe_token_id)
-    hidden_pet = _hidden_anchors(tables, "character_foe_id", character_foe_id)
+    hidden_pet = _hidden_anchors(tables, "character_foe_id", roll_obj.character_foe_id)
 
     def send():
         for table in tables:
@@ -405,29 +379,59 @@ def foe_token_of(campaign, token_id):
     return str(token_id) if exists else None
 
 
-def roll_pet(token, user, action=None):
-    """Roll the server's pet action or initiative through the campaign log and tables.
+def roll_for_token(token, user, roll_string, batch=None, action=None):
+    """Roll for a table token through the campaign's dice; the saved ``Roll``.
 
-    The caller validates the token, pet, action and user before reaching this helper.
+    Without ``action`` it is the token's initiative: a character rolls its
+    quickness (and keeps it as its latest initiative), a pet or a foe its
+    foe's dexterity. ``action`` is a pet's foe action. A pet rolls as its
+    owner's character, a foe as the campaign; the dice land on ``token``.
+    None means nothing was rolled (the campaign rolls with real dice).
     """
     from apps.campaigns.consumers import send_roll
 
-    pet = token.character_foe
-    if action is None:
-        roll_string = f"{max(pet.foe.dexterity, 1)}d6"
-        header = f"{pet}: {_('Initiative')}"
-        description = _("Initiative (*Dexterity*d6)")
-    else:
-        roll_string = f"{max(action.skill, 1)}d6"
-        header = f"{pet}: {action.name}"
-        description = action.effect
+    if action is not None:
+        pet = token.character_foe
+        return send_roll(
+            pet.character_id,
+            roll_string,
+            f"{pet}: {action.name}",
+            action.effect,
+            user=user,
+            token=token,
+            character_foe_id=pet.pk,
+            initiative=False,
+        )
+    if token.character_id:
+        return send_roll(
+            token.character_id,
+            roll_string,
+            _("Initiative"),
+            _("Initiative (*Quickness*d6)"),
+            save_to="initiative",
+            user=user,
+            token=token,
+            batch=batch,
+        )
+    if token.character_foe_id:
+        pet = token.character_foe
+        return send_roll(
+            pet.character_id,
+            roll_string,
+            f"{pet}: {_('Initiative')}",
+            _("Initiative (*Dexterity*d6)"),
+            user=user,
+            token=token,
+            batch=batch,
+            character_foe_id=pet.pk,
+        )
     return send_roll(
-        pet.character_id,
+        None,
         roll_string,
-        header,
-        description,
+        f"{token.foe.name}: {_('Initiative')}",
+        _("Initiative (*Dexterity*d6)"),
+        campaign_id=token.table.campaign_id,
         user=user,
         token=token,
-        character_foe_id=pet.pk,
-        initiative=action is None,
+        batch=batch,
     )

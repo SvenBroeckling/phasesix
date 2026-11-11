@@ -18,6 +18,7 @@ from django.utils.translation import pgettext
 
 from apps.table import (
     combat,
+    dice,
     fog,
     operations,
     permissions,
@@ -899,8 +900,6 @@ class TableConsumer(WebsocketConsumer):
         decided by ``send_roll`` on the current campaign, not by the copy
         this socket loaded at connect.
         """
-        from apps.campaigns.consumers import send_roll
-
         combatants = combat.combatants_to_roll(
             self.table, content, self.user, self.is_gm
         )
@@ -908,11 +907,11 @@ class TableConsumer(WebsocketConsumer):
         batch = str(uuid.uuid4()) if len(combatants) > 1 else None
         for combatant in combatants:
             token = combatant.token
-            dice = combat.initiative_dice(token)
+            count = combat.initiative_dice(token)
             roll_obj = None
-            if dice is not None:
-                roll_obj = self.roll_for(
-                    send_roll, token, f"{max(dice, 1)}d6", batch=batch
+            if count is not None:
+                roll_obj = dice.roll_for_token(
+                    token, self.user, f"{max(count, 1)}d6", batch=batch
                 )
             if roll_obj is None:
                 self.send_error(
@@ -920,47 +919,10 @@ class TableConsumer(WebsocketConsumer):
                     code=combat.MANUAL,
                 )
                 # Real dice: the client enters the rest by hand as well.
-                if dice is not None:
+                if count is not None:
                     return
                 continue
             combat.store_initiative(self.table, token.pk, roll_obj.get_sum())
-
-    def roll_for(self, send_roll, token, roll_string, batch=None):
-        if token.character_id:
-            return send_roll(
-                token.character_id,
-                roll_string,
-                _("Initiative"),
-                _("Initiative (*Quickness*d6)"),
-                save_to="initiative",
-                user=self.user,
-                token=token,
-                batch=batch,
-            )
-        if token.character_foe_id:
-            # A pet rolls as its owner's character, and lands on its token.
-            pet = token.character_foe
-            return send_roll(
-                pet.character_id,
-                roll_string,
-                f"{pet}: {_('Initiative')}",
-                _("Initiative (*Dexterity*d6)"),
-                user=self.user,
-                token=token,
-                batch=batch,
-                character_foe_id=pet.pk,
-            )
-        # A foe rolls as the campaign; the dice land on ``token``.
-        return send_roll(
-            None,
-            roll_string,
-            f"{token.foe.name}: {_('Initiative')}",
-            _("Initiative (*Dexterity*d6)"),
-            campaign_id=self.table.campaign_id,
-            user=self.user,
-            token=token,
-            batch=batch,
-        )
 
     def set_initiative(self, content):
         combat.set_initiative(self.table, content, self.user, self.is_gm)

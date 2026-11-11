@@ -170,7 +170,8 @@ def send_roll(
     (``roll_on_site`` is off). ``token`` is the table token an initiative
     roll is for; the table's dice tray anchors on it. Pet actions pass
     ``initiative=False`` so their token anchor has no initiative flag.
-    ``character_foe_id`` is the pet a roll of its owner's character is for,
+    ``character_foe_id`` is the pet a roll of its owner's character is for
+    (saved on the ``Roll``),
     ``batch`` an id shared by the rolls of one request (the tray sums them up
     in one card).
     """
@@ -187,6 +188,7 @@ def send_roll(
             results_csv=",".join(str(i) for i in result["list"]),
             modifier=result["modifier"],
             minimum_roll=ctx["minimum_roll"],
+            character_foe_id=character_foe_id,
         )
 
         if save_to == "initiative" and ctx["character"]:
@@ -199,7 +201,6 @@ def send_roll(
             user=user,
             foe_token_id=foe_token_of(ctx["campaign"], foe_token_id),
             token=token,
-            character_foe_id=character_foe_id,
             batch=batch,
             initiative=initiative,
         )

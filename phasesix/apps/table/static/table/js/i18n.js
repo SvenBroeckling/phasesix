@@ -56,6 +56,8 @@ const ENGLISH = {
   "diceLog.retry": "Retry",
   "diceLog.gm": "GM",
   "diceLog.roll": "Roll",
+  "diceLog.close": "Close dice log",
+  "diceLog.unread": "Dice log: {count} new rolls",
   "map.title": "Battlemap",
   "map.use": "Use as battlemap",
   "map.grid": "Show grid",
