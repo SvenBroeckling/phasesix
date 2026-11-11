@@ -20,23 +20,15 @@ from apps.table.tests.utils import (
 
 
 class MarkerStyleTests(SimpleTestCase):
-    def test_twenty_styles_have_a_group_a_name_and_unknown_styles_are_refused(self):
+    def test_styles_of_their_group_are_accepted_named_and_others_refused(self):
+        # The style list itself is pinned against the client (test_js_clients).
         labels = table_labels()
-        self.assertEqual(set(protocol.MARKER_STYLES), {"position", "effect"})
-        self.assertEqual(
-            [len(styles) for styles in protocol.MARKER_STYLES.values()], [10, 10]
-        )
-        self.assertEqual(
-            len(set().union(*map(set, protocol.MARKER_STYLES.values()))), 20
-        )
         for group, styles in protocol.MARKER_STYLES.items():
             for style in styles:
                 with self.subTest(group=group, style=style):
                     self.assertEqual(
-                        protocol.marker_data({}, {"group": group, "style": style})[
-                            "style"
-                        ],
-                        style,
+                        protocol.marker_data({}, {"group": group, "style": style}),
+                        {"group": group, "style": style},
                     )
                     self.assertTrue(labels[f"marker.style.{style}"].strip())
         self.assertEqual(

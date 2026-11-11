@@ -1,4 +1,4 @@
-"""Authenticated, campaign-scoped dice history for the table panel."""
+"""Campaign-scoped dice history for the table panel, for everyone at the table."""
 
 from django.test import TestCase
 from django.urls import reverse
@@ -45,30 +45,33 @@ class TableDiceLogTests(TestCase):
         self.client.force_login(self.gm)
         self.assertEqual(self.client.post(self.url).status_code, 405)
 
-    def test_public_campaign_still_requires_login_and_roll_visibility(self):
+    def test_viewers_of_a_public_table_read_the_log_too(self):
+        """Spectators see every roll live, so they read the log as well,
+        logged in or not."""
         detail_url = reverse("table:detail", kwargs={"pk": self.table.pk})
-        self.client.force_login(self.stranger)
-        response = self.client.get(detail_url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["role"], Table.ROLE_VIEWER)
-        self.assertNotIn("dice_log_url", response.context["config"])
-        self.assertEqual(self.client.get(self.url).status_code, 403)
-
-        self.campaign.may_appear_on_start_page = True
-        self.campaign.save(update_fields=["may_appear_on_start_page"])
-        self.assertEqual(
-            self.client.get(detail_url).context["config"]["dice_log_url"],
-            self.url,
-        )
-        self.assertEqual(self.client.get(self.url).status_code, 200)
-        self.client.logout()
-        self.assertNotIn("dice_log_url", self.client.get(detail_url).context["config"])
-        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.add_roll(header="Public roll")
+        for user in (self.stranger, None):
+            with self.subTest(user=user and user.username):
+                if user:
+                    self.client.force_login(user)
+                else:
+                    self.client.logout()
+                response = self.client.get(detail_url)
+                self.assertEqual(response.context["role"], Table.ROLE_VIEWER)
+                self.assertEqual(response.context["config"]["dice_log_url"], self.url)
+                self.assertEqual(
+                    [
+                        roll["header"]
+                        for roll in self.client.get(self.url).json()["rolls"]
+                    ],
+                    ["Public roll"],
+                )
 
     def test_pagination_is_stable_and_cannot_leak_other_campaign_or_plot(self):
         other = Campaign.objects.create(
             name="Another campaign",
             created_by=self.stranger,
+            visibility=Campaign.Visibility.PARTICIPANTS,
             world_extension=self.campaign.world_extension,
             epoch_extension=self.campaign.epoch_extension,
             currency_map=self.campaign.currency_map,
@@ -108,6 +111,8 @@ class TableDiceLogTests(TestCase):
         self.assertEqual(
             [entry["roll_id"] for entry in foreign_entries], [foreign_roll.pk]
         )
+        self.campaign.visibility = Campaign.Visibility.PARTICIPANTS
+        self.campaign.save(update_fields=["visibility"])
         self.assertEqual(self.client.get(self.url).status_code, 403)
         self.client.force_login(self.gm)
         self.assertNotIn(
