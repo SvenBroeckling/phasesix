@@ -12,7 +12,7 @@ import { DiceLog } from "./DiceLog.js";
 import { DicePanel } from "./DicePanel.js";
 import { DiceTray } from "./DiceTray.js";
 import { CursorSection } from "./CursorSection.js";
-import { applyEffectClasses, effectEnabled, effectsReduced, EFFECTS_EVENT } from "./effectSettings.js";
+import { activeTokenTrailStyle, applyEffectClasses, effectEnabled, effectsReduced, EFFECTS_EVENT } from "./effectSettings.js";
 import { CursorShare, GhostCursors, shareCursor } from "./GhostCursors.js";
 import { GmActions } from "./GmActions.js";
 import { Hud } from "./Hud.js";
@@ -52,6 +52,8 @@ import { TableEffects } from "./TableEffects.js";
 import { soundGate } from "./SoundGate.js";
 import { readHealth } from "./objects/token.js";
 import { TokenObject } from "./objects/TokenObject.js";
+import { TokenMotion, TokenTrails } from "./tokenMotion.js";
+import { TokenTrailRenderer } from "./TokenTrailRenderer.js";
 import { tokenLooks } from "./objects/tokenFrames.js";
 import { sourceLink, TokenPicker } from "./TokenPicker.js";
 import { isTouch, TOUCH_SLOP, TouchGestures, touchTarget } from "./TouchGestures.js";
@@ -62,6 +64,7 @@ import { WorldPicker } from "./WorldPicker.js";
 import { allowedLook, playerMay, readPermissions } from "./permissions.js";
 
 /** @typedef {import("./types.js").Sync} Sync */
+/** @typedef {import("./types.js").ServerMessage} ServerMessage */
 /** @typedef {import("./types.js").Layer} Layer */
 /** @typedef {import("./types.js").Transform} Transform */
 /** @typedef {import("./types.js").Player} Player */
@@ -232,6 +235,39 @@ export class Table {
       allowed: () => this._online && this.cursorsOn && !this.isViewer && shareCursor(),
     });
     this.store = new ObjectStore();
+    this.tokenMotion = new TokenMotion();
+    this.tokenTrails = new TokenTrails();
+    this.trailRenderer = new TokenTrailRenderer({ world: this.world });
+    /** Token ids whose visual positions are still catching up to server positions. */
+    /** @type {Set<string>} */
+    this._movingTokens = new Set();
+    /** @type {Map<string, string | null>} */
+    this._motionColors = new Map();
+    /** @type {Map<string, number>} */
+    this._lastTokenMover = new Map();
+    /** @type {Map<string, {point: {x: number, y: number}, at: number}>} */
+    this._trailOrigins = new Map();
+    this._motionFrame = 0;
+    /** @type {string | null} */
+    this._serverMotionId = null;
+    /** @type {number | null} */
+    this._serverMoverId = null;
+    this._applyingServerMessage = false;
+    this._trailRendererDestroyed = false;
+    this._trailStyle = activeTokenTrailStyle();
+    this._tickTokenMotion = this._tickTokenMotion.bind(this);
+    this._refreshTokenMotion = this._refreshTokenMotion.bind(this);
+    this._trailScale = this.camera.scale;
+    this.trailRenderer.setScale(this._trailScale);
+    this.camera.on("change", (camera) => this._syncTrailScale(camera.scale));
+    window.addEventListener(EFFECTS_EVENT, this._refreshTokenMotion);
+    window.addEventListener("storage", this._refreshTokenMotion);
+    this._motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)") || null;
+    this._motionQuery?.addEventListener?.("change", this._refreshTokenMotion);
+    window.addEventListener("pagehide", (event) => {
+      if (event.persisted) this._clearTokenMotion();
+      else this._destroyTokenMotion();
+    });
     /** Animated effects on single images and battlemaps (`data.effect`). */
     this.imageEffects = new ImageEffects({ store: this.store, camera: this.camera });
     /** Pauses the animations of objects well outside the view. */
@@ -646,6 +682,7 @@ export class Table {
       this._online = status === "open";
       // Who is still there comes back with their next move, and with the next state.
       if (!this._online) {
+        this._clearTokenMotion();
         this.ghostCursors.clear();
         this.cursorShare.shown = false;
         this.hud.presence.set(null);
@@ -692,13 +729,14 @@ export class Table {
       }
       // Prop definitions first, so the prop objects of the state find theirs.
       if (message.type === "state") {
+        this._clearTokenMotion();
         // Load the saved master before constructing any playing audio objects.
         audioMasterVolume.setUser(message.me.user_id);
         propLibrary.set(message.props);
         setUserColors(message.looks?.colors);
         tokenLooks.set(message.looks);
       }
-      this.store.apply(message);
+      this._applyStoreMessage(message);
       if (message.type === "state") {
         this.showcase.set(message.showcase || null);
         this.combat.set(message.combat || null);
@@ -752,6 +790,7 @@ export class Table {
 
   /** The user may not see this table (any more): the access dialog, and nothing else works. */
   denyAccess() {
+    this._destroyTokenMotion();
     this.hud.setStatus("denied");
     this.root.classList.add("is-denied");
     this.selection.clear();
@@ -1122,6 +1161,7 @@ export class Table {
     const store = this.store;
     store.on("added", (object) => {
       this._place(object);
+      if (object instanceof TokenObject) this.tokenMotion.setLocal(object.id, object.data, performance.now());
       this._applyPermissions(object);
       if (object instanceof TokenObject) object.setTurn(object.id === this.combat.activeToken);
       this.combat.refresh();
@@ -1132,8 +1172,12 @@ export class Table {
       if (object.kind === "token") this.combat.refresh();
     });
     store.on("removed", (object) => {
+      if (object instanceof TokenObject) this._forgetTokenMotion(object.id);
       this.selection.remove(object.id);
       this.combat.refresh();
+    });
+    store.on("moved", (object) => {
+      if (object instanceof TokenObject) this._moveToken(object);
     });
     store.on("state", ({ table, first }) => {
       this.settings.setGm(this.store.me.is_gm);
@@ -1161,6 +1205,23 @@ export class Table {
         object.element.classList.toggle("is-selected", ids.includes(object.id));
       }
     });
+  }
+
+  /** Store events are synchronous, so their move handler can distinguish remote updates. */
+  /** @param {ServerMessage} message */
+  _applyStoreMessage(message) {
+    this._applyingServerMessage = true;
+    this._serverMotionId = message.type === "object.preview" && message.by !== this.store.me.user_id
+      ? message.id : message.type === "object.upserted" ? message.object.id : null;
+    this._serverMoverId = message.type === "object.preview" ? message.by : null;
+    try {
+      this.store.apply(message);
+    } finally {
+      if (message.type === "object.upserted") this._lastTokenMover.delete(message.object.id);
+      this._applyingServerMessage = false;
+      this._serverMotionId = null;
+      this._serverMoverId = null;
+    }
   }
 
   /**
@@ -1287,6 +1348,153 @@ export class Table {
   _place(object) {
     const layer = this.layers[object.data.layer] || this.layers.objects;
     if (object.element.parentElement !== layer) layer.append(object.element);
+  }
+
+  /** The trail marks keep their screen size on zoom, without restyling on every pan frame. */
+  /** @param {number} scale */
+  _syncTrailScale(scale) {
+    if (scale === this._trailScale) return;
+    this._trailScale = scale;
+    this.trailRenderer.setScale(scale);
+  }
+
+  /** Keep local patches direct and ease only another participant's token position. */
+  /** @param {TokenObject} object */
+  _moveToken(object) {
+    if (this._trailRendererDestroyed) return;
+    const now = performance.now();
+    const id = object.id;
+    const point = { x: object.data.x, y: object.data.y };
+    const previous = this.tokenMotion.sample(id, now);
+    const remote = this._applyingServerMessage && this._serverMotionId === id;
+    if (!remote || !effectEnabled("image-effects")) {
+      this.tokenMotion.setLocal(id, point, now);
+      object.setVisualPosition(null);
+      this._movingTokens.delete(id);
+      this._motionColors.delete(id);
+      if (!this._applyingServerMessage && previous && activeTokenTrailStyle() !== "none") {
+        const color = this.store.me.user_id == null ? null : userColor(this.store.me.user_id);
+        this._emitTokenTrail(object, previous, point, color, now);
+      }
+      return;
+    }
+    if (this._serverMoverId != null) this._lastTokenMover.set(id, this._serverMoverId);
+    const by = this._serverMoverId ?? this._lastTokenMover.get(id)
+      ?? (object.data.controlled_by?.length === 1 ? object.data.controlled_by[0] : null);
+    this._motionColors.set(id, by == null ? null : userColor(by));
+    const shown = this.tokenMotion.setRemote(id, point, now);
+    if (Math.hypot(shown.x - point.x, shown.y - point.y) < 0.25) {
+      this.tokenMotion.setLocal(id, point, now);
+      object.setVisualPosition(null);
+      this._movingTokens.delete(id);
+      return;
+    }
+    object.setVisualPosition(shown);
+    this._movingTokens.add(id);
+    if (!this._motionFrame) this._motionFrame = requestAnimationFrame(this._tickTokenMotion);
+  }
+
+  /** One visual frame only: no store patch and no WebSocket preview. */
+  /** @param {number} at  animation-frame timestamp, monotonic ms */
+  _tickTokenMotion(at) {
+    this._motionFrame = 0;
+    if (!effectEnabled("image-effects")) {
+      this._clearTokenMotion();
+      return;
+    }
+    const style = activeTokenTrailStyle();
+    for (const id of [...this._movingTokens]) {
+      const object = this.store.get(id);
+      if (!(object instanceof TokenObject)) {
+        this._forgetTokenMotion(id);
+        continue;
+      }
+      const point = this.tokenMotion.sample(id, at);
+      if (!point) {
+        this._forgetTokenMotion(id);
+        object.setVisualPosition(null);
+        continue;
+      }
+      const previous = object.visualPoint || point;
+      object.setVisualPosition(point);
+      if (style !== "none") this._emitTokenTrail(object, previous, point, this._motionColors.get(id) || null, at);
+      if (Math.hypot(point.x - object.data.x, point.y - object.data.y) < 0.25) {
+        object.setVisualPosition(null);
+        this.tokenMotion.setLocal(id, object.data, at);
+        this._movingTokens.delete(id);
+        this._motionColors.delete(id);
+      }
+    }
+    if (this._movingTokens.size) this._motionFrame = requestAnimationFrame(this._tickTokenMotion);
+  }
+
+  /** @param {TokenObject} object @param {{x: number, y: number}} from @param {{x: number, y: number}} to
+   * @param {string | null} color @param {number} at */
+  _emitTokenTrail(object, from, to, color, at) {
+    const halfWidth = object.data.width / 2;
+    const halfHeight = object.data.height / 2;
+    let origin = this._trailOrigins.get(object.id);
+    if (!origin || at - origin.at > 250) {
+      this.tokenTrails.clear(object.id);
+      origin = { point: { x: from.x, y: from.y }, at };
+      this._trailOrigins.set(object.id, origin);
+    }
+    const events = this.tokenTrails.emit(object.id,
+      { x: origin.point.x + halfWidth, y: origin.point.y + halfHeight },
+      { x: to.x + halfWidth, y: to.y + halfHeight },
+      { style: activeTokenTrailStyle(), color, at });
+    if (events.length) {
+      this._trailOrigins.set(object.id, { point: { x: to.x, y: to.y }, at });
+      this.trailRenderer.add(events);
+    }
+  }
+
+  /** @param {string} id */
+  _forgetTokenMotion(id) {
+    this.tokenMotion.clear(id);
+    this.tokenTrails.clear(id);
+    this._movingTokens.delete(id);
+    this._motionColors.delete(id);
+    this._lastTokenMover.delete(id);
+    this._trailOrigins.delete(id);
+  }
+
+  /** Snap all active motions when the socket or table state changes. */
+  _clearTokenMotion() {
+    if (this._motionFrame) cancelAnimationFrame(this._motionFrame);
+    this._motionFrame = 0;
+    for (const id of this._movingTokens) {
+      const object = this.store.get(id);
+      if (object instanceof TokenObject) object.setVisualPosition(null);
+    }
+    this._movingTokens.clear();
+    this._motionColors.clear();
+    this._lastTokenMover.clear();
+    this._trailOrigins.clear();
+    this.tokenMotion.clearAll();
+    this.tokenTrails.clearAll();
+    this.trailRenderer.clear();
+  }
+
+  _refreshTokenMotion() {
+    const style = activeTokenTrailStyle();
+    if (!effectEnabled("image-effects")) this._clearTokenMotion();
+    else if (style !== this._trailStyle) {
+      this.tokenTrails.clearAll();
+      this._trailOrigins.clear();
+      this.trailRenderer.clear();
+    }
+    this._trailStyle = style;
+  }
+
+  _destroyTokenMotion() {
+    if (this._trailRendererDestroyed) return;
+    this._clearTokenMotion();
+    this.trailRenderer.destroy();
+    this._trailRendererDestroyed = true;
+    window.removeEventListener(EFFECTS_EVENT, this._refreshTokenMotion);
+    window.removeEventListener("storage", this._refreshTokenMotion);
+    this._motionQuery?.removeEventListener?.("change", this._refreshTokenMotion);
   }
 
   /** @param {TableObject} object */
