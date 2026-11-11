@@ -4,6 +4,8 @@ import { readGrid } from "./objects/grid.js";
 import { readBorder } from "./objects/token.js";
 import { arrangePositions } from "./selectionGeometry.js";
 
+/** @typedef {import("./selectionGeometry.js").ArrangeAction} ArrangeAction */
+
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -26,39 +28,48 @@ export class GmActions {
    * @param {(object: TableObject, change: ObjectPatch) => void} [onChange]  after every change
    *   that is sent (not after previews)
    * @param {{noteLook?: (change: Record<string, any>) => Record<string, any>,
-   *   canArrange?: (object: TableObject) => boolean}} [options]
-   *   `noteLook`: the part of a note look change the user may make
+   *   canArrange?: (object: TableObject) => boolean,
+   *   snap?: (object: TableObject, box: import("./types.js").Transform) => {x: number, y: number} | null}} [options]
+   *   `noteLook`: the part of a note look change the user may make; `snap`: where an arranged
+   *   object lands on a battlemap that snaps (like a dragged one), null off the grid
    */
-  constructor(store, sync, onChange = () => {}, { noteLook = (change) => change, canArrange = () => true } = {}) {
+  constructor(store, sync, onChange = () => {}, { noteLook = (change) => change, canArrange = () => true, snap = () => null } = {}) {
     this.store = store;
     this.sync = sync;
     this.onChange = onChange;
     /** The part of a note look change the user may make (all for the GM, see permissions.js). */
     this.noteLook = noteLook;
     this.canArrange = canArrange;
+    this.snap = snap;
   }
 
-  /** Objects the GM may arrange. A gridded map stays put with its tokens.
+  /** Objects the GM may arrange. A battlemap (any map-layer object with a grid on, as the
+   * Transformer and the server carry them) stays put with its tokens.
    * @param {Iterable<string>} ids
    */
   arrangementObjects(ids) {
     return [...ids].map((id) => this.store.get(id)).filter(
       /** @returns {object is TableObject} */
       (object) => !!object && !object.data.locked && this.canArrange(object) &&
-        !(object.kind === "map" && readGrid(object.data.data)),
+        !(object.data.layer === "map" && readGrid(object.data.data)?.enabled),
     );
   }
 
-  /** Align, distribute or form the eligible objects through the validated update path.
+  /** Align, distribute or form the eligible objects through the validated update path. On a
+   * battlemap that snaps, each result lands on the grid like a dragged object; elsewhere it is
+   * placed freely.
    * @param {Iterable<string>} ids
-   * @param {Parameters<typeof arrangePositions>[1]} action
+   * @param {ArrangeAction} action
    */
   arrange(ids, action) {
     const objects = this.arrangementObjects(ids);
     const positions = arrangePositions(objects, action);
     this.apply(positions.keys(), (object) => {
       const point = positions.get(object.id);
-      return point && (point.x !== object.data.x || point.y !== object.data.y) ? point : null;
+      if (!point) return null;
+      const { width, height, rotation } = object.data;
+      const target = this.snap(object, { x: point.x, y: point.y, width, height, rotation }) || point;
+      return target.x !== object.data.x || target.y !== object.data.y ? { x: target.x, y: target.y } : null;
     });
   }
 

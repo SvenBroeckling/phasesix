@@ -172,6 +172,8 @@
  * @property {number | string} roll_id
  * @property {number} at  server time, ms
  * @property {string | null} roller  the rolling character's name; null for the campaign (GM, foes)
+ * @property {number | null} [color_user_id]  the rolling character's player, whose colour the row
+ *   shows; null for the campaign
  * @property {string | null} pet  the name of the pet the roll is for
  * @property {string} header
  * @property {string} description

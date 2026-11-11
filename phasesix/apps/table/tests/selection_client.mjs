@@ -58,9 +58,19 @@ for (const action of ["lineX", "lineY", "circle", "rectangle"]) {
   }
 }
 
+// A horizontal line keeps the left-to-right order whatever the heights.
+const inLine = [obj("one", 0, 10, 20, 20), obj("two", 300, 5, 20, 20), obj("three", 600, 8, 20, 20)];
+const line = arrangePositions(inLine, "lineX");
+assert.deepEqual(inLine.map((item) => item.id).sort((p, q) => line.get(p).x - line.get(q).x), ["one", "two", "three"]);
+
+// Every battlemap (a map-layer object with a grid on, image or map) stays put; a map without a
+// grid is no battlemap.
 const rows = [a, b, obj("locked", 200, 0, 20, 20, 0, { locked: true }),
-  obj("grid", 300, 0, 100, 100, 0, { layer: "map", data: { grid: { size: 20 } } })];
+  obj("grid", 300, 0, 100, 100, 0, { layer: "map", data: { grid: { size: 20 } } }),
+  obj("imageGrid", 400, 0, 100, 100, 0, { layer: "map", data: { grid: { size: 20 } } }),
+  obj("plain", 500, 0, 100, 100, 0, { layer: "map", data: { grid: { size: 20, enabled: false } } })];
 rows[3].kind = "map";
+rows[5].kind = "map";
 const updates = [];
 const store = { get: (id) => rows.find((row) => row.id === id), patchLocal: (id, patch) => {
   Object.assign(store.get(id).data, patch);
@@ -68,10 +78,18 @@ const store = { get: (id) => rows.find((row) => row.id === id), patchLocal: (id,
 const actions = new GmActions(store, { update: (id, patch) => updates.push([id, patch]) }, () => {}, {
   canArrange: (object) => object.id !== "forbidden",
 });
-assert.deepEqual(actions.arrangementObjects(rows.map((row) => row.id)).map((row) => row.id), ["a", "b"]);
-actions.arrange(rows.map((row) => row.id), "left");
+assert.deepEqual(actions.arrangementObjects(rows.map((row) => row.id)).map((row) => row.id), ["a", "b", "plain"]);
+actions.arrange(["a", "b", "locked", "grid", "imageGrid"], "left");
 assert.deepEqual(updates.map(([id]) => id), ["b"]);
 assert.deepEqual(Object.keys(updates[0][1]).sort(), ["x", "y"]);
+// On a grid that snaps, each result lands like a dragged object; off it, it stays as arranged.
+updates.length = 0;
+const snapping = new GmActions(store, { update: (id, patch) => updates.push([id, patch]) }, () => {}, {
+  snap: (object, box) => object.id === "b" ? { x: Math.round(box.x / 50) * 50, y: Math.round(box.y / 50) * 50 || 0 } : null,
+});
+b.data.x = 130;
+snapping.arrange(["a", "b"], "top");
+assert.deepEqual(updates, [["b", { x: 150, y: 0 }]]);
 
 function marquee(objects, mode, alt, gm = true) {
   const table = fakeTable({ store: fakeStore({ me: { is_gm: gm }, objects }),

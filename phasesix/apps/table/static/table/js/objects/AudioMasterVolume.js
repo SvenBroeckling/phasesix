@@ -23,10 +23,14 @@ export class AudioMasterVolume {
     this._change(this._read());
   }
 
-  /** @param {number} volume */
-  set(volume) {
+  /**
+   * @param {number} volume
+   * @param {boolean} [final]  false while the slider moves: heard at once, saved on release
+   */
+  set(volume, final = true) {
     const next = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1;
     this._change(next);
+    if (!final) return;
     try {
       localStorage.setItem(this._key(), String(next));
     } catch {

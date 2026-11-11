@@ -106,7 +106,7 @@ export class Hud {
     /** Opens and closes the dice log (DiceLog), with a dot for rolls that came in while closed. */
     this.diceLog = iconButton("dice", t("diceLog.title"), () => actions.onToggleDiceLog?.());
     this.diceLog.classList.add("table-hud__dice-log");
-    this.diceLog.setAttribute("aria-pressed", "false");
+    this.diceLog.setAttribute("aria-expanded", "false");
     this.diceLog.hidden = true;
     this.diceLogBadge = document.createElement("span");
     this.diceLogBadge.className = "table-hud__badge";
@@ -193,7 +193,7 @@ export class Hud {
   setDiceLog({ available, open, unread }) {
     this.diceLog.hidden = !available;
     this.diceLog.classList.toggle("is-active", open);
-    this.diceLog.setAttribute("aria-pressed", String(open));
+    this.diceLog.setAttribute("aria-expanded", String(open));
     const label = unread === 1 ? t("diceLog.unreadOne")
       : unread ? t("diceLog.unread", { count: unread }) : t("diceLog.title");
     this.diceLog.title = label;

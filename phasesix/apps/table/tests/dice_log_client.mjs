@@ -64,10 +64,14 @@ const entry = (id, extra = {}) => ({
 const labels = (log) => log.list.children.map((row) => row.children[1].textContent);
 
 const { DiceLog } = await import("../static/table/js/DiceLog.js");
+const { setUserColors } = await import("../static/table/js/userColors.js");
+setUserColors({ 9: "#ff6b6b" });
 const { fakeStore, fakeTable } = await import("./js/fakes.mjs");
 const root = new Element("div");
 const states = [];
-const log = new DiceLog({ root, url: "/table/1/dice-log/", onChange: (state) => states.push(state) });
+let dismissed = 0;
+const log = new DiceLog({ root, url: "/table/1/dice-log/", onChange: (state) => states.push(state),
+  onDismiss: () => dismissed++ });
 assert.equal(log.element.hidden, true, "no panel before the authorized table state");
 assert.equal(requests.length, 0);
 assert.equal(log.announcement.parent, root, "the live region sits outside the closable panel");
@@ -80,15 +84,18 @@ assert.deepEqual(states.at(-1), { available: true, open: false, unread: 0 });
 assert.equal(log.element.hidden, true);
 assert.equal(requests.length, 1);
 assert.equal(requests[0].init.credentials, "same-origin");
-answer(0, { rolls: [entry(3), entry(2)], next_before: 2 });
+answer(0, { rolls: [entry(3, { color_user_id: 9 }), entry(2)], next_before: 2 });
 await tick();
 assert.deepEqual(labels(log), ["Strike", "Strike"]);
+// A history row has its player's colour, as it had live; a campaign roll has none.
+assert.equal(log.list.children[0].style.values["--roll-color"], "#ff6b6b");
+assert.equal(log.list.children[1].style.values["--roll-color"], undefined);
 assert.equal(log.older.hidden, false);
 
 // A live roll is the history entry: shown at once, counted while closed, never refetched.
-const live = { type: "dice.rolled", ...entry(4), by_user_id: 9, character_id: 5, character_foe_id: null,
-  header: "<img src=x onerror=alert(1)>", description: "<script>bad()</script>", total: 6,
-  player_color: "#ff6b6b" };
+const live = { type: "dice.rolled", ...entry(4), by_user_id: 1, color_user_id: 9, character_id: 5,
+  character_foe_id: null, header: "<img src=x onerror=alert(1)>", description: "<script>bad()</script>",
+  total: 6, player_color: "#000000" };
 const untouched = log.list.children[0];
 log.addLive(live);
 assert.equal(requests.length, 1, "a live roll needs no history request");
@@ -104,11 +111,13 @@ assert.deepEqual(states.at(-1), { available: true, open: false, unread: 1 }, "a 
 log.toggle();
 assert.equal(log.element.hidden, false);
 assert.deepEqual(states.at(-1), { available: true, open: true, unread: 0 });
-log.addLive({ ...live, roll_id: 5, roller: null });
+log.addLive({ ...live, roll_id: 5, roller: null, header: "" });
 assert.equal(states.at(-1).unread, 0, "nothing is unread while the log is open");
 assert.equal(log.list.children[0].children[0].children[0].textContent, "GM");
+assert.equal(log.announcement.textContent, "GM: Roll 6", "an empty header reads as the row does");
 log.close.click();
 assert.equal(log.element.hidden, true);
+assert.equal(dismissed, 1, "closing with X hands the focus back");
 
 log.older.click();
 assert.equal(requests[1].url, "https://example.test/table/1/dice-log/?before=2");
@@ -169,11 +178,11 @@ const fake = fakeTable({
   store: fakeStore({ me: { user_id: 1, is_gm: false } }),
   dice: { roll: () => Promise.resolve() },
 });
-fake._applyTable({ master: true });
-fake._applyTable({ master: false });
+fake._syncDiceLog({ master: true });
+fake._syncDiceLog({ master: false });
 // An anonymous viewer reads the log too.
 fake.store.me.user_id = null;
-fake._applyTable({ master: false });
+fake._syncDiceLog({ master: false });
 fake._onDiceRolled(live);
 assert.deepEqual(gates, [false, true, true, 4]);
 

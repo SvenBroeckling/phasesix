@@ -31,16 +31,32 @@ function extent(items) {
   };
 }
 
+/** The arrange actions in menu order, in groups (align, distribute, formations). */
+export const ARRANGE_GROUPS = /** @type {const} */ ([
+  ["left", "right", "top", "bottom", "centerX", "centerY"],
+  ["distributeX", "distributeY"],
+  ["lineX", "lineY", "circle", "rectangle"],
+]);
+/** @typedef {typeof ARRANGE_GROUPS[number][number]} ArrangeAction */
+/** @type {readonly ArrangeAction[]} */
+export const ARRANGE_ACTIONS = ARRANGE_GROUPS.flat();
+
+/** How many objects an arrange action needs: distributing needs one between two others.
+ * @param {ArrangeAction} action
+ */
+export function minCount(action) {
+  return action.startsWith("distribute") ? 3 : 2;
+}
+
 /** Position selected objects without changing their dimensions, rotation or layers.
  * @param {Placeable[]} objects
- * @param {"left" | "right" | "top" | "bottom" | "centerX" | "centerY" | "distributeX" | "distributeY" |
- *   "lineX" | "lineY" | "circle" | "rectangle"} action
+ * @param {ArrangeAction} action
  * @returns {Map<string, {x: number, y: number}>}
  */
 export function arrangePositions(objects, action) {
   const items = entries(objects);
   const result = new Map();
-  if (items.length < (action.startsWith("distribute") ? 3 : 2)) return result;
+  if (items.length < minCount(action)) return result;
   const outer = extent(items);
   const centerX = (outer.minX + outer.maxX) / 2;
   const centerY = (outer.minY + outer.maxY) / 2;
@@ -79,7 +95,10 @@ export function arrangePositions(objects, action) {
     }
     return result;
   }
-  const ordered = [...items].sort((a, b) => a.box.cy - b.box.cy || a.box.cx - b.box.cx);
+  // A horizontal line keeps the left-to-right order, the others top to bottom.
+  const ordered = action === "lineX"
+    ? [...items].sort((a, b) => a.box.cx - b.box.cx || a.box.cy - b.box.cy)
+    : [...items].sort((a, b) => a.box.cy - b.box.cy || a.box.cx - b.box.cx);
   const GAP = 16;
   if (action === "lineX" || action === "lineY") {
     const horizontal = action === "lineX";

@@ -46,8 +46,9 @@ assert.equal(empty.items.length, 1);
 assert.equal(empty.items[0].label, "Place a marker here…");
 empty.items[0].action();
 await new Promise((resolve) => setTimeout(resolve, 0));
+// No stored name: each client labels the marker by its style, in its own language.
 assert.deepEqual(calls.shift(), ["marker", {
-  name: "Magic circle", x: 88, y: -52, data: { group: "effect", style: "magic-circle" },
+  x: 88, y: -52, data: { group: "effect", style: "magic-circle" },
 }]);
 assert.deepEqual(selected, [["created-marker"]]);
 assert.deepEqual(notices, ["Placed marker: Magic circle"]);
@@ -80,7 +81,13 @@ table.store.objects.set("marker-7", marker(7)).set("marker-8", marker(8));
 assert.deepEqual(table._copyableIds(["marker-7", "marker-8"]), ["marker-7"]);
 
 await table.restyleMarker(marker(7));
-assert.deepEqual(calls.shift(), ["update", "marker-7", { name: "Magic circle", data: { group: "effect", style: "magic-circle" } }]);
+assert.deepEqual(calls.shift(), ["update", "marker-7", { data: { group: "effect", style: "magic-circle" } }]);
+// An automatic name from before is dropped, so the new style labels it.
+const automatic = marker(7);
+automatic.data.name = "Pin";
+table.store.objects.set("marker-7", automatic);
+await table.restyleMarker(automatic);
+assert.deepEqual(calls.shift(), ["update", "marker-7", { name: "", data: { group: "effect", style: "magic-circle" } }]);
 const named = marker(7);
 named.data.name = "Mystery gate";
 table.store.objects.set("marker-7", named);

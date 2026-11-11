@@ -132,6 +132,7 @@ class RollBridgeTests(TestCase):
                 "roll_id": roll.pk,
                 "at": int(roll.created_at.timestamp() * 1000),
                 "roller": None,
+                "color_user_id": None,
                 "pet": None,
                 "by_user_id": self.game_master.pk,
                 "character_id": None,
