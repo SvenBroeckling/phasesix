@@ -75,6 +75,7 @@ const { Showcase } = await import("../static/table/js/Showcase.js");
 const { CharacterPanel } = await import("../static/table/js/CharacterPanel.js");
 const { Hud } = await import("../static/table/js/Hud.js");
 const { Table } = await import("../static/table/js/Table.js");
+const { TouchTaps } = await import("../static/table/js/TouchTaps.js");
 const { Transformer } = await import("../static/table/js/Transformer.js");
 
 const root = new Element();
@@ -333,15 +334,16 @@ const viewer = {
   store: viewerStore,
   camera: viewerCamera,
   viewport: new Element(),
+  overlay: new Element(),
   transformer: viewerTransformer,
   _portraitAllowed: Table.prototype._portraitAllowed,
-  _onViewerTap: Table.prototype._onViewerTap,
-  _onDoubleTap() { throw new Error("a viewer's tap is no double-tap"); },
 };
+const viewerTaps = new TouchTaps(viewer);
+viewerTaps.doubleTap = () => { throw new Error("a viewer's tap is no double-tap"); };
 document.elementFromPoint = () => ({ closest: () => null });
 const tap = (x, y, moved = false) => {
-  viewer._touchTap = { pointerId: 1, x, y, moved };
-  Table.prototype._onTouchTapEnd.call(viewer, { pointerId: 1 });
+  viewerTaps.tap = { pointerId: 1, x, y, moved };
+  viewerTaps.tapEnd({ pointerId: 1 });
   viewerTransformer.update();
 };
 tap(132, 132);
