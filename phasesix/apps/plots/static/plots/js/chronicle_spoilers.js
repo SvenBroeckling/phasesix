@@ -1,4 +1,5 @@
-/* The "show all spoilers" button of a library plot (plots/library_plot.html).
+/* The "show all spoilers" button of a chronicle (plots/_chronicle_page.html, on the
+ * world's chronicle page and the library page).
  *
  * It opens or closes every [data-chronicle-spoiler] block of the page at once.
  * It stays hidden without JavaScript or when the page has no spoilers; its

@@ -26,40 +26,7 @@
 {% block content %}
   <div class="world-sheet">
     <div class="wiki-page atmospheric-world-content chronicle">
-      <nav aria-label="breadcrumbs" style="--bs-breadcrumb-divider: '>';">
-        <ol class="breadcrumb">
-          <li class="breadcrumb-item"><a href="{% url 'armory:material_overview' %}">{% trans "Material" %}</a></li>
-          <li class="breadcrumb-item"><a href="{% url 'plots:library' %}">{% trans "Plots" %}</a></li>
-          <li class="breadcrumb-item active" aria-current="page">{{ plot }}</li>
-        </ol>
-      </nav>
-
-      <aside class="chronicle-gm-notice" aria-label="{% trans 'About this page' %}">
-        <i class="fas fa-user-secret chronicle-gm-notice-icon" aria-hidden="true"></i>
-        <div class="chronicle-gm-notice-body">
-          <p>
-            {% blocktrans trimmed %}
-              This page tells the story as the players may hear it. The game master's information is hidden in spoiler blocks.
-              Foes, virtual tables and the editor come with adopting the plot into a campaign.
-            {% endblocktrans %}
-          </p>
-          <div class="chronicle-gm-notice-actions">
-            {% include "plots/_chronicle_play_button.html" with notice_id="plot-adopt-notice-gm-view" %}
-            <button type="button" class="btn btn-outline-primary btn-sm d-none"
-                    data-chronicle-spoilers-toggle
-                    data-label-open="{% trans 'Show all spoilers' %}"
-                    data-label-close="{% trans 'Hide all spoilers' %}"
-                    aria-pressed="false">
-              <i class="fas fa-eye" aria-hidden="true"></i>
-              <span data-chronicle-spoilers-toggle-label>{% trans "Show all spoilers" %}</span>
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      <div class="material-detail-stats plot-scope-stats">{% include 'plots/includes/_plot_scope.html' with variant="tiles" %}</div>
-
-      {% include "plots/_chronicle.html" %}
+      {% include "plots/_chronicle_page.html" %}
     </div>
   </div>
 {% endblock %}

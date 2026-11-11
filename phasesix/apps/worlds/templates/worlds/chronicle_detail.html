@@ -19,18 +19,14 @@
   {% endif %}
 {% endblock %}
 
+{% block javascript %}
+  <script src="{% static 'plots/js/chronicle_spoilers.js' %}"></script>
+{% endblock %}
+
 {% block content %}
   <div data-app="worlds" class="world-sheet">
     <div class="wiki-page atmospheric-world-content chronicle">
-      <nav aria-label="breadcrumbs" style="--bs-breadcrumb-divider: '>';">
-        <ol class="breadcrumb">
-          <li class="breadcrumb-item"><a href="{{ world.get_absolute_url }}">{{ world }}</a></li>
-          <li class="breadcrumb-item"><a href="{{ world.get_absolute_url }}#chronicles">{% trans "Chronicles" %}</a></li>
-          <li class="breadcrumb-item active" aria-current="page">{{ plot }}</li>
-        </ol>
-      </nav>
-
-      {% include "plots/_chronicle.html" %}
+      {% include "plots/_chronicle_page.html" %}
     </div>
   </div>
 {% endblock %}
