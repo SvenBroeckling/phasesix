@@ -657,7 +657,7 @@ const SKINS = {
     family: "seafaring",
   },
   // Polished whale ivory with an engraved rope border and inked compass-star pips.
-  scrimshaw: {
+  whalebone: {
     face: "#f3ead3",
     edge: "#c9b386",
     pip: "#1f1a15",
@@ -666,7 +666,7 @@ const SKINS = {
     metalness: 0,
     clearcoat: 0.6,
     clearcoatRoughness: 0.2,
-    paint: paintScrimshaw,
+    paint: paintWhalebone,
     pipShape: compassPip,
     family: "seafaring",
   },
@@ -4033,7 +4033,7 @@ function struckNumeral(context, size, text, color) {
  * @param {number} size
  * @param {() => number} random
  */
-function paintScrimshaw(context, size, random) {
+function paintWhalebone(context, size, random) {
   const base = context.createRadialGradient(size * 0.42, size * 0.38, 0, size / 2, size / 2, size * 0.8);
   base.addColorStop(0, "#fbf6e8");
   base.addColorStop(0.6, "#efe4c8");

@@ -112,11 +112,48 @@
   opacity: 0.5;
 }
 
+/* Wake: the ship's wake behind the token, a bow of foam that spreads to both sides and smooths
+   out, with a few bubbles thrown off on alternating sides. */
+.table-token-trail--wake {
+  --trail-foam: color-mix(in srgb, var(--trail-mark-color) 30%, #e9fbff);
+}
+.table-token-trail--wake::before {
+  top: -14px;
+  left: -7px;
+  width: 14px;
+  height: 28px;
+  border: 2.5px solid transparent;
+  border-left-color: var(--trail-foam);
+  border-radius: 50%;
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--trail-mark-color) 60%, transparent)) drop-shadow(0 1px 1px rgba(var(--table-black-rgb, 0, 0, 0), 0.45));
+  animation-name: table-token-trail-wake;
+  animation-duration: inherit;
+  animation-delay: inherit;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+.table-token-trail--wake::after {
+  top: calc(var(--trail-side, 1) * 7px - 1.5px);
+  left: -3px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--trail-foam);
+  box-shadow: 3px calc(var(--trail-side, 1) * 3px) 0 -0.5px var(--trail-foam);
+  opacity: 0.85;
+}
+
 @keyframes table-token-trail-fade {
   0% { opacity: 0; }
   12% { opacity: 1; }
   60% { opacity: 0.75; }
   100% { opacity: 0; }
+}
+
+@keyframes table-token-trail-wake {
+  0% { transform: scale(0.6, 0.4); }
+  35% { transform: scale(1.2, 1.9); }
+  100% { transform: scale(1.7, 3.4); }
 }
 
 @keyframes table-token-trail-twinkle {
