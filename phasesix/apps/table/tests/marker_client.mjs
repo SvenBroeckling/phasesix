@@ -25,6 +25,9 @@ class Element {
     const clone = new Element(this.tag);
     clone.attributes = { ...this.attributes };
     clone.classes = new Set(this.classes);
+    // Like the DOM: data-* attributes and inline styles come along.
+    clone.dataset = { ...this.dataset };
+    clone.properties = { ...this.properties };
     if (deep) clone.children = this.children.map((child) => child.cloneNode(true));
     return clone;
   }
@@ -48,20 +51,26 @@ const wire = (id, group, style, color = "#a1b2c3") => ({
 
 const paths = new Set();
 for (const [group, styles] of Object.entries(MARKER_STYLES)) {
-  assert.equal(styles.length, 10);
+  assert.equal(styles.length, group === "effect" ? 11 : 10);
   for (const style of styles) {
     const marker = createObject(wire(`${group}:${style}`, group, style));
     assert.ok(marker instanceof MarkerObject);
     assert.equal(marker.content.dataset.group, group);
     assert.equal(marker.content.dataset.style, style);
     assert.equal(marker.content.properties["--marker-color"], "#a1b2c3");
-    const glyph = marker.content.children[0];
-    assert.equal(glyph.tag, "svg");
-    assert.equal(glyph.attributes["aria-hidden"], "true");
-    paths.add(glyph.children[0].attributes.d);
+    const art = marker.content.children[0];
+    assert.equal(art.attributes["aria-hidden"], "true");
+    if (group === "effect") {
+      // An effect is area art (effectArt) that inherits the box's colour.
+      assert.equal(art.dataset.effect, style);
+      assert.equal(art.properties?.["--marker-color"], undefined);
+    } else {
+      assert.equal(art.tag, "svg");
+      paths.add(art.children[0].attributes.d);
+    }
   }
 }
-assert.equal(paths.size, 20, "all marker IDs need a distinct static silhouette");
+assert.equal(paths.size, 10, "every position marker needs a distinct static silhouette");
 
 const marker = createObject(wire("saved", "effect", "fire", "#123456"));
 const originalGlyph = marker.content.children[0];

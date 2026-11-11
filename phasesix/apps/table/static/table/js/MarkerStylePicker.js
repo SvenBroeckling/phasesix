@@ -1,4 +1,5 @@
 // @ts-check
+import { effectArt } from "./objects/effectArt.js";
 import { MARKER_STYLES, markerArt, markerColor } from "./objects/markerStyles.js";
 
 let nextDialogId = 0;
@@ -143,7 +144,13 @@ export class MarkerStylePicker {
     const swatch = document.createElement("span");
     swatch.className = "table-marker-picker__swatch";
     swatch.style.setProperty("--marker-color", markerColor(this.color));
-    swatch.append(markerArt(group, style));
+    // Effects preview their area art small, on a dark tile; positions their glyph.
+    if (group === "effect") {
+      swatch.classList.add("table-marker-picker__swatch--effect");
+      swatch.append(effectArt(style));
+    } else {
+      swatch.append(markerArt(group, style));
+    }
     const text = document.createElement("span");
     text.className = "table-marker-picker__name";
     text.textContent = name;
