@@ -102,6 +102,7 @@ Table.prototype._showMarqueeMode.call(preview, true);
 assert.equal(preview.marqueeElement.dataset.mode, "tokens");
 assert.equal(preview.marqueeModeLabel.textContent, "Tokens");
 const menuTable = { store: { me: { is_gm: true } }, selection: { has: () => true },
+  camera: { screenToWorld: (x, y) => ({ x, y }) },
   canOpenCharacter: () => false, canEdit: () => true, isMaster: true,
   _selectedObjects: () => [a, b], _combatItems: () => [], _lightItems: () => [], _creditItems: () => [] };
 menuTable.actions = { arrangementObjects: () => menuTable._selectedObjects(), arrange() {} };
