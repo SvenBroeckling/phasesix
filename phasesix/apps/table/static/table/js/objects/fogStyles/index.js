@@ -2,11 +2,13 @@
 import arcane from "./arcane.js";
 import clouds from "./clouds.js";
 import darkness from "./darkness.js";
+import deepwater from "./deepwater.js";
 import fog from "./fog.js";
 import frost from "./frost.js";
 import ink from "./ink.js";
 import parchment from "./parchment.js";
 import plain from "./plain.js";
+import seachart from "./seachart.js";
 import stars from "./stars.js";
 import staticStyle from "./static.js";
 
@@ -63,7 +65,7 @@ import staticStyle from "./static.js";
  */
 
 /** @type {Record<string, FogStyle>} */
-export const FOG_FILLS = { plain, fog, clouds, darkness, stars, parchment, ink, frost, arcane, static: staticStyle };
+export const FOG_FILLS = { plain, fog, clouds, darkness, stars, parchment, ink, frost, arcane, static: staticStyle, seachart, deepwater };
 
 /**
  * A style by id; an unknown one shows as `plain`.

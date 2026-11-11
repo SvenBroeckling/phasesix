@@ -1,6 +1,7 @@
 // @ts-check
 import { effectEnabled, EFFECTS_EVENT } from "./effectSettings.js";
 import { MAGIC } from "./tableEffects/magic.js";
+import { SEA } from "./tableEffects/sea.js";
 import { WATER } from "./tableEffects/water.js";
 import { WEATHER } from "./tableEffects/weather.js";
 import { WONDERS } from "./tableEffects/wonders.js";
@@ -15,7 +16,7 @@ import { WONDERS } from "./tableEffects/wonders.js";
  * (`EFFECT_KINDS` in `apps/table/table_settings.py`).
  * @type {Record<string, EffectDef>}
  */
-export const TABLE_EFFECTS = { ...WEATHER, ...MAGIC, ...WATER, ...WONDERS };
+export const TABLE_EFFECTS = { ...WEATHER, ...MAGIC, ...WATER, ...WONDERS, ...SEA };
 export const EFFECT_KINDS = [
   "none",
   "rain",
@@ -33,6 +34,10 @@ export const EFFECT_KINDS = [
   "aurora",
   "blossoms",
   "underwater",
+  "seagulls",
+  "bioluminescence",
+  "shallows",
+  "tradewinds",
   "arcane",
   "hologram",
 ];

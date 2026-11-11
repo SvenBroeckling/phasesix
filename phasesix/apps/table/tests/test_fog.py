@@ -191,7 +191,7 @@ class FogSettingsTests(SimpleTestCase):
         for style in protocol.FOG_STYLES:
             with self.subTest(style=style):
                 self.assertEqual(protocol.clean_fog({"style": style}), {"style": style})
-        self.assertEqual(len(protocol.FOG_STYLES), 10)
+        self.assertEqual(len(protocol.FOG_STYLES), 12)
 
         # Invalid ones are refused.
         for value, error in (
