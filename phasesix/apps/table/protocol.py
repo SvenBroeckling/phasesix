@@ -11,6 +11,7 @@ import math
 import re
 import time
 import uuid
+from types import SimpleNamespace
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
@@ -185,6 +186,11 @@ CREATE_DEFAULTS = {
         "layer": TableObject.LAYER_OBJECTS,
     },
 }
+# A position marker has this fixed size; an effect marker covers an area its
+# creator or the GM resizes within these bounds (``marker_box``).
+MARKER_SIZE = 64
+MARKER_EFFECT_MIN = 32
+MARKER_EFFECT_MAX = 4000
 # Carried like measures: they keep their size in metres, never cells.
 # Paths too, but a map carries a path only when it lies completely on the map
 # (``battlemap_under_box``).
@@ -562,6 +568,44 @@ def marker_data(current, patch):
     return {"group": group, "style": style}
 
 
+def marker_group(current, patch):
+    """The group a marker has after ``patch`` (its data already checked)."""
+    data = patch.get("data") if isinstance(patch.get("data"), dict) else {}
+    return data.get("group") or current.get("group") or "position"
+
+
+def marker_box(box, patch, group):
+    """``patch`` with a marker's box fields made valid for its ``group``.
+
+    ``box`` holds the marker's x, y, width, height and rotation before the
+    patch. A position marker keeps ``MARKER_SIZE`` and no rotation: a patch
+    that would change that is put back to it, centred where the marker would
+    have been. An effect's width and height are clamped to
+    ``MARKER_EFFECT_MIN``..``MARKER_EFFECT_MAX``.
+    """
+    after = {key: patch.get(key, box[key]) for key in TRANSFORM_FIELDS}
+    if group == "position":
+        if (after["width"], after["height"], after["rotation"]) != (
+            MARKER_SIZE,
+            MARKER_SIZE,
+            0,
+        ):
+            cx = after["x"] + after["width"] / 2
+            cy = after["y"] + after["height"] / 2
+            patch.update(
+                x=clamp(round(cx - MARKER_SIZE / 2, 2)),
+                y=clamp(round(cy - MARKER_SIZE / 2, 2)),
+                width=MARKER_SIZE,
+                height=MARKER_SIZE,
+                rotation=0,
+            )
+        return patch
+    for key in ("width", "height"):
+        if key in patch:
+            patch[key] = min(MARKER_EFFECT_MAX, max(MARKER_EFFECT_MIN, patch[key]))
+    return patch
+
+
 def _database_id(field, value):
     if isinstance(value, bool) or not isinstance(value, int):
         raise ProtocolError(_("%(field)s must be an integer") % {"field": field})
@@ -917,7 +961,7 @@ def _box(obj):
     return (obj.x, obj.y, obj.width, obj.height, obj.rotation)
 
 
-def carried_token_box(token, before, after, locked=False, measure=False):
+def carried_token_box(token, before, after, locked=False, measure=False, turn=True):
     """``(x, y, width, height, rotation)`` of a token on a battlemap that changed.
 
     ``before`` and ``after`` are the map before and after the change. The
@@ -934,8 +978,10 @@ def carried_token_box(token, before, after, locked=False, measure=False):
     grid grew) is kept inside the map's box. Otherwise, and always for
     ``locked`` tokens, the size stays. A ``measure`` is never rounded to
     cells: when the grid size changed with the box (a map resize), it scales
-    by ``size' / size`` so it keeps measuring the same distance. Values are rounded to 2 decimals like
-    the client's; positions stay within the coordinate range.
+    by ``size' / size`` so it keeps measuring the same distance. Without
+    ``turn`` the object keeps its own rotation (a position marker stands
+    upright). Values are rounded to 2 decimals like the client's; positions
+    stay within the coordinate range.
     """
     old_size, new_size = _grid_size(before), _grid_size(after)
     local_x, local_y = _to_local(
@@ -960,7 +1006,8 @@ def carried_token_box(token, before, after, locked=False, measure=False):
         local_x = _clamp_inside(local_x, width, after.width)
         local_y = _clamp_inside(local_y, height, after.height)
     cx, cy = _to_world(after, local_x, local_y)
-    rotation = round((token.rotation + after.rotation - before.rotation) % 360, 2)
+    turned = after.rotation - before.rotation if turn else 0
+    rotation = round((token.rotation + turned) % 360, 2)
     return (
         clamp(round(cx - width / 2, 2)),
         clamp(round(cy - height / 2, 2)),
@@ -968,6 +1015,40 @@ def carried_token_box(token, before, after, locked=False, measure=False):
         height,
         0.0 if rotation == 360 else rotation,
     )
+
+
+def is_effect_marker(obj):
+    """Whether a marker is an area effect (else a position marker)."""
+    return isinstance(obj.data, dict) and obj.data.get("group") == "effect"
+
+
+def _grid_snaps(obj):
+    """Whether objects moved onto this battlemap snap to its cells (``grid.snap``)."""
+    grid = obj.data.get("grid") if isinstance(obj.data, dict) else None
+    return not isinstance(grid, dict) or grid.get("snap") is not False
+
+
+def snap_position(battlemap, size, x, y, width, height):
+    """Top left of a ``width`` × ``height`` box centred on x/y, snapped to the
+    battlemap's cells like the client's ``snapPosition``: about one cell or
+    larger aligns its edges with grid lines, smaller ones sit in a cell's
+    centre."""
+    offset_x, offset_y = _grid_offsets(battlemap, size)
+    local_x, local_y = _to_local(battlemap, x, y)
+
+    def snap(centre, extent, offset):
+        if extent >= size * 0.75:
+            return (
+                _round_half_up((centre - extent / 2 - offset) / size) * size
+                + offset
+                + extent / 2
+            )
+        return math.floor((centre - offset) / size) * size + offset + size / 2
+
+    cx, cy = _to_world(
+        battlemap, snap(local_x, width, offset_x), snap(local_y, height, offset_y)
+    )
+    return round(cx - width / 2, 2), round(cy - height / 2, 2)
 
 
 def battlemap_changed(before, after):
@@ -1011,7 +1092,7 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
         .filter(
             # A grid-only change rescales unlocked tokens; a box change
             # carries every token, measure and prop on the map.
-            kind__in=(TableObject.KIND_TOKEN, *METRIC_KINDS)
+            kind__in=(TableObject.KIND_TOKEN, TableObject.KIND_MARKER, *METRIC_KINDS)
             if box_changed
             else (TableObject.KIND_TOKEN,)
         )
@@ -1040,12 +1121,17 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
             on = battlemap_at(maps, cx, cy, exclude=token.pk, grid_sizes=sizes)
         if on is not before:
             continue
+        # An effect marker scales with the map like a measure; a position
+        # marker only moves, at its size and upright.
+        effect = token.kind == TableObject.KIND_MARKER and is_effect_marker(token)
+        position = token.kind == TableObject.KIND_MARKER and not effect
         box = carried_token_box(
             token,
             before,
             battlemap,
-            locked=token.locked,
-            measure=token.kind in METRIC_KINDS,
+            locked=token.locked or position,
+            measure=token.kind in METRIC_KINDS or token.kind == TableObject.KIND_MARKER,
+            turn=not position,
         )
         if box == _box(token):
             continue
@@ -1307,6 +1393,59 @@ def gather_token_positions(tokens, point, locked=(), gap=24):
         for fx, fy, fr in fixed
     ):
         raise ProtocolError(_("formation is too large"))
+    return boxes
+
+
+def gather_boxes(table, tokens, point, locked=()):
+    """Where the GM's gather puts ``tokens``: ``{pk: patch}``.
+
+    Free-form rings around ``point`` (``gather_token_positions``). When
+    ``point`` lies on a battlemap that snaps, the tokens belong to it: each
+    takes its grid like a token dragged onto it (``scaled_token_box``, its
+    size unchanged if it is on that map already) and lands on its cells
+    (``snap_position``), so the map carries them from then on.
+    """
+    maps = _battlemaps(table)
+    target = battlemap_at(maps, point["x"], point["y"])
+    size = _grid_size(target) if target is not None else None
+    if target is None or not _grid_snaps(target):
+        return gather_token_positions(tokens, point, locked)
+    sized = []
+    for token in tokens:
+        cx, cy = token.x + token.width / 2, token.y + token.height / 2
+        here = battlemap_at(maps, cx, cy, exclude=token.pk)
+        if here is not None and here.pk == target.pk:
+            width, height = token.width, token.height
+        else:
+            from_size = _grid_size(here) if here is not None else None
+            _x, _y, width, height = scaled_token_box(token, from_size, size)
+        sized.append(
+            SimpleNamespace(
+                pk=token.pk,
+                x=cx - width / 2,
+                y=cy - height / 2,
+                width=width,
+                height=height,
+            )
+        )
+    positions = gather_token_positions(sized, point, locked)
+    boxes = {}
+    for token in sized:
+        x, y = positions[token.pk]["x"], positions[token.pk]["y"]
+        x, y = snap_position(
+            target,
+            size,
+            x + token.width / 2,
+            y + token.height / 2,
+            token.width,
+            token.height,
+        )
+        boxes[token.pk] = {
+            "x": clamp(x),
+            "y": clamp(y),
+            "width": token.width,
+            "height": token.height,
+        }
     return boxes
 
 

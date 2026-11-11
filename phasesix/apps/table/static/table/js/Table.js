@@ -26,6 +26,7 @@ import { MarkerStylePicker } from "./MarkerStylePicker.js";
 import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, snapDrop, snapMove } from "./objects/grid.js";
+import { MARKER_SIZE } from "./objects/MarkerObject.js";
 import { audioMasterVolume } from "./objects/AudioMasterVolume.js";
 import { MARKER_STYLES, objectMarkerColor } from "./objects/markerStyles.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
@@ -115,7 +116,9 @@ const MAX_COPY = 50;
 const OBJECTS_MIME = "application/x-phasesix-table-objects";
 /** World size of a new note, as the server's default. */
 const NOTE_SIZE = { width: 240, height: 180 };
-const MARKER_SIZE = 64;
+/** A new effect marker covers this many cells of the battlemap under it, else `EFFECT_SIZE` px. */
+const EFFECT_CELLS = 3;
+const EFFECT_SIZE = 200;
 /** Elements inside the table that handle their own pointer input. */
 const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable='true'], [contenteditable='plaintext-only']";
 
@@ -1382,6 +1385,8 @@ export class Table {
    */
   _snap(object, box, free = false) {
     if (free && this.store.me.is_gm) return null;
+    // An effect covers an area freely; only position markers sit in a cell.
+    if (object.kind === "marker" && object.data.data?.group === "effect") return null;
     return snapMove(this.store.all().map((other) => other.data), object.data, box);
   }
 
@@ -1770,13 +1775,35 @@ export class Table {
     /** @type {import("./ContextMenu.js").MenuItem[]} */
     const items = [{ label: t("marker.addHere"), action: () => this.addMarker(at) }];
     if (this.store.me.is_gm) items.push({ label: t("menu.addNote"), action: () => this.addNote(at) });
-    if (this.store.me.is_gm && !this.isMaster) items.push({
+    if (this.store.me.is_gm && !this.isMaster) items.push(this._gatherItem(at));
+    if (this.store.me.is_gm && !this.isMaster) items.push({ label: t("menu.pull"), action: () => this.pullPlayers(at) });
+    return items;
+  }
+
+  /**
+   * A new marker's size: a position marker's fixed one; an effect covers three cells of the
+   * battlemap under it, else `EFFECT_SIZE`.
+   * @param {string} group
+   * @param {{x: number, y: number}} at
+   */
+  _markerSize(group, at) {
+    if (group !== "effect") return MARKER_SIZE;
+    const found = battlemapAt(this.store.all().map((object) => object.data), at.x, at.y);
+    return found ? Math.round(EFFECT_CELLS * found.grid.size) : EFFECT_SIZE;
+  }
+
+  /**
+   * The GM's "gather here" entry: the server places the characters and companions around `at`,
+   * on a battlemap that snaps in its cells (`protocol.gather_boxes`).
+   * @param {{x: number, y: number}} at
+   * @returns {import("./ContextMenu.js").MenuItem}
+   */
+  _gatherItem(at) {
+    return {
       label: t("gather.here"),
       action: () => { if (!this.actions.gatherTokens(at)) this.hud.notify(t("status.offline"), "error"); },
       separator: true,
-    });
-    if (this.store.me.is_gm && !this.isMaster) items.push({ label: t("menu.pull"), action: () => this.pullPlayers(at) });
-    return items;
+    };
   }
 
   /** Open the style picker at a world point and persist its choice. */
@@ -1787,10 +1814,13 @@ export class Table {
     const choice = await this.markerPicker.open();
     if (!choice) return;
     const name = t(`marker.style.${choice.style}`);
+    const size = this._markerSize(choice.group, at);
     // No stored name: every client labels it by its style in its own language (`_labelMarker`).
     const id = await this.sync.create("marker", {
-      x: Math.round(at.x - MARKER_SIZE / 2),
-      y: Math.round(at.y - MARKER_SIZE / 2),
+      x: Math.round(at.x - size / 2),
+      y: Math.round(at.y - size / 2),
+      width: size,
+      height: size,
       data: choice,
     });
     if (id) {
@@ -2140,6 +2170,10 @@ export class Table {
       }));
     }
     if (!this.isMaster) items.push({ label: t("menu.pull"), action: () => this.pullPlayers(boundsCenter(objects)), separator: true });
+    // On a map or image the characters can be gathered right there, and the map then carries them.
+    if (!this.isMaster && object.data.layer === "map") {
+      items.push({ ...this._gatherItem(this.camera.screenToWorld(clientX, clientY)), separator: false });
+    }
     items.push(...this._combatItems(objects), ...this._lightItems(objects), ...this._creditItems(object, at));
     const source = objects.length === 1 ? showcaseSourceOf(objects[0]) : null;
     if (source && !this.isMaster) {

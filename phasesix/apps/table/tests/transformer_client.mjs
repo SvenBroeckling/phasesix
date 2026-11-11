@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { Selection } from "../static/table/js/Selection.js";
 import { guideSnap, rotatedBounds } from "../static/table/js/selectionGeometry.js";
+import { carriedPatch, keptOnGridChange, tokensOn } from "../static/table/js/objects/grid.js";
 import { Transformer } from "../static/table/js/Transformer.js";
 
 class Element {
@@ -238,3 +239,42 @@ assert.equal(guideSnap(moved, [bounds(1, 400), bounds(-2, 30)], 3, { nearest: 1 
 assert.equal(guideSnap(moved, [bounds(1, 400)], 3, { band: 100 }), null);
 // An edge 1 px from the moved centre is no match.
 assert.equal(guideSnap(moved, [bounds(4, 30, 30)], 3), null);
+
+// Markers: a position marker keeps its size (a frame without handles); an effect resizes, within
+// its bounds.
+objects.clear();
+const markerOf = (id, group) => ({
+  id, kind: "marker", fixedSize: group === "position", minSize: group === "effect" ? 32 : 64,
+  maxSize: group === "effect" ? 4000 : 64,
+  data: { id, kind: "marker", layer: "objects", locked: false, data: { group } },
+  serializeTransform: () => ({ x: 0, y: 0, width: 100, height: 100, rotation: 0 }),
+});
+objects.set("pin", markerOf("pin", "position")).set("fx", markerOf("fx", "effect"));
+selection.set(["pin"]);
+transformer.update();
+assert.equal(frame("pin").classList.contains("has-handles"), false);
+selection.set(["fx"]);
+transformer.update();
+assert.equal(frame("fx").classList.contains("has-handles"), true);
+patches.length = 0;
+const corner = frame("fx").children.find((child) => child.dataset.handle === "se");
+transformer.startHandle({ ...event, pointerId: 5 }, corner);
+transformer._onMove({ ...event, pointerId: 5, clientX: 9000, clientY: 9000 });
+assert.equal(patches.at(-1).patch.width, 4000, "an effect stops at its largest size");
+transformer.finish();
+
+// A battlemap carries markers: an effect turns and scales with it, a position marker only moves.
+const battlemap = { id: "bm", kind: "image", layer: "map", x: 0, y: 0, width: 1000, height: 1000, rotation: 0, z: 0,
+  data: { grid: { enabled: true, size: 50 } } };
+const effect = { id: "e", kind: "marker", layer: "objects", locked: false, x: 225, y: 225, width: 150, height: 150, rotation: 0, z: 1,
+  data: { group: "effect" } };
+const pin = { id: "p", kind: "marker", layer: "objects", locked: false, x: 568, y: 168, width: 64, height: 64, rotation: 0, z: 1,
+  data: { group: "position" } };
+assert.deepEqual(tokensOn([battlemap, effect, pin], battlemap).map((object) => object.id), ["e", "p"]);
+const turned = { ...battlemap, rotation: 90 };
+assert.deepEqual(carriedPatch(effect, battlemap, turned), { x: 625, y: 225, width: 150, height: 150, rotation: 90 });
+assert.deepEqual(carriedPatch(pin, battlemap, turned), { x: 768, y: 568, width: 64, height: 64, rotation: 0 });
+const grown = { ...battlemap, width: 2000, height: 2000, data: { grid: { enabled: true, size: 100 } } };
+assert.equal(carriedPatch(effect, battlemap, grown).width, 300);
+assert.equal(carriedPatch(pin, battlemap, grown).width, 64);
+assert.equal(keptOnGridChange(effect) && keptOnGridChange(pin), true, "a grid change alone leaves markers as they are");

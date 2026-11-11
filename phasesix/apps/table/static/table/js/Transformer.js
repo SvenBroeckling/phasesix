@@ -258,8 +258,10 @@ export class Transformer {
       const editable = this.canEdit(object);
       if (!editable && this._tokenHandlesFor === id) this._tokenHandlesFor = null;
       const token = object.kind === "token" && single && editable;
+      // A position marker keeps its size and stands upright: a frame without handles.
+      const fixed = /** @type {{fixedSize?: boolean}} */ (object).fixedSize === true;
       frame.classList.toggle("is-token", object.kind === "token");
-      frame.classList.toggle("has-handles", single && editable && (!token || this._tokenHandlesFor === id));
+      frame.classList.toggle("has-handles", single && editable && !fixed && (!token || this._tokenHandlesFor === id));
       frame.classList.toggle("is-readonly", !editable);
       this._placeFrame(frame, object);
       if (token) toggleFor = object;
@@ -449,6 +451,8 @@ export class Transformer {
     const ax = cx + cos * ((-hx * start.width) / 2) - sin * ((-hy * start.height) / 2);
     const ay = cy + sin * ((-hx * start.width) / 2) + cos * ((-hy * start.height) / 2);
     const minSize = object.minSize;
+    /** An effect marker has an upper bound too (`MarkerObject.maxSize`). */
+    const maxSize = /** @type {{maxSize?: number}} */ (object).maxSize ?? Infinity;
     const aspect = start.width / start.height;
     // A battlemap grid is scaled along, so it stays aligned with the image.
     const grid = this.canEditContent(object) ? readGrid(object.data.data) : null;
@@ -479,7 +483,14 @@ export class Transformer {
           width *= fix;
           height *= fix;
         }
+        if (width > maxSize || height > maxSize) {
+          const fix = maxSize / Math.max(width, height);
+          width *= fix;
+          height *= fix;
+        }
       }
+      width = Math.min(maxSize, width);
+      height = Math.min(maxSize, height);
       const lx = (hx * width) / 2;
       const ly = (hy * height) / 2;
       const ncx = ax + cos * lx - sin * ly;
