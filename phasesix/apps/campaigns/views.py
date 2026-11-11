@@ -28,6 +28,11 @@ from django.views.generic import (
 from django_htmx.http import HttpResponseClientRedirect
 
 from apps.campaigns import own_worlds
+from apps.campaigns.access import (
+    remember_invite,
+    require_campaign_visible,
+    valid_invite,
+)
 from apps.campaigns.deletion import delete_campaign, deleted_homebrew_count
 from apps.campaigns.forms import (
     ApplyCampaignSettingsForm,
@@ -358,15 +363,18 @@ class CreateCampaignDataView(LoginRequiredMixin, CreateView):
 
 class CampaignDetailView(DetailView):
     """The campaign page; a participants-only campaign shows it to its game
-    master and players, and to whoever follows the invite link to join."""
+    master and players, and to whoever follows the invite link to join
+    (``apps.campaigns.access``, which its sidebars and fragments share)."""
 
     model = Campaign
 
     def get_object(self, queryset=None):
         campaign = super().get_object(queryset)
-        may_join = self.kwargs.get("hash", "") == campaign.campaign_hash
-        if not (may_join or campaign.may_view(self.request.user)):
-            raise PermissionDenied
+        if valid_invite(campaign, self.kwargs.get("hash", "")):
+            # The page's sidebars and fragments let this visitor in too.
+            remember_invite(self.request, campaign)
+        else:
+            require_campaign_visible(self.request, campaign)
         return campaign
 
     def get_context_data(self, **kwargs):
@@ -414,6 +422,11 @@ class XhrDiceLogView(ListView):
 
 class XhrCampaignFragmentView(DetailView):
     model = Campaign
+
+    def get_object(self, queryset=None):
+        campaign = super().get_object(queryset)
+        require_campaign_visible(self.request, campaign)
+        return campaign
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -838,6 +851,11 @@ class BaseSidebarView(DetailView):
 class XhrSidebarView(BaseSidebarView):
     model = Campaign
 
+    def get_object(self, queryset=None):
+        campaign = super().get_object(queryset)
+        require_campaign_visible(self.request, campaign)
+        return campaign
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         if self.kwargs["sidebar_template"] == "npc":
@@ -867,6 +885,8 @@ class XhrCharacterSidebarView(BaseSidebarView):
         character = super().get_object(queryset)
         if not character.may_view_card(self.request.user):
             raise PermissionDenied()
+        if character.pc_or_npc_campaign is not None:
+            require_campaign_visible(self.request, character.pc_or_npc_campaign)
         return character
 
     def get_context_data(self, **kwargs):
@@ -958,6 +978,7 @@ class XhrPlotHandoutSidebarView(DetailView):
 
     def get_queryset(self):
         campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
+        require_campaign_visible(self.request, campaign)
         plot = Plot.objects.filter(campaign=campaign).first()
         return PlotContent(
             plot,
@@ -978,6 +999,7 @@ class XhrPlotLocationSidebarView(DetailView):
 
     def get_queryset(self):
         campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
+        require_campaign_visible(self.request, campaign)
         plot = Plot.objects.filter(campaign=campaign).first()
         return PlotContent(
             plot,
@@ -998,6 +1020,7 @@ class XhrPlotFoeSidebarView(DetailView):
 
     def get_queryset(self):
         campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
+        require_campaign_visible(self.request, campaign)
         plot = Plot.objects.filter(campaign=campaign).first()
         return PlotContent(
             plot,
@@ -1016,7 +1039,10 @@ class XhrCampaignGameLogView(ListView):
     paginate_by = 20
 
     def get_queryset(self):
+        # The next pages of the dice log: its rule (XhrDiceLogView).
         campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
+        if not campaign.may_view_rolls(self.request.user):
+            raise PermissionDenied()
         return Roll.objects.filter(campaign=campaign)
 
     def get_context_data(self, **kwargs):

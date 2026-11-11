@@ -3053,6 +3053,121 @@ class CampaignVisibilityTests(TestCase):
         )
         self.assertEqual(self.status_by_user(wrong)["stranger"], 403)
 
+    def request_for(self, user, invites=None):
+        from django.contrib.sessions.middleware import SessionMiddleware
+        from django.test import RequestFactory
+
+        from apps.campaigns.access import INVITES_SESSION_KEY
+
+        request = RequestFactory().get("/")
+        request.user = user or AnonymousUser()
+        SessionMiddleware(lambda request: None).process_request(request)
+        if invites is not None:
+            request.session[INVITES_SESSION_KEY] = invites
+        return request
+
+    def test_the_campaign_rule_lets_in_the_invite_link_too(self):
+        from django.contrib.auth.models import User
+
+        from apps.campaigns.access import campaign_visible_to, remember_invite
+
+        staff = User.objects.create_user("visibility-staff", is_staff=True)
+        key = str(self.campaign.pk)
+        valid = {key: self.campaign.campaign_hash}
+        self.campaign.visibility = Campaign.Visibility.PARTICIPANTS
+        for user, invites, visible in (
+            (None, None, False),
+            (self.stranger, None, False),
+            # Staff are no participants: the campaign page refuses them too.
+            (staff, None, False),
+            (self.player, None, True),
+            (self.game_master, None, True),
+            # Opened through the invite link in this session.
+            (None, valid, True),
+            (self.stranger, valid, True),
+            # A renewed link, or another campaign's, lets nobody in.
+            (self.stranger, {key: "old-hash"}, False),
+            (self.stranger, {str(self.campaign.pk + 1): "x"}, False),
+        ):
+            with self.subTest(user=str(user), invites=invites):
+                request = self.request_for(user, invites)
+                self.assertEqual(campaign_visible_to(request, self.campaign), visible)
+
+        # A world viewable campaign is open to everyone.
+        self.campaign.visibility = Campaign.Visibility.PUBLIC
+        self.assertTrue(campaign_visible_to(self.request_for(None), self.campaign))
+
+        self.campaign.visibility = Campaign.Visibility.PARTICIPANTS
+        request = self.request_for(self.stranger)
+        remember_invite(request, self.campaign)
+        self.assertTrue(campaign_visible_to(request, self.campaign))
+
+    def test_every_campaign_endpoint_follows_the_campaign_page(self):
+        from apps.plots.models import Handout, PlotElement
+
+        plot = self.campaign.get_or_create_plot()
+        element = PlotElement.objects.create(plot=plot, name="Act", is_visible=True)
+        handout = Handout.objects.create(name="Letter", description="Dear.")
+        element.handouts.add(handout, through_defaults={"is_visible": True})
+        self.campaign.visibility = Campaign.Visibility.PARTICIPANTS
+        self.campaign.save()
+        urls = {
+            "fragment": reverse(
+                "campaigns:xhr_campaign_fragment",
+                kwargs={"pk": self.campaign.pk, "fragment_template": "dramaturgy"},
+            ),
+            "campaign sidebar": reverse(
+                "campaigns:xhr_sidebar",
+                kwargs={"pk": self.campaign.pk, "sidebar_template": "npc"},
+            ),
+            "character sidebar": reverse(
+                "campaigns:xhr_character_sidebar",
+                kwargs={
+                    "pk": self.player_character.pk,
+                    "sidebar_template": "character",
+                },
+            ),
+            "plot item sidebar": reverse(
+                "campaigns:xhr_handout_sidebar",
+                kwargs={"campaign_pk": self.campaign.pk, "pk": handout.pk},
+            ),
+            "plot view": reverse(
+                "plots:xhr_campaign_plot_view",
+                kwargs={"campaign_pk": self.campaign.pk, "plot_pk": plot.pk},
+            ),
+            "plot element": reverse(
+                "plots:xhr_campaign_plot_element",
+                kwargs={"campaign_pk": self.campaign.pk, "pk": element.pk},
+            ),
+            "plot register": reverse(
+                "plots:xhr_campaign_plot_register",
+                kwargs={"campaign_pk": self.campaign.pk, "plot_pk": plot.pk},
+            ),
+        }
+        invite = reverse(
+            "campaigns:detail",
+            kwargs={"slug": self.campaign.slug, "hash": self.campaign.campaign_hash},
+        )
+        for name, url in urls.items():
+            with self.subTest(endpoint=name):
+                statuses = self.status_by_user(url)
+                self.assertEqual(statuses["anonymous"], 403)
+                self.assertEqual(statuses["stranger"], 403)
+                self.assertEqual(statuses["player"], 200)
+                self.assertEqual(statuses["gm"], 200)
+                # Who opened the invite link keeps the page's sidebars and fragments.
+                self.client.logout()
+                self.client.force_login(self.stranger)
+                self.assertEqual(self.client.get(invite).status_code, 200)
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+        # The dice log's next pages follow the dice log: players and the GM.
+        url = reverse(
+            "campaigns:xhr_game_log", kwargs={"campaign_pk": self.campaign.pk}
+        )
+        statuses = self.status_by_user(url)
+        self.assertEqual((statuses["stranger"], statuses["player"]), (403, 200))
+
 
 class PlotRegisterGettingStartedTests(TestCase):
     """The plot page's right column: never empty for the game master, a

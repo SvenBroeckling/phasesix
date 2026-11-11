@@ -29,6 +29,7 @@ from django.views.generic import (
     UpdateView,
 )
 
+from apps.campaigns.access import require_campaign_visible
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
 from apps.plots.canon import mastering_preview, report_messages
@@ -172,6 +173,7 @@ def _campaign_plot(campaign_pk, plot_pk):
 class XhrCampaignPlotViewFragment(View):
     def get(self, request, *args, **kwargs):
         plot, campaign = _campaign_plot(kwargs["campaign_pk"], kwargs["plot_pk"])
+        require_campaign_visible(request, campaign)
         return render(
             request,
             "plots/fragments/campaign_plot_view.html",
@@ -187,6 +189,7 @@ class XhrCampaignPlotViewFragment(View):
 class XhrCampaignPlotRegisterView(View):
     def get(self, request, *args, **kwargs):
         plot, campaign = _campaign_plot(kwargs["campaign_pk"], kwargs["plot_pk"])
+        require_campaign_visible(request, campaign)
         as_player = is_player_preview(request, campaign)
         may_edit = campaign.may_edit(request.user) and not as_player
         return render(
@@ -210,6 +213,7 @@ class XhrCampaignPlotElementView(View):
 
     def get(self, request, *args, **kwargs):
         campaign = get_object_or_404(Campaign, id=kwargs["campaign_pk"])
+        require_campaign_visible(request, campaign)
         element = get_object_or_404(
             PlotElement, id=kwargs["pk"], plot__campaign=campaign
         )
