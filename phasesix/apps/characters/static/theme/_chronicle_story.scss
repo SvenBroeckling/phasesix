@@ -37,7 +37,8 @@
 }
 
 // The opening: the plot's image above the abstract (never text on it), the abstract a little
-// larger with a drop cap in the brand's heading font.
+// larger. A drop cap in the brand's heading font only when its first paragraph runs over a few
+// lines (Chronicle.opening_drop_cap): beside a one-line opening it looked cut off.
 .story-opening {
   margin-bottom: 1rem;
 }
@@ -61,12 +62,12 @@
     font-size: 1.24rem;
   }
 
-  // The first paragraph holds its drop cap, so a short one does not indent the next.
-  > p:first-child {
+  // The first paragraph holds its drop cap, so it never indents the next one.
+  &.has-drop-cap > p:first-child {
     display: flow-root;
   }
 
-  > p:first-child::first-letter {
+  &.has-drop-cap > p:first-child::first-letter {
     float: left;
     margin: 0.06em 0.12em 0 0;
     color: var(--bs-primary);
@@ -149,7 +150,7 @@
   margin-top: 1rem;
 }
 
-// The seal: a quiet marginal note with a wax-seal mark, closed by default.
+// The seal: a quiet marginal note with a wax-seal mark, closed by default (plots/_chronicle_spoiler.html).
 .story-seal {
   max-width: var(--story-measure);
   margin: 0.9rem 0 0.4rem;
@@ -157,8 +158,10 @@
   border-left: 2px solid rgba(var(--bs-primary-rgb), 0.45);
 }
 
+// The seal is a native <details>; its <summary> is the toggle, without the browser's marker.
 .story-seal-toggle {
   display: inline-flex;
+  list-style: none;
   gap: 0.55rem;
   align-items: center;
   max-width: 100%;
@@ -169,6 +172,10 @@
   font-size: 0.9rem;
   text-align: start;
   cursor: pointer;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
 
   &:hover {
     color: var(--bs-primary);
@@ -214,7 +221,7 @@
   font-size: 0.7rem;
   transition: transform 160ms ease;
 
-  .story-seal-toggle[aria-expanded="true"] & {
+  .story-seal[open] > .story-seal-toggle & {
     transform: rotate(180deg);
   }
 }

@@ -33,20 +33,20 @@
                   </div>
                 {% endfor %}
                 {% if npc.gm_notes %}
-                  <aside class="story-seal" data-chronicle-spoiler aria-label="{% trans 'GM notes' %}">
-                    <button type="button" class="story-seal-toggle" aria-expanded="false" data-chronicle-spoiler-toggle>
+                  <details class="story-seal" data-chronicle-spoiler>
+                    <summary class="story-seal-toggle">
                       <span class="story-seal-mark" aria-hidden="true"><i class="fas fa-user-secret"></i></span>
                       <span class="story-seal-label">{% trans "GM notes" %}</span>
                       <span class="story-seal-tag">{% trans "Spoiler" %}</span>
                       <i class="fas fa-chevron-down story-seal-chevron" aria-hidden="true"></i>
-                    </button>
-                    <div class="story-seal-body story-prose" data-chronicle-spoiler-body hidden>
+                    </summary>
+                    <div class="story-seal-body story-prose">
                       {% for note in npc.gm_notes %}
                         {% if note.subject and npc.gm_notes|length > 1 %}<h4 class="story-cast-note-title">{{ note.subject }}</h4>{% endif %}
                         {{ note.text|phasesix_markup|resolve_wiki_links:wiki_links }}
                       {% endfor %}
                     </div>
-                  </aside>
+                  </details>
                 {% endif %}
               </div>
             </li>
@@ -55,14 +55,14 @@
       {% endif %}
       {% if chronicle.foes %}
         {# The foes give away what the group will face: one seal for all of them. #}
-        <aside class="story-seal story-foes" data-chronicle-spoiler aria-label="{% trans 'Foes' %}">
-          <button type="button" class="story-seal-toggle" aria-expanded="false" data-chronicle-spoiler-toggle>
+        <details class="story-seal story-foes" data-chronicle-spoiler>
+          <summary class="story-seal-toggle">
             <span class="story-seal-mark" aria-hidden="true"><i class="fas fa-user-secret"></i></span>
             <span class="story-seal-label">{% trans "Foes" %}</span>
             <span class="story-seal-tag">{% trans "Spoiler" %}</span>
             <i class="fas fa-chevron-down story-seal-chevron" aria-hidden="true"></i>
-          </button>
-          <div class="story-seal-body" data-chronicle-spoiler-body hidden>
+          </summary>
+          <div class="story-seal-body">
             <ul class="story-foe-list">
               {% for foe in chronicle.foes %}
                 <li>
@@ -71,7 +71,7 @@
               {% endfor %}
             </ul>
           </div>
-        </aside>
+        </details>
       {% endif %}
     </section>
   {% endif %}

@@ -2,7 +2,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from django.utils import translation
 
-from apps.plots.chronicle import Chronicle, chronicle_context
+from apps.plots.chronicle import Chronicle, chronicle_context, opening_paragraph
 from apps.plots.models import HOLDING_ELEMENT_NAME, Handout, Plot
 from apps.rules.models import Extension
 from apps.worlds.models import World
@@ -115,6 +115,20 @@ class ChronicleNpcTests(TestCase):
         innkeeper = npcs[1]
         self.assertEqual([n.text for n in innkeeper.public_notes], ["Kennt jeden."])
         self.assertEqual([n.text for n in innkeeper.gm_notes], ["HELLA-GEHEIMNIS"])
+
+    def test_only_a_long_opening_gets_a_drop_cap(self):
+        long_text = "Der Wirt [[hella|Hella]] *kennt* jeden Gast. " * 5
+        for abstract, drop_cap in (
+            ("Ein Mann ist tot.\n\nEin langer zweiter Absatz. " + long_text, False),
+            (long_text + "\n\nKurz.", True),
+            ("# Überschrift\n\n" + long_text, False),
+            ("", False),
+        ):
+            with self.subTest(abstract=abstract[:20]):
+                plot = Plot(player_abstract=abstract)
+                self.assertEqual(Chronicle(plot).opening_drop_cap, drop_cap)
+        # Wiki links count by their label, markup characters not at all.
+        self.assertEqual(opening_paragraph("[[hella|Hella]] *lacht*."), "Hella lacht.")
 
     def test_the_foes_are_the_rules_ones_and_the_plots_own(self):
         # Never another owner's homebrew foe, nor one only the holding

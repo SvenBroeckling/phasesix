@@ -14,6 +14,7 @@ with their notes and the foes) follows in collapsed spoiler blocks for who
 ``may_see_spoilers``: every visitor.
 """
 
+import re
 from collections import defaultdict
 
 from django.utils.functional import cached_property
@@ -71,9 +72,33 @@ def chronicle_context(plot, user, world):
     }
 
 
+# A drop cap spans about two lines: the opening paragraph needs this many
+# letters (two full lines and more on a desktop) for it not to look cut off.
+DROP_CAP_MIN_LETTERS = 140
+
+
+def opening_paragraph(text):
+    """The first paragraph of a markup text as plain words: wiki links become
+    their label, markup characters go; empty when it opens with a heading, a
+    list or a quote, which a drop cap does not suit."""
+    block = next(
+        (part.strip() for part in re.split(r"\n\s*\n", text or "") if part.strip()), ""
+    )
+    if not block or block[0] in "#->*|":
+        return ""
+    block = re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]*)\]\]", r"\1", block)
+    return re.sub(r"[*_`~]", "", " ".join(block.split()))
+
+
 class Chronicle:
     def __init__(self, plot):
         self.plot = plot
+
+    @cached_property
+    def opening_drop_cap(self):
+        """Whether the abstract opens with a drop cap: only before a paragraph
+        long enough to run beside it."""
+        return len(opening_paragraph(self.plot.player_abstract)) >= DROP_CAP_MIN_LETTERS
 
     @cached_property
     def _elements(self):
