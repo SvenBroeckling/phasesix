@@ -57,6 +57,7 @@ from apps.knowledge.kinds.table_placement import (
     parse_position,
     place,
 )
+from apps.knowledge.kinds.world import readable_worlds
 from apps.plots.models import Plot
 from apps.table import fog, operations, protocol
 from apps.table.models import Table, TableObject
@@ -76,6 +77,7 @@ from apps.table.table_settings import (
     start_view,
     table_effect,
 )
+from apps.worlds import resolve
 
 LAYER_TITLES = {
     TableObject.LAYER_MAP: "Map layer",
@@ -613,6 +615,18 @@ class TableDoc(Doc):
             if table.campaign_id
             else {"plot": link("plot", plot=table.plot_id)}
         )
+        # Maps and images for the table follow its world's image prompt.
+        world = (
+            resolve.campaign_world(table.campaign)
+            if table.campaign_id
+            else resolve.plot_world(table.plot)
+        )
+        if (
+            world
+            and world.slug
+            and readable_worlds(self.user).filter(pk=world.pk).exists()
+        ):
+            scope["image_prompt"] = link("world-image-prompt", world=world.slug)
         return document(
             "table",
             table.name,

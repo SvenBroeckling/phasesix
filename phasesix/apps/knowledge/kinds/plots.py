@@ -40,7 +40,7 @@ from apps.knowledge.docs import (
     searcher,
 )
 from apps.knowledge.kinds.tables import plot_tables_path
-from apps.knowledge.kinds.world import readable_worlds
+from apps.knowledge.kinds.world import image_prompt_path, readable_worlds
 from apps.plots.forms import QuickNpcForm
 from apps.plots.models import (
     PLOT_ELEMENT_LINKS,
@@ -471,6 +471,8 @@ class PlotConcept(PlotDoc):
             language=plot.language,
             campaign=plot.campaign and link("campaign", slug=plot.campaign.slug),
             world=world,
+            # Read before making any image for the plot.
+            image_prompt=image_prompt_path(world),
             is_master=plot.is_master,
             tables=plot_tables_path(plot) if view.is_gm else None,
             **view.lore_lists(),

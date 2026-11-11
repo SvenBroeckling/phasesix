@@ -23,6 +23,14 @@ class OwnWorldForm(forms.Form):
         help_text=_("Markdown. Shown at the top of the world page."),
     )
     image = forms.ImageField(label=_("Image"), required=False)
+    # Often long Markdown with headings and code blocks: a tall, monospaced field.
+    image_prompt = forms.CharField(
+        label=_("Image prompt"),
+        required=False,
+        strip=False,
+        widget=BootstrapTextarea({"rows": 16, "class": "form-control font-monospace"}),
+        help_text=World._meta.get_field("image_prompt").help_text,
+    )
     visibility = forms.ChoiceField(
         label=_("Visibility"),
         choices=World.Visibility.choices,

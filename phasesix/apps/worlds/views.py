@@ -443,8 +443,9 @@ class XhrSearchLinksView(TemplateView):
 
 
 class XhrWorldSettingsView(VisibleMixin, DetailView):
-    """The authors rename, describe and illustrate a user's world; its creator
-    also sets its visibility and manages its members and invite link.
+    """The authors rename, describe and illustrate a user's world and write its
+    image prompt; its creator also sets its visibility and manages its members
+    and invite link.
 
     The name goes to both languages, as an own world has one name; the
     description to the page's language, and to German while that is empty.
@@ -468,6 +469,7 @@ class XhrWorldSettingsView(VisibleMixin, DetailView):
             initial={
                 "name": self.object.name,
                 "description": self.object.description_1,
+                "image_prompt": self.object.image_prompt,
                 "visibility": self.object.visibility,
             },
         )
@@ -517,6 +519,7 @@ class XhrWorldSettingsView(VisibleMixin, DetailView):
             world.description_1_de = description
         if form.cleaned_data["image"]:
             world.image = form.cleaned_data["image"]
+        world.image_prompt = form.cleaned_data["image_prompt"]
         world.save()
         return HttpResponseRedirect(world.get_absolute_url())
 

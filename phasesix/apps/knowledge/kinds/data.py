@@ -37,7 +37,7 @@ from apps.knowledge.docs import (
     searcher,
 )
 from apps.knowledge.kinds.plots import PlotView
-from apps.knowledge.kinds.world import readable_worlds
+from apps.knowledge.kinds.world import image_prompt_path, readable_worlds
 from apps.plots.models import Plot
 from apps.rules.models import Foe
 from apps.worlds import resolve
@@ -330,7 +330,8 @@ class CharacterDoc(Doc):
             lang=self.ctx.lang,
             campaign=_campaign_ref(campaign, self.user),
             plot=_plot_ref(character.plot, self.user),
-            world=_world_path(resolve.character_world(character), self.user),
+            world=(world := _world_path(resolve.character_world(character), self.user)),
+            image_prompt=image_prompt_path(world),
             lineage=character.lineage.name,
             pronoun=str(character.pronoun),
             size=character.size,
@@ -552,7 +553,9 @@ class CampaignDoc(Doc):
             **_images(campaign, editable),
             role=role,
             plot=_plot_ref(plot.first(), self.user),
-            world=_world_path(resolve.campaign_world(campaign), self.user),
+            world=(world := _world_path(resolve.campaign_world(campaign), self.user)),
+            # Read before making any image for the campaign.
+            image_prompt=image_prompt_path(world),
             characters=[pc.path for pc in pcs],
             foes=link("campaign-foes", campaign=campaign.slug),
             items=link("campaign-items", campaign=campaign.slug),

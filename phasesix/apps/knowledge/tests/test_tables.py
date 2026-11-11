@@ -110,8 +110,12 @@ class TableFixture(KnowledgeTestCase):
             size=0.4,
         )
         cls.lantern.extensions.add(cls.campaign.world_extension)
+        # Public, so the campaign, plot and table link its image prompt.
         cls.world = World.objects.create(
-            name_en="Bernwelt", slug="bernwelt", extension=cls.campaign.world_extension
+            name_en="Bernwelt",
+            slug="bernwelt",
+            extension=cls.campaign.world_extension,
+            visibility=World.Visibility.PUBLIC,
         )
         cls.page = WikiPage.objects.create(
             world=cls.world, name_en="Harbour", name_de="Hafen", text_en="By the sea."

@@ -465,9 +465,22 @@ class OwnWorldTests(TestCase):
         )
         response = self.client.get(settings_url)
         self.assertNotIn("visibility", response.context["form"].fields)
-        self.client.post(settings_url, {"name": "Eigenwelt", "visibility": "private"})
+        # Every author writes the image prompt, kept as one text for both languages.
+        self.client.post(
+            settings_url,
+            {
+                "name": "Eigenwelt",
+                "visibility": "private",
+                "image_prompt": "Ink, teal.",
+            },
+        )
         self.own.refresh_from_db()
         self.assertEqual(self.own.visibility, World.Visibility.PUBLIC)
+        self.assertEqual(self.own.image_prompt, "Ink, teal.")
+        self.assertEqual(
+            self.client.get(settings_url).context["form"].initial["image_prompt"],
+            "Ink, teal.",
+        )
 
     def test_staff_promote_a_world_to_a_master_world_with_its_campaigns(self):
         staff = User.objects.create_user("own-curator", is_staff=True)

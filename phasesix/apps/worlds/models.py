@@ -192,6 +192,17 @@ class World(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     description_1 = models.TextField(_("description 1"), blank=True, null=True)
     description_2 = models.TextField(_("description 2"), blank=True, null=True)
     description_3 = models.TextField(_("description 3"), blank=True, null=True)
+    # One prompt per world, not translated: image models work best in English.
+    image_prompt = models.TextField(
+        _("image prompt"),
+        blank=True,
+        default="",
+        help_text=_(
+            "How images for this world should look when an AI generates them: "
+            "style, palette, mood, recurring motifs. It is not shown on the "
+            "world page; LLMs read it before they create pictures for the world."
+        ),
+    )
 
     is_active = models.BooleanField(_("is active"), default=True)
     is_default = models.BooleanField(_("is default"), default=False)

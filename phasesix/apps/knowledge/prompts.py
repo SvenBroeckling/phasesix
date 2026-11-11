@@ -88,7 +88,31 @@ curl -T portrait.png "<url>", or curl -F file=@portrait.png "<url>". It needs \
 no token, works for one upload and expires after {UPLOAD_URL_MAX_AGE // 60} \
 minutes; pass caption, copyright and copyright_url to image_upload_url. \
 Otherwise pass the image as base64 to upload_image, which suits small images \
-only. Name the artist in copyright when you know it."""
+only. Name the artist in copyright when you know it.
+- Before you generate any image for something set in a world (a wiki page, a \
+foe, a campaign, a plot, an NPC, a map or image on a table), read that world's \
+image prompt at /worlds/<slug>/image-prompt.md (documents set in a world link \
+it as "image_prompt") and follow it. It takes precedence over these \
+instructions for the look of the images and for any image settings it names, \
+such as sizes, slots or the copyright text.
+- Make the images yourself with the image generator you know and can use, \
+such as a local ComfyUI or your own image tool, following the world's image \
+prompt and its settings, then upload the result with image_upload_url (on a \
+table: table_upload_url). Do not \
+skip images or ask the user how to make them. If the image prompt names a \
+generator or workflow, use that one."""
+
+
+def image_note(subject, prompt_path, upload="image_upload_url"):
+    """The kickoff note on images for ``subject``, made as the world's image
+    prompt at ``prompt_path`` says (see INSTRUCTIONS) and put up with the
+    ``upload`` tool."""
+    return (
+        f"Before you make an image for {subject}, read {prompt_path} and follow "
+        f"it. Make it with the image generator you can use and upload it with "
+        f"{upload}."
+    )
+
 
 LANGUAGE_NAMES = {"de": "German", "en": "English"}
 
@@ -161,7 +185,8 @@ def _plot_task(plot, goal=""):
         '"world" to the setting: research the world\'s wiki with '
         'search(query, path="/worlds/<slug>") before you invent people, '
         'places or history. For the game master, its frontmatter "tables" '
-        "lists the virtual tables to play it on."
+        "lists the virtual tables to play it on. "
+        + image_note("the plot", "its world's /worlds/<slug>/image-prompt.md")
     )
     if goal:
         text += f"\n\nGoal: {goal}"
@@ -200,7 +225,13 @@ def _table_task(scope, goal=""):
         )
     text += (
         " Work on the table you are asked for or the one that fits; write "
-        '{"name": ...} to the list of tables to create a new one.'
+        '{"name": ...} to the list of tables to create a new one. '
+        + image_note(
+            "it (a map or an image)",
+            'the image prompt the table links as "image_prompt" (its world\'s '
+            "/worlds/<slug>/image-prompt.md)",
+            upload="table_upload_url",
+        )
     )
     if goal:
         text += f"\n\nGoal: {goal}"
@@ -217,7 +248,7 @@ def _world_task(world, lang="en"):
         f"so you extend existing ones rather than duplicating them. Its foes "
         f"are at /worlds/{world}/foes/index.md. Read and write in {language}: "
         f'pass lang="{lang}" to every tool call, unless the user asks for both '
-        "languages."
+        "languages. " + image_note("the world", f"/worlds/{world}/image-prompt.md")
     )
 
 
@@ -383,7 +414,8 @@ def plot_prompt(plot, user):
         slug = world.removeprefix("/worlds/").removesuffix(".md")
         parts.append(
             f"The plot is set in the world at {world}. Search its wiki with "
-            f'search(query, path="/worlds/{slug}").'
+            f'search(query, path="/worlds/{slug}"). '
+            + image_note("the plot", f"/worlds/{slug}/image-prompt.md")
         )
         if World.objects.get(slug=slug).may_edit(user):
             parts.append(
