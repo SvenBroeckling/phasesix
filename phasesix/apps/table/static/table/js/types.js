@@ -315,6 +315,7 @@
  * @property {string} csrf_token
  * @property {Record<string, string>} [labels]  translated UI strings, see i18n.js
  * @property {Player[]} [players]  campaign players, for `controlled_by`
+ * @property {number[]} [gm_user_ids]  the users whose role here is GM (whose markers are the GM's)
  * @property {string} [sources_url]  token sources (GET, GM only)
  * @property {string} [portrait_url]  a visible character token's whole portrait (GET, `{id}` is the
  *   token's id)

@@ -128,6 +128,13 @@ class Table(PhaseSixModel):
             return self.campaign.may_edit(user)
         return self.is_master and self.plot.may_edit(user)
 
+    def gm_user_ids(self):
+        """The users whose role here is GM (``is_gm``): a campaign's creator.
+        A master plot's table names none (its GMs are the plot's staff)."""
+        if self.campaign_id and self.campaign.created_by_id:
+            return [self.campaign.created_by_id]
+        return []
+
     ROLE_GM = "gm"
     ROLE_PLAYER = "player"
     ROLE_VIEWER = "viewer"

@@ -85,3 +85,4 @@ class TableDetailConfigPlayersTest(TestCase):
         self.assertIs(config["debug"], False)
         # Players get the same list.
         self.assertEqual(self.config_for(self.bert)["players"], config["players"])
+        self.assertEqual(config["gm_user_ids"], [self.gm.pk])

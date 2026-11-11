@@ -26,26 +26,30 @@ const { markerGroups, markerIcon } = await import("../static/table/js/SavedViews
 assert.equal(markerIcon("effect", "fire").className, "table-effect table-effect--fire");
 assert.equal(markerIcon("position", "pin").tag, "svg");
 
-// The GM's markers first (whatever no player placed), then each player's, alphabetically by name,
-// rows by label; an owner without markers gets no group.
+// The GM's markers first, then each player's, alphabetically by name, then everyone else's as
+// "Others" (a former player's, an unknown creator's); rows by label, no empty groups.
 const entry = (id, label, ownerId) => ({ id, label, group: "position", style: "pin", color: "#123456", ownerId });
 const players = new Map([[7, "zora (Zed)"], [8, "anna (Ash)"], [9, "bert (Bo)"]]);
 const colors = (userId) => `colour-${userId}`;
+const gms = new Set([1]);
 const groups = markerGroups(
-  [entry("z1", "Pin", 7), entry("g1", "Torch", 1), entry("a2", "Wolf den", 8), entry("a1", "Camp", 8), entry("g2", "Altar", 1)],
+  [entry("z1", "Pin", 7), entry("g1", "Torch", 1), entry("a2", "Wolf den", 8), entry("a1", "Camp", 8),
+    entry("g2", "Altar", 1), entry("o2", "Old camp", 42), entry("o1", "Grave", null)],
   players,
   colors,
+  gms,
 );
 assert.deepEqual(groups.map((group) => [group.key, group.name, group.color]), [
   ["gm", "Game master", "colour-1"],
   ["8", "anna (Ash)", "colour-8"],
   ["7", "zora (Zed)", "colour-7"],
+  ["others", "Others", null],
 ]);
-assert.deepEqual(groups.map((group) => group.markers.map((marker) => marker.id)), [["g2", "g1"], ["a1", "a2"], ["z1"]]);
-// Markers of several non-players (a former player, a co-GM) share the GM group, without one colour.
-const mixed = markerGroups([entry("x", "A", 1), entry("y", "B", 42), entry("n", "C", null)], players, colors);
-assert.deepEqual(mixed.map((group) => [group.key, group.color, group.markers.length]), [["gm", null, 3]]);
-assert.deepEqual(markerGroups([], players, colors), []);
+assert.deepEqual(groups.map((group) => group.markers.map((marker) => marker.id)), [["g2", "g1"], ["a1", "a2"], ["z1"], ["o1", "o2"]]);
+// Several GMs share the group, without one colour; a GM who also plays counts as GM.
+const coGms = markerGroups([entry("x", "A", 1), entry("y", "B", 7)], players, colors, new Set([1, 7]));
+assert.deepEqual(coGms.map((group) => [group.key, group.color, group.markers.length]), [["gm", null, 2]]);
+assert.deepEqual(markerGroups([], players, colors, gms), []);
 
 // The table lists what its store holds (only what the user sees), named or by style, and a click
 // flies there, selecting the marker only for someone who may change it.

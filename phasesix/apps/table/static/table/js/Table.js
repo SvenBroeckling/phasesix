@@ -144,7 +144,7 @@ const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable
 export class Table {
   /**
    * @param {HTMLElement} root
-   * @param {{sync: Sync, players?: Player[], maxUploadMb?: number, characterPanelUrl?: string, foePanelUrl?: string, petPanelUrl?: string,
+   * @param {{sync: Sync, players?: Player[], gmUserIds?: number[], maxUploadMb?: number, characterPanelUrl?: string, foePanelUrl?: string, petPanelUrl?: string,
    *   myCharacters?: OwnCharacter[], dicePrefs?: DicePrefsConfig | null, diceLogUrl?: string,
    *   tablePrefs?: import("./types.js").TablePrefsConfig | null,
    *   role?: import("./types.js").ConfigMe["role"], loginUrl?: string | null, backUrl?: string | null}} options
@@ -152,6 +152,7 @@ export class Table {
   constructor(root, {
     sync,
     players = [],
+    gmUserIds = [],
     maxUploadMb,
     characterPanelUrl,
     foePanelUrl,
@@ -304,7 +305,9 @@ export class Table {
       rename: (id, name) => this._setSavedViews(this.savedViews.map((view) => (view.id === id ? { ...view, name } : view))),
       remove: (id) => this._setSavedViews(this.savedViews.filter((view) => view.id !== id)),
       setStart: (view) => this.setStartView(view),
-      markers: () => markerGroups(this._markerEntries(), this.playerNames, userColor),
+      // The GMs' markers (`gm_user_ids`, and a GM's own), the players', then everyone else's.
+      markers: () => markerGroups(this._markerEntries(), this.playerNames, userColor,
+        new Set([...gmUserIds, ...(this.store.me?.is_gm && this.store.me.user_id != null ? [this.store.me.user_id] : [])])),
       goToMarker: (id) => this.goToMarker(id),
     });
     /** What players may create and change (`table.player_permissions`). */

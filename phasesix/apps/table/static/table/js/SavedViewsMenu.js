@@ -39,9 +39,9 @@ const ARM_MS = 3000;
  */
 
 /**
- * One owner's markers: the GM's (everything not placed by a player), or one player's.
+ * One owner's markers: the GMs', one player's, or everyone else's ("Others").
  * @typedef {Object} MarkerGroup
- * @property {string} key  "gm" or the player's user id
+ * @property {string} key  "gm", the player's user id or "others"
  * @property {string} name  the heading
  * @property {string | null} color  the owner's colour for the heading, null for mixed owners
  * @property {MarkerEntry[]} markers
@@ -612,31 +612,38 @@ export function markerIcon(group, style) {
 }
 
 /**
- * The markers by owner, for the popup: the GM's first (every marker not placed by one of the
- * players, so also a former player's), then each player's, alphabetically by name; inside a
- * group by label. Groups without markers are left out.
+ * The markers by owner, for the popup: the game master's first (placed by a user whose role here
+ * is GM), then each player's, alphabetically by name, then everyone else's (a former player's,
+ * or by someone unknown) as "Others" without a colour. Inside a group by label; groups without
+ * markers are left out.
  * @param {MarkerEntry[]} markers  the markers the user sees
  * @param {Map<number, string>} players  the campaign's players by user id, with their names
  * @param {(userId: number | null) => string} ownerColor  an owner's colour (`userColor`)
+ * @param {Set<number>} gms  the users whose role here is GM (`gm_user_ids`)
  * @returns {MarkerGroup[]}
  */
-export function markerGroups(markers, players, ownerColor) {
+export function markerGroups(markers, players, ownerColor, gms) {
   const byLabel = (/** @type {MarkerEntry} */ a, /** @type {MarkerEntry} */ b) => a.label.localeCompare(b.label);
-  const gm = markers.filter((marker) => marker.ownerId == null || !players.has(marker.ownerId)).sort(byLabel);
-  const gmOwners = new Set(gm.map((marker) => marker.ownerId));
+  const isGm = (/** @type {MarkerEntry} */ marker) => marker.ownerId != null && gms.has(marker.ownerId);
+  const isPlayer = (/** @type {MarkerEntry} */ marker) => marker.ownerId != null && players.has(marker.ownerId) && !isGm(marker);
   /** @type {MarkerGroup[]} */
   const groups = [];
+  const gm = markers.filter(isGm).sort(byLabel);
   if (gm.length) {
-    const [only] = gmOwners;
-    groups.push({ key: "gm", name: t("presence.role.gm"), color: gmOwners.size === 1 && only != null ? ownerColor(only) : null, markers: gm });
+    const owners = new Set(gm.map((marker) => marker.ownerId));
+    const [only] = owners;
+    groups.push({ key: "gm", name: t("presence.role.gm"), color: owners.size === 1 ? ownerColor(only ?? null) : null, markers: gm });
   }
   const owned = [...players]
-    .map(([userId, name]) => ({ userId, name, markers: markers.filter((marker) => marker.ownerId === userId).sort(byLabel) }))
+    .filter(([userId]) => !gms.has(userId))
+    .map(([userId, name]) => ({ userId, name, markers: markers.filter((marker) => isPlayer(marker) && marker.ownerId === userId).sort(byLabel) }))
     .filter((player) => player.markers.length)
     .sort((a, b) => a.name.localeCompare(b.name));
   for (const player of owned) {
     groups.push({ key: String(player.userId), name: player.name, color: ownerColor(player.userId), markers: player.markers });
   }
+  const others = markers.filter((marker) => !isGm(marker) && !isPlayer(marker)).sort(byLabel);
+  if (others.length) groups.push({ key: "others", name: t("views.markersOthers"), color: null, markers: others });
   return groups;
 }
 
