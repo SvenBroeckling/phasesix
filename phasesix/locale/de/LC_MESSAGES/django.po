@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-11 14:42+0000\n"
+"POT-Creation-Date: 2026-11-11 15:23+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -205,8 +205,8 @@ msgstr "Legendär"
 #: apps/rules/models.py:481 apps/rules/models.py:501 apps/rules/models.py:532
 #: apps/rules/models.py:562 apps/rules/models.py:650 apps/rules/models.py:798
 #: apps/rules/models.py:813 apps/rules/models.py:841 apps/rules/models.py:928
-#: apps/rules/models.py:1021 apps/table/models.py:72 apps/table/models.py:238
-#: apps/table/models.py:465 apps/table/models.py:620 apps/vehicles/models.py:25
+#: apps/rules/models.py:1021 apps/table/models.py:72 apps/table/models.py:244
+#: apps/table/models.py:471 apps/table/models.py:626 apps/vehicles/models.py:25
 #: apps/vehicles/models.py:53 apps/vehicles/models.py:113
 #: apps/vehicles/models.py:180 apps/vehicles/models.py:222
 #: apps/vehicles/models.py:430 apps/worlds/models.py:182
@@ -239,7 +239,7 @@ msgstr "Beschreibung"
 #: apps/armory/models.py:676 apps/characters/models/notes.py:18
 #: apps/pantheon/models.py:14 apps/pantheon/models.py:55
 #: apps/plots/models.py:564 apps/potions/models.py:40 apps/rules/models.py:343
-#: apps/rules/models.py:800 apps/table/models.py:662 apps/worlds/models.py:252
+#: apps/rules/models.py:800 apps/table/models.py:668 apps/worlds/models.py:252
 #: apps/worlds/models.py:466
 msgid "ordering"
 msgstr "Sortierung"
@@ -299,7 +299,7 @@ msgstr "Verborgenheit"
 #: apps/magic/models.py:129 apps/pantheon/models.py:34
 #: apps/pantheon/models.py:77 apps/plots/models.py:137
 #: apps/potions/models.py:87 apps/rules/models.py:419 apps/rules/models.py:656
-#: apps/rules/models.py:923 apps/table/models.py:298 apps/worlds/models.py:141
+#: apps/rules/models.py:923 apps/table/models.py:304 apps/worlds/models.py:141
 #: apps/worlds/models.py:430 apps/worlds/models.py:566
 msgid "created by"
 msgstr "Erzeugt von"
@@ -411,7 +411,7 @@ msgid "weapons"
 msgstr "Waffen"
 
 #: apps/armory/models.py:324 apps/body_modifications/models.py:18
-#: apps/rules/models.py:328 apps/rules/models.py:482 apps/table/models.py:621
+#: apps/rules/models.py:328 apps/rules/models.py:482 apps/table/models.py:627
 msgid "identifier"
 msgstr "Identifier"
 
@@ -1171,15 +1171,15 @@ msgstr "Darstellung"
 msgid "Ownership"
 msgstr "Besitz"
 
-#: apps/campaigns/consumers.py:273
+#: apps/campaigns/consumers.py:276
 msgid "You may not roll for this character."
 msgstr "Du darfst für diesen Charakter nicht würfeln."
 
-#: apps/campaigns/consumers.py:275
+#: apps/campaigns/consumers.py:278
 msgid "Only the game master may roll for the campaign."
 msgstr "Nur die Spielleitung darf für die Kampagne würfeln."
 
-#: apps/campaigns/consumers.py:343
+#: apps/campaigns/consumers.py:346
 msgid "Only the game master may show this to the players."
 msgstr "Nur die Spielleitung darf das den Spielern zeigen."
 
@@ -1361,7 +1361,7 @@ msgstr "Nur Beteiligte"
 
 #: apps/campaigns/models.py:89 apps/characters/models/foes.py:20
 #: apps/forum/models.py:33 apps/plots/models.py:98 apps/plots/models.py:516
-#: apps/plots/models.py:531 apps/portal/models.py:30 apps/table/models.py:214
+#: apps/plots/models.py:531 apps/portal/models.py:30 apps/table/models.py:220
 #: apps/worlds/models.py:389 apps/worlds/models.py:548 phasesix/models.py:50
 msgid "image"
 msgstr "Bild"
@@ -1554,9 +1554,9 @@ msgstr "Kampagnen"
 msgid "(copy)"
 msgstr "(Kopie)"
 
-#: apps/campaigns/models.py:535 apps/table/models.py:280
+#: apps/campaigns/models.py:535 apps/table/models.py:286
 msgid "pet"
-msgstr "Haustier"
+msgstr "Begleiter"
 
 #: apps/campaigns/models.py:538
 msgid "header"
@@ -3214,14 +3214,14 @@ msgstr "Keine NSCs in diesem Abenteuer gefunden."
 #: apps/campaigns/templates/campaigns/sidebar/plot_foe.html:27
 #: apps/characters/templates/characters/fragments/combat.html:9
 #: apps/characters/templates/characters/sidebar/foe.html:27
-#: apps/table/dice.py:409 apps/table/dice.py:421 apps/table/dice.py:431
+#: apps/table/dice.py:415 apps/table/dice.py:427 apps/table/dice.py:437
 #: apps/table/templates/table/foe_panel.html:69
 msgid "Initiative"
 msgstr "Initiative"
 
 #: apps/campaigns/templates/campaigns/sidebar/plot_foe.html:28
 #: apps/characters/templates/characters/sidebar/foe.html:28
-#: apps/table/dice.py:422 apps/table/dice.py:432
+#: apps/table/dice.py:428 apps/table/dice.py:438
 #: apps/table/templates/table/foe_panel.html:70
 msgid "Initiative (*Dexterity*d6)"
 msgstr "Initiative (Gewandtheit*w6)"
@@ -3303,7 +3303,7 @@ msgid "epoch"
 msgstr "Epoche"
 
 #: apps/campaigns/views.py:776 apps/rules/models.py:372
-#: apps/table/models.py:623 apps/vehicles/models.py:35
+#: apps/table/models.py:629 apps/vehicles/models.py:35
 #: apps/vehicles/models.py:95 apps/vehicles/models.py:152
 #: apps/vehicles/models.py:191 apps/vehicles/models.py:311
 #: apps/worlds/models.py:763
@@ -3615,7 +3615,7 @@ msgid "character foes"
 msgstr "Charakter Gegner"
 
 #: apps/characters/models/gear.py:42 apps/rules/models.py:322
-#: apps/rules/models.py:788 apps/table/models.py:663 apps/worlds/models.py:196
+#: apps/rules/models.py:788 apps/table/models.py:669 apps/worlds/models.py:196
 #: apps/worlds/models.py:465
 msgid "is active"
 msgstr "Ist aktiv"
@@ -4245,7 +4245,7 @@ msgid "Right Leg"
 msgstr "Rechtes Bein"
 
 #: apps/characters/templates/characters/fragments/combat.html:10
-#: apps/table/dice.py:410
+#: apps/table/dice.py:416
 msgid "Initiative (*Quickness*d6)"
 msgstr "Initiative (Schnelligkeit*w6)"
 
@@ -4568,7 +4568,7 @@ msgstr "Noch keine Kontakte."
 #: apps/characters/templates/characters/fragments/description.html:251
 #: apps/characters/templates/characters/pdf/cards/story/supplement.html:5
 msgid "Pets"
-msgstr "Haustiere"
+msgstr "Begleiter"
 
 #: apps/characters/templates/characters/fragments/description.html:268
 msgid "Is familiar"
@@ -4577,12 +4577,12 @@ msgstr "Ist Vertrauter"
 #: apps/characters/templates/characters/fragments/description.html:275
 #: apps/characters/templates/characters/fragments/description.html:278
 msgid "Edit pet"
-msgstr "Haustier editieren"
+msgstr "Begleiter editieren"
 
 #: apps/characters/templates/characters/fragments/description.html:302
 #: apps/characters/templates/characters/fragments/description.html:304
 msgid "Add pet"
-msgstr "Haustier hinzufügen"
+msgstr "Begleiter hinzufügen"
 
 #: apps/characters/templates/characters/fragments/gear.html:12
 #: apps/characters/templates/characters/includes/character_riot_gear_cards.html:47
@@ -7355,8 +7355,8 @@ msgstr "Eigenarten"
 msgid "Add Quirk"
 msgstr "Eigenart hinzufügen"
 
-#: apps/knowledge/models.py:33 apps/table/models.py:404
-#: apps/table/models.py:430 apps/table/models.py:462
+#: apps/knowledge/models.py:33 apps/table/models.py:410
+#: apps/table/models.py:436 apps/table/models.py:468
 msgid "user"
 msgstr "Benutzer"
 
@@ -7922,7 +7922,7 @@ msgid "priest action rolls"
 msgstr "Priesteraktion Würfe"
 
 #: apps/plots/admin.py:58 apps/plots/admin.py:130 apps/rules/models.py:484
-#: apps/rules/models.py:503 apps/table/models.py:237
+#: apps/rules/models.py:503 apps/table/models.py:243
 msgid "kind"
 msgstr "Art"
 
@@ -10644,7 +10644,7 @@ msgstr "Widerstände"
 msgid "weaknesses"
 msgstr "Schwächen"
 
-#: apps/rules/models.py:971 apps/rules/models.py:1020 apps/table/models.py:272
+#: apps/rules/models.py:971 apps/rules/models.py:1020 apps/table/models.py:278
 msgid "foe"
 msgstr "Gegner"
 
@@ -10827,7 +10827,7 @@ msgid "only the game master may do this"
 msgstr "Das darf nur die Spielleitung."
 
 #: apps/table/combat.py:121 apps/table/combat.py:152
-#: apps/table/consumers.py:417 apps/table/consumers.py:553
+#: apps/table/consumers.py:417 apps/table/consumers.py:556
 #: apps/table/operations.py:144 apps/table/operations.py:157
 #: apps/table/protocol.py:222 apps/table/protocol.py:224
 msgid "unknown object"
@@ -10898,27 +10898,27 @@ msgstr "Vorschauen dürfen nur die Punkte eines Pfads ändern."
 msgid "unknown kind"
 msgstr "Unbekannte Objektart."
 
-#: apps/table/consumers.py:562
+#: apps/table/consumers.py:565
 msgid "only the game master may copy uploaded files"
 msgstr "Nur die Spielleitung darf hochgeladene Dateien kopieren."
 
-#: apps/table/consumers.py:697 apps/table/operations.py:277
+#: apps/table/consumers.py:702 apps/table/operations.py:277
 msgid "unknown token source"
 msgstr "Unbekannte Vorlage für die Spielfigur."
 
-#: apps/table/consumers.py:723
+#: apps/table/consumers.py:728
 msgid "The game master has switched pings off."
 msgstr "Die Spielleitung hat Pings abgeschaltet."
 
-#: apps/table/consumers.py:756
+#: apps/table/consumers.py:761
 msgid "t must be a number"
 msgstr "t muss eine Zahl sein."
 
-#: apps/table/consumers.py:788
+#: apps/table/consumers.py:793
 msgid "from and to must be points"
 msgstr "from und to müssen Punkte sein"
 
-#: apps/table/consumers.py:916 apps/table/labels.py:930
+#: apps/table/consumers.py:921 apps/table/labels.py:930
 msgctxt "table"
 msgid "Roll your dice and enter the result"
 msgstr "Würfle selbst und trage das Ergebnis ein"
@@ -11246,8 +11246,8 @@ msgctxt "table dice log"
 msgid "Roll"
 msgstr "Wurf"
 
-#: apps/table/labels.py:78
 #
+#: apps/table/labels.py:78
 msgctxt "table"
 msgid "Close dice log"
 msgstr "Würfelprotokoll schließen"
@@ -13491,8 +13491,8 @@ msgctxt "table"
 msgid "Performance"
 msgstr "Leistung"
 
-#: apps/table/labels.py:622
 #
+#: apps/table/labels.py:622
 msgctxt "table"
 msgid "Movement trail"
 msgstr "Bewegungsspur"
@@ -13682,8 +13682,8 @@ msgid "Off: a still glow instead of sparks and shakes. The dice still roll."
 msgstr ""
 "Aus: Ein ruhiges Leuchten statt Funken und Wackeln. Gewürfelt wird trotzdem."
 
-#: apps/table/labels.py:688
 #
+#: apps/table/labels.py:688
 msgctxt "table"
 msgid "Gliding tokens"
 msgstr "Gleitende Spielfiguren"
@@ -14597,8 +14597,8 @@ msgstr "Einstellungen"
 msgid "start view"
 msgstr "Startansicht"
 
-#: apps/table/models.py:100 apps/table/models.py:236 apps/table/models.py:456
-#: apps/table/models.py:502
+#: apps/table/models.py:100 apps/table/models.py:242 apps/table/models.py:462
+#: apps/table/models.py:508
 msgid "table"
 msgstr "Spieltisch"
 
@@ -14606,303 +14606,303 @@ msgstr "Spieltisch"
 msgid "tables"
 msgstr "Spieltische"
 
-#: apps/table/models.py:215 apps/table/models.py:230
+#: apps/table/models.py:221 apps/table/models.py:236
 msgid "map"
 msgstr "Karte"
 
-#: apps/table/models.py:216 apps/table/models.py:536
+#: apps/table/models.py:222 apps/table/models.py:542
 msgid "token"
 msgstr "Spielfigur"
 
-#: apps/table/models.py:217
+#: apps/table/models.py:223
 msgid "audio"
 msgstr "Audio"
 
-#: apps/table/models.py:218
+#: apps/table/models.py:224
 msgid "video"
 msgstr "Video"
 
-#: apps/table/models.py:219
+#: apps/table/models.py:225
 msgid "note"
 msgstr "Notiz"
 
-#: apps/table/models.py:220
+#: apps/table/models.py:226
 msgid "measure"
 msgstr "Messung"
 
-#: apps/table/models.py:221
+#: apps/table/models.py:227
 msgid "prop"
 msgstr "3D-Objekt"
 
-#: apps/table/models.py:222
+#: apps/table/models.py:228
 msgid "path"
 msgstr "Pfad"
 
-#: apps/table/models.py:223
+#: apps/table/models.py:229
 msgid "marker"
 msgstr "Markierung"
 
-#: apps/table/models.py:231
+#: apps/table/models.py:237
 msgid "objects"
 msgstr "Objekte"
 
-#: apps/table/models.py:232
+#: apps/table/models.py:238
 msgid "tokens"
 msgstr "Spielfiguren"
 
-#: apps/table/models.py:239
+#: apps/table/models.py:245
 msgid "x"
 msgstr "x"
 
-#: apps/table/models.py:240
+#: apps/table/models.py:246
 msgid "y"
 msgstr "y"
 
-#: apps/table/models.py:241 apps/vehicles/models.py:277
+#: apps/table/models.py:247 apps/vehicles/models.py:277
 msgid "width"
 msgstr "Breite"
 
-#: apps/table/models.py:242 apps/vehicles/models.py:278
+#: apps/table/models.py:248 apps/vehicles/models.py:278
 msgid "height"
 msgstr "Höhe"
 
-#: apps/table/models.py:243
+#: apps/table/models.py:249
 msgid "rotation"
 msgstr "Drehung"
 
-#: apps/table/models.py:244
+#: apps/table/models.py:250
 msgid "z"
 msgstr "z"
 
-#: apps/table/models.py:246
+#: apps/table/models.py:252
 msgid "layer"
 msgstr "Ebene"
 
-#: apps/table/models.py:248
+#: apps/table/models.py:254
 msgid "hidden"
 msgstr "verborgen"
 
-#: apps/table/models.py:249
+#: apps/table/models.py:255
 msgid "locked"
 msgstr "gesperrt"
 
-#: apps/table/models.py:251
+#: apps/table/models.py:257
 msgid "file"
 msgstr "Datei"
 
-#: apps/table/models.py:257
+#: apps/table/models.py:263
 msgid "controlled by"
 msgstr "gesteuert von"
 
-#: apps/table/models.py:264 apps/worlds/models.py:395
+#: apps/table/models.py:270 apps/worlds/models.py:395
 msgid "character"
 msgstr "Charakter"
 
-#: apps/table/models.py:282
+#: apps/table/models.py:288
 msgid "data"
 msgstr "Daten"
 
-#: apps/table/models.py:287
+#: apps/table/models.py:293
 msgid "explored fog of war"
 msgstr "erkundeter Kriegsnebel"
 
-#: apps/table/models.py:291
+#: apps/table/models.py:297
 msgid "in fog of war"
 msgstr "im Kriegsnebel"
 
-#: apps/table/models.py:305
+#: apps/table/models.py:311
 msgid "table object"
 msgstr "Spieltisch-Objekt"
 
-#: apps/table/models.py:306
+#: apps/table/models.py:312
 msgid "table objects"
 msgstr "Spieltisch-Objekte"
 
-#: apps/table/models.py:406
+#: apps/table/models.py:412
 msgid "dice skin"
 msgstr "Würfeldesign"
 
-#: apps/table/models.py:407
+#: apps/table/models.py:413
 msgid "dice effects"
 msgstr "Würfeleffekte"
 
-#: apps/table/models.py:409
+#: apps/table/models.py:415
 msgid "effect colour"
 msgstr "Effektfarbe"
 
-#: apps/table/models.py:412 apps/table/models.py:413
+#: apps/table/models.py:418 apps/table/models.py:419
 msgid "dice preferences"
 msgstr "Würfeleinstellungen"
 
-#: apps/table/models.py:432
+#: apps/table/models.py:438
 msgid "token frame"
 msgstr "Spielfigurenrahmen"
 
-#: apps/table/models.py:433
+#: apps/table/models.py:439
 msgid "ping style"
 msgstr "Ping-Stil"
 
-#: apps/table/models.py:435
+#: apps/table/models.py:441
 msgid "colour"
 msgstr "Farbe"
 
-#: apps/table/models.py:436
+#: apps/table/models.py:442
 msgid "cursor style"
 msgstr "Cursorstil"
 
-#: apps/table/models.py:439 apps/table/models.py:440
+#: apps/table/models.py:445 apps/table/models.py:446
 msgid "table preferences"
 msgstr "Persönliche Tischeinstellungen"
 
-#: apps/table/models.py:464
+#: apps/table/models.py:470
 msgid "key"
 msgstr "Schlüssel"
 
-#: apps/table/models.py:468
+#: apps/table/models.py:474
 msgid "scale"
 msgstr "Zoomstufe"
 
-#: apps/table/models.py:469
+#: apps/table/models.py:475
 msgid "position"
 msgstr "Position"
 
-#: apps/table/models.py:473
+#: apps/table/models.py:479
 msgid "saved view"
 msgstr "gespeicherte Ansicht"
 
-#: apps/table/models.py:474
+#: apps/table/models.py:480
 msgid "saved views"
 msgstr "gespeicherte Ansichten"
 
-#: apps/table/models.py:504
+#: apps/table/models.py:510
 msgid "round"
 msgstr "Runde"
 
-#: apps/table/models.py:505
+#: apps/table/models.py:511
 msgid "started"
 msgstr "begonnen"
 
-#: apps/table/models.py:512
+#: apps/table/models.py:518
 msgid "active combatant"
 msgstr "aktiver Kampfteilnehmer"
 
-#: apps/table/models.py:516 apps/table/models.py:530
+#: apps/table/models.py:522 apps/table/models.py:536
 msgid "combat"
 msgstr "Kampf"
 
-#: apps/table/models.py:517
+#: apps/table/models.py:523
 msgid "combats"
 msgstr "Kämpfe"
 
-#: apps/table/models.py:539
+#: apps/table/models.py:545
 msgid "initiative"
 msgstr "Initiative"
 
-#: apps/table/models.py:541
+#: apps/table/models.py:547
 msgid "tiebreak"
 msgstr "Gleichstandsentscheid"
 
-#: apps/table/models.py:542
+#: apps/table/models.py:548
 msgid "joined in round"
 msgstr "beigetreten in Runde"
 
-#: apps/table/models.py:551
+#: apps/table/models.py:557
 msgid "combatant"
 msgstr "Kampfteilnehmer"
 
-#: apps/table/models.py:552
+#: apps/table/models.py:558
 msgid "combatants"
 msgstr "Kampfteilnehmer"
 
-#: apps/table/models.py:586 apps/table/models.py:598
+#: apps/table/models.py:592 apps/table/models.py:604
 msgid "own work"
 msgstr "eigenes Werk"
 
-#: apps/table/models.py:590 apps/table/prop_import/sources.py:420
+#: apps/table/models.py:596 apps/table/prop_import/sources.py:420
 msgid "direct link"
 msgstr "direkter Link"
 
-#: apps/table/models.py:614
+#: apps/table/models.py:620
 msgid "candle"
 msgstr "Kerze"
 
-#: apps/table/models.py:615
+#: apps/table/models.py:621
 msgid "electric lamp"
 msgstr "Elektrische Lampe"
 
-#: apps/table/models.py:626
+#: apps/table/models.py:632
 msgid "3D model (.glb)"
 msgstr "3D-Modell (.glb)"
 
-#: apps/table/models.py:633
+#: apps/table/models.py:639
 msgid "procedural mesh"
 msgstr "Prozedurales Modell"
 
-#: apps/table/models.py:636
+#: apps/table/models.py:642
 msgid "preview image"
 msgstr "Vorschaubild"
 
-#: apps/table/models.py:639
+#: apps/table/models.py:645
 msgid "size in metres"
 msgstr "Größe in Metern"
 
-#: apps/table/models.py:641
+#: apps/table/models.py:647
 msgid "The longest horizontal extent."
 msgstr "Die größte waagerechte Ausdehnung."
 
-#: apps/table/models.py:645
+#: apps/table/models.py:651
 msgid "light colour"
 msgstr "Lichtfarbe"
 
-#: apps/table/models.py:648
+#: apps/table/models.py:654
 msgid "Like #ffb35c; empty for a prop that gives no light."
 msgstr "Wie #ffb35c; leer für ein Objekt ohne Licht."
 
-#: apps/table/models.py:652
+#: apps/table/models.py:658
 msgid "light radius in metres"
 msgstr "Lichtradius in Metern"
 
-#: apps/table/models.py:657
+#: apps/table/models.py:663
 msgid "light intensity"
 msgstr "Lichtstärke"
 
-#: apps/table/models.py:661
+#: apps/table/models.py:667
 msgid "light flickers"
 msgstr "Licht flackert"
 
-#: apps/table/models.py:666
+#: apps/table/models.py:672
 msgid "source"
 msgstr "Quelle"
 
-#: apps/table/models.py:669
+#: apps/table/models.py:675
 msgid "source link"
 msgstr "Link zur Quelle"
 
-#: apps/table/models.py:673
+#: apps/table/models.py:679
 msgid "The model's page; importing it again updates this prop."
 msgstr "Die Seite des Modells; ein erneuter Import aktualisiert dieses Objekt."
 
-#: apps/table/models.py:675
+#: apps/table/models.py:681
 msgid "author"
 msgstr "Urheber"
 
-#: apps/table/models.py:676
+#: apps/table/models.py:682
 msgid "author link"
 msgstr "Link zum Urheber"
 
-#: apps/table/models.py:678
+#: apps/table/models.py:684
 msgid "license"
 msgstr "Lizenz"
 
-#: apps/table/models.py:684
+#: apps/table/models.py:690
 msgid "table prop"
 msgstr "3D-Objekt"
 
-#: apps/table/models.py:685
+#: apps/table/models.py:691
 msgid "table props"
 msgstr "3D-Objekte"
 
-#: apps/table/models.py:692 apps/table/models.py:704
+#: apps/table/models.py:698 apps/table/models.py:710
 msgid "Give either a 3D model or a procedural mesh, not both."
 msgstr ""
 "Entweder ein 3D-Modell oder ein prozedurales Modell angeben, nicht beides."
@@ -14921,7 +14921,7 @@ msgstr "aus Abenteuergegnern werden nur Spielfiguren erstellt"
 msgid "measures lie on the objects layer"
 msgstr "Messungen liegen auf der Objektebene"
 
-#: apps/table/operations.py:327 apps/table/views.py:736
+#: apps/table/operations.py:327 apps/table/views.py:745
 #, python-format
 msgid "The file is larger than %(size)s MB."
 msgstr "Die Datei ist größer als %(size)s MB."
@@ -15582,7 +15582,7 @@ msgstr "Unbekannter Charakter."
 
 #: apps/table/protocol.py:714
 msgid "unknown pet"
-msgstr "unbekanntes Haustier"
+msgstr "unbekannter Begleiter"
 
 #: apps/table/protocol.py:721
 msgid "unknown foe"
@@ -15933,49 +15933,54 @@ msgstr "Nicht unterstütztes Bildformat."
 msgid "The image has more than %(megapixels)s megapixels."
 msgstr "Das Bild hat mehr als %(megapixels)s Megapixel."
 
-#: apps/table/views.py:494
+#: apps/table/views.py:447
+msgid "This companion can't be used here any more."
+msgstr "Dieser Begleiter kann hier nicht mehr genutzt werden."
+
+#: apps/table/views.py:506
 #, python-format
 msgid "The roll counts, but its initiative was not stored: %(reason)s"
-msgstr "Der Wurf zählt, die Initiative wurde aber nicht gespeichert: %(reason)s"
+msgstr ""
+"Der Wurf zählt, die Initiative wurde aber nicht gespeichert: %(reason)s"
 
-#: apps/table/views.py:583
+#: apps/table/views.py:592
 msgid "Invalid roll cursor."
 msgstr "Ungültige Position im Würfelprotokoll."
 
-#: apps/table/views.py:613
 #
+#: apps/table/views.py:622
 msgid "Token not found."
 msgstr "Spielfigur nicht gefunden."
 
-#: apps/table/views.py:665 apps/table/views.py:692
+#: apps/table/views.py:674 apps/table/views.py:701
 msgid "Invalid JSON."
 msgstr "Ungültiges JSON."
 
-#: apps/table/views.py:744 apps/table/views.py:786
+#: apps/table/views.py:753 apps/table/views.py:795
 msgid "No file uploaded."
 msgstr "Keine Datei hochgeladen."
 
-#: apps/table/views.py:752 apps/table/views.py:848 apps/table/views.py:921
+#: apps/table/views.py:761 apps/table/views.py:857 apps/table/views.py:930
 msgid "Invalid position."
 msgstr "Ungültige Position."
 
-#: apps/table/views.py:791
+#: apps/table/views.py:800
 msgid "Only images can be a table cloth."
 msgstr "Nur Bilder können ein Tischtuch sein."
 
-#: apps/table/views.py:852 apps/table/views.py:925
+#: apps/table/views.py:861 apps/table/views.py:934
 msgid "Unknown kind of addition."
 msgstr "Unbekannte Art von Ergänzung."
 
-#: apps/table/views.py:861
+#: apps/table/views.py:870
 msgid "Not found in the adventure."
 msgstr "Im Abenteuer nicht gefunden."
 
-#: apps/table/views.py:870 apps/table/views.py:940
+#: apps/table/views.py:879 apps/table/views.py:949
 msgid "The image can't be used on the table."
 msgstr "Das Bild kann nicht auf dem Spieltisch verwendet werden."
 
-#: apps/table/views.py:931
+#: apps/table/views.py:940
 msgid "Not found in the world."
 msgstr "In der Welt nicht gefunden."
 
