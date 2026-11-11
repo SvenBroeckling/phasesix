@@ -6539,8 +6539,53 @@ body:has(.table-root) {
 
 .table-views__list[hidden],
 .table-views__empty[hidden],
-.table-views__save[hidden] {
+.table-views__save[hidden],
+.table-views__markers[hidden] {
   display: none;
+}
+
+/* The table's markers, by owner, below the views; a long list scrolls inside the popup. */
+.table-views__markers {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: min(40vh, 320px);
+  margin-top: 4px;
+  padding-top: 4px;
+  overflow-y: auto;
+  border-top: 1px solid rgba(var(--table-white-rgb), 0.08);
+}
+
+.table-views__owner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 2px;
+  color: var(--owner-color, var(--table-text));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.table-views__owner::before {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--owner-color, var(--table-muted));
+  content: "";
+}
+
+.table-views__marker-icon {
+  display: inline-flex;
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.table-views__marker-icon .table-marker__glyph {
+  width: 100%;
+  height: 100%;
+  fill: var(--marker-color, var(--table-accent));
 }
 
 .table-views__go {

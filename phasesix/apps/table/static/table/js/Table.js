@@ -42,7 +42,7 @@ import { RememberedLooks } from "./rememberedLooks.js";
 import { showCredits } from "./props/credits.js";
 import { hasCredit, propLibrary } from "./props/library.js";
 import { Rulers, RulerTool } from "./Ruler.js";
-import { SavedViewsMenu } from "./SavedViewsMenu.js";
+import { markerGroups, SavedViewsMenu } from "./SavedViewsMenu.js";
 import { Selection } from "./Selection.js";
 import { ARRANGE_GROUPS, minCount, rotatedBounds } from "./selectionGeometry.js";
 import { SettingsDialog } from "./SettingsDialog.js";
@@ -304,6 +304,8 @@ export class Table {
       rename: (id, name) => this._setSavedViews(this.savedViews.map((view) => (view.id === id ? { ...view, name } : view))),
       remove: (id) => this._setSavedViews(this.savedViews.filter((view) => view.id !== id)),
       setStart: (view) => this.setStartView(view),
+      markers: () => markerGroups(this._markerEntries(), this.playerNames, userColor),
+      goToMarker: (id) => this.goToMarker(id),
     });
     /** What players may create and change (`table.player_permissions`). */
     this.permissions = readPermissions(null);
@@ -1025,6 +1027,33 @@ export class Table {
     this.camera.flyTo({ x: view.x - width / 2, y: view.y - height / 2, width, height }, duration);
   }
 
+  /**
+   * Fly the camera to a marker (the saved views popup), zooming out only if it doesn't fit, and
+   * select it when the user may change it.
+   * @param {string} id
+   */
+  goToMarker(id) {
+    const marker = this.store.get(id);
+    if (!marker || marker.kind !== "marker") return;
+    this.glideTo(marker.data);
+    if (this.canEdit(marker)) this.selection.set([id]);
+  }
+
+  /** The markers the user sees (the store holds only those), for the saved views popup. */
+  _markerEntries() {
+    return this.store.all().filter((object) => object.kind === "marker").map((object) => {
+      const { group = "position", style = "" } = object.data.data || {};
+      return {
+        id: object.id,
+        label: object.data.name || t(`marker.style.${style}`),
+        group,
+        style,
+        color: objectMarkerColor(object.data),
+        ownerId: object.data.created_by_id ?? null,
+      };
+    });
+  }
+
   /** The current view as the server stores it (x/y to 0.01, the scale to 0.0001). */
   currentView() {
     const { x, y } = this.camera.center();
@@ -1168,6 +1197,11 @@ export class Table {
 
   _bindStore() {
     const store = this.store;
+    // An open saved views popup lists the markers.
+    for (const event of /** @type {const} */ (["added", "changed", "removed"])) {
+      store.on(event, (object) => { if (object.kind === "marker") this.savedViewsMenu.refreshMarkers(); });
+    }
+    store.on("state", () => this.savedViewsMenu.refreshMarkers());
     store.on("added", (object) => {
       this._place(object);
       this.tokenMotion.added(object);

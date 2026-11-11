@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { Selection } from "../static/table/js/Selection.js";
 import { guideSnap, rotatedBounds } from "../static/table/js/selectionGeometry.js";
-import { carriedPatch, keptOnGridChange, tokensOn } from "../static/table/js/objects/grid.js";
+import { carriedPatch, carriedTokenBox, keptOnGridChange, tokensOn } from "../static/table/js/objects/grid.js";
 import { Transformer } from "../static/table/js/Transformer.js";
 
 class Element {
@@ -278,3 +278,14 @@ const grown = { ...battlemap, width: 2000, height: 2000, data: { grid: { enabled
 assert.equal(carriedPatch(effect, battlemap, grown).width, 300);
 assert.equal(carriedPatch(pin, battlemap, grown).width, 64);
 assert.equal(keptOnGridChange(effect) && keptOnGridChange(pin), true, "a grid change alone leaves markers as they are");
+// A map scaled a lot keeps its effects within 32..4000 px, centred.
+const huge = { ...battlemap, width: 40000, height: 40000, data: { grid: { enabled: true, size: 2000 } } };
+const carried = carriedPatch(effect, battlemap, huge);
+assert.deepEqual([carried.width, carried.height], [4000, 4000]);
+assert.equal(carried.x + 2000, carriedTokenBoxCentre(effect, battlemap, huge));
+
+/** The centre x a carried box has before any clamping. */
+function carriedTokenBoxCentre(object, before, after) {
+  const box = carriedTokenBox(object, before, after, { measure: true });
+  return box.x + box.width / 2;
+}

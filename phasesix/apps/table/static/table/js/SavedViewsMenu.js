@@ -1,6 +1,7 @@
 // @ts-check
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
+import { markerArt } from "./objects/markerStyles.js";
 
 /** @typedef {import("./types.js").StartView} StartView */
 /** @typedef {import("./types.js").SavedView} SavedView */
@@ -20,13 +21,36 @@ const ARM_MS = 3000;
  * @property {(id: string, name: string) => void} rename
  * @property {(id: string) => void} remove
  * @property {(view: StartView | null) => void} setStart  GM: make a view the start view, or clear it
+ * @property {() => MarkerGroup[]} [markers]  the markers the user sees, by owner (`markerGroups`)
+ * @property {(id: string) => void} [goToMarker]  fly the camera to a marker (and select it if the
+ *   user may edit it)
+ */
+
+/**
+ * A marker as the popup lists it.
+ * @typedef {Object} MarkerEntry
+ * @property {string} id
+ * @property {string} label  its name, else its style's name
+ * @property {string} group  `position` or `effect`
+ * @property {string} style
+ * @property {string} color  its colour (`objectMarkerColor`)
+ * @property {number | null} ownerId  who placed it (`created_by_id`)
+ */
+
+/**
+ * One owner's markers: the GM's (everything not placed by a player), or one player's.
+ * @typedef {Object} MarkerGroup
+ * @property {string} key  "gm" or the player's user id
+ * @property {string} name  the heading
+ * @property {string | null} color  the owner's colour for the heading, null for mixed owners
+ * @property {MarkerEntry[]} markers
  */
 
 /**
  * The "Saved views" popup of the HUD's viewfinder button. A start view row at the top (go, and
  * for the GM clear), then the user's own named views (click flies there; the GM's star makes one
  * the start view; pencil or double click renames; × twice deletes), then an inline name field
- * that saves the current view. It stays open while the user hops between views and closes on
+ * that saves the current view, and below it the markers on the table by owner (click flies there). It stays open while the user hops between views and closes on
  * Escape, a press outside or window blur; focus returns to the button.
  *
  * Keys: Up/Down move between the rows, Left/Right between a row's controls, F2 renames,
@@ -107,7 +131,12 @@ export class SavedViewsMenu {
     this.full.className = "table-views__empty";
     this.full.textContent = t("views.full", { max: MAX_SAVED_VIEWS });
 
-    this.element.append(head, this.startRow, this.list, this.empty, this.form, this.full);
+    /** The markers the user sees, by owner; hidden without any. */
+    this.markers = document.createElement("div");
+    this.markers.className = "table-views__markers";
+    this.markers.hidden = true;
+
+    this.element.append(head, this.startRow, this.list, this.empty, this.form, this.full, this.markers);
     root.append(this.element);
 
     button.setAttribute("aria-haspopup", "dialog");
@@ -166,6 +195,11 @@ export class SavedViewsMenu {
     if (this.isOpen && !this._renaming) this._render();
   }
 
+  /** The table's markers changed: an open popup shows them anew. */
+  refreshMarkers() {
+    if (this.isOpen && !this._renaming) this._render();
+  }
+
   toggle() {
     if (this.isOpen) this.close(true);
     else this.open();
@@ -210,6 +244,7 @@ export class SavedViewsMenu {
     // Keep the focus on the same control of the same row across a re-render.
     const active = /** @type {HTMLElement | null} */ (document.activeElement);
     const focusRow = active?.closest?.("[data-view]")?.getAttribute("data-view") ?? null;
+    const focusMarker = active?.closest?.("[data-marker]")?.getAttribute("data-marker") ?? null;
     const focusPart = active?.dataset?.part ?? null;
 
     this._renderStart();
@@ -220,12 +255,65 @@ export class SavedViewsMenu {
     const full = this.views.length >= MAX_SAVED_VIEWS;
     this.form.hidden = full;
     this.full.hidden = !full;
+    this._renderMarkers();
     if (this.isOpen) this._position();
+
+    if (focusMarker && this.element.contains(active) === false) {
+      /** @type {HTMLElement | null} */ (
+        this.markers.querySelector(`[data-marker="${CSS.escape(focusMarker)}"] [data-part="go"]`)
+      )?.focus({ preventScroll: true });
+    }
 
     if (focusRow && focusPart && this.element.contains(active) === false) {
       const selector = `[data-view="${CSS.escape(focusRow)}"] [data-part="${focusPart}"]`;
       /** @type {HTMLElement | null} */ (this.element.querySelector(selector))?.focus({ preventScroll: true });
     }
+  }
+
+  _renderMarkers() {
+    const groups = (this.actions.markers?.() ?? []).filter((group) => group.markers.length);
+    this.markers.hidden = !groups.length;
+    if (!groups.length) {
+      this.markers.replaceChildren();
+      return;
+    }
+    const head = document.createElement("div");
+    head.className = "table-views__head";
+    head.textContent = t("views.markers");
+    const parts = [head];
+    for (const group of groups) {
+      const owner = document.createElement("div");
+      owner.className = "table-views__owner";
+      owner.id = `table-views-owner-${group.key}`;
+      owner.textContent = group.name;
+      if (group.color) owner.style.setProperty("--owner-color", group.color);
+      const list = document.createElement("ul");
+      list.className = "table-views__list";
+      list.setAttribute("aria-labelledby", owner.id);
+      list.append(...group.markers.map((marker) => this._markerRow(marker)));
+      parts.push(owner, list);
+    }
+    this.markers.replaceChildren(...parts);
+  }
+
+  /** @param {MarkerEntry} marker */
+  _markerRow(marker) {
+    const row = document.createElement("li");
+    row.className = "table-views__row table-views__marker";
+    row.dataset.marker = marker.id;
+    const go = this._part("go", "table-views__go", t("views.goMarker", { name: marker.label }));
+    go.title = marker.label;
+    const art = document.createElement("span");
+    art.className = "table-views__marker-icon";
+    art.style.setProperty("--marker-color", marker.color);
+    art.append(markerArt(marker.group, marker.style));
+    const name = document.createElement("span");
+    name.className = "table-views__name";
+    name.textContent = marker.label;
+    go.append(art, name);
+    go.addEventListener("click", () => this.actions.goToMarker?.(marker.id));
+    row.append(go);
+    return row;
   }
 
   _renderStart() {
@@ -510,6 +598,35 @@ export class SavedViewsMenu {
     top = Math.max(margin, Math.min(top, rootRect.height - height - margin));
     this.element.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   }
+}
+
+/**
+ * The markers by owner, for the popup: the GM's first (every marker not placed by one of the
+ * players, so also a former player's), then each player's, alphabetically by name; inside a
+ * group by label. Groups without markers are left out.
+ * @param {MarkerEntry[]} markers  the markers the user sees
+ * @param {Map<number, string>} players  the campaign's players by user id, with their names
+ * @param {(userId: number | null) => string} ownerColor  an owner's colour (`userColor`)
+ * @returns {MarkerGroup[]}
+ */
+export function markerGroups(markers, players, ownerColor) {
+  const byLabel = (/** @type {MarkerEntry} */ a, /** @type {MarkerEntry} */ b) => a.label.localeCompare(b.label);
+  const gm = markers.filter((marker) => marker.ownerId == null || !players.has(marker.ownerId)).sort(byLabel);
+  const gmOwners = new Set(gm.map((marker) => marker.ownerId));
+  /** @type {MarkerGroup[]} */
+  const groups = [];
+  if (gm.length) {
+    const [only] = gmOwners;
+    groups.push({ key: "gm", name: t("presence.role.gm"), color: gmOwners.size === 1 && only != null ? ownerColor(only) : null, markers: gm });
+  }
+  const owned = [...players]
+    .map(([userId, name]) => ({ userId, name, markers: markers.filter((marker) => marker.ownerId === userId).sort(byLabel) }))
+    .filter((player) => player.markers.length)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  for (const player of owned) {
+    groups.push({ key: String(player.userId), name: player.name, color: ownerColor(player.userId), markers: player.markers });
+  }
+  return groups;
 }
 
 /**
