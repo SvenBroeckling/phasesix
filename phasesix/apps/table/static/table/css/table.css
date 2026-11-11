@@ -6818,6 +6818,11 @@ body:has(.table-root) {
 /* The dice log button counts the rolls that came in while the log was closed. */
 .table-hud__dice-log { position: relative; }
 
+/* Touch has no box selection (a drag pans), so the switch would do nothing there. */
+@media (hover: none) and (pointer: coarse) {
+  .table-hud__selection-mode { display: none !important; }
+}
+
 .table-hud__badge {
   position: absolute;
   top: 1px;

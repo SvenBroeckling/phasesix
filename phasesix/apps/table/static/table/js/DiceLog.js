@@ -2,11 +2,11 @@
 import { fetchJson } from "./http.js";
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
-import { isUserColor, userColor } from "./userColors.js";
+import { userColor } from "./userColors.js";
 
 /** @typedef {import("./types.js").DiceRoll} DiceRoll */
 /** @typedef {import("./types.js").DiceLogEntry} DiceLogEntry */
-/** @typedef {DiceLogEntry & {color?: string}} LogEntry */
+/** @typedef {DiceLogEntry} LogEntry */
 
 /** Pages a reconnect loads at most to close the gap to the rolls it already shows. */
 const GAP_PAGES = 5;
@@ -17,10 +17,12 @@ const GAP_PAGES = 5;
  */
 export class DiceLog {
   /** @param {{root: HTMLElement, url: string,
-   *   onChange?: (state: {available: boolean, open: boolean, unread: number}) => void}} options */
-  constructor({ root, url, onChange }) {
+   *   onChange?: (state: {available: boolean, open: boolean, unread: number}) => void,
+   *   onDismiss?: () => void}} options  `onDismiss`: its close button closed it (focus goes back) */
+  constructor({ root, url, onChange, onDismiss }) {
     this.url = url;
     this.onChange = onChange || (() => {});
+    this.onDismiss = onDismiss || (() => {});
     /** @type {Map<string, LogEntry>} */
     this.entries = new Map();
     /** @type {Map<string, HTMLElement>} */
@@ -44,6 +46,7 @@ export class DiceLog {
 
     this.element = document.createElement("section");
     this.element.className = "table-dice-log";
+    // The HUD button's `aria-controls`.
     this.element.id = `table-dice-log-${Math.random().toString(36).slice(2)}`;
     this.element.setAttribute("aria-label", t("diceLog.title"));
     this.element.hidden = true;
@@ -82,7 +85,10 @@ export class DiceLog {
     this.announcement.className = "table-dice-log__announce";
     this.announcement.setAttribute("aria-live", "polite");
     root.append(this.element, this.announcement);
-    this.close.addEventListener("click", () => this.setOpen(false));
+    this.close.addEventListener("click", () => {
+      this.setOpen(false);
+      this.onDismiss();
+    });
     this.older.addEventListener("click", () => this.loadOlder());
     this.retry.addEventListener("click", () => {
       if (this.errorAction === "older") void this.loadOlder();
@@ -102,7 +108,8 @@ export class DiceLog {
     this.setOpen(!this.open);
   }
 
-  /** Called on each socket state. A reconnect fills gaps without discarding older pages. */
+  /** Called on each socket state (connect and reconnect), not on table changes: a reconnect
+   * fills the gap without discarding older pages. */
   setEnabled(enabled) {
     if (!enabled) {
       this.enabled = false;
@@ -133,11 +140,12 @@ export class DiceLog {
     if (!this.enabled || !key) return;
     const newRoll = !this.entries.has(key);
     this._merge([{ roll_id: roll.roll_id, at: roll.at, roller: roll.roller, pet: roll.pet,
-      header: roll.header, description: roll.description, roll_string: roll.roll_string,
-      modifier: roll.modifier, minimum_roll: roll.minimum_roll, total: roll.total, dice: roll.dice,
-      color: isUserColor(roll.player_color) ? roll.player_color : userColor(roll.by_user_id) }]);
+      color_user_id: roll.color_user_id, header: roll.header, description: roll.description,
+      roll_string: roll.roll_string, modifier: roll.modifier, minimum_roll: roll.minimum_roll,
+      total: roll.total, dice: roll.dice }]);
     if (!newRoll) return;
-    this.announcement.textContent = `${this._roller(this.entries.get(key))}: ${roll.header} ${roll.total}`;
+    const entry = /** @type {LogEntry} */ (this.entries.get(key));
+    this.announcement.textContent = `${this._roller(entry)}: ${this._label(entry)} ${roll.total}`;
     if (!this.open) {
       this.unread++;
       this._changed();
@@ -157,6 +165,11 @@ export class DiceLog {
   /** @param {LogEntry | undefined} entry */
   _roller(entry) {
     return entry?.roller || t("diceLog.gm");
+  }
+
+  /** @param {LogEntry} entry */
+  _label(entry) {
+    return entry.header || entry.pet || t("diceLog.roll");
   }
 
   /**
@@ -237,7 +250,7 @@ export class DiceLog {
       return;
     }
     this.loadingLatest = true;
-    const generation = this.generation;
+    let generation = this.generation;
     // The newest roll shown before this load: the new pages have to reach it.
     const known = this.loaded && this.order.length ? BigInt(this.order[0]) : null;
     const reaches = (/** @type {LogEntry[]} */ rolls) =>
@@ -253,9 +266,12 @@ export class DiceLog {
       }
       if (generation !== this.generation || !this.enabled) return;
       if (!reaches(rolls) && page.next_before != null) {
+        // A loadOlder still in flight pages below the dropped rows: its answer is stale.
+        generation = ++this.generation;
         this._dropUpTo(/** @type {bigint} */ (known));
         this.nextBefore = page.next_before;
-      } else if (!this.loaded) {
+      } else if (!this.loaded || known === null) {
+        // First load, or a log that was empty before: "older" starts below this page.
         this.nextBefore = page.next_before;
       }
       this._merge(rolls);
@@ -308,7 +324,7 @@ export class DiceLog {
   _row(entry) {
     const row = document.createElement("li");
     row.className = "table-dice-log__row";
-    if (entry.color) row.style.setProperty("--roll-color", entry.color);
+    if (entry.color_user_id != null) row.style.setProperty("--roll-color", userColor(entry.color_user_id));
     const head = document.createElement("div");
     head.className = "table-dice-log__head";
     const roller = document.createElement("strong");
@@ -324,7 +340,7 @@ export class DiceLog {
     head.append(roller, time);
     const label = document.createElement("div");
     label.className = "table-dice-log__label";
-    label.textContent = entry.header || entry.pet || t("diceLog.roll");
+    label.textContent = this._label(entry);
     const detail = document.createElement("div");
     detail.className = "table-dice-log__detail";
     const dice = entry.dice.map((die) => die.chain?.join(" + ") || String(die.value)).join(", ");

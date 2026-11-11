@@ -434,6 +434,20 @@ def pet_token_for_user(user, pk):
     return token
 
 
+def pet_token_or_refusal(request, pk):
+    """``(token, None)`` for a pet POST, or ``(None, response)``: a JSON refusal
+    the table shows as a toast (``panel_embed.js``), for instance once the
+    pet's token was hidden while its panel stayed open."""
+    try:
+        return pet_token_for_user(request.user, pk), None
+    except PermissionDenied:
+        status = 403
+    except Http404:
+        status = 404
+    message = _("This companion can't be used here any more.")
+    return None, JsonResponse({"error": message}, status=status)
+
+
 @method_decorator(xframe_options_sameorigin, name="dispatch")
 class PetPanelView(TemplateView):
     """The pet's own panel, scoped to the table token and its owner or GM."""
@@ -467,7 +481,9 @@ class PetRollView(View):
     http_method_names = ["post"]
 
     def post(self, request, pk, mode, action_pk=None):
-        token = pet_token_for_user(request.user, pk)
+        token, refusal = pet_token_or_refusal(request, pk)
+        if refusal:
+            return refusal
         pet = token.character_foe
         if mode == "action" and action_pk is not None:
             action = get_object_or_404(FoeAction, pk=action_pk, foe_id=pet.foe_id)
@@ -506,7 +522,9 @@ class PetHealthView(View):
     def post(self, request, pk, mode):
         if mode not in ("wound", "heal"):
             raise Http404
-        token = pet_token_for_user(request.user, pk)
+        token, refusal = pet_token_or_refusal(request, pk)
+        if refusal:
+            return refusal
         with transaction.atomic():
             pet = get_object_or_404(
                 CharacterFoe.objects.select_for_update(), pk=token.character_foe_id

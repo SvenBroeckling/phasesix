@@ -627,9 +627,11 @@ class TableConsumer(WebsocketConsumer):
                             save=False,
                         )
                 obj.save()
-                obj.controlled_by.set(
-                    source.controlled_by.all() if self.is_gm else [self.user]
-                )
+                # A marker copy belongs to its creator alone (``may_edit_marker``).
+                if source.kind != TableObject.KIND_MARKER:
+                    obj.controlled_by.set(
+                        source.controlled_by.all() if self.is_gm else [self.user]
+                    )
                 copies.append(obj)
             # Copied maps reveal around the tokens on them, copies in fog are fogged.
             operations.settle_new_objects(self.table, copies)

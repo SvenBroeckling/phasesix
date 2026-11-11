@@ -215,6 +215,12 @@ def roll_entry(roll_obj):
         "roll_id": roll_obj.pk,
         "at": int(roll_obj.created_at.timestamp() * 1000),
         "roller": str(roll_obj.character) if roll_obj.character_id else None,
+        # Whose colour the row shows (``userColors.js``): the rolling
+        # character's player, live and in the history alike; None for the
+        # campaign's rolls (GM, foes).
+        "color_user_id": roll_obj.character.created_by_id
+        if roll_obj.character_id
+        else None,
         "pet": str(roll_obj.character_foe) if roll_obj.character_foe_id else None,
         "header": roll_obj.header or "",
         "description": roll_obj.description or "",

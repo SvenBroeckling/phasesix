@@ -43,7 +43,7 @@ import { hasCredit, propLibrary } from "./props/library.js";
 import { Rulers, RulerTool } from "./Ruler.js";
 import { SavedViewsMenu } from "./SavedViewsMenu.js";
 import { Selection } from "./Selection.js";
-import { rotatedBounds } from "./selectionGeometry.js";
+import { ARRANGE_GROUPS, minCount, rotatedBounds } from "./selectionGeometry.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 import { Showcase } from "./Showcase.js";
 import { StepArrows } from "./StepArrows.js";
@@ -420,6 +420,7 @@ export class Table {
     this.actions = new GmActions(this.store, sync, (object, change) => this.looks.remember(object.kind, change.data), {
       noteLook: (change) => this._allowedLook("note", change),
       canArrange: (object) => this.canEdit(object),
+      snap: (object, box) => this._snap(object, box),
     });
     this.inspector = new Inspector({
       root,
@@ -545,8 +546,14 @@ export class Table {
     // The server supplies this URL on every campaign table, to everyone who may open it
     // (viewers too). A master plot's table has none: no panel, but DiceTray still animates.
     this.diceLog = diceLogUrl
-      ? new DiceLog({ root, url: diceLogUrl, onChange: (state) => this.hud.setDiceLog(state) })
+      ? new DiceLog({
+          root,
+          url: diceLogUrl,
+          onChange: (state) => this.hud.setDiceLog(state),
+          onDismiss: () => this.hud.diceLog.focus(),
+        })
       : null;
+    if (this.diceLog) this.hud.diceLog.setAttribute("aria-controls", this.diceLog.element.id);
     /** The user's dice preferences (settings dialog), when the page has the endpoint. */
     this.dicePanel = dicePrefs
       ? new DicePanel({
@@ -1178,6 +1185,7 @@ export class Table {
     store.on("state", ({ table, first }) => {
       this.settings.setGm(this.store.me.is_gm);
       this.hud.settings.hidden = false;
+      this._syncDiceLog(table);
       this._applyTable(table);
       for (const object of store.all()) this._applyPermissions(object);
       if (!this.store.me.is_gm) {
@@ -1204,11 +1212,19 @@ export class Table {
   }
 
   /**
+   * The dice log on each socket state (a reconnect fills its gap), not on every table change: a
+   * master plot's table has none.
+   * @param {import("./types.js").TableInfo} table
+   */
+  _syncDiceLog(table) {
+    this.diceLog?.setEnabled(!table.master);
+  }
+
+  /**
    * Show the table's settings: cloth, and the settings dialog's fields (the name is the page title).
    * @param {import("./types.js").TableInfo} table
    */
   _applyTable(table) {
-    this.diceLog?.setEnabled(!table.master);
     this.cloth.apply(table);
     this.clothPattern.apply(table);
     this.effects.apply(table.effect);
@@ -1737,7 +1753,8 @@ export class Table {
   }
 
   /**
-   * The GM's menu of the empty table: add a note or gather tokens at the clicked world point.
+   * The menu of the empty table at the clicked world point: everyone places a marker there, the
+   * GM also adds a note, gathers the characters or pulls the players' views there.
    * @param {number} clientX
    * @param {number} clientY
    * @returns {import("./ContextMenu.js").MenuItem[]}
@@ -1764,8 +1781,8 @@ export class Table {
     const choice = await this.markerPicker.open();
     if (!choice) return;
     const name = t(`marker.style.${choice.style}`);
+    // No stored name: every client labels it by its style in its own language (`_labelMarker`).
     const id = await this.sync.create("marker", {
-      name,
       x: Math.round(at.x - MARKER_SIZE / 2),
       y: Math.round(at.y - MARKER_SIZE / 2),
       data: choice,
@@ -1785,10 +1802,11 @@ export class Table {
     // The marker may have changed or gone while the picker was open.
     const current = this.store.get(object.id);
     if (!choice || !current || !this.canEdit(current)) return;
-    const oldName = t(`marker.style.${current.data.data.style}`);
     /** @type {import("./types.js").ObjectPatch} */
     const patch = { data: choice };
-    if (!current.data.name || current.data.name === oldName) patch.name = t(`marker.style.${choice.style}`);
+    // A name a marker got automatically before is dropped, so the new style labels it; a name
+    // someone gave it stays.
+    if (current.data.name && current.data.name === t(`marker.style.${current.data.data.style}`)) patch.name = "";
     this.sync.update(current.id, patch);
   }
 
@@ -2084,14 +2102,17 @@ export class Table {
     const allLocked = objects.every((o) => o.data.locked);
     const layers = new Set(objects.map((o) => o.data.layer));
     const actions = this.actions;
+    // The marker entries form their own group, between the sheet and the visibility entries.
+    const markerItems = this._markerItems(object, clientX, clientY);
+    if (openCharacter && markerItems.length) markerItems[0].separator = true;
     /** @type {import("./ContextMenu.js").MenuItem[]} */
     const items = [
       ...(openCharacter ? [openCharacter] : []),
-      ...this._markerItems(object, clientX, clientY),
+      ...markerItems,
       {
         label: t(allHidden ? "menu.show" : "menu.hide"),
         action: () => actions.setHidden(ids, !allHidden),
-        separator: !!openCharacter,
+        separator: !!openCharacter || markerItems.length > 0,
       },
       { label: t(allLocked ? "menu.unlock" : "menu.lock"), action: () => actions.setLocked(ids, !allLocked) },
       { label: t("menu.front"), action: () => actions.bringToFront(ids), separator: true },
@@ -2106,19 +2127,11 @@ export class Table {
         separator: index === 0,
       }),
     );
-    const movable = actions.arrangementObjects(ids);
-    if (movable.length >= 2) {
-      const options = /** @type {const} */ (["left", "right", "top", "bottom", "centerX", "centerY"]);
-      options.forEach((action, index) => items.push({
-        label: t(`arrange.${action}`), action: () => actions.arrange(ids, action),
-        separator: index === 0,
+    const movable = actions.arrangementObjects(ids).length;
+    for (const group of ARRANGE_GROUPS) {
+      group.filter((action) => movable >= minCount(action)).forEach((action, index) => items.push({
+        label: t(`arrange.${action}`), action: () => actions.arrange(ids, action), separator: index === 0,
       }));
-    }
-    if (movable.length >= 3) for (const action of /** @type {const} */ (["distributeX", "distributeY"])) {
-      items.push({ label: t(`arrange.${action}`), action: () => actions.arrange(ids, action), separator: action === "distributeX" });
-    }
-    if (movable.length >= 2) for (const action of /** @type {const} */ (["lineX", "lineY", "circle", "rectangle"])) {
-      items.push({ label: t(`arrange.${action}`), action: () => actions.arrange(ids, action), separator: action === "lineX" });
     }
     if (!this.isMaster) items.push({ label: t("menu.pull"), action: () => this.pullPlayers(boundsCenter(objects)), separator: true });
     items.push(...this._combatItems(objects), ...this._lightItems(objects), ...this._creditItems(object, at));
@@ -2193,6 +2206,8 @@ export class Table {
   /** @param {boolean} alt */
   _showMarqueeMode(alt) {
     const mode = this.selection.modeFor(alt);
+    // Called on every pointermove: touch the DOM only when the mode changes.
+    if (this.marqueeElement.dataset.mode === mode) return;
     this.marqueeElement.dataset.mode = mode;
     this.marqueeModeLabel.textContent = t(`selection.${mode}`);
   }

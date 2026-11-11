@@ -257,12 +257,12 @@ class PetPanelTest(FoePanelFixtures):
         for user in (self.other_player, self.outsider):
             with self.subTest(user=user.username):
                 self.client.force_login(user)
-                self.assertEqual(
-                    self.client.post(
-                        self.url("table:pet_roll", mode="initiative")
-                    ).status_code,
-                    403,
+                response = self.client.post(
+                    self.url("table:pet_roll", mode="initiative")
                 )
+                self.assertEqual(response.status_code, 403)
+                # The table shows the reason as a toast (panel_embed.js).
+                self.assertTrue(response.json()["error"])
         self.assertFalse(Roll.objects.exists())
 
     @patch("apps.table.protocol.group_send")

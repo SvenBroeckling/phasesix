@@ -10,6 +10,9 @@ import { NOTE_ALIGNS, NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "
 import { MAX_BORDER_WIDTH, readBorder, readShape, SHAPES } from "./objects/token.js";
 import { previewToken, readTokenFrame, setPreview, TOKEN_FRAMES, tokenLooks } from "./objects/tokenFrames.js";
 import { appendEffectOptions, EFFECT_KINDS } from "./TableEffects.js";
+import { ARRANGE_ACTIONS, minCount } from "./selectionGeometry.js";
+
+/** @typedef {import("./selectionGeometry.js").ArrangeAction} ArrangeAction */
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./GmActions.js").GmActions} GmActions */
@@ -129,11 +132,7 @@ export class Inspector {
 
     this.arrangeGroup = document.createElement("div");
     this.arrangeGroup.className = "table-panel__row table-inspector__arrange table-inspector__gm";
-    const arrangeOptions = /** @type {const} */ ([
-      "left", "right", "top", "bottom", "centerX", "centerY", "distributeX", "distributeY",
-      "lineX", "lineY", "circle", "rectangle",
-    ]);
-    this.arrangeSelect = select(arrangeOptions.map((action) => [action, t(`arrange.${action}`)]));
+    this.arrangeSelect = select(ARRANGE_ACTIONS.map((action) => [action, t(`arrange.${action}`)]));
     this.arrangeSelect.value = "left";
     this.arrangeGroup.append(
       field(t("arrange.title"), this.arrangeSelect, "is-wide"),
@@ -406,7 +405,10 @@ export class Inspector {
     }
 
     const single = objects.length === 1;
-    this.title.textContent = single ? objects[0].data.name || t("inspector.title") : t("inspector.titleMany", { count: objects.length });
+    // A marker without a name of its own is called by its style.
+    const style = single && objects[0].kind === "marker" ? objects[0].data.data?.style : null;
+    const fallback = style ? t(`marker.style.${style}`) : t("inspector.title");
+    this.title.textContent = single ? objects[0].data.name || fallback : t("inspector.titleMany", { count: objects.length });
     this.nameField.hidden = !single;
     if (single) setValue(this.nameInput, objects[0].data.name);
     const audio = single && objects[0] instanceof AudioObject ? objects[0] : null;
@@ -421,9 +423,9 @@ export class Inspector {
     const arrangeCount = this.actions.arrangementObjects(this._ids()).length;
     this.arrangeGroup.hidden = !gm || arrangeCount < 2;
     for (const option of this.arrangeSelect.options) {
-      if (option.value.startsWith("distribute")) option.disabled = arrangeCount < 3;
+      option.disabled = arrangeCount < minCount(/** @type {ArrangeAction} */ (option.value));
     }
-    if (arrangeCount < 3 && this.arrangeSelect.value.startsWith("distribute")) this.arrangeSelect.value = "left";
+    if (arrangeCount < minCount(/** @type {ArrangeAction} */ (this.arrangeSelect.value))) this.arrangeSelect.value = "left";
     for (const [userId, box] of this.playerInputs) {
       setCheck(box, objects.map((object) => object.data.controlled_by.includes(userId)));
     }

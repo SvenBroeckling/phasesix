@@ -15,7 +15,7 @@
   overflow: visible;
   fill: var(--marker-color, var(--table-accent));
   fill-rule: evenodd;
-  stroke: rgba(var(--table-black-rgb, 0, 0, 0), 0.78);
+  stroke: rgba(var(--table-black-rgb), 0.78);
   stroke-width: 1.3;
   stroke-linejoin: round;
   pointer-events: none;
@@ -53,11 +53,11 @@ body.table-effect-off--image-effects .table-marker[data-group="effect"]::before,
 .table-marker-picker {
   position: fixed;
   inset: 0;
-  z-index: var(--table-z-dialog, 18);
+  z-index: var(--table-z-dialog);
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(var(--table-black-rgb, 0, 0, 0), 0.72);
+  background: rgba(var(--table-black-rgb), 0.72);
 }
 
 .table-marker-picker__dialog {
@@ -66,11 +66,11 @@ body.table-effect-off--image-effects .table-marker[data-group="effect"]::before,
   max-height: min(88vh, 720px);
   overflow: auto;
   padding: clamp(16px, 3vw, 28px);
-  color: var(--table-text, #dee2e6);
-  background: rgb(var(--table-panel-rgb, 22, 26, 34));
-  border: 1px solid rgba(var(--table-accent-rgb, 79, 143, 219), 0.48);
+  color: var(--table-text);
+  background: rgb(var(--table-panel-rgb));
+  border: 1px solid rgba(var(--table-accent-rgb), 0.48);
   border-radius: 14px;
-  box-shadow: 0 20px 60px rgba(var(--table-black-rgb, 0, 0, 0), 0.56);
+  box-shadow: 0 20px 60px rgba(var(--table-black-rgb), 0.56);
 }
 
 .table-marker-picker__title {
@@ -80,7 +80,7 @@ body.table-effect-off--image-effects .table-marker[data-group="effect"]::before,
 
 .table-marker-picker__prompt {
   margin: 0 0 18px;
-  color: var(--table-muted, #aab0bc);
+  color: var(--table-muted);
 }
 
 .table-marker-picker__grid {
@@ -95,8 +95,8 @@ body.table-effect-off--image-effects .table-marker[data-group="effect"]::before,
   color: inherit;
   font: inherit;
   cursor: pointer;
-  background: rgba(var(--table-accent-rgb, 79, 143, 219), 0.1);
-  border: 1px solid rgba(var(--table-accent-rgb, 79, 143, 219), 0.42);
+  background: rgba(var(--table-accent-rgb), 0.1);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.42);
   border-radius: 9px;
 }
 
@@ -111,12 +111,12 @@ body.table-effect-off--image-effects .table-marker[data-group="effect"]::before,
 
 .table-marker-picker__choice:hover,
 .table-marker-picker__action:hover {
-  background: rgba(var(--table-accent-rgb, 79, 143, 219), 0.22);
+  background: rgba(var(--table-accent-rgb), 0.22);
 }
 
 .table-marker-picker__choice:focus-visible,
 .table-marker-picker__action:focus-visible {
-  outline: 2px solid var(--table-accent, #4f8fdb);
+  outline: 2px solid var(--table-accent);
   outline-offset: 2px;
 }
 

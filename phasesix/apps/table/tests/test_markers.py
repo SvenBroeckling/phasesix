@@ -221,6 +221,8 @@ class MarkerSocketTests(TransactionTestCase):
             copied.data, {"group": "position", "style": "pin", "color": "#ff6b6b"}
         )
         self.assertEqual(copied.created_by_id, self.player.pk)
+        # Its creator owns it; markers have no controllers.
+        self.assertFalse(await database_sync_to_async(copied.controlled_by.exists)())
         self.assertEqual((copied.x, copied.y), (188, 148))
         self.assertEqual((await self.stored(original["id"])).data["color"], "#4fb3ff")
 

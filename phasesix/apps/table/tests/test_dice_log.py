@@ -38,10 +38,13 @@ class TableDiceLogTests(TestCase):
                     ).context["config"]["dice_log_url"],
                     self.url,
                 )
-        self.client.force_login(self.stranger)
-        self.assertEqual(self.client.get(self.url).status_code, 403)
-        self.client.logout()
-        self.assertEqual(self.client.get(self.url).status_code, 403)
+        for user in (self.stranger, None):
+            with self.subTest(user=user and user.username):
+                if user:
+                    self.client.force_login(user)
+                else:
+                    self.client.logout()
+                self.assertEqual(self.client.get(self.url).status_code, 403)
         self.client.force_login(self.gm)
         self.assertEqual(self.client.post(self.url).status_code, 405)
 
@@ -168,6 +171,7 @@ class TableDiceLogTests(TestCase):
                 "roll_id": pet_roll.pk,
                 "at": int(pet_roll.created_at.timestamp() * 1000),
                 "roller": self.character.name,
+                "color_user_id": self.player.pk,
                 "pet": "Hound",
                 "header": "Hound: Bite",
                 "description": "A quick attack",

@@ -3,9 +3,10 @@ import { dispatch } from "./common.js";
 const actionTriggerListener = (event) => {
     let actionTrigger = event.target.closest("[data-action-trigger-url]");
     if (actionTrigger) {
+        // data-action-trigger-event-type picks the event (modals_sidebars.md), click by default.
         if (
-            event.type === actionTrigger.dataset.actionTriggerEvent ||
-            "click"
+            event.type ===
+            (actionTrigger.dataset.actionTriggerEventType || "click")
         ) {
             event.preventDefault();
 

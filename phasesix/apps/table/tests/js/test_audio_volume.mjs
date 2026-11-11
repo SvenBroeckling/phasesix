@@ -41,6 +41,10 @@ test("MP3 master synchronizes tracks, persists per user, and leaves video indepe
   master.subscribe((volume) => first.setLocalVolume(volume));
   master.subscribe((volume) => second.setLocalVolume(volume));
 
+  // While the slider moves it is heard at once but saved only on release.
+  master.set(0.3, false);
+  assert.equal(first.media.volume, 0.24);
+  assert.equal(saved.has("table.audioMasterVolume.11"), false);
   master.set(0.5);
   assert.equal(first.media.volume, 0.4);
   assert.equal(second.media.volume, 0.2);

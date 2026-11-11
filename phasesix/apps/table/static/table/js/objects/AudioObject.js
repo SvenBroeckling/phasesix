@@ -33,9 +33,12 @@ export class AudioObject extends MediaObject {
     });
   }
 
-  /** The MP3 slider changes only this user's master, for every MP3 on this page. */
-  _changeVolume(volume) {
-    audioMasterVolume.set(volume);
+  /** The MP3 slider changes only this user's master, for every MP3 on this page.
+   * @param {number} volume
+   * @param {boolean} final  the slider was released
+   */
+  _changeVolume(volume, final) {
+    audioMasterVolume.set(volume, final);
   }
 
   /** @param {number} volume
