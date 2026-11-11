@@ -231,6 +231,43 @@ class GatherSocketTests(TransactionTestCase):
             {str(objects[key].pk) for key in ("pc", "other_pc", "pet")},
         )
 
+    async def test_on_a_battlemap_the_tokens_take_its_grid_and_cells(self):
+        objects = await self.make_tokens()
+
+        def make_map():
+            return TableObject.objects.create(
+                table=self.table,
+                kind="image",
+                layer="map",
+                # Clear of the tokens, which all start off any map.
+                x=500,
+                y=0,
+                width=2000,
+                height=1000,
+                data={"grid": {"enabled": True, "size": 50}},
+            )
+
+        await database_sync_to_async(make_map)()
+        gm = await self.join(self.gm)
+        await gm.send_json_to({"type": "tokens.gather", "x": 1500, "y": 500})
+        await receive_until(gm, has_message("tokens.gathered"))
+
+        def boxes():
+            return {
+                key: TableObject.objects.filter(pk=objects[key].pk)
+                .values("x", "y", "width", "height")
+                .get()
+                for key in ("pc", "other_pc", "pet", "hidden")
+            }
+
+        for key, box in (await database_sync_to_async(boxes)()).items():
+            with self.subTest(token=key):
+                # From no grid each becomes one cell wide, keeping its aspect,
+                # with its edges on the map's grid lines like a dropped token.
+                self.assertEqual(box["width"], 50)
+                self.assertEqual(box["x"] % 50, 0)
+                self.assertTrue(500 <= box["x"] and box["x"] + box["width"] <= 2500)
+
     async def test_players_are_denied_and_invalid_points_do_not_move_tokens(self):
         objects = await self.make_tokens()
         before = await self.positions(objects)

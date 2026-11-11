@@ -241,15 +241,24 @@ export function scaledTokenBox(box, from, to) {
 }
 
 /** Kinds a battlemap carries along; paths only when they lie completely on it. */
-const CARRIED_KINDS = new Set(["token", "measure", "prop", "path"]);
+const CARRIED_KINDS = new Set(["token", "measure", "prop", "path", "marker"]);
 
 /**
  * Whether a battlemap carries the object like a measure: never rounded to cells, scaled by the
- * grid's size on a map resize so it keeps its metres. Measures, 3D props and paths.
+ * grid's size on a map resize so it keeps its metres. Measures, 3D props, paths and markers (an
+ * effect scales with the map; a position marker keeps its size, see `carriedPatch`).
  * @param {{kind: string}} object
  */
 export function carriedLikeMeasure(object) {
-  return object.kind === "measure" || object.kind === "prop" || object.kind === "path";
+  return object.kind === "measure" || object.kind === "prop" || object.kind === "path" || object.kind === "marker";
+}
+
+/**
+ * Whether the object is a position marker: fixed size, upright, carried without turning.
+ * @param {{kind: string, data?: Record<string, any>}} object
+ */
+export function isPositionMarker(object) {
+  return object.kind === "marker" && object.data?.group !== "effect";
 }
 
 /**
@@ -287,7 +296,10 @@ export function battlemapUnderBox(objects, box, skip) {
  * @returns {Transform & {data?: {nodes: import("./pathData.js").PathNode[]}}}
  */
 export function carriedPatch(object, before, after) {
-  const box = carriedTokenBox(object, before, after, { locked: object.locked, measure: carriedLikeMeasure(object) });
+  const position = isPositionMarker(object);
+  const box = carriedTokenBox(object, before, after, {
+    locked: object.locked || position, measure: carriedLikeMeasure(object), turn: !position,
+  });
   if (object.kind !== "path" || (box.width === object.width && box.height === object.height)) return box;
   const nodes = roundNodes(scaleNodes(cleanNodes(object.data.nodes), box.width / object.width, box.height / object.height));
   return { ...box, data: { nodes } };
@@ -357,14 +369,15 @@ export function tokensOn(objects, map) {
  * size changed does an unlocked token take the new grid (`scaledTokenBox`) and stay inside the
  * map's box (a bigger grid has fewer cells); otherwise, and for locked tokens, its size stays.
  * A measure (`measure: true`) is scaled by new size / old size instead, never rounded to cells
- * or clamped, so it keeps the distance it measures; a locked one keeps its size.
+ * or clamped, so it keeps the distance it measures; a locked one keeps its size. Without `turn`
+ * it keeps its own rotation (a position marker stands upright).
  * @param {Transform} token
  * @param {Transform & {data: Record<string, any>}} before  the map before the change
  * @param {Transform & {data: Record<string, any>}} after  the map after the change
- * @param {{locked?: boolean, measure?: boolean}} [options]
+ * @param {{locked?: boolean, measure?: boolean, turn?: boolean}} [options]
  * @returns {{x: number, y: number, width: number, height: number, rotation: number}}
  */
-export function carriedTokenBox(token, before, after, { locked = false, measure = false } = {}) {
+export function carriedTokenBox(token, before, after, { locked = false, measure = false, turn = true } = {}) {
   const from = readGrid(before.data);
   const to = /** @type {Grid} */ (readGrid(after.data));
   const fromSize = from?.enabled ? from.size : null;
@@ -398,7 +411,7 @@ export function carriedTokenBox(token, before, after, { locked = false, measure 
     y: round(clamp(centre.y - height / 2)),
     width,
     height,
-    rotation: mod(round(token.rotation + after.rotation - before.rotation), 360),
+    rotation: mod(round(token.rotation + (turn ? after.rotation - before.rotation : 0)), 360),
   };
 }
 

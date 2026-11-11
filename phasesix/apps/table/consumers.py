@@ -646,7 +646,10 @@ class TableConsumer(WebsocketConsumer):
         )
 
     def gather_character_tokens(self, content):
-        """GM: place the existing PC and pet tokens around a world point atomically."""
+        """GM: place the existing PC and pet tokens around a world point atomically.
+
+        On a battlemap that snaps they take its grid and cells
+        (``protocol.gather_boxes``), so it carries them from then on."""
         self.require_gm()
         point = protocol.clean_point(content)
         with transaction.atomic():
@@ -659,13 +662,13 @@ class TableConsumer(WebsocketConsumer):
             )
             locked = [token for token in tokens if token.locked]
             movable = [token for token in tokens if not token.locked]
-            positions = protocol.gather_token_positions(movable, point, locked)
+            positions = protocol.gather_boxes(self.table, movable, point, locked)
             for token in movable:
                 operations.update_object(
                     self.table,
                     token.pk,
                     positions[token.pk],
-                    fields=("x", "y"),
+                    fields=("x", "y", "width", "height"),
                     include_hidden=True,
                 )
         self.reply_after_broadcasts(

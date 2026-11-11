@@ -125,8 +125,8 @@ for (const style of MARKER_STYLES.effect) {
   assert.ok(art.children.length > 0, style);
 }
 assert.equal(effectArt("unknown").dataset.effect, "light");
-assert.equal(effectArt("portal", "#123456").properties["--marker-color"], "#123456");
-assert.equal(effectArt("portal").properties["--marker-color"], undefined, "else the marker's colour is inherited");
+assert.equal(effectArt("portal", "#123456").properties["--marker-color"], undefined,
+  "the colour is inherited from the marker box, so a colour change needs no redraw");
 assert.equal(picker.chooseStyle("position", "pin"), false);
 assert.equal(picker.element.hidden, false);
 assert.equal(key("ArrowDown").prevented, true);

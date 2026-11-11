@@ -46,9 +46,10 @@ assert.equal(empty.items.length, 1);
 assert.equal(empty.items[0].label, "Place a marker here…");
 empty.items[0].action();
 await new Promise((resolve) => setTimeout(resolve, 0));
-// No stored name: each client labels the marker by its style, in its own language.
+// No stored name: each client labels the marker by its style, in its own language. An effect
+// covers an area, 200 px off a battlemap, centred on the click.
 assert.deepEqual(calls.shift(), ["marker", {
-  x: 88, y: -52, data: { group: "effect", style: "magic-circle" },
+  x: 20, y: -120, width: 200, height: 200, data: { group: "effect", style: "magic-circle" },
 }]);
 assert.deepEqual(selected, [["created-marker"]]);
 assert.deepEqual(notices, ["Placed marker: Magic circle"]);
@@ -119,3 +120,24 @@ table.selection.set(["marker-7"]);
 table.deleteSelection = () => { shortcutRan = true; };
 for (const key of ["Backspace", "Escape", "Home"]) table._onKeyDown({ key });
 assert.equal(shortcutRan, false, "table shortcuts stay behind the modal picker");
+
+// An effect covers three cells of the battlemap it is placed on, else 200 px; a position marker
+// has its fixed size.
+const battlemap = { id: "bm", kind: "image", data: { id: "bm", kind: "image", layer: "map", x: 0, y: 0, width: 1000,
+  height: 1000, rotation: 0, z: 0, locked: false, hidden: false, fogged: false, controlled_by: [], data: { grid: { enabled: true, size: 50 } } } };
+table.store.objects.clear();
+table.store.objects.set("bm", battlemap);
+assert.equal(table._markerSize("effect", { x: 500, y: 500 }), 150);
+assert.equal(table._markerSize("effect", { x: 5000, y: 500 }), 200);
+assert.equal(table._markerSize("position", { x: 500, y: 500 }), 64);
+// Effects never snap; position markers keep their snap.
+const box = { x: 510, y: 510, width: 64, height: 64, rotation: 0 };
+assert.equal(table._snap({ kind: "marker", data: { id: "fx", layer: "objects", data: { group: "effect" } } }, box), null);
+assert.notEqual(table._snap({ kind: "marker", data: { id: "pin", layer: "objects", data: { group: "position" } } }, box), null);
+// The GM gathers the characters on a map or image too, where they clicked.
+table.store.me.is_gm = true;
+const gathered = [];
+table.actions.gatherTokens = (at) => { gathered.push(at); return true; };
+table._menuAt(battlemap, 10, 10).items.find((item) => item.label === "Bring character tokens here").action();
+assert.deepEqual(gathered, [{ x: 110, y: -40 }]);
+table.store.me.is_gm = false;

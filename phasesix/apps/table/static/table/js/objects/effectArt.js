@@ -7,8 +7,9 @@ import { MARKER_STYLES } from "./markerStyles.js";
  * `transform` and `opacity` animate (no per-frame JS, no animated filters). With reduced effects
  * the animations stop and every layer rests in a still pose that shows the whole effect.
  *
- * The marker's colour comes from `--marker-color` on an ancestor (the marker object or a picker
- * swatch) or from `color`. Fire, frost, poison, smoke, mist and clouds keep natural colours and
+ * The marker's colour always comes from `--marker-color` on an ancestor (the marker object or a
+ * picker swatch), never from the art itself: MarkerObject does not redraw on a colour change, it
+ * only sets that variable. Fire, frost, poison, smoke, mist and clouds keep natural colours and
  * use it as a light accent only.
  */
 
@@ -104,19 +105,18 @@ const templates = new Map();
 /**
  * A new element for an effect style that fills its parent box. Unknown styles show a light.
  * @param {string} style  one of `MARKER_STYLES.effect`
- * @param {string} [color]  the marker colour; else the inherited `--marker-color`
+ * @param {string} [_color]  the marker colour when the art is made; unused, the art tints itself
+ *   through the inherited `--marker-color`
  * @returns {HTMLElement}
  */
-export function effectArt(style, color) {
+export function effectArt(style, _color) {
   const id = MARKER_STYLES.effect.includes(style) ? style : "light";
   let template = templates.get(id);
   if (!template) {
     template = build(id);
     templates.set(id, template);
   }
-  const art = /** @type {HTMLElement} */ (template.cloneNode(true));
-  if (typeof color === "string" && color) art.style.setProperty("--marker-color", color);
-  return art;
+  return /** @type {HTMLElement} */ (template.cloneNode(true));
 }
 
 /** @param {string} style */
