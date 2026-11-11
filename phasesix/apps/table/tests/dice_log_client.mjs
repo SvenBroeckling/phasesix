@@ -141,3 +141,11 @@ fake.store.me.user_id = null;
 Table.prototype._applyTable.call(fake, { master: false });
 Table.prototype._onDiceRolled.call(fake, live);
 assert.deepEqual(gates, [false, true, false, 4]);
+
+let animations = 0;
+Table.prototype._onDiceRolled.call({
+  diceLog: null,
+  characterPanel: null,
+  dice: { roll: () => { animations++; return Promise.resolve(); } },
+}, live);
+assert.equal(animations, 1, "without an entitled log, only DiceTray handles the live roll");

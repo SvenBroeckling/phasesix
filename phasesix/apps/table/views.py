@@ -222,7 +222,6 @@ class TableDetailView(TemplateView):
             ).replace("/00000000-0000-0000-0000-000000000000/", "/{id}/"),
             "my_characters": self.my_characters() if participant else [],
             "dice_prefs_url": reverse("table:dice_prefs"),
-            "dice_log_url": reverse("table:dice_log", kwargs={"pk": self.table.pk}),
             "dice_prefs": dice.dice_preferences(self.request.user),
             "prefs_url": reverse("table:prefs"),
             "prefs": preferences.preferences(self.request.user),
@@ -232,6 +231,16 @@ class TableDetailView(TemplateView):
             "players": self.players() if participant else [],
             "debug": settings.DEBUG,
         }
+        # A world-viewable table need not have a public dice log. The client
+        # creates no panel (and keeps no live rolls) without this entitlement.
+        if (
+            self.table.campaign_id
+            and self.request.user.is_authenticated
+            and self.table.campaign.may_view_rolls(self.request.user)
+        ):
+            context["config"]["dice_log_url"] = reverse(
+                "table:dice_log", kwargs={"pk": self.table.pk}
+            )
         return context
 
     def back_url(self):

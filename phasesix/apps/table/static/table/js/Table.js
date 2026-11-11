@@ -518,6 +518,8 @@ export class Table {
     /** @type {{text: string, at: {x: number, y: number}, count: number} | null} */
     this._lastPaste = null;
     this.dice = new DiceTray({ root, viewport: this.viewport, camera: this.camera, store: this.store, players });
+    // The server supplies this URL only to users allowed to read campaign rolls.
+    // Without it there is no panel or live-roll cache, but DiceTray still animates.
     this.diceLog = diceLogUrl ? new DiceLog({ root, url: diceLogUrl, players, store: this.store, myCharacters }) : null;
     /** The user's dice preferences (settings dialog), when the page has the endpoint. */
     this.dicePanel = dicePrefs

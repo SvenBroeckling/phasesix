@@ -46,11 +46,23 @@ class TableDiceLogTests(TestCase):
         self.assertEqual(self.client.post(self.url).status_code, 405)
 
     def test_public_campaign_still_requires_login_and_roll_visibility(self):
+        detail_url = reverse("table:detail", kwargs={"pk": self.table.pk})
+        self.client.force_login(self.stranger)
+        response = self.client.get(detail_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["role"], Table.ROLE_VIEWER)
+        self.assertNotIn("dice_log_url", response.context["config"])
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
         self.campaign.may_appear_on_start_page = True
         self.campaign.save(update_fields=["may_appear_on_start_page"])
-        self.client.force_login(self.stranger)
+        self.assertEqual(
+            self.client.get(detail_url).context["config"]["dice_log_url"],
+            self.url,
+        )
         self.assertEqual(self.client.get(self.url).status_code, 200)
         self.client.logout()
+        self.assertNotIn("dice_log_url", self.client.get(detail_url).context["config"])
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
     def test_pagination_is_stable_and_cannot_leak_other_campaign_or_plot(self):
@@ -98,6 +110,12 @@ class TableDiceLogTests(TestCase):
         )
         self.assertEqual(self.client.get(self.url).status_code, 403)
         self.client.force_login(self.gm)
+        self.assertNotIn(
+            "dice_log_url",
+            self.client.get(
+                reverse("table:detail", kwargs={"pk": master_table.pk})
+            ).context["config"],
+        )
         self.assertEqual(
             self.client.get(
                 reverse("table:dice_log", kwargs={"pk": master_table.pk})
