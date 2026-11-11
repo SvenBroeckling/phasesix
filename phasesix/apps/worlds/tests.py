@@ -861,8 +861,8 @@ class ChronicleTests(TestCase):
         self.assertEqual([handout.name for handout in chronicle.handouts], ["Brief"])
         for text in ("SPIELER-KAPITEL", "SPIELER-SZENE", "Hoch und weiß."):
             self.assertContains(response, text)
-        self.assertContains(response, "data-chronicle-spoiler>", count=3)
-        self.assertNotContains(response, "<details open")
+        self.assertContains(response, "data-chronicle-spoiler-body hidden", count=3)
+        self.assertNotContains(response, 'aria-expanded="true"')
         self.assertNotContains(response, "GM-VERSTECK")
         # Masters of other worlds are told only on their own world.
         self.assertEqual(

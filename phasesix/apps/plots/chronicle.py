@@ -9,8 +9,8 @@ out with what it holds.
 Two pages tell a chronicle, the world's chronicle page
 (``ChronicleDetailView``) and the library page (``PlotLibraryDetailView``),
 both through ``chronicle_context`` and ``plots/_chronicle_page.html``. Its GM
-content (the GM description, the chapters' and scenes' GM notes and the NPCs
-with their notes) follows in collapsed spoiler blocks for who
+content (the GM description, the chapters' and scenes' GM notes, the NPCs
+with their notes and the foes) follows in collapsed spoiler blocks for who
 ``may_see_spoilers``: every visitor.
 """
 
@@ -21,6 +21,7 @@ from django.utils.functional import cached_property
 from apps.characters.models import Character
 from apps.plots.models import HOLDING_ELEMENT_NAME, Handout, Location, Plot
 from apps.plots.visibility import roman_numeral
+from apps.rules.models import Foe
 from apps.worlds.wiki_links import WikiLinks
 
 
@@ -120,6 +121,23 @@ class Chronicle:
     @cached_property
     def handouts(self):
         return list(self._linked(Handout))
+
+    @cached_property
+    def foes(self):
+        """The foes the shown elements link, for the cast's sealed foe list
+        (with ``gm_view``): the rules' foes and the plot's own homebrew ones,
+        never another owner's homebrew foe."""
+        _, shown = self._elements
+        foes = Foe.objects.filter(plotelement__in=shown).distinct()
+        # The name is translated (name_de, name_en): sort in the active language.
+        return sorted(
+            (
+                foe
+                for foe in foes
+                if not foe.is_homebrew or foe.homebrew_plot_id == self.plot.pk
+            ),
+            key=lambda foe: (str(foe.name).casefold(), foe.pk),
+        )
 
     @cached_property
     def npcs(self):

@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User
 from django.test import TestCase
+from django.utils import translation
 
 from apps.plots.chronicle import Chronicle, chronicle_context
 from apps.plots.models import HOLDING_ELEMENT_NAME, Handout, Plot
@@ -81,6 +82,27 @@ class ChronicleNpcTests(TestCase):
         holding.npc.add(hidden)
         cls.handout = Handout.objects.create(name="Speisekarte", description="Brot.")
         scene.handouts.add(cls.handout)
+        # Foes: a rules foe, the plot's own homebrew foe, another owner's
+        # homebrew foe and one only the holding element holds.
+        from apps.rules.models import Foe, FoeType
+
+        foe_type = FoeType.objects.create(name_en="Beast")
+        cls.wolf = Foe.objects.create(name_en="Wolf", type=foe_type)
+        cls.own_foe = Foe.objects.create(
+            name_en="Kellerratte",
+            type=foe_type,
+            is_homebrew=True,
+            homebrew_plot=cls.master,
+        )
+        foreign = Foe.objects.create(
+            name_en="FREMDER-GEGNER",
+            type=foe_type,
+            is_homebrew=True,
+            homebrew_plot=other_plot,
+        )
+        held = Foe.objects.create(name_en="VERSTECKTER-GEGNER", type=foe_type)
+        scene.foes.add(cls.wolf, cls.own_foe, foreign)
+        holding.foes.add(held)
 
     def test_npcs_are_the_plots_own_linked_ones_with_notes_split(self):
         # The elements, the NPCs and their notes, without a query per NPC.
@@ -93,6 +115,12 @@ class ChronicleNpcTests(TestCase):
         innkeeper = npcs[1]
         self.assertEqual([n.text for n in innkeeper.public_notes], ["Kennt jeden."])
         self.assertEqual([n.text for n in innkeeper.gm_notes], ["HELLA-GEHEIMNIS"])
+
+    def test_the_foes_are_the_rules_ones_and_the_plots_own(self):
+        # Never another owner's homebrew foe, nor one only the holding
+        # element holds; sorted by name.
+        with translation.override("en"):
+            self.assertEqual(Chronicle(self.master).foes, [self.own_foe, self.wolf])
 
     def test_every_visitor_may_open_the_spoilers_on_both_pages(self):
         # One rule for the world's chronicle page and the library page

@@ -1,0 +1,412 @@
+// A master plot told as a story to read (plots/_chronicle.html and its partials), on the world's
+// chronicle page and the library page.
+//
+// One reading column at a book's line length; chapters and scenes as prose under titles in the
+// brand's heading font, scenes set apart by a quiet ornament instead of boxes; the GM material
+// sealed beside the passage it belongs to: in the margin on wide screens, folded inline below the
+// passage on narrow ones. Colours only through Bootstrap's variables, so every brand dresses it.
+
+.story {
+  // The wiki page justifies its text; a story's titles and notes stay ragged.
+  text-align: start;
+
+  --story-measure: 64ch;
+  --story-margin: 16.5rem;
+  --story-gap: 2.75rem;
+  --story-rule: rgba(var(--bs-primary-rgb), 0.3);
+  --story-ink: var(--bs-body-color);
+}
+
+// Prose: the player text of the abstract, chapters, scenes and the cast.
+.story .story-prose {
+  max-width: var(--story-measure);
+  color: var(--story-ink);
+
+  :is(p, li) {
+    margin-bottom: 0.9em;
+    font-size: 1.14rem;
+    line-height: 1.75;
+    text-align: start;
+    hyphens: auto;
+  }
+
+  > :last-child,
+  > :last-child > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+// The opening: the plot's image above the abstract (never text on it), the abstract a little
+// larger with a drop cap in the brand's heading font.
+.story-opening {
+  margin-bottom: 1rem;
+}
+
+.story-frontispiece {
+  max-width: var(--story-measure);
+  margin: 0 0 2rem;
+
+  img {
+    display: block;
+    width: 100%;
+    max-height: 24rem;
+    object-fit: cover;
+    border: 1px solid rgba(var(--bs-primary-rgb), 0.38);
+    box-shadow: 0 0.75rem 2rem rgba(var(--bs-black-rgb), 0.3);
+  }
+}
+
+.story .story-abstract {
+  :is(p, li) {
+    font-size: 1.24rem;
+  }
+
+  // The first paragraph holds its drop cap, so a short one does not indent the next.
+  > p:first-child {
+    display: flow-root;
+  }
+
+  > p:first-child::first-letter {
+    float: left;
+    margin: 0.06em 0.12em 0 0;
+    color: var(--bs-primary);
+    font-family: $headings-font-family;
+    font-size: 3.4em;
+    line-height: 0.82;
+  }
+}
+
+// Chapters: a numeral in the brand colour over the title, the title in the heading font.
+.story-chapter {
+  margin-top: 4.5rem;
+}
+
+.story-chapter-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: var(--story-measure);
+  margin-bottom: 1.6rem;
+  font-family: $headings-font-family;
+  font-size: clamp(1.65rem, calc(1.25rem + 1.3vw), 2.25rem);
+  line-height: 1.15;
+}
+
+.story-chapter-numeral {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  color: var(--bs-primary);
+  font-size: 0.5em;
+  letter-spacing: 0.25em;
+
+  &::after {
+    content: "";
+    flex: 0 0 3.5rem;
+    height: 1px;
+    background: var(--story-rule);
+  }
+}
+
+// Scenes flow on as prose; a small ornament between them instead of a box or a list marker.
+.story-scene {
+  margin-top: 2.6rem;
+
+  &::before {
+    content: "\2042";
+    display: block;
+    max-width: var(--story-measure);
+    margin-bottom: 1.6rem;
+    color: rgba(var(--bs-primary-rgb), 0.7);
+    font-size: 1.1rem;
+    text-align: center;
+  }
+}
+
+.story-scene--nested {
+  margin-top: 2rem;
+
+  &::before {
+    content: "\00B7\2003\00B7\2003\00B7";
+    font-size: 0.9rem;
+  }
+}
+
+.story-scene-title {
+  max-width: var(--story-measure);
+  margin-bottom: 0.85rem;
+  font-family: $headings-font-family;
+  font-size: 1.4rem;
+  line-height: 1.25;
+}
+
+.story-scene--nested > .story-scene-title {
+  font-size: 1.18rem;
+}
+
+// A passage and its sealed GM text.
+.story-beat + .story-beat {
+  margin-top: 1rem;
+}
+
+// The seal: a quiet marginal note with a wax-seal mark, closed by default.
+.story-seal {
+  max-width: var(--story-measure);
+  margin: 0.9rem 0 0.4rem;
+  padding-left: 0.85rem;
+  border-left: 2px solid rgba(var(--bs-primary-rgb), 0.45);
+}
+
+.story-seal-toggle {
+  display: inline-flex;
+  gap: 0.55rem;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.3rem 0.5rem 0.3rem 0;
+  border: 0;
+  background: none;
+  color: var(--bs-secondary-color);
+  font-size: 0.9rem;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--bs-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 2px;
+    border-radius: var(--bs-border-radius-sm);
+  }
+}
+
+.story-seal-mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(var(--bs-white-rgb), 0.28), transparent 55%), var(--bs-primary);
+  box-shadow: 0 0.15rem 0.4rem rgba(var(--bs-black-rgb), 0.35), inset 0 0 0 2px rgba(var(--bs-black-rgb), 0.18);
+  color: var(--bs-body-bg);
+  font-size: 0.78rem;
+}
+
+.story-seal-label {
+  font-style: italic;
+}
+
+.story-seal-tag {
+  padding: 0.05rem 0.5rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.45);
+  border-radius: var(--bs-border-radius-pill);
+  color: var(--bs-primary);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.story-seal-chevron {
+  color: var(--bs-primary);
+  font-size: 0.7rem;
+  transition: transform 160ms ease;
+
+  .story-seal-toggle[aria-expanded="true"] & {
+    transform: rotate(180deg);
+  }
+}
+
+.story .story-seal-body {
+  margin: 0.45rem 0 0.5rem;
+  padding: 0.85rem 1rem;
+  border: 1px dashed rgba(var(--bs-primary-rgb), 0.32);
+  background: rgba(var(--bs-black-rgb), 0.16);
+
+  :is(p, li) {
+    font-size: 0.98rem;
+    line-height: 1.65;
+  }
+
+  :is(h2, h3, h4) {
+    margin: 1rem 0 0.35rem;
+    color: var(--bs-primary);
+    font-family: $headings-font-family;
+    font-size: 1.05rem;
+
+    &:first-child {
+      margin-top: 0;
+    }
+  }
+
+  :is(ul, ol) {
+    padding-left: 1.25rem;
+  }
+}
+
+// Wide screens: the seal moves into the margin beside its passage.
+@media (min-width: 1200px) {
+  .story-beat.has-seal {
+    display: grid;
+    grid-template-columns: minmax(0, var(--story-measure)) var(--story-margin);
+    column-gap: var(--story-gap);
+    align-items: start;
+
+    > .story-prose {
+      grid-row: 1;
+      grid-column: 1;
+    }
+
+    > .story-seal {
+      grid-row: 1;
+      grid-column: 2;
+      margin-top: 0.2rem;
+    }
+
+    > .story-seal .story-seal-body :is(p, li) {
+      font-size: 0.92rem;
+      line-height: 1.6;
+    }
+  }
+}
+
+// Cast, places and handouts after the story.
+.story-appendix {
+  margin-top: 5rem;
+}
+
+.story-section-title {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1.75rem;
+  font-family: $headings-font-family;
+  font-size: clamp(1.6rem, calc(1.3rem + 1vw), 2.1rem);
+
+  &::after {
+    content: "";
+    flex: 1 1 auto;
+    height: 1px;
+    background: linear-gradient(90deg, var(--story-rule), transparent);
+  }
+}
+
+// Dramatis personae: a cast list with small portraits, two columns on wide screens.
+.story-cast-list {
+  display: grid;
+  gap: 2rem 3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (min-width: 992px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.story-cast-member {
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1fr);
+  gap: 1.1rem;
+  align-items: start;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba(var(--bs-primary-rgb), 0.16);
+}
+
+.story-cast-portrait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 4.75rem;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+  background: var(--bs-body-bg);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.story-cast-sigil {
+  color: rgba(var(--bs-primary-rgb), 0.7);
+  font-size: 2.2rem;
+}
+
+.story-cast-name {
+  margin-bottom: 0.4rem;
+  text-align: start;
+  font-family: $headings-font-family;
+  font-size: 1.3rem;
+}
+
+.story .story-cast-entry .story-prose :is(p, li) {
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.story-cast-note {
+  margin-top: 0.75rem;
+}
+
+.story-cast-note-title {
+  margin-bottom: 0.25rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.95rem;
+  font-style: italic;
+}
+
+.story-foes {
+  margin-top: 2.25rem;
+}
+
+.story-foe-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1rem;
+}
+
+@media (max-width: 575.98px) {
+  .story {
+    --story-measure: 100%;
+  }
+
+  .story .story-prose :is(p, li) {
+    font-size: 1.06rem;
+    line-height: 1.7;
+  }
+
+  .story .story-abstract :is(p, li) {
+    font-size: 1.12rem;
+  }
+
+  .story-chapter {
+    margin-top: 3.25rem;
+  }
+
+  .story-appendix {
+    margin-top: 3.5rem;
+  }
+
+  .story-cast-member {
+    grid-template-columns: 3.75rem minmax(0, 1fr);
+  }
+
+  .story-cast-portrait {
+    width: 3.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-seal-chevron {
+    transition: none;
+  }
+}

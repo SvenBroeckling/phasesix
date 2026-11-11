@@ -1,12 +1,19 @@
 {% load i18n rules_extras %}
-{# A GM text of a chronicle in a collapsed spoiler block, only with ``gm_view`` (chronicle.may_see_spoilers) and only when ``text`` is not empty; ``label`` defaults to GM notes. #}
+{% comment %}
+  A GM text of a chronicle, sealed: a button that opens it (aria-expanded, plots/js/chronicle_spoilers.js) and the
+  text, closed by default. Only with ``gm_view`` (chronicle.may_see_spoilers) and only when ``text`` is not empty;
+  ``label`` defaults to GM notes. The cast (plots/_chronicle_npcs.html) builds the same seal around its own markup.
+{% endcomment %}
 {% if gm_view and text %}
-  <details class="chronicle-spoiler" data-chronicle-spoiler>
-    <summary class="chronicle-spoiler-summary">
-      <i class="fas fa-user-secret chronicle-spoiler-icon" aria-hidden="true"></i>
-      <span class="chronicle-spoiler-label">{{ label|default:_("GM notes") }}</span>
-      <span class="chronicle-spoiler-tag">{% trans "Spoiler" %}</span>
-    </summary>
-    <div class="chronicle-text chronicle-spoiler-body">{{ text|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
-  </details>
+  <aside class="story-seal" data-chronicle-spoiler aria-label="{{ label|default:_('GM notes') }}">
+    <button type="button" class="story-seal-toggle" aria-expanded="false" data-chronicle-spoiler-toggle>
+      <span class="story-seal-mark" aria-hidden="true"><i class="fas fa-user-secret"></i></span>
+      <span class="story-seal-label">{{ label|default:_("GM notes") }}</span>
+      <span class="story-seal-tag">{% trans "Spoiler" %}</span>
+      <i class="fas fa-chevron-down story-seal-chevron" aria-hidden="true"></i>
+    </button>
+    <div class="story-seal-body story-prose" data-chronicle-spoiler-body hidden>
+      {{ text|phasesix_markup|resolve_wiki_links:wiki_links }}
+    </div>
+  </aside>
 {% endif %}

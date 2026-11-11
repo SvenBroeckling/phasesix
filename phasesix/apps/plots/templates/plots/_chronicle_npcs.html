@@ -1,52 +1,78 @@
 {% load i18n portal_extras rules_extras thumbnail %}
-{# The NPCs of a chronicle, only with ``gm_view`` (chronicle.may_see_spoilers): portrait, name, description and notes, the private notes behind a spoiler. #}
-{% if gm_view and chronicle.npcs %}
-  <h2 class="mt-5 world-section-heading">{% trans "NPCs" %}</h2>
-  <div class="row row-cols-1 row-cols-lg-2 g-4 mt-1">
-    {% for npc in chronicle.npcs %}
-      <div class="col">
-        <article class="card world-lore-panel h-100 chronicle-npc">
-          <div class="chronicle-npc-header">
-            {% if npc.image %}
-              {% focal_crop npc as image_crop %}
-              {% thumbnail npc.image "320x400" crop=image_crop as im %}
-                <a class="chronicle-npc-portrait toggle-lightbox" href="{{ npc.image.url }}" data-gallery="chronicle-npcs" data-caption="{{ npc.name }}">
-                  <img src="{{ im.url }}" alt="{{ npc.name }}" {% focal_image_attrs npc thumbnail="320x400" %}>
-                </a>
-              {% endthumbnail %}
-            {% else %}
-              <span class="chronicle-npc-portrait chronicle-npc-sigil" aria-hidden="true"><i class="gi gi-delapouite-person"></i></span>
-            {% endif %}
-            <h3 class="h5 card-title chronicle-npc-name">{{ npc.name }}</h3>
-          </div>
-          <div class="card-body">
-            {% if npc.description %}
-              <div class="chronicle-text">{{ npc.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
-            {% endif %}
-            {% for note in npc.public_notes %}
-              <div class="chronicle-npc-note">
-                {% if note.subject %}<h4 class="h6">{{ note.subject }}</h4>{% endif %}
-                <div class="chronicle-text">{{ note.text|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
-              </div>
-            {% endfor %}
-            {% if npc.gm_notes %}
-              <details class="chronicle-spoiler chronicle-npc-spoiler" data-chronicle-spoiler>
-                <summary class="chronicle-spoiler-summary">
-                  <i class="fas fa-user-secret chronicle-spoiler-icon" aria-hidden="true"></i>
-                  <span class="chronicle-spoiler-label">{% trans "GM notes" %}</span>
-                  <span class="chronicle-spoiler-tag">{% trans "Spoiler" %}</span>
-                </summary>
-                <div class="chronicle-text chronicle-spoiler-body">
-                  {% for note in npc.gm_notes %}
-                    {% if note.subject and npc.gm_notes|length > 1 %}<h4 class="h6">{{ note.subject }}</h4>{% endif %}
+{% comment %}
+  The cast of a chronicle, only with ``gm_view`` (chronicle.may_see_spoilers): the plot's NPCs as a dramatis personae
+  (portrait, name, description and public notes, the private notes sealed), and its foes in one seal.
+{% endcomment %}
+{% if gm_view %}
+  {% if chronicle.npcs or chronicle.foes %}
+    <section class="story-appendix story-cast" aria-labelledby="story-cast">
+      <h2 class="story-section-title" id="story-cast">{% trans "Dramatis Personae" %}</h2>
+      {% if chronicle.npcs %}
+        <ul class="story-cast-list">
+          {% for npc in chronicle.npcs %}
+            <li class="story-cast-member">
+              {% if npc.image %}
+                {% focal_crop npc as image_crop %}
+                {% thumbnail npc.image "240x300" crop=image_crop as im %}
+                  <a class="story-cast-portrait toggle-lightbox" href="{{ npc.image.url }}" data-gallery="chronicle-npcs" data-caption="{{ npc.name }}">
+                    <img src="{{ im.url }}" alt="{{ npc.name }}" loading="lazy" {% focal_image_attrs npc thumbnail="240x300" %}>
+                  </a>
+                {% endthumbnail %}
+              {% else %}
+                <span class="story-cast-portrait story-cast-sigil" aria-hidden="true"><i class="gi gi-delapouite-person"></i></span>
+              {% endif %}
+              <div class="story-cast-entry">
+                <h3 class="story-cast-name">{{ npc.name }}</h3>
+                {% if npc.description %}
+                  <div class="story-prose">{{ npc.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+                {% endif %}
+                {% for note in npc.public_notes %}
+                  <div class="story-prose story-cast-note">
+                    {% if note.subject %}<h4 class="story-cast-note-title">{{ note.subject }}</h4>{% endif %}
                     {{ note.text|phasesix_markup|resolve_wiki_links:wiki_links }}
-                  {% endfor %}
-                </div>
-              </details>
-            {% endif %}
+                  </div>
+                {% endfor %}
+                {% if npc.gm_notes %}
+                  <aside class="story-seal" data-chronicle-spoiler aria-label="{% trans 'GM notes' %}">
+                    <button type="button" class="story-seal-toggle" aria-expanded="false" data-chronicle-spoiler-toggle>
+                      <span class="story-seal-mark" aria-hidden="true"><i class="fas fa-user-secret"></i></span>
+                      <span class="story-seal-label">{% trans "GM notes" %}</span>
+                      <span class="story-seal-tag">{% trans "Spoiler" %}</span>
+                      <i class="fas fa-chevron-down story-seal-chevron" aria-hidden="true"></i>
+                    </button>
+                    <div class="story-seal-body story-prose" data-chronicle-spoiler-body hidden>
+                      {% for note in npc.gm_notes %}
+                        {% if note.subject and npc.gm_notes|length > 1 %}<h4 class="story-cast-note-title">{{ note.subject }}</h4>{% endif %}
+                        {{ note.text|phasesix_markup|resolve_wiki_links:wiki_links }}
+                      {% endfor %}
+                    </div>
+                  </aside>
+                {% endif %}
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if chronicle.foes %}
+        {# The foes give away what the group will face: one seal for all of them. #}
+        <aside class="story-seal story-foes" data-chronicle-spoiler aria-label="{% trans 'Foes' %}">
+          <button type="button" class="story-seal-toggle" aria-expanded="false" data-chronicle-spoiler-toggle>
+            <span class="story-seal-mark" aria-hidden="true"><i class="fas fa-user-secret"></i></span>
+            <span class="story-seal-label">{% trans "Foes" %}</span>
+            <span class="story-seal-tag">{% trans "Spoiler" %}</span>
+            <i class="fas fa-chevron-down story-seal-chevron" aria-hidden="true"></i>
+          </button>
+          <div class="story-seal-body" data-chronicle-spoiler-body hidden>
+            <ul class="story-foe-list">
+              {% for foe in chronicle.foes %}
+                <li>
+                  {% if foe.is_homebrew %}{{ foe.name }}{% else %}<a href="{{ foe.get_absolute_url }}">{{ foe.name }}</a>{% endif %}
+                </li>
+              {% endfor %}
+            </ul>
           </div>
-        </article>
-      </div>
-    {% endfor %}
-  </div>
+        </aside>
+      {% endif %}
+    </section>
+  {% endif %}
 {% endif %}

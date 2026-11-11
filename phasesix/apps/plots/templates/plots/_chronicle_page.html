@@ -9,17 +9,10 @@
   <i class="fas fa-user-secret chronicle-gm-notice-icon" aria-hidden="true"></i>
   <div class="chronicle-gm-notice-body">
     <p>
-      {% if gm_view %}
-        {% blocktrans trimmed %}
-          This page tells the story as the players may hear it. The game master's information is hidden in spoiler blocks.
-          Foes, virtual tables and the editor come with adopting the plot into a campaign.
-        {% endblocktrans %}
-      {% else %}
-        {% blocktrans trimmed %}
-          This page tells the story as the players may hear it.
-          The game master's information, foes, virtual tables and the editor come with adopting the plot into a campaign.
-        {% endblocktrans %}
-      {% endif %}
+      {% blocktrans trimmed %}
+        This page tells the story as the players may hear it. The game master's material is sealed in spoilers:
+        open one with a click, or all of them at once. Virtual tables and the editor come with adopting the plot into a campaign.
+      {% endblocktrans %}
     </p>
     <div class="chronicle-gm-notice-actions">
       {% include "plots/_chronicle_play_button.html" with notice_id="plot-adopt-notice-gm-view" %}
