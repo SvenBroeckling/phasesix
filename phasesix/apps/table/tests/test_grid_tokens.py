@@ -590,3 +590,14 @@ class BattlemapCarryTests(GridChangeRescaleTests):
         stored = await self.objects(effect, position)
         self.assertEqual(stored[effect.pk][2:], (300.0, 300.0, 0.0))
         self.assertEqual(stored[position.pk][2:], (64.0, 64.0, 0.0))
+        # Scaled a lot, the effect stops at its largest size, centred.
+        await self.update(
+            gm,
+            self.map,
+            width=40000,
+            height=40000,
+            data={"grid": {"enabled": True, "size": 2000}},
+        )
+        await receive_until(gm, both)
+        stored = await self.objects(effect, position)
+        self.assertEqual(stored[effect.pk][2:4], (4000.0, 4000.0))

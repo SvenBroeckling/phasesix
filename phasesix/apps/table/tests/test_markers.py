@@ -1,5 +1,8 @@
 """Persistent table markers: validated looks, owner rights and copied colour snapshots."""
 
+import re
+from pathlib import Path
+
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
@@ -17,6 +20,8 @@ from apps.table.tests.utils import (
     has_message,
     receive_until,
 )
+
+JS = Path(__file__).resolve().parent.parent / "static" / "table" / "js"
 
 
 class MarkerStyleTests(SimpleTestCase):
@@ -46,6 +51,13 @@ class MarkerStyleTests(SimpleTestCase):
         ):
             with self.subTest(patch=patch), self.assertRaises(protocol.ProtocolError):
                 protocol.marker_data({}, patch)
+
+    def test_the_client_uses_the_servers_marker_sizes(self):
+        source = (JS / "objects" / "markerSize.js").read_text(encoding="utf-8")
+        for name in ("MARKER_SIZE", "MARKER_EFFECT_MIN", "MARKER_EFFECT_MAX"):
+            with self.subTest(name=name):
+                value = re.search(rf"export const {name} = (\d+);", source).group(1)
+                self.assertEqual(int(value), getattr(protocol, name))
 
     def test_position_markers_keep_their_size_and_effects_stay_in_bounds(self):
         box = {"x": 100, "y": 100, "width": 64, "height": 64, "rotation": 0}

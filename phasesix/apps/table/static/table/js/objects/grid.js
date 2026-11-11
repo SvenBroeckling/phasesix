@@ -1,6 +1,8 @@
 // @ts-check
 import { cleanNodes } from "./pathData.js";
 import { roundNodes, scaleNodes } from "./pathGeometry.js";
+import { clampEffectBox } from "./markerSize.js";
+
 /**
  * Battlemap grid helpers. A grid lives in `data.grid` of an image object and is measured in the
  * object's own (unrotated) frame in world px, with the origin at the object's top left corner.
@@ -297,9 +299,11 @@ export function battlemapUnderBox(objects, box, skip) {
  */
 export function carriedPatch(object, before, after) {
   const position = isPositionMarker(object);
-  const box = carriedTokenBox(object, before, after, {
+  let box = carriedTokenBox(object, before, after, {
     locked: object.locked || position, measure: carriedLikeMeasure(object), turn: !position,
   });
+  // A map scaled a lot keeps its effects within their bounds (the server's `carry_tokens_on`).
+  if (object.kind === "marker" && !position) box = clampEffectBox(box);
   if (object.kind !== "path" || (box.width === object.width && box.height === object.height)) return box;
   const nodes = roundNodes(scaleNodes(cleanNodes(object.data.nodes), box.width / object.width, box.height / object.height));
   return { ...box, data: { nodes } };

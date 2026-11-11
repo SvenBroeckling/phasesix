@@ -3,11 +3,9 @@ import { effectArt } from "./effectArt.js";
 import { MARKER_STYLES, markerArt, objectMarkerColor } from "./markerStyles.js";
 import { TableObject } from "./TableObject.js";
 
-/** A position marker's fixed size (the server's `protocol.MARKER_SIZE`). */
-export const MARKER_SIZE = 64;
-/** An effect's size bounds (the server's `protocol.MARKER_EFFECT_MIN`/`_MAX`). */
-export const MARKER_EFFECT_MIN = 32;
-export const MARKER_EFFECT_MAX = 4000;
+import { MARKER_EFFECT_MAX, MARKER_EFFECT_MIN, MARKER_SIZE } from "./markerSize.js";
+
+export { MARKER_EFFECT_MAX, MARKER_EFFECT_MIN, MARKER_SIZE };
 
 /**
  * A server-owned marker in its creator's colour. A position marker is a symbol of fixed size;

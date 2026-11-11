@@ -603,8 +603,13 @@ def marker_box(box, patch, group):
         return patch
     for key in ("width", "height"):
         if key in patch:
-            patch[key] = min(MARKER_EFFECT_MAX, max(MARKER_EFFECT_MIN, patch[key]))
+            patch[key] = effect_extent(patch[key])
     return patch
+
+
+def effect_extent(value):
+    """An effect's width or height within ``MARKER_EFFECT_MIN``..``MARKER_EFFECT_MAX``."""
+    return min(MARKER_EFFECT_MAX, max(MARKER_EFFECT_MIN, value))
 
 
 def _database_id(field, value):
@@ -1134,6 +1139,19 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
             measure=token.kind in METRIC_KINDS or token.kind == TableObject.KIND_MARKER,
             turn=not position,
         )
+        if effect and (box[2], box[3]) != (
+            effect_extent(box[2]),
+            effect_extent(box[3]),
+        ):
+            # A map scaled a lot keeps its effects within their bounds, centred.
+            width, height = effect_extent(box[2]), effect_extent(box[3])
+            box = (
+                round(box[0] + (box[2] - width) / 2, 2),
+                round(box[1] + (box[3] - height) / 2, 2),
+                width,
+                height,
+                box[4],
+            )
         if box == _box(token):
             continue
         if token.kind == TableObject.KIND_PATH and box[2:4] != (
