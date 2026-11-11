@@ -15,6 +15,7 @@ class Element {
       toggle: (name, on) => (on ? this.classes.add(name) : this.classes.delete(name)),
     };
     this.isConnected = false;
+    this.style = {};
   }
   set className(value) { this.classes = new Set(value.split(" ")); }
   get className() { return [...this.classes].join(" "); }
@@ -67,6 +68,7 @@ const { Showcase } = await import("../static/table/js/Showcase.js");
 const { CharacterPanel } = await import("../static/table/js/CharacterPanel.js");
 const { Hud } = await import("../static/table/js/Hud.js");
 const { Table } = await import("../static/table/js/Table.js");
+const { Transformer } = await import("../static/table/js/Transformer.js");
 
 const root = new Element();
 root.isConnected = true;
@@ -230,3 +232,61 @@ hud.character.listeners.get("click")();
 hud.characterPortraitButton.listeners.get("click")();
 assert.equal(badgeOpens, 1);
 assert.equal(badgePortraits, 1);
+
+// A viewer on a touch screen neither selects nor hovers: a tap on a visible character token shows
+// its portrait button beside it, a tap elsewhere hides it.
+globalThis.requestAnimationFrame = () => 1;
+const viewerTokens = [
+  { id: "hero", kind: "token", data: { character_id: 5, name: "Hero", x: 100, y: 100, width: 64, height: 64, rotation: 0 } },
+  { id: "wolf", kind: "token", data: { foe_id: 9, name: "Wolf", x: 400, y: 100, width: 64, height: 64, rotation: 0 } },
+];
+for (const object of viewerTokens) object.serializeTransform = () => ({ ...object.data });
+const viewerStore = {
+  me: { is_gm: false },
+  all: () => viewerTokens,
+  get: (id) => viewerTokens.find((object) => object.id === id),
+  on() {},
+};
+const viewerCamera = {
+  scale: 1, rect: { left: 0, top: 0, width: 800, height: 600 }, on() {},
+  worldToScreen: (x, y) => ({ x, y }),
+};
+const viewerOpened = [];
+const viewerTransformer = new Transformer({
+  overlay: new Element(), camera: viewerCamera, store: viewerStore,
+  selection: { ids: new Set(), size: 0, has: () => false, on() {} }, sync: {}, canEdit: () => false,
+  portrait: { allowed: (object) => Table.prototype._portraitAllowed.call({ store: viewerStore }, object), open: (object) => viewerOpened.push(object.id) },
+});
+const viewer = {
+  isViewer: true,
+  store: viewerStore,
+  camera: viewerCamera,
+  viewport: new Element(),
+  transformer: viewerTransformer,
+  _portraitAllowed: Table.prototype._portraitAllowed,
+  _onViewerTap: Table.prototype._onViewerTap,
+  _onDoubleTap() { throw new Error("a viewer's tap is no double-tap"); },
+};
+document.elementFromPoint = () => ({ closest: () => null });
+const tap = (x, y, moved = false) => {
+  viewer._touchTap = { pointerId: 1, x, y, moved };
+  Table.prototype._onTouchTapEnd.call(viewer, { pointerId: 1 });
+  viewerTransformer.update();
+};
+tap(132, 132);
+assert.equal(viewerTransformer.portraitAction.hidden, false);
+assert.equal(viewerTransformer.portraitAction.dataset.portraitFor, "hero");
+assert.equal(Number.parseFloat(viewerTransformer.portraitAction.style.left), 164 + 10);
+viewerTransformer.portraitAction.listeners.get("click")();
+assert.deepEqual(viewerOpened, ["hero"]);
+tap(140, 300, true);
+assert.equal(viewerTransformer.portraitAction.hidden, false);
+for (const [x, y] of [[432, 132], [600, 500]]) {
+  tap(132, 132);
+  tap(x, y);
+  assert.equal(viewerTransformer.portraitAction.hidden, true);
+}
+tap(132, 132);
+viewerTokens[0].data.fogged = true;
+viewerTransformer.update();
+assert.equal(viewerTransformer.portraitAction.hidden, true);
