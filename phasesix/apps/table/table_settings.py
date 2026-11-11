@@ -207,6 +207,10 @@ EFFECT_KINDS = (
     "aurora",
     "blossoms",
     "underwater",
+    "seagulls",
+    "bioluminescence",
+    "shallows",
+    "tradewinds",
     "arcane",
     "hologram",
 )

@@ -344,6 +344,11 @@ IMAGE_FRAMES = (
     "mist",
     "crt",
     "tape",
+    "porthole",
+    "wanted",
+    "netrope",
+    "hull",
+    "treasuremap",
 )
 
 
@@ -369,6 +374,8 @@ FOG_STYLES = (
     "frost",
     "arcane",
     "static",
+    "seachart",
+    "deepwater",
 )
 # The largest reveal range (``data.fog.range``), in the map grid's unit.
 MAX_FOG_RANGE = 1000

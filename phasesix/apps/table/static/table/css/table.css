@@ -11273,3 +11273,158 @@ button.table-adventure-picker__thumb:focus-visible {
 
 .if-tape .if-tp-shadow { fill: rgba(0, 0, 0, 0.18); }
 .if-tape .if-tp-shine { stroke: rgba(255, 255, 255, 0.07); }
+
+/* ---- Image frames, set 5: frames 26–30, the seafaring ones (objects/imageFramesSet5.js) -----
+   Outer frames on SVG sheets; only the porthole's glint and the net move, and both look right
+   wherever they are paused. */
+
+/* Porthole: a bolted brass ring, hinged left, dogged right; a glint crosses the glass. */
+.table-image-frame.if-porthole {
+  --if-po-brass: #b88a3e;
+  --if-po-brass-light: #f1d48c;
+  --if-po-brass-dark: #5e4119;
+}
+
+.if-porthole .if-po-brass { stop-color: var(--if-po-brass); }
+.if-porthole .if-po-brass-light { stop-color: var(--if-po-brass-light); }
+.if-porthole .if-po-brass-dark { stop-color: var(--if-po-brass-dark); }
+.if-porthole .if-po-shadow { fill: rgba(0, 0, 0, 0.32); }
+.if-porthole .if-po-groove { stroke: rgba(70, 46, 14, 0.55); }
+.if-porthole .if-po-rim { stroke: rgba(40, 26, 8, 0.75); }
+.if-porthole .if-po-edge { stroke: rgba(255, 236, 180, 0.45); }
+.if-porthole .if-po-bolt { fill: #6d4f22; stroke: rgba(255, 228, 160, 0.55); stroke-width: 0.6px; }
+.if-porthole .if-po-hinge { fill: #8a6528; stroke: rgba(40, 26, 8, 0.7); stroke-width: 0.6px; }
+.if-porthole .if-po-dog { fill: #7a5a24; stroke: rgba(40, 26, 8, 0.7); stroke-width: 0.6px; }
+.if-porthole .if-po-dog--wing { fill: #9a7432; }
+.if-porthole .if-po-shine { fill: rgba(255, 240, 200, 0.75); }
+
+/* The glass over the image: a cool sheen and a glint that sweeps across now and then. */
+.if-porthole .if-po-glass {
+  inset: var(--if-t);
+  width: auto;
+  height: auto;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(210, 236, 255, 0.12), transparent 42%, transparent 70%, rgba(210, 236, 255, 0.08));
+  box-shadow: inset 0 0 calc(var(--if-t) * 0.9) rgba(0, 0, 0, 0.35);
+}
+
+.if-porthole .if-po-glint {
+  position: absolute;
+  inset: -50%;
+  background: linear-gradient(115deg, transparent 44%, rgba(255, 255, 255, 0.16) 48%, rgba(255, 255, 255, 0.05) 51%, transparent 55%);
+  transform: translateX(-60%);
+  animation: if-po-glint 16s ease-in-out infinite;
+}
+
+@keyframes if-po-glint {
+  0%,
+  62% {
+    transform: translateX(-60%);
+  }
+
+  86%,
+  100% {
+    transform: translateX(60%);
+  }
+}
+
+/* Wanted poster: rough paper, inked type, nails. */
+.table-image-frame.if-wanted {
+  --if-wa-paper: #e6d3a6;
+  --if-wa-paper-edge: #c3a46a;
+  --if-wa-ink: #2b1d10;
+}
+
+.if-wanted .if-wa-paper { stop-color: var(--if-wa-paper); }
+.if-wanted .if-wa-paper-edge { stop-color: var(--if-wa-paper-edge); }
+.if-wanted .if-wa-shadow { fill: rgba(0, 0, 0, 0.4); }
+.if-wanted .if-wa-stain { stop-color: rgba(122, 84, 36, 0.22); }
+.if-wanted .if-wa-stain--clear { stop-color: rgba(122, 84, 36, 0); }
+.if-wanted .if-wa-crease { stroke: rgba(255, 250, 236, 0.35); }
+.if-wanted .if-wa-rule { stroke: var(--if-wa-ink); }
+
+.if-wanted .if-wa-title,
+.if-wanted .if-wa-subtitle {
+  fill: var(--if-wa-ink);
+  font-family: Rockwell, "Roboto Slab", "Courier New", Georgia, serif;
+  font-weight: 700;
+}
+
+.if-wanted .if-wa-subtitle { font-weight: 600; }
+.if-wanted .if-wa-nail { fill: #3b3a36; }
+.if-wanted .if-wa-nail-shadow { fill: rgba(0, 0, 0, 0.35); }
+.if-wanted .if-wa-nail-shine { fill: rgba(255, 255, 255, 0.45); }
+
+/* Rope and net: a hemp rope, cork floats, a fishing net over two corners, a starfish. */
+.table-image-frame.if-netrope {
+  --if-nr-rope: #c7a46a;
+  --if-nr-rope-dark: #7d5d2f;
+  --if-nr-net: rgba(226, 214, 186, 0.8);
+}
+
+.if-netrope .if-nr-strand { fill: var(--if-nr-rope); }
+.if-netrope .if-nr-groove { fill: var(--if-nr-rope-dark); }
+.if-netrope .if-nr-edge { stroke: #4a3519; }
+.if-netrope .if-nr-shadow { stroke: rgba(0, 0, 0, 0.35); }
+.if-netrope .if-nr-light { stroke: rgba(255, 244, 214, 0.18); }
+.if-netrope .if-nr-float { fill: #b5562c; stroke: #5a2610; stroke-width: 0.6px; }
+.if-netrope .if-nr-float-band { stroke: rgba(40, 18, 6, 0.6); }
+.if-netrope .if-nr-mesh { stroke: var(--if-nr-net); }
+.if-netrope .if-nr-knot { stroke: var(--if-nr-net); }
+.if-netrope .if-nr-star { fill: #e07a3c; stroke: #8c3c14; }
+.if-netrope .if-nr-star-dots { stroke: rgba(255, 220, 170, 0.8); }
+
+.table-image-frame.if-netrope > .if-nr-net {
+  animation: if-nr-sway 9s ease-in-out infinite alternate;
+}
+
+.table-image-frame.if-netrope > .if-nr-net--tl { transform-origin: 0 0; }
+.table-image-frame.if-netrope > .if-nr-net--br { transform-origin: 100% 100%; animation-delay: -4s; }
+
+@keyframes if-nr-sway {
+  from {
+    transform: rotate(-1.2deg);
+  }
+
+  to {
+    transform: rotate(1.2deg);
+  }
+}
+
+/* Ship's hull: tarred oak planks, brass brackets and a plate. */
+.table-image-frame.if-hull {
+  --if-hu-wood: #6b4a2b;
+}
+
+.if-hull .if-hu-wood { fill: var(--if-hu-wood); }
+.if-hull .if-hu-wood--0 { fill: color-mix(in srgb, var(--if-hu-wood), #fff 12%); }
+.if-hull .if-hu-wood--1 { fill: color-mix(in srgb, var(--if-hu-wood), #000 12%); }
+.if-hull .if-hu-wood--2 { fill: color-mix(in srgb, var(--if-hu-wood), #000 26%); }
+.if-hull .if-hu-wood--3 { fill: var(--if-hu-wood); }
+.if-hull .if-hu-grain { stroke: rgba(30, 18, 8, 0.28); }
+.if-hull .if-hu-seam { stroke: rgba(18, 10, 4, 0.85); }
+.if-hull .if-hu-nail { stroke: rgba(24, 14, 6, 0.75); }
+.if-hull .if-hu-edge { stroke: #1d1209; }
+.if-hull .if-hu-brass-light { stop-color: #e9c879; }
+.if-hull .if-hu-brass-dark { stop-color: #8a6224; }
+.if-hull .if-hu-bracket { stroke: rgba(50, 32, 8, 0.8); }
+.if-hull .if-hu-rivet { fill: #5c4118; stroke: rgba(255, 232, 170, 0.6); stroke-width: 0.5px; }
+.if-hull .if-hu-engrave { stroke: rgba(70, 46, 12, 0.6); }
+
+/* Treasure map: old paper scorched at its edge, a graduated border, a rose, a trail to the X. */
+.table-image-frame.if-treasuremap {
+  --if-tm-paper: #e9d6a8;
+  --if-tm-paper-edge: #c49a58;
+  --if-tm-ink: #3a2612;
+}
+
+.if-treasuremap .if-tm-paper { stop-color: var(--if-tm-paper); }
+.if-treasuremap .if-tm-paper-edge { stop-color: var(--if-tm-paper-edge); }
+.if-treasuremap .if-tm-scorch { stroke: rgba(92, 46, 12, 0.75); }
+.if-treasuremap .if-tm-char { stroke: #1c0f05; }
+.if-treasuremap .if-tm-rule { stroke: var(--if-tm-ink); }
+.if-treasuremap .if-tm-ink { fill: var(--if-tm-ink); }
+.if-treasuremap .if-tm-x { stroke: #a8261a; }
+.if-treasuremap .if-tm-rose-ring { stroke: var(--if-tm-ink); }
+.if-treasuremap .if-tm-rose { fill: #f1e2bd; stroke: var(--if-tm-ink); }
+.if-treasuremap .if-tm-rose--dark { fill: var(--if-tm-ink); }

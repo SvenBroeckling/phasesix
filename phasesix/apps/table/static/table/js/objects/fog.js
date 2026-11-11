@@ -23,7 +23,7 @@ import { battlemapAt, readGrid, toLocal } from "./grid.js";
  * The looks of unexplored fog; the server checks the same ids (`FOG_STYLES`).
  * @type {readonly string[]}
  */
-export const FOG_STYLES = ["plain", "fog", "clouds", "darkness", "stars", "parchment", "ink", "frost", "arcane", "static"];
+export const FOG_STYLES = ["plain", "fog", "clouds", "darkness", "stars", "parchment", "ink", "frost", "arcane", "static", "seachart", "deepwater"];
 export const DEFAULT_FOG_STYLE = "plain";
 /** Samples on the mask's longer side. */
 export const MASK_SIDE = 256;
