@@ -458,7 +458,11 @@ class PetPanelView(TemplateView):
 
 
 class PetRollView(View):
-    """Roll a pet's fixed foe action or initiative; client dice fields are ignored."""
+    """Roll a pet's foe action or initiative; client dice fields are ignored.
+
+    An initiative roll is stored for a combatant who has none yet, like
+    ``combat.roll``; the roll itself is shown and saved either way.
+    """
 
     http_method_names = ["post"]
 
@@ -467,14 +471,28 @@ class PetRollView(View):
         pet = token.character_foe
         if mode == "action" and action_pk is not None:
             action = get_object_or_404(FoeAction, pk=action_pk, foe_id=pet.foe_id)
+            roll_string = f"{max(action.skill, 1)}d6"
         elif mode == "initiative" and action_pk is None:
             action = None
+            roll_string = f"{max(combat.initiative_dice(token), 1)}d6"
         else:
             raise Http404
-        with transaction.atomic():
-            roll = dice.roll_pet(token, request.user, action=action)
-            if action is None and roll and combat.is_combatant(token):
-                combat.store_initiative(token.table, token.pk, roll.get_sum())
+        # No transaction around it: the roll is broadcast and sent to Discord
+        # at once, so it must stay saved even if storing the initiative fails.
+        roll = dice.roll_for_token(token, request.user, roll_string, action=action)
+        if action is None and roll and combat.is_combatant(token):
+            try:
+                combat.store_initiative(
+                    token.table, token.pk, roll.get_sum(), keep_rolled=True
+                )
+            except protocol.ProtocolError as error:
+                message = _(
+                    "The roll counts, but its initiative was not stored: %(reason)s"
+                ) % {"reason": error}
+                return JsonResponse(
+                    {"status": "error", "error": message, "roll_id": roll.pk},
+                    status=409,
+                )
         return JsonResponse(
             {"status": "ok" if roll else "manual", "roll_id": roll.pk if roll else None}
         )

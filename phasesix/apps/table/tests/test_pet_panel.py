@@ -195,6 +195,24 @@ class PetPanelTest(FoePanelFixtures):
         self.assertEqual(messages[-1]["character_foe_id"], self.pet.pk)
         self.assertEqual(messages[-1]["token_id"], str(self.token.pk))
         self.assertTrue(messages[-1]["initiative"])
+        self.assertEqual(saved.character_foe, self.pet)
+
+        # Like combat.roll, a second roll keeps the stored initiative.
+        with fixed_roll(1, 1, 1), self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(self.url("table:pet_roll", mode="initiative"))
+        self.assertEqual(response.json()["status"], "ok")
+        self.assertEqual(Combatant.objects.get(token=self.token).initiative, 7)
+
+        # A combat that ended meanwhile is a conflict; the shown roll stays saved.
+        Combatant.objects.filter(token=self.token).delete()
+        with (
+            patch("apps.table.combat.is_combatant", return_value=True),
+            fixed_roll(2, 2, 2),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            response = self.client.post(self.url("table:pet_roll", mode="initiative"))
+        self.assertEqual(response.status_code, 409)
+        self.assertTrue(Roll.objects.filter(pk=response.json()["roll_id"]).exists())
 
     def test_foreign_actions_users_and_methods_cannot_roll(self):
         other_foe = Foe.objects.create(name_en="Other", type=self.foe.type)

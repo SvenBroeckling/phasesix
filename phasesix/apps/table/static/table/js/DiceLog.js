@@ -1,33 +1,40 @@
 // @ts-check
 import { fetchJson } from "./http.js";
 import { t } from "./i18n.js";
+import { icon } from "./objects/icons.js";
 import { isUserColor, userColor } from "./userColors.js";
 
 /** @typedef {import("./types.js").DiceRoll} DiceRoll */
-/** @typedef {import("./types.js").Player} Player */
-/** @typedef {import("./types.js").OwnCharacter} OwnCharacter */
-/** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
+/** @typedef {import("./types.js").DiceLogEntry} DiceLogEntry */
+/** @typedef {DiceLogEntry & {color?: string}} LogEntry */
 
-/** @typedef {{roll_id: number | string, roller: string, character: {id: number, name: string} | null,
- *   pet: {id: string, name: string} | null, label: string, description: string, roll_string: string,
- *   modifier: number, minimum_roll: number, dice: {value: number, chain: number[]}[], total: number,
- *   at: number, color?: string}} LogEntry */
+/** Pages a reconnect loads at most to close the gap to the rolls it already shows. */
+const GAP_PAGES = 5;
 
-/** A private, read-only view of the server-authorized campaign roll history. */
+/**
+ * A private, read-only view of the server-authorized campaign roll history. It starts closed;
+ * the HUD bar's dice log button opens it (`onChange` tells the HUD what to show).
+ */
 export class DiceLog {
-  /** @param {{root: HTMLElement, url: string, players: Player[], store: ObjectStore,
-   *   myCharacters: OwnCharacter[]}} options */
-  constructor({ root, url, players, store, myCharacters }) {
+  /** @param {{root: HTMLElement, url: string,
+   *   onChange?: (state: {available: boolean, open: boolean, unread: number}) => void}} options */
+  constructor({ root, url, onChange }) {
     this.url = url;
-    this.players = new Map(players.map((player) => [player.user_id, player.name]));
-    this.store = store;
-    this.myCharacters = myCharacters;
+    this.onChange = onChange || (() => {});
     /** @type {Map<string, LogEntry>} */
     this.entries = new Map();
+    /** @type {Map<string, HTMLElement>} */
+    this.rows = new Map();
+    /** The entries' keys, newest (highest id) first, in the order of the list's rows. */
+    /** @type {string[]} */
+    this.order = [];
     /** @type {number | string | null} */
     this.nextBefore = null;
     this.loaded = false;
     this.enabled = false;
+    this.open = false;
+    /** Live rolls that arrived while the log was closed. */
+    this.unread = 0;
     this.loadingLatest = false;
     this.loadingOlder = false;
     this.refreshPending = false;
@@ -37,25 +44,27 @@ export class DiceLog {
 
     this.element = document.createElement("section");
     this.element.className = "table-dice-log";
+    this.element.id = `table-dice-log-${Math.random().toString(36).slice(2)}`;
     this.element.setAttribute("aria-label", t("diceLog.title"));
     this.element.hidden = true;
-    this.toggle = document.createElement("button");
-    this.toggle.type = "button";
-    this.toggle.className = "table-dice-log__toggle";
-    this.toggle.textContent = t("diceLog.title");
-    this.toggle.setAttribute("aria-expanded", "false");
+    const header = document.createElement("div");
+    header.className = "table-dice-log__header";
+    const title = document.createElement("span");
+    title.className = "table-dice-log__title";
+    title.textContent = t("diceLog.title");
+    this.close = document.createElement("button");
+    this.close.type = "button";
+    this.close.className = "table-dice-log__close";
+    this.close.title = t("diceLog.close");
+    this.close.setAttribute("aria-label", t("diceLog.close"));
+    this.close.append(icon("cross"));
+    header.append(title, this.close);
     this.body = document.createElement("div");
     this.body.className = "table-dice-log__body";
-    this.body.id = `table-dice-log-${Math.random().toString(36).slice(2)}`;
-    this.body.hidden = true;
-    this.toggle.setAttribute("aria-controls", this.body.id);
     this.status = document.createElement("p");
     this.status.className = "table-dice-log__status";
     this.list = document.createElement("ol");
     this.list.className = "table-dice-log__list";
-    this.announcement = document.createElement("p");
-    this.announcement.className = "table-dice-log__announce";
-    this.announcement.setAttribute("aria-live", "polite");
     this.older = document.createElement("button");
     this.older.type = "button";
     this.older.className = "table-dice-log__older";
@@ -66,24 +75,31 @@ export class DiceLog {
     this.retry.className = "table-dice-log__older";
     this.retry.textContent = t("diceLog.retry");
     this.retry.hidden = true;
-    this.body.append(this.status, this.list, this.older, this.retry, this.announcement);
-    this.element.append(this.toggle, this.body);
-    root.append(this.element);
-    this.toggle.addEventListener("click", () => this.setOpen(this.body.hidden));
+    this.body.append(this.status, this.list, this.older, this.retry);
+    this.element.append(header, this.body);
+    // Outside the panel, so new rolls are announced while it is closed too.
+    this.announcement = document.createElement("p");
+    this.announcement.className = "table-dice-log__announce";
+    this.announcement.setAttribute("aria-live", "polite");
+    root.append(this.element, this.announcement);
+    this.close.addEventListener("click", () => this.setOpen(false));
     this.older.addEventListener("click", () => this.loadOlder());
     this.retry.addEventListener("click", () => {
       if (this.errorAction === "older") void this.loadOlder();
       else void this.loadLatest();
     });
-    // A phone starts with just a narrow handle; opening it makes a short bottom sheet.
-    this.setOpen(!globalThis.matchMedia?.("(max-width: 576px)").matches);
   }
 
   /** @param {boolean} open */
   setOpen(open) {
-    this.body.hidden = !open;
-    this.element.classList.toggle("is-open", open);
-    this.toggle.setAttribute("aria-expanded", String(open));
+    this.open = open;
+    if (open) this.unread = 0;
+    this.element.hidden = !(this.enabled && open);
+    this._changed();
+  }
+
+  toggle() {
+    this.setOpen(!this.open);
   }
 
   /** Called on each socket state. A reconnect fills gaps without discarding older pages. */
@@ -92,50 +108,44 @@ export class DiceLog {
       this.enabled = false;
       this.element.hidden = true;
       this.generation++;
-      this.entries.clear();
+      this._clear();
       this.nextBefore = null;
       this.loaded = false;
       this.errorAction = null;
+      this.unread = 0;
       this.announcement.textContent = "";
-      this._render();
+      this._renderStatus();
+      this._changed();
       return;
     }
     this.enabled = true;
-    this.element.hidden = false;
+    this.element.hidden = !this.open;
+    this._changed();
     void this.loadLatest();
   }
 
-  /** @param {DiceRoll} roll */
+  /**
+   * A live roll: the same entry the history serves, so it needs no refetch.
+   * @param {DiceRoll} roll
+   */
   addLive(roll) {
     const key = this._key(roll.roll_id);
     if (!this.enabled || !key) return;
     const newRoll = !this.entries.has(key);
-    const character = this._visibleCharacter(roll.character_id);
-    const pet = this._visiblePet(roll.character_foe_id);
-    const roller = character?.name || this.players.get(roll.by_user_id) || t("diceLog.gm");
-    this._merge([{ roll_id: roll.roll_id, roller, character, pet, label: roll.header,
-      description: roll.description, roll_string: roll.roll_string, modifier: roll.modifier,
-      minimum_roll: roll.minimum_roll, dice: roll.dice, total: roll.total, at: roll.at,
+    this._merge([{ roll_id: roll.roll_id, at: roll.at, roller: roll.roller, pet: roll.pet,
+      header: roll.header, description: roll.description, roll_string: roll.roll_string,
+      modifier: roll.modifier, minimum_roll: roll.minimum_roll, total: roll.total, dice: roll.dice,
       color: isUserColor(roll.player_color) ? roll.player_color : userColor(roll.by_user_id) }]);
-    if (newRoll) this.announcement.textContent = `${roller}: ${roll.header} ${roll.total}`;
-    // The history endpoint has the persisted roller/pet names and may correct the provisional row.
-    void this.loadLatest();
+    if (!newRoll) return;
+    this.announcement.textContent = `${this._roller(this.entries.get(key))}: ${roll.header} ${roll.total}`;
+    if (!this.open) {
+      this.unread++;
+      this._changed();
+    }
   }
 
-  /** @param {number | null} id */
-  _visibleCharacter(id) {
-    if (id == null) return null;
-    const own = this.myCharacters.find((character) => character.id === id);
-    const token = this.store.all().find((object) => object.kind === "token" && object.data.character_id === id);
-    const name = token?.data.name || own?.name;
-    return name ? { id, name } : null;
-  }
-
-  /** @param {number | null | undefined} id */
-  _visiblePet(id) {
-    if (id == null) return null;
-    const token = this.store.all().find((object) => object.kind === "token" && object.data.character_foe_id === id);
-    return token?.data.name ? { id: String(id), name: token.data.name } : null;
+  _changed() {
+    this.onChange({ available: this.enabled, open: this.enabled && this.open, unread: this.unread });
   }
 
   /** @param {number | string} id */
@@ -144,16 +154,82 @@ export class DiceLog {
     return /^\d+$/.test(key) ? key : "";
   }
 
-  /** @param {LogEntry[]} rolls */
+  /** @param {LogEntry | undefined} entry */
+  _roller(entry) {
+    return entry?.roller || t("diceLog.gm");
+  }
+
+  /**
+   * Add or update rows; only the rows of these rolls are touched.
+   * @param {LogEntry[]} rolls
+   */
   _merge(rolls) {
     for (const roll of rolls) {
       const key = this._key(roll.roll_id);
       if (!key) continue;
-      this.entries.set(key, { ...this.entries.get(key), ...roll });
+      const entry = { ...this.entries.get(key), ...roll };
+      this.entries.set(key, entry);
+      const row = this._row(entry);
+      const old = this.rows.get(key);
+      this.rows.set(key, row);
+      if (old) {
+        old.replaceWith(row);
+        continue;
+      }
+      const index = this._position(BigInt(key));
+      this.order.splice(index, 0, key);
+      const next = this.rows.get(this.order[index + 1]);
+      this.list.insertBefore(row, next || null);
     }
-    this._render();
+    this._renderStatus();
   }
 
+  /**
+   * Where a new id goes in the newest-first order (a binary search).
+   * @param {bigint} id
+   */
+  _position(id) {
+    let low = 0;
+    let high = this.order.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (BigInt(this.order[middle]) > id) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+
+  _clear() {
+    this.entries.clear();
+    this.rows.clear();
+    this.order = [];
+    this.list.replaceChildren();
+  }
+
+  /**
+   * Remove the rows up to `id`, keeping the newer (live) ones.
+   * @param {bigint} id
+   */
+  _dropUpTo(id) {
+    const index = this._position(id + 1n);
+    for (const key of this.order.splice(index)) {
+      this.rows.get(key)?.remove();
+      this.rows.delete(key);
+      this.entries.delete(key);
+    }
+  }
+
+  /** @param {number | string} before */
+  _pageUrl(before) {
+    const url = new URL(this.url, globalThis.location?.href || "http://localhost/");
+    url.searchParams.set("before", String(before));
+    return url.toString();
+  }
+
+  /**
+   * The newest page. After a reconnect it pages back until it meets the rolls shown before
+   * (at most `GAP_PAGES`); a longer gap drops those, so "older" continues without a hole.
+   */
   async loadLatest() {
     if (!this.enabled) return;
     if (this.loadingLatest) {
@@ -162,19 +238,34 @@ export class DiceLog {
     }
     this.loadingLatest = true;
     const generation = this.generation;
-    this._render();
+    // The newest roll shown before this load: the new pages have to reach it.
+    const known = this.loaded && this.order.length ? BigInt(this.order[0]) : null;
+    const reaches = (/** @type {LogEntry[]} */ rolls) =>
+      known === null || rolls.some((roll) => BigInt(this._key(roll.roll_id) || "0") <= known);
+    this._renderStatus();
     try {
-      const page = await fetchJson(this.url);
+      let page = await fetchJson(this.url);
+      const rolls = [...page.rolls];
+      for (let pages = 1; !reaches(rolls) && page.next_before != null && pages < GAP_PAGES; pages++) {
+        if (generation !== this.generation || !this.enabled) return;
+        page = await fetchJson(this._pageUrl(page.next_before));
+        rolls.push(...page.rolls);
+      }
       if (generation !== this.generation || !this.enabled) return;
-      this._merge(page.rolls);
-      if (!this.loaded || this.nextBefore === null) this.nextBefore = page.next_before;
+      if (!reaches(rolls) && page.next_before != null) {
+        this._dropUpTo(/** @type {bigint} */ (known));
+        this.nextBefore = page.next_before;
+      } else if (!this.loaded) {
+        this.nextBefore = page.next_before;
+      }
+      this._merge(rolls);
       this.loaded = true;
       this.errorAction = null;
     } catch (_error) {
       if (generation === this.generation) this.errorAction = "latest";
     } finally {
       this.loadingLatest = false;
-      if (generation === this.generation) this._render();
+      if (generation === this.generation) this._renderStatus();
       if (this.refreshPending && this.enabled) {
         this.refreshPending = false;
         void this.loadLatest();
@@ -187,11 +278,9 @@ export class DiceLog {
     this.loadingOlder = true;
     const generation = this.generation;
     const before = this.nextBefore;
-    this._render();
+    this._renderStatus();
     try {
-      const url = new URL(this.url, globalThis.location?.href || "http://localhost/");
-      url.searchParams.set("before", String(before));
-      const page = await fetchJson(url.toString());
+      const page = await fetchJson(this._pageUrl(before));
       if (generation !== this.generation || !this.enabled) return;
       this._merge(page.rolls);
       this.nextBefore = page.next_before;
@@ -200,20 +289,14 @@ export class DiceLog {
       if (generation === this.generation) this.errorAction = "older";
     } finally {
       this.loadingOlder = false;
-      if (generation === this.generation) this._render();
+      if (generation === this.generation) this._renderStatus();
     }
   }
 
-  _render() {
-    this.list.replaceChildren();
-    const entries = [...this.entries.values()].sort((a, b) => {
-      const left = BigInt(this._key(a.roll_id));
-      const right = BigInt(this._key(b.roll_id));
-      return left < right ? 1 : left > right ? -1 : 0;
-    });
-    for (const entry of entries) this.list.append(this._row(entry));
+  _renderStatus() {
+    const empty = !this.order.length;
     this.status.textContent = this.errorAction ? t("diceLog.loadError")
-      : !entries.length ? (this.loadingLatest ? t("diceLog.loading") : t("diceLog.empty")) : "";
+      : empty ? (this.loadingLatest ? t("diceLog.loading") : t("diceLog.empty")) : "";
     this.status.hidden = !this.status.textContent;
     this.retry.hidden = !this.errorAction;
     this.older.hidden = this.nextBefore == null;
@@ -229,7 +312,7 @@ export class DiceLog {
     const head = document.createElement("div");
     head.className = "table-dice-log__head";
     const roller = document.createElement("strong");
-    roller.textContent = entry.roller;
+    roller.textContent = this._roller(entry);
     const time = document.createElement("time");
     const date = new Date(entry.at);
     if (!Number.isNaN(date.getTime())) {
@@ -241,7 +324,7 @@ export class DiceLog {
     head.append(roller, time);
     const label = document.createElement("div");
     label.className = "table-dice-log__label";
-    label.textContent = entry.label || entry.pet?.name || entry.character?.name || t("diceLog.roll");
+    label.textContent = entry.header || entry.pet || t("diceLog.roll");
     const detail = document.createElement("div");
     detail.className = "table-dice-log__detail";
     const dice = entry.dice.map((die) => die.chain?.join(" + ") || String(die.value)).join(", ");

@@ -35,6 +35,7 @@ table.canCopyOrDelete = (object) => Table.prototype.canCopyOrDelete.call(table, 
 table._tableMenuItems = (x, y) => Table.prototype._tableMenuItems.call(table, x, y);
 table.addMarker = (at) => Table.prototype.addMarker.call(table, at);
 table.restyleMarker = (object) => Table.prototype.restyleMarker.call(table, object);
+table._markerItems = (object, x, y) => Table.prototype._markerItems.call(table, object, x, y);
 
 const marker = (createdBy, locked = false) => ({
   id: `marker-${createdBy}`, kind: "marker",
@@ -100,9 +101,14 @@ await table.restyleMarker(marker(7));
 assert.deepEqual(calls.shift(), ["update", "marker-7", { name: "Magic circle", data: { group: "effect", style: "magic-circle" } }]);
 const named = marker(7);
 named.data.name = "Mystery gate";
+table.store.get = (id) => id === "marker-7" ? named : marker(8);
 await table.restyleMarker(named);
 assert.deepEqual(calls.shift(), ["update", "marker-7", { data: { group: "effect", style: "magic-circle" } }], "custom names survive restyling");
 await table.restyleMarker(marker(8));
+assert.equal(calls.length, 0);
+// Deleted while the picker was open: nothing is sent for the stale object.
+table.store.get = () => undefined;
+await table.restyleMarker(marker(7));
 assert.equal(calls.length, 0);
 
 table.markerPicker.open = async () => null;

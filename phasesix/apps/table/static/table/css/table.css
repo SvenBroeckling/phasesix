@@ -1258,7 +1258,9 @@
   box-shadow: 0 0 0 4px rgba(var(--table-accent-rgb), 0.3), 0 1px 4px rgba(var(--table-black-rgb), 0.5);
 }
 
-/* The pen tool's draft, in world space with screen-size lines. */
+/* The pen tool's draft, in world space with screen-size lines. It lies in the world's stacking
+   context, above the layers (map 1, objects 2, tokens 3) and table effects (up to 4), so its nodes
+   and segment preview stay visible over maps and images while drawing. */
 .table-viewport.is-path-drawing,
 .table-viewport.is-path-drawing .table-object {
   cursor: crosshair;
@@ -1268,6 +1270,7 @@
   position: absolute;
   top: 0;
   left: 0;
+  z-index: 5;
   width: 1px;
   height: 1px;
   overflow: visible;
@@ -3056,7 +3059,8 @@ body.is-transforming .table-step-arrows {
 }
 
 .table-token-transform-toggle[hidden] { display: none; }
-.table-token-transform-toggle::before { content: "⤢"; font-size: 24px; line-height: 1; }
+.table-token-transform-toggle { display: inline-flex; align-items: center; justify-content: center; }
+.table-token-transform-toggle .table-icon { width: 20px; height: 20px; }
 .table-token-transform-toggle[aria-pressed="true"] { background: var(--table-accent); color: rgb(var(--table-panel-rgb)); }
 .table-token-transform-toggle:focus-visible { outline: 3px solid var(--table-accent); outline-offset: 3px; }
 
@@ -3156,31 +3160,6 @@ body.is-transforming .table-step-arrows {
   font-size: 11px;
   white-space: nowrap;
 }
-
-.table-selection-mode {
-  position: absolute;
-  bottom: 16px;
-  left: 16px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 8px;
-  pointer-events: auto;
-  color: var(--table-text);
-  background: rgba(var(--table-panel-rgb), 0.86);
-  border: 1px solid rgba(var(--table-accent-rgb), 0.3);
-  border-radius: 8px;
-}
-
-.table-selection-mode[hidden] { display: none; }
-.table-selection-mode select {
-  color: inherit;
-  background: rgb(var(--table-panel-rgb));
-  border: 1px solid rgba(var(--table-accent-rgb), 0.45);
-  border-radius: 4px;
-  padding: 3px 6px;
-}
-.table-selection-mode select:focus-visible { outline: 2px solid var(--table-accent); outline-offset: 2px; }
 
 /* ---- Pings (Ping.js) -------------------------------------------------------------------- */
 
@@ -4655,7 +4634,7 @@ body.is-transforming .table-step-arrows {
 .table-dice-log[hidden],
 .table-dice-log [hidden] { display: none !important; }
 
-.table-dice-log__toggle,
+.table-dice-log__close,
 .table-dice-log__older {
   color: var(--table-text);
   background: transparent;
@@ -4663,25 +4642,31 @@ body.is-transforming .table-step-arrows {
   cursor: pointer;
 }
 
-.table-dice-log__toggle {
+.table-dice-log__header {
   flex: none;
-  width: 100%;
-  min-height: 36px;
-  padding: 7px 12px;
-  text-align: left;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
 }
 
-.table-dice-log__toggle::after {
-  content: "⌄";
-  float: right;
-  color: var(--table-accent);
+.table-dice-log__title { font-weight: 600; }
+
+.table-dice-log__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  color: var(--table-muted);
+  border-radius: 6px;
 }
 
-.table-dice-log.is-open .table-dice-log__toggle::after { transform: rotate(180deg); }
-.table-dice-log__toggle:hover,
-.table-dice-log__older:hover { background: rgba(var(--table-accent-rgb), 0.12); }
-.table-dice-log__toggle:focus-visible,
+.table-dice-log__close .table-icon { width: 16px; height: 16px; }
+.table-dice-log__close:hover,
+.table-dice-log__older:hover { color: var(--table-text); background: rgba(var(--table-accent-rgb), 0.12); }
+.table-dice-log__close:focus-visible,
 .table-dice-log__older:focus-visible { outline: 2px solid var(--table-accent); outline-offset: -2px; }
 
 .table-dice-log__body { min-height: 0; overflow: auto; border-top: 1px solid rgba(var(--table-accent-rgb), 0.2); }
@@ -4734,7 +4719,7 @@ body.is-transforming .table-step-arrows {
     max-height: min(42dvh, 330px);
     border-radius: 12px 12px 8px 8px;
   }
-  .table-dice-log__toggle { min-height: 44px; }
+  .table-dice-log__close { width: 44px; height: 44px; }
 }
 
 /* Switched off in the Performance tab (effectSettings.js): panels and bars no longer blur what
@@ -6850,10 +6835,34 @@ body:has(.table-root) {
   }
 }
 
-.table-hud__ruler.is-active {
+.table-hud__ruler.is-active,
+.table-hud__dice-log.is-active {
   color: var(--table-accent) !important;
   background: rgba(var(--table-accent-rgb), 0.2) !important;
 }
+
+/* The dice log button counts the rolls that came in while the log was closed. */
+.table-hud__dice-log { position: relative; }
+
+.table-hud__badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  color: rgb(var(--table-panel-rgb));
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  background: var(--table-accent);
+  border-radius: 7px;
+  pointer-events: none;
+}
+
+.table-hud__badge[hidden] { display: none; }
 
 /* A player's own character: a portrait badge in the top left corner, below the link back to
    the campaign, like a game's player frame. On phones only the round portrait. */

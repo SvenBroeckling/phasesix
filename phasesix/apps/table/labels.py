@@ -75,6 +75,9 @@ def table_labels() -> dict[str, str]:
         "diceLog.retry": pgettext("table", "Retry"),
         "diceLog.gm": pgettext("table", "GM"),
         "diceLog.roll": pgettext("table dice log", "Roll"),
+        "diceLog.close": pgettext("table", "Close dice log"),
+        "diceLog.unreadOne": pgettext("table", "Dice log: 1 new roll"),
+        "diceLog.unread": pgettext("table", "Dice log: {count} new rolls"),
         "map.title": pgettext("table", "Battlemap"),
         "map.use": pgettext("table", "Use as battlemap"),
         "map.grid": pgettext("table", "Show grid"),
@@ -95,7 +98,10 @@ def table_labels() -> dict[str, str]:
         "inspector.hidden": pgettext("table", "Hidden from players"),
         "inspector.locked": pgettext("table", "Locked"),
         "inspector.layer": pgettext("table", "Layer"),
-        "selection.mode": pgettext("table", "Select"),
+        "selection.switch": pgettext("table", "Box selection: {mode}"),
+        "selection.altHint": pgettext(
+            "table", "Click to switch. Hold Alt while dragging for the other mode."
+        ),
         "selection.tokens": pgettext("table", "Tokens"),
         "selection.all": pgettext("table", "All objects"),
         "arrange.left": pgettext("table", "Align left edges"),

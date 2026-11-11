@@ -10,6 +10,7 @@ class Element {
     this.attributes = {};
     this.classes = new Set();
     this.classList = {
+      add: (...names) => names.forEach((name) => this.classes.add(name)),
       contains: (name) => this.classes.has(name),
       toggle: (name, force) => (force ? this.classes.add(name) : this.classes.delete(name)),
     };
@@ -29,7 +30,7 @@ class Element {
   }
 }
 
-globalThis.document = { createElement: () => new Element() };
+globalThis.document = { createElement: () => new Element(), createElementNS: () => new Element() };
 globalThis.requestAnimationFrame = () => 1;
 
 const overlay = new Element();

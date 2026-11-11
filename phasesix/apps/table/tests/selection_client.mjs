@@ -95,6 +95,19 @@ assert.deepEqual(marquee(tokens, "tokens", false, false), ["token"]);
 assert.deepEqual(marquee(tokens, "tokens", true, false), ["token", "note"]);
 assert.deepEqual(marquee(tokens, "all", true, false), ["token"]);
 assert.deepEqual(marquee(tokens, "all", false, true), ["token", "note", "hidden"]);
+// A click (no drag) selects a locked object for the GM, for its Inspector; never for a player.
+function click(target, gm) {
+  const chosen = new Selection();
+  const table = { _marquee: { pointerId: 1, startX: 0, startY: 0, additive: false, dragged: false, clickTarget: target },
+    marqueeElement: { hidden: false }, store: { me: { is_gm: gm } }, selection: chosen,
+    _clickSelectable: Table.prototype._clickSelectable };
+  Table.prototype._onMarqueeEnd.call(table, { pointerId: 1, clientX: 0, clientY: 0, altKey: false });
+  return [...chosen.ids];
+}
+assert.deepEqual(click(tokens[3], true), ["locked"]);
+assert.deepEqual(click(tokens[3], false), []);
+assert.deepEqual(click(tokens[2], false), []);
+assert.deepEqual(click(tokens[1], false), ["note"]);
 assert.equal(Table.prototype.canEdit.call({ store: { me: { is_gm: false, user_id: 1 } }, isViewer: false,
   permissions: { edit_all: true } }, obj("fogged", 0, 0, 10, 10, 0, { fogged: true })), false);
 const preview = { selection, marqueeElement: { dataset: {} }, marqueeModeLabel: { textContent: "" } };
@@ -105,6 +118,7 @@ const menuTable = { store: { me: { is_gm: true } }, selection: { has: () => true
   camera: { screenToWorld: (x, y) => ({ x, y }) },
   canOpenCharacter: () => false, canEdit: () => true, isMaster: true,
   _selectedObjects: () => [a, b], _combatItems: () => [], _lightItems: () => [], _creditItems: () => [] };
+menuTable._markerItems = (object, x, y) => Table.prototype._markerItems.call(menuTable, object, x, y);
 menuTable.actions = { arrangementObjects: () => menuTable._selectedObjects(), arrange() {} };
 let labels = Table.prototype._menuAt.call(menuTable, a, 0, 0).items.map((item) => item.label);
 assert.ok(labels.includes("Align left edges"));
