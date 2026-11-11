@@ -1,21 +1,15 @@
 // @ts-check
 import { effectEnabled, EFFECTS_EVENT } from "./effectSettings.js";
+import { isTrailPlayerColor } from "./trailColors.js";
 
 /** @typedef {"steps" | "stars" | "sparks" | "rainbow"} TrailStyle */
 /** @typedef {{x: number, y: number, style: TrailStyle, color: string, playerColor: string,
  *   createdAt: number, expiresAt: number}} TrailEvent */
 
 const STYLES = new Set(["steps", "stars", "sparks", "rainbow"]);
-const PLAYER_COLOR = /^#[0-9a-f]{6}$/i;
-const AUTOMATIC_COLOR = /^hsl\((?:[0-9]|[1-9][0-9]|[12][0-9][0-9]|3[0-5][0-9]) 85% 62%\)$/;
 const RAINBOW_COLOR = /^hsl\((?:[0-9]|[1-9][0-9]|[12][0-9][0-9]|3[0-5][0-9]) 90% 65%\)$/;
 const FALLBACK = "var(--table-accent)";
 const DEFAULT_LIMIT = 64;
-
-/** @param {string | null | undefined} color */
-function safePlayerColor(color) {
-  return color && (PLAYER_COLOR.test(color) || AUTOMATIC_COLOR.test(color)) ? color : null;
-}
 
 /** Short-lived, visual-only marks in the camera-transformed world. No socket or model writes. */
 export class TokenTrailRenderer {
@@ -43,8 +37,8 @@ export class TokenTrailRenderer {
   }
 
   /** Add events returned by `TokenTrails.emit`; expired or invalid events are ignored.
-   * An optional existing player colour preserves automatic HSL colours that TokenTrails
-   * otherwise falls back to the theme accent for. This value is validated before CSS use.
+   * An optional current player colour can override the event's colour. Both are
+   * validated before CSS use.
    * @param {TrailEvent[]} events
    * @param {string | null} [colorOverride]
    * @returns {number} number of marks added
@@ -65,7 +59,8 @@ export class TokenTrailRenderer {
       mark.className = `table-token-trail table-token-trail--${event.style}`;
       mark.style.left = `${event.x}px`;
       mark.style.top = `${event.y}px`;
-      const playerColor = safePlayerColor(colorOverride) || safePlayerColor(event.playerColor) || FALLBACK;
+      const playerColor = isTrailPlayerColor(colorOverride) ? colorOverride
+        : isTrailPlayerColor(event.playerColor) ? event.playerColor : FALLBACK;
       const color = event.style === "rainbow" && RAINBOW_COLOR.test(event.color)
         ? event.color : playerColor;
       mark.style.setProperty("--trail-color", color);

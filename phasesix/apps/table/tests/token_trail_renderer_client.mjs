@@ -83,7 +83,8 @@ assert.equal(renderer.layer.children.at(-1).style.values["--trail-player-color"]
 
 const invalid = { ...emit("stars", now)[0], x: Infinity };
 assert.equal(renderer.add([invalid]), 0);
-const unsafe = { ...emit("sparks", now)[0], color: "url(javascript:bad)", playerColor: "bad" };
+const unsafe = { ...emit("sparks", now)[0], color: "url(javascript:bad)",
+  playerColor: "hsl(137 85% 62%);background:url(javascript:bad)" };
 assert.equal(renderer.add([unsafe]), 1);
 assert.equal(renderer.layer.children.at(-1).style.values["--trail-color"], "var(--table-accent)");
 assert.equal(renderer.layer.children.at(-1).style.values["--trail-player-color"], "var(--table-accent)");
@@ -114,6 +115,9 @@ assert.equal(renderer.active.length, 0, "system reduced-motion change clears exi
 assert.equal(renderer.add(emit("steps", now)), 0);
 osReduced = false;
 now = 1000;
+renderer.add(emit("steps", now, "hsl(137 85% 62%)"));
+assert.equal(renderer.layer.children[0].style.values["--trail-player-color"], "hsl(137 85% 62%)");
+renderer.clear();
 renderer.add(emit("steps", now), "hsl(137 85% 62%)");
 assert.equal(renderer.layer.children[0].style.values["--trail-player-color"], "hsl(137 85% 62%)");
 renderer.clear();
