@@ -6,6 +6,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import (
+    Http404,
     HttpResponse,
     HttpResponseRedirect,
     JsonResponse,
@@ -848,7 +849,25 @@ class XhrSidebarView(BaseSidebarView):
 
 
 class XhrCharacterSidebarView(BaseSidebarView):
+    """A character's card in the campaign sidebar (``character``) or its
+    portrait (``character_portrait``).
+
+    Who may see it is decided before anything is rendered: without a campaign
+    the character page's rule (``Character.may_view_card``), within one the
+    campaign's (a plot NPC as far as the plot reveals it, below). Other
+    templates of ``campaigns/sidebar/`` are not for characters: 404.
+    """
+
     model = Character
+    templates = ("character", "character_portrait")
+
+    def get_object(self, queryset=None):
+        if self.kwargs["sidebar_template"] not in self.templates:
+            raise Http404()
+        character = super().get_object(queryset)
+        if not character.may_view_card(self.request.user):
+            raise PermissionDenied()
+        return character
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -879,7 +898,9 @@ class XhrCharacterSidebarView(BaseSidebarView):
             if not context["may_view"]:
                 raise PermissionDenied()
         else:
-            context["may_view"] = False
+            # Without a campaign, get_object let only those through who may
+            # see the character page.
+            context["may_view"] = True
         # A plot NPC's sheet is only for its editors, not in the player preview.
         context["may_open_sheet"] = context["may_view"] and (
             not self.object.is_plot_npc
