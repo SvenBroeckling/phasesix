@@ -977,7 +977,7 @@ export const PATH_STYLES = {
     animatable: false,
     stamped: true,
     render(ctx) {
-      // A boot, then the round print of a wooden leg, in turns.
+      // A boot's sole and heel, then the round print of a wooden leg, in turns.
       const { width, spacing } = ctx.data;
       const print = width * 4;
       const random = ctx.random;
@@ -985,8 +985,8 @@ export const PATH_STYLES = {
         const peg = index % 2 === 1;
         const spot = beside(at, tangent, (peg ? 1 : -1) * print * 0.3);
         return peg
-          ? { name: "peg", x: spot.x, y: spot.y, angle, size: print * 0.95 }
-          : { name: "boot", x: spot.x, y: spot.y, angle: angle + between(random, -4, 4), size: print * between(random, 0.94, 1.04) };
+          ? { name: "peg", x: spot.x, y: spot.y, angle, size: print * 1.05 }
+          : { name: "shoe", x: spot.x, y: spot.y, angle: angle + between(random, -4, 4), size: print * between(random, 1.06, 1.14) };
       });
       placeStamps(ctx, stamps);
     },
@@ -1114,8 +1114,8 @@ export const PATH_STYLES = {
       const { color, width, spacing } = ctx.data;
       strokeCurve(ctx, { "stroke-width": Math.max(1, width * 0.6), "stroke-linecap": "butt", "stroke-dasharray": `${width * 2.2} ${width * 1.6}`, opacity: 0.85 });
       // The ships stand upright, as on a chart, their bows towards where the route goes on.
-      const size = width * 7;
-      const stamps = alongCurve(ctx, width * 18 * spacing, ({ at, tangent }) => ({ name: "ship", x: at.x, y: at.y - size * 0.28, angle: 0, size, mirror: tangent.x < 0, color: shade(color, -0.04) }));
+      const size = width * 8;
+      const stamps = alongCurve(ctx, width * 18 * spacing, ({ at, tangent }) => ({ name: "ship", x: at.x, y: at.y - size * 0.3, angle: 0, size, mirror: tangent.x < 0, color: shade(color, -0.04) }));
       placeStamps(ctx, stamps);
     },
   },
