@@ -114,6 +114,11 @@
   display: flex;
   gap: 1rem;
   align-items: flex-start;
+
+  // The input column may shrink below its content's width, so the file input and its path stay inside.
+  > .flex-grow-1 {
+    min-width: 0;
+  }
 }
 
 .plot-thumbnail {
