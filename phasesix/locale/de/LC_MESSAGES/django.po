@@ -12696,7 +12696,7 @@ msgstr "Dublone"
 #: apps/table/labels.py:405
 msgctxt "table"
 msgid "Whalebone"
-msgstr "Walbein"
+msgstr "Walknochen"
 
 #: apps/table/labels.py:406
 msgctxt "table"
