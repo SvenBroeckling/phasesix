@@ -1,5 +1,6 @@
 // @ts-check
 /** Isolated world-coordinate motion and visual trail events. No DOM or socket writes. */
+import { isTrailPlayerColor } from "./trailColors.js";
 
 const MIN_DURATION = 45;
 const MAX_DURATION = 180;
@@ -8,7 +9,6 @@ const TRAIL_SPACING = 20;
 const TRAIL_INTERVAL = 35;
 const TRAIL_LIMIT = 4;
 const TRAIL_LIFETIME = 650;
-const COLOR = /^#[0-9a-fA-F]{6}$/;
 const STYLES = new Set(["steps", "stars", "sparks", "rainbow"]);
 
 /** @typedef {{x: number, y: number}} Point */
@@ -101,7 +101,7 @@ export class TokenTrails {
     }
     if (length < TRAIL_SPACING) return [];
     const count = Math.min(TRAIL_LIMIT, Math.floor(length / TRAIL_SPACING));
-    const playerColor = COLOR.test(color || "") ? color : "var(--table-accent)";
+    const playerColor = isTrailPlayerColor(color) ? color : "var(--table-accent)";
     const events = Array.from({ length: count }, (_, index) => {
       const fraction = (index + 1) / count;
       return {

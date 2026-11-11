@@ -1,0 +1,103 @@
+/* Transient world-space marks under tokens. The world camera pans and zooms this layer. */
+.table-token-trail-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.table-token-trail {
+  position: absolute;
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  color: var(--trail-color, var(--table-accent));
+  transform: scale(calc(1 / var(--trail-scale, 1)));
+  transform-origin: center;
+  pointer-events: none;
+  animation-name: table-token-trail-fade;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+
+.table-token-trail::before,
+.table-token-trail::after {
+  position: absolute;
+  display: block;
+  content: "";
+}
+
+.table-token-trail--steps::before,
+.table-token-trail--steps::after {
+  width: 7px;
+  height: 11px;
+  border-radius: 60% 45% 50% 50%;
+  background: var(--trail-player-color, var(--table-accent));
+  box-shadow: 0 0 5px var(--trail-player-color, var(--table-accent));
+}
+.table-token-trail--steps::before { top: 2px; left: 2px; transform: rotate(-32deg); }
+.table-token-trail--steps::after { top: 8px; right: 2px; transform: rotate(32deg); }
+
+.table-token-trail--stars::before {
+  inset: 0;
+  background: var(--trail-color, var(--table-accent));
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 95%, 50% 72%, 21% 95%, 32% 57%, 2% 35%, 39% 35%);
+  filter: drop-shadow(0 0 4px var(--trail-color, var(--table-accent)));
+}
+.table-token-trail--stars::after {
+  inset: 7px;
+  border-radius: 50%;
+  background: rgba(var(--table-white-rgb, 255, 255, 255), 0.8);
+}
+
+.table-token-trail--sparks::before {
+  inset: 0;
+  background: var(--trail-color, var(--table-accent));
+  clip-path: polygon(50% 0, 59% 40%, 100% 50%, 59% 60%, 50% 100%, 41% 60%, 0 50%, 41% 40%);
+  filter: drop-shadow(0 0 5px var(--trail-color, var(--table-accent)));
+}
+.table-token-trail--sparks::after {
+  inset: 8px;
+  border-radius: 50%;
+  background: rgba(var(--table-white-rgb, 255, 255, 255), 0.9);
+}
+
+.table-token-trail--rainbow::before,
+.table-token-trail--rainbow::after {
+  width: 17px;
+  height: 10px;
+  border-radius: 50% 50% 0 0;
+  transform: rotate(-20deg);
+}
+.table-token-trail--rainbow::before {
+  top: 3px;
+  left: 1px;
+  border-top: 4px solid var(--trail-color, var(--table-accent));
+  border-left: 2px solid transparent;
+  border-right: 2px solid transparent;
+  filter: drop-shadow(0 0 3px var(--trail-color, var(--table-accent)));
+}
+.table-token-trail--rainbow::after {
+  top: 8px;
+  left: 2px;
+  width: 14px;
+  height: 7px;
+  border-top: 3px solid var(--trail-player-color, var(--table-accent));
+}
+
+@keyframes table-token-trail-fade {
+  0% { opacity: 0; }
+  15% { opacity: 0.95; }
+  55% { opacity: 0.72; }
+  100% { opacity: 0; }
+}
+
+/* The JavaScript gate also clears existing marks when these preferences change. */
+body.table-effect-off--image-effects .table-token-trail-layer,
+.table-root.is-effects-reduced .table-token-trail-layer { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .table-token-trail-layer { display: none; }
+}
