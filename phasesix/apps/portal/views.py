@@ -272,11 +272,15 @@ class UpdateImageFocalPointView(View):
 
         setattr(obj, f"{field_name}_focal_x", x)
         setattr(obj, f"{field_name}_focal_y", y)
+        # Render the sources before saving: one that can't be rendered saves nothing.
+        try:
+            urls = {
+                source: focal_source_url(obj, field_name, *parsed[source])
+                for source in sorted(sources)
+            }
+        except Exception:
+            return JsonResponse({"error": "Invalid image source."}, status=400)
         obj.save(update_fields=[f"{field_name}_focal_x", f"{field_name}_focal_y"])
-        urls = {
-            source: focal_source_url(obj, field_name, *parsed[source])
-            for source in sorted(sources)
-        }
         return JsonResponse({"x": x, "y": y, "sources": urls})
 
 

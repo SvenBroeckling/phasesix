@@ -100,7 +100,7 @@ def focal_image_attrs(
 
 FOCAL_SOURCE = re.compile(
     r"(?P<tag>thumbnail|image_url|backdrop_image_url)"
-    r" (?P<geometry>\d{1,4}(?:x\d{1,4})?|x\d{1,4})"
+    r" (?P<geometry>[1-9]\d{0,3}(?:x[1-9]\d{0,3})?|x[1-9]\d{0,3})"
     r"(?: (?P<unset>\d{1,3}% \d{1,3}%))?"
 )
 # No page renders a focal picture larger than this; a source can't ask for more.
@@ -123,20 +123,17 @@ def parse_focal_source(source):
 
 
 def focal_source_url(obj, field_name, tag, geometry, unset=None):
-    """The URL the tag of a focal source renders for obj's picture now."""
+    """The URL the tag of a focal source renders for obj's picture now; it
+    raises what the tag raises for a picture it can't render."""
     if tag == "image_url":
         return image_url(obj, geometry)
     if tag == "backdrop_image_url":
         return backdrop_image_url(obj, geometry)
-    try:
-        return get_thumbnail(
-            getattr(obj, field_name),
-            geometry,
-            crop=focal_crop(obj, field_name=field_name, unset=unset),
-        ).url
-    except Exception:
-        # The {% thumbnail %} tag shows nothing for an image it can't read.
-        return None
+    return get_thumbnail(
+        getattr(obj, field_name),
+        geometry,
+        crop=focal_crop(obj, field_name=field_name, unset=unset),
+    ).url
 
 
 @register.simple_tag

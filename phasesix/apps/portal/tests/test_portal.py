@@ -280,6 +280,7 @@ class ImageFocalPointTests(TestCase):
         for change in (
             {"x": 101},
             {"source": "thumbnail 9000x9000"},
+            {"source": "image_url 0x0"},
             {"source": "get_thumbnail 96x96"},
             {"source": [f"image_url {size}x{size}" for size in range(1, 22)]},
         ):
