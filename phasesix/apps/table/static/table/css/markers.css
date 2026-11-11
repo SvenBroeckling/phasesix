@@ -46,3 +46,106 @@ body.table-effect-off--image-effects .table-marker[data-group="effect"]::before,
 @media (prefers-reduced-motion: reduce) {
   .table-marker[data-group="effect"]::before { animation: none; }
 }
+
+/* Two-stage marker picker; names remain visible beside the SVG previews. */
+.table-marker-picker[hidden] { display: none; }
+
+.table-marker-picker {
+  position: fixed;
+  inset: 0;
+  z-index: var(--table-z-dialog, 18);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(var(--table-black-rgb, 0, 0, 0), 0.72);
+}
+
+.table-marker-picker__dialog {
+  box-sizing: border-box;
+  width: min(100%, 580px);
+  max-height: min(88vh, 720px);
+  overflow: auto;
+  padding: clamp(16px, 3vw, 28px);
+  color: var(--table-text, #dee2e6);
+  background: rgb(var(--table-panel-rgb, 22, 26, 34));
+  border: 1px solid rgba(var(--table-accent-rgb, 79, 143, 219), 0.48);
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(var(--table-black-rgb, 0, 0, 0), 0.56);
+}
+
+.table-marker-picker__title {
+  margin: 0 0 4px;
+  font-size: 1.35rem;
+}
+
+.table-marker-picker__prompt {
+  margin: 0 0 18px;
+  color: var(--table-muted, #aab0bc);
+}
+
+.table-marker-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 10px;
+}
+
+.table-marker-picker__choice,
+.table-marker-picker__action {
+  min-height: 44px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: rgba(var(--table-accent-rgb, 79, 143, 219), 0.1);
+  border: 1px solid rgba(var(--table-accent-rgb, 79, 143, 219), 0.42);
+  border-radius: 9px;
+}
+
+.table-marker-picker__choice {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  padding: 10px 6px;
+  text-align: center;
+}
+
+.table-marker-picker__choice:hover,
+.table-marker-picker__action:hover {
+  background: rgba(var(--table-accent-rgb, 79, 143, 219), 0.22);
+}
+
+.table-marker-picker__choice:focus-visible,
+.table-marker-picker__action:focus-visible {
+  outline: 2px solid var(--table-accent, #4f8fdb);
+  outline-offset: 2px;
+}
+
+.table-marker-picker__swatch {
+  display: block;
+  width: 40px;
+  height: 40px;
+  pointer-events: none;
+}
+
+.table-marker-picker__name {
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.table-marker-picker__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.table-marker-picker__action { padding: 8px 16px; }
+
+@media (max-width: 480px) {
+  .table-marker-picker { align-items: end; padding: 0; }
+  .table-marker-picker__dialog {
+    width: 100%;
+    max-height: 86vh;
+    border-radius: 16px 16px 0 0;
+  }
+}
