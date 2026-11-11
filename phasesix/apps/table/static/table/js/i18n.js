@@ -593,6 +593,7 @@ const ENGLISH = {
   "views.empty": "No saved views yet.",
   "views.go": "Go to {name}",
   "views.markers": "Markers",
+  "views.markersOthers": "Others",
   "views.goMarker": "Show marker {name}",
   "views.makeStart": "Make this the start view",
   "views.isStart": "The start view (click to remove)",

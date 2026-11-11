@@ -233,6 +233,8 @@ class TableDetailView(TemplateView):
             "max_upload_mb": settings.TABLE_MAX_UPLOAD_MB,
             "labels": table_labels(),
             "players": self.players() if participant else [],
+            # Whose markers the saved views popup lists as the GM's.
+            "gm_user_ids": self.table.gm_user_ids() if participant else [],
             "debug": settings.DEBUG,
         }
         # Everyone at the table reads the dice log, viewers too

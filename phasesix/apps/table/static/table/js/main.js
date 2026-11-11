@@ -17,6 +17,7 @@ const role = config.me?.role;
 const table = new Table(root, {
   sync: new SyncClient(config),
   players: config.players || [],
+  gmUserIds: config.gm_user_ids || [],
   maxUploadMb: config.max_upload_mb,
   characterPanelUrl: config.character_panel_url,
   foePanelUrl: config.foe_panel_url,
