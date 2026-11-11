@@ -1835,17 +1835,48 @@ class PlotNpcSheetAccessTests(TestCase):
                     # Without an uploaded sheet PDF the PDF view answers 404.
                     expected = 404 if name == "pdf" else 200
                     self.assertEqual(response.status_code, expected)
-        # A master plot's NPC is for staff and its creator.
-        url = reverse("characters:detail", kwargs={"slug": self.master_npc.slug})
-        for user, status in (
-            (self.staff, 200),
-            (self.creator, 200),
-            (self.game_master, 403),
-            (self.stranger, 403),
-            (None, 403),
+        # A master plot's NPC is for staff and its creator, its campaign
+        # sidebar card as well as its page.
+        for url in (
+            reverse("characters:detail", kwargs={"slug": self.master_npc.slug}),
+            self.campaign_sidebar_url(self.master_npc),
         ):
-            with self.subTest(user=user, npc="master"):
-                self.assertEqual(self.get_as(user, url).status_code, status)
+            for user, status in (
+                (self.staff, 200),
+                (self.creator, 200),
+                (self.game_master, 403),
+                (self.stranger, 403),
+                (None, 403),
+            ):
+                with self.subTest(user=user, npc="master", url=url):
+                    self.assertEqual(self.get_as(user, url).status_code, status)
+
+    def test_the_sidebar_card_follows_the_page_without_a_campaign(self):
+        from django.contrib.auth.models import AnonymousUser
+
+        loner = make_character(self.creator, name="Loner")
+        for character, user, may_view in (
+            # Without a campaign: the character page's rule.
+            (self.master_npc, self.stranger, False),
+            (self.master_npc, AnonymousUser(), False),
+            (self.master_npc, self.staff, True),
+            (loner, AnonymousUser(), True),
+            # A character of a campaign is judged by the campaign's view.
+            (self.npc, self.stranger, True),
+            (self.pc, AnonymousUser(), True),
+        ):
+            with self.subTest(character=character.name, user=str(user)):
+                self.assertEqual(character.may_view_card(user), may_view)
+
+        # Only the character templates of campaigns/sidebar/ render a character.
+        url = reverse(
+            "campaigns:xhr_character_sidebar",
+            kwargs={"pk": self.pc.pk, "sidebar_template": "npc"},
+        )
+        self.assertEqual(self.get_as(self.game_master, url).status_code, 404)
+        self.assertEqual(
+            self.get_as(None, self.campaign_sidebar_url(loner)).status_code, 200
+        )
 
     def test_npc_without_creator_is_not_open_to_everyone(self):
         self.npc.created_by = None

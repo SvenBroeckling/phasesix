@@ -337,6 +337,18 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
             return True
         return self.may_edit(user) or self.plot.may_edit(user)
 
+    def may_view_card(self, user):
+        """Whether ``user`` may see the character's card in a campaign sidebar
+        (picture, name, description; ``campaigns:xhr_character_sidebar``).
+
+        A character of a campaign is judged there: a PC's card is as public as
+        its sheet, a plot NPC is shown as far as the campaign's plot reveals it.
+        A character without a campaign follows its sheet (``may_view_sheet``):
+        a PC's is public, a plot NPC's (a master plot's, say) only for its
+        editors, as on the character page.
+        """
+        return self.pc_or_npc_campaign is not None or self.may_view_sheet(user)
+
     def get_absolute_url(self):
         return reverse("characters:detail", kwargs={"slug": self.slug})
 
