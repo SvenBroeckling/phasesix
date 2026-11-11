@@ -1162,7 +1162,6 @@ class TableConsumerTests(TransactionTestCase):
         self.assertIsNone(token["foe_id"])
         self.assertEqual(token["controlled_by"], [self.player.pk])
         self.assertIsNone(token["url"])
-        self.assertIsNone(token["full_image_url"])
         self.assertEqual((token["width"], token["height"]), (100, 100))
         self.assertEqual((token["x"], token["y"]), (450, 250))
         self.assertEqual(token["data"]["shape"], "round")

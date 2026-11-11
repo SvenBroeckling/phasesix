@@ -33,6 +33,11 @@ urlpatterns = [
     path("<int:pk>/cloth/", views.TableClothView.as_view(), name="cloth"),
     path("<int:pk>/plot-add/", views.TablePlotAddView.as_view(), name="plot_add"),
     path("<int:pk>/sources/", views.TableSourcesView.as_view(), name="sources"),
+    path(
+        "<int:pk>/portrait/<uuid:object_id>/",
+        views.TablePortraitView.as_view(),
+        name="portrait",
+    ),
     path("<int:pk>/props/", views.TablePropsView.as_view(), name="props"),
     path(
         "character/<int:pk>/",

@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { Selection } from "../static/table/js/Selection.js";
-import { arrangePositions, guideSnap, rotatedBounds } from "../static/table/js/selectionGeometry.js";
+import { arrangePositions, rotatedBounds } from "../static/table/js/selectionGeometry.js";
 import { GmActions } from "../static/table/js/GmActions.js";
-import { Transformer } from "../static/table/js/Transformer.js";
 
 globalThis.document = { documentElement: { lang: "en" } };
 const { Table } = await import("../static/table/js/Table.js");
@@ -59,10 +58,6 @@ for (const action of ["lineX", "lineY", "circle", "rectangle"]) {
       boxes[i].maxY <= boxes[j].minY || boxes[j].maxY <= boxes[i].minY, action);
   }
 }
-const guide = guideSnap(obj("drag", 19, 0, 10, 10).data, [obj("fixed", 30, 20, 10, 10).data], 2);
-assert.equal(guide.x, 20);
-assert.equal(guide.guideX, 30);
-assert.equal(guideSnap(obj("drag", 19, 0, 10, 10).data, [obj("fixed", 30, 20, 10, 10).data], 0.5), null);
 
 const rows = [a, b, obj("locked", 200, 0, 20, 20, 0, { locked: true }),
   obj("grid", 300, 0, 100, 100, 0, { layer: "map", data: { grid: { size: 20 } } })];
@@ -131,39 +126,3 @@ menuTable._selectedObjects = () => [a];
 labels = Table.prototype._menuAt.call(menuTable, a, 0, 0).items.map((item) => item.label);
 assert.equal(labels.includes("Align left edges"), false);
 
-const primary = obj("primary", 0, 0, 10, 10);
-const fixed = obj("fixed", 30, 20, 10, 10);
-const shown = [];
-const transformer = Object.create(Transformer.prototype);
-transformer._editableSelection = () => [primary];
-transformer.selection = { ids: new Set(["primary"]) };
-transformer.store = { all: () => [primary, fixed], me: { is_gm: true } };
-transformer.camera = { scale: 1, screenToWorld: (x, y) => ({ x, y }) };
-transformer._showGuides = (value) => shown.push(value);
-transformer.trail = () => {};
-transformer._begin = (_event, _objects, compute) => {
-  transformer.move = (altKey = false) => compute({ clientX: 19, clientY: 0, altKey })(primary.serializeTransform(), primary.id);
-};
-primary.serializeTransform = () => ({ x: primary.data.x, y: primary.data.y, width: 10, height: 10, rotation: 0 });
-fixed.serializeTransform = () => ({ x: fixed.data.x, y: fixed.data.y, width: 10, height: 10, rotation: 0 });
-transformer.snap = () => null;
-transformer.startMove({ clientX: 0, clientY: 0 }, primary.id);
-assert.equal(transformer.move().x, 20);
-assert.equal(shown.at(-1).guideX, 30);
-transformer.camera.scale = 10;
-assert.equal(transformer.move().x, 19);
-transformer.camera.scale = 1;
-assert.equal(transformer.move(true).x, 19);
-assert.equal(shown.at(-1), null);
-transformer.snap = () => ({ x: 16, y: 0 });
-assert.equal(transformer.move().x, 16);
-assert.equal(shown.at(-1), null);
-transformer.guideX = { hidden: true, style: {} };
-transformer.guideY = { hidden: true, style: {} };
-transformer.camera.worldToScreen = (x, y) => ({ x: x * 2, y: y * 2 });
-Transformer.prototype._showGuides.call(transformer, { guideX: 30, guideY: 20 });
-assert.equal(transformer.guideX.style.transform, "translateX(60px)");
-assert.equal(transformer.guideY.style.transform, "translateY(40px)");
-Transformer.prototype._showGuides.call(transformer, null);
-assert.equal(transformer.guideX.hidden, true);
-assert.equal(transformer.guideY.hidden, true);

@@ -41,7 +41,7 @@ from apps.table.forms import TableForm
 from apps.table.labels import table_labels
 from apps.table.models import Table, TableObject
 from apps.table.sources import (
-    character_full_image_url,
+    showcase_image_url,
     token_image_url,
     token_sources,
     world_foe_listing,
@@ -220,6 +220,10 @@ class TableDetailView(TemplateView):
             "pet_panel_url": reverse(
                 "table:pet_panel", kwargs={"pk": uuid.UUID(int=0)}
             ).replace("/00000000-0000-0000-0000-000000000000/", "/{id}/"),
+            "portrait_url": reverse(
+                "table:portrait",
+                kwargs={"pk": self.table.pk, "object_id": uuid.UUID(int=0)},
+            ).replace("/00000000-0000-0000-0000-000000000000/", "/{id}/"),
             "my_characters": self.my_characters() if participant else [],
             "dice_prefs_url": reverse("table:dice_prefs"),
             "dice_prefs": dice.dice_preferences(self.request.user),
@@ -284,7 +288,7 @@ class TableDetailView(TemplateView):
                 "id": character.id,
                 "name": character.name,
                 "image_url": token_image_url(character),
-                "full_image_url": character_full_image_url(character),
+                "full_image_url": showcase_image_url(character),
             }
             for character in characters.order_by("name")
         ]
@@ -579,6 +583,35 @@ class TableDiceLogView(View):
                 return JsonResponse({"error": _("Invalid roll cursor.")}, status=400)
             before = int(before)
         return JsonResponse(dice.roll_history(table.campaign, before=before))
+
+
+class TablePortraitView(View):
+    """The whole portrait of a character token's character, for the private viewer.
+
+    GET returns {image_url: url|null}. It is fetched when the viewer opens,
+    not sent with every token (``TableObject.as_dict``). Whoever may see the
+    token may see the portrait: the GM every token, players and viewers only
+    tokens that are neither hidden nor fogged, as in the table state.
+    """
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk, object_id):
+        table = get_object_or_404(
+            Table.objects.openable().select_related("campaign", "plot"), pk=pk
+        )
+        role = table.role_for(request.user)
+        if role == Table.ROLE_DENIED:
+            raise PermissionDenied
+        tokens = table.tableobject_set.filter(
+            kind=TableObject.KIND_TOKEN, character__isnull=False
+        )
+        if role != Table.ROLE_GM:
+            tokens = tokens.visible_to_players()
+        token = tokens.select_related("character").filter(pk=object_id).first()
+        if token is None:
+            return JsonResponse({"error": _("Token not found.")}, status=404)
+        return JsonResponse({"image_url": showcase_image_url(token.character)})
 
 
 class TableSourcesView(View):

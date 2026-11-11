@@ -24,7 +24,6 @@
  * @property {boolean} hidden
  * @property {boolean} locked
  * @property {string | null} url
- * @property {string | null} [full_image_url]  whole character portrait when this token may be seen
  * @property {number | null} [created_by_id]  a marker's creator (whose colour it shows when it keeps none)
  * @property {number[]} controlled_by
  * @property {number | null} character_id
@@ -46,7 +45,7 @@
 
 /**
  * A partial object change as sent in `object.update` / `object.preview`.
- * @typedef {Partial<Omit<ObjectData, "id" | "kind" | "url" | "full_image_url">>} ObjectPatch
+ * @typedef {Partial<Omit<ObjectData, "id" | "kind" | "url">>} ObjectPatch
  */
 
 /**
@@ -315,6 +314,8 @@
  * @property {Record<string, string>} [labels]  translated UI strings, see i18n.js
  * @property {Player[]} [players]  campaign players, for `controlled_by`
  * @property {string} [sources_url]  token sources (GET, GM only)
+ * @property {string} [portrait_url]  a visible character token's whole portrait (GET, `{id}` is the
+ *   token's id)
  * @property {string} [props_url]  the campaign's 3D props (GET, GM only)
  * @property {string} [cloth_url]  the table cloth's image (POST file or clear=1, GM only)
  * @property {number} [max_upload_mb]  upload size limit (TABLE_MAX_UPLOAD_MB); 50 when missing
@@ -447,6 +448,8 @@
  *   refused), rejects when not connected
  * @property {(file: File, x: number, y: number) => Promise<ObjectData>} upload
  * @property {() => Promise<TokenSource[]>} fetchSources  campaign token sources (GM only)
+ * @property {(tokenId: string) => Promise<string | null>} [fetchPortrait]  the whole portrait of a
+ *   character token the user sees, null without one
  * @property {() => Promise<PropDef[]>} fetchProps  the campaign's props for the picker (GM only)
  * @property {(x: number, y: number) => void} ping  show a world position to everyone else
  * @property {(from: {x: number, y: number}, to: {x: number, y: number}) => void} ruler  show a

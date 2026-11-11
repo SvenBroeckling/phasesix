@@ -121,27 +121,111 @@ export function arrangePositions(objects, action) {
   return result;
 }
 
-/** Nearby matching edges or centres for a free drag. `threshold` is world units.
- * @param {Transform} moved
- * @param {Transform[]} others
+/** @typedef {ReturnType<typeof rotatedBounds>} Bounds */
+/** @typedef {{at: number, from: number, to: number}} GuideSegment  a guide line at `at`, drawn
+ *  from `from` to `to` across the other axis (world units) */
+
+/**
+ * The guide a free drag snaps to on one axis: an edge of the moved box meeting an edge of a
+ * reference, or the centres meeting. Only the `nearest` references (box to box) count, and
+ * only within `band` of the moved box.
+ * @param {Bounds} box
+ * @param {Bounds[]} references
  * @param {number} threshold
+ * @param {number} band
+ * @param {number} nearest
+ * @param {boolean} vertical  a vertical guide (x positions meet) or a horizontal one
  */
-export function guideSnap(moved, others, threshold) {
-  const box = rotatedBounds(moved);
-  /** @type {{delta: number, at: number} | null} */
-  let x = null;
-  /** @type {{delta: number, at: number} | null} */
-  let y = null;
-  for (const other of others) {
-    const reference = rotatedBounds(other);
-    for (const anchor of [box.minX, box.cx, box.maxX]) for (const at of [reference.minX, reference.cx, reference.maxX]) {
+function axisSnap(box, references, threshold, band, nearest, vertical) {
+  /** @param {Bounds} b */
+  const along = (b) => vertical ? [b.minX, b.cx, b.maxX] : [b.minY, b.cy, b.maxY];
+  /** @param {Bounds} b */
+  const across = (b) => vertical ? [b.minY, b.maxY] : [b.minX, b.maxX];
+  const [from, to] = across(box);
+  const [min, centre, max] = along(box);
+  const near = references
+    .map((reference) => {
+      const [refFrom, refTo] = across(reference);
+      const [refMin, , refMax] = along(reference);
+      const gap = Math.max(0, refFrom - to, from - refTo);
+      // Nearest first: the distance between both boxes.
+      return { reference, gap, distance: Math.hypot(gap, Math.max(0, refMin - max, min - refMax)) };
+    })
+    .filter(({ gap }) => gap <= band)
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, nearest);
+  /** @type {{delta: number, at: number, reference: Bounds} | null} */
+  let best = null;
+  for (const { reference } of near) {
+    const [refMin, refCentre, refMax] = along(reference);
+    for (const [anchor, at] of [[min, refMin], [min, refMax], [max, refMin], [max, refMax], [centre, refCentre]]) {
       const delta = at - anchor;
-      if (Math.abs(delta) <= threshold && (!x || Math.abs(delta) < Math.abs(x.delta))) x = { delta, at };
-    }
-    for (const anchor of [box.minY, box.cy, box.maxY]) for (const at of [reference.minY, reference.cy, reference.maxY]) {
-      const delta = at - anchor;
-      if (Math.abs(delta) <= threshold && (!y || Math.abs(delta) < Math.abs(y.delta))) y = { delta, at };
+      if (Math.abs(delta) <= threshold && (!best || Math.abs(delta) < Math.abs(best.delta))) best = { delta, at, reference };
     }
   }
-  return x || y ? { x: moved.x + (x?.delta || 0), y: moved.y + (y?.delta || 0), guideX: x?.at, guideY: y?.at } : null;
+  return best;
+}
+
+/**
+ * Snap a free drag to nearby objects, as Miro or Canva do: edges meet edges and centres meet
+ * centres, per axis against the few nearest references only. `threshold` and `band` are world
+ * units; `references` are the candidates' bounds, computed once per drag.
+ * @param {Transform} moved
+ * @param {Bounds[]} references
+ * @param {number} threshold
+ * @param {{band?: number, nearest?: number}} [options]  `band`: how far across the axis a
+ *   reference may be; `nearest`: how many references per axis count
+ * @returns {{x: number, y: number, guideX?: GuideSegment, guideY?: GuideSegment} | null}  the
+ *   snapped position, with each guide as a segment spanning the moved box and its reference
+ */
+export function guideSnap(moved, references, threshold, { band = Infinity, nearest = 4 } = {}) {
+  const box = rotatedBounds(moved);
+  const x = axisSnap(box, references, threshold, band, nearest, true);
+  const y = axisSnap(box, references, threshold, band, nearest, false);
+  if (!x && !y) return null;
+  const dx = x?.delta || 0;
+  const dy = y?.delta || 0;
+  return {
+    x: moved.x + dx,
+    y: moved.y + dy,
+    guideX: x ? { at: x.at, from: Math.min(box.minY + dy, x.reference.minY), to: Math.max(box.maxY + dy, x.reference.maxY) } : undefined,
+    guideY: y ? { at: y.at, from: Math.min(box.minX + dx, y.reference.minX), to: Math.max(box.maxX + dx, y.reference.maxX) } : undefined,
+  };
+}
+
+/**
+ * Screen positions for `count` round controls beside an object's rotated screen bounds, in a row
+ * along the first side (right, left, above, below) where they fit into the viewport, `gap` px
+ * from the bounds. When no side fits (zoomed in, a large token on a phone), the side that
+ * overflows least is clamped into the viewport, so the controls stay reachable even if they
+ * cover the object then.
+ * @param {{cx: number, cy: number, halfW: number, halfH: number}} bounds  screen px
+ * @param {{width: number, height: number}} viewport
+ * @param {number} count
+ * @param {{size?: number, gap?: number, spacing?: number, margin?: number}} [options]
+ * @returns {{left: number, top: number}[]}
+ */
+export function controlSlots(bounds, viewport, count, { size = 36, gap = 10, spacing = 6, margin = 4 } = {}) {
+  const run = count * size + (count - 1) * spacing;
+  /** @param {number} centre @param {number} limit */
+  const centred = (centre, limit) => Math.max(margin, Math.min(centre - run / 2, limit - run - margin));
+  const { cx, cy, halfW, halfH } = bounds;
+  const sides = [
+    { left: cx + halfW + gap, top: centred(cy, viewport.height), column: true },
+    { left: cx - halfW - gap - size, top: centred(cy, viewport.height), column: true },
+    { left: centred(cx, viewport.width), top: cy - halfH - gap - size, column: false },
+    { left: centred(cx, viewport.width), top: cy + halfH + gap, column: false },
+  ].map((side) => {
+    const width = side.column ? size : run;
+    const height = side.column ? run : size;
+    const overflow = Math.max(0, margin - side.left) + Math.max(0, side.left + width - viewport.width + margin) +
+      Math.max(0, margin - side.top) + Math.max(0, side.top + height - viewport.height + margin);
+    return { ...side, width, height, overflow };
+  });
+  const side = sides.reduce((best, candidate) => candidate.overflow < best.overflow ? candidate : best);
+  const left = Math.max(margin, Math.min(side.left, viewport.width - side.width - margin));
+  const top = Math.max(margin, Math.min(side.top, viewport.height - side.height - margin));
+  const step = size + spacing;
+  return Array.from({ length: count }, (_, index) =>
+    side.column ? { left, top: top + index * step } : { left: left + index * step, top });
 }

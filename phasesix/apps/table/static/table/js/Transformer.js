@@ -6,7 +6,7 @@ import { battlemapAt, carriedPatch, carryChange, readGrid, scaledTokenBox, scale
 import { cleanNodes } from "./objects/pathData.js";
 import { cloneNode, fitBox, roundNodes, scaleNodes } from "./objects/pathGeometry.js";
 import { PATH_KIND } from "./objects/PathObject.js";
-import { guideSnap } from "./selectionGeometry.js";
+import { controlSlots, guideSnap, rotatedBounds } from "./selectionGeometry.js";
 import { isTouch, TOUCH_SLOP } from "./TouchGestures.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
@@ -35,8 +35,14 @@ const ROTATE_SNAP_DEG = 15;
 const DRAG_THRESHOLD = 3;
 /** Distance in screen pixels at which a free drag meets an edge or centre. */
 const GUIDE_SNAP_PX = 7;
-const TOKEN_TOGGLE_SIZE = 36;
-const TOKEN_TOGGLE_GAP = 28;
+/** How far across an axis (screen px) another object may be to guide a drag on that axis. */
+const GUIDE_BAND_PX = 360;
+/** How many of the nearest objects per axis can guide a drag. */
+const GUIDE_NEAREST = 4;
+/** Screen px between a token's rotated bounds and its controls (transform toggle, portrait). */
+const CONTROL_GAP = 10;
+/** How long a hovered token keeps its portrait button after the pointer left it, so it can be reached. */
+const HOVER_GRACE_MS = 400;
 
 /**
  * @typedef {Object} Gesture
@@ -66,10 +72,12 @@ export class Transformer {
    *   snap?: (object: TableObject, box: Transform, free?: boolean) => {x: number, y: number} | null,
    *   trail?: (from: {x: number, y: number} | null, to?: {x: number, y: number}, radius?: number) => void,
    *   onPathNode?: (id: string, index: number) => void,
-   *   onDrag?: {started: (ids: string[]) => void, ended: (cancelled: boolean) => void}}} options
-   *   `onDrag`: a move of the selection starts and ends (the token ghosts, TokenMotionController)
+   *   onDrag?: {started: (ids: string[]) => void, ended: (cancelled: boolean) => void},
+   *   portrait?: {allowed: (object: TableObject) => boolean, open: (object: TableObject) => void}}} options
+   *   `onDrag`: a move of the selection starts and ends (the token ghosts, TokenMotionController);
+   *   `portrait`: whose character portrait the user may open from a selected or hovered token
    */
-  constructor({ overlay, camera, store, selection, sync, canEdit, canEditContent, snap, trail, onPathNode, onDrag }) {
+  constructor({ overlay, camera, store, selection, sync, canEdit, canEditContent, snap, trail, onPathNode, onDrag, portrait }) {
     this.overlay = overlay;
     this.camera = camera;
     this.store = store;
@@ -85,6 +93,7 @@ export class Transformer {
     this.onDrag = onDrag || { started: () => {}, ended: () => {} };
     /** A node handle of a path in edit mode was pressed: it becomes the selected node. */
     this.onPathNode = onPathNode || (() => {});
+    this.portrait = portrait || { allowed: () => false, open: () => {} };
     /** @type {Map<string, HTMLElement>} */
     this._frames = new Map();
     /** @type {Gesture | null} */
@@ -107,6 +116,24 @@ export class Transformer {
       this.update();
     });
     this.overlay.append(this.tokenToggle);
+    // The private portrait viewer, beside the selected or hovered character token.
+    this.portraitAction = document.createElement("button");
+    this.portraitAction.type = "button";
+    this.portraitAction.className = "table-token-portrait-action";
+    this.portraitAction.append(icon("image"));
+    this.portraitAction.hidden = true;
+    this.portraitAction.addEventListener("click", () => {
+      const object = this.store.get(this.portraitAction.dataset.portraitFor || "");
+      if (object && this.portrait.allowed(object)) this.portrait.open(object);
+    });
+    // Reaching the button from the hovered token keeps it shown.
+    this.portraitAction.addEventListener("pointerenter", () => clearTimeout(this._hoverTimer));
+    this.portraitAction.addEventListener("pointerleave", () => this.hover(null));
+    this.overlay.append(this.portraitAction);
+    /** The token under the mouse, see `hover`. @type {string | null} */
+    this._hovered = null;
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    this._hoverTimer = undefined;
     this.guideX = document.createElement("div");
     this.guideX.className = "table-alignment-guide table-alignment-guide--vertical";
     this.guideX.hidden = true;
@@ -139,6 +166,27 @@ export class Transformer {
     if (!this._frame) this._frame = requestAnimationFrame(() => this.update());
   }
 
+  /**
+   * The token under the mouse (null: none). A hovered character token shows its portrait button;
+   * after the pointer left it, the button stays a moment so the pointer can reach it.
+   * @param {string | null} id
+   */
+  hover(id) {
+    clearTimeout(this._hoverTimer);
+    if (id) {
+      if (this._hovered !== id) {
+        this._hovered = id;
+        this.scheduleUpdate();
+      }
+      return;
+    }
+    if (!this._hovered) return;
+    this._hoverTimer = setTimeout(() => {
+      this._hovered = null;
+      this.scheduleUpdate();
+    }, HOVER_GRACE_MS);
+  }
+
   /** Synchronise the frames with the selection, the objects and the camera. */
   update() {
     this._frame = 0;
@@ -155,6 +203,9 @@ export class Transformer {
     }
     const single = this.selection.size === 1;
     this.tokenToggle.hidden = true;
+    this.portraitAction.hidden = true;
+    /** @type {TableObject | null} the token whose transform toggle shows */
+    let toggleFor = null;
     for (const id of ids) {
       const object = /** @type {TableObject} */ (this.store.get(id));
       let frame = this._frames.get(id);
@@ -170,8 +221,36 @@ export class Transformer {
       frame.classList.toggle("has-handles", single && editable && (!token || this._tokenHandlesFor === id));
       frame.classList.toggle("is-readonly", !editable);
       this._placeFrame(frame, object);
-      if (token) this._placeTokenToggle(object);
+      if (token) toggleFor = object;
     }
+    const portraitFor = this._portraitToken(single ? ids[0] : null);
+    if (toggleFor) this._showTokenToggle(toggleFor);
+    if (toggleFor && portraitFor === toggleFor) {
+      this._placeControls(toggleFor, [this.tokenToggle, this.portraitAction]);
+    } else {
+      if (toggleFor) this._placeControls(toggleFor, [this.tokenToggle]);
+      if (portraitFor) this._placeControls(portraitFor, [this.portraitAction]);
+    }
+    if (portraitFor) {
+      this.portraitAction.dataset.portraitFor = portraitFor.id;
+      const label = t("character.viewPortrait", { name: portraitFor.data.name });
+      this.portraitAction.setAttribute("aria-label", label);
+      this.portraitAction.title = label;
+    }
+  }
+
+  /**
+   * The token whose portrait button shows: the single selected one, else the hovered one, if the
+   * user may see its character's portrait.
+   * @param {string | null} selectedId
+   * @returns {TableObject | null}
+   */
+  _portraitToken(selectedId) {
+    for (const id of [selectedId, this._gesture ? null : this._hovered]) {
+      const object = id ? this.store.get(id) : undefined;
+      if (object?.kind === "token" && this.portrait.allowed(object)) return object;
+    }
+    return null;
   }
 
   /**
@@ -216,8 +295,8 @@ export class Transformer {
     const primary = objects.find((object) => object.id === primaryId) || objects[0];
     const primaryStart = primary.serializeTransform();
     const selected = new Set(this.selection.ids);
-    const references = this.store.all().filter((other) => !selected.has(other.id) &&
-      (this.store.me.is_gm || (!other.data.hidden && !other.data.fogged))).map((other) => other.serializeTransform());
+    /** Bounds of the objects a free drag can align with, see `_guideReferences`. */
+    let references = /** @type {import("./selectionGeometry.js").Bounds[]} */ ([]);
     const origin = this.camera.screenToWorld(event.clientX, event.clientY);
     /** The battlemap each moved token starts on (null: none). */
     const startMaps = new Map(
@@ -249,7 +328,10 @@ export class Transformer {
       let dy = point.y - origin.y;
       const moved = landing(primary.id, primaryStart, dx, dy);
       const grid = this.snap(primary, moved, move.altKey);
-      const guided = !grid && !move.altKey ? guideSnap(moved, references, GUIDE_SNAP_PX / this.camera.scale) : null;
+      const scale = this.camera.scale;
+      const guided = !grid && !move.altKey
+        ? guideSnap(moved, references, GUIDE_SNAP_PX / scale, { band: GUIDE_BAND_PX / scale, nearest: GUIDE_NEAREST })
+        : null;
       const snapped = grid || guided;
       this._showGuides(guided);
       if (snapped) {
@@ -269,8 +351,26 @@ export class Transformer {
     const gesture = this._gesture;
     if (gesture) {
       gesture.drag = true;
+      references = this._guideReferences(new Set([...selected, ...gesture.carried.keys()]));
       this.onDrag.started([...gesture.start.keys()]);
     }
+  }
+
+  /**
+   * The objects a free drag aligns with, computed once at its start: what the user sees in the
+   * viewport, without the moved and carried objects, the map layer, paths and measures (their
+   * boxes don't match what they show).
+   * @param {Set<string>} moving
+   */
+  _guideReferences(moving) {
+    const view = this.camera.viewRect();
+    const isGm = this.store.me.is_gm;
+    return this.store.all()
+      .filter((other) => !moving.has(other.id) && other.data.layer !== "map" && other.kind !== PATH_KIND &&
+        other.kind !== MEASURE_KIND && (isGm || (!other.data.hidden && !other.data.fogged)))
+      .map((other) => rotatedBounds(other.serializeTransform()))
+      .filter((box) => box.maxX >= view.x && box.minX <= view.x + view.width &&
+        box.maxY >= view.y && box.minY <= view.y + view.height);
   }
 
   /**
@@ -574,12 +674,27 @@ export class Transformer {
     this.store.endInteraction([...gesture.start.keys(), ...gesture.carried.keys()]);
   }
 
-  /** @param {{guideX?: number, guideY?: number} | null} guide */
+  /**
+   * Draw each guide as a segment between the moved object and the one it aligns with.
+   * @param {{guideX?: import("./selectionGeometry.js").GuideSegment, guideY?: import("./selectionGeometry.js").GuideSegment} | null} guide
+   */
   _showGuides(guide) {
-    this.guideX.hidden = guide?.guideX == null;
-    this.guideY.hidden = guide?.guideY == null;
-    if (guide?.guideX != null) this.guideX.style.transform = `translateX(${this.camera.worldToScreen(guide.guideX, 0).x}px)`;
-    if (guide?.guideY != null) this.guideY.style.transform = `translateY(${this.camera.worldToScreen(0, guide.guideY).y}px)`;
+    const vertical = guide?.guideX;
+    const horizontal = guide?.guideY;
+    this.guideX.hidden = !vertical;
+    this.guideY.hidden = !horizontal;
+    if (vertical) {
+      const from = this.camera.worldToScreen(vertical.at, vertical.from);
+      const to = this.camera.worldToScreen(vertical.at, vertical.to);
+      this.guideX.style.transform = `translate(${from.x}px, ${from.y}px)`;
+      this.guideX.style.height = `${to.y - from.y}px`;
+    }
+    if (horizontal) {
+      const from = this.camera.worldToScreen(horizontal.from, horizontal.at);
+      const to = this.camera.worldToScreen(horizontal.to, horizontal.at);
+      this.guideY.style.transform = `translate(${from.x}px, ${from.y}px)`;
+      this.guideY.style.width = `${to.x - from.x}px`;
+    }
   }
 
   /** @param {PointerEvent} event */
@@ -659,35 +774,40 @@ export class Transformer {
     return frame;
   }
 
-  /** Place the control outside the rotated token's visible bounds, at a reachable viewport edge. */
-  _placeTokenToggle(object) {
-    const { x, y, width, height, rotation } = shownTransform(object);
-    const center = this.camera.worldToScreen(x + width / 2, y + height / 2);
-    const angle = (rotation * Math.PI) / 180;
-    const w = width * this.camera.scale;
-    const h = height * this.camera.scale;
-    const halfW = (Math.abs(Math.cos(angle)) * w + Math.abs(Math.sin(angle)) * h) / 2;
-    const halfH = (Math.abs(Math.sin(angle)) * w + Math.abs(Math.cos(angle)) * h) / 2;
-    const { width: viewportW, height: viewportH } = this.camera.rect;
-    const size = TOKEN_TOGGLE_SIZE;
-    const clamp = (value, limit) => Math.max(4, Math.min(value, limit - size - 4));
-    const positions = [
-      [center.x + halfW + TOKEN_TOGGLE_GAP, clamp(center.y - size / 2, viewportH)],
-      [center.x - halfW - TOKEN_TOGGLE_GAP - size, clamp(center.y - size / 2, viewportH)],
-      [clamp(center.x - size / 2, viewportW), center.y - halfH - TOKEN_TOGGLE_GAP - size - 16],
-      [clamp(center.x - size / 2, viewportW), center.y + halfH + TOKEN_TOGGLE_GAP],
-    ];
-    const position = positions.find(([left, top]) => left >= 4 && top >= 4 && left + size <= viewportW - 4 && top + size <= viewportH - 4);
-    if (!position) return;
+  /** @param {TableObject} object  the selected token whose transform toggle shows */
+  _showTokenToggle(object) {
     this.tokenToggle.dataset.selectionFor = object.id;
-    this.tokenToggle.style.left = `${position[0]}px`;
-    this.tokenToggle.style.top = `${position[1]}px`;
     const open = this._tokenHandlesFor === object.id;
     const label = t(open ? "transform.hideHandles" : "transform.showHandles");
     this.tokenToggle.setAttribute("aria-label", label);
     this.tokenToggle.setAttribute("aria-pressed", String(open));
     this.tokenToggle.title = label;
-    this.tokenToggle.hidden = false;
+  }
+
+  /**
+   * Show controls beside the token's rotated visible bounds (`controlSlots`), in screen space so
+   * they keep their size and never cover the token's face while there is room.
+   * @param {TableObject} object
+   * @param {HTMLElement[]} controls
+   */
+  _placeControls(object, controls) {
+    const { x, y, width, height, rotation } = shownTransform(object);
+    const center = this.camera.worldToScreen(x + width / 2, y + height / 2);
+    const angle = (rotation * Math.PI) / 180;
+    const w = width * this.camera.scale;
+    const h = height * this.camera.scale;
+    const bounds = {
+      cx: center.x,
+      cy: center.y,
+      halfW: (Math.abs(Math.cos(angle)) * w + Math.abs(Math.sin(angle)) * h) / 2,
+      halfH: (Math.abs(Math.sin(angle)) * w + Math.abs(Math.cos(angle)) * h) / 2,
+    };
+    const slots = controlSlots(bounds, this.camera.rect, controls.length, { gap: CONTROL_GAP });
+    controls.forEach((control, index) => {
+      control.style.left = `${slots[index].left}px`;
+      control.style.top = `${slots[index].top}px`;
+      control.hidden = false;
+    });
   }
 
   /**

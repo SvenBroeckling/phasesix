@@ -41,9 +41,6 @@ class Element {
   }
   querySelector(selector) {
     if (selector === "img") return this.children.find((child) => child.tag === "img") || null;
-    if (selector === ".table-token__portrait-action") {
-      return this.children.find((child) => child.classList.contains("table-token__portrait-action")) || null;
-    }
     return null;
   }
   focus() { document.activeElement = this; }
@@ -116,46 +113,42 @@ assert.equal(showcase.isOpen, false);
 assert.equal(showcase.dismissedKey, "shared");
 assert.equal(broadcasts, 0);
 
+// Another character's whole portrait is fetched for a token the user sees; their own comes with
+// the page; without a whole portrait the token image shows.
 const portraits = [];
+const fetched = [];
+const tokens = [
+  { id: "wren", kind: "token", data: { character_id: 2, name: "Wren", url: "/media/wren-thumb.png" } },
+  { id: "secret", kind: "token", data: { character_id: 3, name: "Secret", hidden: true } },
+  { id: "blank", kind: "token", data: { character_id: 4, name: "Blank", url: "/media/blank-thumb.png" } },
+];
 const table = {
   myCharacters: [{ id: 1, name: "Zora", image_url: "/media/zora-thumb.png", full_image_url: "/media/zora-full.png" }],
-  store: {
-    me: { is_gm: false },
-    all: () => [
-      { kind: "token", data: { character_id: 2, name: "Wren", url: "/media/wren-thumb.png", full_image_url: "/media/wren-full.png" } },
-      { kind: "token", data: { character_id: 3, name: "Secret", hidden: true, full_image_url: "/media/secret-full.png" } },
-      { kind: "token", data: { character_id: 4, name: "Blank", url: null, data: { full_image_url: "/media/forged.png" } } },
-    ],
-  },
+  store: { me: { is_gm: false }, all: () => tokens, get: (id) => tokens.find((token) => token.id === id) },
   showcase: { openPrivate: (portrait) => portraits.push(portrait) },
-  sync: { showcase: () => { throw new Error("private portrait was broadcast"); } },
+  sync: {
+    showcase: () => { throw new Error("private portrait was broadcast"); },
+    fetchPortrait: async (id) => { fetched.push(id); return id === "wren" ? "/media/wren-full.png" : null; },
+  },
+  _portraitAllowed: Table.prototype._portraitAllowed,
 };
-Table.prototype.showPrivatePortrait.call(table, 1);
-Table.prototype.showPrivatePortrait.call(table, 2);
-Table.prototype.showPrivatePortrait.call(table, 3);
-Table.prototype.showPrivatePortrait.call(table, 4);
+for (const id of [1, 2, 3, 4]) await Table.prototype.showPrivatePortrait.call(table, id);
 assert.deepEqual(portraits, [
   { name: "Zora", image_url: "/media/zora-full.png" },
   { name: "Wren", image_url: "/media/wren-full.png" },
-  { name: "Blank", image_url: null },
+  { name: "Blank", image_url: "/media/blank-thumb.png" },
 ]);
+assert.deepEqual(fetched, ["wren", "blank"]);
 table.store.me.is_gm = true;
-Table.prototype.showPrivatePortrait.call(table, 3);
-assert.deepEqual(portraits.at(-1), { name: "Secret", image_url: "/media/secret-full.png" });
+await Table.prototype.showPrivatePortrait.call(table, 3);
+assert.deepEqual(portraits.at(-1), { name: "Secret", image_url: null });
+// Hidden while the portrait loaded: the viewer stays closed.
+table.store.me.is_gm = false;
+table.sync.fetchPortrait = async () => { tokens[0].data.hidden = true; return "/media/wren-full.png"; };
+await Table.prototype.showPrivatePortrait.call(table, 2);
+assert.equal(portraits.length, 4);
 
 const selected = [];
-const token = { kind: "token", data: { character_id: 2, name: "Wren" }, content: new Element() };
-Table.prototype._syncPortraitAction.call({ store: table.store, showPrivatePortrait: (id) => selected.push(id) }, token);
-const action = token.content.querySelector(".table-token__portrait-action");
-assert.equal(action.hidden, false);
-assert.equal(action.attributes["aria-label"], "View portrait of Wren");
-action.listeners.get("click")({ stopPropagation() {} });
-assert.deepEqual(selected, [2]);
-table.store.me.is_gm = false;
-token.data.hidden = true;
-Table.prototype._syncPortraitAction.call({ store: table.store }, token);
-assert.equal(action.hidden, true);
-
 const panel = new CharacterPanel({
   root, urlTemplate: "/character/{id}/", onPortrait: (id) => selected.push(id),
 });
@@ -163,7 +156,7 @@ panel.open(1, "Zora");
 assert.equal(panel.portraitButton.hidden, false);
 assert.equal(panel.portraitButton.attributes["aria-label"], "View portrait of Zora");
 panel.portraitButton.listeners.get("click")();
-assert.deepEqual(selected, [2, 1]);
+assert.deepEqual(selected, [1]);
 showcase.openPrivate({ name: "Zora", image_url: "/media/zora-full.png" });
 const escape = { key: "Escape", defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} };
 keys[0](escape);

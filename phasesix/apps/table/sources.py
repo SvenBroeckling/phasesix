@@ -87,15 +87,6 @@ def showcase_image_url(obj):
     ).url
 
 
-def character_full_image_url(character):
-    """Whole portrait for an already-authorized character, without token cropping.
-
-    Call only after the enclosing table state or page has checked access to
-    that character; this helper does not grant access by itself.
-    """
-    return showcase_image_url(character)
-
-
 def showcase(source_kind, obj):
     """What the GM's image showcase shows of a source from ``resolve_source``.
 

@@ -11,6 +11,7 @@ from django.core.cache import cache
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TransactionTestCase, override_settings
+from django.urls import reverse
 from PIL import Image
 
 from apps.campaigns.models import Campaign
@@ -86,68 +87,53 @@ class ShowcaseTests(TransactionTestCase):
         self.assertEqual(state["type"], "state")
         return socket, state
 
-    async def test_new_visible_character_token_sends_full_portrait(self):
-        gm, _state = await self.join(self.gm)
-        player, _state = await self.join(self.player)
-        await gm.send_json_to(
-            {"type": "object.create", "kind": "token", "character_id": self.npc.pk}
+    def test_full_portrait_follows_token_visibility(self):
+        """The private viewer's whole portrait is fetched for a token the user
+        sees: the GM every token, a player only visible ones; tokens never
+        carry it."""
+        visible = TableObject.objects.create(
+            table=self.table, kind="token", name="Innkeeper", character=self.npc
         )
-        created = await gm.receive_json_from()
-        self.assertEqual(created, await player.receive_json_from())
-        token = created["object"]
-        full_url = token["full_image_url"]
-        self.assertTrue(full_url)
-        self.assertNotEqual(full_url, token["url"])
+        hidden = TableObject.objects.create(
+            table=self.table,
+            kind="token",
+            name="Hidden innkeeper",
+            character=self.npc,
+            hidden=True,
+        )
+        foe = TableObject.objects.create(
+            table=self.table, kind="token", name="Wolf", foe=self.foe
+        )
+        self.assertNotIn("full_image_url", visible.as_dict())
+
+        def portrait(user, token):
+            self.client.force_login(user)
+            return self.client.get(
+                reverse(
+                    "table:portrait",
+                    kwargs={"pk": self.table.pk, "object_id": token.pk},
+                )
+            )
+
+        full_url = portrait(self.player, visible).json()["image_url"]
+        self.assertNotEqual(full_url, visible.get_url())
         with default_storage.open(full_url.removeprefix(settings.MEDIA_URL)) as stored:
             with Image.open(stored) as image:
                 self.assertEqual(image.size, (300, 100))
-
-        await gm.send_json_to(
-            {
-                "type": "object.create",
-                "kind": "token",
-                "character_id": self.npc.pk,
-                "hidden": True,
-            }
-        )
-        hidden = await gm.receive_json_from()
-        self.assertEqual(hidden["object"]["full_image_url"], full_url)
-        self.assertTrue(await player.receive_nothing())
-
-    async def test_full_character_portraits_only_follow_visible_tokens(self):
-        def make_tokens():
-            visible = TableObject.objects.create(
-                table=self.table, kind="token", name="Innkeeper", character=self.npc
-            )
-            hidden = TableObject.objects.create(
-                table=self.table,
-                kind="token",
-                name="Hidden innkeeper",
-                character=self.npc,
-                hidden=True,
-            )
-            foe = TableObject.objects.create(
-                table=self.table, kind="token", name="Wolf", foe=self.foe
-            )
-            return str(visible.pk), str(hidden.pk), str(foe.pk)
-
-        visible_id, hidden_id, foe_id = await database_sync_to_async(make_tokens)()
-        _gm, gm_state = await self.join(self.gm)
-        _player, player_state = await self.join(self.player)
-        gm_objects = {obj["id"]: obj for obj in gm_state["objects"]}
-        player_objects = {obj["id"]: obj for obj in player_state["objects"]}
-
-        self.assertIn(hidden_id, gm_objects)
-        self.assertNotIn(hidden_id, player_objects)
-        full_url = player_objects[visible_id]["full_image_url"]
-        self.assertEqual(gm_objects[visible_id]["full_image_url"], full_url)
-        self.assertEqual(gm_objects[hidden_id]["full_image_url"], full_url)
-        self.assertTrue(full_url)
-        self.assertNotEqual(full_url, player_objects[visible_id]["url"])
-        path = full_url.removeprefix(settings.MEDIA_URL)
-        with default_storage.open(path) as stored, Image.open(stored) as image:
-            self.assertEqual(image.size, (300, 100))
-        self.assertNotIn("full_image_url", player_objects[foe_id])
+        self.assertEqual(portrait(self.gm, hidden).json()["image_url"], full_url)
+        # On a world-viewable campaign the stranger is a viewer and sees what
+        # players see; on a private one, nothing.
+        for user, token, status in (
+            (self.player, hidden, 404),
+            (self.player, foe, 404),
+            (self.stranger, visible, 200),
+            (self.stranger, hidden, 404),
+        ):
+            with self.subTest(user=user.username, token=token.name):
+                self.assertEqual(portrait(user, token).status_code, status)
+        self.campaign.visibility = self.campaign.Visibility.PARTICIPANTS
+        self.campaign.save()
+        self.assertEqual(portrait(self.stranger, visible).status_code, 403)
 
     async def leave(self, socket):
         self.sockets.remove(socket)
