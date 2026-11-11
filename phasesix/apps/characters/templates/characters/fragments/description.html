@@ -15,7 +15,7 @@
           <div class="d-flex gap-3 align-items-center mb-3">
             <div class="character-dossier-portrait">
               {% if object.image %}
-                <img src="{% image_url object "160x160" %}" alt="{% blocktrans with t_name=object.name %}Portrait of {{ t_name }}{% endblocktrans %}" width="160" height="160">
+                <img src="{% image_url object "160x160" %}" alt="{% blocktrans with t_name=object.name %}Portrait of {{ t_name }}{% endblocktrans %}" width="160" height="160" {% focal_image_attrs object editor=False image_url="160x160" %}>
               {% else %}
                 <span class="character-dossier-sigil"><i class="gi gi-delapouite-person" aria-hidden="true"></i></span>
               {% endif %}
@@ -259,7 +259,7 @@
                 <div class="flex-grow-1 d-flex gap-2 align-items-start story-shrink"
                      data-sidebar-right-title="{{ foe }}"
                      data-sidebar-right-url="{% url "characters:xhr_sidebar" pk=foe.id sidebar_template="foe" %}">
-                  <img class="rounded" src="{% image_url foe geometry="80x80" %}" alt="" width="56" height="56">
+                  <img class="rounded" src="{% image_url foe geometry="80x80" %}" alt="" width="56" height="56" {% focal_image_attrs foe editor=False image_url="80x80" %}>
                   <div class="story-shrink">
                     <h3 class="h5 mb-1">{{ foe }}</h3>
                     {% include "homebrew/_made_by_label.html" with creator=foe.created_by %}

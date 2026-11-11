@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django_registration.backends.activation import REGISTRATION_SALT
+from sorl.thumbnail import get_thumbnail
 
 from apps.portal.email import activation_url, email_brand_context
 from apps.portal.models import Profile
@@ -24,6 +25,7 @@ from apps.portal.templatetags.portal_extras import (
     focal_crop,
     focal_image_attrs,
     image_size_attrs,
+    image_url,
 )
 from apps.portal.views import (
     ActivationCompleteView,
@@ -207,6 +209,12 @@ class ImageFocalPointHelperTests(SimpleTestCase):
         attrs = focal_image_attrs(context, profile, unset="50% 20%")
         self.assertIn('data-focal-x="25" data-focal-y="75"', attrs)
 
+        # A server-cropped rendering names its source; editor=False only marks it.
+        attrs = focal_image_attrs(context, profile, editor=False, thumbnail="96x96")
+        self.assertIn('data-focal-source="thumbnail 96x96"', attrs)
+        self.assertIn('data-focal-pk="1"', attrs)
+        self.assertNotIn("data-focal-editor", attrs)
+
 
 class ImageFocalPointTests(TestCase):
     image = SimpleUploadedFile(
@@ -242,12 +250,23 @@ class ImageFocalPointTests(TestCase):
 
     def test_staff_can_update_image_focal_point(self):
         self.client.force_login(self.staff)
+        sources = ["image_url 120x120", "thumbnail 96x96 50% 20%"]
 
-        response = self.client.post(self.url, self.payload)
+        response = self.client.post(self.url, {**self.payload, "source": sources})
 
         self.assertEqual(response.status_code, 200)
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.get_image_crop(), "25% 75%")
+        # The page gets the new URL of each rendering it shows.
+        self.assertEqual(
+            response.json()["sources"],
+            {
+                "image_url 120x120": image_url(self.profile, "120x120"),
+                "thumbnail 96x96 50% 20%": get_thumbnail(
+                    self.profile.image, "96x96", crop="25% 75%"
+                ).url,
+            },
+        )
 
     def test_non_staff_cannot_update_image_focal_point(self):
         self.client.force_login(self.user)
@@ -258,11 +277,18 @@ class ImageFocalPointTests(TestCase):
 
     def test_invalid_focal_point_is_rejected(self):
         self.client.force_login(self.staff)
-        self.payload["x"] = 101
+        for change in (
+            {"x": 101},
+            {"source": "thumbnail 9000x9000"},
+            {"source": "get_thumbnail 96x96"},
+            {"source": [f"image_url {size}x{size}" for size in range(1, 22)]},
+        ):
+            with self.subTest(change=change):
+                response = self.client.post(self.url, {**self.payload, **change})
 
-        response = self.client.post(self.url, self.payload)
-
-        self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.status_code, 400)
+                self.profile.refresh_from_db()
+                self.assertEqual(self.profile.get_image_crop(), "50% 50%")
 
 
 class PasswordResetConfirmTests(TestCase):

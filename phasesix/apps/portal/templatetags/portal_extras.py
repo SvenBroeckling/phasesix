@@ -1,7 +1,9 @@
+import re
 from urllib.parse import urlsplit
 
-from django.template import Library
-from django.utils.html import format_html
+from django.template import Library, TemplateSyntaxError
+from django.utils.html import format_html, format_html_join
+from sorl.thumbnail import get_thumbnail
 
 from apps.characters.utils import phasesix_character_creation_url
 
@@ -39,8 +41,25 @@ def focal_position(obj, field_name="image"):
     return "50% 50%"
 
 
+# The tags that render a picture cropped to its focal point, as a focal source
+# ("thumbnail 800x450"): after the focal point changes, the page asks the
+# server for the new URL of each source it shows (focal_source_url).
+FOCAL_SOURCE_TAGS = ("thumbnail", "image_url", "backdrop_image_url")
+
+
 @register.simple_tag(takes_context=True)
-def focal_image_attrs(context, obj, field_name="image", unset=None):
+def focal_image_attrs(
+    context, obj, field_name="image", unset=None, editor=True, **source
+):
+    """Attributes for staff that tie a rendered picture to its focal point.
+
+    With ``editor`` the picture gets the focal point editor. A picture cropped
+    on the server names the tag and geometry that rendered it, e.g.
+    ``thumbnail="800x450"`` for ``{% thumbnail obj.image "800x450"
+    crop=<focal_crop> %}``, ``image_url="120x120"`` or
+    ``backdrop_image_url="1900x600"``, so a saved focal point updates it in
+    place. ``editor=False`` marks a picture for that update only.
+    """
     user = context.get("user")
     if not user or not user.is_staff or not getattr(obj, "pk", None):
         return ""
@@ -54,18 +73,70 @@ def focal_image_attrs(context, obj, field_name="image", unset=None):
     )
     if x is None or y is None:
         return ""
-    return format_html(
-        'data-focal-editor="true" data-focal-app="{}" data-focal-model="{}" '
-        'data-focal-pk="{}" data-focal-field="{}" data-focal-src="{}" '
-        'data-focal-x="{}" data-focal-y="{}"',
-        obj._meta.app_label,
-        obj._meta.model_name,
-        obj.pk,
-        field_name,
-        image.url,
-        x,
-        y,
-    )
+    if set(source) - set(FOCAL_SOURCE_TAGS) or len(source) > 1:
+        raise TemplateSyntaxError(
+            f"focal_image_attrs takes one of {', '.join(FOCAL_SOURCE_TAGS)}."
+        )
+    attrs = [
+        ("data-focal-app", obj._meta.app_label),
+        ("data-focal-model", obj._meta.model_name),
+        ("data-focal-pk", obj.pk),
+        ("data-focal-field", field_name),
+    ]
+    if editor:
+        attrs = [
+            ("data-focal-editor", "true"),
+            *attrs,
+            ("data-focal-src", image.url),
+            ("data-focal-x", x),
+            ("data-focal-y", y),
+        ]
+    for tag, geometry in source.items():
+        attrs.append(("data-focal-source", f"{tag} {geometry}"))
+    if unset:
+        attrs.append(("data-focal-unset", unset))
+    return format_html_join(" ", '{}="{}"', attrs)
+
+
+FOCAL_SOURCE = re.compile(
+    r"(?P<tag>thumbnail|image_url|backdrop_image_url)"
+    r" (?P<geometry>\d{1,4}(?:x\d{1,4})?|x\d{1,4})"
+    r"(?: (?P<unset>\d{1,3}% \d{1,3}%))?"
+)
+# No page renders a focal picture larger than this; a source can't ask for more.
+FOCAL_SOURCE_MAX_SIDE = 2000
+
+
+def parse_focal_source(source):
+    """The (tag, geometry, unset) of a ``data-focal-source`` value with its
+    optional ``data-focal-unset``, or None if it isn't one."""
+    match = FOCAL_SOURCE.fullmatch(source)
+    if not match:
+        return None
+    sides = [int(side) for side in match["geometry"].split("x") if side]
+    if any(side > FOCAL_SOURCE_MAX_SIDE for side in sides):
+        return None
+    unset = match["unset"]
+    if unset and any(int(value.rstrip("%")) > 100 for value in unset.split()):
+        return None
+    return match["tag"], match["geometry"], unset
+
+
+def focal_source_url(obj, field_name, tag, geometry, unset=None):
+    """The URL the tag of a focal source renders for obj's picture now."""
+    if tag == "image_url":
+        return image_url(obj, geometry)
+    if tag == "backdrop_image_url":
+        return backdrop_image_url(obj, geometry)
+    try:
+        return get_thumbnail(
+            getattr(obj, field_name),
+            geometry,
+            crop=focal_crop(obj, field_name=field_name, unset=unset),
+        ).url
+    except Exception:
+        # The {% thumbnail %} tag shows nothing for an image it can't read.
+        return None
 
 
 @register.simple_tag

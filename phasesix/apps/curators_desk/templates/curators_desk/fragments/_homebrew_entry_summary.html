@@ -5,7 +5,7 @@
     {% if object.has_image_field and object.image %}
       {% focal_crop object as image_crop %}
       {% thumbnail object.image "96x96" crop=image_crop as thumb %}
-        <img src="{{ thumb.url }}" alt="" loading="lazy">
+        <img src="{{ thumb.url }}" alt="" loading="lazy" {% focal_image_attrs object editor=False thumbnail="96x96" %}>
       {% endthumbnail %}
     {% else %}
       <i class="gi {{ object.sigil }}" aria-hidden="true"></i>

@@ -122,24 +122,93 @@ document.addEventListener("DOMContentLoaded", () => {
         positionMarker();
     });
 
+    // Every rendering of the active picture on the page: the same object and image field.
+    const renderingsOf = (target) => {
+        const keys = ["focalApp", "focalModel", "focalPk", "focalField"];
+        const selector = keys
+            .map((key) => {
+                const attribute = key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+                return `[data-${attribute}="${CSS.escape(target.dataset[key] || "")}"]`;
+            })
+            .join("");
+        return Array.from(document.querySelectorAll(selector));
+    };
+
+    // A rendering cropped on the server names its source; the page asks for each source once.
+    const sourceOf = (element) => {
+        const source = element.dataset.focalSource;
+        if (!source) return null;
+        return element.dataset.focalUnset ? `${source} ${element.dataset.focalUnset}` : source;
+    };
+
+    // Show the saved focal point on a rendering without reloading the page.
+    const updateRendering = (element, saved, urls) => {
+        const position = `${saved.x}% ${saved.y}%`;
+        const url = urls[sourceOf(element)];
+        if (url) {
+            if (element.tagName === "IMG") {
+                element.removeAttribute("srcset");
+                element.src = url;
+            } else {
+                element.style.backgroundImage = `url(${JSON.stringify(url)})`;
+            }
+        }
+        if (element.style.objectPosition) element.style.objectPosition = position;
+        if (element.style.backgroundPosition) element.style.backgroundPosition = position;
+        if (element.dataset.focalEditor) {
+            // The editor starts where the picture is cropped: the unset crop while it's the default.
+            const unset = element.dataset.focalUnset;
+            const [x, y] =
+                unset && saved.x === 50 && saved.y === 50
+                    ? unset.split(" ").map((value) => parseInt(value, 10))
+                    : [saved.x, saved.y];
+            element.dataset.focalX = x;
+            element.dataset.focalY = y;
+        }
+    };
+
+    const showError = () => {
+        if (typeof Toast === "undefined") return;
+        Toast.create({
+            title: modalElement.dataset.errorTitle || "Image focus not saved",
+            message: modalElement.dataset.errorMessage || "Please try again.",
+            status: TOAST_STATUS.DANGER,
+            timeout: 5000,
+        });
+    };
+
     save.addEventListener("click", async () => {
-        if (!activeTarget) return;
+        if (!activeTarget || save.disabled) return;
+        const target = activeTarget;
+        const renderings = renderingsOf(target);
         const body = new URLSearchParams({
-            app_label: activeTarget.dataset.focalApp,
-            model: activeTarget.dataset.focalModel,
-            pk: activeTarget.dataset.focalPk,
-            field_name: activeTarget.dataset.focalField,
+            app_label: target.dataset.focalApp,
+            model: target.dataset.focalModel,
+            pk: target.dataset.focalPk,
+            field_name: target.dataset.focalField,
             x,
             y,
         });
-        const response = await fetch(document.body.dataset.focalUpdateUrl, {
-            method: "POST",
-            headers: {
-                "X-CSRFToken": document.body.dataset.csrfToken,
-                "Content-Type": "application/x-www-form-urlencoded",
-            },
-            body,
-        });
-        if (response.ok) window.location.reload();
+        new Set(renderings.map(sourceOf).filter(Boolean)).forEach((source) => body.append("source", source));
+        save.disabled = true;
+        try {
+            const response = await fetch(document.body.dataset.focalUpdateUrl, {
+                method: "POST",
+                headers: {
+                    "X-CSRFToken": document.body.dataset.csrfToken,
+                    "Content-Type": "application/x-www-form-urlencoded",
+                },
+                body,
+            });
+            if (!response.ok) throw new Error(`Focal point not saved: ${response.status}`);
+            const saved = await response.json();
+            renderings.forEach((element) => updateRendering(element, saved, saved.sources || {}));
+            modal.hide();
+        } catch (error) {
+            console.error(error);
+            showError();
+        } finally {
+            save.disabled = false;
+        }
     });
 });

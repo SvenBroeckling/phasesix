@@ -7,7 +7,7 @@
   {% if item.image %}
     {% focal_crop item as image_crop %}
     {% thumbnail item.image "96x96" crop=image_crop as im %}
-      <img src="{{ im.url }}" alt="" loading="lazy">
+      <img src="{{ im.url }}" alt="" loading="lazy" {% focal_image_attrs item editor=False thumbnail="96x96" %}>
     {% endthumbnail %}
   {% elif kind == "npc" %}
     <i class="gi gi-lorc-cowled"></i>

@@ -45,7 +45,7 @@
              href="{% image_url object "1400" %}"
              data-caption="{{ object }}"
              aria-label="{% trans "Open image" %}">
-            <img src="{% image_url object "400x400" %}" alt="{{ object }}" width="400" height="400" {% focal_image_attrs object %}>
+            <img src="{% image_url object "400x400" %}" alt="{{ object }}" width="400" height="400" {% focal_image_attrs object image_url="400x400" %}>
           </a>
         {% else %}
           <span class="in-page-header-image material-detail-artwork material-detail-sigil" aria-hidden="true">

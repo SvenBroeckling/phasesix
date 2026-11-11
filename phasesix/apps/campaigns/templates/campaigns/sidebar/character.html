@@ -46,7 +46,7 @@
   <div class="row">
     <div class="col-12 mb-3 mt-2">
       <img src="{% image_url object geometry="600x600" crop="center" %}" alt="{{ object.name }}" width="600" height="600"
-           class="rounded img-fluid object-fit-cover">
+           class="rounded img-fluid object-fit-cover" {% focal_image_attrs object editor=False image_url="600x600" %}>
     </div>
   </div>
 

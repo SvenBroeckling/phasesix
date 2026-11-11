@@ -13,7 +13,7 @@
     {% if plot.image %}
       {% focal_crop plot as image_crop %}
       {% thumbnail plot.image "800x400" crop=image_crop as im %}
-        <img src="{{ im.url }}" alt="" class="dramaturgy-preview-image" {% focal_image_attrs plot %}>
+        <img src="{{ im.url }}" alt="" class="dramaturgy-preview-image" {% focal_image_attrs plot thumbnail="800x400" %}>
       {% endthumbnail %}
     {% endif %}
     <div>

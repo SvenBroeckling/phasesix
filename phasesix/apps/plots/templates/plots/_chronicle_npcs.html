@@ -11,7 +11,7 @@
               {% focal_crop npc as image_crop %}
               {% thumbnail npc.image "320x400" crop=image_crop as im %}
                 <a class="chronicle-npc-portrait toggle-lightbox" href="{{ npc.image.url }}" data-gallery="chronicle-npcs" data-caption="{{ npc.name }}">
-                  <img src="{{ im.url }}" alt="{{ npc.name }}" {% focal_image_attrs npc %}>
+                  <img src="{{ im.url }}" alt="{{ npc.name }}" {% focal_image_attrs npc thumbnail="320x400" %}>
                 </a>
               {% endthumbnail %}
             {% else %}

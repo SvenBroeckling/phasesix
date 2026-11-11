@@ -8,7 +8,7 @@
     {% if object.image %}
       {% focal_crop object as image_crop %}
       {% thumbnail object.image "800x450" crop=image_crop as im %}
-        <img src="{{ im.url }}" alt="{{ object.name }}">
+        <img src="{{ im.url }}" alt="{{ object.name }}" {% focal_image_attrs object editor=False thumbnail="800x450" %}>
       {% endthumbnail %}
     {% else %}
       <span class="plot-material-sigil" aria-hidden="true">

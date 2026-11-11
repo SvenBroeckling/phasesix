@@ -5,7 +5,7 @@
     {% if weapon.image %}
       {% focal_crop weapon as image_crop %}
       {% thumbnail weapon.image "800x450" crop=image_crop as thumb %}
-        <img src="{{ thumb.url }}" alt="{{ weapon }}" {% focal_image_attrs weapon %}>
+        <img src="{{ thumb.url }}" alt="{{ weapon }}" {% focal_image_attrs weapon thumbnail="800x450" %}>
       {% endthumbnail %}
     {% else %}
       <span class="catalog-card-sigil" aria-hidden="true"><i class="gi gi-delapouite-axe-sword"></i></span>
