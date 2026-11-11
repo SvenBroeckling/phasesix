@@ -1,17 +1,15 @@
 // @ts-check
+import { isTrailPlayerColor } from "../trailColors.js";
+
 /** Marker IDs mirror protocol.MARKER_STYLES; the server owns validation. */
 export const MARKER_STYLES = Object.freeze({
   position: Object.freeze(["pin", "bone", "ground-arrow", "banner", "footprint", "target", "exclamation", "treasure", "waypoint", "warning"]),
   effect: Object.freeze(["fire", "light", "smoke", "sparks", "magic-circle", "mist", "poison", "frost", "lightning", "portal"]),
 });
 
-/** Server marker colours are chosen hex values or the automatic 0–359° user hue. */
+/** Server marker colours use the same strict hex/automatic HSL forms as trails. */
 export function markerColor(value) {
-  if (typeof value !== "string") return "var(--table-accent)";
-  if (/^#[0-9a-fA-F]{6}$/.test(value) || /^hsl\((?:[0-9]|[1-9][0-9]|[12][0-9]{2}|3[0-5][0-9]) 85% 62%\)$/.test(value)) {
-    return value;
-  }
-  return "var(--table-accent)";
+  return isTrailPlayerColor(value) ? value : "var(--table-accent)";
 }
 
 const SVG = "http://www.w3.org/2000/svg";

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { MARKER_STYLES } from "../static/table/js/objects/markerStyles.js";
+import { automaticColor } from "../static/table/js/userColors.js";
 
 class Element {
   constructor(tag = "div") {
@@ -89,9 +90,9 @@ assert.equal(document.activeElement, picker.grid.children[0]);
 assert.equal(picker.grid.children[0].children[1].textContent, "Map position");
 assert.equal(picker.grid.children[0].children[0].children[0].tag, "svg");
 assert.equal(picker.grid.children[0].children[0].properties["--marker-color"], "#aabbcc");
-picker.color = "hsl(137 85% 62%)";
+picker.color = automaticColor(610);
 picker.chooseGroup("position");
-assert.equal(picker.grid.children[0].children[0].properties["--marker-color"], "hsl(137 85% 62%)");
+assert.equal(picker.grid.children[0].children[0].properties["--marker-color"], "hsl(360 85% 62%)");
 picker.back();
 picker.color = "hsl(137 85% 62%);url(evil)";
 picker.chooseGroup("position");

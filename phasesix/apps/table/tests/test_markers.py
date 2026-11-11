@@ -2,6 +2,7 @@
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
+from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
 
 from apps.table import protocol
@@ -87,6 +88,16 @@ class MarkerSocketTests(TransactionTestCase):
     @database_sync_to_async
     def stored(self, marker_id):
         return TableObject.objects.get(pk=marker_id)
+
+    @database_sync_to_async
+    def hue_360_owner(self):
+        owner = User.objects.create_user("marker-hue-360", id=610)
+        character = self.character
+        character.pk = None
+        character.name = "Hue-360 character"
+        character.created_by = owner
+        character.save()
+        return owner
 
     async def test_player_creates_marker_with_saved_colour_and_reload_keeps_it(self):
         await database_sync_to_async(TablePreferences.objects.create)(
@@ -237,3 +248,25 @@ class MarkerSocketTests(TransactionTestCase):
             await database_sync_to_async(protocol.marker_color)(self.player),
         )
         self.assertTrue(marker["data"]["color"].startswith("hsl("))
+
+    async def test_rounded_hue_360_survives_restyle_and_reload(self):
+        owner = await self.hue_360_owner()
+        self.assertEqual(
+            await database_sync_to_async(protocol.marker_color)(owner),
+            "hsl(360 85% 62%)",
+        )
+        socket, _state = await self.join(owner)
+        marker = (await self.create(socket, data={"style": "pin"}))["object"]
+        self.assertEqual(marker["data"]["color"], "hsl(360 85% 62%)")
+        changed = await self.update(
+            socket,
+            marker["id"],
+            {"data": {"group": "effect", "style": "portal"}},
+        )
+        self.assertEqual(
+            changed["object"]["data"],
+            {"group": "effect", "style": "portal", "color": "hsl(360 85% 62%)"},
+        )
+        _other_socket, state = await self.join(owner)
+        reloaded = next(obj for obj in state["objects"] if obj["id"] == marker["id"])
+        self.assertEqual(reloaded["data"], changed["object"]["data"])
