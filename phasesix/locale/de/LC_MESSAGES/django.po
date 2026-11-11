@@ -12303,7 +12303,7 @@ msgstr "Stil der Markierung ändern: {name}…"
 #: apps/table/labels.py:320
 msgctxt "table"
 msgid "Show in navigation"
-msgstr "In der Navigation zeigen"
+msgstr "In den Ansichten zeigen"
 
 #: apps/table/labels.py:321
 #, python-brace-format
