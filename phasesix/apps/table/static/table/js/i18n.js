@@ -270,6 +270,7 @@ const ENGLISH = {
   "marker.style.frost": "Frost",
   "marker.style.lightning": "Lightning",
   "marker.style.portal": "Portal",
+  "marker.style.clouds": "Clouds",
   "marker.changeStyle": "Change marker style: {name}…",
   "marker.accessible": "Marker: {name}",
   "marker.placed": "Placed marker: {name}",

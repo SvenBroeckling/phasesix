@@ -33,6 +33,9 @@ class Element {
     const copy = new Element(this.tag);
     copy.attributes = { ...this.attributes };
     copy.classes = new Set(this.classes);
+    // Like the DOM: data-* attributes and inline styles come along.
+    copy.dataset = { ...this.dataset };
+    copy.properties = { ...this.properties };
     if (deep) copy.append(...this.children.map((child) => child.cloneNode(true)));
     return copy;
   }
@@ -102,11 +105,28 @@ picker.color = "#aabbcc";
 assert.equal(picker.chooseGroup("toString"), false);
 picker.grid.children[1].click();
 assert.equal(picker.stage, "style");
-assert.equal(picker.grid.children.length, 10);
+assert.equal(picker.grid.children.length, 11);
 assert.deepEqual(picker.grid.children.map((button) => button.dataset.style), MARKER_STYLES.effect);
-assert.ok(picker.grid.children.every((button) => button.children[0].children[0].tag === "svg" && button.children[1].textContent.startsWith("Named ")));
+// Effects preview their area art (effectArt) on a dark tile, one per style.
+assert.ok(picker.grid.children.every((button) => {
+  const [swatch, name] = button.children;
+  const art = swatch.children[0];
+  return swatch.classes.has("table-marker-picker__swatch--effect") && art.classes.has(`table-effect--${button.dataset.style}`)
+    && art.dataset.effect === button.dataset.style && name.textContent.startsWith("Named ");
+}));
 assert.equal(picker.grid.children[0].children[1].textContent, "Named fire");
 assert.equal(picker.chooseStyle("effect", "unknown"), false);
+// effectArt: a fresh, hidden element per call; unknown styles show a light; a colour is optional.
+const { effectArt } = await import("../static/table/js/objects/effectArt.js");
+for (const style of MARKER_STYLES.effect) {
+  const art = effectArt(style);
+  assert.notEqual(art, effectArt(style));
+  assert.equal(art.attributes["aria-hidden"], "true");
+  assert.ok(art.children.length > 0, style);
+}
+assert.equal(effectArt("unknown").dataset.effect, "light");
+assert.equal(effectArt("portal", "#123456").properties["--marker-color"], undefined,
+  "the colour is inherited from the marker box, so a colour change needs no redraw");
 assert.equal(picker.chooseStyle("position", "pin"), false);
 assert.equal(picker.element.hidden, false);
 assert.equal(key("ArrowDown").prevented, true);
