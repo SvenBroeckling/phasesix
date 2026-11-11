@@ -22,6 +22,7 @@ from apps.portal.email import activation_url, email_brand_context
 from apps.portal.models import Profile
 from apps.portal.templatetags.portal_extras import (
     absolute_url,
+    backdrop_image_source,
     focal_crop,
     focal_image_attrs,
     image_size_attrs,
@@ -214,6 +215,15 @@ class ImageFocalPointHelperTests(SimpleTestCase):
         self.assertIn('data-focal-source="thumbnail 96x96"', attrs)
         self.assertIn('data-focal-pk="1"', attrs)
         self.assertNotIn("data-focal-editor", attrs)
+
+        # The header backdrop's editor belongs to the picture it shows.
+        self.assertIsNone(backdrop_image_source(Profile()))
+        backdropped = Profile(backdrop_image="profiles/sky.png")
+        self.assertEqual(
+            backdrop_image_source(backdropped), (backdropped, "backdrop_image")
+        )
+        world = World()
+        self.assertEqual(backdrop_image_source(world), (world, "image"))
 
 
 class ImageFocalPointTests(TestCase):

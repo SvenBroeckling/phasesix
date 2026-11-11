@@ -123,6 +123,11 @@ class Profile(ModelWithImage):
             crop=crop,
         )
 
+    def get_backdrop_image_source(self):
+        """The (object, image field) the backdrop shows; None for the stock
+        header picture."""
+        return (self, "backdrop_image") if self.backdrop_image else None
+
     def get_backdrop_image_url(self, geometry="1800", crop="center"):
         if self.backdrop_image:
             return get_thumbnail(

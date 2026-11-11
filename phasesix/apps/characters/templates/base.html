@@ -100,17 +100,12 @@
   {% image_url object "600x600" as image %}
   {% if backdrop_image %}
     <header class="in-page-header has-backdrop">
-      {% if object.backdrop_image %}
-        <div class="in-page-header-backdrop"
-             style="background-image: url('{{ backdrop_image }}'); background-position: {% focal_position object 'backdrop_image' %}"
-             {% focal_image_attrs object "backdrop_image" backdrop_image_url="1900x600" %}
-             aria-hidden="true"></div>
-      {% else %}
-        <div class="in-page-header-backdrop"
-             style="background-image: url('{{ backdrop_image }}'); background-position: {% focal_position object %}"
-             {% focal_image_attrs object backdrop_image_url="1900x600" %}
-             aria-hidden="true"></div>
-      {% endif %}
+      {# The focal point editor only for the object's own picture, not for a fallback (an epoch's image) #}
+      {% backdrop_image_source object as backdrop_source %}
+      <div class="in-page-header-backdrop"
+           style="background-image: url('{{ backdrop_image }}'); background-position: {% if backdrop_source %}{% focal_position backdrop_source.0 backdrop_source.1 %}{% else %}50% 50%{% endif %}"
+           {% if backdrop_source.0 == object %}{% focal_image_attrs object backdrop_source.1 backdrop_image_url="1900x600" %}{% endif %}
+           aria-hidden="true"></div>
   {% else %}
     <header class="in-page-header">
   {% endif %}
