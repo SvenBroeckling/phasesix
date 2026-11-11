@@ -131,21 +131,24 @@
   to { opacity: 0.7; transform: scale(0.84); }
 }
 
-/* Reduced effects: markers stand still (their rest pose is the drawing itself). */
+/* Reduced effects: markers stand still (their rest pose is the drawing itself). `!important`, as
+   in marker-effects.css: the `:has()` shadow rule is as specific as these. */
 body.table-effect-off--image-effects .table-marker > .table-marker__glyph,
 body.table-effect-off--image-effects .table-marker::before,
+body.table-effect-off--image-effects .table-marker-picker__swatch--position > .table-marker__glyph,
+body.table-effect-off--image-effects .table-marker-picker__swatch--position::before,
 .is-effects-reduced .table-marker > .table-marker__glyph,
 .is-effects-reduced .table-marker::before,
 .is-effects-reduced .table-marker-picker__swatch--position > .table-marker__glyph,
 .is-effects-reduced .table-marker-picker__swatch--position::before {
-  animation: none;
+  animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .table-marker > .table-marker__glyph,
   .table-marker::before,
   .table-marker-picker__swatch--position > .table-marker__glyph,
-  .table-marker-picker__swatch--position::before { animation: none; }
+  .table-marker-picker__swatch--position::before { animation: none !important; }
 }
 
 /* Two-stage marker picker; names remain visible beside the SVG previews. */
