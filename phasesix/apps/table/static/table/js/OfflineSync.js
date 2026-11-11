@@ -358,16 +358,19 @@ export class OfflineSync extends Emitter {
     /** @type {Record<string, any>} */
     let extra = {};
     const permissions = readPermissions(this.table.player_permissions);
-    if (!this.me.is_gm && !permissions.edit_all && !playerMay(permissions, kind, "create")) {
+    // Like the server: everyone at the table places markers, whatever the permissions say.
+    if (kind !== "marker" && !this.me.is_gm && !permissions.edit_all && !playerMay(permissions, kind, "create")) {
       this._reply({ type: "error", message: "only the game master may do this" });
       return null;
     }
     if (kind === "measure") extra = { layer: "objects" };
+    // A marker is its creator's (`may_edit_marker`), shown in their colour.
+    if (kind === "marker") extra = { created_by_id: this.me.user_id };
     if (!this.me.is_gm) {
       // Like the server: what a player creates (measures; notes and paths if the GM allows, or
       // any kind while players edit everything) is visible and theirs.
       const z = Math.max(0, ...[...this.objects.values()].map((other) => other.z)) + 1;
-      extra = { ...extra, hidden: false, locked: false, controlled_by: [this.me.user_id], z };
+      extra = { ...extra, hidden: false, locked: false, controlled_by: kind === "marker" ? [] : [this.me.user_id], z };
     }
     const object = this._complete({ ...props, ...extra, kind });
     this._insert(object);

@@ -160,11 +160,18 @@ def get_object(table, object_id, queryset=None, include_hidden=True):
 
 def marker_patch(patch):
     """A new marker: never linked to a token source, its group and style
-    checked. Its colour is the creator's, set by the caller (``check``)."""
+    checked, its box valid for its group (``protocol.marker_box``). Its
+    colour is the creator's, set by the caller (``check``)."""
     if any(patch.get(link) is not None for link in protocol.SOURCE_LINKS):
         raise ProtocolError(_("markers cannot link to token sources"))
     patch["data"] = protocol.marker_data({}, patch.get("data", {}))
-    return patch
+    defaults = {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        **protocol.CREATE_DEFAULTS[TableObject.KIND_MARKER],
+    }
+    return protocol.marker_box(defaults, patch, patch["data"]["group"])
 
 
 def next_z(table):
@@ -677,8 +684,11 @@ def clean_object_patch(table, obj, patch, fields):
         patch["data"] = props.prop_data(table, obj.data, patch["data"])
     if obj.kind == TableObject.KIND_NOTE and "data" in patch:
         patch["data"] = protocol.note_data(patch["data"])
-    if obj.kind == TableObject.KIND_MARKER and "data" in patch:
-        patch["data"] = protocol.marker_data(obj.data, patch["data"])
+    if obj.kind == TableObject.KIND_MARKER:
+        if "data" in patch:
+            patch["data"] = protocol.marker_data(obj.data, patch["data"])
+        box = {key: getattr(obj, key) for key in protocol.TRANSFORM_FIELDS}
+        patch = protocol.marker_box(box, patch, protocol.marker_group(obj.data, patch))
     return patch
 
 

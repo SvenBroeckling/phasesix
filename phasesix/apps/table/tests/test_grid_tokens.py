@@ -539,3 +539,54 @@ class BattlemapCarryTests(GridChangeRescaleTests):
         await self.update(gm, self.map, x=500, rotation=45)
         self.assertEqual(self.changed(await self.drain(gm)), {})
         self.assertEqual(await self.boxes(), before)
+
+    async def test_markers_ride_along_effects_scale_and_position_markers_stay_upright(
+        self,
+    ):
+        def markers():
+            effect = self.create(
+                kind="marker",
+                x=225,
+                y=225,
+                width=150,
+                height=150,
+                data={"group": "effect", "style": "fire"},
+            )
+            position = self.create(
+                kind="marker",
+                x=568,
+                y=168,
+                width=64,
+                height=64,
+                data={"group": "position", "style": "pin"},
+            )
+            return effect, position
+
+        effect, position = await database_sync_to_async(markers)()
+        ids = {str(effect.pk), str(position.pk)}
+
+        def both(messages):
+            return ids <= {
+                m["object"]["id"] for m in messages if m["type"] == "object.upserted"
+            }
+
+        gm = await self.join(self.gm)
+        await self.update(gm, self.map, rotation=90)
+        await receive_until(gm, both)
+        stored = await self.objects(effect, position)
+        # Centres (300, 300) and (600, 200) turned around (500, 500).
+        self.assertEqual(stored[effect.pk], (625.0, 225.0, 150.0, 150.0, 90.0))
+        self.assertEqual(stored[position.pk], (768.0, 568.0, 64.0, 64.0, 0.0))
+        # A resize scales the grid along: the effect grows with it, the pin stays.
+        await self.update(
+            gm,
+            self.map,
+            rotation=0,
+            width=2000,
+            height=2000,
+            data={"grid": {"enabled": True, "size": 100}},
+        )
+        await receive_until(gm, both)
+        stored = await self.objects(effect, position)
+        self.assertEqual(stored[effect.pk][2:], (300.0, 300.0, 0.0))
+        self.assertEqual(stored[position.pk][2:], (64.0, 64.0, 0.0))

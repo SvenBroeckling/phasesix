@@ -4,7 +4,7 @@ from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
 
-from apps.table import protocol
+from apps.table import operations, protocol
 from apps.table.cloning import clone_table
 from apps.table.labels import table_labels
 from apps.table.models import TableObject, TablePreferences
@@ -46,6 +46,35 @@ class MarkerStyleTests(SimpleTestCase):
         ):
             with self.subTest(patch=patch), self.assertRaises(protocol.ProtocolError):
                 protocol.marker_data({}, patch)
+
+    def test_position_markers_keep_their_size_and_effects_stay_in_bounds(self):
+        box = {"x": 100, "y": 100, "width": 64, "height": 64, "rotation": 0}
+        # A position marker can't be resized or turned: it stays 64 px, upright,
+        # centred where the patch would have put it.
+        self.assertEqual(
+            protocol.marker_box(
+                box, {"width": 200, "height": 100, "rotation": 30}, "position"
+            ),
+            {"x": 168.0, "y": 118.0, "width": 64, "height": 64, "rotation": 0},
+        )
+        self.assertEqual(protocol.marker_box(box, {"x": 5}, "position"), {"x": 5})
+        for size, stored in ((10, 32), (300, 300), (9000, 4000)):
+            with self.subTest(size=size):
+                self.assertEqual(
+                    protocol.marker_box(box, {"width": size, "rotation": 45}, "effect"),
+                    {"width": stored, "rotation": 45},
+                )
+        # A new effect keeps the size it is placed with, a new pin gets its own.
+        effect = operations.marker_patch(
+            {"x": 0, "y": 0, "width": 250, "height": 250, "data": {"group": "effect"}}
+        )
+        self.assertEqual((effect["width"], effect["height"]), (250, 250))
+        pin = operations.marker_patch(
+            {"x": 0, "y": 0, "width": 250, "height": 250, "data": {"group": "position"}}
+        )
+        self.assertEqual(
+            (pin["x"], pin["y"], pin["width"], pin["height"]), (93.0, 93.0, 64, 64)
+        )
 
 
 @disconnect_sockets
